@@ -116,7 +116,7 @@ public with sharing class WCF_AppViews {
         }
         out.put('available', true);
         Map<Id, Map<String, Object>> byId = new Map<Id, Map<String, Object>>();
-        List<Object> list_ = new List<Object>();
+        List<Object> cohortList = new List<Object>();
         for (Cohort__c c : cohorts) {
             Map<String, Object> m = new Map<String, Object>{
                 'id' => c.Id, 'name' => c.Name, 'status' => c.Status__c, 'type' => c.Cohort_Type__c,
@@ -127,7 +127,7 @@ public with sharing class WCF_AppViews {
                 'enrolled' => 0, 'closedRisk' => 0, 'lapsed' => 0
             };
             byId.put(c.Id, m);
-            list_.add(m);
+            cohortList.add(m);
         }
         Set<Id> cohortIds = byId.keySet();
         Map<Id, Id> cohortByContact = new Map<Id, Id>();
@@ -178,7 +178,7 @@ public with sharing class WCF_AppViews {
             }
             out.put('riskAvailable', true);
         } catch (Exception e) { out.put('riskAvailable', false); }
-        out.put('cohorts', list_);
+        out.put('cohorts', cohortList);
         out.put('riskNoCohort', riskNoCohort);
         return out;
     }
