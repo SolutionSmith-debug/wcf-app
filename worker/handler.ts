@@ -17,6 +17,7 @@ import {
 import { cleanFileName, fileHeaders, serveStored, sniff, storedHead } from "./media";
 import { log, noInput, requireMember, wait } from "./member";
 import { slowDown, type Limit, type MC } from "./member-store";
+import { checkStorageAlert, released, reserve, roomForPhoto, storageUse, stored, takeOps, unreserve } from "./storage-budget";
 import { now } from "./session";
 import type { Env, MemberVars } from "./types";
 import {
@@ -101,7 +102,9 @@ const flag = (x: unknown) => x === true || x === "1" || x === "true";
 /** Whether this member is a dog handler, and their dogs. The menu shows handler pages only when handler is true. */
 handler.get("/", noInput, async (c) => {
   try {
-    return c.json(await handlerInfo(c.env, c.get("member").contactId, mock(c)));
+    const info = await handlerInfo(c.env, c.get("member").contactId, mock(c));
+    if (!info.handler) return c.json(info);
+    return c.json({ ...info, mediaOpen: !!c.env.MEDIA && roomForPhoto(await storageUse(c.env)) });
   } catch (e) {
     return trouble(c, "info", e);
   }
@@ -199,8 +202,14 @@ handler.post("/media/start", noInput, requireAppWrite, async (c) => {
 
   const wait_s = await slowDown(c.env, "handler-upload", m.memberId, UPLOAD_LIMIT);
   if (wait_s) return wait(c, wait_s);
+  // Inside the free allowance or not at all: hold room for the whole file and its writes before anything is sent.
+  const key = newStorageKey();
+  if (!(await reserve(c.env, key, b.size))) return full(c, "space");
+  if (!(await takeOps(c.env, 1, 0, Math.ceil(b.size / PART_BYTES) + 1))) {
+    await released(c.env, key);
+    return full(c, "writes");
+  }
   try {
-    const key = newStorageKey();
     const up = await bucket.createMultipartUpload(key, { httpMetadata: { contentType: b.type } });
     const t: MediaToken = {
       p: "media", c: m.contactId, k: key, u: up.uploadId, kind, t: b.type, s: b.size, x: now() + MEDIA_TOKEN_S,
@@ -208,9 +217,17 @@ handler.post("/media/start", noInput, requireAppWrite, async (c) => {
     };
     return c.json({ token: await seal(c.env.TOKEN_ENC_KEY, JSON.stringify(t)), partSize: PART_BYTES });
   } catch (e) {
+    await released(c.env, key);
     return trouble(c, "media_start", e);
   }
 });
+
+/** Storage is at the app's line, below what Cloudflare starts charging for. Staff have been emailed. */
+async function full(c: MC, why: "space" | "writes" | "reads") {
+  console.warn("storage_full", why);
+  await checkStorageAlert(c.env);
+  return c.json({ error: "storage_full" }, 507);
+}
 
 /** One piece of a photo or video, numbered from 1. Every piece but the last is exactly partSize. */
 handler.put("/media/part/:n", noInput, requireAppWrite, async (c) => {
@@ -223,6 +240,7 @@ handler.put("/media/part/:n", noInput, requireAppWrite, async (c) => {
   if (!Number.isFinite(len) || len <= 0 || len > PART_BYTES) return c.json({ error: "bad_request" }, 400);
   const buf = await c.req.arrayBuffer();
   if (buf.byteLength !== len) return c.json({ error: "bad_request" }, 400);
+  if (!(await takeOps(c.env, 1, 0))) return full(c, "writes");
   try {
     const part = await bucket.resumeMultipartUpload(t.k, t.u).uploadPart(n, buf);
     return c.json({ etag: part.etag });
@@ -247,9 +265,19 @@ handler.post("/media/finish", noInput, requireAppWrite, async (c) => {
   }
   if (parts.length !== Math.ceil(t.s / PART_BYTES)) return c.json({ error: "bad_request" }, 400);
 
-  const drop = () => bucket.delete(t.k).catch(() => undefined);
+  const drop = async () => {
+    await bucket.delete(t.k).catch(() => undefined);
+    await bucket.resumeMultipartUpload(t.k, t.u).abort().catch(() => undefined);
+    await released(c.env, t.k);
+  };
+  // Putting the pieces together is a write; checking the first bytes is a read.
+  if (!(await takeOps(c.env, 1, 1))) {
+    await drop();
+    return full(c, "writes");
+  }
   try {
     const obj = await bucket.resumeMultipartUpload(t.k, t.u).complete(parts);
+    await stored(c.env, t.k, obj.size);
     const head = obj.size === t.s ? await storedHead(bucket, t.k) : null;
     const type = head ? sniff(head) : null;
     const allowed: readonly string[] = t.kind === "photo" ? PHOTO_TYPES : VIDEO_TYPES;
@@ -263,6 +291,7 @@ handler.post("/media/finish", noInput, requireAppWrite, async (c) => {
     };
     const upload = await createUpload(c.env, m.contactId, f, null, t.k, mock(c));
     await log(c, "handler.upload", m.contactId, "ok", t.kind);
+    await checkStorageAlert(c.env);
     return c.json({ upload });
   } catch (e) {
     await drop();
@@ -280,8 +309,10 @@ handler.post("/media/abort", noInput, requireAppWrite, async (c) => {
   try {
     await bucket.resumeMultipartUpload(t.k, t.u).abort();
   } catch {
-    // already finished or already thrown away; storage drops unfinished uploads after a week anyway
+    // already finished or already thrown away; the bucket drops unfinished uploads after a day anyway
   }
+  // Give the room back unless the file was finished (then the member takes it back with "remove").
+  await unreserve(c.env, t.k);
   return c.json({ ok: true });
 });
 
@@ -294,6 +325,7 @@ handler.get("/uploads/:ref/file", noInput, async (c) => {
   if (u.storageKey) {
     const bucket = storage(c);
     if (!bucket || !u.type) return c.json({ error: "not_connected" }, 503);
+    if (!(await takeOps(c.env, 0, 2))) return full(c, "reads");
     return serveStored(bucket, u.storageKey, u.type, u.type.startsWith("video/") ? "training-video" : "training-photo", c.req.header("Range"));
   }
   try {
@@ -335,7 +367,10 @@ handler.post("/uploads/:ref/remove", noInput, requireAppWrite, async (c) => {
   if (wait_s) return wait(c, wait_s);
   try {
     const key = await removeUpload(c.env, m.contactId, u.id, mock(c));
-    if (key && c.env.MEDIA) await c.env.MEDIA.delete(key);
+    if (key && c.env.MEDIA) {
+      await c.env.MEDIA.delete(key);
+      await released(c.env, key);
+    }
     await log(c, "handler.remove", m.contactId, "ok");
     return c.json({ ok: true });
   } catch (e) {

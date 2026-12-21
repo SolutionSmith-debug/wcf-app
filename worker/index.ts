@@ -21,6 +21,7 @@ import { readOutbox } from "./mail";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
+import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
@@ -374,7 +375,11 @@ const DAILY = "0 9 * * *";
 export default {
   fetch: app.fetch,
   scheduled: async (ctl: ScheduledController, env: Env) => {
-    if (ctl.cron === DAILY) await prune(env);
-    else await pollInterest(env);
+    if (ctl.cron === DAILY) {
+      await prune(env);
+      await storageDaily(env);
+    } else {
+      await pollInterest(env);
+    }
   },
 } satisfies ExportedHandler<Env>;

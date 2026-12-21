@@ -29,10 +29,10 @@ export function DogPage({ info, onEnd }: { info: HandlerInfo | null; onEnd: (why
       </>
     );
   }
-  return <HandlerPages dogs={info.dogs} onEnd={onEnd} />;
+  return <HandlerPages dogs={info.dogs} mediaOpen={info.mediaOpen !== false} onEnd={onEnd} />;
 }
 
-function HandlerPages({ dogs, onEnd }: { dogs: HandlerDog[]; onEnd: (why: string) => void }) {
+function HandlerPages({ dogs, mediaOpen, onEnd }: { dogs: HandlerDog[]; mediaOpen: boolean; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.uploads, onEnd);
   const [list, setList] = useState<HandlerUploads | null>(null);
   useEffect(() => { if (r.data) setList(r.data); }, [r.data]);
@@ -43,7 +43,7 @@ function HandlerPages({ dogs, onEnd }: { dogs: HandlerDog[]; onEnd: (why: string
       <h1>My dog</h1>
       <p className="lede">{names}</p>
       <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
-      <SendTraining dogs={dogs} onAdded={added} />
+      {mediaOpen ? <SendTraining dogs={dogs} onAdded={added} /> : <TrainingClosed />}
       <AddReceipt dogs={dogs} onAdded={added} />
       <AddRecord dogs={dogs} onAdded={added} />
       {!list && !r.problem && <p className="empty">Loading what you&rsquo;ve sent…</p>}
@@ -123,6 +123,16 @@ function useBusy(busy: boolean) {
 }
 
 // ── training photos and videos ───────────────────────────────────────────────
+
+/** Storage for photos and videos is full (or not set up yet): say so before anyone picks a file. */
+function TrainingClosed() {
+  return (
+    <section className="panel" aria-labelledby="train-h">
+      <div className="panel-head"><h2 id="train-h">Training photos and videos</h2></div>
+      <p className="notice-plain">Photos and videos can&rsquo;t be sent right now. WCF knows and is working on it. You can still send receipts and dog records below.</p>
+    </section>
+  );
+}
 
 function SendTraining({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void }) {
   const [dog, setDog] = useState(dogs[0]?.ref ?? "");
