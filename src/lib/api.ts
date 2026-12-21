@@ -1,9 +1,10 @@
 import type {
-  HomeData, IntakeData, K9Data, PersonData, ResiliencyData, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem,
+  AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem,
 } from "./types";
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string) {
+  /** body: whatever else the answer said, such as how long to wait. */
+  constructor(public status: number, public code: string, public body: Record<string, unknown> = {}) {
     super(code);
   }
 }
@@ -11,7 +12,7 @@ export class ApiError extends Error {
 /** Fired when the server says the session is gone (idle, expired, revoked). */
 export const SIGNED_OUT_EVENT = "wcf:signed-out";
 
-async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (init.method && init.method !== "GET") {
@@ -27,10 +28,19 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (!res.ok) {
     const code = (body as { error?: string } | null)?.error ?? `http_${res.status}`;
-    if (res.status === 401) window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT, { detail: code }));
-    throw new ApiError(res.status, code);
+    throw new ApiError(res.status, code, (body as Record<string, unknown> | null) ?? {});
   }
   return body as T;
+}
+
+/** The staff side. (The member side has its own sign-in: src/member/api.ts.) */
+async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
+  try {
+    return await send<T>(path, init);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT, { detail: e.code }));
+    throw e;
+  }
 }
 
 export const api = {
@@ -51,6 +61,10 @@ export const api = {
   k9: () => req<K9Data>("/api/k9"),
   summary: (program: SummaryProgram, days: SummaryDays) => req<SummaryData>(`/api/summary/${program}?days=${days}`),
   systems: () => req<SystemsData>("/api/systems"),
+  invite: (personId: string, confirm: boolean) =>
+    req<{ account: AccountStatus; held: boolean }>(`/api/accounts/invite/${encodeURIComponent(personId)}`, { method: "POST", body: JSON.stringify({ confirm }) }),
+  accountReview: () => req<{ count: number; rows: ReviewRow[] }>("/api/accounts/review"),
+  closeReview: (id: string) => req<{ ok: true }>(`/api/accounts/review/${encodeURIComponent(id)}/close`, { method: "POST" }),
   logout: () => req<{ ok: true }>("/api/logout", { method: "POST" }),
 };
 
@@ -64,6 +78,11 @@ export function errorText(e: unknown): string {
       case "bad_query": return "Type at least 2 letters or numbers to search.";
       case "bad_date": return "Pick a date from today to one year ahead.";
       case "bad_user": return "That person can't be given work in the app yet. Ask an admin to add the WCF App permission set.";
+      case "no_email": return "There's no email address on this record. Add one in Salesforce first.";
+      case "has_account": return "This person already has an app account.";
+      case "email_in_use": return "That email address already belongs to another person's app account or invitation. Check the two records in Salesforce.";
+      case "email_failed": return "The invitation was made but the email didn't go out. Try again in a minute.";
+      case "not_set_up": return "Member accounts aren't switched on yet.";
       case "note_too_long": return "The note is too long (1,000 characters max).";
       default: return "Something went wrong. Try again.";
     }

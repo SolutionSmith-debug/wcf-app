@@ -1,0 +1,359 @@
+import { env } from "cloudflare:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { makeEnv } from "./helpers";
+import { APP, BREACHED, Browser, CONTACT_A, CONTACT_B, GOOD_PW, lastCode, mails, notCode, outside, sha1 } from "./member-helpers";
+import { createInvite } from "../worker/member-store";
+import { NOTICE_VERSION } from "../worker/types";
+import { now, prune } from "../worker/session";
+
+const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP });
+const ANN = "ann@example.org";
+
+const invite = async (contactId = CONTACT_A, email = ANN) => (await createInvite(e, { contactId, email, source: "staff" }))!;
+const joinBody = (code: string, over: Record<string, unknown> = {}) => ({ email: ANN, code, password: GOOD_PW, adult: true, accept: true, ...over });
+async function joined(contactId = CONTACT_A, email = ANN): Promise<Browser> {
+  const b = new Browser(e);
+  const r = await b.post("/api/member/join", joinBody(await invite(contactId, email), { email }));
+  expect(r).toEqual({ status: 200, body: { next: "home" } });
+  return b;
+}
+const count = async (sql: string) => (await env.DB.prepare(sql).first<{ n: number }>())!.n;
+/** Let every slow-down run out without waiting for real. */
+const waitOut = () => env.DB.prepare("UPDATE throttle SET next_at = 0").run();
+
+beforeEach(async () => {
+  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "outbox", "app_state", "audit_log"]) await env.DB.exec(`DELETE FROM ${t}`);
+  outside();
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("creating an account", () => {
+  it("opens an account bound to the invitation's Contact, once", async () => {
+    const code = await invite();
+    const b = new Browser(e);
+    expect((await b.post("/api/member/join", joinBody(code))).body).toEqual({ next: "home" });
+    expect([...b.jar.keys()].sort()).toEqual(["__Host-wcf_device", "__Host-wcf_member"]);
+    const m = await env.DB.prepare("SELECT * FROM members").first<Record<string, unknown>>();
+    expect(m).toMatchObject({ contact_id: CONTACT_A, notice_version: NOTICE_VERSION });
+    expect(m!.adult_at).toBeGreaterThan(now() - 60);
+    // The code is used up, for anyone.
+    expect((await new Browser(e).post("/api/member/join", joinBody(code))).body.error).toBe("bad_invite");
+    expect(await count("SELECT COUNT(*) n FROM members")).toBe(1);
+  });
+
+  it("ignores any Contact the browser sends", async () => {
+    const b = new Browser(e);
+    await b.post("/api/member/join", joinBody(await invite(), { contactId: CONTACT_B, contact_id: CONTACT_B }));
+    expect((await env.DB.prepare("SELECT contact_id FROM members").first<{ contact_id: string }>())!.contact_id).toBe(CONTACT_A);
+  });
+
+  it("stores no readable email address, password or code", async () => {
+    const code = await invite();
+    const b = new Browser(e);
+    await b.post("/api/member/join", joinBody(code));
+    await b.go("/api/member/signout", { method: "POST" });
+    await new Browser(e).post("/api/member/signin", { email: ANN, password: GOOD_PW });
+    await new Browser(e).post("/api/member/reset", { email: ANN });
+    for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "outbox", "audit_log"]) {
+      const dump = JSON.stringify((await env.DB.prepare(`SELECT * FROM ${t}`).all()).results).toLowerCase();
+      expect(dump, t).not.toContain("ann@");
+      expect(dump, t).not.toContain("quiet river");
+      if (t !== "throttle") expect(dump, t).not.toContain(`"${code}"`);
+    }
+    const hash = (await env.DB.prepare("SELECT pw_hash FROM members").first<{ pw_hash: string }>())!.pw_hash;
+    expect(hash).toMatch(/^scrypt\$16384\$8\$5\$/);
+  });
+
+  it("needs 18+, the notices, and a good password; a refused password doesn't use the code up", async () => {
+    const seen = outside();
+    const code = await invite();
+    const b = new Browser(e);
+    const bad = async (over: Record<string, unknown>) => (await b.post("/api/member/join", joinBody(code, over))).body.error;
+    expect(await bad({ adult: false })).toBe("adult_required");
+    expect(await bad({ accept: "yes" })).toBe("accept_required");
+    expect(await bad({ password: "short one" })).toBe("password_short");
+    expect(await bad({ password: "aaaaaaaaaaaaaaaa" })).toBe("password_weak");
+    expect(await bad({ password: "ann@example.org1" })).toBe("password_weak");
+    expect(await bad({ password: "WarriorsChoice1!" })).toBe("password_weak");
+    expect(await bad({ password: "x".repeat(60) + "abcdefgh".repeat(20) })).toBe("password_long");
+    expect(await bad({ email: "not an address" })).toBe("bad_email");
+    for (let i = 0; i < 7; i++) expect(await bad({ password: BREACHED })).toBe("password_breached");
+    // Only 5 characters of the password's hash ever leave the app.
+    const asked = seen.filter((s) => s.url.includes("pwnedpasswords"));
+    expect(new Set(asked.map((s) => s.url))).toEqual(new Set([`https://api.pwnedpasswords.com/range/${(await sha1(BREACHED)).slice(0, 5)}`]));
+    expect((await b.post("/api/member/join", joinBody(code))).status).toBe(200);
+  });
+
+  it("won't accept a password it could not check", async () => {
+    outside(undefined, { breachDown: true });
+    const code = await invite();
+    const b = new Browser(e);
+    expect((await b.post("/api/member/join", joinBody(code))).body.error).toBe("password_check_unavailable");
+    outside();
+    expect((await b.post("/api/member/join", joinBody(code))).status).toBe(200);
+  });
+
+  it("gives the same answer for a wrong code, an expired code and no invitation", async () => {
+    const code = await invite();
+    const b = new Browser(e);
+    const wrong = await b.post("/api/member/join", joinBody(notCode(code)));
+    const none = await b.post("/api/member/join", joinBody(code, { email: "nobody@example.org" }));
+    await env.DB.exec("UPDATE member_invites SET code_expires_at = 1");
+    const old = await b.post("/api/member/join", joinBody(code));
+    expect(wrong).toEqual({ status: 400, body: { error: "bad_invite" } });
+    expect(none).toEqual(wrong);
+    expect(old).toEqual(wrong);
+  });
+
+  it("ends a code after 5 wrong tries, and a new one can always be sent", async () => {
+    const code = await invite();
+    const b = new Browser(e);
+    for (let i = 1; i <= 5; i++) expect((await b.post("/api/member/join", joinBody(notCode(code, i)))).body.error).toBe("bad_invite");
+    expect((await b.post("/api/member/join", joinBody(code))).status).toBe(429);
+    await waitOut();
+    expect((await b.post("/api/member/join", joinBody(code))).body.error).toBe("bad_invite");
+    await waitOut();
+    expect((await b.post("/api/member/join/resend", { email: ANN })).body).toEqual({ ok: true });
+    expect((await b.post("/api/member/join", joinBody(await lastCode(e, ANN)))).status).toBe(200);
+  });
+
+  it("resends only to an address with a live invitation, and answers the same either way", async () => {
+    await invite();
+    await env.DB.exec("UPDATE member_invites SET code_expires_at = 1"); // ran out: the person can renew it
+    const b = new Browser(e);
+    expect(await b.post("/api/member/join/resend", { email: ANN })).toEqual(await b.post("/api/member/join/resend", { email: "nobody@example.org" }));
+    expect((await mails(e)).map((m) => m.to)).toEqual([ANN]);
+  });
+
+  it("two requests with the same code make one account", async () => {
+    const code = await invite();
+    const r = await Promise.all([1, 2, 3].map(() => new Browser(e).post("/api/member/join", joinBody(code))));
+    expect(r.filter((x) => x.status === 200)).toHaveLength(1);
+    expect(await count("SELECT COUNT(*) n FROM members")).toBe(1);
+  });
+
+  it("never gives one address or one Contact two accounts", async () => {
+    await joined();
+    const other = await createInvite(e, { contactId: CONTACT_B, email: ANN, source: "staff" });
+    expect((await new Browser(e).post("/api/member/join", joinBody(other!))).body.error).toBe("already_joined");
+    const again = await createInvite(e, { contactId: CONTACT_A, email: "ann2@example.org", source: "staff" });
+    expect((await new Browser(e).post("/api/member/join", joinBody(again!, { email: "ann2@example.org" }))).body.error).toBe("already_joined");
+    // And two Contacts can't hold a live invitation at the same address.
+    expect(await createInvite(e, { contactId: CONTACT_A, email: "two@example.org", source: "staff" })).toMatch(/^\d{6}$/);
+    expect(await createInvite(e, { contactId: CONTACT_B, email: "two@example.org", source: "staff" })).toBeNull();
+  });
+});
+
+describe("signing in", () => {
+  it("asks a new device for an emailed code, then remembers it", async () => {
+    await joined();
+    const b = new Browser(e);
+    expect((await b.post("/api/member/signin", { email: " Ann@Example.org ", password: GOOD_PW })).body).toEqual({ next: "code" });
+    expect(b.jar.has("__Host-wcf_member")).toBe(false);
+    expect((await b.go("/api/member/session")).status).toBe(401);
+    const code = await lastCode(e, ANN);
+    expect((await b.post("/api/member/code", { code: notCode(code) })).body.error).toBe("bad_code");
+    expect((await b.post("/api/member/code", { code: `${code.slice(0, 3)} ${code.slice(3)}` })).body).toEqual({ next: "home" });
+    expect((await b.go("/api/member/session")).status).toBe(200);
+    await b.post("/api/member/signout");
+    expect((await b.go("/api/member/session")).status).toBe(401);
+    expect((await b.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "home" });
+  });
+
+  it("doesn't remember a shared computer", async () => {
+    await joined();
+    const b = new Browser(e);
+    await b.post("/api/member/signin", { email: ANN, password: GOOD_PW });
+    await b.post("/api/member/code", { code: await lastCode(e, ANN), shared: true });
+    expect(b.jar.has("__Host-wcf_device")).toBe(false);
+    await b.post("/api/member/signout");
+    expect((await b.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "code" });
+  });
+
+  it("a code works only in the browser that asked for it, only once, and only for signing in", async () => {
+    await joined();
+    const b = new Browser(e), thief = new Browser(e);
+    await b.post("/api/member/signin", { email: ANN, password: GOOD_PW });
+    const code = await lastCode(e, ANN);
+    expect((await thief.post("/api/member/code", { code })).body.error).toBe("code_expired");
+    expect((await b.post("/api/member/reset/finish", { code, password: "another good phrase 7" })).body.error).toBe("code_expired");
+    const kept = b.jar.get("__Host-wcf_code")!;
+    expect((await b.post("/api/member/code", { code })).status).toBe(200);
+    thief.jar.set("__Host-wcf_code", kept);
+    expect((await thief.post("/api/member/code", { code })).body.error).toBe("code_expired");
+  });
+
+  it("ends a code after 5 wrong tries; sending it again gives a fresh one", async () => {
+    await joined();
+    const b = new Browser(e);
+    await b.post("/api/member/signin", { email: ANN, password: GOOD_PW });
+    const first = await lastCode(e, ANN);
+    for (let i = 1; i <= 5; i++) { await waitOut(); expect((await b.post("/api/member/code", { code: notCode(first, i) })).body.error).toBe("bad_code"); }
+    await waitOut();
+    expect((await b.post("/api/member/code", { code: first })).body.error).toBe("code_expired");
+    await waitOut();
+    expect((await b.post("/api/member/code/resend")).body).toEqual({ ok: true });
+    expect((await b.post("/api/member/code", { code: await lastCode(e, ANN) })).status).toBe(200);
+  });
+
+  it("never says whether an address has an account", async () => {
+    await joined();
+    const b = new Browser(e);
+    const wrong = await b.post("/api/member/signin", { email: ANN, password: "not the right one" });
+    const none = await b.post("/api/member/signin", { email: "nobody@example.org", password: "not the right one" });
+    expect(wrong).toEqual({ status: 400, body: { error: "bad_signin" } });
+    expect(none).toEqual(wrong);
+    expect(await b.post("/api/member/reset", { email: ANN })).toEqual(await b.post("/api/member/reset", { email: "nobody@example.org" }));
+    expect((await mails(e)).map((m) => m.to)).toEqual([ANN]);
+    // The next step looks the same too, right up to running out of tries.
+    const has = new Browser(e), hasNot = new Browser(e);
+    await has.post("/api/member/reset", { email: ANN });
+    await hasNot.post("/api/member/reset", { email: "nobody2@example.org" });
+    const code = await lastCode(e, ANN);
+    for (let i = 1; i <= 6; i++) {
+      await waitOut();
+      const body = { code: notCode(code, i), password: "another good phrase 7" };
+      expect(await has.post("/api/member/reset/finish", body)).toEqual(await hasNot.post("/api/member/reset/finish", body));
+    }
+  });
+
+  it("slows wrong passwords down, never locks out, and never slows the owner's own device", async () => {
+    const owner = await joined();
+    await owner.post("/api/member/signout");
+    const stranger = new Browser(e, APP, "198.51.100.9");
+    const guess = () => stranger.post("/api/member/signin", { email: ANN, password: "a wrong password" });
+    for (let i = 0; i < 5; i++) expect((await guess()).status).toBe(400);
+    const w = await guess();
+    expect(w.status).toBe(429);
+    expect(w.body).toMatchObject({ error: "slow_down" });
+    expect(w.body.seconds as number).toBeGreaterThan(20);
+    expect(w.body.seconds as number).toBeLessThanOrEqual(30);
+    // Even the right password waits for a stranger, but the owner's known device isn't held up.
+    expect((await stranger.post("/api/member/signin", { email: ANN, password: GOOD_PW })).status).toBe(429);
+    expect((await owner.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "home" });
+    // The wait grows, tops out at 15 minutes, and always ends.
+    for (let i = 0; i < 12; i++) { await waitOut(); await guess(); }
+    const top = await guess();
+    expect(top.body.seconds as number).toBeGreaterThan(600);
+    expect(top.body.seconds as number).toBeLessThanOrEqual(900);
+    await waitOut();
+    expect((await stranger.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "code" });
+  });
+
+  it("many guesses at once can't slip past the slow-down", async () => {
+    await joined();
+    const r = await Promise.all(Array.from({ length: 12 }, () => new Browser(e).post("/api/member/signin", { email: ANN, password: "a wrong password" })));
+    expect(r.filter((x) => x.status === 400).length).toBeLessThanOrEqual(5);
+  });
+
+  it("limits how many emails one address can be sent", async () => {
+    await joined();
+    const b = new Browser(e);
+    const got: number[] = [];
+    for (let i = 0; i < 5; i++) got.push((await b.post("/api/member/reset", { email: ANN })).status);
+    expect(got).toEqual([200, 200, 200, 429, 429]);
+  });
+});
+
+describe("resetting a password", () => {
+  it("changes it by emailed code, signs every other browser out, and says so by email", async () => {
+    const phone = await joined();
+    const b = new Browser(e);
+    await b.post("/api/member/reset", { email: ANN });
+    const code = await lastCode(e, ANN), fresh = "another good phrase 7";
+    expect((await b.post("/api/member/reset/finish", { code, password: BREACHED })).body.error).toBe("password_breached");
+    expect((await b.post("/api/member/reset/finish", { code, password: "short" })).body.error).toBe("password_short");
+    expect((await b.post("/api/member/reset/finish", { code, password: fresh })).body).toEqual({ next: "home" });
+    expect((await b.go("/api/member/session")).status).toBe(200);
+    expect((await phone.go("/api/member/session")).status).toBe(401);
+    expect((await mails(e))[0]).toMatchObject({ to: ANN, subject: "Your WCF password was changed" });
+    expect((await phone.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body.error).toBe("bad_signin");
+    expect((await phone.post("/api/member/signin", { email: ANN, password: fresh })).body).toEqual({ next: "code" }); // its device was forgotten too
+  });
+
+  it("a sign-in code can't reset a password", async () => {
+    await joined();
+    const b = new Browser(e);
+    await b.post("/api/member/signin", { email: ANN, password: GOOD_PW });
+    const code = await lastCode(e, ANN);
+    expect((await b.post("/api/member/reset/finish", { code, password: "another good phrase 7" })).body.error).toBe("code_expired");
+  });
+});
+
+describe("sessions", () => {
+  it("end after 30 quiet minutes and after 12 hours, whatever happens", async () => {
+    const b = await joined();
+    await env.DB.prepare("UPDATE member_sessions SET last_seen_at = ?").bind(now() - 1801).run();
+    expect(await (await b.go("/api/member/session")).json()).toEqual({ error: "idle" });
+    const c2 = new Browser(e);
+    c2.jar = new Map((await joined(CONTACT_B, "bo@example.org")).jar);
+    await env.DB.prepare("UPDATE member_sessions SET created_at = ?, last_seen_at = ?").bind(now() - 43201, now()).run();
+    expect(await (await c2.go("/api/member/session")).json()).toEqual({ error: "expired" });
+  });
+
+  it("signing out everywhere ends every browser and forgets every device", async () => {
+    const a = await joined();
+    const b = new Browser(e);
+    await b.post("/api/member/signin", { email: ANN, password: GOOD_PW });
+    await b.post("/api/member/code", { code: await lastCode(e, ANN) });
+    expect((await b.post("/api/member/signout-everywhere")).status).toBe(200);
+    expect((await a.go("/api/member/session")).status).toBe(401);
+    expect(await count("SELECT COUNT(*) n FROM member_devices")).toBe(0);
+  });
+
+  it("changes need the app's own header and address", async () => {
+    const b = await joined();
+    expect((await b.go("/api/member/signout", { method: "POST", write: false })).status).toBe(403);
+    expect((await b.go("/api/member/signin", { method: "POST", body: { email: ANN, password: GOOD_PW }, headers: { Origin: "https://evil.example" } })).status).toBe(403);
+    expect((await b.go("/api/member/session")).status).toBe(200);
+  });
+
+  it("asks members to accept changed notices, and records which version", async () => {
+    const b = await joined();
+    const changed = async () => (await (await b.go("/api/member/session")).json<{ noticesChanged: boolean }>()).noticesChanged;
+    expect(await changed()).toBe(false);
+    await env.DB.exec("UPDATE members SET notice_version = '2026-01-01'");
+    expect(await changed()).toBe(true);
+    expect((await b.post("/api/member/notices")).status).toBe(200);
+    expect(await changed()).toBe(false);
+    expect((await env.DB.prepare("SELECT notice_version FROM members").first<{ notice_version: string }>())!.notice_version).toBe(NOTICE_VERSION);
+  });
+
+  it("the sample sign-in exists only on localhost with sample data", async () => {
+    expect((await new Browser(e).go("/api/member/sample")).status).toBe(404);
+    expect((await new Browser(makeEnv({ DEV_MOCK: "1" })).go("/api/member/sample")).status).toBe(404);
+    expect((await new Browser(makeEnv({ DEV_MOCK: "0" }), "http://localhost:5173").go("/api/member/sample")).status).toBe(404);
+    const b = new Browser(makeEnv({ DEV_MOCK: "1" }), "http://localhost:5173");
+    expect((await b.go("/api/member/sample")).headers.get("location")).toBe("/member");
+    expect(await (await b.go("/api/member/home")).json()).toMatchObject({ firstName: "Sample" });
+  });
+
+  it("cookies are locked down", async () => {
+    const r = await new Browser(e).go("/api/member/join", { body: joinBody(await invite()) });
+    for (const line of (r.headers as unknown as { getSetCookie(): string[] }).getSetCookie()) {
+      expect(line).toMatch(/^__Host-/);
+      expect(line).toContain("HttpOnly");
+      expect(line).toContain("Secure");
+      expect(line).toContain("SameSite=Lax");
+    }
+    expect(r.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("answers 'not set up' without its key", async () => {
+    const off = new Browser(makeEnv({ DEV_MOCK: "0", MEMBER_KEY: undefined }));
+    expect(await off.post("/api/member/signin", { email: ANN, password: GOOD_PW })).toEqual({ status: 503, body: { error: "not_set_up" } });
+  });
+
+  it("the daily clean-up removes what has run out and keeps accounts and open reviews", async () => {
+    await joined();
+    await invite(CONTACT_B, "bo@example.org");
+    await env.DB.prepare("INSERT INTO member_invites (id, contact_id, email_mac, source, status, created_at) VALUES ('r', ?, 'x', 'form', 'review', 1)").bind(CONTACT_B).run();
+    await new Browser(e).post("/api/member/reset", { email: ANN });
+    for (const [t, col] of [["member_sessions", "last_seen_at"], ["member_devices", "last_seen_at"], ["member_codes", "expires_at"], ["throttle", "updated_at"], ["outbox", "at"], ["member_invites", "created_at"]]) await env.DB.exec(`UPDATE ${t} SET ${col} = 1`);
+    await prune(e);
+    for (const t of ["member_sessions", "member_devices", "member_codes", "throttle", "outbox"]) expect(await count(`SELECT COUNT(*) n FROM ${t}`), t).toBe(0);
+    expect(await count("SELECT COUNT(*) n FROM member_invites WHERE status = 'review'")).toBe(1);
+    expect(await count("SELECT COUNT(*) n FROM member_invites")).toBe(1);
+    expect(await count("SELECT COUNT(*) n FROM members")).toBe(1);
+  });
+});

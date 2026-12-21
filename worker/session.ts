@@ -4,6 +4,8 @@
 import type { Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { open, randomToken, seal, sha256Hex } from "./crypto";
+import { OUTBOX_S } from "./mail";
+import { DEVICE_S, INVITE_S, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S } from "./member-store";
 import type { Env, StaffSession, Vars } from "./types";
 
 /** Sliding idle window. Staff screens show participant data, so keep it short. */
@@ -163,6 +165,13 @@ export async function prune(env: Env): Promise<void> {
     env.DB.prepare("DELETE FROM sessions WHERE last_seen_at < ? OR created_at < ?").bind(t - IDLE_S, t - ABSOLUTE_S),
     env.DB.prepare("DELETE FROM oauth_states WHERE created_at < ?").bind(t - 600),
     env.DB.prepare("DELETE FROM audit_log WHERE at < ?").bind(t - 365 * 24 * 3600),
+    env.DB.prepare("DELETE FROM member_sessions WHERE last_seen_at < ? OR created_at < ?").bind(t - MEMBER_IDLE_S, t - MEMBER_ABSOLUTE_S),
+    env.DB.prepare("DELETE FROM member_devices WHERE last_seen_at < ?").bind(t - DEVICE_S),
+    env.DB.prepare("DELETE FROM member_codes WHERE expires_at < ?").bind(t),
+    // Settled or never-used invitations go after 90 days. Ones waiting for staff stay until settled.
+    env.DB.prepare("DELETE FROM member_invites WHERE status <> 'review' AND created_at < ?").bind(t - INVITE_S),
+    env.DB.prepare("DELETE FROM throttle WHERE updated_at < ?").bind(t - 86400),
+    env.DB.prepare("DELETE FROM outbox WHERE at < ?").bind(t - OUTBOX_S),
   ]);
 }
 

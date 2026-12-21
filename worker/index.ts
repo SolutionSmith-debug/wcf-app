@@ -10,10 +10,15 @@
 //  - state-changing requests need the X-WCF-App header + same-origin Origin (CSRF)
 //  - all input bounds-checked; Salesforce responses re-shaped field by field
 //  - audit log of sign-ins and changes, never storing notes or scores
+//  - members (participants) sign in separately: see member.ts
 
-import { Hono, type Context } from "hono";
-import { createMiddleware } from "hono/factory";
-import { isLocalhost, mockSource, salesforceSource, useMock, type DataSource } from "./data";
+import { Hono } from "hono";
+import { accounts, accountStatus } from "./accounts";
+import { isLocalhost, useMock } from "./data";
+import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
+import { pollInterest } from "./interest";
+import { readOutbox } from "./mail";
+import { member } from "./member";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -23,7 +28,6 @@ import {
   OUTREACH_STATUSES, SUMMARY_PROGRAMS, WORK_FILTERS, type Env, type OutreachStatus, type SummaryProgram, type Vars, type WorkFilter,
 } from "./types";
 
-type C = Context<{ Bindings: Env; Variables: Vars }>;
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 // ── Security headers ─────────────────────────────────────────────────────────
@@ -60,13 +64,7 @@ app.onError((err, c) => {
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-const SF_ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
-const SAMPLE_ID = /^(003|a0X)SAMPLE[0-9]{7}$/;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
-
-function validId(c: C, id: string): boolean {
-  return SF_ID.test(id) || (useMock(c.env, c.req.url) && SAMPLE_ID.test(id));
-}
 
 function redirectUri(c: C): string {
   return new URL("/auth/callback", c.req.url).toString();
@@ -78,48 +76,6 @@ function safeReturn(p: string | undefined | null): string {
   if (!p.startsWith("/") || p.startsWith("//") || p.startsWith("/\\")) return "/";
   return p;
 }
-
-function source(c: C): DataSource {
-  return useMock(c.env, c.req.url) ? mockSource() : salesforceSource(c.env, c.get("session"));
-}
-
-async function handleSfError(c: C, e: unknown) {
-  if (e instanceof SalesforceError) {
-    if (e.code === "auth") {
-      // Salesforce no longer accepts this sign-in (revoked, user frozen, password reset).
-      await destroyByHash(c.env, c.get("session").idHash);
-      clearCookie(c);
-      return c.json({ error: "signin_required" }, 401);
-    }
-    if (e.code === "forbidden") return c.json({ error: "forbidden" }, 403);
-    if (e.code === "not_found") return c.json({ error: "not_found" }, 404);
-    if (e.code === "bad_request") return c.json({ error: "rejected" }, 400);
-    return c.json({ error: "salesforce_unavailable" }, 502);
-  }
-  if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
-    return c.json({ error: "salesforce_unavailable" }, 504);
-  }
-  throw e;
-}
-
-const requireSession = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
-  const r = await loadSession(c);
-  if (!r.ok) {
-    clearCookie(c);
-    return c.json({ error: r.reason === "none" ? "unauthenticated" : r.reason }, 401);
-  }
-  c.set("session", r.session);
-  await next();
-});
-
-/** CSRF guard for state-changing calls: custom header (forces a CORS preflight cross-site)
- *  plus an Origin check when the browser sends one. */
-const requireAppWrite = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
-  if (c.req.header("X-WCF-App") !== "1") return c.json({ error: "forbidden" }, 403);
-  const origin = c.req.header("Origin");
-  if (origin && origin !== new URL(c.req.url).origin) return c.json({ error: "forbidden" }, 403);
-  await next();
-});
 
 // ── Sign-in ──────────────────────────────────────────────────────────────────
 
@@ -226,7 +182,10 @@ app.get("/api/person/:id", requireSession, async (c) => {
   const id = c.req.param("id");
   if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
   try {
-    return c.json(await source(c).person(id));
+    // Salesforce answers first: account details are added only for a person this user may see.
+    const data = await source(c).person(id);
+    data.account = await accountStatus(c.env, data.person.id);
+    return c.json(data);
   } catch (e) {
     return handleSfError(c, e);
   }
@@ -327,6 +286,7 @@ app.get("/api/systems", requireSession, async (c) => {
       data.appLog = rows.results.map((r) => ({
         at: new Date(r.at * 1000).toISOString(), actor: r.actor_name, action: r.action, recordId: r.record_id, outcome: r.outcome, detail: r.detail,
       }));
+      data.outbox = c.env.MAIL_MODE === "send" && c.env.MAIL_ALLOW === "*" ? null : await readOutbox(c.env);
     }
     return c.json(data);
   } catch (e) {
@@ -341,16 +301,6 @@ app.get("/api/staff", requireSession, async (c) => {
     return handleSfError(c, e);
   }
 });
-
-/** Parse a JSON object body; null when it isn't one. */
-async function jsonObject(c: C): Promise<Record<string, unknown> | null> {
-  try {
-    const b: unknown = await c.req.json();
-    return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
 
 /** A real calendar date YYYY-MM-DD, from yesterday to about a year ahead (Salesforce checks the exact window in Eastern time). */
 function okFollowUpDate(d: string, nowMs = Date.now()): boolean {
@@ -367,7 +317,7 @@ app.post("/api/assign/:id", requireSession, requireAppWrite, async (c) => {
   const body = await jsonObject(c);
   if (!body || !("userId" in body)) return c.json({ error: "bad_request" }, 400);
   const userId = body.userId;
-  if (userId !== null && (typeof userId !== "string" || !SF_ID.test(userId))) return c.json({ error: "bad_user" }, 400);
+  if (userId !== null && (typeof userId !== "string" || !isSfId(userId))) return c.json({ error: "bad_user" }, 400);
 
   const s = c.get("session");
   const what = userId === null ? "unassigned" : userId === s.sfUserId ? "claimed" : "assigned";
@@ -400,14 +350,22 @@ app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
   }
 });
 
+// ── Member side (its own sessions, its own cookie) and the staff screens that manage accounts ──
+app.route("/api/member", member);
+app.route("/api/accounts", accounts);
+
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
 // SPA + static assets
 app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
+/** The clean-up run. Every other trigger looks for new interest forms. Keep in step with wrangler.jsonc. */
+const DAILY = "0 9 * * *";
+
 export default {
   fetch: app.fetch,
-  scheduled: async (_ctl: ScheduledController, env: Env) => {
-    await prune(env);
+  scheduled: async (ctl: ScheduledController, env: Env) => {
+    if (ctl.cron === DAILY) await prune(env);
+    else await pollInterest(env);
   },
 } satisfies ExportedHandler<Env>;

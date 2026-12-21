@@ -4,5 +4,5 @@
   "compilerOptions": {
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["test", "node_modules/@cloudflare/vitest-pool-workers/types/cloudflare-test.d.ts"]
+  "include": ["test", "worker/node-crypto.d.ts", "node_modules/@cloudflare/vitest-pool-workers/types/cloudflare-test.d.ts"]
 }

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Warriors Choice Foundation web app. Staff dashboard first (Home, My Work, person view). Cloudflare Worker + React SPA; Salesforce is the system of record; staff sign in with Salesforce.",
+  "description": "Warriors Choice Foundation web app. Staff dashboard and member accounts. Cloudflare Worker + React SPA; Salesforce is the system of record; staff sign in with Salesforce, members with an app account.",
   "engines": {
     "node": ">=20"
   },

@@ -6,6 +6,8 @@ import { Section } from "../components/Section";
 const ACTION: Record<string, string> = {
   login: "Signed in", logout: "Signed out", "outreach.update": "Recorded outreach",
   "outreach.assign": "Changed owner", "outreach.followup": "Changed follow-up date",
+  "account.invite": "Invited to create an account", "account.review": "Account check", "member.join": "Member created an account",
+  "member.signin": "Member signed in", "member.signout": "Member signed out", "member.reset": "Member changed password", "member.notices": "Member accepted new notices",
 };
 
 /** Systems & Governance: form errors for everyone who can see them; jobs and the app's own log for admins. */
@@ -73,6 +75,23 @@ export function SystemsPage() {
               ))}
             </tbody>
           </table>
+          )}
+        </Section>
+      )}
+
+      {d.outbox && (
+        <Section id="mail" title="Held account emails, last 24 hours" count={d.outbox.length}
+          hint="Real email is off for the member side here, so account emails wait in this list instead. Anyone with a code below could use it: keep it to yourself.">
+          {d.outbox.length === 0 ? <p className="empty">None held.</p> : (
+            <ul className="rows">
+              {d.outbox.map((m) => (
+                <li key={m.id}>
+                  <strong>{m.subject}</strong>
+                  <span className="row-meta wrap">To {m.to} · {when(m.at)}</span>
+                  <details className="row-note"><summary>Read it</summary><p className="details-text">{m.text}</p></details>
+                </li>
+              ))}
+            </ul>
           )}
         </Section>
       )}

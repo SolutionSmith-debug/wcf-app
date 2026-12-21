@@ -227,3 +227,34 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .row-form { flex-basis: 100%; }
 .details-text { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .panel h2[id] { scroll-margin-top: 16px; }
+
+/* member side */
+.member { min-height: 100vh; display: flex; flex-direction: column; font-size: 17px; }
+.member-main { flex: 1; max-width: 680px; width: 100%; margin: 0 auto; padding: 24px max(4vw, 16px) 32px; }
+.member-main h1:focus { outline: none; }
+.member-main h1 { overflow-wrap: anywhere; }
+.member > .legal-foot { max-width: 680px; width: 100%; margin: 0 auto; padding: 16px max(4vw, 16px) 24px; }
+.crisis { background: #333; color: #fff; text-align: center; font-size: 15px; padding: 10px 14px; }
+.crisis a { color: #fff; font-weight: 700; display: inline-block; padding: 2px 0; }
+.member .sample { background: #0D0D0D; }
+.stack { display: flex; flex-direction: column; gap: 16px; margin: 16px 0; }
+.stack .btn-red { align-self: flex-start; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-weight: 700; }
+.field .hint { margin: 0; }
+.field input { font: inherit; width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--muted); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.field-row { display: flex; gap: 8px; }
+.field-row input { flex: 1; }
+.field .code-input { font-size: 24px; letter-spacing: .2em; font-weight: 700; max-width: 11em; }
+.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; padding: 4px 0; }
+.check input { width: 24px; height: 24px; margin: 1px 0 0; flex: none; accent-color: #DB0000; }
+.after { display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: center; margin: 14px 0; }
+.hint.after { display: block; }
+.wrap { overflow-wrap: anywhere; }
+.notice-plain, .notice-ok { background: var(--paper); border: 1px solid var(--line); border-left: 5px solid var(--ink); padding: 10px 12px; margin: 12px 0; }
+.stack .error, .stack .notice-ok { margin: 0; }
+.tip { margin: 16px 0; }
+.tip p { margin: 6px 0; }
+.still { border: 1px solid var(--line); border-top: 6px solid #DB0000; border-radius: 8px; padding: 20px; max-width: min(440px, calc(100vw - 32px)); background: var(--paper); color: var(--ink); }
+.still::backdrop { background: rgba(0, 0, 0, .7); }
+.top-links { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: flex-end; }

@@ -41,7 +41,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Local sample-data settings (throwaway values, never real secrets)
-        run: printf 'DEV_MOCK=1\nSF_CLIENT_ID=ci\nSF_CLIENT_SECRET=ci\nTOKEN_ENC_KEY=%s\n' "$(openssl rand -base64 32)" > .dev.vars
+        run: printf 'DEV_MOCK=1\nSF_CLIENT_ID=ci\nSF_CLIENT_SECRET=ci\nTOKEN_ENC_KEY=%s\nMEMBER_KEY=%s\n' "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" > .dev.vars
       - run: npm run db:migrate:local
       - name: Start the app and run the check
         run: |

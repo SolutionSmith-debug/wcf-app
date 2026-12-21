@@ -1,0 +1,288 @@
+// Everything the app keeps about member accounts (D1): sessions, known devices, emailed codes,
+// invitations and slow-downs. No route logic here, and no email address is ever stored as text.
+
+import type { Context } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { mac, randomToken, sameHex, seal, sha256Hex, sixDigits } from "./crypto";
+import { now } from "./session";
+import type { Env, MemberSession, MemberVars } from "./types";
+
+export type MC = Context<{ Bindings: Env; Variables: MemberVars }>;
+
+/** Without activity. The page warns first, and any answer saved or button pressed starts it again. */
+export const MEMBER_IDLE_S = 30 * 60;
+export const MEMBER_ABSOLUTE_S = 12 * 3600;
+/** A device stays known this long after its last sign-in. */
+export const DEVICE_S = 90 * 86400;
+export const CODE_S = 15 * 60;
+export const INVITE_CODE_S = 7 * 86400;
+/** An unused invitation can be renewed by the person ("send the code again") for this long. */
+export const INVITE_S = 90 * 86400;
+const TRIES_PER_CODE = 5;
+const TOUCH_EVERY_S = 60;
+
+/** The key behind every hash here. Throws when it isn't set: callers check `ready` first. */
+export function memberKey(env: Env): string {
+  if (!env.MEMBER_KEY) throw new Error("MEMBER_KEY is not set");
+  return env.MEMBER_KEY;
+}
+
+/** Lower-cased address, or null when it can't be one. */
+export function cleanEmail(x: unknown): string | null {
+  if (typeof x !== "string") return null;
+  const e = x.trim().toLowerCase();
+  return e.length <= 254 && /^[^\s@<>",;:()[\]\\]{1,64}@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/.test(e) && !e.includes("..") ? e : null;
+}
+
+export const emailMac = (env: Env, email: string): Promise<string> => mac(memberKey(env), "email", email);
+
+// ── cookies ──────────────────────────────────────────────────────────────────
+
+type CookieKind = "member" | "device" | "code";
+const isHttps = (c: MC) => new URL(c.req.url).protocol === "https:";
+/** __Host- prefix on HTTPS (no Domain, Path=/, Secure enforced by the browser). */
+const cookieName = (c: MC, k: CookieKind) => `${isHttps(c) ? "__Host-" : ""}wcf_${k}`;
+
+function put(c: MC, k: CookieKind, value: string, maxAge: number): void {
+  setCookie(c, cookieName(c, k), value, { httpOnly: true, secure: isHttps(c), sameSite: "Lax", path: "/", maxAge });
+}
+export function dropCookie(c: MC, k: CookieKind): void {
+  deleteCookie(c, cookieName(c, k), { path: "/", secure: isHttps(c) });
+}
+async function cookieHash(c: MC, k: CookieKind): Promise<string | null> {
+  const raw = getCookie(c, cookieName(c, k));
+  return raw && raw.length <= 128 ? sha256Hex(raw) : null;
+}
+
+// ── sessions ─────────────────────────────────────────────────────────────────
+
+export async function createMemberSession(c: MC, memberId: string): Promise<void> {
+  const raw = randomToken(), t = now(), old = await cookieHash(c, "member");
+  await c.env.DB.batch([
+    // Whoever was signed in on this browser before is signed out for good, not just replaced.
+    c.env.DB.prepare("DELETE FROM member_sessions WHERE id_hash = ?").bind(old ?? ""),
+    c.env.DB.prepare("INSERT INTO member_sessions (id_hash, member_id, created_at, last_seen_at) VALUES (?, ?, ?, ?)").bind(await sha256Hex(raw), memberId, t, t),
+    c.env.DB.prepare("UPDATE members SET last_signin_at = ? WHERE id = ?").bind(t, memberId),
+  ]);
+  put(c, "member", raw, MEMBER_ABSOLUTE_S);
+}
+
+/** The session and the one Contact it belongs to, or why there isn't one. Fails closed. */
+export async function loadMember(c: MC): Promise<MemberSession | "none" | "idle" | "expired"> {
+  const hash = await cookieHash(c, "member");
+  if (!hash) return "none";
+  const row = await c.env.DB.prepare(
+    "SELECT s.member_id, s.created_at, s.last_seen_at, m.contact_id, m.notice_version FROM member_sessions s JOIN members m ON m.id = s.member_id WHERE s.id_hash = ?",
+  ).bind(hash).first<{ member_id: string; created_at: number; last_seen_at: number; contact_id: string; notice_version: string }>();
+  if (!row) return "none";
+  const t = now();
+  const over = t - row.created_at > MEMBER_ABSOLUTE_S || t < row.created_at ? "expired" : t - row.last_seen_at > MEMBER_IDLE_S ? "idle" : null;
+  if (over) {
+    await endMemberSession(c.env, hash);
+    return over;
+  }
+  if (t - row.last_seen_at >= TOUCH_EVERY_S) {
+    await c.env.DB.prepare("UPDATE member_sessions SET last_seen_at = ? WHERE id_hash = ?").bind(t, hash).run();
+  }
+  return { idHash: hash, memberId: row.member_id, contactId: row.contact_id, createdAt: row.created_at, noticeVersion: row.notice_version };
+}
+
+export async function endMemberSession(env: Env, idHash: string): Promise<void> {
+  await env.DB.prepare("DELETE FROM member_sessions WHERE id_hash = ?").bind(idHash).run();
+}
+
+/** Signs the member out on every browser and forgets every known device. */
+export function endEverywhere(env: Env, memberId: string): D1PreparedStatement[] {
+  return [
+    env.DB.prepare("DELETE FROM member_sessions WHERE member_id = ?").bind(memberId),
+    env.DB.prepare("DELETE FROM member_devices WHERE member_id = ?").bind(memberId),
+  ];
+}
+
+// ── known devices ────────────────────────────────────────────────────────────
+
+/** True when this browser already passed an emailed code for this member. */
+export async function knownDevice(c: MC, memberId: string): Promise<boolean> {
+  const raw = getCookie(c, cookieName(c, "device")), hash = await cookieHash(c, "device");
+  if (!raw || !hash) return false;
+  const t = now();
+  const r = await c.env.DB.prepare("UPDATE member_devices SET last_seen_at = ? WHERE id_hash = ? AND member_id = ? AND last_seen_at > ?")
+    .bind(t, hash, memberId, t - DEVICE_S).run();
+  if (r.meta.changes !== 1) return false;
+  put(c, "device", raw, DEVICE_S);
+  return true;
+}
+
+export async function rememberDevice(c: MC, memberId: string): Promise<void> {
+  const raw = randomToken(), t = now();
+  await c.env.DB.prepare("INSERT INTO member_devices (id_hash, member_id, created_at, last_seen_at) VALUES (?, ?, ?, ?)")
+    .bind(await sha256Hex(raw), memberId, t, t).run();
+  put(c, "device", raw, DEVICE_S);
+}
+
+// ── slow-down ────────────────────────────────────────────────────────────────
+
+export interface Limit { free: number; capS: number }
+/** Wrong passwords, per address (or per known device, so a stranger's guesses don't slow the owner). */
+export const PASSWORD_LIMIT: Limit = { free: 5, capS: 900 };
+export const CODE_LIMIT: Limit = { free: 5, capS: 900 };
+/** Emails to one address. */
+export const MAIL_LIMIT: Limit = { free: 3, capS: 1800 };
+/** Everything from one network. Generous, because a clinic or a household shares one. */
+export const NETWORK_LIMIT: Limit = { free: 40, capS: 300 };
+
+const limitKey = (env: Env, kind: string, value: string) => mac(memberKey(env), "limit", `${kind}\n${value}`);
+
+/**
+ * Count one try BEFORE doing the work, in a single statement, so many tries at once can't slip
+ * through. Returns 0 to go ahead, or how many seconds to wait. After the free tries the wait
+ * doubles from 30 seconds up to the cap, and a quiet day clears it.
+ */
+export async function slowDown(env: Env, kind: string, value: string, limit: Limit): Promise<number> {
+  const key = await limitKey(env, kind, value), t = now();
+  const ok = await env.DB.prepare(
+    `INSERT INTO throttle (key, tries, next_at, updated_at) VALUES (?1, 1, ?2, ?2)
+     ON CONFLICT (key) DO UPDATE SET
+       tries = CASE WHEN updated_at < ?2 - 86400 THEN 1 ELSE tries + 1 END,
+       next_at = ?2 + CASE WHEN updated_at < ?2 - 86400 OR tries + 1 < ?3 THEN 0
+                           ELSE MIN(?4, 30 * (1 << MIN(tries + 1 - ?3, 10))) END,
+       updated_at = ?2
+     WHERE next_at <= ?2
+     RETURNING tries`,
+  ).bind(key, t, limit.free, limit.capS).first();
+  if (ok) return 0;
+  const row = await env.DB.prepare("SELECT next_at FROM throttle WHERE key = ?").bind(key).first<{ next_at: number }>();
+  return Math.max(1, (row?.next_at ?? t + 1) - t);
+}
+
+/** The try was right: forget the slow-down for it. */
+export async function clearSlowDown(env: Env, kind: string, value: string): Promise<void> {
+  await env.DB.prepare("DELETE FROM throttle WHERE key = ?").bind(await limitKey(env, kind, value)).run();
+}
+/** Take back one counted try (a network is shared, so one person's success doesn't clear it). */
+export async function uncount(env: Env, kind: string, value: string): Promise<void> {
+  await env.DB.prepare("UPDATE throttle SET tries = MAX(tries - 1, 0), next_at = ? WHERE key = ?").bind(now(), await limitKey(env, kind, value)).run();
+}
+
+// ── emailed codes (new device, password reset) ───────────────────────────────
+
+export type Purpose = "device" | "reset";
+export interface CodeRow { id_hash: string; member_id: string | null; email_mac: string; email_enc: string }
+
+/** Start a code for this browser. memberId null = the address has no account; nothing is emailed. */
+export async function startCode(c: MC, purpose: Purpose, memberId: string | null, email: string): Promise<string> {
+  const raw = randomToken(), hash = await sha256Hex(raw), code = sixDigits(), t = now();
+  const old = await cookieHash(c, "code");
+  await c.env.DB.batch([
+    c.env.DB.prepare("DELETE FROM member_codes WHERE id_hash = ?").bind(old ?? ""),
+    c.env.DB.prepare(
+      "INSERT INTO member_codes (id_hash, purpose, member_id, email_mac, email_enc, code_mac, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    ).bind(hash, purpose, memberId, await emailMac(c.env, email), await seal(c.env.TOKEN_ENC_KEY, email), await mac(memberKey(c.env), "code", `${hash}\n${code}`), t, t + CODE_S),
+  ]);
+  put(c, "code", raw, CODE_S);
+  return code;
+}
+
+/** The code this browser is waiting for, if it is still running. */
+export async function pendingCode(c: MC): Promise<(CodeRow & { purpose: Purpose }) | null> {
+  const hash = await cookieHash(c, "code");
+  return hash
+    ? c.env.DB.prepare("SELECT id_hash, purpose, member_id, email_mac, email_enc FROM member_codes WHERE id_hash = ? AND expires_at > ?").bind(hash, now()).first()
+    : null;
+}
+
+/** Check a typed code. "gone" = expired, used, or too many wrong tries: ask for a new one. */
+export async function checkCode(c: MC, purpose: Purpose, code: string): Promise<CodeRow | "wrong" | "gone"> {
+  const hash = await cookieHash(c, "code");
+  if (!hash) return "gone";
+  const row = await c.env.DB.prepare(
+    `UPDATE member_codes SET attempts = attempts + 1 WHERE id_hash = ? AND purpose = ? AND attempts < ${TRIES_PER_CODE} AND expires_at > ?
+     RETURNING id_hash, member_id, email_mac, email_enc, code_mac`,
+  ).bind(hash, purpose, now()).first<CodeRow & { code_mac: string }>();
+  if (!row) return "gone";
+  const right = sameHex(row.code_mac, await mac(memberKey(c.env), "code", `${hash}\n${code}`));
+  return right && row.member_id ? row : "wrong";
+}
+
+/** Use the code up. False when another request got there first. */
+export async function useCode(c: MC, row: CodeRow): Promise<boolean> {
+  const r = await c.env.DB.prepare("DELETE FROM member_codes WHERE id_hash = ?").bind(row.id_hash).run();
+  dropCookie(c, "code");
+  return r.meta.changes === 1;
+}
+
+/** The code was right but something else on the form wasn't (say, the new password): don't charge a try. */
+export async function keepCode(env: Env, row: CodeRow): Promise<void> {
+  await env.DB.prepare("UPDATE member_codes SET attempts = MAX(attempts - 1, 0) WHERE id_hash = ?").bind(row.id_hash).run();
+}
+
+// ── invitations ──────────────────────────────────────────────────────────────
+
+export interface NewInvite { contactId: string; email: string; source: "form" | "staff"; outreachId?: string }
+
+/** Create a live invitation and return its code. Null when the address is already spoken for by someone else. */
+export async function createInvite(env: Env, v: NewInvite): Promise<string | null> {
+  const id = randomToken(), code = sixDigits(), t = now();
+  try {
+    await env.DB.batch([
+      // A newer invitation for the same person replaces the old one, and settles any review.
+      env.DB.prepare("UPDATE member_invites SET status = 'closed', closed_at = ?, code_mac = NULL WHERE contact_id = ? AND status IN ('sent', 'review')").bind(t, v.contactId),
+      env.DB.prepare(
+        `INSERT INTO member_invites (id, contact_id, email_mac, source, outreach_id, status, code_mac, created_at, code_sent_at, code_expires_at)
+         VALUES (?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?)`,
+      ).bind(id, v.contactId, await emailMac(env, v.email), v.source, v.outreachId ?? null, await mac(memberKey(env), "invite", `${id}\n${code}`), t, t, t + INVITE_CODE_S),
+    ]);
+    return code;
+  } catch (e) {
+    if (isUnique(e)) return null;
+    throw e;
+  }
+}
+
+/** A new code for a live invitation to this address (even if the last code ran out). Null when there is none. */
+export async function renewInvite(env: Env, email: string): Promise<string | null> {
+  const t = now();
+  const row = await env.DB.prepare("SELECT id FROM member_invites WHERE email_mac = ? AND status = 'sent' AND created_at > ?")
+    .bind(await emailMac(env, email), t - INVITE_S).first<{ id: string }>();
+  if (!row) return null;
+  const code = sixDigits();
+  await env.DB.prepare("UPDATE member_invites SET code_mac = ?, attempts = 0, code_sent_at = ?, code_expires_at = ? WHERE id = ? AND status = 'sent'")
+    .bind(await mac(memberKey(env), "invite", `${row.id}\n${code}`), t, t + INVITE_CODE_S, row.id).run();
+  return code;
+}
+
+/** The live invitation for this address, if the code is right. One answer for every kind of "no". */
+export async function checkInvite(env: Env, email: string, code: string): Promise<{ id: string; contactId: string } | null> {
+  const row = await env.DB.prepare(
+    `UPDATE member_invites SET attempts = attempts + 1 WHERE email_mac = ? AND status = 'sent' AND attempts < ${TRIES_PER_CODE} AND code_expires_at > ?
+     RETURNING id, contact_id, code_mac`,
+  ).bind(await emailMac(env, email), now()).first<{ id: string; contact_id: string; code_mac: string }>();
+  const got = await mac(memberKey(env), "invite", `${row?.id ?? ""}\n${code}`);
+  return row && sameHex(row.code_mac, got) ? { id: row.id, contactId: row.contact_id } : null;
+}
+
+export async function keepInvite(env: Env, id: string): Promise<void> {
+  await env.DB.prepare("UPDATE member_invites SET attempts = MAX(attempts - 1, 0) WHERE id = ?").bind(id).run();
+}
+
+/** Turn an invitation into an account, once. The Contact comes from the invitation, never from the person. */
+export async function openAccount(env: Env, inviteId: string, pwHash: string, noticeVersion: string): Promise<string | null> {
+  const id = randomToken(), t = now();
+  try {
+    const [made] = await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO members (id, contact_id, email_mac, pw_hash, adult_at, notice_version, created_at, pw_changed_at)
+         SELECT ?1, contact_id, email_mac, ?2, ?3, ?4, ?3, ?3 FROM member_invites WHERE id = ?5 AND status = 'sent'`,
+      ).bind(id, pwHash, t, noticeVersion, inviteId),
+      env.DB.prepare("UPDATE member_invites SET status = 'used', closed_at = ?, code_mac = NULL WHERE id = ? AND status = 'sent'").bind(t, inviteId),
+    ]);
+    return made.meta.changes === 1 ? id : null;
+  } catch (e) {
+    if (isUnique(e)) return null;
+    throw e;
+  }
+}
+
+export function isUnique(e: unknown): boolean {
+  return e instanceof Error && e.message.includes("UNIQUE constraint failed");
+}

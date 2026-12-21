@@ -1,0 +1,306 @@
+// The member (participant) side: /api/member/*.
+//
+// Members are not Salesforce users, so Salesforce can't keep one member's record from another.
+// This file has to. The rules:
+//  - The Contact comes only from the signed-in session, which got it from the invitation. No
+//    member route takes a record id, and data routes refuse any input at all.
+//  - A member cookie opens nothing on the staff side, and a staff cookie opens nothing here.
+//  - What Salesforce sends back is checked against the session's Contact before it is shown.
+//  - Sign-in answers never say whether an address has an account.
+
+import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
+import { open } from "./crypto";
+import { useMock } from "./data";
+import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
+import { sendMail, type MailKind } from "./mail";
+import {
+  CODE_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_LIMIT,
+  checkCode, checkInvite, cleanEmail, clearSlowDown, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
+  keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, slowDown,
+  startCode, uncount, useCode, type MC,
+} from "./member-store";
+import { MemberServiceOff, memberHome } from "./member-data";
+import { breachProblem, hashPassword, localProblem, verifyPassword, wastePasswordCheck } from "./password";
+import { audit, now } from "./session";
+import { NOTICE_VERSION, type Env, type MemberVars } from "./types";
+
+export const member = new Hono<{ Bindings: Env; Variables: MemberVars }>();
+
+// ── gates ────────────────────────────────────────────────────────────────────
+
+member.use("*", async (c, next) => {
+  if (!c.env.MEMBER_KEY) return c.json({ error: "not_set_up" }, 503);
+  await next();
+});
+
+const requireMember = createMiddleware<{ Bindings: Env; Variables: MemberVars }>(async (c, next) => {
+  const m = await loadMember(c);
+  if (typeof m === "string") {
+    dropCookie(c, "member");
+    return c.json({ error: m === "none" ? "unauthenticated" : m }, 401);
+  }
+  c.set("member", m);
+  await next();
+});
+
+/** Data routes answer "my own record" and nothing else, so a request that asks for anything more is refused. */
+const noInput = createMiddleware(async (c, next) => {
+  if (new URL(c.req.url).search !== "") return c.json({ error: "bad_request" }, 400);
+  await next();
+});
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+const network = (c: MC): string => c.req.header("CF-Connecting-IP") ?? "local";
+const wait = (c: MC, seconds: number) => {
+  c.header("Retry-After", String(seconds));
+  return c.json({ error: "slow_down", seconds }, 429);
+};
+const origin = (c: MC): string => (useMock(c.env, c.req.url) || !c.env.APP_ORIGIN ? new URL(c.req.url).origin : c.env.APP_ORIGIN);
+const sixDigitCode = (x: unknown): string | null => {
+  const s = typeof x === "string" ? x.replace(/[\s-]/g, "") : "";
+  return /^\d{6}$/.test(s) ? s : null;
+};
+/** Emails go out after the answer, so the answer takes as long whether or not there is one to send. */
+const mailLater = (c: MC, kind: MailKind, to: string, code = "") => c.executionCtx.waitUntil(sendMail(c.env, origin(c), kind, to, code));
+const log = (c: MC, action: string, contactId: string, outcome: "ok" | "denied" | "error", detail?: string) =>
+  audit(c.env, { actorName: "Member", action, recordId: contactId, outcome, detail });
+
+interface MemberRow { id: string; contact_id: string; pw_hash: string }
+const memberBy = (env: Env, col: "id" | "email_mac", value: string) =>
+  env.DB.prepare(`SELECT id, contact_id, pw_hash FROM members WHERE ${col} = ?`).bind(value).first<MemberRow>();
+
+// ── sign-in ──────────────────────────────────────────────────────────────────
+
+member.post("/signin", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  const email = cleanEmail(b?.email), pw = b?.password;
+  if (!email || typeof pw !== "string" || pw.length < 1 || pw.length > 600) return c.json({ error: "bad_signin" }, 400);
+
+  const net = network(c), eMac = await emailMac(c.env, email);
+  const who = await memberBy(c.env, "email_mac", eMac);
+  const known = who !== null && (await knownDevice(c, who.id));
+  // A known device has its own count, so a stranger guessing at this address can't slow its owner down.
+  const kind = known ? "password-known" : "password";
+  const w = (await slowDown(c.env, "network", net, NETWORK_LIMIT)) || (await slowDown(c.env, kind, eMac, PASSWORD_LIMIT));
+  if (w) return wait(c, w);
+
+  let right = false;
+  if (who) right = await verifyPassword(memberKey(c.env), pw, who.pw_hash);
+  else await wastePasswordCheck(memberKey(c.env), pw);
+  if (!who || !right) {
+    if (who) await log(c, "member.signin", who.contact_id, "denied", "wrong password");
+    return c.json({ error: "bad_signin" }, 400);
+  }
+  await clearSlowDown(c.env, kind, eMac);
+  await uncount(c.env, "network", net);
+
+  if (known) {
+    await createMemberSession(c, who.id);
+    await log(c, "member.signin", who.contact_id, "ok");
+    return c.json({ next: "home" });
+  }
+  const mw = await slowDown(c.env, "mail", eMac, MAIL_LIMIT);
+  if (mw) return wait(c, mw);
+  mailLater(c, "device", email, await startCode(c, "device", who.id, email));
+  return c.json({ next: "code" });
+});
+
+/** The emailed code for a new device. `shared` = a library or borrowed computer: don't remember it. */
+member.post("/code", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  const code = sixDigitCode(b?.code);
+  if (!code) return c.json({ error: "bad_code" }, 400);
+  const pending = await pendingCode(c);
+  if (!pending || pending.purpose !== "device") return c.json({ error: "code_expired" }, 400);
+  const w = await slowDown(c.env, "code", pending.email_mac, CODE_LIMIT);
+  if (w) return wait(c, w);
+
+  const row = await checkCode(c, "device", code);
+  if (row === "gone") return c.json({ error: "code_expired" }, 400);
+  if (row === "wrong") return c.json({ error: "bad_code" }, 400);
+  const who = await memberBy(c.env, "id", row.member_id!);
+  if (!who || !(await useCode(c, row))) return c.json({ error: "code_expired" }, 400);
+  await clearSlowDown(c.env, "code", row.email_mac);
+  await clearSlowDown(c.env, "mail", row.email_mac);
+  if (b?.shared !== true) await rememberDevice(c, who.id);
+  await createMemberSession(c, who.id);
+  await log(c, "member.signin", who.contact_id, "ok", b?.shared === true ? "new device, not remembered" : "new device");
+  return c.json({ next: "home" });
+});
+
+/** Send the code again, to the same address, for the same browser. */
+member.post("/code/resend", requireAppWrite, async (c) => {
+  const p = await pendingCode(c);
+  if (!p) return c.json({ error: "code_expired" }, 400);
+  const w = await slowDown(c.env, "mail", p.email_mac, MAIL_LIMIT);
+  if (w) return wait(c, w);
+  const email = await open(c.env.TOKEN_ENC_KEY, p.email_enc);
+  const code = await startCode(c, p.purpose, p.member_id, email);
+  if (p.member_id) mailLater(c, p.purpose, email, code);
+  return c.json({ ok: true });
+});
+
+// ── password reset ───────────────────────────────────────────────────────────
+
+/** Always the same answer. An address without an account gets no email. */
+member.post("/reset", requireAppWrite, async (c) => {
+  const email = cleanEmail((await jsonObject(c))?.email);
+  if (!email) return c.json({ error: "bad_email" }, 400);
+  const eMac = await emailMac(c.env, email);
+  const w = (await slowDown(c.env, "network", network(c), NETWORK_LIMIT)) || (await slowDown(c.env, "mail", eMac, MAIL_LIMIT));
+  if (w) return wait(c, w);
+  const who = await memberBy(c.env, "email_mac", eMac);
+  const code = await startCode(c, "reset", who?.id ?? null, email);
+  if (who) mailLater(c, "reset", email, code);
+  return c.json({ ok: true });
+});
+
+member.post("/reset/finish", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  const code = sixDigitCode(b?.code), pw = b?.password;
+  if (!code) return c.json({ error: "bad_code" }, 400);
+  if (typeof pw !== "string") return c.json({ error: "password_short" }, 400);
+  const pending = await pendingCode(c);
+  if (!pending || pending.purpose !== "reset") return c.json({ error: "code_expired" }, 400);
+  const email = await open(c.env.TOKEN_ENC_KEY, pending.email_enc);
+  const local = localProblem(pw, email);
+  if (local) return c.json({ error: local }, 400);
+  const w = await slowDown(c.env, "code", pending.email_mac, CODE_LIMIT);
+  if (w) return wait(c, w);
+
+  const row = await checkCode(c, "reset", code);
+  if (row === "gone") return c.json({ error: "code_expired" }, 400);
+  if (row === "wrong") return c.json({ error: "bad_code" }, 400);
+  await clearSlowDown(c.env, "code", row.email_mac);
+  const breach = await breachProblem(pw);
+  if (breach) {
+    await keepCode(c.env, row);
+    return c.json({ error: breach }, 400);
+  }
+  const who = await memberBy(c.env, "id", row.member_id!);
+  if (!who || !(await useCode(c, row))) return c.json({ error: "code_expired" }, 400);
+  // A new password ends every session and forgets every device: whoever knew the old one is out.
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE members SET pw_hash = ?, pw_changed_at = ? WHERE id = ?").bind(await hashPassword(memberKey(c.env), pw), now(), who.id),
+    ...endEverywhere(c.env, who.id),
+  ]);
+  for (const k of ["password", "password-known", "mail"]) await clearSlowDown(c.env, k, row.email_mac);
+  if (b?.shared !== true) await rememberDevice(c, who.id);
+  await createMemberSession(c, who.id);
+  await log(c, "member.reset", who.contact_id, "ok");
+  mailLater(c, "changed", email);
+  return c.json({ next: "home" });
+});
+
+// ── creating an account from an invitation ───────────────────────────────────
+
+member.post("/join", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  const email = cleanEmail(b?.email), code = sixDigitCode(b?.code), pw = b?.password;
+  if (!email) return c.json({ error: "bad_email" }, 400);
+  if (!code) return c.json({ error: "bad_invite" }, 400);
+  if (b?.adult !== true) return c.json({ error: "adult_required" }, 400);
+  if (b?.accept !== true) return c.json({ error: "accept_required" }, 400);
+  if (typeof pw !== "string") return c.json({ error: "password_short" }, 400);
+  const local = localProblem(pw, email);
+  if (local) return c.json({ error: local }, 400);
+
+  const eMac = await emailMac(c.env, email), net = network(c);
+  const w = (await slowDown(c.env, "network", net, NETWORK_LIMIT)) || (await slowDown(c.env, "invite", eMac, CODE_LIMIT));
+  if (w) return wait(c, w);
+  // One answer whether the code is wrong, run out, or there was never an invitation.
+  const inv = await checkInvite(c.env, email, code);
+  if (!inv) return c.json({ error: "bad_invite" }, 400);
+  await clearSlowDown(c.env, "invite", eMac);
+  await uncount(c.env, "network", net);
+
+  const breach = await breachProblem(pw);
+  if (breach) {
+    await keepInvite(c.env, inv.id);
+    return c.json({ error: breach }, 400);
+  }
+  const id = await openAccount(c.env, inv.id, await hashPassword(memberKey(c.env), pw), NOTICE_VERSION);
+  if (!id) return c.json({ error: "already_joined" }, 409);
+  await clearSlowDown(c.env, "mail", eMac);
+  // The code proved the address, so this browser counts as known unless it's a shared one.
+  if (b?.shared !== true) await rememberDevice(c, id);
+  await createMemberSession(c, id);
+  await log(c, "member.join", inv.contactId, "ok");
+  return c.json({ next: "home" });
+});
+
+/** Always the same answer. Only an address with a live invitation gets an email. */
+member.post("/join/resend", requireAppWrite, async (c) => {
+  const email = cleanEmail((await jsonObject(c))?.email);
+  if (!email) return c.json({ error: "bad_email" }, 400);
+  const w = (await slowDown(c.env, "network", network(c), NETWORK_LIMIT)) || (await slowDown(c.env, "mail", await emailMac(c.env, email), MAIL_LIMIT));
+  if (w) return wait(c, w);
+  const from = origin(c);
+  c.executionCtx.waitUntil((async () => {
+    const code = await renewInvite(c.env, email);
+    if (code) await sendMail(c.env, from, "invite", email, code);
+  })());
+  return c.json({ ok: true });
+});
+
+// ── sample account (localhost with sample data only) ─────────────────────────
+
+/** Signs in a made-up member so the pages can be looked at and checked for accessibility. */
+member.get("/sample", async (c) => {
+  if (!useMock(c.env, c.req.url)) return c.json({ error: "not_found" }, 404);
+  const t = now();
+  await c.env.DB.prepare(
+    "INSERT OR IGNORE INTO members (id, contact_id, email_mac, pw_hash, adult_at, notice_version, created_at, pw_changed_at) VALUES ('sample', '003SAMPLE0000001', ?, 'none', ?, ?, ?, ?)",
+  ).bind(await emailMac(c.env, "sample.member@example.org"), t, NOTICE_VERSION, t, t).run();
+  await createMemberSession(c, "sample");
+  return c.redirect("/member", 302);
+});
+
+// ── signed in ────────────────────────────────────────────────────────────────
+
+member.get("/session", requireMember, noInput, (c) =>
+  c.json({
+    idleSeconds: MEMBER_IDLE_S, expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
+    noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION,
+  }));
+
+/** The terms or privacy notice changed since this member last accepted them, and they have now read the new ones. */
+member.post("/notices", requireMember, requireAppWrite, async (c) => {
+  await c.env.DB.prepare("UPDATE members SET notice_version = ? WHERE id = ?").bind(NOTICE_VERSION, c.get("member").memberId).run();
+  await log(c, "member.notices", c.get("member").contactId, "ok", NOTICE_VERSION);
+  return c.json({ ok: true });
+});
+
+member.get("/home", requireMember, noInput, async (c) => {
+  try {
+    return c.json(await memberHome(c.env, c.get("member").contactId, useMock(c.env, c.req.url)));
+  } catch (e) {
+    if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
+    const a = sfAnswer(e);
+    // A member can't fix a Salesforce permission, so every kind of trouble reads the same to them.
+    console.error("member_home_failed", a.error);
+    return c.json({ error: "salesforce_unavailable" }, 502);
+  }
+});
+
+member.post("/signout", requireAppWrite, async (c) => {
+  const m = await loadMember(c);
+  if (typeof m !== "string") {
+    await endMemberSession(c.env, m.idHash);
+    await log(c, "member.signout", m.contactId, "ok");
+  }
+  dropCookie(c, "member");
+  return c.json({ ok: true });
+});
+
+/** A lost phone: sign out every browser and ask for a code everywhere next time. */
+member.post("/signout-everywhere", requireMember, requireAppWrite, async (c) => {
+  const m = c.get("member");
+  await c.env.DB.batch(endEverywhere(c.env, m.memberId));
+  await log(c, "member.signout", m.contactId, "ok", "everywhere");
+  dropCookie(c, "member");
+  dropCookie(c, "device");
+  return c.json({ ok: true });
+});

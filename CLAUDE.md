@@ -11,12 +11,31 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## Shape
 - One Cloudflare Worker (`worker/`) serves the React SPA (`src/`) and same-origin `/api/*`.
-- **Salesforce is the system of record.** D1 holds only sessions (tokens AES-GCM encrypted),
-  one-time OAuth state, and an audit log. No copies of people's records.
+- **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
+  AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
+  address, Salesforce Contact Id), member sessions, known devices, short-lived codes,
+  invitations, slow-down counts, held emails (encrypted) and an audit log. No copies of
+  people's records. Drafts of member forms go to Salesforce, not D1.
 - Staff sign in with **"Log in with Salesforce"** (OAuth web-server flow + PKCE). Every data
   call runs as that user via the Apex REST class `WCF_AppApi` (`salesforce/`), so Salesforce
   profiles, permission sets and sharing decide what each person sees.
+- **Members (participants) are NOT Salesforce users.** They sign in with email and password
+  (`worker/member.ts`, own cookies, own tables). Member data is read by one Salesforce
+  integration user that can run the Apex class `WCF_MemberApi` and nothing else.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
+
+## Member side rules
+- The Contact comes only from the signed-in session, never from the request. Member data routes
+  take no input, and the Worker checks that Salesforce answered for that same Contact. Every new
+  member route gets a test in `test/member-isolation.test.ts` that asks for someone else's record.
+- Sign-in, reset and join answers never reveal whether an address has an account or invitation.
+- An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
+- Members see plain steps: never notes, scores, flags, staff names, or a decline.
+- Emails never name a program and carry a code, not a link that signs in.
+- Every member screen shows the Veterans Crisis Line (`MemberFrame` does this).
+- Changing a notice in `src/legal/content.tsx` means changing the date in `src/legal/version.ts`;
+  members are then asked to accept it.
+- A web page in a browser only: not installable, no push.
 
 ## Rules carried from the WCF project
 - Salesforce changes go to the sandbox first, are tested end to end, and reach Production only

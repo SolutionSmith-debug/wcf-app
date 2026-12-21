@@ -12,7 +12,21 @@ Sandbox (LetterFix) first; Production only after sign-off.
   `WCF_EventSignups`, `WCF_VolunteerSkills` and `WCF_FormErrors`; all data is read as the signed-in user.
   Deploy order: `WCF_AppViews`, `WCF_AppReports`, `WCF_AppApi`, then the tests.
 - `classes/WCF_AppApiTest.cls`, `WCF_AppViewsTest.cls`, `WCF_AppReportsTest.cls` — tests.
+- `classes/WCF_MemberApi.cls` + `WCF_MemberApiTest.cls` — `/services/apexrest/wcfmember/v1/*` for the member
+  side: one member's plain steps, and new interest forms. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`.
+- `permissionsets/WCF_Member_Service` — that one class and nothing else. For the service user only.
 - `permissionsets/WCF_App_User` — Apex class access. Assign to every staff user of the app.
+
+## Member service user (sandbox first)
+Members have no Salesforce login, so the app reads their steps as one integration user.
+1. User "WCF App Member Service": license Salesforce Integration, profile "Minimum Access - API Only
+   Integrations", permission set `WCF_Member_Service`. No other access.
+2. A second External Client App "WCF App Member Service": client credentials flow only, scope `api`,
+   run as that user.
+3. Cloudflare: `SF_MEMBER_URL` (the org's My Domain address, in `wrangler.local.jsonc`) and the secrets
+   `SF_MEMBER_CLIENT_ID` and `SF_MEMBER_CLIENT_SECRET`. Then `INTEREST_INVITES="1"` when form
+   invitations should start; earlier forms are never emailed.
+Until then members can sign in and see "Your program steps will show here soon."
 
 ## External Client App ("Log in with Salesforce")
 Setup > External Client App Manager > New:

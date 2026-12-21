@@ -17,6 +17,8 @@ export default defineConfig(async () => {
             SF_CLIENT_SECRET: "test-client-secret",
             // 32 zero bytes, base64 — test only
             TOKEN_ENC_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            // 32 bytes of 0x01, base64 — test only
+            MEMBER_KEY: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
           },
         },
       }),

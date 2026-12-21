@@ -3,7 +3,7 @@
 
 import { SalesforceError } from "./salesforce";
 import type {
-  HomeData, IntakeData, K9Data, OutreachStatus, PersonData, ResiliencyData, SearchData, StaffData, SumDogApp, SumDogCheckin,
+  HomeData, MemberHome, IntakeData, K9Data, OutreachStatus, PersonData, ResiliencyData, SearchData, StaffData, SumDogApp, SumDogCheckin,
   SummaryData, SummaryDays, SummaryProgram, SumOutreach, SumPerson, SystemsData, Track, WorkData, WorkFilter, WorkItem,
 } from "./types";
 
@@ -403,5 +403,24 @@ export function mockSystems(): SystemsData {
       { name: "Sample weekly flow", kind: "Flow", state: "WAITING", next: iso(-6), previous: iso(1) },
     ] },
     appLog: null,
+  };
+}
+
+/** A member's own home page. */
+export function mockMemberHome(contactId: string): MemberHome {
+  const step = (label: string, done: boolean, date: string | null = null) => ({ label, done, date });
+  return {
+    firstName: contactId.endsWith("2") ? "Dana" : "Sample",
+    tracks: [
+      {
+        key: "resiliency", label: "Resiliency Program",
+        steps: [step("Interest form received", true, "2026-12-01"), step("Intake check-in", true, "2026-12-04"), step("Placed in a cohort", false),
+          step("Course completed", false), step("3-month check-in", false), step("6-month check-in", false)],
+      },
+      {
+        key: "k9", label: "Service Dog Program",
+        steps: [step("Application received", true, "2026-12-10"), step("In review", true), step("Interview", false), step("Decision", false)],
+      },
+    ],
   };
 }

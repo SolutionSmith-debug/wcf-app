@@ -3,5 +3,7 @@ SF_CLIENT_ID=
 SF_CLIENT_SECRET=
 # 32 random bytes, base64:  openssl rand -base64 32
 TOKEN_ENC_KEY=
+# Another 32 random bytes, base64: member password, email and code hashes
+MEMBER_KEY=
 # Local only: serve sample data instead of Salesforce
 DEV_MOCK=1

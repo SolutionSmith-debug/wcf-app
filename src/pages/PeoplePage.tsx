@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
 import { useData } from "../lib/useData";
 import type { Block, PersonRow } from "../lib/types";
+import { REVIEW_REASON } from "../components/AppAccount";
 import { PersonLink, Section } from "../components/Section";
 
 /** People & Intake: find anyone, and see where new people are between the interest form and a cohort. */
@@ -63,6 +64,7 @@ export function PeoplePage() {
         </Section>
       )}
 
+      <AccountsToReview />
       {intake.err && <p className="error" role="alert">{intake.err}</p>}
       {!d && !intake.err && <p className="empty">Loading…</p>}
       {d && (
@@ -74,6 +76,34 @@ export function PeoplePage() {
         </>
       )}
     </>
+  );
+}
+
+/** Interest forms that couldn't be tied to one Contact safely. Hidden when there are none. */
+function AccountsToReview() {
+  const { data, reload } = useData(() => api.accountReview(), "accounts");
+  const [err, setErr] = useState<string | null>(null);
+  if (!data || data.count === 0) return null;
+  const close = (id: string) => {
+    setErr(null);
+    api.closeReview(id).then(reload).catch((e) => setErr(errorText(e)));
+  };
+  return (
+    <Section id="accounts" title="App accounts to check" count={data.count}
+      hint="These interest forms couldn't be matched to one person safely, so no email went out. Open the record, check it's the right person, and send the invitation from there.">
+      {err && <p className="error" role="alert">{err}</p>}
+      <ul className="rows">
+        {data.rows.map((r) => (
+          <li key={r.id}>
+            <PersonLink id={r.name ? r.personId : null} name={r.name ?? "A record you can't open"} />
+            <span className="row-meta">Form {shortDate(r.at)}</span>
+            <span className="row-note">{REVIEW_REASON[r.reason] ?? r.reason}</span>
+            <button type="button" className="btn-line rec" onClick={() => close(r.id)}>No account needed<span className="sr-only"> for {r.name ?? "this record"}</span></button>
+          </li>
+        ))}
+      </ul>
+      {data.count > data.rows.length && <p className="hint">Showing the oldest {data.rows.length}.</p>}
+    </Section>
   );
 }
 

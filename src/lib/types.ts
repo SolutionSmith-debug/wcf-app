@@ -24,7 +24,16 @@ export interface PersonData {
   tracks: PersonTrack[];
   outreach: OutreachEntry[];
   salesforceUrl: string;
+  account?: AccountStatus;
 }
+/** A person's app account, as staff see it. */
+export interface AccountStatus {
+  state: "none" | "invited" | "review" | "active";
+  since: string | null; lastSignIn: string | null; codeExpires: string | null; reason: string | null;
+}
+export interface ReviewRow { id: string; personId: string; name: string | null; reason: string; at: string }
+/** An account email held back while real sending is off. */
+export interface OutboxMail { id: number; at: string; to: string; subject: string; text: string }
 export interface SessionInfo {
   user: { name: string };
   org: string;
@@ -123,6 +132,8 @@ export interface SystemsData {
   scheduledJobs: Block<{ name: string; kind: "Apex" | "Flow"; state: string; next: string | null; previous: string | null }> | null;
   /** The app's own activity log (D1). Admins only. */
   appLog: AuditRow[] | null;
+  /** Account emails held while real sending is off. Admins only; null when emails are really sent. */
+  outbox?: OutboxMail[] | null;
 }
 
 // ── Summaries: the daily and weekly staff report emails as pages (mirror of worker/types.ts) ──
@@ -192,3 +203,11 @@ export interface CommunitySummary extends SummaryBase {
   skills: SumSkills | null;
 }
 export type SummaryData = ResiliencySummary | ServiceDogSummary | CommunitySummary;
+
+// ── Member side ──
+
+export interface MemberSessionInfo { idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean }
+export interface MemberHome {
+  firstName: string | null;
+  tracks: { key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[] }[];
+}

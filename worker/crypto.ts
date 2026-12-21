@@ -9,7 +9,7 @@ export function b64url(bytes: Uint8Array): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function b64ToBytes(b64: string): Uint8Array {
+export function b64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64.replace(/-/g, "+").replace(/_/g, "/"));
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -56,4 +56,31 @@ export async function open(keyB64: string, sealed: string): Promise<string> {
   const all = b64ToBytes(sealed);
   const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: all.slice(0, 12) }, await aesKey(keyB64), all.slice(12));
   return dec.decode(pt);
+}
+
+const macCache = new Map<string, Promise<CryptoKey>>();
+/** Keyed hash (HMAC-SHA256, hex). `label` keeps each use separate, so one kind can never stand in for another. */
+export async function mac(keyB64: string, label: string, value: string): Promise<string> {
+  let k = macCache.get(keyB64);
+  if (!k) {
+    const raw = b64ToBytes(keyB64);
+    if (raw.length !== 32) throw new Error("MEMBER_KEY must be 32 bytes (base64)");
+    k = crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    macCache.set(keyB64, k);
+  }
+  const d = new Uint8Array(await crypto.subtle.sign("HMAC", await k, enc.encode(`${label}\n${value}`)));
+  return [...d].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** An unbiased random 6-digit code, leading zeros kept. */
+export function sixDigits(): string {
+  const box = new Uint32Array(1);
+  do crypto.getRandomValues(box); while (box[0] >= 4_294_000_000);
+  return String(box[0] % 1_000_000).padStart(6, "0");
+}
+
+/** Compare two hex digests without leaking where they differ. */
+export function sameHex(a: string, b: string): boolean {
+  const x = enc.encode(a), y = enc.encode(b);
+  return x.byteLength === y.byteLength && crypto.subtle.timingSafeEqual(x, y);
 }

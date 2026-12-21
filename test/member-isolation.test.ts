@@ -1,0 +1,319 @@
+// The member side's one job above all others: nobody reads a record but their own.
+import { env } from "cloudflare:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { call, cookieFrom, makeEnv } from "./helpers";
+import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PW, json, outside } from "./member-helpers";
+import { createInvite } from "../worker/member-store";
+import { pollInterest } from "../worker/interest";
+import { mails } from "./member-helpers";
+import worker from "../worker/index";
+import type { Env } from "../worker/types";
+
+const ORG = "00DWK000000TEST1AA";
+const STAFF = "005WK000000TEST1AA";
+const SF = "https://example--sandbox.sandbox.my.salesforce.com";
+const e = makeEnv({
+  DEV_MOCK: "0", APP_ORIGIN: APP, SF_ORG_ID: ORG, INTEREST_INVITES: "1",
+  SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret",
+});
+
+const record = (contactId: string, firstName: string) => ({
+  contactId, firstName, email: "leak@example.org", score: 27,
+  tracks: [
+    { key: "resiliency", label: "forged", steps: [{ label: "Interest form received", done: true, date: "2026-12-01", note: "staff leak", sourceId: "leak" }] },
+    { key: "secret", steps: [{ label: "leak", done: true }] },
+  ],
+});
+let answers: Record<string, unknown> = {};
+let interest: unknown[] = [];
+let people: Record<string, { name: string; email: string | null }> = {};
+let tokens = 0;
+function salesforce() {
+  tokens = 0;
+  return outside((u, init) => {
+    if (u.href === `${SF}/services/oauth2/token`) {
+      expect(new URLSearchParams(String(init?.body)).get("grant_type")).toBe("client_credentials");
+      return json({ access_token: `svc-${++tokens}`, instance_url: SF });
+    }
+    if (u.pathname === "/services/apexrest/wcfmember/v1/home") {
+      const a = answers[u.searchParams.get("contact") ?? ""];
+      return a ? json(a) : json({ error: "not_found" }, 404);
+    }
+    if (u.pathname === "/services/apexrest/wcfmember/v1/interest") return json({ items: interest });
+    if (u.href === "https://test.salesforce.com/services/oauth2/token")
+      return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: SF, id: `https://test.salesforce.com/id/${ORG}/${STAFF}` });
+    if (u.href.startsWith("https://test.salesforce.com/id/")) return json({ user_id: STAFF, organization_id: ORG, display_name: "Pat Staff", active: true });
+    if (u.pathname.endsWith("/wcfapp/v1/person")) {
+      const id = u.searchParams.get("id") ?? "", p = people[id];
+      return p ? json({ person: { id, name: p.name, email: p.email }, tracks: [], outreach: [] }) : json({ error: "not_found" }, 404);
+    }
+    if (u.pathname.endsWith("/wcfapp/v1/people")) {
+      const q = (JSON.parse(String(init?.body)) as { q: string }).q.toLowerCase();
+      return json({ people: Object.entries(people).filter(([, p]) => p.email?.toLowerCase().includes(q)).map(([id, p]) => ({ id, name: p.name, email: p.email })), leads: [] });
+    }
+    return undefined;
+  });
+}
+async function join(contactId: string, email: string): Promise<Browser> {
+  const b = new Browser(e);
+  const code = await createInvite(e, { contactId, email, source: "staff" });
+  expect((await b.post("/api/member/join", { email, code, password: GOOD_PW, adult: true, accept: true })).status).toBe(200);
+  return b;
+}
+async function staff(): Promise<string> {
+  const login = await call(e, `${APP}/auth/login`);
+  const state = new URL(login.headers.get("location")!).searchParams.get("state")!;
+  const back = await call(e, `${APP}/auth/callback?code=abc&state=${state}`);
+  return cookieFrom(back);
+}
+const poll = (en: Env = e) => pollInterest(en);
+
+beforeEach(async () => {
+  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "outbox", "app_state", "audit_log", "sessions"]) await env.DB.exec(`DELETE FROM ${t}`);
+  answers = { [CONTACT_A]: record(CONTACT_A, "Ann"), [CONTACT_B]: record(CONTACT_B, "Bo") };
+  interest = []; people = {};
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("a member sees their own record and nothing else", () => {
+  it("each member gets their own, re-shaped, asked for with the session's Contact", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const homeA = await (await a.go("/api/member/home")).json(), homeB = await (await b.go("/api/member/home")).json();
+    expect(homeA).toEqual({ firstName: "Ann", tracks: [{ key: "resiliency", label: "Resiliency Program", steps: [{ label: "Interest form received", done: true, date: "2026-12-01" }] }] });
+    expect(homeB).toMatchObject({ firstName: "Bo" });
+    expect(seen.filter((s) => s.url.includes("/home")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
+  });
+
+  it("refuses every way of naming someone else's record", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const k of ["contact", "contactId", "contact_id", "id", "Contact", "contact%5B%5D"]) {
+      expect((await a.go(`/api/member/home?${k}=${CONTACT_B}`)).status, k).toBe(400);
+      expect((await a.go(`/api/member/session?${k}=${CONTACT_B}`)).status, k).toBe(400);
+    }
+    for (const p of [`/api/member/home/${CONTACT_B}`, `/api/member/${CONTACT_B}`, `/api/member/person/${CONTACT_B}`, `/api/member/home/../person/${CONTACT_B}`]) {
+      expect([401, 404], p).toContain((await a.go(p)).status);
+    }
+    expect((await a.go("/api/member/home", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
+    // Headers and extra cookies change nothing.
+    a.jar.set("contact", CONTACT_B);
+    expect(await (await a.go("/api/member/home", { headers: { "X-Contact-Id": CONTACT_B } })).json()).toMatchObject({ firstName: "Ann" });
+    expect(seen.some((s) => s.url.includes(CONTACT_B))).toBe(false);
+  });
+
+  it("shows nothing when Salesforce answers with a different or unnamed record", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const bad of [record(CONTACT_B, "Bo"), { ...record(CONTACT_A, "Ann"), contactId: undefined }, { ...record(CONTACT_A, "Ann"), contactId: CONTACT_A.slice(0, 15) }, [], "x"]) {
+      answers[CONTACT_A] = bad;
+      const r = await a.go("/api/member/home");
+      expect(r.status).toBe(502);
+      expect(await r.json()).toEqual({ error: "salesforce_unavailable" });
+    }
+  });
+
+  it("another member's session cookie can't be guessed or mixed in", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const none = new Browser(e);
+    expect((await none.go("/api/member/home")).status).toBe(401);
+    none.jar.set("__Host-wcf_member", "x".repeat(43));
+    expect((await none.go("/api/member/home")).status).toBe(401);
+    // The stored hash is not the cookie.
+    const row = await env.DB.prepare("SELECT id_hash FROM member_sessions").first<{ id_hash: string }>();
+    none.jar.set("__Host-wcf_member", row!.id_hash);
+    expect((await none.go("/api/member/home")).status).toBe(401);
+    none.jar.set("__Host-wcf_member", a.jar.get("__Host-wcf_device")!);
+    expect((await none.go("/api/member/home")).status).toBe(401);
+  });
+
+  it("a member's cookie opens nothing on the staff side, and a staff cookie nothing on the member side", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const paths: [string, string][] = [["GET", "session"], ["GET", "home"], ["GET", "work"], ["GET", `person/${CONTACT_A}`], ["GET", `person/${CONTACT_B}`], ["POST", "people"], ["GET", "intake"],
+      ["GET", "resiliency"], ["GET", "k9"], ["GET", "summary/resiliency"], ["GET", "systems"], ["GET", "staff"], ["POST", `outreach/${CONTACT_A}`], ["POST", `assign/${CONTACT_A}`],
+      ["POST", `followup/${CONTACT_A}`], ["GET", "accounts/review"], ["POST", `accounts/invite/${CONTACT_B}`], ["POST", `accounts/review/${"x".repeat(43)}/close`]];
+    // The member's own cookie value, also under the staff cookie's name.
+    a.jar.set("__Host-wcf_session", a.jar.get("__Host-wcf_member")!);
+    for (const [method, p] of paths) expect((await a.go(`/api/${p}`, method === "POST" ? { method, body: { q: "ann" } } : {})).status, p).toBe(401);
+    expect(seen.some((s) => s.url.includes("/wcfapp/"))).toBe(false);
+
+    const cookie = await staff();
+    expect((await call(e, `${APP}/api/session`, { cookie })).status).toBe(200);
+    expect((await call(e, `${APP}/api/member/home`, { cookie })).status).toBe(401);
+    expect((await call(e, `${APP}/api/member/home`, { cookie: cookie.replace("wcf_session", "wcf_member") })).status).toBe(401);
+  });
+
+  it("signs the service user in once, keeps its token sealed, and signs in again when it ends", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    await a.go("/api/member/home");
+    await a.go("/api/member/home");
+    expect(tokens).toBe(1);
+    expect(JSON.stringify((await env.DB.prepare("SELECT * FROM app_state").all()).results)).not.toContain("svc-1");
+    vi.restoreAllMocks();
+    let first = true;
+    outside((u) => {
+      if (u.pathname === "/services/oauth2/token") return json({ access_token: "svc-new" });
+      if (first) { first = false; return json([{ errorCode: "INVALID_SESSION_ID" }], 401); }
+      return json(record(CONTACT_A, "Ann"));
+    });
+    expect((await a.go("/api/member/home")).status).toBe(200);
+    expect(seen.length).toBeGreaterThan(0);
+  });
+
+  it("says so plainly when the Salesforce side isn't connected yet", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const off = { ...e, SF_MEMBER_CLIENT_SECRET: undefined };
+    const r = await call(off, `${APP}/api/member/home`, { cookie: `__Host-wcf_member=${a.jar.get("__Host-wcf_member")}` });
+    expect([r.status, await r.json()]).toEqual([503, { error: "not_connected" }]);
+  });
+});
+
+describe("staff invitations", () => {
+  const post = (cookie: string, path: string, body: unknown = {}) => call(e, `${APP}/api/accounts/${path}`, { method: "POST", write: true, cookie, body: JSON.stringify(body) });
+
+  it("invites the person on the record, at the address Salesforce holds", async () => {
+    salesforce();
+    people = { [CONTACT_A]: { name: "Ann Example", email: "Ann@Example.org" } };
+    const cookie = await staff();
+    const r = await post(cookie, `invite/${CONTACT_A}`, { email: "someone.else@example.org" });
+    expect(await r.json()).toMatchObject({ account: { state: "invited" }, held: true });
+    const [m] = await mails(e);
+    expect(m).toMatchObject({ to: "ann@example.org", subject: "You have something waiting from WCF" });
+    expect(m.text).toContain(`${APP}/join`);
+    expect(m.subject + m.text).not.toMatch(/resiliency|assessment|ptsd|veteran.?s? program|service dog/i);
+    const person = await (await call(e, `${APP}/api/person/${CONTACT_A}`, { cookie })).json<{ account: unknown }>();
+    expect(person.account).toMatchObject({ state: "invited", reason: null });
+    const log = await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'account.invite'").first<Record<string, unknown>>();
+    expect(log).toMatchObject({ actor_name: "Pat Staff", record_id: CONTACT_A, outcome: "ok" });
+    expect(JSON.stringify(log)).not.toContain("@");
+  });
+
+  it("stops for another record with the same address until staff confirm", async () => {
+    salesforce();
+    people = { [CONTACT_A]: { name: "Ann Example", email: "ann@example.org" }, [CONTACT_B]: { name: "Ann Exampel", email: "ANN@example.org" } };
+    const cookie = await staff();
+    const r = await post(cookie, `invite/${CONTACT_A}`);
+    expect([r.status, await r.json()]).toEqual([409, { error: "same_email", others: [{ id: CONTACT_B, name: "Ann Exampel" }] }]);
+    expect(await mails(e)).toEqual([]);
+    expect((await post(cookie, `invite/${CONTACT_A}`, { confirm: true })).status).toBe(200);
+    // The other record can't be invited at an address that is already spoken for.
+    expect(await (await post(cookie, `invite/${CONTACT_B}`, { confirm: true })).json()).toEqual({ error: "email_in_use" });
+  });
+
+  it("refuses a record without an address, one this user can't see, and one that has an account", async () => {
+    salesforce();
+    people = { [CONTACT_A]: { name: "Ann Example", email: "ann@example.org" }, "003WK0000000CCCCCC": { name: "No Mail", email: null } };
+    const cookie = await staff();
+    expect(await (await post(cookie, "invite/003WK0000000CCCCCC")).json()).toEqual({ error: "no_email" });
+    expect((await post(cookie, `invite/${CONTACT_B}`)).status).toBe(404);
+    expect((await post(cookie, "invite/nope")).status).toBe(400);
+    await join(CONTACT_A, "ann@example.org");
+    expect(await (await post(cookie, `invite/${CONTACT_A}`)).json()).toEqual({ error: "has_account" });
+    expect((await call(e, `${APP}/api/accounts/invite/${CONTACT_A}`, { method: "POST", cookie })).status).toBe(403);
+  });
+});
+
+describe("a new interest form", () => {
+  const row = (n: number, over: Record<string, unknown> = {}) => ({
+    outreachId: `a0XWK00000000000${n}A`.padEnd(18, "A").slice(0, 18), contactId: CONTACT_A, email: "ann@example.org",
+    openedOn: new Date(Date.now() + n * 1000).toISOString().replace(/\.\d+Z/, "Z"), fromForm: true, sameEmail: 1, hasRecords: false, ...over,
+  });
+  const invites = async () => (await env.DB.prepare("SELECT contact_id, status, reason FROM member_invites ORDER BY created_at").all()).results;
+
+  it("starts from the moment it is switched on, then invites the exact Contact the form wrote, once", async () => {
+    const seen = salesforce();
+    interest = [row(1)];
+    await poll();
+    expect(await mails(e)).toEqual([]); // first run only marks the place
+    expect(seen.some((s) => s.url.includes("/interest"))).toBe(false);
+    await poll();
+    await poll();
+    expect(await invites()).toEqual([{ contact_id: CONTACT_A, status: "sent", reason: null }]);
+    const sent = await mails(e);
+    expect(sent.map((m) => m.to)).toEqual(["ann@example.org"]);
+    const b = new Browser(e);
+    const code = /Your code: (\d{6})/.exec(sent[0].text)![1];
+    expect((await b.post("/api/member/join", { email: "ann@example.org", code, password: GOOD_PW, adult: true, accept: true })).status).toBe(200);
+    expect(await (await b.go("/api/member/home")).json()).toMatchObject({ firstName: "Ann" });
+  });
+
+  it("holds anything that could attach the wrong record for staff, and emails no one", async () => {
+    salesforce();
+    await poll();
+    const D = "003WK0000000DDDDDD", F = "003WK0000000FFFFFF", G = "003WK0000000GGGGGG";
+    interest = [row(1, { sameEmail: 2 }), row(2, { contactId: CONTACT_B, email: "bo@example.org", hasRecords: true }), row(3, { contactId: D, email: null, sameEmail: 0 }),
+      row(4, { contactId: F, email: "odd@example.org", sameEmail: undefined }), row(5, { contactId: G, email: "odd2@example.org", hasRecords: undefined })];
+    await poll();
+    expect(await mails(e)).toEqual([]);
+    expect((await invites()).map((i) => `${i.status} ${i.reason}`).sort()).toEqual(["review has_records", "review has_records", "review no_email", "review same_email", "review same_email"]);
+
+    people = { [CONTACT_A]: { name: "Ann Example", email: "ann@example.org" } };
+    const cookie = await staff();
+    const list = await (await call(e, `${APP}/api/accounts/review`, { cookie })).json<{ count: number; rows: { id: string; personId: string; name: string | null }[] }>();
+    expect(list.count).toBe(5);
+    expect(list.rows.find((r) => r.personId === CONTACT_A)!.name).toBe("Ann Example");
+    expect(list.rows.find((r) => r.personId === CONTACT_B)!.name).toBeNull(); // not visible to this user
+    // Inviting from the record settles its review; "No account needed" settles the other.
+    await call(e, `${APP}/api/accounts/invite/${CONTACT_A}`, { method: "POST", write: true, cookie, body: "{}" });
+    const rest = list.rows.find((r) => r.personId === CONTACT_B)!;
+    expect((await call(e, `${APP}/api/accounts/review/${rest.id}/close`, { method: "POST", write: true, cookie })).status).toBe(200);
+    expect((await call(e, `${APP}/api/accounts/review/${rest.id}/close`, { method: "POST", write: true, cookie })).status).toBe(404);
+    expect((await (await call(e, `${APP}/api/accounts/review`, { cookie })).json<{ count: number }>()).count).toBe(3);
+  });
+
+  it("reminds someone who already has an account, and never re-points it", async () => {
+    salesforce();
+    await join(CONTACT_A, "ann@example.org");
+    await poll();
+    interest = [row(1), row(2, { contactId: CONTACT_B })];
+    await poll();
+    const sent = await mails(e);
+    expect(sent).toHaveLength(2);
+    for (const m of sent) { expect(m.text).toContain("already have a WCF account"); expect(m.text).not.toMatch(/\d{6}/); }
+    expect((await invites()).filter((i) => i.status !== "used")).toEqual([
+      { contact_id: CONTACT_A, status: "closed", reason: null }, { contact_id: CONTACT_B, status: "review", reason: "email_in_use" }]);
+    expect((await env.DB.prepare("SELECT contact_id FROM members").all()).results).toEqual([{ contact_id: CONTACT_A }]);
+  });
+
+  it("skips people the service dog bridge added, and does nothing when switched off", async () => {
+    const seen = salesforce();
+    await poll();
+    interest = [row(1, { fromForm: false })];
+    await poll();
+    expect(await invites()).toEqual([]);
+    const before = seen.length;
+    await poll({ ...e, INTEREST_INVITES: "0" });
+    expect(seen.length).toBe(before);
+    // Switching back on starts again from now.
+    interest = [row(2)];
+    await poll();
+    expect(await invites()).toEqual([]);
+  });
+
+  it("tries again after Salesforce trouble without losing or repeating anyone", async () => {
+    salesforce();
+    await poll();
+    vi.restoreAllMocks();
+    outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-1" }) : json({ error: "server_error" }, 500)));
+    await poll();
+    vi.restoreAllMocks();
+    salesforce();
+    interest = [row(1)];
+    await poll();
+    await poll();
+    expect((await mails(e)).length).toBe(1);
+  });
+
+  it("the timer runs the clean-up daily and this every minute", async () => {
+    salesforce();
+    const at = async () => (await env.DB.prepare("SELECT COUNT(*) n FROM app_state WHERE key = 'interest_cursor'").first<{ n: number }>())!.n;
+    await worker.scheduled({ cron: "0 9 * * *", scheduledTime: Date.now(), noRetry() {} } as ScheduledController, e);
+    expect(await at()).toBe(0);
+    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now(), noRetry() {} } as ScheduledController, e);
+    expect(await at()).toBe(1);
+  });
+});

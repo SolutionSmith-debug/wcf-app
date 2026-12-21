@@ -1,7 +1,7 @@
 // Cloudflare bindings + shared types for the WCF web app Worker.
 
 export interface Env {
-  /** D1: sessions, oauth_states, audit_log only (see migrations/0001_init.sql). */
+  /** D1: sign-in records, sessions, short-lived codes and the audit log only (see migrations/). */
   DB: D1Database;
   /** Built SPA assets. */
   ASSETS: Fetcher;
@@ -18,7 +18,60 @@ export interface Env {
   TOKEN_ENC_KEY: string;
   /** "1" = serve built-in sample data (localhost only). */
   DEV_MOCK?: string;
+
+  // ── Member side. Without MEMBER_KEY the member routes answer "not set up yet". ──
+  /** base64 32-byte key for the email, code and password hashes. Changing it ends every member account. */
+  MEMBER_KEY?: string;
+  /** The Salesforce user members' own data is read through (client credentials). */
+  SF_MEMBER_URL?: string;
+  SF_MEMBER_CLIENT_ID?: string;
+  SF_MEMBER_CLIENT_SECRET?: string;
+  /** "1" = send the account email when a new interest form arrives. */
+  INTEREST_INVITES?: string;
+  /** "send" = real email. Anything else keeps emails in the encrypted outbox. */
+  MAIL_MODE?: string;
+  /** Comma-separated addresses that may get real email. "*" = anyone (Production only). */
+  MAIL_ALLOW?: string;
+  MAIL_FROM?: string;
+  /** The app's own address, for links in emails (never taken from the request). */
+  APP_ORIGIN?: string;
+  /** Cloudflare Email Service. Present only once the domain is set up for it. */
+  EMAIL?: SendEmail;
 }
+
+export { NOTICE_VERSION } from "../src/legal/version";
+
+export interface MemberSession {
+  idHash: string;
+  memberId: string;
+  /** The only Salesforce Contact this session can ever read. */
+  contactId: string;
+  createdAt: number;
+  /** The version of the notices this member last accepted. */
+  noticeVersion: string;
+}
+
+export interface MemberVars {
+  member: MemberSession;
+}
+
+/** The member's own home page: plain steps only. Never notes, flags, scores or staff names. */
+export interface MemberHome {
+  firstName: string | null;
+  tracks: { key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[] }[];
+}
+
+/** What staff see about a person's app account. */
+export interface AccountStatus {
+  state: "none" | "invited" | "review" | "active";
+  since: string | null;
+  lastSignIn: string | null;
+  codeExpires: string | null;
+  reason: string | null;
+}
+/** An email held in the outbox while real sending is off. Admins only. */
+export interface OutboxMail { id: number; at: string; to: string; subject: string; text: string }
+export interface ReviewRow { id: string; personId: string; name: string | null; reason: string; at: string }
 
 export interface StaffSession {
   idHash: string;
@@ -133,6 +186,8 @@ export interface PersonData {
   tracks: PersonTrack[];
   outreach: OutreachEntry[];
   salesforceUrl: string;
+  /** The person's member account in this app (added by the Worker, not Salesforce). */
+  account?: AccountStatus;
 }
 
 export const WORK_FILTERS = ["all", "mine", "unassigned", "overdue", "risk", "interest", "k9", "community"] as const;
@@ -229,6 +284,8 @@ export interface SystemsData {
   scheduledJobs: Block<{ name: string; kind: "Apex" | "Flow"; state: string; next: string | null; previous: string | null }> | null;
   /** The app's own activity log (D1). Admins only. */
   appLog: AuditRow[] | null;
+  /** Emails held because real sending is off. Admins only; null when the app sends real email. */
+  outbox?: OutboxMail[] | null;
 }
 
 // ── Summaries: the daily and weekly staff report emails as pages (Apex class WCF_AppReports) ──

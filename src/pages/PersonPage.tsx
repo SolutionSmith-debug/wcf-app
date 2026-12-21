@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { addDays, ago, dueDate, shortDate, todayEt } from "../lib/format";
 import type { OutreachEntry, PersonData, StaffMember } from "../lib/types";
+import { AppAccount } from "../components/AppAccount";
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 
 export function PersonPage({ id }: { id: string }) {
@@ -87,6 +88,8 @@ export function PersonPage({ id }: { id: string }) {
           <OutreachCard key={o.id} o={o} staff={staff} onSaved={load} />
         ))}
       </section>
+
+      {data.account && <AppAccount personId={p.id} name={p.name} email={p.email} account={data.account} />}
     </>
   );
 }

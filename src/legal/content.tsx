@@ -1,22 +1,22 @@
 import type { ReactNode } from "react";
+import { NOTICE_VERSION } from "./version";
 
-/* Plain-language notices for the WCF staff app.
+/* Plain-language notices for the WCF web app. Staff and members each have their own privacy notice
+   and terms; the cookie and accessibility pages cover both.
    Keep every statement true of the code: if the app starts collecting something new, or adds a
-   cookie, a third party or a tracker, update the matching notice in the same change.
+   cookie, a third party or a tracker, update the matching notice in the same change, and the date in
+   version.ts with it.
    Statements here were written for WCF's review; they are not legal advice. */
 
-export const UPDATED = "December 21, 2026";
+export const UPDATED = new Date(`${NOTICE_VERSION}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
 export const ORG = "Warriors Choice Foundation®";
 export const CONTACT_EMAIL = "info@warriorschoice.org";
 export const SITE = "https://warriorschoice.org";
 
-export type LegalDoc = "privacy" | "terms" | "cookies" | "accessibility";
-export const LEGAL_DOCS: { key: LegalDoc; label: string }[] = [
-  { key: "privacy", label: "Privacy" },
-  { key: "terms", label: "Terms of use" },
-  { key: "cookies", label: "Cookies" },
-  { key: "accessibility", label: "Accessibility" },
-];
+export type LegalDoc = "privacy" | "terms" | "cookies" | "accessibility" | "member-privacy" | "member-terms";
+const SHARED = [{ href: "/cookies", label: "Cookies" }, { href: "/accessibility", label: "Accessibility" }];
+export const STAFF_DOCS = [{ href: "/privacy", label: "Privacy" }, { href: "/terms", label: "Terms of use" }, ...SHARED];
+export const MEMBER_DOCS = [{ href: "/member/privacy", label: "Privacy" }, { href: "/member/terms", label: "Terms" }, ...SHARED];
 
 const Mail = () => <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
 
@@ -26,14 +26,17 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
     body: (
       <>
         <p>
-          This notice covers the WCF staff app (this website). {ORG} runs it for its own staff and
-          authorized volunteers. It does not cover warriorschoice.org or WCF's forms, which have
-          their own notices.
+          This notice covers the staff side of the WCF app (this website). {ORG} runs it for its own
+          staff and authorized volunteers. People in WCF's programs have
+          their <a href="/member/privacy">own privacy notice</a>. Neither covers warriorschoice.org or
+          WCF's forms, which have their own notices.
         </p>
         <h2>Where records live</h2>
         <p>
           People's records stay in WCF's Salesforce. This app shows them to you and saves the
-          updates you make back to Salesforce. It does not keep its own copy of anyone's record.
+          updates you make back to Salesforce. It does not keep its own copy of anyone's record. For
+          members with an app account it keeps only what signing in needs (see
+          the <a href="/member/privacy">member notice</a>).
           What you can see is decided by your Salesforce user, its profile and its permission sets.
         </p>
         <h2>What this app stores about staff</h2>
@@ -46,8 +49,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             deleted.
           </li>
           <li>
-            <strong>An activity log</strong>: when you sign in or out and when you save an update,
-            with the record's ID and whether it worked. The log never holds notes, assessment
+            <strong>An activity log</strong>: when you sign in or out, save an update, or invite someone to
+            create an account, with the record's ID and whether it worked. The log never holds notes, assessment
             scores or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
             admins can read it on the app's Systems &amp; Governance page.
           </li>
@@ -56,13 +59,13 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>What this app does not do</h2>
         <ul>
           <li>No advertising, no analytics or tracking tools, and no selling or sharing of data for marketing.</li>
-          <li>No cookies other than the one sign-in cookie described in the <a href="/cookies">cookie notice</a>.</li>
+          <li>No cookies other than the sign-in cookies described in the <a href="/cookies">cookie notice</a>.</li>
           <li>No AI processing of records.</li>
         </ul>
         <h2>Services this app uses</h2>
         <ul>
           <li><strong>Salesforce</strong>: WCF's system of record and the sign-in provider.</li>
-          <li><strong>Cloudflare</strong>: hosts the app and its session store.</li>
+          <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log.</li>
           <li>
             <strong>Adobe Fonts</strong>: serves WCF's brand typeface. Your browser asks Adobe for the
             font files, so Adobe receives your IP address and the page address for font licensing.
@@ -121,7 +124,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
     title: "Cookie notice",
     body: (
       <>
-        <p>This app sets one cookie, and only after you sign in.</p>
+        <p>This app sets cookies only when you sign in or ask for an emailed code. Staff get the first one below. Members can get the other three.</p>
         <table className="legal-table">
           <thead>
             <tr><th scope="col">Cookie</th><th scope="col">Purpose</th><th scope="col">How long</th></tr>
@@ -129,19 +132,35 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <tbody>
             <tr>
               <td data-label="Cookie"><code>__Host-wcf_session</code></td>
-              <td data-label="Purpose">Keeps you signed in. It holds a random code that points to your session. It cannot be read by scripts or sent to other websites.</td>
+              <td data-label="Purpose">Keeps staff signed in.</td>
               <td data-label="How long">Until you sign out, 30 minutes without activity, or 12 hours, whichever comes first</td>
+            </tr>
+            <tr>
+              <td data-label="Cookie"><code>__Host-wcf_member</code></td>
+              <td data-label="Purpose">Keeps members signed in.</td>
+              <td data-label="How long">Until you sign out, 30 minutes without activity, or 12 hours, whichever comes first</td>
+            </tr>
+            <tr>
+              <td data-label="Cookie"><code>__Host-wcf_device</code></td>
+              <td data-label="Purpose">Remembers that a member already typed an emailed code on this device, so the next sign-in needs only the password. Not set when you say the device is shared.</td>
+              <td data-label="How long">90 days after your last sign-in here, or until you sign out on every device or reset your password</td>
+            </tr>
+            <tr>
+              <td data-label="Cookie"><code>__Host-wcf_code</code></td>
+              <td data-label="Purpose">Links this browser to the code we just emailed, so the code works nowhere else.</td>
+              <td data-label="How long">15 minutes, or until the code is used</td>
             </tr>
           </tbody>
         </table>
         <p>
-          This cookie is strictly necessary for signing in, so the app does not ask for cookie
-          consent. The app sets no analytics, advertising or third-party cookies. If that ever
+          Each cookie holds only a random code. Scripts can't read it, and it isn't sent to other
+          websites. All of them are strictly necessary for signing in safely, so the app does not ask
+          for cookie consent. The app sets no analytics, advertising or third-party cookies. If that ever
           changes, the app will ask for your consent before setting them, and this notice will be
           updated first.
         </p>
         <p>
-          Salesforce sets its own cookies on its sign-in page. Those are covered by Salesforce's
+          Salesforce sets its own cookies on its sign-in page, which only staff use. Those are covered by Salesforce's
           notices.
         </p>
       </>
@@ -152,7 +171,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
     body: (
       <>
         <p>
-          WCF wants everyone on its team to be able to use this app. We aim to meet the Web Content
+          WCF wants every member and everyone on its team to be able to use this app. We aim to meet the Web Content
           Accessibility Guidelines (WCAG) 2.2 at level AA.
         </p>
         <h2>What we do</h2>
@@ -166,7 +185,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Known gaps</h2>
         <p>
           The app is new and still being built, and it has not had a full manual review with
-          screen readers yet. Some steps, such as opening a full application, happen in Salesforce,
+          screen readers yet. Some steps, such as staff opening a full application, happen in Salesforce,
           which has its own accessibility support.
         </p>
         <h2>Tell us about a problem</h2>
@@ -174,6 +193,96 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           If something is hard to use, email <Mail /> with the page and what happened. We will reply
           and help you get the information another way while we fix it.
         </p>
+      </>
+    ),
+  },
+  "member-privacy": {
+    title: "Privacy notice for members",
+    body: (
+      <>
+        <p>
+          This notice covers your WCF account on this website. {ORG} runs it for people in its
+          programs. It does not cover warriorschoice.org or WCF's forms, which have their own notices.
+        </p>
+        <h2>The short version</h2>
+        <ul>
+          <li>You see your own information. No other member can.</li>
+          <li>Your program records stay in WCF's Salesforce. This website shows you your steps and does not keep a copy.</li>
+          <li>We never store your password in a form anyone can read, including us.</li>
+          <li>No ads, no tracking, and we never sell your information.</li>
+        </ul>
+        <h2>What your account keeps</h2>
+        <ul>
+          <li><strong>Your password</strong>, scrambled one way. It can be checked but not turned back into the password.</li>
+          <li><strong>Your email address</strong>, also scrambled one way, so we can match it when you sign in. While an emailed code is running (15 minutes), the address is kept encrypted so the code can be sent again.</li>
+          <li><strong>The ID of your record in Salesforce</strong>, so your account opens your record and no one else's.</li>
+          <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, that you said you are 18 or older, and which version of this notice you accepted.</li>
+          <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them. We don't record the kind of device or where it was.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down. These use your email address and internet address, scrambled one way, and are deleted within two days.</li>
+        </ul>
+        <h2>Who at WCF can see what</h2>
+        <p>
+          WCF staff who have access to your record in Salesforce can also see whether you have an
+          account and when you last signed in. They can't see your password. Your page here shows
+          your steps. It does not show staff notes or assessment scores.
+        </p>
+        <h2>Emails</h2>
+        <p>
+          We email you about your account only: an invitation, a code, or a notice that your password
+          changed. These emails don't name a program, in case someone else sees your phone. Email
+          sending isn't switched on yet: account emails are held, encrypted, where a WCF admin can
+          read them, and are deleted within two days. This notice will name the company that delivers
+          them before real emails start.
+        </p>
+        <h2>Other services</h2>
+        <ul>
+          <li><strong>Salesforce</strong> holds WCF's program records.</li>
+          <li><strong>Cloudflare</strong> hosts this website and the account information above.</li>
+          <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
+          <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
+        </ul>
+        <p>We don't use AI to process your records. Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>
+        <h2>Your choices</h2>
+        <p>
+          Email <Mail /> to see or correct your information, to close your account, or to ask about
+          this notice. Closing your account deletes the account information above. WCF keeps its
+          program records in Salesforce.
+        </p>
+      </>
+    ),
+  },
+  "member-terms": {
+    title: "Terms for members",
+    body: (
+      <>
+        <p>These terms cover your WCF account on this website. By creating an account you agree to them.</p>
+        <h2>This is not for emergencies</h2>
+        <p>
+          No one watches this website around the clock. If you or someone else is in danger, call 911.
+          In a crisis, <a href="tel:988">call 988</a> and press 1, or <a href="sms:838255">text 838255</a>,
+          for the Veterans Crisis Line, day or night. This website doesn't give medical advice.
+        </p>
+        <h2>Your account</h2>
+        <ul>
+          <li>You must be 18 or older.</li>
+          <li>The account is for you alone. Don't share your password or let someone else use it.</li>
+          <li>Never tell anyone a code we email you. WCF will never ask for it.</li>
+          <li>On a shared or public device, check "This is a shared or public device" and sign out when you're done.</li>
+          <li>If you think someone else got in, change your password, which signs out every device, and email <Mail />.</li>
+        </ul>
+        <h2>What you see here</h2>
+        <p>
+          Your steps come from WCF's records and can take a while to catch up. If something looks
+          wrong, email us and we'll check it. Having an account doesn't promise a place in a program.
+        </p>
+        <h2>Changes</h2>
+        <p>
+          The website is new and will change. WCF can pause or close an account that is misused. If
+          these terms change in a way that matters to you, we'll tell you when you next sign in.
+        </p>
+        <h2>Contact</h2>
+        <p><Mail /></p>
       </>
     ),
   },

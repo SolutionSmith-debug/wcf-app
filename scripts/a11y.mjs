@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 const BASE = process.env.A11Y_BASE ?? "http://localhost:5173";
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility"];
+const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/member/signin", "/member/reset", "/join", "/member/privacy", "/member/terms"];
 
 const browser = await chromium.launch();
 let failures = 0;
@@ -33,28 +33,58 @@ async function signIn({ page, go }) {
   return ["/", "/work", "/work?filter=mine", person, "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/menu"];
 }
 
+/** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
+const memberSteps = (t) => [
+  ["/member/reset (code step)", async () => {
+    await t.go("/member/reset");
+    await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
+    await t.page.click("button[type=submit]");
+    await t.page.waitForSelector("input[name=code]");
+  }],
+  ["/member/signin (wrong password)", async () => {
+    await t.go("/member/signin");
+    await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
+    await t.page.fill("input[name=password]", "not a real password");
+    await t.page.click("button[type=submit]");
+    await t.page.waitForSelector("[role=alert]");
+  }],
+  ["/member", async () => {
+    await t.go("/api/member/sample");
+    await t.page.waitForSelector(".steps");
+  }],
+  ["/member (sign-out warning)", async () => {
+    await t.page.clock.install();
+    await t.go("/member");
+    await t.page.waitForSelector(".steps");
+    await t.page.clock.fastForward("26:00");
+    await t.page.waitForSelector("dialog[open]");
+  }],
+];
+
 async function axeCheck(colorScheme) {
   const t = await open(colorScheme, { width: 1280, height: 900 });
-  const check = async (path) => {
-    await t.go(path);
+  const check = async (path, ready) => {
+    await (ready ? ready() : t.go(path));
     await t.page.addScriptTag({ content: axeSource });
     const res = await t.page.evaluate(async (tags) => await window.axe.run(document, { runOnly: tags }), TAGS);
     for (const v of res.violations) fail(`[${colorScheme}] ${path}: ${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes[0]?.target.join(" ")}`);
   };
   for (const p of PUBLIC) await check(p);
   for (const p of await signIn(t)) await check(p);
+  for (const [name, ready] of memberSteps(t)) await check(name, ready);
   await t.ctx.close();
 }
 
 async function reflowCheck(colorScheme) {
   const t = await open(colorScheme, { width: 320, height: 800 });
-  const check = async (path) => {
-    await t.go(path);
+  const check = async (path, ready) => {
+    await (ready ? ready() : t.go(path));
     const w = await t.page.evaluate(() => document.documentElement.scrollWidth);
     if (w > 320) fail(`[${colorScheme}] ${path}: scrolls sideways at 320px (${w}px wide)`);
   };
   for (const p of PUBLIC) await check(p);
   for (const p of await signIn(t)) await check(p);
+  for (const [name, ready] of memberSteps(t)) await check(name, ready);
   await t.ctx.close();
 }
 

@@ -1,15 +1,21 @@
 {
   // ── WCF web app — one Cloudflare Worker serving the React SPA + same-origin /api/* ──
   // Salesforce is the system of record. D1 holds ONLY app working data: sign-in sessions
-  // (Salesforce tokens encrypted at rest), short-lived OAuth state, and the audit log.
-  // No participant, donor or assessment data is ever stored here.
+  // (Salesforce tokens encrypted at rest), member sign-in records (hashed password, hashed
+  // email address, Salesforce Contact Id), short-lived codes, and the audit log.
+  // No program, donor or assessment data is ever stored here.
   //
   // SECRETS (never in this file): wrangler secret put <NAME>, or .dev.vars locally.
   //   SF_CLIENT_ID, SF_CLIENT_SECRET   Salesforce External Client App (one per org)
   //   TOKEN_ENC_KEY                    32-byte base64 AES-GCM key for tokens at rest
+  //   MEMBER_KEY                       32-byte base64 key for member password/email/code hashes.
+  //                                    Losing or changing it ends every member account.
+  //   SF_MEMBER_CLIENT_ID, SF_MEMBER_CLIENT_SECRET   the member side's own Salesforce user
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wcf-app",
   "compatibility_date": "2026-06-04",
+  // node:crypto scrypt, for member passwords.
+  "compatibility_flags": ["nodejs_compat"],
   "main": "./worker/index.ts",
   "assets": {
     "directory": "./dist/client",
@@ -19,12 +25,25 @@
     "run_worker_first": true
   },
   "observability": { "enabled": true },
+  // Checking a password is slow on purpose (about a quarter of a second of processor time). Setting a
+  // limit also makes a deploy to the Free plan fail, where sign-in would break: it needs Workers Paid.
+  "limits": { "cpu_ms": 3000 },
   "vars": {
     // LetterFix sandbox until Production go-live is approved.
     "SF_LOGIN_URL": "https://test.salesforce.com",
     "SF_ORG_LABEL": "LetterFix sandbox",
     // "1" serves built-in sample data instead of Salesforce. Honoured ONLY on localhost.
-    "DEV_MOCK": "0"
+    "DEV_MOCK": "0",
+    // The app's own address, used in account emails.
+    "APP_ORIGIN": "https://app.warriorschoice.org",
+    // Member side: the Salesforce My Domain address its service user signs in at (set in wrangler.local.jsonc).
+    "SF_MEMBER_URL": "",
+    // "1" = a new interest form sends the account email.
+    "INTEREST_INVITES": "0",
+    // "outbox" keeps account emails in an encrypted list for Salesforce admins. "send" sends real
+    // email to the addresses on MAIL_ALLOW ("*" = everyone, Production only) and needs the send_email binding.
+    "MAIL_MODE": "outbox",
+    "MAIL_ALLOW": ""
   },
   "d1_databases": [
     {
@@ -34,6 +53,7 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Daily prune of expired sessions / OAuth states; audit rows kept 1 year.
-  "triggers": { "crons": ["0 9 * * *"] }
+  // Daily prune of expired sessions, codes and OAuth states; audit rows kept 1 year.
+  // Every minute: look for new interest forms (does nothing while INTEREST_INVITES is "0").
+  "triggers": { "crons": ["0 9 * * *", "* * * * *"] }
 }

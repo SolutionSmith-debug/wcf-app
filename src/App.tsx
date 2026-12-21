@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { api, SIGNED_OUT_EVENT } from "./lib/api";
-import { navigate, useRoute } from "./lib/router";
+import { navigate, useRoute, type Route } from "./lib/router";
 import { useIdleLogout } from "./lib/useIdleLogout";
 import type { SessionInfo } from "./lib/types";
 import { Shell } from "./components/Shell";
@@ -16,10 +16,18 @@ import { SummaryPage } from "./pages/SummaryPage";
 import { SystemsPage } from "./pages/SystemsPage";
 import { MenuPage } from "./pages/MenuPage";
 
+const MemberApp = lazy(() => import("./member/MemberApp"));
+
 type State = { kind: "loading" } | { kind: "out"; reason: string | null } | { kind: "in"; session: SessionInfo };
 
 export function App() {
   const route = useRoute();
+  // Members and staff are separate sign-ins, so a member page never asks about a staff session.
+  if (route.name === "member") return <Suspense fallback={<div className="boot" aria-busy="true" />}><MemberApp page={route.page} /></Suspense>;
+  return <StaffApp route={route} />;
+}
+
+function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {

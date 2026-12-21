@@ -1,0 +1,67 @@
+import { useEffect, useRef, useState } from "react";
+import { ApiError, api, errorText } from "../lib/api";
+import { ago, shortDate } from "../lib/format";
+import type { AccountStatus } from "../lib/types";
+import { PersonLink } from "./Section";
+
+/** Why an interest form was held instead of emailed. */
+export const REVIEW_REASON: Record<string, string> = {
+  no_email: "No email address on the record.",
+  same_email: "Another Contact has the same email address.",
+  has_records: "This Contact already has program records or assessment results. Check that it's the same person.",
+  has_account: "This Contact already has an account, under a different email address.",
+  email_in_use: "This email address already belongs to another person's account.",
+};
+
+/** A person's app account, with the invitation. The account opens this record and no other. */
+export function AppAccount({ personId, name, email, account: first }: { personId: string; name: string; email: string | null; account: AccountStatus }) {
+  const [account, setAccount] = useState(first);
+  const [busy, setBusy] = useState(false);
+  const [others, setOthers] = useState<{ id: string; name: string }[] | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => setAccount(first), [first]);
+  useEffect(() => { if (msg || others) ref.current?.focus(); }, [msg, others]);
+
+  const invite = async (confirm: boolean) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.invite(personId, confirm);
+      setAccount(r.account);
+      setOthers(null);
+      setMsg({ ok: true, text: r.held ? "Invitation made. Real email is off here, so an admin can read it in Systems & Governance." : `Invitation sent to ${email}.` });
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "same_email") setOthers((e.body.others as { id: string; name: string }[]) ?? []);
+      else { setOthers(null); setMsg({ ok: false, text: errorText(e) }); }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const s = account.state;
+  return (
+    <section className="panel" aria-labelledby="acct">
+      <div className="panel-head"><h2 id="acct">App account</h2></div>
+      {s === "active" && <p>Has an account since {shortDate(account.since)}. {account.lastSignIn ? `Last signed in ${ago(account.lastSignIn)}.` : ""}</p>}
+      {s === "invited" && <p>Invited {ago(account.since)}. The code works until {shortDate(account.codeExpires)}. If it ran out, they can ask for a new one on the sign-up page, or you can send one here.</p>}
+      {s === "review" && <p><strong>Waiting for you to check.</strong> {REVIEW_REASON[account.reason ?? ""] ?? ""}</p>}
+      {s === "none" && <p className="muted">No account yet.{email ? " The invitation is an email with a code to create one." : " Add an email address in Salesforce to invite them."}</p>}
+      {others && (
+        <div ref={ref} tabIndex={-1} className="error" role="alert">
+          <p>Another record has the same email address:</p>
+          <ul>{others.map((o) => <li key={o.id}><PersonLink id={o.id} name={o.name} /></li>)}</ul>
+          <p>The account will open <strong>{name}</strong>&rsquo;s record, the one on this page. If this is the wrong one, open the other and invite from there.</p>
+          <div className="search-row">
+            <button type="button" className="btn-red" disabled={busy} onClick={() => void invite(true)}>This is the right record. Send it</button>
+            <button type="button" className="btn-line" disabled={busy} onClick={() => setOthers(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {s !== "active" && !others && (
+        <button type="button" className="btn-line" disabled={busy || !email} onClick={() => void invite(false)}>{s === "invited" ? "Send a new code" : "Send invitation"}</button>
+      )}
+      {msg && <div ref={ref} tabIndex={-1} className={msg.ok ? "ok" : "error"} role="status">{msg.text}</div>}
+    </section>
+  );
+}

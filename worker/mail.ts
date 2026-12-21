@@ -1,0 +1,118 @@
+// Account emails. Neutral on purpose: an email or its preview never names a program, so it can't
+// tell someone looking at the phone that the person is in one.
+//
+// Emails carry a 6-digit code to type, never a one-time link: some mail filters open links first.
+// Real sending needs MAIL_MODE=send, the Cloudflare email binding, and the address on MAIL_ALLOW.
+// Everything else goes to the encrypted outbox that Salesforce admins can read in Systems & Governance.
+
+import { open, seal } from "./crypto";
+import { now } from "./session";
+import type { Env, OutboxMail } from "./types";
+
+export type MailKind = "invite" | "exists" | "device" | "reset" | "changed";
+
+export const OUTBOX_S = 24 * 3600;
+
+interface Copy { subject: string; lead: string; steps?: string[]; code?: string; after: string[] }
+
+function copy(kind: MailKind, origin: string, code: string): Copy {
+  const ignore = "If you weren't expecting this, you can ignore it. WCF will never ask you to tell anyone this code.";
+  switch (kind) {
+    case "invite":
+      return {
+        subject: "You have something waiting from WCF",
+        lead: "Create your WCF account to continue. It takes about two minutes.",
+        steps: [`Go to ${origin}/join`, "Enter this email address and the code below", "Choose a password"],
+        code,
+        after: ["The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
+      };
+    case "exists":
+      return {
+        subject: "You have something waiting from WCF",
+        lead: "You already have a WCF account with this email address.",
+        steps: [`Go to ${origin}/member/signin`, "Sign in with this email address and your password", "If you don't remember the password, choose \"Forgot your password?\""],
+        after: ["If you weren't expecting this, you can ignore it."],
+      };
+    case "device":
+      return {
+        subject: "Your WCF sign-in code",
+        lead: "Type this code to finish signing in on a new device.",
+        code,
+        after: ["The code works for 15 minutes.", `If you aren't signing in right now, someone may know your password. Change it at ${origin}/member/reset. WCF will never ask you to tell anyone this code.`],
+      };
+    case "reset":
+      return {
+        subject: "Your WCF password code",
+        lead: "Type this code to choose a new password.",
+        code,
+        after: ["The code works for 15 minutes.", ignore],
+      };
+    case "changed":
+      return {
+        subject: "Your WCF password was changed",
+        lead: "The password for your WCF account was just changed, and every other device was signed out.",
+        after: [`If this wasn't you, choose a new password at ${origin}/member/reset and email info@warriorschoice.org.`],
+      };
+  }
+}
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export function render(kind: MailKind, origin: string, code = ""): { subject: string; text: string; html: string } {
+  const m = copy(kind, origin, code);
+  const text = [
+    "Hello,", m.lead, ...(m.steps ? [m.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")] : []),
+    ...(m.code ? [`Your code: ${m.code}`] : []), ...m.after, "Warriors Choice Foundation",
+  ].join("\n\n");
+  const p = (s: string) => `<p style="margin:0 0 16px;font-size:17px;line-height:1.5">${esc(s)}</p>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(m.subject)}</title></head>
+<body style="margin:0;background:#FFFFFF;color:#0D0D0D;font-family:'Proxima Nova',Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px"><tr><td align="left">
+<p style="margin:0 0 10px;font-size:20px;font-weight:bold">Warriors Choice Foundation</p>
+<div style="height:5px;width:72px;background:#DB0000;margin:0 0 22px;font-size:0;line-height:0">&nbsp;</div>
+${p("Hello,")}${p(m.lead)}
+${m.steps ? `<ol style="margin:0 0 16px;padding-left:24px;font-size:17px;line-height:1.6">${m.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
+${m.code ? `<p style="margin:0 0 16px;font-size:15px">Your code</p><p style="margin:0 0 20px;font-size:36px;font-weight:bold;letter-spacing:6px">${m.code}</p>` : ""}
+${m.after.map(p).join("")}
+</td></tr></table></td></tr></table></body></html>`;
+  return { subject: m.subject, text, html };
+}
+
+function mayReceive(env: Env, to: string): boolean {
+  const list = (env.MAIL_ALLOW ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return list.includes("*") || list.includes(to);
+}
+
+/** Addresses never reach the logs. */
+export async function sendMail(env: Env, origin: string, kind: MailKind, to: string, code = ""): Promise<"sent" | "outbox" | "failed"> {
+  const m = render(kind, origin, code);
+  if (env.MAIL_MODE === "send" && env.EMAIL && env.MAIL_FROM && mayReceive(env, to)) {
+    try {
+      await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: "Warriors Choice Foundation" }, to, subject: m.subject, text: m.text, html: m.html });
+      return "sent";
+    } catch (e) {
+      console.error("mail_failed", kind, (e as { code?: string }).code ?? "unknown");
+      return "failed";
+    }
+  }
+  const sealed = await seal(env.TOKEN_ENC_KEY, JSON.stringify({ to, subject: m.subject, text: m.text }));
+  await env.DB.prepare("INSERT INTO outbox (at, kind, mail_enc) VALUES (?, ?, ?)").bind(now(), kind, sealed).run();
+  return "outbox";
+}
+
+/** The latest held emails, newest first. The caller has already checked for a Salesforce admin. */
+export async function readOutbox(env: Env): Promise<OutboxMail[]> {
+  const rows = await env.DB.prepare("SELECT id, at, mail_enc FROM outbox WHERE at > ? ORDER BY id DESC LIMIT 20").bind(now() - OUTBOX_S)
+    .all<{ id: number; at: number; mail_enc: string }>();
+  const out: OutboxMail[] = [];
+  for (const r of rows.results) {
+    try {
+      const m = JSON.parse(await open(env.TOKEN_ENC_KEY, r.mail_enc)) as { to: string; subject: string; text: string };
+      out.push({ id: r.id, at: new Date(r.at * 1000).toISOString(), to: m.to, subject: m.subject, text: m.text });
+    } catch {
+      /* written under an older key */
+    }
+  }
+  return out;
+}

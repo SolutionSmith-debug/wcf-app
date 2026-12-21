@@ -1,10 +1,10 @@
 {
   "name": "Warriors Choice Foundation",
   "short_name": "WCF",
-  "description": "Warriors Choice Foundation staff app",
+  "description": "Warriors Choice Foundation web app",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#0D0D0D",
   "theme_color": "#0D0D0D",
   "icons": [
