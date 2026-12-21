@@ -110,6 +110,46 @@ export interface MemberGraduates {
   graduates: { name: MemberName; classOf: string | null }[];
 }
 
+/** A mailing address for the printed binder, as the member types it. region = two-letter state or territory. */
+export interface BinderAddress { street: string; street2: string; city: string; region: string; postal: string }
+
+/**
+ * The member's own Certificate of Recognition once WCF has issued it, and where their printed binder stands.
+ * Their own address shows only while it can still change (not once the binder is mailed).
+ */
+export interface MemberCertificate {
+  certificate: null | { name: string; cohort: string; completedOn: string | null; issuedOn: string | null };
+  binder: null | { status: "needed" | "ready" | "mailed"; mailedOn: string | null; address: BinderAddress | null };
+}
+
+/**
+ * Each later check-in against the one they gave when they started (WCF_BaselineComparison): the areas that improved,
+ * or "steady" / "support" for the supportive wording. Never a score, never an area that moved the wrong way.
+ */
+export interface MemberProgress {
+  items: { label: string; on: string | null; result: "improved" | "steady" | "support"; improved: string[]; othersSteady: boolean }[];
+}
+
+/** Staff: printed binders waiting for an address, ready to mail (with the address), or mailed lately. */
+export interface BinderRow {
+  enrollmentId: string; personId: string; name: string; cohort: string | null; certificateOn: string | null;
+  /** Needed: days since the certificate went out. */
+  days: number | null;
+  /** Ready: the envelope lines and when the person confirmed them. */
+  address: string[]; confirmedOn: string | null;
+  /** Mailed: the day it went out. */
+  mailedOn: string | null;
+}
+export interface BindersData { asOf: string; available: boolean; mailedDays: number; needed: BinderRow[]; ready: BinderRow[]; mailed: BinderRow[] }
+export type BinderStaffStatus = "Address Needed" | "Ready to Mail" | "Mailed" | "Not Needed";
+export type ComparisonResult = "Improved" | "Holding steady" | "Reach out";
+/** Staff: one person's certificate and binder, and each check-in's comparison with their start (the category only). */
+export interface AfterCourseData {
+  asOf: string;
+  certificate: { available: boolean; value: null | { enrollmentId: string; cohort: string | null; certificateOn: string | null; binder: BinderStaffStatus | null; mailedOn: string | null } };
+  comparisons: { available: boolean; rows: { label: string; on: string | null; result: ComparisonResult; emailedOn: string | null }[] };
+}
+
 /** What staff see about a person's app account. */
 export interface AccountStatus {
   state: "none" | "invited" | "review" | "active";

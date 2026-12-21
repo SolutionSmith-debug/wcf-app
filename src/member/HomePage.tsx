@@ -1,6 +1,7 @@
 import { shortDate } from "../lib/format";
 import { onLink } from "../lib/router";
 import type { MemberClass } from "../lib/types";
+import { binderNeeded } from "./AfterCourse";
 import { memberApi } from "./api";
 import { OutLink, longDay, useMemberRead } from "./parts";
 
@@ -8,11 +9,12 @@ import { OutLink, longDay, useMemberRead } from "./parts";
 export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
+  const cert = useMemberRead(memberApi.certificate, onEnd);
   const data = home.data;
   return (
     <>
       <h1>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
-      {mine.data && <ComingUp c={mine.data} />}
+      {(mine.data || cert.data) && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} />}
       {!data && !home.problem && <p className="empty">Loading…</p>}
       {home.problem === "off" && <p className="notice-plain">Your account is ready. Your program steps will show here soon.</p>}
       {home.problem === "down" && (
@@ -40,13 +42,16 @@ export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
   );
 }
 
-/** One box: a class today, else the next class, else a check-in that's open. Nothing when there's nothing soon. */
-function ComingUp({ c }: { c: MemberClass }) {
-  const k = c.cohort;
+/**
+ * One box: a class today, else the next class, else a check-in that's open, and the binder address when WCF needs it.
+ * Nothing when there's nothing soon.
+ */
+function ComingUp({ c, binder }: { c: MemberClass | null; binder: boolean }) {
+  const k = c?.cohort ?? null;
   const today = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "today") : undefined;
   const next = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "next") : undefined;
-  const open = c.checkins.find((x) => x.state === "open");
-  if (!today && !next && !open) return null;
+  const open = c?.checkins.find((x) => x.state === "open");
+  if (!today && !next && !open && !binder) return null;
   return (
     <section className="coming" aria-labelledby="coming-h">
       <h2 id="coming-h">Coming up</h2>
@@ -69,6 +74,12 @@ function ComingUp({ c }: { c: MemberClass }) {
         <p className={today || next ? "coming-also" : "coming-what"}>
           Your {open.label.toLowerCase()} is open. Look for the email from WCF with your link.
         </p>
+      )}
+      {binder && (
+        <>
+          <p className={today || next || open ? "coming-also" : "coming-what"}>Your certificate is ready. We need your mailing address to send your printed binder.</p>
+          <p><a href="/member/certificate" onClick={onLink}>Confirm your address</a></p>
+        </>
       )}
     </section>
   );

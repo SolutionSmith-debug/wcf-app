@@ -19,6 +19,7 @@ import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, sou
 import { pollInterest } from "./interest";
 import { readOutbox } from "./mail";
 import { member } from "./member";
+import { afterCourse } from "./postclass";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -353,6 +354,8 @@ app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
 // ── Member side (its own sessions, its own cookie) and the staff screens that manage accounts ──
 app.route("/api/member", member);
 app.route("/api/accounts", accounts);
+// After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
+app.route("/api/after-course", afterCourse);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 

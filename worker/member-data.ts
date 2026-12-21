@@ -56,13 +56,32 @@ export async function serviceGet(env: Env, path: string, query: Record<string, s
   return res.json();
 }
 
+/** POST to WCF_MemberApi (or a longer mapping under it) as the service user. The caller puts the contact in the body, from the session. */
+export async function servicePost(env: Env, path: string, body: Record<string, unknown>): Promise<unknown> {
+  if (!serviceReady(env)) throw new MemberServiceOff();
+  if (!isSalesforceHost(env.SF_MEMBER_URL!)) throw new SalesforceError("upstream", "bad member service address");
+  const u = new URL(BASE + path, env.SF_MEMBER_URL);
+  const go = (t: string) => fetch(u, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${t}`, Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const saved = await savedToken(env);
+  let res = await go(saved ?? (await newToken(env)));
+  if (res.status === 401 && saved) res = await go(await newToken(env));
+  if (res.status === 404) throw new SalesforceError("not_found", "not found");
+  if (!res.ok) throw new SalesforceError(res.status === 403 ? "forbidden" : "upstream", `member service ${res.status}`);
+  return res.json();
+}
+
 export const isRecordId = (x: unknown): x is string => typeof x === "string" && /^003[A-Za-z0-9]{15}$/.test(x);
 const TRACK_LABEL = { resiliency: "Resiliency Program", k9: "Service Dog Program" } as const;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const list = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((i) => i && typeof i === "object") : []);
 
 /** Salesforce's answer about one member, refused unless it names that same member. */
-async function ownRecord(env: Env, path: string, contactId: string): Promise<Record<string, unknown>> {
+export async function ownRecord(env: Env, path: string, contactId: string): Promise<Record<string, unknown>> {
   const raw = (await serviceGet(env, path, { contact: contactId })) as Record<string, unknown> | null;
   if (!raw || typeof raw !== "object" || !isRecordId(raw.contactId) || raw.contactId !== contactId) {
     console.error("member_record_mismatch");
@@ -130,7 +149,7 @@ export function timeRange(start: unknown, minutes: unknown): string | null {
   return `${half(from) === half(to) ? clock(from) : `${clock(from)} ${half(from)}`} to ${clock(to)} ${half(to)} ET`;
 }
 
-const CHECKIN_LABEL: Record<string, string> = {
+export const CHECKIN_LABEL: Record<string, string> = {
   "Course Completion": "End-of-course check-in", "30-Day": "30-day check-in", "60-Day": "60-day check-in",
   "3-Month": "3-month check-in", "6-Month": "6-month check-in", "12-Month": "12-month check-in",
   "18-Month": "18-month check-in", "24-Month": "24-month check-in",

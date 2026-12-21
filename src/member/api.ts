@@ -1,5 +1,5 @@
 import { ApiError, send } from "../lib/api";
-import type { MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberSessionInfo } from "../lib/types";
+import type { BinderAddress, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberProgress, MemberSessionInfo } from "../lib/types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -10,6 +10,9 @@ export const memberApi = {
   course: () => send<MemberCourse>("/api/member/course"),
   classmates: () => send<MemberClassmates>("/api/member/classmates"),
   graduates: () => send<MemberGraduates>("/api/member/graduates"),
+  certificate: () => send<MemberCertificate>("/api/member/certificate"),
+  progress: () => send<MemberProgress>("/api/member/progress"),
+  binderAddress: (a: BinderAddress) => post<MemberCertificate>("/binder-address", { ...a }),
   signIn: (email: string, password: string) => post<{ next: "home" | "code" }>("/signin", { email, password }),
   code: (code: string, shared: boolean) => post<{ next: "home" }>("/code", { code, shared }),
   resendCode: () => post<{ ok: true }>("/code/resend"),
@@ -47,6 +50,11 @@ export function memberError(e: unknown): string {
     case "password_check_unavailable": return "We couldn't check that password just now. Wait a minute and try again.";
     case "accept_required": return "Check the box to agree to the terms before you continue.";
     case "not_set_up": return "Member accounts aren't open yet.";
+    case "address_missing": return "Fill in your street address, city, state and ZIP code.";
+    case "address_long": return "One of those lines is too long. Use 120 characters or fewer in each.";
+    case "bad_state": return "Choose your state from the list.";
+    case "bad_zip": return "Type a 5-digit ZIP code, like 33458 (or ZIP+4, like 33458-1234).";
+    case "no_binder": return "Your binder doesn't need an address right now. If something looks wrong, email info@warriorschoice.org.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }
 }

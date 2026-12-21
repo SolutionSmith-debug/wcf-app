@@ -18,7 +18,20 @@ Sandbox (LetterFix) first; Production only after sign-off.
   their class (`classmates`) and, once they have finished, every other graduate (`graduates`), both as first name
   and last initial only, and new interest forms. Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
   link from `WCF_SessionReminderJob` and `WCF_ParticipantEmail`, so the app says what the emails say.
-- `permissionsets/WCF_Member_Service` — that one class and nothing else. For the service user only.
+- `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`
+  (a longer mapping, so it wins over `WCF_MemberApi`'s): after the course, one member's certificate (`certificate`:
+  name, class, dates, binder status and, until mailed, their own address), each later check-in against their start
+  (`progress`: improved areas or a supportive category, never a score or a slipped area) and the binder address
+  (`POST binder-address`: the same checks and save as the emailed `WCF_AddressEndpoint` page). Runs without sharing
+  for the service user, like `WCF_MemberApi`. Needs the post-class build in the org first: the Program_Enrollment__c
+  certificate and binder fields, `Contact.Mailing_Address_Confirmed_On__c` and `WCF_BaselineComparison`.
+- `classes/WCF_AppPostClass.cls` + `WCF_AppPostClassTest.cls` — `/services/apexrest/wcfapp/v1/postclass/*` for staff,
+  with sharing and USER_MODE: the certificate binders to mail (`binders`), mark one mailed or undo (`POST binder`,
+  needs edit access to the enrollment), and one person's certificate and comparison categories (`person`).
+  `WCF_AppApi` sorts the "Check-in Follow-up" outreach that `WCF_BaselineComparison` opens into Resiliency work.
+  Deploy order: `WCF_BaselineComparison` (with the Reason__c value "Check-in Follow-up"), `WCF_AppApi`, then these.
+- `permissionsets/WCF_Member_Service` — `WCF_MemberApi` and `WCF_MemberPostClass`, and nothing else. For the
+  service user only.
 - `permissionsets/WCF_App_User` — Apex class access. Assign to every staff user of the app.
 
 ## Member service user (sandbox first)

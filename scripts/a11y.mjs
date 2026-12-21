@@ -30,7 +30,7 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", person, "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/menu"];
+  return ["/", "/work", "/work?filter=mine", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/menu"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -56,6 +56,22 @@ const memberSteps = (t) => [
     await t.go("/member/class");
     await t.page.waitForSelector(".sessions");
     await t.page.waitForSelector(".names");
+    await t.page.waitForSelector("#since-h");
+    await t.page.waitForSelector("#cert-h");
+  }],
+  ["/member/certificate", async () => {
+    await t.go("/member/certificate");
+    await t.page.waitForSelector(".cert");
+    await t.page.waitForSelector("#binder-h");
+  }],
+  ["/member/certificate (address saved)", async () => {
+    // The four passes share one sample member, so the address may already be saved.
+    const change = await t.page.$("text=Change the address");
+    if (change) await change.click();
+    await t.page.selectOption("select[name=address-level1]", "FL");
+    await t.page.fill("input[name=postal-code]", "33458");
+    await t.page.click("form button[type=submit]");
+    await t.page.waitForSelector(".notice-ok");
   }],
   ["/member/course", async () => {
     await t.go("/member/course");

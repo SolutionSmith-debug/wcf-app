@@ -296,3 +296,31 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .names { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 16px; }
 .names li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .names .row-meta { display: block; font-size: 14px; color: var(--muted); }
+
+/* After the course: the certificate as paper (white with dark ink in light AND dark mode, like the PDF), the
+   binder address, and the check-in comparison. Red only as the corner, the rule and the button (fills and bars). */
+.cert { position: relative; overflow: hidden; margin: 16px 0; padding: clamp(18px, 5vw, 36px) clamp(14px, 5vw, 40px); background: #FFFFFF; color: #0D0D0D; border: 3px solid #333333; outline: 1px solid #BDBEBF; outline-offset: -10px; text-align: center; }
+.cert-corner { position: absolute; top: 0; right: 0; width: clamp(48px, 14vw, 96px); height: clamp(48px, 14vw, 96px); background: #DB0000; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.cert-logo { display: block; width: clamp(110px, 30vw, 170px); height: auto; margin: 0 auto 10px; }
+.cert p { margin: 4px 0; }
+.cert-title { font-size: clamp(20px, 5.4vw, 30px); font-weight: 800; text-transform: uppercase; letter-spacing: .08em; line-height: 1.15; }
+.cert-sub { font-size: 13px; text-transform: uppercase; letter-spacing: .3em; color: #333333; }
+.cert-to { margin-top: 14px !important; color: #333333; }
+.cert-name { font-size: clamp(22px, 6vw, 32px); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.cert-rule { display: block; width: min(70%, 360px); height: 3px; margin: 8px auto 10px; background: #DB0000; }
+.cert-body { max-width: 34em; margin: 0 auto !important; }
+.cert-quote { font-style: italic; color: #333333; margin-top: 10px !important; }
+.cert-date { font-weight: 700; margin-top: 12px !important; }
+.addr { font-style: normal; margin: 8px 0 12px; padding: 10px 12px; border-left: 5px solid var(--ink); background: var(--chip); }
+.field select { font: inherit; width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--muted); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.field .zip { max-width: 11em; }
+.progress-list { list-style: none; margin: 0; padding: 0; }
+.progress-list > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.progress-list > li:last-child { border-bottom: 0; }
+.progress-list h3 { font-size: 16px; margin: 0 0 4px; }
+.progress-list p { margin: 6px 0; }
+.progress-list ul { margin: 4px 0 8px; padding-left: 22px; }
+.progress-list ul li { font-weight: 700; margin: 4px 0; }
+.sub-h { font-size: 15px; margin: 16px 0 4px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+.binder-row { justify-content: space-between; align-items: flex-start !important; }
+.env { font-style: normal; margin: 6px 0 0; padding: 6px 10px; border-left: 4px solid var(--line); }
