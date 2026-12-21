@@ -20,12 +20,14 @@ import {
   keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, slowDown,
   startCode, uncount, useCode, type MC,
 } from "./member-store";
-import { MemberServiceOff, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome } from "./member-data";
+import {
+  MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, rateSession,
+} from "./member-data";
 import { certificatePdf } from "./certificate-pdf";
 import { cleanAddress, memberCertificate, memberProgress, saveBinderAddress } from "./postclass";
 import { breachProblem, hashPassword, localProblem, verifyPassword, wastePasswordCheck } from "./password";
 import { audit, now } from "./session";
-import { NOTICE_VERSION, type Env, type MemberVars } from "./types";
+import { CALL_ABOUT, CALL_WHEN, NOTICE_VERSION, type Env, type MemberVars, type Rating } from "./types";
 
 export const member = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 
@@ -36,7 +38,7 @@ member.use("*", async (c, next) => {
   await next();
 });
 
-const requireMember = createMiddleware<{ Bindings: Env; Variables: MemberVars }>(async (c, next) => {
+export const requireMember = createMiddleware<{ Bindings: Env; Variables: MemberVars }>(async (c, next) => {
   const m = await loadMember(c);
   if (typeof m === "string") {
     dropCookie(c, "member");
@@ -47,7 +49,7 @@ const requireMember = createMiddleware<{ Bindings: Env; Variables: MemberVars }>
 });
 
 /** Data routes answer "my own record" and nothing else, so a request that asks for anything more is refused. */
-const noInput = createMiddleware(async (c, next) => {
+export const noInput = createMiddleware(async (c, next) => {
   if (new URL(c.req.url).search !== "") return c.json({ error: "bad_request" }, 400);
   await next();
 });
@@ -68,18 +70,18 @@ const from = (c: MC, eMac: string) => `${eMac} ${network(c)}`;
 /** Before sending an email that anyone who knows the address could ask for. */
 const mailWait = async (c: MC, eMac: string) =>
   (await slowDown(c.env, "mail", from(c, eMac), MAIL_LIMIT)) || (await slowDown(c.env, "mail-all", eMac, MAIL_ALL_LIMIT));
-const wait = (c: MC, seconds: number) => {
+export const wait = (c: MC, seconds: number) => {
   c.header("Retry-After", String(seconds));
   return c.json({ error: "slow_down", seconds }, 429);
 };
-const origin = (c: MC): string => (useMock(c.env, c.req.url) || !c.env.APP_ORIGIN ? new URL(c.req.url).origin : c.env.APP_ORIGIN);
+export const origin = (c: MC): string => (useMock(c.env, c.req.url) || !c.env.APP_ORIGIN ? new URL(c.req.url).origin : c.env.APP_ORIGIN);
 const sixDigitCode = (x: unknown): string | null => {
   const s = typeof x === "string" ? x.replace(/[\s-]/g, "") : "";
   return /^\d{6}$/.test(s) ? s : null;
 };
 /** Emails go out after the answer, so the answer takes as long whether or not there is one to send. */
 const mailLater = (c: MC, kind: MailKind, to: string, code = "") => c.executionCtx.waitUntil(sendMail(c.env, origin(c), kind, to, code));
-const log = (c: MC, action: string, contactId: string, outcome: "ok" | "denied" | "error", detail?: string) =>
+export const log = (c: MC, action: string, contactId: string, outcome: "ok" | "denied" | "error", detail?: string) =>
   audit(c.env, { actorName: "Member", action, recordId: contactId, outcome, detail });
 
 interface MemberRow { id: string; contact_id: string; pw_hash: string }
@@ -296,11 +298,19 @@ async function read(c: MC, what: string, get: (contactId: string, mock: boolean)
   try {
     return c.json(await get(c.get("member").contactId, useMock(c.env, c.req.url)));
   } catch (e) {
-    if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
-    console.error(`member_${what}_failed`, sfAnswer(e).error);
-    return c.json({ error: "salesforce_unavailable" }, 502);
+    return trouble(c, what, e);
   }
 }
+function trouble(c: MC, what: string, e: unknown) {
+  if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
+  if (e instanceof MemberRefused) return c.json({ error: e.code }, 409);
+  console.error(`member_${what}_failed`, sfAnswer(e).error);
+  return c.json({ error: "salesforce_unavailable" }, 502);
+}
+
+/** A member's own writes: a few a day is plenty, and a stuck button can't flood staff. */
+const WRITE_LIMIT = { free: 20, capS: 3600 };
+const oneOf = <T extends string>(x: unknown, list: readonly T[]): T | null => (typeof x === "string" && (list as readonly string[]).includes(x) ? (x as T) : null);
 
 member.get("/home", requireMember, noInput, (c) => read(c, "home", (id, mock) => memberHome(c.env, id, mock)));
 /** Their own class: dates, meeting time, their Zoom link, their team, their check-ins. */
@@ -311,6 +321,58 @@ member.get("/classmates", requireMember, noInput, (c) => read(c, "classmates", (
 member.get("/graduates", requireMember, noInput, (c) => read(c, "graduates", (id, mock) => memberGraduates(c.env, id, mock)));
 /** The seven weeks and the workbook. The same for everyone, so Salesforce isn't even told who asked. */
 member.get("/course", requireMember, noInput, (c) => read(c, "course", (_id, mock) => memberCourse(c.env, mock)));
+
+/** Their remaining class dates as a calendar file. No program name, no topics, no Zoom link: it points back to My class. */
+member.get("/class.ics", requireMember, noInput, async (c) => {
+  try {
+    const ics = await classCalendar(c.env, c.get("member").contactId, useMock(c.env, c.req.url), origin(c));
+    if (!ics) return c.json({ error: "no_sessions" }, 404);
+    return c.body(ics, 200, { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'attachment; filename="wcf-class.ics"' });
+  } catch (e) {
+    return trouble(c, "calendar", e);
+  }
+});
+
+/** "Ask WCF to call me": whether a request is waiting. */
+member.get("/call", requireMember, noInput, (c) => read(c, "call", (id, mock) => memberCall(c.env, id, mock)));
+
+/**
+ * Opens a call request for staff (My Work, "Asked for a call"). Two fixed choices and nothing typed: this is not crisis care,
+ * and a crisis must never sit in a box no one is watching. The page shows the Veterans Crisis Line beside it.
+ */
+member.post("/call", requireMember, requireAppWrite, noInput, async (c) => {
+  const b = await jsonObject(c);
+  const about = oneOf(b?.about, CALL_ABOUT), when = oneOf(b?.when, CALL_WHEN);
+  if (!b || !about || !when || Object.keys(b).length !== 2) return c.json({ error: "bad_request" }, 400);
+  const m = c.get("member");
+  const w = await slowDown(c.env, "member-write", m.memberId, WRITE_LIMIT);
+  if (w) return wait(c, w);
+  try {
+    const r = await askForCall(c.env, m.contactId, about, when, useMock(c.env, c.req.url));
+    await log(c, "member.call", m.contactId, "ok", r.created ? "asked for a call" : "already waiting");
+    return c.json(r);
+  } catch (e) {
+    return trouble(c, "call", e);
+  }
+});
+
+/** One tap: how a session of their own class went, 1 Poor to 5 Excellent. Kept without their name (see raterKey). */
+member.post("/rate", requireMember, requireAppWrite, noInput, async (c) => {
+  const b = await jsonObject(c);
+  const week = b?.week, rating = b?.rating;
+  if (!b || Object.keys(b).length !== 2 || typeof week !== "number" || !Number.isInteger(week) || week < 1 || week > 7
+    || !(rating === 1 || rating === 2 || rating === 3 || rating === 4 || rating === 5)) return c.json({ error: "bad_request" }, 400);
+  const m = c.get("member");
+  const w = await slowDown(c.env, "member-write", m.memberId, WRITE_LIMIT);
+  if (w) return wait(c, w);
+  try {
+    const r = await rateSession(c.env, m.contactId, week, rating as Rating, useMock(c.env, c.req.url));
+    await log(c, "member.rate", m.contactId, "ok"); // never the rating itself
+    return c.json(r);
+  } catch (e) {
+    return trouble(c, "rate", e);
+  }
+});
 
 // ── after the course (postclass.ts) ──
 /** Their certificate once WCF has issued it, and where their printed binder stands. */
@@ -327,28 +389,25 @@ member.get("/certificate.pdf", requireMember, noInput, async (c) => {
       headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="WCF-Certificate-of-Recognition.pdf"' },
     });
   } catch (e) {
-    if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
-    console.error("member_certificate_pdf_failed", sfAnswer(e).error);
-    return c.json({ error: "salesforce_unavailable" }, 502);
+    return trouble(c, "certificate_pdf", e);
   }
 });
 
 /** Confirm or correct the mailing address for their binder. Only their own form fields; the Contact is the session's. */
-member.post("/binder-address", requireMember, noInput, requireAppWrite, async (c) => {
+member.post("/binder-address", requireMember, requireAppWrite, noInput, async (c) => {
   const a = cleanAddress(await jsonObject(c));
   if ("error" in a) return c.json({ error: a.error }, 400);
-  const contactId = c.get("member").contactId;
+  const m = c.get("member");
+  const w = await slowDown(c.env, "member-write", m.memberId, WRITE_LIMIT);
+  if (w) return wait(c, w);
   try {
-    const r = await saveBinderAddress(c.env, contactId, a.address, useMock(c.env, c.req.url));
+    const r = await saveBinderAddress(c.env, m.contactId, a.address, useMock(c.env, c.req.url));
     if (r === "no_binder") return c.json({ error: "no_binder" }, 409);
-    // Never the address itself in the log.
-    await log(c, "member.binder-address", contactId, "ok");
+    await log(c, "member.binder-address", m.contactId, "ok"); // never the address itself
     return c.json(r);
   } catch (e) {
-    if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
-    await log(c, "member.binder-address", contactId, "error");
-    console.error("member_binder_address_failed", sfAnswer(e).error);
-    return c.json({ error: "salesforce_unavailable" }, 502);
+    await log(c, "member.binder-address", m.contactId, "error");
+    return trouble(c, "binder_address", e);
   }
 });
 

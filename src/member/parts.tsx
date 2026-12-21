@@ -8,7 +8,7 @@ import { LegalFooter } from "../components/LegalFooter";
  * Every member screen. Signed-in pages pass `menu` (the page they are), which shows the member menu.
  * Links here don't reload the page, so moving between menu pages moves focus to the new page's content.
  */
-export function MemberFrame({ title, onSignOut, sample, menu, children }: { title: string; onSignOut?: () => void; sample?: boolean; menu?: MemberPage; children: ReactNode }) {
+export function MemberFrame({ title, onSignOut, sample, menu, handler = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; menu?: MemberPage; handler?: boolean; children: ReactNode }) {
   const shown = useRef(menu);
   useEffect(() => {
     // Neutral on purpose: titles end up in browser history on shared devices.
@@ -34,7 +34,7 @@ export function MemberFrame({ title, onSignOut, sample, menu, children }: { titl
       {menu && (
         <nav className="member-nav" aria-label="Your pages">
           <ul>
-            {MEMBER_MENU.map((x) => (
+            {MEMBER_MENU.filter((x) => handler || !x.handlerOnly).map((x) => (
               <li key={x.page}><a href={x.href} onClick={onLink} aria-current={x.page === menu ? "page" : undefined}>{x.label}</a></li>
             ))}
           </ul>

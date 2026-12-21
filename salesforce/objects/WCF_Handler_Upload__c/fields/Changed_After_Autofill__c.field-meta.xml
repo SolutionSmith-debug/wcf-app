@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Changed_After_Autofill__c</fullName>
+    <description>The handler changed something the receipt reader filled in, when sending or later.</description>
+    <label>Changed by Handler</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

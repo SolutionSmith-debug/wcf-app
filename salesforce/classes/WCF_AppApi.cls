@@ -6,7 +6,7 @@
  *   GET  /services/apexrest/wcfapp/v1/home
  *   GET  /services/apexrest/wcfapp/v1/work?filter=all|overdue|risk|interest|k9|community
  *   GET  /services/apexrest/wcfapp/v1/person?id=<Contact Id>
- *   GET  /services/apexrest/wcfapp/v1/work?filter=mine|unassigned   (also)
+ *   GET  /services/apexrest/wcfapp/v1/work?filter=mine|unassigned|calls   (also)
  *   GET  /services/apexrest/wcfapp/v1/staff                     people who can be assigned (WCF_App_User holders)
  *   GET  /services/apexrest/wcfapp/v1/intake | resiliency | k9 | systems   section pages (WCF_AppViews)
  *   GET  /services/apexrest/wcfapp/v1/summary?program=resiliency|service-dog|community&days=1|7   daily / weekly summaries (WCF_AppReports)
@@ -23,7 +23,9 @@
 @RestResource(urlMapping='/wcfapp/v1/*')
 global with sharing class WCF_AppApi {
     public static final Set<String> COMMUNITY = new Set<String>{ 'Website Inquiry', 'Volunteer Application', 'Partnership Inquiry' };
-    public static final Set<String> FILTERS = new Set<String>{ 'all', 'overdue', 'risk', 'interest', 'k9', 'community', 'mine', 'unassigned' };
+    /** A member pressed "Ask WCF to call me" in the app (WCF_MemberApi). Not crisis care: the app shows the crisis line beside it. */
+    public static final String REASON_CALL = 'Call Request';
+    public static final Set<String> FILTERS = new Set<String>{ 'all', 'overdue', 'risk', 'interest', 'k9', 'community', 'mine', 'unassigned', 'calls' };
     public static final Set<String> WRITE_STATUSES = new Set<String>{ WCF_Outreach.CONTACTED, WCF_Outreach.COMPLETE, WCF_Outreach.UNREACHABLE };
     static final String OFIELDS = 'SELECT Id, Name, Reason__c, Status__c, Opened_On__c, Last_Update_On__c, Last_Update_By__c, '
         + 'Log__c, Contact__c, Contact__r.Name, Assigned_To__c, Assigned_To__r.Name, Follow_Up_On__c FROM WCF_Outreach__c ';
@@ -196,10 +198,11 @@ global with sharing class WCF_AppApi {
     static Map<String, Object> home() {
         List<WCF_Outreach__c> open = openOutreach();
         List<Map<String, Object>> all = items(open, 'all', 500);
-        Integer risk = 0, overdue = 0, interest = 0, k9 = 0, community = 0, mine = 0;
+        Integer risk = 0, overdue = 0, interest = 0, k9 = 0, community = 0, mine = 0, calls = 0;
         for (Map<String, Object> i : all) {
             String r = (String) i.get('reason');
             if (r == WCF_Outreach.REASON_RISK) risk++;
+            if (r == REASON_CALL) calls++;
             if (r == WCF_Outreach.REASON_INTEREST) interest++;
             if (i.get('track') == 'k9') k9++;
             if (i.get('track') == 'community') community++;
@@ -214,6 +217,7 @@ global with sharing class WCF_AppApi {
                 tile('mine', 'Assigned to me', mine, 'Open follow-ups you have claimed or been given', 'mine'),
                 tile('risk', 'High-risk follow-ups', risk, 'Open high-risk outreach: not yet contacted, or contacted and not closed', 'risk'),
                 tile('overdue', 'Overdue', overdue, 'Past its follow-up date, or not contacted yet: high-risk after 1 day, everything else after 2 days', 'overdue'),
+                tile('calls', 'Asked for a call', calls, 'Members who pressed "Ask WCF to call me" in the app', 'calls'),
                 tile('interest', 'New Resiliency interest', interest, 'Interest forms waiting for a first contact', 'interest'),
                 tile('k9', 'Service dog applicants waiting', k9, 'Applications waiting for outreach', 'k9'),
                 tile('community', 'Inquiries and volunteers', community, 'Website, partner and volunteer inquiries waiting for follow-up', 'community')
@@ -228,13 +232,13 @@ global with sharing class WCF_AppApi {
 
     public static String track(String reason) {
         if (reason == WCF_Outreach.REASON_SERVICE_DOG) return 'k9';
-        if (reason == WCF_Outreach.REASON_RISK || reason == WCF_Outreach.REASON_INTEREST || reason == WCF_BaselineComparison.REASON_FOLLOW_UP) return 'resiliency';
+        if (reason == WCF_Outreach.REASON_RISK || reason == WCF_Outreach.REASON_INTEREST || reason == REASON_CALL || reason == WCF_BaselineComparison.REASON_FOLLOW_UP) return 'resiliency';
         return 'community';
     }
 
     public static Integer priority(String reason) {
         if (reason == WCF_Outreach.REASON_RISK) return 1;
-        if (reason == WCF_Outreach.REASON_SERVICE_DOG || reason == WCF_Outreach.REASON_INTEREST || reason == WCF_BaselineComparison.REASON_FOLLOW_UP) return 2;
+        if (reason == WCF_Outreach.REASON_SERVICE_DOG || reason == WCF_Outreach.REASON_INTEREST || reason == REASON_CALL || reason == WCF_BaselineComparison.REASON_FOLLOW_UP) return 2;
         return 3;
     }
 
@@ -254,6 +258,7 @@ global with sharing class WCF_AppApi {
         if (o.Reason__c == WCF_Outreach.REASON_RISK) return o.Status__c == WCF_Outreach.CONTACTED ? 'Finish the follow-up call' : 'Call today';
         if (o.Reason__c == WCF_Outreach.REASON_SERVICE_DOG) return 'Call the applicant about next steps';
         if (o.Reason__c == WCF_Outreach.REASON_INTEREST) return 'Welcome call and intake reminder';
+        if (o.Reason__c == REASON_CALL) return 'Call them back: they asked in the app';
         if (o.Reason__c == WCF_BaselineComparison.REASON_FOLLOW_UP) return 'Check in by phone after their check-in results';
         return 'Reply to the inquiry';
     }
@@ -303,7 +308,8 @@ global with sharing class WCF_AppApi {
                 || (f == 'k9' && t == 'k9')
                 || (f == 'community' && t == 'community')
                 || (f == 'mine' && o.Assigned_To__c != null && o.Assigned_To__c == UserInfo.getUserId())
-                || (f == 'unassigned' && o.Assigned_To__c == null);
+                || (f == 'unassigned' && o.Assigned_To__c == null)
+                || (f == 'calls' && o.Reason__c == REASON_CALL);
             if (keep) s.add(new ItemSort(item(o)));
         }
         s.sort();

@@ -15,7 +15,7 @@
 import { Hono } from "hono";
 import { useMock } from "./data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, validId } from "./guard";
-import { CHECKIN_LABEL, isRecordId, ownRecord, servicePost } from "./member-data";
+import { CHECKIN_LABEL, mustBeFor, ownRecord, servicePost } from "./member-data";
 import { apex, SalesforceError } from "./salesforce";
 import { audit } from "./session";
 import type {
@@ -150,12 +150,7 @@ export async function saveBinderAddress(env: Env, contactId: string, a: BinderAd
     sampleBinders.set(contactId, { status: "ready", address: a });
     return memberCertificate(env, contactId, mock);
   }
-  const raw = obj(await servicePost(env, "/postclass/binder-address", { contact: contactId, ...a }));
-  if (!isRecordId(raw.contactId) || raw.contactId !== contactId) {
-    console.error("member_record_mismatch");
-    throw new SalesforceError("upstream", "answer was for a different record");
-  }
-  return shapeCertificate(raw);
+  return shapeCertificate(mustBeFor(await servicePost(env, "/postclass/binder-address", { contact: contactId, ...a }), contactId));
 }
 
 // ── staff: /api/after-course ─────────────────────────────────────────────────

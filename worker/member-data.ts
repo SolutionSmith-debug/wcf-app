@@ -2,11 +2,12 @@
 // limited Salesforce user (client credentials) that can run the Apex class WCF_MemberApi and
 // nothing else: it has no access to any object, so its key opens no records on its own.
 
-import { open, seal } from "./crypto";
-import { mockMemberClass, mockMemberClassmates, mockMemberCourse, mockMemberGraduates, mockMemberHome } from "./mock";
+import { mac, open, seal } from "./crypto";
+import { memberKey } from "./member-store";
+import { mockMemberCall, mockMemberClass, mockMemberClassmates, mockMemberCourse, mockMemberGraduates, mockMemberHome, mockMemberRate } from "./mock";
 import { SalesforceError, isSalesforceHost } from "./salesforce";
 import { now } from "./session";
-import type { CheckinState, Env, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, SessionWhen } from "./types";
+import type { CheckinState, Env, MemberCall, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, Rating, SessionWhen } from "./types";
 
 const BASE = "/services/apexrest/wcfmember/v1";
 const TIMEOUT_MS = 15_000;
@@ -41,38 +42,47 @@ async function savedToken(env: Env): Promise<string | null> {
   }
 }
 
-/** GET from WCF_MemberApi as the service user, with one fresh sign-in if the saved one has ended. */
-export async function serviceGet(env: Env, path: string, query: Record<string, string>): Promise<unknown> {
-  if (!serviceReady(env)) throw new MemberServiceOff();
-  if (!isSalesforceHost(env.SF_MEMBER_URL!)) throw new SalesforceError("upstream", "bad member service address");
-  const u = new URL(BASE + path, env.SF_MEMBER_URL);
-  for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
-  const go = (t: string) => fetch(u, { headers: { Authorization: `Bearer ${t}`, Accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
-  const saved = await savedToken(env);
-  let res = await go(saved ?? (await newToken(env)));
-  if (res.status === 401 && saved) res = await go(await newToken(env));
-  if (res.status === 404) throw new SalesforceError("not_found", "not found");
-  if (!res.ok) throw new SalesforceError(res.status === 403 ? "forbidden" : "upstream", `member service ${res.status}`);
-  return res.json();
+/** Salesforce said no for a reason the member can act on (WCF_MemberApi answers 409), like "not_yet" for a session still to come. */
+export class MemberRefused extends Error {
+  constructor(public code: string) { super(code); }
 }
+const REFUSALS = ["not_yet", "too_late", "no_class"];
 
-/** POST to WCF_MemberApi (or a longer mapping under it) as the service user. The caller puts the contact in the body, from the session. */
-export async function servicePost(env: Env, path: string, body: Record<string, unknown>): Promise<unknown> {
+/** One call as the service user, with one fresh sign-in if the saved one has ended. */
+export async function serviceCall(env: Env, path: string, query: Record<string, string> = {}, body?: { type: string; data: string | Uint8Array }, timeoutMs = TIMEOUT_MS): Promise<Response> {
   if (!serviceReady(env)) throw new MemberServiceOff();
   if (!isSalesforceHost(env.SF_MEMBER_URL!)) throw new SalesforceError("upstream", "bad member service address");
-  const u = new URL(BASE + path, env.SF_MEMBER_URL);
+  const u = new URL(path, env.SF_MEMBER_URL);
+  for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
   const go = (t: string) => fetch(u, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${t}`, Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    method: body ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${t}`, Accept: "application/json", ...(body ? { "Content-Type": body.type } : {}) },
+    body: body?.data,
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const saved = await savedToken(env);
   let res = await go(saved ?? (await newToken(env)));
   if (res.status === 401 && saved) res = await go(await newToken(env));
+  return res;
+}
+
+/** WCF_MemberApi's JSON answer, or the error it stands for. */
+async function answer(res: Response): Promise<unknown> {
   if (res.status === 404) throw new SalesforceError("not_found", "not found");
+  if (res.status === 409) {
+    const code = ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error;
+    throw typeof code === "string" && REFUSALS.includes(code) ? new MemberRefused(code) : new SalesforceError("upstream", "member service 409");
+  }
   if (!res.ok) throw new SalesforceError(res.status === 403 ? "forbidden" : "upstream", `member service ${res.status}`);
   return res.json();
+}
+/** GET from WCF_MemberApi. */
+export async function serviceGet(env: Env, path: string, query: Record<string, string>): Promise<unknown> {
+  return answer(await serviceCall(env, BASE + path, query));
+}
+/** POST a JSON body to WCF_MemberApi. The caller puts the session's Contact in the body. */
+export async function servicePost(env: Env, path: string, body: Record<string, unknown>): Promise<unknown> {
+  return answer(await serviceCall(env, BASE + path, {}, { type: "application/json", data: JSON.stringify(body) }));
 }
 
 export const isRecordId = (x: unknown): x is string => typeof x === "string" && /^003[A-Za-z0-9]{15}$/.test(x);
@@ -81,14 +91,23 @@ const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const list = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((i) => i && typeof i === "object") : []);
 
 /** Salesforce's answer about one member, refused unless it names that same member. */
-export async function ownRecord(env: Env, path: string, contactId: string): Promise<Record<string, unknown>> {
-  const raw = (await serviceGet(env, path, { contact: contactId })) as Record<string, unknown> | null;
-  if (!raw || typeof raw !== "object" || !isRecordId(raw.contactId) || raw.contactId !== contactId) {
+export function mustBeFor(raw: unknown, contactId: string): Record<string, unknown> {
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== "object" || Array.isArray(r) || !isRecordId(r.contactId) || r.contactId !== contactId) {
     console.error("member_record_mismatch");
     throw new SalesforceError("upstream", "answer was for a different record");
   }
-  return raw;
+  return r;
 }
+export async function ownRecord(env: Env, path: string, contactId: string, extra: Record<string, string> = {}): Promise<Record<string, unknown>> {
+  return mustBeFor(await serviceGet(env, path, { contact: contactId, ...extra }), contactId);
+}
+
+/**
+ * The member's one-way rater key for session ratings. Salesforce keeps the rating with this key, never the Contact, so a rating
+ * says nothing about who gave it to anyone without this app's secret. The same member always gets the same key.
+ */
+export const raterKey = (env: Env, contactId: string): Promise<string> => mac(memberKey(env), "session-rating", contactId);
 
 /** The signed-in member's own steps. contactId comes from the session and is checked again on the answer. */
 export async function memberHome(env: Env, contactId: string, mock: boolean): Promise<MemberHome> {
@@ -167,22 +186,49 @@ function cleanWeeks(x: unknown): { week: number; title: string }[] {
   }).sort((a, b) => a.week - b.week);
 }
 
-/** Field by field: only what a member may see, with each session placed against today. */
-export function shapeClass(raw: Record<string, unknown>, today: string): MemberClass {
+/** A session can be rated once it has ended, and for this many days after (the same as WCF_MemberApi.RATE_DAYS). */
+export const RATE_DAYS = 7;
+const isRating = (x: unknown): x is Rating => x === 1 || x === 2 || x === 3 || x === 4 || x === 5;
+
+/** The class's sessions and meeting time, checked one by one. Week N is session N. */
+function schedule(c: Record<string, unknown>) {
+  const dated = list(c.sessions).flatMap((s) => {
+    const week = s.week, date = ymd(s.date);
+    return typeof week === "number" && Number.isInteger(week) && week >= 1 && week <= 12 && date ? [{ week, date }] : [];
+  }).sort((a, b) => a.date.localeCompare(b.date) || a.week - b.week).slice(0, 12);
+  const m = typeof c.startTime === "string" ? /^([01]\d|2[0-3]):([0-5]\d)$/.exec(c.startTime) : null;
+  const start = m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  const minutes = typeof c.minutes === "number" && Number.isInteger(c.minutes) && c.minutes > 0 && c.minutes <= 600 ? c.minutes : 60;
+  return { dated, start, minutes };
+}
+
+/** Days from one calendar day to another. */
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+
+/**
+ * Field by field: only what a member may see, with each session placed against today.
+ * clock is the time now in Eastern time ("19:45"), to tell whether today's session has ended; without it, today's can't be rated yet.
+ */
+export function shapeClass(raw: Record<string, unknown>, today: string, clock: string | null = null): MemberClass {
   const course = obj(raw.course);
   const titles = new Map(cleanWeeks(course?.weeks).map((w) => [w.week, w.title]));
   const c = obj(raw.cohort);
   let cohort: MemberClass["cohort"] = null;
   if (c && str(c.name, 80)) {
-    const dated = list(c.sessions).flatMap((s) => {
-      const week = s.week, date = ymd(s.date);
-      return typeof week === "number" && Number.isInteger(week) && week >= 1 && week <= 12 && date ? [{ week, date }] : [];
-    }).sort((a, b) => a.date.localeCompare(b.date) || a.week - b.week).slice(0, 12);
+    const { dated, start, minutes } = schedule(c);
     const next = dated.find((s) => s.date > today)?.date;
     const hasToday = dated.some((s) => s.date === today);
+    const rated = new Map<number, Rating>();
+    for (const r of list(raw.ratings)) if (typeof r.week === "number" && isRating(r.rating) && !rated.has(r.week)) rated.set(r.week, r.rating);
+    const cm = clock ? /^(\d{2}):(\d{2})$/.exec(clock) : null;
+    const nowMin = cm ? Number(cm[1]) * 60 + Number(cm[2]) : null;
+    const ended = (date: string) => date < today
+      || (date === today && start !== null && nowMin !== null && start + minutes < 24 * 60 && nowMin >= start + minutes);
     const sessions = dated.map((s) => ({
       week: s.week, title: titles.get(s.week) ?? null, date: s.date,
       when: (s.date < today ? "past" : s.date === today ? "today" : !hasToday && s.date === next ? "next" : "later") as SessionWhen,
+      rating: rated.get(s.week) ?? null,
+      canRate: s.week <= 7 && ended(s.date) && daysBetween(s.date, today) <= RATE_DAYS,
     }));
     const team = TEAMS.find((t) => t === c.team) ?? null;
     cohort = {
@@ -204,11 +250,96 @@ export function shapeClass(raw: Record<string, unknown>, today: string): MemberC
   return { cohort, checkins, workbookUrl: WORKBOOK(course?.workbookUrl) };
 }
 
+/** "19:45": the time now in Eastern time. */
+export const clockEt = (at = Date.now()): string =>
+  new Date(at).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** The class as Salesforce sends it, for this member, with their own ratings. */
+async function rawClass(env: Env, contactId: string, mock: boolean, today: string): Promise<Record<string, unknown>> {
+  if (mock) return mockMemberClass(contactId, today);
+  return ownRecord(env, "/class", contactId, { rater: await raterKey(env, contactId) });
+}
+
 /** The signed-in member's own class and check-ins. */
 export async function memberClass(env: Env, contactId: string, mock: boolean): Promise<MemberClass> {
   const today = todayEt();
-  if (mock) return shapeClass(mockMemberClass(contactId, today), today);
-  return shapeClass(await ownRecord(env, "/class", contactId), today);
+  return shapeClass(await rawClass(env, contactId, mock, today), today, clockEt());
+}
+
+// ── "Ask WCF to call me" ─────────────────────────────────────────────────────
+
+function shapeCall(raw: Record<string, unknown>): MemberCall {
+  const end = typeof raw.phoneEnding === "string" && /^\d{4}$/.test(raw.phoneEnding) ? raw.phoneEnding : null;
+  return { waiting: raw.waiting === true, askedOn: raw.waiting === true ? ymd(raw.askedOn) : null, phoneEnding: end };
+}
+
+/** Whether the member's call request is still waiting. */
+export async function memberCall(env: Env, contactId: string, mock: boolean): Promise<MemberCall> {
+  return shapeCall(mock ? mockMemberCall(contactId) : await ownRecord(env, "/call", contactId));
+}
+
+/** Opens a Call Request for staff, unless one is already waiting. created = false when one was. */
+export async function askForCall(env: Env, contactId: string, about: string, when: string, mock: boolean): Promise<MemberCall & { created: boolean }> {
+  const raw = mock ? mockMemberCall(contactId, { about, when }) : mustBeFor(await servicePost(env, "/call", { contact: contactId, about, when }), contactId);
+  return { ...shapeCall(raw), created: raw.created === true };
+}
+
+// ── one-tap session rating ───────────────────────────────────────────────────
+
+/** Rates one session of the member's own class. Salesforce checks the session is theirs and has started. */
+export async function rateSession(env: Env, contactId: string, week: number, rating: Rating, mock: boolean): Promise<{ week: number; rating: Rating }> {
+  const raw = mock ? mockMemberRate(contactId, week, rating)
+    : mustBeFor(await servicePost(env, "/rate", { contact: contactId, rater: await raterKey(env, contactId), week, rating }), contactId);
+  if (raw.week !== week || raw.rating !== rating) throw new SalesforceError("upstream", "rating answer did not match");
+  return { week, rating };
+}
+
+// ── the class dates as a calendar file ───────────────────────────────────────
+
+const VTIMEZONE = [
+  "BEGIN:VTIMEZONE", "TZID:America/New_York",
+  "BEGIN:DAYLIGHT", "TZOFFSETFROM:-0500", "TZOFFSETTO:-0400", "TZNAME:EDT", "DTSTART:19700308T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU", "END:DAYLIGHT",
+  "BEGIN:STANDARD", "TZOFFSETFROM:-0400", "TZOFFSETTO:-0500", "TZNAME:EST", "DTSTART:19701101T020000", "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU", "END:STANDARD",
+  "END:VTIMEZONE",
+];
+/** iCalendar text: backslash, semicolon and comma escaped, no line breaks. */
+const icsText = (s: string) => s.replace(/[\\;,]/g, (x) => `\\${x}`).replace(/[\r\n]+/g, " ");
+/** Lines longer than 75 bytes are folded, as the format asks. Everything here is plain ASCII. */
+const fold = (line: string) => line.length <= 75 ? line : line.match(/.{1,74}/g)!.join("\r\n ");
+
+/**
+ * The member's sessions from today on, as an .ics file for their own calendar. On purpose it names no program and no week
+ * topic (calendars are often shared or shown on a lock screen) and carries no Zoom link: the event points back to My class.
+ * null when there is nothing ahead to add.
+ */
+export async function classCalendar(env: Env, contactId: string, mock: boolean, site: string, at = Date.now()): Promise<string | null> {
+  const today = todayEt(at);
+  const raw = await rawClass(env, contactId, mock, today);
+  const c = obj(raw.cohort);
+  if (!c || !str(c.name, 80) || c.finished === true || c.status === "Completed") return null;
+  const { dated, start, minutes } = schedule(c);
+  const ahead = dated.filter((s) => s.date >= today);
+  if (start === null || ahead.length === 0) return null;
+  const page = `${site}/member/class`;
+  const stamp = new Date(at).toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+  const hhmm = `${String(Math.floor(start / 60)).padStart(2, "0")}${String(start % 60).padStart(2, "0")}00`;
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Warriors Choice Foundation//WCF app//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", ...VTIMEZONE];
+  for (const s of ahead) {
+    // The same event keeps the same id, so adding the file again updates it instead of doubling it.
+    const uid = (await mac(memberKey(env), "calendar", `${contactId}\n${str(c.name, 80)}\n${s.week}`)).slice(0, 32);
+    lines.push(
+      "BEGIN:VEVENT", `UID:${uid}@wcf-app`, `DTSTAMP:${stamp}`,
+      `DTSTART;TZID=America/New_York:${s.date.replace(/-/g, "")}T${hhmm}`, `DURATION:PT${minutes}M`,
+      `SUMMARY:${icsText(`WCF class, week ${s.week}`)}`,
+      `DESCRIPTION:${icsText(`Join on Zoom from your WCF page: ${page}`)}`,
+      `LOCATION:${icsText("Zoom (join from your WCF page)")}`,
+      `URL:${page}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsText("WCF class in 30 minutes")}`, "TRIGGER:-PT30M", "END:VALARM",
+      "END:VEVENT",
+    );
+  }
+  lines.push("END:VCALENDAR");
+  return lines.map(fold).join("\r\n") + "\r\n";
 }
 
 // ---------------------------------------------------------------- other members

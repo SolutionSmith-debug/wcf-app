@@ -216,7 +216,8 @@ describe("sample-data mode (localhost only)", () => {
     const local = (await call(mockEnv, `${LOCAL}/api/home`)).headers.get("content-security-policy") ?? "";
     const real = (await call(mockEnv, "https://app.warriorschoice.org/api/home")).headers.get("content-security-policy") ?? "";
     expect(local).toContain("'unsafe-inline'");
-    expect(real).toContain("script-src 'self';");
+    // WebAssembly (the receipt reader) may compile; JavaScript eval stays off.
+    expect(real).toContain("script-src 'self' 'wasm-unsafe-eval';");
     expect(real).not.toMatch(/script-src[^;]*unsafe-inline/);
   });
 });

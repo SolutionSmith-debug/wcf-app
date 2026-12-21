@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { shortDate } from "../lib/format";
 import { onLink } from "../lib/router";
 import type { MemberClass } from "../lib/types";
 import { binderNeeded } from "./AfterCourse";
 import { memberApi } from "./api";
+import { CallMe } from "./CallMe";
 import { OutLink, longDay, useMemberRead } from "./parts";
+import { RateSession } from "./RateSession";
 
 /** "My steps": where they are in each program, and what's coming up next. */
 export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
@@ -14,7 +17,7 @@ export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
   return (
     <>
       <h1>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
-      {(mine.data || cert.data) && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} />}
+      {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} />}
       {!data && !home.problem && <p className="empty">Loading…</p>}
       {home.problem === "off" && <p className="notice-plain">Your account is ready. Your program steps will show here soon.</p>}
       {home.problem === "down" && (
@@ -38,20 +41,23 @@ export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
           </ol>
         </section>
       ))}
+      {(data || home.problem === "down") && <CallMe onEnd={onEnd} />}
     </>
   );
 }
 
 /**
- * One box: a class today, else the next class, else a check-in that's open, and the binder address when WCF needs it.
- * Nothing when there's nothing soon.
+ * One box: a class today, else the next class, else a check-in that's open, the latest session still waiting for their rating,
+ * and the binder address when WCF needs it. Nothing when there's nothing soon.
  */
-function ComingUp({ c, binder }: { c: MemberClass | null; binder: boolean }) {
-  const k = c?.cohort ?? null;
-  const today = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "today") : undefined;
+function ComingUp({ c, binder }: { c: MemberClass; binder: boolean }) {
+  const k = c.cohort;
+  const today = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "today" && !s.canRate) : undefined;
   const next = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "next") : undefined;
-  const open = c?.checkins.find((x) => x.state === "open");
-  if (!today && !next && !open && !binder) return null;
+  const open = c.checkins.find((x) => x.state === "open");
+  // Asked once per session: it stays until they rate it or the week to rate it ends.
+  const [rate] = useState(() => k?.sessions.filter((s) => s.canRate && s.rating === null).at(-1));
+  if (!today && !next && !open && !rate && !binder) return null;
   return (
     <section className="coming" aria-labelledby="coming-h">
       <h2 id="coming-h">Coming up</h2>
@@ -75,9 +81,16 @@ function ComingUp({ c, binder }: { c: MemberClass | null; binder: boolean }) {
           Your {open.label.toLowerCase()} is open. Look for the email from WCF with your link.
         </p>
       )}
+      {rate && (
+        <div className={today || next || open ? "coming-also" : undefined}>
+          <p className={today || next || open ? undefined : "coming-what"}>How was week {rate.week}{rate.title ? `, ${rate.title}` : ""}?</p>
+          <p>One tap. Your rating doesn&rsquo;t carry your name.</p>
+          <RateSession s={rate} dark />
+        </div>
+      )}
       {binder && (
         <>
-          <p className={today || next || open ? "coming-also" : "coming-what"}>Your certificate is ready. We need your mailing address to send your printed binder.</p>
+          <p className={today || next || open || rate ? "coming-also" : "coming-what"}>Your certificate is ready. We need your mailing address to send your printed binder.</p>
           <p><a href="/member/certificate" onClick={onLink}>Confirm your address</a></p>
         </>
       )}
