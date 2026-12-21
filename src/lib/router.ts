@@ -3,7 +3,7 @@ import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "course" | "checks" | "training" | "account" | "signin" | "reset" | "join";
+export type MemberPage = "home" | "class" | "course" | "checks" | "graduates" | "training" | "account" | "signin" | "reset" | "join";
 
 /** Signed-in member pages, in menu order. handlerOnly: shown only to someone matched with a service dog. */
 export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
@@ -11,6 +11,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handl
   { page: "class", href: "/member/class", label: "My class" },
   { page: "course", href: "/member/course", label: "The course" },
   { page: "checks", href: "/member/checks", label: "Weekly checks" },
+  { page: "graduates", href: "/member/graduates", label: "Graduates" },
   { page: "training", href: "/member/training", label: "Training", handlerOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];

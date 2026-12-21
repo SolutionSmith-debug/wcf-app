@@ -1,5 +1,5 @@
 import { ApiError, send } from "../lib/api";
-import type { MemberClass, MemberCourse, MemberHome, MemberSessionInfo } from "../lib/types";
+import type { MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberSessionInfo } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 
@@ -10,6 +10,8 @@ export const memberApi = {
   home: () => send<MemberHome>("/api/member/home"),
   myClass: () => send<MemberClass>("/api/member/class"),
   course: () => send<MemberCourse>("/api/member/course"),
+  classmates: () => send<MemberClassmates>("/api/member/classmates"),
+  graduates: () => send<MemberGraduates>("/api/member/graduates"),
   training: () => send<MemberTraining>("/api/member/training"),
   trainingModule: (n: number) => send<TrainingModule>(`/api/member/training/${n}`),
   submitQuiz: (n: number, answers: QuizAnswers) => post<{ try: TrainingTry }>(`/training/${n}/quiz`, { answers }),

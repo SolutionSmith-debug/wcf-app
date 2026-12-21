@@ -2,13 +2,14 @@ import { CONTACT_EMAIL } from "../legal/content";
 import { onLink } from "../lib/router";
 import type { MemberClass } from "../lib/types";
 import { memberApi } from "./api";
+import { Classmates } from "./Classmates";
 import { OutLink, longDay, useMemberRead } from "./parts";
 
 type Cohort = NonNullable<MemberClass["cohort"]>;
 
 /**
- * "My class": their own dates, meeting time, Zoom link, team and check-ins.
- * Never the facilitator (a staff name), classmates, or attendance (Seth, Dec 21 2026: not until Zoom attendance works again).
+ * "My class": their own dates, meeting time, Zoom link, team, classmates (first name and last initial) and check-ins.
+ * Never the facilitator (a staff name) or attendance (Seth, Dec 21 2026: not until Zoom attendance works again).
  */
 export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.myClass, onEnd);
@@ -27,7 +28,7 @@ export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
           <p><a href="/member/course" onClick={onLink}>See what the course covers</a></p>
         </>
       )}
-      {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} />}
+      {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} onEnd={onEnd} />}
       {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
       {c && <p className="hint after">Can&rsquo;t make a session, or something here looks wrong? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
     </>
@@ -40,7 +41,7 @@ function statusLine(k: Cohort): string {
   return k.startDate ? `Starts ${longDay(k.startDate)}` : "Starting soon";
 }
 
-function CohortParts({ k, workbook }: { k: Cohort; workbook: string | null }) {
+function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | null; onEnd: (why: string) => void }) {
   const done = k.state === "finished";
   return (
     <>
@@ -91,6 +92,8 @@ function CohortParts({ k, workbook }: { k: Cohort; workbook: string | null }) {
           {k.teamChatUrl && <p><OutLink href={k.teamChatUrl} what="Google Chat, opens in a new tab">Open your team chat</OutLink></p>}
         </section>
       )}
+
+      <Classmates team={k.team} finished={done} onEnd={onEnd} />
 
       {workbook && (
         <section className="panel" aria-labelledby="book-h">

@@ -345,3 +345,8 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .written legend { font-weight: 700; padding: 0 4px; }
 .written p { margin: 4px 0; }
 .written .answer { background: var(--chip); padding: 8px 10px; border-radius: 4px; }
+/* Other members: first name and last initial, in columns that wrap down to one at phone width. */
+.names-h { margin: 14px 0 4px; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--soft); }
+.names { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 16px; }
+.names li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.names .row-meta { display: block; font-size: 14px; color: var(--muted); }

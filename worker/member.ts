@@ -20,9 +20,9 @@ import {
   keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, slowDown,
   startCode, uncount, useCode, type MC,
 } from "./member-store";
-import { MemberServiceOff, memberClass, memberCourse, memberHome } from "./member-data";
-import { CheckNo, cleanLetters, memberCheck, memberChecks, sendCheck, weekNumber } from "./knowledge";
+import { MemberServiceOff, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome } from "./member-data";
 import { MAX_MODULE, TrainingNo, cleanAnswers, cleanName, cleanVersion, memberModule, memberTraining, memberTrainingFile, signAck, submitQuiz } from "./training";
+import { CheckNo, cleanLetters, memberCheck, memberChecks, sendCheck, weekNumber } from "./knowledge";
 import { breachProblem, hashPassword, localProblem, verifyPassword, wastePasswordCheck } from "./password";
 import { audit, now } from "./session";
 import { NOTICE_VERSION, type Env, type MemberVars } from "./types";
@@ -305,6 +305,10 @@ async function read(c: MC, what: string, get: (contactId: string, mock: boolean)
 member.get("/home", requireMember, noInput, (c) => read(c, "home", (id, mock) => memberHome(c.env, id, mock)));
 /** Their own class: dates, meeting time, their Zoom link, their team, their check-ins. */
 member.get("/class", requireMember, noInput, (c) => read(c, "class", (id, mock) => memberClass(c.env, id, mock)));
+/** The rest of their own class, by first name and last initial. */
+member.get("/classmates", requireMember, noInput, (c) => read(c, "classmates", (id, mock) => memberClassmates(c.env, id, mock)));
+/** Everyone else who has finished, once they have. */
+member.get("/graduates", requireMember, noInput, (c) => read(c, "graduates", (id, mock) => memberGraduates(c.env, id, mock)));
 /** The seven weeks and the workbook. The same for everyone, so Salesforce isn't even told who asked. */
 member.get("/course", requireMember, noInput, (c) => read(c, "course", (_id, mock) => memberCourse(c.env, mock)));
 

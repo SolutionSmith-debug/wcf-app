@@ -60,10 +60,15 @@ const memberSteps = (t) => [
   ["/member/class", async () => {
     await t.go("/member/class");
     await t.page.waitForSelector(".sessions");
+    await t.page.waitForSelector(".names");
   }],
   ["/member/course", async () => {
     await t.go("/member/course");
     await t.page.waitForSelector(".weeks");
+  }],
+  ["/member/graduates", async () => {
+    await t.go("/member/graduates");
+    await t.page.waitForSelector(".names");
   }],
   ["/member/training", async () => {
     await t.go("/member/training");

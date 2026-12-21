@@ -9,6 +9,7 @@ import { useStaySignedIn } from "./useStaySignedIn";
 import { AccountPage } from "./AccountPage";
 import { ClassPage } from "./ClassPage";
 import { CoursePage } from "./CoursePage";
+import { GraduatesPage } from "./GraduatesPage";
 import { HomePage } from "./HomePage";
 import { TrainingPage } from "./TrainingPage";
 import { ChecksPage } from "./knowledge/ChecksPage";
@@ -50,8 +51,8 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", course: "The course", checks: "Weekly checks", training: "Training", account: "Account" };
-type SignedInPage = "home" | "class" | "course" | "checks" | "training" | "account";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", course: "The course", checks: "Weekly checks", graduates: "Graduates", training: "Training", account: "Account" };
+type SignedInPage = "home" | "class" | "course" | "checks" | "graduates" | "training" | "account";
 
 /** Whether this member is matched with a service dog, for the menu. Asked once per visit. */
 function useHandler(): boolean {
@@ -84,6 +85,7 @@ function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?
       {page === "class" && <ClassPage onEnd={onEnd} />}
       {page === "course" && <CoursePage onEnd={onEnd} />}
       {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
+      {page === "graduates" && <GraduatesPage onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} onEnd={onEnd} />}
       {page === "account" && <AccountPage onEnd={onEnd} />}
       {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
