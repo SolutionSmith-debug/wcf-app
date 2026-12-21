@@ -160,7 +160,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Buttons and form fields have clear text labels, and images have text alternatives.</li>
           <li>Text meets AA contrast in light and dark mode. Status is never shown by color alone.</li>
           <li>Pages work at 200% zoom and on phone screens.</li>
-          <li>Each release is checked with automated accessibility tests and by keyboard.</li>
+          <li>Each release is checked with automated accessibility tests in light and dark mode. Keyboard use was last checked on December 20, 2026.</li>
         </ul>
         <h2>Known gaps</h2>
         <p>
