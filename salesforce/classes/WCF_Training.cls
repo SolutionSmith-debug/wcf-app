@@ -167,18 +167,18 @@ public without sharing class WCF_Training {
         return null;
     }
 
-    public class BadAnswers extends Exception {}
+    public class BadAnswersException extends Exception {}
 
     /**
      * Marks a set of answers (question number as text => choice letter, or the written text) and returns the new try,
      * not yet inserted. Every question must be answered, with a letter it offers or a written answer of 1 to
-     * MAX_WRITTEN_LENGTH characters. Throws BadAnswers('incomplete' | 'bad_answer' | 'too_many_written').
+     * MAX_WRITTEN_LENGTH characters. Throws BadAnswersException('incomplete' | 'bad_answer' | 'too_many_written').
      */
     public static WCF_Quiz_Attempt__c mark(Id cid, WCF_Training_Module__c m, List<WCF_Quiz_Question__c> qs, Map<String, Object> answers) {
-        if (qs.isEmpty()) throw new BadAnswers('no_questions');
+        if (qs.isEmpty()) throw new BadAnswersException('no_questions');
         Set<String> asked = new Set<String>();
         for (WCF_Quiz_Question__c q : qs) asked.add(String.valueOf(q.Number__c.intValue()));
-        for (String k : answers.keySet()) if (!asked.contains(k)) throw new BadAnswers('bad_answer');
+        for (String k : answers.keySet()) if (!asked.contains(k)) throw new BadAnswersException('bad_answer');
 
         Integer possible = 0, auto = 0, writtenMax = 0, slot = 0;
         Map<String, String> choices = new Map<String, String>();
@@ -186,20 +186,20 @@ public without sharing class WCF_Training {
         for (WCF_Quiz_Question__c q : qs) {
             String k = String.valueOf(q.Number__c.intValue());
             Object raw = answers.get(k);
-            if (!(raw instanceof String) || String.isBlank((String) raw)) throw new BadAnswers('incomplete');
+            if (!(raw instanceof String) || String.isBlank((String) raw)) throw new BadAnswersException('incomplete');
             String a = ((String) raw).trim();
             Integer p = points(q);
             possible += p;
             if (isWritten(q)) {
-                if (a.length() > MAX_WRITTEN_LENGTH) throw new BadAnswers('bad_answer');
+                if (a.length() > MAX_WRITTEN_LENGTH) throw new BadAnswersException('bad_answer');
                 slot++;
-                if (slot > MAX_WRITTEN) throw new BadAnswers('too_many_written');
+                if (slot > MAX_WRITTEN) throw new BadAnswersException('too_many_written');
                 writtenMax += p;
                 if (slot == 1) { t.Written_1_Question__c = q.Number__c; t.Written_1_Answer__c = a; t.Written_1_Max__c = p; }
                 else { t.Written_2_Question__c = q.Number__c; t.Written_2_Answer__c = a; t.Written_2_Max__c = p; }
             } else {
                 a = a.toUpperCase();
-                if (!letters(q).contains(a)) throw new BadAnswers('bad_answer');
+                if (!letters(q).contains(a)) throw new BadAnswersException('bad_answer');
                 choices.put(k, a);
                 if (a == q.Answer__c) auto += p;
             }

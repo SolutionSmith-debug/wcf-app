@@ -46,7 +46,9 @@ For anyone matched with a dog (Recipient on a Placement that is Pending or Activ
   module early.
 - `permissionsets/WCF_Training_Staff` — trainers: edit modules and questions, read every handler's progress
   and tries, give written marks, open a module early. Never delete. Tabs "Training Modules" and
-  "Quiz Tries".
+  "Quiz Tries". Progress and tries are Public Read/Write so trainers can mark records the service user
+  owns without Modify All (which would need Delete); only people with this permission set (or admins)
+  can open those objects at all, so do not grant them in any other permission set.
 - Tests: `WCF_MemberTrainingTest`, `WCF_AppTrainingTest`.
 
 Deploy order: objects (module, question, progress, try), `WCF_Training`, trigger, `WCF_MemberTraining`,

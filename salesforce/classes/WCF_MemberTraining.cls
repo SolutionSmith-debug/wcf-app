@@ -272,7 +272,7 @@ global without sharing class WCF_MemberTraining {
         WCF_Quiz_Attempt__c t;
         try {
             t = WCF_Training.mark(cid, m, qs, (Map<String, Object>) rawAnswers);
-        } catch (WCF_Training.BadAnswers e) {
+        } catch (WCF_Training.BadAnswersException e) {
             send(400, err(e.getMessage() == 'incomplete' ? 'incomplete' : 'bad_answer'));
             return;
         }
