@@ -69,8 +69,9 @@ global with sharing class WCF_AppTraining {
     // =========================== reading ===========================
     static Map<String, Object> overview() {
         List<Object> toMark = new List<Object>();
-        for (WCF_Quiz_Attempt__c t : Database.query(TRY_FIELDS + 'WHERE Status__c = \'' + WCF_Training.TO_MARK
-                + '\' ORDER BY Submitted_At__c ASC LIMIT 200', AccessLevel.USER_MODE)) toMark.add(tryRow(t));
+        String toMarkStatus = WCF_Training.TO_MARK, course = WCF_Training.COURSE;
+        for (WCF_Quiz_Attempt__c t : Database.query(TRY_FIELDS + 'WHERE Status__c = :toMarkStatus AND (Module__r.Course__c = :course OR Module__r.Course__c = null) '
+                + 'ORDER BY Submitted_At__c ASC LIMIT 200', AccessLevel.USER_MODE)) toMark.add(tryRow(t));
 
         // Every handler (anyone matched with a dog) and where they stand in each module.
         Map<Id, Placement__c> byPerson = new Map<Id, Placement__c>();
@@ -80,7 +81,8 @@ global with sharing class WCF_AppTraining {
             if (!byPerson.containsKey(pl.Recipient__c)) byPerson.put(pl.Recipient__c, pl);
         Set<Id> people = byPerson.keySet();
         List<WCF_Training_Module__c> ms = [SELECT Id, Number__c, Title__c, Pass_Mark__c, Unlock_After__c, Ack_Text__c, Ack_Version__c
-            FROM WCF_Training_Module__c WHERE Active__c = true WITH USER_MODE ORDER BY Number__c ASC LIMIT 20];
+            FROM WCF_Training_Module__c WHERE Active__c = true AND (Course__c = :WCF_Training.COURSE OR Course__c = null)
+            WITH USER_MODE ORDER BY Number__c ASC LIMIT 20];
         List<WCF_Module_Progress__c> ps = [SELECT Id, Contact__c, Module__c, Opened_By_Trainer__c, Passed_On__c, Ack_At__c, Ack_Version__c
             FROM WCF_Module_Progress__c WHERE Contact__c IN :people WITH USER_MODE LIMIT 5000];
         List<WCF_Quiz_Attempt__c> ts = [SELECT Id, Contact__c, Module__c, Submitted_At__c, Status__c FROM WCF_Quiz_Attempt__c
@@ -183,9 +185,10 @@ global with sharing class WCF_AppTraining {
         if (cid == null || n == null || n < 1 || n > 19) { send(400, err('bad_request')); return; }
         List<Placement__c> pls = [SELECT Id FROM Placement__c WHERE Recipient__c = :cid AND Placement_Status__c IN :WCF_Training.MATCHED WITH USER_MODE LIMIT 1];
         if (pls.isEmpty()) { send(404, err('not_found')); return; }
-        List<WCF_Training_Module__c> ms = [SELECT Id, Number__c FROM WCF_Training_Module__c WHERE Number__c = :n AND Active__c = true WITH USER_MODE LIMIT 1];
+        List<WCF_Training_Module__c> ms = [SELECT Id, Number__c FROM WCF_Training_Module__c WHERE Number__c = :n AND Active__c = true
+            AND (Course__c = :WCF_Training.COURSE OR Course__c = null) WITH USER_MODE LIMIT 1];
         if (ms.isEmpty()) { send(404, err('not_found')); return; }
-        String key = WCF_Training.progressKey(cid, ms[0].Number__c);
+        String key = WCF_Training.progressKey(cid, ms[0].Id);
         List<WCF_Module_Progress__c> have = [SELECT Id, Opened_By_Trainer__c FROM WCF_Module_Progress__c WHERE Key__c = :key WITH USER_MODE LIMIT 1];
         if (have.isEmpty()) Database.insert(new WCF_Module_Progress__c(Key__c = key, Contact__c = cid, Module__c = ms[0].Id, Opened_By_Trainer__c = true), AccessLevel.USER_MODE);
         else if (!have[0].Opened_By_Trainer__c) Database.update(new WCF_Module_Progress__c(Id = have[0].Id, Opened_By_Trainer__c = true), AccessLevel.USER_MODE);

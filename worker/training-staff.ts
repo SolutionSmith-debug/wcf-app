@@ -22,6 +22,8 @@ trainingStaff.use("*", requireSession);
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
+/** The made-up ids of the local sample data (worker/training-mock.ts). */
+const SAMPLE_ID = /^(003|a0X)SAMPLE[0-9]{7}$/;
 const STATES: ModuleState[] = ["locked", "open", "waiting", "done"];
 const STATUSES = ["To mark", "Passed", "Not passed"];
 
@@ -31,7 +33,7 @@ const list = (x: unknown, max: number): Record<string, unknown>[] =>
 const str = (x: unknown, max: number): string | null => (typeof x === "string" && x.trim() ? x.trim().slice(0, max) : null);
 const int = (x: unknown, min: number, max: number): number | null =>
   (typeof x === "number" && Number.isInteger(x) && x >= min && x <= max ? x : null);
-const id = (x: unknown): string | null => (typeof x === "string" && ID.test(x) ? x : null);
+const id = (x: unknown): string | null => (typeof x === "string" && (ID.test(x) || SAMPLE_ID.test(x)) ? x : null);
 const iso = (x: unknown): string | null => (typeof x === "string" && ISO.test(x) ? x : null);
 
 export function shapeTryRow(r: Record<string, unknown>): TrainingTryRow | null {

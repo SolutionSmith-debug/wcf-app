@@ -52,7 +52,7 @@ private class WCF_MemberTrainingTest {
     }
 
     static Id who(String last) { return [SELECT Id FROM Contact WHERE LastName = :last LIMIT 1].Id; }
-    static WCF_Training_Module__c mod(Integer n) { return [SELECT Id, Number__c FROM WCF_Training_Module__c WHERE Number__c = :n LIMIT 1]; }
+    static WCF_Training_Module__c mod(Integer n) { return [SELECT Id, Number__c FROM WCF_Training_Module__c WHERE Number__c = :n AND Course__c != 'Resiliency' LIMIT 1]; }
 
     static Map<String, Object> answer(Integer expect) {
         RestResponse res = RestContext.response;
@@ -208,7 +208,7 @@ private class WCF_MemberTrainingTest {
         System.assertNotEquals(null, done.Marked_At__c);
         WCF_Module_Progress__c pr = [SELECT Passed_On__c, Key__c FROM WCF_Module_Progress__c WHERE Contact__c = :a];
         System.assertEquals(Date.today(), pr.Passed_On__c);
-        System.assertEquals(WCF_Training.progressKey(a, 0), pr.Key__c);
+        System.assertEquals(WCF_Training.progressKey(a, mod(0).Id), pr.Key__c);
 
         // Passed, but not done until the acknowledgment is signed.
         Map<String, Object> o = overview(a);
@@ -284,10 +284,26 @@ private class WCF_MemberTrainingTest {
         System.assertEquals('B', wrong.get('right'));
     }
 
+    @IsTest static void otherCoursesStayOut() {
+        Id a = who('TrainOne');
+        WCF_Training_Module__c r = new WCF_Training_Module__c(Name = 'Week 1', Number__c = 0, Title__c = 'Resiliency week', Pass_Mark__c = 80,
+            Course__c = 'Resiliency', Key__c = 'R-1', Active__c = true);
+        insert r;
+        insert mc(r, 1, 'Week topic', 'A');
+        List<Object> mods = (List<Object>) overview(a).get('modules');
+        System.assertEquals(4, mods.size(), 'the four active handler modules only');
+        for (Object x : mods) System.assertNotEquals('Resiliency week', ((Map<String, Object>) x).get('title'));
+        // A passed try in another course leaves handler progress alone.
+        insert new WCF_Quiz_Attempt__c(Contact__c = a, Module__c = r.Id, Submitted_At__c = System.now(), Status__c = WCF_Training.PASSED,
+            Points__c = 1, Points_Possible__c = 1, Points_Needed__c = 1, Auto_Points__c = 1, Answers__c = '{"1":"A"}');
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Module_Progress__c WHERE Contact__c = :a]);
+        System.assertEquals('open', card(overview(a), 0).get('state'));
+    }
+
     @IsTest static void aTrainerCanOpenAModuleEarlyButNeverBeforeSafety() {
         Id a = who('TrainOne');
         WCF_Training_Module__c m5 = mod(5);
-        insert new WCF_Module_Progress__c(Key__c = WCF_Training.progressKey(a, 5), Contact__c = a, Module__c = m5.Id, Opened_By_Trainer__c = true);
+        insert new WCF_Module_Progress__c(Key__c = WCF_Training.progressKey(a, m5.Id), Contact__c = a, Module__c = m5.Id, Opened_By_Trainer__c = true);
         System.assertEquals('locked', card(overview(a), 5).get('state'), 'Module 0 comes first, always');
         passSafety(a);
         System.assertEquals('open', card(overview(a), 5).get('state'));

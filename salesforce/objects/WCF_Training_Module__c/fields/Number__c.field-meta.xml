@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Number__c</fullName>
-    <description>0 = Safety &amp; Essentials. The web app and the quiz questions refer to the module by this number.</description>
-    <externalId>true</externalId>
-    <inlineHelpText>0 = Safety &amp; Essentials. The web app and the quiz questions refer to the module by this number.</inlineHelpText>
-    <label>Module Number</label>
+    <description>Handler training: the module number (0 = Safety &amp; Essentials); the web app refers to the module by it. Resiliency: the week. Unique within a course.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Handler training: the module number (0 = Safety &amp; Essentials). Resiliency: the week.</inlineHelpText>
+    <label>Number</label>
     <precision>2</precision>
     <required>true</required>
     <scale>0</scale>
     <type>Number</type>
-    <unique>true</unique>
+    <unique>false</unique>
 </CustomField>
