@@ -105,6 +105,44 @@ const memberSteps = (t) => [
     await t.go("/member/graduates");
     await t.page.waitForSelector(".names");
   }],
+  ["/member/checkin (disclosure)", async () => {
+    await t.go("/member/checkin");
+    await t.page.waitForSelector(".checkin .ck-title");
+  }],
+  ["/member/checkin (disclosure, nothing chosen)", async () => {
+    await t.page.click(".ck-nav .btn-red");
+    await t.page.waitForSelector("#ck-err-agree");
+  }],
+  ["/member/checkin (about you)", async () => {
+    await t.page.check(".ck-page .check input");
+    await t.page.check("input[name=ck-research][value=no]");
+    await t.page.click(".ck-nav .btn-red");
+    await t.page.waitForSelector("input[name=ck-veteran]");
+    await t.page.check("input[name=ck-veteran][value=yes]");
+    await t.page.waitForSelector(".ck-page .check");
+  }],
+  ["/member/checkin (a part, with a blank left)", async () => {
+    await t.page.fill("input[type=tel]", "555 010 4321");
+    await t.page.click(".ck-nav .btn-red");
+    await t.page.waitForSelector(".ck-questions");
+    await t.page.check(".ck-questions input[type=radio] >> nth=0");
+    await t.page.click(".ck-nav .btn-red");
+    await t.page.waitForSelector(".notice-plain[role=alert]");
+  }],
+  ["/member/checkin (last look)", async () => {
+    for (let i = 0; i < 20 && !(await t.page.$(".ck-nav button:has-text('Hand in')")); i++) {
+      // Next either shows the blank-questions note (once per part) or moves on a part.
+      const was = await t.page.evaluate(() => [document.querySelector(".ck-progress")?.textContent, !!document.querySelector(".notice-plain[role=alert]")]);
+      await t.page.click(".ck-nav .btn-red");
+      await t.page.waitForFunction(([p, note]) => document.querySelector(".ck-progress")?.textContent !== p
+        || (!note && !!document.querySelector(".notice-plain[role=alert]")), was);
+    }
+    await t.page.waitForSelector(".ck-gaps");
+  }],
+  ["/member/checkin (handed in)", async () => {
+    await t.page.click(".ck-nav .btn-red");
+    await t.page.waitForSelector("h1:has-text('Thank you')");
+  }],
   ["/member/dog", async () => {
     await t.go("/member/dog");
     await t.page.waitForSelector(".sent");

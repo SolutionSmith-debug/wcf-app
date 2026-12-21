@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Result__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The Assessment Result this check-in became.</description>
+    <label>Assessment Result</label>
+    <referenceTo>Assessment_Result__c</referenceTo>
+    <relationshipLabel>Check-In Drafts</relationshipLabel>
+    <relationshipName>Checkin_Drafts</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

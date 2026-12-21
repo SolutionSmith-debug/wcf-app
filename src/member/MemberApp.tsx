@@ -8,6 +8,7 @@ import { Join, Reset, SignIn } from "./forms";
 import { MemberFrame, Message, useAction } from "./parts";
 import { useStaySignedIn } from "./useStaySignedIn";
 import { AccountPage } from "./AccountPage";
+import { CheckinPage } from "./CheckinPage";
 import { CertificatePage } from "./CertificatePage";
 import { ClassPage } from "./ClassPage";
 import { CoursePage } from "./CoursePage";
@@ -54,8 +55,8 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", course: "The course", checks: "Weekly checks", graduates: "Graduates", dog: "My dog", training: "Training", account: "Account", certificate: "Your certificate" };
-type SignedInPage = "home" | "class" | "course" | "checks" | "graduates" | "dog" | "training" | "account" | "certificate";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", dog: "My dog", training: "Training", account: "Account", certificate: "Your certificate" };
+type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "dog" | "training" | "account" | "certificate";
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
 function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
@@ -81,6 +82,7 @@ function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?
       <Message msg={a.msg} />
       {page === "home" && <HomePage onEnd={onEnd} />}
       {page === "class" && <ClassPage onEnd={onEnd} />}
+      {page === "checkin" && <CheckinPage onEnd={onEnd} />}
       {page === "course" && <CoursePage onEnd={onEnd} />}
       {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
       {page === "graduates" && <GraduatesPage onEnd={onEnd} />}
