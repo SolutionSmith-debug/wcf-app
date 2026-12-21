@@ -13,5 +13,5 @@
         <type>AutoNumber</type>
     </nameField>
     <pluralLabel>Form Texts</pluralLabel>
-    <sharingModel>Read</sharingModel>
+    <sharingModel>ReadWrite</sharingModel>
 </CustomObject>

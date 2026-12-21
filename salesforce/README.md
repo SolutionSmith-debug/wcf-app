@@ -40,7 +40,10 @@ Sandbox (LetterFix) first; Production only after sign-off.
     uses, so the high-risk alert, results letter and flows run as they do for a website form. Not kept here
     because it names a user. Then load the wording.
   - Deploy order: the three objects, `WCF_CheckinScoring`, `WCF_MemberCheckin`, `WCF_CheckinProcessor`, the
-    trigger, `WCF_CheckinTest`, then the permission set.
+    trigger, `WCF_CheckinTest`, then the permission sets.
+  - `permissionsets/WCF_Checkin_Staff` — for staff who look after check-ins: edit the wording, see drafts that
+    are waiting or failed (not the answers in them). Also needed to load the wording, since new fields come
+    with no field access.
 - `permissionsets/WCF_Member_Service` — the member classes and nothing else. For the service user only.
 - `permissionsets/WCF_App_User` — Apex class access. Assign to every staff user of the app.
 
