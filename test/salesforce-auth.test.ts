@@ -19,7 +19,9 @@ function stubFetch(route: Route) {
 }
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 
+const usedRefresh = new Set<number>();
 function salesforce(opts: { org?: string; apexStatus?: number[] } = {}) {
+  usedRefresh.clear();
   const apexStatuses = [...(opts.apexStatus ?? [200])];
   const seen: { url: string; auth: string | null; body?: string }[] = [];
   const spy = stubFetch((url, init) => {
@@ -27,7 +29,13 @@ function salesforce(opts: { org?: string; apexStatus?: number[] } = {}) {
     seen.push({ url, auth, body: typeof init?.body === "string" ? init.body : undefined });
     if (url === "https://test.salesforce.com/services/oauth2/token") {
       const p = new URLSearchParams(String(init?.body));
-      if (p.get("grant_type") === "refresh_token") return json({ access_token: "access-2" });
+      if (p.get("grant_type") === "refresh_token") {
+        // Rotating refresh tokens, like a Salesforce External Client App: each refresh token works once.
+        const n = Number(/^refresh-(\d+)$/.exec(p.get("refresh_token") ?? "")?.[1] ?? 0);
+        if (!n || usedRefresh.has(n)) return json({ error: "invalid_grant" }, 400);
+        usedRefresh.add(n);
+        return json({ access_token: `access-${n + 1}`, refresh_token: `refresh-${n + 1}` });
+      }
       return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: "https://example--sandbox.sandbox.my.salesforce.com", id: `https://test.salesforce.com/id/${opts.org ?? ORG}/${USER}` });
     }
     if (url.startsWith("https://test.salesforce.com/id/")) {
@@ -128,6 +136,20 @@ describe("Log in with Salesforce", () => {
     const dead = await call(e, `${BASE}/api/home`, { cookie: ck });
     expect(dead.status).toBe(401);
     expect((await call(e, `${BASE}/api/home`, { cookie: ck })).status).toBe(401);
+  });
+
+  it("stores the rotated refresh token so the next refresh still works", async () => {
+    const { seen } = salesforce({ apexStatus: [401, 200, 401, 200] });
+    const ck = await fullSignIn();
+    expect((await call(e, `${BASE}/api/home`, { cookie: ck })).status).toBe(200);
+    expect((await call(e, `${BASE}/api/home`, { cookie: ck })).status).toBe(200);
+    const refreshes = seen
+      .filter((x) => x.url.endsWith("/services/oauth2/token") && x.body?.includes("grant_type=refresh_token"))
+      .map((x) => new URLSearchParams(x.body).get("refresh_token"));
+    expect(refreshes).toEqual(["refresh-1", "refresh-2"]);
+    expect(seen.filter((x) => x.url.includes("/apexrest/")).map((x) => x.auth).at(-1)).toBe("Bearer access-3");
+    const row = await env.DB.prepare("SELECT refresh_enc FROM sessions WHERE sf_user_id = ?").bind(USER).first<{ refresh_enc: string }>();
+    expect(row!.refresh_enc).not.toContain("refresh-");
   });
 
   it("maps Salesforce 403 to forbidden without ending the session", async () => {

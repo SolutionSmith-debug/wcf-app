@@ -3,7 +3,7 @@
 // Salesforce applies their own profile, permission sets and sharing: the app never sees
 // more than that person could see in Salesforce itself.
 
-import { updateAccessToken } from "./session";
+import { currentAccessToken, updateTokens } from "./session";
 import type { Env, StaffSession } from "./types";
 
 export const API_VERSION = "v62.0";
@@ -129,10 +129,16 @@ async function refresh(env: Env, s: StaffSession): Promise<string | null> {
     client_id: env.SF_CLIENT_ID,
     client_secret: env.SF_CLIENT_SECRET,
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    // Another request in the same session may have refreshed first and rotated the refresh
+    // token. If the stored access token has changed since this request started, use it.
+    const now = await currentAccessToken(env, s.idHash);
+    return now && now !== s.accessToken ? now : null;
+  }
   const j = (await res.json()) as Record<string, unknown>;
   const tok = typeof j.access_token === "string" ? j.access_token : null;
-  if (tok) await updateAccessToken(env, s.idHash, tok);
+  const rotated = typeof j.refresh_token === "string" && j.refresh_token ? j.refresh_token : null;
+  if (tok) await updateTokens(env, s.idHash, tok, rotated);
   return tok;
 }
 

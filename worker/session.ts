@@ -123,10 +123,29 @@ export async function loadSession(c: C): Promise<LoadResult> {
   }
 }
 
-export async function updateAccessToken(env: Env, idHash: string, accessToken: string): Promise<void> {
-  await env.DB.prepare("UPDATE sessions SET access_enc = ? WHERE id_hash = ?")
-    .bind(await seal(env.TOKEN_ENC_KEY, accessToken), idHash)
-    .run();
+/**
+ * Store refreshed tokens. Salesforce External Client Apps always rotate refresh tokens, so the
+ * new refresh token (when one is returned) must replace the old one, which stops working.
+ */
+export async function updateTokens(env: Env, idHash: string, accessToken: string, refreshToken: string | null): Promise<void> {
+  const key = env.TOKEN_ENC_KEY;
+  if (refreshToken) {
+    await env.DB.prepare("UPDATE sessions SET access_enc = ?, refresh_enc = ? WHERE id_hash = ?")
+      .bind(await seal(key, accessToken), await seal(key, refreshToken), idHash)
+      .run();
+  } else {
+    await env.DB.prepare("UPDATE sessions SET access_enc = ? WHERE id_hash = ?").bind(await seal(key, accessToken), idHash).run();
+  }
+}
+
+/** The session's current access token, or null if the session is gone or unreadable. */
+export async function currentAccessToken(env: Env, idHash: string): Promise<string | null> {
+  try {
+    const row = await env.DB.prepare("SELECT access_enc FROM sessions WHERE id_hash = ?").bind(idHash).first<{ access_enc: string }>();
+    return row ? await open(env.TOKEN_ENC_KEY, row.access_enc) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function destroyByHash(env: Env, idHash: string): Promise<void> {
