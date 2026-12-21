@@ -68,9 +68,15 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - **Each org, after deploying:** a Platform Event Subscriber Configuration for the trigger
     `WCF_CheckinSubmitted`, batch size 1, running as the same user the website forms' Salesforce connector
     uses, so the high-risk alert, results letter and flows run as they do for a website form. Not kept here
-    because it names a user. Then load the wording.
+    because it names a user. **Then suspend and resume the subscription** (Setup > Platform Events > Check-In
+    Submitted > Subscriptions > Manage): a trigger that was already subscribed keeps running as Automated
+    Process until then, and the results letter fails as that user. Check the first Assessment Result shows the
+    configured user as Created By. Then load the wording.
   - Deploy order: the three objects, `WCF_CheckinScoring`, `WCF_MemberCheckin`, `WCF_CheckinProcessor`, the
     trigger, `WCF_CheckinTest`, then the permission sets.
+  - Going live: the app refuses a check-in once its wave is done, but the website forms do not check. Switch
+    the check-in invitation and reminder emails to the app's Check-in page when members start using it, so
+    nobody hands in the same check-in twice.
   - `permissionsets/WCF_Checkin_Staff` — for staff who look after check-ins: edit the wording, see drafts that
     are waiting or failed (not the answers in them). Also needed to load the wording, since new fields come
     with no field access.
