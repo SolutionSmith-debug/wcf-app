@@ -207,7 +207,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>The short version</h2>
         <ul>
           <li>You see your own information. Other members see only your first name and last initial: the people in your class (with your team), and, once you finish the course, other graduates.</li>
-          <li>Your program records stay in WCF's Salesforce. This website shows you your steps and your class, and does not keep a copy.</li>
+          <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps and your class, and does not keep a copy.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
           <li>No ads, no tracking, and we never sell your information.</li>
         </ul>
@@ -227,6 +227,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           account and when you last signed in. They can't see your password. Your pages here show
           your steps, and your class: its dates and meeting time, your own Zoom link, your team and
           when your check-ins are due. They don't show staff notes, assessment scores or attendance.
+        </p>
+        <p>
+          When you send a weekly check, your answers and how many you got right are saved to your
+          record in Salesforce, where WCF staff who have access to your record can see them. If your
+          class asks for every weekly check, your certificate waits until they are all done.
         </p>
         <h2>What other members see</h2>
         <p>
