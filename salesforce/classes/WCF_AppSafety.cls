@@ -32,7 +32,7 @@ public with sharing class WCF_AppSafety implements Callable {
     static final Integer MAX_SCORE_ROWS = 24;
 
     /** Thrown inside a page block the user has no role for, so the block reads "not available". */
-    public class NotAllowed extends Exception {}
+    public class NotAllowedException extends Exception {}
 
     // ── what the signed-in user may see ──────────────────────────────────────
 
@@ -52,7 +52,7 @@ public with sharing class WCF_AppSafety implements Callable {
     /** Contacts that are the signed-in user themself. */
     public static Set<Id> ownContacts() {
         Id me = UserInfo.getUserId();
-        if (!own.containsKey(me)) own.put(me, Setup.contactsOf(me));   // cached per user (Setup.selves)
+        if (!own.containsKey(me)) own.put(me, SYS.contactsOf(me));   // cached per user (selves)
         return own.get(me);
     }
     public static Boolean isOwn(Id contactId) { return contactId != null && ownContacts().contains(contactId); }
@@ -62,7 +62,7 @@ public with sharing class WCF_AppSafety implements Callable {
 
     /** For the Home page: who the lead and deputy are, and what this user may see. Names only, no contact details. */
     public static Map<String, Object> roles() {
-        User lead = Setup.first(PERM_LEAD), deputy = Setup.first(PERM_DEPUTY);
+        User lead = SYS.first(PERM_LEAD), deputy = SYS.first(PERM_DEPUTY);
         return new Map<String, Object>{
             'lead' => lead == null ? null : lead.Name, 'deputy' => deputy == null ? null : deputy.Name,
             'flags' => canSeeFlags(), 'scores' => canSeeScores()
@@ -70,19 +70,19 @@ public with sharing class WCF_AppSafety implements Callable {
     }
 
     /** Staff who may be handed a flagged follow-up: they can see the flag. */
-    public static Set<Id> responders() { return Setup.responders(); }
+    public static Set<Id> responders() { return SYS.responders(); }
     /** 'lead', 'deputy' or null, for the hand-off list. */
     public static String roleOf(Id userId) {
-        User lead = Setup.first(PERM_LEAD), deputy = Setup.first(PERM_DEPUTY);
+        User lead = SYS.first(PERM_LEAD), deputy = SYS.first(PERM_DEPUTY);
         if (lead != null && lead.Id == userId) return 'lead';
         if (deputy != null && deputy.Id == userId) return 'deputy';
         return null;
     }
     /** True when the Contact is that user themself (never hand someone their own case). */
-    public static Boolean isOwnFor(Id userId, Id contactId) { return contactId != null && userId != null && Setup.contactsOf(userId).contains(contactId); }
+    public static Boolean isOwnFor(Id userId, Id contactId) { return contactId != null && userId != null && SYS.contactsOf(userId).contains(contactId); }
 
     /** Tests change assignments mid-transaction: forget what was looked up. */
-    @TestVisible static void reset() { perms.clear(); own.clear(); Setup.holders.clear(); Setup.selves.clear(); }
+    @TestVisible static void reset() { perms.clear(); own.clear(); holders.clear(); selves.clear(); }
 
     // ── scores, for the score viewer only ────────────────────────────────────
 
@@ -144,7 +144,7 @@ public with sharing class WCF_AppSafety implements Callable {
         for (WCF_Outreach__c o : rows)
             if (o.Reason__c == WCF_Outreach.REASON_RISK && o.Assigned_To__c == null && o.Status__c != WCF_Outreach.COMPLETE && o.Status__c != WCF_Outreach.UNREACHABLE) todo.add(o);
         if (todo.isEmpty()) return;
-        User lead = Setup.first(PERM_LEAD), deputy = Setup.first(PERM_DEPUTY);
+        User lead = SYS.first(PERM_LEAD), deputy = SYS.first(PERM_DEPUTY);
         User to = lead != null ? lead : deputy;
         if (to == null) return;   // no lead or deputy set up yet: it waits in the high-risk list for any responder
         String line = WCF_Outreach.stamp(System.now()) + ' | WCF app | Routed to the safety ' + (to == lead ? 'lead' : 'deputy') + ', ' + to.Name.left(80);
@@ -165,7 +165,7 @@ public with sharing class WCF_AppSafety implements Callable {
 
     /** Callable, so the hourly schedule loads this class by name and never blocks a redeploy of it. */
     public Object call(String action, Map<String, Object> args) {
-        if (action == 'backstop') return Setup.backstop(System.now());
+        if (action == 'backstop') return backstop(System.now());
         throw new IllegalArgumentException('unknown action');
     }
 
@@ -174,13 +174,22 @@ public with sharing class WCF_AppSafety implements Callable {
         return out.length() > 32000 ? out.right(32000) : out;
     }
 
+    /** The 24-hour check (hourly schedule, through call). Returns how many follow-ups it acted on. */
+    @TestVisible static Integer backstop(DateTime now) { return SYS.backstop(now); }
+
+    // Caches for the setup reads below (Apex inner classes can't hold statics).
+    static Map<String, List<User>> holders = new Map<String, List<User>>();
+    static Map<Id, Set<Id>> selves = new Map<Id, Set<Id>>();
+    /** The backstop emails built in this transaction (tests read them; nothing is sent in tests). */
+    @TestVisible static List<Messaging.SingleEmailMessage> sent;
+    static final Setup SYS = new Setup();
+
     /** Setup data (who holds a permission, who a user is) is read in system context; only Ids and names leave. */
-    public without sharing class Setup {
-        public static Map<String, List<User>> holders = new Map<String, List<User>>();
+    without sharing class Setup {
 
         /** Active users holding this custom permission who can also use the app, by name. */
-        public static List<User> holdersOf(String perm) {
-            if (holders.containsKey(perm)) return holders.get(perm);
+        List<User> holdersOf(String perm) {
+            if (WCF_AppSafety.holders.containsKey(perm)) return WCF_AppSafety.holders.get(perm);
             Set<Id> permIds = new Map<Id, CustomPermission>([SELECT Id FROM CustomPermission WHERE DeveloperName = :perm]).keySet();
             Set<Id> users = new Set<Id>();
             if (!permIds.isEmpty()) {
@@ -192,24 +201,23 @@ public with sharing class WCF_AppSafety implements Callable {
             for (PermissionSetAssignment a : [SELECT AssigneeId FROM PermissionSetAssignment WHERE PermissionSet.Name = :WCF_AppStaff.APP_PERMSET
                     AND AssigneeId IN :users]) appUsers.add(a.AssigneeId);
             List<User> out = [SELECT Id, Name FROM User WHERE Id IN :appUsers AND IsActive = true ORDER BY Name LIMIT 500];
-            holders.put(perm, out);
+            WCF_AppSafety.holders.put(perm, out);
             return out;
         }
-        public static User first(String perm) { List<User> h = holdersOf(perm); return h.isEmpty() ? null : h[0]; }
-        public static Set<Id> responders() {
+        User first(String perm) { List<User> h = holdersOf(perm); return h.isEmpty() ? null : h[0]; }
+        Set<Id> responders() {
             Set<Id> ids = new Set<Id>();
             for (String p : new List<String>{ PERM_RESPONDER, PERM_LEAD, PERM_DEPUTY, PERM_SCORES })
                 for (User u : holdersOf(p)) ids.add(u.Id);
             return ids;
         }
 
-        public static Map<Id, Set<Id>> selves = new Map<Id, Set<Id>>();
         /** The Contacts that are this user: linked by WCF_Staff_User__c, or with the user's own email address. */
-        public static Set<Id> contactsOf(Id userId) {
+        Set<Id> contactsOf(Id userId) {
             Set<Id> ids = new Set<Id>();
             if (userId == null) return ids;
-            if (selves.containsKey(userId)) return selves.get(userId);
-            selves.put(userId, ids);
+            if (WCF_AppSafety.selves.containsKey(userId)) return WCF_AppSafety.selves.get(userId);
+            WCF_AppSafety.selves.put(userId, ids);
             for (Contact c : [SELECT Id FROM Contact WHERE WCF_Staff_User__c = :userId LIMIT 20]) ids.add(c.Id);
             List<User> us = [SELECT Email FROM User WHERE Id = :userId LIMIT 1];
             String email = us.isEmpty() ? null : us[0].Email;
@@ -222,7 +230,7 @@ public with sharing class WCF_AppSafety implements Callable {
          * whoever has it when there is no deputy), a log line written once, and one email to the lead and the deputy.
          * Returns how many it acted on.
          */
-        public static Integer backstop(DateTime now) {
+        Integer backstop(DateTime now) {
             DateTime cutoff = now.addHours(-BACKSTOP_HOURS);
             String risk = WCF_Outreach.REASON_RISK, pending = WCF_Outreach.PENDING;
             User lead = first(PERM_LEAD), deputy = first(PERM_DEPUTY);
@@ -250,7 +258,7 @@ public with sharing class WCF_AppSafety implements Callable {
             try {
                 List<Messaging.SingleEmailMessage> mail = new List<Messaging.SingleEmailMessage>();
                 for (Id u : to) mail.add(backstopEmail(u, changed.size()));
-                sent = mail;
+                WCF_AppSafety.sent = mail;
                 if (!Test.isRunningTest()) Messaging.sendEmail(mail, false);
             } catch (Exception e) {
                 System.debug(LoggingLevel.ERROR, 'WCF_AppSafety backstop email ' + e.getTypeName() + ': ' + e.getMessage());
@@ -258,10 +266,8 @@ public with sharing class WCF_AppSafety implements Callable {
             return changed.size();
         }
 
-        @TestVisible public static List<Messaging.SingleEmailMessage> sent;
-
         /** A short staff email: how many, and a button to the app. No names, no scores, no reasons. */
-        public static Messaging.SingleEmailMessage backstopEmail(Id userId, Integer n) {
+        Messaging.SingleEmailMessage backstopEmail(Id userId, Integer n) {
             String subject = n == 1 ? 'A high-risk follow-up has not been contacted after 24 hours'
                 : n + ' high-risk follow-ups have not been contacted after 24 hours';
             String inner = '<p>' + WCF_EmailLayout.esc(subject) + '. It is now with the safety deputy where one is set up. '

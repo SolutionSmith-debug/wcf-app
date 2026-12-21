@@ -90,10 +90,10 @@ private class WCF_AppSafetyTest {
         System.assertEquals(dep.Id, after.Assigned_To__c, 'handed to the deputy');
         System.assert(after.Log__c.contains(WCF_AppSafety.BACKSTOP_MARK + ': handed to the safety deputy'), after.Log__c);
         System.assertEquals(lead.Id, [SELECT Assigned_To__c FROM WCF_Outreach__c WHERE Id = :fresh.Id].Assigned_To__c);
-        System.assertEquals(2, WCF_AppSafety.Setup.sent.size(), 'one email each to the lead and the deputy');
-        Messaging.SingleEmailMessage m = WCF_AppSafety.Setup.sent[0];
+        System.assertEquals(2, WCF_AppSafety.sent.size(), 'one email each to the lead and the deputy');
+        Messaging.SingleEmailMessage m = WCF_AppSafety.sent[0];
         System.assert(!m.getHtmlBody().contains('SafetyPerson') && !m.getPlainTextBody().contains('SafetyPerson'), 'no participant name');
-        System.assertEquals(0, WCF_AppSafety.Setup.backstop(System.now()), 'acts once');
+        System.assertEquals(0, WCF_AppSafety.backstop(System.now()), 'acts once');
     }
 
     /** Q3: a synthetic alert can be claimed, handed off and audited without showing scores to other staff. */

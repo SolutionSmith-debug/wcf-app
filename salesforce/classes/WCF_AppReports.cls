@@ -78,7 +78,7 @@ public with sharing class WCF_AppReports {
         out.put('checkins', cohortsOk && page.get('checkins') == true ? block(checkins) : unavailable());
 
         try {
-            if (!WCF_AppSafety.canSeeFlags()) throw new WCF_AppSafety.NotAllowed();   // responders only (WCF_AppSafety)
+            if (!WCF_AppSafety.canSeeFlags()) throw new WCF_AppSafety.NotAllowedException();   // responders only (WCF_AppSafety)
             String risk = WCF_Outreach.REASON_RISK;
             List<Object> rows = new List<Object>();
             for (WCF_Outreach__c o : Database.query(OUT_FIELDS + ' FROM WCF_Outreach__c WHERE Reason__c = :risk AND '
