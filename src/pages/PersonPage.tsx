@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { ago, shortDate } from "../lib/format";
 import { OUTREACH_STATUSES, type OutreachEntry, type PersonData } from "../lib/types";
@@ -89,6 +89,13 @@ function OutreachCard({ o, onSaved }: { o: OutreachEntry; onSaved: () => void })
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const msgRef = useRef<HTMLParagraphElement>(null);
+
+  // The Save button is disabled or gone after saving, so move focus to the result:
+  // keyboard users keep their place and screen readers read it out.
+  useEffect(() => {
+    if (msg) msgRef.current?.focus();
+  }, [msg]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,9 +150,10 @@ function OutreachCard({ o, onSaved }: { o: OutreachEntry; onSaved: () => void })
             </label>
             <button type="submit" className="btn-red" disabled={!status || busy}>{busy ? "Saving…" : "Save to Salesforce"}</button>
           </fieldset>
-          {msg && <p className={msg.ok ? "ok" : "error"} role="status">{msg.text}</p>}
         </form>
       )}
+      {/* Outside the form: a closing status removes the form, but the result must still show. */}
+      {msg && <p ref={msgRef} tabIndex={-1} className={msg.ok ? "ok" : "error"} role="status">{msg.text}</p>}
     </article>
   );
 }

@@ -31,13 +31,12 @@ export function WorkPage({ filter }: { filter: string }) {
         <h1>My work</h1>
         <p className="fresh">Open outreach across every track, most urgent first.{data && <> Updated {timeOfDay(data.asOf)}.</>}</p>
       </div>
-      <div className="chips" role="tablist" aria-label="Filter work">
+      <div className="chips" role="group" aria-label="Filter work">
         {FILTERS.map((x) => (
           <button
             key={x.key}
             type="button"
-            role="tab"
-            aria-selected={x.key === f}
+            aria-pressed={x.key === f}
             className="chip"
             onClick={() => navigate(x.key === "all" ? "/work" : `/work?filter=${x.key}`)}
           >

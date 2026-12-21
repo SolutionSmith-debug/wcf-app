@@ -1,12 +1,30 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { onLink, type Route } from "../lib/router";
 import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
 
 const COMING = ["People & Intake", "Resiliency", "Service Dog", "Development", "Donor Geography", "Community & Events", "Finance", "Systems & Governance"];
 
+// No names in the title: it ends up in browser history on shared devices.
+const TITLES: Partial<Record<Route["name"], string>> = { home: "Home", work: "My work", person: "Person", notfound: "Page not found" };
+
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
+  const page = route.name === "person" ? `person/${route.id}` : route.name;
+  const shown = useRef(page);
+
+  useEffect(() => {
+    document.title = `${TITLES[route.name] ?? "Staff app"} · WCF`;
+    return () => { document.title = "WCF"; };
+  }, [route.name]);
+
+  // Links here don't reload the page, so move focus to the new page's content ourselves.
+  useEffect(() => {
+    if (shown.current === page) return;
+    shown.current = page;
+    document.getElementById("main")?.focus({ preventScroll: true });
+  }, [page]);
+
   const at = (n: Route["name"]) => (route.name === n ? "page" : undefined);
   return (
     <div className="shell">
