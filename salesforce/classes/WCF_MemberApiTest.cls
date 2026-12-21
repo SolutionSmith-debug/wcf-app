@@ -70,10 +70,16 @@ private class WCF_MemberApiTest {
         System.assertEquals(400, call('class', null).get('_status'));
         System.assertEquals(400, myClass([SELECT Id FROM WCF_Outreach__c LIMIT 1].Id).get('_status'), 'wrong kind of record');
         System.assertEquals(400, call('course', new Map<String, String>{ 'contact' => who('MemberApiOne').Id }).get('_status'), 'the course takes nothing');
+        System.assertEquals(400, call('classmates', null).get('_status'));
+        System.assertEquals(400, call('graduates', new Map<String, String>{ 'contact' => who('MemberApiOne').Id, 'cohort' => 'x' }).get('_status'),
+            'nothing but the contact');
+        System.assertEquals(400, others('graduates', [SELECT Id FROM WCF_Outreach__c LIMIT 1].Id).get('_status'), 'wrong kind of record');
         Contact gone = who('MemberApiTwin');
         delete gone;
         System.assertEquals(404, home(gone.Id).get('_status'));
         System.assertEquals(404, myClass(gone.Id).get('_status'));
+        System.assertEquals(404, others('classmates', gone.Id).get('_status'));
+        System.assertEquals(404, others('graduates', gone.Id).get('_status'));
     }
 
     static Map<String, Object> myClass(Id cid) { return call('class', new Map<String, String>{ 'contact' => cid }); }
@@ -152,6 +158,89 @@ private class WCF_MemberApiTest {
         System.assertEquals(null, c.get('team'));
         System.assertEquals(null, c.get('teamChatUrl'));
         System.assertEquals(null, myClass(who('MemberApiTwo').Id).get('cohort'), 'no class yet');
+    }
+
+    // =========================== other members ===========================
+    static Map<String, Object> others(String path, Id cid) { return call(path, new Map<String, String>{ 'contact' => cid }); }
+    /** The people listed, as "First I." (+ team or class month), after checking nothing else about them came back. */
+    static List<String> listed(Map<String, Object> answer, String key, String extra) {
+        System.assertEquals(200, answer.get('_status'));
+        String raw = JSON.serialize(answer);
+        System.assert(!raw.contains('MemberApi'), 'never a last name: ' + raw);
+        List<String> out = new List<String>();
+        for (Object o : (List<Object>) answer.get(key)) {
+            Map<String, Object> p = (Map<String, Object>) o;
+            System.assertEquals(new Set<String>{ 'first', 'initial', extra }, p.keySet(), 'name and ' + extra + ' only');
+            out.add(p.get('first') + ' ' + p.get('initial') + '. ' + p.get(extra));
+        }
+        return out;
+    }
+
+    @IsTest static void classmatesSeeEachOtherAndNoOneElse() {
+        Contact one = who('MemberApiOne'), two = who('MemberApiTwo'), twin = who('MemberApiTwin');
+        Contact out = new Contact(FirstName = 'Quinn', LastName = 'MemberApiOut', Interest_Status__c = 'Removed');
+        Contact later = new Contact(FirstName = 'Ray', LastName = 'MemberApiLater');
+        Contact apart = new Contact(FirstName = 'Sam', LastName = 'MemberApiApart');
+        insert new List<Contact>{ out, later, apart };
+        Cohort__c a = cohort('Member Api Class A', 'Active', Date.today().addDays(-14));
+        Cohort__c b = cohort('Member Api Class B', 'Planned', Date.today().addDays(30));
+        insert new List<Cohort__c>{ a, b };
+        insert new List<Program_Enrollment__c>{
+            new Program_Enrollment__c(Contact__c = one.Id, Cohort__c = a.Id, Status__c = 'Active', Team__c = 'Bravo'),
+            new Program_Enrollment__c(Contact__c = two.Id, Cohort__c = a.Id, Status__c = 'Active', Team__c = 'Alpha'),
+            new Program_Enrollment__c(Contact__c = twin.Id, Cohort__c = a.Id, Status__c = 'Withdrawn', Team__c = 'Alpha'),
+            new Program_Enrollment__c(Contact__c = out.Id, Cohort__c = a.Id, Status__c = 'Active', Team__c = 'Alpha'),
+            new Program_Enrollment__c(Contact__c = later.Id, Cohort__c = a.Id, Status__c = 'Interested'),
+            new Program_Enrollment__c(Contact__c = apart.Id, Cohort__c = b.Id, Status__c = 'Active')
+        };
+        Map<String, Object> mine = others('classmates', one.Id);
+        System.assertEquals(new Set<String>{ 'contactId', 'classmates', '_status' }, mine.keySet());
+        System.assertEquals(one.Id, mine.get('contactId'));
+        System.assertEquals(new List<String>{ 'Yan M. Alpha' }, listed(mine, 'classmates', 'team'), 'not the withdrawn, removed or interested');
+        System.assertEquals(new List<String>{ 'Zoe M. Bravo' }, listed(others('classmates', two.Id), 'classmates', 'team'));
+        System.assertEquals(new List<String>(), listed(others('classmates', twin.Id), 'classmates', 'team'), 'left the class');
+        System.assertEquals(new List<String>(), listed(others('classmates', out.Id), 'classmates', 'team'), 'taken out');
+        System.assertEquals(new List<String>(), listed(others('classmates', later.Id), 'classmates', 'team'), 'no seat yet');
+        System.assertEquals(new List<String>(), listed(others('classmates', apart.Id), 'classmates', 'team'), 'another class');
+    }
+
+    @IsTest static void graduatesOnlyOnceYouHaveFinished() {
+        Contact one = who('MemberApiOne'), two = who('MemberApiTwo'), twin = who('MemberApiTwin');
+        Contact out = new Contact(FirstName = 'Quinn', LastName = 'MemberApiOut', Interest_Status__c = 'Removed');
+        insert out;
+        // Inserted Active and Planned so no certificate automation starts; Completed enrollments make the graduates.
+        Cohort__c old = cohort('Member Api Old', 'Active', Date.newInstance(2026, 3, 2));
+        Cohort__c now = cohort('Member Api Now', 'Planned', Date.today().addDays(-14));
+        insert new List<Cohort__c>{ old, now };
+        Program_Enrollment__c mine = new Program_Enrollment__c(Contact__c = one.Id, Cohort__c = now.Id, Status__c = 'Active');
+        insert new List<Program_Enrollment__c>{ mine,
+            new Program_Enrollment__c(Contact__c = two.Id, Cohort__c = old.Id, Status__c = 'Completed'),
+            new Program_Enrollment__c(Contact__c = twin.Id, Cohort__c = old.Id, Status__c = 'Withdrawn'),
+            new Program_Enrollment__c(Contact__c = out.Id, Cohort__c = old.Id, Status__c = 'Completed')
+        };
+        Map<String, Object> before = others('graduates', one.Id);
+        System.assertEquals(new Set<String>{ 'contactId', 'graduate', 'graduates', '_status' }, before.keySet());
+        System.assertEquals(false, before.get('graduate'));
+        System.assertEquals(new List<String>(), listed(before, 'graduates', 'classOf'), 'nobody until you finish');
+        Map<String, Object> theirs = others('graduates', two.Id);
+        System.assertEquals(true, theirs.get('graduate'));
+        System.assertEquals(new List<String>(), listed(theirs, 'graduates', 'classOf'), 'Zoe has not finished yet');
+
+        mine.Status__c = 'Completed';
+        update mine;
+        Map<String, Object> after = others('graduates', one.Id);
+        System.assertEquals(true, after.get('graduate'));
+        System.assertEquals(new List<String>{ 'Yan M. 2026-03' }, listed(after, 'graduates', 'classOf'), 'not the withdrawn or removed');
+        System.assertEquals(new List<String>{ 'Zoe M. ' + String.valueOf(now.Start_Date__c).left(7) },
+            listed(others('graduates', two.Id), 'graduates', 'classOf'));
+        System.assertEquals(false, others('graduates', out.Id).get('graduate'), 'taken out sees no one');
+    }
+
+    @IsTest static void aPersonIsFirstNameAndInitialOnly() {
+        System.assertEquals(null, WCF_MemberApi.person(new Contact(LastName = 'MemberApiNoFirst')), 'no first name, not listed');
+        Map<String, Object> p = WCF_MemberApi.person(new Contact(FirstName = '  Ana  Maria ', LastName = 'de la Cruz'));
+        System.assertEquals('Ana Maria', p.get('first'));
+        System.assertEquals('D', p.get('initial'));
     }
 
     @IsTest static void theCourseIsTheSameForEveryone() {

@@ -5,6 +5,10 @@
  *   GET /services/apexrest/wcfmember/v1/class?contact=<Contact Id>   that person's own class: dates, meeting time, their Zoom link,
  *                                                                    their team, their check-in dates
  *   GET /services/apexrest/wcfmember/v1/course                       the seven weeks and the workbook (the same for everyone)
+ *   GET /services/apexrest/wcfmember/v1/classmates?contact=<Id>      the other people in that person's class: first name,
+ *                                                                    last initial and team only
+ *   GET /services/apexrest/wcfmember/v1/graduates?contact=<Id>       once that person has finished: everyone else who has,
+ *                                                                    first name, last initial and the month their class began
  *   GET /services/apexrest/wcfmember/v1/interest?since=<ISO time>    new Resiliency interest forms, to send account invitations
  *   GET /services/apexrest/wcfmember/v1/call?contact=<Contact Id>    whether that person has asked for a call that is still waiting
  *   POST /services/apexrest/wcfmember/v1/call  {"contact","about","when"}   "Ask WCF to call me": opens a Call Request outreach
@@ -18,8 +22,10 @@
  * are a call request (one waiting at a time per person) and a session rating (one per session per member).
  *
  * The app sends the Contact Id of the signed-in member's own session and checks it again on the answer.
- * Members see plain steps. Never notes, scores, flags, staff names (so no facilitator), classmates, attendance, or a
- * decision not yet given by phone. Contract mirrored in the app's worker/member-data.ts and worker/interest.ts.
+ * Members see plain steps. Never notes, scores, flags, staff names (so no facilitator), attendance, or a decision not
+ * yet given by phone. Other members appear by first name and last initial only, never with an Id, email, phone or
+ * address (Seth, Dec 21 2026: classmates see each other; graduates see every other graduate; no opt-out).
+ * Contract mirrored in the app's worker/member-data.ts and worker/interest.ts.
  *
  * Session ratings stay anonymous, like the Session Feedback form (FormAssembly Form 18) they sit beside: the record
  * holds the week, the rating, the class and the app's one-way rater key, never the Contact.
@@ -47,6 +53,14 @@ global without sharing class WCF_MemberApi {
                 String rater = req.params.get('rater');
                 if (cid == null || (rater != null && !isRater(rater))) { send(400, err('bad_id')); return; }
                 Map<String, Object> c = myClass(cid, rater);
+                if (c == null) { send(404, err('not_found')); return; }
+                send(200, c);
+                return;
+            }
+            if (r == 'classmates' || r == 'graduates') {
+                Id cid = contactId(req.params.get('contact'));
+                if (cid == null || req.params.size() != 1) { send(400, err('bad_id')); return; }
+                Map<String, Object> c = r == 'classmates' ? classmates(cid) : graduates(cid);
                 if (c == null) { send(404, err('not_found')); return; }
                 send(200, c);
                 return;
@@ -333,6 +347,78 @@ global without sharing class WCF_MemberApi {
     }
 
     static String day(Date d) { return d == null ? null : String.valueOf(d); }
+
+    // =========================== other members ===========================
+    /** Enrollment states that count as being in a class. Interested has no seat yet; Withdrawn has left. */
+    @TestVisible static final Set<String> IN_CLASS = new Set<String>{ 'Enrolled', 'Active', 'Completed' };
+    /** People taken out of the program, or who said no, are never listed to anyone. */
+    @TestVisible static final Set<String> GONE = new Set<String>{ 'Disqualified', 'Removed', 'Declined' };
+    static final Integer MAX_CLASS = 200, MAX_GRADUATES = 2000;
+
+    /** The rest of this person's current class, if they are in it. First name, last initial and team. */
+    static Map<String, Object> classmates(Id cid) {
+        Boolean out = takenOut(cid);
+        if (out == null) return null;
+        Program_Enrollment__c me = out ? null : current(cid);
+        List<Object> people = new List<Object>();
+        if (me != null && IN_CLASS.contains(me.Status__c)) {
+            Set<Id> seen = new Set<Id>{ cid };
+            for (Program_Enrollment__c pe : [SELECT Contact__c, Contact__r.FirstName, Contact__r.LastName, Team__c
+                    FROM Program_Enrollment__c WHERE Cohort__c = :me.Cohort__c AND Contact__c != :cid AND Status__c IN :IN_CLASS
+                    AND (Contact__r.Interest_Status__c = null OR Contact__r.Interest_Status__c NOT IN :GONE)
+                    AND Contact__r.npsp__Deceased__c = false
+                    ORDER BY Contact__r.FirstName ASC, Contact__r.LastName ASC LIMIT :MAX_CLASS]) {
+                Map<String, Object> p = person(pe.Contact__r);
+                if (p == null || !seen.add(pe.Contact__c)) continue;
+                p.put('team', pe.Team__c);
+                people.add(p);
+            }
+        }
+        return new Map<String, Object>{ 'contactId' => cid, 'classmates' => people };
+    }
+
+    /**
+     * Finished = a class marked Completed, or this enrollment marked Completed, and the person still in it. The same
+     * rule as the certificate (Seth, Dec 7 2026). Nobody is listed to a person who has not finished.
+     */
+    static Map<String, Object> graduates(Id cid) {
+        Boolean out = takenOut(cid);
+        if (out == null) return null;
+        Boolean done = !out && ![SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :cid AND Cohort__c != null AND Status__c IN :IN_CLASS
+                         AND (Status__c = 'Completed' OR Cohort__r.Status__c = 'Completed') LIMIT 1].isEmpty();
+        List<Object> people = new List<Object>();
+        if (done) {
+            Set<Id> seen = new Set<Id>{ cid };
+            for (Program_Enrollment__c pe : [SELECT Contact__c, Contact__r.FirstName, Contact__r.LastName, Cohort__r.Start_Date__c
+                    FROM Program_Enrollment__c WHERE Contact__c != :cid AND Cohort__c != null AND Status__c IN :IN_CLASS
+                    AND (Status__c = 'Completed' OR Cohort__r.Status__c = 'Completed')
+                    AND (Contact__r.Interest_Status__c = null OR Contact__r.Interest_Status__c NOT IN :GONE)
+                    AND Contact__r.npsp__Deceased__c = false
+                    ORDER BY Cohort__r.Start_Date__c DESC NULLS LAST, Contact__r.FirstName ASC, Contact__r.LastName ASC
+                    LIMIT :MAX_GRADUATES]) {
+                Map<String, Object> p = person(pe.Contact__r);
+                if (p == null || !seen.add(pe.Contact__c)) continue;
+                Date d = pe.Cohort__r.Start_Date__c;
+                p.put('classOf', d == null ? null : String.valueOf(d).left(7));
+                people.add(p);
+            }
+        }
+        return new Map<String, Object>{ 'contactId' => cid, 'graduate' => done, 'graduates' => people };
+    }
+
+    /** null = no such Contact; true = taken out of the program, so they see no one either. */
+    static Boolean takenOut(Id cid) {
+        List<Contact> cs = [SELECT Interest_Status__c FROM Contact WHERE Id = :cid];
+        return cs.isEmpty() ? null : GONE.contains(cs[0].Interest_Status__c);
+    }
+
+    /** First name and the first letter of the last name. Nothing else about another person ever leaves here. */
+    @TestVisible static Map<String, Object> person(Contact c) {
+        String first = c.FirstName == null ? '' : c.FirstName.normalizeSpace();
+        String last = c.LastName == null ? '' : c.LastName.normalizeSpace();
+        if (String.isBlank(first)) return null;
+        return new Map<String, Object>{ 'first' => first.left(40), 'initial' => last == '' ? null : last.left(1).toUpperCase() };
+    }
 
     // =========================== new interest forms ===========================
     /**

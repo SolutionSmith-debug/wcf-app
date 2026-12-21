@@ -494,3 +494,27 @@ export function mockMemberClass(contactId: string, today: string): Record<string
     ],
   };
 }
+
+/** Made-up classmates, shaped like Salesforce's answer (first name and last initial only). */
+export function mockMemberClassmates(contactId: string): Record<string, unknown> {
+  if (contactId.endsWith("2")) return { contactId, classmates: [] };
+  const people: [string, string, string][] = [
+    ["Alex", "P", "Bravo"], ["Casey", "N", "Bravo"], ["Drew", "H", "Alpha"], ["Jamie", "L", "Alpha"],
+    ["Morgan", "T", "Charlie"], ["Riley", "S", "Bravo"], ["Taylor", "K", "Charlie"],
+  ];
+  return { contactId, classmates: people.map(([first, initial, team]) => ({ first, initial, team })) };
+}
+
+/**
+ * Made-up graduates. The sample member's own class is still running, but this sample shows the list
+ * (as for someone who finished an earlier class) so the page can be seen and checked.
+ */
+export function mockMemberGraduates(contactId: string): Record<string, unknown> {
+  if (contactId.endsWith("2")) return { contactId, graduate: false, graduates: [] };
+  const people: [string, string, string][] = [
+    ["Avery", "B", "2026-10"], ["Blake", "C", "2026-10"], ["Cameron", "D", "2026-10"], ["Devon", "F", "2026-10"],
+    ["Emerson", "G", "2026-06"], ["Finley", "J", "2026-06"], ["Harper", "M", "2026-06"],
+    ["Jordan", "Q", "2026-03"], ["Kendall", "R", "2026-03"], ["Logan", "V", "2026-03"],
+  ];
+  return { contactId, graduate: true, graduates: people.map(([first, initial, classOf]) => ({ first, initial, classOf })) };
+}

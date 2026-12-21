@@ -235,3 +235,7 @@ export type Rating = 1 | 2 | 3 | 4 | 5;
 export interface MemberCall { waiting: boolean; askedOn: string | null; phoneEnding: string | null }
 export type CallAbout = "class" | "checkin" | "dog" | "other";
 export type CallWhen = "morning" | "afternoon" | "evening" | "any";
+/** Other members appear as first name and last initial only ("Sam R."). */
+export interface MemberClassmates { classmates: { name: string; team: "Alpha" | "Bravo" | "Charlie" | null }[] }
+/** graduate = this member has finished; only then is the list filled. classOf = month their class began, "2026-03". */
+export interface MemberGraduates { graduate: boolean; graduates: { name: string; classOf: string | null }[] }
