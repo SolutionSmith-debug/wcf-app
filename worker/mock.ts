@@ -414,7 +414,7 @@ export function mockMemberHome(contactId: string): MemberHome {
     tracks: [
       {
         key: "resiliency", label: "Resiliency Program",
-        steps: [step("Interest form received", true, "2026-12-01"), step("Intake check-in", true, "2026-12-04"), step("Placed in a cohort", false),
+        steps: [step("Interest form received", true, "2026-12-01"), step("Intake check-in", true, "2026-12-04"), step("Placed in a cohort", true, "2026-12-15"),
           step("Course completed", false), step("3-month check-in", false), step("6-month check-in", false)],
       },
       {
@@ -423,4 +423,66 @@ export function mockMemberHome(contactId: string): MemberHome {
       },
     ],
   };
+}
+
+/** Week titles and workbook as Salesforce holds them (WCF_SessionReminderJob, WCF_ParticipantEmail). Public course facts. */
+const SAMPLE_WEEKS = [
+  "Understanding Resilience and Support", "Gratitude and Strengths", "Values-Based Goals",
+  "Reframing Thoughts, Emotions, and Actions", "Mindfulness and Self-Regulation",
+  "Physical Resilience and Putting It All Together", "Review and Reflection",
+];
+export function mockMemberCourse(): Record<string, unknown> {
+  return {
+    weeks: SAMPLE_WEEKS.map((title, i) => ({ week: i + 1, title })),
+    workbookUrl: "https://warriorschoice.org/wp-content/uploads/2026/07/WCF-Resiliency-Program-Participant-Workbook.pdf",
+  };
+}
+
+/** A made-up member's class, shaped like Salesforce's answer. The second sample person isn't in a class yet. */
+export function mockMemberClass(contactId: string, today: string): Record<string, unknown> {
+  const day = (n: number) => {
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const base = { contactId, course: mockMemberCourse() };
+  if (contactId.endsWith("2")) return { ...base, cohort: null, checkins: [] };
+  return {
+    ...base,
+    cohort: {
+      name: "Sample Cohort (January)", status: "Active", finished: false, startDate: day(-14), endDate: day(28),
+      startTime: "19:00", minutes: 90,
+      sessions: SAMPLE_WEEKS.map((_, i) => ({ week: i + 1, date: day(-14 + 7 * i) })),
+      joinUrl: "https://example.zoom.us/w/0000000000?tk=SAMPLE", team: "Bravo", teamChatUrl: "https://chat.google.com/room/SAMPLE",
+    },
+    checkins: [
+      { wave: "Course Completion", due: day(29), state: "later" },
+      { wave: "3-Month", due: day(118), state: "later" },
+      { wave: "6-Month", due: day(210), state: "later" },
+    ],
+  };
+}
+
+/** Made-up classmates, shaped like Salesforce's answer (first name and last initial only). */
+export function mockMemberClassmates(contactId: string): Record<string, unknown> {
+  if (contactId.endsWith("2")) return { contactId, classmates: [] };
+  const people: [string, string, string][] = [
+    ["Alex", "P", "Bravo"], ["Casey", "N", "Bravo"], ["Drew", "H", "Alpha"], ["Jamie", "L", "Alpha"],
+    ["Morgan", "T", "Charlie"], ["Riley", "S", "Bravo"], ["Taylor", "K", "Charlie"],
+  ];
+  return { contactId, classmates: people.map(([first, initial, team]) => ({ first, initial, team })) };
+}
+
+/**
+ * Made-up graduates. The sample member's own class is still running, but this sample shows the list
+ * (as for someone who finished an earlier class) so the page can be seen and checked.
+ */
+export function mockMemberGraduates(contactId: string): Record<string, unknown> {
+  if (contactId.endsWith("2")) return { contactId, graduate: false, graduates: [] };
+  const people: [string, string, string][] = [
+    ["Avery", "B", "2026-10"], ["Blake", "C", "2026-10"], ["Cameron", "D", "2026-10"], ["Devon", "F", "2026-10"],
+    ["Emerson", "G", "2026-06"], ["Finley", "J", "2026-06"], ["Harper", "M", "2026-06"],
+    ["Jordan", "Q", "2026-03"], ["Kendall", "R", "2026-03"], ["Logan", "V", "2026-03"],
+  ];
+  return { contactId, graduate: true, graduates: people.map(([first, initial, classOf]) => ({ first, initial, classOf })) };
 }

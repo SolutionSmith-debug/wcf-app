@@ -272,6 +272,44 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
 .still::backdrop { background: rgba(0, 0, 0, .7); }
 .top-links { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: flex-end; }
 
+/* member menu and class pages */
+.member-nav { background: var(--paper); border-bottom: 1px solid var(--line); }
+.member-nav ul { list-style: none; margin: 0 auto; padding: 0 max(4vw, 16px); max-width: 680px; display: flex; flex-wrap: wrap; gap: 0 4px; }
+.member-nav a { display: block; padding: 12px 10px 8px; min-height: 44px; font-weight: 700; text-decoration: none; border-bottom: 4px solid transparent; }
+.member-nav a:hover { background: var(--chip); }
+.member-nav a[aria-current="page"] { border-bottom-color: #DB0000; }
+@media (max-width: 440px) {
+  .member-nav ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0 8px; }
+  .member-nav a { text-align: center; }
+}
+.lede { font-size: 20px; font-weight: 800; margin: 4px 0 0; overflow-wrap: anywhere; }
+.lede-sub { margin: 0 0 8px; color: var(--soft); }
+.coming { background: #0D0D0D; color: #fff; border: 1px solid #3A3A3A; border-left: 8px solid #DB0000; border-radius: 6px; padding: 14px 16px; margin: 16px 0; }
+.coming h2 { color: #EBEBEB; font-size: 14px; }
+.coming p { margin: 6px 0; }
+.coming-what { font-size: 20px; font-weight: 800; line-height: 1.25; }
+.coming-also { border-top: 1px solid #3A3A3A; padding-top: 8px; }
+.coming a:not(.btn-red) { color: #fff; }
+.coming .btn-red { margin-top: 6px; }
+.panel .btn-red { margin: 4px 0; }
+.sessions { list-style: none; margin: 0; padding: 0; }
+.sessions li { display: grid; grid-template-columns: 5.2em minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.sessions li:last-child { border-bottom: 0; }
+.s-week { font-weight: 800; font-size: 14px; text-transform: uppercase; letter-spacing: .03em; }
+.s-title { font-weight: 600; }
+.s-date { grid-column: 2 / -1; font-size: 15px; color: var(--soft); }
+.sessions li.s-past .s-title, .sessions li.s-past .s-date { color: var(--muted); }
+.sessions li.s-today, .sessions li.s-next { border-left: 5px solid #DB0000; padding-left: 10px; }
+.weeks li { grid-template-columns: 5.2em minmax(0, 1fr); }
+.plain-list { margin: 0; padding-left: 20px; }
+.plain-list li { margin: 8px 0; }
+
+/* Other members: first name and last initial, in columns that wrap down to one at phone width. */
+.names-h { margin: 14px 0 4px; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--soft); }
+.names { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 16px; }
+.names li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.names .row-meta { display: block; font-size: 14px; color: var(--muted); }
+
 /* application form */
 .bar { height: 6px; background: var(--line); border-radius: 3px; margin: 4px 0 16px; overflow: hidden; }
 .bar span { display: block; height: 100%; background: #DB0000; }

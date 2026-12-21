@@ -3,7 +3,16 @@ import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "signin" | "reset" | "join" | "apply";
+export type MemberPage = "home" | "class" | "course" | "graduates" | "account" | "signin" | "reset" | "join" | "apply";
+
+/** Signed-in member pages, in menu order. */
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string }[] = [
+  { page: "home", href: "/member", label: "My steps" },
+  { page: "class", href: "/member/class", label: "My class" },
+  { page: "course", href: "/member/course", label: "The course" },
+  { page: "graduates", href: "/member/graduates", label: "Graduates" },
+  { page: "account", href: "/member/account", label: "Account" },
+];
 
 export type Route =
   | { name: "home" }
@@ -39,6 +48,8 @@ export function parse(loc: Location): Route {
   if (p === "/member") return { name: "member", page: "home" };
   if (p === "/member/apply") return { name: "member", page: "apply" };
   if (p === "/member/signin" || p === "/member/reset") return { name: "member", page: p === "/member/signin" ? "signin" : "reset" };
+  const mp = MEMBER_MENU.find((x) => x.href === p);
+  if (mp) return { name: "member", page: mp.page };
   const m = /^\/person\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (m) return { name: "person", id: m[1] };
   return { name: "notfound" };

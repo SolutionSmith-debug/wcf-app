@@ -229,3 +229,25 @@ export interface MemberHome {
   firstName: string | null;
   tracks: { key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[] }[];
 }
+export type SessionWhen = "past" | "today" | "next" | "later";
+export type CheckinState = "done" | "open" | "later" | "closed";
+export interface MemberClass {
+  cohort: null | {
+    name: string;
+    state: "planned" | "active" | "finished";
+    startDate: string | null;
+    endDate: string | null;
+    time: string | null;
+    sessions: { week: number; title: string | null; date: string; when: SessionWhen }[];
+    joinUrl: string | null;
+    team: "Alpha" | "Bravo" | "Charlie" | null;
+    teamChatUrl: string | null;
+  };
+  checkins: { label: string; due: string | null; state: CheckinState }[];
+  workbookUrl: string | null;
+}
+export interface MemberCourse { weeks: { week: number; title: string }[]; workbookUrl: string | null }
+/** Other members appear as first name and last initial only ("Sam R."). */
+export interface MemberClassmates { classmates: { name: string; team: "Alpha" | "Bravo" | "Charlie" | null }[] }
+/** graduate = this member has finished; only then is the list filled. classOf = month their class began, "2026-03". */
+export interface MemberGraduates { graduate: boolean; graduates: { name: string; classOf: string | null }[] }

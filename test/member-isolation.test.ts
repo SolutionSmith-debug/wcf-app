@@ -26,6 +26,37 @@ const record = (contactId: string, firstName: string) => ({
     { key: "secret", steps: [{ label: "leak", done: true }] },
   ],
 });
+/** A class answer with extra fields Salesforce should never send, to prove the app drops them. */
+const classRecord = (contactId: string, tk: string) => ({
+  contactId, facilitator: "Pat Staff", classmates: ["Bo Example"], score: 27,
+  course: { weeks: [{ week: 1, title: "Understanding Resilience and Support" }, { week: 2, title: "Gratitude and Strengths" }], workbookUrl: "https://warriorschoice.org/wp-content/uploads/2026/07/Workbook.pdf" },
+  cohort: {
+    name: "Cohort 9", status: "Active", finished: false, startDate: "2026-12-01", endDate: null, startTime: "19:00", minutes: 90,
+    sessions: [{ week: 1, date: "2026-12-01", present: false }, { week: 2, date: "2026-12-08" }],
+    joinUrl: `https://us06web.zoom.us/w/123?tk=${tk}`, team: "Bravo", teamChatUrl: "https://chat.google.com/room/BRAVO", facilitatorId: "003WK0000000FACILT",
+  },
+  checkins: [{ wave: "3-Month", due: "2027-03-01", state: "later", resultId: "a0ZWK0000000000AAA", note: "staff leak" }],
+});
+/** Other members as Salesforce sends them, plus things it should never send, to prove the app keeps names only. */
+const matesRecord = (contactId: string) => ({
+  contactId, cohortId: "a1OWK0000000LEAKAA",
+  classmates: [
+    { first: "Bo", initial: "E", team: "Alpha", id: "003WK0000000MATE1A", lastName: "Example", email: "bo@example.org" },
+    { first: "<img src=x>", initial: "Z", team: "Bravo" },
+    { first: "Cy 555-0100", initial: "Q", team: "Bravo" },
+    { first: "Di", initial: "lowercase", team: "Purple" },
+  ],
+});
+const gradsRecord = (contactId: string, graduate: boolean) => ({
+  contactId, graduate,
+  graduates: [
+    { first: "Bo", initial: "E", classOf: "2026-03", id: "003WK0000000MATE1A", lastName: "Example", phone: "555-0100" },
+    { first: "Eve", initial: "F", classOf: "March 2026" },
+  ],
+});
+let classes: Record<string, unknown> = {};
+let mates: Record<string, unknown> = {};
+let grads: Record<string, unknown> = {};
 let answers: Record<string, unknown> = {};
 let interest: unknown[] = [];
 let people: Record<string, { name: string; email: string | null }> = {};
@@ -40,6 +71,17 @@ function salesforce() {
     if (u.pathname === "/services/apexrest/wcfmember/v1/home") {
       const a = answers[u.searchParams.get("contact") ?? ""];
       return a ? json(a) : json({ error: "not_found" }, 404);
+    }
+    if (u.pathname === "/services/apexrest/wcfmember/v1/class") {
+      const a = classes[u.searchParams.get("contact") ?? ""];
+      return a ? json(a) : json({ error: "not_found" }, 404);
+    }
+    if (u.pathname === "/services/apexrest/wcfmember/v1/classmates" || u.pathname === "/services/apexrest/wcfmember/v1/graduates") {
+      const a = (u.pathname.endsWith("classmates") ? mates : grads)[u.searchParams.get("contact") ?? ""];
+      return a ? json(a) : json({ error: "not_found" }, 404);
+    }
+    if (u.pathname === "/services/apexrest/wcfmember/v1/course") {
+      return u.search ? json({ error: "bad_request" }, 400) : json(classRecord(CONTACT_A, "x").course);
     }
     if (u.pathname === "/services/apexrest/wcfmember/v1/interest") return json({ items: interest });
     if (u.href === "https://test.salesforce.com/services/oauth2/token")
@@ -73,6 +115,9 @@ const poll = (en: Env = e) => pollInterest(en);
 beforeEach(async () => {
   for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "outbox", "app_state", "audit_log", "sessions"]) await env.DB.exec(`DELETE FROM ${t}`);
   answers = { [CONTACT_A]: record(CONTACT_A, "Ann"), [CONTACT_B]: record(CONTACT_B, "Bo") };
+  classes = { [CONTACT_A]: classRecord(CONTACT_A, "ANN"), [CONTACT_B]: classRecord(CONTACT_B, "BO") };
+  mates = { [CONTACT_A]: matesRecord(CONTACT_A), [CONTACT_B]: matesRecord(CONTACT_B) };
+  grads = { [CONTACT_A]: gradsRecord(CONTACT_A, true), [CONTACT_B]: gradsRecord(CONTACT_B, false) };
   interest = []; people = {};
 });
 afterEach(() => vi.restoreAllMocks());
@@ -87,17 +132,75 @@ describe("a member sees their own record and nothing else", () => {
     expect(seen.filter((s) => s.url.includes("/home")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
   });
 
+  it("each member gets their own class, re-shaped, with nothing about anyone else", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const classA = await (await a.go("/api/member/class")).json<Record<string, unknown>>();
+    const classB = await (await b.go("/api/member/class")).json<Record<string, unknown>>();
+    expect(Object.keys(classA).sort()).toEqual(["checkins", "cohort", "workbookUrl"]);
+    expect(Object.keys(classA.cohort as object).sort()).toEqual(["endDate", "joinUrl", "name", "sessions", "startDate", "state", "team", "teamChatUrl", "time"]);
+    expect(classA).toMatchObject({
+      cohort: { name: "Cohort 9", state: "active", time: "7:00 to 8:30 PM ET", joinUrl: "https://us06web.zoom.us/w/123?tk=ANN", team: "Bravo",
+        sessions: [{ week: 1, title: "Understanding Resilience and Support", date: "2026-12-01" }, { week: 2, title: "Gratitude and Strengths", date: "2026-12-08" }] },
+      checkins: [{ label: "3-month check-in", due: "2027-03-01", state: "later" }],
+      workbookUrl: "https://warriorschoice.org/wp-content/uploads/2026/07/Workbook.pdf",
+    });
+    for (const s of (classA.cohort as { sessions: object[] }).sessions) expect(Object.keys(s).sort()).toEqual(["date", "title", "week", "when"]);
+    expect((classA.checkins as object[]).map((k) => Object.keys(k).sort())).toEqual([["due", "label", "state"]]);
+    expect(JSON.stringify(classA)).not.toMatch(/Pat Staff|Bo Example|FACILT|leak|score|resultId|tk=BO/);
+    expect((classB.cohort as { joinUrl: string }).joinUrl).toContain("tk=BO");
+    expect(seen.filter((s) => s.url.includes("/class")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
+  });
+
+  it("the course is the same for everyone, and Salesforce isn't told who asked", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    expect(await (await a.go("/api/member/course")).json()).toEqual({
+      weeks: [{ week: 1, title: "Understanding Resilience and Support" }, { week: 2, title: "Gratitude and Strengths" }],
+      workbookUrl: "https://warriorschoice.org/wp-content/uploads/2026/07/Workbook.pdf",
+    });
+    const asked = seen.filter((s) => s.url.includes("/course"));
+    expect(asked).toHaveLength(1);
+    expect(new URL(asked[0].url).search).toBe("");
+    expect((await new Browser(e).go("/api/member/course")).status).toBe(401);
+  });
+
+  it("other members come back as first name and last initial, asked for with the session's Contact", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const b = await join(CONTACT_B, "bo@example.org");
+    const ra = await a.go("/api/member/classmates");
+    const raw = await ra.text();
+    expect(JSON.parse(raw)).toEqual({ classmates: [{ name: "Bo E.", team: "Alpha" }, { name: "Di", team: null }] });
+    expect(raw).not.toMatch(/Example|003WK|a1OWK|LEAK|@|555|img/);
+    const ga = await a.go("/api/member/graduates");
+    const graw = await ga.text();
+    expect(JSON.parse(graw)).toEqual({ graduate: true, graduates: [{ name: "Bo E.", classOf: "2026-03" }, { name: "Eve F.", classOf: null }] });
+    expect(graw).not.toMatch(/Example|003WK|555|phone/);
+    // Not finished: nobody is listed, even if Salesforce sent names.
+    expect(await (await b.go("/api/member/graduates")).json()).toEqual({ graduate: false, graduates: [] });
+    for (const p of ["/classmates", "/graduates"])
+      expect(seen.filter((s) => s.url.includes(p)).map((s) => new URL(s.url).searchParams.get("contact")), p)
+        .toEqual(p === "/graduates" ? [CONTACT_A, CONTACT_B] : [CONTACT_A]);
+    expect((await new Browser(e).go("/api/member/classmates")).status).toBe(401);
+    expect((await new Browser(e).go("/api/member/graduates")).status).toBe(401);
+  });
+
   it("refuses every way of naming someone else's record", async () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     for (const k of ["contact", "contactId", "contact_id", "id", "Contact", "contact%5B%5D"]) {
-      expect((await a.go(`/api/member/home?${k}=${CONTACT_B}`)).status, k).toBe(400);
-      expect((await a.go(`/api/member/session?${k}=${CONTACT_B}`)).status, k).toBe(400);
+      for (const p of ["home", "session", "class", "course", "classmates", "graduates"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
     }
-    for (const p of [`/api/member/home/${CONTACT_B}`, `/api/member/${CONTACT_B}`, `/api/member/person/${CONTACT_B}`, `/api/member/home/../person/${CONTACT_B}`]) {
+    for (const p of [`/api/member/home/${CONTACT_B}`, `/api/member/${CONTACT_B}`, `/api/member/person/${CONTACT_B}`, `/api/member/home/../person/${CONTACT_B}`,
+      `/api/member/class/${CONTACT_B}`, `/api/member/course/${CONTACT_B}`, `/api/member/classmates/${CONTACT_B}`, `/api/member/graduates/${CONTACT_B}`]) {
       expect([401, 404], p).toContain((await a.go(p)).status);
     }
     expect((await a.go("/api/member/home", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
+    expect((await a.go("/api/member/class", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
+    expect((await a.go("/api/member/classmates", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
+    expect((await a.go("/api/member/graduates", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
+    expect(await (await a.go("/api/member/class", { headers: { "X-Contact-Id": CONTACT_B } })).json()).toMatchObject({ cohort: { joinUrl: expect.stringContaining("tk=ANN") } });
     // Headers and extra cookies change nothing.
     a.jar.set("contact", CONTACT_B);
     expect(await (await a.go("/api/member/home", { headers: { "X-Contact-Id": CONTACT_B } })).json()).toMatchObject({ firstName: "Ann" });
@@ -110,6 +213,31 @@ describe("a member sees their own record and nothing else", () => {
     for (const bad of [record(CONTACT_B, "Bo"), { ...record(CONTACT_A, "Ann"), contactId: undefined }, { ...record(CONTACT_A, "Ann"), contactId: CONTACT_A.slice(0, 15) }, [], "x"]) {
       answers[CONTACT_A] = bad;
       const r = await a.go("/api/member/home");
+      expect(r.status).toBe(502);
+      expect(await r.json()).toEqual({ error: "salesforce_unavailable" });
+    }
+  });
+
+  it("lists no one when Salesforce answers for a different or unnamed record", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const bad of [matesRecord(CONTACT_B), { ...matesRecord(CONTACT_A), contactId: undefined }, [], "x", null]) {
+      mates[CONTACT_A] = bad;
+      grads[CONTACT_A] = bad === null || typeof bad !== "object" || Array.isArray(bad) ? bad : { ...gradsRecord(CONTACT_A, true), contactId: (bad as { contactId?: string }).contactId };
+      for (const p of ["classmates", "graduates"]) {
+        const r = await a.go(`/api/member/${p}`);
+        expect(r.status, p).toBe(502);
+        expect(await r.json()).toEqual({ error: "salesforce_unavailable" });
+      }
+    }
+  });
+
+  it("shows no class when Salesforce answers with a different or unnamed record", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const bad of [classRecord(CONTACT_B, "BO"), { ...classRecord(CONTACT_A, "ANN"), contactId: undefined }, { ...classRecord(CONTACT_A, "ANN"), contactId: CONTACT_A.slice(0, 15) }, [], "x", null]) {
+      classes[CONTACT_A] = bad;
+      const r = await a.go("/api/member/class");
       expect(r.status).toBe(502);
       expect(await r.json()).toEqual({ error: "salesforce_unavailable" });
     }

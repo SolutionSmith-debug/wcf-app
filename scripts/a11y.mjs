@@ -94,6 +94,23 @@ const memberSteps = (t) => [
     await t.page.click("text=All parts of the application");
     await t.page.waitForSelector(".rows");
   }],
+  ["/member/class", async () => {
+    await t.go("/member/class");
+    await t.page.waitForSelector(".sessions");
+    await t.page.waitForSelector(".names");
+  }],
+  ["/member/course", async () => {
+    await t.go("/member/course");
+    await t.page.waitForSelector(".weeks");
+  }],
+  ["/member/graduates", async () => {
+    await t.go("/member/graduates");
+    await t.page.waitForSelector(".names");
+  }],
+  ["/member/account", async () => {
+    await t.go("/member/account");
+    await t.page.waitForSelector("#devices-h");
+  }],
   ["/member (sign-out warning)", async () => {
     await t.page.clock.install();
     await t.go("/member");

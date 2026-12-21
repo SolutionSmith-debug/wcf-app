@@ -20,7 +20,7 @@ import {
   keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, slowDown,
   startCode, uncount, useCode, type MC,
 } from "./member-store";
-import { MemberServiceOff, memberHome } from "./member-data";
+import { MemberServiceOff, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome } from "./member-data";
 import { breachProblem, hashPassword, localProblem, verifyPassword, wastePasswordCheck } from "./password";
 import { audit, now } from "./session";
 import { NOTICE_VERSION, type Env, type MemberVars } from "./types";
@@ -289,17 +289,26 @@ member.post("/notices", requireMember, requireAppWrite, async (c) => {
   return c.json({ ok: true });
 });
 
-member.get("/home", requireMember, noInput, async (c) => {
+/** One read from Salesforce for the signed-in member. A member can't fix a Salesforce permission, so every kind of trouble reads the same to them. */
+async function read(c: MC, what: string, get: (contactId: string, mock: boolean) => Promise<unknown>) {
   try {
-    return c.json(await memberHome(c.env, c.get("member").contactId, useMock(c.env, c.req.url)));
+    return c.json(await get(c.get("member").contactId, useMock(c.env, c.req.url)));
   } catch (e) {
     if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
-    const a = sfAnswer(e);
-    // A member can't fix a Salesforce permission, so every kind of trouble reads the same to them.
-    console.error("member_home_failed", a.error);
+    console.error(`member_${what}_failed`, sfAnswer(e).error);
     return c.json({ error: "salesforce_unavailable" }, 502);
   }
-});
+}
+
+member.get("/home", requireMember, noInput, (c) => read(c, "home", (id, mock) => memberHome(c.env, id, mock)));
+/** Their own class: dates, meeting time, their Zoom link, their team, their check-ins. */
+member.get("/class", requireMember, noInput, (c) => read(c, "class", (id, mock) => memberClass(c.env, id, mock)));
+/** The rest of their own class, by first name and last initial. */
+member.get("/classmates", requireMember, noInput, (c) => read(c, "classmates", (id, mock) => memberClassmates(c.env, id, mock)));
+/** Everyone else who has finished, once they have. */
+member.get("/graduates", requireMember, noInput, (c) => read(c, "graduates", (id, mock) => memberGraduates(c.env, id, mock)));
+/** The seven weeks and the workbook. The same for everyone, so Salesforce isn't even told who asked. */
+member.get("/course", requireMember, noInput, (c) => read(c, "course", (_id, mock) => memberCourse(c.env, mock)));
 
 member.post("/signout", requireAppWrite, async (c) => {
   const m = await loadMember(c);

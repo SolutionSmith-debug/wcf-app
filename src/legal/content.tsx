@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NOTICE_VERSION } from "./version";
+import { NOTICE_DATE } from "./version";
 
 /* Plain-language notices for the WCF web app. Staff and members each have their own privacy notice
    and terms; the cookie and accessibility pages cover both.
@@ -8,7 +8,7 @@ import { NOTICE_VERSION } from "./version";
    version.ts with it.
    Statements here were written for WCF's review; they are not legal advice. */
 
-export const UPDATED = new Date(`${NOTICE_VERSION}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+export const UPDATED = new Date(`${NOTICE_DATE}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
 export const ORG = "Warriors Choice Foundation®";
 export const CONTACT_EMAIL = "info@warriorschoice.org";
 export const SITE = "https://warriorschoice.org";
@@ -207,8 +207,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </p>
         <h2>The short version</h2>
         <ul>
-          <li>You see your own information. No other member can.</li>
-          <li>Your program records and applications stay in WCF's Salesforce. This website does not keep a copy.</li>
+          <li>You see your own information. Other members see only your first name and last initial: the people in your class (with your team), and, once you finish the course, other graduates.</li>
+          <li>Your program records and applications stay in WCF's Salesforce. This website shows you your steps and your class, and does not keep a copy.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
           <li>No ads, no tracking, and we never sell your information.</li>
         </ul>
@@ -234,8 +234,18 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Who at WCF can see what</h2>
         <p>
           WCF staff who have access to your record in Salesforce can also see whether you have an
-          account and when you last signed in. They can't see your password. Your page here shows
-          your steps. It does not show staff notes or assessment scores.
+          account and when you last signed in. They can't see your password. Your pages here show
+          your steps, and your class: its dates and meeting time, your own Zoom link, your team and
+          when your check-ins are due. They don't show staff notes, assessment scores or attendance.
+        </p>
+        <h2>What other members see</h2>
+        <p>
+          Members can't turn this off. The people in your class see your first name, the first
+          letter of your last name and your team, and you see theirs. Once your class finishes,
+          everyone else who has finished the course sees your first name, last initial and the month
+          your class started, and you see theirs. No member ever sees your full last name, email
+          address, phone number, where you live, your answers or your scores. If you leave a class, or
+          WCF takes you out of a program, you're no longer listed.
         </p>
         <p>
           When you send an application, WCF's service dog staff get an email with a copy of it and your
@@ -257,6 +267,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Cloudflare</strong> hosts this website and the account information above.</li>
           <li><strong>Stripe</strong> takes card payments for application fees, on its own page and under its own <a href="https://stripe.com/privacy" target="_blank" rel="noopener">privacy policy<span className="sr-only"> (opens in a new tab)</span></a>.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
+          <li><strong>Zoom</strong> (your class) and <strong>Google Chat</strong> (your team) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing.</li>
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
         </ul>
         <p>We don't use AI to process your records. Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>
@@ -288,6 +299,12 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>On a shared or public device, check "This is a shared or public device" and sign out when you're done.</li>
           <li>If you think someone else got in, change your password, which signs out every device, and email <Mail />.</li>
         </ul>
+        <h2>Other members</h2>
+        <p>
+          You'll see the first names and last initials of people in your class and, once you finish,
+          of other graduates. Keep who took part to yourself. Don't share, copy or post these lists,
+          and don't use them to contact anyone who hasn't agreed to hear from you.
+        </p>
         <h2>What you see here</h2>
         <p>
           Your steps come from WCF's records and can take a while to catch up. If something looks

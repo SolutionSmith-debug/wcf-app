@@ -36,8 +36,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Members see plain steps: never notes, scores, flags, staff names, or a decline.
 - Emails never name a program and carry a code, not a link that signs in.
 - Every member screen shows the Veterans Crisis Line (`MemberFrame` does this).
-- Changing a notice in `src/legal/content.tsx` means changing the date in `src/legal/version.ts`;
-  members are then asked to accept it.
+- Changing a notice in `src/legal/content.tsx` means changing `NOTICE_VERSION` in `src/legal/version.ts`
+  (a new date, or the same date with `.2`, `.3` for another change that day); members are then asked to accept it.
+- Other members appear by first name and last initial only: classmates (with team) and, once a member has
+  finished, other graduates (Seth, Dec 21 2026, no opt-out). Never an Id, full last name or contact detail.
 - A web page in a browser only: not installable, no push.
 
 ## Rules carried from the WCF project

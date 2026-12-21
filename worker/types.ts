@@ -64,6 +64,55 @@ export interface MemberHome {
   tracks: { key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[] }[];
 }
 
+/** Where a session sits against today (Eastern time, WCF's working day). */
+export type SessionWhen = "past" | "today" | "next" | "later";
+export type CheckinState = "done" | "open" | "later" | "closed";
+
+/**
+ * The member's own class. Never the facilitator (a staff name), attendance, or anyone else's link. Classmates come
+ * separately (MemberClassmates), by name only.
+ * cohort is null when they aren't in a class yet (or were withdrawn: that reads like a decline, so it isn't shown).
+ */
+export interface MemberClass {
+  cohort: null | {
+    name: string;
+    state: "planned" | "active" | "finished";
+    startDate: string | null;
+    endDate: string | null;
+    /** "7:00 to 8:30 PM ET" */
+    time: string | null;
+    sessions: { week: number; title: string | null; date: string; when: SessionWhen }[];
+    /** Their own Zoom registration link, only ever on zoom.us. */
+    joinUrl: string | null;
+    team: "Alpha" | "Bravo" | "Charlie" | null;
+    /** Their own team's Google Chat space, only ever on Google Chat. */
+    teamChatUrl: string | null;
+  };
+  checkins: { label: string; due: string | null; state: CheckinState }[];
+  workbookUrl: string | null;
+}
+
+/** The course itself: the same for every member. */
+export interface MemberCourse {
+  weeks: { week: number; title: string }[];
+  workbookUrl: string | null;
+}
+
+/** Another member, as other members see them: first name and last initial ("Sam R."), nothing else that identifies. */
+export type MemberName = string;
+
+/** The rest of the member's current class. Empty when they aren't in one. */
+export interface MemberClassmates {
+  classmates: { name: MemberName; team: "Alpha" | "Bravo" | "Charlie" | null }[];
+}
+
+/** Everyone else who has finished the course, shown only once this member has (graduate: true). */
+export interface MemberGraduates {
+  graduate: boolean;
+  /** classOf = the month their class began, "2026-03". */
+  graduates: { name: MemberName; classOf: string | null }[];
+}
+
 /** What staff see about a person's app account. */
 export interface AccountStatus {
   state: "none" | "invited" | "review" | "active";
