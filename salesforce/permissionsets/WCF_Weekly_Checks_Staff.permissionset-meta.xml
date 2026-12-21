@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Resiliency staff: turn on weekly knowledge checks for a class (tick Knowledge Checks Required on the cohort) and see how many weekly checks each member has done. Reading the answers themselves needs WCF Training Staff.</description>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cohort__c.Knowledge_Checks_Required__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Program_Enrollment__c.Knowledge_Checks_Done__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Weekly Checks Staff</label>
+</PermissionSet>
