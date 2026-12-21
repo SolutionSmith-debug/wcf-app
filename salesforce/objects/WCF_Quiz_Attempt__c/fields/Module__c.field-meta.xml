@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Module__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <label>Module</label>
+    <referenceTo>WCF_Training_Module__c</referenceTo>
+    <relationshipLabel>Quiz Tries</relationshipLabel>
+    <relationshipName>Quiz_Tries</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

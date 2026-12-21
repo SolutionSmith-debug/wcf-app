@@ -21,6 +21,7 @@ import { readOutbox } from "./mail";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
+import { trainingStaff } from "./training-staff";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -359,6 +360,8 @@ member.route("/handler", handler);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
+// Handler training: what trainers mark, and where each handler stands.
+app.route("/api/training", trainingStaff);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
