@@ -123,11 +123,18 @@ export async function rememberDevice(c: MC, memberId: string): Promise<void> {
 // ── slow-down ────────────────────────────────────────────────────────────────
 
 export interface Limit { free: number; capS: number }
-/** Wrong passwords, per address (or per known device, so a stranger's guesses don't slow the owner). */
+/**
+ * "Slow down, never lock out" has to hold for the owner while a stranger is guessing. So the strict
+ * limits count one address from one network (or one known device), and only a loose limit counts an
+ * address from everywhere.
+ */
 export const PASSWORD_LIMIT: Limit = { free: 5, capS: 900 };
+export const PASSWORD_ALL_LIMIT: Limit = { free: 100, capS: 60 };
+/** Typed codes. Each code also stops working after 5 wrong tries, wherever they come from. */
 export const CODE_LIMIT: Limit = { free: 5, capS: 900 };
-/** Emails to one address. */
+/** Emails a stranger could ask for (reset, invitation again). */
 export const MAIL_LIMIT: Limit = { free: 3, capS: 1800 };
+export const MAIL_ALL_LIMIT: Limit = { free: 70, capS: 1800 };
 /** Everything from one network. Generous, because a clinic or a household shares one. */
 export const NETWORK_LIMIT: Limit = { free: 40, capS: 300 };
 

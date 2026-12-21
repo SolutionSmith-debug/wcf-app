@@ -86,7 +86,7 @@ async function handle(env: Env, r: Row): Promise<void> {
   const byContact = await env.DB.prepare("SELECT 1 FROM members WHERE contact_id = ?").bind(r.contactId).first();
 
   // This address already has an account: remind the person how to sign in (not over and over if the form repeats).
-  if (r.email && byEmail && (await slowDown(env, "mail", eMac, MAIL_LIMIT)) === 0) await sendMail(env, env.APP_ORIGIN!, "exists", r.email);
+  if (r.email && byEmail && (await slowDown(env, "mail-form", eMac, MAIL_LIMIT)) === 0) await sendMail(env, env.APP_ORIGIN!, "exists", r.email);
   if (byEmail?.contact_id === r.contactId) return note(env, r, eMac, "closed", null);
 
   const reason: ReviewReason | null = !r.email ? "no_email" : byEmail ? "email_in_use" : byContact ? "has_account"

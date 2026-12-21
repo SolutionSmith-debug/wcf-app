@@ -240,6 +240,32 @@ describe("signing in", () => {
     expect((await stranger.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "code" });
   });
 
+  it("a stranger can't hold the owner up on a new device either", async () => {
+    await joined();
+    const stranger = new Browser(e, APP, "198.51.100.9"), owner = new Browser(e, APP, "203.0.113.50");
+    // The stranger keeps at it: wrong passwords, reset emails, wrong reset codes.
+    for (let i = 0; i < 20; i++) {
+      await stranger.post("/api/member/signin", { email: ANN, password: "a wrong password" });
+      await stranger.post("/api/member/reset", { email: ANN });
+      await stranger.post("/api/member/reset/finish", { code: "000000", password: "another good phrase 7" });
+    }
+    expect((await stranger.post("/api/member/reset", { email: ANN })).status).toBe(429);
+    expect((await owner.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "code" });
+    expect((await owner.post("/api/member/code", { code: await lastCode(e, ANN) })).body).toEqual({ next: "home" });
+    const forgot = new Browser(e, APP, "203.0.113.51");
+    expect((await forgot.post("/api/member/reset", { email: ANN })).status).toBe(200);
+    expect((await forgot.post("/api/member/reset/finish", { code: await lastCode(e, ANN), password: "another good phrase 7" })).status).toBe(200);
+  });
+
+  it("counts a whole IPv6 network as one, however the address is written", async () => {
+    await joined();
+    const r: number[] = [];
+    for (const ip of ["2001:db8:1:2::1", "2001:0db8:0001:0002:aaaa::9", "2001:DB8:1:2:0:0:0:7", "2001:db8:1:2:ffff:1:2:3", "2001:db8:1:2::5", "2001:db8:1:2::6"])
+      r.push((await new Browser(e, APP, ip).post("/api/member/signin", { email: ANN, password: "a wrong password" })).status);
+    expect(r).toEqual([400, 400, 400, 400, 400, 429]);
+    expect((await new Browser(e, APP, "2001:db8:1:3::1").post("/api/member/signin", { email: ANN, password: "a wrong password" })).status).toBe(400);
+  });
+
   it("many guesses at once can't slip past the slow-down", async () => {
     await joined();
     const r = await Promise.all(Array.from({ length: 12 }, () => new Browser(e).post("/api/member/signin", { email: ANN, password: "a wrong password" })));

@@ -15,7 +15,7 @@ import { useMock } from "./data";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { sendMail, type MailKind } from "./mail";
 import {
-  CODE_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_LIMIT,
+  CODE_LIMIT, MAIL_ALL_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_ALL_LIMIT, PASSWORD_LIMIT,
   checkCode, checkInvite, cleanEmail, clearSlowDown, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
   keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, slowDown,
   startCode, uncount, useCode, type MC,
@@ -52,7 +52,20 @@ const noInput = createMiddleware(async (c, next) => {
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-const network = (c: MC): string => c.req.header("CF-Connecting-IP") ?? "local";
+/** The caller's network. An IPv6 home has a whole /64 to itself, so only that part counts. */
+function network(c: MC): string {
+  const ip = c.req.header("CF-Connecting-IP") ?? "local";
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("::");
+  const left = head.split(":").filter(Boolean), right = (tail ?? "").split(":").filter(Boolean);
+  const all = ip.includes("::") ? [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right] : left;
+  return all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "").toLowerCase()).join(":");
+}
+/** One address as tried from one network. */
+const from = (c: MC, eMac: string) => `${eMac} ${network(c)}`;
+/** Before sending an email that anyone who knows the address could ask for. */
+const mailWait = async (c: MC, eMac: string) =>
+  (await slowDown(c.env, "mail", from(c, eMac), MAIL_LIMIT)) || (await slowDown(c.env, "mail-all", eMac, MAIL_ALL_LIMIT));
 const wait = (c: MC, seconds: number) => {
   c.header("Retry-After", String(seconds));
   return c.json({ error: "slow_down", seconds }, 429);
@@ -82,18 +95,20 @@ member.post("/signin", requireAppWrite, async (c) => {
   const who = await memberBy(c.env, "email_mac", eMac);
   const known = who !== null && (await knownDevice(c, who.id));
   // A known device has its own count, so a stranger guessing at this address can't slow its owner down.
-  const kind = known ? "password-known" : "password";
-  const w = (await slowDown(c.env, "network", net, NETWORK_LIMIT)) || (await slowDown(c.env, kind, eMac, PASSWORD_LIMIT));
+  const [kind, key] = known ? ["password-known", eMac] : ["password", from(c, eMac)];
+  const w = (await slowDown(c.env, "network", net, NETWORK_LIMIT)) || (await slowDown(c.env, kind, key, PASSWORD_LIMIT))
+    || (known ? 0 : await slowDown(c.env, "password-all", eMac, PASSWORD_ALL_LIMIT));
   if (w) return wait(c, w);
 
   let right = false;
   if (who) right = await verifyPassword(memberKey(c.env), pw, who.pw_hash);
   else await wastePasswordCheck(memberKey(c.env), pw);
   if (!who || !right) {
-    if (who) await log(c, "member.signin", who.contact_id, "denied", "wrong password");
+    // After the answer, so a real address doesn't take longer than an unknown one.
+    if (who) c.executionCtx.waitUntil(log(c, "member.signin", who.contact_id, "denied", "wrong password"));
     return c.json({ error: "bad_signin" }, 400);
   }
-  await clearSlowDown(c.env, kind, eMac);
+  await clearSlowDown(c.env, kind, key);
   await uncount(c.env, "network", net);
 
   if (known) {
@@ -101,7 +116,8 @@ member.post("/signin", requireAppWrite, async (c) => {
     await log(c, "member.signin", who.contact_id, "ok");
     return c.json({ next: "home" });
   }
-  const mw = await slowDown(c.env, "mail", eMac, MAIL_LIMIT);
+  // Its own count: only someone with the password gets here, so strangers can't use it up.
+  const mw = await slowDown(c.env, "mail-signin", eMac, MAIL_LIMIT);
   if (mw) return wait(c, mw);
   mailLater(c, "device", email, await startCode(c, "device", who.id, email));
   return c.json({ next: "code" });
@@ -114,7 +130,7 @@ member.post("/code", requireAppWrite, async (c) => {
   if (!code) return c.json({ error: "bad_code" }, 400);
   const pending = await pendingCode(c);
   if (!pending || pending.purpose !== "device") return c.json({ error: "code_expired" }, 400);
-  const w = await slowDown(c.env, "code", pending.email_mac, CODE_LIMIT);
+  const w = await slowDown(c.env, "code", from(c, pending.email_mac), CODE_LIMIT);
   if (w) return wait(c, w);
 
   const row = await checkCode(c, "device", code);
@@ -122,8 +138,8 @@ member.post("/code", requireAppWrite, async (c) => {
   if (row === "wrong") return c.json({ error: "bad_code" }, 400);
   const who = await memberBy(c.env, "id", row.member_id!);
   if (!who || !(await useCode(c, row))) return c.json({ error: "code_expired" }, 400);
-  await clearSlowDown(c.env, "code", row.email_mac);
-  await clearSlowDown(c.env, "mail", row.email_mac);
+  await clearSlowDown(c.env, "code", from(c, row.email_mac));
+  await clearSlowDown(c.env, "mail-signin", row.email_mac);
   if (b?.shared !== true) await rememberDevice(c, who.id);
   await createMemberSession(c, who.id);
   await log(c, "member.signin", who.contact_id, "ok", b?.shared === true ? "new device, not remembered" : "new device");
@@ -134,7 +150,7 @@ member.post("/code", requireAppWrite, async (c) => {
 member.post("/code/resend", requireAppWrite, async (c) => {
   const p = await pendingCode(c);
   if (!p) return c.json({ error: "code_expired" }, 400);
-  const w = await slowDown(c.env, "mail", p.email_mac, MAIL_LIMIT);
+  const w = p.purpose === "device" ? await slowDown(c.env, "mail-signin", p.email_mac, MAIL_LIMIT) : await mailWait(c, p.email_mac);
   if (w) return wait(c, w);
   const email = await open(c.env.TOKEN_ENC_KEY, p.email_enc);
   const code = await startCode(c, p.purpose, p.member_id, email);
@@ -149,7 +165,7 @@ member.post("/reset", requireAppWrite, async (c) => {
   const email = cleanEmail((await jsonObject(c))?.email);
   if (!email) return c.json({ error: "bad_email" }, 400);
   const eMac = await emailMac(c.env, email);
-  const w = (await slowDown(c.env, "network", network(c), NETWORK_LIMIT)) || (await slowDown(c.env, "mail", eMac, MAIL_LIMIT));
+  const w = (await slowDown(c.env, "network", network(c), NETWORK_LIMIT)) || (await mailWait(c, eMac));
   if (w) return wait(c, w);
   const who = await memberBy(c.env, "email_mac", eMac);
   const code = await startCode(c, "reset", who?.id ?? null, email);
@@ -167,13 +183,13 @@ member.post("/reset/finish", requireAppWrite, async (c) => {
   const email = await open(c.env.TOKEN_ENC_KEY, pending.email_enc);
   const local = localProblem(pw, email);
   if (local) return c.json({ error: local }, 400);
-  const w = await slowDown(c.env, "code", pending.email_mac, CODE_LIMIT);
+  const w = await slowDown(c.env, "code", from(c, pending.email_mac), CODE_LIMIT);
   if (w) return wait(c, w);
 
   const row = await checkCode(c, "reset", code);
   if (row === "gone") return c.json({ error: "code_expired" }, 400);
   if (row === "wrong") return c.json({ error: "bad_code" }, 400);
-  await clearSlowDown(c.env, "code", row.email_mac);
+  await clearSlowDown(c.env, "code", from(c, row.email_mac));
   const breach = await breachProblem(pw);
   if (breach) {
     await keepCode(c.env, row);
@@ -186,7 +202,8 @@ member.post("/reset/finish", requireAppWrite, async (c) => {
     c.env.DB.prepare("UPDATE members SET pw_hash = ?, pw_changed_at = ? WHERE id = ?").bind(await hashPassword(memberKey(c.env), pw), now(), who.id),
     ...endEverywhere(c.env, who.id),
   ]);
-  for (const k of ["password", "password-known", "mail"]) await clearSlowDown(c.env, k, row.email_mac);
+  for (const k of ["password", "mail"]) await clearSlowDown(c.env, k, from(c, row.email_mac));
+  for (const k of ["password-known", "password-all", "mail-all", "mail-signin"]) await clearSlowDown(c.env, k, row.email_mac);
   if (b?.shared !== true) await rememberDevice(c, who.id);
   await createMemberSession(c, who.id);
   await log(c, "member.reset", who.contact_id, "ok");
@@ -208,12 +225,12 @@ member.post("/join", requireAppWrite, async (c) => {
   if (local) return c.json({ error: local }, 400);
 
   const eMac = await emailMac(c.env, email), net = network(c);
-  const w = (await slowDown(c.env, "network", net, NETWORK_LIMIT)) || (await slowDown(c.env, "invite", eMac, CODE_LIMIT));
+  const w = (await slowDown(c.env, "network", net, NETWORK_LIMIT)) || (await slowDown(c.env, "invite", from(c, eMac), CODE_LIMIT));
   if (w) return wait(c, w);
   // One answer whether the code is wrong, run out, or there was never an invitation.
   const inv = await checkInvite(c.env, email, code);
   if (!inv) return c.json({ error: "bad_invite" }, 400);
-  await clearSlowDown(c.env, "invite", eMac);
+  await clearSlowDown(c.env, "invite", from(c, eMac));
   await uncount(c.env, "network", net);
 
   const breach = await breachProblem(pw);
@@ -223,7 +240,7 @@ member.post("/join", requireAppWrite, async (c) => {
   }
   const id = await openAccount(c.env, inv.id, await hashPassword(memberKey(c.env), pw), NOTICE_VERSION);
   if (!id) return c.json({ error: "already_joined" }, 409);
-  await clearSlowDown(c.env, "mail", eMac);
+  await clearSlowDown(c.env, "mail", from(c, eMac));
   // The code proved the address, so this browser counts as known unless it's a shared one.
   if (b?.shared !== true) await rememberDevice(c, id);
   await createMemberSession(c, id);
@@ -235,12 +252,12 @@ member.post("/join", requireAppWrite, async (c) => {
 member.post("/join/resend", requireAppWrite, async (c) => {
   const email = cleanEmail((await jsonObject(c))?.email);
   if (!email) return c.json({ error: "bad_email" }, 400);
-  const w = (await slowDown(c.env, "network", network(c), NETWORK_LIMIT)) || (await slowDown(c.env, "mail", await emailMac(c.env, email), MAIL_LIMIT));
+  const w = (await slowDown(c.env, "network", network(c), NETWORK_LIMIT)) || (await mailWait(c, await emailMac(c.env, email)));
   if (w) return wait(c, w);
-  const from = origin(c);
+  const site = origin(c);
   c.executionCtx.waitUntil((async () => {
     const code = await renewInvite(c.env, email);
-    if (code) await sendMail(c.env, from, "invite", email, code);
+    if (code) await sendMail(c.env, site, "invite", email, code);
   })());
   return c.json({ ok: true });
 });
