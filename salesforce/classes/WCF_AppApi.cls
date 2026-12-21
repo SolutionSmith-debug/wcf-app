@@ -80,7 +80,8 @@ global with sharing class WCF_AppApi {
             List<WCF_Outreach__c> rows = Database.query(OFIELDS + 'WHERE Id = :oid LIMIT 1', AccessLevel.USER_MODE);
             if (rows.isEmpty()) { send(404, err('not_found')); return; }
             WCF_Outreach__c o = [SELECT Id, Name, Reason__c, Status__c, Opened_On__c, Last_Update_On__c, Last_Update_By__c, Log__c,
-                Contact__c, Contact__r.Name, Assessment_Result__c FROM WCF_Outreach__c WHERE Id = :oid LIMIT 1];
+                Contact__c, Contact__r.Name, Assessment_Result__c, Assigned_To__c, Assigned_To__r.Name, Follow_Up_On__c
+                FROM WCF_Outreach__c WHERE Id = :oid LIMIT 1];
             WCF_Outreach__c updated = WCF_Outreach.setStatus(o, status, UserInfo.getName(), note);
             if (updated == null) { send(400, err('bad_request')); return; }
             send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(updated) });
