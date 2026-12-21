@@ -36,7 +36,7 @@ member.use("*", async (c, next) => {
   await next();
 });
 
-const requireMember = createMiddleware<{ Bindings: Env; Variables: MemberVars }>(async (c, next) => {
+export const requireMember = createMiddleware<{ Bindings: Env; Variables: MemberVars }>(async (c, next) => {
   const m = await loadMember(c);
   if (typeof m === "string") {
     dropCookie(c, "member");
@@ -47,7 +47,7 @@ const requireMember = createMiddleware<{ Bindings: Env; Variables: MemberVars }>
 });
 
 /** Data routes answer "my own record" and nothing else, so a request that asks for anything more is refused. */
-const noInput = createMiddleware(async (c, next) => {
+export const noInput = createMiddleware(async (c, next) => {
   if (new URL(c.req.url).search !== "") return c.json({ error: "bad_request" }, 400);
   await next();
 });
@@ -68,18 +68,18 @@ const from = (c: MC, eMac: string) => `${eMac} ${network(c)}`;
 /** Before sending an email that anyone who knows the address could ask for. */
 const mailWait = async (c: MC, eMac: string) =>
   (await slowDown(c.env, "mail", from(c, eMac), MAIL_LIMIT)) || (await slowDown(c.env, "mail-all", eMac, MAIL_ALL_LIMIT));
-const wait = (c: MC, seconds: number) => {
+export const wait = (c: MC, seconds: number) => {
   c.header("Retry-After", String(seconds));
   return c.json({ error: "slow_down", seconds }, 429);
 };
-const origin = (c: MC): string => (useMock(c.env, c.req.url) || !c.env.APP_ORIGIN ? new URL(c.req.url).origin : c.env.APP_ORIGIN);
+export const origin = (c: MC): string => (useMock(c.env, c.req.url) || !c.env.APP_ORIGIN ? new URL(c.req.url).origin : c.env.APP_ORIGIN);
 const sixDigitCode = (x: unknown): string | null => {
   const s = typeof x === "string" ? x.replace(/[\s-]/g, "") : "";
   return /^\d{6}$/.test(s) ? s : null;
 };
 /** Emails go out after the answer, so the answer takes as long whether or not there is one to send. */
 const mailLater = (c: MC, kind: MailKind, to: string, code = "") => c.executionCtx.waitUntil(sendMail(c.env, origin(c), kind, to, code));
-const log = (c: MC, action: string, contactId: string, outcome: "ok" | "denied" | "error", detail?: string) =>
+export const log = (c: MC, action: string, contactId: string, outcome: "ok" | "denied" | "error", detail?: string) =>
   audit(c.env, { actorName: "Member", action, recordId: contactId, outcome, detail });
 
 interface MemberRow { id: string; contact_id: string; pw_hash: string }

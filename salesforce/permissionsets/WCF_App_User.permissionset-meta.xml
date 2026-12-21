@@ -7,6 +7,10 @@
         <apexClass>WCF_AppApi</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_AppHandler</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <fieldPermissions>
         <editable>false</editable>
         <field>Session_Feedback__c.Cohort__c</field>

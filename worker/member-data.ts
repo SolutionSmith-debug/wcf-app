@@ -48,21 +48,26 @@ export class MemberRefused extends Error {
 }
 const REFUSALS = ["not_yet", "too_late", "no_class"];
 
-/** One call to WCF_MemberApi as the service user, with one fresh sign-in if the saved one has ended. */
-async function service(env: Env, method: "GET" | "POST", path: string, query: Record<string, string>, body?: Record<string, unknown>): Promise<unknown> {
+/** One call as the service user, with one fresh sign-in if the saved one has ended. */
+export async function serviceCall(env: Env, path: string, query: Record<string, string> = {}, body?: { type: string; data: string | Uint8Array }, timeoutMs = TIMEOUT_MS): Promise<Response> {
   if (!serviceReady(env)) throw new MemberServiceOff();
   if (!isSalesforceHost(env.SF_MEMBER_URL!)) throw new SalesforceError("upstream", "bad member service address");
-  const u = new URL(BASE + path, env.SF_MEMBER_URL);
+  const u = new URL(path, env.SF_MEMBER_URL);
   for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
   const go = (t: string) => fetch(u, {
-    method,
-    headers: { Authorization: `Bearer ${t}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    method: body ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${t}`, Accept: "application/json", ...(body ? { "Content-Type": body.type } : {}) },
+    body: body?.data,
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const saved = await savedToken(env);
   let res = await go(saved ?? (await newToken(env)));
   if (res.status === 401 && saved) res = await go(await newToken(env));
+  return res;
+}
+
+/** WCF_MemberApi's JSON answer, or the error it stands for. */
+async function answer(res: Response): Promise<unknown> {
   if (res.status === 404) throw new SalesforceError("not_found", "not found");
   if (res.status === 409) {
     const code = ((await res.json().catch(() => null)) as { error?: unknown } | null)?.error;
@@ -71,10 +76,14 @@ async function service(env: Env, method: "GET" | "POST", path: string, query: Re
   if (!res.ok) throw new SalesforceError(res.status === 403 ? "forbidden" : "upstream", `member service ${res.status}`);
   return res.json();
 }
-/** GET from WCF_MemberApi as the service user. */
-export const serviceGet = (env: Env, path: string, query: Record<string, string>): Promise<unknown> => service(env, "GET", path, query);
-/** POST a JSON body to WCF_MemberApi as the service user. The caller puts the session's Contact in the body. */
-export const servicePost = (env: Env, path: string, body: Record<string, unknown>): Promise<unknown> => service(env, "POST", path, {}, body);
+/** GET from WCF_MemberApi. */
+export async function serviceGet(env: Env, path: string, query: Record<string, string>): Promise<unknown> {
+  return answer(await serviceCall(env, BASE + path, query));
+}
+/** POST a JSON body to WCF_MemberApi. The caller puts the session's Contact in the body. */
+export async function servicePost(env: Env, path: string, body: Record<string, unknown>): Promise<unknown> {
+  return answer(await serviceCall(env, BASE + path, {}, { type: "application/json", data: JSON.stringify(body) }));
+}
 
 export const isRecordId = (x: unknown): x is string => typeof x === "string" && /^003[A-Za-z0-9]{15}$/.test(x);
 const TRACK_LABEL = { resiliency: "Resiliency Program", k9: "Service Dog Program" } as const;

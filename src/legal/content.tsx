@@ -36,7 +36,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           People's records stay in WCF's Salesforce. This app shows them to you and saves the
           updates you make back to Salesforce. It does not keep its own copy of anyone's record. For
           members with an app account it keeps only what signing in needs (see
-          the <a href="/member/privacy">member notice</a>).
+          the <a href="/member/privacy">member notice</a>). One exception: training photos and videos that dog
+          handlers send are kept in the app's own file storage at Cloudflare, because videos are too large for
+          Salesforce. Salesforce holds a record of each one, and that record decides who can play it.
           What you can see is decided by your Salesforce user, its profile and its permission sets.
         </p>
         <h2>What this app stores about staff</h2>
@@ -49,8 +51,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             deleted.
           </li>
           <li>
-            <strong>An activity log</strong>: when you sign in or out, save an update, or invite someone to
-            create an account, with the record's ID and whether it worked. The log never holds notes, assessment
+            <strong>An activity log</strong>: when you sign in or out, save an update, invite someone to
+            create an account, or open or mark seen a dog handler's upload, with the record's ID and whether it worked. The log never holds notes, assessment
             scores or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
             admins can read it on the app's Systems &amp; Governance page.
           </li>
@@ -65,7 +67,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Services this app uses</h2>
         <ul>
           <li><strong>Salesforce</strong>: WCF's system of record and the sign-in provider.</li>
-          <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log.</li>
+          <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos.</li>
           <li>
             <strong>Adobe Fonts</strong>: serves WCF's brand typeface. Your browser asks Adobe for the
             font files, so Adobe receives your IP address and the page address for font licensing.
@@ -209,6 +211,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>You see your own information. Other members see only your first name and last initial: the people in your class (with your team), and, once you finish the course, other graduates.</li>
           <li>Your program records stay in WCF's Salesforce. This website shows you your steps and your class, and does not keep a copy.</li>
           <li>When you ask WCF to call you or rate a session, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
+          <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts and dog records in Salesforce, training photos and videos in this website's storage.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
           <li>No ads, no tracking, and we never sell your information.</li>
         </ul>
@@ -258,6 +261,18 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           address, phone number, where you live, your answers or your scores. If you leave a class, or
           WCF takes you out of a program, you're no longer listed.
         </p>
+        <h2>If you care for a WCF dog</h2>
+        <p>
+          On the My dog page you can send training photos and videos, receipts for what your dog costs, and your
+          dog's records, such as vet visits. Here is what happens to them.
+        </p>
+        <ul>
+          <li><strong>Receipts and dog records</strong> go into WCF's Salesforce as files on your record and your dog's record, with the details you give: the date, the amount, the store, what it was for and your note. You see a running total of your receipts.</li>
+          <li><strong>Reading a receipt</strong> happens on your own phone or computer. Open-source text recognition (Tesseract) runs in your browser to fill in the amount, date, store and what it was for. The receipt isn't sent anywhere to be read. You check and fix the details before you save, and you can fix them later.</li>
+          <li><strong>Training photos and videos</strong> are stored for WCF by Cloudflare, in this website's own storage. Salesforce keeps a record of each one: the date, your note, the file's name and size. Photos are usually made smaller before they leave your device, which also removes where they were taken. Videos, and any photo your browser can't open, are sent as they are, so they can carry where they were taken if your phone's camera records that.</li>
+          <li><strong>Who sees them</strong>: you, and WCF staff who work with dogs and their handlers. No other member can.</li>
+          <li><strong>Taking something back</strong>: until staff have looked at it, you can take back anything you sent, and it is deleted from Salesforce and from storage. After that, email us.</li>
+        </ul>
         <h2>Emails</h2>
         <p>
           We email you about your account only: an invitation, a code, or a notice that your password
@@ -269,12 +284,12 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Other services</h2>
         <ul>
           <li><strong>Salesforce</strong> holds WCF's program records.</li>
-          <li><strong>Cloudflare</strong> hosts this website and the account information above.</li>
+          <li><strong>Cloudflare</strong> hosts this website and the account information above, and stores training photos and videos.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
           <li><strong>Zoom</strong> (your class) and <strong>Google Chat</strong> (your team) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing.</li>
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
         </ul>
-        <p>We don't use AI to process your records. Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>
+        <p>We don't send your records to AI services. Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>
         <h2>Your choices</h2>
         <p>
           Email <Mail /> to see or correct your information, to close your account, or to ask about
@@ -314,6 +329,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <p>
           Your steps come from WCF's records and can take a while to catch up. If something looks
           wrong, email us and we'll check it. Having an account doesn't promise a place in a program.
+        </p>
+        <h2>What you send</h2>
+        <p>
+          Send only photos, videos and papers about your own WCF dog and your own training. Ask before you
+          film or photograph other people, and leave out anything you don't want WCF staff to see.
         </p>
         <h2>Changes</h2>
         <p>

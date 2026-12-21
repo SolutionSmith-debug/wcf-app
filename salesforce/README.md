@@ -20,7 +20,24 @@ Sandbox (LetterFix) first; Production only after sign-off.
   link from `WCF_SessionReminderJob` and `WCF_ParticipantEmail`, so the app says what the emails say.
   Its only writes: `POST call` (a "Call Request" outreach, one waiting per person) and `POST rate` (an anonymous
   session rating in `Session_Feedback__c`).
-- `permissionsets/WCF_Member_Service` — that one class and nothing else. For the service user only.
+- Dog handlers' uploads (training photos and videos, dog expense receipts, dog records):
+  - `objects/WCF_Handler_Upload__c` — one record per upload: handler (Contact), dog, placement, kind,
+    category, date, amount, store, the handler's note, file name/type/size, where it is stored, whether
+    staff have seen it, and whether the receipt details were filled in by the reader and then changed.
+    Private sharing. Receipts and dog records are Salesforce Files on the record, linked to the
+    handler's Contact and the dog. Photos and videos are in the app's R2 bucket (`Storage_Key__c`).
+  - `classes/WCF_MemberHandler.cls` + `WCF_MemberHandlerTest.cls` — `/services/apexrest/wcfmemberhandler/v1/*`
+    for the member service user (`without sharing`, Contact always from the app's session). A handler is
+    the Recipient on a Pending or Active Placement that has a dog.
+  - `classes/WCF_AppHandler.cls` + `WCF_AppHandlerTest.cls` — `/services/apexrest/wcfapphandler/v1/*` for the
+    staff "Handler uploads" page (`with sharing`, USER_MODE).
+  - `permissionsets/WCF_Handler_Uploads` — read the uploads and mark them seen. Assign to staff who work with
+    handlers (with `WCF_App_User`).
+  - Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_AppHandler`, the tests, then the
+    permission sets. Cloudflare: create the bucket once (`wrangler r2 bucket create wcf-app-handler-media`)
+    and keep the `MEDIA` binding in `wrangler.local.jsonc`.
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberHandler`) and
+  nothing else. For the service user only.
 - `permissionsets/WCF_App_User` — Apex class access, plus read on the anonymous session ratings
   (`Session_Feedback__c`: Cohort, Week, Overall Rating; never `Rater_Key__c`). Assign to every staff user of the app.
 

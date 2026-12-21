@@ -4,6 +4,8 @@ import { memberApi } from "./api";
 
 const WARN_S = 5 * 60;
 const PING_EVERY_MS = 4 * 60 * 1000;
+/** Fired by a page that is busy sending files. */
+export const BUSY_EVENT = "wcf:busy";
 
 /**
  * Keeps an active member signed in and warns a quiet one five minutes before sign-out.
@@ -32,6 +34,8 @@ export function useStaySignedIn(idleSeconds: number, onEnd: (why: string) => voi
     const bump = () => { input.current = Date.now(); };
     const evs = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
     evs.forEach((e) => window.addEventListener(e, bump, { passive: true }));
+    // A long upload counts as being here (the upload itself keeps the server's session going).
+    window.addEventListener(BUSY_EVENT, bump);
     const tick = () => {
       const quiet = Date.now() - contact.current, left = idleSeconds - quiet / 1000;
       if (left <= 0) return onEnd("idle");
@@ -43,6 +47,7 @@ export function useStaySignedIn(idleSeconds: number, onEnd: (why: string) => voi
     document.addEventListener("visibilitychange", tick);
     return () => {
       evs.forEach((e) => window.removeEventListener(e, bump));
+      window.removeEventListener(BUSY_EVENT, bump);
       document.removeEventListener("visibilitychange", tick);
       window.clearInterval(t);
     };
