@@ -20,9 +20,11 @@ Sandbox (LetterFix) first; Production only after sign-off.
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.
 1. User "WCF App Member Service": license Salesforce Integration, profile "Minimum Access - API Only
-   Integrations", permission set `WCF_Member_Service`. No other access.
-2. A second External Client App "WCF App Member Service": client credentials flow only, scope `api`,
-   run as that user.
+   Integrations", permission set `WCF_Member_Service`. No other access. (The profile also lists classes
+   from installed packages, as Salesforce sets it up. It must list none of WCF's own.)
+2. A second External Client App "WCF App Member Service": client credentials flow only, scope `api`.
+   Policies: admin-approved users only, permission set `WCF_Member_Service`, run as that user. The
+   callback address is required but not used.
 3. Cloudflare: `SF_MEMBER_URL` (the org's My Domain address, in `wrangler.local.jsonc`) and the secrets
    `SF_MEMBER_CLIENT_ID` and `SF_MEMBER_CLIENT_SECRET`. Then `INTEREST_INVITES="1"` when form
    invitations should start; earlier forms are never emailed.
