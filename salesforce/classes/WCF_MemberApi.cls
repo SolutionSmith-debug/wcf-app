@@ -23,7 +23,7 @@ global without sharing class WCF_MemberApi {
         try {
             String r = req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfmember/v1/').removeEnd('/').toLowerCase();
             if (r == 'home') {
-                Id cid = WCF_AppApi.toId(req.params.get('contact'), Contact.SObjectType);
+                Id cid = contactId(req.params.get('contact'));
                 if (cid == null) { send(400, err('bad_id')); return; }
                 Map<String, Object> h = home(cid);
                 if (h == null) { send(404, err('not_found')); return; }
@@ -129,6 +129,13 @@ global without sharing class WCF_MemberApi {
     }
 
     // =========================== helpers ===========================
+    static Id contactId(String s) {
+        if (String.isBlank(s) || !Pattern.matches('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?', s)) return null;
+        try {
+            Id i = Id.valueOf(s);
+            return i.getSObjectType() == Contact.SObjectType ? i : null;
+        } catch (Exception e) { return null; }
+    }
     static DateTime toTime(String s) {
         if (String.isBlank(s) || !Pattern.matches('\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z', s)) return null;
         try { return (DateTime) JSON.deserialize('"' + s + '"', DateTime.class); } catch (Exception e) { return null; }
