@@ -3,13 +3,14 @@ import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "course" | "training" | "account" | "signin" | "reset" | "join";
+export type MemberPage = "home" | "class" | "course" | "checks" | "training" | "account" | "signin" | "reset" | "join";
 
 /** Signed-in member pages, in menu order. handlerOnly: shown only to someone matched with a service dog. */
 export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class" },
   { page: "course", href: "/member/course", label: "The course" },
+  { page: "checks", href: "/member/checks", label: "Weekly checks" },
   { page: "training", href: "/member/training", label: "Training", handlerOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];
@@ -27,7 +28,7 @@ export type Route =
   | { name: "menu" }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
-  /** n: a training module, on /member/training/<n>. */
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. */
   | { name: "member"; page: MemberPage; n?: number }
   | { name: "notfound" };
 
@@ -52,6 +53,8 @@ export function parse(loc: Location): Route {
   if (p === "/member/signin" || p === "/member/reset") return { name: "member", page: p === "/member/signin" ? "signin" : "reset" };
   const tm = /^\/member\/training\/(\d{1,2})$/.exec(p);
   if (tm && Number(tm[1]) <= 19) return { name: "member", page: "training", n: Number(tm[1]) };
+  const wk = /^\/member\/checks\/([1-7])$/.exec(p);
+  if (wk) return { name: "member", page: "checks", n: Number(wk[1]) };
   const mp = MEMBER_MENU.find((x) => x.href === p);
   if (mp) return { name: "member", page: mp.page };
   const m = /^\/person\/([A-Za-z0-9]{15,18})$/.exec(p);

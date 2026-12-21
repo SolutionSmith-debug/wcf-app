@@ -11,6 +11,7 @@ import { ClassPage } from "./ClassPage";
 import { CoursePage } from "./CoursePage";
 import { HomePage } from "./HomePage";
 import { TrainingPage } from "./TrainingPage";
+import { ChecksPage } from "./knowledge/ChecksPage";
 
 type State = { kind: "loading" } | { kind: "out"; ended: string | null } | { kind: "in"; session: MemberSessionInfo };
 
@@ -49,8 +50,8 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", course: "The course", training: "Training", account: "Account" };
-type SignedInPage = "home" | "class" | "course" | "training" | "account";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", course: "The course", checks: "Weekly checks", training: "Training", account: "Account" };
+type SignedInPage = "home" | "class" | "course" | "checks" | "training" | "account";
 
 /** Whether this member is matched with a service dog, for the menu. Asked once per visit. */
 function useHandler(): boolean {
@@ -82,6 +83,7 @@ function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?
       {page === "home" && <HomePage onEnd={onEnd} />}
       {page === "class" && <ClassPage onEnd={onEnd} />}
       {page === "course" && <CoursePage onEnd={onEnd} />}
+      {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} onEnd={onEnd} />}
       {page === "account" && <AccountPage onEnd={onEnd} />}
       {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
