@@ -283,11 +283,9 @@ global without sharing class WCF_MemberKnowledge {
 
     static String typeKey(WCF_Quiz_Question__c q) { return q.Type__c == WCF_Training.TF ? 'tf' : 'mc'; }
 
-    static String title(Standing s, Integer w) {
-        List<String> titles = WCF_SessionReminderJob.WEEK_TITLES;
-        if (titles != null && w <= titles.size() && String.isNotBlank(titles[w - 1])) return titles[w - 1];
-        return s.weeks.get(w).Title__c;
-    }
+    /** The week's title is the module's Title__c (load it to match WCF_SessionReminderJob.WEEK_TITLES). Not read from
+     *  that class: it sends email, and a class that depends on it won't compile where email is switched off. */
+    static String title(Standing s, Integer w) { return s.weeks.get(w).Title__c; }
 
     // =========================== a finished check ===========================
 
