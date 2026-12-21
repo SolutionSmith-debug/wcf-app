@@ -299,7 +299,7 @@ global without sharing class WCF_MemberKnowledge {
         WCF_Quiz_Attempt__c t;
         try {
             t = WCF_Training.mark(cid, s.weeks.get(w), qs, answers);
-        } catch (WCF_Training.BadAnswers e) {
+        } catch (WCF_Training.BadAnswersException e) {
             // A question answered that isn't in the check any more (staff changed it while the page was open) reads as "changed".
             Set<String> asked = new Set<String>();
             for (WCF_Quiz_Question__c q : qs) asked.add(String.valueOf(q.Number__c.intValue()));
