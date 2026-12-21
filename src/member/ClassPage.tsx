@@ -3,6 +3,7 @@ import { onLink } from "../lib/router";
 import type { MemberClass } from "../lib/types";
 import { CALENDAR_URL, memberApi } from "./api";
 import { CallMe } from "./CallMe";
+import { CertificateNote, SinceYouStarted } from "./AfterCourse";
 import { Classmates } from "./Classmates";
 import { OutLink, longDay, useMemberRead } from "./parts";
 import { SessionRow } from "./SessionRow";
@@ -32,6 +33,7 @@ export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
       )}
       {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} onEnd={onEnd} />}
       {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
+      {c && <SinceYouStarted onEnd={onEnd} />}
       {c && <CallMe onEnd={onEnd} />}
       {c && <p className="hint after">Can&rsquo;t make a session, or something here looks wrong? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
     </>
@@ -55,6 +57,7 @@ function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | nul
     <>
       <p className="lede">{k.name}</p>
       <p className="lede-sub">{statusLine(k)}</p>
+      <CertificateNote onEnd={onEnd} />
 
       {!done && (
         <section className="panel" aria-labelledby="join-h">

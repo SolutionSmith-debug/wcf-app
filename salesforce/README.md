@@ -36,6 +36,18 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_AppHandler`, the tests, then the
     permission sets. Cloudflare: create the bucket once (`wrangler r2 bucket create wcf-app-handler-media`)
     and keep the `MEDIA` binding in `wrangler.local.jsonc`.
+- `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`
+  (a longer mapping, so it wins over `WCF_MemberApi`'s): after the course, one member's certificate (`certificate`:
+  name, class, dates, binder status and, until mailed, their own address), each later check-in against their start
+  (`progress`: improved areas or a supportive category, never a score or a slipped area) and the binder address
+  (`POST binder-address`: the same checks and save as the emailed `WCF_AddressEndpoint` page). Runs without sharing
+  for the service user, like `WCF_MemberApi`. Needs the post-class build in the org first: the Program_Enrollment__c
+  certificate and binder fields, `Contact.Mailing_Address_Confirmed_On__c` and `WCF_BaselineComparison`.
+- `classes/WCF_AppPostClass.cls` + `WCF_AppPostClassTest.cls` — `/services/apexrest/wcfapp/v1/postclass/*` for staff,
+  with sharing and USER_MODE: the certificate binders to mail (`binders`), mark one mailed or undo (`POST binder`,
+  needs edit access to the enrollment), and one person's certificate and comparison categories (`person`).
+  `WCF_AppApi` sorts the "Check-in Follow-up" outreach that `WCF_BaselineComparison` opens into Resiliency work.
+  Deploy order: `WCF_BaselineComparison` (with the Reason__c value "Check-in Follow-up"), `WCF_AppApi`, then these.
 - Resiliency check-ins in the app (the intake and every follow-up), writing the same Assessment Result as the
   website Forms 13 and 33:
   - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:
@@ -63,7 +75,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
     are waiting or failed (not the answers in them). Also needed to load the wording, since new fields come
     with no field access.
 - `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberCheckin`, `WCF_MemberHandler`,
-  `WCF_MemberKnowledge`, `WCF_MemberTraining`) and nothing else. For the service user only.
+  `WCF_MemberKnowledge`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the service user only.
 - `permissionsets/WCF_App_User` — Apex class access, plus read on the anonymous session ratings
   (`Session_Feedback__c`: Cohort, Week, Overall Rating; never `Rater_Key__c`). Assign to every staff user of the app.
 
@@ -71,6 +83,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
 - `WCF_Outreach__c.Reason__c` (restricted picklist): add the value **Call Request** ("Ask WCF to call me" in the
   member app). It shows in staff My Work under "Asked for a call" and in the open-outreach lists.
+- `WCF_Outreach__c.Reason__c`: also add **Check-in Follow-up**, after Call Request. `WCF_BaselineComparison` opens
+  one for staff when a later check-in comes back "Reach out"; it shows in My Work under Resiliency.
 - `Session_Feedback__c` (the anonymous FormAssembly Form 18 object): add
   - `Cohort__c`: Lookup(Cohort__c), delete constraint Set Null, child relationship `Session_Feedback`.
   - `Rater_Key__c`: Text(64). The app's one-way key per member (HMAC), so one member keeps one rating per
@@ -141,11 +155,16 @@ another go is allowed any time.
   `WCF_Quiz_Attempt__c.Enrollment__c`, and the "Done" value of `WCF_Quiz_Attempt__c.Status__c`.
 - Test: `WCF_MemberKnowledgeTest`.
 - Certificates: the certificate sender (`WCF_CertificateSender`, kept with the post-class certificate code, not in
-  this repo) skips `held()` enrollments without stamping them, and its trigger `WCF_EnrollmentChecksDone` runs it
-  again when `Knowledge_Checks_Done__c` changes on a Completed cohort. Deploy that change after this class.
+  this repo) skips `held()` enrollments without stamping them. A daily scheduled job, `WCF_CertificateSweep` (kept
+  with it), sends the ones no longer held, for Completed cohorts with the box ticked only. It is a schedule run as a
+  staff admin, not a trigger: a trigger would run as the member service user, which can't build the certificate
+  (found in the sandbox test). Deploy those after this class, then schedule the sweep once.
+- `permissionsets/WCF_Weekly_Checks_Staff` — staff who tick `Knowledge_Checks_Required__c` on a cohort and read
+  `Knowledge_Checks_Done__c`. Reading the tries and answers needs `WCF_Training_Staff` (which now also reads
+  `WCF_Quiz_Attempt__c.Enrollment__c`).
 Deploy after the handler training pieces: the three fields, `WCF_MemberKnowledge`, the test, then the
-`WCF_Member_Service` permission set. Give staff read access to the cohort and enrollment fields. The question
-text is WCF's course material: load it as records, never in this repo.
+`WCF_Member_Service` and `WCF_Weekly_Checks_Staff` permission sets. The question text is WCF's course material:
+load it as records, never in this repo.
 
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.

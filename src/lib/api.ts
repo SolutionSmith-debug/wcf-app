@@ -1,5 +1,5 @@
 import type {
-  AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem,
+  AfterCourseData, BindersData, AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem,
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffUploads } from "./handler";
@@ -75,6 +75,10 @@ export const api = {
   handlerUploads: (show: "new" | "all") => req<StaffUploads>(`/api/handler-uploads?show=${show}`),
   handlerSeen: (id: string) => req<{ ok: true }>(`/api/handler-uploads/${encodeURIComponent(id)}/seen`, { method: "POST" }),
   handlerPlay: (id: string) => req<{ url: string; type: string }>(`/api/handler-uploads/${encodeURIComponent(id)}/play`),
+  binders: () => req<BindersData>("/api/after-course/binders"),
+  markBinder: (enrollmentId: string, status: "Mailed" | "Ready to Mail") =>
+    req<BindersData>(`/api/after-course/binders/${encodeURIComponent(enrollmentId)}`, { method: "POST", body: JSON.stringify({ status }) }),
+  afterCourse: (personId: string) => req<AfterCourseData>(`/api/after-course/person/${encodeURIComponent(personId)}`),
 };
 
 export function errorText(e: unknown): string {
@@ -93,6 +97,7 @@ export function errorText(e: unknown): string {
       case "email_failed": return "The invitation was made but the email didn't go out. Try again in a minute.";
       case "not_set_up": return "Member accounts aren't switched on yet.";
       case "note_too_long": return "The note is too long (1,000 characters max).";
+      case "bad_state": return "Someone changed this binder just now. The list below is up to date.";
       case "bad_points": return "Points must be a whole number from 0 to what the question is worth.";
       default: return "Something went wrong. Try again.";
     }

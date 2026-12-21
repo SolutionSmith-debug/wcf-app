@@ -239,3 +239,25 @@ export type CallWhen = "morning" | "afternoon" | "evening" | "any";
 export interface MemberClassmates { classmates: { name: string; team: "Alpha" | "Bravo" | "Charlie" | null }[] }
 /** graduate = this member has finished; only then is the list filled. classOf = month their class began, "2026-03". */
 export interface MemberGraduates { graduate: boolean; graduates: { name: string; classOf: string | null }[] }
+
+/** After the course (worker/postclass.ts). */
+export interface BinderAddress { street: string; street2: string; city: string; region: string; postal: string }
+export interface MemberCertificate {
+  certificate: null | { name: string; cohort: string; completedOn: string | null; issuedOn: string | null };
+  binder: null | { status: "needed" | "ready" | "mailed"; mailedOn: string | null; address: BinderAddress | null };
+}
+export interface MemberProgress {
+  items: { label: string; on: string | null; result: "improved" | "steady" | "support"; improved: string[]; othersSteady: boolean }[];
+}
+export interface BinderRow {
+  enrollmentId: string; personId: string; name: string; cohort: string | null; certificateOn: string | null;
+  days: number | null; address: string[]; confirmedOn: string | null; mailedOn: string | null;
+}
+export interface BindersData { asOf: string; available: boolean; mailedDays: number; needed: BinderRow[]; ready: BinderRow[]; mailed: BinderRow[] }
+export type BinderStaffStatus = "Address Needed" | "Ready to Mail" | "Mailed" | "Not Needed";
+export type ComparisonResult = "Improved" | "Holding steady" | "Reach out";
+export interface AfterCourseData {
+  asOf: string;
+  certificate: { available: boolean; value: null | { enrollmentId: string; cohort: string | null; certificateOn: string | null; binder: BinderStaffStatus | null; mailedOn: string | null } };
+  comparisons: { available: boolean; rows: { label: string; on: string | null; result: ComparisonResult; emailedOn: string | null }[] };
+}

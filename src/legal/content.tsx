@@ -209,7 +209,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>The short version</h2>
         <ul>
           <li>You see your own information. Other members see only your first name and last initial: the people in your class (with your team), and, once you finish the course, other graduates.</li>
-          <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps and your class, and does not keep a copy.</li>
+          <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you or rate a session, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts and dog records in Salesforce, training photos and videos in this website's storage.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
@@ -222,7 +222,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>The ID of your record in Salesforce</strong>, so your account opens your record and no one else's.</li>
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them. We don't record the kind of device or where it was.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call or rated a session (not the rating), and when you saved or handed in a check-in and which one (never your answers), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call, rated a session (not the rating) or saved a mailing address (not the address), and when you saved or handed in a check-in and which one (never your answers), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>Who at WCF can see what</h2>
@@ -230,7 +230,16 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           WCF staff who have access to your record in Salesforce can also see whether you have an
           account and when you last signed in. They can't see your password. Your pages here show
           your steps, and your class: its dates and meeting time, your own Zoom link, your team and
-          when your check-ins are due. They don't show staff notes, assessment scores or attendance.
+          when your check-ins are due. After the course they show your certificate and, for each later
+          check-in, the areas where you have made progress since you started. They don't show staff
+          notes, assessment scores or attendance.
+        </p>
+        <h2>Your certificate and binder address</h2>
+        <p>
+          Once WCF issues your Certificate of Recognition, you can see it and download it here. If WCF
+          is mailing you a printed binder, you can confirm or correct your mailing address here. The
+          address is saved to your record in WCF's Salesforce, not on this website, and becomes the
+          mailing address WCF has for you. Staff who mail the binders see it there.
         </p>
         <h2>What you send WCF from here</h2>
         <ul>

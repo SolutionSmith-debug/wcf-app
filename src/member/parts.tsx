@@ -84,6 +84,13 @@ export function longDay(ymd: string | null, withYear = false): string {
   return d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}) });
 }
 
+/** "November 30, 2026": a calendar day with its year, without the weekday. */
+export function fullDate(ymd: string | null): string {
+  if (!ymd) return "";
+  const d = new Date(`${ymd}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+}
+
 /** Shows a problem or a confirmation and moves to it, so it is seen and read out. */
 export function Message({ msg }: { msg: { ok: boolean; text: string } | null }) {
   const ref = useRef<HTMLParagraphElement>(null);

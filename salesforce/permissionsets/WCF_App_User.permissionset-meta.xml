@@ -15,6 +15,10 @@
         <apexClass>WCF_AppTraining</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_AppPostClass</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <fieldPermissions>
         <editable>false</editable>
         <field>Session_Feedback__c.Cohort__c</field>

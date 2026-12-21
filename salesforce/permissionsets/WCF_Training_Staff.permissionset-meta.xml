@@ -58,6 +58,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>WCF_Quiz_Attempt__c.Enrollment__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>WCF_Quiz_Attempt__c.Marked_At__c</field>
         <readable>true</readable>
     </fieldPermissions>

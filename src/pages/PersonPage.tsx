@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { addDays, ago, dueDate, shortDate, todayEt } from "../lib/format";
 import type { OutreachEntry, PersonData, StaffMember } from "../lib/types";
+import { AfterCoursePanel } from "../components/AfterCourse";
 import { AppAccount } from "../components/AppAccount";
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 
@@ -80,6 +81,8 @@ export function PersonPage({ id }: { id: string }) {
           })}
         </div>
       )}
+
+      <AfterCoursePanel personId={p.id} />
 
       <section className="panel" aria-labelledby="out">
         <div className="panel-head"><h2 id="out">Outreach</h2></div>

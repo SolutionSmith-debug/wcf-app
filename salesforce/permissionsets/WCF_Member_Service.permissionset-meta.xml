@@ -17,10 +17,14 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>WCF_MemberPostClass</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>WCF_MemberTraining</apexClass>
         <enabled>true</enabled>
     </classAccesses>
-    <description>For the single "WCF App Member Service" integration user only. Grants the WCF_MemberApi, WCF_MemberCheckin, WCF_MemberHandler, WCF_MemberKnowledge and WCF_MemberTraining classes and nothing else: no objects, no fields, no reports. Never assign it to a person.</description>
+    <description>For the single "WCF App Member Service" integration user only. Grants the WCF_MemberApi, WCF_MemberCheckin, WCF_MemberHandler, WCF_MemberKnowledge, WCF_MemberTraining and WCF_MemberPostClass classes and nothing else: no objects, no fields, no reports. Never assign it to a person.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>WCF Member Service</label>
 </PermissionSet>
