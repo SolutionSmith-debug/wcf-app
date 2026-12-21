@@ -1,0 +1,280 @@
+/**
+ * WCF_AppApi: the REST endpoint the WCF web app calls, always AS THE SIGNED-IN STAFF USER
+ * (OAuth token from "Log in with Salesforce"). "with sharing" + USER_MODE queries mean each
+ * person sees only what their own profile, permission sets and sharing allow.
+ *
+ *   GET  /services/apexrest/wcfapp/v1/home
+ *   GET  /services/apexrest/wcfapp/v1/work?filter=all|overdue|risk|interest|k9|community
+ *   GET  /services/apexrest/wcfapp/v1/person?id=<Contact Id>
+ *   POST /services/apexrest/wcfapp/v1/outreach   {"id":"<WCF_Outreach__c Id>","status":"Contacted","note":"..."}
+ *
+ * Writes reuse WCF_Outreach.setStatus (same log line, same high-risk escalation mirror as the
+ * Participant insight page). Access to this class is granted by the WCF_App_User permission set.
+ * Contract mirrored in the app's worker/types.ts.
+ */
+@RestResource(urlMapping='/wcfapp/v1/*')
+global with sharing class WCF_AppApi {
+    public static final Set<String> COMMUNITY = new Set<String>{ 'Website Inquiry', 'Volunteer Application', 'Partnership Inquiry' };
+    public static final Set<String> FILTERS = new Set<String>{ 'all', 'overdue', 'risk', 'interest', 'k9', 'community' };
+    public static final Set<String> WRITE_STATUSES = new Set<String>{ WCF_Outreach.CONTACTED, WCF_Outreach.COMPLETE, WCF_Outreach.UNREACHABLE };
+    static final String OFIELDS = 'SELECT Id, Name, Reason__c, Status__c, Opened_On__c, Last_Update_On__c, Last_Update_By__c, '
+        + 'Log__c, Contact__c, Contact__r.Name FROM WCF_Outreach__c ';
+
+    @HttpGet
+    global static void doGet() {
+        RestRequest req = RestContext.request;
+        try {
+            String route = route(req.requestURI);
+            if (route == 'home') { send(200, home()); return; }
+            if (route == 'work') {
+                String f = req.params.get('filter');
+                if (String.isBlank(f)) f = 'all';
+                if (!FILTERS.contains(f)) { send(400, err('bad_filter')); return; }
+                send(200, new Map<String, Object>{ 'asOf' => nowIso(), 'items' => items(openOutreach(), f, 500) });
+                return;
+            }
+            if (route == 'person') {
+                Id cid = toId(req.params.get('id'), Contact.SObjectType);
+                if (cid == null) { send(400, err('bad_id')); return; }
+                Map<String, Object> p = person(cid);
+                if (p == null) { send(404, err('not_found')); return; }
+                send(200, p);
+                return;
+            }
+            send(404, err('not_found'));
+        } catch (System.QueryException e) {
+            send(403, err('forbidden'));        // USER_MODE: an object or field the user can't read
+        } catch (System.NoAccessException e) {
+            send(403, err('forbidden'));
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_AppApi GET ' + e.getTypeName() + ': ' + e.getMessage());
+            send(500, err('server_error'));
+        }
+    }
+
+    @HttpPost
+    global static void doPost() {
+        RestRequest req = RestContext.request;
+        try {
+            if (route(req.requestURI) != 'outreach') { send(404, err('not_found')); return; }
+            Map<String, Object> body;
+            try {
+                body = (Map<String, Object>) JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
+            } catch (Exception e) { send(400, err('bad_json')); return; }
+            Id oid = toId(body.get('id') instanceof String ? (String) body.get('id') : null, WCF_Outreach__c.SObjectType);
+            String status = body.get('status') instanceof String ? (String) body.get('status') : null;
+            String note = body.get('note') instanceof String ? (String) body.get('note') : '';
+            if (oid == null || !WRITE_STATUSES.contains(status) || note.length() > 1000) { send(400, err('bad_request')); return; }
+
+            List<UserRecordAccess> acc = [SELECT RecordId, HasEditAccess FROM UserRecordAccess
+                WHERE UserId = :UserInfo.getUserId() AND RecordId = :oid];
+            if (acc.isEmpty() || !acc[0].HasEditAccess) { send(403, err('forbidden')); return; }
+            // Read check in USER_MODE (object + field access), then load the row setStatus needs.
+            List<WCF_Outreach__c> rows = Database.query(OFIELDS + 'WHERE Id = :oid LIMIT 1', AccessLevel.USER_MODE);
+            if (rows.isEmpty()) { send(404, err('not_found')); return; }
+            WCF_Outreach__c o = [SELECT Id, Name, Reason__c, Status__c, Opened_On__c, Last_Update_On__c, Last_Update_By__c, Log__c,
+                Contact__c, Contact__r.Name, Assessment_Result__c FROM WCF_Outreach__c WHERE Id = :oid LIMIT 1];
+            WCF_Outreach__c updated = WCF_Outreach.setStatus(o, status, UserInfo.getName(), note);
+            if (updated == null) { send(400, err('bad_request')); return; }
+            send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(updated) });
+        } catch (System.DmlException e) {
+            send(400, err('rejected'));
+        } catch (System.QueryException e) {
+            send(403, err('forbidden'));
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_AppApi POST ' + e.getTypeName() + ': ' + e.getMessage());
+            send(500, err('server_error'));
+        }
+    }
+
+    // ── data ──────────────────────────────────────────────────────────────────
+
+    static List<WCF_Outreach__c> openOutreach() {
+        return Database.query(OFIELDS + 'WHERE ' + WCF_Outreach.OPEN_WHERE + ' ORDER BY Opened_On__c ASC LIMIT 500', AccessLevel.USER_MODE);
+    }
+
+    static Map<String, Object> home() {
+        List<WCF_Outreach__c> open = openOutreach();
+        List<Map<String, Object>> all = items(open, 'all', 500);
+        Integer risk = 0, overdue = 0, interest = 0, k9 = 0, community = 0;
+        for (Map<String, Object> i : all) {
+            String r = (String) i.get('reason');
+            if (r == WCF_Outreach.REASON_RISK) risk++;
+            if (r == WCF_Outreach.REASON_INTEREST) interest++;
+            if (i.get('track') == 'k9') k9++;
+            if (i.get('track') == 'community') community++;
+            if (i.get('overdue') == true) overdue++;
+        }
+        List<Map<String, Object>> top = new List<Map<String, Object>>();
+        for (Integer k = 0; k < Math.min(10, all.size()); k++) top.add(all[k]);
+        return new Map<String, Object>{
+            'asOf' => nowIso(),
+            'tiles' => new List<Object>{
+                tile('risk', 'High-risk follow-ups', risk, 'Open high-risk outreach: not yet contacted, or contacted and not closed', 'risk'),
+                tile('overdue', 'Overdue', overdue, 'Not contacted yet: high-risk after 1 day, everything else after 2 days', 'overdue'),
+                tile('interest', 'New Resiliency interest', interest, 'Interest forms waiting for a first contact', 'interest'),
+                tile('k9', 'Service dog applicants waiting', k9, 'Applications waiting for outreach', 'k9'),
+                tile('community', 'Inquiries and volunteers', community, 'Website, partner and volunteer inquiries waiting for follow-up', 'community')
+            },
+            'work' => top
+        };
+    }
+
+    static Map<String, Object> tile(String key, String label, Integer n, String hint, String filter) {
+        return new Map<String, Object>{ 'key' => key, 'label' => label, 'count' => n, 'hint' => hint, 'filter' => filter };
+    }
+
+    public static String track(String reason) {
+        if (reason == WCF_Outreach.REASON_SERVICE_DOG) return 'k9';
+        if (reason == WCF_Outreach.REASON_RISK || reason == WCF_Outreach.REASON_INTEREST) return 'resiliency';
+        return 'community';
+    }
+
+    public static Integer priority(String reason) {
+        if (reason == WCF_Outreach.REASON_RISK) return 1;
+        if (reason == WCF_Outreach.REASON_SERVICE_DOG || reason == WCF_Outreach.REASON_INTEREST) return 2;
+        return 3;
+    }
+
+    static Integer ageDays(WCF_Outreach__c o) {
+        if (o.Opened_On__c == null) return 0;
+        return Math.max(0, (Integer) Math.floor((System.now().getTime() - o.Opened_On__c.getTime()) / 86400000.0));
+    }
+
+    public static Boolean overdue(WCF_Outreach__c o) {
+        if (o.Status__c != WCF_Outreach.PENDING) return false;
+        return ageDays(o) > (o.Reason__c == WCF_Outreach.REASON_RISK ? 1 : 2);
+    }
+
+    static String nextAction(WCF_Outreach__c o) {
+        if (o.Reason__c == WCF_Outreach.REASON_RISK) return o.Status__c == WCF_Outreach.CONTACTED ? 'Finish the follow-up call' : 'Call today';
+        if (o.Reason__c == WCF_Outreach.REASON_SERVICE_DOG) return 'Call the applicant about next steps';
+        if (o.Reason__c == WCF_Outreach.REASON_INTEREST) return 'Welcome call and intake reminder';
+        return 'Reply to the inquiry';
+    }
+
+    static Map<String, Object> item(WCF_Outreach__c o) {
+        return new Map<String, Object>{
+            'id' => o.Id, 'ref' => o.Name, 'reason' => o.Reason__c, 'track' => track(o.Reason__c), 'status' => o.Status__c,
+            'priority' => priority(o.Reason__c), 'personId' => o.Contact__c,
+            'personName' => o.Contact__r == null ? 'Unknown person' : o.Contact__r.Name,
+            'openedOn' => iso(o.Opened_On__c), 'lastUpdateOn' => iso(o.Last_Update_On__c), 'lastUpdateBy' => o.Last_Update_By__c,
+            'ageDays' => ageDays(o), 'overdue' => overdue(o), 'nextAction' => nextAction(o)
+        };
+    }
+
+    /** Filtered + sorted: priority, then overdue first, then oldest first. */
+    static List<Map<String, Object>> items(List<WCF_Outreach__c> rows, String f, Integer max) {
+        List<ItemSort> s = new List<ItemSort>();
+        for (WCF_Outreach__c o : rows) {
+            String t = track(o.Reason__c);
+            Boolean keep = f == 'all'
+                || (f == 'overdue' && overdue(o))
+                || (f == 'risk' && o.Reason__c == WCF_Outreach.REASON_RISK)
+                || (f == 'interest' && o.Reason__c == WCF_Outreach.REASON_INTEREST)
+                || (f == 'k9' && t == 'k9')
+                || (f == 'community' && t == 'community');
+            if (keep) s.add(new ItemSort(item(o)));
+        }
+        s.sort();
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        for (ItemSort x : s) { if (out.size() >= max) break; out.add(x.m); }
+        return out;
+    }
+
+    class ItemSort implements Comparable {
+        Map<String, Object> m;
+        ItemSort(Map<String, Object> m) { this.m = m; }
+        public Integer compareTo(Object other) {
+            Map<String, Object> b = ((ItemSort) other).m;
+            Integer d = (Integer) m.get('priority') - (Integer) b.get('priority');
+            if (d != 0) return d;
+            Integer ov = (b.get('overdue') == true ? 1 : 0) - (m.get('overdue') == true ? 1 : 0);
+            if (ov != 0) return ov;
+            return (Integer) b.get('ageDays') - (Integer) m.get('ageDays');
+        }
+    }
+
+    static Map<String, Object> person(Id cid) {
+        List<Contact> cs = Database.query('SELECT Id, Name, Email, MobilePhone, Phone, MailingCity, MailingState FROM Contact WHERE Id = :cid LIMIT 1', AccessLevel.USER_MODE);
+        if (cs.isEmpty()) return null;
+        Contact c = cs[0];
+        List<Object> tracks = new List<Object>();
+        try {
+            Map<String, List<WCF_TrackChecklist.Step>> st = WCF_TrackChecklist.steps(cid);
+            if (st.containsKey(WCF_TrackChecklist.TRACK_DOG)) {
+                WCF_TrackChecklist.Ctx ctx = WCF_TrackChecklist.dogCtx(cid);
+                String stage = ctx.dog == null || String.isBlank(ctx.dog.Service_Dog_Stage__c) ? 'Application on file' : ctx.dog.Service_Dog_Stage__c;
+                tracks.add(trackOut('k9', 'Service Dog Program', stage, st.get(WCF_TrackChecklist.TRACK_DOG)));
+            }
+            if (st.containsKey(WCF_TrackChecklist.TRACK_RES)) {
+                WCF_TrackChecklist.Res r = WCF_TrackChecklist.resiliency(new Set<Id>{ cid }).get(cid);
+                tracks.add(trackOut('resiliency', 'Resiliency Program', r == null ? WCF_TrackChecklist.RES_NONE : r.state(), st.get(WCF_TrackChecklist.TRACK_RES)));
+            }
+        } catch (Exception e) {
+            System.debug(LoggingLevel.WARN, 'WCF_AppApi checklist ' + e.getMessage()); // never fail the page on the checklist
+        }
+        List<Object> outs = new List<Object>();
+        for (WCF_Outreach__c o : Database.query(OFIELDS + 'WHERE Contact__c = :cid ORDER BY Opened_On__c DESC LIMIT 50', AccessLevel.USER_MODE)) {
+            List<String> log = String.isBlank(o.Log__c) ? new List<String>() : o.Log__c.split('\n');
+            List<String> newest = new List<String>();
+            for (Integer k = log.size() - 1; k >= 0; k--) if (String.isNotBlank(log[k])) newest.add(log[k]);
+            Boolean open = o.Status__c == WCF_Outreach.PENDING || (o.Reason__c == WCF_Outreach.REASON_RISK && o.Status__c == WCF_Outreach.CONTACTED);
+            outs.add(new Map<String, Object>{
+                'id' => o.Id, 'ref' => o.Name, 'reason' => o.Reason__c, 'status' => o.Status__c,
+                'openedOn' => iso(o.Opened_On__c), 'lastUpdateOn' => iso(o.Last_Update_On__c), 'lastUpdateBy' => o.Last_Update_By__c,
+                'log' => newest, 'open' => open
+            });
+        }
+        return new Map<String, Object>{
+            'asOf' => nowIso(),
+            'person' => new Map<String, Object>{
+                'id' => c.Id, 'name' => c.Name, 'email' => c.Email,
+                'phone' => String.isNotBlank(c.MobilePhone) ? c.MobilePhone : c.Phone,
+                'city' => c.MailingCity, 'state' => c.MailingState
+            },
+            'tracks' => tracks,
+            'outreach' => outs
+        };
+    }
+
+    static Map<String, Object> trackOut(String key, String label, String current, List<WCF_TrackChecklist.Step> steps) {
+        List<Object> out = new List<Object>();
+        for (WCF_TrackChecklist.Step s : steps) {
+            out.add(new Map<String, Object>{
+                'label' => s.label, 'done' => s.done == true,
+                'date' => s.onDate == null ? null : String.valueOf(s.onDate), 'note' => s.note == null ? '' : s.note
+            });
+        }
+        return new Map<String, Object>{ 'key' => key, 'label' => label, 'current' => current, 'steps' => out };
+    }
+
+    // ── plumbing ──────────────────────────────────────────────────────────────
+
+    @TestVisible static String route(String uri) {
+        if (uri == null) return '';
+        String u = uri.substringBefore('?');
+        return u.substringAfter('/wcfapp/v1/').removeEnd('/').toLowerCase();
+    }
+
+    @TestVisible static Id toId(String s, Schema.SObjectType t) {
+        if (String.isBlank(s) || !Pattern.matches('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?', s)) return null;
+        try {
+            Id i = Id.valueOf(s);
+            return i.getSObjectType() == t ? i : null;
+        } catch (Exception e) { return null; }
+    }
+
+    static String iso(DateTime t) { return t == null ? null : t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\''); }
+    static String nowIso() { return iso(System.now()); }
+    static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
+
+    static void send(Integer status, Object body) {
+        RestResponse res = RestContext.response;
+        if (res == null) return;
+        res.statusCode = status;
+        res.addHeader('Content-Type', 'application/json');
+        res.addHeader('Cache-Control', 'no-store');
+        res.responseBody = Blob.valueOf(JSON.serialize(body));
+    }
+}
