@@ -144,7 +144,7 @@ private class WCF_AppReportsTest {
         WCF_DogFollowUp.keyOverride = 'test-key';
         WCF_DogFollowUp.formOverride = 'https://example.tfaforms.net/99';
         Contact h = [SELECT Id FROM Contact WHERE LastName = 'ReportsDogOld' LIMIT 1];
-        Litter__c l = new Litter__c(Name = 'Zz Litter');
+        Litter__c l = new Litter__c(Name = new List<String>(WCF_DogFollowUp.COVERED_LITTERS)[0]); // check-ins cover named litters only
         insert l;
         Dog__c d = new Dog__c(Name = 'Zz Rex', Litter__c = l.Id);
         insert d;
