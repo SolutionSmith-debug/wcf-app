@@ -3,13 +3,14 @@ import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "course" | "dog" | "account" | "signin" | "reset" | "join";
+export type MemberPage = "home" | "class" | "course" | "graduates" | "dog" | "account" | "signin" | "reset" | "join";
 
 /** Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler). */
 export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class" },
   { page: "course", href: "/member/course", label: "The course" },
+  { page: "graduates", href: "/member/graduates", label: "Graduates" },
   { page: "dog", href: "/member/dog", label: "My dog", handlerOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];

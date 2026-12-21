@@ -1,6 +1,6 @@
 // The member's class page: what Salesforce sends is re-shaped field by field, and only safe links get through.
 import { describe, expect, it } from "vitest";
-import { safeLink, shapeClass, timeRange, todayEt } from "../worker/member-data";
+import { memberName, safeLink, shapeClass, shapeClassmates, shapeGraduates, timeRange, todayEt } from "../worker/member-data";
 
 const raw = (cohort: Record<string, unknown> | null, extra: Record<string, unknown> = {}) => ({
   contactId: "003WK0000000AAAAAA",
@@ -87,5 +87,39 @@ describe("the class, re-shaped", () => {
   it("today is Eastern time", () => {
     expect(todayEt(Date.parse("2027-01-06T03:30:00Z"))).toBe("2027-01-05");
     expect(todayEt(Date.parse("2027-01-06T05:30:00Z"))).toBe("2027-01-06");
+  });
+});
+
+describe("other members", () => {
+  it("are first name and last initial, and nothing that could be a link, markup or a number", () => {
+    expect(memberName({ first: "Sam", initial: "R" })).toBe("Sam R.");
+    expect(memberName({ first: "  Ana   María ", initial: "D" })).toBe("Ana María D.");
+    expect(memberName({ first: "D'Andre", initial: "O" })).toBe("D'Andre O.");
+    expect(memberName({ first: "Lee", initial: null })).toBe("Lee");
+    expect(memberName({ first: "Lee", initial: "Smith" })).toBe("Lee");
+    expect(memberName({ first: "Lee", initial: "s" })).toBe("Lee");
+    for (const bad of ["", "  ", "<b>x</b>", "Cy 555", "x@y.org", "https://evil", "-dash", 7, null, undefined])
+      expect(memberName({ first: bad, initial: "R" }), String(bad)).toBeNull();
+    expect(memberName({ first: "A".repeat(60), initial: "B" })).toBe(`${"A".repeat(40)} B.`);
+  });
+
+  it("classmates keep a known team only, and drop everything else Salesforce sends", () => {
+    expect(shapeClassmates({ classmates: [
+      { first: "Bo", initial: "E", team: "Alpha", id: "003x", email: "bo@example.org" },
+      { first: "Cy", initial: "F", team: "alpha" },
+      { first: "", initial: "G", team: "Bravo" },
+      "junk",
+    ] })).toEqual({ classmates: [{ name: "Bo E.", team: "Alpha" }, { name: "Cy F.", team: null }] });
+    expect(shapeClassmates({})).toEqual({ classmates: [] });
+    expect(shapeClassmates({ classmates: Array.from({ length: 300 }, () => ({ first: "Bo", initial: "E" })) }).classmates).toHaveLength(200);
+  });
+
+  it("graduates are listed only to a graduate, with a well-formed month", () => {
+    const list = [{ first: "Bo", initial: "E", classOf: "2026-03" }, { first: "Cy", initial: "F", classOf: "2026-13" }, { first: "Di", initial: "G", classOf: 2026 }];
+    expect(shapeGraduates({ graduate: true, graduates: list })).toEqual({ graduate: true, graduates: [
+      { name: "Bo E.", classOf: "2026-03" }, { name: "Cy F.", classOf: null }, { name: "Di G.", classOf: null },
+    ] });
+    expect(shapeGraduates({ graduate: false, graduates: list })).toEqual({ graduate: false, graduates: [] });
+    expect(shapeGraduates({ graduate: "true", graduates: list })).toEqual({ graduate: false, graduates: [] });
   });
 });

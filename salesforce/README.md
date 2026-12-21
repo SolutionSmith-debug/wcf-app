@@ -14,8 +14,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - `classes/WCF_AppApiTest.cls`, `WCF_AppViewsTest.cls`, `WCF_AppReportsTest.cls` — tests.
 - `classes/WCF_MemberApi.cls` + `WCF_MemberApiTest.cls` — `/services/apexrest/wcfmember/v1/*` for the member
   side: one member's plain steps (`home`), their own class (`class`: dates, meeting time, their own Zoom link,
-  their team and team chat, check-in due dates), the course (`course`: week titles and workbook), and new
-  interest forms. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
+  their team and team chat, check-in due dates), the course (`course`: week titles and workbook), the rest of
+  their class (`classmates`) and, once they have finished, every other graduate (`graduates`), both as first name
+  and last initial only, and new interest forms. Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
   link from `WCF_SessionReminderJob` and `WCF_ParticipantEmail`, so the app says what the emails say.
 - Dog handlers' uploads (training photos and videos, dog expense receipts, dog records):
   - `objects/WCF_Handler_Upload__c` — one record per upload: handler (Contact), dog, placement, kind,

@@ -1,6 +1,6 @@
 import { ApiError, send } from "../lib/api";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
-import type { MemberClass, MemberCourse, MemberHome, MemberSessionInfo } from "../lib/types";
+import type { MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberSessionInfo } from "../lib/types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -9,6 +9,8 @@ export const memberApi = {
   home: () => send<MemberHome>("/api/member/home"),
   myClass: () => send<MemberClass>("/api/member/class"),
   course: () => send<MemberCourse>("/api/member/course"),
+  classmates: () => send<MemberClassmates>("/api/member/classmates"),
+  graduates: () => send<MemberGraduates>("/api/member/graduates"),
   handler: () => send<HandlerInfo>("/api/member/handler"),
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
