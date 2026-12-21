@@ -66,7 +66,7 @@ public with sharing class WCF_AppViews {
     }
 
     /** Intake Invited people whose first + last name match someone who did the intake under another record. */
-    @TestVisible static Set<Id> possibleDuplicates(List<Contact> invited) {
+    public static Set<Id> possibleDuplicates(List<Contact> invited) {
         Set<String> lastNames = new Set<String>();
         Set<Id> ids = new Set<Id>();
         for (Contact c : invited) { ids.add(c.Id); if (c.LastName != null) lastNames.add(c.LastName); }

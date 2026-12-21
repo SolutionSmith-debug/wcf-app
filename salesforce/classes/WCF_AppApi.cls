@@ -9,6 +9,7 @@
  *   GET  /services/apexrest/wcfapp/v1/work?filter=mine|unassigned   (also)
  *   GET  /services/apexrest/wcfapp/v1/staff                     people who can be assigned (WCF_App_User holders)
  *   GET  /services/apexrest/wcfapp/v1/intake | resiliency | k9 | systems   section pages (WCF_AppViews)
+ *   GET  /services/apexrest/wcfapp/v1/summary?program=resiliency|service-dog|community&days=1|7   daily / weekly summaries (WCF_AppReports)
  *   POST /services/apexrest/wcfapp/v1/people     {"q":"<2-80 chars>"}   name / email / phone search (read-only)
  *   POST /services/apexrest/wcfapp/v1/outreach   {"id":"<WCF_Outreach__c Id>","status":"Contacted","note":"..."}
  *   POST /services/apexrest/wcfapp/v1/assign     {"id":"<WCF_Outreach__c Id>","userId":"<User Id>"|null}   (claim = own Id)
@@ -44,6 +45,12 @@ global with sharing class WCF_AppApi {
             if (route == 'resiliency') { send(200, WCF_AppViews.resiliency()); return; }
             if (route == 'k9') { send(200, WCF_AppViews.k9()); return; }
             if (route == 'systems') { send(200, WCF_AppViews.systems()); return; }
+            if (route == 'summary') {
+                String prog = req.params.get('program'), d = req.params.get('days');
+                if (!WCF_AppReports.PROGRAMS.contains(prog) || (d != '1' && d != '7')) { send(400, err('bad_request')); return; }
+                send(200, WCF_AppReports.summary(prog, Integer.valueOf(d)));
+                return;
+            }
             if (route == 'staff') { send(200, new Map<String, Object>{ 'staff' => WCF_AppStaff.everyone() }); return; }
             if (route == 'person') {
                 Id cid = toId(req.params.get('id'), Contact.SObjectType);
@@ -254,7 +261,7 @@ global with sharing class WCF_AppApi {
         return new Map<String, Object>{
             'id' => o.Id, 'ref' => o.Name, 'reason' => o.Reason__c, 'track' => track(o.Reason__c), 'status' => o.Status__c,
             'priority' => priority(o.Reason__c), 'personId' => o.Contact__c,
-            'personName' => o.Contact__r == null ? 'Unknown person' : o.Contact__r.Name,
+            'personName' => o.Contact__r == null ? leadName(o.Id) : o.Contact__r.Name,
             'openedOn' => iso(o.Opened_On__c), 'lastUpdateOn' => iso(o.Last_Update_On__c), 'lastUpdateBy' => o.Last_Update_By__c,
             'ageDays' => ageDays(o), 'overdue' => overdue(o), 'nextAction' => nextAction(o),
             'assignedToId' => o.Assigned_To__c, 'assignedToName' => o.Assigned_To__r == null ? null : o.Assigned_To__r.Name,
@@ -263,9 +270,29 @@ global with sharing class WCF_AppApi {
         };
     }
 
+    /**
+     * Website and partner inquiries belong to a Lead, not a Contact. Their names are read separately, so staff
+     * without access to Leads still get the rest of their work list (the name then reads "Unknown person").
+     */
+    static Map<Id, String> leadNames = new Map<Id, String>();
+    static void loadLeadNames(Set<Id> ids) {
+        for (Id i : ids) if (!leadNames.containsKey(i)) leadNames.put(i, 'Unknown person');
+        try {
+            for (WCF_Outreach__c o : [SELECT Id, Lead__r.Name FROM WCF_Outreach__c WHERE Id IN :ids AND Lead__c != null WITH USER_MODE])
+                if (o.Lead__r != null) leadNames.put(o.Id, o.Lead__r.Name);
+        } catch (Exception e) { System.debug(LoggingLevel.WARN, 'WCF_AppApi lead names ' + e.getTypeName()); }
+    }
+    static String leadName(Id outreachId) {
+        if (!leadNames.containsKey(outreachId)) loadLeadNames(new Set<Id>{ outreachId });
+        return leadNames.get(outreachId);
+    }
+
     /** Filtered + sorted: priority, then overdue first, then oldest first. */
     static List<Map<String, Object>> items(List<WCF_Outreach__c> rows, String f, Integer max) {
         List<ItemSort> s = new List<ItemSort>();
+        Set<Id> noContact = new Set<Id>();
+        for (WCF_Outreach__c o : rows) if (o.Contact__c == null) noContact.add(o.Id);
+        if (!noContact.isEmpty()) loadLeadNames(noContact);
         for (WCF_Outreach__c o : rows) {
             String t = track(o.Reason__c);
             Boolean keep = f == 'all'
