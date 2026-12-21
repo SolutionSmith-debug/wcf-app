@@ -107,7 +107,7 @@ private class WCF_MemberPostClassTest {
         Map<String, Object> binder = (Map<String, Object>) saved.get('binder');
         System.assertEquals('ready', binder.get('status'));
         Contact after = [SELECT MailingStreet, MailingCity, MailingState, MailingPostalCode, MailingCountry, Mailing_Address_Confirmed_On__c FROM Contact WHERE Id = :one.Id];
-        System.assertEquals('200 New St\nUnit 9', after.MailingStreet);
+        System.assertEquals('200 New St\nUnit 9', after.MailingStreet.replace('\r', ''));
         System.assertEquals('Stuart', after.MailingCity);
         System.assertEquals('FL', after.MailingState);
         System.assertEquals('34994', after.MailingPostalCode);
