@@ -20,7 +20,7 @@ function stubFetch(route: Route) {
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 
 const usedRefresh = new Set<number>();
-function salesforce(opts: { org?: string; apexStatus?: number[] } = {}) {
+function salesforce(opts: { org?: string; apexStatus?: number[]; admin?: boolean } = {}) {
   usedRefresh.clear();
   const apexStatuses = [...(opts.apexStatus ?? [200])];
   const seen: { url: string; auth: string | null; body?: string }[] = [];
@@ -46,6 +46,13 @@ function salesforce(opts: { org?: string; apexStatus?: number[] } = {}) {
       const st = apexStatuses.length > 1 ? apexStatuses.shift()! : apexStatuses[0];
       if (st !== 200) return json([{ errorCode: "X" }], st);
       return json({ asOf: "2026-12-20T00:00:00Z", tiles: [{ key: "risk", label: "High-risk", count: 3, hint: "h", filter: "risk", secret: "leak" }], work: [], extra: "leak" });
+    }
+    if (url === "https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/systems") {
+      return json({ asOf: "2026-12-21T00:00:00Z", admin: opts.admin === true, formErrors: { available: true, rows: [{ id: "a0WWK000000TEST1AA", ref: "FERR-1", rawBody: "leak" }] },
+        failedJobs: { available: true, rows: [] }, scheduledJobs: { available: true, rows: [] }, appLog: [{ action: "forged" }] });
+    }
+    if (url.startsWith("https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/people")) {
+      return json({ asOf: "x", query: new URL(url).searchParams.get("q"), people: [{ id: "003WK000000TEST1AA", name: "A Person", email: null, mobile: "leak" }] });
     }
     if (url === "https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/staff") {
       return json({ staff: [{ id: USER, name: "Pat Staff", me: true, email: "leak@example.org" }, { id: "<script>", name: "Bad" }] });
@@ -221,5 +228,34 @@ describe("Log in with Salesforce", () => {
 
     const rows = await env.DB.prepare("SELECT action, outcome, detail FROM audit_log WHERE action IN ('outreach.assign','outreach.followup') AND sf_user_id = ? ORDER BY id").bind(USER).all<{ action: string; outcome: string; detail: string }>();
     expect(rows.results.map((x) => `${x.action}:${x.outcome}:${x.detail}`)).toEqual(["outreach.assign:ok:claimed", "outreach.followup:error:bad_request"]);
+  });
+
+  it("shows the app's activity log only to Salesforce admins, and never trusts one sent by Salesforce", async () => {
+    salesforce({ admin: false });
+    const ck = await fullSignIn();
+    const plain = await (await call(e, `${BASE}/api/systems`, { cookie: ck })).json<Record<string, unknown>>();
+    expect(plain.admin).toBe(false);
+    expect(plain.appLog).toBeNull();
+    expect(plain.failedJobs).toBeNull();
+    expect(JSON.stringify(plain)).not.toContain("leak");
+    vi.restoreAllMocks();
+
+    salesforce({ admin: true });
+    const ck2 = await fullSignIn();
+    const admin = await (await call(e, `${BASE}/api/systems`, { cookie: ck2 })).json<{ appLog: { action: string }[] }>();
+    expect(admin.appLog.length).toBeGreaterThan(0);
+    expect(admin.appLog.some((r) => r.action === "forged")).toBe(false);
+    expect(admin.appLog.some((r) => r.action === "login")).toBe(true);
+  });
+
+  it("passes the search text to Salesforce as a parameter and re-shapes the results", async () => {
+    const { seen } = salesforce();
+    const ck = await fullSignIn();
+    const r = await call(e, `${BASE}/api/people?q=${encodeURIComponent("o'brien & co")}`, { cookie: ck });
+    expect(r.status).toBe(200);
+    const body = await r.json<{ people: Record<string, unknown>[] }>();
+    expect(body.people[0]).toEqual({ id: "003WK000000TEST1AA", name: "A Person", email: null, place: null, status: null });
+    const sent = new URL(seen.find((x) => x.url.includes("/wcfapp/v1/people"))!.url);
+    expect(sent.searchParams.get("q")).toBe("o'brien & co");
   });
 });

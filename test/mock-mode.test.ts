@@ -119,6 +119,32 @@ describe("sample-data mode (localhost only)", () => {
     expect((await post("/api/followup/a0XSAMPLE000004", { date: null }, false)).status).toBe(403);
   });
 
+  it("serves the section pages", async () => {
+    const ck = await signIn();
+    const get = async <T,>(path: string) => {
+      const r = await call(mockEnv, `${LOCAL}${path}`, { cookie: ck });
+      expect(r.status).toBe(200);
+      return r.json<T>();
+    };
+    const intake = await get<{ invited: { available: boolean; rows: { possibleDuplicate?: boolean }[] } }>("/api/intake");
+    expect(intake.invited.available).toBe(true);
+    expect(intake.invited.rows.some((r) => r.possibleDuplicate)).toBe(true);
+    const found = await get<{ people: { name: string }[] }>("/api/people?q=okafor");
+    expect(found.people.map((p) => p.name)).toEqual(["Tom Okafor"]);
+    const res = await get<{ cohorts: { risk: unknown[]; checkins: { overdue: boolean }[] }[] }>("/api/resiliency");
+    expect(res.cohorts.length).toBe(2);
+    expect(res.cohorts[1].checkins[0].overdue).toBe(true);
+    const k9 = await get<{ open: { daysWaiting: number | null }[] }>("/api/k9");
+    expect(k9.open.length).toBe(3);
+    // Admin view gets the app's own activity log (from D1), which already holds this sign-in.
+    const sys = await get<{ admin: boolean; appLog: { action: string; actor: string }[] }>("/api/systems");
+    expect(sys.admin).toBe(true);
+    expect(sys.appLog.some((r) => r.action === "login" && r.actor === "Sample Staff")).toBe(true);
+    expect((await call(mockEnv, `${LOCAL}/api/people?q=a`, { cookie: ck })).status).toBe(400);
+    expect((await call(mockEnv, `${LOCAL}/api/people?q=${"x".repeat(81)}`, { cookie: ck })).status).toBe(400);
+    expect((await call(mockEnv, `${LOCAL}/api/resiliency`)).status).toBe(401);
+  });
+
   it("blocks writes without the app header or from another origin", async () => {
     const ck = await signIn();
     const body = JSON.stringify({ status: "Contacted" });

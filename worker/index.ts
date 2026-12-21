@@ -260,6 +260,60 @@ app.post("/api/outreach/:id", requireSession, requireAppWrite, async (c) => {
   }
 });
 
+// ── Section pages ────────────────────────────────────────────────────────────
+
+app.get("/api/intake", requireSession, async (c) => {
+  try {
+    return c.json(await source(c).intake());
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+app.get("/api/people", requireSession, async (c) => {
+  const q = (c.req.query("q") ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim();
+  if (q.length < 2 || q.length > 80) return c.json({ error: "bad_query" }, 400);
+  try {
+    return c.json(await source(c).search(q));
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+app.get("/api/resiliency", requireSession, async (c) => {
+  try {
+    return c.json(await source(c).resiliency());
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+app.get("/api/k9", requireSession, async (c) => {
+  try {
+    return c.json(await source(c).k9());
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+/** Systems & Governance. The app's own activity log is added only when Salesforce says the person is an admin. */
+app.get("/api/systems", requireSession, async (c) => {
+  try {
+    const data = await source(c).systems();
+    if (data.admin) {
+      const rows = await c.env.DB.prepare(
+        "SELECT at, actor_name, action, record_id, outcome, detail FROM audit_log ORDER BY at DESC, id DESC LIMIT 100",
+      ).all<{ at: number; actor_name: string | null; action: string; record_id: string | null; outcome: string; detail: string | null }>();
+      data.appLog = rows.results.map((r) => ({
+        at: new Date(r.at * 1000).toISOString(), actor: r.actor_name, action: r.action, recordId: r.record_id, outcome: r.outcome, detail: r.detail,
+      }));
+    }
+    return c.json(data);
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
 app.get("/api/staff", requireSession, async (c) => {
   try {
     return c.json(await source(c).staff());

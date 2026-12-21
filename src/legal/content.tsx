@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
    cookie, a third party or a tracker, update the matching notice in the same change.
    Statements here were written for WCF's review; they are not legal advice. */
 
-export const UPDATED = "December 20, 2026";
+export const UPDATED = "December 21, 2026";
 export const ORG = "Warriors Choice Foundation®";
 export const CONTACT_EMAIL = "info@warriorschoice.org";
 export const SITE = "https://warriorschoice.org";
@@ -48,7 +48,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             <strong>An activity log</strong>: when you sign in or out and when you save an update,
             with the record's ID and whether it worked. The log never holds notes, assessment
-            scores or other content of a record. Entries are deleted after 12 months.
+            scores or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
+            admins can read it on the app's Systems &amp; Governance page.
           </li>
         </ul>
         <p>This app does not store your password. You sign in on Salesforce's own page.</p>

@@ -9,6 +9,11 @@ import { HomePage } from "./pages/HomePage";
 import { WorkPage } from "./pages/WorkPage";
 import { PersonPage } from "./pages/PersonPage";
 import { LegalPage } from "./pages/LegalPage";
+import { PeoplePage } from "./pages/PeoplePage";
+import { ResiliencyPage } from "./pages/ResiliencyPage";
+import { ServiceDogPage } from "./pages/ServiceDogPage";
+import { SystemsPage } from "./pages/SystemsPage";
+import { MenuPage } from "./pages/MenuPage";
 
 type State = { kind: "loading" } | { kind: "out"; reason: string | null } | { kind: "in"; session: SessionInfo };
 
@@ -61,6 +66,11 @@ export function App() {
       {route.name === "home" && <HomePage name={state.session.user.name} org={state.session.org} />}
       {route.name === "work" && <WorkPage filter={route.filter} />}
       {route.name === "person" && <PersonPage id={route.id} />}
+      {route.name === "people" && <PeoplePage q={route.q} />}
+      {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
+      {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
+      {route.name === "systems" && <SystemsPage />}
+      {route.name === "menu" && <MenuPage />}
       {route.name === "notfound" && (
         <div className="panel">
           <h1>Page not found</h1>

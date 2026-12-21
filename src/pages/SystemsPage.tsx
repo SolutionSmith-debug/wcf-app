@@ -1,0 +1,105 @@
+import { api } from "../lib/api";
+import { ago, timeOfDay } from "../lib/format";
+import { useData } from "../lib/useData";
+import { Section } from "../components/Section";
+
+const ACTION: Record<string, string> = {
+  login: "Signed in", logout: "Signed out", "outreach.update": "Recorded outreach",
+  "outreach.assign": "Changed owner", "outreach.followup": "Changed follow-up date",
+};
+
+/** Systems & Governance: form errors for everyone who can see them; jobs and the app's own log for admins. */
+export function SystemsPage() {
+  const { data: d, err } = useData(() => api.systems(), "systems");
+  const head = (
+    <div className="page-head">
+      <h1>Systems &amp; Governance</h1>
+      <p className="fresh">Form errors, background jobs and the app&rsquo;s activity log.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+    </div>
+  );
+  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (!d) return <>{head}<p className="empty">Loading…</p></>;
+
+  return (
+    <>
+      {head}
+      <Section id="ferr" title="Open form errors" count={d.formErrors.count} available={d.formErrors.available}
+        hint="FormAssembly couldn't save these submissions to Salesforce. Fix each one in Salesforce, then mark it resolved there.">
+        {d.formErrors.rows.length === 0 ? <p className="empty">No open form errors.</p> : (
+          <ul className="rows">
+            {d.formErrors.rows.map((f) => (
+              <li key={f.id}>
+                <strong>{f.form ?? "Unknown form"}</strong>
+                <span className="row-meta">{f.ref} · received {ago(f.receivedOn)}{f.responseId && <> · response {f.responseId}</>}</span>
+                {f.error && <span className="row-note">{f.error}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      {!d.admin && <p className="hint">Background jobs and the activity log are shown to Salesforce admins only.</p>}
+
+      {d.failedJobs && (
+        <Section id="failed" title="Failed background jobs, last 7 days" count={d.failedJobs.count} available={d.failedJobs.available}>
+          {d.failedJobs.rows.length === 0 ? <p className="empty">None failed.</p> : (
+            <ul className="rows">
+              {d.failedJobs.rows.map((j) => (
+                <li key={j.id}>
+                  <strong>{j.className ?? j.type}</strong>
+                  <span className="row-meta">{j.type} · {ago(j.completedOn)}</span>
+                  {j.error && <span className="row-note">{j.error}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      )}
+
+      {d.scheduledJobs && (
+        <Section id="sched" title="Scheduled jobs" count={d.scheduledJobs.count} available={d.scheduledJobs.available}>
+          <table className="dtable">
+            <thead><tr><th scope="col">Job</th><th scope="col">State</th><th scope="col">Last run</th><th scope="col">Next run</th></tr></thead>
+            <tbody>
+              {d.scheduledJobs.rows.map((j) => (
+                <tr key={j.name}>
+                  <td data-label="Job">{j.name}</td>
+                  <td data-label="State">{j.state === "WAITING" ? "Waiting (normal)" : j.state}</td>
+                  <td data-label="Last run">{when(j.previous)}</td>
+                  <td data-label="Next run">{when(j.next)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Section>
+      )}
+
+      {d.appLog && (
+        <Section id="log" title="App activity, latest 100" count={d.appLog.length} hint="Sign-ins and changes made in this app. Kept 12 months. No notes or scores are stored.">
+          {d.appLog.length === 0 ? <p className="empty">Nothing yet.</p> : (
+            <table className="dtable">
+              <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                {d.appLog.map((r, i) => (
+                  <tr key={r.at + i}>
+                    <td data-label="When">{when(r.at)}</td>
+                    <td data-label="Who">{r.actor ?? "Unknown"}</td>
+                    <td data-label="What">{ACTION[r.action] ?? r.action}{r.detail && <span className="muted"> · {r.detail}</span>}</td>
+                    <td data-label="Result">{r.outcome === "ok" ? "OK" : r.outcome === "denied" ? "Refused" : "Error"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Section>
+      )}
+    </>
+  );
+}
+
+function when(iso: string | null): string {
+  if (!iso) return "–";
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "–";
+  return new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}

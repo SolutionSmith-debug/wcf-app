@@ -1,0 +1,132 @@
+import { api } from "../lib/api";
+import { ago, shortDate, timeOfDay } from "../lib/format";
+import { navigate } from "../lib/router";
+import { useData } from "../lib/useData";
+import type { Cohort, RiskRow } from "../lib/types";
+import { PersonLink, Section } from "../components/Section";
+
+/** Resiliency: every cohort with seats, open high-risk follow-ups and outstanding check-ins. No scores. */
+export function ResiliencyPage({ cohort }: { cohort: string | null }) {
+  const { data: d, err } = useData(() => api.resiliency(), "resiliency");
+
+  const head = (
+    <div className="page-head">
+      <h1>Resiliency</h1>
+      <p className="fresh">Cohorts, open high-risk follow-ups and check-ins.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+    </div>
+  );
+  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (!d) return <>{head}<p className="empty">Loading…</p></>;
+  if (!d.available) return <>{head}<p className="empty">Your Salesforce access doesn&rsquo;t include Resiliency cohorts.</p></>;
+
+  const current = d.cohorts.filter((c) => !c.finished).reverse(); // soonest first
+  const finished = d.cohorts.filter((c) => c.finished).slice(0, 6);
+  const picked = d.cohorts.find((c) => c.id === cohort) ?? current[0] ?? finished[0] ?? null;
+
+  return (
+    <>
+      {head}
+      <div className="chips" role="group" aria-label="Choose a cohort">
+        {[...current, ...finished].map((c) => (
+          <button key={c.id} type="button" className="chip" aria-pressed={picked?.id === c.id} onClick={() => navigate(`/resiliency?cohort=${c.id}`)}>
+            {c.name}{c.finished ? " (finished)" : ""}
+          </button>
+        ))}
+      </div>
+
+      {picked ? <CohortDetail c={picked} d={{ rosters: d.rosters, checkins: d.checkins, risk: d.riskAvailable }} /> : <p className="empty">No cohorts yet.</p>}
+
+      <Section id="norisk" title="High-risk follow-ups for people not in a cohort" count={d.riskNoCohort.length} available={d.riskAvailable}>
+        <RiskList rows={d.riskNoCohort} />
+      </Section>
+
+      <Section id="all" title="All cohorts" count={d.cohorts.length}>
+        <table className="dtable">
+          <thead><tr><th scope="col">Cohort</th><th scope="col">Status</th><th scope="col">Dates</th><th scope="col">Seats</th><th scope="col">Open high-risk</th><th scope="col">Lapsed check-ins</th></tr></thead>
+          <tbody>
+            {d.cohorts.map((c) => (
+              <tr key={c.id}>
+                <td data-label="Cohort"><a href={`/resiliency?cohort=${c.id}`} onClick={(e) => { e.preventDefault(); navigate(`/resiliency?cohort=${c.id}`); }}>{c.name}</a></td>
+                <td data-label="Status">{c.status}</td>
+                <td data-label="Dates">{dates(c)}</td>
+                <td data-label="Seats">{seats(c)}</td>
+                <td data-label="Open high-risk">{c.risk.length}</td>
+                <td data-label="Lapsed check-ins">{c.lapsed}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Section>
+    </>
+  );
+}
+
+function dates(c: Cohort): string {
+  return [shortDate(c.start), shortDate(c.end)].filter(Boolean).join(" to ") || "Not set";
+}
+function seats(c: Cohort): string {
+  return c.capacity ? `${c.enrolled} of ${c.capacity}` : `${c.enrolled}`;
+}
+
+function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; checkins: boolean; risk: boolean } }) {
+  const lateCheckins = c.checkins.filter((k) => k.overdue).length;
+  return (
+    <>
+      <section className="panel cohort-card" aria-labelledby="cohort-name">
+        <div className="panel-head">
+          <h2 id="cohort-name">{c.name}</h2>
+          <span className="progress">{c.status}{c.type ? ` · ${c.type}` : ""}</span>
+        </div>
+        <dl className="facts">
+          <div><dt>Dates</dt><dd>{dates(c)}</dd></div>
+          <div><dt>Seats filled</dt><dd>{seats(c)}</dd></div>
+          <div><dt>Open high-risk</dt><dd>{c.risk.length}</dd></div>
+          <div><dt>High-risk closed</dt><dd>{c.closedRisk}</dd></div>
+          <div><dt>Check-ins outstanding</dt><dd>{c.checkins.length}{lateCheckins > 0 && ` (${lateCheckins} late)`}</dd></div>
+        </dl>
+      </section>
+
+      <Section id="risk" title="Open high-risk follow-ups" count={c.risk.length} available={d.risk}>
+        <RiskList rows={c.risk} />
+      </Section>
+
+      <Section id="checkins" title="Check-ins not done yet" count={c.checkins.length} available={d.checkins} hint="Invited, reminded or lapsed. Late ones first.">
+        {c.checkins.length === 0 ? <p className="empty">Every check-in is done.</p> : (
+          <ul className="rows">
+            {[...c.checkins].sort((a, b) => Number(b.overdue) - Number(a.overdue)).map((k, i) => (
+              <li key={k.personId + k.wave + i}>
+                <PersonLink id={k.personId || null} name={k.name} />
+                <span className="row-meta">{k.wave} check-in · {k.status}{k.due && <> · due {shortDate(k.due)}</>}</span>
+                {k.overdue && <span className="tag-overdue">Late</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section id="roster" title="Roster" count={c.people.length} available={d.rosters}>
+        {c.people.length === 0 ? <p className="empty">No one enrolled yet.</p> : (
+          <ul className="rows cols">
+            {c.people.map((p) => (
+              <li key={p.personId}><PersonLink id={p.personId || null} name={p.name} /><span className="row-meta">{p.status}</span></li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </>
+  );
+}
+
+function RiskList({ rows }: { rows: RiskRow[] }) {
+  if (rows.length === 0) return <p className="empty">None open.</p>;
+  return (
+    <ul className="rows">
+      {rows.map((r) => (
+        <li key={r.outreachId}>
+          <PersonLink id={r.personId} name={r.name} />
+          <span className="row-meta">{r.status} · opened {ago(r.openedOn)} · {r.owner ? `Owner: ${r.owner}` : "Unassigned"}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}

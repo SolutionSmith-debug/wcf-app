@@ -33,7 +33,7 @@ try {
     await page.goto(`${BASE}/auth/login?return=/`);
     await page.waitForLoadState("networkidle");
     const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-    const signedIn = ["/", "/work", "/work?filter=mine", person];
+    const signedIn = ["/", "/work", "/work?filter=mine", person, "/people", "/people?q=okafor", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/systems", "/menu"];
     for (const p of signedIn) await check(p);
     await page.setViewportSize({ width: 320, height: 800 });
     for (const p of [...PUBLIC, ...signedIn]) {

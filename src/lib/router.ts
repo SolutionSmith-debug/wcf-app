@@ -5,6 +5,11 @@ export type Route =
   | { name: "home" }
   | { name: "work"; filter: string }
   | { name: "person"; id: string }
+  | { name: "people"; q: string }
+  | { name: "resiliency"; cohort: string | null }
+  | { name: "k9"; stage: string | null }
+  | { name: "systems" }
+  | { name: "menu" }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
   | { name: "notfound" };
@@ -14,6 +19,11 @@ export function parse(loc: Location): Route {
   const q = new URLSearchParams(loc.search);
   if (p === "/") return { name: "home" };
   if (p === "/work") return { name: "work", filter: q.get("filter") ?? "all" };
+  if (p === "/people") return { name: "people", q: (q.get("q") ?? "").slice(0, 80) };
+  if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
+  if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
+  if (p === "/systems") return { name: "systems" };
+  if (p === "/menu") return { name: "menu" };
   if (p === "/login") return { name: "login", error: q.get("error") };
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };
   const m = /^\/person\/([A-Za-z0-9]{15,18})$/.exec(p);

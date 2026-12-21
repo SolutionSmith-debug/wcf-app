@@ -2,7 +2,10 @@
 // Every person here is fictional. Nothing in this file is ever served from a real host.
 
 import { SalesforceError } from "./salesforce";
-import type { HomeData, OutreachStatus, PersonData, StaffData, Track, WorkData, WorkFilter, WorkItem } from "./types";
+import type {
+  HomeData, IntakeData, K9Data, OutreachStatus, PersonData, ResiliencyData, SearchData, StaffData, SystemsData, Track, WorkData,
+  WorkFilter, WorkItem,
+} from "./types";
 
 const DAY = 86_400_000;
 const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * DAY).toISOString();
@@ -211,4 +214,91 @@ export function mockFollowUp(id: string, date: string | null): WorkItem {
   o.followUpOn = date;
   logLine(o, date === null ? "Follow-up date cleared" : `Follow-up set for ${date}`);
   return toItem(o);
+}
+
+// ── section pages (sample data) ──────────────────────────────────────────────
+
+
+const row = (personId: string, status: string, daysAgo: number, extra: Record<string, unknown> = {}) => ({
+  personId, name: PEOPLE[personId]?.name ?? "Unknown person", status, date: ymd(daysAgo), days: daysAgo, ...extra,
+});
+
+export function mockIntake(): IntakeData {
+  const block = <T,>(rows: T[]) => ({ available: true, count: rows.length, rows });
+  return {
+    asOf: new Date().toISOString(), recentDays: 14,
+    newInterest: block([row("003SAMPLE0000004", "Intake Invited", 1), row("003SAMPLE0000005", "Intake Invited", 5)]),
+    invited: block([
+      row("003SAMPLE0000005", "Intake Invited", 5, { possibleDuplicate: true }),
+      row("003SAMPLE0000004", "Intake Invited", 1, { possibleDuplicate: false }),
+    ]),
+    awaitingCohort: block([row("003SAMPLE0000001", "Awaiting Cohort", 12)]),
+    newIntake: block([row("003SAMPLE0000001", "Intake completed", 2)]),
+  };
+}
+
+export function mockSearch(q: string): SearchData {
+  const t = q.trim().toLowerCase();
+  return {
+    asOf: new Date().toISOString(), query: q.trim(),
+    people: Object.entries(PEOPLE)
+      .filter(([, p]) => p.name.toLowerCase().includes(t) || p.email.toLowerCase().includes(t) || p.phone.replace(/\D/g, "").includes(t.replace(/\D/g, "") || "~"))
+      .map(([id, p]) => ({ id, name: p.name, email: p.email, place: `${p.city}, ${p.state}`, status: null })),
+  };
+}
+
+export function mockResiliency(): ResiliencyData {
+  const risk = (o: MockOutreach) => ({ outreachId: o.id, ref: o.ref, personId: o.personId, name: o.personName, status: o.status, openedOn: iso(o.openedDaysAgo), owner: staffName(o.assignedToId) });
+  const openRisk = store.filter((o) => OPEN(o) && o.reason === "High-Risk Result");
+  return {
+    asOf: new Date().toISOString(), available: true, rosters: true, checkins: true, riskAvailable: true,
+    cohorts: [
+      {
+        id: "a0YSAMPLE000004", name: "Cohort 4 (January)", status: "Planned", type: "Veteran", start: ymd(-25), end: ymd(-75), capacity: 15, finished: false,
+        enrolled: 1, lapsed: 0, closedRisk: 0, people: [{ personId: "003SAMPLE0000001", name: "Jordan Reyes", status: "Enrolled" }], checkins: [],
+        risk: openRisk.filter((o) => o.personId === "003SAMPLE0000001").map(risk),
+      },
+      {
+        id: "a0YSAMPLE000003", name: "Cohort 3", status: "Completed", type: "Veteran", start: ymd(120), end: ymd(70), capacity: 15, finished: true,
+        enrolled: 1, lapsed: 1, closedRisk: 0, people: [{ personId: "003SAMPLE0000002", name: "Dana Whitfield", status: "Completed" }],
+        checkins: [
+          { personId: "003SAMPLE0000002", name: "Dana Whitfield", wave: "60-Day", status: "Lapsed", due: ymd(8), overdue: true },
+          { personId: "003SAMPLE0000002", name: "Dana Whitfield", wave: "3-Month", status: "Invited", due: ymd(-6), overdue: false },
+        ],
+        risk: openRisk.filter((o) => o.personId === "003SAMPLE0000002").map(risk),
+      },
+    ],
+    riskNoCohort: [],
+  };
+}
+
+export function mockK9(): K9Data {
+  return {
+    asOf: new Date().toISOString(), available: true, outreachAvailable: true, total: 3,
+    stages: [
+      { stage: "Registration Started", count: 1, closed: false },
+      { stage: "Application Submitted", count: 1, closed: false },
+      { stage: "Fee Paid", count: 1, closed: false },
+      { stage: "Approved/Placed", count: 0, closed: true },
+      { stage: "Declined", count: 0, closed: true },
+    ],
+    open: [
+      { id: "a0ZSAMPLE000001", ref: "PROG-00101", personId: "003SAMPLE0000003", name: "Marcus Bell", stage: "Application Submitted", submittedOn: ymd(9), daysWaiting: 9, feePaid: false, feeWaived: true, outreachStatus: "Pending Outreach", owner: "Sample Staff" },
+      { id: "a0ZSAMPLE000002", ref: "PROG-00102", personId: "003SAMPLE0000005", name: "Tom Okafor", stage: "Fee Paid", submittedOn: ymd(5), daysWaiting: 5, feePaid: true, feeWaived: false, outreachStatus: "Pending Outreach", owner: null },
+      { id: "a0ZSAMPLE000003", ref: "PROG-00103", personId: "003SAMPLE0000004", name: "Alicia Moreno", stage: "Registration Started", submittedOn: null, daysWaiting: null, feePaid: false, feeWaived: false, outreachStatus: null, owner: null },
+    ],
+  };
+}
+
+export function mockSystems(): SystemsData {
+  return {
+    asOf: new Date().toISOString(), admin: true,
+    formErrors: { available: true, count: 1, rows: [{ id: "a0WSAMPLE000001", ref: "FERR-00001", receivedOn: iso(1), form: "Sample form", responseId: "12345", error: "Sample: a required field was empty" }] },
+    failedJobs: { available: true, count: 0, rows: [] },
+    scheduledJobs: { available: true, count: 2, rows: [
+      { name: "Sample daily summary", state: "WAITING", next: iso(-1), previous: iso(0) },
+      { name: "Sample weekly report", state: "WAITING", next: iso(-6), previous: iso(1) },
+    ] },
+    appLog: null,
+  };
 }
