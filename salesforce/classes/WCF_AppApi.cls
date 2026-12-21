@@ -232,13 +232,13 @@ global with sharing class WCF_AppApi {
 
     public static String track(String reason) {
         if (reason == WCF_Outreach.REASON_SERVICE_DOG) return 'k9';
-        if (reason == WCF_Outreach.REASON_RISK || reason == WCF_Outreach.REASON_INTEREST || reason == REASON_CALL) return 'resiliency';
+        if (reason == WCF_Outreach.REASON_RISK || reason == WCF_Outreach.REASON_INTEREST || reason == REASON_CALL || reason == WCF_BaselineComparison.REASON_FOLLOW_UP) return 'resiliency';
         return 'community';
     }
 
     public static Integer priority(String reason) {
         if (reason == WCF_Outreach.REASON_RISK) return 1;
-        if (reason == WCF_Outreach.REASON_SERVICE_DOG || reason == WCF_Outreach.REASON_INTEREST || reason == REASON_CALL) return 2;
+        if (reason == WCF_Outreach.REASON_SERVICE_DOG || reason == WCF_Outreach.REASON_INTEREST || reason == REASON_CALL || reason == WCF_BaselineComparison.REASON_FOLLOW_UP) return 2;
         return 3;
     }
 
@@ -259,6 +259,7 @@ global with sharing class WCF_AppApi {
         if (o.Reason__c == WCF_Outreach.REASON_SERVICE_DOG) return 'Call the applicant about next steps';
         if (o.Reason__c == WCF_Outreach.REASON_INTEREST) return 'Welcome call and intake reminder';
         if (o.Reason__c == REASON_CALL) return 'Call them back: they asked in the app';
+        if (o.Reason__c == WCF_BaselineComparison.REASON_FOLLOW_UP) return 'Check in by phone after their check-in results';
         return 'Reply to the inquiry';
     }
 

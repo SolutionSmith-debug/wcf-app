@@ -23,6 +23,8 @@ import {
 import {
   MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, rateSession,
 } from "./member-data";
+import { certificatePdf } from "./certificate-pdf";
+import { cleanAddress, memberCertificate, memberProgress, saveBinderAddress } from "./postclass";
 import { MAX_MODULE, TrainingNo, cleanAnswers, cleanName, cleanVersion, memberModule, memberTraining, memberTrainingFile, signAck, submitQuiz } from "./training";
 import { CheckNo, cleanLetters, memberCheck, memberChecks, sendCheck, weekNumber } from "./knowledge";
 import { breachProblem, hashPassword, localProblem, verifyPassword, wastePasswordCheck } from "./password";
@@ -371,6 +373,43 @@ member.post("/rate", requireMember, requireAppWrite, noInput, async (c) => {
     return c.json(r);
   } catch (e) {
     return trouble(c, "rate", e);
+  }
+});
+
+// ── after the course (postclass.ts) ──
+/** Their certificate once WCF has issued it, and where their printed binder stands. */
+member.get("/certificate", requireMember, noInput, (c) => read(c, "certificate", (id, mock) => memberCertificate(c.env, id, mock)));
+/** Each later check-in against the start: the areas that improved, or a supportive line. Never a score or a decline. */
+member.get("/progress", requireMember, noInput, (c) => read(c, "progress", (id, mock) => memberProgress(c.env, id, mock)));
+
+/** The certificate itself, as a PDF built here from their own certificate details. */
+member.get("/certificate.pdf", requireMember, noInput, async (c) => {
+  try {
+    const { certificate } = await memberCertificate(c.env, c.get("member").contactId, useMock(c.env, c.req.url));
+    if (!certificate) return c.json({ error: "not_found" }, 404);
+    return new Response(certificatePdf(certificate), {
+      headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="WCF-Certificate-of-Recognition.pdf"' },
+    });
+  } catch (e) {
+    return trouble(c, "certificate_pdf", e);
+  }
+});
+
+/** Confirm or correct the mailing address for their binder. Only their own form fields; the Contact is the session's. */
+member.post("/binder-address", requireMember, requireAppWrite, noInput, async (c) => {
+  const a = cleanAddress(await jsonObject(c));
+  if ("error" in a) return c.json({ error: a.error }, 400);
+  const m = c.get("member");
+  const w = await slowDown(c.env, "member-write", m.memberId, WRITE_LIMIT);
+  if (w) return wait(c, w);
+  try {
+    const r = await saveBinderAddress(c.env, m.contactId, a.address, useMock(c.env, c.req.url));
+    if (r === "no_binder") return c.json({ error: "no_binder" }, 409);
+    await log(c, "member.binder-address", m.contactId, "ok"); // never the address itself
+    return c.json(r);
+  } catch (e) {
+    await log(c, "member.binder-address", m.contactId, "error");
+    return trouble(c, "binder_address", e);
   }
 });
 

@@ -3,6 +3,7 @@ import { ago, shortDate, timeOfDay } from "../lib/format";
 import { navigate } from "../lib/router";
 import { useData } from "../lib/useData";
 import type { Cohort, RiskRow } from "../lib/types";
+import { Binders } from "../components/AfterCourse";
 import { PersonLink, Section } from "../components/Section";
 
 /** Resiliency: every cohort with seats, open high-risk follow-ups and outstanding check-ins. No scores. */
@@ -12,7 +13,7 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
   const head = (
     <div className="page-head">
       <h1>Resiliency</h1>
-      <p className="fresh">Cohorts, open high-risk follow-ups and check-ins.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+      <p className="fresh">Cohorts, open high-risk follow-ups, check-ins and certificate binders.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
   if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
@@ -39,6 +40,8 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
       <Section id="norisk" title="High-risk follow-ups for people not in a cohort" count={d.riskNoCohort.length} available={d.riskAvailable}>
         <RiskList rows={d.riskNoCohort} />
       </Section>
+
+      <Binders />
 
       <Section id="all" title="All cohorts" count={d.cohorts.length}>
         <table className="dtable">

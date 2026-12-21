@@ -36,8 +36,20 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_AppHandler`, the tests, then the
     permission sets. Cloudflare: create the bucket once (`wrangler r2 bucket create wcf-app-handler-media`)
     and keep the `MEDIA` binding in `wrangler.local.jsonc`.
+- `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`
+  (a longer mapping, so it wins over `WCF_MemberApi`'s): after the course, one member's certificate (`certificate`:
+  name, class, dates, binder status and, until mailed, their own address), each later check-in against their start
+  (`progress`: improved areas or a supportive category, never a score or a slipped area) and the binder address
+  (`POST binder-address`: the same checks and save as the emailed `WCF_AddressEndpoint` page). Runs without sharing
+  for the service user, like `WCF_MemberApi`. Needs the post-class build in the org first: the Program_Enrollment__c
+  certificate and binder fields, `Contact.Mailing_Address_Confirmed_On__c` and `WCF_BaselineComparison`.
+- `classes/WCF_AppPostClass.cls` + `WCF_AppPostClassTest.cls` — `/services/apexrest/wcfapp/v1/postclass/*` for staff,
+  with sharing and USER_MODE: the certificate binders to mail (`binders`), mark one mailed or undo (`POST binder`,
+  needs edit access to the enrollment), and one person's certificate and comparison categories (`person`).
+  `WCF_AppApi` sorts the "Check-in Follow-up" outreach that `WCF_BaselineComparison` opens into Resiliency work.
+  Deploy order: `WCF_BaselineComparison` (with the Reason__c value "Check-in Follow-up"), `WCF_AppApi`, then these.
 - `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberHandler`,
-  `WCF_MemberKnowledge`, `WCF_MemberTraining`) and nothing else. For the service user only.
+  `WCF_MemberKnowledge`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the service user only.
 - `permissionsets/WCF_App_User` — Apex class access, plus read on the anonymous session ratings
   (`Session_Feedback__c`: Cohort, Week, Overall Rating; never `Rater_Key__c`). Assign to every staff user of the app.
 
@@ -45,6 +57,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
 - `WCF_Outreach__c.Reason__c` (restricted picklist): add the value **Call Request** ("Ask WCF to call me" in the
   member app). It shows in staff My Work under "Asked for a call" and in the open-outreach lists.
+- `WCF_Outreach__c.Reason__c`: also add **Check-in Follow-up**, after Call Request. `WCF_BaselineComparison` opens
+  one for staff when a later check-in comes back "Reach out"; it shows in My Work under Resiliency.
 - `Session_Feedback__c` (the anonymous FormAssembly Form 18 object): add
   - `Cohort__c`: Lookup(Cohort__c), delete constraint Set Null, child relationship `Session_Feedback`.
   - `Rater_Key__c`: Text(64). The app's one-way key per member (HMAC), so one member keeps one rating per

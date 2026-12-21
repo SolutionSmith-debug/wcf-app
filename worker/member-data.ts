@@ -103,7 +103,7 @@ const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const list = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((i) => i && typeof i === "object") : []);
 
 /** Salesforce's answer about one member, refused unless it names that same member. */
-function mustBeFor(raw: unknown, contactId: string): Record<string, unknown> {
+export function mustBeFor(raw: unknown, contactId: string): Record<string, unknown> {
   const r = raw as Record<string, unknown> | null;
   if (!r || typeof r !== "object" || Array.isArray(r) || !isRecordId(r.contactId) || r.contactId !== contactId) {
     console.error("member_record_mismatch");
@@ -111,7 +111,7 @@ function mustBeFor(raw: unknown, contactId: string): Record<string, unknown> {
   }
   return r;
 }
-async function ownRecord(env: Env, path: string, contactId: string, extra: Record<string, string> = {}): Promise<Record<string, unknown>> {
+export async function ownRecord(env: Env, path: string, contactId: string, extra: Record<string, string> = {}): Promise<Record<string, unknown>> {
   return mustBeFor(await serviceGet(env, path, { contact: contactId, ...extra }), contactId);
 }
 
@@ -180,7 +180,7 @@ export function timeRange(start: unknown, minutes: unknown): string | null {
   return `${half(from) === half(to) ? clock(from) : `${clock(from)} ${half(from)}`} to ${clock(to)} ${half(to)} ET`;
 }
 
-const CHECKIN_LABEL: Record<string, string> = {
+export const CHECKIN_LABEL: Record<string, string> = {
   "Course Completion": "End-of-course check-in", "30-Day": "30-day check-in", "60-Day": "60-day check-in",
   "3-Month": "3-month check-in", "6-Month": "6-month check-in", "12-Month": "12-month check-in",
   "18-Month": "18-month check-in", "24-Month": "24-month check-in",

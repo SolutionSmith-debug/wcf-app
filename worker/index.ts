@@ -23,6 +23,7 @@ import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
 import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
+import { afterCourse } from "./postclass";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -363,6 +364,8 @@ app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
 // Handler training: what trainers mark, and where each handler stands.
 app.route("/api/training", trainingStaff);
+// After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
+app.route("/api/after-course", afterCourse);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 

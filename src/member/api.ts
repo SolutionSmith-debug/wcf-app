@@ -1,6 +1,6 @@
 import { ApiError, send } from "../lib/api";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
-import type { CallAbout, CallWhen, MemberCall, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberSessionInfo, Rating } from "../lib/types";
+import type { BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 
@@ -30,6 +30,9 @@ export const memberApi = {
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
+  certificate: () => send<MemberCertificate>("/api/member/certificate"),
+  progress: () => send<MemberProgress>("/api/member/progress"),
+  binderAddress: (a: BinderAddress) => post<MemberCertificate>("/binder-address", { ...a }),
   signIn: (email: string, password: string) => post<{ next: "home" | "code" }>("/signin", { email, password }),
   code: (code: string, shared: boolean) => post<{ next: "home" }>("/code", { code, shared }),
   resendCode: () => post<{ ok: true }>("/code/resend"),
@@ -88,6 +91,11 @@ export function memberError(e: unknown): string {
     case "not_found": return "That item isn't there any more. Reload the page.";
     case "storage_full": return "Photos and videos can't be sent or opened right now. WCF knows and is working on it. Receipts and dog records still work.";
     case "not_connected": case "storage_unavailable": case "salesforce_unavailable": return "We can't save that right now. Please try again in a few minutes.";
+    case "address_missing": return "Fill in your street address, city, state and ZIP code.";
+    case "address_long": return "One of those lines is too long. Use 120 characters or fewer in each.";
+    case "bad_state": return "Choose your state from the list.";
+    case "bad_zip": return "Type a 5-digit ZIP code, like 33458 (or ZIP+4, like 33458-1234).";
+    case "no_binder": return "Your binder doesn't need an address right now. If something looks wrong, email info@warriorschoice.org.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }
 }
