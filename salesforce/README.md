@@ -115,11 +115,16 @@ another go is allowed any time.
   `WCF_Quiz_Attempt__c.Enrollment__c`, and the "Done" value of `WCF_Quiz_Attempt__c.Status__c`.
 - Test: `WCF_MemberKnowledgeTest`.
 - Certificates: the certificate sender (`WCF_CertificateSender`, kept with the post-class certificate code, not in
-  this repo) skips `held()` enrollments without stamping them, and its trigger `WCF_EnrollmentChecksDone` runs it
-  again when `Knowledge_Checks_Done__c` changes on a Completed cohort. Deploy that change after this class.
+  this repo) skips `held()` enrollments without stamping them. A daily scheduled job, `WCF_CertificateSweep` (kept
+  with it), sends the ones no longer held, for Completed cohorts with the box ticked only. It is a schedule run as a
+  staff admin, not a trigger: a trigger would run as the member service user, which can't build the certificate
+  (found in the sandbox test). Deploy those after this class, then schedule the sweep once.
+- `permissionsets/WCF_Weekly_Checks_Staff` — staff who tick `Knowledge_Checks_Required__c` on a cohort and read
+  `Knowledge_Checks_Done__c`. Reading the tries and answers needs `WCF_Training_Staff` (which now also reads
+  `WCF_Quiz_Attempt__c.Enrollment__c`).
 Deploy after the handler training pieces: the three fields, `WCF_MemberKnowledge`, the test, then the
-`WCF_Member_Service` permission set. Give staff read access to the cohort and enrollment fields. The question
-text is WCF's course material: load it as records, never in this repo.
+`WCF_Member_Service` and `WCF_Weekly_Checks_Staff` permission sets. The question text is WCF's course material:
+load it as records, never in this repo.
 
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.
