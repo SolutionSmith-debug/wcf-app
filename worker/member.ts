@@ -21,6 +21,7 @@ import {
   startCode, uncount, useCode, type MC,
 } from "./member-store";
 import { MemberServiceOff, memberClass, memberCourse, memberHome } from "./member-data";
+import { CheckNo, cleanLetters, memberCheck, memberChecks, sendCheck, weekNumber } from "./knowledge";
 import { MAX_MODULE, TrainingNo, cleanAnswers, cleanName, cleanVersion, memberModule, memberTraining, memberTrainingFile, signAck, submitQuiz } from "./training";
 import { breachProblem, hashPassword, localProblem, verifyPassword, wastePasswordCheck } from "./password";
 import { audit, now } from "./session";
@@ -386,6 +387,63 @@ member.post("/training/:n/ack", requireMember, requireAppWrite, async (c) => {
   } catch (e) {
     await log(c, "member.ack", m.contactId, e instanceof TrainingNo ? "denied" : "error", `module ${n}`);
     return trainingTrouble(c, "ack", e);
+  }
+});
+
+// ── Resiliency weekly checks ─────────────────────────────────────────────────
+// A week's number is the only thing a member names, never a record: whose checks they are still comes from the
+// session alone, and Salesforce decides which class is theirs and whether the week is open.
+
+const CHECK_BODY_LIMIT = 4_000;
+
+/** A refusal Salesforce meant (not open yet, an answer missing) reaches the member as it is. Any other trouble reads the same. */
+function checkTrouble(c: MC, what: string, e: unknown) {
+  if (e instanceof CheckNo) return c.json({ error: e.code }, e.status);
+  if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
+  const a = sfAnswer(e);
+  if (a.status === 404) return c.json({ error: "not_found" }, 404);
+  console.error(`member_${what}_failed`, a.error);
+  return c.json({ error: "salesforce_unavailable" }, 502);
+}
+
+/** Every week of their class and which are done. Seth, Dec 21 2026: required to finish the course. */
+member.get("/checks", requireMember, noInput, (c) => read(c, "checks", (id, mock) => memberChecks(c.env, id, mock)));
+
+/** One week: the questions while it is open (never the answers), and their latest try with every answer and why. */
+member.get("/checks/:week", requireMember, noInput, async (c) => {
+  const w = weekNumber(c.req.param("week"));
+  if (w === null) return c.json({ error: "not_found" }, 404);
+  try {
+    return c.json(await memberCheck(c.env, c.get("member").contactId, w, useMock(c.env, c.req.url)));
+  } catch (e) {
+    return checkTrouble(c, "check", e);
+  }
+});
+
+/** A finished check. Salesforce marks it; any score counts as done. Counts never go in the activity log. */
+member.post("/checks/:week", requireMember, requireAppWrite, async (c) => {
+  const w = weekNumber(c.req.param("week"));
+  if (w === null) return c.json({ error: "not_found" }, 404);
+  if (new URL(c.req.url).search !== "") return c.json({ error: "bad_request" }, 400);
+  // Read as text first, so a long body is refused whether or not it says how long it is.
+  const text = await c.req.text();
+  if (text.length > CHECK_BODY_LIMIT) return c.json({ error: "too_long" }, 413);
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = null;
+  }
+  const answers = cleanLetters(parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>).answers : null);
+  if (!answers) return c.json({ error: "bad_answer" }, 400);
+  const m = c.get("member");
+  try {
+    const r = await sendCheck(c.env, m.contactId, w, answers, useMock(c.env, c.req.url));
+    await log(c, "member.check", m.contactId, "ok", `week ${w}`);
+    return c.json(r);
+  } catch (e) {
+    await log(c, "member.check", m.contactId, e instanceof CheckNo ? "denied" : "error", `week ${w}`);
+    return checkTrouble(c, "check_send", e);
   }
 });
 
