@@ -1,6 +1,6 @@
 // Salesforce for the member side. Members have no Salesforce login, so these calls run as one
-// limited Salesforce user (client credentials) that can run the Apex class WCF_MemberApi and
-// nothing else: it has no access to any object, so its key opens no records on its own.
+// limited Salesforce user (client credentials) that can run the Apex classes WCF_MemberApi and
+// WCF_MemberApplication and nothing else: it has no access to any object, so its key opens no records on its own.
 
 import { open, seal } from "./crypto";
 import { mockMemberHome } from "./mock";
@@ -9,6 +9,7 @@ import { now } from "./session";
 import type { Env, MemberHome } from "./types";
 
 const BASE = "/services/apexrest/wcfmember/v1";
+export const APPLY_BASE = "/services/apexrest/wcfmemberapply/v1";
 const TIMEOUT_MS = 15_000;
 const TOKEN_KEY = "service_token";
 
@@ -41,16 +42,27 @@ async function savedToken(env: Env): Promise<string | null> {
   }
 }
 
-/** GET from WCF_MemberApi as the service user, with one fresh sign-in if the saved one has ended. */
-export async function serviceGet(env: Env, path: string, query: Record<string, string>): Promise<unknown> {
+/** One call as the service user, with one fresh sign-in if the saved one has ended. */
+export async function serviceCall(env: Env, path: string, query: Record<string, string> = {}, body?: { type: string; data: string | Uint8Array }, timeoutMs = TIMEOUT_MS): Promise<Response> {
   if (!serviceReady(env)) throw new MemberServiceOff();
   if (!isSalesforceHost(env.SF_MEMBER_URL!)) throw new SalesforceError("upstream", "bad member service address");
-  const u = new URL(BASE + path, env.SF_MEMBER_URL);
+  const u = new URL(path, env.SF_MEMBER_URL);
   for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
-  const go = (t: string) => fetch(u, { headers: { Authorization: `Bearer ${t}`, Accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const go = (t: string) => fetch(u, {
+    method: body ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${t}`, Accept: "application/json", ...(body ? { "Content-Type": body.type } : {}) },
+    body: body?.data,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
   const saved = await savedToken(env);
   let res = await go(saved ?? (await newToken(env)));
   if (res.status === 401 && saved) res = await go(await newToken(env));
+  return res;
+}
+
+/** GET from WCF_MemberApi. */
+export async function serviceGet(env: Env, path: string, query: Record<string, string>): Promise<unknown> {
+  const res = await serviceCall(env, BASE + path, query);
   if (res.status === 404) throw new SalesforceError("not_found", "not found");
   if (!res.ok) throw new SalesforceError(res.status === 403 ? "forbidden" : "upstream", `member service ${res.status}`);
   return res.json();

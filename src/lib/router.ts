@@ -3,7 +3,7 @@ import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "signin" | "reset" | "join";
+export type MemberPage = "home" | "signin" | "reset" | "join" | "apply";
 
 export type Route =
   | { name: "home" }
@@ -37,6 +37,7 @@ export function parse(loc: Location): Route {
   if (p === "/member/privacy" || p === "/member/terms") return { name: "legal", doc: p === "/member/privacy" ? "member-privacy" : "member-terms" };
   if (p === "/join") return { name: "member", page: "join" };
   if (p === "/member") return { name: "member", page: "home" };
+  if (p === "/member/apply") return { name: "member", page: "apply" };
   if (p === "/member/signin" || p === "/member/reset") return { name: "member", page: p === "/member/signin" ? "signin" : "reset" };
   const m = /^\/person\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (m) return { name: "person", id: m[1] };

@@ -1,3 +1,5 @@
+import type { Answers, FormDef } from "./form";
+
 // Mirror of worker/types.ts data contract (kept separate: client and worker typecheck apart).
 export type Track = "resiliency" | "k9" | "community";
 
@@ -205,6 +207,22 @@ export interface CommunitySummary extends SummaryBase {
 export type SummaryData = ResiliencySummary | ServiceDogSummary | CommunitySummary;
 
 // ── Member side ──
+
+/** A member's own service dog application, as the Worker sends it. */
+export interface ApplicationView {
+  status: "none" | "draft" | "paying" | "submitted";
+  answers: Answers;
+  files: { slot: string; size: number; type: string }[];
+  savedOn: string | null;
+  sentOn: string | null;
+}
+export interface ApplicationData extends ApplicationView {
+  form: FormDef;
+  me: { firstName: string; lastName: string; email: string; phone: string };
+  canPay: boolean;
+}
+/** After the card page: sent, still open to pay, or closed without paying. */
+export interface ApplicationPay extends ApplicationView { pay: "sent" | "open" | "closed"; url: string | null }
 
 export interface MemberSessionInfo { idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean }
 export interface MemberHome {

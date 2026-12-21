@@ -52,6 +52,48 @@ const memberSteps = (t) => [
     await t.go("/api/member/sample");
     await t.page.waitForSelector(".steps");
   }],
+  ["/member/apply (first part)", async () => {
+    // Start over: every pass shares the sample member and application, which an earlier run may have
+    // sent, and whose notices may have changed since.
+    await t.page.evaluate(async () => {
+      for (const p of ["notices", "application/discard"]) await fetch(`/api/member/${p}`, { method: "POST", headers: { "X-WCF-App": "1", "Content-Type": "application/json" }, body: "{}" });
+    });
+    await t.go("/member/apply?step=1");
+    await t.page.waitForSelector(".form-note");
+  }],
+  ["/member/apply (questions with problems)", async () => {
+    await t.go("/member/apply?step=2");
+    await t.page.fill("#q-zip", "12");
+    await t.page.click("button[type=submit]");
+    await t.page.waitForSelector("#left-h");
+  }],
+  ["/member/apply (repeating questions)", async () => {
+    await t.go("/member/apply?step=3");
+    await t.page.check("#q-pets");
+    await t.page.click("text=Add another pet");
+    await t.page.click("button[type=submit]");
+    await t.page.waitForSelector("#left-h");
+  }],
+  ["/member/apply (files)", async () => {
+    await t.go("/member/apply?step=4");
+    await t.page.setInputFiles("#q-photo", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a photo") });
+    await t.page.waitForSelector(".file [role=alert]");
+  }],
+  ["/member/apply (waiver code)", async () => {
+    await t.go("/member/apply?step=5");
+    await t.page.fill("#q-waiverCode", "SAMPLE");
+    await t.page.click("text=Check this code");
+    await t.page.waitForSelector(".notice-ok");
+  }],
+  ["/member/apply (agreements)", async () => {
+    await t.go("/member/apply?step=6");
+    await t.page.waitForSelector(".legal-text");
+  }],
+  ["/member/apply (check and send)", async () => {
+    await t.go("/member/apply?step=7");
+    await t.page.click("text=All parts of the application");
+    await t.page.waitForSelector(".rows");
+  }],
   ["/member (sign-out warning)", async () => {
     await t.page.clock.install();
     await t.go("/member");

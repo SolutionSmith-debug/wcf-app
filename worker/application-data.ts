@@ -1,0 +1,126 @@
+// A member's service dog application, kept in Salesforce by the Apex class WCF_MemberApplication.
+// Every call names the Contact of the signed-in session, and every answer has to be about that same Contact.
+
+import { MAX_FILE, type Answers, type FileType, type FormDef } from "../src/lib/form";
+import { APPLY_BASE, isRecordId, serviceCall } from "./member-data";
+import { SalesforceError } from "./salesforce";
+import type { Env } from "./types";
+
+export interface AppState {
+  status: "none" | "draft" | "paying" | "submitted";
+  answers: unknown;
+  files: { slot: string; size: number; type: string }[];
+  draftId: string | null;
+  paymentRef: string | null;
+  savedOn: string | null;
+  sentOn: string | null;
+  me: { firstName: string; lastName: string; email: string; phone: string };
+}
+export interface Signed { answers: Answers; files: string[]; ip: string }
+export interface Payment { ref: string; cents: number; charge: string | null; email: string | null }
+export type WaiverAnswer = "valid" | "invalid" | "used" | "expired" | "limit" | "blank";
+
+/** Salesforce said no for a reason the person can act on, such as "already" or "waiver_refused". */
+export class Refused extends Error {}
+
+export interface Applications {
+  form(): Promise<FormDef>;
+  state(): Promise<AppState>;
+  save(answers: Answers): Promise<AppState>;
+  addFile(slot: string, type: FileType, data: Uint8Array): Promise<AppState>;
+  removeFile(slot: string): Promise<AppState>;
+  discard(): Promise<AppState>;
+  waiver(code: string): Promise<WaiverAnswer>;
+  pay(s: Signed, ref: string): Promise<AppState>;
+  unpay(ref: string): Promise<AppState>;
+  submitFree(s: Signed): Promise<AppState>;
+  submitPaid(p: Payment): Promise<AppState>;
+}
+
+const REASONS = new Set(["already", "paying", "changed", "no_draft", "fee_due", "waiver_refused", "payment_mismatch", "incomplete", "too_long", "file_too_big"]);
+const WAIVER = new Set<string>(["valid", "invalid", "used", "expired", "limit", "blank"]);
+const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
+const str = (x: unknown, max: number): string => (typeof x === "string" ? x.slice(0, max) : "");
+const when = (x: unknown): string | null => (typeof x === "string" && !Number.isNaN(Date.parse(x)) ? x : null);
+const isId = (x: unknown): x is string => typeof x === "string" && /^[A-Za-z0-9]{18}$/.test(x);
+
+async function answer(res: Response): Promise<unknown> {
+  if (res.ok) return res.json();
+  const code = obj(await res.json().catch(() => null)).error;
+  if (typeof code === "string" && REASONS.has(code)) throw new Refused(code);
+  throw new SalesforceError(res.status === 403 ? "forbidden" : res.status === 404 ? "not_found" : "upstream", `member application ${res.status}`);
+}
+
+/** The answer re-shaped field by field, or an error when it is about anyone but this Contact. */
+export function readState(raw: unknown, contactId: string): AppState {
+  const r = obj(raw), me = obj(r.me);
+  if (!isRecordId(r.contactId) || r.contactId !== contactId) {
+    console.error("member_record_mismatch");
+    throw new SalesforceError("upstream", "answer was for a different record");
+  }
+  const status = r.status;
+  if (status !== "none" && status !== "draft" && status !== "paying" && status !== "submitted") throw new SalesforceError("upstream", "unknown status");
+  return {
+    status, answers: r.answers,
+    files: (Array.isArray(r.files) ? r.files : []).map(obj).slice(0, 30).map((f) => ({ slot: str(f.slot, 40), size: typeof f.size === "number" ? f.size : 0, type: str(f.type, 8) })),
+    draftId: isId(r.draftId) ? r.draftId : null,
+    paymentRef: typeof r.paymentRef === "string" ? r.paymentRef : null,
+    savedOn: when(r.savedOn), sentOn: when(r.sentOn),
+    me: { firstName: str(me.firstName, 80), lastName: str(me.lastName, 80), email: str(me.email, 80), phone: str(me.phone, 40) },
+  };
+}
+
+// The questions are the same for everyone and change rarely, so each running copy of the app keeps them for a few minutes.
+const FORM_KEEP_MS = 5 * 60_000;
+let saved: { at: number; form: FormDef } | null = null;
+export const forgetForm = () => { saved = null; };
+
+function readForm(raw: unknown): FormDef {
+  const f = obj(raw), fee = obj(f.fee);
+  const cents = (x: unknown) => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 1_000_000;
+  const good = typeof f.version === "string" && typeof f.title === "string" && cents(fee.cents) && Number(fee.cents) >= 50 && cents(fee.coverCents) && typeof fee.name === "string" && typeof fee.coverName === "string"
+    && Array.isArray(f.sections) && f.sections.length > 0 && f.sections.every((s) => typeof obj(s).key === "string" && Array.isArray(obj(s).items));
+  if (!good) throw new SalesforceError("upstream", "the form's questions could not be read");
+  return raw as FormDef;
+}
+
+/** Room for a slow upload, and for submitting, which runs WCF's own automation in Salesforce. */
+const LONG_MS = 60_000;
+
+export function salesforceApplications(env: Env, contactId: string): Applications {
+  const post = async (op: string, body: Record<string, unknown> = {}, timeoutMs?: number) =>
+    answer(await serviceCall(env, `${APPLY_BASE}/${op}`, {}, { type: "application/json", data: JSON.stringify({ ...body, contact: contactId }) }, timeoutMs));
+  const change = async (op: string, body?: Record<string, unknown>, timeoutMs?: number) => readState(await post(op, body, timeoutMs), contactId);
+  return {
+    async form() {
+      if (saved && Date.now() - saved.at < FORM_KEEP_MS) return saved.form;
+      const form = readForm(await answer(await serviceCall(env, `${APPLY_BASE}/form`)));
+      saved = { at: Date.now(), form };
+      return form;
+    },
+    state: async () => readState(await answer(await serviceCall(env, `${APPLY_BASE}/state`, { contact: contactId })), contactId),
+    save: (answers) => change("save", { answers }),
+    async addFile(slot, type, data) {
+      if (data.byteLength > MAX_FILE) throw new Refused("file_too_big");
+      const res = await serviceCall(env, `${APPLY_BASE}/file`, { contact: contactId, slot, type }, { type: "application/octet-stream", data }, LONG_MS);
+      return readState(await answer(res), contactId);
+    },
+    removeFile: (slot) => change("remove", { slot }),
+    discard: () => change("discard"),
+    async waiver(code) {
+      const r = obj(await post("waiver", { code }));
+      if (r.contactId !== contactId || typeof r.waiver !== "string" || !WAIVER.has(r.waiver)) throw new SalesforceError("upstream", "waiver answer");
+      return r.waiver as WaiverAnswer;
+    },
+    pay: (s, ref) => change("pay", { ...s, ref }),
+    unpay: (ref) => change("unpay", { ref }),
+    submitFree: (s) => change("submit", { ...s }, LONG_MS),
+    submitPaid: (payment) => change("submit", { payment }, LONG_MS),
+  };
+}
+
+/** Applications waiting on a card payment for 10 minutes or more. Ids only. */
+export async function payingNow(env: Env): Promise<{ contactId: string; ref: string }[]> {
+  const items = obj(await answer(await serviceCall(env, `${APPLY_BASE}/paying`))).items;
+  return (Array.isArray(items) ? items : []).map(obj).flatMap((i) => (isRecordId(i.contactId) && typeof i.ref === "string" ? [{ contactId: i.contactId, ref: i.ref }] : []));
+}

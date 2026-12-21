@@ -17,7 +17,7 @@ export async function send<T>(path: string, init: RequestInit = {}): Promise<T> 
   headers.set("Accept", "application/json");
   if (init.method && init.method !== "GET") {
     headers.set("X-WCF-App", "1");
-    if (init.body) headers.set("Content-Type", "application/json");
+    if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   }
   const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
   let body: unknown = null;

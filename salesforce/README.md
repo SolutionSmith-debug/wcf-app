@@ -14,7 +14,17 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - `classes/WCF_AppApiTest.cls`, `WCF_AppViewsTest.cls`, `WCF_AppReportsTest.cls` — tests.
 - `classes/WCF_MemberApi.cls` + `WCF_MemberApiTest.cls` — `/services/apexrest/wcfmember/v1/*` for the member
   side: one member's plain steps, and new interest forms. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`.
-- `permissionsets/WCF_Member_Service` — that one class and nothing else. For the service user only.
+- `classes/WCF_MemberApplication.cls` + `WCF_MemberApplicationTest.cls` — `/services/apexrest/wcfmemberapply/v1/*`:
+  a member's own service dog application (draft, files, waiver code, payment, sending). Same triggers after that as
+  the web form's applications.
+- `classes/WCF_MemberApplicationReports.cls` — sends the full PDF report for those applications every 15 minutes.
+  An administrator starts it once: `WCF_MemberApplicationReports.start();`
+- `objects/` — `WCF_App_Draft__c` (unsent applications), `WCF_Application_Health__c` (health and disability answers,
+  apart from the application) and new fields on `WCF_Program__c` and `WCF_Reference__c`.
+- `permissionsets/WCF_Service_Dog_Health` — read the health answers. Service dog staff only.
+- Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
+  repository. `src/lib/form.ts` describes its shape.
+- `permissionsets/WCF_Member_Service` — the two member classes and nothing else. For the service user only.
 - `permissionsets/WCF_App_User` — Apex class access. Assign to every staff user of the app.
 
 ## Member service user (sandbox first)

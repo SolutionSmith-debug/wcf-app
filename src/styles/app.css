@@ -242,7 +242,20 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field label { font-weight: 700; }
 .field .hint { margin: 0; }
-.field input { font: inherit; width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--muted); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.field input, .field textarea, .field select { font: inherit; width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--muted); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.field textarea { resize: vertical; }
+.field input[type="radio"], .field input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; margin: 0; flex: none; accent-color: #DB0000; }
+fieldset.field { border: 0; margin: 0; padding: 0; }
+.field legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+.field .radios label, .field label.check { font-weight: 400; }
+.radios.many { flex-direction: column; }
+.field [aria-invalid="true"] { border-color: var(--ink); border-width: 2px; }
+.field-error { margin: 0; font-weight: 700; border-left: 5px solid #DB0000; padding-left: 8px; }
+.field .clear, .field .start { align-self: flex-start; }
+.opt { font-weight: 400; color: var(--muted); }
+.fixed-label { font-weight: 700; margin: 0; }
+.fixed-label + p { margin: 0; }
+.file-have { margin: 0; font-weight: 600; }
 .field-row { display: flex; gap: 8px; }
 .field-row input { flex: 1; }
 .field .code-input { font-size: 24px; letter-spacing: .2em; font-weight: 700; max-width: 11em; }
@@ -258,3 +271,19 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .still { border: 1px solid var(--line); border-top: 6px solid #DB0000; border-radius: 8px; padding: 20px; max-width: min(440px, calc(100vw - 32px)); background: var(--paper); color: var(--ink); }
 .still::backdrop { background: rgba(0, 0, 0, .7); }
 .top-links { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: flex-end; }
+
+/* application form */
+.bar { height: 6px; background: var(--line); border-radius: 3px; margin: 4px 0 16px; overflow: hidden; }
+.bar span { display: block; height: 100%; background: #DB0000; }
+.parts { margin: 12px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); padding: 4px 14px; }
+.parts ol { margin: 4px 0 10px; padding-left: 26px; }
+.parts [aria-current] { font-weight: 700; }
+.form-note { border-left: 5px solid var(--ink); padding-left: 12px; }
+.form-note h2, .legal-text h2 { margin-bottom: 4px; }
+.form-note p, .legal-text p { margin: 6px 0; }
+.legal-text { border: 1px solid var(--line); border-radius: 4px; background: var(--paper); padding: 12px; max-height: 320px; overflow-y: auto; font-size: 15px; }
+.group-row { border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 0; display: flex; flex-direction: column; gap: 16px; }
+.group-row legend { font-weight: 700; padding: 0 4px; }
+.group .btn-line { align-self: flex-start; }
+.discard { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; }
+.discard h2 { margin-bottom: 8px; }

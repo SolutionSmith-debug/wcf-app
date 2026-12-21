@@ -36,7 +36,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           People's records stay in WCF's Salesforce. This app shows them to you and saves the
           updates you make back to Salesforce. It does not keep its own copy of anyone's record. For
           members with an app account it keeps only what signing in needs (see
-          the <a href="/member/privacy">member notice</a>).
+          the <a href="/member/privacy">member notice</a>). Members' applications, saved drafts and
+          uploads go to Salesforce too.
           What you can see is decided by your Salesforce user, its profile and its permission sets.
         </p>
         <h2>What this app stores about staff</h2>
@@ -160,8 +161,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           updated first.
         </p>
         <p>
-          Salesforce sets its own cookies on its sign-in page, which only staff use. Those are covered by Salesforce's
-          notices.
+          Salesforce sets its own cookies on its sign-in page, which only staff use, and Stripe sets its own on
+          its payment page. Those are covered by Salesforce's and Stripe's notices.
         </p>
       </>
     ),
@@ -207,7 +208,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>The short version</h2>
         <ul>
           <li>You see your own information. No other member can.</li>
-          <li>Your program records stay in WCF's Salesforce. This website shows you your steps and does not keep a copy.</li>
+          <li>Your program records and applications stay in WCF's Salesforce. This website does not keep a copy.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
           <li>No ads, no tracking, and we never sell your information.</li>
         </ul>
@@ -218,8 +219,17 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>The ID of your record in Salesforce</strong>, so your account opens your record and no one else's.</li>
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, that you said you are 18 or older, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them. We don't record the kind of device or where it was.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, and when you sent or deleted an application, with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down. These use your email address and internet address, scrambled one way, and are deleted within two days.</li>
+        </ul>
+        <h2>If you apply for a service dog here</h2>
+        <ul>
+          <li><strong>Your answers and files</strong> are saved in WCF's Salesforce as you go, so you can stop and come back. An application you haven't sent stays there until you send it, delete it with "Delete my answers", or ask us to delete it. When you send it, it becomes part of your program record.</li>
+          <li><strong>The "Your Health and Disability" part is your choice.</strong> You can leave any of it blank and still send your application. Those answers are kept apart from the rest of your application, for WCF's service dog staff and the admins who run Salesforce. They are left out of WCF's emails and summary reports.</li>
+          <li><strong>Some other questions touch on health too</strong>, such as the conditions a dog would help with, your VA disability rating, and the medical forms you add. Those are part of the application itself, and WCF staff who work with applications can see them.</li>
+          <li><strong>Files</strong>: cover any Social Security number before you add a file, such as on a DD-214. We don't need it.</li>
+          <li><strong>Your signature</strong>: we keep the name you type, the date and time, and the internet address you signed from.</li>
+          <li><strong>The fee</strong>: you pay on Stripe's own page, so we never see your full card number. We tell Stripe what the fee is and a code for your application, not your name or your answers. Stripe tells us that you paid, how much, a payment number, and the email address you typed there.</li>
         </ul>
         <h2>Who at WCF can see what</h2>
         <p>
@@ -227,10 +237,16 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           account and when you last signed in. They can't see your password. Your page here shows
           your steps. It does not show staff notes or assessment scores.
         </p>
+        <p>
+          When you send an application, WCF's service dog staff get an email with a copy of it and your
+          files. Your answers in the "Your Health and Disability" part are not in that email.
+        </p>
         <h2>Emails</h2>
         <p>
-          We email you about your account only: an invitation, a code, or a notice that your password
-          changed. These emails don't name a program, in case someone else sees your phone. Email
+          We email you about your account: an invitation, a code, or a notice that your password
+          changed. These emails don't name a program, in case someone else sees your phone. If you send
+          an application, WCF's Salesforce emails you that it arrived and about your next steps, and
+          those emails do name the program. Account email
           sending isn't switched on yet: account emails are held, encrypted, where a WCF admin can
           read them, and are deleted within two days. This notice will name the company that delivers
           them before real emails start.
@@ -239,6 +255,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li><strong>Salesforce</strong> holds WCF's program records.</li>
           <li><strong>Cloudflare</strong> hosts this website and the account information above.</li>
+          <li><strong>Stripe</strong> takes card payments for application fees, on its own page and under its own <a href="https://stripe.com/privacy" target="_blank" rel="noopener">privacy policy<span className="sr-only"> (opens in a new tab)</span></a>.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
         </ul>
@@ -276,6 +293,13 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           Your steps come from WCF's records and can take a while to catch up. If something looks
           wrong, email us and we'll check it. Having an account doesn't promise a place in a program.
         </p>
+        <h2>Applying here</h2>
+        <ul>
+          <li>Give true and complete answers, and add only files you have the right to share.</li>
+          <li>Your application is sent when you press the last button and any fee is paid, not before. Saved answers are not an application.</li>
+          <li>The application itself has its own agreements. Read them before you sign.</li>
+          <li>Applying, or paying the fee, doesn't promise that you'll be approved or matched with a dog.</li>
+        </ul>
         <h2>Changes</h2>
         <p>
           The website is new and will change. WCF can pause or close an account that is misused. If

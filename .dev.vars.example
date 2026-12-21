@@ -5,5 +5,7 @@ SF_CLIENT_SECRET=
 TOKEN_ENC_KEY=
 # Another 32 random bytes, base64: member password, email and code hashes
 MEMBER_KEY=
+# Application fee: a Stripe TEST key. Leave empty to switch card payments off.
+STRIPE_KEY=
 # Local only: serve sample data instead of Salesforce
 DEV_MOCK=1

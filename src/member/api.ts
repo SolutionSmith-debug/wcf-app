@@ -1,5 +1,6 @@
 import { ApiError, send } from "../lib/api";
-import type { MemberHome, MemberSessionInfo } from "../lib/types";
+import type { Answers, Problem } from "../lib/form";
+import type { ApplicationData, ApplicationPay, ApplicationView, MemberHome, MemberSessionInfo } from "../lib/types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -14,6 +15,16 @@ export const memberApi = {
   join: (v: { email: string; code: string; password: string; adult: boolean; accept: boolean; shared: boolean }) => post<{ next: "home" }>("/join", v),
   resendInvite: (email: string) => post<{ ok: true }>("/join/resend", { email }),
   acceptNotices: () => post<{ ok: true }>("/notices"),
+  application: () => send<ApplicationData>("/api/member/application"),
+  saveApplication: (answers: Answers) => post<{ savedOn: string | null }>("/application/save", { answers }),
+  addFile: (slot: string, file: Blob) =>
+    send<ApplicationView>(`/api/member/application/file/${encodeURIComponent(slot)}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } }),
+  removeFile: (slot: string) => post<ApplicationView>(`/application/file/${encodeURIComponent(slot)}/remove`),
+  discardApplication: () => post<ApplicationView>("/application/discard"),
+  checkWaiver: (code: string) => post<{ waiver: string }>("/application/waiver", { code }),
+  submitApplication: () => post<ApplicationView & { url?: string }>("/application/submit"),
+  finishPayment: () => post<ApplicationPay>("/application/finish"),
+  unlockApplication: () => post<ApplicationPay>("/application/unlock"),
   signOut: () => post<{ ok: true }>("/signout"),
   signOutEverywhere: () => post<{ ok: true }>("/signout-everywhere"),
 };
@@ -42,7 +53,20 @@ export function memberError(e: unknown): string {
     case "password_check_unavailable": return "We couldn't check that password just now. Wait a minute and try again.";
     case "adult_required": return "Check the box to confirm you are 18 or older.";
     case "accept_required": return "Check the box to agree to the terms before you continue.";
+    case "file_too_big": return "That file is too big. Use one under 4.5 MB. A photo of the page, or a PDF saved at a smaller size, usually works.";
+    case "file_type": return "We can't use that kind of file here. Check the kinds listed under the question.";
+    case "paying": return "Your application is waiting for the card payment. Reload this page to carry on.";
+    case "already": return "We already have your application, so there's nothing more to send.";
+    case "changed": return "Your application is open in another window. Reload this page to carry on.";
+    case "too_long": return "Your answers are too long to save together. Shorten the longest ones and try again.";
+    case "waiver_refused": return "That waiver code can't be used. Check it, or clear it and pay the fee.";
+    case "pay_off": return "Card payments aren't switched on here yet. Your application is saved.";
+    case "pay_unavailable": return "The card page didn't answer. Your application is saved. Reload this page to see where it stands.";
+    case "incomplete": return "Some answers still need finishing.";
     case "not_set_up": return "Member accounts aren't open yet.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }
 }
+
+/** The problems the server found when an application was sent. */
+export const problemsIn = (e: unknown): Problem[] => (e instanceof ApiError && e.code === "incomplete" && Array.isArray(e.body.problems) ? (e.body.problems as Problem[]) : []);

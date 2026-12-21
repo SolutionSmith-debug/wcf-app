@@ -18,6 +18,7 @@ import { isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
 import { pollInterest } from "./interest";
 import { readOutbox } from "./mail";
+import { application, settlePayments } from "./application";
 import { member } from "./member";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
@@ -351,6 +352,7 @@ app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
 });
 
 // ── Member side (its own sessions, its own cookie) and the staff screens that manage accounts ──
+member.route("/application", application);
 app.route("/api/member", member);
 app.route("/api/accounts", accounts);
 
@@ -359,13 +361,15 @@ app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 // SPA + static assets
 app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
-/** The clean-up run. Every other trigger looks for new interest forms. Keep in step with wrangler.jsonc. */
+/** The clean-up run. Every other trigger looks for new interest forms and, every 10 minutes, for paid
+ *  applications whose browser never came back. Keep in step with wrangler.jsonc. */
 const DAILY = "0 9 * * *";
 
 export default {
   fetch: app.fetch,
   scheduled: async (ctl: ScheduledController, env: Env) => {
-    if (ctl.cron === DAILY) await prune(env);
-    else await pollInterest(env);
+    if (ctl.cron === DAILY) return prune(env);
+    await pollInterest(env);
+    if (new Date(ctl.scheduledTime).getUTCMinutes() % 10 === 0) await settlePayments(env);
   },
 } satisfies ExportedHandler<Env>;
