@@ -29,7 +29,7 @@
 global without sharing class WCF_MemberKnowledge {
     public static final String COURSE = 'Resiliency';
     public static final String DONE = 'Done';
-    public static final Integer WEEKS = 7;
+    public static final Integer WEEK_COUNT = 7;
     /** Every weekly check is marked by the app: no written answers. Each question is worth 1, so points = questions right. */
     static final Set<String> CHOICE_TYPES = new Set<String>{ WCF_Training.MC, WCF_Training.TF };
 
@@ -72,7 +72,7 @@ global without sharing class WCF_MemberKnowledge {
             } catch (Exception e) { send(400, err('bad_json')); return; }
             Id cid = contactId(body.get('contact') instanceof String ? (String) body.get('contact') : null);
             Integer week = body.get('week') instanceof Integer ? (Integer) body.get('week') : null;
-            if (cid == null || week == null || week < 1 || week > WEEKS || !(body.get('answers') instanceof Map<String, Object>)) {
+            if (cid == null || week == null || week < 1 || week > WEEK_COUNT || !(body.get('answers') instanceof Map<String, Object>)) {
                 send(400, err('bad_request'));
                 return;
             }
@@ -101,7 +101,7 @@ global without sharing class WCF_MemberKnowledge {
         /** Weeks with an active module and at least one question, in order. */
         public List<Integer> offered() {
             List<Integer> out = new List<Integer>();
-            for (Integer w = 1; w <= WEEKS; w++) if (weeks.containsKey(w) && !questions.get(w).isEmpty()) out.add(w);
+            for (Integer w = 1; w <= WEEK_COUNT; w++) if (weeks.containsKey(w) && !questions.get(w).isEmpty()) out.add(w);
             return out;
         }
         public Date opensOn(Integer week) { return enrollment == null ? null : sessionDate(enrollment.Cohort__r, week); }
@@ -131,7 +131,7 @@ global without sharing class WCF_MemberKnowledge {
         s.enrollment = current(cid);
         Map<Id, Integer> weekOfModule = new Map<Id, Integer>();
         for (WCF_Training_Module__c m : [SELECT Id, Number__c, Title__c, Pass_Mark__c FROM WCF_Training_Module__c
-                WHERE Course__c = :COURSE AND Active__c = true AND Number__c >= 1 AND Number__c <= :WEEKS ORDER BY Number__c ASC]) {
+                WHERE Course__c = :COURSE AND Active__c = true AND Number__c >= 1 AND Number__c <= :WEEK_COUNT ORDER BY Number__c ASC]) {
             Integer w = m.Number__c.intValue();
             if (s.weeks.containsKey(w)) continue;   // two active modules for one week: the first one counts
             s.weeks.put(w, m);
@@ -193,7 +193,7 @@ global without sharing class WCF_MemberKnowledge {
         if (enrollmentIds == null || enrollmentIds.isEmpty()) return out;
         Set<Id> offered = new Set<Id>();
         for (AggregateResult a : [SELECT Module__c m FROM WCF_Quiz_Question__c WHERE Active__c = true
-                AND Module__r.Course__c = :COURSE AND Module__r.Active__c = true AND Module__r.Number__c >= 1 AND Module__r.Number__c <= :WEEKS
+                AND Module__r.Course__c = :COURSE AND Module__r.Active__c = true AND Module__r.Number__c >= 1 AND Module__r.Number__c <= :WEEK_COUNT
                 AND Type__c IN :CHOICE_TYPES GROUP BY Module__c])
             offered.add((Id) a.get('m'));
         if (offered.isEmpty()) return out;
@@ -330,7 +330,7 @@ global without sharing class WCF_MemberKnowledge {
     static Integer weekOf(String s) {
         if (s == null || !Pattern.matches('[1-9]', s)) return null;
         Integer w = Integer.valueOf(s);
-        return w <= WEEKS ? w : null;
+        return w <= WEEK_COUNT ? w : null;
     }
     static Id contactId(String s) {
         if (String.isBlank(s) || !Pattern.matches('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?', s)) return null;
