@@ -48,9 +48,24 @@ describe("the class, re-shaped", () => {
   it("places each session against today, with one 'next' when there's no class today", () => {
     const c = shapeClass(raw(cohort({ sessions: sessions(7) })), "2027-01-13")!.cohort!;
     expect(c.sessions.map((s) => s.when)).toEqual(["past", "past", "next", "later", "later", "later", "later"]);
-    expect(c.sessions[2]).toEqual({ week: 3, title: "Topic 3", date: "2027-01-19", when: "next" });
+    expect(c.sessions[2]).toEqual({ week: 3, title: "Topic 3", date: "2027-01-19", when: "next", rating: null, canRate: false });
     const today = shapeClass(raw(cohort({ sessions: sessions(7) })), "2027-01-19")!.cohort!;
     expect(today.sessions.map((s) => s.when)).toEqual(["past", "past", "today", "later", "later", "later", "later"]);
+  });
+
+  it("lets a session be rated once it has ended, for a week after, once per session", () => {
+    const at = (today: string, clock: string | null, ratings: unknown = []) => shapeClass(raw(cohort({ sessions: sessions(7) }), { ratings }), today, clock).cohort!.sessions;
+    // Jan 19 is week 3, 7:00 to 8:30 PM ET.
+    // Week 1 (Jan 5) is two weeks back, so closed; week 2 (Jan 12) is exactly a week back, so open.
+    expect(at("2027-01-19", "20:29").map((s) => s.canRate)).toEqual([false, true, false, false, false, false, false]);
+    expect(at("2027-01-19", "20:30").map((s) => s.canRate)).toEqual([false, true, true, false, false, false, false]);
+    expect(at("2027-01-19", null).map((s) => s.canRate)).toEqual([false, true, false, false, false, false, false]);
+    // A week after: week 1 (Jan 5) closes on Jan 13, week 2 (Jan 12) is still open.
+    expect(at("2027-01-12", "12:00").map((s) => s.canRate)).toEqual([true, false, false, false, false, false, false]);
+    expect(at("2027-01-13", "12:00").map((s) => s.canRate)).toEqual([false, true, false, false, false, false, false]);
+    // Their own ratings come back by week; anything odd is dropped.
+    const rated = at("2027-01-19", "21:00", [{ week: 1, rating: 4 }, { week: 2, rating: 9 }, { week: 3, rating: "5" }, { week: 1, rating: 2 }, { week: "x", rating: 1 }]);
+    expect(rated.map((s) => s.rating)).toEqual([4, null, null, null, null, null, null]);
   });
 
   it("keeps only the member's own team chat, and only a real Google Chat link", () => {

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Seen_By__c</fullName>
+    <description>Who marked it seen.</description>
+    <label>Seen By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Handler_Uploads_Seen</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

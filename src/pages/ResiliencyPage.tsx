@@ -34,7 +34,7 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
         ))}
       </div>
 
-      {picked ? <CohortDetail c={picked} d={{ rosters: d.rosters, checkins: d.checkins, risk: d.riskAvailable }} /> : <p className="empty">No cohorts yet.</p>}
+      {picked ? <CohortDetail c={picked} d={{ rosters: d.rosters, checkins: d.checkins, risk: d.riskAvailable, ratings: d.ratingsAvailable }} /> : <p className="empty">No cohorts yet.</p>}
 
       <Section id="norisk" title="High-risk follow-ups for people not in a cohort" count={d.riskNoCohort.length} available={d.riskAvailable}>
         <RiskList rows={d.riskNoCohort} />
@@ -68,7 +68,7 @@ function seats(c: Cohort): string {
   return c.capacity ? `${c.enrolled} of ${c.capacity}` : `${c.enrolled}`;
 }
 
-function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; checkins: boolean; risk: boolean } }) {
+function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; checkins: boolean; risk: boolean; ratings: boolean } }) {
   const lateCheckins = c.checkins.filter((k) => k.overdue).length;
   return (
     <>
@@ -101,6 +101,24 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; checkins: bo
               </li>
             ))}
           </ul>
+        )}
+      </Section>
+
+      <Section id="ratings" title="Session ratings" available={d.ratings}
+        hint="Members' one-tap ratings in the app, 1 Poor to 5 Excellent. They carry no names, so no one here can see who gave which.">
+        {c.ratings.length === 0 ? <p className="empty">No ratings yet.</p> : (
+          <table className="dtable">
+            <thead><tr><th scope="col">Week</th><th scope="col">Average</th><th scope="col">Ratings</th></tr></thead>
+            <tbody>
+              {c.ratings.map((r) => (
+                <tr key={r.week}>
+                  <td data-label="Week">Week {r.week}</td>
+                  <td data-label="Average">{r.average.toFixed(1)} of 5</td>
+                  <td data-label="Ratings">{r.count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </Section>
 

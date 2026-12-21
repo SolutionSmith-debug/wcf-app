@@ -300,14 +300,28 @@ function cleanCohort(x: unknown): Cohort {
     }),
     checkins: arr(o.checkins).slice(0, 500).map(cleanCheckin),
     risk: arr(o.risk).slice(0, 200).map(cleanRisk),
+    ratings: cleanRatings(o.ratings),
   };
+}
+
+/** Per week: the average one-tap rating (1 to 5, one decimal) and how many. Never who. */
+function cleanRatings(x: unknown): Cohort["ratings"] {
+  const seen = new Set<number>();
+  return arr(x).slice(0, 12).flatMap((r) => {
+    const o = obj(r);
+    const week = intOrNull(o.week), count = intOrNull(o.count);
+    const avg = typeof o.average === "number" && Number.isFinite(o.average) ? Math.round(o.average * 10) / 10 : null;
+    if (week === null || week < 1 || week > 12 || seen.has(week) || count === null || count < 1 || avg === null || avg < 1 || avg > 5) return [];
+    seen.add(week);
+    return [{ week, average: avg, count }];
+  }).sort((a, b) => a.week - b.week);
 }
 
 export function cleanResiliency(x: unknown): ResiliencyData {
   const o = obj(x);
   return {
     asOf: str(o.asOf, 40), available: o.available === true, rosters: o.rosters === true, checkins: o.checkins === true,
-    riskAvailable: o.riskAvailable === true,
+    riskAvailable: o.riskAvailable === true, ratingsAvailable: o.ratingsAvailable === true,
     cohorts: arr(o.cohorts).slice(0, 50).map(cleanCohort).filter((c) => c.id !== ""),
     riskNoCohort: arr(o.riskNoCohort).slice(0, 200).map(cleanRisk),
   };

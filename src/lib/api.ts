@@ -2,6 +2,7 @@ import type {
   AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem,
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
+import type { StaffUploads } from "./handler";
 
 export class ApiError extends Error {
   /** body: whatever else the answer said, such as how long to wait. */
@@ -71,6 +72,9 @@ export const api = {
   accountReview: () => req<{ count: number; rows: ReviewRow[] }>("/api/accounts/review"),
   closeReview: (id: string) => req<{ ok: true }>(`/api/accounts/review/${encodeURIComponent(id)}/close`, { method: "POST" }),
   logout: () => req<{ ok: true }>("/api/logout", { method: "POST" }),
+  handlerUploads: (show: "new" | "all") => req<StaffUploads>(`/api/handler-uploads?show=${show}`),
+  handlerSeen: (id: string) => req<{ ok: true }>(`/api/handler-uploads/${encodeURIComponent(id)}/seen`, { method: "POST" }),
+  handlerPlay: (id: string) => req<{ url: string; type: string }>(`/api/handler-uploads/${encodeURIComponent(id)}/play`),
 };
 
 export function errorText(e: unknown): string {

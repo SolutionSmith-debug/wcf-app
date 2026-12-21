@@ -1,0 +1,344 @@
+// Dog handlers: /api/member/handler/*. Training photos and videos (kept in app storage, R2),
+// dog expense receipts and dog records (kept as Salesforce Files on the handler's Contact).
+//
+// The member-side rules hold here too. The Contact comes only from the session. Dogs and uploads are
+// named by sealed refs that open only for the member they were made for. Salesforce checks again that
+// the member is a handler and the dog is theirs, and every answer must name the same Contact.
+// A file's type comes from its first bytes, never from its name or what the browser says.
+
+import { Hono } from "hono";
+import { open, seal } from "./crypto";
+import { useMock } from "./data";
+import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
+import {
+  MemberServiceOff, Refused, amendUpload, createUpload, handlerInfo, handlerUploads, isStorageKey, newStorageKey, openDogRef, openUploadRef,
+  removeUpload, uploadFile, type UploadFields,
+} from "./handler-data";
+import { cleanFileName, fileHeaders, serveStored, sniff, storedHead } from "./media";
+import { log, noInput, requireMember, wait } from "./member";
+import { slowDown, type Limit, type MC } from "./member-store";
+import { now } from "./session";
+import type { Env, MemberVars } from "./types";
+import {
+  AMOUNT_MAX, DOC_TYPES, MAX_DOC_BYTES, MAX_PARTS, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, PART_BYTES, PHOTO_TYPES, VENDOR_MAX, VIDEO_TYPES,
+  categoriesFor, isAmount, isDay, type UploadKind,
+} from "../src/lib/handler";
+
+export const handler = new Hono<{ Bindings: Env; Variables: MemberVars }>();
+handler.use("*", requireMember);
+
+/** New uploads per member: plenty for a busy week, not enough to fill storage. Changes are cheaper. */
+const UPLOAD_LIMIT: Limit = { free: 40, capS: 3600 };
+const CHANGE_LIMIT: Limit = { free: 60, capS: 600 };
+const MEDIA_TOKEN_S = 6 * 3600;
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+const mock = (c: MC) => useMock(c.env, c.req.url);
+
+/** Salesforce or storage trouble as a plain answer. A reason the member can act on is passed on as it is. */
+function trouble(c: MC, what: string, e: unknown) {
+  if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
+  if (e instanceof Refused) {
+    const known = ["not_handler", "not_your_dog", "already_seen", "not_editable", "bad_request", "bad_file"];
+    return c.json({ error: known.includes(e.code) ? e.code : "rejected" }, 400);
+  }
+  console.error(`handler_${what}_failed`, e instanceof Error ? e.message.slice(0, 120) : "unknown");
+  try {
+    const a = sfAnswer(e);
+    return c.json({ error: a.status === 404 ? "not_found" : "salesforce_unavailable" }, a.status === 404 ? 404 : 502);
+  } catch {
+    return c.json({ error: "storage_unavailable" }, 502);
+  }
+}
+
+/** Plain text a member typed: no control characters except new lines, trimmed, null when empty. */
+function text(x: unknown, max: number): string | null | "bad" {
+  if (x === undefined || x === null || x === "") return null;
+  if (typeof x !== "string") return "bad";
+  const t = x.replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, "").trim();
+  if (t.length > max) return "bad";
+  return t || null;
+}
+
+/** A day from 2000 up to tomorrow (a receipt can't be from next week). */
+function pastDay(x: unknown): string | null | "bad" {
+  if (x === undefined || x === null || x === "") return null;
+  if (!isDay(x)) return "bad";
+  const t = Date.parse(`${x}T12:00:00Z`);
+  return t < Date.UTC(2000, 0, 1) || t > Date.now() + 2 * 86_400_000 ? "bad" : x;
+}
+
+function money(x: unknown): number | null | "bad" {
+  if (x === undefined || x === null || x === "") return null;
+  const n = typeof x === "string" ? Number(x.replace(/[$,\s]/g, "")) : x;
+  if (typeof n !== "number" || !Number.isFinite(n)) return "bad";
+  const r = Math.round(n * 100) / 100;
+  return isAmount(r) && r > 0 && r <= AMOUNT_MAX ? r : "bad";
+}
+
+interface Details { category: string | null; date: string | null; amount: number | null; vendor: string | null; note: string | null }
+
+/** The details of a receipt or dog record. A receipt needs a date, an amount and what it was for; a record needs its type and date. */
+function details(kind: UploadKind, b: Record<string, unknown>): Details | null {
+  const category = typeof b.category === "string" && categoriesFor(kind).includes(b.category) ? b.category : null;
+  const date = pastDay(b.date), note = text(b.note, NOTE_MAX);
+  if (!category || date === "bad" || !date || note === "bad") return null;
+  if (kind === "receipt") {
+    const amount = money(b.amount), vendor = text(b.vendor, VENDOR_MAX);
+    if (amount === "bad" || amount === null || vendor === "bad") return null;
+    return { category, date, amount, vendor, note };
+  }
+  if (b.amount !== undefined && b.amount !== null && b.amount !== "") return null;
+  if (b.vendor !== undefined && b.vendor !== null && b.vendor !== "") return null;
+  return { category, date, amount: null, vendor: null, note };
+}
+
+const flag = (x: unknown) => x === true || x === "1" || x === "true";
+
+// ── what the member is and what they sent ────────────────────────────────────
+
+/** Whether this member is a dog handler, and their dogs. The menu shows handler pages only when handler is true. */
+handler.get("/", noInput, async (c) => {
+  try {
+    return c.json(await handlerInfo(c.env, c.get("member").contactId, mock(c)));
+  } catch (e) {
+    return trouble(c, "info", e);
+  }
+});
+
+handler.get("/uploads", noInput, async (c) => {
+  try {
+    return c.json(await handlerUploads(c.env, c.get("member").contactId, mock(c)));
+  } catch (e) {
+    return trouble(c, "uploads", e);
+  }
+});
+
+// ── receipts and dog records (Salesforce Files) ──────────────────────────────
+
+handler.post("/file", noInput, requireAppWrite, async (c) => {
+  const m = c.get("member");
+  const len = Number(c.req.header("Content-Length"));
+  if (!Number.isFinite(len) || len <= 0) return c.json({ error: "bad_request" }, 400);
+  if (len > MAX_DOC_BYTES + 64_000) return c.json({ error: "too_big" }, 413);
+  if (!(c.req.header("Content-Type") ?? "").startsWith("multipart/form-data")) return c.json({ error: "bad_request" }, 400);
+  let form: FormData;
+  try {
+    form = await c.req.raw.formData();
+  } catch {
+    return c.json({ error: "bad_request" }, 400);
+  }
+  const get = (k: string) => (typeof form.get(k) === "string" ? (form.get(k) as string) : undefined);
+  const kind = get("kind");
+  if (kind !== "receipt" && kind !== "document") return c.json({ error: "bad_request" }, 400);
+  const dog = await openDogRef(c.env, m.contactId, get("dog"));
+  if (!dog) return c.json({ error: "bad_dog" }, 400);
+  const d = details(kind, { category: get("category"), date: get("date"), amount: get("amount"), vendor: get("vendor"), note: get("note") });
+  if (!d) return c.json({ error: "bad_details" }, 400);
+  const file = form.get("file") as unknown as File | string | null;
+  if (!file || typeof file === "string") return c.json({ error: "no_file" }, 400);
+  if (file.size === 0 || file.size > MAX_DOC_BYTES) return c.json({ error: file.size ? "too_big" : "no_file" }, file.size ? 413 : 400);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = sniff(bytes.subarray(0, 64));
+  if (!type || !(DOC_TYPES as readonly string[]).includes(type)) return c.json({ error: "bad_file" }, 400);
+
+  const wait_s = await slowDown(c.env, "handler-upload", m.memberId, UPLOAD_LIMIT);
+  if (wait_s) return wait(c, wait_s);
+  const f: UploadFields = {
+    kind, dogId: dog.id, ...d, fileName: cleanFileName(file.name, kind === "receipt" ? "Receipt" : "Dog record"), fileType: type, size: bytes.length,
+    autofilled: kind === "receipt" && flag(get("autofilled")), changed: kind === "receipt" && flag(get("changed")),
+  };
+  try {
+    const upload = await createUpload(c.env, m.contactId, f, bytes, null, mock(c));
+    await log(c, "handler.upload", m.contactId, "ok", kind);
+    return c.json({ upload });
+  } catch (e) {
+    await log(c, "handler.upload", m.contactId, "error", kind);
+    return trouble(c, "file", e);
+  }
+});
+
+// ── training photos and videos (app storage, in pieces) ──────────────────────
+
+interface MediaToken {
+  p: "media"; c: string; k: string; u: string; kind: "photo" | "video"; t: string; s: number; x: number;
+  dog: string; date: string; note: string | null; name: string;
+}
+
+async function readToken(c: MC, raw: unknown): Promise<MediaToken | null> {
+  if (typeof raw !== "string" || raw.length > 4000 || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
+  try {
+    const t = JSON.parse(await open(c.env.TOKEN_ENC_KEY, raw)) as MediaToken;
+    return t.p === "media" && t.c === c.get("member").contactId && t.x > now() && isStorageKey(t.k) ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+const storage = (c: MC): R2Bucket | null => c.env.MEDIA ?? null;
+
+/** Start sending a photo or video. The details are checked now, before anything is sent. */
+handler.post("/media/start", noInput, requireAppWrite, async (c) => {
+  const m = c.get("member");
+  const bucket = storage(c);
+  if (!bucket) return c.json({ error: "not_connected" }, 503);
+  const b = await jsonObject(c);
+  if (!b) return c.json({ error: "bad_request" }, 400);
+  const kind = b.kind;
+  if (kind !== "photo" && kind !== "video") return c.json({ error: "bad_request" }, 400);
+  const dog = await openDogRef(c.env, m.contactId, b.dog);
+  if (!dog) return c.json({ error: "bad_dog" }, 400);
+  const date = pastDay(b.date), note = text(b.note, NOTE_MAX);
+  if (!date || date === "bad" || note === "bad") return c.json({ error: "bad_details" }, 400);
+  const types: readonly string[] = kind === "photo" ? PHOTO_TYPES : VIDEO_TYPES;
+  if (typeof b.type !== "string" || !types.includes(b.type)) return c.json({ error: "bad_file" }, 400);
+  const max = kind === "photo" ? MAX_PHOTO_BYTES : MAX_VIDEO_BYTES;
+  if (typeof b.size !== "number" || !Number.isInteger(b.size) || b.size <= 0) return c.json({ error: "bad_request" }, 400);
+  if (b.size > max) return c.json({ error: "too_big" }, 413);
+
+  const wait_s = await slowDown(c.env, "handler-upload", m.memberId, UPLOAD_LIMIT);
+  if (wait_s) return wait(c, wait_s);
+  try {
+    const key = newStorageKey();
+    const up = await bucket.createMultipartUpload(key, { httpMetadata: { contentType: b.type } });
+    const t: MediaToken = {
+      p: "media", c: m.contactId, k: key, u: up.uploadId, kind, t: b.type, s: b.size, x: now() + MEDIA_TOKEN_S,
+      dog: dog.id, date, note, name: cleanFileName(b.name, kind === "photo" ? "Training photo" : "Training video"),
+    };
+    return c.json({ token: await seal(c.env.TOKEN_ENC_KEY, JSON.stringify(t)), partSize: PART_BYTES });
+  } catch (e) {
+    return trouble(c, "media_start", e);
+  }
+});
+
+/** One piece of a photo or video, numbered from 1. Every piece but the last is exactly partSize. */
+handler.put("/media/part/:n", noInput, requireAppWrite, async (c) => {
+  const t = await readToken(c, c.req.header("X-Upload"));
+  const bucket = storage(c);
+  if (!t || !bucket) return c.json({ error: t ? "not_connected" : "bad_upload" }, t ? 503 : 400);
+  const n = Number(c.req.param("n"));
+  if (!/^\d{1,3}$/.test(c.req.param("n")) || n < 1 || n > Math.min(MAX_PARTS, Math.ceil(t.s / PART_BYTES))) return c.json({ error: "bad_request" }, 400);
+  const len = Number(c.req.header("Content-Length"));
+  if (!Number.isFinite(len) || len <= 0 || len > PART_BYTES) return c.json({ error: "bad_request" }, 400);
+  const buf = await c.req.arrayBuffer();
+  if (buf.byteLength !== len) return c.json({ error: "bad_request" }, 400);
+  try {
+    const part = await bucket.resumeMultipartUpload(t.k, t.u).uploadPart(n, buf);
+    return c.json({ etag: part.etag });
+  } catch (e) {
+    return trouble(c, "media_part", e);
+  }
+});
+
+/** All pieces are in: put them together, check what the file really is, then record it in Salesforce. */
+handler.post("/media/finish", noInput, requireAppWrite, async (c) => {
+  const m = c.get("member");
+  const b = await jsonObject(c);
+  const t = await readToken(c, b?.token);
+  const bucket = storage(c);
+  if (!t || !bucket) return c.json({ error: t ? "not_connected" : "bad_upload" }, t ? 503 : 400);
+  const raw = Array.isArray(b?.parts) ? (b!.parts as unknown[]) : [];
+  const parts: R2UploadedPart[] = [];
+  for (const [i, p] of raw.entries()) {
+    const o = p && typeof p === "object" ? (p as Record<string, unknown>) : {};
+    if (o.n !== i + 1 || typeof o.etag !== "string" || !o.etag || o.etag.length > 200) return c.json({ error: "bad_request" }, 400);
+    parts.push({ partNumber: i + 1, etag: o.etag });
+  }
+  if (parts.length !== Math.ceil(t.s / PART_BYTES)) return c.json({ error: "bad_request" }, 400);
+
+  const drop = () => bucket.delete(t.k).catch(() => undefined);
+  try {
+    const obj = await bucket.resumeMultipartUpload(t.k, t.u).complete(parts);
+    const head = obj.size === t.s ? await storedHead(bucket, t.k) : null;
+    const type = head ? sniff(head) : null;
+    const allowed: readonly string[] = t.kind === "photo" ? PHOTO_TYPES : VIDEO_TYPES;
+    if (!type || !allowed.includes(type)) {
+      await drop();
+      return c.json({ error: "bad_file" }, 400);
+    }
+    const f: UploadFields = {
+      kind: t.kind, dogId: t.dog, category: null, date: t.date, amount: null, vendor: null, note: t.note,
+      fileName: t.name, fileType: type, size: obj.size, autofilled: false, changed: false,
+    };
+    const upload = await createUpload(c.env, m.contactId, f, null, t.k, mock(c));
+    await log(c, "handler.upload", m.contactId, "ok", t.kind);
+    return c.json({ upload });
+  } catch (e) {
+    await drop();
+    await log(c, "handler.upload", m.contactId, "error", t.kind);
+    return trouble(c, "media_finish", e);
+  }
+});
+
+/** The member stopped sending: throw the pieces away. */
+handler.post("/media/abort", noInput, requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  const t = await readToken(c, b?.token);
+  const bucket = storage(c);
+  if (!t || !bucket) return c.json({ error: "bad_upload" }, 400);
+  try {
+    await bucket.resumeMultipartUpload(t.k, t.u).abort();
+  } catch {
+    // already finished or already thrown away; storage drops unfinished uploads after a week anyway
+  }
+  return c.json({ ok: true });
+});
+
+// ── one upload: see it, correct it, take it back ─────────────────────────────
+
+handler.get("/uploads/:ref/file", noInput, async (c) => {
+  const m = c.get("member");
+  const u = await openUploadRef(c.env, m.contactId, c.req.param("ref"));
+  if (!u) return c.json({ error: "not_found" }, 404);
+  if (u.storageKey) {
+    const bucket = storage(c);
+    if (!bucket || !u.type) return c.json({ error: "not_connected" }, 503);
+    return serveStored(bucket, u.storageKey, u.type, u.type.startsWith("video/") ? "training-video" : "training-photo", c.req.header("Range"));
+  }
+  try {
+    const f = await uploadFile(c.env, m.contactId, u.id, mock(c));
+    const h = fileHeaders(f.type, f.type === "application/pdf" ? "dog-record.pdf" : "dog-record");
+    if (f.size) h.set("Content-Length", String(f.size));
+    return new Response(f.body, { status: 200, headers: h });
+  } catch (e) {
+    return trouble(c, "file_read", e);
+  }
+});
+
+handler.post("/uploads/:ref/amend", noInput, requireAppWrite, async (c) => {
+  const m = c.get("member");
+  const u = await openUploadRef(c.env, m.contactId, c.req.param("ref"));
+  if (!u) return c.json({ error: "not_found" }, 404);
+  if (u.storageKey) return c.json({ error: "not_editable" }, 400);
+  const b = await jsonObject(c);
+  if (!b || (b.kind !== "receipt" && b.kind !== "document")) return c.json({ error: "bad_request" }, 400);
+  const d = details(b.kind, b);
+  if (!d) return c.json({ error: "bad_details" }, 400);
+  const wait_s = await slowDown(c.env, "handler-change", m.memberId, CHANGE_LIMIT);
+  if (wait_s) return wait(c, wait_s);
+  try {
+    const upload = await amendUpload(c.env, m.contactId, u.id, d, mock(c));
+    if (upload.kind !== b.kind) return c.json({ error: "rejected" }, 400);
+    await log(c, "handler.amend", m.contactId, "ok", upload.kind);
+    return c.json({ upload });
+  } catch (e) {
+    return trouble(c, "amend", e);
+  }
+});
+
+handler.post("/uploads/:ref/remove", noInput, requireAppWrite, async (c) => {
+  const m = c.get("member");
+  const u = await openUploadRef(c.env, m.contactId, c.req.param("ref"));
+  if (!u) return c.json({ error: "not_found" }, 404);
+  const wait_s = await slowDown(c.env, "handler-change", m.memberId, CHANGE_LIMIT);
+  if (wait_s) return wait(c, wait_s);
+  try {
+    const key = await removeUpload(c.env, m.contactId, u.id, mock(c));
+    if (key && c.env.MEDIA) await c.env.MEDIA.delete(key);
+    await log(c, "handler.remove", m.contactId, "ok");
+    return c.json({ ok: true });
+  } catch (e) {
+    return trouble(c, "remove", e);
+  }
+});
