@@ -184,7 +184,8 @@ global without sharing class WCF_MemberHandler {
         return new Map<String, Object>{ 'contactId' => c.Id, 'dogs' => dogList(ps), 'upload' => row(one(c.Id, u.Id)) };
     }
 
-    /** The File lives on the upload record and is shared with the Contact and the dog, so it shows on both. */
+    /** The File lives on the upload record and is shared with the Contact and the dog, so it shows on both. (No Visibility:
+     *  without Experience Cloud a link to a Contact allows only the default.) */
     static void attach(WCF_Handler_Upload__c u, Id cid, Id dogId, Blob data) {
         String name = String.isBlank(u.File_Name__c) ? (u.Kind__c == 'Receipt' ? 'Receipt' : 'Dog document') : u.File_Name__c;
         String ext = EXT.get(u.File_Type__c);
@@ -194,8 +195,8 @@ global without sharing class WCF_MemberHandler {
         insert v;
         Id docId = [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :v.Id].ContentDocumentId;
         insert new List<ContentDocumentLink>{
-            new ContentDocumentLink(ContentDocumentId = docId, LinkedEntityId = cid, ShareType = 'I', Visibility = 'InternalUsers'),
-            new ContentDocumentLink(ContentDocumentId = docId, LinkedEntityId = dogId, ShareType = 'I', Visibility = 'InternalUsers')
+            new ContentDocumentLink(ContentDocumentId = docId, LinkedEntityId = cid, ShareType = 'I'),
+            new ContentDocumentLink(ContentDocumentId = docId, LinkedEntityId = dogId, ShareType = 'I')
         };
     }
 
