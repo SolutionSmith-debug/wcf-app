@@ -338,7 +338,7 @@ member.get("/call", requireMember, noInput, (c) => read(c, "call", (id, mock) =>
  * Opens a call request for staff (My Work, "Asked for a call"). Two fixed choices and nothing typed: this is not crisis care,
  * and a crisis must never sit in a box no one is watching. The page shows the Veterans Crisis Line beside it.
  */
-member.post("/call", requireMember, requireAppWrite, async (c) => {
+member.post("/call", requireMember, requireAppWrite, noInput, async (c) => {
   const b = await jsonObject(c);
   const about = oneOf(b?.about, CALL_ABOUT), when = oneOf(b?.when, CALL_WHEN);
   if (!b || !about || !when || Object.keys(b).length !== 2) return c.json({ error: "bad_request" }, 400);
@@ -355,7 +355,7 @@ member.post("/call", requireMember, requireAppWrite, async (c) => {
 });
 
 /** One tap: how a session of their own class went, 1 Poor to 5 Excellent. Kept without their name (see raterKey). */
-member.post("/rate", requireMember, requireAppWrite, async (c) => {
+member.post("/rate", requireMember, requireAppWrite, noInput, async (c) => {
   const b = await jsonObject(c);
   const week = b?.week, rating = b?.rating;
   if (!b || Object.keys(b).length !== 2 || typeof week !== "number" || !Number.isInteger(week) || week < 1 || week > 7

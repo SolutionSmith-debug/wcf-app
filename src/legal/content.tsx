@@ -208,6 +208,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li>You see your own information. Other members see only your first name and last initial: the people in your class (with your team), and, once you finish the course, other graduates.</li>
           <li>Your program records stay in WCF's Salesforce. This website shows you your steps and your class, and does not keep a copy.</li>
+          <li>When you ask WCF to call you or rate a session, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
           <li>No ads, no tracking, and we never sell your information.</li>
         </ul>
@@ -218,8 +219,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>The ID of your record in Salesforce</strong>, so your account opens your record and no one else's.</li>
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them. We don't record the kind of device or where it was.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
-          <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down. These use your email address and internet address, scrambled one way, and are deleted within two days.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, and when you asked for a call or rated a session (not the rating), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>Who at WCF can see what</h2>
         <p>
@@ -228,6 +229,26 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           your steps, and your class: its dates and meeting time, your own Zoom link, your team and
           when your check-ins are due. They don't show staff notes, assessment scores or attendance.
         </p>
+        <h2>What you send WCF from here</h2>
+        <ul>
+          <li>
+            <strong>&ldquo;Ask WCF to call me&rdquo;</strong> adds a call request to your record in Salesforce: what it&rsquo;s about and
+            the best time to call, from the choices on the page. WCF staff who work with your program see it and call you back during
+            business hours. The page shows the last 4 digits of the phone number WCF has for you, so you can check it. This is not
+            crisis care.
+          </li>
+          <li>
+            <strong>Session ratings</strong> are kept in Salesforce with the week, your rating, your class and a scrambled code made from
+            your account, so tapping again changes the same rating. Your name and record ID are not kept with it, and the code can&rsquo;t
+            be traced back to you without this website&rsquo;s secret key. Staff see each week&rsquo;s average and how many people
+            rated it, never who gave which rating.
+          </li>
+          <li>
+            <strong>&ldquo;Add dates to my calendar&rdquo;</strong> downloads a file to your device with your remaining class dates and
+            times. It doesn&rsquo;t name the program or include your Zoom link. Once you add it, your calendar app&rsquo;s own privacy
+            terms apply to it.
+          </li>
+        </ul>
         <h2>What other members see</h2>
         <p>
           Members can't turn this off. The people in your class see your first name, the first
@@ -272,7 +293,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <p>
           No one watches this website around the clock. If you or someone else is in danger, call 911.
           In a crisis, <a href="tel:988">call 988</a> and press 1, or <a href="sms:838255">text 838255</a>,
-          for the Veterans Crisis Line, day or night. This website doesn't give medical advice.
+          for the Veterans Crisis Line, day or night. This website doesn't give medical advice. Asking WCF to call you isn't crisis care:
+          WCF calls back during business hours.
         </p>
         <h2>Your account</h2>
         <ul>
