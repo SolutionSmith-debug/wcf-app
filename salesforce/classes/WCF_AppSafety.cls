@@ -270,7 +270,7 @@ public with sharing class WCF_AppSafety implements Callable {
         Messaging.SingleEmailMessage backstopEmail(Id userId, Integer n) {
             String subject = n == 1 ? 'A high-risk follow-up has not been contacted after 24 hours'
                 : n + ' high-risk follow-ups have not been contacted after 24 hours';
-            String inner = '<p>' + WCF_EmailLayout.esc(subject) + '. It is now with the safety deputy where one is set up. '
+            String html = '<p>' + WCF_EmailLayout.esc(subject) + '. It is now with the safety deputy where one is set up. '
                 + 'Please check it in the WCF app and record what happened.</p>'
                 + WCF_EmailLayout.linkButton(APP_URL + '/work?filter=risk', 'Open high-risk follow-ups');
             Messaging.SingleEmailMessage m = new Messaging.SingleEmailMessage();
@@ -278,7 +278,7 @@ public with sharing class WCF_AppSafety implements Callable {
             m.setSaveAsActivity(false);
             m.setSenderDisplayName('Warriors Choice Foundation');
             m.setSubject('[WCF Internal] ' + subject);
-            m.setHtmlBody(WCF_EmailLayout.staffShell('HIGH-RISK FOLLOW-UP: 24-HOUR CHECK', inner));
+            m.setHtmlBody(WCF_EmailLayout.staffShell('HIGH-RISK FOLLOW-UP: 24-HOUR CHECK', html));
             m.setPlainTextBody(subject + '. It is now with the safety deputy where one is set up. Please check it in the WCF app: '
                 + APP_URL + '/work?filter=risk');
             return m;
