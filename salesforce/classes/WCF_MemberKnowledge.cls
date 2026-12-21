@@ -148,7 +148,7 @@ global without sharing class WCF_MemberKnowledge {
         if (s.enrollment == null) return s;
         for (WCF_Quiz_Attempt__c t : [SELECT Id, Module__c, Status__c, Submitted_At__c, Points__c, Points_Possible__c, Answers__c
                 FROM WCF_Quiz_Attempt__c WHERE Contact__c = :cid AND Enrollment__c = :s.enrollment.Id AND Module__c IN :weekOfModule.keySet()
-                ORDER BY Submitted_At__c DESC, CreatedDate DESC LIMIT 200])
+                ORDER BY Submitted_At__c DESC, CreatedDate DESC, Id DESC LIMIT 200])   // Id breaks a same-second tie
             s.tries.get(weekOfModule.get(t.Module__c)).add(t);
         return s;
     }
