@@ -79,6 +79,92 @@ private class WCF_AppApiTest {
         System.assertEquals(404, call('POST', 'elsewhere', null, '{}').get('_status'));
     }
 
+
+    /** The running user must hold WCF_App_User to be assignable (setup DML runs in its own context). */
+    static void ensureAppUser() {
+        Id me = UserInfo.getUserId();
+        if ([SELECT COUNT() FROM PermissionSetAssignment WHERE AssigneeId = :me AND PermissionSet.Name = 'WCF_App_User'] > 0) return;
+        PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = 'WCF_App_User' LIMIT 1];
+        System.runAs(new User(Id = me)) { insert new PermissionSetAssignment(AssigneeId = me, PermissionSetId = ps.Id); }
+    }
+
+    static String body(Map<String, Object> m) { return JSON.serialize(m); }
+
+    @IsTest static void claimAssignAndViews() {
+        ensureAppUser();
+        WCF_Outreach__c o = [SELECT Id FROM WCF_Outreach__c WHERE Reason__c = 'High-Risk Result' LIMIT 1];
+        Id me = UserInfo.getUserId();
+
+        Map<String, Object> staff = call('GET', 'staff', null, null);
+        Boolean found = false;
+        for (Object x : (List<Object>) staff.get('staff')) if (((Map<String, Object>) x).get('id') == me) found = true;
+        System.assert(found, 'app users are listed');
+
+        Map<String, Object> r = call('POST', 'assign', null, body(new Map<String, Object>{ 'id' => o.Id, 'userId' => me }));
+        System.assertEquals(200, r.get('_status'));
+        System.assertEquals(true, ((Map<String, Object>) r.get('item')).get('mine'));
+        WCF_Outreach__c after = [SELECT Assigned_To__c, Log__c FROM WCF_Outreach__c WHERE Id = :o.Id];
+        System.assertEquals(me, after.Assigned_To__c);
+        System.assert(after.Log__c.endsWith('| Claimed'), after.Log__c);
+        System.assertEquals(1, ((List<Object>) call('GET', 'work', new Map<String, String>{ 'filter' => 'mine' }, null).get('items')).size());
+        System.assertEquals(2, ((List<Object>) call('GET', 'work', new Map<String, String>{ 'filter' => 'unassigned' }, null).get('items')).size());
+        Integer mineTile;
+        for (Object t : (List<Object>) call('GET', 'home', null, null).get('tiles')) {
+            Map<String, Object> m = (Map<String, Object>) t;
+            if (m.get('key') == 'mine') mineTile = (Integer) m.get('count');
+        }
+        System.assertEquals(1, mineTile);
+
+        // Same value again: no new log line.
+        call('POST', 'assign', null, body(new Map<String, Object>{ 'id' => o.Id, 'userId' => me }));
+        System.assertEquals(after.Log__c, [SELECT Log__c FROM WCF_Outreach__c WHERE Id = :o.Id].Log__c);
+
+        // Unassign.
+        System.assertEquals(200, call('POST', 'assign', null, body(new Map<String, Object>{ 'id' => o.Id, 'userId' => null })).get('_status'));
+        System.assertEquals(null, [SELECT Assigned_To__c FROM WCF_Outreach__c WHERE Id = :o.Id].Assigned_To__c);
+    }
+
+    @IsTest static void assignRejects() {
+        ensureAppUser();
+        WCF_Outreach__c o = [SELECT Id FROM WCF_Outreach__c LIMIT 1];
+        // A real user who is not a WCF app user (the automated process user exists in every org).
+        List<User> other = [SELECT Id FROM User WHERE IsActive = true AND Id NOT IN (SELECT AssigneeId FROM PermissionSetAssignment WHERE PermissionSet.Name = 'WCF_App_User') LIMIT 1];
+        if (!other.isEmpty()) {
+            System.assertEquals('bad_user', call('POST', 'assign', null, body(new Map<String, Object>{ 'id' => o.Id, 'userId' => other[0].Id })).get('error'));
+        }
+        System.assertEquals(400, call('POST', 'assign', null, body(new Map<String, Object>{ 'id' => o.Id })).get('_status'), 'userId must be present');
+        System.assertEquals(400, call('POST', 'assign', null, body(new Map<String, Object>{ 'id' => o.Id, 'userId' => 'nope' })).get('_status'));
+        Id cid = [SELECT Id FROM Contact LIMIT 1].Id;
+        System.assertEquals(400, call('POST', 'assign', null, body(new Map<String, Object>{ 'id' => cid, 'userId' => null })).get('_status'), 'wrong object');
+    }
+
+    @IsTest static void followUpDates() {
+        WCF_Outreach__c o = [SELECT Id FROM WCF_Outreach__c WHERE Reason__c = 'High-Risk Result' LIMIT 1];
+        Date today = WCF_AppApi.todayEt();
+        String tomorrow = String.valueOf(today.addDays(1));
+        Map<String, Object> r = call('POST', 'followup', null, body(new Map<String, Object>{ 'id' => o.Id, 'date' => tomorrow }));
+        System.assertEquals(200, r.get('_status'));
+        Map<String, Object> item = (Map<String, Object>) r.get('item');
+        System.assertEquals(tomorrow, item.get('followUpOn'));
+        System.assertEquals(false, item.get('overdue'), 'a future follow-up date replaces the age rule');
+        System.assert([SELECT Log__c FROM WCF_Outreach__c WHERE Id = :o.Id].Log__c.contains('Follow-up set for'));
+
+        System.assertEquals('bad_date', call('POST', 'followup', null, body(new Map<String, Object>{ 'id' => o.Id, 'date' => String.valueOf(today.addDays(-1)) })).get('error'));
+        System.assertEquals('bad_date', call('POST', 'followup', null, body(new Map<String, Object>{ 'id' => o.Id, 'date' => '2027-02-30' })).get('error'));
+        System.assertEquals('bad_date', call('POST', 'followup', null, body(new Map<String, Object>{ 'id' => o.Id, 'date' => String.valueOf(today.addDays(400)) })).get('error'));
+        System.assertEquals('bad_date', call('POST', 'followup', null, body(new Map<String, Object>{ 'id' => o.Id, 'date' => 'tomorrow' })).get('error'));
+
+        // A date in the past (set directly) makes open work overdue, even after first contact.
+        update new WCF_Outreach__c(Id = o.Id, Follow_Up_On__c = today.addDays(-2), Status__c = 'Contacted');
+        Boolean seen = false;
+        for (Object x : (List<Object>) call('GET', 'work', new Map<String, String>{ 'filter' => 'overdue' }, null).get('items'))
+            if (((Map<String, Object>) x).get('id') == o.Id) seen = true;
+        System.assert(seen, 'past follow-up date is overdue');
+
+        System.assertEquals(200, call('POST', 'followup', null, body(new Map<String, Object>{ 'id' => o.Id, 'date' => null })).get('_status'));
+        System.assertEquals(null, [SELECT Follow_Up_On__c FROM WCF_Outreach__c WHERE Id = :o.Id].Follow_Up_On__c);
+    }
+
     @IsTest static void helpers() {
         System.assertEquals('home', WCF_AppApi.route('/services/apexrest/wcfapp/v1/home/?x=1'));
         System.assertEquals(null, WCF_AppApi.toId('003\'; DROP', Contact.SObjectType));

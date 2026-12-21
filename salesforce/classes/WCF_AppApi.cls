@@ -6,19 +6,24 @@
  *   GET  /services/apexrest/wcfapp/v1/home
  *   GET  /services/apexrest/wcfapp/v1/work?filter=all|overdue|risk|interest|k9|community
  *   GET  /services/apexrest/wcfapp/v1/person?id=<Contact Id>
+ *   GET  /services/apexrest/wcfapp/v1/work?filter=mine|unassigned   (also)
+ *   GET  /services/apexrest/wcfapp/v1/staff                     people who can be assigned (WCF_App_User holders)
  *   POST /services/apexrest/wcfapp/v1/outreach   {"id":"<WCF_Outreach__c Id>","status":"Contacted","note":"..."}
+ *   POST /services/apexrest/wcfapp/v1/assign     {"id":"<WCF_Outreach__c Id>","userId":"<User Id>"|null}   (claim = own Id)
+ *   POST /services/apexrest/wcfapp/v1/followup   {"id":"<WCF_Outreach__c Id>","date":"YYYY-MM-DD"|null}
  *
  * Writes reuse WCF_Outreach.setStatus (same log line, same high-risk escalation mirror as the
- * Participant insight page). Access to this class is granted by the WCF_App_User permission set.
+ * Participant insight page). Assign / follow-up writes check record edit access and field-level
+ * security on Assigned_To__c / Follow_Up_On__c, then add a log line like setStatus does. Access to this class is granted by the WCF_App_User permission set.
  * Contract mirrored in the app's worker/types.ts.
  */
 @RestResource(urlMapping='/wcfapp/v1/*')
 global with sharing class WCF_AppApi {
     public static final Set<String> COMMUNITY = new Set<String>{ 'Website Inquiry', 'Volunteer Application', 'Partnership Inquiry' };
-    public static final Set<String> FILTERS = new Set<String>{ 'all', 'overdue', 'risk', 'interest', 'k9', 'community' };
+    public static final Set<String> FILTERS = new Set<String>{ 'all', 'overdue', 'risk', 'interest', 'k9', 'community', 'mine', 'unassigned' };
     public static final Set<String> WRITE_STATUSES = new Set<String>{ WCF_Outreach.CONTACTED, WCF_Outreach.COMPLETE, WCF_Outreach.UNREACHABLE };
     static final String OFIELDS = 'SELECT Id, Name, Reason__c, Status__c, Opened_On__c, Last_Update_On__c, Last_Update_By__c, '
-        + 'Log__c, Contact__c, Contact__r.Name FROM WCF_Outreach__c ';
+        + 'Log__c, Contact__c, Contact__r.Name, Assigned_To__c, Assigned_To__r.Name, Follow_Up_On__c FROM WCF_Outreach__c ';
 
     @HttpGet
     global static void doGet() {
@@ -33,6 +38,7 @@ global with sharing class WCF_AppApi {
                 send(200, new Map<String, Object>{ 'asOf' => nowIso(), 'items' => items(openOutreach(), f, 500) });
                 return;
             }
+            if (route == 'staff') { send(200, new Map<String, Object>{ 'staff' => WCF_AppStaff.everyone() }); return; }
             if (route == 'person') {
                 Id cid = toId(req.params.get('id'), Contact.SObjectType);
                 if (cid == null) { send(400, err('bad_id')); return; }
@@ -56,19 +62,20 @@ global with sharing class WCF_AppApi {
     global static void doPost() {
         RestRequest req = RestContext.request;
         try {
-            if (route(req.requestURI) != 'outreach') { send(404, err('not_found')); return; }
+            String r = route(req.requestURI);
+            if (r != 'outreach' && r != 'assign' && r != 'followup') { send(404, err('not_found')); return; }
             Map<String, Object> body;
             try {
                 body = (Map<String, Object>) JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
             } catch (Exception e) { send(400, err('bad_json')); return; }
+            if (r == 'assign') { assign(body); return; }
+            if (r == 'followup') { followUp(body); return; }
             Id oid = toId(body.get('id') instanceof String ? (String) body.get('id') : null, WCF_Outreach__c.SObjectType);
             String status = body.get('status') instanceof String ? (String) body.get('status') : null;
             String note = body.get('note') instanceof String ? (String) body.get('note') : '';
             if (oid == null || !WRITE_STATUSES.contains(status) || note.length() > 1000) { send(400, err('bad_request')); return; }
 
-            List<UserRecordAccess> acc = [SELECT RecordId, HasEditAccess FROM UserRecordAccess
-                WHERE UserId = :UserInfo.getUserId() AND RecordId = :oid];
-            if (acc.isEmpty() || !acc[0].HasEditAccess) { send(403, err('forbidden')); return; }
+            if (!canEdit(oid)) { send(403, err('forbidden')); return; }
             // Read check in USER_MODE (object + field access), then load the row setStatus needs.
             List<WCF_Outreach__c> rows = Database.query(OFIELDS + 'WHERE Id = :oid LIMIT 1', AccessLevel.USER_MODE);
             if (rows.isEmpty()) { send(404, err('not_found')); return; }
@@ -87,6 +94,79 @@ global with sharing class WCF_AppApi {
         }
     }
 
+    // ── assign / follow-up ────────────────────────────────────────────────────
+
+    static Boolean canEdit(Id oid) {
+        List<UserRecordAccess> acc = [SELECT RecordId, HasEditAccess FROM UserRecordAccess
+            WHERE UserId = :UserInfo.getUserId() AND RecordId = :oid];
+        return !acc.isEmpty() && acc[0].HasEditAccess;
+    }
+
+    /** Loads the row as the user (object + field read check). Null if not visible. */
+    static WCF_Outreach__c loadAsUser(Id oid) {
+        List<WCF_Outreach__c> rows = Database.query(OFIELDS + 'WHERE Id = :oid LIMIT 1', AccessLevel.USER_MODE);
+        return rows.isEmpty() ? null : rows[0];
+    }
+
+    static String withLine(String log, String line) {
+        String out = String.isBlank(log) ? line : log + '\n' + line;
+        return out.length() > 32000 ? out.right(32000) : out;
+    }
+
+    static void assign(Map<String, Object> body) {
+        Id oid = toId(body.get('id') instanceof String ? (String) body.get('id') : null, WCF_Outreach__c.SObjectType);
+        if (oid == null || !body.containsKey('userId')) { send(400, err('bad_request')); return; }
+        Object raw = body.get('userId');
+        Id uid = null;
+        String name = null;
+        if (raw != null) {
+            uid = toId(raw instanceof String ? (String) raw : null, User.SObjectType);
+            name = uid == null ? null : WCF_AppStaff.nameOf(uid);
+            if (name == null) { send(400, err('bad_user')); return; }   // only WCF app users can be assigned
+        }
+        if (!canEdit(oid)) { send(403, err('forbidden')); return; }
+        WCF_Outreach__c o = loadAsUser(oid);
+        if (o == null) { send(404, err('not_found')); return; }
+        if (o.Assigned_To__c == uid) { send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(o) }); return; }
+        String what = uid == null ? 'Unassigned' : (uid == UserInfo.getUserId() ? 'Claimed' : 'Assigned to ' + name.left(80));
+        String line = WCF_Outreach.stamp(System.now()) + ' | ' + UserInfo.getName().left(80) + ' | ' + what;
+        // The user must be able to edit this field (FLS) and this record (checked above); the log line is
+        // written by the app the same way setStatus writes it, so staff don't need edit on Log__c.
+        if (!Schema.sObjectType.WCF_Outreach__c.fields.Assigned_To__c.isUpdateable()) { send(403, err('forbidden')); return; }
+        update new WCF_Outreach__c(Id = oid, Assigned_To__c = uid, Log__c = withLine(o.Log__c, line));
+        send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(loadAsUser(oid)) });
+    }
+
+    static void followUp(Map<String, Object> body) {
+        Id oid = toId(body.get('id') instanceof String ? (String) body.get('id') : null, WCF_Outreach__c.SObjectType);
+        if (oid == null || !body.containsKey('date')) { send(400, err('bad_request')); return; }
+        Object raw = body.get('date');
+        Date d = null;
+        if (raw != null) {
+            String s = raw instanceof String ? (String) raw : '';
+            if (!Pattern.matches('\\d{4}-\\d{2}-\\d{2}', s)) { send(400, err('bad_date')); return; }
+            try { d = Date.valueOf(s); } catch (Exception e) { send(400, err('bad_date')); return; }
+            if (String.valueOf(d) != s) { send(400, err('bad_date')); return; }          // e.g. 2026-02-30
+            Date today = todayEt();
+            if (d < today || d > today.addDays(366)) { send(400, err('bad_date')); return; }
+        }
+        if (!canEdit(oid)) { send(403, err('forbidden')); return; }
+        WCF_Outreach__c o = loadAsUser(oid);
+        if (o == null) { send(404, err('not_found')); return; }
+        if (o.Follow_Up_On__c == d) { send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(o) }); return; }
+        String what = d == null ? 'Follow-up date cleared'
+            : 'Follow-up set for ' + DateTime.newInstance(d, Time.newInstance(12, 0, 0, 0)).format('EEE, MMM d, yyyy');
+        String line = WCF_Outreach.stamp(System.now()) + ' | ' + UserInfo.getName().left(80) + ' | ' + what;
+        if (!Schema.sObjectType.WCF_Outreach__c.fields.Follow_Up_On__c.isUpdateable()) { send(403, err('forbidden')); return; }
+        update new WCF_Outreach__c(Id = oid, Follow_Up_On__c = d, Log__c = withLine(o.Log__c, line));
+        send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(loadAsUser(oid)) });
+    }
+
+    /** Today in Eastern time (WCF's working day), not the server's UTC date. */
+    @TestVisible static Date todayEt() {
+        return Date.valueOf(System.now().format('yyyy-MM-dd', 'America/New_York'));
+    }
+
     // ── data ──────────────────────────────────────────────────────────────────
 
     static List<WCF_Outreach__c> openOutreach() {
@@ -96,7 +176,7 @@ global with sharing class WCF_AppApi {
     static Map<String, Object> home() {
         List<WCF_Outreach__c> open = openOutreach();
         List<Map<String, Object>> all = items(open, 'all', 500);
-        Integer risk = 0, overdue = 0, interest = 0, k9 = 0, community = 0;
+        Integer risk = 0, overdue = 0, interest = 0, k9 = 0, community = 0, mine = 0;
         for (Map<String, Object> i : all) {
             String r = (String) i.get('reason');
             if (r == WCF_Outreach.REASON_RISK) risk++;
@@ -104,14 +184,16 @@ global with sharing class WCF_AppApi {
             if (i.get('track') == 'k9') k9++;
             if (i.get('track') == 'community') community++;
             if (i.get('overdue') == true) overdue++;
+            if (i.get('mine') == true) mine++;
         }
         List<Map<String, Object>> top = new List<Map<String, Object>>();
         for (Integer k = 0; k < Math.min(10, all.size()); k++) top.add(all[k]);
         return new Map<String, Object>{
             'asOf' => nowIso(),
             'tiles' => new List<Object>{
+                tile('mine', 'Assigned to me', mine, 'Open follow-ups you have claimed or been given', 'mine'),
                 tile('risk', 'High-risk follow-ups', risk, 'Open high-risk outreach: not yet contacted, or contacted and not closed', 'risk'),
-                tile('overdue', 'Overdue', overdue, 'Not contacted yet: high-risk after 1 day, everything else after 2 days', 'overdue'),
+                tile('overdue', 'Overdue', overdue, 'Past its follow-up date, or not contacted yet: high-risk after 1 day, everything else after 2 days', 'overdue'),
                 tile('interest', 'New Resiliency interest', interest, 'Interest forms waiting for a first contact', 'interest'),
                 tile('k9', 'Service dog applicants waiting', k9, 'Applications waiting for outreach', 'k9'),
                 tile('community', 'Inquiries and volunteers', community, 'Website, partner and volunteer inquiries waiting for follow-up', 'community')
@@ -142,6 +224,8 @@ global with sharing class WCF_AppApi {
     }
 
     public static Boolean overdue(WCF_Outreach__c o) {
+        Boolean open = o.Status__c == WCF_Outreach.PENDING || (o.Reason__c == WCF_Outreach.REASON_RISK && o.Status__c == WCF_Outreach.CONTACTED);
+        if (o.Follow_Up_On__c != null) return open && o.Follow_Up_On__c < todayEt();   // a set date replaces the age rule
         if (o.Status__c != WCF_Outreach.PENDING) return false;
         return ageDays(o) > (o.Reason__c == WCF_Outreach.REASON_RISK ? 1 : 2);
     }
@@ -159,7 +243,10 @@ global with sharing class WCF_AppApi {
             'priority' => priority(o.Reason__c), 'personId' => o.Contact__c,
             'personName' => o.Contact__r == null ? 'Unknown person' : o.Contact__r.Name,
             'openedOn' => iso(o.Opened_On__c), 'lastUpdateOn' => iso(o.Last_Update_On__c), 'lastUpdateBy' => o.Last_Update_By__c,
-            'ageDays' => ageDays(o), 'overdue' => overdue(o), 'nextAction' => nextAction(o)
+            'ageDays' => ageDays(o), 'overdue' => overdue(o), 'nextAction' => nextAction(o),
+            'assignedToId' => o.Assigned_To__c, 'assignedToName' => o.Assigned_To__r == null ? null : o.Assigned_To__r.Name,
+            'mine' => o.Assigned_To__c != null && o.Assigned_To__c == UserInfo.getUserId(),
+            'followUpOn' => o.Follow_Up_On__c == null ? null : String.valueOf(o.Follow_Up_On__c)
         };
     }
 
@@ -173,7 +260,9 @@ global with sharing class WCF_AppApi {
                 || (f == 'risk' && o.Reason__c == WCF_Outreach.REASON_RISK)
                 || (f == 'interest' && o.Reason__c == WCF_Outreach.REASON_INTEREST)
                 || (f == 'k9' && t == 'k9')
-                || (f == 'community' && t == 'community');
+                || (f == 'community' && t == 'community')
+                || (f == 'mine' && o.Assigned_To__c != null && o.Assigned_To__c == UserInfo.getUserId())
+                || (f == 'unassigned' && o.Assigned_To__c == null);
             if (keep) s.add(new ItemSort(item(o)));
         }
         s.sort();
@@ -223,7 +312,9 @@ global with sharing class WCF_AppApi {
             outs.add(new Map<String, Object>{
                 'id' => o.Id, 'ref' => o.Name, 'reason' => o.Reason__c, 'status' => o.Status__c,
                 'openedOn' => iso(o.Opened_On__c), 'lastUpdateOn' => iso(o.Last_Update_On__c), 'lastUpdateBy' => o.Last_Update_By__c,
-                'log' => newest, 'open' => open
+                'log' => newest, 'open' => open,
+                'assignedToId' => o.Assigned_To__c, 'assignedToName' => o.Assigned_To__r == null ? null : o.Assigned_To__r.Name,
+                'followUpOn' => o.Follow_Up_On__c == null ? null : String.valueOf(o.Follow_Up_On__c)
             });
         }
         return new Map<String, Object>{
