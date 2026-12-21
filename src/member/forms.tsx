@@ -126,7 +126,7 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
 }
 
 export function Join({ onIn }: { onIn: () => Promise<void> }) {
-  const [v, setV] = useState({ email: "", code: "", password: "", adult: false, accept: false, shared: false });
+  const [v, setV] = useState({ email: "", code: "", password: "", accept: false, shared: false });
   const set = <K extends keyof typeof v>(k: K) => (x: (typeof v)[K]) => setV((o) => ({ ...o, [k]: x }));
   const a = useAction(memberError);
 
@@ -139,7 +139,6 @@ export function Join({ onIn }: { onIn: () => Promise<void> }) {
         <EmailField value={v.email} onChange={set("email")} />
         <CodeField value={v.code} onChange={set("code")} />
         <PasswordField fresh value={v.password} onChange={set("password")} />
-        <Check checked={v.adult} onChange={set("adult")}>I am 18 or older.</Check>
         <Check checked={v.accept} onChange={set("accept")}>
           I agree to the <a href="/member/terms" target="_blank" rel="noopener">terms<span className="sr-only"> (opens in a new tab)</span></a> and
           have read the <a href="/member/privacy" target="_blank" rel="noopener">privacy notice<span className="sr-only"> (opens in a new tab)</span></a>.

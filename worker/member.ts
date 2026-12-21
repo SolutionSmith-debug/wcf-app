@@ -218,7 +218,6 @@ member.post("/join", requireAppWrite, async (c) => {
   const email = cleanEmail(b?.email), code = sixDigitCode(b?.code), pw = b?.password;
   if (!email) return c.json({ error: "bad_email" }, 400);
   if (!code) return c.json({ error: "bad_invite" }, 400);
-  if (b?.adult !== true) return c.json({ error: "adult_required" }, 400);
   if (b?.accept !== true) return c.json({ error: "accept_required" }, 400);
   if (typeof pw !== "string") return c.json({ error: "password_short" }, 400);
   const local = localProblem(pw, email);
@@ -269,8 +268,8 @@ member.get("/sample", async (c) => {
   if (!useMock(c.env, c.req.url)) return c.json({ error: "not_found" }, 404);
   const t = now();
   await c.env.DB.prepare(
-    "INSERT OR IGNORE INTO members (id, contact_id, email_mac, pw_hash, adult_at, notice_version, created_at, pw_changed_at) VALUES ('sample', '003SAMPLE0000001', ?, 'none', ?, ?, ?, ?)",
-  ).bind(await emailMac(c.env, "sample.member@example.org"), t, NOTICE_VERSION, t, t).run();
+    "INSERT OR IGNORE INTO members (id, contact_id, email_mac, pw_hash, adult_at, notice_version, created_at, pw_changed_at) VALUES ('sample', '003SAMPLE0000001', ?, 'none', 0, ?, ?, ?)",
+  ).bind(await emailMac(c.env, "sample.member@example.org"), NOTICE_VERSION, t, t).run();
   await createMemberSession(c, "sample");
   return c.redirect("/member", 302);
 });

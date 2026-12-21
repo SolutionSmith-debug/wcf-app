@@ -272,14 +272,17 @@ export async function keepInvite(env: Env, id: string): Promise<void> {
   await env.DB.prepare("UPDATE member_invites SET attempts = MAX(attempts - 1, 0) WHERE id = ?").bind(id).run();
 }
 
-/** Turn an invitation into an account, once. The Contact comes from the invitation, never from the person. */
+/**
+ * Turn an invitation into an account, once. The Contact comes from the invitation, never from the person.
+ * adult_at stays 0: the join page no longer asks about age (the terms still say 18 or older).
+ */
 export async function openAccount(env: Env, inviteId: string, pwHash: string, noticeVersion: string): Promise<string | null> {
   const id = randomToken(), t = now();
   try {
     const [made] = await env.DB.batch([
       env.DB.prepare(
         `INSERT INTO members (id, contact_id, email_mac, pw_hash, adult_at, notice_version, created_at, pw_changed_at)
-         SELECT ?1, contact_id, email_mac, ?2, ?3, ?4, ?3, ?3 FROM member_invites WHERE id = ?5 AND status = 'sent'`,
+         SELECT ?1, contact_id, email_mac, ?2, 0, ?4, ?3, ?3 FROM member_invites WHERE id = ?5 AND status = 'sent'`,
       ).bind(id, pwHash, t, noticeVersion, inviteId),
       env.DB.prepare("UPDATE member_invites SET status = 'used', closed_at = ?, code_mac = NULL WHERE id = ? AND status = 'sent'").bind(t, inviteId),
     ]);

@@ -53,7 +53,7 @@ export function PasswordField({ value, onChange, fresh = false }: { value: strin
   return (
     <div className="field">
       <label htmlFor={id}>{fresh ? "Choose a password" : "Password"}</label>
-      {fresh && <p className="hint" id={`${id}-h`}>At least 12 characters. A few words together work well, and spaces are fine.</p>}
+      {fresh && <p className="hint" id={`${id}-h`}>At least 12 characters, with no spaces. A few words run together work well.</p>}
       <div className="field-row">
         <input id={id} type={show ? "text" : "password"} name="password" autoComplete={fresh ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false}
           required maxLength={600} aria-describedby={fresh ? `${id}-h` : undefined} value={value} onChange={(e) => onChange(e.target.value)} />

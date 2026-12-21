@@ -12,7 +12,7 @@ const N = 16384, R = 8, P = 5, LEN = 32;
 export const PASSWORD_MIN = 12;
 export const PASSWORD_MAX = 128;
 
-export type PasswordProblem = "password_short" | "password_long" | "password_weak" | "password_breached" | "password_check_unavailable";
+export type PasswordProblem = "password_spaces" | "password_short" | "password_long" | "password_weak" | "password_breached" | "password_check_unavailable";
 
 function derive(input: string, salt: Uint8Array, n: number, r: number, p: number): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
@@ -42,8 +42,9 @@ export async function wastePasswordCheck(memberKey: string, pw: string): Promise
   await derive(await mac(memberKey, "password", normal(pw)), new Uint8Array(16), N, R, P);
 }
 
-/** Length and obvious choices. No rules about symbols or capitals: length is what helps. */
+/** No spaces (Seth, Dec 21 2026), length and obvious choices. No rules about symbols or capitals: length is what helps. */
 export function localProblem(pw: string, email: string): PasswordProblem | null {
+  if (/\s/.test(pw)) return "password_spaces";
   const chars = [...normal(pw)];
   if (chars.length < PASSWORD_MIN) return "password_short";
   if (chars.length > PASSWORD_MAX) return "password_long";
@@ -51,7 +52,7 @@ export function localProblem(pw: string, email: string): PasswordProblem | null 
   const low = pw.toLowerCase();
   const name = email.toLowerCase().split("@")[0];
   if (low.includes(email.toLowerCase()) || (name.length >= 4 && low.replace(name, "").length < 6)) return "password_weak";
-  if (/warriors?\s*choice/.test(low) && low.replace(/warriors?\s*choice/, "").length < 6) return "password_weak";
+  if (/warriors?choice/.test(low) && low.replace(/warriors?choice/, "").length < 6) return "password_weak";
   return null;
 }
 

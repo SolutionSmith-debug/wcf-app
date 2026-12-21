@@ -48,7 +48,7 @@ must be on Workers Paid.
    (`INTEREST_INVITES="1"`, checked every minute). It is bound to the exact Contact. Forms that match
    more than one Contact, or a Contact that already has program records, wait under People & Intake.
 2. **Create the account** at `/join`: email address, 6-digit code (7 days, can be sent again),
-   password (12+ characters, checked against known data leaks), 18 or older, terms.
+   password (12+ characters, no spaces, checked against known data leaks), terms.
 3. **Sign in** at `/member/signin`. A new device needs an emailed code (15 minutes). Wrong guesses
    slow down and never lock out. 30 minutes idle with a warning, 12 hours at most.
 4. **Reset** at `/member/reset` by emailed code; it signs out every other device.
