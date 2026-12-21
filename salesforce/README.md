@@ -18,7 +18,30 @@ Sandbox (LetterFix) first; Production only after sign-off.
   their class (`classmates`) and, once they have finished, every other graduate (`graduates`), both as first name
   and last initial only, and new interest forms. Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
   link from `WCF_SessionReminderJob` and `WCF_ParticipantEmail`, so the app says what the emails say.
-- `permissionsets/WCF_Member_Service` — that one class and nothing else. For the service user only.
+- Resiliency check-ins in the app (the intake and every follow-up), writing the same Assessment Result as the
+  website Forms 13 and 33:
+  - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:
+    `form` (the check-in open for that member now, its wording, their saved answers), `draft` (keep answers so
+    far), `submit` (hand it in). Contact always from the app's session; the wave must be the one open for them.
+  - `classes/WCF_CheckinScoring.cls` — every score and category, worked out as the website forms do (their
+    calculation fields and connector formulas, read Dec 21 2026). Blank answers count 0, as there.
+  - `classes/WCF_CheckinProcessor.cls` + `triggers/WCF_CheckinSubmitted.trigger` — turns a handed-in check-in
+    into the Assessment Result (and, for the intake, the Contact's consent/veteran/branch answers and the
+    Resiliency program record, as connector 20 does). A failure keeps the answers, marks the draft Failed and
+    opens a `WCF_Form_Error__c`; `WCF_CheckinProcessor.retry(draftId)` hands it in again.
+  - `objects/WCF_Form_Text__c` — the wording members read (questions, choices, instructions, consent), one
+    record per key such as `checkin.pcl5.q1`. **The questionnaires are licensed: their wording is loaded into
+    each org from a private file and never committed here.** Missing wording = no check-in offered.
+  - `objects/WCF_Checkin_Draft__c` — answers so far (cleared once saved as an Assessment Result).
+  - `objects/WCF_Checkin_Submitted__e` — platform event, published after commit.
+  - `classes/WCF_CheckinTest.cls` — tests (made-up wording).
+  - **Each org, after deploying:** a Platform Event Subscriber Configuration for the trigger
+    `WCF_CheckinSubmitted`, batch size 1, running as the same user the website forms' Salesforce connector
+    uses, so the high-risk alert, results letter and flows run as they do for a website form. Not kept here
+    because it names a user. Then load the wording.
+  - Deploy order: the three objects, `WCF_CheckinScoring`, `WCF_MemberCheckin`, `WCF_CheckinProcessor`, the
+    trigger, `WCF_CheckinTest`, then the permission set.
+- `permissionsets/WCF_Member_Service` — the member classes and nothing else. For the service user only.
 - `permissionsets/WCF_App_User` — Apex class access. Assign to every staff user of the app.
 
 ## Member service user (sandbox first)
