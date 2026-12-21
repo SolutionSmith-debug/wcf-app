@@ -86,6 +86,7 @@ export function memberError(e: unknown): string {
     case "not_editable": return "Photos and videos can't be changed. Remove it and send it again instead.";
     case "bad_upload": return "That upload took too long and stopped. Please send it again.";
     case "not_found": return "That item isn't there any more. Reload the page.";
+    case "storage_full": return "Photos and videos can't be sent or opened right now. WCF knows and is working on it. Receipts and dog records still work.";
     case "not_connected": case "storage_unavailable": case "salesforce_unavailable": return "We can't save that right now. Please try again in a few minutes.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }

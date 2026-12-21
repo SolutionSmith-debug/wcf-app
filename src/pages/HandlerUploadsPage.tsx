@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, errorText } from "../lib/api";
 import { ago, shortDate } from "../lib/format";
-import { money, type StaffUpload } from "../lib/handler";
+import { money, type StaffUpload, type StorageUse } from "../lib/handler";
 import { navigate } from "../lib/router";
 import { useData } from "../lib/useData";
 import { PersonLink, Section } from "../components/Section";
@@ -48,6 +48,7 @@ export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
               </ul>
             )}
           </Section>
+          {d.storage && <Storage u={d.storage} />}
         </>
       )}
     </>
@@ -98,5 +99,32 @@ function Item({ u, onSeen }: { u: StaffUpload; onSeen: () => void }) {
         {u.seen && <span className="muted small">Seen</span>}
       </div>
     </li>
+  );
+}
+
+const gb = (n: number) => `${(n / 1e9).toFixed(n > 0 && n < 1e8 ? 2 : 1)} GB`;
+const num = (n: number) => n.toLocaleString("en-US");
+
+/** Photo and video storage against what Cloudflare gives free. The app stops below the free line, so nothing is charged. */
+function Storage({ u }: { u: StorageUse }) {
+  const used = u.storedBytes + u.reservedBytes;
+  return (
+    <Section id="storage" title="Photo and video storage" hint={`Cloudflare stores up to ${gb(u.freeBytes)} free. The app stops taking new photos and videos before that, so the card on file is never charged.`}>
+      {u.level !== "ok" && (
+        <p className="notice-plain" role="status">
+          {u.level === "full"
+            ? "Storage is full: long videos may already be refused. To make room or raise the limit, ask whoever looks after the app."
+            : "Storage is filling up. Handlers can still send photos and videos for now."}
+        </p>
+      )}
+      <table className="dtable">
+        <thead><tr><th scope="col">What</th><th scope="col">Used</th><th scope="col">App stops at</th><th scope="col">Free from Cloudflare</th></tr></thead>
+        <tbody>
+          <tr><td data-label="What">Space ({num(u.files)} {u.files === 1 ? "file" : "files"})</td><td data-label="Used">{gb(used)}</td><td data-label="App stops at">{gb(u.stopBytes)}</td><td data-label="Free from Cloudflare">{gb(u.freeBytes)}</td></tr>
+          <tr><td data-label="What">Writes this month</td><td data-label="Used">{num(u.writes)}</td><td data-label="App stops at">{num(u.stopWrites)}</td><td data-label="Free from Cloudflare">{num(u.freeWrites)}</td></tr>
+          <tr><td data-label="What">Reads this month</td><td data-label="Used">{num(u.reads)}</td><td data-label="App stops at">{num(u.stopReads)}</td><td data-label="Free from Cloudflare">{num(u.freeReads)}</td></tr>
+        </tbody>
+      </table>
+    </Section>
   );
 }
