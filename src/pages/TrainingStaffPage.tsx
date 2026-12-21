@@ -1,0 +1,190 @@
+import { useId, useState, type FormEvent } from "react";
+import { api, errorText } from "../lib/api";
+import { ago, timeOfDay } from "../lib/format";
+import { useData } from "../lib/useData";
+import type { ModuleState, TrainingHandler, TrainingOverview, TrainingTryDetail, TrainingTryRow } from "../lib/training-types";
+import { PersonLink, Section } from "../components/Section";
+
+const STATE_LABEL: Record<ModuleState, string> = { done: "Done", waiting: "To mark", open: "Open", locked: "Locked" };
+
+/** Handler training for trainers: written answers to mark, and where every handler stands. */
+export function TrainingStaffPage() {
+  const { data: d, err, reload } = useData(() => api.training(), "training");
+  const head = (
+    <div className="page-head">
+      <h1>Handler training</h1>
+      <p className="fresh">Quizzes waiting for a trainer, and each handler&rsquo;s modules.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+    </div>
+  );
+  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (!d) return <>{head}<p className="empty">Loading…</p></>;
+  return (
+    <>
+      {head}
+      <Section id="to-mark" title="Written answers to mark" count={d.toMark.length} hint="Oldest first. A handler can't retake a quiz while its written answers wait.">
+        {d.toMark.length === 0 ? <p className="empty">Nothing waiting.</p> : (
+          <ul className="rows">
+            {d.toMark.map((t) => <ToMark key={t.id} row={t} onMarked={reload} />)}
+          </ul>
+        )}
+      </Section>
+      <Section id="handlers" title="Handlers" count={d.handlers.length} hint="Everyone matched with a dog (placement Pending or Active).">
+        {d.handlers.length === 0 ? <p className="empty">No one is matched with a dog right now.</p> : <Handlers d={d} onOpened={reload} />}
+      </Section>
+    </>
+  );
+}
+
+function ToMark({ row, onMarked }: { row: TrainingTryRow; onMarked: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li>
+      <PersonLink id={row.personId} name={row.personName ?? "Handler"} />
+      <span>Module {row.module ?? "?"}{row.moduleTitle ? `: ${row.moduleTitle}` : ""}</span>
+      <span className="row-meta">Sent {ago(row.submittedAt)}, {row.written} written answer{row.written === 1 ? "" : "s"}</span>
+      <button type="button" className="btn-line rec" aria-expanded={open} onClick={() => setOpen((x) => !x)}>{open ? "Close" : "Mark"}</button>
+      {open && <div className="row-form"><MarkForm id={row.id} onMarked={onMarked} /></div>}
+    </li>
+  );
+}
+
+function MarkForm({ id, onMarked }: { id: string; onMarked: () => void }) {
+  const { data: t, err } = useData(() => api.trainingTry(id), `try-${id}`);
+  const [points, setPoints] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saved, setSaved] = useState<TrainingTryDetail | null>(null);
+  if (err) return <p className="error" role="alert">{err}</p>;
+  if (!t) return <p className="empty">Loading…</p>;
+  const shown = saved ?? t;
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const list = shown.writtenAnswers.map((w) => points[w.slot] ?? (w.points === null ? "" : String(w.points)));
+    if (list.some((x) => x === "")) {
+      setMsg({ ok: false, text: "Give points for every written answer." });
+      return;
+    }
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.markTry(id, list.map(Number));
+      setSaved(r);
+      setMsg({ ok: true, text: r.status === "Passed" ? `Saved. Passed with ${r.points} of ${r.possible} points.` : r.status === "Not passed" ? `Saved. Not passed: ${r.points} of ${r.possible} points, ${r.needed} needed.` : "Saved." });
+      onMarked();
+    } catch (x) {
+      setMsg({ ok: false, text: errorText(x) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="mark-form" onSubmit={save} noValidate>
+      <p className="small">
+        {shown.ref && <>{shown.ref}. </>}Choice questions: {shown.autoPoints} points. Needs {shown.needed} of {shown.possible} to pass.
+      </p>
+      {shown.writtenAnswers.map((w) => (
+        <Written key={w.slot} w={w} value={points[w.slot] ?? (w.points === null ? "" : String(w.points))} disabled={!shown.canMark} onChange={(v) => setPoints((p) => ({ ...p, [w.slot]: v }))} />
+      ))}
+      {msg && <p className={msg.ok ? "ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+      {shown.canMark ? <button type="submit" className="btn-red" disabled={busy}>Save marks</button>
+        : <p className="empty">Your Salesforce access doesn&rsquo;t include marking. Ask an admin for the WCF Training Staff permission set.</p>}
+    </form>
+  );
+}
+
+function Written({ w, value, disabled, onChange }: { w: TrainingTryDetail["writtenAnswers"][number]; value: string; disabled: boolean; onChange: (v: string) => void }) {
+  const id = useId();
+  return (
+    <fieldset className="written">
+      <legend>Question {w.n}{w.section ? `: ${w.section}` : ""}</legend>
+      {w.stem && <p className="q-stem">{w.stem}</p>}
+      <p className="small"><strong>Handler&rsquo;s answer</strong></p>
+      <p className="details-text answer">{w.answer ?? "No answer"}</p>
+      {w.guide && (
+        <details>
+          <summary>Marking guide</summary>
+          <p className="details-text">{w.guide}</p>
+        </details>
+      )}
+      <div className="inline-form">
+        <label htmlFor={id}>Points</label>
+        <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Choose</option>
+          {Array.from({ length: w.max + 1 }, (_, k) => <option key={k} value={k}>{k} of {w.max}</option>)}
+        </select>
+      </div>
+    </fieldset>
+  );
+}
+
+function Handlers({ d, onOpened }: { d: TrainingOverview; onOpened: () => void }) {
+  return (
+    <table className="dtable">
+      <thead><tr><th scope="col">Handler</th><th scope="col">Dog</th><th scope="col">Done</th><th scope="col">Modules</th><th scope="col">Open early</th></tr></thead>
+      <tbody>
+        {d.handlers.map((h) => (
+          <tr key={h.personId}>
+            <td data-label="Handler"><PersonLink id={h.personId} name={h.personName ?? "Handler"} />{h.placement === "Pending" && <span className="row-meta"> (placement pending)</span>}</td>
+            <td data-label="Dog">{h.dogName ?? ""}</td>
+            <td data-label="Done">{h.done} of {d.modules.length}</td>
+            <td data-label="Modules"><ModuleChips h={h} /></td>
+            <td data-label="Open early"><OpenEarly h={h} titles={d.modules} onOpened={onOpened} /></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function ModuleChips({ h }: { h: TrainingHandler }) {
+  return (
+    <ul className="mod-chips">
+      {h.modules.map((m) => (
+        <li key={m.number} className={`mc mc-${m.state}`}>
+          <span>{m.number}</span><span className="sr-only">: {STATE_LABEL[m.state]}{m.openedEarly ? ", opened early" : ""}{m.ackNeeded && !m.ackSigned && m.state !== "locked" ? ", acknowledgment not signed" : ""}{m.tries ? `, ${m.tries} ${m.tries === 1 ? "try" : "tries"}` : ""}</span>
+          <span className="mc-state" aria-hidden="true">{STATE_LABEL[m.state]}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function OpenEarly({ h, titles, onOpened }: { h: TrainingHandler; titles: TrainingOverview["modules"]; onOpened: () => void }) {
+  const id = useId();
+  const locked = h.modules.filter((m) => m.state === "locked" && m.number !== 0 && m.lockedBy !== 0);
+  const [n, setN] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (locked.length === 0) {
+    const safety = h.modules.find((m) => m.number === 0);
+    return <span className="row-meta">{safety && safety.state !== "done" ? "After Module 0" : "Nothing locked"}</span>;
+  }
+  const go = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!n) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api.openModule(h.personId, Number(n));
+      setMsg({ ok: true, text: `Module ${n} is open for them.` });
+      onOpened();
+    } catch (x) {
+      setMsg({ ok: false, text: errorText(x) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const title = (k: number) => titles.find((t) => t.number === k)?.title ?? "";
+  return (
+    <form className="inline-form" onSubmit={go}>
+      <label htmlFor={id} className="sr-only">Module to open for {h.personName ?? "this handler"}</label>
+      <select id={id} value={n} onChange={(e) => setN(e.target.value)}>
+        <option value="">Choose a module</option>
+        {locked.map((m) => <option key={m.number} value={m.number}>Module {m.number}{title(m.number) ? `: ${title(m.number)}` : ""}</option>)}
+      </select>
+      <button type="submit" className="btn-line" disabled={busy || !n}>Open</button>
+      {msg && <p className={msg.ok ? "ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+    </form>
+  );
+}
+

@@ -1,5 +1,6 @@
 import { ApiError, send } from "../lib/api";
 import type { MemberClass, MemberCourse, MemberHome, MemberSessionInfo } from "../lib/types";
+import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -8,6 +9,10 @@ export const memberApi = {
   home: () => send<MemberHome>("/api/member/home"),
   myClass: () => send<MemberClass>("/api/member/class"),
   course: () => send<MemberCourse>("/api/member/course"),
+  training: () => send<MemberTraining>("/api/member/training"),
+  trainingModule: (n: number) => send<TrainingModule>(`/api/member/training/${n}`),
+  submitQuiz: (n: number, answers: QuizAnswers) => post<{ try: TrainingTry }>(`/training/${n}/quiz`, { answers }),
+  signAck: (n: number, name: string, version: string) => post<{ signedOn: string | null }>(`/training/${n}/ack`, { name, version }),
   signIn: (email: string, password: string) => post<{ next: "home" | "code" }>("/signin", { email, password }),
   code: (code: string, shared: boolean) => post<{ next: "home" }>("/code", { code, shared }),
   resendCode: () => post<{ ok: true }>("/code/resend"),
@@ -45,6 +50,12 @@ export function memberError(e: unknown): string {
     case "password_check_unavailable": return "We couldn't check that password just now. Wait a minute and try again.";
     case "accept_required": return "Check the box to agree to the terms before you continue.";
     case "not_set_up": return "Member accounts aren't open yet.";
+    case "incomplete": return "Some questions don't have an answer yet. Answer every question, then send again.";
+    case "bad_answer": return "Some answers couldn't be read. Check each question has one choice picked, and written answers are under 4,000 characters.";
+    case "not_open": return "This quiz can't be taken right now. Reload the page to see when you can take it.";
+    case "bad_name": return "Type your full name to sign.";
+    case "changed": return "This acknowledgment was just updated. Reload the page, read the new version, and sign again.";
+    case "too_long": return "Your answers are too long to send. Shorten your written answers and try again.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }
 }

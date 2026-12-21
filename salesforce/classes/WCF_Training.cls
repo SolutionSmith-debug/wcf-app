@@ -35,9 +35,11 @@ public without sharing class WCF_Training {
     }
 
     // =========================== records ===========================
+    /** Handler training's modules. The same objects also hold the Resiliency knowledge checks (Course__c = Resiliency), which stay out. */
+    public static final String COURSE = 'Handler Training';
     public static List<WCF_Training_Module__c> modules() {
         return [SELECT Id, Number__c, Title__c, Summary__c, Pass_Mark__c, Unlock_After__c, Minutes__c, Ack_Text__c, Ack_Version__c
-                FROM WCF_Training_Module__c WHERE Active__c = true ORDER BY Number__c ASC LIMIT 20];
+                FROM WCF_Training_Module__c WHERE Active__c = true AND (Course__c = :COURSE OR Course__c = null) ORDER BY Number__c ASC LIMIT 20];
     }
 
     public static List<WCF_Quiz_Question__c> questions(Id moduleId) {
@@ -46,8 +48,9 @@ public without sharing class WCF_Training {
                 WHERE Module__c = :moduleId AND Active__c = true ORDER BY Number__c ASC LIMIT 100];
     }
 
-    public static String progressKey(Id cid, Decimal moduleNumber) {
-        return String.valueOf(cid).left(18) + '-' + moduleNumber.intValue();
+    /** One progress record per person and module: 18-character Contact Id, a dash, 18-character module Id. */
+    public static String progressKey(Id cid, Id moduleId) {
+        return String.valueOf(cid).left(18) + '-' + String.valueOf(moduleId).left(18);
     }
 
     /** One person's training records, enough to work out where they stand in every module. */
@@ -129,11 +132,11 @@ public without sharing class WCF_Training {
         List<WCF_Training_Module__c> ms = modules();
         return new Person(cid, ms,
             [SELECT Id, Contact__c, Module__c, Opened_By_Trainer__c, Passed_On__c, Ack_Name__c, Ack_At__c, Ack_Version__c
-             FROM WCF_Module_Progress__c WHERE Contact__c = :cid LIMIT 50],
+             FROM WCF_Module_Progress__c WHERE Contact__c = :cid AND Module__c IN :ms LIMIT 50],
             [SELECT Id, Contact__c, Module__c, Submitted_At__c, Status__c, Points__c, Points_Possible__c, Points_Needed__c,
              Auto_Points__c, Answers__c, Written_1_Question__c, Written_1_Answer__c, Written_1_Points__c, Written_1_Max__c,
              Written_2_Question__c, Written_2_Answer__c, Written_2_Points__c, Written_2_Max__c
-             FROM WCF_Quiz_Attempt__c WHERE Contact__c = :cid ORDER BY Submitted_At__c DESC, CreatedDate DESC LIMIT 200]);
+             FROM WCF_Quiz_Attempt__c WHERE Contact__c = :cid AND Module__c IN :ms ORDER BY Submitted_At__c DESC, CreatedDate DESC LIMIT 200]);
     }
 
     // =========================== marking ===========================
@@ -292,7 +295,8 @@ public without sharing class WCF_Training {
             String k = t.Contact__c + '|' + t.Module__c;
             if (!firstPass.containsKey(k)) firstPass.put(k, t.Submitted_At__c == null ? Date.today() : t.Submitted_At__c.dateGmt());
         }
-        Map<Id, WCF_Training_Module__c> ms = new Map<Id, WCF_Training_Module__c>([SELECT Id, Number__c FROM WCF_Training_Module__c WHERE Id IN :mods]);
+        Map<Id, WCF_Training_Module__c> ms = new Map<Id, WCF_Training_Module__c>([SELECT Id, Number__c FROM WCF_Training_Module__c
+            WHERE Id IN :mods AND (Course__c = :COURSE OR Course__c = null)]);
         Map<String, WCF_Module_Progress__c> have = new Map<String, WCF_Module_Progress__c>();
         for (WCF_Module_Progress__c p : [SELECT Id, Key__c, Contact__c, Module__c, Passed_On__c FROM WCF_Module_Progress__c
                 WHERE Contact__c IN :people AND Module__c IN :mods]) have.put(p.Contact__c + '|' + p.Module__c, p);
@@ -303,7 +307,7 @@ public without sharing class WCF_Training {
             Date d = firstPass.get(k);
             WCF_Module_Progress__c p = have.get(k);
             if (p == null && d == null) continue;
-            if (p == null) up.add(new WCF_Module_Progress__c(Key__c = progressKey(c, ms.get(m).Number__c), Contact__c = c, Module__c = m, Passed_On__c = d));
+            if (p == null) up.add(new WCF_Module_Progress__c(Key__c = progressKey(c, m), Contact__c = c, Module__c = m, Passed_On__c = d));
             else if (p.Passed_On__c != d) up.add(new WCF_Module_Progress__c(Id = p.Id, Passed_On__c = d));
         }
         if (!up.isEmpty()) upsert up;
@@ -311,7 +315,7 @@ public without sharing class WCF_Training {
 
     /** The person's progress record for a module, made if it isn't there yet, and locked for this change. */
     public static WCF_Module_Progress__c lockProgress(Id cid, WCF_Training_Module__c m) {
-        String key = progressKey(cid, m.Number__c);
+        String key = progressKey(cid, m.Id);
         List<WCF_Module_Progress__c> ps = [SELECT Id FROM WCF_Module_Progress__c WHERE Key__c = :key LIMIT 1];
         if (ps.isEmpty()) {
             try {

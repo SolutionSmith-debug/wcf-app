@@ -23,11 +23,12 @@ Sandbox (LetterFix) first; Production only after sign-off.
 
 ## Handler training (modules and quizzes)
 For anyone matched with a dog (Recipient on a Placement that is Pending or Active).
-- Objects: `WCF_Training_Module__c` (one per module: number, title, pass mark, which module opens it, the
-  signed acknowledgment text and its version), `WCF_Quiz_Question__c` (child of a module: multiple choice,
+- Objects: `WCF_Training_Module__c` (one per module: course, number, title, pass mark, which module opens it, the
+  signed acknowledgment text and its version; the Resiliency weekly knowledge checks use the same objects with
+  Course "Resiliency", and handler training never shows those), `WCF_Quiz_Question__c` (child of a module: multiple choice,
   true or false, or written answer with a marking guide), `WCF_Quiz_Attempt__c` ("Quiz Try": one per submit,
   answers as JSON, up to two written answers with their marks), `WCF_Module_Progress__c` (one per person and
-  module: opened early by a trainer, passed on, acknowledgment signed). Key `<18-char Contact Id>-<module>`.
+  module: opened early by a trainer, passed on, acknowledgment signed). Progress key `<18-char Contact Id>-<18-char module Id>`.
 - `classes/WCF_Training.cls` — the rules, shared by both endpoints and the trigger: who is a handler, which
   modules are open (Module 0 first always; then each module's "Unlock After", or opened by a trainer),
   pass marks rounded up, 24 hours between tries, marking. Choice questions are marked at once; a try with
@@ -51,7 +52,8 @@ Deploy order: objects (module, question, progress, try), `WCF_Training`, trigger
 `WCF_AppTraining`, the tests, then the permission sets and tabs. Then:
 1. Assign `WCF_Training_Staff` to each trainer (and the admin who loads content).
 2. Load the modules and questions as records (the quiz bank is WCF's licensed training material: never in this
-   repo). Questions use the module's number through `Module__r.Number__c`; `Key__c` is `<module>-<question>`.
+   repo). Modules: Course "Handler Training", `Key__c` `HT-<number>`. Questions find their module through
+   `Module__r.Key__c`; their `Key__c` is `<module>-<question>`, e.g. `0-24`.
 3. Attach each module's handbook chapter, slides and handouts as Files on the module record (PDF, PNG or JPG,
    under 4 MB each). Handlers can open them once the module is open to them.
 4. Module 0's acknowledgment: fill `Ack_Text__c` and `Ack_Version__c`. Changing the version asks everyone to

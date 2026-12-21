@@ -23,6 +23,11 @@
                 <default>false</default>
                 <label>Not passed</label>
             </value>
+            <value>
+                <fullName>Done</fullName>
+                <default>false</default>
+                <label>Done</label>
+            </value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>
