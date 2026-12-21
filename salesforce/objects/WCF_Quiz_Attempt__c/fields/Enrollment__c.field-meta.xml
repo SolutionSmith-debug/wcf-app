@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Enrollment__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Resiliency weekly checks only: the class this try was for, so a person who takes the course again starts fresh. Blank for handler training.</description>
+    <inlineHelpText>Resiliency weekly checks only: the class this try was for. Blank for handler training.</inlineHelpText>
+    <label>Enrollment</label>
+    <referenceTo>Program_Enrollment__c</referenceTo>
+    <relationshipLabel>Weekly Check Tries</relationshipLabel>
+    <relationshipName>Weekly_Check_Tries</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

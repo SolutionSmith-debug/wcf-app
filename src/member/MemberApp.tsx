@@ -14,6 +14,7 @@ import { DogPage } from "./DogPage";
 import { GraduatesPage } from "./GraduatesPage";
 import { HomePage } from "./HomePage";
 import { TrainingPage } from "./TrainingPage";
+import { ChecksPage } from "./knowledge/ChecksPage";
 
 type State = { kind: "loading" } | { kind: "out"; ended: string | null } | { kind: "in"; session: MemberSessionInfo };
 
@@ -52,8 +53,8 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", course: "The course", graduates: "Graduates", dog: "My dog", training: "Training", account: "Account" };
-type SignedInPage = "home" | "class" | "course" | "graduates" | "dog" | "training" | "account";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", course: "The course", checks: "Weekly checks", graduates: "Graduates", dog: "My dog", training: "Training", account: "Account" };
+type SignedInPage = "home" | "class" | "course" | "checks" | "graduates" | "dog" | "training" | "account";
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
 function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
@@ -80,6 +81,7 @@ function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?
       {page === "home" && <HomePage onEnd={onEnd} />}
       {page === "class" && <ClassPage onEnd={onEnd} />}
       {page === "course" && <CoursePage onEnd={onEnd} />}
+      {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
       {page === "graduates" && <GraduatesPage onEnd={onEnd} />}
       {page === "dog" && <DogPage info={handler} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} onEnd={onEnd} />}

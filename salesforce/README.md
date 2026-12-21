@@ -37,8 +37,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
     permission sets. Cloudflare: create the bucket once (`wrangler r2 bucket create wcf-app-handler-media`)
     and keep the `MEDIA` binding in `wrangler.local.jsonc`.
 - `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberHandler`,
-  `WCF_MemberTraining`) and
-  nothing else. For the service user only.
+  `WCF_MemberKnowledge`, `WCF_MemberTraining`) and nothing else. For the service user only.
 - `permissionsets/WCF_App_User` — Apex class access, plus read on the anonymous session ratings
   (`Session_Feedback__c`: Cohort, Week, Overall Rating; never `Rater_Key__c`). Assign to every staff user of the app.
 
@@ -94,6 +93,33 @@ Deploy order: objects (module, question, progress, try), `WCF_Training`, trigger
 4. Module 0's acknowledgment: fill `Ack_Text__c` and `Ack_Version__c`. Changing the version asks everyone to
    sign again before Module 1 opens.
 Trainers mark written answers in the app (Handler training page) or on the Quiz Try record in Salesforce.
+
+## Resiliency weekly checks
+3 to 5 questions after each of the seven sessions, with the right answer and why. Seth, Dec 21 2026: required to
+finish the course; members see "3 of 4 right". Done = every question of the week answered once, any score;
+another go is allowed any time.
+- Built on the handler training records: each week is a `WCF_Training_Module__c` with Course "Resiliency",
+  Number = week, Pass Mark 0, Key `R-1` to `R-7`, Title = the week's title as members see it (keep it the same as
+  `WCF_SessionReminderJob.WEEK_TITLES`); its questions are `WCF_Quiz_Question__c` (multiple choice or
+  true or false only, 1 point each, Key `R<week>-<n>`). Marked by `WCF_Training.mark`. A try is a
+  `WCF_Quiz_Attempt__c` with Status "Done" and `Enrollment__c` set, so a person who takes the course again starts
+  fresh. A week whose module is inactive or has no questions isn't offered and holds nobody back, so keep a
+  week's module inactive until WCF has approved its questions.
+- `classes/WCF_MemberKnowledge.cls` — `/services/apexrest/wcfknowledge/v1/*` through the service user: every
+  week and where the member stands (`checks`), one week's questions without answers and their latest try with
+  every right answer and why (`check`), send a check (POST `check`). A week opens on its session's date (Eastern
+  time); every week is open once the class is finished. Keeps `Program_Enrollment__c.Knowledge_Checks_Done__c`.
+  `WCF_MemberKnowledge.held(enrollmentIds)` = whose certificate waits for weekly checks.
+- Fields: `Cohort__c.Knowledge_Checks_Required__c` (tick only for cohorts whose members use the app; classes
+  run by website and email are never held up), `Program_Enrollment__c.Knowledge_Checks_Done__c`,
+  `WCF_Quiz_Attempt__c.Enrollment__c`, and the "Done" value of `WCF_Quiz_Attempt__c.Status__c`.
+- Test: `WCF_MemberKnowledgeTest`.
+- Certificates: the certificate sender (`WCF_CertificateSender`, kept with the post-class certificate code, not in
+  this repo) skips `held()` enrollments without stamping them, and its trigger `WCF_EnrollmentChecksDone` runs it
+  again when `Knowledge_Checks_Done__c` changes on a Completed cohort. Deploy that change after this class.
+Deploy after the handler training pieces: the three fields, `WCF_MemberKnowledge`, the test, then the
+`WCF_Member_Service` permission set. Give staff read access to the cohort and enrollment fields. The question
+text is WCF's course material: load it as records, never in this repo.
 
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.

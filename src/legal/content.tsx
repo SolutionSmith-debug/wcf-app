@@ -209,7 +209,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>The short version</h2>
         <ul>
           <li>You see your own information. Other members see only your first name and last initial: the people in your class (with your team), and, once you finish the course, other graduates.</li>
-          <li>Your program records stay in WCF's Salesforce. This website shows you your steps and your class, and does not keep a copy.</li>
+          <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps and your class, and does not keep a copy.</li>
           <li>When you ask WCF to call you or rate a session, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts and dog records in Salesforce, training photos and videos in this website's storage.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
@@ -250,6 +250,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             <strong>&ldquo;Add dates to my calendar&rdquo;</strong> downloads a file to your device with your remaining class dates and
             times. It doesn&rsquo;t name the program or include your Zoom link. Once you add it, your calendar app&rsquo;s own privacy
             terms apply to it.
+          </li>
+          <li>
+            <strong>Weekly checks</strong>: your answers and how many you got right are saved to your record in Salesforce, where
+            WCF staff who have access to your record can see them. If your class asks for every weekly check, your certificate waits
+            until they are all done.
           </li>
         </ul>
         <h2>What other members see</h2>
