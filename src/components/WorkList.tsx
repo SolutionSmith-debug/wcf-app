@@ -1,4 +1,4 @@
-import { ago, TRACK_LABEL } from "../lib/format";
+import { ago, dueDate, TRACK_LABEL } from "../lib/format";
 import { onLink } from "../lib/router";
 import type { WorkItem } from "../lib/types";
 
@@ -26,6 +26,8 @@ export function WorkList({ items, empty }: { items: WorkItem[]; empty: string })
             <span className="status">{i.status}</span>
             <span className="age">Opened {ago(i.openedOn)}</span>
             {i.overdue && <span className="tag-overdue">Overdue</span>}
+            <span className="owner">{i.mine ? "Yours" : i.assignedToName ? `Owner: ${i.assignedToName}` : "Unassigned"}</span>
+            {i.followUpOn && <span className="age">Follow up {dueDate(i.followUpOn)}</span>}
             {i.lastUpdateBy && <span className="age">Last: {i.lastUpdateBy}, {ago(i.lastUpdateOn)}</span>}
           </div>
         </li>

@@ -62,6 +62,63 @@ describe("sample-data mode (localhost only)", () => {
     expect((await bad(null)).status).toBe(400);
   });
 
+  it("claims, assigns, sets follow-up dates and filters Mine / Unassigned", async () => {
+    const ck = await signIn();
+    const post = (path: string, body: unknown) => call(mockEnv, `${LOCAL}${path}`, { method: "POST", cookie: ck, write: true, body: JSON.stringify(body) });
+    type Item = { id: string; mine: boolean; assignedToId: string | null; assignedToName: string | null; followUpOn: string | null; overdue: boolean };
+
+    const staff = await (await call(mockEnv, `${LOCAL}/api/staff`, { cookie: ck })).json<{ staff: { id: string; name: string; me: boolean }[] }>();
+    const me = staff.staff.find((m) => m.me)!;
+    const other = staff.staff.find((m) => !m.me)!;
+    expect(staff.staff.length).toBe(3);
+
+    const home = await (await call(mockEnv, `${LOCAL}/api/home`, { cookie: ck })).json<{ tiles: { key: string; count: number }[] }>();
+    expect(home.tiles[0]).toMatchObject({ key: "mine", count: 1 });
+
+    // Claim an unassigned item
+    const claimed = await (await post("/api/assign/a0XSAMPLE000004", { userId: me.id })).json<{ item: Item }>();
+    expect(claimed.item).toMatchObject({ mine: true, assignedToId: me.id, assignedToName: "Sample Staff" });
+    let mine = await (await call(mockEnv, `${LOCAL}/api/work?filter=mine`, { cookie: ck })).json<{ items: Item[] }>();
+    expect(mine.items.map((i) => i.id).sort()).toEqual(["a0XSAMPLE000003", "a0XSAMPLE000004"]);
+
+    // Hand it to someone else, then unassign
+    const given = await (await post("/api/assign/a0XSAMPLE000004", { userId: other.id })).json<{ item: Item }>();
+    expect(given.item).toMatchObject({ mine: false, assignedToId: other.id });
+    await post("/api/assign/a0XSAMPLE000004", { userId: null });
+    const un = await (await call(mockEnv, `${LOCAL}/api/work?filter=unassigned`, { cookie: ck })).json<{ items: Item[] }>();
+    expect(un.items.some((i) => i.id === "a0XSAMPLE000004")).toBe(true);
+    expect(un.items.every((i) => i.assignedToId === null)).toBe(true);
+
+    // History lines, newest first
+    const person = await (await call(mockEnv, `${LOCAL}/api/person/003SAMPLE0000004`, { cookie: ck })).json<{ outreach: { log: string[] }[] }>();
+    expect(person.outreach[0].log.slice(0, 3).map((l) => l.split(" | ")[2])).toEqual(["Unassigned", "Assigned to Sample Coordinator", "Claimed"]);
+
+    // A future follow-up date clears overdue; clearing restores the age rule
+    const future = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const dated = await (await post("/api/followup/a0XSAMPLE000003", { date: future })).json<{ item: Item }>();
+    expect(dated.item).toMatchObject({ followUpOn: future, overdue: false });
+    const cleared = await (await post("/api/followup/a0XSAMPLE000003", { date: null })).json<{ item: Item }>();
+    expect(cleared.item).toMatchObject({ followUpOn: null, overdue: true });
+  });
+
+  it("validates assign and follow-up input", async () => {
+    const ck = await signIn();
+    const post = (path: string, body: unknown, write = true) => call(mockEnv, `${LOCAL}${path}`, { method: "POST", cookie: ck, write, body: JSON.stringify(body) });
+    expect((await post("/api/assign/a0XSAMPLE000004", {})).status).toBe(400);
+    expect((await post("/api/assign/a0XSAMPLE000004", { userId: "not an id" })).status).toBe(400);
+    expect((await post("/api/assign/a0XSAMPLE000004", { userId: 5 })).status).toBe(400);
+    expect((await post("/api/assign/a0XSAMPLE000004", { userId: "005SAMPLE000000099" })).status).toBe(400); // not an app user
+    expect((await post("/api/assign/bad-id", { userId: null })).status).toBe(400);
+    expect((await post("/api/assign/a0XSAMPLE000004", { userId: null }, false)).status).toBe(403);
+    expect((await post("/api/followup/a0XSAMPLE000004", {})).status).toBe(400);
+    expect((await post("/api/followup/a0XSAMPLE000004", { date: "2026-02-30" })).status).toBe(400);
+    expect((await post("/api/followup/a0XSAMPLE000004", { date: "12/25/2026" })).status).toBe(400);
+    expect((await post("/api/followup/a0XSAMPLE000004", { date: "2020-01-01" })).status).toBe(400);
+    const far = new Date(Date.now() + 400 * 86_400_000).toISOString().slice(0, 10);
+    expect((await post("/api/followup/a0XSAMPLE000004", { date: far })).status).toBe(400);
+    expect((await post("/api/followup/a0XSAMPLE000004", { date: null }, false)).status).toBe(403);
+  });
+
   it("blocks writes without the app header or from another origin", async () => {
     const ck = await signIn();
     const body = JSON.stringify({ status: "Contacted" });

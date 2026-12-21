@@ -1,4 +1,4 @@
-import type { HomeData, PersonData, SessionInfo, WorkData, WorkFilter, WorkItem } from "./types";
+import type { HomeData, PersonData, SessionInfo, StaffMember, WorkData, WorkFilter, WorkItem } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string) {
@@ -38,6 +38,11 @@ export const api = {
   person: (id: string) => req<PersonData>(`/api/person/${encodeURIComponent(id)}`),
   updateOutreach: (id: string, status: string, note: string) =>
     req<{ item: WorkItem }>(`/api/outreach/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ status, note }) }),
+  staff: () => req<{ staff: StaffMember[] }>("/api/staff"),
+  assign: (id: string, userId: string | null) =>
+    req<{ item: WorkItem }>(`/api/assign/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ userId }) }),
+  followUp: (id: string, date: string | null) =>
+    req<{ item: WorkItem }>(`/api/followup/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ date }) }),
   logout: () => req<{ ok: true }>("/api/logout", { method: "POST" }),
 };
 
@@ -48,6 +53,8 @@ export function errorText(e: unknown): string {
       case "not_found": return "That record wasn't found, or you don't have access to it in Salesforce.";
       case "salesforce_unavailable": return "Salesforce didn't answer. Try again in a minute.";
       case "rejected": return "Salesforce didn't accept that change. Refresh and try again.";
+      case "bad_date": return "Pick a date from today to one year ahead.";
+      case "bad_user": return "That person can't be given work in the app yet. Ask an admin to add the WCF App permission set.";
       case "note_too_long": return "The note is too long (1,000 characters max).";
       default: return "Something went wrong. Try again.";
     }

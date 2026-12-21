@@ -143,6 +143,15 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .note { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
 .note textarea { font: inherit; font-weight: 400; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); resize: vertical; }
 .update .btn-red { align-self: flex-start; }
+.owner { font-size: 13px; font-weight: 600; }
+.owner-date fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 10px 0 0; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.owner-date legend { font-weight: 700; padding: 0 4px; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.inline-form label { font-size: 14px; font-weight: 600; min-width: 7.5em; }
+.inline-form select, .inline-form input[type="date"] { font: inherit; min-height: 44px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); max-width: 100%; }
+.btn-line { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px; border: 2px solid var(--ink); border-radius: 4px; background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.btn-line:hover { background: var(--chip); }
+.btn-line:disabled { opacity: .45; cursor: not-allowed; }
 
 /* login */
 .login { min-height: 100vh; background: #0D0D0D; display: flex; align-items: center; justify-content: center; padding: 24px; }

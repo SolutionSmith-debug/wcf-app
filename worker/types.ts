@@ -55,6 +55,10 @@ export interface WorkItem {
   ageDays: number;
   overdue: boolean;
   nextAction: string;
+  assignedToId: string | null;   // User Id of the staff member who owns it
+  assignedToName: string | null;
+  mine: boolean;                 // assigned to the signed-in user
+  followUpOn: string | null;     // YYYY-MM-DD; when set it replaces the age-based overdue rule
 }
 
 export interface Tile {
@@ -100,6 +104,20 @@ export interface OutreachEntry {
   lastUpdateBy: string | null;
   log: string[];           // newest first
   open: boolean;
+  assignedToId: string | null;
+  assignedToName: string | null;
+  followUpOn: string | null;
+}
+
+/** Someone work can be assigned to: an active user with the WCF App permission set. */
+export interface StaffMember {
+  id: string;
+  name: string;
+  me: boolean;
+}
+
+export interface StaffData {
+  staff: StaffMember[];
 }
 
 export interface PersonData {
@@ -117,7 +135,7 @@ export interface PersonData {
   salesforceUrl: string;
 }
 
-export const WORK_FILTERS = ["all", "overdue", "risk", "interest", "k9", "community"] as const;
+export const WORK_FILTERS = ["all", "mine", "unassigned", "overdue", "risk", "interest", "k9", "community"] as const;
 export type WorkFilter = (typeof WORK_FILTERS)[number];
 
 export const OUTREACH_STATUSES = ["Contacted", "Follow-up Complete", "Unable to Reach"] as const;

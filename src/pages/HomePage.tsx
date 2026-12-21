@@ -35,7 +35,7 @@ export function HomePage({ name, org }: { name: string; org: string }) {
       <section aria-labelledby="needs">
         <h2 id="needs" className="sr-only">What needs attention</h2>
         <div className="tiles">
-          {(data?.tiles ?? Array.from({ length: 5 }, (_, k) => ({ key: `s${k}`, label: "", count: 0, hint: "", filter: "all" }))).map((t) => (
+          {(data?.tiles ?? Array.from({ length: 6 }, (_, k) => ({ key: `s${k}`, label: "", count: 0, hint: "", filter: "all" }))).map((t) => (
             <a
               key={t.key}
               href={`/work?filter=${t.filter}`}

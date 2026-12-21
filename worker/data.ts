@@ -6,9 +6,9 @@
 // to the browser by accident.
 
 import { apex } from "./salesforce";
-import { mockHome, mockPerson, mockUpdateOutreach, mockWork } from "./mock";
+import { mockAssign, mockFollowUp, mockHome, mockPerson, mockStaff, mockUpdateOutreach, mockWork } from "./mock";
 import type {
-  Env, HomeData, OutreachEntry, OutreachStatus, PersonData, PersonTrack, StaffSession,
+  Env, HomeData, OutreachEntry, OutreachStatus, PersonData, PersonTrack, StaffData, StaffMember, StaffSession,
   Tile, Track, TrackStep, WorkData, WorkFilter, WorkItem,
 } from "./types";
 
@@ -17,6 +17,11 @@ export interface DataSource {
   work(filter: WorkFilter): Promise<WorkData>;
   person(contactId: string): Promise<PersonData>;
   updateOutreach(outreachId: string, status: OutreachStatus, note: string): Promise<WorkItem>;
+  staff(): Promise<StaffData>;
+  /** userId null = unassign. */
+  assign(outreachId: string, userId: string | null): Promise<WorkItem>;
+  /** date YYYY-MM-DD, or null to clear. */
+  followUp(outreachId: string, date: string | null): Promise<WorkItem>;
 }
 
 export function isLocalhost(url: string): boolean {
@@ -43,6 +48,17 @@ export function salesforceSource(env: Env, s: StaffSession): DataSource {
       const r = await apex<unknown>(env, s, "POST", "/outreach", undefined, { id: outreachId, status, note });
       return cleanItem(obj(r).item);
     },
+    async staff() {
+      return cleanStaff(await apex<unknown>(env, s, "GET", "/staff"));
+    },
+    async assign(outreachId, userId) {
+      const r = await apex<unknown>(env, s, "POST", "/assign", undefined, { id: outreachId, userId });
+      return cleanItem(obj(r).item);
+    },
+    async followUp(outreachId, date) {
+      const r = await apex<unknown>(env, s, "POST", "/followup", undefined, { id: outreachId, date });
+      return cleanItem(obj(r).item);
+    },
   };
 }
 
@@ -52,6 +68,9 @@ export function mockSource(): DataSource {
     work: async (f) => mockWork(f),
     person: async (id) => mockPerson(id),
     updateOutreach: async (id, st, note) => mockUpdateOutreach(id, st, note),
+    staff: async () => mockStaff(),
+    assign: async (id, userId) => mockAssign(id, userId),
+    followUp: async (id, date) => mockFollowUp(id, date),
   };
 }
 
@@ -71,6 +90,14 @@ function strOrNull(x: unknown, max = 500): string | null {
 }
 function num(x: unknown): number {
   return typeof x === "number" && Number.isFinite(x) ? x : 0;
+}
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+function ymdOrNull(x: unknown): string | null {
+  return typeof x === "string" && YMD.test(x) ? x : null;
+}
+const ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
+function idOrNull(x: unknown): string | null {
+  return typeof x === "string" && ID.test(x) ? x : null;
 }
 const TRACKS: Track[] = ["resiliency", "k9", "community"];
 function track(x: unknown): Track {
@@ -95,7 +122,20 @@ export function cleanItem(x: unknown): WorkItem {
     ageDays: Math.max(0, Math.floor(num(o.ageDays))),
     overdue: o.overdue === true,
     nextAction: str(o.nextAction, 200),
+    assignedToId: idOrNull(o.assignedToId),
+    assignedToName: strOrNull(o.assignedToName, 120),
+    mine: o.mine === true,
+    followUpOn: ymdOrNull(o.followUpOn),
   };
+}
+
+function cleanMember(x: unknown): StaffMember {
+  const o = obj(x);
+  return { id: idOrNull(o.id) ?? "", name: str(o.name, 120) || "Unknown", me: o.me === true };
+}
+
+export function cleanStaff(x: unknown): StaffData {
+  return { staff: arr(obj(x).staff).slice(0, 500).map(cleanMember).filter((m) => m.id !== "") };
 }
 
 function cleanTile(x: unknown): Tile {
@@ -135,6 +175,9 @@ function cleanOutreach(x: unknown): OutreachEntry {
     lastUpdateBy: strOrNull(o.lastUpdateBy, 80),
     log: arr(o.log).slice(0, 200).map((l) => str(l, 1200)),
     open: o.open === true,
+    assignedToId: idOrNull(o.assignedToId),
+    assignedToName: strOrNull(o.assignedToName, 120),
+    followUpOn: ymdOrNull(o.followUpOn),
   };
 }
 

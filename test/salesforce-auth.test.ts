@@ -47,6 +47,16 @@ function salesforce(opts: { org?: string; apexStatus?: number[] } = {}) {
       if (st !== 200) return json([{ errorCode: "X" }], st);
       return json({ asOf: "2026-12-20T00:00:00Z", tiles: [{ key: "risk", label: "High-risk", count: 3, hint: "h", filter: "risk", secret: "leak" }], work: [], extra: "leak" });
     }
+    if (url === "https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/staff") {
+      return json({ staff: [{ id: USER, name: "Pat Staff", me: true, email: "leak@example.org" }, { id: "<script>", name: "Bad" }] });
+    }
+    if (url === "https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/assign" && init?.method === "POST") {
+      const b = JSON.parse(String(init.body)) as { id: string; userId: string | null };
+      return json({ ok: true, item: { id: b.id, ref: "OUT-1", reason: "New Interest", track: "resiliency", status: "Pending Outreach", priority: 2, personName: "A Person", assignedToId: b.userId, assignedToName: "Pat Staff", mine: true, followUpOn: "not-a-date", secret: "leak" } });
+    }
+    if (url === "https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/followup" && init?.method === "POST") {
+      return json([{ errorCode: "bad_date" }], 400);
+    }
     return undefined;
   });
   return { spy, seen };
@@ -188,5 +198,28 @@ describe("Log in with Salesforce", () => {
     expect(JSON.stringify(row)).not.toContain("pat@example.org");
     const me = await call(e, `${BASE}/api/session`, { cookie: ck });
     expect(JSON.stringify(await me.json())).not.toContain("pat@example.org");
+  });
+
+  it("assign, staff and follow-up go to Salesforce as the user and are re-shaped", async () => {
+    const { seen } = salesforce();
+    const ck = await fullSignIn();
+    const staff = await call(e, `${BASE}/api/staff`, { cookie: ck });
+    expect(await staff.json()).toEqual({ staff: [{ id: USER, name: "Pat Staff", me: true }] });
+
+    const r = await call(e, `${BASE}/api/assign/a1eWK000000TEST1AA`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ userId: USER }) });
+    expect(r.status).toBe(200);
+    const item = (await r.json<{ item: Record<string, unknown> }>()).item;
+    expect(item.secret).toBeUndefined();
+    expect(item).toMatchObject({ assignedToId: USER, mine: true, followUpOn: null });
+    const sent = seen.find((x) => x.url.endsWith("/wcfapp/v1/assign"))!;
+    expect(sent.auth).toBe("Bearer access-1");
+    expect(JSON.parse(sent.body!)).toEqual({ id: "a1eWK000000TEST1AA", userId: USER });
+
+    const future = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    const f = await call(e, `${BASE}/api/followup/a1eWK000000TEST1AA`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ date: future }) });
+    expect(f.status).toBe(400);
+
+    const rows = await env.DB.prepare("SELECT action, outcome, detail FROM audit_log WHERE action IN ('outreach.assign','outreach.followup') AND sf_user_id = ? ORDER BY id").bind(USER).all<{ action: string; outcome: string; detail: string }>();
+    expect(rows.results.map((x) => `${x.action}:${x.outcome}:${x.detail}`)).toEqual(["outreach.assign:ok:claimed", "outreach.followup:error:bad_request"]);
   });
 });

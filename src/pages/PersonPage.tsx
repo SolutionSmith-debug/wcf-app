@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api";
-import { ago, shortDate } from "../lib/format";
-import { OUTREACH_STATUSES, type OutreachEntry, type PersonData } from "../lib/types";
+import { addDays, ago, dueDate, shortDate, todayEt } from "../lib/format";
+import { OUTREACH_STATUSES, type OutreachEntry, type PersonData, type StaffMember } from "../lib/types";
 
 export function PersonPage({ id }: { id: string }) {
   const [data, setData] = useState<PersonData | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [staff, setStaff] = useState<StaffMember[] | null>(null);
+
+  // Who can be given work. If this fails, people can still claim work for themselves.
+  useEffect(() => {
+    api.staff().then((r) => setStaff(r.staff)).catch(() => setStaff([]));
+  }, []);
 
   const load = () => {
     setErr(null);
@@ -77,14 +83,14 @@ export function PersonPage({ id }: { id: string }) {
         <div className="panel-head"><h2 id="out">Outreach</h2></div>
         {data.outreach.length === 0 && <p className="empty">No outreach on file.</p>}
         {data.outreach.map((o) => (
-          <OutreachCard key={o.id} o={o} onSaved={load} />
+          <OutreachCard key={o.id} o={o} staff={staff} onSaved={load} />
         ))}
       </section>
     </>
   );
 }
 
-function OutreachCard({ o, onSaved }: { o: OutreachEntry; onSaved: () => void }) {
+function OutreachCard({ o, staff, onSaved }: { o: OutreachEntry; staff: StaffMember[] | null; onSaved: () => void }) {
   const [status, setStatus] = useState<string>("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,6 +128,10 @@ function OutreachCard({ o, onSaved }: { o: OutreachEntry; onSaved: () => void })
         <span className={`status${o.open ? " is-open" : ""}`}>{o.status}</span>
       </header>
       <p className="muted small">
+        {o.assignedToName ? `Owner: ${o.assignedToName}` : "Unassigned"}
+        {o.followUpOn && <> · follow up {dueDate(o.followUpOn)}</>}
+      </p>
+      <p className="muted small">
         Opened {ago(o.openedOn)}{o.lastUpdateBy && <> · last update by {o.lastUpdateBy}, {ago(o.lastUpdateOn)}</>}
       </p>
       {o.log.length > 0 && (
@@ -152,8 +162,94 @@ function OutreachCard({ o, onSaved }: { o: OutreachEntry; onSaved: () => void })
           </fieldset>
         </form>
       )}
+      {o.open && <OwnerAndDate o={o} staff={staff} onSaved={onSaved} />}
       {/* Outside the form: a closing status removes the form, but the result must still show. */}
       {msg && <p ref={msgRef} tabIndex={-1} className={msg.ok ? "ok" : "error"} role="status">{msg.text}</p>}
     </article>
+  );
+}
+
+/** Owner (claim / assign) and follow-up date for one open outreach record. */
+function OwnerAndDate({ o, staff, onSaved }: { o: OutreachEntry; staff: StaffMember[] | null; onSaved: () => void }) {
+  const me = staff?.find((m) => m.me) ?? null;
+  const isMine = me !== null && o.assignedToId === me.id;
+  const [owner, setOwner] = useState<string>(o.assignedToId ?? "");
+  const [date, setDate] = useState<string>(o.followUpOn ?? "");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const msgRef = useRef<HTMLParagraphElement>(null);
+  const today = todayEt();
+
+  useEffect(() => setOwner(o.assignedToId ?? ""), [o.assignedToId]);
+  useEffect(() => setDate(o.followUpOn ?? ""), [o.followUpOn]);
+  useEffect(() => {
+    if (msg) msgRef.current?.focus();
+  }, [msg]);
+
+  const run = async (work: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await work();
+      setMsg({ ok: true, text: done });
+      onSaved();
+    } catch (err) {
+      setMsg({ ok: false, text: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ownerName = (id: string) => staff?.find((m) => m.id === id)?.name ?? "them";
+  const saveOwner = (e: React.FormEvent) => {
+    e.preventDefault();
+    const id = owner === "" ? null : owner;
+    run(() => api.assign(o.id, id), id === null ? "Saved: no owner." : id === me?.id ? "Saved: it's yours." : `Saved: assigned to ${ownerName(id)}.`);
+  };
+  const saveDate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!date) return;
+    run(() => api.followUp(o.id, date), `Saved: follow up ${dueDate(date)}.`);
+  };
+
+  const ownerId = `own-${o.id}`;
+  const dateId = `due-${o.id}`;
+  const ownerChanged = owner !== (o.assignedToId ?? "");
+  const dateChanged = date !== "" && date !== (o.followUpOn ?? "");
+
+  return (
+    <div className="owner-date">
+      <fieldset disabled={busy}>
+        <legend>Owner and follow-up date</legend>
+        {!isMine && me && (
+          <button type="button" className="btn-line" onClick={() => run(() => api.assign(o.id, me.id), "Saved: it's yours.")}>
+            Claim it
+          </button>
+        )}
+        {staff && staff.length > 0 && (
+          <form className="inline-form" onSubmit={saveOwner}>
+            <label htmlFor={ownerId}>Owner</label>
+            <select id={ownerId} value={owner} onChange={(e) => setOwner(e.target.value)}>
+              <option value="">Unassigned</option>
+              {staff.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}{m.me ? " (you)" : ""}</option>
+              ))}
+            </select>
+            <button type="submit" className="btn-line" disabled={!ownerChanged || busy}>Save owner</button>
+          </form>
+        )}
+        <form className="inline-form" onSubmit={saveDate}>
+          <label htmlFor={dateId}>Follow-up date</label>
+          <input id={dateId} type="date" value={date} min={today} max={addDays(today, 366)} onChange={(e) => setDate(e.target.value)} />
+          <button type="submit" className="btn-line" disabled={!dateChanged || busy}>Save date</button>
+          {o.followUpOn && (
+            <button type="button" className="btn-line" onClick={() => run(() => api.followUp(o.id, null), "Saved: follow-up date cleared.")}>
+              Clear date
+            </button>
+          )}
+        </form>
+      </fieldset>
+      {msg && <p ref={msgRef} tabIndex={-1} className={msg.ok ? "ok" : "error"} role="status">{msg.text}</p>}
+    </div>
   );
 }

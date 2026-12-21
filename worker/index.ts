@@ -60,6 +60,7 @@ app.onError((err, c) => {
 
 const SF_ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
 const SAMPLE_ID = /^(003|a0X)SAMPLE[0-9]{7}$/;
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 function validId(c: C, id: string): boolean {
   return SF_ID.test(id) || (useMock(c.env, c.req.url) && SAMPLE_ID.test(id));
@@ -255,6 +256,72 @@ app.post("/api/outreach/:id", requireSession, requireAppWrite, async (c) => {
     return c.json({ item });
   } catch (e) {
     await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.update", recordId: id, outcome: "error", detail: e instanceof SalesforceError ? e.code : "error" });
+    return handleSfError(c, e);
+  }
+});
+
+app.get("/api/staff", requireSession, async (c) => {
+  try {
+    return c.json(await source(c).staff());
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+/** Parse a JSON object body; null when it isn't one. */
+async function jsonObject(c: C): Promise<Record<string, unknown> | null> {
+  try {
+    const b: unknown = await c.req.json();
+    return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A real calendar date YYYY-MM-DD, from yesterday to about a year ahead (Salesforce checks the exact window in Eastern time). */
+function okFollowUpDate(d: string, nowMs = Date.now()): boolean {
+  if (!YMD.test(d)) return false;
+  const t = Date.parse(`${d}T12:00:00Z`);
+  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== d) return false;
+  const DAY = 86_400_000;
+  return t >= nowMs - 2 * DAY && t <= nowMs + 367 * DAY;
+}
+
+app.post("/api/assign/:id", requireSession, requireAppWrite, async (c) => {
+  const id = c.req.param("id");
+  if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
+  const body = await jsonObject(c);
+  if (!body || !("userId" in body)) return c.json({ error: "bad_request" }, 400);
+  const userId = body.userId;
+  if (userId !== null && (typeof userId !== "string" || !SF_ID.test(userId))) return c.json({ error: "bad_user" }, 400);
+
+  const s = c.get("session");
+  const what = userId === null ? "unassigned" : userId === s.sfUserId ? "claimed" : "assigned";
+  try {
+    const item = await source(c).assign(id, userId);
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.assign", recordId: id, outcome: "ok", detail: what });
+    return c.json({ item });
+  } catch (e) {
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.assign", recordId: id, outcome: "error", detail: e instanceof SalesforceError ? e.code : "error" });
+    return handleSfError(c, e);
+  }
+});
+
+app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
+  const id = c.req.param("id");
+  if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
+  const body = await jsonObject(c);
+  if (!body || !("date" in body)) return c.json({ error: "bad_request" }, 400);
+  const date = body.date;
+  if (date !== null && (typeof date !== "string" || !okFollowUpDate(date))) return c.json({ error: "bad_date" }, 400);
+
+  const s = c.get("session");
+  try {
+    const item = await source(c).followUp(id, date);
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.followup", recordId: id, outcome: "ok", detail: date === null ? "cleared" : "set" });
+    return c.json({ item });
+  } catch (e) {
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.followup", recordId: id, outcome: "error", detail: e instanceof SalesforceError ? e.code : "error" });
     return handleSfError(c, e);
   }
 });

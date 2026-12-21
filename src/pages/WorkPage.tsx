@@ -7,6 +7,8 @@ import { WorkList } from "../components/WorkList";
 
 const FILTERS: { key: WorkFilter; label: string }[] = [
   { key: "all", label: "All open" },
+  { key: "mine", label: "Mine" },
+  { key: "unassigned", label: "Unassigned" },
   { key: "overdue", label: "Overdue" },
   { key: "risk", label: "High-risk" },
   { key: "interest", label: "New interest" },
