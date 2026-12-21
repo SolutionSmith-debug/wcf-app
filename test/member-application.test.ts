@@ -25,7 +25,7 @@ afterEach(() => vi.restoreAllMocks());
 async function member(over: Partial<Env> = {}): Promise<Browser> {
   const b = new Browser({ ...e, ...over });
   const code = await createInvite(e, { contactId: CONTACT_A, email: "ann@example.org", source: "staff" });
-  expect((await b.post("/api/member/join", { email: "ann@example.org", code, password: GOOD_PW, adult: true, accept: true })).status).toBe(200);
+  expect((await b.post("/api/member/join", { email: "ann@example.org", code, password: GOOD_PW, accept: true })).status).toBe(200);
   return b;
 }
 const cookie = (b: Browser) => [...b.jar].map(([k, v]) => `${k}=${v}`).join("; ");
