@@ -41,23 +41,17 @@ async function savedToken(env: Env): Promise<string | null> {
   }
 }
 
-/**
- * A call to one of the member Apex classes (WCF_MemberApi by default) as the service user, with one fresh
- * sign-in if the saved one has ended. Hands back Salesforce's answer as it came, whatever its status.
- */
-export async function serviceFetch(
-  env: Env, path: string, opts: { base?: string; method?: "GET" | "POST"; query?: Record<string, string>; body?: unknown } = {},
-): Promise<Response> {
+/** One call as the service user, with one fresh sign-in if the saved one has ended. */
+export async function serviceCall(env: Env, path: string, query: Record<string, string> = {}, body?: { type: string; data: string | Uint8Array }, timeoutMs = TIMEOUT_MS): Promise<Response> {
   if (!serviceReady(env)) throw new MemberServiceOff();
   if (!isSalesforceHost(env.SF_MEMBER_URL!)) throw new SalesforceError("upstream", "bad member service address");
-  const u = new URL((opts.base ?? BASE) + path, env.SF_MEMBER_URL);
-  for (const [k, v] of Object.entries(opts.query ?? {})) u.searchParams.set(k, v);
-  const body = opts.body === undefined ? undefined : JSON.stringify(opts.body);
+  const u = new URL(path, env.SF_MEMBER_URL);
+  for (const [k, v] of Object.entries(query)) u.searchParams.set(k, v);
   const go = (t: string) => fetch(u, {
-    method: opts.method ?? "GET",
-    headers: { Authorization: `Bearer ${t}`, Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-    body,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    method: body ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${t}`, Accept: "application/json", ...(body ? { "Content-Type": body.type } : {}) },
+    body: body?.data,
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const saved = await savedToken(env);
   let res = await go(saved ?? (await newToken(env)));
@@ -65,9 +59,21 @@ export async function serviceFetch(
   return res;
 }
 
-/** GET from WCF_MemberApi as the service user. */
+/**
+ * A JSON call to one of the member Apex classes (WCF_MemberApi by default) as the service user. Hands back
+ * Salesforce's answer as it came, whatever its status.
+ */
+export function serviceFetch(
+  env: Env, path: string, opts: { base?: string; method?: "GET" | "POST"; query?: Record<string, string>; body?: unknown } = {},
+): Promise<Response> {
+  const post = opts.method === "POST" || opts.body !== undefined;
+  const body = post ? { type: "application/json", data: JSON.stringify(opts.body ?? {}) } : undefined;
+  return serviceCall(env, (opts.base ?? BASE) + path, opts.query ?? {}, body);
+}
+
+/** GET from WCF_MemberApi. */
 export async function serviceGet(env: Env, path: string, query: Record<string, string>): Promise<unknown> {
-  const res = await serviceFetch(env, path, { query });
+  const res = await serviceCall(env, BASE + path, query);
   if (res.status === 404) throw new SalesforceError("not_found", "not found");
   if (!res.ok) throw new SalesforceError(res.status === 403 ? "forbidden" : "upstream", `member service ${res.status}`);
   return res.json();

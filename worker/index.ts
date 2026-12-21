@@ -18,6 +18,8 @@ import { isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
 import { pollInterest } from "./interest";
 import { readOutbox } from "./mail";
+import { handler } from "./handler";
+import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
 import { trainingStaff } from "./training-staff";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
@@ -35,7 +37,7 @@ const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 // ASSETS responses have immutable headers, so rebuild every response with a mutable
 // copy (the ITS template's 2026-06-08 hotfix). Typekit is allowed for the Proxima Nova kit.
 const CSP =
-  "default-src 'self'; script-src 'self'; connect-src 'self'; " +
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; media-src 'self'; " +
   "style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net; " +
   "font-src 'self' https://use.typekit.net; img-src 'self' data:; manifest-src 'self'; " +
   "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
@@ -52,8 +54,10 @@ app.use("*", async (c, next) => {
   h.set("Referrer-Policy", "same-origin");
   h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-  h.set("Content-Security-Policy", local ? CSP_LOCAL : CSP);
+  // A file someone uploaded (an /api/ answer with Content-Disposition) is never run as a page, whatever is inside it.
   const path = new URL(c.req.url).pathname;
+  const file = path.startsWith("/api/") && h.has("Content-Disposition");
+  h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : local ? CSP_LOCAL : CSP);
   if (path.startsWith("/api/") || path.startsWith("/auth/")) h.set("Cache-Control", "no-store");
   c.res = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers: h });
 });
@@ -352,7 +356,9 @@ app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
 });
 
 // ── Member side (its own sessions, its own cookie) and the staff screens that manage accounts ──
+member.route("/handler", handler);
 app.route("/api/member", member);
+app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
 // Handler training: what trainers mark, and where each handler stands.
 app.route("/api/training", trainingStaff);

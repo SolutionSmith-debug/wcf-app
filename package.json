@@ -19,9 +19,12 @@
     "db:migrate:remote": "test -f wrangler.local.jsonc || (echo \"Missing wrangler.local.jsonc\" && exit 1); XDG_CONFIG_HOME=$HOME/.config/wcf-wrangler wrangler d1 migrations apply wcf-app-db --remote --config wrangler.local.jsonc"
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
     "hono": "^4.13.27",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.40.0",
