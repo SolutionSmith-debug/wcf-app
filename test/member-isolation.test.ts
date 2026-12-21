@@ -171,7 +171,7 @@ async function staff(): Promise<string> {
 const poll = (en: Env = e) => pollInterest(en);
 
 beforeEach(async () => {
-  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "outbox", "app_state", "audit_log", "sessions"]) await env.DB.exec(`DELETE FROM ${t}`);
+  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "outbox", "app_state", "audit_log", "sessions", "media_objects", "media_reserved", "media_ops"]) await env.DB.exec(`DELETE FROM ${t}`);
   answers = { [CONTACT_A]: record(CONTACT_A, "Ann"), [CONTACT_B]: record(CONTACT_B, "Bo") };
   classes = { [CONTACT_A]: classRecord(CONTACT_A, "ANN"), [CONTACT_B]: classRecord(CONTACT_B, "BO") };
   mates = { [CONTACT_A]: matesRecord(CONTACT_A), [CONTACT_B]: matesRecord(CONTACT_B) };
@@ -1231,8 +1231,9 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await a.go(`/api/handler-uploads/${id}/play`)).status).toBe(401);
 
     const cookie = await staff();
-    const list = await (await call(e, `${APP}/api/handler-uploads?show=new`, { cookie })).json<{ items: Record<string, unknown>[] }>();
+    const list = await (await call(e, `${APP}/api/handler-uploads?show=new`, { cookie })).json<{ items: Record<string, unknown>[]; storage: Record<string, unknown> }>();
     expect(list.items).toHaveLength(1);
+    expect(list.storage).toMatchObject({ files: 1, reservedBytes: 0, freeBytes: 10e9, stopBytes: 9e9, level: "ok" });
     expect(JSON.stringify(list)).not.toMatch(/leak|storageKey|handler\/|score/);
     const play = await (await call(e, `${APP}/api/handler-uploads/${id}/play`, { cookie })).json<{ url: string; type: string }>();
     expect(play.type).toBe("video/mp4");

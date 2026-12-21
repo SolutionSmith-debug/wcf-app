@@ -2,7 +2,7 @@
   // ── WCF web app — one Cloudflare Worker serving the React SPA + same-origin /api/* ──
   // Salesforce is the system of record. D1 holds ONLY app working data: sign-in sessions
   // (Salesforce tokens encrypted at rest), member sign-in records (hashed password, hashed
-  // email address, Salesforce Contact Id), short-lived codes, and the audit log.
+  // email address, Salesforce Contact Id), short-lived codes, photo and video storage counts, and the audit log.
   // No program, donor or assessment data is ever stored here.
   //
   // SECRETS (never in this file): wrangler secret put <NAME>, or .dev.vars locally.
@@ -43,7 +43,9 @@
     // "outbox" keeps account emails in an encrypted list for Salesforce admins. "send" sends real
     // email to the addresses on MAIL_ALLOW ("*" = everyone, Production only) and needs the send_email binding.
     "MAIL_MODE": "outbox",
-    "MAIL_ALLOW": ""
+    "MAIL_ALLOW": "",
+    // Storage alerts (photo and video storage filling up). WCF's admin mailbox, set in wrangler.local.jsonc.
+    "STAFF_ALERT_TO": ""
   },
   "d1_databases": [
     {
@@ -54,11 +56,15 @@
     }
   ],
   // Dog handlers' training photos and videos (up to 500 MB each). Receipts and dog records go to
-  // Salesforce Files instead. Create the bucket once in the WCF account: wrangler r2 bucket create wcf-app-handler-media
+  // Salesforce Files instead. Create the bucket once in the WCF account, and clear unfinished uploads after a day:
+  //   wrangler r2 bucket create wcf-app-handler-media
+  //   wrangler r2 bucket lifecycle add wcf-app-handler-media abort-unfinished --abort-multipart-days 1 --force
+  // The app keeps the bucket inside Cloudflare's free allowance itself (worker/storage-budget.ts) and emails
+  // STAFF_ALERT_TO (set in wrangler.local.jsonc) as it fills.
   "r2_buckets": [
     { "binding": "MEDIA", "bucket_name": "wcf-app-handler-media" }
   ],
-  // Daily prune of expired sessions, codes and OAuth states; audit rows kept 1 year.
+  // Daily prune of expired sessions, codes and OAuth states; audit rows kept 1 year; storage count check.
   // Every minute: look for new interest forms (does nothing while INTEREST_INVITES is "0").
   "triggers": { "crons": ["0 9 * * *", "* * * * *"] }
 }

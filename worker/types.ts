@@ -1,7 +1,7 @@
 // Cloudflare bindings + shared types for the WCF web app Worker.
 
 export interface Env {
-  /** D1: sign-in records, sessions, short-lived codes and the audit log only (see migrations/). */
+  /** D1: sign-in records, sessions, short-lived codes, storage counts and the audit log only (see migrations/). */
   DB: D1Database;
   /** Built SPA assets. */
   ASSETS: Fetcher;
@@ -39,6 +39,8 @@ export interface Env {
   EMAIL?: SendEmail;
   /** R2: dog handlers' training photos and videos (Seth, Dec 21 2026). Receipts and dog records go to Salesforce Files. */
   MEDIA?: R2Bucket;
+  /** Where storage alerts go (WCF's admin mailbox). Set in wrangler.local.jsonc, never committed. */
+  STAFF_ALERT_TO?: string;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";

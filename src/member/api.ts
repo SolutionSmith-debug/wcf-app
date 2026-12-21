@@ -89,6 +89,7 @@ export function memberError(e: unknown): string {
     case "not_editable": return "Photos and videos can't be changed. Remove it and send it again instead.";
     case "bad_upload": return "That upload took too long and stopped. Please send it again.";
     case "not_found": return "That item isn't there any more. Reload the page.";
+    case "storage_full": return "Photos and videos can't be sent or opened right now. WCF knows and is working on it. Receipts and dog records still work.";
     case "not_connected": case "storage_unavailable": case "salesforce_unavailable": return "We can't save that right now. Please try again in a few minutes.";
     case "address_missing": return "Fill in your street address, city, state and ZIP code.";
     case "address_long": return "One of those lines is too long. Use 120 characters or fewer in each.";

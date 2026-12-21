@@ -36,8 +36,11 @@ export const VIDEO_TYPES = ["video/mp4", "video/quicktime"] as const;
 /** One of the handler's dogs. ref is an opaque handle for this member only, never a Salesforce id. */
 export interface HandlerDog { ref: string; name: string }
 
-/** GET /api/member/handler. handler is false for anyone without a pending or active placement. */
-export interface HandlerInfo { handler: boolean; dogs: HandlerDog[] }
+/**
+ * GET /api/member/handler. handler is false for anyone without a pending or active placement.
+ * mediaOpen is false while photos and videos can't be taken (storage full or not set up): the page says so up front.
+ */
+export interface HandlerInfo { handler: boolean; dogs: HandlerDog[]; mediaOpen?: boolean }
 
 /** One thing the handler sent. */
 export interface HandlerUpload {
@@ -100,6 +103,8 @@ export interface StaffUploads {
   /** This year's receipts per dog. */
   totals: { dogName: string; handlerName: string; total: number; count: number }[];
   year: number;
+  /** Photo and video storage against the free allowance; null while storage isn't set up. */
+  storage?: StorageUse | null;
 }
 
 /** What the receipt reader found. Anything it couldn't find is left out. */
@@ -118,3 +123,24 @@ export function isAmount(x: unknown): x is number {
 }
 
 export const money = (n: number): string => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+/** App storage for photos and videos against Cloudflare's free allowance (staff page, staff alert email). */
+export interface StorageUse {
+  /** Bytes in finished files, bytes held for uploads under way, and how many files. */
+  storedBytes: number;
+  reservedBytes: number;
+  files: number;
+  /** What Cloudflare stores for free, and where the app stops taking uploads. */
+  freeBytes: number;
+  stopBytes: number;
+  /** This calendar month (UTC, YYYY-MM): storage writes and reads, the free amounts and the app's stop lines. */
+  month: string;
+  writes: number;
+  reads: number;
+  freeWrites: number;
+  stopWrites: number;
+  freeReads: number;
+  stopReads: number;
+  /** near = past three quarters of the free space (or two thirds of an operations stop line); full = a long video may not fit. */
+  level: "ok" | "near" | "full";
+}
