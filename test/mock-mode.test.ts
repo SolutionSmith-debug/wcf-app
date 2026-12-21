@@ -82,4 +82,12 @@ describe("sample-data mode (localhost only)", () => {
     expect(r.headers.get("x-frame-options")).toBe("DENY");
     expect(r.headers.get("cache-control")).toBe("no-store");
   });
+
+  it("allows the dev inline script only on localhost", async () => {
+    const local = (await call(mockEnv, `${LOCAL}/api/home`)).headers.get("content-security-policy") ?? "";
+    const real = (await call(mockEnv, "https://app.warriorschoice.org/api/home")).headers.get("content-security-policy") ?? "";
+    expect(local).toContain("'unsafe-inline'");
+    expect(real).toContain("script-src 'self';");
+    expect(real).not.toMatch(/script-src[^;]*unsafe-inline/);
+  });
 });

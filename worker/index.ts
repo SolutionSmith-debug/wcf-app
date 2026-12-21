@@ -13,7 +13,7 @@
 
 import { Hono, type Context } from "hono";
 import { createMiddleware } from "hono/factory";
-import { mockSource, salesforceSource, useMock, type DataSource } from "./data";
+import { isLocalhost, mockSource, salesforceSource, useMock, type DataSource } from "./data";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -33,15 +33,19 @@ const CSP =
   "font-src 'self' https://use.typekit.net; img-src 'self' data:; manifest-src 'self'; " +
   "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
+// Local dev only: Vite's React refresh needs one inline script. Never on a real host.
+const CSP_LOCAL = CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'").replace("connect-src 'self'", "connect-src 'self' ws://localhost:*");
+
 app.use("*", async (c, next) => {
   await next();
   const h = new Headers(c.res.headers);
+  const local = isLocalhost(c.req.url);
   h.set("X-Frame-Options", "DENY");
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "same-origin");
   h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-  h.set("Content-Security-Policy", CSP);
+  h.set("Content-Security-Policy", local ? CSP_LOCAL : CSP);
   const path = new URL(c.req.url).pathname;
   if (path.startsWith("/api/") || path.startsWith("/auth/")) h.set("Cache-Control", "no-store");
   c.res = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers: h });
