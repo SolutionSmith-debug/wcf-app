@@ -12,7 +12,7 @@
  * No question wording here: it is in WCF_Form_Text__c records, never in this public repository.
  */
 public without sharing class WCF_CheckinScoring {
-    public class Bad extends Exception {}
+    public class BadInputException extends Exception {}
 
     public class Scale {
         public final String key;
@@ -61,22 +61,22 @@ public without sharing class WCF_CheckinScoring {
             out.put(s.key, xs);
         }
         if (raw == null) return out;
-        if (!(raw instanceof Map<String, Object>)) throw new Bad('answers');
+        if (!(raw instanceof Map<String, Object>)) throw new BadInputException('answers');
         Map<String, Object> m = (Map<String, Object>) raw;
         for (String k : m.keySet()) {
             Scale s = scale(k);
-            if (s == null) throw new Bad('scale');
+            if (s == null) throw new BadInputException('scale');
             Object v = m.get(k);
             if (v == null) continue;
-            if (!(v instanceof List<Object>)) throw new Bad('list');
+            if (!(v instanceof List<Object>)) throw new BadInputException('list');
             List<Object> given = (List<Object>) v;
-            if (given.size() > s.items) throw new Bad('length');
+            if (given.size() > s.items) throw new BadInputException('length');
             for (Integer i = 0; i < given.size(); i++) {
                 Object a = given[i];
                 if (a == null) continue;
-                if (!(a instanceof Integer)) throw new Bad('value');
+                if (!(a instanceof Integer)) throw new BadInputException('value');
                 Integer n = (Integer) a;
-                if (n < s.low || n > s.high) throw new Bad('range');
+                if (n < s.low || n > s.high) throw new BadInputException('range');
                 out.get(s.key)[i] = n;
             }
         }

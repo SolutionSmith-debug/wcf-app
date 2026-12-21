@@ -41,7 +41,7 @@ public without sharing class WCF_CheckinProcessor {
     @TestVisible static void process(WCF_Checkin_Draft__c d) {
         Savepoint sp = Database.setSavepoint();
         try {
-            if (d.Contact__c == null) throw new WCF_CheckinScoring.Bad('The member\'s Contact no longer exists.');
+            if (d.Contact__c == null) throw new WCF_CheckinScoring.BadInputException('The member\'s Contact no longer exists.');
             Map<String, Object> data = (Map<String, Object>) JSON.deserializeUntyped(d.Data__c);
             Map<String, List<Integer>> answers = WCF_CheckinScoring.answers(data.get('answers'));
             Date today = todayEt();
@@ -69,7 +69,7 @@ public without sharing class WCF_CheckinProcessor {
 
     /** Website form connector 20, steps 1 and 1.1, for an intake. */
     static void intake(Id cid, Map<String, Object> m, Date today) {
-        if (m == null) throw new WCF_CheckinScoring.Bad('The intake answers are missing.');
+        if (m == null) throw new WCF_CheckinScoring.BadInputException('The intake answers are missing.');
         Contact c = new Contact(Id = cid);
         c.Veteran_or_First_Responder__c = m.get('veteran') == 'yes';
         List<String> picked = new List<String>();

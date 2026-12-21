@@ -25,7 +25,7 @@
  */
 @RestResource(urlMapping='/wcfmembercheckin/v1/*')
 global without sharing class WCF_MemberCheckin {
-    public class Stop extends Exception {}
+    public class MissingWordingException extends Exception {}
 
     public static final String BASELINE = 'Baseline';
     /** Interest stages at or before the intake. Later stages mean the intake was done another way. */
@@ -69,7 +69,7 @@ global without sharing class WCF_MemberCheckin {
             if (n.state != 'open' || !(b.get('wave') instanceof String) || !((String) b.get('wave')).equals(n.wave)) { send(409, err('not_open')); return; }
             try {
                 save(n, b, r == 'submit');
-            } catch (WCF_CheckinScoring.Bad e) {
+            } catch (WCF_CheckinScoring.BadInputException e) {
                 send(400, err('bad_answers'));
                 return;
             }
@@ -141,7 +141,7 @@ global without sharing class WCF_MemberCheckin {
         try {
             out.put('sections', sections(t));
             if (n.wave == BASELINE) out.put('consent', consent(t, n.c));
-        } catch (Stop e) {
+        } catch (MissingWordingException e) {
             System.debug(LoggingLevel.ERROR, 'WCF_MemberCheckin wording missing: ' + e.getMessage());
             return new Map<String, Object>{ 'contactId' => cid, 'state' => 'unavailable' };
         }
@@ -168,14 +168,14 @@ global without sharing class WCF_MemberCheckin {
     }
     static String need(Map<String, String> t, String k) {
         String v = t.get(k);
-        if (v == null) throw new Stop(k);
+        if (v == null) throw new MissingWordingException(k);
         return v;
     }
     /** checkin.x.p1, p2, ... until one is missing. At least one. */
     static List<String> paragraphs(Map<String, String> t, String prefix) {
         List<String> out = new List<String>();
         for (Integer i = 1; i <= 30 && t.containsKey(prefix + '.p' + i); i++) out.add(t.get(prefix + '.p' + i));
-        if (out.isEmpty()) throw new Stop(prefix + '.p1');
+        if (out.isEmpty()) throw new MissingWordingException(prefix + '.p1');
         return out;
     }
 
@@ -212,13 +212,13 @@ global without sharing class WCF_MemberCheckin {
 
     // =========================== saving ===========================
     static void save(Current n, Map<String, Object> b, Boolean submit) {
-        for (String k : b.keySet()) if (!new Set<String>{ 'contact', 'wave', 'step', 'answers', 'intake' }.contains(k)) throw new WCF_CheckinScoring.Bad('field');
+        for (String k : b.keySet()) if (!new Set<String>{ 'contact', 'wave', 'step', 'answers', 'intake' }.contains(k)) throw new WCF_CheckinScoring.BadInputException('field');
         Map<String, List<Integer>> answers = WCF_CheckinScoring.answers(b.get('answers'));
         Map<String, Object> intake = null;
         if (n.wave == BASELINE) intake = cleanIntake(b.get('intake'), submit, needPhone(n.c));
-        else if (b.get('intake') != null) throw new WCF_CheckinScoring.Bad('intake');
+        else if (b.get('intake') != null) throw new WCF_CheckinScoring.BadInputException('intake');
         Object st = b.get('step');
-        if (st != null && (!(st instanceof Integer) || (Integer) st < 0 || (Integer) st > MAX_STEP)) throw new WCF_CheckinScoring.Bad('step');
+        if (st != null && (!(st instanceof Integer) || (Integer) st < 0 || (Integer) st > MAX_STEP)) throw new WCF_CheckinScoring.BadInputException('step');
 
         WCF_Checkin_Draft__c d = new WCF_Checkin_Draft__c(
             Key__c = key(n.c.Id, n.wave), Contact__c = n.c.Id, Wave__c = n.wave,
@@ -229,7 +229,7 @@ global without sharing class WCF_MemberCheckin {
         upsert d Key__c;
         if (submit) {
             Database.SaveResult sr = EventBus.publish(new WCF_Checkin_Submitted__e(Draft_Id__c = d.Id));
-            if (!sr.isSuccess()) throw new Stop('publish');
+            if (!sr.isSuccess()) throw new DmlException('The check-in could not be handed in.');
         }
     }
 
@@ -242,19 +242,19 @@ global without sharing class WCF_MemberCheckin {
         Map<String, Object> m;
         if (raw == null) m = new Map<String, Object>();
         else if (raw instanceof Map<String, Object>) m = (Map<String, Object>) raw;
-        else throw new WCF_CheckinScoring.Bad('intake');
-        for (String k : m.keySet()) if (!INTAKE_KEYS.contains(k)) throw new WCF_CheckinScoring.Bad('intake');
+        else throw new WCF_CheckinScoring.BadInputException('intake');
+        for (String k : m.keySet()) if (!INTAKE_KEYS.contains(k)) throw new WCF_CheckinScoring.BadInputException('intake');
 
         Object agree = m.get('agree');
-        if (agree != null && !(agree instanceof Boolean)) throw new WCF_CheckinScoring.Bad('agree');
+        if (agree != null && !(agree instanceof Boolean)) throw new WCF_CheckinScoring.BadInputException('agree');
         String research = oneOf(m.get('research'), YES_NO), veteran = oneOf(m.get('veteran'), YES_NO);
         List<String> picked = new List<String>();
         Object br = m.get('branches');
         if (br != null) {
-            if (!(br instanceof List<Object>) || ((List<Object>) br).size() > 10) throw new WCF_CheckinScoring.Bad('branches');
+            if (!(br instanceof List<Object>) || ((List<Object>) br).size() > 10) throw new WCF_CheckinScoring.BadInputException('branches');
             Set<String> allowed = new Set<String>(branches());
             for (Object o : (List<Object>) br) {
-                if (!(o instanceof String) || !allowed.contains((String) o)) throw new WCF_CheckinScoring.Bad('branches');
+                if (!(o instanceof String) || !allowed.contains((String) o)) throw new WCF_CheckinScoring.BadInputException('branches');
                 if (!picked.contains((String) o)) picked.add((String) o);
             }
         }
@@ -262,24 +262,24 @@ global without sharing class WCF_MemberCheckin {
         String phone = phone(m.get('phone'));
 
         if (complete) {
-            if (agree != true || research == null || veteran == null) throw new WCF_CheckinScoring.Bad('intake_incomplete');
-            if (phoneNeeded && phone == null) throw new WCF_CheckinScoring.Bad('phone');
+            if (agree != true || research == null || veteran == null) throw new WCF_CheckinScoring.BadInputException('intake_incomplete');
+            if (phoneNeeded && phone == null) throw new WCF_CheckinScoring.BadInputException('phone');
         }
         return new Map<String, Object>{ 'agree' => agree == true, 'research' => research, 'veteran' => veteran, 'branches' => picked, 'phone' => phone };
     }
 
     static String oneOf(Object o, Set<String> allowed) {
         if (o == null) return null;
-        if (!(o instanceof String) || !allowed.contains((String) o)) throw new WCF_CheckinScoring.Bad('choice');
+        if (!(o instanceof String) || !allowed.contains((String) o)) throw new WCF_CheckinScoring.BadInputException('choice');
         return (String) o;
     }
 
     /** 10 to 15 digits, optionally starting with +. Spaces, dots, dashes and brackets are dropped. */
     @TestVisible static String phone(Object o) {
         if (o == null || (o instanceof String && String.isBlank((String) o))) return null;
-        if (!(o instanceof String) || ((String) o).length() > 30) throw new WCF_CheckinScoring.Bad('phone');
+        if (!(o instanceof String) || ((String) o).length() > 30) throw new WCF_CheckinScoring.BadInputException('phone');
         String s = ((String) o).replaceAll('[\\s().-]', '');
-        if (!Pattern.matches('\\+?[0-9]{10,15}', s)) throw new WCF_CheckinScoring.Bad('phone');
+        if (!Pattern.matches('\\+?[0-9]{10,15}', s)) throw new WCF_CheckinScoring.BadInputException('phone');
         return s;
     }
 

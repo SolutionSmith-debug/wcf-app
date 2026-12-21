@@ -131,7 +131,7 @@ private class WCF_CheckinTest {
         for (Object bad : new List<Object>{ new Map<String, Object>{ 'pcl5' => new List<Object>{ 5 } }, new Map<String, Object>{ 'cope' => new List<Object>{ 0 } },
                                             new Map<String, Object>{ 'nope' => new List<Object>{ 1 } }, new Map<String, Object>{ 'who5' => new List<Object>{ 1, 1, 1, 1, 1, 1 } },
                                             new Map<String, Object>{ 'gad7' => new List<Object>{ '1' } }, 'text' }) {
-            try { WCF_CheckinScoring.answers(bad); System.assert(false, 'refused: ' + bad); } catch (WCF_CheckinScoring.Bad e) {}
+            try { WCF_CheckinScoring.answers(bad); System.assert(false, 'refused: ' + bad); } catch (WCF_CheckinScoring.BadInputException e) {}
         }
     }
 
