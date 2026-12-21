@@ -342,7 +342,7 @@ export function cleanSystems(x: unknown): SystemsData {
     }, 50) : null,
     scheduledJobs: admin ? cleanBlock(o.scheduledJobs, (j) => {
       const r = obj(j);
-      return { name: str(r.name, 120), state: str(r.state, 40), next: strOrNull(r.next, 40), previous: strOrNull(r.previous, 40) };
+      return { name: str(r.name, 120), kind: r.kind === "Flow" ? "Flow" as const : "Apex" as const, state: str(r.state, 40), next: strOrNull(r.next, 40), previous: strOrNull(r.previous, 40) };
     }, 100) : null,
     appLog: null,
   };

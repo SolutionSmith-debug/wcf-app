@@ -296,8 +296,8 @@ export function mockSystems(): SystemsData {
     formErrors: { available: true, count: 1, rows: [{ id: "a0WSAMPLE000001", ref: "FERR-00001", receivedOn: iso(1), form: "Sample form", responseId: "12345", error: "Sample: a required field was empty" }] },
     failedJobs: { available: true, count: 0, rows: [] },
     scheduledJobs: { available: true, count: 2, rows: [
-      { name: "Sample daily summary", state: "WAITING", next: iso(-1), previous: iso(0) },
-      { name: "Sample weekly report", state: "WAITING", next: iso(-6), previous: iso(1) },
+      { name: "Sample daily summary", kind: "Apex", state: "WAITING", next: iso(-1), previous: iso(0) },
+      { name: "Sample weekly flow", kind: "Flow", state: "WAITING", next: iso(-6), previous: iso(1) },
     ] },
     appLog: null,
   };

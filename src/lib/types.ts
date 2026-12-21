@@ -120,7 +120,7 @@ export interface SystemsData {
   admin: boolean;
   formErrors: Block<{ id: string; ref: string; receivedOn: string | null; form: string | null; responseId: string | null; error: string | null }>;
   failedJobs: Block<{ id: string; type: string; className: string | null; completedOn: string | null; error: string | null }> | null;
-  scheduledJobs: Block<{ name: string; state: string; next: string | null; previous: string | null }> | null;
+  scheduledJobs: Block<{ name: string; kind: "Apex" | "Flow"; state: string; next: string | null; previous: string | null }> | null;
   /** The app's own activity log (D1). Admins only. */
   appLog: AuditRow[] | null;
 }

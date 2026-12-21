@@ -58,12 +58,14 @@ export function SystemsPage() {
 
       {d.scheduledJobs && (
         <Section id="sched" title="Scheduled jobs" count={d.scheduledJobs.count} available={d.scheduledJobs.available}>
+          {d.scheduledJobs.rows.length === 0 ? <p className="empty">No scheduled jobs.</p> : (
           <table className="dtable">
-            <thead><tr><th scope="col">Job</th><th scope="col">State</th><th scope="col">Last run</th><th scope="col">Next run</th></tr></thead>
+            <thead><tr><th scope="col">Job</th><th scope="col">Kind</th><th scope="col">State</th><th scope="col">Last run</th><th scope="col">Next run</th></tr></thead>
             <tbody>
               {d.scheduledJobs.rows.map((j) => (
-                <tr key={j.name}>
+                <tr key={j.kind + j.name}>
                   <td data-label="Job">{j.name}</td>
+                  <td data-label="Kind">{j.kind === "Flow" ? "Flow" : "Apex"}</td>
                   <td data-label="State">{j.state === "WAITING" ? "Waiting (normal)" : j.state}</td>
                   <td data-label="Last run">{when(j.previous)}</td>
                   <td data-label="Next run">{when(j.next)}</td>
@@ -71,6 +73,7 @@ export function SystemsPage() {
               ))}
             </tbody>
           </table>
+          )}
         </Section>
       )}
 

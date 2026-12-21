@@ -270,12 +270,17 @@ public with sharing class WCF_AppViews {
             } catch (Exception e) { out.put('failedJobs', unavailable()); }
             try {
                 List<Object> rows = new List<Object>();
-                for (CronTrigger t : [SELECT Id, CronJobDetail.Name, State, NextFireTime, PreviousFireTime FROM CronTrigger
-                        WHERE CronJobDetail.JobType = '7' ORDER BY CronJobDetail.Name LIMIT 100])
+                // JobType 7 = Scheduled Apex, 6 = scheduled flow (its name carries a "-N" version suffix).
+                for (CronTrigger t : [SELECT Id, CronJobDetail.Name, CronJobDetail.JobType, State, NextFireTime, PreviousFireTime FROM CronTrigger
+                        WHERE CronJobDetail.JobType IN ('6', '7') ORDER BY CronJobDetail.Name LIMIT 100]) {
+                    Boolean isFlow = t.CronJobDetail.JobType == '6';
+                    String name = t.CronJobDetail.Name;
+                    if (isFlow && name != null) name = name.replaceFirst('-\\d+$', '');
                     rows.add(new Map<String, Object>{
-                        'name' => t.CronJobDetail.Name, 'state' => t.State,
+                        'name' => name, 'kind' => isFlow ? 'Flow' : 'Apex', 'state' => t.State,
                         'next' => WCF_AppApi.iso(t.NextFireTime), 'previous' => WCF_AppApi.iso(t.PreviousFireTime)
                     });
+                }
                 out.put('scheduledJobs', block(rows));
             } catch (Exception e) { out.put('scheduledJobs', unavailable()); }
         }
