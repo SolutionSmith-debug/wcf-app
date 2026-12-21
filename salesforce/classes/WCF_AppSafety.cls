@@ -193,8 +193,8 @@ public with sharing class WCF_AppSafety implements Callable {
             Set<Id> permIds = new Map<Id, CustomPermission>([SELECT Id FROM CustomPermission WHERE DeveloperName = :perm]).keySet();
             Set<Id> users = new Set<Id>();
             if (!permIds.isEmpty()) {
-                for (PermissionSetAssignment a : [SELECT AssigneeId FROM PermissionSetAssignment WHERE Assignee.IsActive = true
-                        AND PermissionSetId IN (SELECT ParentId FROM SetupEntityAccess WHERE SetupEntityId IN :permIds) LIMIT 500])
+                for (PermissionSetAssignment a : [SELECT AssigneeId FROM PermissionSetAssignment
+                        WHERE PermissionSetId IN (SELECT ParentId FROM SetupEntityAccess WHERE SetupEntityId IN :permIds) LIMIT 500])
                     users.add(a.AssigneeId);
             }
             Set<Id> appUsers = new Set<Id>();
