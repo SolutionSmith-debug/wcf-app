@@ -151,8 +151,8 @@ export async function revoke(env: Env, token: string): Promise<void> {
 }
 
 /**
- * Call the WCF_AppApi Apex REST endpoint as the signed-in user. One silent refresh on
- * 401. `path` is a fixed route chosen by the Worker, never user input.
+ * Call the WCF_AppApi Apex REST endpoint (or another of the app's staff classes, by `base`) as the
+ * signed-in user. One silent refresh on 401. `path` is a fixed route chosen by the Worker, never user input.
  */
 export async function apex<T>(
   env: Env,
@@ -161,9 +161,10 @@ export async function apex<T>(
   path: string,
   query?: Record<string, string>,
   body?: unknown,
+  base: string = APEX_BASE,
 ): Promise<T> {
   if (!isSalesforceHost(s.instanceUrl)) throw new SalesforceError("auth", "bad instance url");
-  const u = new URL(APEX_BASE + path, s.instanceUrl);
+  const u = new URL(base + path, s.instanceUrl);
   for (const [k, v] of Object.entries(query ?? {})) u.searchParams.set(k, v);
   const go = (token: string) =>
     fetch(u.toString(), {

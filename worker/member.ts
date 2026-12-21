@@ -21,6 +21,7 @@ import {
   startCode, uncount, useCode, type MC,
 } from "./member-store";
 import { MemberServiceOff, memberClass, memberCourse, memberHome } from "./member-data";
+import { MAX_MODULE, TrainingNo, cleanAnswers, cleanName, cleanVersion, memberModule, memberTraining, memberTrainingFile, signAck, submitQuiz } from "./training";
 import { breachProblem, hashPassword, localProblem, verifyPassword, wastePasswordCheck } from "./password";
 import { audit, now } from "./session";
 import { NOTICE_VERSION, type Env, type MemberVars } from "./types";
@@ -305,6 +306,88 @@ member.get("/home", requireMember, noInput, (c) => read(c, "home", (id, mock) =>
 member.get("/class", requireMember, noInput, (c) => read(c, "class", (id, mock) => memberClass(c.env, id, mock)));
 /** The seven weeks and the workbook. The same for everyone, so Salesforce isn't even told who asked. */
 member.get("/course", requireMember, noInput, (c) => read(c, "course", (_id, mock) => memberCourse(c.env, mock)));
+
+// ── handler training ─────────────────────────────────────────────────────────
+// A module's number is the only thing a member names, never a record: whose training it is still comes
+// from the session alone, and Salesforce decides whether that person may see the module at all.
+
+const moduleNumber = (c: MC): number | null => {
+  const s = c.req.param("n") ?? "";
+  return /^\d{1,2}$/.test(s) && Number(s) <= MAX_MODULE ? Number(s) : null;
+};
+const QUIZ_BODY_LIMIT = 64_000;
+
+/** A refusal Salesforce meant (wait before trying again, an answer missing) reaches the member as it is. Any other trouble reads the same. */
+function trainingTrouble(c: MC, what: string, e: unknown) {
+  if (e instanceof TrainingNo) return c.json({ error: e.code, ...e.extra }, e.status);
+  if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
+  const a = sfAnswer(e);
+  if (a.status === 404) return c.json({ error: "not_found" }, 404);
+  console.error(`member_${what}_failed`, a.error);
+  return c.json({ error: "salesforce_unavailable" }, 502);
+}
+
+/** Every module and where they stand. Only someone matched with a dog has any. */
+member.get("/training", requireMember, noInput, (c) => read(c, "training", (id, mock) => memberTraining(c.env, id, mock)));
+
+/** One module: its files, the quiz without its answers, their own tries, and the right answers once they pass. */
+member.get("/training/:n", requireMember, noInput, async (c) => {
+  const n = moduleNumber(c);
+  if (n === null) return c.json({ error: "not_found" }, 404);
+  try {
+    return c.json(await memberModule(c.env, c.get("member").contactId, n, useMock(c.env, c.req.url)));
+  } catch (e) {
+    return trainingTrouble(c, "module", e);
+  }
+});
+
+/** One of an open module's files, by its place in the module's list. */
+member.get("/training/:n/file/:f", requireMember, noInput, async (c) => {
+  const n = moduleNumber(c), f = c.req.param("f");
+  if (n === null || !/^\d$/.test(f)) return c.json({ error: "not_found" }, 404);
+  try {
+    return await memberTrainingFile(c.env, c.get("member").contactId, n, Number(f), useMock(c.env, c.req.url));
+  } catch (e) {
+    return trainingTrouble(c, "file", e);
+  }
+});
+
+/** A finished quiz. Salesforce marks it and says whether it can be taken now at all. Scores never go in the activity log. */
+member.post("/training/:n/quiz", requireMember, requireAppWrite, async (c) => {
+  const n = moduleNumber(c);
+  if (n === null) return c.json({ error: "not_found" }, 404);
+  if (Number(c.req.header("Content-Length") ?? "0") > QUIZ_BODY_LIMIT) return c.json({ error: "too_long" }, 413);
+  const answers = cleanAnswers((await jsonObject(c))?.answers);
+  if (!answers) return c.json({ error: "bad_answer" }, 400);
+  const m = c.get("member");
+  try {
+    const t = await submitQuiz(c.env, m.contactId, n, answers, useMock(c.env, c.req.url));
+    await log(c, "member.quiz", m.contactId, "ok", `module ${n}`);
+    return c.json({ try: t });
+  } catch (e) {
+    await log(c, "member.quiz", m.contactId, e instanceof TrainingNo ? "denied" : "error", `module ${n}`);
+    return trainingTrouble(c, "quiz", e);
+  }
+});
+
+/** Sign a module's acknowledgment by typing their name, for the version they read. */
+member.post("/training/:n/ack", requireMember, requireAppWrite, async (c) => {
+  const n = moduleNumber(c);
+  if (n === null) return c.json({ error: "not_found" }, 404);
+  const b = await jsonObject(c);
+  const name = cleanName(b?.name), version = cleanVersion(b?.version);
+  if (!name) return c.json({ error: "bad_name" }, 400);
+  if (!version) return c.json({ error: "bad_request" }, 400);
+  const m = c.get("member");
+  try {
+    const r = await signAck(c.env, m.contactId, n, name, version, useMock(c.env, c.req.url));
+    await log(c, "member.ack", m.contactId, "ok", `module ${n} version ${version}`);
+    return c.json(r);
+  } catch (e) {
+    await log(c, "member.ack", m.contactId, e instanceof TrainingNo ? "denied" : "error", `module ${n}`);
+    return trainingTrouble(c, "ack", e);
+  }
+});
 
 member.post("/signout", requireAppWrite, async (c) => {
   const m = await loadMember(c);
