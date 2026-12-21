@@ -6,4 +6,4 @@ export const NOTICE_DATE = "2026-12-21";
  * the same date with ".2", ".3" for a second change that day. Members are asked to accept it again when it differs.
  * Used by the page and by the Worker.
  */
-export const NOTICE_VERSION = `${NOTICE_DATE}.5`;
+export const NOTICE_VERSION = `${NOTICE_DATE}.6`;

@@ -47,6 +47,9 @@ function statusLine(k: Cohort): string {
 }
 
 function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | null; onEnd: (why: string) => void }) {
+  // Weekly checks only add a link per session; if they can't be read, My class shows without them.
+  const checks = useMemberRead(memberApi.checks, onEnd).data;
+  const checkOf = (week: number) => (checks?.inClass ? checks.weeks.find((w) => w.week === week) : undefined);
   const done = k.state === "finished";
   const ahead = k.sessions.some((s) => s.when !== "past");
   const rateable = k.sessions.some((s) => s.canRate);
@@ -83,7 +86,7 @@ function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | nul
           <>
             {rateable && <p className="hint">After each session, tap how it went. Your rating doesn&rsquo;t carry your name.</p>}
             <ol className="sessions">
-              {k.sessions.map((s) => <SessionRow key={`${s.week}-${s.date}`} s={s} />)}
+              {k.sessions.map((s) => <SessionRow key={`${s.week}-${s.date}`} s={s} check={checkOf(s.week)} />)}
             </ol>
           </>
         )}

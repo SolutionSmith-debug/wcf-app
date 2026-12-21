@@ -76,7 +76,8 @@ const memberSteps = (t) => [
     await t.page.selectOption("select[name=address-level1]", "FL");
     await t.page.fill("input[name=postal-code]", "33458");
     await t.page.click("form button[type=submit]");
-    await t.page.waitForSelector(".notice-ok");
+    // Saved, or (late in a run, when the sample member has used up its writes) the slow-down message.
+    await t.page.waitForSelector(".notice-ok, .panel .error");
   }],
   ["/member/class (rated, call form error)", async () => {
     await t.go("/member/class");
@@ -133,6 +134,34 @@ const memberSteps = (t) => [
   ["/member/training/2 (locked)", async () => {
     await t.go("/member/training/2");
     await t.page.waitForSelector(".lede");
+  }],
+  ["/member/checks", async () => {
+    await t.go("/member/checks");
+    await t.page.waitForSelector(".mods");
+  }],
+  ["/member/checks/1 (done, with answers and why)", async () => {
+    await t.go("/member/checks/1");
+    await t.page.waitForSelector(".review");
+  }],
+  ["/member/checks/2 (questions)", async () => {
+    // The passes share one sample member, so another pass may have sent this week already.
+    await t.go("/member/checks/2");
+    await t.page.waitForSelector(".quiz, .review");
+    if (!(await t.page.$(".quiz"))) await t.page.click("text=Take this check again");
+    await t.page.waitForSelector(".quiz");
+  }],
+  ["/member/checks/2 (unanswered)", async () => {
+    await t.page.click("form .btn-red");
+    await t.page.waitForSelector(".q-missing");
+  }],
+  ["/member/checks/2 (sent)", async () => {
+    for (const fs of await t.page.$$(".quiz fieldset")) await (await fs.$("input[type=radio]")).check();
+    await t.page.click("form .btn-red");
+    await t.page.waitForSelector(".result");
+  }],
+  ["/member/checks/5 (not open yet)", async () => {
+    await t.go("/member/checks/5");
+    await t.page.waitForSelector(".notice-plain");
   }],
   ["/member/account", async () => {
     await t.go("/member/account");

@@ -6,6 +6,7 @@ import { binderNeeded } from "./AfterCourse";
 import { memberApi } from "./api";
 import { CallMe } from "./CallMe";
 import { OutLink, longDay, useMemberRead } from "./parts";
+import { ChecksNote } from "./knowledge/ChecksPage";
 import { RateSession } from "./RateSession";
 
 /** "My steps": where they are in each program, and what's coming up next. */
@@ -18,6 +19,7 @@ export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
     <>
       <h1>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
       {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} />}
+      <ChecksNote onEnd={onEnd} />
       {!data && !home.problem && <p className="empty">Loading…</p>}
       {home.problem === "off" && <p className="notice-plain">Your account is ready. Your program steps will show here soon.</p>}
       {home.problem === "down" && (

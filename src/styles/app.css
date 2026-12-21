@@ -376,6 +376,7 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 
 /* One-tap session rating: five word buttons, the chosen one filled. 44px targets; wraps at phone width. */
 .s-actions { grid-column: 1 / -1; margin-top: 6px; }
+.s-check { margin: 6px 0 0; }
 .rate-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .rate-q { font-size: 14px; font-weight: 700; color: var(--soft); }
 .rate-btns { display: flex; flex-wrap: wrap; gap: 6px; }

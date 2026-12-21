@@ -2,6 +2,7 @@ import { ApiError, send } from "../lib/api";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
 import type { BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
+import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -22,6 +23,9 @@ export const memberApi = {
   trainingModule: (n: number) => send<TrainingModule>(`/api/member/training/${n}`),
   submitQuiz: (n: number, answers: QuizAnswers) => post<{ try: TrainingTry }>(`/training/${n}/quiz`, { answers }),
   signAck: (n: number, name: string, version: string) => post<{ signedOn: string | null }>(`/training/${n}/ack`, { name, version }),
+  checks: () => send<MemberChecks>("/api/member/checks"),
+  check: (week: number) => send<MemberCheck>(`/api/member/checks/${week}`),
+  sendCheck: (week: number, answers: CheckAnswers) => post<CheckSent>(`/checks/${week}`, { answers }),
   handler: () => send<HandlerInfo>("/api/member/handler"),
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
