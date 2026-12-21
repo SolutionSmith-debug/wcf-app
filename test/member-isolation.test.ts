@@ -3,6 +3,8 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PW, json, outside } from "./member-helpers";
+import { FakeSalesforce, FakeStripe, GOOD, PDF } from "./application-helpers";
+import { forgetForm } from "../worker/application-data";
 import { createInvite } from "../worker/member-store";
 import { pollInterest } from "../worker/interest";
 import { mails } from "./member-helpers";
@@ -54,8 +56,8 @@ function salesforce() {
     return undefined;
   });
 }
-async function join(contactId: string, email: string): Promise<Browser> {
-  const b = new Browser(e);
+async function join(contactId: string, email: string, on: Env = e): Promise<Browser> {
+  const b = new Browser(on);
   const code = await createInvite(e, { contactId, email, source: "staff" });
   expect((await b.post("/api/member/join", { email, code, password: GOOD_PW, adult: true, accept: true })).status).toBe(200);
   return b;
@@ -169,6 +171,68 @@ describe("a member sees their own record and nothing else", () => {
     const off = { ...e, SF_MEMBER_CLIENT_SECRET: undefined };
     const r = await call(off, `${APP}/api/member/home`, { cookie: `__Host-wcf_member=${a.jar.get("__Host-wcf_member")}` });
     expect([r.status, await r.json()]).toEqual([503, { error: "not_connected" }]);
+  });
+});
+
+describe("a member's application is theirs alone", () => {
+  const P = "/api/member/application";
+  const WRITES = ["save", "file/dd214/remove", "discard", "waiver", "submit", "finish", "unlock"];
+  const body = { answers: GOOD, code: "FREE" };
+  let sf: FakeSalesforce;
+  const paying = { ...e, STRIPE_KEY: "sk_test_unit" };
+  beforeEach(() => {
+    sf = new FakeSalesforce();
+    forgetForm();
+    const st = new FakeStripe();
+    outside((u, init) => sf.answer(u, init) ?? st.answer(u, init));
+    Object.assign(sf.of(CONTACT_B), { status: "draft", answers: { ...GOOD, name: "Bo" }, files: [{ slot: "dd214", size: 1, type: "pdf" }] });
+  });
+  const upload = (b: Browser, query = "", headers = {}) => call(paying, `${APP}${P}/file/dd214${query}`, {
+    method: "POST", write: true, cookie: `__Host-wcf_member=${b.jar.get("__Host-wcf_member")}`, body: PDF, headers: { "content-type": "application/pdf", "Content-Length": String(PDF.byteLength), ...headers },
+  });
+
+  it("no route takes someone else's Contact, wherever it is put", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", paying);
+    const before = JSON.stringify(sf.of(CONTACT_B));
+    for (const k of ["contact", "contactId", "id", "draftId"]) {
+      expect((await a.go(`${P}?${k}=${CONTACT_B}`)).status, k).toBe(400);
+      expect((await upload(a, `?${k}=${CONTACT_B}`)).status, k).toBe(400);
+      for (const w of WRITES) expect((await a.go(`${P}/${w}?${k}=${CONTACT_B}`, { method: "POST", body })).status, w).toBe(400);
+    }
+    expect(sf.calls).toHaveLength(0);
+    const claim = { ...body, contact: CONTACT_B, contactId: CONTACT_B, answers: { ...GOOD, contact: CONTACT_B, contactId: CONTACT_B } };
+    for (const w of WRITES) await a.go(`${P}/${w}`, { method: "POST", body: claim, headers: { "X-Contact-Id": CONTACT_B } });
+    expect((await upload(a, "", { "X-Contact-Id": CONTACT_B })).status).toBe(200);
+    expect(await (await a.go(P)).json()).toMatchObject({ me: { firstName: CONTACT_A } });
+    for (const p of [`${P}/${CONTACT_B}`, `${P}/state/${CONTACT_B}`, `${P}/form`, `${P}/paying`]) {
+      // Not addresses at all: refused without the app's header, and not found with it.
+      expect((await a.go(p, { write: false })).status, p).toBe(403);
+      expect((await a.go(p, { write: true })).status, p).toBe(404);
+    }
+    expect(new Set(sf.calls.filter((x) => x.op !== "form").map((x) => x.contact))).toEqual(new Set([CONTACT_A]));
+    expect(JSON.stringify(sf.calls)).not.toContain(CONTACT_B);
+    expect(JSON.stringify(sf.of(CONTACT_B))).toBe(before);
+  });
+
+  it("shows nothing when Salesforce answers about someone else", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", paying);
+    sf.lie = CONTACT_B;
+    const wrong = async (r: Response, what: string) => { expect([r.status, await r.json()], what).toEqual([502, { error: "salesforce_unavailable" }]); };
+    await wrong(await a.go(P), "open");
+    await wrong(await upload(a), "file");
+    for (const w of WRITES) await wrong(await a.go(`${P}/${w}`, { method: "POST", body }), w);
+  });
+
+  it("needs a member's sign-in: none, or a staff one, opens nothing", async () => {
+    const none = new Browser(paying);
+    expect((await none.go(P)).status).toBe(401);
+    for (const w of [...WRITES, "file/dd214"]) expect((await none.go(`${P}/${w}`, { method: "POST", body })).status, w).toBe(401);
+    expect(sf.calls).toHaveLength(0);
+    vi.restoreAllMocks();
+    salesforce();
+    const cookie = await staff();
+    expect((await call(paying, `${APP}${P}`, { cookie })).status).toBe(401);
+    expect((await call(paying, `${APP}${P}`, { cookie: cookie.replace("wcf_session", "wcf_member") })).status).toBe(401);
   });
 });
 
