@@ -3,10 +3,10 @@
 // nothing else: it has no access to any object, so its key opens no records on its own.
 
 import { open, seal } from "./crypto";
-import { mockMemberClass, mockMemberCourse, mockMemberHome } from "./mock";
+import { mockMemberClass, mockMemberClassmates, mockMemberCourse, mockMemberGraduates, mockMemberHome } from "./mock";
 import { SalesforceError, isSalesforceHost } from "./salesforce";
 import { now } from "./session";
-import type { CheckinState, Env, MemberClass, MemberCourse, MemberHome, SessionWhen } from "./types";
+import type { CheckinState, Env, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, SessionWhen } from "./types";
 
 const BASE = "/services/apexrest/wcfmember/v1";
 const TIMEOUT_MS = 15_000;
@@ -190,6 +190,46 @@ export async function memberClass(env: Env, contactId: string, mock: boolean): P
   const today = todayEt();
   if (mock) return shapeClass(mockMemberClass(contactId, today), today);
   return shapeClass(await ownRecord(env, "/class", contactId), today);
+}
+
+// ---------------------------------------------------------------- other members
+/** Letters, marks and spaces only, so a name can carry no markup, link or number (a phone, an Id). */
+const NAME = /^[\p{L}\p{M}][\p{L}\p{M}' .-]*$/u;
+
+/** "Sam R." from first name and last initial. Anything else Salesforce might send about a person is dropped here. */
+export function memberName(p: Record<string, unknown>): string | null {
+  const first = typeof p.first === "string" ? p.first.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 40) : "";
+  if (!first || !NAME.test(first)) return null;
+  const initial = typeof p.initial === "string" && /^\p{Lu}$/u.test(p.initial) ? p.initial : null;
+  return initial ? `${first} ${initial}.` : first;
+}
+
+export function shapeClassmates(raw: Record<string, unknown>): MemberClassmates {
+  const classmates = list(raw.classmates).flatMap((p) => {
+    const name = memberName(p);
+    return name ? [{ name, team: TEAMS.find((t) => t === p.team) ?? null }] : [];
+  }).slice(0, 200);
+  return { classmates };
+}
+
+export function shapeGraduates(raw: Record<string, unknown>): MemberGraduates {
+  const graduate = raw.graduate === true;
+  const graduates = graduate ? list(raw.graduates).flatMap((p) => {
+    const name = memberName(p);
+    const classOf = typeof p.classOf === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(p.classOf) ? p.classOf : null;
+    return name ? [{ name, classOf }] : [];
+  }).slice(0, 2000) : [];
+  return { graduate, graduates };
+}
+
+/** The rest of the signed-in member's own class (Seth, Dec 21 2026: classmates see each other). */
+export async function memberClassmates(env: Env, contactId: string, mock: boolean): Promise<MemberClassmates> {
+  return shapeClassmates(mock ? mockMemberClassmates(contactId) : await ownRecord(env, "/classmates", contactId));
+}
+
+/** Once the signed-in member has finished: everyone else who has. Salesforce decides who has finished. */
+export async function memberGraduates(env: Env, contactId: string, mock: boolean): Promise<MemberGraduates> {
+  return shapeGraduates(mock ? mockMemberGraduates(contactId) : await ownRecord(env, "/graduates", contactId));
 }
 
 /** The seven weeks and the workbook. Nothing personal, but still only for signed-in members. */
