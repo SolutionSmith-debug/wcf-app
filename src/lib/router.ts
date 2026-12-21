@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import type { LegalDoc } from "../legal/content";
 
 export type Route =
   | { name: "home" }
   | { name: "work"; filter: string }
   | { name: "person"; id: string }
   | { name: "login"; error: string | null }
+  | { name: "legal"; doc: LegalDoc }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -13,6 +15,7 @@ export function parse(loc: Location): Route {
   if (p === "/") return { name: "home" };
   if (p === "/work") return { name: "work", filter: q.get("filter") ?? "all" };
   if (p === "/login") return { name: "login", error: q.get("error") };
+  if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };
   const m = /^\/person\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (m) return { name: "person", id: m[1] };
   return { name: "notfound" };

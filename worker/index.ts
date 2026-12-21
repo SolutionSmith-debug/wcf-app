@@ -126,7 +126,7 @@ app.get("/auth/login", async (c) => {
   if (useMock(c.env, c.req.url)) {
     await createSession(c, {
       sfUserId: "005SAMPLE000000001", sfOrgId: "00DSAMPLE000000001", displayName: "Sample Staff",
-      email: "staff@example.org", instanceUrl: "https://sample.my.salesforce.com",
+      instanceUrl: "https://sample.my.salesforce.com",
       accessToken: "sample", refreshToken: null,
     });
     await audit(c.env, { sfUserId: "005SAMPLE000000001", actorName: "Sample Staff", action: "login", outcome: "ok", detail: "sample-data" });
@@ -165,7 +165,7 @@ app.get("/auth/callback", async (c) => {
       return fail("org");
     }
     await createSession(c, {
-      sfUserId: who.userId, sfOrgId: who.orgId, displayName: who.displayName, email: who.email,
+      sfUserId: who.userId, sfOrgId: who.orgId, displayName: who.displayName,
       instanceUrl: tokens.instanceUrl, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
     });
     await audit(c.env, { sfUserId: who.userId, actorName: who.displayName, action: "login", outcome: "ok" });
@@ -193,7 +193,7 @@ app.get("/api/session", requireSession, (c) => {
   const s = c.get("session");
   const mock = useMock(c.env, c.req.url);
   return c.json({
-    user: { name: s.displayName, email: s.email },
+    user: { name: s.displayName },
     org: mock ? "Sample data" : c.env.SF_ORG_LABEL,
     sampleData: mock,
     idleSeconds: IDLE_S,

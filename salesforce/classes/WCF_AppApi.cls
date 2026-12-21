@@ -120,8 +120,8 @@ global with sharing class WCF_AppApi {
         };
     }
 
-    static Map<String, Object> tile(String key, String label, Integer n, String hint, String filter) {
-        return new Map<String, Object>{ 'key' => key, 'label' => label, 'count' => n, 'hint' => hint, 'filter' => filter };
+    static Map<String, Object> tile(String key, String label, Integer n, String why, String filter) {
+        return new Map<String, Object>{ 'key' => key, 'label' => label, 'count' => n, 'hint' => why, 'filter' => filter };
     }
 
     public static String track(String reason) {

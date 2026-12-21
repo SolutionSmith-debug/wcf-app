@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { onLink, type Route } from "../lib/router";
 import type { SessionInfo } from "../lib/types";
+import { LegalFooter } from "./LegalFooter";
 
 const COMING = ["People & Intake", "Resiliency", "Service Dog", "Development", "Donor Geography", "Community & Events", "Finance", "Systems & Governance"];
 
@@ -22,7 +23,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
       </header>
       <div className="redbar" aria-hidden="true" />
       {session.sampleData && (
-        <div className="sample" role="note">Sample data. These people are made up and nothing here is saved to Salesforce.</div>
+        <div className="sample" role="region" aria-label="Sample data notice">Sample data. These people are made up and nothing here is saved to Salesforce.</div>
       )}
       <div className="body">
         <nav className="side" aria-label="Main">
@@ -30,10 +31,13 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
           <div className="soon-head">Coming next</div>
           {COMING.map((c) => (
-            <span key={c} className="soon">{c}</span>
+            <span key={c} className="soon">{c}<span className="sr-only"> (not available yet)</span></span>
           ))}
         </nav>
-        <main id="main" tabIndex={-1}>{props.children}</main>
+        <main id="main" tabIndex={-1}>
+          {props.children}
+          <LegalFooter />
+        </main>
       </div>
       <nav className="tabs" aria-label="Main">
         <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>

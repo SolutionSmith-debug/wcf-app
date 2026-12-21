@@ -8,6 +8,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { HomePage } from "./pages/HomePage";
 import { WorkPage } from "./pages/WorkPage";
 import { PersonPage } from "./pages/PersonPage";
+import { LegalPage } from "./pages/LegalPage";
 
 type State = { kind: "loading" } | { kind: "out"; reason: string | null } | { kind: "in"; session: SessionInfo };
 
@@ -39,6 +40,9 @@ export function App() {
 
   const onIdle = useCallback(() => void signOut("idle"), [signOut]);
   useIdleLogout(state.kind === "in" ? state.session.idleSeconds : 0, onIdle);
+
+  // The notices are public: readable before signing in, and without waiting for the session check.
+  if (route.name === "legal") return <LegalPage doc={route.doc} signedIn={state.kind === "in"} />;
 
   if (state.kind === "loading") return <div className="boot" aria-busy="true" />;
 

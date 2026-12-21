@@ -25,7 +25,6 @@ export interface StaffSession {
   sfUserId: string;
   sfOrgId: string;
   displayName: string;
-  email: string | null;
   instanceUrl: string;
   accessToken: string;
   refreshToken: string | null;

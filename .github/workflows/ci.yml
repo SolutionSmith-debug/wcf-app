@@ -29,6 +29,26 @@ jobs:
       - name: Build
         run: npm run build
 
+  # WCAG 2.2 AA check (axe-core) on every page, light + dark, in sample-data mode.
+  accessibility:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Local sample-data settings (throwaway values, never real secrets)
+        run: printf 'DEV_MOCK=1\nSF_CLIENT_ID=ci\nSF_CLIENT_SECRET=ci\nTOKEN_ENC_KEY=%s\n' "$(openssl rand -base64 32)" > .dev.vars
+      - run: npm run db:migrate:local
+      - name: Start the app and run the check
+        run: |
+          npx vite dev --port 5173 --strictPort > /tmp/vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:5173/login > /dev/null && break; sleep 1; done
+          npm run a11y || (cat /tmp/vite.log; exit 1)
+
   # Public repository: scan full history for secrets on every push.
   gitleaks:
     runs-on: ubuntu-latest

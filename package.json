@@ -11,10 +11,12 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "npm run build && vite preview",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "test -f wrangler.local.jsonc || (echo \"Missing wrangler.local.jsonc (WCF account lock). See README.\" && exit 1); npm run build && XDG_CONFIG_HOME=$HOME/.config/wcf-wrangler wrangler deploy --config wrangler.local.jsonc",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test": "vitest run",
-    "db:migrate:local": "wrangler d1 migrations apply wcf-app-db --local"
+    "db:migrate:local": "wrangler d1 migrations apply wcf-app-db --local",
+    "a11y": "node scripts/a11y.mjs",
+    "db:migrate:remote": "test -f wrangler.local.jsonc || (echo \"Missing wrangler.local.jsonc\" && exit 1); XDG_CONFIG_HOME=$HOME/.config/wcf-wrangler wrangler d1 migrations apply wcf-app-db --remote --config wrangler.local.jsonc"
   },
   "dependencies": {
     "hono": "^4.13.27",
@@ -28,6 +30,8 @@
     "@types/react": "^19.2.16",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.2",
+    "axe-core": "^4.14.1",
+    "playwright": "^1.63.0",
     "typescript": "^6.0.3",
     "vite": "^8.0.16",
     "vitest": "^4.1.8",

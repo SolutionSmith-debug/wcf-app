@@ -23,7 +23,7 @@ export interface PersonData {
   salesforceUrl: string;
 }
 export interface SessionInfo {
-  user: { name: string; email: string | null };
+  user: { name: string };
   org: string;
   sampleData: boolean;
   idleSeconds: number;

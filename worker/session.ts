@@ -30,7 +30,6 @@ export interface NewSession {
   sfUserId: string;
   sfOrgId: string;
   displayName: string;
-  email: string | null;
   instanceUrl: string;
   accessToken: string;
   refreshToken: string | null;
@@ -41,15 +40,14 @@ export async function createSession(c: C, s: NewSession): Promise<void> {
   const t = now();
   const key = c.env.TOKEN_ENC_KEY;
   await c.env.DB.prepare(
-    `INSERT INTO sessions (id_hash, sf_user_id, sf_org_id, display_name, email, instance_url, access_enc, refresh_enc, created_at, last_seen_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sessions (id_hash, sf_user_id, sf_org_id, display_name, instance_url, access_enc, refresh_enc, created_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       await sha256Hex(raw),
       s.sfUserId,
       s.sfOrgId,
       s.displayName,
-      s.email,
       s.instanceUrl,
       await seal(key, s.accessToken),
       s.refreshToken ? await seal(key, s.refreshToken) : null,
@@ -71,7 +69,6 @@ interface Row {
   sf_user_id: string;
   sf_org_id: string;
   display_name: string;
-  email: string | null;
   instance_url: string;
   access_enc: string;
   refresh_enc: string | null;
@@ -113,7 +110,6 @@ export async function loadSession(c: C): Promise<LoadResult> {
         sfUserId: row.sf_user_id,
         sfOrgId: row.sf_org_id,
         displayName: row.display_name,
-        email: row.email,
         instanceUrl: row.instance_url,
         accessToken: await open(key, row.access_enc),
         refreshToken: row.refresh_enc ? await open(key, row.refresh_enc) : null,

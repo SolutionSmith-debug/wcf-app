@@ -1,3 +1,5 @@
+import { LegalFooter } from "../components/LegalFooter";
+
 const REASONS: Record<string, string> = {
   idle: "You were signed out after 30 minutes without activity.",
   expired: "Your sign-in reached its 12-hour limit. Sign in again to continue.",
@@ -13,7 +15,7 @@ export function LoginPage({ reason, returnTo }: { reason: string | null; returnT
   const msg = reason ? REASONS[reason === "expired" && returnTo === "/" ? "expired_state" : reason] ?? null : null;
   const href = `/auth/login?return=${encodeURIComponent(returnTo)}`;
   return (
-    <div className="login">
+    <main className="login" id="main">
       <div className="login-card">
         <img className="login-lock" src="/lockup-white.png" alt="Warriors Choice Foundation" width="220" height="138" />
         <div className="redbar" aria-hidden="true" />
@@ -23,7 +25,9 @@ export function LoginPage({ reason, returnTo }: { reason: string | null; returnT
         {/* A plain link (full navigation), not fetch: the sign-in happens on Salesforce's own page. */}
         <a className="btn-red block" href={href}>Log in with Salesforce</a>
         <p className="fine">Trouble signing in? Ask a WCF Salesforce admin to check that your user is active and has the WCF App permission set.</p>
+        <p className="fine">For authorized WCF staff and volunteers. Signing in means you agree to the <a href="/terms">terms of use</a>. See how the app handles data in the <a href="/privacy">privacy notice</a>.</p>
+        <LegalFooter dark />
       </div>
-    </div>
+    </main>
   );
 }

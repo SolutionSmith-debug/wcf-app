@@ -155,4 +155,16 @@ describe("Log in with Salesforce", () => {
     expect(rows.results.length).toBeGreaterThan(0);
     expect(JSON.stringify(rows.results)).not.toContain("access-1");
   });
+
+  it("keeps only the staff details it needs (no email stored or returned)", async () => {
+    salesforce();
+    const ck = await fullSignIn();
+    const row = await env.DB.prepare("SELECT * FROM sessions WHERE sf_user_id = ?").bind(USER).first<Record<string, unknown>>();
+    expect(Object.keys(row!).sort()).toEqual(
+      ["access_enc", "created_at", "display_name", "id_hash", "instance_url", "last_seen_at", "refresh_enc", "sf_org_id", "sf_user_id"],
+    );
+    expect(JSON.stringify(row)).not.toContain("pat@example.org");
+    const me = await call(e, `${BASE}/api/session`, { cookie: ck });
+    expect(JSON.stringify(await me.json())).not.toContain("pat@example.org");
+  });
 });

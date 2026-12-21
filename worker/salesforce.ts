@@ -92,7 +92,6 @@ export interface Identity {
   userId: string;
   orgId: string;
   displayName: string;
-  email: string | null;
   active: boolean;
 }
 
@@ -113,7 +112,6 @@ export async function fetchIdentity(t: TokenSet): Promise<Identity> {
     userId,
     orgId,
     displayName: name.slice(0, 120),
-    email: typeof j.email === "string" ? j.email.slice(0, 200) : null,
     active: j.active !== false,
   };
 }
