@@ -313,7 +313,8 @@ global without sharing class WCF_MemberKnowledge {
         t.Points_Needed__c = 0;
         t.Enrollment__c = s.enrollment.Id;
         insert t;
-        s.tries.get(w).add(0, t);
+        List<WCF_Quiz_Attempt__c> mine = s.tries.get(w);   // newest first; Apex can't add at index 0 of an empty list
+        if (mine.isEmpty()) mine.add(t); else mine.add(0, t);
         Integer doneNow = s.doneCount();
         if (s.enrollment.Knowledge_Checks_Done__c != doneNow) update new Program_Enrollment__c(Id = s.enrollment.Id, Knowledge_Checks_Done__c = doneNow);
         send(200, new Map<String, Object>{
