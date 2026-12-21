@@ -358,14 +358,14 @@ public with sharing class WCF_AppReports {
                 total.put(cid, (total.containsKey(cid) ? total.get(cid) : 0) + n);
                 if (WCF_EventSignups.GOING.contains((String) ar.get('st'))) going.put(cid, (going.containsKey(cid) ? going.get(cid) : 0) + n);
             }
-            List<Object> list = new List<Object>();
-            for (Campaign c : evs) list.add(new Map<String, Object>{
+            List<Object> evRows = new List<Object>();
+            for (Campaign c : evs) evRows.add(new Map<String, Object>{
                 'id' => c.Id, 'name' => c.Name, 'start' => ymd(c.StartDate), 'end' => ymd(c.EndDate),
                 'past' => c.StartDate != null && c.StartDate < today && (c.EndDate == null || c.EndDate < today),
                 'confirmed' => going.containsKey(c.Id) ? going.get(c.Id) : 0, 'total' => total.containsKey(c.Id) ? total.get(c.Id) : 0
             });
             out.put('signups', block(rows));
-            out.put('events', block(list));
+            out.put('events', block(evRows));
         } catch (Exception e) {
             out.put('signups', unavailable());
             out.put('events', unavailable());
@@ -394,9 +394,9 @@ public with sharing class WCF_AppReports {
                 if (!people.containsKey(g)) continue;
                 List<String> names = new List<String>(counts.get(g).keySet());
                 names.sort();
-                List<Object> list = new List<Object>();
-                for (String s : names) list.add(new Map<String, Object>{ 'skill' => s, 'count' => counts.get(g).get(s) });
-                groups.add(new Map<String, Object>{ 'name' => g, 'people' => people.get(g), 'skills' => list });
+                List<Object> skillRows = new List<Object>();
+                for (String s : names) skillRows.add(new Map<String, Object>{ 'skill' => s, 'count' => counts.get(g).get(s) });
+                groups.add(new Map<String, Object>{ 'name' => g, 'people' => people.get(g), 'skills' => skillRows });
             }
             return new Map<String, Object>{ 'available' => true, 'total' => total, 'groups' => groups };
         } catch (Exception e) {
