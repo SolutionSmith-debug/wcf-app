@@ -3,6 +3,9 @@ node_modules/
 dist/
 .wrangler/
 
+# Real Cloudflare account + database ids (public repo: keep out)
+wrangler.local.jsonc
+
 # Local Worker secrets (NEVER commit). Example template is tracked.
 .dev.vars
 .dev.vars.*
