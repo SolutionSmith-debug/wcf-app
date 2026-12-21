@@ -4,10 +4,10 @@ import { readOutbox } from "../worker/mail";
 import type { Env, OutboxMail } from "../worker/types";
 
 export const APP = "https://app.warriorschoice.org";
-export const GOOD_PW = "quiet river lantern 42";
+export const GOOD_PW = "quiet-river-lantern-42";
 export const CONTACT_A = "003WK0000000AAAAAA";
 export const CONTACT_B = "003WK0000000BBBBBB";
-const BREACHED = "password password password";
+const BREACHED = "password-password-password";
 
 export const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 export async function sha1(s: string): Promise<string> {

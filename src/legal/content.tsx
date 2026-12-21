@@ -216,7 +216,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Your password</strong>, scrambled one way. It can be checked but not turned back into the password.</li>
           <li><strong>Your email address</strong>, also scrambled one way, so we can match it when you sign in. While an emailed code is running (15 minutes), the address is kept encrypted so the code can be sent again.</li>
           <li><strong>The ID of your record in Salesforce</strong>, so your account opens your record and no one else's.</li>
-          <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, that you said you are 18 or older, and which version of this notice you accepted.</li>
+          <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them. We don't record the kind of device or where it was.</li>
           <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down. These use your email address and internet address, scrambled one way, and are deleted within two days.</li>

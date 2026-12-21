@@ -57,7 +57,7 @@ function salesforce() {
 async function join(contactId: string, email: string): Promise<Browser> {
   const b = new Browser(e);
   const code = await createInvite(e, { contactId, email, source: "staff" });
-  expect((await b.post("/api/member/join", { email, code, password: GOOD_PW, adult: true, accept: true })).status).toBe(200);
+  expect((await b.post("/api/member/join", { email, code, password: GOOD_PW, accept: true })).status).toBe(200);
   return b;
 }
 async function staff(): Promise<string> {
@@ -237,7 +237,7 @@ describe("a new interest form", () => {
     expect(sent.map((m) => m.to)).toEqual(["ann@example.org"]);
     const b = new Browser(e);
     const code = /Your code: (\d{6})/.exec(sent[0].text)![1];
-    expect((await b.post("/api/member/join", { email: "ann@example.org", code, password: GOOD_PW, adult: true, accept: true })).status).toBe(200);
+    expect((await b.post("/api/member/join", { email: "ann@example.org", code, password: GOOD_PW, accept: true })).status).toBe(200);
     expect(await (await b.go("/api/member/home")).json()).toMatchObject({ firstName: "Ann" });
   });
 

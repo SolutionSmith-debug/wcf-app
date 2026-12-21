@@ -11,7 +11,7 @@ export const memberApi = {
   resendCode: () => post<{ ok: true }>("/code/resend"),
   reset: (email: string) => post<{ ok: true }>("/reset", { email }),
   finishReset: (code: string, password: string, shared: boolean) => post<{ next: "home" }>("/reset/finish", { code, password, shared }),
-  join: (v: { email: string; code: string; password: string; adult: boolean; accept: boolean; shared: boolean }) => post<{ next: "home" }>("/join", v),
+  join: (v: { email: string; code: string; password: string; accept: boolean; shared: boolean }) => post<{ next: "home" }>("/join", v),
   resendInvite: (email: string) => post<{ ok: true }>("/join/resend", { email }),
   acceptNotices: () => post<{ ok: true }>("/notices"),
   signOut: () => post<{ ok: true }>("/signout"),
@@ -35,12 +35,12 @@ export function memberError(e: unknown): string {
     case "already_joined": return "There is already an account for you. Try signing in instead.";
     case "slow_down": return `That's a lot of tries. For your safety, wait ${waitText(e.body.seconds)} and try again. You are not locked out.`;
     case "bad_email": return "Type your full email address, like name@example.com.";
-    case "password_short": return "Use at least 12 characters. A few words together work well.";
+    case "password_spaces": return "Passwords can't have spaces. Take the spaces out and try again.";
+    case "password_short": return "Use at least 12 characters. A few words run together work well.";
     case "password_long": return "That password is too long. Use 128 characters or fewer.";
     case "password_weak": return "That password is easy to guess. Use a few words that don't include your email address or WCF's name.";
     case "password_breached": return "That password has shown up in a data leak on another website, so it isn't safe to use. Choose a different one.";
     case "password_check_unavailable": return "We couldn't check that password just now. Wait a minute and try again.";
-    case "adult_required": return "Check the box to confirm you are 18 or older.";
     case "accept_required": return "Check the box to agree to the terms before you continue.";
     case "not_set_up": return "Member accounts aren't open yet.";
     default: return "Something went wrong on our side. Try again in a minute.";

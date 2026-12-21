@@ -10,7 +10,7 @@ const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP });
 const ANN = "ann@example.org";
 
 const invite = async (contactId = CONTACT_A, email = ANN) => (await createInvite(e, { contactId, email, source: "staff" }))!;
-const joinBody = (code: string, over: Record<string, unknown> = {}) => ({ email: ANN, code, password: GOOD_PW, adult: true, accept: true, ...over });
+const joinBody = (code: string, over: Record<string, unknown> = {}) => ({ email: ANN, code, password: GOOD_PW, accept: true, ...over });
 async function joined(contactId = CONTACT_A, email = ANN): Promise<Browser> {
   const b = new Browser(e);
   const r = await b.post("/api/member/join", joinBody(await invite(contactId, email), { email }));
@@ -35,7 +35,7 @@ describe("creating an account", () => {
     expect([...b.jar.keys()].sort()).toEqual(["__Host-wcf_device", "__Host-wcf_member"]);
     const m = await env.DB.prepare("SELECT * FROM members").first<Record<string, unknown>>();
     expect(m).toMatchObject({ contact_id: CONTACT_A, notice_version: NOTICE_VERSION });
-    expect(m!.adult_at).toBeGreaterThan(now() - 60);
+    expect(m!.adult_at).toBe(0); // age isn't asked
     // The code is used up, for anyone.
     expect((await new Browser(e).post("/api/member/join", joinBody(code))).body.error).toBe("bad_invite");
     expect(await count("SELECT COUNT(*) n FROM members")).toBe(1);
@@ -57,21 +57,22 @@ describe("creating an account", () => {
     for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "outbox", "audit_log"]) {
       const dump = JSON.stringify((await env.DB.prepare(`SELECT * FROM ${t}`).all()).results).toLowerCase();
       expect(dump, t).not.toContain("ann@");
-      expect(dump, t).not.toContain("quiet river");
+      expect(dump, t).not.toContain("quiet-river");
       if (t !== "throttle") expect(dump, t).not.toContain(`"${code}"`);
     }
     const hash = (await env.DB.prepare("SELECT pw_hash FROM members").first<{ pw_hash: string }>())!.pw_hash;
     expect(hash).toMatch(/^scrypt\$16384\$8\$5\$/);
   });
 
-  it("needs 18+, the notices, and a good password; a refused password doesn't use the code up", async () => {
+  it("needs the notices and a good password with no spaces; a refused password doesn't use the code up", async () => {
     const seen = outside();
     const code = await invite();
     const b = new Browser(e);
     const bad = async (over: Record<string, unknown>) => (await b.post("/api/member/join", joinBody(code, over))).body.error;
-    expect(await bad({ adult: false })).toBe("adult_required");
     expect(await bad({ accept: "yes" })).toBe("accept_required");
-    expect(await bad({ password: "short one" })).toBe("password_short");
+    for (const password of ["quiet river lantern 42", " quiet-river-lantern-42", "quiet-river-lantern-42 ", "quiet\u00a0river\tlantern42"])
+      expect(await bad({ password })).toBe("password_spaces");
+    expect(await bad({ password: "short-one" })).toBe("password_short");
     expect(await bad({ password: "aaaaaaaaaaaaaaaa" })).toBe("password_weak");
     expect(await bad({ password: "ann@example.org1" })).toBe("password_weak");
     expect(await bad({ password: "WarriorsChoice1!" })).toBe("password_weak");
@@ -176,7 +177,7 @@ describe("signing in", () => {
     await b.post("/api/member/signin", { email: ANN, password: GOOD_PW });
     const code = await lastCode(e, ANN);
     expect((await thief.post("/api/member/code", { code })).body.error).toBe("code_expired");
-    expect((await b.post("/api/member/reset/finish", { code, password: "another good phrase 7" })).body.error).toBe("code_expired");
+    expect((await b.post("/api/member/reset/finish", { code, password: "another-good-phrase-7" })).body.error).toBe("code_expired");
     const kept = b.jar.get("__Host-wcf_code")!;
     expect((await b.post("/api/member/code", { code })).status).toBe(200);
     thief.jar.set("__Host-wcf_code", kept);
@@ -212,7 +213,7 @@ describe("signing in", () => {
     const code = await lastCode(e, ANN);
     for (let i = 1; i <= 6; i++) {
       await waitOut();
-      const body = { code: notCode(code, i), password: "another good phrase 7" };
+      const body = { code: notCode(code, i), password: "another-good-phrase-7" };
       expect(await has.post("/api/member/reset/finish", body)).toEqual(await hasNot.post("/api/member/reset/finish", body));
     }
   });
@@ -247,14 +248,14 @@ describe("signing in", () => {
     for (let i = 0; i < 20; i++) {
       await stranger.post("/api/member/signin", { email: ANN, password: "a wrong password" });
       await stranger.post("/api/member/reset", { email: ANN });
-      await stranger.post("/api/member/reset/finish", { code: "000000", password: "another good phrase 7" });
+      await stranger.post("/api/member/reset/finish", { code: "000000", password: "another-good-phrase-7" });
     }
     expect((await stranger.post("/api/member/reset", { email: ANN })).status).toBe(429);
     expect((await owner.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "code" });
     expect((await owner.post("/api/member/code", { code: await lastCode(e, ANN) })).body).toEqual({ next: "home" });
     const forgot = new Browser(e, APP, "203.0.113.51");
     expect((await forgot.post("/api/member/reset", { email: ANN })).status).toBe(200);
-    expect((await forgot.post("/api/member/reset/finish", { code: await lastCode(e, ANN), password: "another good phrase 7" })).status).toBe(200);
+    expect((await forgot.post("/api/member/reset/finish", { code: await lastCode(e, ANN), password: "another-good-phrase-7" })).status).toBe(200);
   });
 
   it("counts a whole IPv6 network as one, however the address is written", async () => {
@@ -286,9 +287,10 @@ describe("resetting a password", () => {
     const phone = await joined();
     const b = new Browser(e);
     await b.post("/api/member/reset", { email: ANN });
-    const code = await lastCode(e, ANN), fresh = "another good phrase 7";
+    const code = await lastCode(e, ANN), fresh = "another-good-phrase-7";
     expect((await b.post("/api/member/reset/finish", { code, password: BREACHED })).body.error).toBe("password_breached");
     expect((await b.post("/api/member/reset/finish", { code, password: "short" })).body.error).toBe("password_short");
+    expect((await b.post("/api/member/reset/finish", { code, password: "another good phrase 7" })).body.error).toBe("password_spaces");
     expect((await b.post("/api/member/reset/finish", { code, password: fresh })).body).toEqual({ next: "home" });
     expect((await b.go("/api/member/session")).status).toBe(200);
     expect((await phone.go("/api/member/session")).status).toBe(401);
@@ -302,7 +304,7 @@ describe("resetting a password", () => {
     const b = new Browser(e);
     await b.post("/api/member/signin", { email: ANN, password: GOOD_PW });
     const code = await lastCode(e, ANN);
-    expect((await b.post("/api/member/reset/finish", { code, password: "another good phrase 7" })).body.error).toBe("code_expired");
+    expect((await b.post("/api/member/reset/finish", { code, password: "another-good-phrase-7" })).body.error).toBe("code_expired");
   });
 });
 
