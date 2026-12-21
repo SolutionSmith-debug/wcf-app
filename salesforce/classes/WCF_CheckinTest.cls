@@ -194,7 +194,7 @@ private class WCF_CheckinTest {
         Test.getEventBus().deliver();
 
         WCF_Checkin_Draft__c done = [SELECT Status__c, Data__c, Result__c, Error__c FROM WCF_Checkin_Draft__c WHERE Contact__c = :cid];
-        System.assertEquals('Processed', done.Status__c, done.Error__c);
+        System.assertEquals('Processed', done.Status__c, 'error: ' + done.Error__c);
         System.assertEquals(null, done.Data__c, 'answers live on the result only');
         Assessment_Result__c r = reread(done.Result__c);
         System.assertEquals(cid, r.Contact__c);
@@ -227,7 +227,7 @@ private class WCF_CheckinTest {
         System.assertEquals(200, post('submit', cid, '3-Month', all(new Map<String, Integer>{ 'who5' => 5 }), null).get('_status'));
         Test.getEventBus().deliver();
         WCF_Checkin_Draft__c done = [SELECT Status__c, Result__c, Error__c FROM WCF_Checkin_Draft__c WHERE Contact__c = :cid];
-        System.assertEquals('Processed', done.Status__c, done.Error__c);
+        System.assertEquals('Processed', done.Status__c, 'error: ' + done.Error__c);
         Assessment_Result__c r = reread(done.Result__c);
         System.assertEquals('3-Month', r.Assessment_Wave__c);
         System.assertEquals(100, r.WHO5_Standard__c);
