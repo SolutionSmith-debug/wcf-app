@@ -52,6 +52,18 @@ const memberSteps = (t) => [
     await t.go("/api/member/sample");
     await t.page.waitForSelector(".steps");
   }],
+  ["/member/class", async () => {
+    await t.go("/member/class");
+    await t.page.waitForSelector(".sessions");
+  }],
+  ["/member/course", async () => {
+    await t.go("/member/course");
+    await t.page.waitForSelector(".weeks");
+  }],
+  ["/member/account", async () => {
+    await t.go("/member/account");
+    await t.page.waitForSelector("#devices-h");
+  }],
   ["/member (sign-out warning)", async () => {
     await t.page.clock.install();
     await t.go("/member");

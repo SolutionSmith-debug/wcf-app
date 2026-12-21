@@ -211,3 +211,21 @@ export interface MemberHome {
   firstName: string | null;
   tracks: { key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[] }[];
 }
+export type SessionWhen = "past" | "today" | "next" | "later";
+export type CheckinState = "done" | "open" | "later" | "closed";
+export interface MemberClass {
+  cohort: null | {
+    name: string;
+    state: "planned" | "active" | "finished";
+    startDate: string | null;
+    endDate: string | null;
+    time: string | null;
+    sessions: { week: number; title: string | null; date: string; when: SessionWhen }[];
+    joinUrl: string | null;
+    team: "Alpha" | "Bravo" | "Charlie" | null;
+    teamChatUrl: string | null;
+  };
+  checkins: { label: string; due: string | null; state: CheckinState }[];
+  workbookUrl: string | null;
+}
+export interface MemberCourse { weeks: { week: number; title: string }[]; workbookUrl: string | null }

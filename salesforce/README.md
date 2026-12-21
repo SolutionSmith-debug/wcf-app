@@ -13,7 +13,10 @@ Sandbox (LetterFix) first; Production only after sign-off.
   Deploy order: `WCF_AppViews`, `WCF_AppReports`, `WCF_AppApi`, then the tests.
 - `classes/WCF_AppApiTest.cls`, `WCF_AppViewsTest.cls`, `WCF_AppReportsTest.cls` — tests.
 - `classes/WCF_MemberApi.cls` + `WCF_MemberApiTest.cls` — `/services/apexrest/wcfmember/v1/*` for the member
-  side: one member's plain steps, and new interest forms. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`.
+  side: one member's plain steps (`home`), their own class (`class`: dates, meeting time, their own Zoom link,
+  their team and team chat, check-in due dates), the course (`course`: week titles and workbook), and new
+  interest forms. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
+  link from `WCF_SessionReminderJob` and `WCF_ParticipantEmail`, so the app says what the emails say.
 - `permissionsets/WCF_Member_Service` — that one class and nothing else. For the service user only.
 - `permissionsets/WCF_App_User` — Apex class access. Assign to every staff user of the app.
 

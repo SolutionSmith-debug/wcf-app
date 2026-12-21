@@ -1,11 +1,13 @@
 import { ApiError, send } from "../lib/api";
-import type { MemberHome, MemberSessionInfo } from "../lib/types";
+import type { MemberClass, MemberCourse, MemberHome, MemberSessionInfo } from "../lib/types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
 export const memberApi = {
   session: () => send<MemberSessionInfo>("/api/member/session"),
   home: () => send<MemberHome>("/api/member/home"),
+  myClass: () => send<MemberClass>("/api/member/class"),
+  course: () => send<MemberCourse>("/api/member/course"),
   signIn: (email: string, password: string) => post<{ next: "home" | "code" }>("/signin", { email, password }),
   code: (code: string, shared: boolean) => post<{ next: "home" }>("/code", { code, shared }),
   resendCode: () => post<{ ok: true }>("/code/resend"),

@@ -3,10 +3,10 @@
 // nothing else: it has no access to any object, so its key opens no records on its own.
 
 import { open, seal } from "./crypto";
-import { mockMemberHome } from "./mock";
+import { mockMemberClass, mockMemberCourse, mockMemberHome } from "./mock";
 import { SalesforceError, isSalesforceHost } from "./salesforce";
 import { now } from "./session";
-import type { Env, MemberHome } from "./types";
+import type { CheckinState, Env, MemberClass, MemberCourse, MemberHome, SessionWhen } from "./types";
 
 const BASE = "/services/apexrest/wcfmember/v1";
 const TIMEOUT_MS = 15_000;
@@ -61,14 +61,20 @@ const TRACK_LABEL = { resiliency: "Resiliency Program", k9: "Service Dog Program
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const list = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((i) => i && typeof i === "object") : []);
 
-/** The signed-in member's own steps. contactId comes from the session and is checked again on the answer. */
-export async function memberHome(env: Env, contactId: string, mock: boolean): Promise<MemberHome> {
-  if (mock) return mockMemberHome(contactId);
-  const raw = (await serviceGet(env, "/home", { contact: contactId })) as Record<string, unknown> | null;
-  if (!raw || !isRecordId(raw.contactId) || raw.contactId !== contactId) {
+/** Salesforce's answer about one member, refused unless it names that same member. */
+async function ownRecord(env: Env, path: string, contactId: string): Promise<Record<string, unknown>> {
+  const raw = (await serviceGet(env, path, { contact: contactId })) as Record<string, unknown> | null;
+  if (!raw || typeof raw !== "object" || !isRecordId(raw.contactId) || raw.contactId !== contactId) {
     console.error("member_record_mismatch");
     throw new SalesforceError("upstream", "answer was for a different record");
   }
+  return raw;
+}
+
+/** The signed-in member's own steps. contactId comes from the session and is checked again on the answer. */
+export async function memberHome(env: Env, contactId: string, mock: boolean): Promise<MemberHome> {
+  if (mock) return mockMemberHome(contactId);
+  const raw = await ownRecord(env, "/home", contactId);
   return {
     firstName: typeof raw.firstName === "string" && raw.firstName ? raw.firstName.slice(0, 80) : null,
     tracks: list(raw.tracks).flatMap((t) => (t.key === "resiliency" || t.key === "k9" ? [{
@@ -81,4 +87,113 @@ export async function memberHome(env: Env, contactId: string, mock: boolean): Pr
       })),
     }] : [])),
   };
+}
+
+// ── the member's class and the course ────────────────────────────────────────
+
+const str = (x: unknown, max: number): string | null => (typeof x === "string" && x.trim() ? x.trim().slice(0, max) : null);
+const ymd = (x: unknown): string | null => (typeof x === "string" && YMD.test(x) ? x : null);
+const obj = (x: unknown): Record<string, unknown> | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
+
+/** An https link on one of the given hosts (or their subdomains), with nothing hidden in it. Anything else is dropped. */
+export function safeLink(x: unknown, hosts: string[], max = 1000): string | null {
+  if (typeof x !== "string" || x.length > max) return null;
+  let u: URL;
+  try {
+    u = new URL(x.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.username || u.password || u.port) return null;
+  const h = u.hostname.toLowerCase();
+  return hosts.some((ok) => h === ok || h.endsWith("." + ok)) ? u.href : null;
+}
+const ZOOM = ["zoom.us"];
+const CHAT = ["chat.google.com", "mail.google.com"];
+const WORKBOOK = (x: unknown) => {
+  const u = safeLink(x, ["warriorschoice.org"], 300);
+  return u && new URL(u).pathname.toLowerCase().endsWith(".pdf") ? u : null;
+};
+
+/** Today in Eastern time, the day WCF and the class schedule run on. */
+export const todayEt = (at = Date.now()): string => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+
+/** "7:00 to 8:30 PM ET" from "19:00" and 90 minutes; the same wording as the session reminder emails. */
+export function timeRange(start: unknown, minutes: unknown): string | null {
+  const m = typeof start === "string" ? /^([01]\d|2[0-3]):([0-5]\d)$/.exec(start) : null;
+  if (!m) return null;
+  const from = Number(m[1]) * 60 + Number(m[2]);
+  const len = typeof minutes === "number" && Number.isInteger(minutes) && minutes > 0 && minutes <= 600 ? minutes : 60;
+  const to = (from + len) % (24 * 60);
+  const clock = (t: number) => `${((Math.floor(t / 60) + 11) % 12) + 1}:${String(t % 60).padStart(2, "0")}`;
+  const half = (t: number) => (t < 12 * 60 ? "AM" : "PM");
+  return `${half(from) === half(to) ? clock(from) : `${clock(from)} ${half(from)}`} to ${clock(to)} ${half(to)} ET`;
+}
+
+const CHECKIN_LABEL: Record<string, string> = {
+  "Course Completion": "End-of-course check-in", "30-Day": "30-day check-in", "60-Day": "60-day check-in",
+  "3-Month": "3-month check-in", "6-Month": "6-month check-in", "12-Month": "12-month check-in",
+  "18-Month": "18-month check-in", "24-Month": "24-month check-in",
+};
+const CHECKIN_STATES: CheckinState[] = ["done", "open", "later", "closed"];
+const TEAMS = ["Alpha", "Bravo", "Charlie"] as const;
+
+function cleanWeeks(x: unknown): { week: number; title: string }[] {
+  const seen = new Set<number>();
+  return list(x).flatMap((w) => {
+    const week = w.week, title = str(w.title, 100);
+    if (typeof week !== "number" || !Number.isInteger(week) || week < 1 || week > 12 || seen.has(week) || !title) return [];
+    seen.add(week);
+    return [{ week, title }];
+  }).sort((a, b) => a.week - b.week);
+}
+
+/** Field by field: only what a member may see, with each session placed against today. */
+export function shapeClass(raw: Record<string, unknown>, today: string): MemberClass {
+  const course = obj(raw.course);
+  const titles = new Map(cleanWeeks(course?.weeks).map((w) => [w.week, w.title]));
+  const c = obj(raw.cohort);
+  let cohort: MemberClass["cohort"] = null;
+  if (c && str(c.name, 80)) {
+    const dated = list(c.sessions).flatMap((s) => {
+      const week = s.week, date = ymd(s.date);
+      return typeof week === "number" && Number.isInteger(week) && week >= 1 && week <= 12 && date ? [{ week, date }] : [];
+    }).sort((a, b) => a.date.localeCompare(b.date) || a.week - b.week).slice(0, 12);
+    const next = dated.find((s) => s.date > today)?.date;
+    const hasToday = dated.some((s) => s.date === today);
+    const sessions = dated.map((s) => ({
+      week: s.week, title: titles.get(s.week) ?? null, date: s.date,
+      when: (s.date < today ? "past" : s.date === today ? "today" : !hasToday && s.date === next ? "next" : "later") as SessionWhen,
+    }));
+    const team = TEAMS.find((t) => t === c.team) ?? null;
+    cohort = {
+      name: str(c.name, 80)!,
+      state: c.finished === true || c.status === "Completed" ? "finished" : c.status === "Active" ? "active" : "planned",
+      startDate: ymd(c.startDate), endDate: ymd(c.endDate),
+      time: timeRange(c.startTime, c.minutes),
+      sessions,
+      joinUrl: safeLink(c.joinUrl, ZOOM),
+      team,
+      teamChatUrl: team ? safeLink(c.teamChatUrl, CHAT, 255) : null,
+    };
+  }
+  const checkins = list(raw.checkins).flatMap((k) => {
+    const label = typeof k.wave === "string" ? CHECKIN_LABEL[k.wave] : undefined;
+    const state = CHECKIN_STATES.find((s) => s === k.state);
+    return label && state ? [{ label, due: ymd(k.due), state }] : [];
+  }).slice(0, 12);
+  return { cohort, checkins, workbookUrl: WORKBOOK(course?.workbookUrl) };
+}
+
+/** The signed-in member's own class and check-ins. */
+export async function memberClass(env: Env, contactId: string, mock: boolean): Promise<MemberClass> {
+  const today = todayEt();
+  if (mock) return shapeClass(mockMemberClass(contactId, today), today);
+  return shapeClass(await ownRecord(env, "/class", contactId), today);
+}
+
+/** The seven weeks and the workbook. Nothing personal, but still only for signed-in members. */
+export async function memberCourse(env: Env, mock: boolean): Promise<MemberCourse> {
+  const raw = obj(mock ? mockMemberCourse() : await serviceGet(env, "/course", {}));
+  return { weeks: cleanWeeks(raw?.weeks), workbookUrl: WORKBOOK(raw?.workbookUrl) };
 }

@@ -207,7 +207,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>The short version</h2>
         <ul>
           <li>You see your own information. No other member can.</li>
-          <li>Your program records stay in WCF's Salesforce. This website shows you your steps and does not keep a copy.</li>
+          <li>Your program records stay in WCF's Salesforce. This website shows you your steps and your class, and does not keep a copy.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
           <li>No ads, no tracking, and we never sell your information.</li>
         </ul>
@@ -224,8 +224,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Who at WCF can see what</h2>
         <p>
           WCF staff who have access to your record in Salesforce can also see whether you have an
-          account and when you last signed in. They can't see your password. Your page here shows
-          your steps. It does not show staff notes or assessment scores.
+          account and when you last signed in. They can't see your password. Your pages here show
+          your steps, and your class: its dates and meeting time, your own Zoom link, your team and
+          when your check-ins are due. They don't show staff notes, assessment scores, attendance, or
+          anything about other members.
         </p>
         <h2>Emails</h2>
         <p>
@@ -240,6 +242,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Salesforce</strong> holds WCF's program records.</li>
           <li><strong>Cloudflare</strong> hosts this website and the account information above.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
+          <li><strong>Zoom</strong> (your class) and <strong>Google Chat</strong> (your team) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing.</li>
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
         </ul>
         <p>We don't use AI to process your records. Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>

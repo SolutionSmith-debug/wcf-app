@@ -1,14 +1,25 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { onLink } from "../lib/router";
+import { ApiError } from "../lib/api";
+import { MEMBER_MENU, onLink, type MemberPage } from "../lib/router";
 import { CrisisLine } from "../components/CrisisLine";
 import { LegalFooter } from "../components/LegalFooter";
 
-export function MemberFrame({ title, onSignOut, sample, children }: { title: string; onSignOut?: () => void; sample?: boolean; children: ReactNode }) {
+/**
+ * Every member screen. Signed-in pages pass `menu` (the page they are), which shows the member menu.
+ * Links here don't reload the page, so moving between menu pages moves focus to the new page's content.
+ */
+export function MemberFrame({ title, onSignOut, sample, menu, children }: { title: string; onSignOut?: () => void; sample?: boolean; menu?: MemberPage; children: ReactNode }) {
+  const shown = useRef(menu);
   useEffect(() => {
     // Neutral on purpose: titles end up in browser history on shared devices.
     document.title = `${title} · WCF`;
     return () => { document.title = "WCF"; };
   }, [title]);
+  useEffect(() => {
+    if (shown.current === menu) return;
+    shown.current = menu;
+    document.getElementById("main")?.focus({ preventScroll: true });
+  }, [menu]);
   return (
     <div className="member">
       <a className="skip" href="#main">Skip to content</a>
@@ -20,11 +31,56 @@ export function MemberFrame({ title, onSignOut, sample, children }: { title: str
       </header>
       <div className="redbar" aria-hidden="true" />
       <CrisisLine />
+      {menu && (
+        <nav className="member-nav" aria-label="Your pages">
+          <ul>
+            {MEMBER_MENU.map((x) => (
+              <li key={x.page}><a href={x.href} onClick={onLink} aria-current={x.page === menu ? "page" : undefined}>{x.label}</a></li>
+            ))}
+          </ul>
+        </nav>
+      )}
       {sample && <div className="sample" role="region" aria-label="Sample data notice">Sample data. This person is made up.</div>}
       <main id="main" tabIndex={-1} className="member-main">{children}</main>
       <LegalFooter member />
     </div>
   );
+}
+
+/** Loads one member read (pass a stable function, like memberApi.home). Signed out ends the session; anything else offers to try again. */
+export function useMemberRead<T>(get: () => Promise<T>, onEnd: (why: string) => void) {
+  const [data, setData] = useState<T | null>(null);
+  const [problem, setProblem] = useState<"off" | "down" | null>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setProblem(null);
+    get().then((d) => { if (live) setData(d); }).catch((e: unknown) => {
+      if (!live) return;
+      if (e instanceof ApiError && e.status === 401) return onEnd(e.code);
+      setProblem(e instanceof ApiError && e.code === "not_connected" ? "off" : "down");
+    });
+    return () => { live = false; };
+  }, [get, n, onEnd]);
+  return { data, problem, retry: () => setN((x) => x + 1) };
+}
+
+/** A link that leaves the app. Says so to screen readers. */
+export function OutLink({ href, className, children, what = "opens in a new tab" }: { href: string; className?: string; children: ReactNode; what?: string }) {
+  return (
+    <a href={href} className={className} target="_blank" rel="noopener noreferrer">
+      {children}<span className="sr-only"> ({what})</span>
+    </a>
+  );
+}
+
+/** "Monday, January 5" (with the year when it isn't this year). Dates are calendar days, so read them in UTC. */
+export function longDay(ymd: string | null, withYear = false): string {
+  if (!ymd) return "";
+  const d = new Date(`${ymd}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  const year = withYear || ymd.slice(0, 4) !== new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4);
+  return d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}) });
 }
 
 /** Shows a problem or a confirmation and moves to it, so it is seen and read out. */

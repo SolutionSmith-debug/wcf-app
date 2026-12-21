@@ -1,16 +1,19 @@
 /**
  * WCF_MemberApi: what the WCF web app may read for members (participants), who have no Salesforce login.
  *
- *   GET /services/apexrest/wcfmember/v1/home?contact=<Contact Id>   that person's own program steps
- *   GET /services/apexrest/wcfmember/v1/interest?since=<ISO time>   new Resiliency interest forms, to send account invitations
+ *   GET /services/apexrest/wcfmember/v1/home?contact=<Contact Id>    that person's own program steps
+ *   GET /services/apexrest/wcfmember/v1/class?contact=<Contact Id>   that person's own class: dates, meeting time, their Zoom link,
+ *                                                                    their team, their check-in dates
+ *   GET /services/apexrest/wcfmember/v1/course                       the seven weeks and the workbook (the same for everyone)
+ *   GET /services/apexrest/wcfmember/v1/interest?since=<ISO time>    new Resiliency interest forms, to send account invitations
  *
  * It is called by one Salesforce user, "WCF App Member Service", whose permission set (WCF_Member_Service) grants
- * this class and no object at all. So the class runs "without sharing" and in system mode on purpose, and these two
+ * this class and no object at all. So the class runs "without sharing" and in system mode on purpose, and these four
  * answers are everything that user can reach: its key opens no record, list, report or search by itself.
  *
  * The app sends the Contact Id of the signed-in member's own session and checks it again on the answer.
- * Members see plain steps. Never notes, scores, flags, staff names, or a decision not yet given by phone.
- * Read only. Contract mirrored in the app's worker/member-data.ts and worker/interest.ts.
+ * Members see plain steps. Never notes, scores, flags, staff names (so no facilitator), classmates, attendance, or a
+ * decision not yet given by phone. Read only. Contract mirrored in the app's worker/member-data.ts and worker/interest.ts.
  */
 @RestResource(urlMapping='/wcfmember/v1/*')
 global without sharing class WCF_MemberApi {
@@ -28,6 +31,19 @@ global without sharing class WCF_MemberApi {
                 Map<String, Object> h = home(cid);
                 if (h == null) { send(404, err('not_found')); return; }
                 send(200, h);
+                return;
+            }
+            if (r == 'class') {
+                Id cid = contactId(req.params.get('contact'));
+                if (cid == null) { send(400, err('bad_id')); return; }
+                Map<String, Object> c = myClass(cid);
+                if (c == null) { send(404, err('not_found')); return; }
+                send(200, c);
+                return;
+            }
+            if (r == 'course') {
+                if (!req.params.isEmpty()) { send(400, err('bad_request')); return; }
+                send(200, course());
                 return;
             }
             if (r == 'interest') {
@@ -84,6 +100,78 @@ global without sharing class WCF_MemberApi {
     static Map<String, Object> step(String label, Boolean done, Date onDate) {
         return new Map<String, Object>{ 'label' => label, 'done' => done == true, 'date' => onDate == null ? null : String.valueOf(onDate) };
     }
+
+    // =========================== a member's own class ===========================
+    /** Check-in states a member may see. Superseded, Removed and Suppressed (K9) rows are not theirs to do, so never shown. */
+    static final Map<String, String> CHECKIN_STATE = new Map<String, String>{
+        'Scheduled' => 'later', 'Invited' => 'open', 'Reminded' => 'open', 'Completed' => 'done', 'Lapsed' => 'closed'
+    };
+
+    static Map<String, Object> myClass(Id cid) {
+        List<Contact> cs = [SELECT Id FROM Contact WHERE Id = :cid];
+        if (cs.isEmpty()) return null;
+        return new Map<String, Object>{
+            'contactId' => cs[0].Id, 'cohort' => cohort(current(cid)), 'checkins' => checkins(cid), 'course' => course()
+        };
+    }
+
+    /**
+     * The class to show: an open one before a finished one, then the latest. A Withdrawn enrollment is never shown,
+     * because a removal reads like a decline.
+     */
+    @TestVisible static Program_Enrollment__c current(Id cid) {
+        Program_Enrollment__c best;
+        for (Program_Enrollment__c pe : [SELECT Id, Status__c, Team__c, Zoom_Join_URL__c, Cohort__r.Name, Cohort__r.Status__c,
+                Cohort__r.Start_Date__c, Cohort__r.Completion_Date__c, Cohort__r.Session_1_Date__c, Cohort__r.Session_2_Date__c,
+                Cohort__r.Session_3_Date__c, Cohort__r.Session_4_Date__c, Cohort__r.Session_5_Date__c, Cohort__r.Session_6_Date__c,
+                Cohort__r.Session_7_Date__c, Cohort__r.Session_Start_Time__c, Cohort__r.Session_Length_Minutes__c,
+                Cohort__r.Chat_Space_Alpha_URL__c, Cohort__r.Chat_Space_Bravo_URL__c, Cohort__r.Chat_Space_Charlie_URL__c
+                FROM Program_Enrollment__c WHERE Contact__c = :cid AND Cohort__c != null AND Status__c != 'Withdrawn'
+                ORDER BY Cohort__r.Start_Date__c DESC NULLS FIRST, CreatedDate DESC LIMIT 10]) {
+            if (best == null) best = pe;
+            if (pe.Status__c != 'Completed' && pe.Cohort__r.Status__c != 'Completed') return pe;
+        }
+        return best;
+    }
+
+    /** Session N is week N. The Zoom link is this person's own registration, never the cohort's or anyone else's. */
+    static Map<String, Object> cohort(Program_Enrollment__c pe) {
+        if (pe == null) return null;
+        Cohort__c c = pe.Cohort__r;
+        List<Date> ds = new List<Date>{ c.Session_1_Date__c, c.Session_2_Date__c, c.Session_3_Date__c, c.Session_4_Date__c,
+                                        c.Session_5_Date__c, c.Session_6_Date__c, c.Session_7_Date__c };
+        List<Object> sessions = new List<Object>();
+        for (Integer i = 0; i < ds.size(); i++)
+            if (ds[i] != null) sessions.add(new Map<String, Object>{ 'week' => i + 1, 'date' => String.valueOf(ds[i]) });
+        String chat = pe.Team__c == 'Alpha' ? c.Chat_Space_Alpha_URL__c : pe.Team__c == 'Bravo' ? c.Chat_Space_Bravo_URL__c
+            : pe.Team__c == 'Charlie' ? c.Chat_Space_Charlie_URL__c : null;
+        Time t = c.Session_Start_Time__c;
+        return new Map<String, Object>{
+            'name' => c.Name, 'status' => c.Status__c, 'finished' => pe.Status__c == 'Completed' || c.Status__c == 'Completed',
+            'startDate' => day(c.Start_Date__c), 'endDate' => day(c.Completion_Date__c),
+            'startTime' => t == null ? null : String.valueOf(t.hour()).leftPad(2, '0') + ':' + String.valueOf(t.minute()).leftPad(2, '0'),
+            'minutes' => c.Session_Length_Minutes__c == null ? null : c.Session_Length_Minutes__c.intValue(),
+            'sessions' => sessions, 'joinUrl' => pe.Zoom_Join_URL__c, 'team' => pe.Team__c, 'teamChatUrl' => chat
+        };
+    }
+
+    static List<Object> checkins(Id cid) {
+        List<Object> out = new List<Object>();
+        for (Wave_Schedule__c w : [SELECT Wave__c, Status__c, Due_Date__c FROM Wave_Schedule__c
+                WHERE Participant__c = :cid AND Status__c IN :CHECKIN_STATE.keySet() ORDER BY Due_Date__c ASC NULLS LAST LIMIT 20])
+            out.add(new Map<String, Object>{ 'wave' => w.Wave__c, 'due' => day(w.Due_Date__c), 'state' => CHECKIN_STATE.get(w.Status__c) });
+        return out;
+    }
+
+    /** The week titles and workbook the session reminder and welcome emails already use, so the app says the same. */
+    static Map<String, Object> course() {
+        List<Object> weeks = new List<Object>();
+        for (Integer i = 0; i < WCF_SessionReminderJob.WEEK_TITLES.size(); i++)
+            weeks.add(new Map<String, Object>{ 'week' => i + 1, 'title' => WCF_SessionReminderJob.WEEK_TITLES[i] });
+        return new Map<String, Object>{ 'weeks' => weeks, 'workbookUrl' => WCF_ParticipantEmail.WORKBOOK_URL };
+    }
+
+    static String day(Date d) { return d == null ? null : String.valueOf(d); }
 
     // =========================== new interest forms ===========================
     /**

@@ -1,0 +1,130 @@
+import { CONTACT_EMAIL } from "../legal/content";
+import { onLink } from "../lib/router";
+import type { MemberClass } from "../lib/types";
+import { memberApi } from "./api";
+import { OutLink, longDay, useMemberRead } from "./parts";
+
+type Cohort = NonNullable<MemberClass["cohort"]>;
+
+/**
+ * "My class": their own dates, meeting time, Zoom link, team and check-ins.
+ * Never the facilitator (a staff name), classmates, or attendance (Seth, Dec 21 2026: not until Zoom attendance works again).
+ */
+export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
+  const r = useMemberRead(memberApi.myClass, onEnd);
+  const c = r.data;
+  return (
+    <>
+      <h1>My class</h1>
+      {!c && !r.problem && <p className="empty">Loading…</p>}
+      {r.problem === "off" && <p className="notice-plain">Your account is ready. Your class will show here soon.</p>}
+      {r.problem === "down" && (
+        <p className="error" role="alert">We can&rsquo;t show your class right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
+      )}
+      {c && !c.cohort && (
+        <>
+          <p className="notice-plain">You&rsquo;re not in a class yet. A new class starts when it&rsquo;s full. Someone from WCF will reach out before it begins, and your dates will show here.</p>
+          <p><a href="/member/course" onClick={onLink}>See what the course covers</a></p>
+        </>
+      )}
+      {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} />}
+      {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
+      {c && <p className="hint after">Can&rsquo;t make a session, or something here looks wrong? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
+    </>
+  );
+}
+
+function statusLine(k: Cohort): string {
+  if (k.state === "finished") return k.endDate ? `Finished ${longDay(k.endDate, true)}` : "Finished";
+  if (k.state === "active") return "In progress";
+  return k.startDate ? `Starts ${longDay(k.startDate)}` : "Starting soon";
+}
+
+function CohortParts({ k, workbook }: { k: Cohort; workbook: string | null }) {
+  const done = k.state === "finished";
+  return (
+    <>
+      <p className="lede">{k.name}</p>
+      <p className="lede-sub">{statusLine(k)}</p>
+
+      {!done && (
+        <section className="panel" aria-labelledby="join-h">
+          <div className="panel-head"><h2 id="join-h">Joining</h2></div>
+          {k.time && <p>Sessions run <strong>{k.time}</strong>, once a week, on Zoom.</p>}
+          {k.joinUrl ? (
+            <>
+              <p>This link is yours alone. Please don&rsquo;t share it.</p>
+              <OutLink href={k.joinUrl} className="btn-red" what="opens Zoom in a new tab">Join on Zoom</OutLink>
+            </>
+          ) : (
+            <p>Zoom emails you a personal link before your first session. It will show here too.</p>
+          )}
+          <p className="hint after">WCF also emails you a reminder two hours before each session.</p>
+        </section>
+      )}
+
+      <section className="panel" aria-labelledby="sched-h">
+        <div className="panel-head">
+          <h2 id="sched-h">Schedule</h2>
+          {k.sessions.length > 0 && <span className="progress">{k.sessions.length} sessions</span>}
+        </div>
+        {k.sessions.length === 0 ? (
+          <p className="empty">Your dates aren&rsquo;t set yet. They&rsquo;ll show here once they are.</p>
+        ) : (
+          <ol className="sessions">
+            {k.sessions.map((s) => (
+              <li key={`${s.week}-${s.date}`} className={`s-${s.when}`}>
+                <span className="s-week">Week {s.week}</span>
+                <span className="s-title">{s.title ?? `Session ${s.week}`}</span>
+                {(s.when === "today" || s.when === "next") && <span className="tag">{s.when === "today" ? "Today" : "Next"}</span>}
+                <span className="s-date">{longDay(s.date)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      {k.team && (
+        <section className="panel" aria-labelledby="team-h">
+          <div className="panel-head"><h2 id="team-h">Your team</h2></div>
+          <p>You&rsquo;re on team <strong>{k.team}</strong>.</p>
+          {k.teamChatUrl && <p><OutLink href={k.teamChatUrl} what="Google Chat, opens in a new tab">Open your team chat</OutLink></p>}
+        </section>
+      )}
+
+      {workbook && (
+        <section className="panel" aria-labelledby="book-h">
+          <div className="panel-head"><h2 id="book-h">Workbook</h2></div>
+          <p>Have your workbook handy for each session.</p>
+          <p><OutLink href={workbook} what="PDF, opens in a new tab">Download the workbook</OutLink></p>
+        </section>
+      )}
+    </>
+  );
+}
+
+function checkinText(x: MemberClass["checkins"][number]): string {
+  switch (x.state) {
+    case "done": return "Done";
+    case "open": return "Open now. Look for the email from WCF with your link.";
+    case "closed": return "Closed";
+    default: return x.due ? `Around ${longDay(x.due)}` : "Later";
+  }
+}
+
+function Checkins({ list }: { list: MemberClass["checkins"] }) {
+  return (
+    <section className="panel" aria-labelledby="checkins-h">
+      <div className="panel-head"><h2 id="checkins-h">Check-ins</h2></div>
+      <p className="hint">Short check-ins show how you&rsquo;re doing over time. Each one comes by email with your own link.</p>
+      <ul className="rows">
+        {list.map((x, i) => (
+          <li key={i}>
+            <span className="step-label">{x.label}</span>
+            <span className="row-meta">{checkinText(x)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
