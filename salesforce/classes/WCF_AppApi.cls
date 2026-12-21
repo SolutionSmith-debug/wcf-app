@@ -9,7 +9,7 @@
  *   GET  /services/apexrest/wcfapp/v1/work?filter=mine|unassigned   (also)
  *   GET  /services/apexrest/wcfapp/v1/staff                     people who can be assigned (WCF_App_User holders)
  *   GET  /services/apexrest/wcfapp/v1/intake | resiliency | k9 | systems   section pages (WCF_AppViews)
- *   GET  /services/apexrest/wcfapp/v1/people?q=<2-80 chars>     name / email / phone search
+ *   POST /services/apexrest/wcfapp/v1/people     {"q":"<2-80 chars>"}   name / email / phone search (read-only)
  *   POST /services/apexrest/wcfapp/v1/outreach   {"id":"<WCF_Outreach__c Id>","status":"Contacted","note":"..."}
  *   POST /services/apexrest/wcfapp/v1/assign     {"id":"<WCF_Outreach__c Id>","userId":"<User Id>"|null}   (claim = own Id)
  *   POST /services/apexrest/wcfapp/v1/followup   {"id":"<WCF_Outreach__c Id>","date":"YYYY-MM-DD"|null}
@@ -44,12 +44,6 @@ global with sharing class WCF_AppApi {
             if (route == 'resiliency') { send(200, WCF_AppViews.resiliency()); return; }
             if (route == 'k9') { send(200, WCF_AppViews.k9()); return; }
             if (route == 'systems') { send(200, WCF_AppViews.systems()); return; }
-            if (route == 'people') {
-                Map<String, Object> r = WCF_AppViews.search(req.params.get('q'));
-                if (r == null) { send(400, err('bad_query')); return; }
-                send(200, r);
-                return;
-            }
             if (route == 'staff') { send(200, new Map<String, Object>{ 'staff' => WCF_AppStaff.everyone() }); return; }
             if (route == 'person') {
                 Id cid = toId(req.params.get('id'), Contact.SObjectType);
@@ -75,11 +69,17 @@ global with sharing class WCF_AppApi {
         RestRequest req = RestContext.request;
         try {
             String r = route(req.requestURI);
-            if (r != 'outreach' && r != 'assign' && r != 'followup') { send(404, err('not_found')); return; }
+            if (r != 'outreach' && r != 'assign' && r != 'followup' && r != 'people') { send(404, err('not_found')); return; }
             Map<String, Object> body;
             try {
                 body = (Map<String, Object>) JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
             } catch (Exception e) { send(400, err('bad_json')); return; }
+            if (r == 'people') {   // POST so the search text never sits in a request address or log
+                Map<String, Object> found = WCF_AppViews.search(body.get('q') instanceof String ? (String) body.get('q') : null);
+                if (found == null) { send(400, err('bad_query')); return; }
+                send(200, found);
+                return;
+            }
             if (r == 'assign') { assign(body); return; }
             if (r == 'followup') { followUp(body); return; }
             Id oid = toId(body.get('id') instanceof String ? (String) body.get('id') : null, WCF_Outreach__c.SObjectType);

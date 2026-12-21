@@ -46,7 +46,7 @@ export const api = {
   followUp: (id: string, date: string | null) =>
     req<{ item: WorkItem }>(`/api/followup/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ date }) }),
   intake: () => req<IntakeData>("/api/intake"),
-  people: (q: string) => req<SearchData>(`/api/people?q=${encodeURIComponent(q)}`),
+  people: (q: string) => req<SearchData>("/api/people", { method: "POST", body: JSON.stringify({ q }) }),
   resiliency: () => req<ResiliencyData>("/api/resiliency"),
   k9: () => req<K9Data>("/api/k9"),
   systems: () => req<SystemsData>("/api/systems"),

@@ -66,7 +66,7 @@ export function App() {
       {route.name === "home" && <HomePage name={state.session.user.name} org={state.session.org} />}
       {route.name === "work" && <WorkPage filter={route.filter} />}
       {route.name === "person" && <PersonPage id={route.id} />}
-      {route.name === "people" && <PeoplePage q={route.q} />}
+      {route.name === "people" && <PeoplePage />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
       {route.name === "systems" && <SystemsPage />}

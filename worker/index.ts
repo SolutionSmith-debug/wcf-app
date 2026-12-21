@@ -270,8 +270,13 @@ app.get("/api/intake", requireSession, async (c) => {
   }
 });
 
-app.get("/api/people", requireSession, async (c) => {
-  const q = (c.req.query("q") ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim();
+// POST, not GET: the search text (a name, email or phone number) stays out of addresses, browser
+// history and request logs.
+app.post("/api/people", requireSession, requireAppWrite, async (c) => {
+  const body = await jsonObject(c);
+  const raw = body?.q;
+  if (typeof raw !== "string") return c.json({ error: "bad_query" }, 400);
+  const q = raw.replace(/[\u0000-\u001F\u007F]/g, " ").trim();
   if (q.length < 2 || q.length > 80) return c.json({ error: "bad_query" }, 400);
   try {
     return c.json(await source(c).search(q));

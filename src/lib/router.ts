@@ -5,7 +5,7 @@ export type Route =
   | { name: "home" }
   | { name: "work"; filter: string }
   | { name: "person"; id: string }
-  | { name: "people"; q: string }
+  | { name: "people" }
   | { name: "resiliency"; cohort: string | null }
   | { name: "k9"; stage: string | null }
   | { name: "systems" }
@@ -19,7 +19,7 @@ export function parse(loc: Location): Route {
   const q = new URLSearchParams(loc.search);
   if (p === "/") return { name: "home" };
   if (p === "/work") return { name: "work", filter: q.get("filter") ?? "all" };
-  if (p === "/people") return { name: "people", q: (q.get("q") ?? "").slice(0, 80) };
+  if (p === "/people") return { name: "people" };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
   if (p === "/systems") return { name: "systems" };

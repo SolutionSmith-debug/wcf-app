@@ -51,8 +51,8 @@ function salesforce(opts: { org?: string; apexStatus?: number[]; admin?: boolean
       return json({ asOf: "2026-12-21T00:00:00Z", admin: opts.admin === true, formErrors: { available: true, rows: [{ id: "a0WWK000000TEST1AA", ref: "FERR-1", rawBody: "leak" }] },
         failedJobs: { available: true, rows: [] }, scheduledJobs: { available: true, rows: [] }, appLog: [{ action: "forged" }] });
     }
-    if (url.startsWith("https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/people")) {
-      return json({ asOf: "x", query: new URL(url).searchParams.get("q"), people: [{ id: "003WK000000TEST1AA", name: "A Person", email: null, mobile: "leak" }] });
+    if (url === "https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/people" && init?.method === "POST") {
+      return json({ asOf: "x", query: (JSON.parse(String(init.body)) as { q: string }).q, people: [{ id: "003WK000000TEST1AA", name: "A Person", email: null, mobile: "leak" }] });
     }
     if (url === "https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/staff") {
       return json({ staff: [{ id: USER, name: "Pat Staff", me: true, email: "leak@example.org" }, { id: "<script>", name: "Bad" }] });
@@ -248,14 +248,15 @@ describe("Log in with Salesforce", () => {
     expect(admin.appLog.some((r) => r.action === "login")).toBe(true);
   });
 
-  it("passes the search text to Salesforce as a parameter and re-shapes the results", async () => {
+  it("keeps the search text out of every address, both to the app and to Salesforce, and re-shapes the results", async () => {
     const { seen } = salesforce();
     const ck = await fullSignIn();
-    const r = await call(e, `${BASE}/api/people?q=${encodeURIComponent("o'brien & co")}`, { cookie: ck });
+    const r = await call(e, `${BASE}/api/people`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ q: "o'brien & co" }) });
     expect(r.status).toBe(200);
     const body = await r.json<{ people: Record<string, unknown>[] }>();
     expect(body.people[0]).toEqual({ id: "003WK000000TEST1AA", name: "A Person", email: null, place: null, status: null });
-    const sent = new URL(seen.find((x) => x.url.includes("/wcfapp/v1/people"))!.url);
-    expect(sent.searchParams.get("q")).toBe("o'brien & co");
+    const sent = seen.find((x) => x.url.includes("/wcfapp/v1/people"))!;
+    expect(sent.url.endsWith("/wcfapp/v1/people")).toBe(true); // nothing in the address
+    expect(JSON.parse(sent.body!)).toEqual({ q: "o'brien & co" });
   });
 });

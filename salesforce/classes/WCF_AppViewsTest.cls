@@ -25,11 +25,12 @@ private class WCF_AppViewsTest {
     static Map<String, Object> call(String path, Map<String, String> params) {
         RestRequest req = new RestRequest();
         req.requestURI = '/services/apexrest/wcfapp/v1/' + path;
-        req.httpMethod = 'GET';
-        if (params != null) req.params.putAll(params);
+        req.httpMethod = path == 'people' ? 'POST' : 'GET';
+        if (path == 'people') req.requestBody = Blob.valueOf(JSON.serialize(params == null ? new Map<String, String>() : params));
+        else if (params != null) req.params.putAll(params);
         RestContext.request = req;
         RestContext.response = new RestResponse();
-        WCF_AppApi.doGet();
+        if (path == 'people') WCF_AppApi.doPost(); else WCF_AppApi.doGet();
         Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
         out.put('_status', RestContext.response.statusCode);
         return out;

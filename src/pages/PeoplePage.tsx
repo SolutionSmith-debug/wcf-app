@@ -1,21 +1,30 @@
 import { useState } from "react";
+import { errorText } from "../lib/api";
+import type { SearchData } from "../lib/types";
 import { api } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
-import { navigate } from "../lib/router";
 import { useData } from "../lib/useData";
 import type { Block, PersonRow } from "../lib/types";
 import { PersonLink, Section } from "../components/Section";
 
 /** People & Intake: find anyone, and see where new people are between the interest form and a cohort. */
-export function PeoplePage({ q }: { q: string }) {
-  const [text, setText] = useState(q);
+export function PeoplePage() {
+  const [text, setText] = useState("");
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<{ data: SearchData | null; err: string | null }>({ data: null, err: null });
   const intake = useData(() => api.intake(), "intake");
-  const found = useData(() => (q.length >= 2 ? api.people(q) : Promise.resolve(null)), `q:${q}`);
 
+  // The search text is sent in the request body and kept only in this page: never in the address.
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const t = text.trim();
-    navigate(t ? `/people?q=${encodeURIComponent(t)}` : "/people");
+    setQ(t);
+    if (t.length < 2) {
+      setFound({ data: null, err: t ? "Type at least 2 letters or numbers to search." : null });
+      return;
+    }
+    setFound({ data: null, err: null });
+    api.people(t).then((data) => setFound({ data, err: null })).catch((err) => setFound({ data: null, err: errorText(err) }));
   };
   const d = intake.data;
 
@@ -34,6 +43,7 @@ export function PeoplePage({ q }: { q: string }) {
         </div>
       </form>
 
+      {q.length > 0 && q.length < 2 && found.err && <p className="error" role="alert">{found.err}</p>}
       {q.length >= 2 && (
         <Section id="results" title={`Results for "${q}"`} count={found.data?.people.length}>
           {found.err && <p className="error" role="alert">{found.err}</p>}

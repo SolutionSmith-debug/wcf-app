@@ -70,7 +70,7 @@ export function salesforceSource(env: Env, s: StaffSession): DataSource {
       return cleanIntake(await apex<unknown>(env, s, "GET", "/intake"));
     },
     async search(q) {
-      return cleanSearch(await apex<unknown>(env, s, "GET", "/people", { q }));
+      return cleanSearch(await apex<unknown>(env, s, "POST", "/people", undefined, { q }));
     },
     async resiliency() {
       return cleanResiliency(await apex<unknown>(env, s, "GET", "/resiliency"));
