@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../lib/api";
 import { navigate, type MemberPage } from "../lib/router";
+import type { HandlerInfo } from "../lib/handler";
 import type { MemberSessionInfo } from "../lib/types";
 import { memberApi, memberError } from "./api";
 import { Join, Reset, SignIn } from "./forms";
@@ -9,6 +10,7 @@ import { useStaySignedIn } from "./useStaySignedIn";
 import { AccountPage } from "./AccountPage";
 import { ClassPage } from "./ClassPage";
 import { CoursePage } from "./CoursePage";
+import { DogPage } from "./DogPage";
 import { HomePage } from "./HomePage";
 
 type State = { kind: "loading" } | { kind: "out"; ended: string | null } | { kind: "in"; session: MemberSessionInfo };
@@ -48,17 +50,24 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", course: "The course", account: "Account" };
-type SignedInPage = "home" | "class" | "course" | "account";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", course: "The course", dog: "My dog", account: "Account" };
+type SignedInPage = "home" | "class" | "course" | "dog" | "account";
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
 function SignedIn({ page, session, onEnd, refresh }: { page: SignedInPage; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
   const a = useAction(memberError);
   const { minutesLeft, stay } = useStaySignedIn(session.idleSeconds, onEnd);
   const signOut = useCallback(() => void a.run(async () => { await memberApi.signOut(); onEnd("out"); }), [a, onEnd]);
+  // Dog handlers get more pages. Asked once per visit; any trouble just leaves those pages out of the menu.
+  const [handler, setHandler] = useState<HandlerInfo | null>(null);
+  useEffect(() => {
+    let live = true;
+    memberApi.handler().then((h) => { if (live) setHandler(h); }).catch(() => { if (live) setHandler({ handler: false, dogs: [] }); });
+    return () => { live = false; };
+  }, []);
 
   return (
-    <MemberFrame title={TITLES[page]} onSignOut={signOut} sample={session.sampleData} menu={page}>
+    <MemberFrame title={TITLES[page]} onSignOut={signOut} sample={session.sampleData} menu={page} handler={handler?.handler === true}>
       {session.noticesChanged && (
         <section className="notice-plain" aria-label="Changed notices">
           <p>We changed our <a href="/member/terms" target="_blank" rel="noopener">terms<span className="sr-only"> (opens in a new tab)</span></a> or <a href="/member/privacy" target="_blank" rel="noopener">privacy notice<span className="sr-only"> (opens in a new tab)</span></a> since you last agreed to them. Please read what&rsquo;s new.</p>
@@ -69,6 +78,7 @@ function SignedIn({ page, session, onEnd, refresh }: { page: SignedInPage; sessi
       {page === "home" && <HomePage onEnd={onEnd} />}
       {page === "class" && <ClassPage onEnd={onEnd} />}
       {page === "course" && <CoursePage onEnd={onEnd} />}
+      {page === "dog" && <DogPage info={handler} onEnd={onEnd} />}
       {page === "account" && <AccountPage onEnd={onEnd} />}
       {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
     </MemberFrame>

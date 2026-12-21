@@ -1,0 +1,275 @@
+// Dog handlers' uploads: what they can send, what is checked, and what comes back.
+// (Asking for someone else's things is covered in member-isolation.test.ts.)
+import { env } from "cloudflare:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { call, makeEnv } from "./helpers";
+import { APP, Browser, CONTACT_A } from "./member-helpers";
+import { CONTACT_C, DOG_A, SF, JPEG, MP4, PDF, cookie, fake, member, putPart, receiptFields, resetFake, salesforce, sendForm, today } from "./handler-fake";
+import { receiptTotals } from "../worker/handler-data";
+import { parseRange, sniff } from "../worker/media";
+import { guessReceipt } from "../src/lib/receipt-read";
+
+const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret" });
+
+async function dogRef(b: Browser): Promise<string> {
+  const h = await (await b.go("/api/member/handler")).json<{ dogs: { ref: string }[] }>();
+  return h.dogs[0].ref;
+}
+
+beforeEach(async () => {
+  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "app_state", "audit_log"]) await env.DB.exec(`DELETE FROM ${t}`);
+  resetFake();
+  const listed = await e.MEDIA!.list();
+  if (listed.objects.length) await e.MEDIA!.delete(listed.objects.map((o) => o.key));
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("who is a handler", () => {
+  it("a handler gets their dogs as sealed refs, never Salesforce ids or extra fields", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const h = await (await a.go("/api/member/handler")).json<{ handler: boolean; dogs: { ref: string; name: string }[] }>();
+    expect(h.handler).toBe(true);
+    expect(h.dogs.map((d) => Object.keys(d).sort())).toEqual([["name", "ref"]]);
+    expect(h.dogs[0].name).toBe("Ranger");
+    expect(JSON.stringify(h)).not.toMatch(/a0X|DOG|leak|003WK/);
+  });
+
+  it("a member without an open placement is not a handler", async () => {
+    salesforce();
+    const c = await member(e, CONTACT_C, "cy@example.org");
+    expect(await (await c.go("/api/member/handler")).json()).toEqual({ handler: false, dogs: [] });
+  });
+
+  it("needs a member sign-in, and no query string", async () => {
+    salesforce();
+    expect((await new Browser(e).go("/api/member/handler")).status).toBe(401);
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    expect((await a.go("/api/member/handler?contact=x")).status).toBe(400);
+    expect((await a.go("/api/member/handler/uploads?all=1")).status).toBe(400);
+  });
+});
+
+describe("receipts and dog records", () => {
+  it("a receipt goes to Salesforce with its file, its details and the session's Contact", async () => {
+    const seen = salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const r = await sendForm(e, a, receiptFields(await dogRef(a)), JPEG);
+    expect(r.status).toBe(200);
+    const { upload } = await r.json<{ upload: Record<string, unknown> }>();
+    expect(Object.keys(upload).sort()).toEqual(["amount", "canRemove", "category", "date", "dog", "fileName", "fileType", "kind", "note", "ref", "sentAt", "size", "vendor"]);
+    expect(upload).toMatchObject({ kind: "receipt", amount: 64.99, category: "Food", vendor: "Sample Pet Supply", fileType: "image/jpeg", canRemove: true });
+    expect(JSON.stringify(upload)).not.toMatch(/leak|Pat Staff|a0X|003WK/);
+    const sent = fake.uploads[0];
+    expect(sent).toMatchObject({ contact: CONTACT_A, dogId: DOG_A, kind: "Receipt", amount: 64.99, autofilled: true, changed: false });
+    expect([...sent.file!]).toEqual([...JPEG]);
+    const call1 = seen.find((s) => s.url.includes("/wcfmemberhandler/v1/upload"))!;
+    expect(new URL(call1.url).searchParams.get("contact")).toBe(CONTACT_A);
+    // The audit log keeps what happened, never what the handler wrote.
+    const log = await env.DB.prepare("SELECT action, detail FROM audit_log WHERE action LIKE 'handler.%'").all();
+    expect(JSON.stringify(log.results)).not.toMatch(/Big bag|Sample Pet|64/);
+  });
+
+  it("checks what a file really is, and its size", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const dog = await dogRef(a);
+    expect(await (await sendForm(e, a, receiptFields(dog), new TextEncoder().encode("<html><script>alert(1)</script>"), "receipt.jpg")).json()).toEqual({ error: "bad_file" });
+    expect((await sendForm(e, a, receiptFields(dog), PDF, "receipt.pdf")).status).toBe(200);
+    expect((await sendForm(e, a, receiptFields(dog), MP4(400), "receipt.jpg")).status).toBe(400);
+    expect((await sendForm(e, a, receiptFields(dog), null)).status).toBe(400);
+    const big = new Uint8Array(4_600_000);
+    big.set(JPEG);
+    expect((await sendForm(e, a, receiptFields(dog), big)).status).toBe(413);
+    expect(fake.uploads).toHaveLength(1);
+  });
+
+  it("checks the details", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const dog = await dogRef(a);
+    const future = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+    const bad: Record<string, string>[] = [
+      { amount: "-5" }, { amount: "0" }, { amount: "abc" }, { amount: "100001" }, { date: future }, { date: "2026-02-30" }, { category: "Snacks" },
+      { category: "Vet visit" }, { vendor: "x".repeat(81) }, { note: "x".repeat(501) }, { kind: "photo" },
+    ];
+    for (const over of bad) {
+      expect((await sendForm(e, a, receiptFields(dog, over), JPEG)).status, JSON.stringify(over)).toBe(400);
+    }
+    // A record has no amount or store.
+    const rec = { kind: "document", dog, category: "Vet visit", date: today(), note: "" };
+    expect((await sendForm(e, a, { ...rec, amount: "5" }, PDF, "visit.pdf")).status).toBe(400);
+    expect((await sendForm(e, a, rec, PDF, "visit.pdf")).status).toBe(200);
+    expect(fake.uploads.map((u) => u.kind)).toEqual(["Dog document"]);
+  });
+
+  it("needs the app header (no cross-site posts)", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const form = new FormData();
+    form.set("kind", "receipt");
+    const r = await call(e, `${APP}/api/member/handler/file`, { method: "POST", cookie: cookie(a), body: form });
+    expect(r.status).toBe(403);
+  });
+
+  it("files come back locked down: never run as a page", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    await sendForm(e, a, { kind: "document", dog: await dogRef(a), category: "Vet visit", date: today() }, PDF, "visit.pdf");
+    const { uploads } = await (await a.go("/api/member/handler/uploads")).json<{ uploads: { ref: string }[] }>();
+    const r = await a.go(`/api/member/handler/uploads/${uploads[0].ref}/file`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("Content-Security-Policy")).toBe("default-src 'none'; sandbox");
+    expect(r.headers.get("Content-Disposition")).toMatch(/^attachment/);
+    expect(r.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(new Uint8Array(await r.arrayBuffer())).toEqual(PDF);
+  });
+
+  it("running totals: this year, this month, by category, earlier years", () => {
+    const at = Date.parse("2026-12-21T17:00:00Z");
+    const t = receiptTotals([
+      { year: 2026, month: 12, category: "Food", amount: 64.99, count: 1 },
+      { year: 2026, month: 11, category: "Food", amount: 10.01, count: 2 },
+      { year: 2026, month: 12, category: "Vet care", amount: 120, count: 1 },
+      { year: 2026, month: 12, category: "Made up", amount: 5, count: 1 },
+      { year: 2025, month: 3, category: "Gear", amount: 30, count: 1 },
+      { year: "x", amount: 99 },
+    ], at);
+    expect(t).toEqual({
+      year: 2026, yearTotal: 200, yearCount: 5, monthTotal: 189.99,
+      byCategory: [{ category: "Vet care", total: 120, count: 1 }, { category: "Food", total: 75, count: 3 }, { category: "Other", total: 5, count: 1 }],
+      years: [{ year: 2026, total: 200, count: 5 }, { year: 2025, total: 30, count: 1 }],
+    });
+  });
+});
+
+describe("training photos and videos", () => {
+  it("a video goes up in pieces, is checked, recorded with its storage key, and plays back in ranges", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const PART = 8 * 1024 * 1024;
+    const video = MP4(PART + 1000);
+    const start = await a.post("/api/member/handler/media/start", { kind: "video", dog: await dogRef(a), date: today(), note: "Settle", name: "settle.mp4", type: "video/mp4", size: video.length });
+    expect(start.status).toBe(200);
+    expect(start.body.partSize).toBe(PART);
+    const token = start.body.token as string;
+    const e1 = await (await putPart(e, a, token, 1, video.slice(0, PART))).json<{ etag: string }>();
+    const e2 = await (await putPart(e, a, token, 2, video.slice(PART))).json<{ etag: string }>();
+    expect((await putPart(e, a, token, 3, video.slice(0, 10))).status).toBe(400);
+    const done = await a.post("/api/member/handler/media/finish", { token, parts: [{ n: 1, etag: e1.etag }, { n: 2, etag: e2.etag }] });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(done.body.upload).toMatchObject({ kind: "video", fileType: "video/mp4", size: video.length, note: "Settle" });
+    const sent = fake.uploads[0];
+    expect(sent).toMatchObject({ contact: CONTACT_A, kind: "Training video", fileSize: video.length, file: null });
+    expect(sent.storageKey).toMatch(/^handler\/[0-9a-f-]{36}$/);
+    expect((await e.MEDIA!.head(sent.storageKey!))?.size).toBe(video.length);
+
+    const ref = (done.body.upload as { ref: string }).ref;
+    const r = await a.go(`/api/member/handler/uploads/${ref}/file`, { headers: { Range: "bytes=4-11" } });
+    expect(r.status).toBe(206);
+    expect(r.headers.get("Content-Range")).toBe(`bytes 4-11/${video.length}`);
+    expect(new TextDecoder().decode(await r.arrayBuffer())).toBe("ftypisom");
+    expect(r.headers.get("Content-Security-Policy")).toBe("default-src 'none'; sandbox");
+    expect((await a.go(`/api/member/handler/uploads/${ref}/file`, { headers: { Range: `bytes=${video.length}-` } })).status).toBe(416);
+  });
+
+  it("a file that isn't really a video is thrown away", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const fakeVideo = new TextEncoder().encode("<script>alert(1)</script>".padEnd(500, " "));
+    const start = await a.post("/api/member/handler/media/start", { kind: "video", dog: await dogRef(a), date: today(), name: "x.mp4", type: "video/mp4", size: fakeVideo.length });
+    const token = start.body.token as string;
+    const { etag } = await (await putPart(e, a, token, 1, fakeVideo)).json<{ etag: string }>();
+    const done = await a.post("/api/member/handler/media/finish", { token, parts: [{ n: 1, etag }] });
+    expect(done).toEqual({ status: 400, body: { error: "bad_file" } });
+    expect((await e.MEDIA!.list()).objects).toHaveLength(0);
+    expect(fake.uploads).toHaveLength(0);
+  });
+
+  it("refuses wrong types, sizes and pieces", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const dog = await dogRef(a);
+    const base = { kind: "video", dog, date: today(), name: "x.mp4", type: "video/mp4", size: 1000 };
+    expect((await a.post("/api/member/handler/media/start", { ...base, type: "text/html" })).status).toBe(400);
+    expect((await a.post("/api/member/handler/media/start", { ...base, size: 501 * 1024 * 1024 })).status).toBe(413);
+    expect((await a.post("/api/member/handler/media/start", { ...base, kind: "photo", type: "image/jpeg", size: 21 * 1024 * 1024 })).status).toBe(413);
+    expect((await a.post("/api/member/handler/media/start", { ...base, dog: "x".repeat(60) })).status).toBe(400);
+    const { token } = (await a.post("/api/member/handler/media/start", base)).body as { token: string };
+    expect((await putPart(e, a, token, 0, MP4(20))).status).toBe(400);
+    expect((await putPart(e, a, "not-a-token-at-all-really", 1, MP4(20))).status).toBe(400);
+    expect((await a.post("/api/member/handler/media/finish", { token, parts: [] })).status).toBe(400);
+    expect((await a.post("/api/member/handler/media/abort", { token })).status).toBe(200);
+  });
+});
+
+describe("correcting and taking back", () => {
+  it("a receipt can be corrected; a photo can't", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    await sendForm(e, a, receiptFields(await dogRef(a)), JPEG);
+    const { uploads } = await (await a.go("/api/member/handler/uploads")).json<{ uploads: { ref: string }[] }>();
+    const fixed = await a.post(`/api/member/handler/uploads/${uploads[0].ref}/amend`, { kind: "receipt", category: "Medicine", date: today(), amount: 70.25, vendor: "Clinic", note: "" });
+    expect(fixed.status).toBe(200);
+    expect(fake.uploads[0]).toMatchObject({ category: "Medicine", amount: 70.25, vendor: "Clinic" });
+    expect((await a.post(`/api/member/handler/uploads/${uploads[0].ref}/amend`, { kind: "receipt", category: "Medicine", date: today(), amount: -1 })).status).toBe(400);
+  });
+
+  it("taking back a video deletes it from storage too, but not once staff have seen it", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const dog = await dogRef(a);
+    const send = async () => {
+      const v = MP4(300);
+      const { token } = (await a.post("/api/member/handler/media/start", { kind: "video", dog, date: today(), name: "v.mp4", type: "video/mp4", size: v.length })).body as { token: string };
+      const { etag } = await (await putPart(e, a, token, 1, v)).json<{ etag: string }>();
+      return ((await a.post("/api/member/handler/media/finish", { token, parts: [{ n: 1, etag }] })).body.upload as { ref: string }).ref;
+    };
+    const first = await send(), second = await send();
+    const key1 = fake.uploads[0].storageKey!;
+    expect((await a.post(`/api/member/handler/uploads/${first}/remove`)).status).toBe(200);
+    expect(await e.MEDIA!.head(key1)).toBeNull();
+    fake.uploads[0].seen = true;
+    expect(await a.post(`/api/member/handler/uploads/${second}/remove`)).toEqual({ status: 400, body: { error: "already_seen" } });
+    expect(await e.MEDIA!.head(fake.uploads[0].storageKey!)).not.toBeNull();
+  });
+});
+
+describe("reading receipts (fixed rules, no AI)", () => {
+  const TODAY = "2026-12-21";
+  it("finds the total, date, store and category on a store receipt", () => {
+    const text = `PETSMART\n1234 Main St\nSpringfield, IL 62701\n(217) 555-0100\n12/19/2026 3:41 PM\nBLUE BUFFALO ADULT 30LB  64.99\nLEASH 6FT   12.99\nSUBTOTAL  77.98\nTAX  5.46\nTOTAL  $83.44\nVISA  83.44\nCHANGE 0.00\nYOU SAVED 4.00`;
+    expect(guessReceipt(text, TODAY)).toEqual({ amount: 83.44, date: "2026-12-19", vendor: "PetSmart", category: "Food" });
+  });
+  it("a vet invoice: amount due on the next line, a written-out date, a clinic name", () => {
+    const text = `Riverside Animal Clinic\nInvoice #10293\nDecember 2, 2026\nExam fee 65.00\nRabies vaccine 28.00\nAmount Due\n$93.00`;
+    expect(guessReceipt(text, TODAY)).toEqual({ amount: 93, date: "2026-12-02", vendor: "Riverside Animal Clinic", category: "Vet care" });
+  });
+  it("an online order", () => {
+    const text = `chewy\nOrder Placed: Nov 28, 2026\nOrder Total: $1,204.50\nNexGard Chewables 6ct`;
+    expect(guessReceipt(text, TODAY)).toEqual({ amount: 1204.5, date: "2026-11-28", vendor: "Chewy", category: "Medicine" });
+  });
+  it("leaves out what it can't find, and dates from the future or long ago", () => {
+    expect(guessReceipt("", TODAY)).toEqual({});
+    expect(guessReceipt("Thank you\n01/05/2027\n03/03/2019", TODAY).date).toBeUndefined();
+    expect(guessReceipt("TOTAL 12.21.2026", TODAY).amount).toBeUndefined();
+  });
+});
+
+describe("file helpers", () => {
+  it("knows files by their first bytes", () => {
+    expect(sniff(JPEG)).toBe("image/jpeg");
+    expect(sniff(PDF)).toBe("application/pdf");
+    expect(sniff(MP4(20))).toBe("video/mp4");
+    expect(sniff(new TextEncoder().encode("GIF89a........"))).toBeNull();
+  });
+  it("reads Range headers", () => {
+    expect(parseRange("bytes=0-9", 100)).toEqual({ offset: 0, length: 10 });
+    expect(parseRange("bytes=90-", 100)).toEqual({ offset: 90, length: 10 });
+    expect(parseRange("bytes=-5", 100)).toEqual({ offset: 95, length: 5 });
+    expect(parseRange("bytes=0-1000", 100)).toEqual({ offset: 0, length: 100 });
+    expect(parseRange("bytes=100-", 100)).toBe("bad");
+    expect(parseRange("bytes=1-2,4-5", 100)).toBe("bad");
+    expect(parseRange(undefined, 100)).toBeNull();
+  });
+});

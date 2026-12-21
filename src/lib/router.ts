@@ -3,13 +3,14 @@ import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "course" | "account" | "signin" | "reset" | "join";
+export type MemberPage = "home" | "class" | "course" | "dog" | "account" | "signin" | "reset" | "join";
 
-/** Signed-in member pages, in menu order. */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string }[] = [
+/** Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler). */
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class" },
   { page: "course", href: "/member/course", label: "The course" },
+  { page: "dog", href: "/member/dog", label: "My dog", handlerOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];
 
@@ -20,6 +21,7 @@ export type Route =
   | { name: "people" }
   | { name: "resiliency"; cohort: string | null }
   | { name: "k9"; stage: string | null }
+  | { name: "handlerUploads"; show: "new" | "all" }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
   | { name: "menu" }
@@ -36,6 +38,7 @@ export function parse(loc: Location): Route {
   if (p === "/people") return { name: "people" };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
+  if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : "new" };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems" };

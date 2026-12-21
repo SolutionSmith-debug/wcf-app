@@ -9,13 +9,14 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
   { href: "/people", label: "People & Intake", route: "people" },
   { href: "/resiliency", label: "Resiliency", route: "resiliency" },
   { href: "/service-dog", label: "Service Dog", route: "k9" },
+  { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
   { href: "/systems", label: "Systems & Governance", route: "systems" },
 ];
 const COMING = ["Development", "Donor Geography", "Community & Events", "Finance"];
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog",
+  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", menu: "Menu", notfound: "Page not found",
 };
 
