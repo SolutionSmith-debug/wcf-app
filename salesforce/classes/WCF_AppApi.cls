@@ -8,6 +8,7 @@
  *   GET  /services/apexrest/wcfapp/v1/person?id=<Contact Id>
  *   GET  /services/apexrest/wcfapp/v1/work?filter=mine|unassigned|calls   (also)
  *   GET  /services/apexrest/wcfapp/v1/staff                     people who can be assigned (WCF_App_User holders)
+ *   GET  /services/apexrest/wcfapp/v1/scores?id=<Contact Id>    one person's score totals: the score viewer only (WCF_AppSafety)
  *   GET  /services/apexrest/wcfapp/v1/intake | resiliency | k9 | systems   section pages (WCF_AppViews)
  *   GET  /services/apexrest/wcfapp/v1/summary?program=resiliency|service-dog|community&days=1|7   daily / weekly summaries (WCF_AppReports)
  *   POST /services/apexrest/wcfapp/v1/people     {"q":"<2-80 chars>"}   name / email / phone search (read-only)
@@ -18,6 +19,8 @@
  * Writes reuse WCF_Outreach.setStatus (same log line, same high-risk escalation mirror as the
  * Participant insight page). Assign / follow-up writes check record edit access and field-level
  * security on Assigned_To__c / Follow_Up_On__c, then add a log line like setStatus does. Access to this class is granted by the WCF_App_User permission set.
+ * Safety and scores (WCF_AppSafety): high-risk and check-in follow-ups are shown only to responders; nobody sees or
+ * works their own record; a flagged follow-up can be handed only to a responder; scores only to the score viewer.
  * Contract mirrored in the app's worker/types.ts.
  */
 @RestResource(urlMapping='/wcfapp/v1/*')
@@ -54,9 +57,17 @@ global with sharing class WCF_AppApi {
                 return;
             }
             if (route == 'staff') { send(200, new Map<String, Object>{ 'staff' => WCF_AppStaff.everyone() }); return; }
+            if (route == 'scores') {
+                Id cid = toId(req.params.get('id'), Contact.SObjectType);
+                if (cid == null || req.params.size() != 1) { send(400, err('bad_id')); return; }
+                Map<String, Object> a = WCF_AppSafety.scores(cid);
+                send((Integer) a.get('status'), a.get('body'));
+                return;
+            }
             if (route == 'person') {
                 Id cid = toId(req.params.get('id'), Contact.SObjectType);
                 if (cid == null) { send(400, err('bad_id')); return; }
+                if (WCF_AppSafety.isOwn(cid)) { send(403, err('own_record')); return; }
                 Map<String, Object> p = person(cid);
                 if (p == null) { send(404, err('not_found')); return; }
                 send(200, p);
@@ -103,6 +114,7 @@ global with sharing class WCF_AppApi {
             WCF_Outreach__c o = [SELECT Id, Name, Reason__c, Status__c, Opened_On__c, Last_Update_On__c, Last_Update_By__c, Log__c,
                 Contact__c, Contact__r.Name, Assessment_Result__c, Assigned_To__c, Assigned_To__r.Name, Follow_Up_On__c
                 FROM WCF_Outreach__c WHERE Id = :oid LIMIT 1];
+            if (refused(o)) return;
             WCF_Outreach__c updated = WCF_Outreach.setStatus(o, status, UserInfo.getName(), note);
             if (updated == null) { send(400, err('bad_request')); return; }
             send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(updated) });
@@ -149,6 +161,10 @@ global with sharing class WCF_AppApi {
         if (!canEdit(oid)) { send(403, err('forbidden')); return; }
         WCF_Outreach__c o = loadAsUser(oid);
         if (o == null) { send(404, err('not_found')); return; }
+        if (refused(o)) return;
+        // A flagged follow-up goes only to someone who can see the flag, and never to the person it is about.
+        if (uid != null && ((WCF_AppSafety.isFlag(o.Reason__c) && !WCF_AppSafety.responders().contains(uid))
+                || WCF_AppSafety.isOwnFor(uid, o.Contact__c))) { send(400, err('bad_user')); return; }
         if (o.Assigned_To__c == uid) { send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(o) }); return; }
         String what = uid == null ? 'Unassigned' : (uid == UserInfo.getUserId() ? 'Claimed' : 'Assigned to ' + name.left(80));
         String line = WCF_Outreach.stamp(System.now()) + ' | ' + UserInfo.getName().left(80) + ' | ' + what;
@@ -175,6 +191,7 @@ global with sharing class WCF_AppApi {
         if (!canEdit(oid)) { send(403, err('forbidden')); return; }
         WCF_Outreach__c o = loadAsUser(oid);
         if (o == null) { send(404, err('not_found')); return; }
+        if (refused(o)) return;
         if (o.Follow_Up_On__c == d) { send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(o) }); return; }
         String what = d == null ? 'Follow-up date cleared'
             : 'Follow-up set for ' + DateTime.newInstance(d, Time.newInstance(12, 0, 0, 0)).format('EEE, MMM d, yyyy');
@@ -182,6 +199,13 @@ global with sharing class WCF_AppApi {
         if (!Schema.sObjectType.WCF_Outreach__c.fields.Follow_Up_On__c.isUpdateable()) { send(403, err('forbidden')); return; }
         update new WCF_Outreach__c(Id = oid, Follow_Up_On__c = d, Log__c = withLine(o.Log__c, line));
         send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(loadAsUser(oid)) });
+    }
+
+    /** Their own record, or a flag they don't hold the role for: answered here, true when refused. */
+    static Boolean refused(WCF_Outreach__c o) {
+        if (WCF_AppSafety.isOwn(o.Contact__c)) { send(403, err('own_record')); return true; }
+        if (WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) { send(403, err('forbidden')); return true; }
+        return false;
     }
 
     /** Today in Eastern time (WCF's working day), not the server's UTC date. */
@@ -211,19 +235,18 @@ global with sharing class WCF_AppApi {
         }
         List<Map<String, Object>> top = new List<Map<String, Object>>();
         for (Integer k = 0; k < Math.min(10, all.size()); k++) top.add(all[k]);
-        return new Map<String, Object>{
-            'asOf' => nowIso(),
-            'tiles' => new List<Object>{
-                tile('mine', 'Assigned to me', mine, 'Open follow-ups you have claimed or been given', 'mine'),
-                tile('risk', 'High-risk follow-ups', risk, 'Open high-risk outreach: not yet contacted, or contacted and not closed', 'risk'),
+        Boolean flags = WCF_AppSafety.canSeeFlags();
+        List<Object> tiles = new List<Object>{ tile('mine', 'Assigned to me', mine, 'Open follow-ups you have claimed or been given', 'mine') };
+        // Only staff with a response duty see that high-risk follow-ups exist at all.
+        if (flags) tiles.add(tile('risk', 'High-risk follow-ups', risk, 'Open high-risk outreach: not yet contacted, or contacted and not closed', 'risk'));
+        tiles.addAll(new List<Object>{
                 tile('overdue', 'Overdue', overdue, 'Past its follow-up date, or not contacted yet: high-risk after 1 day, everything else after 2 days', 'overdue'),
                 tile('calls', 'Asked for a call', calls, 'Members who pressed "Ask WCF to call me" in the app', 'calls'),
                 tile('interest', 'New Resiliency interest', interest, 'Interest forms waiting for a first contact', 'interest'),
                 tile('k9', 'Service dog applicants waiting', k9, 'Applications waiting for outreach', 'k9'),
                 tile('community', 'Inquiries and volunteers', community, 'Website, partner and volunteer inquiries waiting for follow-up', 'community')
-            },
-            'work' => top
-        };
+        });
+        return new Map<String, Object>{ 'asOf' => nowIso(), 'tiles' => tiles, 'work' => top, 'safety' => WCF_AppSafety.roles() };
     }
 
     static Map<String, Object> tile(String key, String label, Integer n, String why, String filter) {
@@ -300,6 +323,7 @@ global with sharing class WCF_AppApi {
         for (WCF_Outreach__c o : rows) if (o.Contact__c == null) noContact.add(o.Id);
         if (!noContact.isEmpty()) loadLeadNames(noContact);
         for (WCF_Outreach__c o : rows) {
+            if (WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) continue;   // flags for responders only; never their own case
             String t = track(o.Reason__c);
             Boolean keep = f == 'all'
                 || (f == 'overdue' && overdue(o))
@@ -352,6 +376,7 @@ global with sharing class WCF_AppApi {
         }
         List<Object> outs = new List<Object>();
         for (WCF_Outreach__c o : Database.query(OFIELDS + 'WHERE Contact__c = :cid ORDER BY Opened_On__c DESC LIMIT 50', AccessLevel.USER_MODE)) {
+            if (WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) continue;
             List<String> log = String.isBlank(o.Log__c) ? new List<String>() : o.Log__c.split('\n');
             List<String> newest = new List<String>();
             for (Integer k = log.size() - 1; k >= 0; k--) if (String.isNotBlank(log[k])) newest.add(log[k]);
@@ -372,7 +397,8 @@ global with sharing class WCF_AppApi {
                 'city' => c.MailingCity, 'state' => c.MailingState
             },
             'tracks' => tracks,
-            'outreach' => outs
+            'outreach' => outs,
+            'canViewScores' => WCF_AppSafety.canSeeScores()
         };
     }
 

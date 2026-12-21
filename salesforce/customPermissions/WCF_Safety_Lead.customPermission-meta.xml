@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>The Program Safety lead in the WCF web app: new high-risk follow-ups are routed to this person first. An operational role with no clinical authority. One person. Holders also see the status flag (WCF_Safety_Responder).</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Safety Lead</label>
+</CustomPermission>

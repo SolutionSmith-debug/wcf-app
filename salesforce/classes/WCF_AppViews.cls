@@ -157,10 +157,13 @@ public with sharing class WCF_AppViews {
         } catch (Exception e) { out.put('checkins', false); }
         List<Object> riskNoCohort = new List<Object>();
         try {
+            // Only staff with a response duty see high-risk follow-ups (WCF_AppSafety); nobody sees their own.
+            if (!WCF_AppSafety.canSeeFlags()) throw new WCF_AppSafety.NotAllowed();
             String risk = WCF_Outreach.REASON_RISK;
             for (WCF_Outreach__c o : Database.query('SELECT Id, Name, Status__c, Opened_On__c, Contact__c, Contact__r.Name, Assigned_To__r.Name '
                     + 'FROM WCF_Outreach__c WHERE Reason__c = :risk AND ' + WCF_Outreach.OPEN_WHERE + ' ORDER BY Opened_On__c LIMIT 500',
                     AccessLevel.USER_MODE)) {
+                if (WCF_AppSafety.isOwn(o.Contact__c)) continue;
                 Map<String, Object> r = new Map<String, Object>{
                     'outreachId' => o.Id, 'ref' => o.Name, 'personId' => o.Contact__c,
                     'name' => o.Contact__r == null ? 'Unknown person' : o.Contact__r.Name, 'status' => o.Status__c,
@@ -173,6 +176,7 @@ public with sharing class WCF_AppViews {
             Set<Id> contacts = cohortByContact.keySet();
             for (AggregateResult ar : [SELECT Contact__c c FROM WCF_Outreach__c WHERE Reason__c = :risk AND Status__c IN :closed
                     AND Contact__c IN :contacts WITH USER_MODE GROUP BY Contact__c]) {
+                if (WCF_AppSafety.isOwn((Id) ar.get('c'))) continue;
                 Id cid = cohortByContact.get((Id) ar.get('c'));
                 if (cid != null) byId.get(cid).put('closedRisk', (Integer) byId.get(cid).get('closedRisk') + 1);
             }

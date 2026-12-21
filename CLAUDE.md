@@ -45,6 +45,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   finished, other graduates (Seth, Dec 21 2026, no opt-out). Never an Id, full last name or contact detail.
 - A web page in a browser only: not installable, no push.
 
+## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
+- Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.
+- High-risk flags: responders only. Scores: the score viewer only, view only (totals and categories, never answers,
+  no export, no print), every look logged in the activity log without the scores. No staff member opens their own
+  participant record, flags or scores.
+- Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
+  `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
+
 ## Rules carried from the WCF project
 - Salesforce changes go to the sandbox first, are tested end to end, and reach Production only
   with Seth's go-ahead and a verified-live checklist.

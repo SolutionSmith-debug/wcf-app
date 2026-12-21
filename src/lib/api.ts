@@ -1,5 +1,5 @@
 import type {
-  AfterCourseData, BindersData, AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem,
+  AfterCourseData, BindersData, AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffUploads } from "./handler";
@@ -79,11 +79,14 @@ export const api = {
   markBinder: (enrollmentId: string, status: "Mailed" | "Ready to Mail") =>
     req<BindersData>(`/api/after-course/binders/${encodeURIComponent(enrollmentId)}`, { method: "POST", body: JSON.stringify({ status }) }),
   afterCourse: (personId: string) => req<AfterCourseData>(`/api/after-course/person/${encodeURIComponent(personId)}`),
+  /** Each call is written to the activity log. */
+  scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
 };
 
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) {
     switch (e.code) {
+      case "own_record": return "This is your own participant record. Staff accounts can't open their own record, flags or scores. If something on it needs changing, ask another staff member.";
       case "forbidden": return "Your Salesforce access doesn't include this. Ask an admin to add the WCF App permission set.";
       case "not_found": return "That record wasn't found, or you don't have access to it in Salesforce.";
       case "salesforce_unavailable": return "Salesforce didn't answer. Try again in a minute.";

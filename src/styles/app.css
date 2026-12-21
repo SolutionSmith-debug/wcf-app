@@ -427,3 +427,14 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .sub-h { font-size: 15px; margin: 16px 0 4px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
 .binder-row { justify-content: space-between; align-items: flex-start !important; }
 .env { font-style: normal; margin: 6px 0 0; padding: 6px 10px; border-left: 4px solid var(--line); }
+
+/* Program safety roles on Home (responders only) */
+.safety-roles { margin: 0 0 16px; font-size: 15px; line-height: 1.45; }
+
+/* Assessment scores: the approved score viewer only. Never printed. */
+.scores-panel .table-scroll { overflow-x: auto; margin: 8px 0 12px; }
+.scores-panel .table-scroll:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+table.scores { border-collapse: collapse; min-width: 100%; font-size: 15px; }
+table.scores th, table.scores td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--line, #d0d3d8); }
+table.scores .muted.small { display: block; font-weight: 400; }
+@media print { .scores-panel { display: none !important; } }

@@ -78,10 +78,12 @@ public with sharing class WCF_AppReports {
         out.put('checkins', cohortsOk && page.get('checkins') == true ? block(checkins) : unavailable());
 
         try {
+            if (!WCF_AppSafety.canSeeFlags()) throw new WCF_AppSafety.NotAllowed();   // responders only (WCF_AppSafety)
             String risk = WCF_Outreach.REASON_RISK;
             List<Object> rows = new List<Object>();
             for (WCF_Outreach__c o : Database.query(OUT_FIELDS + ' FROM WCF_Outreach__c WHERE Reason__c = :risk AND '
                     + WCF_Outreach.OPEN_WHERE + ' ORDER BY Opened_On__c LIMIT :MAX_ROWS', AccessLevel.USER_MODE)) {
+                if (WCF_AppSafety.isOwn(o.Contact__c)) continue;
                 Map<String, Object> r = outRow(o, today);
                 r.put('label', cohortOf.get(o.Contact__c));
                 rows.add(r);
@@ -413,14 +415,14 @@ public with sharing class WCF_AppReports {
         try {
             List<Object> rows = new List<Object>();
             for (WCF_Outreach__c o : Database.query(q + 'Last_Update_On__c >= :since ORDER BY Last_Update_On__c DESC LIMIT :MAX_ROWS', AccessLevel.USER_MODE))
-                rows.add(extra == '' ? outRow(o, today) : communityRow(o, today, false));
+                if (!WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) rows.add(extra == '' ? outRow(o, today) : communityRow(o, today, false));
             out.put('updated', block(rows));
         } catch (Exception e) { out.put('updated', unavailable()); }
         try {
             List<Object> rows = new List<Object>();
             for (WCF_Outreach__c o : Database.query(q + 'Last_Update_On__c >= :floor AND Last_Update_On__c < :since '
                     + 'ORDER BY Last_Update_On__c DESC LIMIT :MAX_ROWS', AccessLevel.USER_MODE))
-                rows.add(extra == '' ? outRow(o, today) : communityRow(o, today, false));
+                if (!WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) rows.add(extra == '' ? outRow(o, today) : communityRow(o, today, false));
             out.put('earlier', block(rows));
         } catch (Exception e) { out.put('earlier', unavailable()); }
     }
@@ -445,10 +447,10 @@ public with sharing class WCF_AppReports {
         try {
             Map<Id, WCF_Outreach__c> m = new Map<Id, WCF_Outreach__c>();
             if (who.isEmpty()) return m;
-            for (WCF_Outreach__c o : Database.query('SELECT Contact__c, Status__c, Last_Update_On__c, Last_Update_By__c FROM WCF_Outreach__c '
+            for (WCF_Outreach__c o : Database.query('SELECT Contact__c, Reason__c, Status__c, Last_Update_On__c, Last_Update_By__c FROM WCF_Outreach__c '
                     + 'WHERE Contact__c IN :who AND Reason__c ' + (include ? 'IN' : 'NOT IN') + ' :reasons '
                     + 'ORDER BY Last_Update_On__c ASC NULLS FIRST LIMIT 2000', AccessLevel.USER_MODE))
-                m.put(o.Contact__c, o); // ascending, so the newest wins; never-updated ones only when there is nothing else
+                if (!WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) m.put(o.Contact__c, o); // ascending, so the newest wins; never-updated ones only when there is nothing else
             return m;
         } catch (Exception e) { return null; }
     }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_Safety_Lead</name>
+    </customPermissions>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_Safety_Responder</name>
+    </customPermissions>
+    <description>Program Safety lead (one person). New high-risk follow-ups in the WCF web app are routed here; sees the status flag. No scores, no answers. Assign with WCF App User.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Safety Lead</label>
+</PermissionSet>

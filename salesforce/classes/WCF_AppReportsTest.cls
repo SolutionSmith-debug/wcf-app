@@ -1,5 +1,9 @@
 @IsTest
 private class WCF_AppReportsTest {
+    static User resp;
+    /** Calls run as a synthetic staff user with a response duty (WCF_Safety_Responder), who sees high-risk follow-ups (WCF_AppSafety). */
+    static User responder() { if (resp == null) resp = WCF_AppTestRoles.responder(); return resp; }
+
     static final Set<String> NEVER = new Set<String>{ 'ZZ-NOTE-TEXT', 'score', 'Log__c', 'Concern_Flags__c' };
 
     @TestSetup
@@ -58,7 +62,7 @@ private class WCF_AppReportsTest {
         if (params != null) req.params.putAll(params);
         RestContext.request = req;
         RestContext.response = new RestResponse();
-        WCF_AppApi.doGet();
+        System.runAs(responder()) { WCF_AppApi.doGet(); }
         String raw = RestContext.response.responseBody.toString();
         for (String bad : NEVER) System.assert(!raw.containsIgnoreCase(bad), bad + ' must never be returned');
         Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(raw);
