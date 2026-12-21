@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Course__c</fullName>
+    <description>Which course the module belongs to. Blank counts as Handler Training. Handler training (WCF_MemberTraining, WCF_AppTraining) uses only Handler Training modules; the Resiliency weekly knowledge checks use Resiliency modules.</description>
+    <inlineHelpText>Handler Training: service dog handler modules. Resiliency: the weekly knowledge checks after each Resiliency session.</inlineHelpText>
+    <label>Course</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Handler Training</fullName>
+                <default>true</default>
+                <label>Handler Training</label>
+            </value>
+            <value>
+                <fullName>Resiliency</fullName>
+                <default>false</default>
+                <label>Resiliency</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

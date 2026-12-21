@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Knowledge_Checks_Required__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Seth, Dec 21 2026: the weekly knowledge checks in the web app are required to finish the course. Tick only for cohorts whose members use the web app: a member's certificate then waits until they have done every weekly check. Leave clear for cohorts run by website and email.</description>
+    <inlineHelpText>Tick only for cohorts whose members use the web app. Each member's certificate then waits until they have done every weekly check.</inlineHelpText>
+    <label>Weekly Checks Required</label>
+    <type>Checkbox</type>
+</CustomField>

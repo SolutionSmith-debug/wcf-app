@@ -17,7 +17,7 @@ async function dogRef(b: Browser): Promise<string> {
 }
 
 beforeEach(async () => {
-  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "app_state", "audit_log"]) await env.DB.exec(`DELETE FROM ${t}`);
+  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "app_state", "audit_log", "media_objects", "media_reserved", "media_ops"]) await env.DB.exec(`DELETE FROM ${t}`);
   resetFake();
   const listed = await e.MEDIA!.list();
   if (listed.objects.length) await e.MEDIA!.delete(listed.objects.map((o) => o.key));

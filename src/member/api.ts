@@ -2,6 +2,8 @@ import { ApiError, send } from "../lib/api";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
 import type { CallAbout, CallWhen, MemberCall, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberSessionInfo, Rating } from "../lib/types";
+import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
+import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -20,6 +22,13 @@ export const memberApi = {
   rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
   checkin: () => send<MemberCheckin>("/api/member/checkin"),
   saveCheckin: (kind: "draft" | "submit", v: CheckinSave) => post<{ state: "open" | "received" }>(`/checkin/${kind}`, { ...v }),
+  training: () => send<MemberTraining>("/api/member/training"),
+  trainingModule: (n: number) => send<TrainingModule>(`/api/member/training/${n}`),
+  submitQuiz: (n: number, answers: QuizAnswers) => post<{ try: TrainingTry }>(`/training/${n}/quiz`, { answers }),
+  signAck: (n: number, name: string, version: string) => post<{ signedOn: string | null }>(`/training/${n}/ack`, { name, version }),
+  checks: () => send<MemberChecks>("/api/member/checks"),
+  check: (week: number) => send<MemberCheck>(`/api/member/checks/${week}`),
+  sendCheck: (week: number, answers: CheckAnswers) => post<CheckSent>(`/checks/${week}`, { answers }),
   handler: () => send<HandlerInfo>("/api/member/handler"),
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
@@ -64,6 +73,12 @@ export function memberError(e: unknown): string {
     case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
     case "too_late": return "Ratings close a week after each session.";
     case "no_class": return "You're not in a class right now, so there's nothing to rate.";
+    case "incomplete": return "Some questions don't have an answer yet. Answer every question, then send again.";
+    case "bad_answer": return "Some answers couldn't be read. Check each question has one choice picked, and written answers are under 4,000 characters.";
+    case "not_open": return "This quiz can't be taken right now. Reload the page to see when you can take it.";
+    case "bad_name": return "Type your full name to sign.";
+    case "changed": return "This acknowledgment was just updated. Reload the page, read the new version, and sign again.";
+    case "too_long": return "Your answers are too long to send. Shorten your written answers and try again.";
     case "too_big": return "That file is too big. Receipts and records can be up to 4.5 MB, photos 20 MB and videos 500 MB.";
     case "bad_file": return "That file type can't be sent. Use a photo (JPG, PNG or HEIC), a PDF, or a video (MP4 or MOV).";
     case "no_file": return "Choose a file first.";
@@ -76,6 +91,7 @@ export function memberError(e: unknown): string {
     case "not_open": return "This check-in isn't open any more. It may already have been handed in.";
     case "bad_answers": return "Some of your answers couldn't be saved. Check the pages before this one and try again.";
     case "not_found": return "That item isn't there any more. Reload the page.";
+    case "storage_full": return "Photos and videos can't be sent or opened right now. WCF knows and is working on it. Receipts and dog records still work.";
     case "not_connected": case "storage_unavailable": case "salesforce_unavailable": return "We can't save that right now. Please try again in a few minutes.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }

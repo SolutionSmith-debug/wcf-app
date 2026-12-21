@@ -66,6 +66,18 @@ export async function serviceCall(env: Env, path: string, query: Record<string, 
   return res;
 }
 
+/**
+ * A JSON call to one of the member Apex classes (WCF_MemberApi by default) as the service user. Hands back
+ * Salesforce's answer as it came, whatever its status.
+ */
+export function serviceFetch(
+  env: Env, path: string, opts: { base?: string; method?: "GET" | "POST"; query?: Record<string, string>; body?: unknown } = {},
+): Promise<Response> {
+  const post = opts.method === "POST" || opts.body !== undefined;
+  const body = post ? { type: "application/json", data: JSON.stringify(opts.body ?? {}) } : undefined;
+  return serviceCall(env, (opts.base ?? BASE) + path, opts.query ?? {}, body);
+}
+
 /** WCF_MemberApi's JSON answer, or the error it stands for. */
 async function answer(res: Response): Promise<unknown> {
   if (res.status === 404) throw new SalesforceError("not_found", "not found");

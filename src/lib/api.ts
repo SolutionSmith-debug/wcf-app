@@ -1,6 +1,7 @@
 import type {
   AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem,
 } from "./types";
+import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffUploads } from "./handler";
 
 export class ApiError extends Error {
@@ -59,6 +60,10 @@ export const api = {
   intake: () => req<IntakeData>("/api/intake"),
   people: (q: string) => req<SearchData>("/api/people", { method: "POST", body: JSON.stringify({ q }) }),
   resiliency: () => req<ResiliencyData>("/api/resiliency"),
+  training: () => req<TrainingOverview>("/api/training"),
+  trainingTry: (id: string) => req<TrainingTryDetail>(`/api/training/try/${encodeURIComponent(id)}`),
+  markTry: (id: string, points: number[]) => req<TrainingTryDetail>(`/api/training/try/${encodeURIComponent(id)}/mark`, { method: "POST", body: JSON.stringify({ points }) }),
+  openModule: (contactId: string, n: number) => req<{ ok: true }>("/api/training/open", { method: "POST", body: JSON.stringify({ contactId, n }) }),
   k9: () => req<K9Data>("/api/k9"),
   summary: (program: SummaryProgram, days: SummaryDays) => req<SummaryData>(`/api/summary/${program}?days=${days}`),
   systems: () => req<SystemsData>("/api/systems"),
@@ -88,6 +93,7 @@ export function errorText(e: unknown): string {
       case "email_failed": return "The invitation was made but the email didn't go out. Try again in a minute.";
       case "not_set_up": return "Member accounts aren't switched on yet.";
       case "note_too_long": return "The note is too long (1,000 characters max).";
+      case "bad_points": return "Points must be a whole number from 0 to what the question is worth.";
       default: return "Something went wrong. Try again.";
     }
   }

@@ -10,6 +10,7 @@ import { useMock } from "./data";
 import { handleSfError, isSfId, requireAppWrite, requireSession, type C } from "./guard";
 import { SF_KIND, isStorageKey } from "./handler-data";
 import { serveStored } from "./media";
+import { checkStorageAlert, storageUse, takeOps } from "./storage-budget";
 import { apex } from "./salesforce";
 import { audit, now } from "./session";
 import type { Env, StaffSession, Vars } from "./types";
@@ -99,13 +100,14 @@ const okId = (c: C, id: string) => isSfId(id) || (useMock(c.env, c.req.url) && S
 handlerStaff.get("/", async (c) => {
   const show = c.req.query("show") ?? "new";
   if (show !== "new" && show !== "all") return c.json({ error: "bad_request" }, 400);
+  const storage = c.env.MEDIA ? await storageUse(c.env) : null;
   if (useMock(c.env, c.req.url)) {
     const d = mockStaffUploads();
-    return c.json(show === "new" ? { ...d, items: d.items.filter((i) => !i.seen) } : d);
+    return c.json({ ...(show === "new" ? { ...d, items: d.items.filter((i) => !i.seen) } : d), storage });
   }
   const s = c.get("session");
   try {
-    return c.json(cleanStaffUploads(await apexHandler(c.env, s, "GET", "/uploads", { show }), s.instanceUrl));
+    return c.json({ ...cleanStaffUploads(await apexHandler(c.env, s, "GET", "/uploads", { show }), s.instanceUrl), storage });
   } catch (e) {
     return handleSfError(c, e);
   }
@@ -157,6 +159,10 @@ handlerStaff.get("/media/:ticket", async (c) => {
     return c.json({ error: "not_found" }, 404);
   }
   if (t.p !== "staffmedia" || t.u !== c.get("session").sfUserId || t.x < now() || !isStorageKey(t.k)) return c.json({ error: "not_found" }, 404);
+  if (!(await takeOps(c.env, 0, 2))) {
+    await checkStorageAlert(c.env);
+    return c.json({ error: "storage_full" }, 507);
+  }
   return serveStored(c.env.MEDIA, t.k, t.t, t.t.startsWith("video/") ? "training-video" : "training-photo", c.req.header("Range"));
 });
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Written_2_Points__c</fullName>
+    <description>Trainer: points given for written answer 2 (0 to Written 2 Max).</description>
+    <inlineHelpText>Trainer: points given for written answer 2 (0 to Written 2 Max).</inlineHelpText>
+    <label>Written 2 Points</label>
+    <precision>2</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

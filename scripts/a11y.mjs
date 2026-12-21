@@ -30,11 +30,16 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/menu"];
+  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/menu"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
 const memberSteps = (t) => [
+  ["/training (marking form, staff)", async () => {
+    await t.go("/training");
+    await t.page.click(".rows .btn-line.rec");
+    await t.page.waitForSelector(".mark-form select");
+  }],
   ["/member/reset (code step)", async () => {
     await t.go("/member/reset");
     await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
@@ -130,6 +135,54 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".sent");
     await t.page.click(".sent li .row-actions button:has-text('Fix details')");
     await t.page.waitForSelector("form.amend");
+  }],
+  ["/member/training", async () => {
+    await t.go("/member/training");
+    await t.page.waitForSelector(".mods");
+  }],
+  ["/member/training/0 (passed, with answers)", async () => {
+    await t.go("/member/training/0");
+    await t.page.waitForSelector(".review");
+  }],
+  ["/member/training/1 (quiz)", async () => {
+    await t.go("/member/training/1");
+    await t.page.waitForSelector(".quiz");
+  }],
+  ["/member/training/1 (unanswered)", async () => {
+    await t.page.click(".quiz ~ button[type=submit], form .btn-red");
+    await t.page.waitForSelector(".q-missing");
+  }],
+  ["/member/training/2 (locked)", async () => {
+    await t.go("/member/training/2");
+    await t.page.waitForSelector(".lede");
+  }],
+  ["/member/checks", async () => {
+    await t.go("/member/checks");
+    await t.page.waitForSelector(".mods");
+  }],
+  ["/member/checks/1 (done, with answers and why)", async () => {
+    await t.go("/member/checks/1");
+    await t.page.waitForSelector(".review");
+  }],
+  ["/member/checks/2 (questions)", async () => {
+    // The passes share one sample member, so another pass may have sent this week already.
+    await t.go("/member/checks/2");
+    await t.page.waitForSelector(".quiz, .review");
+    if (!(await t.page.$(".quiz"))) await t.page.click("text=Take this check again");
+    await t.page.waitForSelector(".quiz");
+  }],
+  ["/member/checks/2 (unanswered)", async () => {
+    await t.page.click("form .btn-red");
+    await t.page.waitForSelector(".q-missing");
+  }],
+  ["/member/checks/2 (sent)", async () => {
+    for (const fs of await t.page.$$(".quiz fieldset")) await (await fs.$("input[type=radio]")).check();
+    await t.page.click("form .btn-red");
+    await t.page.waitForSelector(".result");
+  }],
+  ["/member/checks/5 (not open yet)", async () => {
+    await t.go("/member/checks/5");
+    await t.page.waitForSelector(".notice-plain");
   }],
   ["/member/account", async () => {
     await t.go("/member/account");

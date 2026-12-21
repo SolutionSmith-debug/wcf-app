@@ -22,6 +22,8 @@ import { checkin } from "./checkin";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
+import { storageDaily } from "./storage-budget";
+import { trainingStaff } from "./training-staff";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -361,6 +363,8 @@ member.route("/checkin", checkin);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
+// Handler training: what trainers mark, and where each handler stands.
+app.route("/api/training", trainingStaff);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
@@ -373,7 +377,11 @@ const DAILY = "0 9 * * *";
 export default {
   fetch: app.fetch,
   scheduled: async (ctl: ScheduledController, env: Env) => {
-    if (ctl.cron === DAILY) await prune(env);
-    else await pollInterest(env);
+    if (ctl.cron === DAILY) {
+      await prune(env);
+      await storageDaily(env);
+    } else {
+      await pollInterest(env);
+    }
   },
 } satisfies ExportedHandler<Env>;

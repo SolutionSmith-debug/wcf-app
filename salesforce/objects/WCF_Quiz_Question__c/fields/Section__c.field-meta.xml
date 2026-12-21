@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Section__c</fullName>
+    <description>Shown to a handler as a topic to review when they get the question wrong.</description>
+    <inlineHelpText>Shown to a handler as a topic to review when they get the question wrong.</inlineHelpText>
+    <label>Topic</label>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>
