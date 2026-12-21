@@ -252,7 +252,7 @@ global without sharing class WCF_MemberKnowledge {
 
     static Map<String, Object> count(WCF_Quiz_Attempt__c t) {
         return new Map<String, Object>{
-            'at' => WCF_AppApi.iso(t.Submitted_At__c),
+            'at' => iso(t.Submitted_At__c),
             'right' => t.Points__c == null ? 0 : t.Points__c.intValue(),
             'total' => t.Points_Possible__c == null ? 0 : t.Points_Possible__c.intValue()
         };
@@ -280,6 +280,9 @@ global without sharing class WCF_MemberKnowledge {
         for (String l : WCF_Training.letters(q)) out.add(new Map<String, Object>{ 'key' => l, 'text' => WCF_Training.choiceText(q, l) });
         return out;
     }
+
+    /** Same format as WCF_AppApi.iso, kept here so this class compiles on its own. */
+    static String iso(DateTime t) { return t == null ? null : t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\''); }
 
     static String typeKey(WCF_Quiz_Question__c q) { return q.Type__c == WCF_Training.TF ? 'tf' : 'mc'; }
 
