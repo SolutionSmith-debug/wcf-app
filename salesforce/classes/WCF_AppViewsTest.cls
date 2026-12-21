@@ -62,6 +62,13 @@ private class WCF_AppViewsTest {
     }
 
     @IsTest static void resiliencyCohorts() {
+        Id cohortId = [SELECT Id FROM Cohort__c WHERE Name = 'Views Test Cohort'].Id;
+        String week2 = WCF_MemberApi.weekLabels().get(2);
+        insert new List<Session_Feedback__c>{
+            new Session_Feedback__c(Cohort__c = cohortId, Week__c = week2, Overall_Rating__c = 4, Rater_Key__c = 'a'.repeat(64)),
+            new Session_Feedback__c(Cohort__c = cohortId, Week__c = week2, Overall_Rating__c = 5, Rater_Key__c = 'b'.repeat(64)),
+            new Session_Feedback__c(Week__c = week2, Overall_Rating__c = 1)   // Form 18: no class on it, not counted here
+        };
         Map<String, Object> r = call('resiliency', null);
         System.assertEquals(200, r.get('_status'));
         System.assertEquals(true, r.get('available'));
@@ -75,6 +82,10 @@ private class WCF_AppViewsTest {
         Map<String, Object> ck = (Map<String, Object>) ((List<Object>) cohort.get('checkins'))[0];
         System.assertEquals(true, ck.get('overdue'));
         System.assertEquals(1, ((List<Object>) r.get('riskNoCohort')).size(), 'contacted high-risk outside a cohort is still open');
+        System.assertEquals(true, r.get('ratingsAvailable'));
+        System.assertEquals(new List<Object>{ new Map<String, Object>{ 'week' => 2, 'average' => 4.5, 'count' => 2 } }, cohort.get('ratings'));
+        System.assert(!JSON.serialize(cohort.get('ratings')).contains('aaaa'), 'who rated is never read');
+        System.assertEquals(3, WCF_AppViews.weekOf('Week 3 - Values Based Goals'));
         // Nothing score-like leaves the class.
         String body = JSON.serialize(r);
         System.assert(!body.containsIgnoreCase('score') && !body.containsIgnoreCase('Log__c'), body);

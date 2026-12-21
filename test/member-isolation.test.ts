@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PW, json, outside } from "./member-helpers";
 import { createInvite } from "../worker/member-store";
+import { todayEt } from "../worker/member-data";
 import { pollInterest } from "../worker/interest";
 import { mails } from "./member-helpers";
+import { DOG_A, JPEG, MP4, PDF, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today } from "./handler-fake";
 import worker from "../worker/index";
 import type { Env } from "../worker/types";
 
@@ -57,6 +59,9 @@ let mates: Record<string, unknown> = {};
 let grads: Record<string, unknown> = {};
 let answers: Record<string, unknown> = {};
 let interest: unknown[] = [];
+/** What WCF_MemberApi /call holds per Contact, and the ratings /rate was sent. */
+let calls: Record<string, { waiting: boolean; askedOn: string | null }> = {};
+let rated: Record<string, unknown>[] = [];
 let people: Record<string, { name: string; email: string | null }> = {};
 let tokens = 0;
 function salesforce() {
@@ -78,6 +83,24 @@ function salesforce() {
       const a = (u.pathname.endsWith("classmates") ? mates : grads)[u.searchParams.get("contact") ?? ""];
       return a ? json(a) : json({ error: "not_found" }, 404);
     }
+    if (u.pathname === "/services/apexrest/wcfmember/v1/call") {
+      if ((init?.method ?? "GET") === "GET") {
+        const id = u.searchParams.get("contact") ?? "";
+        return calls[id] ? json({ contactId: id, ...calls[id], phoneEnding: "4321", phone: "(555) 010-4321", details: "staff leak" }) : json({ error: "not_found" }, 404);
+      }
+      const b = JSON.parse(String(init?.body)) as { contact: string };
+      if (u.search || !calls[b.contact]) return json({ error: "not_found" }, 404);
+      const created = !calls[b.contact].waiting;
+      calls[b.contact] = { waiting: true, askedOn: "2026-12-21" };
+      return json({ contactId: b.contact, ...calls[b.contact], phoneEnding: "4321", created, outreachId: "a0XWK0000000LEAKAA" });
+    }
+    if (u.pathname === "/services/apexrest/wcfmember/v1/rate") {
+      const b = JSON.parse(String(init?.body)) as { contact: string; week: number; rating: number };
+      if (b.week === 6) return json({ error: "not_yet" }, 409);
+      if (b.week === 7) return json({ error: "too_late" }, 409);
+      rated.push(b);
+      return json({ contactId: b.contact, week: b.week, rating: b.rating, id: "a2BWK0000000LEAKAA" });
+    }
     if (u.pathname === "/services/apexrest/wcfmember/v1/course") {
       return u.search ? json({ error: "bad_request" }, 400) : json(classRecord(CONTACT_A, "x").course);
     }
@@ -93,9 +116,16 @@ function salesforce() {
       const q = (JSON.parse(String(init?.body)) as { q: string }).q.toLowerCase();
       return json({ people: Object.entries(people).filter(([, p]) => p.email?.toLowerCase().includes(q)).map(([id, p]) => ({ id, name: p.name, email: p.email })), leads: [] });
     }
-    return undefined;
+    if (u.pathname.endsWith("/wcfapphandler/v1/uploads")) return json({ items: staffItems, totals: [], year: 2026, contactEmail: "leak@example.org" });
+    if (u.pathname.endsWith("/wcfapphandler/v1/media")) {
+      const x = fake.uploads.find((f) => f.id === u.searchParams.get("id") && f.storageKey);
+      return x ? json({ id: x.id, storageKey: x.storageKey, fileType: x.fileType }) : json({ error: "not_found" }, 404);
+    }
+    // Everything a dog handler's pages ask for (WCF_MemberHandler).
+    return handlerFake(u, init) as Promise<Response>;
   });
 }
+let staffItems: unknown[] = [];
 async function join(contactId: string, email: string): Promise<Browser> {
   const b = new Browser(e);
   const code = await createInvite(e, { contactId, email, source: "staff" });
@@ -116,7 +146,12 @@ beforeEach(async () => {
   classes = { [CONTACT_A]: classRecord(CONTACT_A, "ANN"), [CONTACT_B]: classRecord(CONTACT_B, "BO") };
   mates = { [CONTACT_A]: matesRecord(CONTACT_A), [CONTACT_B]: matesRecord(CONTACT_B) };
   grads = { [CONTACT_A]: gradsRecord(CONTACT_A, true), [CONTACT_B]: gradsRecord(CONTACT_B, false) };
-  interest = []; people = {};
+  interest = []; people = {}; staffItems = [];
+  resetFake();
+  const stored = await e.MEDIA!.list();
+  if (stored.objects.length) await e.MEDIA!.delete(stored.objects.map((o) => o.key));
+  calls = { [CONTACT_A]: { waiting: false, askedOn: null }, [CONTACT_B]: { waiting: false, askedOn: null } };
+  rated = [];
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -143,7 +178,7 @@ describe("a member sees their own record and nothing else", () => {
       checkins: [{ label: "3-month check-in", due: "2027-03-01", state: "later" }],
       workbookUrl: "https://warriorschoice.org/wp-content/uploads/2026/07/Workbook.pdf",
     });
-    for (const s of (classA.cohort as { sessions: object[] }).sessions) expect(Object.keys(s).sort()).toEqual(["date", "title", "week", "when"]);
+    for (const s of (classA.cohort as { sessions: object[] }).sessions) expect(Object.keys(s).sort()).toEqual(["canRate", "date", "rating", "title", "week", "when"]);
     expect((classA.checkins as object[]).map((k) => Object.keys(k).sort())).toEqual([["due", "label", "state"]]);
     expect(JSON.stringify(classA)).not.toMatch(/Pat Staff|Bo Example|FACILT|leak|score|resultId|tk=BO/);
     expect((classB.cohort as { joinUrl: string }).joinUrl).toContain("tk=BO");
@@ -188,21 +223,110 @@ describe("a member sees their own record and nothing else", () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     for (const k of ["contact", "contactId", "contact_id", "id", "Contact", "contact%5B%5D"]) {
-      for (const p of ["home", "session", "class", "course", "classmates", "graduates"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
+      for (const p of ["home", "session", "class", "course", "classmates", "graduates", "call", "class.ics"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
     }
     for (const p of [`/api/member/home/${CONTACT_B}`, `/api/member/${CONTACT_B}`, `/api/member/person/${CONTACT_B}`, `/api/member/home/../person/${CONTACT_B}`,
-      `/api/member/class/${CONTACT_B}`, `/api/member/course/${CONTACT_B}`, `/api/member/classmates/${CONTACT_B}`, `/api/member/graduates/${CONTACT_B}`]) {
+      `/api/member/class/${CONTACT_B}`, `/api/member/course/${CONTACT_B}`, `/api/member/classmates/${CONTACT_B}`, `/api/member/graduates/${CONTACT_B}`,
+      `/api/member/call/${CONTACT_B}`, `/api/member/rate/${CONTACT_B}`, `/api/member/class.ics/${CONTACT_B}`]) {
       expect([401, 404], p).toContain((await a.go(p)).status);
     }
     expect((await a.go("/api/member/home", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
     expect((await a.go("/api/member/class", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
     expect((await a.go("/api/member/classmates", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
     expect((await a.go("/api/member/graduates", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
+    // The two things a member can send name no one: a Contact in the body or the query is refused before Salesforce is asked.
+    for (const k of ["contact", "contactId", "Contact", "id"]) {
+      expect((await a.go("/api/member/call", { method: "POST", body: { about: "class", when: "any", [k]: CONTACT_B } })).status, `call ${k}`).toBe(400);
+      expect((await a.go("/api/member/rate", { method: "POST", body: { week: 1, rating: 4, [k]: CONTACT_B } })).status, `rate ${k}`).toBe(400);
+      expect((await a.go(`/api/member/call?${k}=${CONTACT_B}`, { method: "POST", body: { about: "class", when: "any" } })).status, `call ?${k}`).toBe(400);
+      expect((await a.go(`/api/member/rate?${k}=${CONTACT_B}`, { method: "POST", body: { week: 1, rating: 4 } })).status, `rate ?${k}`).toBe(400);
+    }
     expect(await (await a.go("/api/member/class", { headers: { "X-Contact-Id": CONTACT_B } })).json()).toMatchObject({ cohort: { joinUrl: expect.stringContaining("tk=ANN") } });
     // Headers and extra cookies change nothing.
     a.jar.set("contact", CONTACT_B);
     expect(await (await a.go("/api/member/home", { headers: { "X-Contact-Id": CONTACT_B } })).json()).toMatchObject({ firstName: "Ann" });
     expect(seen.some((s) => s.url.includes(CONTACT_B))).toBe(false);
+  });
+
+  it("\"Ask WCF to call me\" asks for the session's own Contact, with two fixed choices and nothing typed", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    expect(await (await a.go("/api/member/call")).json()).toEqual({ waiting: false, askedOn: null, phoneEnding: "4321" });
+    for (const bad of [{}, { about: "class" }, { about: "class", when: "any", note: "please call" }, { about: "I am not ok", when: "any" }, { about: "class", when: "now" },
+      { about: ["class"], when: "any" }, [], "class"]) {
+      expect((await a.go("/api/member/call", { method: "POST", body: bad })).status, JSON.stringify(bad)).toBe(400);
+    }
+    const r = await a.post("/api/member/call", { about: "checkin", when: "evening" });
+    expect(r).toEqual({ status: 200, body: { waiting: true, askedOn: "2026-12-21", phoneEnding: "4321", created: true } });
+    expect((await a.post("/api/member/call", { about: "other", when: "any" })).body).toMatchObject({ waiting: true, created: false });
+    // Bo's request is his own.
+    expect(await (await b.go("/api/member/call")).json()).toMatchObject({ waiting: false });
+    const posts = seen.filter((s) => s.url.endsWith("/wcfmember/v1/call") && s.method === "POST");
+    expect(posts.map((s) => JSON.parse(s.body!))).toEqual([{ contact: CONTACT_A, about: "checkin", when: "evening" }, { contact: CONTACT_A, about: "other", when: "any" }]);
+    expect(seen.filter((s) => s.url.includes("/wcfmember/v1/call?")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
+    const log = (await env.DB.prepare("SELECT action, record_id, detail FROM audit_log WHERE action = 'member.call' ORDER BY id").all()).results;
+    expect(log).toEqual([{ action: "member.call", record_id: CONTACT_A, detail: "asked for a call" }, { action: "member.call", record_id: CONTACT_A, detail: "already waiting" }]);
+    expect((await new Browser(e).go("/api/member/call")).status).toBe(401);
+    // A wrong or unnamed answer shows nothing.
+    for (const bad of [{ waiting: true, askedOn: "2026-12-21", phoneEnding: "4321", contactId: CONTACT_B }, { waiting: true }]) {
+      vi.restoreAllMocks();
+      outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : json(bad)));
+      expect((await a.go("/api/member/call")).status).toBe(502);
+      expect((await a.go("/api/member/call", { method: "POST", body: { about: "class", when: "any" } })).status).toBe(502);
+    }
+  });
+
+  it("a session rating goes with a one-way key, never the Contact, and only for the member's own class", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    await a.go("/api/member/class");
+    await b.go("/api/member/class");
+    const keys = seen.filter((s) => s.url.includes("/wcfmember/v1/class?")).map((s) => new URL(s.url).searchParams.get("rater")!);
+    expect(keys).toHaveLength(2);
+    for (const k of keys) expect(k).toMatch(/^[0-9a-f]{64}$/);
+    expect(keys[0]).not.toBe(keys[1]);
+    expect((await a.post("/api/member/rate", { week: 2, rating: 5 }))).toEqual({ status: 200, body: { week: 2, rating: 5 } });
+    expect(rated).toEqual([{ contact: CONTACT_A, rater: keys[0], week: 2, rating: 5 }]);
+    expect(JSON.stringify(rated)).not.toContain(CONTACT_B);
+    // The key doesn't change between visits, so tapping again changes the one rating.
+    await a.go("/api/member/class");
+    expect(new URL(seen.filter((s) => s.url.includes("/wcfmember/v1/class?")).at(-1)!.url).searchParams.get("rater")).toBe(keys[0]);
+    for (const bad of [{ week: 0, rating: 3 }, { week: 8, rating: 3 }, { week: 1.5, rating: 3 }, { week: "1", rating: 3 }, { week: 1, rating: 0 }, { week: 1, rating: 6 },
+      { week: 1, rating: "5" }, { week: 1 }, { week: 1, rating: 3, rater: keys[1] }, { week: 1, rating: 3, comment: "x" }]) {
+      expect((await a.go("/api/member/rate", { method: "POST", body: bad })).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect(await a.post("/api/member/rate", { week: 6, rating: 4 })).toEqual({ status: 409, body: { error: "not_yet" } });
+    expect(await a.post("/api/member/rate", { week: 7, rating: 4 })).toEqual({ status: 409, body: { error: "too_late" } });
+    const log = (await env.DB.prepare("SELECT detail FROM audit_log WHERE action = 'member.rate'").all()).results;
+    expect(log).toEqual([{ detail: null }]);
+    expect((await new Browser(e).go("/api/member/rate", { method: "POST", body: { week: 1, rating: 4 } })).status).toBe(401);
+    vi.restoreAllMocks();
+    outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : json({ contactId: CONTACT_B, week: 2, rating: 5 })));
+    expect((await a.go("/api/member/rate", { method: "POST", body: { week: 2, rating: 5 } })).status).toBe(502);
+  });
+
+  it("the calendar file holds only the member's own dates ahead, with no program, topic or Zoom link", async () => {
+    const seen = salesforce();
+    const day = (n: number) => new Date(Date.parse(`${todayEt()}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const mine = classRecord(CONTACT_A, "ANN");
+    classes[CONTACT_A] = { ...mine, cohort: { ...mine.cohort, sessions: [{ week: 1, date: day(-7) }, { week: 2, date: day(7) }, { week: 3, date: day(14) }] } };
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const r = await a.go("/api/member/class.ics");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toContain("text/calendar");
+    expect(r.headers.get("content-disposition")).toBe('attachment; filename="wcf-class.ics"');
+    const ics = await r.text();
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(ics).toContain(`DTSTART;TZID=America/New_York:${day(7).replace(/-/g, "")}T190000`);
+    expect(ics).toContain("DURATION:PT90M");
+    expect(ics).toContain(`${APP}/member/class`);
+    expect(ics).not.toMatch(/Cohort 9|Resilien|Understanding|Gratitude|zoom\.us|tk=|Bravo|chat\.google|003WK|Pat Staff/i);
+    // Bo's class is all in the past: nothing to add.
+    expect([(await b.go("/api/member/class.ics")).status]).toEqual([404]);
+    expect(seen.filter((s) => s.url.includes("/wcfmember/v1/class?")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
+    expect((await new Browser(e).go("/api/member/class.ics")).status).toBe(401);
+    classes[CONTACT_A] = classRecord(CONTACT_B, "BO");
+    expect((await a.go("/api/member/class.ics")).status).toBe(502);
   });
 
   it("shows nothing when Salesforce answers with a different or unnamed record", async () => {
@@ -443,5 +567,142 @@ describe("a new interest form", () => {
     expect(await at()).toBe(0);
     await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now(), noRetry() {} } as ScheduledController, e);
     expect(await at()).toBe(1);
+  });
+});
+
+describe("a dog handler's uploads are theirs alone", () => {
+  const dogOf = async (b: Browser) => (await (await b.go("/api/member/handler")).json<{ dogs: { ref: string }[] }>()).dogs[0].ref;
+  const uploadsOf = async (b: Browser) => (await (await b.go("/api/member/handler/uploads")).json<{ uploads: { ref: string; kind: string }[] }>()).uploads;
+  async function video(b: Browser, dog: string): Promise<string> {
+    const v = MP4(400);
+    const { token } = (await b.post("/api/member/handler/media/start", { kind: "video", dog, date: today(), name: "v.mp4", type: "video/mp4", size: v.length })).body as { token: string };
+    const { etag } = await (await putPart(e, b, token, 1, v)).json<{ etag: string }>();
+    return ((await b.post("/api/member/handler/media/finish", { token, parts: [{ n: 1, etag }] })).body.upload as { ref: string }).ref;
+  }
+
+  it("Salesforce is only ever asked about the signed-in member's own Contact", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    await sendForm(e, a, receiptFields(await dogOf(a)), JPEG);
+    await sendForm(e, b, receiptFields(await dogOf(b)), JPEG);
+    await video(a, await dogOf(a));
+    const fromA = await uploadsOf(a), fromB = await uploadsOf(b);
+    expect(fromA.map((x) => x.kind).sort()).toEqual(["receipt", "video"]);
+    expect(fromB.map((x) => x.kind)).toEqual(["receipt"]);
+    // The refs differ, and none of them is a Salesforce id.
+    expect(JSON.stringify([fromA, fromB])).not.toMatch(/a0X|003WK/);
+    for (const s of seen.filter((x) => x.url.includes("/wcfmemberhandler/"))) {
+      const asked = new URL(s.url).searchParams.get("contact") ?? (s.body ? (JSON.parse(s.body) as { contact?: string }).contact : undefined);
+      expect([CONTACT_A, CONTACT_B]).toContain(asked);
+    }
+    expect(fake.asked.filter((x) => x.endsWith(CONTACT_A)).length).toBeGreaterThan(0);
+  });
+
+  it("someone else's dog, upload or file can't be reached with their refs", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const dogA = await dogOf(a);
+    await sendForm(e, a, { kind: "document", dog: dogA, category: "Vet visit", date: today() }, PDF, "visit.pdf");
+    const [refA] = await uploadsOf(a);
+    const asked = fake.asked.length;
+
+    expect(await (await sendForm(e, b, receiptFields(dogA), JPEG)).json()).toEqual({ error: "bad_dog" });
+    expect((await b.post("/api/member/handler/media/start", { kind: "photo", dog: dogA, date: today(), name: "p.jpg", type: "image/jpeg", size: 300 })).body).toEqual({ error: "bad_dog" });
+    expect((await b.go(`/api/member/handler/uploads/${refA.ref}/file`)).status).toBe(404);
+    expect((await b.post(`/api/member/handler/uploads/${refA.ref}/amend`, { kind: "document", category: "Vaccination record", date: today() })).status).toBe(404);
+    expect((await b.post(`/api/member/handler/uploads/${refA.ref}/remove`)).status).toBe(404);
+    // A dog ref is not an upload ref, and the other way round.
+    expect((await a.go(`/api/member/handler/uploads/${dogA}/file`)).status).toBe(404);
+    expect(await (await sendForm(e, a, receiptFields(refA.ref), JPEG)).json()).toEqual({ error: "bad_dog" });
+    // None of that reached Salesforce.
+    expect(fake.asked.length).toBe(asked);
+    expect(fake.uploads).toHaveLength(1);
+    expect(fake.uploads[0]).toMatchObject({ contact: CONTACT_A, category: "Vet visit" });
+    // A raw Salesforce id in place of a ref is refused too.
+    expect((await a.go(`/api/member/handler/uploads/${fake.uploads[0].id}/file`)).status).toBe(404);
+    expect(await (await sendForm(e, a, receiptFields(DOG_A), JPEG)).json()).toEqual({ error: "bad_dog" });
+  });
+
+  it("an upload begun by one member can't be continued, finished or stopped by another", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const v = MP4(500);
+    const { token } = (await a.post("/api/member/handler/media/start", { kind: "video", dog: await dogOf(a), date: today(), name: "v.mp4", type: "video/mp4", size: v.length })).body as { token: string };
+    expect(await (await putPart(e, b, token, 1, v)).json()).toEqual({ error: "bad_upload" });
+    const { etag } = await (await putPart(e, a, token, 1, v)).json<{ etag: string }>();
+    expect((await b.post("/api/member/handler/media/finish", { token, parts: [{ n: 1, etag }] })).body).toEqual({ error: "bad_upload" });
+    expect((await b.post("/api/member/handler/media/abort", { token })).body).toEqual({ error: "bad_upload" });
+    expect(fake.uploads).toHaveLength(0);
+    expect((await a.post("/api/member/handler/media/finish", { token, parts: [{ n: 1, etag }] })).status).toBe(200);
+    expect(fake.uploads[0].contact).toBe(CONTACT_A);
+  });
+
+  it("an answer about anyone else is refused, and a video it would have recorded is thrown away", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const dog = await dogOf(a);
+    await sendForm(e, a, { kind: "document", dog, category: "Vet visit", date: today() }, PDF, "visit.pdf");
+    const [doc] = await uploadsOf(a);
+    fake.fileLie = CONTACT_B;
+    const r = await a.go(`/api/member/handler/uploads/${doc.ref}/file`);
+    expect(r.status).toBe(502);
+    expect(await r.text()).not.toContain("%PDF");
+    fake.fileLie = null;
+    fake.lie = CONTACT_B;
+    for (const p of ["/api/member/handler", "/api/member/handler/uploads"]) expect((await a.go(p)).status, p).toBe(502);
+    expect((await sendForm(e, a, receiptFields(dog), JPEG)).status).toBe(502);
+    fake.lie = null;
+    const v = MP4(400);
+    const { token } = (await a.post("/api/member/handler/media/start", { kind: "video", dog, date: today(), name: "v.mp4", type: "video/mp4", size: v.length })).body as { token: string };
+    const { etag } = await (await putPart(e, a, token, 1, v)).json<{ etag: string }>();
+    fake.lie = CONTACT_B;
+    expect((await a.post("/api/member/handler/media/finish", { token, parts: [{ n: 1, etag }] })).status).toBe(502);
+    expect((await e.MEDIA!.list()).objects).toHaveLength(0);
+  });
+
+  it("handler routes take no query string, and need a member sign-in", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const dog = await dogOf(a);
+    await sendForm(e, a, receiptFields(dog), JPEG);
+    const [up] = await uploadsOf(a);
+    const routes: [string, string][] = [["GET", ""], ["GET", "/uploads"], ["POST", "/file"], ["POST", "/media/start"], ["PUT", "/media/part/1"], ["POST", "/media/finish"],
+      ["POST", "/media/abort"], ["GET", `/uploads/${up.ref}/file`], ["POST", `/uploads/${up.ref}/amend`], ["POST", `/uploads/${up.ref}/remove`]];
+    const asked = fake.asked.length;
+    for (const [method, p] of routes) {
+      expect((await a.go(`/api/member/handler${p}?contact=${CONTACT_B}`, { method, body: method === "GET" ? undefined : {} })).status, `${method} ${p}`).toBe(400);
+      expect((await new Browser(e).go(`/api/member/handler${p}`, { method, body: method === "GET" ? undefined : {} })).status, `${method} ${p} signed out`).toBe(401);
+    }
+    expect(fake.asked.length).toBe(asked);
+    expect(fake.uploads).toHaveLength(1);
+  });
+
+  it("staff see uploads only through their own sign-in; a member's cookie and tickets don't open them", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const ref = await video(a, await dogOf(a));
+    expect(ref).toBeTruthy();
+    const id = fake.uploads[0].id;
+    staffItems = [{ id, kind: "Training video", handlerId: CONTACT_A, handlerName: "Ann Example", dogName: "Ranger", takenOn: today(), fileName: "v.mp4", fileType: "video/mp4",
+      fileSize: 400, createdDate: new Date().toISOString(), seen: false, note: "Settle", storageKey: fake.uploads[0].storageKey, staffNote: "leak", score: 27 }];
+    // A member can't reach the staff routes, even with their cookie under the staff cookie's name.
+    expect((await a.go("/api/handler-uploads")).status).toBe(401);
+    a.jar.set("__Host-wcf_session", a.jar.get("__Host-wcf_member")!);
+    expect((await a.go(`/api/handler-uploads/${id}/play`)).status).toBe(401);
+
+    const cookie = await staff();
+    const list = await (await call(e, `${APP}/api/handler-uploads?show=new`, { cookie })).json<{ items: Record<string, unknown>[] }>();
+    expect(list.items).toHaveLength(1);
+    expect(JSON.stringify(list)).not.toMatch(/leak|storageKey|handler\/|score/);
+    const play = await (await call(e, `${APP}/api/handler-uploads/${id}/play`, { cookie })).json<{ url: string; type: string }>();
+    expect(play.type).toBe("video/mp4");
+    const r = await call(e, `${APP}${play.url}`, { cookie, headers: { Range: "bytes=0-11" } });
+    expect(r.status).toBe(206);
+    expect(r.headers.get("Content-Security-Policy")).toBe("default-src 'none'; sandbox");
+    // The ticket is no good without the staff sign-in it was made for.
+    expect((await a.go(play.url)).status).toBe(401);
+    expect((await call(e, `${APP}${play.url}x`, { cookie })).status).toBe(404);
+    // A member's upload ref is not a staff ticket.
+    expect((await call(e, `${APP}/api/handler-uploads/media/${ref}`, { cookie })).status).toBe(404);
   });
 });

@@ -11,6 +11,7 @@ const FILTERS: { key: WorkFilter; label: string }[] = [
   { key: "unassigned", label: "Unassigned" },
   { key: "overdue", label: "Overdue" },
   { key: "risk", label: "High-risk" },
+  { key: "calls", label: "Asked for a call" },
   { key: "interest", label: "New interest" },
   { key: "k9", label: "Service dog" },
   { key: "community", label: "Community" },

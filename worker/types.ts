@@ -37,6 +37,8 @@ export interface Env {
   APP_ORIGIN?: string;
   /** Cloudflare Email Service. Present only once the domain is set up for it. */
   EMAIL?: SendEmail;
+  /** R2: dog handlers' training photos and videos (Seth, Dec 21 2026). Receipts and dog records go to Salesforce Files. */
+  MEDIA?: R2Bucket;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";
@@ -78,7 +80,11 @@ export interface MemberClass {
     endDate: string | null;
     /** "7:00 to 8:30 PM ET" */
     time: string | null;
-    sessions: { week: number; title: string | null; date: string; when: SessionWhen }[];
+    /**
+     * rating: their own one-tap rating of that session (1 Poor to 5 Excellent), or null.
+     * canRate: the session has ended and it is no more than RATE_DAYS days ago.
+     */
+    sessions: { week: number; title: string | null; date: string; when: SessionWhen; rating: Rating | null; canRate: boolean }[];
     /** Their own Zoom registration link, only ever on zoom.us. */
     joinUrl: string | null;
     team: "Alpha" | "Bravo" | "Charlie" | null;
@@ -88,6 +94,18 @@ export interface MemberClass {
   checkins: { label: string; due: string | null; state: CheckinState }[];
   workbookUrl: string | null;
 }
+
+/** Same scale and words as the Session Feedback form (Form 18): 1 Poor, 2 Fair, 3 Good, 4 Very good, 5 Excellent. */
+export type Rating = 1 | 2 | 3 | 4 | 5;
+
+/** "Ask WCF to call me": whether a request is still waiting, and the last four digits of the number on their record. */
+export interface MemberCall {
+  waiting: boolean;
+  askedOn: string | null;
+  phoneEnding: string | null;
+}
+export const CALL_ABOUT = ["class", "checkin", "dog", "other"] as const;
+export const CALL_WHEN = ["morning", "afternoon", "evening", "any"] as const;
 
 /** The course itself: the same for every member. */
 export interface MemberCourse {
@@ -239,7 +257,7 @@ export interface PersonData {
   account?: AccountStatus;
 }
 
-export const WORK_FILTERS = ["all", "mine", "unassigned", "overdue", "risk", "interest", "k9", "community"] as const;
+export const WORK_FILTERS = ["all", "mine", "unassigned", "overdue", "risk", "interest", "calls", "k9", "community"] as const;
 export type WorkFilter = (typeof WORK_FILTERS)[number];
 
 export const OUTREACH_STATUSES = ["Contacted", "Follow-up Complete", "Unable to Reach"] as const;
@@ -294,6 +312,8 @@ export interface Cohort {
   people: { personId: string; name: string; status: string }[];
   checkins: CheckinRow[];
   risk: RiskRow[];
+  /** One-tap session ratings from the app: average per week (1 to 5) and how many. Anonymous. */
+  ratings: { week: number; average: number; count: number }[];
 }
 
 export interface ResiliencyData {
@@ -302,6 +322,7 @@ export interface ResiliencyData {
   rosters: boolean;
   checkins: boolean;
   riskAvailable: boolean;
+  ratingsAvailable: boolean;
   cohorts: Cohort[];
   riskNoCohort: RiskRow[];
 }

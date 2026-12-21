@@ -1,7 +1,11 @@
 import { ApiError, send } from "../lib/api";
-import type { MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberSessionInfo } from "../lib/types";
+import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
+import type { CallAbout, CallWhen, MemberCall, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberSessionInfo, Rating } from "../lib/types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
+
+/** The member's remaining class dates as a calendar file (a plain download, signed in by cookie). */
+export const CALENDAR_URL = "/api/member/class.ics";
 
 export const memberApi = {
   session: () => send<MemberSessionInfo>("/api/member/session"),
@@ -10,6 +14,13 @@ export const memberApi = {
   course: () => send<MemberCourse>("/api/member/course"),
   classmates: () => send<MemberClassmates>("/api/member/classmates"),
   graduates: () => send<MemberGraduates>("/api/member/graduates"),
+  call: () => send<MemberCall>("/api/member/call"),
+  askCall: (about: CallAbout, when: CallWhen) => post<MemberCall & { created: boolean }>("/call", { about, when }),
+  rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
+  handler: () => send<HandlerInfo>("/api/member/handler"),
+  uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
+  amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
+  removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
   signIn: (email: string, password: string) => post<{ next: "home" | "code" }>("/signin", { email, password }),
   code: (code: string, shared: boolean) => post<{ next: "home" }>("/code", { code, shared }),
   resendCode: () => post<{ ok: true }>("/code/resend"),
@@ -47,6 +58,20 @@ export function memberError(e: unknown): string {
     case "password_check_unavailable": return "We couldn't check that password just now. Wait a minute and try again.";
     case "accept_required": return "Check the box to agree to the terms before you continue.";
     case "not_set_up": return "Member accounts aren't open yet.";
+    case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
+    case "too_late": return "Ratings close a week after each session.";
+    case "no_class": return "You're not in a class right now, so there's nothing to rate.";
+    case "too_big": return "That file is too big. Receipts and records can be up to 4.5 MB, photos 20 MB and videos 500 MB.";
+    case "bad_file": return "That file type can't be sent. Use a photo (JPG, PNG or HEIC), a PDF, or a video (MP4 or MOV).";
+    case "no_file": return "Choose a file first.";
+    case "bad_details": return "Check the details: pick what it is, a date that isn't in the future, and for a receipt an amount above $0.";
+    case "bad_dog": case "not_your_dog": return "That dog isn't on your account. Reload the page and try again.";
+    case "not_handler": return "This page is for service dog handlers. If you have a WCF dog, email WCF and we'll fix your account.";
+    case "already_seen": return "WCF has already looked at this, so it can't be taken back here. Email WCF if it needs to go.";
+    case "not_editable": return "Photos and videos can't be changed. Remove it and send it again instead.";
+    case "bad_upload": return "That upload took too long and stopped. Please send it again.";
+    case "not_found": return "That item isn't there any more. Reload the page.";
+    case "not_connected": case "storage_unavailable": case "salesforce_unavailable": return "We can't save that right now. Please try again in a few minutes.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }
 }

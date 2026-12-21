@@ -170,5 +170,7 @@ private class WCF_AppApiTest {
         System.assertEquals(null, WCF_AppApi.toId('003\'; DROP', Contact.SObjectType));
         System.assertEquals('k9', WCF_AppApi.track('Service Dog Application'));
         System.assertEquals(3, WCF_AppApi.priority('Volunteer Application'));
+        System.assertEquals('resiliency', WCF_AppApi.track(WCF_AppApi.REASON_CALL));
+        System.assertEquals(2, WCF_AppApi.priority(WCF_AppApi.REASON_CALL));
     }
 }
