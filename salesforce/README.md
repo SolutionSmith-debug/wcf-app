@@ -17,8 +17,46 @@ Sandbox (LetterFix) first; Production only after sign-off.
   their team and team chat, check-in due dates), the course (`course`: week titles and workbook), and new
   interest forms. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
   link from `WCF_SessionReminderJob` and `WCF_ParticipantEmail`, so the app says what the emails say.
-- `permissionsets/WCF_Member_Service` — that one class and nothing else. For the service user only.
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberTraining`) and
+  nothing else. For the service user only.
 - `permissionsets/WCF_App_User` — Apex class access. Assign to every staff user of the app.
+
+## Handler training (modules and quizzes)
+For anyone matched with a dog (Recipient on a Placement that is Pending or Active).
+- Objects: `WCF_Training_Module__c` (one per module: number, title, pass mark, which module opens it, the
+  signed acknowledgment text and its version), `WCF_Quiz_Question__c` (child of a module: multiple choice,
+  true or false, or written answer with a marking guide), `WCF_Quiz_Attempt__c` ("Quiz Try": one per submit,
+  answers as JSON, up to two written answers with their marks), `WCF_Module_Progress__c` (one per person and
+  module: opened early by a trainer, passed on, acknowledgment signed). Key `<18-char Contact Id>-<module>`.
+- `classes/WCF_Training.cls` — the rules, shared by both endpoints and the trigger: who is a handler, which
+  modules are open (Module 0 first always; then each module's "Unlock After", or opened by a trainer),
+  pass marks rounded up, 24 hours between tries, marking. Choice questions are marked at once; a try with
+  written answers stays "To mark" until a trainer gives points, unless the result is already certain.
+- `triggers/WCF_QuizAttemptTrigger` — checks written points (whole number, 0 to the question's points),
+  works out the total and result when a trainer marks a try (in the app or in Salesforce), and keeps
+  each person's "Passed On" date right.
+- `classes/WCF_MemberTraining.cls` — `/services/apexrest/wcftraining/v1/*` for the member side, through the
+  service user (contact from the app's session): the module list, one module (its files, the quiz without
+  answers, the latest tries with topics to review, the right answers only after passing), a file, submit a
+  quiz, sign the acknowledgment.
+- `classes/WCF_AppTraining.cls` — `/services/apexrest/wcftrain/v1/*` for staff, `with sharing` + USER_MODE:
+  tries waiting to be marked, every handler's modules, one try with the marking guide, give marks, open a
+  module early.
+- `permissionsets/WCF_Training_Staff` — trainers: edit modules and questions, read every handler's progress
+  and tries, give written marks, open a module early. Never delete. Tabs "Training Modules" and
+  "Quiz Tries".
+- Tests: `WCF_MemberTrainingTest`, `WCF_AppTrainingTest`.
+
+Deploy order: objects (module, question, progress, try), `WCF_Training`, trigger, `WCF_MemberTraining`,
+`WCF_AppTraining`, the tests, then the permission sets and tabs. Then:
+1. Assign `WCF_Training_Staff` to each trainer (and the admin who loads content).
+2. Load the modules and questions as records (the quiz bank is WCF's licensed training material: never in this
+   repo). Questions use the module's number through `Module__r.Number__c`; `Key__c` is `<module>-<question>`.
+3. Attach each module's handbook chapter, slides and handouts as Files on the module record (PDF, PNG or JPG,
+   under 4 MB each). Handlers can open them once the module is open to them.
+4. Module 0's acknowledgment: fill `Ack_Text__c` and `Ack_Version__c`. Changing the version asks everyone to
+   sign again before Module 1 opens.
+Trainers mark written answers in the app (Handler training page) or on the Quiz Try record in Salesforce.
 
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.
