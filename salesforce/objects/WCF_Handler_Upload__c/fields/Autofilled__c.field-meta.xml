@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Autofilled__c</fullName>
+    <description>The app's receipt reader filled in the date, amount, store or category before the handler confirmed them.</description>
+    <label>Read From Receipt</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

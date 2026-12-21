@@ -37,6 +37,8 @@ export interface Env {
   APP_ORIGIN?: string;
   /** Cloudflare Email Service. Present only once the domain is set up for it. */
   EMAIL?: SendEmail;
+  /** R2: dog handlers' training photos and videos (Seth, Dec 21 2026). Receipts and dog records go to Salesforce Files. */
+  MEDIA?: R2Bucket;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";

@@ -18,7 +18,24 @@ Sandbox (LetterFix) first; Production only after sign-off.
   their class (`classmates`) and, once they have finished, every other graduate (`graduates`), both as first name
   and last initial only, and new interest forms. Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
   link from `WCF_SessionReminderJob` and `WCF_ParticipantEmail`, so the app says what the emails say.
-- `permissionsets/WCF_Member_Service` — that one class and nothing else. For the service user only.
+- Dog handlers' uploads (training photos and videos, dog expense receipts, dog records):
+  - `objects/WCF_Handler_Upload__c` — one record per upload: handler (Contact), dog, placement, kind,
+    category, date, amount, store, the handler's note, file name/type/size, where it is stored, whether
+    staff have seen it, and whether the receipt details were filled in by the reader and then changed.
+    Private sharing. Receipts and dog records are Salesforce Files on the record, linked to the
+    handler's Contact and the dog. Photos and videos are in the app's R2 bucket (`Storage_Key__c`).
+  - `classes/WCF_MemberHandler.cls` + `WCF_MemberHandlerTest.cls` — `/services/apexrest/wcfmemberhandler/v1/*`
+    for the member service user (`without sharing`, Contact always from the app's session). A handler is
+    the Recipient on a Pending or Active Placement that has a dog.
+  - `classes/WCF_AppHandler.cls` + `WCF_AppHandlerTest.cls` — `/services/apexrest/wcfapphandler/v1/*` for the
+    staff "Handler uploads" page (`with sharing`, USER_MODE).
+  - `permissionsets/WCF_Handler_Uploads` — read the uploads and mark them seen. Assign to staff who work with
+    handlers (with `WCF_App_User`).
+  - Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_AppHandler`, the tests, then the
+    permission sets. Cloudflare: create the bucket once (`wrangler r2 bucket create wcf-app-handler-media`)
+    and keep the `MEDIA` binding in `wrangler.local.jsonc`.
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberHandler`) and
+  nothing else. For the service user only.
 - `permissionsets/WCF_App_User` — Apex class access. Assign to every staff user of the app.
 
 ## Member service user (sandbox first)

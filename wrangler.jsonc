@@ -53,6 +53,11 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Dog handlers' training photos and videos (up to 500 MB each). Receipts and dog records go to
+  // Salesforce Files instead. Create the bucket once in the WCF account: wrangler r2 bucket create wcf-app-handler-media
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "wcf-app-handler-media" }
+  ],
   // Daily prune of expired sessions, codes and OAuth states; audit rows kept 1 year.
   // Every minute: look for new interest forms (does nothing while INTEREST_INVITES is "0").
   "triggers": { "crons": ["0 9 * * *", "* * * * *"] }

@@ -296,3 +296,26 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .names { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 16px; }
 .names li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .names .row-meta { display: block; font-size: 14px; color: var(--muted); }
+
+/* dog handlers: My dog page */
+.field select, .field textarea { font: inherit; width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--muted); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.field textarea { resize: vertical; }
+.field input[type="file"] { min-height: 0; padding: 10px; }
+.sending { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.sending label { font-weight: 700; overflow-wrap: anywhere; }
+.sending progress { width: 100%; height: 18px; accent-color: #DB0000; }
+.sending .hint { margin: 0; }
+.totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.totals div { background: var(--chip); border-left: 5px solid #DB0000; padding: 8px 12px; }
+.totals dt { font-size: 14px; color: var(--soft); }
+.totals dd { margin: 0; font-size: 24px; font-weight: 800; }
+.sent { list-style: none; margin: 0; padding: 0; }
+.sent li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.sent li:last-child { border-bottom: 0; }
+.sent p { margin: 2px 0; overflow-wrap: anywhere; }
+.sent-meta { color: var(--soft); font-size: 15px; }
+.sent-note { font-size: 15px; white-space: pre-wrap; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.row-actions .btn-line { text-decoration: none; }
+.amend { border-left: 4px solid var(--line); padding-left: 12px; }
+.media { display: block; max-width: 100%; max-height: 70vh; margin: 8px 0; background: #000; border-radius: 4px; }

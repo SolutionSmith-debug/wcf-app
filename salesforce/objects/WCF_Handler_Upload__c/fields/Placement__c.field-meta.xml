@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Placement__c</fullName>
+    <description>The pending or active placement that made the sender a handler of this dog.</description>
+    <label>Placement</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Placement__c</referenceTo>
+    <relationshipLabel>Handler Uploads</relationshipLabel>
+    <relationshipName>WCF_Handler_Uploads</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

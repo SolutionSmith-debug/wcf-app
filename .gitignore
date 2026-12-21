@@ -18,3 +18,6 @@ worker-configuration.d.ts
 *.local
 .DS_Store
 
+
+# Receipt reader files, copied from node_modules by vite.config.ts
+public/ocr/
