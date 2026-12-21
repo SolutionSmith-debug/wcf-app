@@ -41,7 +41,7 @@ export interface SessionInfo {
   idleSeconds: number;
   expiresAt: number;
 }
-export type WorkFilter = "all" | "mine" | "unassigned" | "overdue" | "risk" | "interest" | "k9" | "community";
+export type WorkFilter = "all" | "mine" | "unassigned" | "overdue" | "risk" | "interest" | "calls" | "k9" | "community";
 export const OUTREACH_STATUSES = ["Contacted", "Follow-up Complete", "Unable to Reach"] as const;
 
 // ── Section pages (mirror of worker/types.ts) ──
@@ -93,6 +93,7 @@ export interface Cohort {
   people: { personId: string; name: string; status: string }[];
   checkins: CheckinRow[];
   risk: RiskRow[];
+  ratings: { week: number; average: number; count: number }[];
 }
 
 export interface ResiliencyData {
@@ -101,6 +102,7 @@ export interface ResiliencyData {
   rosters: boolean;
   checkins: boolean;
   riskAvailable: boolean;
+  ratingsAvailable: boolean;
   cohorts: Cohort[];
   riskNoCohort: RiskRow[];
 }
@@ -220,7 +222,7 @@ export interface MemberClass {
     startDate: string | null;
     endDate: string | null;
     time: string | null;
-    sessions: { week: number; title: string | null; date: string; when: SessionWhen }[];
+    sessions: { week: number; title: string | null; date: string; when: SessionWhen; rating: Rating | null; canRate: boolean }[];
     joinUrl: string | null;
     team: "Alpha" | "Bravo" | "Charlie" | null;
     teamChatUrl: string | null;
@@ -229,3 +231,7 @@ export interface MemberClass {
   workbookUrl: string | null;
 }
 export interface MemberCourse { weeks: { week: number; title: string }[]; workbookUrl: string | null }
+export type Rating = 1 | 2 | 3 | 4 | 5;
+export interface MemberCall { waiting: boolean; askedOn: string | null; phoneEnding: string | null }
+export type CallAbout = "class" | "checkin" | "dog" | "other";
+export type CallWhen = "morning" | "afternoon" | "evening" | "any";
