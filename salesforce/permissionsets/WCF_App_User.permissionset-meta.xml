@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <label>WCF App User</label>
-    <description>Lets a staff user sign in to the WCF web app and use its Apex endpoint. What they see is still limited by their own profile, permission sets and sharing.</description>
+    <description>Lets a staff user sign in to the WCF web app and use its Apex endpoint, and read the app's anonymous session ratings. Everything else they see is still limited by their own profile, permission sets and sharing.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <classAccesses>
         <apexClass>WCF_AppApi</apexClass>
@@ -11,4 +11,28 @@
         <apexClass>WCF_AppHandler</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Session_Feedback__c.Cohort__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Session_Feedback__c.Overall_Rating__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Session_Feedback__c.Week__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Session_Feedback__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
 </PermissionSet>

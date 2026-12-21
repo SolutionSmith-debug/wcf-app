@@ -319,3 +319,29 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .row-actions .btn-line { text-decoration: none; }
 .amend { border-left: 4px solid var(--line); padding-left: 12px; }
 .media { display: block; max-width: 100%; max-height: 70vh; margin: 8px 0; background: #000; border-radius: 4px; }
+
+/* One-tap session rating: five word buttons, the chosen one filled. 44px targets; wraps at phone width. */
+.s-actions { grid-column: 1 / -1; margin-top: 6px; }
+.rate-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.rate-q { font-size: 14px; font-weight: 700; color: var(--soft); }
+.rate-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.rate-btn { min-height: 44px; min-width: 44px; padding: 6px 12px; border: 1px solid var(--ink); border-radius: 4px; background: transparent; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; }
+.rate-btn:hover { background: var(--chip); }
+.rate-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 700; }
+.rate-btn:disabled { cursor: wait; }
+.rate .notice-ok, .rate .error { margin: 8px 0 0; }
+.rate-done { margin: 0; font-size: 15px; color: var(--soft); }
+.rate-dark .rate-q { color: #EBEBEB; }
+.rate-dark .rate-btn { border-color: #fff; color: #fff; }
+.rate-dark .rate-btn:hover { background: #242424; }
+.rate-dark .rate-btn[aria-pressed="true"] { background: #fff; color: #0D0D0D; }
+.rate-dark .notice-ok { background: #1A1A1A; color: #fff; border-color: #3A3A3A; border-left-color: #fff; }
+.rate-dark .error { background: #1A1A1A; color: #fff; }
+
+/* "Ask WCF to call me" */
+.choose { border: 0; padding: 0; margin: 0; min-width: 0; }
+.choose legend { font-weight: 700; padding: 0; margin-bottom: 8px; }
+.not-crisis { margin: 0; }
+.not-crisis a { font-weight: 700; }
+.cal { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 12px 0 0; }
+.cal .hint { margin: 0; }

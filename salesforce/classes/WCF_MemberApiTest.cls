@@ -114,7 +114,7 @@ private class WCF_MemberApiTest {
         Map<String, Object> a = myClass(one.Id);
         System.assertEquals(200, a.get('_status'));
         System.assertEquals(one.Id, a.get('contactId'));
-        System.assertEquals(new Set<String>{ 'contactId', 'cohort', 'checkins', 'course', '_status' }, a.keySet());
+        System.assertEquals(new Set<String>{ 'contactId', 'cohort', 'checkins', 'course', 'ratings', '_status' }, a.keySet());
         Map<String, Object> ca = (Map<String, Object>) a.get('cohort');
         System.assertEquals(new Set<String>{ 'name', 'status', 'finished', 'startDate', 'endDate', 'startTime', 'minutes', 'sessions', 'joinUrl', 'team', 'teamChatUrl' }, ca.keySet(),
             'no facilitator, classmates or attendance');
@@ -289,5 +289,139 @@ private class WCF_MemberApiTest {
         for (Object i : (List<Object>) call('interest', new Map<String, String>{ 'since' => since }).get('items'))
             if (((Map<String, Object>) i).get('contactId') == one.Id) System.assertEquals(false, ((Map<String, Object>) i).get('fromForm'));
         System.assertEquals(0, ((List<Object>) call('interest', new Map<String, String>{ 'since' => WCF_AppApi.iso(System.now().addHours(1)) }).get('items')).size());
+    }
+
+    // =========================== "Ask WCF to call me" ===========================
+    static Map<String, Object> post(String path, Map<String, Object> body) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfmember/v1/' + path;
+        req.httpMethod = 'POST';
+        req.requestBody = Blob.valueOf(body == null ? '' : JSON.serialize(body));
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        WCF_MemberApi.doPost();
+        String raw = RestContext.response.responseBody.toString();
+        System.assert(!raw.contains(SECRET), 'staff notes never leave Salesforce');
+        Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(raw);
+        out.put('_status', RestContext.response.statusCode);
+        return out;
+    }
+    static Map<String, Object> ask(Id cid, String about, String whenText) {
+        return post('call', new Map<String, Object>{ 'contact' => cid, 'about' => about, 'when' => whenText });
+    }
+
+    @IsTest static void askForACallOpensOneOutreachForStaff() {
+        Contact one = who('MemberApiOne'), two = who('MemberApiTwo');
+        update new Contact(Id = one.Id, MobilePhone = '(555) 010-4321');
+        Map<String, Object> before = call('call', new Map<String, String>{ 'contact' => one.Id });
+        System.assertEquals(new Map<String, Object>{ 'contactId' => String.valueOf(one.Id), 'waiting' => false, 'askedOn' => null, 'phoneEnding' => '4321', '_status' => 200 }, before);
+
+        Map<String, Object> a = ask(one.Id, 'class', 'evening');
+        System.assertEquals(200, a.get('_status'));
+        System.assertEquals(true, a.get('created'));
+        System.assertEquals(true, a.get('waiting'));
+        System.assertEquals(System.now().format('yyyy-MM-dd', 'America/New_York'), a.get('askedOn'));
+        WCF_Outreach__c o = [SELECT Reason__c, Status__c, Details__c, Log__c, Token__c, Opened_On__c FROM WCF_Outreach__c
+            WHERE Contact__c = :one.Id AND Reason__c = :WCF_AppApi.REASON_CALL];
+        System.assertEquals(WCF_Outreach.PENDING, o.Status__c);
+        System.assert(o.Details__c.contains('About: My class') && o.Details__c.contains('Best time: Evening'), o.Details__c);
+        System.assert(o.Log__c.contains('Member, in the WCF app'), o.Log__c);
+        System.assertNotEquals(null, o.Token__c, 'staff status links work for it too');
+
+        Map<String, Object> again = ask(one.Id, 'other', 'any');
+        System.assertEquals(false, again.get('created'), 'one waiting at a time');
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Outreach__c WHERE Contact__c = :one.Id AND Reason__c = :WCF_AppApi.REASON_CALL]);
+        System.assertEquals(false, call('call', new Map<String, String>{ 'contact' => two.Id }).get('waiting'), 'nobody else\'s request');
+        System.assertEquals(null, call('call', new Map<String, String>{ 'contact' => two.Id }).get('phoneEnding'), 'no number on file');
+
+        // Once staff record the call, the member can ask again.
+        update new WCF_Outreach__c(Id = [SELECT Id FROM WCF_Outreach__c WHERE Contact__c = :one.Id AND Reason__c = :WCF_AppApi.REASON_CALL].Id, Status__c = WCF_Outreach.CONTACTED);
+        System.assertEquals(true, ask(one.Id, 'dog', 'morning').get('created'));
+
+        // It shows in staff work under its own filter.
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfapp/v1/work';
+        req.httpMethod = 'GET';
+        req.params.put('filter', 'calls');
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        WCF_AppApi.doGet();
+        List<Object> items = (List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString())).get('items');
+        System.assertEquals(1, items.size());
+        System.assertEquals('resiliency', ((Map<String, Object>) items[0]).get('track'));
+        System.assertEquals('Call them back: they asked in the app', ((Map<String, Object>) items[0]).get('nextAction'));
+    }
+
+    @IsTest static void askForACallRefusesAnythingElse() {
+        Contact one = who('MemberApiOne');
+        System.assertEquals(400, ask(one.Id, 'crisis', 'evening').get('_status'), 'fixed choices only');
+        System.assertEquals(400, ask(one.Id, 'class', 'midnight').get('_status'));
+        System.assertEquals(400, post('call', new Map<String, Object>{ 'contact' => one.Id, 'about' => 'class', 'when' => 'any', 'note' => 'free text' }).get('_status'), 'no free text');
+        System.assertEquals(400, post('call', null).get('_status'));
+        System.assertEquals(400, ask([SELECT Id FROM WCF_Outreach__c LIMIT 1].Id, 'class', 'any').get('_status'), 'wrong kind of record');
+        System.assertEquals(404, post('person', new Map<String, Object>{ 'contact' => one.Id }).get('_status'));
+        System.assertEquals(400, call('call', null).get('_status'));
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Outreach__c WHERE Reason__c = :WCF_AppApi.REASON_CALL]);
+        Contact gone = who('MemberApiTwin');
+        delete gone;
+        System.assertEquals(404, ask(gone.Id, 'class', 'any').get('_status'));
+        System.assertEquals(404, call('call', new Map<String, String>{ 'contact' => gone.Id }).get('_status'));
+    }
+
+    // =========================== session ratings ===========================
+    static final String RATER_ONE = 'a'.repeat(64), RATER_TWO = 'b'.repeat(64);
+    static Map<String, Object> rate(Id cid, String rater, Integer week, Integer rating) {
+        return post('rate', new Map<String, Object>{ 'contact' => cid, 'rater' => rater, 'week' => week, 'rating' => rating });
+    }
+
+    @IsTest static void ratingsAreAnonymousOncePerSessionAndOnlyAfterIt() {
+        Contact one = who('MemberApiOne'), two = who('MemberApiTwo');
+        Cohort__c c = cohort('Member Api Ratings', 'Active', WCF_AppApi.todayEt().addDays(-3));
+        insert c;
+        insert new List<Program_Enrollment__c>{
+            new Program_Enrollment__c(Contact__c = one.Id, Cohort__c = c.Id, Status__c = 'Active'),
+            new Program_Enrollment__c(Contact__c = two.Id, Cohort__c = c.Id, Status__c = 'Active')
+        };
+        Map<String, Object> r = rate(one.Id, RATER_ONE, 1, 4);
+        System.assertEquals(new Map<String, Object>{ 'contactId' => String.valueOf(one.Id), 'week' => 1, 'rating' => 4, '_status' => 200 }, r);
+        System.assertEquals(200, rate(one.Id, RATER_ONE, 1, 5).get('_status'), 'tapping again changes it');
+        System.assertEquals(200, rate(two.Id, RATER_TWO, 1, 2).get('_status'));
+        List<Session_Feedback__c> fs = [SELECT Week__c, Overall_Rating__c, Cohort__c, Rater_Key__c, Submission_Date__c FROM Session_Feedback__c ORDER BY Overall_Rating__c];
+        System.assertEquals(2, fs.size(), 'one per session per member');
+        System.assertEquals(2, fs[0].Overall_Rating__c);
+        System.assertEquals(5, fs[1].Overall_Rating__c);
+        System.assertEquals(c.Id, fs[1].Cohort__c);
+        System.assertEquals(1, WCF_MemberApi.weekNumber(fs[1].Week__c), 'the same week labels as the feedback form');
+        System.assertNotEquals(null, fs[1].Submission_Date__c);
+        System.assert(!JSON.serialize(fs).contains(one.Id) && !JSON.serialize(fs).contains(two.Id), 'never says who');
+
+        List<Object> mine = (List<Object>) call('class', new Map<String, String>{ 'contact' => one.Id, 'rater' => RATER_ONE }).get('ratings');
+        System.assertEquals(new List<Object>{ new Map<String, Object>{ 'week' => 1, 'rating' => 5 } }, mine);
+        System.assertEquals(0, ((List<Object>) call('class', new Map<String, String>{ 'contact' => one.Id }).get('ratings')).size(), 'no key, no ratings');
+        System.assertEquals(400, call('class', new Map<String, String>{ 'contact' => one.Id, 'rater' => 'nope' }).get('_status'));
+
+        System.assertEquals('not_yet', rate(one.Id, RATER_ONE, 2, 3).get('error'), 'week 2 is still to come');
+        System.assertEquals(400, rate(one.Id, RATER_ONE, 1, 6).get('_status'));
+        System.assertEquals(400, rate(one.Id, RATER_ONE, 0, 3).get('_status'));
+        System.assertEquals(400, rate(one.Id, 'short', 1, 3).get('_status'));
+        System.assertEquals(400, post('rate', new Map<String, Object>{ 'contact' => one.Id, 'rater' => RATER_ONE, 'week' => '1', 'rating' => 3 }).get('_status'));
+        System.assertEquals('no_class', rate(who('MemberApiTwin').Id, RATER_TWO, 1, 3).get('error'));
+    }
+
+    @IsTest static void ratingsCloseAWeekAfterTheSession() {
+        Contact one = who('MemberApiOne');
+        Cohort__c c = cohort('Member Api Old Ratings', 'Active', WCF_AppApi.todayEt().addDays(-30));
+        insert c;
+        insert new Program_Enrollment__c(Contact__c = one.Id, Cohort__c = c.Id, Status__c = 'Active');
+        System.assertEquals('too_late', rate(one.Id, RATER_ONE, 1, 4).get('error'));
+        System.assertEquals('too_late', rate(one.Id, RATER_ONE, 4, 4).get('error'), 'nine days ago');
+        System.assertEquals(200, rate(one.Id, RATER_ONE, 5, 4).get('_status'), 'two days ago');
+    }
+
+    @IsTest static void weekLabels() {
+        System.assertEquals(3, WCF_MemberApi.weekNumber('Week 3 - Values Based Goals'));
+        System.assertEquals(null, WCF_MemberApi.weekNumber('Weekly'));
+        System.assertEquals(null, WCF_MemberApi.weekNumber(null));
+        System.assertEquals(7, WCF_MemberApi.weekLabels().size(), 'Form 18 has seven weeks');
     }
 }
