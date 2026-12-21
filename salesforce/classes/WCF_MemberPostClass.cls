@@ -154,10 +154,10 @@ global without sharing class WCF_MemberPostClass {
             MailingCity = a.city, MailingState = a.region, MailingPostalCode = a.postal,
             MailingCountry = String.isBlank(c.MailingCountry) ? 'United States' : c.MailingCountry,
             Mailing_Address_Confirmed_On__c = Date.valueOf(System.now().format('yyyy-MM-dd', 'America/New_York')));
-        List<Program_Enrollment__c> ready = new List<Program_Enrollment__c>();
+        List<Program_Enrollment__c> toReady = new List<Program_Enrollment__c>();   // (not "ready": Apex names ignore case)
         for (Program_Enrollment__c e : [SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :cid AND Binder_Status__c = :NEEDED])
-            ready.add(new Program_Enrollment__c(Id = e.Id, Binder_Status__c = READY));
-        if (!ready.isEmpty()) update ready;
+            toReady.add(new Program_Enrollment__c(Id = e.Id, Binder_Status__c = READY));
+        if (!toReady.isEmpty()) update toReady;
     }
 
     // =========================== progress since they started ===========================

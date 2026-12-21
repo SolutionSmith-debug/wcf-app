@@ -12,7 +12,7 @@ private class WCF_AppPostClassTest {
         };
         insert cs;
         Cohort__c c = new Cohort__c(Name = 'Binder Cohort', Status__c = 'Completed', Start_Date__c = Date.today().addDays(-80),
-            Completion_Date__c = Date.today().addDays(-30), Capacity__c = 12);
+            Session_7_Date__c = Date.today().addDays(-30), Capacity__c = 12);
         insert c;
         DateTime sent = System.now().addDays(-20);
         insert new List<Program_Enrollment__c>{

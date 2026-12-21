@@ -34,7 +34,7 @@ global with sharing class WCF_AppPostClass {
                 return;
             }
             if (r == 'person') {
-                Id cid = WCF_AppApi.toId(req.params.get('id'), Contact.SObjectType);
+                Id cid = toId(req.params.get('id'), Contact.SObjectType);
                 if (cid == null || req.params.size() != 1) { send(400, err('bad_id')); return; }
                 List<Contact> cs = Database.query('SELECT Id FROM Contact WHERE Id = :cid LIMIT 1', AccessLevel.USER_MODE);
                 if (cs.isEmpty()) { send(404, err('not_found')); return; }
@@ -61,7 +61,7 @@ global with sharing class WCF_AppPostClass {
             try {
                 body = (Map<String, Object>) JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
             } catch (Exception e) { send(400, err('bad_json')); return; }
-            Id eid = WCF_AppApi.toId(body.get('id') instanceof String ? (String) body.get('id') : null, Program_Enrollment__c.SObjectType);
+            Id eid = toId(body.get('id') instanceof String ? (String) body.get('id') : null, Program_Enrollment__c.SObjectType);
             String status = body.get('status') instanceof String ? (String) body.get('status') : null;
             if (eid == null || (status != MAILED && status != READY)) { send(400, err('bad_request')); return; }
 
@@ -109,7 +109,8 @@ global with sharing class WCF_AppPostClass {
             for (String k : new List<String>{ 'needed', 'ready', 'mailed' }) out.put(k, new List<Object>());
             return out;
         }
-        List<Object> needed = new List<Object>(), ready = new List<Object>(), mailed = new List<Object>();
+        // (Apex names ignore case, so these can't be called needed/ready/mailed beside the constants.)
+        List<Object> needList = new List<Object>(), readyList = new List<Object>(), mailedList = new List<Object>();
         for (Program_Enrollment__c e : rows) {
             Date issued = e.Certificate_Sent_On__c == null ? null : Date.valueOf(e.Certificate_Sent_On__c.format('yyyy-MM-dd', 'America/New_York'));
             Map<String, Object> m = new Map<String, Object>{
@@ -118,20 +119,20 @@ global with sharing class WCF_AppPostClass {
             };
             if (e.Binder_Status__c == NEEDED) {
                 m.put('days', issued == null ? null : (Object) issued.daysBetween(today));
-                needed.add(m);
+                needList.add(m);
             } else if (e.Binder_Status__c == READY) {
                 m.put('address', addressLines(e.Contact__r));
                 m.put('confirmedOn', e.Contact__r == null ? null : day(e.Contact__r.Mailing_Address_Confirmed_On__c));
-                ready.add(m);
+                readyList.add(m);
             } else {
                 m.put('mailedOn', day(e.Binder_Mailed_On__c));
-                mailed.add(m);
+                mailedList.add(m);
             }
         }
         out.put('available', true);
-        out.put('needed', needed);
-        out.put('ready', ready);
-        out.put('mailed', mailed);
+        out.put('needed', needList);
+        out.put('ready', readyList);
+        out.put('mailed', mailedList);
         return out;
     }
 
@@ -175,7 +176,7 @@ global with sharing class WCF_AppPostClass {
                     + 'ORDER BY Administration_Date__c DESC NULLS LAST, CreatedDate DESC LIMIT 12', AccessLevel.USER_MODE)) {
                 rows.add(new Map<String, Object>{
                     'wave' => r.Assessment_Wave__c, 'on' => day(r.Administration_Date__c),
-                    'result' => r.Baseline_Comparison_Result__c, 'emailedOn' => day(r.Baseline_Comparison_Sent_On__c)
+                    'result' => r.Baseline_Comparison_Result__c, 'emailedOn' => dayEt(r.Baseline_Comparison_Sent_On__c)
                 });
             }
             out.put('comparisons', new Map<String, Object>{ 'available' => true, 'count' => rows.size(), 'rows' => rows });
@@ -190,6 +191,15 @@ global with sharing class WCF_AppPostClass {
         return uri == null ? '' : uri.substringBefore('?').substringAfter('/wcfapp/v1/postclass/').removeEnd('/').toLowerCase();
     }
     static String day(Date d) { return d == null ? null : String.valueOf(d); }
+    static String dayEt(Datetime t) { return t == null ? null : t.format('yyyy-MM-dd', 'America/New_York'); }
+    /** A record Id of the given object, or null. (Like WCF_AppApi's, which is private to it.) */
+    static Id toId(String s, Schema.SObjectType t) {
+        if (String.isBlank(s) || !Pattern.matches('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?', s)) return null;
+        try {
+            Id i = Id.valueOf(s);
+            return i.getSObjectType() == t ? i : null;
+        } catch (Exception e) { return null; }
+    }
     static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
     static void send(Integer status, Object body) {
         RestResponse res = RestContext.response;

@@ -12,7 +12,7 @@ private class WCF_MemberPostClassTest {
         };
         insert cs;
         Cohort__c c = new Cohort__c(Name = 'Post Class Cohort', Status__c = 'Completed', Start_Date__c = Date.today().addDays(-60),
-            Completion_Date__c = Date.today().addDays(-10), Capacity__c = 12);
+            Session_7_Date__c = Date.today().addDays(-10), Capacity__c = 12);
         insert c;
         insert new List<Program_Enrollment__c>{
             new Program_Enrollment__c(Contact__c = cs[0].Id, Cohort__c = c.Id, Status__c = 'Completed',
