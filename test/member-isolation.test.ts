@@ -133,6 +133,7 @@ function salesforce() {
       return u.search ? json({ error: "bad_request" }, 400) : json(classRecord(CONTACT_A, "x").course);
     }
     if (u.pathname === "/services/apexrest/wcfmember/v1/interest") return json({ items: interest });
+    if (u.pathname.startsWith("/services/apexrest/wcftraining/v1/") || u.pathname.startsWith("/services/apexrest/wcftrain/v1/")) return trainingAnswer(u, init);
     if (u.href === "https://test.salesforce.com/services/oauth2/token")
       return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: SF, id: `https://test.salesforce.com/id/${ORG}/${STAFF}` });
     if (u.href.startsWith("https://test.salesforce.com/id/")) return json({ user_id: STAFF, organization_id: ORG, display_name: "Pat Staff", active: true });
@@ -721,6 +722,254 @@ describe("a new interest form", () => {
     expect(await at()).toBe(0);
     await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now(), noRetry() {} } as ScheduledController, e);
     expect(await at()).toBe(1);
+  });
+});
+
+// ── handler training ─────────────────────────────────────────────────────────
+
+const SECRET = "SECRET-RUBRIC";
+/** A training answer with fields Salesforce should never send, to prove the app drops them. */
+const trainingRecord = (contactId: string, tag: string) => ({
+  contactId, handler: true, trainer: "Pat Staff", placementId: "a0PWK0000000PLACE1",
+  modules: [{
+    number: 0, title: "Safety", summary: `Safety for ${tag}`, state: "done", lockedBy: null, passed: true, ackNeeded: true, ackSigned: true,
+    passMark: 100, minutes: 30, questions: 4, points: 5, retakeAt: null, notes: "staff leak",
+    lastTry: { at: "2026-12-10T15:00:00Z", status: "passed", written: 1, writtenMarked: true, points: 5, possible: 5, needed: 5, markedBy: "Pat Staff", rubric: SECRET },
+  }],
+});
+const moduleRecord = (contactId: string, tag: string) => ({
+  contactId, dogScore: 3,
+  module: { number: 1, title: "Basics", summary: `Basics for ${tag}`, state: "open", lockedBy: null, passed: false, ackNeeded: false, ackSigned: false,
+    passMark: 80, minutes: 25, questions: 2, points: 3, lastTry: null, retakeAt: null },
+  tries: [{ at: "2026-12-19T15:00:00Z", status: "not-passed", written: 1, writtenMarked: true, points: 1, possible: 3, needed: 3, toReview: ["Leash"], markedBy: "Pat Staff", rubric: SECRET }],
+  files: [{ name: `Chapter for ${tag}`, kind: "PDF", bytes: 1000, url: "https://leak.example.org/file", versionId: "068WK0000000FILE01" }],
+  ackText: "Not to show", ackVersion: "v1", ackSignedOn: null, canTry: true,
+  quiz: { questions: [
+    { n: 1, type: "mc", section: "Leash", stem: "Question one", points: 1, choices: [{ key: "A", text: "a" }, { key: "B", text: "b", correct: true }], answer: "B", explanation: "leak", rubric: SECRET },
+    { n: 2, type: "written", section: "Care", stem: "Explain", points: 2, rubric: SECRET, answer: SECRET },
+  ] },
+  review: [{ n: 1, type: "mc", stem: "Question one", points: 1, choices: [], yours: "A", right: "B", correct: false, explanation: "leak" }],
+});
+let trainings: Record<string, unknown> = {};
+let modules: Record<string, unknown> = {};
+let fileHeaders: Record<string, Record<string, string>> = {};
+const QUIZ_OK = (b: Record<string, unknown>) => json({ contactId: b.contact, try: { at: "2026-12-21T15:00:00Z", status: "to-mark", written: 1, writtenMarked: false, points: 1, possible: 3, needed: 3, toReview: [], markedBy: "Pat Staff" } });
+const ACK_OK = (b: Record<string, unknown>) => json({ contactId: b.contact, signedOn: "2026-12-21", name: b.name });
+let quizAnswer = QUIZ_OK;
+let ackAnswer = ACK_OK;
+let staffAnswers: Record<string, unknown> = {};
+
+function trainingAnswer(u: URL, init?: RequestInit): Response {
+  const p = u.pathname.split("/").pop();
+  if (u.pathname.includes("/wcftrain/v1/")) {
+    const a = staffAnswers[p ?? ""];
+    return a ? json(typeof a === "function" ? (a as (b: unknown) => unknown)(init?.body ? JSON.parse(String(init.body)) : null) : a) : json({ error: "not_found" }, 404);
+  }
+  const contact = u.searchParams.get("contact") ?? "";
+  if (p === "training") return trainings[contact] ? json(trainings[contact]) : json({ error: "not_found" }, 404);
+  if (p === "module") return modules[contact] && u.searchParams.get("n") ? json(modules[contact]) : json({ error: "not_found" }, 404);
+  if (p === "file") {
+    const h = fileHeaders[contact];
+    return h ? new Response("%PDF-1.4 file of " + contact, { headers: h }) : json({ error: "not_found" }, 404);
+  }
+  const b = JSON.parse(String(init?.body)) as Record<string, unknown>;
+  if (p === "quiz") return quizAnswer(b);
+  if (p === "ack") return ackAnswer(b);
+  return json({ error: "not_found" }, 404);
+}
+
+describe("handler training: a handler sees their own and nothing else", () => {
+  beforeEach(() => {
+    trainings = { [CONTACT_A]: trainingRecord(CONTACT_A, "ANN"), [CONTACT_B]: trainingRecord(CONTACT_B, "BO") };
+    modules = { [CONTACT_A]: moduleRecord(CONTACT_A, "ANN"), [CONTACT_B]: moduleRecord(CONTACT_B, "BO") };
+    fileHeaders = {
+      [CONTACT_A]: { "Content-Type": "application/pdf", "X-WCF-Contact": CONTACT_A },
+      [CONTACT_B]: { "Content-Type": "application/pdf", "X-WCF-Contact": CONTACT_B },
+    };
+    quizAnswer = QUIZ_OK;
+    ackAnswer = ACK_OK;
+    staffAnswers = {};
+  });
+  const asked = (seen: { url: string }[], part: string) => seen.filter((s) => s.url.includes(`/wcftraining/v1/${part}`)).map((s) => new URL(s.url).searchParams.get("contact"));
+
+  it("each handler gets their own modules, re-shaped, asked for with the session's Contact", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const tA = await (await a.go("/api/member/training")).json<{ handler: boolean; modules: Record<string, unknown>[] }>();
+    const tB = await (await b.go("/api/member/training")).json<{ modules: Record<string, unknown>[] }>();
+    expect(Object.keys(tA).sort()).toEqual(["handler", "modules"]);
+    expect(Object.keys(tA.modules[0]).sort()).toEqual(["ackNeeded", "ackSigned", "lastTry", "lockedBy", "minutes", "number", "passMark", "passed", "points", "questions", "retakeAt", "state", "summary", "title"]);
+    expect(Object.keys(tA.modules[0].lastTry as object).sort()).toEqual(["at", "needed", "points", "possible", "status", "toReview", "written", "writtenMarked"]);
+    expect([tA.modules[0].summary, tB.modules[0].summary]).toEqual(["Safety for ANN", "Safety for BO"]);
+    expect(JSON.stringify(tA)).not.toMatch(/Pat Staff|SECRET|leak|a0PWK/);
+    expect(asked(seen, "training")).toEqual([CONTACT_A, CONTACT_B]);
+  });
+
+  it("a module carries the questions but never the answers, rubric or anyone else's file", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const m = await (await a.go("/api/member/training/1")).json<Record<string, unknown>>();
+    expect(Object.keys(m).sort()).toEqual(["ack", "ackSignedOn", "canTry", "files", "module", "quiz", "review", "tries"]);
+    expect(m.quiz).toEqual([
+      { n: 1, type: "mc", section: "Leash", stem: "Question one", points: 1, choices: [{ key: "A", text: "a" }, { key: "B", text: "b" }] },
+      { n: 2, type: "written", section: "Care", stem: "Explain", points: 2, choices: [] },
+    ]);
+    expect(m.review).toBeNull();
+    expect(m.ack).toBeNull();
+    expect(m.files).toEqual([{ f: 0, name: "Chapter for ANN", kind: "PDF", bytes: 1000 }]);
+    expect(m.tries).toEqual([{ at: "2026-12-19T15:00:00Z", status: "not-passed", written: 1, writtenMarked: true, points: 1, possible: 3, needed: 3, toReview: ["Leash"] }]);
+    expect(JSON.stringify(m)).not.toMatch(/Pat Staff|SECRET|leak|correct|answer|068WK/);
+    const q = seen.find((s) => s.url.includes("/wcftraining/v1/module"))!;
+    expect(Object.fromEntries(new URL(q.url).searchParams)).toEqual({ contact: CONTACT_A, n: "1" });
+    const file = await a.go("/api/member/training/1/file/0");
+    expect([file.status, file.headers.get("Content-Type"), file.headers.get("Content-Disposition"), file.headers.get("X-WCF-Contact")])
+      .toEqual([200, "application/pdf", 'attachment; filename="wcf-module-1-file-1.pdf"', null]);
+    expect(await file.text()).toBe(`%PDF-1.4 file of ${CONTACT_A}`);
+    expect(Object.fromEntries(new URL(seen.find((s) => s.url.includes("/wcftraining/v1/file"))!.url).searchParams)).toEqual({ contact: CONTACT_A, n: "1", f: "0" });
+  });
+
+  it("refuses every way of naming someone else's training", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const k of ["contact", "contactId", "id", "n", "f"]) {
+      for (const p of ["training", "training/1", "training/1/file/0"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
+    }
+    for (const p of [`/api/member/training/${CONTACT_B}`, `/api/member/training/1/${CONTACT_B}`, `/api/member/training/1/file/${CONTACT_B}`, "/api/member/training/20",
+      "/api/member/training/-1", "/api/member/training/1/file/10", "/api/member/training/01x", `/api/member/training/1/quiz/${CONTACT_B}`]) {
+      expect([401, 404], p).toContain((await a.go(p)).status);
+    }
+    // The body can't name anyone either: Salesforce is asked about the session's Contact and the path's module.
+    const r = await a.post("/api/member/training/1/quiz", { contact: CONTACT_B, contactId: CONTACT_B, n: 7, answers: { 1: "B", 2: "My answer" } });
+    expect(r.status).toBe(200);
+    const sent = JSON.parse(seen.find((s) => s.url.includes("/wcftraining/v1/quiz"))!.body!);
+    expect(sent).toEqual({ contact: CONTACT_A, n: 1, answers: { 1: "B", 2: "My answer" } });
+    await a.post("/api/member/training/0/ack", { contact: CONTACT_B, name: "Ann Example", version: "v1" });
+    expect(JSON.parse(seen.find((s) => s.url.includes("/wcftraining/v1/ack"))!.body!)).toEqual({ contact: CONTACT_A, n: 0, name: "Ann Example", version: "v1" });
+    expect(seen.some((s) => s.url.includes(CONTACT_B) || (s.body ?? "").includes(CONTACT_B))).toBe(false);
+  });
+
+  it("shows nothing when Salesforce answers for someone else", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    trainings[CONTACT_A] = trainingRecord(CONTACT_B, "BO");
+    modules[CONTACT_A] = { ...moduleRecord(CONTACT_A, "ANN"), contactId: undefined };
+    for (const p of ["training", "training/1"]) {
+      const r = await a.go(`/api/member/${p}`);
+      expect([p, r.status, await r.json()]).toEqual([p, 502, { error: "salesforce_unavailable" }]);
+    }
+    const bad: Record<string, string>[] = [{ "Content-Type": "application/pdf", "X-WCF-Contact": CONTACT_B }, { "Content-Type": "application/pdf" }, { "Content-Type": "text/html", "X-WCF-Contact": CONTACT_A }];
+    for (const h of bad) {
+      fileHeaders[CONTACT_A] = h;
+      expect((await a.go("/api/member/training/1/file/0")).status).toBe(502);
+    }
+    quizAnswer = (b) => json({ contactId: CONTACT_B, try: { status: "passed" }, sent: b });
+    expect((await a.post("/api/member/training/1/quiz", { answers: { 1: "B" } })).status).toBe(502);
+    ackAnswer = () => json({ contactId: CONTACT_B, signedOn: "2026-12-21" });
+    expect((await a.post("/api/member/training/0/ack", { name: "Ann Example", version: "v1" })).status).toBe(502);
+  });
+
+  it("checks answers and the signature before Salesforce, and passes on its refusals", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const quiz = (answers: unknown) => a.post("/api/member/training/1/quiz", { answers });
+    for (const bad of [undefined, null, [], "A", {}, { x: "A" }, { 0: "A" }, { 1: 2 }, { 1: "" }, { 1: "   " }, { 1: "x".repeat(4001) },
+      { 1: "x".repeat(4000), 2: "y".repeat(4000), 3: "z".repeat(10) }, Object.fromEntries(Array.from({ length: 101 }, (_, i) => [i + 1, "A"]))]) {
+      expect((await quiz(bad)).body, JSON.stringify(bad)?.slice(0, 40)).toEqual({ error: "bad_answer" });
+    }
+    expect((await a.go("/api/member/training/1/quiz", { method: "POST", body: { answers: { 1: "A" } }, write: false })).status).toBe(403);
+    for (const name of ["", "A", "12345", "x".repeat(121), 7]) expect((await a.post("/api/member/training/0/ack", { name, version: "v1" })).body).toEqual({ error: "bad_name" });
+    expect((await a.post("/api/member/training/0/ack", { name: "Ann Example", version: "<script>" })).body).toEqual({ error: "bad_request" });
+    expect(seen.some((s) => s.url.includes("/quiz") || s.url.includes("/ack"))).toBe(false);
+
+    quizAnswer = () => json({ error: "not_open", retakeAt: "2026-12-22T15:00:00Z", trainer: "Pat Staff" }, 409);
+    expect(await quiz({ 1: "A" })).toEqual({ status: 409, body: { error: "not_open", retakeAt: "2026-12-22T15:00:00Z" } });
+    quizAnswer = () => json({ error: "incomplete" }, 400);
+    expect(await quiz({ 1: "A" })).toEqual({ status: 400, body: { error: "incomplete" } });
+    quizAnswer = () => json({ error: "server_error", detail: "System.QueryException: leak" }, 500);
+    expect(await quiz({ 1: "A" })).toEqual({ status: 502, body: { error: "salesforce_unavailable" } });
+    ackAnswer = () => json({ error: "changed" }, 409);
+    expect(await a.post("/api/member/training/0/ack", { name: "Ann Example", version: "v1" })).toEqual({ status: 409, body: { error: "changed" } });
+
+    quizAnswer = (b) => json({ contactId: b.contact, try: { at: "2026-12-21T15:00:00Z", status: "passed", written: 0, writtenMarked: false, points: 3, possible: 3, needed: 3, toReview: ["x"] } });
+    expect(await quiz({ 1: "B", 2: "  Line one\r\nline two\u0007  " })).toEqual({ status: 200, body: { try: { at: "2026-12-21T15:00:00Z", status: "passed", written: 0, writtenMarked: false, points: 3, possible: 3, needed: 3, toReview: [] } } });
+    expect(JSON.parse(seen.filter((s) => s.url.includes("/quiz")).pop()!.body!).answers).toEqual({ 1: "B", 2: "Line one\nline two" });
+    // The activity log says a quiz was sent, never what was answered or scored.
+    const logs = await env.DB.prepare("SELECT action, outcome, detail FROM audit_log WHERE action LIKE 'member.quiz' OR action LIKE 'member.ack'").all();
+    expect(logs.results.every((l) => /^module \d+( version [\w.\- ]+)?$/.test(String(l.detail)))).toBe(true);
+  });
+
+  it("a member's cookie opens nothing in the trainers' pages, and a staff cookie no handler's training", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    a.jar.set("__Host-wcf_session", a.jar.get("__Host-wcf_member")!);
+    for (const [method, p] of [["GET", "training"], ["GET", "training/try/a0XWK0000000TRY001"], ["POST", "training/try/a0XWK0000000TRY001/mark"], ["POST", "training/open"]]) {
+      expect((await a.go(`/api/${p}`, method === "POST" ? { method, body: { contactId: CONTACT_A, n: 1, points: [2] } } : {})).status, p).toBe(401);
+    }
+    expect(seen.some((s) => s.url.includes("/wcftrain/"))).toBe(false);
+    const cookie = await staff();
+    for (const p of ["training", "training/1", "training/1/file/0"]) expect((await call(e, `${APP}/api/member/${p}`, { cookie })).status, p).toBe(401);
+    expect((await call(e, `${APP}/api/member/training/1/quiz`, { cookie, method: "POST", write: true, body: JSON.stringify({ answers: { 1: "A" } }) })).status).toBe(401);
+  });
+});
+
+describe("handler training: trainers", () => {
+  const TRY = "a0XWK0000000TRY001";
+  beforeEach(() => { staffAnswers = {}; });
+
+  it("see what's waiting to be marked and each handler, re-shaped", async () => {
+    salesforce();
+    staffAnswers.overview = {
+      asOf: "2026-12-21T15:00:00Z", debug: "leak",
+      toMark: [{ id: TRY, ref: "QT-00001", personId: CONTACT_A, personName: "Ann Example", module: 0, moduleTitle: "Safety", submittedAt: "2026-12-21T14:00:00Z", status: "To mark", written: 2, answers: "leak" }],
+      modules: [{ number: 0, title: "Safety", ackText: "leak" }],
+      handlers: [{ personId: CONTACT_A, personName: "Ann Example", dogName: "Rex", placement: "Active", done: 0, email: "leak@example.org",
+        modules: [{ number: 0, state: "waiting", tries: 1, openedEarly: false, lockedBy: 3, ackNeeded: true, ackSigned: false }] }],
+    };
+    const cookie = await staff();
+    const o = await (await call(e, `${APP}/api/training`, { cookie })).json<Record<string, unknown>>();
+    expect(o).toEqual({
+      asOf: "2026-12-21T15:00:00Z",
+      toMark: [{ id: TRY, ref: "QT-00001", personId: CONTACT_A, personName: "Ann Example", module: 0, moduleTitle: "Safety", submittedAt: "2026-12-21T14:00:00Z", status: "To mark", written: 2 }],
+      modules: [{ number: 0, title: "Safety" }],
+      handlers: [{ personId: CONTACT_A, personName: "Ann Example", dogName: "Rex", placement: "Active", done: 0,
+        modules: [{ number: 0, state: "waiting", tries: 1, openedEarly: false, lockedBy: null, ackNeeded: true, ackSigned: false }] }],
+    });
+    expect((await call(e, `${APP}/api/training?x=1`, { cookie })).status).toBe(400);
+  });
+
+  it("mark written answers with whole points, and the log never holds them", async () => {
+    const seen = salesforce();
+    const detail = { id: TRY, personId: CONTACT_A, status: "Passed", points: 5, possible: 5, needed: 5, autoPoints: 3, canMark: true,
+      writtenAnswers: [{ slot: 1, n: 4, section: "Care", stem: "Explain", guide: "Model answer", answer: "My words", points: 2, max: 2 }] };
+    staffAnswers.mark = detail;
+    staffAnswers.try = detail;
+    const cookie = await staff();
+    const mark = (points: unknown, write = true) => call(e, `${APP}/api/training/try/${TRY}/mark`, { cookie, method: "POST", write, body: JSON.stringify({ points }) });
+    for (const bad of [[], [1, 2, 3], [-1], [1.5], ["2"], "2", null, [100]]) expect((await mark(bad)).status, JSON.stringify(bad)).toBe(400);
+    expect((await mark([2], false)).status).toBe(403);
+    expect((await call(e, `${APP}/api/training/try/not-an-id/mark`, { cookie, method: "POST", write: true, body: JSON.stringify({ points: [2] }) })).status).toBe(400);
+    expect(seen.some((s) => s.url.includes("/wcftrain/v1/mark"))).toBe(false);
+    const r = await mark([2]);
+    expect(await r.json()).toMatchObject({ status: "Passed", points: 5, writtenAnswers: [{ slot: 1, guide: "Model answer", answer: "My words", points: 2, max: 2 }] });
+    expect(JSON.parse(seen.find((s) => s.url.includes("/wcftrain/v1/mark"))!.body!)).toEqual({ id: TRY, points: [2] });
+    const log = await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'training.mark'").all<Record<string, unknown>>();
+    expect(log.results).toHaveLength(1);
+    expect(log.results[0]).toMatchObject({ actor_name: "Pat Staff", record_id: TRY, outcome: "ok", detail: null });
+    expect(await (await call(e, `${APP}/api/training/try/${TRY}`, { cookie })).json()).toMatchObject({ autoPoints: 3, canMark: true });
+  });
+
+  it("open a module early for a handler, never the safety module", async () => {
+    const seen = salesforce();
+    staffAnswers.open = { ok: true };
+    const cookie = await staff();
+    const open = (body: unknown) => call(e, `${APP}/api/training/open`, { cookie, method: "POST", write: true, body: JSON.stringify(body) });
+    for (const bad of [{ contactId: CONTACT_A, n: 0 }, { contactId: CONTACT_A, n: 20 }, { contactId: CONTACT_A }, { contactId: "a0XWK0000000TRY001", n: 5 }, { n: 5 }]) {
+      expect((await open(bad)).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await open({ contactId: CONTACT_A, n: 5 })).status).toBe(200);
+    expect(JSON.parse(seen.find((s) => s.url.includes("/wcftrain/v1/open"))!.body!)).toEqual({ contactId: CONTACT_A, n: 5 });
+    staffAnswers.open = undefined;
+    expect((await open({ contactId: CONTACT_B, n: 5 })).status).toBe(404);
   });
 });
 

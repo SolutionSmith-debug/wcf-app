@@ -3,7 +3,7 @@ import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "course" | "graduates" | "dog" | "account" | "certificate" | "signin" | "reset" | "join";
+export type MemberPage = "home" | "class" | "course" | "graduates" | "dog" | "training" | "account" | "certificate" | "signin" | "reset" | "join";
 
 /** Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler). */
 export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
@@ -12,6 +12,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handl
   { page: "course", href: "/member/course", label: "The course" },
   { page: "graduates", href: "/member/graduates", label: "Graduates" },
   { page: "dog", href: "/member/dog", label: "My dog", handlerOnly: true },
+  { page: "training", href: "/member/training", label: "Training", handlerOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];
 
@@ -25,10 +26,12 @@ export type Route =
   | { name: "handlerUploads"; show: "new" | "all" }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
+  | { name: "training" }
   | { name: "menu" }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
-  | { name: "member"; page: MemberPage }
+  /** n: a training module, on /member/training/<n>. */
+  | { name: "member"; page: MemberPage; n?: number }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -43,6 +46,7 @@ export function parse(loc: Location): Route {
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems" };
+  if (p === "/training") return { name: "training" };
   if (p === "/menu") return { name: "menu" };
   if (p === "/login") return { name: "login", error: q.get("error") };
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };
@@ -50,6 +54,8 @@ export function parse(loc: Location): Route {
   if (p === "/join") return { name: "member", page: "join" };
   if (p === "/member") return { name: "member", page: "home" };
   if (p === "/member/signin" || p === "/member/reset") return { name: "member", page: p === "/member/signin" ? "signin" : "reset" };
+  const tm = /^\/member\/training\/(\d{1,2})$/.exec(p);
+  if (tm && Number(tm[1]) <= 19) return { name: "member", page: "training", n: Number(tm[1]) };
   // Not in the menu: reached from My class and My steps once there is a certificate.
   if (p === "/member/certificate") return { name: "member", page: "certificate" };
   const mp = MEMBER_MENU.find((x) => x.href === p);

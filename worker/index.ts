@@ -21,6 +21,7 @@ import { readOutbox } from "./mail";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
+import { trainingStaff } from "./training-staff";
 import { afterCourse } from "./postclass";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
@@ -360,6 +361,8 @@ member.route("/handler", handler);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
+// Handler training: what trainers mark, and where each handler stands.
+app.route("/api/training", trainingStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
 

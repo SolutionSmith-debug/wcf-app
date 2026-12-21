@@ -1,6 +1,7 @@
 import { ApiError, send } from "../lib/api";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
 import type { BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
+import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -17,6 +18,10 @@ export const memberApi = {
   call: () => send<MemberCall>("/api/member/call"),
   askCall: (about: CallAbout, when: CallWhen) => post<MemberCall & { created: boolean }>("/call", { about, when }),
   rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
+  training: () => send<MemberTraining>("/api/member/training"),
+  trainingModule: (n: number) => send<TrainingModule>(`/api/member/training/${n}`),
+  submitQuiz: (n: number, answers: QuizAnswers) => post<{ try: TrainingTry }>(`/training/${n}/quiz`, { answers }),
+  signAck: (n: number, name: string, version: string) => post<{ signedOn: string | null }>(`/training/${n}/ack`, { name, version }),
   handler: () => send<HandlerInfo>("/api/member/handler"),
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
@@ -64,6 +69,12 @@ export function memberError(e: unknown): string {
     case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
     case "too_late": return "Ratings close a week after each session.";
     case "no_class": return "You're not in a class right now, so there's nothing to rate.";
+    case "incomplete": return "Some questions don't have an answer yet. Answer every question, then send again.";
+    case "bad_answer": return "Some answers couldn't be read. Check each question has one choice picked, and written answers are under 4,000 characters.";
+    case "not_open": return "This quiz can't be taken right now. Reload the page to see when you can take it.";
+    case "bad_name": return "Type your full name to sign.";
+    case "changed": return "This acknowledgment was just updated. Reload the page, read the new version, and sign again.";
+    case "too_long": return "Your answers are too long to send. Shorten your written answers and try again.";
     case "too_big": return "That file is too big. Receipts and records can be up to 4.5 MB, photos 20 MB and videos 500 MB.";
     case "bad_file": return "That file type can't be sent. Use a photo (JPG, PNG or HEIC), a PDF, or a video (MP4 or MOV).";
     case "no_file": return "Choose a file first.";

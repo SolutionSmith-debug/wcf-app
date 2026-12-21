@@ -14,11 +14,12 @@ import { CoursePage } from "./CoursePage";
 import { DogPage } from "./DogPage";
 import { GraduatesPage } from "./GraduatesPage";
 import { HomePage } from "./HomePage";
+import { TrainingPage } from "./TrainingPage";
 
 type State = { kind: "loading" } | { kind: "out"; ended: string | null } | { kind: "in"; session: MemberSessionInfo };
 
 /** The member side: its own sign-in, its own pages. */
-export default function MemberApp({ page }: { page: MemberPage }) {
+export default function MemberApp({ page, n }: { page: MemberPage; n?: number }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   const refresh = useCallback(async () => {
@@ -44,7 +45,7 @@ export default function MemberApp({ page }: { page: MemberPage }) {
   if (state.kind === "loading") return <div className="boot" aria-busy="true" />;
   if (state.kind === "out") return <SignIn ended={state.ended} onIn={onIn} />;
   if (page === "signin") return <GoHome />;
-  return <SignedIn page={page} session={state.session} onEnd={end} refresh={refresh} />;
+  return <SignedIn page={page} n={n} session={state.session} onEnd={end} refresh={refresh} />;
 }
 
 function GoHome() {
@@ -52,11 +53,11 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", course: "The course", graduates: "Graduates", dog: "My dog", account: "Account", certificate: "Your certificate" };
-type SignedInPage = "home" | "class" | "course" | "graduates" | "dog" | "account" | "certificate";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", course: "The course", graduates: "Graduates", dog: "My dog", training: "Training", account: "Account", certificate: "Your certificate" };
+type SignedInPage = "home" | "class" | "course" | "graduates" | "dog" | "training" | "account" | "certificate";
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
-function SignedIn({ page, session, onEnd, refresh }: { page: SignedInPage; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
+function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
   const a = useAction(memberError);
   const { minutesLeft, stay } = useStaySignedIn(session.idleSeconds, onEnd);
   const signOut = useCallback(() => void a.run(async () => { await memberApi.signOut(); onEnd("out"); }), [a, onEnd]);
@@ -82,6 +83,7 @@ function SignedIn({ page, session, onEnd, refresh }: { page: SignedInPage; sessi
       {page === "course" && <CoursePage onEnd={onEnd} />}
       {page === "graduates" && <GraduatesPage onEnd={onEnd} />}
       {page === "dog" && <DogPage info={handler} onEnd={onEnd} />}
+      {page === "training" && <TrainingPage n={n} onEnd={onEnd} />}
       {page === "account" && <AccountPage onEnd={onEnd} />}
       {page === "certificate" && <CertificatePage onEnd={onEnd} />}
       {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
