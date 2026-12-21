@@ -99,7 +99,8 @@ Trainers mark written answers in the app (Handler training page) or on the Quiz 
 finish the course; members see "3 of 4 right". Done = every question of the week answered once, any score;
 another go is allowed any time.
 - Built on the handler training records: each week is a `WCF_Training_Module__c` with Course "Resiliency",
-  Number = week, Pass Mark 0, Key `R-1` to `R-7`; its questions are `WCF_Quiz_Question__c` (multiple choice or
+  Number = week, Pass Mark 0, Key `R-1` to `R-7`, Title = the week's title as members see it (keep it the same as
+  `WCF_SessionReminderJob.WEEK_TITLES`); its questions are `WCF_Quiz_Question__c` (multiple choice or
   true or false only, 1 point each, Key `R<week>-<n>`). Marked by `WCF_Training.mark`. A try is a
   `WCF_Quiz_Attempt__c` with Status "Done" and `Enrollment__c` set, so a person who takes the course again starts
   fresh. A week whose module is inactive or has no questions isn't offered and holds nobody back, so keep a
@@ -113,6 +114,9 @@ another go is allowed any time.
   run by website and email are never held up), `Program_Enrollment__c.Knowledge_Checks_Done__c`,
   `WCF_Quiz_Attempt__c.Enrollment__c`, and the "Done" value of `WCF_Quiz_Attempt__c.Status__c`.
 - Test: `WCF_MemberKnowledgeTest`.
+- Certificates: the certificate sender (`WCF_CertificateSender`, kept with the post-class certificate code, not in
+  this repo) skips `held()` enrollments without stamping them, and its trigger `WCF_EnrollmentChecksDone` runs it
+  again when `Knowledge_Checks_Done__c` changes on a Completed cohort. Deploy that change after this class.
 Deploy after the handler training pieces: the three fields, `WCF_MemberKnowledge`, the test, then the
 `WCF_Member_Service` permission set. Give staff read access to the cohort and enrollment fields. The question
 text is WCF's course material: load it as records, never in this repo.

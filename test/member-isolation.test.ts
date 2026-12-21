@@ -953,6 +953,8 @@ describe("weekly checks: a member sees their own and nothing else", () => {
     }
     delete checkWeeks[CONTACT_A];
     expect((await a.go("/api/member/checks/1")).status).toBe(404);
+  });
+});
 
 describe("a dog handler's uploads are theirs alone", () => {
   const dogOf = async (b: Browser) => (await (await b.go("/api/member/handler")).json<{ dogs: { ref: string }[] }>()).dogs[0].ref;
