@@ -8,6 +8,7 @@ import { Join, Reset, SignIn } from "./forms";
 import { MemberFrame, Message, useAction } from "./parts";
 import { useStaySignedIn } from "./useStaySignedIn";
 import { AccountPage } from "./AccountPage";
+import { CheckinPage } from "./CheckinPage";
 import { ClassPage } from "./ClassPage";
 import { CoursePage } from "./CoursePage";
 import { DogPage } from "./DogPage";
@@ -51,8 +52,8 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", course: "The course", graduates: "Graduates", dog: "My dog", account: "Account" };
-type SignedInPage = "home" | "class" | "course" | "graduates" | "dog" | "account";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", graduates: "Graduates", dog: "My dog", account: "Account" };
+type SignedInPage = "home" | "class" | "checkin" | "course" | "graduates" | "dog" | "account";
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
 function SignedIn({ page, session, onEnd, refresh }: { page: SignedInPage; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
@@ -78,6 +79,7 @@ function SignedIn({ page, session, onEnd, refresh }: { page: SignedInPage; sessi
       <Message msg={a.msg} />
       {page === "home" && <HomePage onEnd={onEnd} />}
       {page === "class" && <ClassPage onEnd={onEnd} />}
+      {page === "checkin" && <CheckinPage onEnd={onEnd} />}
       {page === "course" && <CoursePage onEnd={onEnd} />}
       {page === "graduates" && <GraduatesPage onEnd={onEnd} />}
       {page === "dog" && <DogPage info={handler} onEnd={onEnd} />}

@@ -76,7 +76,7 @@ function ComingUp({ c }: { c: MemberClass }) {
       )}
       {open && (
         <p className={today || next ? "coming-also" : "coming-what"}>
-          Your {open.label.toLowerCase()} is open. Look for the email from WCF with your link.
+          Your {open.label.toLowerCase()} is open. <a href="/member/checkin" onClick={onLink}>Fill it in now</a>
         </p>
       )}
       {rate && (
