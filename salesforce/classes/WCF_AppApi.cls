@@ -8,6 +8,8 @@
  *   GET  /services/apexrest/wcfapp/v1/person?id=<Contact Id>
  *   GET  /services/apexrest/wcfapp/v1/work?filter=mine|unassigned   (also)
  *   GET  /services/apexrest/wcfapp/v1/staff                     people who can be assigned (WCF_App_User holders)
+ *   GET  /services/apexrest/wcfapp/v1/intake | resiliency | k9 | systems   section pages (WCF_AppViews)
+ *   GET  /services/apexrest/wcfapp/v1/people?q=<2-80 chars>     name / email / phone search
  *   POST /services/apexrest/wcfapp/v1/outreach   {"id":"<WCF_Outreach__c Id>","status":"Contacted","note":"..."}
  *   POST /services/apexrest/wcfapp/v1/assign     {"id":"<WCF_Outreach__c Id>","userId":"<User Id>"|null}   (claim = own Id)
  *   POST /services/apexrest/wcfapp/v1/followup   {"id":"<WCF_Outreach__c Id>","date":"YYYY-MM-DD"|null}
@@ -36,6 +38,16 @@ global with sharing class WCF_AppApi {
                 if (String.isBlank(f)) f = 'all';
                 if (!FILTERS.contains(f)) { send(400, err('bad_filter')); return; }
                 send(200, new Map<String, Object>{ 'asOf' => nowIso(), 'items' => items(openOutreach(), f, 500) });
+                return;
+            }
+            if (route == 'intake') { send(200, WCF_AppViews.intake()); return; }
+            if (route == 'resiliency') { send(200, WCF_AppViews.resiliency()); return; }
+            if (route == 'k9') { send(200, WCF_AppViews.k9()); return; }
+            if (route == 'systems') { send(200, WCF_AppViews.systems()); return; }
+            if (route == 'people') {
+                Map<String, Object> r = WCF_AppViews.search(req.params.get('q'));
+                if (r == null) { send(400, err('bad_query')); return; }
+                send(200, r);
                 return;
             }
             if (route == 'staff') { send(200, new Map<String, Object>{ 'staff' => WCF_AppStaff.everyone() }); return; }
@@ -164,7 +176,7 @@ global with sharing class WCF_AppApi {
     }
 
     /** Today in Eastern time (WCF's working day), not the server's UTC date. */
-    @TestVisible static Date todayEt() {
+    public static Date todayEt() {
         return Date.valueOf(System.now().format('yyyy-MM-dd', 'America/New_York'));
     }
 
@@ -357,8 +369,8 @@ global with sharing class WCF_AppApi {
         } catch (Exception e) { return null; }
     }
 
-    static String iso(DateTime t) { return t == null ? null : t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\''); }
-    static String nowIso() { return iso(System.now()); }
+    public static String iso(DateTime t) { return t == null ? null : t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\''); }
+    public static String nowIso() { return iso(System.now()); }
     static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
 
     static void send(Integer status, Object body) {

@@ -1,0 +1,119 @@
+@IsTest
+private class WCF_AppViewsTest {
+    @TestSetup
+    static void data() {
+        Date today = WCF_AppApi.todayEt();
+        Contact invited = new Contact(FirstName = 'Zz', LastName = 'ViewsInvited', Email = 'zz.views1@example.com',
+            Interest_Status__c = 'Intake Invited', Interest_Date__c = today.addDays(-3));
+        Contact member = new Contact(FirstName = 'Zz', LastName = 'ViewsMember', Email = 'zz.views2@example.com');
+        Contact dog = new Contact(FirstName = 'Zz', LastName = 'ViewsDog', Email = 'zz.views3@example.com');
+        insert new List<Contact>{ invited, member, dog };
+
+        Cohort__c c = new Cohort__c(Name = 'Views Test Cohort', Status__c = 'Active', Start_Date__c = today.addDays(-20), Capacity__c = 12);
+        insert c;
+        insert new Program_Enrollment__c(Contact__c = member.Id, Cohort__c = c.Id, Status__c = 'Active');
+        insert new Wave_Schedule__c(Participant__c = member.Id, Source_Cohort__c = c.Id, Wave__c = '30-Day', Status__c = 'Lapsed',
+            Due_Date__c = today.addDays(-2));
+        insert new List<WCF_Outreach__c>{
+            new WCF_Outreach__c(Contact__c = member.Id, Reason__c = 'High-Risk Result', Status__c = 'Pending Outreach', Opened_On__c = System.now()),
+            new WCF_Outreach__c(Contact__c = invited.Id, Reason__c = 'High-Risk Result', Status__c = 'Contacted', Opened_On__c = System.now())
+        };
+        insert new WCF_Program__c(Contact__c = dog.Id, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE,
+            Service_Dog_Stage__c = 'Application Submitted', Application_Submitted_Date__c = System.now().addDays(-4));
+    }
+
+    static Map<String, Object> call(String path, Map<String, String> params) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfapp/v1/' + path;
+        req.httpMethod = 'GET';
+        if (params != null) req.params.putAll(params);
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        WCF_AppApi.doGet();
+        Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        out.put('_status', RestContext.response.statusCode);
+        return out;
+    }
+
+    static List<Object> rows(Map<String, Object> r, String key) {
+        Map<String, Object> b = (Map<String, Object>) r.get(key);
+        System.assertEquals(true, b.get('available'), key);
+        return (List<Object>) b.get('rows');
+    }
+
+    @IsTest static void intakeLists() {
+        Map<String, Object> r = call('intake', null);
+        System.assertEquals(200, r.get('_status'));
+        List<Object> inv = rows(r, 'invited');
+        Boolean found = false;
+        for (Object o : inv) {
+            Map<String, Object> m = (Map<String, Object>) o;
+            if (m.get('name') == 'Zz ViewsInvited') {
+                found = true;
+                System.assertEquals(3, m.get('days'));
+                System.assertEquals(false, m.get('possibleDuplicate'));
+            }
+        }
+        System.assert(found, 'invited person listed');
+        System.assert(!rows(r, 'newInterest').isEmpty(), 'recent interest listed');
+        rows(r, 'awaitingCohort');
+        rows(r, 'newIntake');
+    }
+
+    @IsTest static void resiliencyCohorts() {
+        Map<String, Object> r = call('resiliency', null);
+        System.assertEquals(200, r.get('_status'));
+        System.assertEquals(true, r.get('available'));
+        Map<String, Object> cohort;
+        for (Object o : (List<Object>) r.get('cohorts')) if (((Map<String, Object>) o).get('name') == 'Views Test Cohort') cohort = (Map<String, Object>) o;
+        System.assertNotEquals(null, cohort);
+        System.assertEquals(1, cohort.get('enrolled'));
+        System.assertEquals(12, cohort.get('capacity'));
+        System.assertEquals(1, cohort.get('lapsed'));
+        System.assertEquals(1, ((List<Object>) cohort.get('risk')).size(), 'open high-risk in the cohort');
+        Map<String, Object> ck = (Map<String, Object>) ((List<Object>) cohort.get('checkins'))[0];
+        System.assertEquals(true, ck.get('overdue'));
+        System.assertEquals(1, ((List<Object>) r.get('riskNoCohort')).size(), 'contacted high-risk outside a cohort is still open');
+        // Nothing score-like leaves the class.
+        String body = JSON.serialize(r);
+        System.assert(!body.containsIgnoreCase('score') && !body.containsIgnoreCase('Log__c'), body);
+    }
+
+    @IsTest static void serviceDogStages() {
+        Map<String, Object> r = call('k9', null);
+        System.assertEquals(200, r.get('_status'));
+        System.assertEquals(true, r.get('available'));
+        Integer submitted = 0;
+        for (Object o : (List<Object>) r.get('stages')) {
+            Map<String, Object> m = (Map<String, Object>) o;
+            if (m.get('stage') == 'Application Submitted') submitted = (Integer) m.get('count');
+        }
+        System.assertEquals(1, submitted);
+        Map<String, Object> app = (Map<String, Object>) ((List<Object>) r.get('open'))[0];
+        System.assertEquals('Zz ViewsDog', app.get('name'));
+        System.assertEquals(4, app.get('daysWaiting'));
+        System.assertEquals(false, app.get('feePaid'));
+    }
+
+    @IsTest static void systemsPage() {
+        Map<String, Object> r = call('systems', null);
+        System.assertEquals(200, r.get('_status'));
+        rows(r, 'formErrors');
+        if (r.get('admin') == true) { rows(r, 'failedJobs'); rows(r, 'scheduledJobs'); }
+    }
+
+    @IsTest static void peopleSearch() {
+        Contact c = [SELECT Id FROM Contact WHERE LastName = 'ViewsMember' LIMIT 1];
+        Test.setFixedSearchResults(new List<Id>{ c.Id });
+        Map<String, Object> r = call('people', new Map<String, String>{ 'q' => 'ViewsMember' });
+        System.assertEquals(200, r.get('_status'));
+        System.assertEquals(1, ((List<Object>) r.get('people')).size());
+        System.assertEquals(400, call('people', new Map<String, String>{ 'q' => 'a' }).get('_status'));
+        System.assertEquals(400, call('people', new Map<String, String>{ 'q' => '(*)' }).get('_status'));
+        System.assertEquals(400, call('people', null).get('_status'));
+    }
+
+    @IsTest static void duplicateCheckWithNoMatches() {
+        System.assert(WCF_AppViews.possibleDuplicates(new List<Contact>()).isEmpty());
+    }
+}
