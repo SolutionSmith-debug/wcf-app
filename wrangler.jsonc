@@ -1,0 +1,39 @@
+{
+  // ── WCF web app — one Cloudflare Worker serving the React SPA + same-origin /api/* ──
+  // Salesforce is the system of record. D1 holds ONLY app working data: sign-in sessions
+  // (Salesforce tokens encrypted at rest), short-lived OAuth state, and the audit log.
+  // No participant, donor or assessment data is ever stored here.
+  //
+  // SECRETS (never in this file): wrangler secret put <NAME>, or .dev.vars locally.
+  //   SF_CLIENT_ID, SF_CLIENT_SECRET   Salesforce External Client App (one per org)
+  //   TOKEN_ENC_KEY                    32-byte base64 AES-GCM key for tokens at rest
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wcf-app",
+  "compatibility_date": "2026-06-04",
+  "main": "./worker/index.ts",
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Every request goes through the Worker so security headers reach the SPA too.
+    "run_worker_first": true
+  },
+  "observability": { "enabled": true },
+  "vars": {
+    // LetterFix sandbox until Production go-live is approved.
+    "SF_LOGIN_URL": "https://test.salesforce.com",
+    "SF_ORG_LABEL": "LetterFix sandbox",
+    // "1" serves built-in sample data instead of Salesforce. Honoured ONLY on localhost.
+    "DEV_MOCK": "0"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "wcf-app-db",
+      "database_id": "REPLACE_AT_DEPLOY",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Daily prune of expired sessions / OAuth states; audit rows kept 1 year.
+  "triggers": { "crons": ["0 9 * * *"] }
+}

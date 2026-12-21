@@ -1,0 +1,158 @@
+import { env } from "cloudflare:test";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { call, cookieFrom, makeEnv } from "./helpers";
+import { now } from "../worker/session";
+
+const BASE = "https://app.warriorschoice.org";
+const ORG = "00DWK000000TEST1AA";
+const USER = "005WK000000TEST1AA";
+const e = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG });
+
+type Route = (url: string, init?: RequestInit) => Response | undefined;
+function stubFetch(route: Route) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    const r = route(url, init);
+    if (!r) throw new Error("unexpected fetch " + url);
+    return r;
+  });
+}
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
+
+function salesforce(opts: { org?: string; apexStatus?: number[] } = {}) {
+  const apexStatuses = [...(opts.apexStatus ?? [200])];
+  const seen: { url: string; auth: string | null; body?: string }[] = [];
+  const spy = stubFetch((url, init) => {
+    const auth = new Headers(init?.headers).get("Authorization");
+    seen.push({ url, auth, body: typeof init?.body === "string" ? init.body : undefined });
+    if (url === "https://test.salesforce.com/services/oauth2/token") {
+      const p = new URLSearchParams(String(init?.body));
+      if (p.get("grant_type") === "refresh_token") return json({ access_token: "access-2" });
+      return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: "https://example--sandbox.sandbox.my.salesforce.com", id: `https://test.salesforce.com/id/${opts.org ?? ORG}/${USER}` });
+    }
+    if (url.startsWith("https://test.salesforce.com/id/")) {
+      return json({ user_id: USER, organization_id: opts.org ?? ORG, display_name: "Pat Staff", email: "pat@example.org", active: true });
+    }
+    if (url === "https://test.salesforce.com/services/oauth2/revoke") return new Response("", { status: 200 });
+    if (url.startsWith("https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/home")) {
+      const st = apexStatuses.length > 1 ? apexStatuses.shift()! : apexStatuses[0];
+      if (st !== 200) return json([{ errorCode: "X" }], st);
+      return json({ asOf: "2026-12-20T00:00:00Z", tiles: [{ key: "risk", label: "High-risk", count: 3, hint: "h", filter: "risk", secret: "leak" }], work: [], extra: "leak" });
+    }
+    return undefined;
+  });
+  return { spy, seen };
+}
+
+async function fullSignIn(): Promise<string> {
+  const start = await call(e, `${BASE}/auth/login?return=/work`);
+  expect(start.status).toBe(302);
+  const loc = new URL(start.headers.get("location")!);
+  expect(loc.origin).toBe("https://test.salesforce.com");
+  expect(loc.searchParams.get("code_challenge_method")).toBe("S256");
+  expect(loc.searchParams.get("redirect_uri")).toBe(`${BASE}/auth/callback`);
+  const state = loc.searchParams.get("state")!;
+  const cb = await call(e, `${BASE}/auth/callback?code=abc&state=${encodeURIComponent(state)}`);
+  expect(cb.status).toBe(302);
+  expect(cb.headers.get("location")).toBe("/work");
+  const ck = cookieFrom(cb);
+  expect(ck.startsWith("__Host-wcf_session=")).toBe(true);
+  return ck;
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("Log in with Salesforce", () => {
+  it("signs in with PKCE, stores tokens encrypted, and calls Apex as the user", async () => {
+    const { seen } = salesforce();
+    const ck = await fullSignIn();
+
+    const row = await env.DB.prepare("SELECT access_enc, refresh_enc, sf_user_id FROM sessions WHERE sf_user_id = ?").bind(USER).first<{ access_enc: string; refresh_enc: string }>();
+    expect(row).not.toBeNull();
+    expect(row!.access_enc).not.toContain("access-1");
+    expect(row!.refresh_enc).not.toContain("refresh-1");
+
+    const tokenCall = seen.find((s) => s.url.endsWith("/services/oauth2/token"));
+    expect(new URLSearchParams(tokenCall!.body).get("code_verifier")?.length).toBeGreaterThanOrEqual(43);
+
+    const home = await call(e, `${BASE}/api/home`, { cookie: ck });
+    expect(home.status).toBe(200);
+    const body = await home.json<Record<string, unknown>>();
+    expect(body.extra).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain("leak");
+    const apexCall = seen.find((s) => s.url.includes("/apexrest/wcfapp/v1/home"));
+    expect(apexCall!.auth).toBe("Bearer access-1");
+  });
+
+  it("rejects a replayed or unknown state", async () => {
+    salesforce();
+    const start = await call(e, `${BASE}/auth/login`);
+    const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+    const first = await call(e, `${BASE}/auth/callback?code=abc&state=${state}`);
+    expect(first.headers.get("location")).toBe("/");
+    const replay = await call(e, `${BASE}/auth/callback?code=abc&state=${state}`);
+    expect(replay.headers.get("location")).toBe("/login?error=expired");
+    const forged = await call(e, `${BASE}/auth/callback?code=abc&state=nope`);
+    expect(forged.headers.get("location")).toBe("/login?error=expired");
+  });
+
+  it("refuses a sign-in from another Salesforce org", async () => {
+    salesforce({ org: "00DOTHERORG0000AAA" });
+    const start = await call(e, `${BASE}/auth/login`);
+    const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+    const cb = await call(e, `${BASE}/auth/callback?code=abc&state=${state}`);
+    expect(cb.headers.get("location")).toBe("/login?error=org");
+    expect(cookieFrom(cb)).toBe("");
+  });
+
+  it("never redirects off-site after sign-in", async () => {
+    salesforce();
+    for (const evil of ["//evil.example", "https://evil.example", "/\\evil.example"]) {
+      const start = await call(e, `${BASE}/auth/login?return=${encodeURIComponent(evil)}`);
+      const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+      const cb = await call(e, `${BASE}/auth/callback?code=abc&state=${state}`);
+      expect(cb.headers.get("location")).toBe("/");
+    }
+  });
+
+  it("refreshes an expired access token once, then signs out if Salesforce refuses", async () => {
+    const { seen } = salesforce({ apexStatus: [401, 200] });
+    const ck = await fullSignIn();
+    const ok = await call(e, `${BASE}/api/home`, { cookie: ck });
+    expect(ok.status).toBe(200);
+    expect(seen.filter((s) => s.url.includes("/apexrest/")).map((s) => s.auth)).toEqual(["Bearer access-1", "Bearer access-2"]);
+
+    vi.restoreAllMocks();
+    salesforce({ apexStatus: [401] });
+    // refresh succeeds but Apex still 401 -> session ends
+    const dead = await call(e, `${BASE}/api/home`, { cookie: ck });
+    expect(dead.status).toBe(401);
+    expect((await call(e, `${BASE}/api/home`, { cookie: ck })).status).toBe(401);
+  });
+
+  it("maps Salesforce 403 to forbidden without ending the session", async () => {
+    salesforce({ apexStatus: [403] });
+    const ck = await fullSignIn();
+    expect((await call(e, `${BASE}/api/home`, { cookie: ck })).status).toBe(403);
+    vi.restoreAllMocks();
+    salesforce();
+    expect((await call(e, `${BASE}/api/home`, { cookie: ck })).status).toBe(200);
+  });
+
+  it("expires idle sessions", async () => {
+    salesforce();
+    const ck = await fullSignIn();
+    await env.DB.prepare("UPDATE sessions SET last_seen_at = ? WHERE sf_user_id = ?").bind(now() - 31 * 60, USER).run();
+    const r = await call(e, `${BASE}/api/home`, { cookie: ck });
+    expect(r.status).toBe(401);
+    expect(await r.json()).toEqual({ error: "idle" });
+  });
+
+  it("writes an audit row for each sign-in without tokens", async () => {
+    salesforce();
+    await fullSignIn();
+    const rows = await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'login' AND sf_user_id = ?").bind(USER).all();
+    expect(rows.results.length).toBeGreaterThan(0);
+    expect(JSON.stringify(rows.results)).not.toContain("access-1");
+  });
+});

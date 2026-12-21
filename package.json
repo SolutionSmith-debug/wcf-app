@@ -1,0 +1,38 @@
+{
+  "name": "wcf-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Warriors Choice Foundation web app. Staff dashboard first (Home, My Work, person view). Cloudflare Worker + React SPA; Salesforce is the system of record; staff sign in with Salesforce.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "npm run build && vite preview",
+    "deploy": "npm run build && wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run",
+    "test:spa": "vitest run --config vitest.config.spa.ts",
+    "db:migrate:local": "wrangler d1 migrations apply wcf-app-db --local"
+  },
+  "dependencies": {
+    "hono": "^4.12.23",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.40.0",
+    "@cloudflare/vitest-pool-workers": "^0.16.13",
+    "@cloudflare/workers-types": "^4.20260604.1",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@types/react": "^19.2.16",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.2",
+    "jsdom": "^29.1.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.16",
+    "vitest": "^4.1.8",
+    "wrangler": "^4.98.0"
+  }
+}

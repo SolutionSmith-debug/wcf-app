@@ -1,0 +1,151 @@
+import { useEffect, useState } from "react";
+import { api, errorText } from "../lib/api";
+import { ago, shortDate } from "../lib/format";
+import { OUTREACH_STATUSES, type OutreachEntry, type PersonData } from "../lib/types";
+
+export function PersonPage({ id }: { id: string }) {
+  const [data, setData] = useState<PersonData | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  const load = () => {
+    setErr(null);
+    api.person(id).then(setData).catch((e) => setErr(errorText(e)));
+  };
+  useEffect(() => {
+    setData(null);
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  if (err) return <p className="error" role="alert">{err}</p>;
+  if (!data) return <p className="empty">Loading…</p>;
+  const p = data.person;
+  const place = [p.city, p.state].filter(Boolean).join(", ");
+
+  return (
+    <>
+      <div className="page-head person-head">
+        <h1>{p.name}</h1>
+        <p className="contact">
+          {p.phone && <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>{p.phone}</a>}
+          {p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}
+          {place && <span>{place}</span>}
+        </p>
+      </div>
+
+      {data.tracks.length > 0 && (
+        <section className="track-banner" aria-label="Program track">
+          {data.tracks.map((t) => (
+            <div key={t.key} className="track-pill">
+              <span className="track-name">{t.label}</span>
+              <span className="track-stage">{t.current}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <a className="btn-red block sf-link" href={data.salesforceUrl} target="_blank" rel="noopener noreferrer">
+        Open full application and documents in Salesforce
+      </a>
+
+      {data.tracks.length > 0 && (
+        <div className="checklists">
+          {data.tracks.map((t) => {
+            const done = t.steps.filter((s) => s.done).length;
+            return (
+              <section key={t.key} className="panel" aria-labelledby={`ck-${t.key}`}>
+                <div className="panel-head">
+                  <h2 id={`ck-${t.key}`}>{t.label} checklist</h2>
+                  <span className="progress">{done} of {t.steps.length} done</span>
+                </div>
+                <ol className="steps">
+                  {t.steps.map((s, k) => (
+                    <li key={k} className={s.done ? "done" : "todo"}>
+                      <span className="mark" aria-hidden="true">{s.done ? "✓" : ""}</span>
+                      <span className="step-label">{s.label}<span className="sr-only">{s.done ? " (done)" : " (not yet)"}</span></span>
+                      <span className="step-note">{[shortDate(s.date), s.note].filter(Boolean).join(" · ")}</span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      <section className="panel" aria-labelledby="out">
+        <div className="panel-head"><h2 id="out">Outreach</h2></div>
+        {data.outreach.length === 0 && <p className="empty">No outreach on file.</p>}
+        {data.outreach.map((o) => (
+          <OutreachCard key={o.id} o={o} onSaved={load} />
+        ))}
+      </section>
+    </>
+  );
+}
+
+function OutreachCard({ o, onSaved }: { o: OutreachEntry; onSaved: () => void }) {
+  const [status, setStatus] = useState<string>("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!status) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api.updateOutreach(o.id, status, note);
+      setMsg({ ok: true, text: `Saved as ${status}.` });
+      setStatus("");
+      setNote("");
+      onSaved();
+    } catch (err) {
+      setMsg({ ok: false, text: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article className={`outreach${o.open ? " open" : ""}`}>
+      <header>
+        <strong>{o.reason}</strong> <span className="muted">{o.ref}</span>
+        <span className={`status${o.open ? " is-open" : ""}`}>{o.status}</span>
+      </header>
+      <p className="muted small">
+        Opened {ago(o.openedOn)}{o.lastUpdateBy && <> · last update by {o.lastUpdateBy}, {ago(o.lastUpdateOn)}</>}
+      </p>
+      {o.log.length > 0 && (
+        <details>
+          <summary>History ({o.log.length})</summary>
+          <ul className="log">
+            {o.log.map((l, k) => <li key={k}>{l}</li>)}
+          </ul>
+        </details>
+      )}
+      {o.open && (
+        <form className="update" onSubmit={save}>
+          <fieldset disabled={busy}>
+            <legend>Record outreach</legend>
+            <div className="radios">
+              {OUTREACH_STATUSES.map((s) => (
+                <label key={s} className={status === s ? "on" : ""}>
+                  <input type="radio" name={`st-${o.id}`} value={s} checked={status === s} onChange={() => setStatus(s)} />
+                  {s}
+                </label>
+              ))}
+            </div>
+            <label className="note">
+              Note (optional)
+              <textarea value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="What happened, and what's next" />
+            </label>
+            <button type="submit" className="btn-red" disabled={!status || busy}>{busy ? "Saving…" : "Save to Salesforce"}</button>
+          </fieldset>
+          {msg && <p className={msg.ok ? "ok" : "error"} role="status">{msg.text}</p>}
+        </form>
+      )}
+    </article>
+  );
+}

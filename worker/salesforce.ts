@@ -1,0 +1,188 @@
+// Salesforce OAuth 2.0 web-server flow (with PKCE) + calls to the WCF_AppApi Apex REST
+// endpoint AS THE SIGNED-IN USER. Because every call carries the person's own token,
+// Salesforce applies their own profile, permission sets and sharing: the app never sees
+// more than that person could see in Salesforce itself.
+
+import { updateAccessToken } from "./session";
+import type { Env, StaffSession } from "./types";
+
+export const API_VERSION = "v62.0";
+export const APEX_BASE = "/services/apexrest/wcfapp/v1";
+const TIMEOUT_MS = 15_000;
+
+export class SalesforceError extends Error {
+  constructor(
+    public readonly code: "auth" | "forbidden" | "not_found" | "bad_request" | "upstream",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Only real Salesforce hosts may receive a token (guards a forged instance_url). */
+export function isSalesforceHost(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === "https:" &&
+      (u.hostname.endsWith(".salesforce.com") || u.hostname.endsWith(".force.com")) &&
+      u.port === "" &&
+      u.username === "" &&
+      u.password === ""
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function authorizeUrl(env: Env, redirectUri: string, state: string, challenge: string): string {
+  const u = new URL("/services/oauth2/authorize", env.SF_LOGIN_URL);
+  u.searchParams.set("response_type", "code");
+  u.searchParams.set("client_id", env.SF_CLIENT_ID);
+  u.searchParams.set("redirect_uri", redirectUri);
+  u.searchParams.set("state", state);
+  u.searchParams.set("code_challenge", challenge);
+  u.searchParams.set("code_challenge_method", "S256");
+  u.searchParams.set("scope", "api refresh_token id");
+  return u.toString();
+}
+
+async function post(url: string, form: Record<string, string>): Promise<Response> {
+  return fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams(form).toString(),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+}
+
+export interface TokenSet {
+  accessToken: string;
+  refreshToken: string | null;
+  instanceUrl: string;
+  idUrl: string;
+}
+
+export async function exchangeCode(env: Env, code: string, redirectUri: string, verifier: string): Promise<TokenSet> {
+  const res = await post(new URL("/services/oauth2/token", env.SF_LOGIN_URL).toString(), {
+    grant_type: "authorization_code",
+    code,
+    client_id: env.SF_CLIENT_ID,
+    client_secret: env.SF_CLIENT_SECRET,
+    redirect_uri: redirectUri,
+    code_verifier: verifier,
+  });
+  if (!res.ok) throw new SalesforceError("auth", `token exchange ${res.status}`);
+  const j = (await res.json()) as Record<string, unknown>;
+  const accessToken = typeof j.access_token === "string" ? j.access_token : "";
+  const instanceUrl = typeof j.instance_url === "string" ? j.instance_url : "";
+  const idUrl = typeof j.id === "string" ? j.id : "";
+  if (!accessToken || !isSalesforceHost(instanceUrl) || !isSalesforceHost(idUrl)) {
+    throw new SalesforceError("auth", "token response missing fields or bad host");
+  }
+  return {
+    accessToken,
+    refreshToken: typeof j.refresh_token === "string" ? j.refresh_token : null,
+    instanceUrl: instanceUrl.replace(/\/+$/, ""),
+    idUrl,
+  };
+}
+
+export interface Identity {
+  userId: string;
+  orgId: string;
+  displayName: string;
+  email: string | null;
+  active: boolean;
+}
+
+export async function fetchIdentity(t: TokenSet): Promise<Identity> {
+  const res = await fetch(t.idUrl, {
+    headers: { Authorization: `Bearer ${t.accessToken}`, Accept: "application/json" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw new SalesforceError("auth", `identity ${res.status}`);
+  const j = (await res.json()) as Record<string, unknown>;
+  const userId = typeof j.user_id === "string" ? j.user_id : "";
+  const orgId = typeof j.organization_id === "string" ? j.organization_id : "";
+  if (!/^005[A-Za-z0-9]{12,15}$/.test(userId) || !/^00D[A-Za-z0-9]{12,15}$/.test(orgId)) {
+    throw new SalesforceError("auth", "identity ids malformed");
+  }
+  const name = typeof j.display_name === "string" && j.display_name ? j.display_name : "WCF staff";
+  return {
+    userId,
+    orgId,
+    displayName: name.slice(0, 120),
+    email: typeof j.email === "string" ? j.email.slice(0, 200) : null,
+    active: j.active !== false,
+  };
+}
+
+/** Compare org ids on their first 15 characters (15- vs 18-char forms). */
+export function sameOrg(a: string, b: string): boolean {
+  return a.slice(0, 15) === b.slice(0, 15);
+}
+
+async function refresh(env: Env, s: StaffSession): Promise<string | null> {
+  if (!s.refreshToken) return null;
+  const res = await post(new URL("/services/oauth2/token", env.SF_LOGIN_URL).toString(), {
+    grant_type: "refresh_token",
+    refresh_token: s.refreshToken,
+    client_id: env.SF_CLIENT_ID,
+    client_secret: env.SF_CLIENT_SECRET,
+  });
+  if (!res.ok) return null;
+  const j = (await res.json()) as Record<string, unknown>;
+  const tok = typeof j.access_token === "string" ? j.access_token : null;
+  if (tok) await updateAccessToken(env, s.idHash, tok);
+  return tok;
+}
+
+export async function revoke(env: Env, token: string): Promise<void> {
+  try {
+    await post(new URL("/services/oauth2/revoke", env.SF_LOGIN_URL).toString(), { token });
+  } catch {
+    // best effort: the D1 session is deleted regardless
+  }
+}
+
+/**
+ * Call the WCF_AppApi Apex REST endpoint as the signed-in user. One silent refresh on
+ * 401. `path` is a fixed route chosen by the Worker, never user input.
+ */
+export async function apex<T>(
+  env: Env,
+  s: StaffSession,
+  method: "GET" | "POST",
+  path: string,
+  query?: Record<string, string>,
+  body?: unknown,
+): Promise<T> {
+  if (!isSalesforceHost(s.instanceUrl)) throw new SalesforceError("auth", "bad instance url");
+  const u = new URL(APEX_BASE + path, s.instanceUrl);
+  for (const [k, v] of Object.entries(query ?? {})) u.searchParams.set(k, v);
+  const go = (token: string) =>
+    fetch(u.toString(), {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  let res = await go(s.accessToken);
+  if (res.status === 401) {
+    const fresh = await refresh(env, s);
+    if (!fresh) throw new SalesforceError("auth", "session expired");
+    s.accessToken = fresh;
+    res = await go(fresh);
+  }
+  if (res.status === 401) throw new SalesforceError("auth", "unauthorized");
+  if (res.status === 403) throw new SalesforceError("forbidden", "no access");
+  if (res.status === 404) throw new SalesforceError("not_found", "not found");
+  if (res.status === 400) throw new SalesforceError("bad_request", "rejected");
+  if (!res.ok) throw new SalesforceError("upstream", `salesforce ${res.status}`);
+  return (await res.json()) as T;
+}

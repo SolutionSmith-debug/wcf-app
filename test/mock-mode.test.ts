@@ -1,0 +1,85 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { call, cookieFrom, makeEnv } from "./helpers";
+import { resetMock } from "../worker/mock";
+
+const LOCAL = "http://localhost:5173";
+const mockEnv = makeEnv({ DEV_MOCK: "1" });
+
+async function signIn(): Promise<string> {
+  const r = await call(mockEnv, `${LOCAL}/auth/login?return=/work`);
+  expect(r.status).toBe(302);
+  expect(r.headers.get("location")).toBe("/work");
+  const ck = cookieFrom(r);
+  expect(ck.startsWith("wcf_session=")).toBe(true);
+  return ck;
+}
+
+describe("sample-data mode (localhost only)", () => {
+  beforeEach(() => resetMock());
+
+  it("refuses sample data on a real host even when DEV_MOCK=1", async () => {
+    const r = await call(mockEnv, "https://app.warriorschoice.org/auth/login");
+    // Goes to Salesforce, never a sample session
+    expect(r.status).toBe(302);
+    expect(r.headers.get("location") ?? "").toContain("/services/oauth2/authorize");
+    expect(cookieFrom(r)).toBe("");
+  });
+
+  it("serves home, work, person and records outreach", async () => {
+    const ck = await signIn();
+
+    const s = await (await call(mockEnv, `${LOCAL}/api/session`, { cookie: ck })).json<{ sampleData: boolean; user: { name: string } }>();
+    expect(s.sampleData).toBe(true);
+
+    const home = await (await call(mockEnv, `${LOCAL}/api/home`, { cookie: ck })).json<{ tiles: { key: string; count: number }[]; work: { priority: number }[] }>();
+    expect(home.tiles.find((t) => t.key === "risk")?.count).toBe(2);
+    expect(home.work[0].priority).toBe(1);
+
+    const work = await (await call(mockEnv, `${LOCAL}/api/work?filter=k9`, { cookie: ck })).json<{ items: { track: string }[] }>();
+    expect(work.items.length).toBe(2);
+    expect(work.items.every((i) => i.track === "k9")).toBe(true);
+
+    const person = await (await call(mockEnv, `${LOCAL}/api/person/003SAMPLE0000005`, { cookie: ck })).json<{ tracks: { key: string }[] }>();
+    expect(person.tracks.map((t) => t.key)).toEqual(["k9", "resiliency"]);
+
+    const upd = await call(mockEnv, `${LOCAL}/api/outreach/a0XSAMPLE000004`, {
+      method: "POST", cookie: ck, write: true, body: JSON.stringify({ status: "Contacted", note: "Welcome call done" }),
+    });
+    expect(upd.status).toBe(200);
+    const after = await (await call(mockEnv, `${LOCAL}/api/work?filter=interest`, { cookie: ck })).json<{ items: unknown[] }>();
+    expect(after.items.length).toBe(1);
+  });
+
+  it("validates input", async () => {
+    const ck = await signIn();
+    expect((await call(mockEnv, `${LOCAL}/api/work?filter=everything`, { cookie: ck })).status).toBe(400);
+    expect((await call(mockEnv, `${LOCAL}/api/person/not-an-id`, { cookie: ck })).status).toBe(400);
+    expect((await call(mockEnv, `${LOCAL}/api/person/003SAMPLE0000099`, { cookie: ck })).status).toBe(404);
+    const bad = (body: unknown) => call(mockEnv, `${LOCAL}/api/outreach/a0XSAMPLE000004`, { method: "POST", cookie: ck, write: true, body: JSON.stringify(body) });
+    expect((await bad({ status: "Pending Outreach" })).status).toBe(400);
+    expect((await bad({ status: "Contacted", note: "x".repeat(1001) })).status).toBe(400);
+    expect((await bad({ status: "Contacted", note: 5 })).status).toBe(400);
+    expect((await bad(null)).status).toBe(400);
+  });
+
+  it("blocks writes without the app header or from another origin", async () => {
+    const ck = await signIn();
+    const body = JSON.stringify({ status: "Contacted" });
+    expect((await call(mockEnv, `${LOCAL}/api/outreach/a0XSAMPLE000004`, { method: "POST", cookie: ck, body })).status).toBe(403);
+    expect((await call(mockEnv, `${LOCAL}/api/outreach/a0XSAMPLE000004`, { method: "POST", cookie: ck, write: true, body, headers: { Origin: "https://evil.example" } })).status).toBe(403);
+  });
+
+  it("requires a session and logs out", async () => {
+    expect((await call(mockEnv, `${LOCAL}/api/home`)).status).toBe(401);
+    const ck = await signIn();
+    expect((await call(mockEnv, `${LOCAL}/api/logout`, { method: "POST", cookie: ck, write: true })).status).toBe(200);
+    expect((await call(mockEnv, `${LOCAL}/api/home`, { cookie: ck })).status).toBe(401);
+  });
+
+  it("sets security headers", async () => {
+    const r = await call(mockEnv, `${LOCAL}/api/home`);
+    expect(r.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(r.headers.get("x-frame-options")).toBe("DENY");
+    expect(r.headers.get("cache-control")).toBe("no-store");
+  });
+});

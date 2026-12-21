@@ -1,0 +1,59 @@
+// Small Web Crypto helpers: random ids, SHA-256, PKCE, AES-GCM for tokens at rest.
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+export function b64url(bytes: Uint8Array): string {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function b64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64.replace(/-/g, "+").replace(/_/g, "/"));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** 32 random bytes, base64url. Used for session ids, OAuth state and PKCE verifiers. */
+export function randomToken(): string {
+  return b64url(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+export async function sha256Hex(s: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+  return [...d].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function pkceChallenge(verifier: string): Promise<string> {
+  return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(verifier))));
+}
+
+const keyCache = new Map<string, Promise<CryptoKey>>();
+function aesKey(b64: string): Promise<CryptoKey> {
+  let k = keyCache.get(b64);
+  if (!k) {
+    const raw = b64ToBytes(b64);
+    if (raw.length !== 32) throw new Error("TOKEN_ENC_KEY must be 32 bytes (base64)");
+    k = crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+    keyCache.set(b64, k);
+  }
+  return k;
+}
+
+/** AES-GCM encrypt; output = base64url(iv || ciphertext). */
+export async function seal(keyB64: string, plain: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(keyB64), enc.encode(plain)));
+  const out = new Uint8Array(iv.length + ct.length);
+  out.set(iv);
+  out.set(ct, iv.length);
+  return b64url(out);
+}
+
+export async function open(keyB64: string, sealed: string): Promise<string> {
+  const all = b64ToBytes(sealed);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: all.slice(0, 12) }, await aesKey(keyB64), all.slice(12));
+  return dec.decode(pt);
+}

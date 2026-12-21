@@ -1,0 +1,29 @@
+const REASONS: Record<string, string> = {
+  idle: "You were signed out after 30 minutes without activity.",
+  expired: "Your sign-in reached its 12-hour limit. Sign in again to continue.",
+  signin_required: "Salesforce asked for a fresh sign-in.",
+  cancelled: "Sign-in was cancelled.",
+  org: "That Salesforce account isn't part of WCF's Salesforce, or it's inactive.",
+  salesforce: "Salesforce didn't complete the sign-in. Try again.",
+  expired_state: "The sign-in took too long. Try again.",
+  invalid: "The sign-in link wasn't valid. Try again.",
+};
+
+export function LoginPage({ reason, returnTo }: { reason: string | null; returnTo: string }) {
+  const msg = reason ? REASONS[reason === "expired" && returnTo === "/" ? "expired_state" : reason] ?? null : null;
+  const href = `/auth/login?return=${encodeURIComponent(returnTo)}`;
+  return (
+    <div className="login">
+      <div className="login-card">
+        <img className="login-lock" src="/lockup-white.png" alt="Warriors Choice Foundation" width="220" height="138" />
+        <div className="redbar" aria-hidden="true" />
+        <h1>Staff sign-in</h1>
+        <p>Use your WCF Salesforce login. You'll see the same records Salesforce lets you see.</p>
+        {msg && <p className="notice" role="status">{msg}</p>}
+        {/* A plain link (full navigation), not fetch: the sign-in happens on Salesforce's own page. */}
+        <a className="btn-red block" href={href}>Log in with Salesforce</a>
+        <p className="fine">Trouble signing in? Ask a WCF Salesforce admin to check that your user is active and has the WCF App permission set.</p>
+      </div>
+    </div>
+  );
+}

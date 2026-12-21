@@ -1,0 +1,68 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, SIGNED_OUT_EVENT } from "./lib/api";
+import { navigate, useRoute } from "./lib/router";
+import { useIdleLogout } from "./lib/useIdleLogout";
+import type { SessionInfo } from "./lib/types";
+import { Shell } from "./components/Shell";
+import { LoginPage } from "./pages/LoginPage";
+import { HomePage } from "./pages/HomePage";
+import { WorkPage } from "./pages/WorkPage";
+import { PersonPage } from "./pages/PersonPage";
+
+type State = { kind: "loading" } | { kind: "out"; reason: string | null } | { kind: "in"; session: SessionInfo };
+
+export function App() {
+  const route = useRoute();
+  const [state, setState] = useState<State>({ kind: "loading" });
+
+  useEffect(() => {
+    api.session()
+      .then((session) => setState({ kind: "in", session }))
+      .catch(() => setState({ kind: "out", reason: null }));
+  }, []);
+
+  useEffect(() => {
+    const on = (e: Event) => setState({ kind: "out", reason: (e as CustomEvent<string>).detail ?? null });
+    window.addEventListener(SIGNED_OUT_EVENT, on);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, on);
+  }, []);
+
+  const signOut = useCallback(async (reason: string | null = null) => {
+    try {
+      await api.logout();
+    } catch {
+      /* the cookie is cleared server-side either way */
+    }
+    setState({ kind: "out", reason });
+    navigate("/login");
+  }, []);
+
+  const onIdle = useCallback(() => void signOut("idle"), [signOut]);
+  useIdleLogout(state.kind === "in" ? state.session.idleSeconds : 0, onIdle);
+
+  if (state.kind === "loading") return <div className="boot" aria-busy="true" />;
+
+  if (state.kind === "out" || route.name === "login") {
+    if (state.kind === "in" && route.name === "login") {
+      navigate("/");
+      return null;
+    }
+    const reason = route.name === "login" ? route.error : state.kind === "out" ? state.reason : null;
+    const back = route.name === "login" ? "/" : location.pathname + location.search;
+    return <LoginPage reason={reason} returnTo={back} />;
+  }
+
+  return (
+    <Shell session={state.session} route={route} onSignOut={() => void signOut()}>
+      {route.name === "home" && <HomePage name={state.session.user.name} org={state.session.org} />}
+      {route.name === "work" && <WorkPage filter={route.filter} />}
+      {route.name === "person" && <PersonPage id={route.id} />}
+      {route.name === "notfound" && (
+        <div className="panel">
+          <h1>Page not found</h1>
+          <p><a href="/" onClick={(e) => { e.preventDefault(); navigate("/"); }}>Go to Home</a></p>
+        </div>
+      )}
+    </Shell>
+  );
+}

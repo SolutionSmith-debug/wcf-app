@@ -1,0 +1,268 @@
+// WCF web app Worker: serves the React SPA and same-origin /api/*.
+//
+// Sign-in: "Log in with Salesforce" (OAuth web-server flow + PKCE). Each staff member
+// signs in as themselves; every data call runs in Salesforce under their own access,
+// so nobody shares an admin account and Salesforce's own login rules (MFA) apply.
+//
+// Security posture (carried from the ITS portal template, adapted):
+//  - strict security headers on every response (run_worker_first)
+//  - server-side sessions, 30-minute idle + 12-hour absolute limit
+//  - state-changing requests need the X-WCF-App header + same-origin Origin (CSRF)
+//  - all input bounds-checked; Salesforce responses re-shaped field by field
+//  - audit log of sign-ins and changes, never storing notes or scores
+
+import { Hono, type Context } from "hono";
+import { createMiddleware } from "hono/factory";
+import { mockSource, salesforceSource, useMock, type DataSource } from "./data";
+import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
+import {
+  ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
+} from "./session";
+import { SalesforceError, authorizeUrl, exchangeCode, fetchIdentity, revoke, sameOrg } from "./salesforce";
+import { OUTREACH_STATUSES, WORK_FILTERS, type Env, type OutreachStatus, type Vars, type WorkFilter } from "./types";
+
+type C = Context<{ Bindings: Env; Variables: Vars }>;
+const app = new Hono<{ Bindings: Env; Variables: Vars }>();
+
+// ── Security headers ─────────────────────────────────────────────────────────
+// ASSETS responses have immutable headers, so rebuild every response with a mutable
+// copy (the ITS template's 2026-06-08 hotfix). Typekit is allowed for the Proxima Nova kit.
+const CSP =
+  "default-src 'self'; script-src 'self'; connect-src 'self'; " +
+  "style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net; " +
+  "font-src 'self' https://use.typekit.net; img-src 'self' data:; manifest-src 'self'; " +
+  "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
+
+app.use("*", async (c, next) => {
+  await next();
+  const h = new Headers(c.res.headers);
+  h.set("X-Frame-Options", "DENY");
+  h.set("X-Content-Type-Options", "nosniff");
+  h.set("Referrer-Policy", "same-origin");
+  h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  h.set("Content-Security-Policy", CSP);
+  const path = new URL(c.req.url).pathname;
+  if (path.startsWith("/api/") || path.startsWith("/auth/")) h.set("Cache-Control", "no-store");
+  c.res = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers: h });
+});
+
+app.onError((err, c) => {
+  console.error("worker_unhandled", err instanceof Error ? err.message : String(err));
+  return c.json({ error: "internal_error" }, 500);
+});
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+const SF_ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
+const SAMPLE_ID = /^(003|a0X)SAMPLE[0-9]{7}$/;
+
+function validId(c: C, id: string): boolean {
+  return SF_ID.test(id) || (useMock(c.env, c.req.url) && SAMPLE_ID.test(id));
+}
+
+function redirectUri(c: C): string {
+  return new URL("/auth/callback", c.req.url).toString();
+}
+
+/** Only same-site relative paths: "/x" yes, "//evil" and "/\\evil" no. */
+function safeReturn(p: string | undefined | null): string {
+  if (!p || typeof p !== "string" || p.length > 300) return "/";
+  if (!p.startsWith("/") || p.startsWith("//") || p.startsWith("/\\")) return "/";
+  return p;
+}
+
+function source(c: C): DataSource {
+  return useMock(c.env, c.req.url) ? mockSource() : salesforceSource(c.env, c.get("session"));
+}
+
+async function handleSfError(c: C, e: unknown) {
+  if (e instanceof SalesforceError) {
+    if (e.code === "auth") {
+      // Salesforce no longer accepts this sign-in (revoked, user frozen, password reset).
+      await destroyByHash(c.env, c.get("session").idHash);
+      clearCookie(c);
+      return c.json({ error: "signin_required" }, 401);
+    }
+    if (e.code === "forbidden") return c.json({ error: "forbidden" }, 403);
+    if (e.code === "not_found") return c.json({ error: "not_found" }, 404);
+    if (e.code === "bad_request") return c.json({ error: "rejected" }, 400);
+    return c.json({ error: "salesforce_unavailable" }, 502);
+  }
+  if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
+    return c.json({ error: "salesforce_unavailable" }, 504);
+  }
+  throw e;
+}
+
+const requireSession = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
+  const r = await loadSession(c);
+  if (!r.ok) {
+    clearCookie(c);
+    return c.json({ error: r.reason === "none" ? "unauthenticated" : r.reason }, 401);
+  }
+  c.set("session", r.session);
+  await next();
+});
+
+/** CSRF guard for state-changing calls: custom header (forces a CORS preflight cross-site)
+ *  plus an Origin check when the browser sends one. */
+const requireAppWrite = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
+  if (c.req.header("X-WCF-App") !== "1") return c.json({ error: "forbidden" }, 403);
+  const origin = c.req.header("Origin");
+  if (origin && origin !== new URL(c.req.url).origin) return c.json({ error: "forbidden" }, 403);
+  await next();
+});
+
+// ── Sign-in ──────────────────────────────────────────────────────────────────
+
+app.get("/auth/login", async (c) => {
+  const returnTo = safeReturn(c.req.query("return"));
+
+  if (useMock(c.env, c.req.url)) {
+    await createSession(c, {
+      sfUserId: "005SAMPLE000000001", sfOrgId: "00DSAMPLE000000001", displayName: "Sample Staff",
+      email: "staff@example.org", instanceUrl: "https://sample.my.salesforce.com",
+      accessToken: "sample", refreshToken: null,
+    });
+    await audit(c.env, { sfUserId: "005SAMPLE000000001", actorName: "Sample Staff", action: "login", outcome: "ok", detail: "sample-data" });
+    return c.redirect(returnTo, 302);
+  }
+
+  if (!c.env.SF_CLIENT_ID || !c.env.SF_CLIENT_SECRET) return c.text("Sign-in is not configured yet.", 503);
+  const state = randomToken();
+  const verifier = randomToken() + randomToken(); // 86 chars, inside PKCE's 43–128
+  await c.env.DB.prepare("INSERT INTO oauth_states (state_hash, verifier_enc, return_to, created_at) VALUES (?, ?, ?, ?)")
+    .bind(await sha256Hex(state), await seal(c.env.TOKEN_ENC_KEY, verifier), returnTo, now())
+    .run();
+  return c.redirect(authorizeUrl(c.env, redirectUri(c), state, await pkceChallenge(verifier)), 302);
+});
+
+app.get("/auth/callback", async (c) => {
+  const fail = (why: string) => c.redirect(`/login?error=${encodeURIComponent(why)}`, 302);
+  if (c.req.query("error")) return fail("cancelled");
+  const code = c.req.query("code") ?? "";
+  const state = c.req.query("state") ?? "";
+  if (!code || !state || code.length > 2000 || state.length > 100) return fail("invalid");
+
+  // Single-use state: DELETE ... RETURNING so a replayed callback finds nothing.
+  const row = await c.env.DB.prepare("DELETE FROM oauth_states WHERE state_hash = ? RETURNING verifier_enc, return_to, created_at")
+    .bind(await sha256Hex(state))
+    .first<{ verifier_enc: string; return_to: string; created_at: number }>();
+  if (!row || now() - row.created_at > 600) return fail("expired");
+
+  try {
+    const verifier = await open(c.env.TOKEN_ENC_KEY, row.verifier_enc);
+    const tokens = await exchangeCode(c.env, code, redirectUri(c), verifier);
+    const who = await fetchIdentity(tokens);
+    if (!who.active || (c.env.SF_ORG_ID && !sameOrg(who.orgId, c.env.SF_ORG_ID))) {
+      await revoke(c.env, tokens.accessToken);
+      await audit(c.env, { sfUserId: who.userId, actorName: who.displayName, action: "login", outcome: "denied", detail: !who.active ? "inactive" : "wrong_org" });
+      return fail("org");
+    }
+    await createSession(c, {
+      sfUserId: who.userId, sfOrgId: who.orgId, displayName: who.displayName, email: who.email,
+      instanceUrl: tokens.instanceUrl, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
+    });
+    await audit(c.env, { sfUserId: who.userId, actorName: who.displayName, action: "login", outcome: "ok" });
+    return c.redirect(safeReturn(row.return_to), 302);
+  } catch (e) {
+    await audit(c.env, { action: "login", outcome: "error", detail: e instanceof Error ? e.message : "unknown" });
+    return fail("salesforce");
+  }
+});
+
+app.post("/api/logout", requireAppWrite, async (c) => {
+  const r = await loadSession(c);
+  if (r.ok) {
+    await destroyByHash(c.env, r.session.idHash);
+    if (!useMock(c.env, c.req.url)) await revoke(c.env, r.session.refreshToken ?? r.session.accessToken);
+    await audit(c.env, { sfUserId: r.session.sfUserId, actorName: r.session.displayName, action: "logout", outcome: "ok" });
+  }
+  clearCookie(c);
+  return c.json({ ok: true });
+});
+
+// ── API ──────────────────────────────────────────────────────────────────────
+
+app.get("/api/session", requireSession, (c) => {
+  const s = c.get("session");
+  const mock = useMock(c.env, c.req.url);
+  return c.json({
+    user: { name: s.displayName, email: s.email },
+    org: mock ? "Sample data" : c.env.SF_ORG_LABEL,
+    sampleData: mock,
+    idleSeconds: IDLE_S,
+    expiresAt: s.createdAt + ABSOLUTE_S,
+  });
+});
+
+app.get("/api/home", requireSession, async (c) => {
+  try {
+    return c.json(await source(c).home());
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+app.get("/api/work", requireSession, async (c) => {
+  const f = c.req.query("filter") ?? "all";
+  if (!(WORK_FILTERS as readonly string[]).includes(f)) return c.json({ error: "bad_request" }, 400);
+  try {
+    return c.json(await source(c).work(f as WorkFilter));
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+app.get("/api/person/:id", requireSession, async (c) => {
+  const id = c.req.param("id");
+  if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
+  try {
+    return c.json(await source(c).person(id));
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+app.post("/api/outreach/:id", requireSession, requireAppWrite, async (c) => {
+  const id = c.req.param("id");
+  if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "bad_request" }, 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "bad_request" }, 400);
+  const { status, note } = body as Record<string, unknown>;
+  if (typeof status !== "string" || !(OUTREACH_STATUSES as readonly string[]).includes(status)) {
+    return c.json({ error: "bad_status" }, 400);
+  }
+  if (note !== undefined && typeof note !== "string") return c.json({ error: "bad_request" }, 400);
+  // Strip control characters except newline; cap at the Salesforce log line limit.
+  const cleanNote = (note ?? "").replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, "").trim();
+  if (cleanNote.length > 1000) return c.json({ error: "note_too_long" }, 400);
+
+  const s = c.get("session");
+  try {
+    const item = await source(c).updateOutreach(id, status as OutreachStatus, cleanNote);
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.update", recordId: id, outcome: "ok", detail: status });
+    return c.json({ item });
+  } catch (e) {
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "outreach.update", recordId: id, outcome: "error", detail: e instanceof SalesforceError ? e.code : "error" });
+    return handleSfError(c, e);
+  }
+});
+
+app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
+
+// SPA + static assets
+app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
+
+export default {
+  fetch: app.fetch,
+  scheduled: async (_ctl: ScheduledController, env: Env) => {
+    await prune(env);
+  },
+} satisfies ExportedHandler<Env>;

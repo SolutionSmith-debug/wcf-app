@@ -1,0 +1,62 @@
+import { useEffect, useState } from "react";
+import { api, errorText } from "../lib/api";
+import { timeOfDay } from "../lib/format";
+import { onLink } from "../lib/router";
+import type { HomeData } from "../lib/types";
+import { WorkList } from "../components/WorkList";
+
+const URGENT = new Set(["risk", "overdue"]);
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+export function HomePage({ name, org }: { name: string; org: string }) {
+  const [data, setData] = useState<HomeData | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  const load = () => {
+    setErr(null);
+    api.home().then(setData).catch((e) => setErr(errorText(e)));
+  };
+  useEffect(load, []);
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>{greeting()}, {name.split(" ")[0]}</h1>
+        <p className="fresh">
+          {data ? <>Live from Salesforce ({org}), updated {timeOfDay(data.asOf)}. </> : "Loading… "}
+          <button type="button" className="link-btn" onClick={load}>Refresh</button>
+        </p>
+      </div>
+      {err && <p className="error" role="alert">{err}</p>}
+      <section aria-labelledby="needs">
+        <h2 id="needs" className="sr-only">What needs attention</h2>
+        <div className="tiles">
+          {(data?.tiles ?? Array.from({ length: 5 }, (_, k) => ({ key: `s${k}`, label: "", count: 0, hint: "", filter: "all" }))).map((t) => (
+            <a
+              key={t.key}
+              href={`/work?filter=${t.filter}`}
+              onClick={onLink}
+              className={`tile${URGENT.has(t.key) && t.count > 0 ? " urgent" : ""}${data ? "" : " skeleton"}`}
+              title={t.hint}
+            >
+              <span className="tile-count">{data ? t.count : "–"}</span>
+              <span className="tile-label">{t.label}</span>
+              <span className="tile-hint">{t.hint}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+      <section className="panel" aria-labelledby="mywork">
+        <div className="panel-head">
+          <h2 id="mywork">Most urgent work</h2>
+          <a href="/work" onClick={onLink} className="see-all">See all work</a>
+        </div>
+        {data && <WorkList items={data.work} empty="Nothing waiting. Every open item has been handled." />}
+      </section>
+    </>
+  );
+}
