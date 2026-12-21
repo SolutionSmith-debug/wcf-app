@@ -243,7 +243,7 @@
         <allowDelete>false</allowDelete>
         <allowEdit>true</allowEdit>
         <allowRead>true</allowRead>
-        <modifyAllRecords>true</modifyAllRecords>
+        <modifyAllRecords>false</modifyAllRecords>
         <object>WCF_Module_Progress__c</object>
         <viewAllRecords>true</viewAllRecords>
     </objectPermissions>
@@ -252,7 +252,7 @@
         <allowDelete>false</allowDelete>
         <allowEdit>true</allowEdit>
         <allowRead>true</allowRead>
-        <modifyAllRecords>true</modifyAllRecords>
+        <modifyAllRecords>false</modifyAllRecords>
         <object>WCF_Quiz_Attempt__c</object>
         <viewAllRecords>true</viewAllRecords>
     </objectPermissions>
