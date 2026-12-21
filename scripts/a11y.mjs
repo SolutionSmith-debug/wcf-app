@@ -30,7 +30,7 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", person, "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/menu"];
+  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/menu"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -61,6 +61,24 @@ const memberSteps = (t) => [
     await t.go("/member/class");
     await t.page.waitForSelector(".sessions");
     await t.page.waitForSelector(".names");
+  }],
+  ["/member/class (rated, call form error)", async () => {
+    await t.go("/member/class");
+    await t.page.waitForSelector(".sessions");
+    const rate = await t.page.$(".sessions .rate-btn");
+    if (rate) { await rate.click(); await t.page.waitForSelector(".rate .notice-ok, .rate .error"); }
+    const ask = t.page.locator(".callme button[type=submit]");
+    if (await ask.count()) { await ask.click(); await t.page.waitForSelector("#about-err"); }
+  }],
+  ["/member (asked for a call)", async () => {
+    await t.go("/member");
+    await t.page.waitForSelector(".callme");
+    const ask = t.page.locator(".callme button[type=submit]");
+    if (await ask.count()) {
+      await t.page.locator(".callme label", { hasText: "My class" }).click();
+      await ask.click();
+      await t.page.waitForSelector(".callme .notice-ok, .callme .error");
+    }
   }],
   ["/member/course", async () => {
     await t.go("/member/course");

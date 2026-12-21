@@ -1,9 +1,12 @@
 import { ApiError, send } from "../lib/api";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
-import type { MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberSessionInfo } from "../lib/types";
+import type { CallAbout, CallWhen, MemberCall, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
+
+/** The member's remaining class dates as a calendar file (a plain download, signed in by cookie). */
+export const CALENDAR_URL = "/api/member/class.ics";
 
 export const memberApi = {
   session: () => send<MemberSessionInfo>("/api/member/session"),
@@ -12,6 +15,9 @@ export const memberApi = {
   course: () => send<MemberCourse>("/api/member/course"),
   classmates: () => send<MemberClassmates>("/api/member/classmates"),
   graduates: () => send<MemberGraduates>("/api/member/graduates"),
+  call: () => send<MemberCall>("/api/member/call"),
+  askCall: (about: CallAbout, when: CallWhen) => post<MemberCall & { created: boolean }>("/call", { about, when }),
+  rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
   training: () => send<MemberTraining>("/api/member/training"),
   trainingModule: (n: number) => send<TrainingModule>(`/api/member/training/${n}`),
   submitQuiz: (n: number, answers: QuizAnswers) => post<{ try: TrainingTry }>(`/training/${n}/quiz`, { answers }),
@@ -57,6 +63,9 @@ export function memberError(e: unknown): string {
     case "password_check_unavailable": return "We couldn't check that password just now. Wait a minute and try again.";
     case "accept_required": return "Check the box to agree to the terms before you continue.";
     case "not_set_up": return "Member accounts aren't open yet.";
+    case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
+    case "too_late": return "Ratings close a week after each session.";
+    case "no_class": return "You're not in a class right now, so there's nothing to rate.";
     case "incomplete": return "Some questions don't have an answer yet. Answer every question, then send again.";
     case "bad_answer": return "Some answers couldn't be read. Check each question has one choice picked, and written answers are under 4,000 characters.";
     case "not_open": return "This quiz can't be taken right now. Reload the page to see when you can take it.";

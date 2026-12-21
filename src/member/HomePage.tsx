@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { shortDate } from "../lib/format";
 import { onLink } from "../lib/router";
 import type { MemberClass } from "../lib/types";
 import { memberApi } from "./api";
+import { CallMe } from "./CallMe";
 import { OutLink, longDay, useMemberRead } from "./parts";
+import { RateSession } from "./RateSession";
 
 /** "My steps": where they are in each program, and what's coming up next. */
 export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
@@ -36,17 +39,23 @@ export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
           </ol>
         </section>
       ))}
+      {(data || home.problem === "down") && <CallMe onEnd={onEnd} />}
     </>
   );
 }
 
-/** One box: a class today, else the next class, else a check-in that's open. Nothing when there's nothing soon. */
+/**
+ * One box: a class today, else the next class, else a check-in that's open, and the latest session still waiting for their rating.
+ * Nothing when there's nothing soon.
+ */
 function ComingUp({ c }: { c: MemberClass }) {
   const k = c.cohort;
-  const today = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "today") : undefined;
+  const today = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "today" && !s.canRate) : undefined;
   const next = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "next") : undefined;
   const open = c.checkins.find((x) => x.state === "open");
-  if (!today && !next && !open) return null;
+  // Asked once per session: it stays until they rate it or the week to rate it ends.
+  const [rate] = useState(() => k?.sessions.filter((s) => s.canRate && s.rating === null).at(-1));
+  if (!today && !next && !open && !rate) return null;
   return (
     <section className="coming" aria-labelledby="coming-h">
       <h2 id="coming-h">Coming up</h2>
@@ -69,6 +78,13 @@ function ComingUp({ c }: { c: MemberClass }) {
         <p className={today || next ? "coming-also" : "coming-what"}>
           Your {open.label.toLowerCase()} is open. Look for the email from WCF with your link.
         </p>
+      )}
+      {rate && (
+        <div className={today || next || open ? "coming-also" : undefined}>
+          <p className={today || next || open ? undefined : "coming-what"}>How was week {rate.week}{rate.title ? `, ${rate.title}` : ""}?</p>
+          <p>One tap. Your rating doesn&rsquo;t carry your name.</p>
+          <RateSession s={rate} dark />
+        </div>
       )}
     </section>
   );
