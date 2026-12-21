@@ -31,8 +31,8 @@ global without sharing class WCF_MemberHandler {
     @TestVisible static final Integer MAX_FILE = 4500000;
     static final Integer PAGE = 300;
 
-    public class Stop extends Exception { public Integer status; public String code; }
-    static Stop stop(Integer status, String code) { Stop s = new Stop(code); s.status = status; s.code = code; return s; }
+    public class StopException extends Exception { public Integer status; public String code; }
+    static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; s.code = code; return s; }
 
     @HttpGet
     global static void doGet() {
@@ -43,8 +43,8 @@ global without sharing class WCF_MemberHandler {
             if (r == 'me') { send(200, me(c)); return; }
             if (r == 'uploads') { send(200, uploads(c)); return; }
             if (r == 'file') { sendFile(c, req.params.get('upload')); return; }
-            throw stop(404, 'not_found');
-        } catch (Stop s) {
+            throw fail(404, 'not_found');
+        } catch (StopException s) {
             send(s.status, err(s.code));
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_MemberHandler ' + e.getTypeName() + ': ' + e.getMessage());
@@ -59,16 +59,15 @@ global without sharing class WCF_MemberHandler {
         try {
             String r = route(req);
             if (r == 'upload') {
-                Contact c = who(req.params.get('contact'));
-                send(200, newUpload(c, req.params, req.requestBody));
+                send(200, newUpload(who(req.params.get('contact')), req.params, req.requestBody));
                 return;
             }
             Map<String, Object> b = body(req);
             Contact c = who(b.get('contact') instanceof String ? (String) b.get('contact') : null);
             if (r == 'amend') { send(200, amend(c, b)); return; }
             if (r == 'remove') { send(200, remove(c, b.get('upload') instanceof String ? (String) b.get('upload') : null)); return; }
-            throw stop(404, 'not_found');
-        } catch (Stop s) {
+            throw fail(404, 'not_found');
+        } catch (StopException s) {
             Database.rollback(sp);
             send(s.status, err(s.code));
         } catch (Exception e) {
@@ -81,9 +80,9 @@ global without sharing class WCF_MemberHandler {
     // =========================== who and which dogs ===========================
     static Contact who(String raw) {
         Id cid = idOf(raw, Contact.SObjectType);
-        if (cid == null) throw stop(400, 'bad_id');
+        if (cid == null) throw fail(400, 'bad_id');
         List<Contact> cs = [SELECT Id FROM Contact WHERE Id = :cid];
-        if (cs.isEmpty()) throw stop(404, 'not_found');
+        if (cs.isEmpty()) throw fail(404, 'not_found');
         return cs[0];
     }
 
@@ -126,9 +125,9 @@ global without sharing class WCF_MemberHandler {
 
     static WCF_Handler_Upload__c one(Id cid, String raw) {
         Id uid = idOf(raw, WCF_Handler_Upload__c.SObjectType);
-        if (uid == null) throw stop(400, 'bad_request');
+        if (uid == null) throw fail(400, 'bad_request');
         List<WCF_Handler_Upload__c> us = Database.query('SELECT ' + FIELDS + ' FROM WCF_Handler_Upload__c WHERE Id = :uid AND Handler__c = :cid');
-        if (us.isEmpty()) throw stop(404, 'not_found'); // someone else's reads the same as none at all
+        if (us.isEmpty()) throw fail(404, 'not_found'); // someone else's reads the same as none at all
         return us[0];
     }
 
@@ -149,13 +148,13 @@ global without sharing class WCF_MemberHandler {
     // =========================== a new upload ===========================
     static Map<String, Object> newUpload(Contact c, Map<String, String> p, Blob data) {
         String kind = p.get('kind');
-        if (!KINDS.contains(kind)) throw stop(400, 'bad_request');
+        if (!KINDS.contains(kind)) throw fail(400, 'bad_request');
         List<Placement__c> ps = placements(c.Id);
-        if (ps.isEmpty()) throw stop(400, 'not_handler');
+        if (ps.isEmpty()) throw fail(400, 'not_handler');
         Id dogId = idOf(p.get('dog'), Dog__c.SObjectType);
         Placement__c pl;
         for (Placement__c x : ps) if (x.Dog__c == dogId) { pl = x; break; }
-        if (pl == null) throw stop(400, 'not_your_dog');
+        if (pl == null) throw fail(400, 'not_your_dog');
 
         Boolean media = kind == 'Training photo' || kind == 'Training video';
         String type = p.get('type');
@@ -168,13 +167,13 @@ global without sharing class WCF_MemberHandler {
         );
         if (media) {
             String key = p.get('key');
-            if (!MEDIA_TYPES.contains(type) || key == null || !Pattern.matches('handler/[0-9a-f-]{36}', key)) throw stop(400, 'bad_request');
-            if (kind == 'Training photo' ? !type.startsWith('image/') : !type.startsWith('video/')) throw stop(400, 'bad_file');
+            if (!MEDIA_TYPES.contains(type) || key == null || !Pattern.matches('handler/[0-9a-f-]{36}', key)) throw fail(400, 'bad_request');
+            if (kind == 'Training photo' ? !type.startsWith('image/') : !type.startsWith('video/')) throw fail(400, 'bad_file');
             u.Storage_Key__c = key;
             u.File_Size__c = number(p.get('size'));
-            if (size > 0) throw stop(400, 'bad_request');
+            if (size > 0) throw fail(400, 'bad_request');
         } else {
-            if (!FILE_TYPES.contains(type) || size == 0 || size > MAX_FILE) throw stop(400, 'bad_file');
+            if (!FILE_TYPES.contains(type) || size == 0 || size > MAX_FILE) throw fail(400, 'bad_file');
             u.File_Size__c = size;
             details(u, kind, p.get('category'), p.get('date'), p.get('amount'), p.get('vendor'));
             u.Autofilled__c = kind == 'Receipt' && p.get('autofilled') == '1';
@@ -203,24 +202,24 @@ global without sharing class WCF_MemberHandler {
     /** Receipts: category, date and amount are needed; store is optional. Dog documents: category and date. */
     static void details(WCF_Handler_Upload__c u, String kind, String category, String dateRaw, String amountRaw, String vendor) {
         Set<String> cats = kind == 'Receipt' ? RECEIPT_CATS : DOC_CATS;
-        if (!cats.contains(category)) throw stop(400, 'bad_request');
+        if (!cats.contains(category)) throw fail(400, 'bad_request');
         Date d = day(dateRaw, false);
         u.Category__c = category;
         u.Taken_On__c = d;
         if (kind == 'Receipt') {
             Decimal amt = money(amountRaw);
-            if (amt == null) throw stop(400, 'bad_request');
+            if (amt == null) throw fail(400, 'bad_request');
             u.Amount__c = amt;
             u.Vendor__c = text(vendor, 80);
         } else if (String.isNotBlank(amountRaw) || String.isNotBlank(vendor)) {
-            throw stop(400, 'bad_request');
+            throw fail(400, 'bad_request');
         }
     }
 
     // =========================== correct, take back, read the file ===========================
     static Map<String, Object> amend(Contact c, Map<String, Object> b) {
         WCF_Handler_Upload__c u = one(c.Id, b.get('upload') instanceof String ? (String) b.get('upload') : null);
-        if (u.Kind__c != 'Receipt' && u.Kind__c != 'Dog document') throw stop(400, 'not_editable');
+        if (u.Kind__c != 'Receipt' && u.Kind__c != 'Dog document') throw fail(400, 'not_editable');
         String amount = b.get('amount') == null ? null : String.valueOf(b.get('amount'));
         details(u, u.Kind__c, str(b.get('category')), str(b.get('date')), amount, str(b.get('vendor')));
         u.Handler_Note__c = text(str(b.get('note')), 500);
@@ -233,7 +232,7 @@ global without sharing class WCF_MemberHandler {
     /** Gone for good, file included, not left in the recycle bin. Not once staff have seen it. */
     static Map<String, Object> remove(Contact c, String raw) {
         WCF_Handler_Upload__c u = one(c.Id, raw);
-        if (u.Seen_By_Staff__c) throw stop(400, 'already_seen');
+        if (u.Seen_By_Staff__c) throw fail(400, 'already_seen');
         String key = u.Stored_In__c == 'App storage' ? u.Storage_Key__c : null;
         Set<Id> docIds = new Set<Id>();
         for (ContentDocumentLink l : [SELECT ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId = :u.Id]) docIds.add(l.ContentDocumentId);
@@ -248,12 +247,12 @@ global without sharing class WCF_MemberHandler {
 
     static void sendFile(Contact c, String raw) {
         WCF_Handler_Upload__c u = one(c.Id, raw);
-        if (u.Stored_In__c != 'Salesforce Files') throw stop(404, 'not_found');
+        if (u.Stored_In__c != 'Salesforce Files') throw fail(404, 'not_found');
         List<ContentDocumentLink> ls = [SELECT ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId = :u.Id LIMIT 1];
-        if (ls.isEmpty()) throw stop(404, 'not_found');
+        if (ls.isEmpty()) throw fail(404, 'not_found');
         Id docId = ls[0].ContentDocumentId;
         List<ContentVersion> vs = [SELECT VersionData FROM ContentVersion WHERE ContentDocumentId = :docId AND IsLatest = true LIMIT 1];
-        if (vs.isEmpty()) throw stop(404, 'not_found');
+        if (vs.isEmpty()) throw fail(404, 'not_found');
         RestResponse res = RestContext.response;
         if (res == null) return;
         res.statusCode = 200;
@@ -278,11 +277,11 @@ global without sharing class WCF_MemberHandler {
     }
     /** A day from 2000 to tomorrow. Required unless optional is true. */
     static Date day(String raw, Boolean optional) {
-        if (String.isBlank(raw)) { if (optional) return null; throw stop(400, 'bad_request'); }
-        if (!Pattern.matches('\\d{4}-\\d{2}-\\d{2}', raw)) throw stop(400, 'bad_request');
+        if (String.isBlank(raw)) { if (optional) return null; throw fail(400, 'bad_request'); }
+        if (!Pattern.matches('\\d{4}-\\d{2}-\\d{2}', raw)) throw fail(400, 'bad_request');
         Date d;
-        try { d = Date.valueOf(raw); } catch (Exception e) { throw stop(400, 'bad_request'); }
-        if (String.valueOf(d) != raw || d < Date.newInstance(2000, 1, 1) || d > Date.today().addDays(2)) throw stop(400, 'bad_request');
+        try { d = Date.valueOf(raw); } catch (Exception e) { throw fail(400, 'bad_request'); }
+        if (String.valueOf(d) != raw || d < Date.newInstance(2000, 1, 1) || d > Date.today().addDays(2)) throw fail(400, 'bad_request');
         return d;
     }
     static Decimal money(String raw) {
@@ -296,14 +295,14 @@ global without sharing class WCF_MemberHandler {
     static String text(String raw, Integer max) {
         if (raw == null) return null;
         String t = raw.replaceAll('[\\x00-\\x09\\x0B-\\x1F\\x7F]', '').trim();
-        if (t.length() > max) throw stop(400, 'bad_request');
+        if (t.length() > max) throw fail(400, 'bad_request');
         return String.isBlank(t) ? null : t;
     }
     static String str(Object o) { return o == null ? null : (o instanceof String ? (String) o : String.valueOf(o)); }
     static Map<String, Object> body(RestRequest req) {
         Object o;
-        try { o = JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString()); } catch (Exception e) { throw stop(400, 'bad_request'); }
-        if (!(o instanceof Map<String, Object>)) throw stop(400, 'bad_request');
+        try { o = JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString()); } catch (Exception e) { throw fail(400, 'bad_request'); }
+        if (!(o instanceof Map<String, Object>)) throw fail(400, 'bad_request');
         return (Map<String, Object>) o;
     }
     static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }

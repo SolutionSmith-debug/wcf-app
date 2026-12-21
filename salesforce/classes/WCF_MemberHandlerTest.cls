@@ -33,7 +33,7 @@ private class WCF_MemberHandlerTest {
             m.putAll((Map<String, Object>) JSON.deserializeUntyped(out.toString()));
         return m;
     }
-    static Map<String, Object> json(String route, Map<String, Object> b) { return call('POST', route, null, Blob.valueOf(JSON.serialize(b))); }
+    static Map<String, Object> post(String route, Map<String, Object> b) { return call('POST', route, null, Blob.valueOf(JSON.serialize(b))); }
 
     static Map<String, String> receipt(Id cid, Id dogId) {
         return new Map<String, String>{
@@ -122,8 +122,8 @@ private class WCF_MemberHandlerTest {
         Map<String, Object> r = call('POST', 'upload', receipt(a.Id, dog('ZZTEST Ranger').Id), jpeg());
         String id = (String) ((Map<String, Object>) r.get('upload')).get('id');
         System.assertEquals(404, call('GET', 'file', new Map<String, String>{ 'contact' => b.Id, 'upload' => id }, null).get('_status'));
-        System.assertEquals(404, json('amend', new Map<String, Object>{ 'contact' => b.Id, 'upload' => id, 'category' => 'Gear', 'date' => String.valueOf(Date.today()), 'amount' => 1 }).get('_status'));
-        System.assertEquals(404, json('remove', new Map<String, Object>{ 'contact' => b.Id, 'upload' => id }).get('_status'));
+        System.assertEquals(404, post('amend', new Map<String, Object>{ 'contact' => b.Id, 'upload' => id, 'category' => 'Gear', 'date' => String.valueOf(Date.today()), 'amount' => 1 }).get('_status'));
+        System.assertEquals(404, post('remove', new Map<String, Object>{ 'contact' => b.Id, 'upload' => id }).get('_status'));
         System.assertEquals(0, ((List<Object>) call('GET', 'uploads', new Map<String, String>{ 'contact' => b.Id }, null).get('uploads')).size());
         System.assertEquals(1, [SELECT COUNT() FROM WCF_Handler_Upload__c]);
     }
@@ -133,7 +133,7 @@ private class WCF_MemberHandlerTest {
         Contact a = person('Handler A');
         Map<String, Object> r = call('POST', 'upload', receipt(a.Id, dog('ZZTEST Ranger').Id), jpeg());
         String id = (String) ((Map<String, Object>) r.get('upload')).get('id');
-        Map<String, Object> m = json('amend', new Map<String, Object>{
+        Map<String, Object> m = post('amend', new Map<String, Object>{
             'contact' => a.Id, 'upload' => id, 'category' => 'Medicine', 'date' => String.valueOf(Date.today()), 'amount' => 70.25, 'vendor' => 'Clinic', 'note' => null
         });
         System.assertEquals(200, m.get('_status'), m);
@@ -150,12 +150,12 @@ private class WCF_MemberHandlerTest {
         Id dogId = dog('ZZTEST Ranger').Id;
         String first = (String) ((Map<String, Object>) call('POST', 'upload', receipt(a.Id, dogId), jpeg()).get('upload')).get('id');
         String second = (String) ((Map<String, Object>) call('POST', 'upload', receipt(a.Id, dogId), jpeg()).get('upload')).get('id');
-        Map<String, Object> gone = json('remove', new Map<String, Object>{ 'contact' => a.Id, 'upload' => first });
+        Map<String, Object> gone = post('remove', new Map<String, Object>{ 'contact' => a.Id, 'upload' => first });
         System.assertEquals(true, gone.get('removed'));
         System.assertEquals(0, [SELECT COUNT() FROM WCF_Handler_Upload__c WHERE Id = :first]);
         System.assertEquals(1, [SELECT COUNT() FROM ContentDocument]);
         update new WCF_Handler_Upload__c(Id = second, Seen_By_Staff__c = true);
-        System.assertEquals('already_seen', json('remove', new Map<String, Object>{ 'contact' => a.Id, 'upload' => second }).get('error'));
+        System.assertEquals('already_seen', post('remove', new Map<String, Object>{ 'contact' => a.Id, 'upload' => second }).get('error'));
     }
 
     @IsTest
