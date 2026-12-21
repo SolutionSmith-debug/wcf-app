@@ -139,12 +139,16 @@ private class WCF_AppReportsTest {
 
     @IsTest static void dogCheckins() {
         Date today = WCF_AppApi.todayEt();
+        // Check-ins are only scheduled once the form and key are set up (as in WCF_DogFollowUpReportTest).
+        WCF_DogFollowUp.todayOverride = today;
+        WCF_DogFollowUp.keyOverride = 'test-key';
+        WCF_DogFollowUp.formOverride = 'https://example.tfaforms.net/99';
         Contact h = [SELECT Id FROM Contact WHERE LastName = 'ReportsDogOld' LIMIT 1];
         Litter__c l = new Litter__c(Name = 'Zz Litter');
         insert l;
         Dog__c d = new Dog__c(Name = 'Zz Rex', Litter__c = l.Id);
         insert d;
-        Placement__c p = new Placement__c(Dog__c = d.Id, Recipient__c = h.Id, Placement_Date__c = today, Placement_Status__c = 'Active');
+        Placement__c p = new Placement__c(Dog__c = d.Id, Recipient__c = h.Id, Placement_Date__c = today.addDays(-8), Placement_Status__c = 'Active');
         insert p;
         List<Dog_Follow_Up__c> fs = [SELECT Id FROM Dog_Follow_Up__c WHERE Placement__c = :p.Id ORDER BY Due_Date__c LIMIT 4];
         System.assertEquals(4, fs.size(), 'a placement schedules its check-ins');

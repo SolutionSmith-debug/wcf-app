@@ -13,37 +13,54 @@ const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility"];
 
 const browser = await chromium.launch();
 let failures = 0;
-try {
-  for (const colorScheme of ["light", "dark"]) {
-    const ctx = await browser.newContext({ colorScheme, viewport: { width: 1280, height: 900 } });
-    const page = await ctx.newPage();
-    // Fonts come from Adobe; skip them so the check doesn't depend on that network.
-    await page.route(/typekit\.net/, (r) => r.abort());
-    const check = async (path) => {
-      await page.goto(BASE + path);
-      await page.waitForLoadState("networkidle");
-      await page.addScriptTag({ content: axeSource });
-      const res = await page.evaluate(async (tags) => await window.axe.run(document, { runOnly: tags }), TAGS);
-      for (const v of res.violations) {
-        failures++;
-        console.error(`[${colorScheme}] ${path}: ${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes[0]?.target.join(" ")}`);
-      }
-    };
-    for (const p of PUBLIC) await check(p);
-    await page.goto(`${BASE}/auth/login?return=/`);
+const fail = (msg) => { failures++; console.error(msg); };
+
+/** A signed-in page of its own, plus the list of pages to check. */
+async function open(colorScheme, viewport) {
+  const ctx = await browser.newContext({ colorScheme, viewport });
+  const page = await ctx.newPage();
+  // Fonts come from Adobe; skip them so the check doesn't depend on that network.
+  await page.route(/typekit\.net/, (r) => r.abort());
+  const go = async (path) => {
+    await page.goto(BASE + path);
     await page.waitForLoadState("networkidle");
-    const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-    const signedIn = ["/", "/work", "/work?filter=mine", person, "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/systems", "/menu"];
-    for (const p of signedIn) await check(p);
-    await page.setViewportSize({ width: 320, height: 800 });
-    for (const p of [...PUBLIC, ...signedIn]) {
-      await page.goto(BASE + p);
-      await page.waitForLoadState("networkidle");
-      const w = await page.evaluate(() => document.documentElement.scrollWidth);
-      if (w > 320) { failures++; console.error(`[${colorScheme}] ${p}: scrolls sideways at 320px (${w}px wide)`); }
-    }
-    await ctx.close();
-  }
+  };
+  return { ctx, page, go };
+}
+async function signIn({ page, go }) {
+  await go("/auth/login?return=/");
+  const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
+  return ["/", "/work", "/work?filter=mine", person, "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/menu"];
+}
+
+async function axeCheck(colorScheme) {
+  const t = await open(colorScheme, { width: 1280, height: 900 });
+  const check = async (path) => {
+    await t.go(path);
+    await t.page.addScriptTag({ content: axeSource });
+    const res = await t.page.evaluate(async (tags) => await window.axe.run(document, { runOnly: tags }), TAGS);
+    for (const v of res.violations) fail(`[${colorScheme}] ${path}: ${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes[0]?.target.join(" ")}`);
+  };
+  for (const p of PUBLIC) await check(p);
+  for (const p of await signIn(t)) await check(p);
+  await t.ctx.close();
+}
+
+async function reflowCheck(colorScheme) {
+  const t = await open(colorScheme, { width: 320, height: 800 });
+  const check = async (path) => {
+    await t.go(path);
+    const w = await t.page.evaluate(() => document.documentElement.scrollWidth);
+    if (w > 320) fail(`[${colorScheme}] ${path}: scrolls sideways at 320px (${w}px wide)`);
+  };
+  for (const p of PUBLIC) await check(p);
+  for (const p of await signIn(t)) await check(p);
+  await t.ctx.close();
+}
+
+// Four independent passes, each in its own browser context, run side by side.
+try {
+  await Promise.all(["light", "dark"].flatMap((c) => [axeCheck(c), reflowCheck(c)]));
 } finally {
   await browser.close();
 }

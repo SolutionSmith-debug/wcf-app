@@ -219,3 +219,11 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .menu-list { display: flex; flex-direction: column; padding: 0; }
 .menu-list a { padding: 14px 16px; border-bottom: 1px solid var(--line); font-weight: 700; text-decoration: none; }
 .menu-list a:last-child { border-bottom: 0; }
+
+/* summaries */
+.chips.period { margin: 6px 0 16px; }
+.tile.compact { min-height: 0; }
+.rows .btn-line.rec { min-height: 40px; padding: 6px 12px; font-size: 14px; }
+.row-form { flex-basis: 100%; }
+.details-text { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.panel h2[id] { scroll-margin-top: 16px; }

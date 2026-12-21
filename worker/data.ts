@@ -6,10 +6,12 @@
 // to the browser by accident.
 
 import { apex } from "./salesforce";
-import { mockAssign, mockFollowUp, mockHome, mockIntake, mockK9, mockPerson, mockResiliency, mockSearch, mockStaff, mockSystems, mockUpdateOutreach, mockWork } from "./mock";
+import { mockAssign, mockFollowUp, mockHome, mockIntake, mockK9, mockPerson, mockResiliency, mockSearch, mockStaff, mockSummary, mockSystems, mockUpdateOutreach, mockWork } from "./mock";
 import type {
   Block, CheckinRow, Cohort, DogApp, Env, HomeData, IntakeData, K9Data, OutreachEntry, OutreachStatus, PersonData, PersonRow,
-  PersonTrack, ResiliencyData, RiskRow, SearchData, StaffData, StaffMember, StaffSession, SystemsData, Tile, Track, TrackStep,
+  PersonTrack, ResiliencyData, RiskRow, SearchData, StaffData, StaffMember, StaffSession, SumCheckin, SumChange, SumCohort,
+  SumDogApp, SumDogCheckin, SumEvent, SummaryData, SummaryDays, SummaryProgram, SumOutreach, SumPerson, SumSignup, SumSkills,
+  SystemsData, Tile, Track, TrackStep,
   WorkData, WorkFilter, WorkItem,
 } from "./types";
 
@@ -27,6 +29,8 @@ export interface DataSource {
   search(q: string): Promise<SearchData>;
   resiliency(): Promise<ResiliencyData>;
   k9(): Promise<K9Data>;
+  /** Daily (1) or weekly (7) summary: the staff report emails as a page. */
+  summary(program: SummaryProgram, days: SummaryDays): Promise<SummaryData>;
   /** Salesforce part of Systems & Governance (appLog is added by the Worker for admins). */
   systems(): Promise<SystemsData>;
 }
@@ -78,6 +82,9 @@ export function salesforceSource(env: Env, s: StaffSession): DataSource {
     async k9() {
       return cleanK9(await apex<unknown>(env, s, "GET", "/k9"));
     },
+    async summary(program, days) {
+      return cleanSummary(await apex<unknown>(env, s, "GET", "/summary", { program, days: String(days) }), program, days, s.instanceUrl);
+    },
     async systems() {
       return cleanSystems(await apex<unknown>(env, s, "GET", "/systems"));
     },
@@ -97,6 +104,7 @@ export function mockSource(): DataSource {
     search: async (q) => mockSearch(q),
     resiliency: async () => mockResiliency(),
     k9: async () => mockK9(),
+    summary: async (program, days) => mockSummary(program, days),
     systems: async () => mockSystems(),
   };
 }
@@ -345,5 +353,126 @@ export function cleanSystems(x: unknown): SystemsData {
       return { name: str(r.name, 120), kind: r.kind === "Flow" ? "Flow" as const : "Apex" as const, state: str(r.state, 40), next: strOrNull(r.next, 40), previous: strOrNull(r.previous, 40) };
     }, 100) : null,
     appLog: null,
+  };
+}
+
+// ── summaries ────────────────────────────────────────────────────────────────
+
+const count = (x: unknown): number => Math.max(0, intOrNull(x) ?? 0);
+const personName = (x: unknown): string => str(x, 160) || "Unknown person";
+
+function cleanLast(o: Record<string, unknown>) {
+  return { outreachStatus: strOrNull(o.outreachStatus, 40), outreachBy: strOrNull(o.outreachBy, 80), outreachOn: ymdOrNull(o.outreachOn) };
+}
+function cleanSumPerson(x: unknown): SumPerson {
+  const o = obj(x);
+  return {
+    personId: idOrNull(o.personId), name: personName(o.name), phone: strOrNull(o.phone, 40), email: strOrNull(o.email, 200),
+    label: strOrNull(o.label, 120), on: ymdOrNull(o.on), days: intOrNull(o.days),
+    possibleDuplicate: o.possibleDuplicate === true, remindersDone: o.remindersDone === true, ...cleanLast(o),
+  };
+}
+function cleanSumOutreach(x: unknown, instanceUrl: string): SumOutreach {
+  const o = obj(x);
+  const lead = idOrNull(o.leadId);
+  return {
+    ...cleanSumPerson(x),
+    outreachId: idOrNull(o.outreachId) ?? "", ref: str(o.ref, 40), reason: str(o.reason, 80), owner: strOrNull(o.owner, 120),
+    overdue: o.overdue === true, open: o.open === true, details: strOrNull(o.details, 300),
+    // Built here from the Id, so the link can only point at the user's own org.
+    leadUrl: lead ? `${instanceUrl}/lightning/r/Lead/${encodeURIComponent(lead)}/view` : null,
+  };
+}
+function cleanSumCohort(x: unknown): SumCohort {
+  const o = obj(x);
+  return {
+    id: idOrNull(o.id) ?? "", name: str(o.name, 120), status: str(o.status, 40), type: strOrNull(o.type, 40), start: ymdOrNull(o.start),
+    end: ymdOrNull(o.end), capacity: intOrNull(o.capacity), finished: o.finished === true, enrolled: count(o.enrolled), lapsed: count(o.lapsed),
+    closedRisk: count(o.closedRisk), openRisk: count(o.openRisk), checkins: count(o.checkins),
+  };
+}
+function cleanSumCheckin(x: unknown): SumCheckin {
+  const o = obj(x);
+  return { personId: idOrNull(o.personId), name: personName(o.name), cohort: str(o.cohort, 120), wave: str(o.wave, 40), status: str(o.status, 40), due: ymdOrNull(o.due), overdue: o.overdue === true };
+}
+function cleanSumChange(x: unknown): SumChange {
+  const o = obj(x);
+  return { id: idOrNull(o.id) ?? "", personId: idOrNull(o.personId), name: personName(o.name), change: str(o.change, 80), on: ymdOrNull(o.on), by: strOrNull(o.by, 120) };
+}
+function cleanSumDogApp(x: unknown): SumDogApp {
+  const o = obj(x);
+  return {
+    id: idOrNull(o.id) ?? "", ref: str(o.ref, 40), personId: idOrNull(o.personId), name: personName(o.name), stage: str(o.stage, 60),
+    submittedOn: ymdOrNull(o.submittedOn), days: intOrNull(o.days), fee: str(o.fee, 20), flags: o.flags === null ? null : count(o.flags),
+    resiliency: strOrNull(o.resiliency, 80), resiliencyDone: typeof o.resiliencyDone === "boolean" ? o.resiliencyDone : null,
+    cohort: strOrNull(o.cohort, 120), ...cleanLast(o),
+  };
+}
+function cleanSumDogCheckin(x: unknown): SumDogCheckin {
+  const o = obj(x);
+  return {
+    id: idOrNull(o.id) ?? "", dog: str(o.dog, 120) || "Unnamed dog", personId: idOrNull(o.personId), name: personName(o.name), phone: strOrNull(o.phone, 40),
+    email: strOrNull(o.email, 200), checkIn: str(o.checkIn, 40), on: ymdOrNull(o.on), reminders: count(o.reminders), flagged: o.flagged === true,
+  };
+}
+function cleanSumSignup(x: unknown): SumSignup {
+  const o = obj(x);
+  return { id: idOrNull(o.id) ?? "", event: str(o.event, 120), personId: idOrNull(o.personId), name: personName(o.name), phone: strOrNull(o.phone, 40), email: strOrNull(o.email, 200), status: str(o.status, 40), on: ymdOrNull(o.on) };
+}
+function cleanSumEvent(x: unknown): SumEvent {
+  const o = obj(x);
+  return { id: idOrNull(o.id) ?? "", name: str(o.name, 120), start: ymdOrNull(o.start), end: ymdOrNull(o.end), past: o.past === true, confirmed: count(o.confirmed), total: count(o.total) };
+}
+function cleanSkills(x: unknown): SumSkills | null {
+  if (x === null || x === undefined) return null;
+  const o = obj(x);
+  return {
+    available: o.available === true, total: count(o.total),
+    groups: arr(o.groups).slice(0, 20).map((g) => {
+      const r = obj(g);
+      return {
+        name: str(r.name, 80), people: count(r.people),
+        skills: arr(r.skills).slice(0, 100).map((k) => ({ skill: str(obj(k).skill, 120), count: count(obj(k).count) })),
+      };
+    }),
+  };
+}
+
+export function cleanSummary(x: unknown, program: SummaryProgram, days: SummaryDays, instanceUrl: string): SummaryData {
+  const o = obj(x);
+  const out = (k: string) => cleanBlock(o[k], (r) => cleanSumOutreach(r, instanceUrl));
+  const base = {
+    asOf: str(o.asOf, 40), days, since: ymdOrNull(o.since), updated: out("updated"), earlier: out("earlier"),
+    formErrors: cleanBlock(o.formErrors, (f) => {
+      const r = obj(f);
+      return { id: idOrNull(r.id) ?? "", ref: str(r.ref, 40), receivedOn: strOrNull(r.receivedOn, 40), form: strOrNull(r.form, 120), status: strOrNull(r.status, 40) };
+    }, 25),
+    orphanFiles: o.orphanFiles === null ? null : count(o.orphanFiles),
+  };
+  if (program === "resiliency") {
+    return {
+      ...base, program, risk: out("risk"), notContacted: out("notContacted"),
+      newInterest: cleanBlock(o.newInterest, cleanSumPerson), newIntake: cleanBlock(o.newIntake, cleanSumPerson),
+      invited: cleanBlock(o.invited, cleanSumPerson), awaiting: cleanBlock(o.awaiting, cleanSumPerson),
+      current: cleanBlock(o.current, cleanSumCohort, 50), past: cleanBlock(o.past, cleanSumCohort, 50),
+      checkins: cleanBlock(o.checkins, cleanSumCheckin, 500), changes: cleanBlock(o.changes, cleanSumChange, 100),
+      newlyLapsed: o.newlyLapsed === null ? null : count(o.newlyLapsed),
+    };
+  }
+  if (program === "service-dog") {
+    return {
+      ...base, program, newApps: cleanBlock(o.newApps, cleanSumDogApp, 1000), waiting: out("waiting"), open: cleanBlock(o.open, cleanSumDogApp, 1000),
+      stages: arr(o.stages).slice(0, 30).map((s) => {
+        const r = obj(s);
+        return { stage: str(r.stage, 60), count: count(r.count), closed: r.closed === true };
+      }),
+      dogDone: cleanBlock(o.dogDone, cleanSumDogCheckin), dogWaiting: cleanBlock(o.dogWaiting, cleanSumDogCheckin),
+      dogOverdue: cleanBlock(o.dogOverdue, cleanSumDogCheckin), dogNotSent: cleanBlock(o.dogNotSent, cleanSumDogCheckin),
+      dogUpcoming: cleanBlock(o.dogUpcoming, cleanSumDogCheckin), dogReminderMax: count(o.dogReminderMax),
+    };
+  }
+  return {
+    ...base, program, received: out("received"), waiting: out("waiting"), signups: cleanBlock(o.signups, cleanSumSignup),
+    events: cleanBlock(o.events, cleanSumEvent, 50), skills: cleanSkills(o.skills),
   };
 }

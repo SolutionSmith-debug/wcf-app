@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { addDays, ago, dueDate, shortDate, todayEt } from "../lib/format";
-import { OUTREACH_STATUSES, type OutreachEntry, type PersonData, type StaffMember } from "../lib/types";
+import type { OutreachEntry, PersonData, StaffMember } from "../lib/types";
+import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 
 export function PersonPage({ id }: { id: string }) {
   const [data, setData] = useState<PersonData | null>(null);
@@ -91,35 +92,7 @@ export function PersonPage({ id }: { id: string }) {
 }
 
 function OutreachCard({ o, staff, onSaved }: { o: OutreachEntry; staff: StaffMember[] | null; onSaved: () => void }) {
-  const [status, setStatus] = useState<string>("");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const msgRef = useRef<HTMLParagraphElement>(null);
-
-  // The Save button is disabled or gone after saving, so move focus to the result:
-  // keyboard users keep their place and screen readers read it out.
-  useEffect(() => {
-    if (msg) msgRef.current?.focus();
-  }, [msg]);
-
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!status) return;
-    setBusy(true);
-    setMsg(null);
-    try {
-      await api.updateOutreach(o.id, status, note);
-      setMsg({ ok: true, text: `Saved as ${status}.` });
-      setStatus("");
-      setNote("");
-      onSaved();
-    } catch (err) {
-      setMsg({ ok: false, text: errorText(err) });
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, save, result } = useRecordOutreach(o.id, onSaved);
 
   return (
     <article className={`outreach${o.open ? " open" : ""}`}>
@@ -143,28 +116,11 @@ function OutreachCard({ o, staff, onSaved }: { o: OutreachEntry; staff: StaffMem
         </details>
       )}
       {o.open && (
-        <form className="update" onSubmit={save}>
-          <fieldset disabled={busy}>
-            <legend>Record outreach</legend>
-            <div className="radios">
-              {OUTREACH_STATUSES.map((s) => (
-                <label key={s} className={status === s ? "on" : ""}>
-                  <input type="radio" name={`st-${o.id}`} value={s} checked={status === s} onChange={() => setStatus(s)} />
-                  {s}
-                </label>
-              ))}
-            </div>
-            <label className="note">
-              Note (optional)
-              <textarea value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="What happened, and what's next" />
-            </label>
-            <button type="submit" className="btn-red" disabled={!status || busy}>{busy ? "Saving…" : "Save to Salesforce"}</button>
-          </fieldset>
-        </form>
+        <OutreachForm id={o.id} busy={busy} onSave={save} />
       )}
       {o.open && <OwnerAndDate o={o} staff={staff} onSaved={onSaved} />}
       {/* Outside the form: a closing status removes the form, but the result must still show. */}
-      {msg && <p ref={msgRef} tabIndex={-1} className={msg.ok ? "ok" : "error"} role="status">{msg.text}</p>}
+      {result}
     </article>
   );
 }

@@ -3,8 +3,8 @@
 
 import { SalesforceError } from "./salesforce";
 import type {
-  HomeData, IntakeData, K9Data, OutreachStatus, PersonData, ResiliencyData, SearchData, StaffData, SystemsData, Track, WorkData,
-  WorkFilter, WorkItem,
+  HomeData, IntakeData, K9Data, OutreachStatus, PersonData, ResiliencyData, SearchData, StaffData, SumDogApp, SumDogCheckin,
+  SummaryData, SummaryDays, SummaryProgram, SumOutreach, SumPerson, SystemsData, Track, WorkData, WorkFilter, WorkItem,
 } from "./types";
 
 const DAY = 86_400_000;
@@ -13,7 +13,8 @@ const ymd = (daysAgo: number) => iso(daysAgo).slice(0, 10);
 
 interface MockOutreach {
   id: string; ref: string; reason: string; track: Track; status: string;
-  personId: string; personName: string; openedDaysAgo: number;
+  /** null = a website or partner inquiry (a Salesforce Lead): no person page. */
+  personId: string | null; personName: string; openedDaysAgo: number; phone?: string; email?: string; details?: string;
   lastUpdateDaysAgo: number | null; lastUpdateBy: string | null; log: string[];
   assignedToId?: string | null; followUpOn?: string | null;
 }
@@ -50,6 +51,8 @@ function seed(): MockOutreach[] {
     { id: "a0XSAMPLE000005", ref: "OUT-00105", reason: "New Interest", track: "resiliency", status: "Pending Outreach", personId: "003SAMPLE0000005", personName: "Tom Okafor", openedDaysAgo: 5, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(5)} | System | Opened: New Interest (Added automatically from Service Dog Application)`] },
     { id: "a0XSAMPLE000006", ref: "OUT-00106", reason: "Partnership Inquiry", track: "community", status: "Pending Outreach", personId: "003SAMPLE0000006", personName: "Riverside VFW Post", openedDaysAgo: 3, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(3)} | System | Opened: Partnership Inquiry`] },
     { id: "a0XSAMPLE000007", ref: "OUT-00107", reason: "Service Dog Application", track: "k9", status: "Pending Outreach", personId: "003SAMPLE0000005", personName: "Tom Okafor", openedDaysAgo: 5, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(5)} | System | Opened: Service Dog Application (Fee Paid)`] },
+    { id: "a0XSAMPLE000008", ref: "OUT-00108", reason: "Website Inquiry", track: "community", status: "Pending Outreach", personId: null, personName: "Priya Nandan", phone: "(555) 010-3348", email: "priya.n@example.com", details: "Contact Us form. Prefers email. Message: How can my office volunteer at the next pack-out?", openedDaysAgo: 0, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(0)} | System | Opened: Website Inquiry`] },
+    { id: "a0XSAMPLE000009", ref: "OUT-00109", reason: "Volunteer Application", track: "community", status: "Follow-up Complete", personId: "003SAMPLE0000004", personName: "Alicia Moreno", openedDaysAgo: 14, lastUpdateDaysAgo: 12, lastUpdateBy: "Sample Coordinator", log: [`${s(12)} | Sample Coordinator | Follow-up Complete`, `${s(14)} | System | Opened: Volunteer Application`] },
   ];
 }
 
@@ -287,6 +290,106 @@ export function mockK9(): K9Data {
       { id: "a0ZSAMPLE000002", ref: "PROG-00102", personId: "003SAMPLE0000005", name: "Tom Okafor", stage: "Fee Paid", submittedOn: ymd(5), daysWaiting: 5, feePaid: true, feeWaived: false, outreachStatus: "Pending Outreach", owner: null },
       { id: "a0ZSAMPLE000003", ref: "PROG-00103", personId: "003SAMPLE0000004", name: "Alicia Moreno", stage: "Registration Started", submittedOn: null, daysWaiting: null, feePaid: false, feeWaived: false, outreachStatus: null, owner: null },
     ],
+  };
+}
+
+// ── summaries (sample data) ──────────────────────────────────────────────────
+
+const sampleBlock = <T,>(rows: T[]) => ({ available: true, count: rows.length, rows });
+
+function sumPerson(personId: string | null, label: string | null, daysAgo: number | null, extra: Partial<SumPerson> = {}): SumPerson {
+  const p = personId ? PEOPLE[personId] : undefined;
+  const last = store.filter((o) => o.personId === personId && o.lastUpdateDaysAgo !== null).sort((a, b) => a.lastUpdateDaysAgo! - b.lastUpdateDaysAgo!)[0];
+  return {
+    personId, name: p?.name ?? "Unknown person", phone: p?.phone ?? null, email: p?.email ?? null, label,
+    on: daysAgo === null ? null : ymd(daysAgo), days: daysAgo, possibleDuplicate: false, remindersDone: false,
+    outreachStatus: last?.status ?? null, outreachBy: last?.lastUpdateBy ?? null, outreachOn: last ? ymd(last.lastUpdateDaysAgo!) : null, ...extra,
+  };
+}
+function sumOutreach(o: MockOutreach, label: string | null = null): SumOutreach {
+  return {
+    ...sumPerson(o.personId, label, o.openedDaysAgo), name: o.personName,
+    ...(o.phone ? { phone: o.phone } : {}), ...(o.email ? { email: o.email } : {}),
+    outreachStatus: o.status, outreachBy: o.lastUpdateBy, outreachOn: o.lastUpdateDaysAgo === null ? null : ymd(o.lastUpdateDaysAgo),
+    outreachId: o.id, ref: o.ref, reason: o.reason, owner: staffName(o.assignedToId), overdue: overdue(o), open: OPEN(o),
+    details: null, leadUrl: o.personId ? null : "#sample-data",
+  };
+}
+
+export function mockSummary(program: SummaryProgram, days: SummaryDays): SummaryData {
+  const of = (t: Track) => store.filter((o) => o.track === t);
+  const t: Track = program === "service-dog" ? "k9" : program;
+  const base = {
+    asOf: new Date().toISOString(), days, since: ymd(days),
+    updated: sampleBlock(of(t).filter((o) => o.lastUpdateDaysAgo !== null && o.lastUpdateDaysAgo <= days).map((o) => sumOutreach(o))),
+    earlier: sampleBlock(of(t).filter((o) => o.lastUpdateDaysAgo !== null && o.lastUpdateDaysAgo > days && o.lastUpdateDaysAgo <= 30).map((o) => sumOutreach(o))),
+    formErrors: sampleBlock([{ id: "a0WSAMPLE000001", ref: "FERR-00001", receivedOn: iso(1), form: "Sample form", status: "Open" }]),
+    orphanFiles: 0,
+  };
+  if (program === "resiliency") {
+    const cohorts = mockResiliency().cohorts;
+    const cohortOf = (id: string | null) => cohorts.find((c) => c.people.some((p) => p.personId === id))?.name ?? null;
+    const sum = cohorts.map((c) => ({ ...c, people: undefined, risk: undefined, openRisk: c.risk.length, checkins: c.checkins.length }));
+    return {
+      ...base, program,
+      risk: sampleBlock(of("resiliency").filter((o) => OPEN(o) && o.reason === "High-Risk Result").map((o) => sumOutreach(o, cohortOf(o.personId)))),
+      notContacted: sampleBlock(of("resiliency").filter((o) => o.status === "Pending Outreach" && o.reason === "New Interest").map((o) => sumOutreach(o, "Intake Invited"))),
+      newInterest: sampleBlock([["003SAMPLE0000004", 1], ["003SAMPLE0000005", 5]].filter((x) => (x[1] as number) <= days).map((x) => sumPerson(x[0] as string, "Intake Invited", x[1] as number))),
+      newIntake: sampleBlock(days === 7 ? [sumPerson("003SAMPLE0000001", "Awaiting Cohort", 2)] : []),
+      invited: sampleBlock([
+        sumPerson("003SAMPLE0000005", "Intake Invited", 11, { possibleDuplicate: true, remindersDone: true }),
+        sumPerson("003SAMPLE0000004", "Intake Invited", 1),
+      ]),
+      awaiting: sampleBlock([sumPerson("003SAMPLE0000001", "Awaiting Cohort", 12)]),
+      current: sampleBlock(sum.filter((c) => !c.finished)), past: sampleBlock(sum.filter((c) => c.finished)),
+      checkins: sampleBlock(cohorts.flatMap((c) => c.checkins.map((k) => ({ ...k, cohort: c.name })))),
+      changes: sampleBlock(days === 7 ? [{ id: "a0VSAMPLE000001", personId: "003SAMPLE0000003", name: "Marcus Bell", change: "Removed", on: ymd(4), by: "Sample Coordinator" }] : []),
+      newlyLapsed: days === 7 ? 1 : 0,
+    };
+  }
+  if (program === "service-dog") {
+    const apps: SumDogApp[] = mockK9().open.map((a) => {
+      const last = sumPerson(a.personId, null, null);
+      return {
+        id: a.id, ref: a.ref, personId: a.personId, name: a.name, stage: a.stage, submittedOn: a.submittedOn, days: a.daysWaiting,
+        fee: a.feeWaived ? "Waived" : a.feePaid ? "Paid" : "Not recorded", flags: a.id.endsWith("2") ? 1 : 0,
+        resiliency: "Interest form only", resiliencyDone: a.id.endsWith("1"), cohort: null,
+        outreachStatus: a.outreachStatus, outreachBy: last.outreachBy, outreachOn: last.outreachOn,
+      };
+    });
+    const ck = (id: string, dog: string, personId: string, checkIn: string, daysAgo: number, reminders = 0, flagged = false): SumDogCheckin => ({
+      id, dog, personId, name: PEOPLE[personId].name, phone: PEOPLE[personId].phone, email: PEOPLE[personId].email, checkIn, on: ymd(daysAgo), reminders, flagged,
+    });
+    return {
+      ...base, program,
+      newApps: sampleBlock(apps.filter((a) => a.days !== null && a.days <= days)),
+      waiting: sampleBlock(of("k9").filter((o) => o.status === "Pending Outreach").map((o) => sumOutreach(o))),
+      open: sampleBlock(apps), stages: mockK9().stages,
+      dogDone: sampleBlock([ck("a0USAMPLE000001", "Sample Rex", "003SAMPLE0000002", "Month 1", 1, 0, true)]),
+      dogWaiting: sampleBlock([ck("a0USAMPLE000002", "Sample Belle", "003SAMPLE0000001", "1-Week", 3, 2)]),
+      dogOverdue: sampleBlock([ck("a0USAMPLE000003", "Sample Duke", "003SAMPLE0000004", "Month 2", 4, 7)]),
+      dogNotSent: sampleBlock<SumDogCheckin>([]),
+      dogUpcoming: sampleBlock([ck("a0USAMPLE000004", "Sample Rex", "003SAMPLE0000002", "Month 2", -5)]),
+      dogReminderMax: 7,
+    };
+  }
+  const community = of("community");
+  return {
+    ...base, program,
+    received: sampleBlock(community.filter((o) => o.openedDaysAgo <= days).map((o) => sumOutreach(o))),
+    waiting: sampleBlock(community.filter((o) => o.status === "Pending Outreach").map((o) => ({ ...sumOutreach(o), details: o.details ?? null }))),
+    signups: sampleBlock([{ id: "00vSAMPLE000001", event: "Sample Pantry Day", personId: "003SAMPLE0000004", name: "Alicia Moreno", phone: "(555) 010-9034", email: "alicia.moreno@example.com", status: "Confirmed", on: ymd(1) }]),
+    events: sampleBlock([
+      { id: "701SAMPLE000001", name: "Sample Pantry Day", start: ymd(-9), end: ymd(-9), past: false, confirmed: 1, total: 1 },
+      { id: "701SAMPLE000002", name: "Sample Trail Cleanup", start: null, end: null, past: false, confirmed: 0, total: 0 },
+    ]),
+    skills: days === 7 ? {
+      available: true, total: 3,
+      groups: [
+        { name: "Events and Logistics", people: 2, skills: [{ skill: "Event setup", count: 2 }, { skill: "Driving", count: 1 }] },
+        { name: "Tech and Operations", people: 1, skills: [{ skill: "Data entry", count: 1 }] },
+      ],
+    } : null,
   };
 }
 

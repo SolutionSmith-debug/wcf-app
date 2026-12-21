@@ -230,3 +230,72 @@ export interface SystemsData {
   /** The app's own activity log (D1). Admins only. */
   appLog: AuditRow[] | null;
 }
+
+// ── Summaries: the daily and weekly staff report emails as pages (Apex class WCF_AppReports) ──
+
+export const SUMMARY_PROGRAMS = ["resiliency", "service-dog", "community"] as const;
+export type SummaryProgram = (typeof SUMMARY_PROGRAMS)[number];
+/** 1 = since yesterday, 7 = the last 7 days. */
+export type SummaryDays = 1 | 7;
+
+/** Last recorded outreach: status, who and date. Never the note. */
+export interface LastOutreach { outreachStatus: string | null; outreachBy: string | null; outreachOn: string | null }
+
+/** A person on a summary list. label = stage, interest status or cohort, depending on the list. */
+export interface SumPerson extends LastOutreach {
+  personId: string | null; name: string; phone: string | null; email: string | null; label: string | null;
+  on: string | null; days: number | null; possibleDuplicate: boolean; remindersDone: boolean;
+}
+/** One outreach record. open = follow-up can still be recorded. */
+export interface SumOutreach extends SumPerson {
+  outreachId: string; ref: string; reason: string; owner: string | null; overdue: boolean; open: boolean;
+  details: string | null;
+  /** Website and partner inquiries are Leads: no person page, so link to the Salesforce record. */
+  leadUrl: string | null;
+}
+export interface SumCohort {
+  id: string; name: string; status: string; type: string | null; start: string | null; end: string | null;
+  capacity: number | null; finished: boolean; enrolled: number; lapsed: number; closedRisk: number; openRisk: number; checkins: number;
+}
+export interface SumCheckin { personId: string | null; name: string; cohort: string; wave: string; status: string; due: string | null; overdue: boolean }
+export interface SumChange { id: string; personId: string | null; name: string; change: string; on: string | null; by: string | null }
+export interface SumDogApp extends LastOutreach {
+  id: string; ref: string; personId: string | null; name: string; stage: string; submittedOn: string | null; days: number | null;
+  fee: string; flags: number | null; resiliency: string | null; resiliencyDone: boolean | null; cohort: string | null;
+}
+export interface SumDogCheckin {
+  id: string; dog: string; personId: string | null; name: string; phone: string | null; email: string | null;
+  checkIn: string; on: string | null; reminders: number; flagged: boolean;
+}
+export interface SumSignup { id: string; event: string; personId: string | null; name: string; phone: string | null; email: string | null; status: string; on: string | null }
+export interface SumEvent { id: string; name: string; start: string | null; end: string | null; past: boolean; confirmed: number; total: number }
+export interface SumSkills { available: boolean; total: number; groups: { name: string; people: number; skills: { skill: string; count: number }[] }[] }
+
+interface SummaryBase {
+  asOf: string; days: SummaryDays; since: string | null;
+  updated: Block<SumOutreach>; earlier: Block<SumOutreach>;
+  formErrors: Block<{ id: string; ref: string; receivedOn: string | null; form: string | null; status: string | null }>;
+  /** Files saved to Salesforce without a person, or null when not known. */
+  orphanFiles: number | null;
+}
+export interface ResiliencySummary extends SummaryBase {
+  program: "resiliency";
+  risk: Block<SumOutreach>; notContacted: Block<SumOutreach>;
+  newInterest: Block<SumPerson>; newIntake: Block<SumPerson>; invited: Block<SumPerson>; awaiting: Block<SumPerson>;
+  current: Block<SumCohort>; past: Block<SumCohort>; checkins: Block<SumCheckin>; changes: Block<SumChange>;
+  newlyLapsed: number | null;
+}
+export interface ServiceDogSummary extends SummaryBase {
+  program: "service-dog";
+  newApps: Block<SumDogApp>; waiting: Block<SumOutreach>; open: Block<SumDogApp>;
+  stages: { stage: string; count: number; closed: boolean }[];
+  dogDone: Block<SumDogCheckin>; dogWaiting: Block<SumDogCheckin>; dogOverdue: Block<SumDogCheckin>;
+  dogNotSent: Block<SumDogCheckin>; dogUpcoming: Block<SumDogCheckin>; dogReminderMax: number;
+}
+export interface CommunitySummary extends SummaryBase {
+  program: "community";
+  received: Block<SumOutreach>; waiting: Block<SumOutreach>; signups: Block<SumSignup>; events: Block<SumEvent>;
+  /** Weekly only. */
+  skills: SumSkills | null;
+}
+export type SummaryData = ResiliencySummary | ServiceDogSummary | CommunitySummary;

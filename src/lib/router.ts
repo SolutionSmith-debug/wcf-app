@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
+import type { SummaryDays, SummaryProgram } from "./types";
 
 export type Route =
   | { name: "home" }
@@ -8,6 +9,7 @@ export type Route =
   | { name: "people" }
   | { name: "resiliency"; cohort: string | null }
   | { name: "k9"; stage: string | null }
+  | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
   | { name: "menu" }
   | { name: "login"; error: string | null }
@@ -22,6 +24,8 @@ export function parse(loc: Location): Route {
   if (p === "/people") return { name: "people" };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
+  const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
+  if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems" };
   if (p === "/menu") return { name: "menu" };
   if (p === "/login") return { name: "login", error: q.get("error") };

@@ -51,6 +51,12 @@ function salesforce(opts: { org?: string; apexStatus?: number[]; admin?: boolean
       return json({ asOf: "2026-12-21T00:00:00Z", admin: opts.admin === true, formErrors: { available: true, rows: [{ id: "a0WWK000000TEST1AA", ref: "FERR-1", rawBody: "leak" }] },
         failedJobs: { available: true, rows: [] }, scheduledJobs: { available: true, rows: [] }, appLog: [{ action: "forged" }] });
     }
+    if (url.startsWith("https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/summary")) {
+      return json({ asOf: "2026-12-21T00:00:00Z", program: "forged", days: 99, since: "2026-12-20", orphanFiles: null, skills: null,
+        waiting: { available: true, rows: [{ outreachId: "a0XWK000000TEST1AA", ref: "OUT-1", reason: "Website Inquiry", name: "A Lead", leadId: "00QWK000000TEST1AA",
+          leadUrl: "https://evil.example", details: "d".repeat(400), Log__c: "leak", score: 27, open: true, days: 2 }] },
+        received: { available: false, rows: [{ name: "leak" }] } });
+    }
     if (url === "https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfapp/v1/people" && init?.method === "POST") {
       return json({ asOf: "x", query: (JSON.parse(String(init.body)) as { q: string }).q, people: [{ id: "003WK000000TEST1AA", name: "A Person", email: null, mobile: "leak" }] });
     }
@@ -246,6 +252,22 @@ describe("Log in with Salesforce", () => {
     expect(admin.appLog.length).toBeGreaterThan(0);
     expect(admin.appLog.some((r) => r.action === "forged")).toBe(false);
     expect(admin.appLog.some((r) => r.action === "login")).toBe(true);
+  });
+
+  it("asks Salesforce for one summary as the user and re-shapes it", async () => {
+    const { seen } = salesforce();
+    const ck = await fullSignIn();
+    const r = await call(e, `${BASE}/api/summary/community?days=7`, { cookie: ck });
+    expect(r.status).toBe(200);
+    const text = await r.text();
+    expect(text).not.toMatch(/leak|evil|score|27/);
+    const d = JSON.parse(text) as { program: string; days: number; orphanFiles: null; waiting: { count: number; rows: { leadUrl: string; details: string; personId: null }[] }; received: { available: boolean; rows: unknown[] } };
+    expect(d).toMatchObject({ program: "community", days: 7, orphanFiles: null, received: { available: false, rows: [] } });
+    expect(d.waiting.rows[0]).toMatchObject({ personId: null, leadUrl: "https://example--sandbox.sandbox.my.salesforce.com/lightning/r/Lead/00QWK000000TEST1AA/view" });
+    expect(d.waiting.rows[0].details.length).toBe(300);
+    const asked = seen.find((x) => x.url.includes("/summary"))!;
+    expect(asked.auth).toBe("Bearer access-1");
+    expect(new URL(asked.url).search).toBe("?program=community&days=7");
   });
 
   it("keeps the search text out of every address, both to the app and to Salesforce, and re-shapes the results", async () => {

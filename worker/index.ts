@@ -19,7 +19,9 @@ import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
 } from "./session";
 import { SalesforceError, authorizeUrl, exchangeCode, fetchIdentity, revoke, sameOrg } from "./salesforce";
-import { OUTREACH_STATUSES, WORK_FILTERS, type Env, type OutreachStatus, type Vars, type WorkFilter } from "./types";
+import {
+  OUTREACH_STATUSES, SUMMARY_PROGRAMS, WORK_FILTERS, type Env, type OutreachStatus, type SummaryProgram, type Vars, type WorkFilter,
+} from "./types";
 
 type C = Context<{ Bindings: Env; Variables: Vars }>;
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -302,6 +304,19 @@ app.get("/api/k9", requireSession, async (c) => {
 });
 
 /** Systems & Governance. The app's own activity log is added only when Salesforce says the person is an admin. */
+app.get("/api/summary/:program", requireSession, async (c) => {
+  const program = c.req.param("program");
+  const days = c.req.query("days") ?? "1";
+  if (!(SUMMARY_PROGRAMS as readonly string[]).includes(program) || (days !== "1" && days !== "7")) {
+    return c.json({ error: "bad_request" }, 400);
+  }
+  try {
+    return c.json(await source(c).summary(program as SummaryProgram, days === "7" ? 7 : 1));
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
 app.get("/api/systems", requireSession, async (c) => {
   try {
     const data = await source(c).systems();

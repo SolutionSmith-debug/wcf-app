@@ -149,6 +149,48 @@ describe("sample-data mode (localhost only)", () => {
     expect((await call(mockEnv, `${LOCAL}/api/resiliency`)).status).toBe(401);
   });
 
+  it("serves the daily and weekly summaries", async () => {
+    const ck = await signIn();
+    type Row = { outreachId?: string; name: string; personId: string | null; details?: string | null };
+    type B = { available: boolean; count: number; rows: Row[] };
+    const get = async (path: string) => {
+      const r = await call(mockEnv, `${LOCAL}${path}`, { cookie: ck });
+      expect(r.status).toBe(200);
+      return r.json<Record<string, B> & { days: number; program: string; skills: unknown }>();
+    };
+    const daily = await get("/api/summary/resiliency?days=1");
+    expect(daily).toMatchObject({ program: "resiliency", days: 1 });
+    expect(daily.risk.count).toBe(2);
+    expect(daily.current.count + daily.past.count).toBe(2);
+    expect((await get("/api/summary/resiliency")).days).toBe(1); // daily unless asked
+    // The weekly period moves outreach from "earlier" to "recorded"; nobody is listed twice.
+    const weekly = await get("/api/summary/resiliency?days=7");
+    expect(daily.updated.rows.length).toBe(0);
+    expect(daily.earlier.rows.map((r) => r.name)).toEqual(["Dana Whitfield"]);
+    expect(weekly.updated.rows.map((r) => r.name)).toEqual(["Dana Whitfield"]);
+    expect(weekly.earlier.rows.length).toBe(0);
+
+    const dog = await get("/api/summary/service-dog?days=7");
+    expect(dog.waiting.count).toBe(2);
+    expect(dog.newApps.count).toBe(1);
+
+    // A website inquiry has no person page, but its follow-up can be recorded from the summary.
+    const com = await get("/api/summary/community?days=1");
+    const lead = com.waiting.rows.find((r) => r.personId === null)!;
+    expect(lead.details).toContain("volunteer");
+    expect(com.skills).toBeNull();
+    const saved = await call(mockEnv, `${LOCAL}/api/outreach/${lead.outreachId}`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ status: "Contacted" }) });
+    expect(saved.status).toBe(200);
+    const after = await get("/api/summary/community?days=1");
+    expect(after.waiting.rows.some((r) => r.outreachId === lead.outreachId)).toBe(false);
+    expect(after.updated.rows.some((r) => r.outreachId === lead.outreachId)).toBe(true);
+
+    for (const bad of ["/api/summary/finance", "/api/summary/resiliency?days=30", "/api/summary/resiliency?days=", "/api/summary/community?days=1%20OR"]) {
+      expect((await call(mockEnv, `${LOCAL}${bad}`, { cookie: ck })).status).toBe(400);
+    }
+    expect((await call(mockEnv, `${LOCAL}/api/summary/resiliency`)).status).toBe(401);
+  });
+
   it("blocks writes without the app header or from another origin", async () => {
     const ck = await signIn();
     const body = JSON.stringify({ status: "Contacted" });

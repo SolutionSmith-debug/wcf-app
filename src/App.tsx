@@ -12,6 +12,7 @@ import { LegalPage } from "./pages/LegalPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { ResiliencyPage } from "./pages/ResiliencyPage";
 import { ServiceDogPage } from "./pages/ServiceDogPage";
+import { SummaryPage } from "./pages/SummaryPage";
 import { SystemsPage } from "./pages/SystemsPage";
 import { MenuPage } from "./pages/MenuPage";
 
@@ -69,6 +70,7 @@ export function App() {
       {route.name === "people" && <PeoplePage />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
+      {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
       {route.name === "systems" && <SystemsPage />}
       {route.name === "menu" && <MenuPage />}
       {route.name === "notfound" && (

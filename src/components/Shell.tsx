@@ -5,6 +5,7 @@ import { LegalFooter } from "./LegalFooter";
 
 /** Built sections, in blueprint order. */
 export const SECTIONS: { href: string; label: string; route: Route["name"] }[] = [
+  { href: "/summary", label: "Summaries", route: "summary" },
   { href: "/people", label: "People & Intake", route: "people" },
   { href: "/resiliency", label: "Resiliency", route: "resiliency" },
   { href: "/service-dog", label: "Service Dog", route: "k9" },
@@ -15,7 +16,7 @@ const COMING = ["Development", "Donor Geography", "Community & Events", "Finance
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
   home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog",
-  systems: "Systems & Governance", menu: "Menu", notfound: "Page not found",
+  summary: "Summaries", systems: "Systems & Governance", menu: "Menu", notfound: "Page not found",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {

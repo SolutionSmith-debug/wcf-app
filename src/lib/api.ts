@@ -1,5 +1,5 @@
 import type {
-  HomeData, IntakeData, K9Data, PersonData, ResiliencyData, SearchData, SessionInfo, StaffMember, SystemsData, WorkData, WorkFilter, WorkItem,
+  HomeData, IntakeData, K9Data, PersonData, ResiliencyData, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem,
 } from "./types";
 
 export class ApiError extends Error {
@@ -49,6 +49,7 @@ export const api = {
   people: (q: string) => req<SearchData>("/api/people", { method: "POST", body: JSON.stringify({ q }) }),
   resiliency: () => req<ResiliencyData>("/api/resiliency"),
   k9: () => req<K9Data>("/api/k9"),
+  summary: (program: SummaryProgram, days: SummaryDays) => req<SummaryData>(`/api/summary/${program}?days=${days}`),
   systems: () => req<SystemsData>("/api/systems"),
   logout: () => req<{ ok: true }>("/api/logout", { method: "POST" }),
 };

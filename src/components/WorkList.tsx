@@ -15,7 +15,10 @@ export function WorkList({ items, empty }: { items: WorkItem[]; empty: string })
             {i.personId ? (
               <a className="work-name" href={`/person/${i.personId}`} onClick={onLink}>{i.personName}</a>
             ) : (
-              <span className="work-name">{i.personName}</span>
+              // Website and partner inquiries have no person page; they are worked on the community summary.
+              i.track === "community"
+                ? <a className="work-name" href="/summary/community" onClick={onLink}>{i.personName}</a>
+                : <span className="work-name">{i.personName}</span>
             )}
             <span className="work-meta">
               {i.reason} · <span className="track-chip">{TRACK_LABEL[i.track]}</span> · {i.ref}
