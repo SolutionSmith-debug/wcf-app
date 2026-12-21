@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>May VIEW assessment score totals and categories in the WCF web app, one person at a time; each view is logged. Not answers, not editing, not exports. Approved for one person only (A.J.'s review, Dec 21 2026); anyone else needs a documented need and individual approval.</description>
+    <description>May VIEW assessment score totals and categories in the WCF web app, one person at a time; each view is logged. Not answers, not editing, not exports. Approved for one person only (A.J.&apos;s review, Dec 21 2026).</description>
     <isLicensed>false</isLicensed>
     <label>WCF View Assessment Scores</label>
 </CustomPermission>
