@@ -16,6 +16,8 @@ import { HandlerUploadsPage } from "./pages/HandlerUploadsPage";
 import { SummaryPage } from "./pages/SummaryPage";
 import { SystemsPage } from "./pages/SystemsPage";
 import { MenuPage } from "./pages/MenuPage";
+import { AgentsPage } from "./pages/AgentsPage";
+import { ConnectAgentPage } from "./pages/ConnectAgentPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
 import { TimePage } from "./pages/TimePage";
 import { SpendingPage } from "./pages/SpendingPage";
@@ -93,6 +95,8 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "development" && <DevelopmentPage view={route.view} period={route.period} />}
       {route.name === "geography" && <GeographyPage show={route.show} level={route.level} months={route.months} />}
       {route.name === "menu" && <MenuPage />}
+      {route.name === "agents" && <AgentsPage connect={route.connect} />}
+      {route.name === "connectAgent" && <ConnectAgentPage request={route.request} />}
       {route.name === "notfound" && (
         <div className="panel">
           <h1>Page not found</h1>

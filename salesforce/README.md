@@ -48,6 +48,16 @@ Sandbox (LetterFix) first; Production only after sign-off.
   needs edit access to the enrollment), and one person's certificate and comparison categories (`person`).
   `WCF_AppApi` sorts the "Check-in Follow-up" outreach that `WCF_BaselineComparison` opens into Resiliency work.
   Deploy order: `WCF_BaselineComparison` (with the Reason__c value "Check-in Follow-up"), `WCF_AppApi`, then these.
+- `classes/WCF_AppAttendance.cls` + `WCF_AppAttendanceTest.cls` — `/services/apexrest/wcfapp/v1/attendance/cohort?id=`
+  for staff (Resiliency page), with sharing and USER_MODE, read only: each night of one cohort from `Attendance__c`
+  (present / part / missed, as `ZoomEventProcessor` filed them from Zoom), each make-up's progress (`WCF_Makeup`) and
+  each week's `Makeup_Video__c` (not uploaded / waiting for approval / approved / links sent). A past night with no
+  rows at all is "no data", never "missed" (a silent Zoom feed). Never reads the worksheet answers, the make-up token,
+  watched segments, Zoom participant ids or `Zoom_Event__c`. Needs the org's existing Zoom/make-up objects only.
+  `WCF_App_User` gains class access and read on those `Attendance__c` and `Makeup_Video__c` fields (the System
+  Administrator profile has no read on the make-up fields, so admins need the permission set too). Before Production,
+  check the sharing setting of `Attendance__c` and `Makeup_Video__c`: rows the processor creates belong to the site's
+  automated user, so a staff member without View All sees them only if the sharing setting allows it.
 - Resiliency check-ins in the app (the intake and every follow-up), writing the same Assessment Result as the
   website Forms 13 and 33:
   - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:
@@ -159,6 +169,64 @@ Sandbox first; Production only with Seth's go. Read only: nothing here changes a
   `WCF_MailchimpApi`, `WCF_ServiceDogPipeline` and `WCF_ServiceDogReport` in the org. If the newsletter block says
   "not available" for staff but works for admins, give the permission set access to the Mailchimp credential.
 - LetterFix (Dec 22 2026): deployed by Metadata deploy, tests 11/11, class 92% covered. Production: not yet.
+
+## Staff members' own AI agents (MCP)
+A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as
+them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_App_Agent` (assign with `WCF_App_User`).
+- `GET me` in `WCF_AppApi` answers `{"agents": true|false}` for the signed-in user. The app asks at approval and again
+  every 5 minutes while the agent works; taking the permission set away ends the connection at the next check.
+- The agent gets its own Salesforce sign-in through the same External Client App (refresh tokens rotate, so the
+  browser's can't be shared), which is why a connection lasts at most 12 hours (the app's refresh token policy).
+  Salesforce's login history shows it as another "WCF Web App" sign-in; the app's activity log names the agent.
+- Agents never get scores, high-risk or check-in follow-ups, safety roles, the Systems page or member accounts,
+  even when the staff member holds those roles. Record changes (outreach status, assign, follow-up date) only if
+  the staff member ticks the box when approving.
+- Deploy order: the custom permission, the permission set, then `WCF_AppApi` and `WCF_AppApiTest`.
+
+## Google Chat notices and the Systems watchdog (Dec 22 2026)
+- `classes/WCF_ChatAlerts.cls` + `WCF_ChatAlertsTest.cls` — `/services/apexrest/wcfchatalerts/v1/*`, run by the
+  member service user (system mode). It returns no names, emails, answers, scores, notes or record details:
+  - `GET urgent?since=<ISO time>` — open "High-Risk Result" and "Call Request" follow-ups opened since then (at most
+    8 days back, oldest first, 50 a page): the outreach Id (the app keeps only a one-way hash of it, to announce each
+    once), kind, time, the safety ROLE it was routed to (lead or deputy, from `WCF_AppSafety.roleOf`) and the Chat
+    space chosen for that kind. The app posts one content-free notice per space: counts, roles and a link.
+  - `GET feeds` — the health of each feed into Salesforce, for the hourly watchdog: Zoom attendance (quiet when a
+    class met in the last week and no `Zoom_Event__c` arrived since; problem when events wait over 2 hours), the
+    Resiliency interest form (quiet after 14 days), check-ins (quiet when some were due in the last 14 days and none
+    came), service dog applications (quiet after 30 days), new form errors in the last day, scheduled jobs (late,
+    paused or in error) and failed background jobs in the last day. Times, counts and job names only.
+  - The space for each alert kind comes from the dashboard alerts' settings (`WCF_AlertSettings`, loaded by name, so
+    this class deploys without it). Defaults: high-risk and call requests to the safety space, the watchdog to the
+    systems space. High-risk can only ever go to the safety space, or nowhere.
+- `permissionsets/WCF_Alert_Service` — Apex class access to `WCF_ChatAlerts` only. Assign it to the member service
+  user ("WCF App Member Service") beside `WCF_Member_Service`. Nobody else.
+- Deploy order (after the safety roles build): `WCF_ChatAlerts`, `WCF_ChatAlertsTest`, then `WCF_Alert_Service`.
+- Cloudflare (Seth adds these himself; never in this repo): `wrangler secret put CHAT_URGENT_WEBHOOK` (the safety
+  space's incoming webhook address) and, if wanted, `CHAT_SYSTEMS_WEBHOOK` (a systems space for watchdog notices).
+  Without them no Chat notice is sent and the watchdog only emails `STAFF_ALERT_TO`. The hourly cron
+  `7 * * * *` must be in `wrangler.local.jsonc` too (crons: `0 9 * * *`, `7 * * * *`, `* * * * *`).
+- Google Workspace: incoming webhooks need Business or Enterprise and the admin setting "Allow users to add and use
+  incoming webhooks" (Admin console > Apps > Google Workspace > Google Chat > Chat apps).
+
+## Systems & Governance: limits and the quarterly access review (Seth, Dec 21 2026)
+For Salesforce admins only (users with "View Setup and Configuration", the same line as background jobs and the
+activity log). Read-only towards access: nobody is given or refused anything here; changes are made in Setup.
+- `classes/WCF_AppGovernance.cls` — `/services/apexrest/wcfapp/v1/governance/*` (longer mapping, wins over
+  `WCF_AppApi`'s). `GET limits`: Salesforce's own org limits as numbers only (API calls in 24 hours, data and file
+  storage, background Apex runs, emails from Apex and from flows). `GET access`: every assigned permission set and
+  permission set group, plus each profile that gives Modify All Data, View All Data, Manage Users or View Setup, or
+  a WCF safety, score, spending or approvals custom permission; who holds each (name, profile, active, last
+  sign-in) and flags (switched off, no sign-in for 90 days, never signed in); this quarter (Eastern time) and the
+  last 8 reviews. `POST access {note?}`: records a review. Answers 403 to anyone else.
+- `objects/WCF_Access_Review__c` — one record per review: who, when, quarter, counts, the note, and a plain-text
+  snapshot of the list at that moment. Public Read Only; written and read by the class in system mode after the
+  admin check, so admins see each other's reviews. To read these in Salesforce itself, give your profile field
+  access first (the app shows the last 8).
+- `classes/WCF_AppGovernanceTest.cls` — limits, holders and flags, a review with its snapshot, bad input, refused
+  for a non-admin profile, Eastern quarters.
+- Deploy order: the object and its fields, `WCF_AppGovernance`, the test, then `WCF_App_User` (class access).
+- The app adds its own storage beside Salesforce's numbers (dog handlers' photos and videos in R2, and the D1
+  database size), only after Salesforce has answered for an admin.
 
 ## Fields and values the app needs (add before deploying the classes)
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
@@ -284,7 +352,8 @@ sign-off. Nothing is worked out from sign-ins.
 Members have no Salesforce login, so the app reads their steps as one integration user.
 1. User "WCF App Member Service": license Salesforce Integration, profile "Minimum Access - API Only
    Integrations", permission set `WCF_Member_Service`. No other access. (The profile also lists classes
-   from installed packages, as Salesforce sets it up. It must list none of WCF's own.)
+   from installed packages, as Salesforce sets it up. It must list none of WCF's own.) Also `WCF_Alert_Service`
+   for the Google Chat notices and the watchdog (see above).
 2. A second External Client App "WCF App Member Service": client credentials flow only, scope `api`.
    Policies: admin-approved users only, permission set `WCF_Member_Service`, run as that user. The
    callback address is required but not used.

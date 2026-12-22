@@ -1,8 +1,9 @@
 import type {
-  AfterCourseData, BindersData, AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
+  AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffUploads } from "./handler";
+import type { AttendanceData } from "./attendance-types";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 
 export class ApiError extends Error {
@@ -80,8 +81,16 @@ export const api = {
   markBinder: (enrollmentId: string, status: "Mailed" | "Ready to Mail") =>
     req<BindersData>(`/api/after-course/binders/${encodeURIComponent(enrollmentId)}`, { method: "POST", body: JSON.stringify({ status }) }),
   afterCourse: (personId: string) => req<AfterCourseData>(`/api/after-course/person/${encodeURIComponent(personId)}`),
+  attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
   /** Each call is written to the activity log. */
   scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
+  agents: () => req<AgentsData>("/api/agents"),
+  disconnectAgent: (id: string) => req<{ ok: true }>(`/api/agents/${encodeURIComponent(id)}/disconnect`, { method: "POST" }),
+  agentRequest: (id: string) => req<AgentRequestView>(`/api/agents/requests/${encodeURIComponent(id)}`),
+  /** next: Salesforce sign-in for the agent's own keys (or, with sample data, straight back to the agent). */
+  approveAgent: (id: string, write: boolean) =>
+    req<{ next: string }>(`/api/agents/requests/${encodeURIComponent(id)}/approve`, { method: "POST", body: JSON.stringify({ write }) }),
+  denyAgent: (id: string) => req<{ next: string }>(`/api/agents/requests/${encodeURIComponent(id)}/deny`, { method: "POST" }),
   myTime: (from: string, to: string) => req<MyTime>(`/api/time?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
   saveTime: (e: { id?: string; workedOn: string; minutes: number; activity: string; program: string; note: string }) =>
     req<{ entry: TimeEntry }>("/api/time/save", { method: "POST", body: JSON.stringify(e) }),
@@ -135,6 +144,11 @@ export function errorText(e: unknown): string {
       case "note_too_long": return "The note is too long (1,000 characters max).";
       case "bad_state": return "Someone changed this binder just now. The list below is up to date.";
       case "bad_points": return "Points must be a whole number from 0 to what the question is worth.";
+      case "agents_off": return "Connecting AI agents is switched off in this app.";
+      case "agents_not_allowed": return "Your Salesforce access doesn't include connecting an AI agent. Ask an admin for the WCF App Agent permission set.";
+      case "request_gone": return "This connection request has ended (they last 10 minutes). Start again from your agent.";
+      case "other_browser": return "This request was started in a different browser. Open the link your agent gave you in the browser you use for this app, or start again from your agent.";
+      case "signin_required": return "Your Salesforce sign-in has ended. Sign out, sign in again, then try once more.";
       default: return "Something went wrong. Try again.";
     }
   }

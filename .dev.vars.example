@@ -7,6 +7,9 @@ TOKEN_ENC_KEY=
 MEMBER_KEY=
 # Local only: serve sample data instead of Salesforce
 DEV_MOCK=1
+# Optional: Google Chat incoming webhooks (each address is a secret). Leave empty locally.
+CHAT_URGENT_WEBHOOK=
+CHAT_SYSTEMS_WEBHOOK=
 # Optional: "Help near you" (VA facility directory key from developer.va.gov). Sample data needs none.
 VA_API_KEY=
 # Optional: the website shop on the Development page (a READ-ONLY WooCommerce REST API key). Sample data needs none.

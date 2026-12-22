@@ -185,15 +185,29 @@ export function monthList(from: string, to: string): string[] {
   return out;
 }
 
+/** The first month with any logged time, or null. Months before it are from before WCF logged time, not empty months. */
+export function firstMonth(months: readonly MonthRow[]): string | null {
+  let first: string | null = null;
+  for (const r of months) if (r.minutes > 0 && (first === null || r.month < first)) first = r.month;
+  return first;
+}
+
+/** The months of the period to show, oldest first: from the first month with logged time (or the period's start, if later). */
+export function shownMonths(months: readonly MonthRow[], from: string, to: string): string[] {
+  const first = firstMonth(months);
+  if (first === null) return [];
+  return monthList(from, to).filter((m) => m >= first);
+}
+
 /**
- * Staff cost per month at the pace of the last three whole months (the month in progress is left out).
- * Null until there are three whole months in the period. Counts costed time only.
+ * Staff cost per month at the pace of the last three whole months of logged time (fewer while logging is new; the
+ * month in progress is left out). Null until a whole month of logged time is in the period. Counts costed time only.
  */
-export function monthlyPace(months: readonly MonthRow[], from: string, to: string): number | null {
-  const whole = monthList(from, to).slice(0, -1).slice(-3);
-  if (whole.length < 3) return null;
+export function monthlyPace(months: readonly MonthRow[], from: string, to: string): { perMonth: number; months: number } | null {
+  const whole = shownMonths(months, from, to).slice(0, -1).slice(-3);
+  if (whole.length === 0) return null;
   const sum = months.filter((r) => whole.includes(r.month)).reduce((a, r) => a + r.cost, 0);
-  return Math.round((sum / 3) * 100) / 100;
+  return { perMonth: Math.round((sum / whole.length) * 100) / 100, months: whole.length };
 }
 
 /** Share of costed time cost per group, as whole percents that add to 100 (largest remainder). */
