@@ -147,11 +147,6 @@ export function cleanSignups(x: unknown): SignupsData {
       const month = monthKey(r.month);
       return month ? [{ month, signups: int(r.signups), added: int(r.added), unsubscribes: int(r.unsubscribes) }] : [];
     }).sort((a, b) => a.month.localeCompare(b.month)).slice(-24) : [],
-    sources: ok ? list(o.sources).flatMap((r) => {
-      const source = line(r.source, 60);
-      return source ? [{ source, count: int(r.count) }] : [];
-    }).sort((a, b) => b.count - a.count).slice(0, 12) : [],
-    truncated: ok && o.truncated === true,
   };
 }
 
@@ -467,8 +462,6 @@ function mockSignups(): unknown {
   return {
     available: true, asOf: new Date().toISOString(), subscribed: 2140, unsubscribedAll: 312, cleaned: 57,
     signups: months.reduce((s, m) => s + m.signups, 0), added: 40, unsubscribes: months.reduce((s, m) => s + m.unsubscribes, 0), months,
-    sources: [{ source: "Hosted Signup Form", count: 71 }, { source: "API - Generic", count: 38 }, { source: "Unknown", count: 4 }],
-    truncated: false,
   };
 }
 

@@ -220,25 +220,17 @@ function Signups() {
           <dl className="facts dev-facts">
             <div><dt>On the list now</dt><dd>{s.subscribed === null ? "–" : count(s.subscribed)}</dd></div>
             <div><dt>Signed up, last 12 months</dt><dd>{count(s.signups)}</dd></div>
-            <div><dt>Added by staff</dt><dd>{count(s.added)}</dd><dd className="fact-sub">imports, last 12 months</dd></div>
+            <div><dt>Added by import</dt><dd>{count(s.added)}</dd><dd className="fact-sub">or by staff, last 12 months</dd></div>
             <div><dt>Unsubscribed</dt><dd>{count(s.unsubscribes)}</dd><dd className="fact-sub">last 12 months</dd></div>
           </dl>
-          {s.truncated && <p className="notice-plain" role="status">More than 5,000 changes in 12 months, so the oldest months are short.</p>}
           <Bars
             rows={s.months.map((m) => ({ key: m.month, label: monthLabel(m.month, true), short: monthLabel(m.month).slice(0, 3), value: m.signups }))}
-            measure="Signed up" format={count} summary="Newsletter sign-ups by month for the last 12 months, not counting people added by staff."
+            measure="Signed up" format={count} summary="Newsletter sign-ups by month for the last 12 months, not counting people added by import or by staff."
             extra={[
-              { head: "Added by staff", cell: (k) => count(s.months.find((m) => m.month === k)?.added ?? 0) },
+              { head: "Added by import", cell: (k) => count(s.months.find((m) => m.month === k)?.added ?? 0) },
               { head: "Unsubscribed", cell: (k) => count(s.months.find((m) => m.month === k)?.unsubscribes ?? 0) },
             ]}
           />
-          {s.sources.length > 0 && (
-            <table className="dtable dev-small-table">
-              <caption className="hint">Where people signed up, last 12 months</caption>
-              <thead><tr><th scope="col">Where</th><th scope="col">People</th></tr></thead>
-              <tbody>{s.sources.map((x) => <tr key={x.source}><th scope="row" data-label="Where">{x.source}</th><td data-label="People">{count(x.count)}</td></tr>)}</tbody>
-            </table>
-          )}
         </>
       )}
     </Section>

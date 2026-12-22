@@ -9,8 +9,6 @@
 @media (min-width: 900px) { .dev-two { grid-template-columns: 1fr 1fr; } }
 .dev-two > .panel { min-width: 0; }
 .late { font-weight: 700; }
-.dev-small-table { max-width: 440px; margin-top: 12px; }
-.dev-small-table caption { text-align: left; }
 .dev-stages { margin-top: 12px; }
 .dev-stages li { gap: 2px; }
 .dev-stages .stage-n { font-size: 28px; font-weight: 800; line-height: 1; }

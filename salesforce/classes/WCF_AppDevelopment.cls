@@ -337,15 +337,13 @@ global with sharing class WCF_AppDevelopment {
     public static Map<String, Object> signups() {
         Date today = WCF_AppApi.todayEt();
         Date fromDate = Date.newInstance(today.year(), today.month(), 1).addMonths(-11);
-        String since = EncodingUtil.urlEncode(DateTime.newInstanceGmt(fromDate, Time.newInstance(0, 0, 0, 0)).formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'+00:00\''), 'UTF-8');
         String listPath = '/lists/' + WCF_MailchimpApi.LIST_ID;
         try {
             Map<String, Object> stats = mc(listPath + '?fields=stats.member_count,stats.unsubscribe_count,stats.cleaned_count');
-            Map<String, Object> joined = mcMembers(listPath + '/members?since_timestamp_opt=' + since
-                + '&sort_field=timestamp_opt&sort_dir=DESC&fields=total_items,members.timestamp_opt,members.source');
-            Map<String, Object> left = mcMembers(listPath + '/members?status=unsubscribed&since_last_changed=' + since
-                + '&sort_field=last_changed&sort_dir=DESC&fields=total_items,members.last_changed');
-            if (stats == null || joined == null || left == null) return new Map<String, Object>{ 'available' => false };
+            // The list's daily totals, newest first: counts only, no member records. Reading members took 10+ seconds per 1,000.
+            Map<String, Object> activity = mc(listPath + '/activity?count=' + ACTIVITY_DAYS
+                + '&fields=activity.day,activity.subs,activity.other_adds,activity.unsubs');
+            if (stats == null || activity == null) return new Map<String, Object>{ 'available' => false };
 
             List<String> keys = new List<String>();
             Map<String, Integer> signupsBy = new Map<String, Integer>(), addedBy = new Map<String, Integer>(), leftBy = new Map<String, Integer>();
@@ -354,44 +352,26 @@ global with sharing class WCF_AppDevelopment {
                 keys.add(k);
                 signupsBy.put(k, 0); addedBy.put(k, 0); leftBy.put(k, 0);
             }
-            Map<String, Integer> sources = new Map<String, Integer>();
-            Integer signedUp = 0, added = 0;
-            for (Object x : listOf(joined.get('members'))) {
+            Integer signedUp = 0, added = 0, unsubscribed = 0;
+            for (Object x : listOf(activity.get('activity'))) {
                 if (!(x instanceof Map<String, Object>)) continue;
-                Map<String, Object> m = (Map<String, Object>) x;
-                String key = monthOf(m.get('timestamp_opt'));
-                String src = m.get('source') instanceof String ? (String) m.get('source') : '';
-                Boolean byStaff = src == 'Import' || src == 'Admin Add';
+                Map<String, Object> d = (Map<String, Object>) x;
+                String key = monthOf(d.get('day'));
                 if (key == null || !signupsBy.containsKey(key)) continue;
-                if (byStaff) {
-                    added++;
-                    addedBy.put(key, addedBy.get(key) + 1);
-                    continue;
-                }
-                signedUp++;
-                signupsBy.put(key, signupsBy.get(key) + 1);
-                String label = String.isBlank(src) ? 'Unknown' : src;
-                sources.put(label, (sources.containsKey(label) ? sources.get(label) : 0) + 1);
-            }
-            Integer unsubscribed = 0;
-            for (Object x : listOf(left.get('members'))) {
-                if (!(x instanceof Map<String, Object>)) continue;
-                String key = monthOf(((Map<String, Object>) x).get('last_changed'));
-                if (key == null || !leftBy.containsKey(key)) continue;
-                unsubscribed++;
-                leftBy.put(key, leftBy.get(key) + 1);
+                Integer subs = whole(d.get('subs')), adds = whole(d.get('other_adds')), unsubs = whole(d.get('unsubs'));
+                signedUp += subs; added += adds; unsubscribed += unsubs;
+                signupsBy.put(key, signupsBy.get(key) + subs);
+                addedBy.put(key, addedBy.get(key) + adds);
+                leftBy.put(key, leftBy.get(key) + unsubs);
             }
             List<Object> monthRows = new List<Object>();
             for (String k : keys)
                 monthRows.add(new Map<String, Object>{ 'month' => k, 'signups' => signupsBy.get(k), 'added' => addedBy.get(k), 'unsubscribes' => leftBy.get(k) });
-            List<Object> sourceRows = new List<Object>();
-            for (String k : sources.keySet()) sourceRows.add(new Map<String, Object>{ 'source' => k, 'count' => sources.get(k) });
             Map<String, Object> st = stats.get('stats') instanceof Map<String, Object> ? (Map<String, Object>) stats.get('stats') : new Map<String, Object>();
             return new Map<String, Object>{
                 'available' => true, 'asOf' => WCF_AppApi.nowIso(),
                 'subscribed' => st.get('member_count'), 'unsubscribedAll' => st.get('unsubscribe_count'), 'cleaned' => st.get('cleaned_count'),
-                'signups' => signedUp, 'added' => added, 'unsubscribes' => unsubscribed, 'months' => monthRows, 'sources' => sourceRows,
-                'truncated' => total(joined) > listOf(joined.get('members')).size() || total(left) > listOf(left.get('members')).size()
+                'signups' => signedUp, 'added' => added, 'unsubscribes' => unsubscribed, 'months' => monthRows
             };
         } catch (System.CalloutException e) {
             return new Map<String, Object>{ 'available' => false };
@@ -399,6 +379,7 @@ global with sharing class WCF_AppDevelopment {
             return new Map<String, Object>{ 'available' => false };
         }
     }
+
 
     /** "2026-11" from Mailchimp's "2026-11-03T14:22:10+00:00"; null if it isn't one. */
     static String monthOf(Object at) {
@@ -414,23 +395,10 @@ global with sharing class WCF_AppDevelopment {
         Object body = JSON.deserializeUntyped(res.getBody());
         return body instanceof Map<String, Object> ? (Map<String, Object>) body : null;
     }
-    static final Integer MC_PAGE = 1000, MC_PAGES = 5;
-    /** Up to 5,000 members, newest first, so a short read leaves out the oldest months rather than the newest. Null if Mailchimp fails. */
-    static Map<String, Object> mcMembers(String path) {
-        List<Object> rows = new List<Object>();
-        Integer totalItems = 0;
-        for (Integer page = 0; page < MC_PAGES; page++) {
-            Map<String, Object> body = mc(path + '&count=' + MC_PAGE + '&offset=' + (page * MC_PAGE));
-            if (body == null) return null;
-            totalItems = total(body);
-            List<Object> got = listOf(body.get('members'));
-            rows.addAll(got);
-            if (got.size() < MC_PAGE || rows.size() >= totalItems) break;
-        }
-        return new Map<String, Object>{ 'members' => rows, 'total_items' => totalItems };
-    }
+    /** 12 months back from the end of this month is at most 396 days. */
+    static final Integer ACTIVITY_DAYS = 400;
+    static Integer whole(Object x) { return x instanceof Integer ? (Integer) x : 0; }
     static List<Object> listOf(Object x) { return x instanceof List<Object> ? (List<Object>) x : new List<Object>(); }
-    static Integer total(Map<String, Object> m) { return m.get('total_items') instanceof Integer ? (Integer) m.get('total_items') : 0; }
 
     // ── Donor geography ─────────────────────────────────────────────────────
 

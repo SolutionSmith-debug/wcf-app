@@ -211,14 +211,12 @@ private class WCF_AppDevelopmentTest {
             String month = DateTime.now().format('yyyy-MM', 'America/New_York');
             String url = req.getEndpoint();
             System.assertEquals('GET', req.getMethod());
-            if (url.contains('/members')) System.assert(url.contains('sort_dir=DESC') && url.contains('offset=0'), 'newest first, paged');
-            if (url.contains('status=unsubscribed')) {
-                res.setBody('{"total_items":1,"members":[{"email_address":"left@example.org","last_changed":"' + month + '-02T10:00:00+00:00"}]}');
-            } else if (url.contains('/members')) {
-                res.setBody('{"total_items":3,"members":['
-                    + '{"email_address":"a@example.org","timestamp_opt":"' + month + '-01T10:00:00+00:00","source":"Hosted Signup Form"},'
-                    + '{"email_address":"b@example.org","timestamp_opt":"' + month + '-01T11:00:00+00:00","source":"Hosted Signup Form"},'
-                    + '{"email_address":"c@example.org","timestamp_opt":"' + month + '-01T12:00:00+00:00","source":"Import"}]}');
+            System.assert(!url.contains('/members'), 'counts only: no member records are read');
+            if (url.contains('/activity')) {
+                res.setBody('{"activity":['
+                    + '{"day":"' + month + '-02","subs":2,"other_adds":1,"unsubs":1},'
+                    + '{"day":"' + month + '-01","subs":0,"other_adds":0,"unsubs":0},'
+                    + '{"day":"2001-01-01","subs":9,"other_adds":9,"unsubs":9}]}');
             } else {
                 res.setBody('{"stats":{"member_count":1234,"unsubscribe_count":56,"cleaned_count":7}}');
             }
@@ -236,8 +234,8 @@ private class WCF_AppDevelopmentTest {
             System.assertEquals(1234, b.get('subscribed'));
             System.assertEquals(2, b.get('signups'));
             System.assertEquals(1, b.get('added'), 'imports are counted apart');
-            System.assertEquals(1, b.get('unsubscribes'));
-            System.assertEquals(new List<Object>{ 'Hosted Signup Form' }, pluck(b.get('sources'), 'source'));
+            System.assertEquals(1, b.get('unsubscribes'), 'days older than 12 months are left out');
+            System.assertEquals(12, l(b.get('months')).size());
             System.assert(!JSON.serialize(b).contains('@'), 'no email addresses');
         }
         Test.stopTest();

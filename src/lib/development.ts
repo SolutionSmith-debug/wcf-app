@@ -43,11 +43,9 @@ export interface DevelopmentOverview { asOf: string; today: string | null; gifts
 export interface SignupsData {
   available: boolean; asOf: string;
   subscribed: number | null; unsubscribedAll: number | null; cleaned: number | null;
-  /** Last 12 months: people who signed up themselves, people added by staff (imports), unsubscribes. */
+  /** Last 12 months, from Mailchimp's daily list totals: subscribes, people added another way (imports), unsubscribes. */
   signups: number; added: number; unsubscribes: number;
   months: { month: string; signups: number; added: number; unsubscribes: number }[];
-  sources: { source: string; count: number }[];
-  truncated: boolean;
 }
 
 export interface ShopOrder { number: string; date: string | null; status: string; items: number; total: number; state: string | null }
