@@ -8,7 +8,7 @@
         <enabled>true</enabled>
         <name>WCF_Website_Events</name>
     </customPermissions>
-    <description>Website events page in the WCF web app: post, change, take down and archive events on warriorschoice.org, and make, open and close their volunteer sign-up campaigns. Assign with WCF App User. Making a campaign also needs the user&apos;s Marketing User box ticked.</description>
+    <description>WCF web app Website events: post, change, take down and archive events on warriorschoice.org, and make, open and close their volunteer sign-up campaigns. Assign with WCF App User. Making a campaign also needs Marketing User ticked.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>WCF Website Events</label>
     <objectPermissions>
