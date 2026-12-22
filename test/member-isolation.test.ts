@@ -1554,7 +1554,8 @@ describe("Help near you: VA places near a ZIP code, and the ZIP kept nowhere", (
     }
     // Salesforce isn't asked anything, and the ZIP is in no table: not the log, not the slow-down counts.
     expect(seen.filter((s) => s.url.includes("salesforce"))).toEqual([]);
-    expect(await everything()).not.toContain(ZIP);
+    // Long hex values (hashed keys, MACs) are random each run and can hold any five digits, so they are left out.
+    expect((await everything()).replace(/[0-9a-f]{32,}/g, "")).not.toContain(ZIP);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE '%nearby%'").first<{ n: number }>())!.n).toBe(0);
   });
 
@@ -1597,7 +1598,8 @@ describe("Help near you: VA places near a ZIP code, and the ZIP kept nowhere", (
     const off = await call(e, `${APP}/api/member/nearby`, { method: "POST", write: true, cookie: `__Host-wcf_member=${a.jar.get("__Host-wcf_member")}`, body: JSON.stringify({ zip: ZIP }) });
     expect([off.status, await off.json()]).toEqual([503, { error: "va_off" }]);
     expect(va).toHaveLength(2);
-    expect(await everything()).not.toContain(ZIP);
+    // Long hex values (hashed keys, MACs) are random each run and can hold any five digits, so they are left out.
+    expect((await everything()).replace(/[0-9a-f]{32,}/g, "")).not.toContain(ZIP);
   });
 
   it("slows down a stuck button before it uses up WCF's VA key", async () => {
