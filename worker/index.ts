@@ -30,6 +30,7 @@ import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
 import { timeStaff } from "./time";
 import { afterCourse } from "./postclass";
+import { attendanceStaff } from "./attendance";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -402,6 +403,8 @@ app.route("/api/accounts", accounts);
 app.route("/api/training", trainingStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
+// Class attendance and make-ups on the Resiliency page (attendance.ts).
+app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).
 app.route("/api/time", timeStaff);
 

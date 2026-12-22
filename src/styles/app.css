@@ -207,6 +207,14 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
   .dtable td { border: 0; padding: 2px 0; }
   .dtable td::before { content: attr(data-label) ": "; font-size: 13px; font-weight: 700; color: var(--muted); }
 }
+/* attendance and make-ups (Resiliency page) */
+.att-sub { font-size: 17px; margin: 18px 0 6px; }
+.att-people { font-size: 14px; }
+.att-nights th[scope="row"], .att-people th[scope="row"] { font-size: 15px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.att-nights th[scope="row"] { font-weight: 700; }
+.att-present { font-weight: 700; }
+.att-makeup { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+@media (min-width: 641px) { .att-people td { min-width: 72px; } }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
 .facts div { border-left: 4px solid var(--line); padding-left: 10px; }
 .facts dt { font-size: 13px; color: var(--muted); font-weight: 700; }
