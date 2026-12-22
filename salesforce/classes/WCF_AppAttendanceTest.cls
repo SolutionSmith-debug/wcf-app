@@ -3,6 +3,10 @@ private class WCF_AppAttendanceTest {
     static final String SECRET = 'MY PRIVATE WORKSHEET ANSWER';
     static final String TOKEN = 'abcdefabcdefabcdefabcdefabcdef12';
 
+    // Runs as a staff member with only the app's permission set, as the page does.
+    static User staffUser;
+    static User staff() { if (staffUser == null) staffUser = WCF_AppTestRoles.staff('att', new List<String>{ WCF_AppTestRoles.APP }); return staffUser; }
+
     static Contact who(String last) { return [SELECT Id FROM Contact WHERE LastName = :last LIMIT 1]; }
     static Id enrollmentOf(String last) { return [SELECT Id FROM Program_Enrollment__c WHERE Contact__r.LastName = :last LIMIT 1].Id; }
 
@@ -73,7 +77,7 @@ private class WCF_AppAttendanceTest {
         if (params != null) req.params.putAll(params);
         RestContext.request = req;
         RestContext.response = new RestResponse();
-        WCF_AppAttendance.doGet();
+        System.runAs(staff()) { WCF_AppAttendance.doGet(); }
         String body = RestContext.response.responseBody.toString();
         Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(body);
         out.put('_status', RestContext.response.statusCode);
