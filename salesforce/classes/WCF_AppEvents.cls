@@ -151,8 +151,8 @@ global with sharing class WCF_AppEvents {
             Map<Id, Integer> toFill = new Map<Id, Integer>();
             for (GW_Volunteers__Volunteer_Hours__c h : [SELECT GW_Volunteers__Contact__c, GW_Volunteers__Hours_Worked__c,
                     GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__c FROM GW_Volunteers__Volunteer_Hours__c
-                    WHERE GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__c IN :ids AND GW_Volunteers__Status__c = :DONE
-                    WITH USER_MODE LIMIT 10000]) {
+                    WHERE GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__c IN :ids
+                    AND (GW_Volunteers__Status__c = :DONE OR Checked_In_At__c != null) WITH USER_MODE LIMIT 10000]) {
                 Id cid = h.GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__c;
                 if (!came.containsKey(cid)) came.put(cid, new Set<Id>());
                 came.get(cid).add(h.GW_Volunteers__Contact__c);
@@ -182,7 +182,7 @@ global with sharing class WCF_AppEvents {
         for (GW_Volunteers__Volunteer_Hours__c h : (List<GW_Volunteers__Volunteer_Hours__c>) Database.queryWithBinds(q, binds, AccessLevel.USER_MODE)) {
             Id p = h.GW_Volunteers__Contact__c;
             GW_Volunteers__Volunteer_Hours__c have = out.get(p);
-            if (have == null || (have.GW_Volunteers__Status__c != DONE && h.GW_Volunteers__Status__c == DONE)) out.put(p, h);
+            if (have == null || (!isHere(have) && isHere(h))) out.put(p, h);
         }
         return out;
     }
@@ -222,7 +222,7 @@ global with sharing class WCF_AppEvents {
             GW_Volunteers__Volunteer_Hours__c h = hs.get(p);
             Map<String, Object> row = row(p, names.get(p), members.get(p), h);
             people.add(row);
-            if (h != null && h.GW_Volunteers__Status__c == DONE) {
+            if (isHere(h)) {
                 came++;
                 if (h.GW_Volunteers__Hours_Worked__c == null) toFill++;
                 else given += h.GW_Volunteers__Hours_Worked__c;
@@ -241,8 +241,13 @@ global with sharing class WCF_AppEvents {
         return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'today' => ymd(d0), 'event' => ev, 'people' => people, 'last' => lastRow };
     }
 
+    /** At the event: checked in (Confirmed with a check-in time, until hours are given) or Completed. */
+    static Boolean isHere(GW_Volunteers__Volunteer_Hours__c h) {
+        return h != null && (h.GW_Volunteers__Status__c == DONE || h.Checked_In_At__c != null);
+    }
+
     static Map<String, Object> row(Id p, String name, CampaignMember m, GW_Volunteers__Volunteer_Hours__c h) {
-        Boolean done = h != null && h.GW_Volunteers__Status__c == DONE;
+        Boolean done = isHere(h);
         return new Map<String, Object>{
             'contactId' => p, 'name' => name, 'signup' => m == null ? null : m.Status,
             'came' => done, 'checkedInAt' => done ? WCF_AppApi.iso(h.Checked_In_At__c) : null,
@@ -263,8 +268,8 @@ global with sharing class WCF_AppEvents {
             if (each == null || each > MAX_SHIFT) return fail(400, 'bad_hours');
             List<GW_Volunteers__Volunteer_Hours__c> up = new List<GW_Volunteers__Volunteer_Hours__c>();
             for (GW_Volunteers__Volunteer_Hours__c x : hoursOn(c.Id, null).values())
-                if (x.GW_Volunteers__Status__c == DONE && x.GW_Volunteers__Hours_Worked__c == null && !WCF_AppSafety.isOwn(x.GW_Volunteers__Contact__c))
-                    up.add(new GW_Volunteers__Volunteer_Hours__c(Id = x.Id, GW_Volunteers__Hours_Worked__c = each));
+                if (isHere(x) && x.GW_Volunteers__Hours_Worked__c == null && !WCF_AppSafety.isOwn(x.GW_Volunteers__Contact__c))
+                    up.add(new GW_Volunteers__Volunteer_Hours__c(Id = x.Id, GW_Volunteers__Hours_Worked__c = each, GW_Volunteers__Status__c = DONE));
             if (!up.isEmpty()) Database.update(up, AccessLevel.USER_MODE);
             Map<String, Object> out = detail(c, null);
             out.put('updated', up.size());
@@ -276,7 +281,7 @@ global with sharing class WCF_AppEvents {
         if (who == null) return fail(404, 'not_found');
         if (WCF_AppSafety.isOwn(who.Id)) return fail(403, 'own_record');
         GW_Volunteers__Volunteer_Hours__c h = hoursOn(c.Id, new Set<Id>{ who.Id }).get(who.Id);
-        Boolean came = h != null && h.GW_Volunteers__Status__c == DONE;
+        Boolean came = isHere(h);
 
         if (r == 'checkin') {
             String method = body.get('method') instanceof String ? (String) body.get('method') : null;
@@ -294,7 +299,7 @@ global with sharing class WCF_AppEvents {
             if (!came || h.Checked_In_At__c == null) return fail(400, 'not_checked_in');
             if (h.Checked_Out_At__c == null) {
                 DateTime t = System.now();
-                Database.update(new GW_Volunteers__Volunteer_Hours__c(Id = h.Id, Checked_Out_At__c = t,
+                Database.update(new GW_Volunteers__Volunteer_Hours__c(Id = h.Id, Checked_Out_At__c = t, GW_Volunteers__Status__c = DONE,
                     GW_Volunteers__Hours_Worked__c = h.GW_Volunteers__Hours_Worked__c != null ? h.GW_Volunteers__Hours_Worked__c : quarterHours(h.Checked_In_At__c, t)),
                     AccessLevel.USER_MODE);
             }
@@ -302,7 +307,7 @@ global with sharing class WCF_AppEvents {
             Decimal x = toHours(body.get('hours'));
             if (x == null) return fail(400, 'bad_hours');
             if (!came) return fail(400, 'not_checked_in');
-            Database.update(new GW_Volunteers__Volunteer_Hours__c(Id = h.Id, GW_Volunteers__Hours_Worked__c = x), AccessLevel.USER_MODE);
+            Database.update(new GW_Volunteers__Volunteer_Hours__c(Id = h.Id, GW_Volunteers__Hours_Worked__c = x, GW_Volunteers__Status__c = DONE), AccessLevel.USER_MODE);
         }
         return new Answer(200, detail(c, who.Id));
     }
@@ -310,15 +315,16 @@ global with sharing class WCF_AppEvents {
     static void checkIn(Campaign c, Id p, GW_Volunteers__Volunteer_Hours__c have, String method, Date d0) {
         DateTime t = System.now();
         if (have != null) {
-            // A V4S sign-up (Confirmed, Web Sign Up, Prospect): that record becomes the check-in.
-            Database.update(new GW_Volunteers__Volunteer_Hours__c(Id = have.Id, GW_Volunteers__Status__c = DONE, Checked_In_At__c = t,
+            // A V4S sign-up (Confirmed, Web Sign Up, Prospect): that record becomes the check-in. It turns Completed once it has
+            // hours (V4S refuses Completed without them), so until then a check-in is Confirmed with Checked_In_At__c set.
+            Database.update(new GW_Volunteers__Volunteer_Hours__c(Id = have.Id, GW_Volunteers__Status__c = SIGNED, Checked_In_At__c = t,
                 Check_In_Method__c = method, GW_Volunteers__Start_Date__c = d0), AccessLevel.USER_MODE);
         } else {
             GW_Volunteers__Volunteer_Job__c job = jobFor(c, true);
             GW_Volunteers__Volunteer_Shift__c shift = shiftOn(job.Id, d0);
             Database.insert(new GW_Volunteers__Volunteer_Hours__c(GW_Volunteers__Contact__c = p, GW_Volunteers__Volunteer_Job__c = job.Id,
                 GW_Volunteers__Volunteer_Shift__c = shift == null ? null : shift.Id, GW_Volunteers__Start_Date__c = d0,
-                GW_Volunteers__Status__c = DONE, GW_Volunteers__Number_of_Volunteers__c = 1,
+                GW_Volunteers__Status__c = SIGNED, GW_Volunteers__Number_of_Volunteers__c = 1,
                 Checked_In_At__c = t, Check_In_Method__c = method), AccessLevel.USER_MODE);
         }
         setMember(c.Id, p, DONE, true);
@@ -365,7 +371,7 @@ global with sharing class WCF_AppEvents {
         }
         if (WCF_AppSafety.isOwn(p)) return fail(403, 'own_record');
         GW_Volunteers__Volunteer_Hours__c h = hoursOn(c.Id, new Set<Id>{ p }).get(p);
-        if (h == null || h.GW_Volunteers__Status__c != DONE) checkIn(c, p, h, 'Walk-in', d0);
+        if (!isHere(h)) checkIn(c, p, h, 'Walk-in', d0);
         return new Answer(200, detail(c, p));
     }
 
@@ -395,7 +401,7 @@ global with sharing class WCF_AppEvents {
         Date d0 = todayEt(), since = d0.addDays(-LOG_DAYS), yearAgo = d0.addDays(-365), monthAgo = d0.addDays(-30);
         List<Object> rows = new List<Object>();
         for (GW_Volunteers__Volunteer_Hours__c h : (List<GW_Volunteers__Volunteer_Hours__c>) Database.queryWithBinds(HOUR_FIELDS
-                + 'WHERE GW_Volunteers__Status__c = :DONE AND GW_Volunteers__Start_Date__c >= :since '
+                + 'WHERE (GW_Volunteers__Status__c = :DONE OR Checked_In_At__c != null) AND GW_Volunteers__Start_Date__c >= :since '
                 + 'ORDER BY GW_Volunteers__Start_Date__c DESC, CreatedDate DESC LIMIT 500',
                 new Map<String, Object>{ 'DONE' => DONE, 'since' => since }, AccessLevel.USER_MODE)) {
             rows.add(new Map<String, Object>{
@@ -412,8 +418,8 @@ global with sharing class WCF_AppEvents {
         Map<Id, Decimal> byPerson = new Map<Id, Decimal>();
         Map<Id, String> names = new Map<Id, String>();
         for (GW_Volunteers__Volunteer_Hours__c h : [SELECT GW_Volunteers__Contact__c, GW_Volunteers__Contact__r.Name, GW_Volunteers__Start_Date__c,
-                GW_Volunteers__Hours_Worked__c FROM GW_Volunteers__Volunteer_Hours__c WHERE GW_Volunteers__Status__c = :DONE
-                AND GW_Volunteers__Start_Date__c >= :yearAgo AND GW_Volunteers__Start_Date__c <= :d0 WITH USER_MODE LIMIT 20000]) {
+                GW_Volunteers__Hours_Worked__c FROM GW_Volunteers__Volunteer_Hours__c
+                WHERE (GW_Volunteers__Status__c = :DONE OR Checked_In_At__c != null) AND GW_Volunteers__Start_Date__c >= :yearAgo AND GW_Volunteers__Start_Date__c <= :d0 WITH USER_MODE LIMIT 20000]) {
             Id p = h.GW_Volunteers__Contact__c;
             Decimal x = h.GW_Volunteers__Hours_Worked__c;
             if (!byPerson.containsKey(p)) byPerson.put(p, 0.0);
