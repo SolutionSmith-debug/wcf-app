@@ -1,8 +1,9 @@
 import { ApiError, send } from "../lib/api";
+import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
 import type { PracticeLog, PracticeSession } from "../lib/practice";
-import type { BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
+import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 import type { MemberEvent, MemberEvents, MemberGiveBack } from "../lib/community";
@@ -90,6 +91,16 @@ export const memberApi = {
   passkeyStart: () => post<{ options: Record<string, unknown> }>("/passkey/start"),
   passkeyFinish: (credential: Record<string, unknown>) => post<{ next: "home" }>("/passkey/finish", { credential }),
   acceptNotices: () => post<{ ok: true }>("/notices"),
+  application: () => send<ApplicationData>("/api/member/application"),
+  saveApplication: (answers: Answers) => post<{ savedOn: string | null }>("/application/save", { answers }),
+  addFile: (slot: string, file: Blob) =>
+    send<ApplicationView>(`/api/member/application/file/${encodeURIComponent(slot)}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } }),
+  removeFile: (slot: string) => post<ApplicationView>(`/application/file/${encodeURIComponent(slot)}/remove`),
+  discardApplication: () => post<ApplicationView>("/application/discard"),
+  checkWaiver: (code: string) => post<{ waiver: string }>("/application/waiver", { code }),
+  submitApplication: () => post<ApplicationView & { url?: string }>("/application/submit"),
+  finishPayment: () => post<ApplicationPay>("/application/finish"),
+  unlockApplication: () => post<ApplicationPay>("/application/unlock"),
   signOut: () => post<{ ok: true }>("/signout"),
   signOutEverywhere: () => post<{ ok: true }>("/signout-everywhere"),
 };
@@ -127,6 +138,16 @@ export function memberError(e: unknown): string {
     case "passkey_unsupported": return "This browser can't use passkeys. Sign in with your email address and password.";
     case "already_added": return "That passkey is already on your account.";
     case "too_many_passkeys": return "You have the most passkeys an account can have. Remove one you don't use, then add the new one.";
+    case "file_too_big": return "That file is too big. Use one under 4.5 MB. A photo of the page, or a PDF saved at a smaller size, usually works.";
+    case "file_type": return "We can't use that kind of file here. Check the kinds listed under the question.";
+    case "paying": return "Your application is waiting for the card payment. Reload this page to carry on.";
+    case "already": return "We already have your application, so there's nothing more to send.";
+    case "changed": return "Your application is open in another window. Reload this page to carry on.";
+    case "too_long": return "Your answers are too long to save together. Shorten the longest ones and try again.";
+    case "waiver_refused": return "That waiver code can't be used. Check it, or clear it and pay the fee.";
+    case "pay_off": return "Card payments aren't switched on here yet. Your application is saved.";
+    case "pay_unavailable": return "The card page didn't answer. Your application is saved. Reload this page to see where it stands.";
+    case "incomplete": return "Some answers still need finishing.";
     case "not_set_up": return "Member accounts aren't open yet.";
     case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
     case "too_late": return "Ratings close a week after each session.";
@@ -164,3 +185,6 @@ export function memberError(e: unknown): string {
     default: return "Something went wrong on our side. Try again in a minute.";
   }
 }
+
+/** The problems the server found when an application was sent. */
+export const problemsIn = (e: unknown): Problem[] => (e instanceof ApiError && e.code === "incomplete" && Array.isArray(e.body.problems) ? (e.body.problems as Problem[]) : []);

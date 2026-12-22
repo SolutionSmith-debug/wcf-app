@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Assistive_Devices__c</fullName>
+    <label>Assistive Devices</label>
+    <required>false</required>
+    <type>MultiselectPicklist</type>
+    <visibleLines>4</visibleLines>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Wheelchair</fullName>
+                <default>false</default>
+                <label>Wheelchair</label>
+            </value>
+            <value>
+                <fullName>Crutches</fullName>
+                <default>false</default>
+                <label>Crutches</label>
+            </value>
+            <value>
+                <fullName>Cane</fullName>
+                <default>false</default>
+                <label>Cane</label>
+            </value>
+            <value>
+                <fullName>Electric scooter</fullName>
+                <default>false</default>
+                <label>Electric scooter</label>
+            </value>
+            <value>
+                <fullName>Other</fullName>
+                <default>false</default>
+                <label>Other</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

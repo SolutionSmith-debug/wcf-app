@@ -26,9 +26,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   profiles, permission sets and sharing decide what each person sees.
 - **Members (participants) are NOT Salesforce users.** They sign in with email and password
   (`worker/member.ts`, own cookies, own tables). Member data is read by one Salesforce
-  integration user that can run the Apex class `WCF_MemberApi` and nothing else. The same user runs
+  integration user that can run the member Apex classes (`WCF_MemberApi`, `WCF_MemberApplication` and the others in permission set
+  `WCF_Member_Service`) and nothing else. The same user runs
   `WCF_ChatAlerts` (permission set `WCF_Alert_Service`) for the urgent-follow-up Google Chat notices and the hourly
   Systems watchdog (`worker/chat.ts`, `worker/watch.ts`): counts, kinds, times and safety roles only, never a name.
+- **Service dog application** (`/member/apply`, `worker/application.ts`): questions come from Salesforce, drafts and
+  files go to Salesforce, and the fee is paid on Stripe's page (`worker/stripe.ts`; a live key is refused unless
+  `STRIPE_LIVE` is "1"). Closed unless `MEMBER_APPLY` is "1": set it only once `WCF_MemberApplication`, its objects and the
+  `WCF_DogApplicationForm` static resource are in that org. Answers to the form's health part live in `WCF_Application_Health__c` and never go in emails or summaries.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
 - Development pages (`worker/development.ts`, Apex `WCF_AppDevelopment`): WCF Development permission set only. The
   website shop's totals come without a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into

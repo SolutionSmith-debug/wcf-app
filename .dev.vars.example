@@ -8,6 +8,8 @@ MEMBER_KEY=
 # Optional: free USPS developer app for the binder address check
 USPS_CLIENT_ID=
 USPS_CLIENT_SECRET=
+# Application fee: a Stripe TEST key. Leave empty to switch card payments off.
+STRIPE_KEY=
 # Local only: serve sample data instead of Salesforce
 DEV_MOCK=1
 # Optional: Google Chat incoming webhooks (each address is a secret). Leave empty locally.

@@ -33,8 +33,13 @@ export interface Env {
   SF_MEMBER_URL?: string;
   SF_MEMBER_CLIENT_ID?: string;
   SF_MEMBER_CLIENT_SECRET?: string;
+  /** The application fee. Secret, never committed. A live key is refused unless STRIPE_LIVE is "1". */
+  STRIPE_KEY?: string;
+  STRIPE_LIVE?: string;
   /** "1" = send the account email when a new interest form arrives. */
   INTEREST_INVITES?: string;
+  /** "1" = members can open the service dog application. Only once WCF_MemberApplication and its fields are in that org. */
+  MEMBER_APPLY?: string;
   /** "send" = real email. Anything else keeps emails in the encrypted outbox. */
   MAIL_MODE?: string;
   /** Comma-separated addresses that may get real email. "*" = anyone (Production only). */

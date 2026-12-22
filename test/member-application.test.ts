@@ -1,0 +1,224 @@
+// The service dog application: the shared answer rules, saving, uploads, the fee and sending.
+import { env } from "cloudflare:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanAnswers, fileType, finalAnswers, problems, shows } from "../src/lib/form";
+import { createInvite } from "../worker/member-store";
+import { forgetForm } from "../worker/application-data";
+import { settlePayments } from "../worker/application";
+import { call, makeEnv } from "./helpers";
+import { DRAFT_ID, FORM, FakeSalesforce, FakeStripe, GOOD, JPG, PDF, SF } from "./application-helpers";
+import { APP, Browser, CONTACT_A, GOOD_PW, outside } from "./member-helpers";
+import type { Env } from "../worker/types";
+
+const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret", STRIPE_KEY: "sk_test_unit", MEMBER_APPLY: "1" });
+const P = "/api/member/application";
+let sf: FakeSalesforce, st: FakeStripe;
+
+beforeEach(async () => {
+  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "outbox", "app_state", "audit_log"]) await env.DB.exec(`DELETE FROM ${t}`);
+  sf = new FakeSalesforce(); st = new FakeStripe();
+  forgetForm();
+  outside((u, init) => sf.answer(u, init) ?? st.answer(u, init));
+});
+afterEach(() => vi.restoreAllMocks());
+
+async function member(over: Partial<Env> = {}): Promise<Browser> {
+  const b = new Browser({ ...e, ...over });
+  const code = await createInvite(e, { contactId: CONTACT_A, email: "ann@example.org", source: "staff" });
+  expect((await b.post("/api/member/join", { email: "ann@example.org", code, password: GOOD_PW, accept: true })).status).toBe(200);
+  return b;
+}
+const cookie = (b: Browser) => [...b.jar].map(([k, v]) => `${k}=${v}`).join("; ");
+const upload = async (b: Browser, slot: string, data: Uint8Array, length = data.byteLength) => {
+  const r = await call(e, `${APP}${P}/file/${slot}`, { method: "POST", write: true, cookie: cookie(b), body: data, headers: { "content-type": "application/octet-stream", "Content-Length": String(length) } });
+  return { status: r.status, body: await r.json<Record<string, unknown>>() };
+};
+/** A finished draft, ready to send. */
+const ready = (answers: Record<string, unknown> = GOOD) => Object.assign(sf.of(CONTACT_A), { status: "draft", answers, files: [{ slot: "dd214", size: 9, type: "pdf" }] });
+
+describe("switched off", () => {
+  it("is closed, and says so, until MEMBER_APPLY is \"1\" on that deployment", async () => {
+    const b = await member({ MEMBER_APPLY: undefined });
+    expect(await (await b.go("/api/member/session")).json()).toMatchObject({ applyOpen: false });
+    const shut = { status: 503, body: { error: "not_connected" } };
+    expect([(await b.go(P)).status]).toEqual([503]);
+    for (const p of ["save", "file/dd214", "file/dd214/remove", "discard", "waiver", "submit", "finish", "unlock"]) expect(await b.post(`${P}/${p}`, { answers: GOOD }), p).toEqual(shut);
+    ready();
+    await settlePayments({ ...e, MEMBER_APPLY: undefined });
+    expect(sf.calls).toHaveLength(0);
+  });
+});
+
+describe("the answer rules", () => {
+  const none = new Set<string>(), today = "2026-12-21";
+  it("keeps only answers to questions on the form, in the right shape", () => {
+    expect(cleanAnswers(FORM, { name: "  A very long name", pets: "Maybe", tasks: ["y", "z"], certify: "yes", dd214: "x", evil: 1, _sign: {}, weight: "12\u0000", dogs: [{ name: "Rex", x: "y" }, {}, { name: "Third" }] }))
+      .toEqual({ name: "  A very l", tasks: ["y"], weight: "12 ", dogs: [{ name: "Rex" }, {}] });
+    expect(cleanAnswers(FORM, null)).toEqual({});
+    expect(cleanAnswers(FORM, Object.create({ name: "inherited" }))).toEqual({});
+  });
+  it("a hidden question hides what hangs on it, is not required, and is not sent", () => {
+    const why = FORM.sections[0].items.find((i) => i.type !== "note" && i.key === "why")!;
+    const hidden = { pets: "No", bites: "Yes", why: "old answer" };
+    expect(shows(FORM, why, { pets: "Yes", bites: "Yes" })).toBe(true);
+    expect(shows(FORM, why, hidden)).toBe(false);
+    expect(finalAnswers(FORM, { ...GOOD, ...hidden })).toEqual(GOOD);
+    expect(problems(FORM, { ...GOOD, pets: "Yes", bites: "Yes" }, new Set(["dd214"]), today).map((p) => p.key)).toEqual(["why"]);
+  });
+  it("finds what is missing or wrong", () => {
+    const left = problems(FORM, { ...GOOD, dob: "2027-01-01", weight: "601", pets: "Yes", dogs: [{ name: " " }] }, none, today).map((p) => p.key);
+    expect(left).toEqual(["dogs.0.name", "dob", "weight", "dd214"]);
+    expect(problems(FORM, { ...GOOD, dob: "2026-02-30" }, new Set(["dd214"]), today).map((p) => p.key)).toEqual(["dob"]);
+    expect(problems(FORM, GOOD, new Set(["dd214"]), today)).toEqual([]);
+  });
+  it("knows a file by its contents", () => {
+    const zip = (s: string) => new Uint8Array([0x50, 0x4b, 3, 4, ...new TextEncoder().encode(s)]);
+    expect([PDF, JPG, zip("word/document.xml"), zip("xl/workbook.xml"), zip("word/document.xml vbaProject.bin"), new TextEncoder().encode("<html>")].map(fileType)).toEqual(["pdf", "jpg", "docx", null, null, null]);
+  });
+});
+
+describe("filling it in", () => {
+  it("opens with the questions and that person's draft, and nothing staff wrote", async () => {
+    ready();
+    const b = await member();
+    expect(await (await b.go("/api/member/session")).json()).toMatchObject({ applyOpen: true });
+    const r = await (await b.go(P)).json<Record<string, unknown>>();
+    expect(r).toMatchObject({ status: "draft", answers: GOOD, canPay: true, form: { version: "t1" }, files: [{ slot: "dd214", size: 9, type: "pdf" }], me: { lastName: "Example", phone: "" } });
+    expect(JSON.stringify(r)).not.toMatch(/leak|a0XWK|_sign|003WK0000000AAAAAA"?,"?contactId/);
+  });
+  it("saves cleaned answers", async () => {
+    const b = await member();
+    expect(await b.post(`${P}/save`, { answers: { name: "Ann", evil: "x" } })).toEqual({ status: 200, body: { savedOn: "2026-12-21T20:00:00Z" } });
+    expect(sf.calls.at(-1)).toMatchObject({ op: "save", contact: CONTACT_A, body: { answers: { name: "Ann" } } });
+    for (const bad of [{}, { answers: null }, { answers: [] }, { answers: "x" }]) expect((await b.post(`${P}/save`, bad)).status).toBe(400);
+  });
+  it("takes the kinds of file each question asks for, by their contents", async () => {
+    const b = await member();
+    expect((await upload(b, "dd214", PDF)).body).toMatchObject({ files: [{ slot: "dd214", type: "pdf" }] });
+    expect(await upload(b, "photo", PDF)).toEqual({ status: 400, body: { error: "file_type" } });
+    expect(await upload(b, "dd214", new TextEncoder().encode("MZ program"))).toEqual({ status: 400, body: { error: "file_type" } });
+    expect((await upload(b, "name", PDF)).status).toBe(404);
+    expect((await upload(b, "nothing", PDF)).status).toBe(404);
+    expect((await upload(b, "dd214", PDF, 5_000_000)).status).toBe(413);
+    expect(sf.calls.filter((x) => x.op === "file")).toHaveLength(1);
+    expect((await b.post(`${P}/file/dd214/remove`)).body).toMatchObject({ files: [] });
+  });
+  it("needs the app's own header on every write", async () => {
+    const b = await member();
+    for (const p of ["save", "file/dd214", "file/dd214/remove", "discard", "waiver", "submit", "finish", "unlock"]) expect((await b.go(`${P}/${p}`, { method: "POST", body: {}, write: false })).status, p).toBe(403);
+    expect(sf.calls).toHaveLength(0);
+  });
+  it("checks a waiver code", async () => {
+    const b = await member();
+    sf.waiver = "used";
+    expect((await b.post(`${P}/waiver`, { code: " ABC " })).body).toEqual({ waiver: "used" });
+    expect(sf.calls.at(-1)?.body).toMatchObject({ code: "ABC" });
+    expect((await b.post(`${P}/waiver`, { code: "x".repeat(33) })).status).toBe(400);
+  });
+});
+
+describe("sending it", () => {
+  it("says what is missing and sends nothing", async () => {
+    const b = await member();
+    ready({ name: "Ann" });
+    const r = await b.post(`${P}/submit`);
+    expect(r.status).toBe(400);
+    expect((r.body.problems as { key: string }[]).map((p) => p.key)).toEqual(["pets", "certify", "signedName"]);
+    expect(st.seen).toHaveLength(0);
+    expect(sf.calls.some((x) => x.op === "submit" || x.op === "pay")).toBe(false);
+  });
+  it("with a waiver code goes in at once, signed, with only the files that belong", async () => {
+    const b = await member();
+    ready({ ...GOOD, waiverCode: "FREE", bites: "Yes" }).files.push({ slot: "petFile", size: 5, type: "pdf" });
+    expect((await b.post(`${P}/submit`, { answers: { name: "Forged" }, files: ["petFile"], ip: "1.1.1.1" })).body).toMatchObject({ status: "submitted", answers: {} });
+    expect(sf.of(CONTACT_A).sent).toEqual({ contact: CONTACT_A, answers: { ...GOOD, waiverCode: "FREE" }, files: ["dd214"], ip: "203.0.113.7" });
+    expect(st.seen).toHaveLength(0);
+  });
+  it("with a refused code stays a draft", async () => {
+    const b = await member();
+    ready({ ...GOOD, waiverCode: "NOPE" });
+    sf.waiver = "invalid";
+    expect(await b.post(`${P}/submit`)).toEqual({ status: 409, body: { error: "waiver_refused" } });
+    expect(sf.of(CONTACT_A).status).toBe("draft");
+  });
+  it("without one, pays first: the right amount, and nothing about the person", async () => {
+    const b = await member();
+    ready({ ...GOOD, coverFee: true });
+    const r = await b.post(`${P}/submit`);
+    expect(r.body).toEqual({ status: "paying", url: expect.stringMatching(/^https:\/\/checkout\.stripe\.com\//) });
+    const [made] = st.seen;
+    expect(Object.fromEntries(made.form!)).toEqual({
+      mode: "payment", submit_type: "pay", client_reference_id: DRAFT_ID, "payment_intent_data[metadata][app_draft]": DRAFT_ID,
+      success_url: `${APP}/member/apply?pay=back`, cancel_url: `${APP}/member/apply?pay=stopped`,
+      "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "usd", "line_items[0][price_data][unit_amount]": "35000", "line_items[0][price_data][product_data][name]": "Test fee",
+      "line_items[1][quantity]": "1", "line_items[1][price_data][currency]": "usd", "line_items[1][price_data][unit_amount]": "1079", "line_items[1][price_data][product_data][name]": "Test card fee",
+    });
+    expect(made.key).toContain(DRAFT_ID);
+    expect(sf.of(CONTACT_A)).toMatchObject({ status: "paying", ref: "cs_test_000000000001" });
+    // Not paid yet: nothing goes in, and the card page can be opened again.
+    expect((await b.post(`${P}/finish`)).body).toMatchObject({ status: "paying", pay: "open", url: r.body.url, answers: {} });
+    expect((await b.post(`${P}/save`, { answers: GOOD })).body).toEqual({ error: "paying" });
+    expect((await b.post(`${P}/submit`)).body).toEqual({ error: "paying" });
+    st.pay("cs_test_000000000001");
+    expect((await b.post(`${P}/finish`)).body).toMatchObject({ status: "submitted", pay: "sent", url: null });
+    expect(sf.of(CONTACT_A).sent).toEqual({ contact: CONTACT_A, payment: { ref: "cs_test_000000000001", cents: 36079, charge: "ch_1", email: "payer@example.org" } });
+    expect((await b.post(`${P}/finish`)).body).toMatchObject({ status: "submitted", pay: "sent" });
+    const log = JSON.stringify((await env.DB.prepare("SELECT * FROM audit_log").all()).results);
+    expect(log).toContain("sent, fee paid");
+    expect(log).not.toMatch(/Ann|example\.org|cs_test|ch_1/);
+  });
+  it.each([["a different amount", { amount_total: 100 }], ["a live charge", { livemode: true }], ["someone else's draft", { client_reference_id: "a0XWK0000000OTHER1" }], ["another currency", { currency: "cad" }]])(
+    "does not send it on a payment for %s", async (_n, over) => {
+      const b = await member();
+      ready();
+      await b.post(`${P}/submit`);
+      st.pay("cs_test_000000000001", over);
+      expect(await b.post(`${P}/finish`)).toEqual({ status: 502, body: { error: "pay_unavailable" } });
+      expect(sf.calls.some((x) => x.op === "submit")).toBe(false);
+    });
+  it("going back to change something closes the card page first", async () => {
+    const b = await member();
+    ready();
+    await b.post(`${P}/submit`);
+    expect((await b.post(`${P}/unlock`)).body).toMatchObject({ status: "draft", pay: "closed", answers: GOOD });
+    expect(st.sessions.get("cs_test_000000000001")).toMatchObject({ status: "expired" });
+  });
+  it("if it was paid after all, it goes in instead of opening again", async () => {
+    const b = await member();
+    ready();
+    await b.post(`${P}/submit`);
+    st.pay("cs_test_000000000001");
+    expect((await b.post(`${P}/unlock`)).body).toMatchObject({ status: "submitted", pay: "sent" });
+  });
+  it("someone who paid and never came back is still sent, by the timer", async () => {
+    const b = await member();
+    ready();
+    await b.post(`${P}/submit`);
+    await settlePayments(e);
+    expect(sf.of(CONTACT_A).status).toBe("paying");
+    st.pay("cs_test_000000000001");
+    await settlePayments({ ...e, STRIPE_KEY: undefined });
+    expect(sf.of(CONTACT_A).status).toBe("paying");
+    await settlePayments(e);
+    expect(sf.of(CONTACT_A).status).toBe("submitted");
+  });
+  it.each([["no key", undefined], ["a live key where live charges are off", "sk_live_unit"]])("takes no payment with %s", async (_n, STRIPE_KEY) => {
+    const b = await member({ STRIPE_KEY });
+    ready();
+    expect(await (await b.go(P)).json()).toMatchObject({ canPay: false });
+    expect(await b.post(`${P}/submit`)).toEqual({ status: 503, body: { error: "pay_off" } });
+    expect(st.seen).toHaveLength(0);
+    expect(sf.of(CONTACT_A).status).toBe("draft");
+  });
+  it("says so plainly when Salesforce or Stripe is down", async () => {
+    const b = await member();
+    ready();
+    vi.restoreAllMocks();
+    outside((u, init) => (u.hostname === "api.stripe.com" ? new Response("no", { status: 500 }) : sf.answer(u, init)));
+    expect(await b.post(`${P}/submit`)).toEqual({ status: 502, body: { error: "pay_unavailable" } });
+    expect(sf.of(CONTACT_A).status).toBe("draft");
+    vi.restoreAllMocks();
+    outside(() => new Response("no", { status: 500 }));
+    expect((await b.go(P)).status).toBe(502);
+  });
+});

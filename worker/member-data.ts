@@ -1,6 +1,6 @@
 // Salesforce for the member side. Members have no Salesforce login, so these calls run as one
-// limited Salesforce user (client credentials) that can run the Apex class WCF_MemberApi and
-// nothing else: it has no access to any object, so its key opens no records on its own.
+// limited Salesforce user (client credentials) that can run the Apex classes WCF_MemberApi and
+// WCF_MemberApplication and nothing else: it has no access to any object, so its key opens no records on its own.
 
 import { mac, open, seal } from "./crypto";
 import { memberKey } from "./member-store";
@@ -12,6 +12,7 @@ import type { CheckinState, Env, MemberCall, MemberClass, MemberClassmates, Memb
 import { DOG_STAGES, FOLLOW_UP_WAVES, RES_STAGES, type FollowUp } from "../src/lib/journey";
 
 const BASE = "/services/apexrest/wcfmember/v1";
+export const APPLY_BASE = "/services/apexrest/wcfmemberapply/v1";
 const TIMEOUT_MS = 15_000;
 const TOKEN_KEY = "service_token";
 

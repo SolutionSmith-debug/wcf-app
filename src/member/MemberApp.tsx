@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../lib/api";
 import { navigate, type MemberPage } from "../lib/router";
 import type { HandlerInfo } from "../lib/handler";
 import type { MemberSessionInfo } from "../lib/types";
 import { memberApi, memberError } from "./api";
 import { Join, Reset, SignIn } from "./forms";
-import { MemberFrame, Message, useAction } from "./parts";
+import { MemberFrame, Message, NoticesChanged, StillThere, useAction } from "./parts";
 import { useStaySignedIn } from "./useStaySignedIn";
 import { AccountPage } from "./AccountPage";
+import { Apply } from "./Apply";
 import { CheckinPage } from "./CheckinPage";
 import { CertificatePage } from "./CertificatePage";
 import { ClassPage } from "./ClassPage";
@@ -38,8 +39,9 @@ export default function MemberApp({ page, n }: { page: MemberPage; n?: number })
 
   const onIn = useCallback(async () => {
     await refresh();
-    navigate("/member");
-  }, [refresh]);
+    // Signing in on the application page carries on with the application.
+    if (page !== "apply") navigate("/member");
+  }, [refresh, page]);
   // A new account goes straight on to adding a photo (Seth, Dec 21 2026), which they can put off with "Not now".
   const [joined, setJoined] = useState(false);
   const onJoined = useCallback(async () => {
@@ -58,6 +60,7 @@ export default function MemberApp({ page, n }: { page: MemberPage; n?: number })
   if (state.kind === "loading") return <div className="boot" aria-busy="true" />;
   if (state.kind === "out") return <SignIn ended={state.ended} onIn={onIn} />;
   if (page === "signin") return <GoHome />;
+  if (page === "apply") return <Apply session={state.session} onEnd={end} refresh={refresh} />;
   return <SignedIn page={page} n={n} session={state.session} onEnd={end} refresh={refresh} joined={joined} />;
 }
 
@@ -84,14 +87,9 @@ function SignedIn({ page, n, session, onEnd, refresh, joined }: { page: SignedIn
 
   return (
     <MemberFrame title={TITLES[page]} onSignOut={signOut} sample={session.sampleData} menu={page} handler={handler?.handler === true}>
-      {session.noticesChanged && (
-        <section className="notice-plain" aria-label="Changed notices">
-          <p>We changed our <a href="/member/terms" target="_blank" rel="noopener">terms<span className="sr-only"> (opens in a new tab)</span></a> or <a href="/member/privacy" target="_blank" rel="noopener">privacy notice<span className="sr-only"> (opens in a new tab)</span></a> since you last agreed to them. Please read what&rsquo;s new.</p>
-          <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.acceptNotices(); await refresh(); })}>I&rsquo;ve read them and agree</button>
-        </section>
-      )}
+      {session.noticesChanged && <NoticesChanged refresh={refresh} />}
       <Message msg={a.msg} />
-      {page === "home" && <HomePage onEnd={onEnd} handler={handler?.handler === true} reminders={handler?.reminders} />}
+      {page === "home" && <HomePage onEnd={onEnd} handler={handler?.handler === true} reminders={handler?.reminders} applyOpen={session.applyOpen} />}
       {page === "class" && <ClassPage onEnd={onEnd} />}
       {page === "checkin" && <CheckinPage onEnd={onEnd} />}
       {page === "course" && <CoursePage onEnd={onEnd} />}
@@ -107,24 +105,5 @@ function SignedIn({ page, n, session, onEnd, refresh, joined }: { page: SignedIn
       {page === "pass" && <PassPage onEnd={onEnd} />}
       {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
     </MemberFrame>
-  );
-}
-
-function StillThere({ minutes, onStay, onOut }: { minutes: number; onStay: () => void; onOut: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    d?.showModal();
-    return () => d?.close();
-  }, []);
-  return (
-    <dialog ref={ref} className="still" aria-labelledby="still-h" aria-describedby="still-p" onCancel={(e) => { e.preventDefault(); onStay(); }}>
-      <h2 id="still-h">Are you still there?</h2>
-      <p id="still-p">To keep your information private, you&rsquo;ll be signed out in about {minutes} minute{minutes === 1 ? "" : "s"}.</p>
-      <div className="search-row">
-        <button type="button" className="btn-red" onClick={onStay}>Stay signed in</button>
-        <button type="button" className="btn-line" onClick={onOut}>Sign out now</button>
-      </div>
-    </dialog>
   );
 }

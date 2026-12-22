@@ -36,7 +36,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           People's records stay in WCF's Salesforce. This app shows them to you and saves the
           updates you make back to Salesforce. It does not keep its own copy of anyone's record. For
           members with an app account it keeps only what signing in needs (see
-          the <a href="/member/privacy">member notice</a>). One exception: training photos and videos that dog
+          the <a href="/member/privacy">member notice</a>). Members' applications, saved drafts and
+          uploads go to Salesforce too. One exception: training photos and videos that dog
           handlers send are kept in the app's own file storage at Cloudflare, because videos are too large for
           Salesforce. Salesforce holds a record of each one, and that record decides who can play it.
           What you can see is decided by your Salesforce user, its profile and its permission sets.
@@ -255,8 +256,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           updated first.
         </p>
         <p>
-          Salesforce sets its own cookies on its sign-in page, which only staff use. Those are covered by Salesforce's
-          notices.
+          Salesforce sets its own cookies on its sign-in page, which only staff use, and Stripe sets its own on
+          its payment page. Those are covered by Salesforce's and Stripe's notices.
         </p>
         <h2>Other things kept in your browser</h2>
         <ul>
@@ -331,8 +332,17 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or removed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), and when we sent you a reminder (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or removed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), and when we sent you a reminder (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
+        </ul>
+        <h2>If you apply for a service dog here</h2>
+        <ul>
+          <li><strong>Your answers and files</strong> are saved in WCF's Salesforce as you go, so you can stop and come back. An application you haven't sent stays there until you send it, delete it with "Delete my answers", or ask us to delete it. When you send it, it becomes part of your program record.</li>
+          <li><strong>The "Your Health and Disability" part is your choice.</strong> You can leave any of it blank and still send your application. Those answers are kept apart from the rest of your application, for WCF's service dog staff and the admins who run Salesforce. They are left out of WCF's emails and summary reports.</li>
+          <li><strong>Some other questions touch on health too</strong>, such as the conditions a dog would help with, your VA disability rating, and the medical forms you add. Those are part of the application itself, and WCF staff who work with applications can see them.</li>
+          <li><strong>Files</strong>: cover any Social Security number before you add a file, such as on a DD-214. We don't need it.</li>
+          <li><strong>Your signature</strong>: we keep the name you type, the date and time, and the internet address you signed from.</li>
+          <li><strong>The fee</strong>: you pay on Stripe's own page, so we never see your full card number. We tell Stripe what the fee is and a code for your application, not your name or your answers. Stripe tells us that you paid, how much, a payment number, and the email address you typed there.</li>
         </ul>
         <h2>Who at WCF can see what</h2>
         <p>
@@ -421,6 +431,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           you leave a class, or WCF takes you out of a program, you're no longer listed and your photo
           is no longer shown to other members.
         </p>
+        <p>
+          When you send an application, WCF's service dog staff get an email with a copy of it and your
+          files. Your answers in the "Your Health and Disability" part are not in that email.
+        </p>
         <h2>If you care for a WCF dog</h2>
         <p>
           On the My dog page you can send training photos and videos, receipts for what your dog costs, and your
@@ -441,7 +455,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           We email you about your account: an invitation, a code, or a notice that your password
           changed or a passkey was added. If you care for a WCF dog and give a dog record a next due date, we also email a reminder
           that something in your account is due, without saying what. These emails don't name a program, your
-          dog or your records, in case someone else sees your phone. Email
+          dog or your records, in case someone else sees your phone. If you send
+          an application, WCF's Salesforce emails you that it arrived and about your next steps, and
+          those emails do name the program. Account email
           sending isn't switched on yet: account emails are held, encrypted, where a WCF admin can
           read them, and are deleted within two days. This notice will name the company that delivers
           them before real emails start.
@@ -451,6 +467,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Salesforce</strong> holds WCF's program records.</li>
           <li><strong>Cloudflare</strong> hosts this website and the account information above, and stores training photos and videos.</li>
           <li><strong>USPS</strong>: before WCF mails your printed binder, staff may check your mailing address with the US Postal Service's address service. Only the address goes to USPS, never your name, and nothing USPS says is saved.</li>
+          <li><strong>Stripe</strong> takes card payments for application fees, on its own page and under its own <a href="https://stripe.com/privacy" target="_blank" rel="noopener">privacy policy<span className="sr-only"> (opens in a new tab)</span></a>.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
           <li>
             <strong>U.S. Department of Veterans Affairs (VA)</strong>: on Help near you, this website turns the ZIP code you type into
@@ -523,6 +540,13 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           Your steps come from WCF's records and can take a while to catch up. If something looks
           wrong, email us and we'll check it. Having an account doesn't promise a place in a program.
         </p>
+        <h2>Applying here</h2>
+        <ul>
+          <li>Give true and complete answers, and add only files you have the right to share.</li>
+          <li>Your application is sent when you press the last button and any fee is paid, not before. Saved answers are not an application.</li>
+          <li>The application itself has its own agreements. Read them before you sign.</li>
+          <li>Applying, or paying the fee, doesn't promise that you'll be approved or matched with a dog.</li>
+        </ul>
         <h2>What you send</h2>
         <p>
           Your profile photo must be of you alone, and something you don't mind other members seeing.
