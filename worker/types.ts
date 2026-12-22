@@ -44,6 +44,10 @@ export interface Env {
   /** USPS developer app (free) for the binder address check. Secrets; without them the check says "not set up". */
   USPS_CLIENT_ID?: string;
   USPS_CLIENT_SECRET?: string;
+  /** "Help near you" (nearby.ts): WCF's free key for VA's facility directory, from developer.va.gov. A secret. */
+  VA_API_KEY?: string;
+  /** VA's facility directory. Empty = production; a sandbox key needs https://sandbox-api.va.gov/services/va_facilities/v1. */
+  VA_FACILITIES_URL?: string;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";

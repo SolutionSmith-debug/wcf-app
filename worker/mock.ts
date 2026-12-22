@@ -277,6 +277,15 @@ export function mockResiliency(): ResiliencyData {
         ratings: [{ week: 1, average: 4.6, count: 9 }, { week: 2, average: 4.2, count: 8 }, { week: 3, average: 3.9, count: 7 }],
       },
       {
+        id: "a0YSAMPLE000005", name: "Cohort 5 (sample, in progress)", status: "Active", type: "Veteran", start: ymd(16), end: ymd(-26), capacity: 15, finished: false,
+        enrolled: 4, lapsed: 0, closedRisk: 0,
+        people: [
+          { personId: "003SAMPLE0000002", name: "Dana Whitfield", status: "Active" }, { personId: "003SAMPLE0000003", name: "Marcus Bell", status: "Active" },
+          { personId: "003SAMPLE0000005", name: "Tom Okafor", status: "Active" }, { personId: "003SAMPLE0000001", name: "Jordan Reyes", status: "Active" },
+        ],
+        checkins: [], risk: [], ratings: [{ week: 1, average: 4.4, count: 4 }],
+      },
+      {
         id: "a0YSAMPLE000003", name: "Cohort 3", status: "Completed", type: "Veteran", start: ymd(120), end: ymd(70), capacity: 15, finished: true,
         enrolled: 1, lapsed: 1, closedRisk: 0, people: [{ personId: "003SAMPLE0000002", name: "Dana Whitfield", status: "Completed" }],
         checkins: [

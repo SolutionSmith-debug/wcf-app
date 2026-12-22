@@ -4,6 +4,8 @@ import type {
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffUploads } from "./handler";
 import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from "./tools-types";
+import type { AttendanceData } from "./attendance-types";
+import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 
 export class ApiError extends Error {
   /** body: whatever else the answer said, such as how long to wait. */
@@ -80,6 +82,7 @@ export const api = {
   markBinder: (enrollmentId: string, status: "Mailed" | "Ready to Mail") =>
     req<BindersData>(`/api/after-course/binders/${encodeURIComponent(enrollmentId)}`, { method: "POST", body: JSON.stringify({ status }) }),
   afterCourse: (personId: string) => req<AfterCourseData>(`/api/after-course/person/${encodeURIComponent(personId)}`),
+  attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
   /** Each call is written to the activity log. */
   scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
   /** The quick search key. POST so the search text never sits in an address. */
@@ -92,7 +95,39 @@ export const api = {
     req<K9Data>(`/api/tools/k9-stage/${encodeURIComponent(programId)}`, { method: "POST", body: JSON.stringify({ stage, reason }) }),
   /** Each check is written to the activity log (the verdict only, never the address). */
   checkAddress: (enrollmentId: string) => req<AddressCheck>(`/api/tools/address-check/${encodeURIComponent(enrollmentId)}`, { method: "POST" }),
+  myTime: (from: string, to: string) => req<MyTime>(`/api/time?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  saveTime: (e: { id?: string; workedOn: string; minutes: number; activity: string; program: string; note: string }) =>
+    req<{ entry: TimeEntry }>("/api/time/save", { method: "POST", body: JSON.stringify(e) }),
+  deleteTime: (id: string) => req<{ ok: true }>("/api/time/delete", { method: "POST", body: JSON.stringify({ id }) }),
+  startTimer: (activity: string, program: string, note: string) =>
+    req<{ entry: TimeEntry }>("/api/time/start", { method: "POST", body: JSON.stringify({ activity, program, note }) }),
+  stopTimer: (id: string) => req<{ entry: TimeEntry; capped: boolean }>("/api/time/stop", { method: "POST", body: JSON.stringify({ id }) }),
+  timeAfterOutreach: (outreachId: string, minutes: number) =>
+    req<{ entry: TimeEntry }>("/api/time/outreach", { method: "POST", body: JSON.stringify({ outreachId, minutes }) }),
+  spending: (months: SpendingMonths) => req<Spending>(`/api/time/spending?months=${months}`),
+  setRate: (userId: string, hourlyCost: number, effectiveFrom: string) =>
+    req<{ ok: true }>("/api/time/rate", { method: "POST", body: JSON.stringify({ userId, hourlyCost, effectiveFrom }) }),
+  deleteRate: (id: string) => req<{ ok: true }>("/api/time/rate-delete", { method: "POST", body: JSON.stringify({ id }) }),
 };
+
+/** Time and spending answers in plain words; anything else as errorText says it. */
+export function timeErrorText(e: unknown): string {
+  if (e instanceof ApiError) {
+    switch (e.code) {
+      case "locked": return "Time more than 14 days old can only be changed by a super admin.";
+      case "running": return "A timer is already running. Stop it first.";
+      case "not_running": return "That timer was already stopped. The list below is up to date.";
+      case "bad_day": return "Pick a day that isn't after today.";
+      case "bad_minutes": return "Enter how long, from 1 minute to 16 hours.";
+      case "bad_note": return "The note is too long (255 characters max).";
+      case "bad_amount": return "Enter an hourly cost from $0 to $1,000, in dollars and cents.";
+      case "bad_rate_day": return "Pick a start day from 2020 to one year ahead.";
+      case "bad_rate_user": return "That staff member wasn't found in Salesforce.";
+      case "forbidden": return "Only super admins can see spending and hourly costs. A Salesforce admin can give you the WCF Spending Admin permission set.";
+    }
+  }
+  return errorText(e);
+}
 
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) {
