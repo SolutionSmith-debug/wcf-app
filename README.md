@@ -53,7 +53,22 @@ must be on Workers Paid.
    password (12+ characters, no spaces, checked against known data leaks), terms.
 3. **Sign in** at `/member/signin`. A new device needs an emailed code (15 minutes). Wrong guesses
    slow down and never lock out. 30 minutes idle with a warning, 12 hours at most.
-4. **Reset** at `/member/reset` by emailed code; it signs out every other device.
+4. **Reset** at `/member/reset` by emailed code; it signs out every other device and removes passkeys.
+5. **Account page** (`/member/account`): the devices signed in or remembered, each with "Sign out this
+   device"; optional passkeys (adding one asks for the email address and password again, and emails a
+   notice); "Sign out on every device" (ends every sign-in, forgets every device, removes passkeys).
+6. **Reading help** on every member screen: text size (kept in the browser) and "Read this page aloud"
+   (only with a voice that runs on the device).
+
+Bot check (Cloudflare Turnstile, free) on creating an account and choosing a new password. Off until
+both are set: create a Turnstile widget for the app's own host name (Managed mode) in the WCF Cloudflare
+account, put its site key in `wrangler.local.jsonc` under `vars` as `TURNSTILE_SITE_KEY`, and the secret
+key with `wrangler secret put TURNSTILE_SECRET`. The check must be made on that form and that host name,
+so Cloudflare's test keys (which report `example.com`) are refused.
+
+Passkeys are tied to the host name they were made on. Moving the app to `app.warriorschoice.org` makes
+any passkeys made on the workers.dev address stop working there; members sign in with their password and
+add a new one.
 
 Email: `MAIL_MODE="outbox"` keeps account emails, encrypted, on Systems & Governance for Salesforce
 admins. Real sending needs `MAIL_MODE="send"`, a `send_email` binding named `EMAIL`, `MAIL_FROM`, and

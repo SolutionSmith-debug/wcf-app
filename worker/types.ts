@@ -69,6 +69,12 @@ export interface Env {
   /** VA's facility directory. Empty = production; a sandbox key needs https://sandbox-api.va.gov/services/va_facilities/v1. */
   VA_FACILITIES_URL?: string;
   /**
+   * Cloudflare Turnstile bot check on creating an account and choosing a new password (worker/turnstile.ts).
+   * Off until both are set. The site key is public (every browser sees it); the secret is a Worker secret.
+   */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET?: string;
+  /**
    * "1" = staff with the WCF App Agent permission set may connect their own AI agent to the dashboard (/mcp).
    * Anything else switches it off at once, connections already made included.
    */

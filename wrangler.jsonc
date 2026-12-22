@@ -2,7 +2,8 @@
   // ── WCF web app — one Cloudflare Worker serving the React SPA + same-origin /api/* ──
   // Salesforce is the system of record. D1 holds ONLY app working data: sign-in sessions
   // (Salesforce tokens encrypted at rest), member sign-in records (hashed password, hashed
-  // email address, Salesforce Contact Id), short-lived codes, photo and video storage counts, staff last-visit times, and the audit log.
+  // email address, Salesforce Contact Id, passkey public keys), short-lived codes, photo and video storage counts,
+  // staff last-visit times, and the audit log.
   // No program, donor or assessment data is ever stored here.
   //
   // SECRETS (never in this file): wrangler secret put <NAME>, or .dev.vars locally.
@@ -19,6 +20,8 @@
   //   VA_API_KEY                       "Help near you": free key for VA's facility directory (developer.va.gov).
   //                                    Without it the page points members to VA's own finder instead.
   //   WC_KEY, WC_SECRET                The website shop's READ-ONLY WooCommerce REST API key (Development page).
+  //   TURNSTILE_SECRET                 Cloudflare Turnstile secret (bot check on join and new password).
+  //                                    Its site key goes in wrangler.local.jsonc vars as TURNSTILE_SITE_KEY.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wcf-app",
   "compatibility_date": "2026-06-04",

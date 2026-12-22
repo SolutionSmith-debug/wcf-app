@@ -184,6 +184,7 @@ export async function prune(env: Env): Promise<void> {
     env.DB.prepare("DELETE FROM member_sessions WHERE last_seen_at < ? OR created_at < ?").bind(t - MEMBER_IDLE_S, t - MEMBER_ABSOLUTE_S),
     env.DB.prepare("DELETE FROM member_devices WHERE last_seen_at < ?").bind(t - DEVICE_S),
     env.DB.prepare("DELETE FROM member_codes WHERE expires_at < ?").bind(t),
+    env.DB.prepare("DELETE FROM member_challenges WHERE expires_at < ?").bind(t),
     // Settled or never-used invitations go after 90 days. Ones waiting for staff stay until settled.
     env.DB.prepare("DELETE FROM member_invites WHERE status <> 'review' AND created_at < ?").bind(t - INVITE_S),
     env.DB.prepare("DELETE FROM throttle WHERE updated_at < ?").bind(t - 86400),

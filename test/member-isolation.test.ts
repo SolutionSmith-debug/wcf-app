@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PW, json, outside } from "./member-helpers";
 import { createInvite } from "../worker/member-store";
+import { SoftPasskey } from "./passkey-fake";
 import { todayEt } from "../worker/member-data";
 import { pollInterest } from "../worker/interest";
 import { mails } from "./member-helpers";
@@ -181,7 +182,7 @@ async function staff(): Promise<string> {
 const poll = (en: Env = e) => pollInterest(en);
 
 beforeEach(async () => {
-  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "outbox", "app_state", "audit_log", "sessions", "media_objects", "media_reserved", "media_ops"]) await env.DB.exec(`DELETE FROM ${t}`);
+  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "member_passkeys", "member_challenges", "throttle", "outbox", "app_state", "audit_log", "sessions", "media_objects", "media_reserved", "media_ops"]) await env.DB.exec(`DELETE FROM ${t}`);
   answers = { [CONTACT_A]: record(CONTACT_A, "Ann"), [CONTACT_B]: record(CONTACT_B, "Bo") };
   classes = { [CONTACT_A]: classRecord(CONTACT_A, "ANN"), [CONTACT_B]: classRecord(CONTACT_B, "BO") };
   mates = { [CONTACT_A]: matesRecord(CONTACT_A), [CONTACT_B]: matesRecord(CONTACT_B) };
@@ -540,6 +541,71 @@ describe("a member sees their own record and nothing else", () => {
     const off = { ...e, SF_MEMBER_CLIENT_SECRET: undefined };
     const r = await call(off, `${APP}/api/member/home`, { cookie: `__Host-wcf_member=${a.jar.get("__Host-wcf_member")}` });
     expect([r.status, await r.json()]).toEqual([503, { error: "not_connected" }]);
+  });
+});
+
+describe("sign-in security: devices and passkeys are each member's own", () => {
+  const list = async (b: Browser, what: "devices" | "passkeys") => ((await (await b.go(`/api/member/${what}`)).json()) as Record<string, { ref: string }[]>)[what];
+  async function addKey(b: Browser, email: string, key: SoftPasskey) {
+    const start = await b.post("/api/member/passkeys/add/start", { email, password: GOOD_PW });
+    return b.post("/api/member/passkeys/add/finish", { credential: await key.create(start.body.options as Record<string, unknown>, APP) });
+  }
+
+  it("each member's lists hold only their own, and another member's refs match nothing", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const b = await join(CONTACT_B, "bo@example.org");
+    const keyA = await SoftPasskey.make();
+    expect((await addKey(a, "ann@example.org", keyA)).status).toBe(200);
+    const [aDevices, aKeys] = [await list(a, "devices"), await list(a, "passkeys")];
+    const [bDevices, bKeys] = [await list(b, "devices"), await list(b, "passkeys")];
+    expect([aDevices.length, aKeys.length, bDevices.length, bKeys.length]).toEqual([1, 1, 1, 0]);
+    expect(bDevices[0].ref).not.toBe(aDevices[0].ref);
+    // B tries A's refs: nothing happens to A.
+    expect((await b.post("/api/member/devices/signout", { ref: aDevices[0].ref })).status).toBe(404);
+    expect((await b.post("/api/member/passkeys/remove", { ref: aKeys[0].ref })).status).toBe(404);
+    expect((await a.go("/api/member/session")).status).toBe(200);
+    expect(await list(a, "passkeys")).toHaveLength(1);
+    // Adding needs the member's own address and password, not someone else's.
+    expect((await b.post("/api/member/passkeys/add/start", { email: "ann@example.org", password: GOOD_PW })).body.error).toBe("bad_signin");
+  });
+
+  it("a passkey being added belongs to the member who started it, and a passkey signs in only as its own member", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const b = await join(CONTACT_B, "bo@example.org");
+    const keyA = await SoftPasskey.make();
+    // A starts adding; B's browser holds A's challenge cookie and answers it.
+    const start = await a.post("/api/member/passkeys/add/start", { email: "ann@example.org", password: GOOD_PW });
+    b.jar.set("__Host-wcf_passkey", a.jar.get("__Host-wcf_passkey")!);
+    const r = await b.post("/api/member/passkeys/add/finish", { credential: await keyA.create(start.body.options as Record<string, unknown>, APP) });
+    expect(r.body.error).toBe("passkey_expired");
+    expect((await env.DB.prepare("SELECT COUNT(*) n FROM member_passkeys").first<{ n: number }>())!.n).toBe(0);
+
+    expect((await addKey(a, "ann@example.org", keyA)).status).toBe(200);
+    await b.post("/api/member/passkeys/add/start", { email: "bo@example.org", password: GOOD_PW });
+    const bHandle = (await env.DB.prepare("SELECT passkey_user FROM members WHERE contact_id = ?").bind(CONTACT_B).first<{ passkey_user: string }>())!.passkey_user;
+    // A's passkey claiming to be B's account is refused.
+    const c = new Browser(e);
+    const s1 = await c.post("/api/member/passkey/start");
+    expect((await c.post("/api/member/passkey/finish", { credential: await keyA.get(s1.body.options as Record<string, unknown>, APP, { userHandle: bHandle }) })).body.error).toBe("bad_passkey");
+    // A's passkey opens A's account, whose data is A's.
+    const s2 = await c.post("/api/member/passkey/start");
+    expect((await c.post("/api/member/passkey/finish", { credential: await keyA.get(s2.body.options as Record<string, unknown>, APP) })).body).toEqual({ next: "home" });
+    const home = await (await c.go("/api/member/home")).json<{ firstName: string }>();
+    expect(home.firstName).toBe("Ann");
+  });
+
+  it("these routes take no query string, need a member sign-in, and a staff cookie opens none of them", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    expect((await a.go(`/api/member/devices?contact=${CONTACT_B}`)).status).toBe(400);
+    expect((await a.go(`/api/member/passkeys?contact=${CONTACT_B}`)).status).toBe(400);
+    const cookie = await staff();
+    for (const [method, p] of [["GET", "devices"], ["GET", "passkeys"], ["POST", "devices/signout"], ["POST", "passkeys/remove"], ["POST", "passkeys/add/start"], ["POST", "passkeys/add/finish"]]) {
+      const r = await call(e, `${APP}/api/member/${p}`, { method, cookie, write: method === "POST", body: method === "POST" ? JSON.stringify({ ref: "0".repeat(32) }) : undefined });
+      expect(r.status, p).toBe(401);
+    }
   });
 });
 

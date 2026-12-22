@@ -9,7 +9,7 @@ import { open, seal } from "./crypto";
 import { now } from "./session";
 import type { Env, OutboxMail } from "./types";
 
-export type MailKind = "invite" | "exists" | "device" | "reset" | "changed";
+export type MailKind = "invite" | "exists" | "device" | "reset" | "changed" | "passkey";
 
 export const OUTBOX_S = 24 * 3600;
 
@@ -50,8 +50,17 @@ function copy(kind: MailKind, origin: string, code: string): Copy {
     case "changed":
       return {
         subject: "Your WCF password was changed",
-        lead: "The password for your WCF account was just changed, and every other device was signed out.",
+        lead: "The password for your WCF account was just changed. Every other device was signed out, and any passkeys were removed.",
         after: [`If this wasn't you, choose a new password at ${origin}/member/reset and email info@warriorschoice.org.`],
+      };
+    case "passkey":
+      return {
+        subject: "A passkey was added to your WCF account",
+        lead: "A passkey was just added to your WCF account. The device it's on can now sign in with a face, fingerprint or PIN instead of the password.",
+        after: [
+          "If this was you, there's nothing to do.",
+          `If this wasn't you, choose a new password at ${origin}/member/reset. That removes every passkey and signs out every device. Then email info@warriorschoice.org.`,
+        ],
       };
   }
 }

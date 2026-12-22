@@ -399,6 +399,27 @@ const memberSteps = (t) => [
   ["/member/account", async () => {
     await t.go("/member/account");
     await t.page.waitForSelector("#devices-h");
+    await t.page.waitForSelector(".devices li");
+    await t.page.waitForFunction(() => !document.body.textContent.includes("Loading"));
+  }],
+  ["/member/account (adding a passkey)", async () => {
+    await t.page.click("button:has-text('Add a passkey on this device')");
+    await t.page.waitForSelector("#add-key-h");
+  }],
+  ["/member/account (largest text)", async () => {
+    await t.go("/member/account");
+    await t.page.click(".reading-help button:has-text('Largest')");
+    await t.page.waitForSelector(".member[data-text='3'] .devices li");
+  }],
+  ["/member/class (largest text)", async () => {
+    await t.go("/member/class");
+    await t.page.waitForSelector(".member[data-text='3'] .sessions");
+  }],
+  ["/member (largest text)", async () => {
+    await t.go("/member");
+    await t.page.waitForSelector(".member[data-text='3'] .steps");
+    await t.page.click(".reading-help button:has-text('Standard')");
+    await t.page.waitForSelector(".member[data-text='1']");
   }],
   ["/member (sign-out warning)", async () => {
     await t.page.clock.install();

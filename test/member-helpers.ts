@@ -38,13 +38,14 @@ export { BREACHED };
 /** A browser: keeps its cookies between calls. */
 export class Browser {
   jar = new Map<string, string>();
-  constructor(private e: Env, private base = APP, private ip = "203.0.113.7") {}
+  /** ua: the browser's User-Agent, for the signed-in devices list. */
+  constructor(private e: Env, private base = APP, private ip = "203.0.113.7", private ua?: string) {}
   async go(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; write?: boolean } = {}): Promise<Response> {
     const method = init.method ?? (init.body === undefined ? "GET" : "POST");
     const res = await call(this.e, this.base + path, {
       method, write: init.write ?? method !== "GET",
       cookie: [...this.jar].map(([k, v]) => `${k}=${v}`).join("; ") || undefined,
-      headers: { "CF-Connecting-IP": this.ip, ...init.headers },
+      headers: { "CF-Connecting-IP": this.ip, ...(this.ua ? { "User-Agent": this.ua } : {}), ...init.headers },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
     for (const line of (res.headers as unknown as { getSetCookie(): string[] }).getSetCookie()) {
