@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Item_Code__c</fullName>
+    <description>BR-01, BR-02 ... within the cycle.</description>
+    <label>Item ID</label>
+    <length>10</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

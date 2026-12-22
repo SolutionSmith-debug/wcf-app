@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>From_Committee_Item__c</fullName>
+    <description>The committee item that recommended this to the board.</description>
+    <label>From Committee Item</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Board_Item__c</referenceTo>
+    <relationshipLabel>Sent to the Board</relationshipLabel>
+    <relationshipName>Board_Items_From_Committee</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

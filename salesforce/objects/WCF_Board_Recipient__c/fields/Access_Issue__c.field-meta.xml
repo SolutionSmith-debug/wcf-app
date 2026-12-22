@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Access_Issue__c</fullName>
+    <description>Goes to the Secretary, who fixes the account. Never widened sharing.</description>
+    <label>Access Issue</label>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

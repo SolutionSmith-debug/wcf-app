@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>That a director disclosed a conflict on an item, and the disposition the Secretary recorded. No details: those go to the Secretary privately. Only the Secretary and Chair can read these.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Board Disclosure</label>
+    <nameField>
+        <displayFormat>DISC-{00000}</displayFormat>
+        <label>Disclosure Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Board Disclosures</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A staff request that needs sign-off before the action happens (group message, claim, K9 cost, personal-data export, record merge, system change). The person who asked can never approve it; the decider comes from the Decision Authority table. Content cannot change after it is sent, so the approver approves exactly what was asked. Approval unlocks the action; the result is saved here as evidence.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Approval Request</label>
+    <nameField>
+        <displayFormat>APR-{00000}</displayFormat>
+        <label>Request Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Approval Requests</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

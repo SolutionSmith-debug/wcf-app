@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Done_Evidence__c</fullName>
+    <description>Evidence the approved action happened (a link or a reference).</description>
+    <label>Result</label>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

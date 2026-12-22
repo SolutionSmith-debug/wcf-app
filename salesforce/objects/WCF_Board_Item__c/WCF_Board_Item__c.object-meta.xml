@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One item's brief, its current exact wording (see Revisions) and its closeout. A disposition is entered only by the Secretary, only after a verified meeting or verified written action, and only against the current revision; until then the item reads Pending verification. Items made from a staff request or a committee recommendation wait here without a cycle until the Secretary adds them to one.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Board Item</label>
+    <nameField>
+        <displayFormat>BI-{00000}</displayFormat>
+        <label>Board Item Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Board Items</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

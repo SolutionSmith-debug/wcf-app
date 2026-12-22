@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>The exact wording of an item's proposed resolution, version by version. A saved revision is never edited or deleted; a fix is a new revision. This list is the item's change log.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Board Item Revision</label>
+    <nameField>
+        <displayFormat>REV-{00000}</displayFormat>
+        <label>Revision Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Board Item Revisions</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

@@ -30,11 +30,53 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/menu"];
+  await go("/board");
+  const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/menu"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
 const memberSteps = (t) => [
+  ["/approvals (ask form)", async () => {
+    await t.go("/approvals");
+    await t.page.click("text=Ask for approval");
+    await t.page.selectOption(".panel.stack select", "message");
+    await t.page.click("text=Send request");
+    await t.page.waitForSelector(".panel.stack .error");
+  }],
+  ["/approvals (decide form)", async () => {
+    await t.go("/approvals?show=all");
+    await t.page.click(".rows .btn-line.rec");
+    await t.page.waitForSelector(".detail");
+  }],
+  ["/board/cycle (every form open)", async () => {
+    await t.go("/board");
+    const reviews = await t.page.$$eval('a[href^="/board/cycle/"]', (as) => as.map((a) => a.getAttribute("href")));
+    // The open review has the most forms: notes, conflicts, wording, answers.
+    await t.go(reviews[1] ?? reviews[0]);
+    await t.page.$$eval("details", (ds) => ds.forEach((d) => { d.open = true; }));
+  }],
+  ["/board (start a review form)", async () => {
+    await t.go("/board");
+    await t.page.click("text=Start a review");
+    await t.page.waitForSelector(".panel form");
+  }],
+  ["/board/roster (managing a seat)", async () => {
+    await t.go("/board/roster");
+    await t.page.click("li:has-text('Sample Director Two') >> text=Manage");
+    await t.page.click("text=Check access");
+    await t.page.waitForSelector(".panel [role=status]");
+  }],
+  ["/board/register (standard register, one open)", async () => {
+    await t.go("/board/register");
+    if (await t.page.$("text=Add the standard register as drafts")) {
+      await t.page.click("text=Add the standard register as drafts");
+      await t.page.click("text=Yes, add the standard register as drafts");
+    }
+    await t.page.waitForSelector(".rows .btn-line.rec");
+    await t.page.click(".rows .btn-line.rec");
+    await t.page.$$eval("details", (ds) => ds.forEach((d) => { d.open = true; }));
+  }],
   ["/training (marking form, staff)", async () => {
     await t.go("/training");
     await t.page.click(".rows .btn-line.rec");

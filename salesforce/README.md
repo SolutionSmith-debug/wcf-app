@@ -163,3 +163,47 @@ Setup > External Client App Manager > New:
   refresh token valid until revoked or 12 hours; IP relaxation per WCF policy.
 - Put the consumer key/secret in Cloudflare secrets SF_CLIENT_ID / SF_CLIENT_SECRET.
   Never in this repo.
+
+## Staff approvals and board review
+From WCF's Asynchronous Board Review template and the Dec 21 2026 leadership review. Review is not authorization:
+nothing here approves, votes or signs for the board. The rules live in triggers, so they hold for the app and for
+anyone editing records in Salesforce.
+- Staff approvals:
+  - `objects/WCF_Decision_Authority__c` — who decides each kind of request (group message, program or marketing
+    claim, service dog operating cost, personal-data export, record merge, system change): approver, alternate,
+    second person, staff limit, how long an approval lasts, status (Recommended or Ratified). One active row per kind.
+    **Names are entered in Salesforce only, never in this repo.** Leave a kind's approver empty until leadership
+    names one: its requests wait "approver not named". Payments are not a kind: all payments are final and the
+    app never releases or refunds one.
+  - `objects/WCF_Approval_Request__c` — one exact action asked for. What was asked can't change once sent; the
+    asker can't approve it; over the limit it can only go to the board ("Awaiting board" makes a draft board item).
+  - `classes/WCF_Approvals.cls` (trigger rules), `WCF_AppApprovals.cls` (`/services/apexrest/wcfapprovals/v1/*`,
+    with sharing, USER_MODE), `WCF_AppApprovalsTest.cls`; triggers `WCF_ApprovalRequestTrigger`,
+    `WCF_DecisionAuthorityTrigger`.
+  - `permissionsets/WCF_App_User` now also grants the two classes, asking for approvals and reading the authority
+    table. `WCF_Approvals_Admin` edits the authority table (leadership or an admin).
+- Board and committee review:
+  - Objects: `WCF_Board_Seat__c` (the verified roster), `WCF_Board_Cycle__c` (one review, Board or Committee,
+    dates in UTC, release checks, Chair sign-off, frozen packet fingerprint and PDF file id), `WCF_Board_Item__c`,
+    `WCF_Board_Revision__c` (every wording kept), `WCF_Board_Recipient__c`, `WCF_Board_Note__c` (private to the
+    director who wrote it, the Secretary, the Chair and the staff contact), `WCF_Board_Disclosure__c` (that a
+    conflict exists and its disposition, never the details), `WCF_Governance_Doc__c` and
+    `WCF_Governance_Execution__c` (the register: D01–D15, S01–S05 and policies, and each seat's receipt,
+    acknowledgment and signature).
+  - `classes/WCF_Board.cls` (trigger rules), `WCF_BoardShare.cls` (the few steps that need system access: Chair
+    sign-off, read receipts, note status, sharing a review with its recipients, director access checks),
+    `WCF_AppBoard.cls` (`/services/apexrest/wcfboard/v1/*`), `WCF_AppBoardTest.cls`; triggers `WCF_Board*Trigger`
+    and `WCF_Governance*Trigger`.
+  - Permission sets (each with its custom permission): `WCF_Board_Secretary`, `WCF_Board_Chair`,
+    `WCF_Board_Responder` (the staff contact who answers questions), `WCF_Board_Director` (board-only; for
+    directors' own logins later).
+  - The Worker builds the attendee PDF, its SHA-256 fingerprint and the wording versions at issue; Salesforce keeps
+    the PDF as a File and refuses an issue whose fingerprint doesn't match. Official minutes and signed consents stay
+    where WCF keeps them; items only link to them.
+  - Director sign-in is off twice: the Worker's `BOARD_DIRECTOR_SIGNIN` var (`"0"` in `wrangler.jsonc`) and, per
+    seat, the Secretary's access check (`Access_Verified_On__c`), which passes only for a login that reaches the
+    board area and nothing else. Open it only when board-only permissions and licenses are verified.
+- Deploy order (LetterFix first): custom permissions, the objects and fields, `WCF_Approvals`, `WCF_Board`,
+  `WCF_BoardShare`, the triggers, `WCF_AppApprovals`, `WCF_AppBoard`, the tests, then the permission sets
+  (`WCF_App_User` last). Then, in Salesforce: authority rows for each kind (approvers only once named), the roster
+  seats, and assign the Secretary, Chair and responder permission sets to the people in those roles.
