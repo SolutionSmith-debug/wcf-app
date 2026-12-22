@@ -158,7 +158,7 @@ export function AccessReviewPanel() {
 
   return (
     <Section id="access" title="Quarterly access review"
-      hint="Who holds which permission set in Salesforce. Once a quarter, an admin looks down each list, takes off access people no longer need (in Salesforce Setup), then marks the review done here. Nothing on this page changes anyone's access.">
+      hint="Who holds which permission set in Salesforce. Once a quarter, an admin looks down each list, takes off access people no longer need (in Salesforce Setup, or on the Staff access page for the app's own roles), then marks the review done here. Nothing on this page changes anyone's access.">
       {err ? <p className="error" role="alert">{err}</p> : !d ? <p className="empty">Loading…</p> : (
         <>
           {d.done ? (

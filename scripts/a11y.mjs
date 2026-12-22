@@ -30,7 +30,7 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu", "/agents", "/agents?connect=other_user"];
+  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu", "/agents", "/agents?connect=other_user"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -88,6 +88,27 @@ const memberSteps = (t) => [
     await t.page.click(".gov-form button[type=submit]");
     await t.page.waitForSelector(".gov-form .notice-ok");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((d) => { d.open = true; }));
+  }],
+  ["/staff-access (giving a private role, no reason yet)", async () => {
+    await t.go("/staff-access");
+    await t.page.click('details.grant:has-text("Riley Sample") summary');
+    await t.page.selectOption('details.grant:has-text("Riley Sample") select', "WCF_Development");
+    await t.page.click(".sa-form button[type=submit]");
+    await t.page.waitForSelector(".sa-form [role=alert]");
+  }],
+  ["/staff-access (a role given, every person open)", async () => {
+    // The passes share one sample store: weekly checks may already be given, so take it away first.
+    await t.go("/staff-access");
+    const riley = t.page.locator('details.grant:has-text("Riley Sample")');
+    await riley.locator("summary").click();
+    const give = !(await riley.locator("li", { hasText: "Weekly checks" }).count());
+    if (give) await riley.locator("select").selectOption("WCF_Weekly_Checks_Staff");
+    else await riley.locator("li", { hasText: "Weekly checks" }).locator(".btn-line").click();
+    await t.page.fill(".sa-form textarea", "Sample: helps with Resiliency classes.");
+    await t.page.click(".sa-form button[type=submit]");
+    // Done, or refused because another pass did the same thing first.
+    await t.page.waitForSelector(".page-head ~ .notice-ok, .sa-form [role=alert]");
+    await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
   }],
   ["/member/reset (code step)", async () => {
     await t.go("/member/reset");

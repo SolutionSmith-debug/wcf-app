@@ -35,7 +35,7 @@ global with sharing class WCF_AppGovernance {
     public static final Map<String, String> SENSITIVE_PERMS = new Map<String, String>{
         'WCF_View_Scores' => 'scores',
         'WCF_Safety_Lead' => 'safety', 'WCF_Safety_Deputy' => 'safety', 'WCF_Safety_Responder' => 'safety',
-        'WCF_Spending_Admin' => 'spending', 'WCF_Approvals_Admin' => 'approvals'
+        'WCF_Spending_Admin' => 'spending', 'WCF_Approvals_Admin' => 'approvals', 'WCF_Super_Admin' => 'access'
     };
     /** No sign-in for this many days is flagged. */
     public static final Integer STALE_DAYS = 90;

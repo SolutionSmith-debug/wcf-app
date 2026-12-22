@@ -7,7 +7,8 @@
 //
 // Every answer comes from the Apex class WCF_AppGovernance as the signed-in user, and Salesforce refuses anyone
 // without "View Setup and Configuration". The app's own storage numbers are added only after Salesforce has said yes.
-// Nothing here gives or takes away access: changes are made in Salesforce Setup, which each row links to.
+// Nothing here gives or takes away access: changes are made in Salesforce Setup, which each row links to, or, for the
+// app's own roles, by a super admin on the Staff access page (staff-access.ts).
 
 import { Hono } from "hono";
 import { useMock } from "./data";

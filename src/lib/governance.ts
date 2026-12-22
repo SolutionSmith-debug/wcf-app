@@ -65,6 +65,7 @@ export const REASONS = {
   safety: "High-risk follow-ups",
   spending: "What staff cost",
   approvals: "Approvals queue",
+  access: "Staff access (super admin)",
 } as const;
 export type Reason = keyof typeof REASONS;
 
