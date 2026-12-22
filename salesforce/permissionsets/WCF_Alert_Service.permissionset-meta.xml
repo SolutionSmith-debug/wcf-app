@@ -4,7 +4,7 @@
         <apexClass>WCF_ChatAlerts</apexClass>
         <enabled>true</enabled>
     </classAccesses>
-    <description>For the single "WCF App Member Service" integration user only, next to WCF Member Service. Grants the WCF_ChatAlerts class and nothing else: the app's Google Chat notices (kind, time and safety role of new urgent follow-ups) and its hourly feed check. Never assign it to a person.</description>
+    <description>Only for the &quot;WCF App Member Service&quot; integration user, next to WCF Member Service. Runs WCF_ChatAlerts and nothing else: kind, time and safety role of new urgent follow-ups for Google Chat, and the hourly feed check. Never for a person.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>WCF Alert Service</label>
 </PermissionSet>
