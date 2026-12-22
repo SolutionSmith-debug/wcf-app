@@ -242,10 +242,10 @@ public without sharing class WCF_Board {
             if ((oc != null && oc.Status__c != DRAFT) || (c != null && c.Status__c != DRAFT)) return 'cycle_not_draft';
             if (c != null) i.Item_Code__c = code(c, nextCode); else i.Item_Code__c = null;
         }
-        Boolean draft = c == null || c.Status__c == DRAFT;
+        Boolean isDraft = c == null || c.Status__c == DRAFT;
         if (changed(i, o, ITEM_BRIEF) || (i.Lane__c != o.Lane__c && !lanePull)) {
             if (!sec) return 'secretary_only';
-            if (!draft && !(i.Cycle__c != o.Cycle__c)) return 'issued_locked';
+            if (!isDraft && !(i.Cycle__c != o.Cycle__c)) return 'issued_locked';
             if (i.Authority__c == 'Committee' && String.isBlank(i.Committee_Name__c)) return 'committee_name_required';
             if (String.isBlank(i.Topic__c)) return 'topic_required';
         }
@@ -407,9 +407,9 @@ public without sharing class WCF_Board {
             if (i == null) { v.addError('not_found'); continue; }
             if (FORMAL.contains(i.Disposition__c)) { v.addError('decision_is_final'); continue; }
             if (String.isBlank(v.Resolution_Text__c)) { v.addError('wording_required'); continue; }
-            Boolean issued = i.Cycle__c != null && i.Cycle__r.Status__c != DRAFT;
-            if (issued && String.isBlank(v.What_Changed__c)) { v.addError('what_changed_required'); continue; }
-            if (issued && v.Material__c == true && String.isBlank(v.Notified__c)) { v.addError('notice_required'); continue; }
+            Boolean wasIssued = i.Cycle__c != null && i.Cycle__r.Status__c != DRAFT;
+            if (wasIssued && String.isBlank(v.What_Changed__c)) { v.addError('what_changed_required'); continue; }
+            if (wasIssued && v.Material__c == true && String.isBlank(v.Notified__c)) { v.addError('notice_required'); continue; }
             Decimal n = nextVersion.containsKey(i.Id) ? nextVersion.get(i.Id) : (i.Current_Revision__c == null ? 0 : i.Current_Revision__c);
             v.Version__c = n + 1;
             nextVersion.put(i.Id, v.Version__c);
