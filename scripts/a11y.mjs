@@ -30,11 +30,47 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/menu"];
+  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu", "/agents", "/agents?connect=other_user"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
 const memberSteps = (t) => [
+  ["/connect-agent (an AI agent asks to connect, staff)", async () => {
+    const redirect = "http://127.0.0.1:9/callback";
+    const reg = await t.page.request.post(BASE + "/oauth/register", { data: { client_name: "Sample agent", redirect_uris: [redirect] } });
+    const { client_id } = await reg.json();
+    const q = new URLSearchParams({ response_type: "code", client_id, redirect_uri: redirect, code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", code_challenge_method: "S256", scope: "dashboard.read dashboard.write" });
+    await t.go("/oauth/authorize?" + q);
+    await t.page.waitForSelector("button.btn-red");
+  }],
+  ["/time (timer running)", async () => {
+    // The passes share one sample store, so the timer may already be running.
+    await t.go("/time");
+    const form = t.page.locator('form[aria-label="Start a timer"]');
+    if (await form.count()) {
+      await form.locator("select").nth(0).selectOption({ index: 1 });
+      await form.locator("select").nth(1).selectOption({ index: 1 });
+      await form.locator("button[type=submit]").click();
+    }
+    await t.page.waitForSelector("text=Stop timer");
+  }],
+  ["/time (changing an entry)", async () => {
+    await t.page.click("tbody .link-btn");
+    await t.page.waitForSelector("text=Change this entry");
+  }],
+  ["/finance (setting an hourly cost)", async () => {
+    await t.go("/finance");
+    await t.page.click(".sent .btn-line");
+    await t.page.waitForSelector(".rate-form");
+  }],
+  ["/person (time after outreach)", async () => {
+    await t.go("/auth/login?return=/");
+    const person = await t.page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
+    await t.go(person);
+    await t.page.click(".outreach.open .radios label");
+    await t.page.click(".outreach.open button[type=submit]");
+    await t.page.waitForSelector(".time-ask");
+  }],
   ["/training (marking form, staff)", async () => {
     await t.go("/training");
     await t.page.click(".rows .btn-line.rec");
@@ -123,6 +159,20 @@ const memberSteps = (t) => [
       await t.page.click("form button[type=submit]");
       await t.page.waitForSelector(".skill-list, form .error, .panel .error");
     }
+  }],
+  ["/member/help", async () => {
+    await t.go("/member/help");
+    await t.page.waitForSelector("input[name=zip]");
+  }],
+  ["/member/help (bad ZIP)", async () => {
+    await t.page.fill("input[name=zip]", "123");
+    await t.page.click("form button[type=submit]");
+    await t.page.waitForSelector("form [role=alert]");
+  }],
+  ["/member/help (places found)", async () => {
+    await t.page.fill("input[name=zip]", "33458");
+    await t.page.click("form button[type=submit]");
+    await t.page.waitForSelector(".places");
   }],
   ["/member/photo", async () => {
     await t.go("/member/photo");

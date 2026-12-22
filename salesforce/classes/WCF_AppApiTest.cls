@@ -168,6 +168,28 @@ private class WCF_AppApiTest {
         System.assertEquals(null, [SELECT Follow_Up_On__c FROM WCF_Outreach__c WHERE Id = :o.Id].Follow_Up_On__c);
     }
 
+    @IsTest static void meSaysWhetherAgentsMayConnect() {
+        User plain = WCF_AppTestRoles.staff('plain', new List<String>{ WCF_AppTestRoles.APP });
+        User agent = WCF_AppTestRoles.staff('agent', new List<String>{ WCF_AppTestRoles.APP, 'WCF_App_Agent' });
+        System.assertEquals(false, getAs(plain, 'me').get('agents'));
+        Map<String, Object> yes = getAs(agent, 'me');
+        System.assertEquals(200, yes.get('_status'));
+        System.assertEquals(true, yes.get('agents'));
+        System.assertEquals(2, yes.size(), 'only the answer, nothing about the person');
+    }
+
+    static Map<String, Object> getAs(User u, String path) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfapp/v1/' + path;
+        req.httpMethod = 'GET';
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        System.runAs(u) { WCF_AppApi.doGet(); }
+        Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        out.put('_status', RestContext.response.statusCode);
+        return out;
+    }
+
     @IsTest static void helpers() {
         System.assertEquals('home', WCF_AppApi.route('/services/apexrest/wcfapp/v1/home/?x=1'));
         System.assertEquals(null, WCF_AppApi.toId('003\'; DROP', Contact.SObjectType));

@@ -48,6 +48,16 @@ Sandbox (LetterFix) first; Production only after sign-off.
   needs edit access to the enrollment), and one person's certificate and comparison categories (`person`).
   `WCF_AppApi` sorts the "Check-in Follow-up" outreach that `WCF_BaselineComparison` opens into Resiliency work.
   Deploy order: `WCF_BaselineComparison` (with the Reason__c value "Check-in Follow-up"), `WCF_AppApi`, then these.
+- `classes/WCF_AppAttendance.cls` + `WCF_AppAttendanceTest.cls` — `/services/apexrest/wcfapp/v1/attendance/cohort?id=`
+  for staff (Resiliency page), with sharing and USER_MODE, read only: each night of one cohort from `Attendance__c`
+  (present / part / missed, as `ZoomEventProcessor` filed them from Zoom), each make-up's progress (`WCF_Makeup`) and
+  each week's `Makeup_Video__c` (not uploaded / waiting for approval / approved / links sent). A past night with no
+  rows at all is "no data", never "missed" (a silent Zoom feed). Never reads the worksheet answers, the make-up token,
+  watched segments, Zoom participant ids or `Zoom_Event__c`. Needs the org's existing Zoom/make-up objects only.
+  `WCF_App_User` gains class access and read on those `Attendance__c` and `Makeup_Video__c` fields (the System
+  Administrator profile has no read on the make-up fields, so admins need the permission set too). Before Production,
+  check the sharing setting of `Attendance__c` and `Makeup_Video__c`: rows the processor creates belong to the site's
+  automated user, so a staff member without View All sees them only if the sharing setting allows it.
 - Resiliency check-ins in the app (the intake and every follow-up), writing the same Assessment Result as the
   website Forms 13 and 33:
   - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:
@@ -158,6 +168,44 @@ Roles come from permission sets, never names in code. Sandbox first; Production 
   emails that send scores or answers to staff (assessment summary, high-risk alert PDF attachment, weekly
   Resiliency progress summary).
 
+## Staff members' own AI agents (MCP)
+A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as
+them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_App_Agent` (assign with `WCF_App_User`).
+- `GET me` in `WCF_AppApi` answers `{"agents": true|false}` for the signed-in user. The app asks at approval and again
+  every 5 minutes while the agent works; taking the permission set away ends the connection at the next check.
+- The agent gets its own Salesforce sign-in through the same External Client App (refresh tokens rotate, so the
+  browser's can't be shared), which is why a connection lasts at most 12 hours (the app's refresh token policy).
+  Salesforce's login history shows it as another "WCF Web App" sign-in; the app's activity log names the agent.
+- Agents never get scores, high-risk or check-in follow-ups, safety roles, the Systems page or member accounts,
+  even when the staff member holds those roles. Record changes (outreach status, assign, follow-up date) only if
+  the staff member ticks the box when approving.
+- Deploy order: the custom permission, the permission set, then `WCF_AppApi` and `WCF_AppApiTest`.
+
+## Google Chat notices and the Systems watchdog (Dec 22 2026)
+- `classes/WCF_ChatAlerts.cls` + `WCF_ChatAlertsTest.cls` — `/services/apexrest/wcfchatalerts/v1/*`, run by the
+  member service user (system mode). It returns no names, emails, answers, scores, notes or record details:
+  - `GET urgent?since=<ISO time>` — open "High-Risk Result" and "Call Request" follow-ups opened since then (at most
+    8 days back, oldest first, 50 a page): the outreach Id (the app keeps only a one-way hash of it, to announce each
+    once), kind, time, the safety ROLE it was routed to (lead or deputy, from `WCF_AppSafety.roleOf`) and the Chat
+    space chosen for that kind. The app posts one content-free notice per space: counts, roles and a link.
+  - `GET feeds` — the health of each feed into Salesforce, for the hourly watchdog: Zoom attendance (quiet when a
+    class met in the last week and no `Zoom_Event__c` arrived since; problem when events wait over 2 hours), the
+    Resiliency interest form (quiet after 14 days), check-ins (quiet when some were due in the last 14 days and none
+    came), service dog applications (quiet after 30 days), new form errors in the last day, scheduled jobs (late,
+    paused or in error) and failed background jobs in the last day. Times, counts and job names only.
+  - The space for each alert kind comes from the dashboard alerts' settings (`WCF_AlertSettings`, loaded by name, so
+    this class deploys without it). Defaults: high-risk and call requests to the safety space, the watchdog to the
+    systems space. High-risk can only ever go to the safety space, or nowhere.
+- `permissionsets/WCF_Alert_Service` — Apex class access to `WCF_ChatAlerts` only. Assign it to the member service
+  user ("WCF App Member Service") beside `WCF_Member_Service`. Nobody else.
+- Deploy order (after the safety roles build): `WCF_ChatAlerts`, `WCF_ChatAlertsTest`, then `WCF_Alert_Service`.
+- Cloudflare (Seth adds these himself; never in this repo): `wrangler secret put CHAT_URGENT_WEBHOOK` (the safety
+  space's incoming webhook address) and, if wanted, `CHAT_SYSTEMS_WEBHOOK` (a systems space for watchdog notices).
+  Without them no Chat notice is sent and the watchdog only emails `STAFF_ALERT_TO`. The hourly cron
+  `7 * * * *` must be in `wrangler.local.jsonc` too (crons: `0 9 * * *`, `7 * * * *`, `* * * * *`).
+- Google Workspace: incoming webhooks need Business or Enterprise and the admin setting "Allow users to add and use
+  incoming webhooks" (Admin console > Apps > Google Workspace > Google Chat > Chat apps).
+
 ## Fields and values the app needs (add before deploying the classes)
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
 - `WCF_Outreach__c.Reason__c` (restricted picklist): add the value **Call Request** ("Ask WCF to call me" in the
@@ -245,11 +293,45 @@ Deploy after the handler training pieces: the three fields, `WCF_MemberKnowledge
 `WCF_Member_Service` and `WCF_Weekly_Checks_Staff` permission sets. The question text is WCF's course material:
 load it as records, never in this repo.
 
+## Staff time and Spending
+Seth, Dec 21 2026: staff log the time they spend (outreach or any other task) so WCF can see what its work
+costs; super admins see that cost over 6, 12 or 18 months. Cost tracking only: no payroll rules, no weekly
+sign-off. Nothing is worked out from sign-ins.
+- `objects/WCF_Time_Entry__c` — one record per piece of time, owned by the person who worked it (Private
+  sharing, so staff see only their own). Day, minutes (1 to 960), activity, program, a short note, how it was
+  entered (typed, timer, after an outreach), optional Contact and outreach. `Function__c` is the Form 990
+  column (Program services, Management and general, Fundraising), set by the trigger from activity and program.
+  A running timer is an entry with `Started_At__c` and no minutes; one per person.
+- `objects/WCF_Staff_Cost_Rate__c` — a staff user's hourly cost (pay plus what WCF spends on top of it) from a
+  start date. The rate in effect on the day prices that day's time. Private, and only `WCF_Spending_Admin` gives
+  any access, so other staff never see what anyone costs.
+- `classes/WCF_TimeEntries.cls` + `triggers/WCF_TimeEntryTrigger.trigger` — the rules, kept in Salesforce so they
+  hold whatever saves the record: no future days (Eastern time), minutes in range, known activity and program,
+  one running timer, and nobody but a super admin changes or deletes time more than 14 days old (stopping a
+  timer that has been running is allowed).
+- `classes/WCF_AppTime.cls` — `/services/apexrest/wcfapptime/v1/*`, `with sharing`, USER_MODE: `mine` (your own
+  time for up to 62 days), `save`, `delete`, `start`, `stop`, `outreach` (time after recording an outreach: the
+  program comes from the outreach's track, the person from its Contact), and for super admins only `spending`
+  (hours and cost by month, Form 990 column, activity and program, and person; time with no hourly cost is
+  counted apart, never as free), `rate` and `rate-delete`. Uses `WCF_AppApi` and `WCF_AppStaff`.
+- `classes/WCF_AppTimeTest.cls` — tests (made-up users "ZZTEST Time Staff" and "ZZTEST Time Admin").
+- `customPermissions/WCF_Spending_Admin` + `permissionsets/WCF_Spending_Admin` — the super admin: sees and
+  corrects everyone's time and keeps the hourly costs. Seth only, for now. Assign with `WCF_App_User`.
+- `WCF_App_User` now also carries `WCF_AppTime` and create, read, edit and delete on the user's own time entries.
+- Deploy order: both objects and their fields, the custom permission, `WCF_TimeEntries`, the trigger,
+  `WCF_AppTime`, `WCF_AppTimeTest`, then the permission sets `WCF_App_User` and `WCF_Spending_Admin`. Then
+  assign `WCF_Spending_Admin` and enter hourly costs in the app (Finance page).
+- Production: same order, after the sandbox test and Seth's go-ahead. Org-wide default for both objects must be
+  Private (the object files set it; check it after deploying).
+- Not here yet: other spending (bills, purchases, subscriptions). The Finance page says so until WCF says where
+  that is recorded.
+
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.
 1. User "WCF App Member Service": license Salesforce Integration, profile "Minimum Access - API Only
    Integrations", permission set `WCF_Member_Service`. No other access. (The profile also lists classes
-   from installed packages, as Salesforce sets it up. It must list none of WCF's own.)
+   from installed packages, as Salesforce sets it up. It must list none of WCF's own.) Also `WCF_Alert_Service`
+   for the Google Chat notices and the watchdog (see above).
 2. A second External Client App "WCF App Member Service": client credentials flow only, scope `api`.
    Policies: admin-approved users only, permission set `WCF_Member_Service`, run as that user. The
    callback address is required but not used.

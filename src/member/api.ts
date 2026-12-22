@@ -1,7 +1,7 @@
 import { ApiError, send } from "../lib/api";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
-import type { BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
+import type { BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberNearby, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 import type { MemberEvent, MemberEvents, MemberGiveBack } from "../lib/community";
@@ -49,6 +49,8 @@ export const memberApi = {
   signUp: (ref: string, going: boolean) => post<{ event: MemberEvent }>("/community/events", { event: ref, going }),
   giveBack: () => send<MemberGiveBack>("/api/member/community/giveback"),
   offer: (skills: string[]) => post<MemberGiveBack>("/community/giveback", { skills }),
+  /** "Help near you". The ZIP goes in the body, never the address bar. */
+  nearby: (zip: string) => post<MemberNearby>("/nearby", { zip }),
   rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
   checkin: () => send<MemberCheckin>("/api/member/checkin"),
   saveCheckin: (kind: "draft" | "submit", v: CheckinSave) => post<{ state: "open" | "received" }>(`/checkin/${kind}`, { ...v }),
