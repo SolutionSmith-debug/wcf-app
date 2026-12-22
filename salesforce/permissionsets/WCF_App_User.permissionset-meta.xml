@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <label>WCF App User</label>
-    <description>Lets a staff user sign in to the WCF web app and use its Apex endpoint, and read the app's anonymous session ratings, and log their own time (Time Entries are private: each person sees only their own). Everything else they see is still limited by their own profile, permission sets and sharing (handler training also needs WCF Training Staff).</description>
+    <description>WCF web app sign-in and Apex endpoints, read of anonymous session ratings, own time log (Time Entries are private). All else is limited by the user's profile, permission sets and sharing (handler training also needs WCF Training Staff).</description>
     <hasActivationRequired>false</hasActivationRequired>
     <classAccesses>
         <apexClass>WCF_AppApi</apexClass>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <label>WCF Spending Admin</label>
-    <description>Super admin for spending in the WCF web app: sees every staff member's Time Entries and the Spending page, sets and sees Staff Cost Rates (hourly costs), and can change Time Entries after the 14-day lock. Give it with WCF App User, to as few people as possible: hourly costs show what people are paid.</description>
+    <description>WCF web app super admin for spending: sees everyone's time and the Spending page, sets hourly costs, changes time after the 14-day lock. Give with WCF App User, to as few people as possible: hourly costs show pay.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <classAccesses>
         <apexClass>WCF_AppTime</apexClass>
