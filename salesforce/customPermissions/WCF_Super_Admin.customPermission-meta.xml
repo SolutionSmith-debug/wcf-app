@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>WCF web app super admin: gives and takes away the app's own roles for other staff (never their own) on the Staff access page. No Salesforce admin power, scores, high-risk flags or pay costs. Granted by the WCF Super Admin permission set.</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Super Admin</label>
+</CustomPermission>

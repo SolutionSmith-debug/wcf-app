@@ -318,6 +318,38 @@ activity log). Read-only towards access: nobody is given or refused anything her
 - The app adds its own storage beside Salesforce's numbers (dog handlers' photos and videos in R2, and the D1
   database size), only after Salesforce has answered for an admin.
 
+## Staff access: a super admin gives and takes away app roles (Seth, Dec 22 2026)
+The app's Staff access page. A super admin gives or takes away WCF's own app roles for other staff, with a reason.
+It is not a general permission manager: profiles, Salesforce admin powers, new users and anything not on the list
+below stay in Salesforce Setup.
+- `classes/WCF_AppAccess.cls` — `/services/apexrest/wcfappaccess/v1/*`: `GET access` (roles, who holds them, the
+  latest 50 changes), `POST request` (checks the rules and writes the change down as Started), `POST apply` (checks
+  them again and makes it). Two calls because Salesforce won't save a permission set assignment and a normal record
+  in one go; it also means no change can happen without its line in the log. It runs in system mode, so a super
+  admin needs no Salesforce admin powers, and the rules in the class are the only thing deciding. In short:
+  - Only the permission sets in `ROLES`, and only while the permission set carries no Salesforce admin power
+    (Manage Users, Modify All Data and the like). A new app role is added there and in `src/lib/staff-access.ts`;
+    `test/staff-access.test.ts` fails when the two lists differ.
+  - Nobody changes their own access, super admins included. So nobody can raise their own, and the last super admin
+    can't be removed here: whoever does the removing is always still one.
+  - Only switched-on staff users can be given a role; never the integration users. Every role needs `WCF_App_User`
+    first, and taking that away takes every other listed role with it.
+  - One safety lead and one deputy at a time, never the same person. The Board Secretary and Chair are two people.
+  - A role held through a permission set group is shown but changed in Setup.
+  - `WCF_Board_Director` is left out on purpose: directors are not staff, and their sign-in stays off for now.
+- `objects/WCF_Access_Change__c` — the log: who, for whom, role, give or take away, reason, when, and how it ended
+  (Started, Done, Refused, Failed). Private, and no field access for anyone: the app reads it for super admins.
+  Salesforce's own Setup Audit Trail records the same assignments independently.
+- `customPermissions/WCF_Super_Admin` + `permissionsets/WCF_Super_Admin` — who may open the page. The class is open
+  to this permission set only (not to `WCF_App_User`), and it also checks the custom permission. A Salesforce admin
+  without it is refused too.
+- `WCF_AppGovernance` marks a holder of `WCF_Super_Admin` in the quarterly access review.
+- `classes/WCF_AppAccessTest.cls` — tests, with made-up users.
+- Deploy order: the object and its fields, the custom permission, `WCF_AppAccess`, `WCF_AppAccessTest`, the
+  permission set, then `WCF_AppGovernance`. Assign the first super admin in Setup (with `WCF_App_User`); a second
+  one is worth having, because nobody can fix their own access here.
+- Production: same order, after the sandbox test and Seth's go-ahead.
+
 ## Alerts and report settings (Seth, Dec 21 2026)
 "The daily reports should show up as alerts", and super admins adjust the report emails and who gets them.
 Sandbox first; Production only with Seth's go. No report email changes until a super admin changes its setting.

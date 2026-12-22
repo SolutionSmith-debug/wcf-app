@@ -65,12 +65,18 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
             create an account, open or mark seen a dog handler's upload, open a person's assessment scores, move a service
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
-            USPS (USPS's answer, not the address), try to open your own participant record, post, change, move or take
+            USPS (USPS's answer, not the address), try to open your own participant record, give
+            or take away a colleague's role in the app, post, change, move or take
             down a website event, add a picture to the website, mark a shop order printed or undo that, connect or disconnect an AI
             agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
             never holds notes, assessment
             scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
             admins can read it on the app's Systems &amp; Governance page.
+          </li>
+          <li>
+            <strong>Changes to your access</strong>: when a super admin gives you a role in this app or takes one away,
+            Salesforce keeps who did it, when, which role and the reason they typed. Only super admins see that list in
+            the app.
           </li>
         </ul>
         <p>This app does not store your password. You sign in on Salesforce's own page.</p>

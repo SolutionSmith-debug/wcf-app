@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Changed_By__c</fullName>
+    <description>The super admin who made the change.</description>
+    <label>Changed By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Access_Changes_Made</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

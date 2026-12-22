@@ -601,6 +601,13 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .gov-form legend { font-weight: 700; padding: 0 4px; }
 .gov-form .note { align-self: stretch; }
 
+/* staff access (super admins) */
+.sa-give { margin: 12px 0 4px; }
+.sa-give select { min-width: 0; max-width: 100%; }
+.sa-form fieldset { margin-top: 10px; }
+.sa-form p { margin: 0; }
+.sa-form .notice-plain { align-self: stretch; }
+
 /* Check-ins: one part per page, a big target for every answer. */
 .ck-progress { font-size: 14px; font-weight: 700; color: var(--muted); margin: 4px 0 6px; }
 .ck-bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 0 0 12px; }

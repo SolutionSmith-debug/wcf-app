@@ -38,6 +38,8 @@ export type Route =
   | { name: "handlerPractice"; weeks: PracticeSpan }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
+  /** Super admins: who holds which of the app's roles. */
+  | { name: "staffAccess" }
   | { name: "training" }
   | { name: "approvals"; show: "mine" | "all" | "waiting" }
   | { name: "board" }
@@ -84,6 +86,7 @@ export function parse(loc: Location): Route {
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems" };
+  if (p === "/staff-access") return { name: "staffAccess" };
   if (p === "/training") return { name: "training" };
   if (p === "/approvals") {
     const show = q.get("show");

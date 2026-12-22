@@ -17,6 +17,7 @@ import { HandlerPracticePage } from "./pages/HandlerPracticePage";
 import { HandlerUploadsPage } from "./pages/HandlerUploadsPage";
 import { SummaryPage } from "./pages/SummaryPage";
 import { SystemsPage } from "./pages/SystemsPage";
+import { StaffAccessPage } from "./pages/StaffAccessPage";
 import { MenuPage } from "./pages/MenuPage";
 import { AgentsPage } from "./pages/AgentsPage";
 import { ConnectAgentPage } from "./pages/ConnectAgentPage";
@@ -106,6 +107,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "handlerPractice" && <HandlerPracticePage weeks={route.weeks} />}
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
       {route.name === "systems" && <SystemsPage />}
+      {route.name === "staffAccess" && <StaffAccessPage />}
       {route.name === "training" && <TrainingStaffPage />}
       {route.name === "approvals" && <ApprovalsPage show={route.show} />}
       {route.name === "board" && <BoardPage />}

@@ -95,6 +95,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `test/agents.test.ts`. Writes only with the `dashboard.write` scope, and only on open work the staff member can see.
 - The notices say staff may use AI agents without naming a company; keep them true if what agents get changes.
 
+## Staff access (Seth, Dec 22 2026)
+- Super admins (`WCF_Super_Admin` permission set) give and take away WCF's own app roles at `/staff-access`. The rules live in
+  `WCF_AppAccess` (Salesforce), not only in the app: listed roles only, never your own access, a reason every time, every
+  change logged in `WCF_Access_Change__c`. A new app permission set goes in both role lists (a test compares them).
+- Never an agent tool, never a way to change profiles, Salesforce admin powers or users. The reason stays out of the audit log.
+
 ## Rules carried from the WCF project
 - Salesforce changes go to the sandbox first, are tested end to end, and reach Production only
   with Seth's go-ahead and a verified-live checklist.
