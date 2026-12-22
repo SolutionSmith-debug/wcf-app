@@ -97,6 +97,18 @@ private class WCF_AppSafetyTest {
     }
 
     /** Q3: a synthetic alert can be claimed, handed off and audited without showing scores to other staff. */
+    @IsTest static void theHourlyScheduleRunsTheBackstop() {
+        User dep = WCF_AppTestRoles.staff('dep', new List<String>{ APP, 'WCF_Safety_Deputy' });
+        WCF_Outreach__c o = risk(person().Id, System.now().addHours(-30));
+        Test.startTest();
+        System.schedule('ZZTEST WCF Safety Backstop', '0 5 * * * ?', new WCF_SafetyBackstop());
+        new WCF_SafetyBackstop().execute(null);
+        Test.stopTest();
+        WCF_Outreach__c after = [SELECT Assigned_To__c, Log__c FROM WCF_Outreach__c WHERE Id = :o.Id];
+        System.assertEquals(dep.Id, after.Assigned_To__c, 'handed to the deputy by the scheduled check');
+        System.assertEquals(1, after.Log__c.countMatches(WCF_AppSafety.BACKSTOP_MARK), 'once, however often it runs');
+    }
+
     @IsTest static void claimHandOffAndLogWithoutScoresReachingOtherStaff() {
         User lead = WCF_AppTestRoles.staff('lead', new List<String>{ APP, 'WCF_Safety_Lead' });
         User dep = WCF_AppTestRoles.staff('dep', new List<String>{ APP, 'WCF_Safety_Deputy' });
