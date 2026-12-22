@@ -218,6 +218,8 @@ global with sharing class WCF_AppBoard {
         }
         if (op == 'note') {
             Id iid = needId(b.get('itemId'), WCF_Board_Item__c.SObjectType);
+            // A restricted picklist would refuse anything else before the trigger could say why.
+            if (!WCF_Board.NOTE_TYPES.contains(str(b.get('type')))) throw new BadInputException('bad_note_type');
             WCF_Board_Note__c n = new WCF_Board_Note__c(Item__c = iid, Type__c = str(b.get('type')), Body__c = str(b.get('body')));
             if (me.secretary) n.Seat__c = needId(b.get('seatId'), WCF_Board_Seat__c.SObjectType);
             else me.need(me.seatId != null);
