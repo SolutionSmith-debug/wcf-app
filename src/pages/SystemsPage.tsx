@@ -2,21 +2,26 @@ import { api } from "../lib/api";
 import { ago, timeOfDay } from "../lib/format";
 import { useData } from "../lib/useData";
 import { Section } from "../components/Section";
+import { AccessReviewPanel, HealthPanel } from "../components/Governance";
 
 const ACTION: Record<string, string> = {
   login: "Signed in", logout: "Signed out", "outreach.update": "Recorded outreach",
   "outreach.assign": "Changed owner", "outreach.followup": "Changed follow-up date",
   "account.invite": "Invited to create an account", "account.review": "Account check", "member.join": "Member created an account",
   "member.signin": "Member signed in", "member.signout": "Member signed out", "member.reset": "Member changed password", "member.notices": "Member accepted new notices",
+  "access.review": "Marked the access review done",
 };
 
-/** Systems & Governance: form errors for everyone who can see them; jobs and the app's own log for admins. */
+/**
+ * Systems & Governance: form errors for everyone who can see them; for admins, limits and storage, the quarterly
+ * access review, background jobs and the app's own log.
+ */
 export function SystemsPage() {
   const { data: d, err } = useData(() => api.systems(), "systems");
   const head = (
     <div className="page-head">
       <h1>Systems &amp; Governance</h1>
-      <p className="fresh">Form errors, background jobs and the app&rsquo;s activity log.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+      <p className="fresh">Form errors, limits and storage, access, background jobs and the app&rsquo;s activity log.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
   if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
@@ -40,7 +45,10 @@ export function SystemsPage() {
         )}
       </Section>
 
-      {!d.admin && <p className="hint">Background jobs and the activity log are shown to Salesforce admins only.</p>}
+      {!d.admin && <p className="hint">Limits, the access review, background jobs and the activity log are shown to Salesforce admins only.</p>}
+
+      {d.admin && <HealthPanel />}
+      {d.admin && <AccessReviewPanel />}
 
       {d.failedJobs && (
         <Section id="failed" title="Failed background jobs, last 7 days" count={d.failedJobs.count} available={d.failedJobs.available}>

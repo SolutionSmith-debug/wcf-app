@@ -45,6 +45,14 @@ const memberSteps = (t) => [
     await t.page.click(".scores-panel button:has-text('Show scores')");
     await t.page.waitForSelector(".scores-panel table.scores");
   }],
+  ["/systems (access review marked done, all lists open)", async () => {
+    await t.go("/systems");
+    await t.page.waitForSelector(".meters");
+    await t.page.fill(".gov-form textarea", "Sample: nothing to change.");
+    await t.page.click(".gov-form button[type=submit]");
+    await t.page.waitForSelector(".gov-form .notice-ok");
+    await t.page.$$eval("details.grant", (ds) => ds.forEach((d) => { d.open = true; }));
+  }],
   ["/member/reset (code step)", async () => {
     await t.go("/member/reset");
     await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
