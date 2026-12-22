@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>May follow the website shop&apos;s orders in the WCF web app and mark an order&apos;s ornaments printed (Seth, Dec 22 2026).</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Store Orders</label>
+</CustomPermission>

@@ -17,6 +17,8 @@
   //                                    STAFF_ALERT_TO either way)
   //   VA_API_KEY                       "Help near you": free key for VA's facility directory (developer.va.gov).
   //                                    Without it the page points members to VA's own finder instead.
+  //   SHOP_ORDERS_KEY                  the website shop's key for this app (Store orders). WCF's admin makes it on the
+  //                                    website: WooCommerce > WCF App Link. Not a WooCommerce key.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wcf-app",
   "compatibility_date": "2026-06-04",
@@ -55,6 +57,8 @@
     // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
     // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
     "VA_FACILITIES_URL": "",
+    // The website shop's address, for Store orders. Empty = "not connected yet".
+    "WC_URL": "",
     // "1" = staff whose Salesforce user has the WCF App Agent permission set may connect their own AI agent (MCP,
     // /mcp). Any other value switches it off at once, connections already made included.
     "AGENTS": "1"

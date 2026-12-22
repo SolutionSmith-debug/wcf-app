@@ -41,6 +41,7 @@ import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
 import { mcp } from "./mcp";
 import { attendanceStaff } from "./attendance";
+import { store } from "./store";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -425,6 +426,8 @@ app.route("/api/after-course", afterCourse);
 app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).
 app.route("/api/time", timeStaff);
+// Store orders: the website shop's orders, printed and shipped (store.ts).
+app.route("/api/store", store);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);

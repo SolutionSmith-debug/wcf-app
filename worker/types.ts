@@ -18,6 +18,12 @@ export interface Env {
   TOKEN_ENC_KEY: string;
   /** "1" = serve built-in sample data (localhost only). */
   DEV_MOCK?: string;
+  /**
+   * The website shop, through WCF's own add-on on the site (shop.ts). WC_URL is the site's address (a var);
+   * SHOP_ORDERS_KEY is the key WCF's admin makes there (a secret). Without both the page says "not connected".
+   */
+  WC_URL?: string;
+  SHOP_ORDERS_KEY?: string;
 
   // ── Member side. Without MEMBER_KEY the member routes answer "not set up yet". ──
   /** base64 32-byte key for the email, code and password hashes. Changing it ends every member account. */

@@ -76,6 +76,22 @@ agent's server address is `https://<app>/mcp`; the AI agents page (`/agents`) sh
    whatever roles the staff member holds. Each call is in the activity log as `agent.<tool>`; record ids, never notes.
 5. The permission is checked again every 5 minutes; taking the permission set away ends the connection.
 
+## Store orders
+Staff with the Salesforce permission set `WCF_Store_Orders` follow the website shop's orders on **Store orders**: paid,
+to print, ready to ship, shipped. Orders stay in WooCommerce. "Printed" is the mark the shop's print-ticket email sets,
+and "shipped" is what ShipStation tells WooCommerce, so the emails, the website and the app agree.
+
+The app reads the shop through a small add-on on the website (`website/app-orders.php`, a WPCode PHP snippet), not
+with a WooCommerce key. The add-on has three routes: list orders, set or undo the printed mark, and shop totals with no
+names. It never sends an email address, phone number, street address or payment detail. All three are POST, because the
+website's host keeps copies of GET answers. Check it with `php website/app-orders.test.php`.
+
+Setup (WCF does the steps with the key):
+1. On the website, WooCommerce > WCF App Link > **Make the key**. It is shown once; only its hash is kept there.
+2. Cloudflare: add it as the secret `SHOP_ORDERS_KEY` (`wrangler secret put SHOP_ORDERS_KEY`, or the Worker's
+   Settings > Variables and Secrets). Set `WC_URL`, the shop site's address, in `wrangler.local.jsonc`.
+3. To stop it, press **Switch off** on the same page.
+
 ## Notices
 Privacy, terms, cookie and accessibility notices are in `src/legal/content.tsx`. Staff and
 members have separate privacy notices and terms. They must stay

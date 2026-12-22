@@ -21,6 +21,7 @@ import { ConnectAgentPage } from "./pages/ConnectAgentPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
 import { TimePage } from "./pages/TimePage";
 import { SpendingPage } from "./pages/SpendingPage";
+import { StorePage } from "./pages/StorePage";
 
 const MemberApp = lazy(() => import("./member/MemberApp"));
 
@@ -90,6 +91,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "training" && <TrainingStaffPage />}
       {route.name === "time" && <TimePage week={route.week} />}
       {route.name === "finance" && <SpendingPage months={route.months} />}
+      {route.name === "store" && <StorePage />}
       {route.name === "menu" && <MenuPage />}
       {route.name === "agents" && <AgentsPage connect={route.connect} />}
       {route.name === "connectAgent" && <ConnectAgentPage request={route.request} />}

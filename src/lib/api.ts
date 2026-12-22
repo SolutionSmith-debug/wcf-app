@@ -4,6 +4,7 @@ import type {
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffUploads } from "./handler";
 import type { AttendanceData } from "./attendance-types";
+import type { StoreData, StoreOrder } from "./store";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 
 export class ApiError extends Error {
@@ -82,6 +83,8 @@ export const api = {
     req<BindersData>(`/api/after-course/binders/${encodeURIComponent(enrollmentId)}`, { method: "POST", body: JSON.stringify({ status }) }),
   afterCourse: (personId: string) => req<AfterCourseData>(`/api/after-course/person/${encodeURIComponent(personId)}`),
   attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
+  storeOrders: () => req<StoreData>("/api/store/orders"),
+  markPrinted: (id: number, printed: boolean) => req<{ order: StoreOrder }>(`/api/store/orders/${id}/printed`, { method: "POST", body: JSON.stringify({ printed }) }),
   /** Each call is written to the activity log. */
   scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
   agents: () => req<AgentsData>("/api/agents"),
@@ -149,6 +152,11 @@ export function errorText(e: unknown): string {
       case "request_gone": return "This connection request has ended (they last 10 minutes). Start again from your agent.";
       case "other_browser": return "This request was started in a different browser. Open the link your agent gave you in the browser you use for this app, or start again from your agent.";
       case "signin_required": return "Your Salesforce sign-in has ended. Sign out, sign in again, then try once more.";
+      case "store_only": return "Store orders are only for staff with the WCF Store Orders permission set. A Salesforce admin can add it.";
+      case "shop_unavailable": return "The website shop didn't answer, so this may not have saved. Refresh to see where the order stands.";
+      case "order_not_found": return "That order isn't in the shop any more. Refresh the page.";
+      case "not_open": return "That order has already shipped or was cancelled. Refresh the page.";
+      case "nothing_to_print": return "That order has nothing to print. Refresh the page.";
       default: return "Something went wrong. Try again.";
     }
   }
