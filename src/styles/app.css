@@ -193,6 +193,7 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .row-meta { font-size: 14px; color: var(--muted); }
 .row-note { flex-basis: 100%; font-size: 14px; }
 .tag { font-size: 12px; font-weight: 700; border: 1px solid var(--ink); border-radius: 3px; padding: 1px 6px; }
+.dtable .tag, .dtable .tag-overdue { white-space: nowrap; }
 .search { margin: 16px 0; display: flex; flex-direction: column; gap: 6px; }
 .search label { font-weight: 700; }
 .search-row { display: flex; gap: 8px; flex-wrap: wrap; }

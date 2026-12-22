@@ -3,6 +3,7 @@ import { ago, timeOfDay } from "../lib/format";
 import { useData } from "../lib/useData";
 import { Section } from "../components/Section";
 import { AccessReviewPanel, HealthPanel } from "../components/Governance";
+import type { FeedState } from "../lib/types";
 
 const ACTION: Record<string, string> = {
   login: "Signed in", logout: "Signed out", "outreach.update": "Recorded outreach",
@@ -10,6 +11,13 @@ const ACTION: Record<string, string> = {
   "account.invite": "Invited to create an account", "account.review": "Account check", "member.join": "Member created an account",
   "member.signin": "Member signed in", "member.signout": "Member signed out", "member.reset": "Member changed password", "member.notices": "Member accepted new notices",
   "access.review": "Marked the access review done",
+  "chat.notice": "Google Chat notice", "watch.alert": "Watchdog alert",
+};
+
+/** The app's own links and timers: "idle" there means switched off, not "nothing was due". */
+const OWN = /^(app_|salesforce$)/;
+const STATE: Record<FeedState, string> = {
+  ok: "OK", quiet: "Quiet", problem: "Problem", idle: "Nothing due", unknown: "Can't tell",
 };
 
 /**
@@ -49,6 +57,31 @@ export function SystemsPage() {
 
       {d.admin && <HealthPanel />}
       {d.admin && <AccessReviewPanel />}
+
+      {d.watch && (
+        <Section id="watch" title="Feeds the app watches" count={d.watch.feeds.filter((f) => f.state === "quiet" || f.state === "problem").length}
+          hint={"Checked every hour. When one goes quiet or has a problem, staff get an email" + (d.watch.chat.systems ? " and a Google Chat notice" : "") + ", and again when it recovers."
+            + (d.watch.checkedAt ? ` Last check ${when(d.watch.checkedAt)}.` : " Not checked yet.")}>
+          <table className="dtable">
+            <thead><tr><th scope="col">Feed</th><th scope="col">State</th><th scope="col">Last seen</th><th scope="col">Detail</th></tr></thead>
+            <tbody>
+              {d.watch.feeds.map((f) => (
+                <tr key={f.key}>
+                  <td data-label="Feed">{f.label}</td>
+                  <td data-label="State"><span className={f.state === "problem" ? "tag-overdue" : "tag"}>{f.state === "idle" && OWN.test(f.key) ? "Off" : STATE[f.state]}</span></td>
+                  <td data-label="Last seen">{when(f.last)}</td>
+                  <td data-label="Detail">{f.detail}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="hint">
+            Urgent Google Chat notices: {d.watch.chat.urgent ? "on (safety space)" : "off until the safety space's webhook is added"}.
+            {d.watch.chat.failingSince && <> Sending has failed since {when(d.watch.chat.failingSince)}.</>}
+            {d.watch.chat.lastSent && <> Last notice {when(d.watch.chat.lastSent)}.</>}
+          </p>
+        </Section>
+      )}
 
       {d.failedJobs && (
         <Section id="failed" title="Failed background jobs, last 7 days" count={d.failedJobs.count} available={d.failedJobs.available}>
