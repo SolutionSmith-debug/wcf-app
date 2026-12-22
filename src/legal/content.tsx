@@ -305,6 +305,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event or offer to volunteer, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts, dog records and your practice log in Salesforce, training photos and videos in this website's storage.</li>
+          <li>If you help at a WCF event, staff can scan your volunteer pass to check you in. That records in WCF's Salesforce that you came and your volunteer hours. The pass is a code made by this website: it shows no name, email address or ID.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
           <li>No ads, no tracking, and we never sell your information.</li>
         </ul>

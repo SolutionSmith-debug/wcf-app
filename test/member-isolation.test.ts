@@ -15,6 +15,7 @@ import { seal } from "../worker/crypto";
 import { now } from "../worker/session";
 import worker from "../worker/index";
 import { toAnsi } from "../worker/certificate-pdf";
+import { readPass } from "../worker/event-pass";
 import type { Env } from "../worker/types";
 import type { MemberNearby } from "../src/lib/types";
 
@@ -1939,5 +1940,32 @@ describe("Help near you: VA places near a ZIP code, and the ZIP kept nowhere", (
     expect(r.status).toBe(429);
     expect(Number(r.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect(va).toHaveLength(40);
+  });
+});
+
+describe("a member's volunteer pass", () => {
+  it("is made from the session's own Contact, takes no input, and asks Salesforce nothing", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const before = seen.length;
+    const pass = async (x: Browser) => {
+      const r = await x.go("/api/member/pass");
+      expect(r.headers.get("Cache-Control")).toBe("no-store");
+      return (await r.json<{ pass: string }>()).pass;
+    };
+    const pa = await pass(a), pb = await pass(b);
+    expect(await readPass(e.TOKEN_ENC_KEY, pa)).toBe(CONTACT_A);
+    expect(await readPass(e.TOKEN_ENC_KEY, pb)).toBe(CONTACT_B);
+    expect(pa).not.toContain(CONTACT_A);
+    expect(seen.length).toBe(before);
+    for (const k of ["contact", "contactId", "Contact", "id"]) expect((await a.go(`/api/member/pass?${k}=${CONTACT_B}`)).status, k).toBe(400);
+    expect([401, 404]).toContain((await a.go(`/api/member/pass/${CONTACT_B}`)).status);
+    expect((await a.go("/api/member/pass", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
+    a.jar.set("contact", CONTACT_B);
+    expect(await readPass(e.TOKEN_ENC_KEY, await pass(a))).toBe(CONTACT_A);
+    expect((await new Browser(e).go("/api/member/pass")).status).toBe(401);
+    // A staff cookie is not a member session.
+    const ck = await staff();
+    expect((await call(e, `${APP}/api/member/pass`, { cookie: ck })).status).toBe(401);
   });
 });

@@ -50,6 +50,8 @@ import { pruneAgents } from "./agent-store";
 import { mcp } from "./mcp";
 import { attendanceStaff } from "./attendance";
 import { alerts } from "./alerts";
+import { eventsStaff, volunteersStaff } from "./events-staff";
+import { memberPass } from "./member-pass";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -84,9 +86,10 @@ app.use("*", async (c, next) => {
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "same-origin");
   h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-  h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   // A file someone uploaded (an /api/ answer with Content-Disposition) is never run as a page, whatever is inside it.
   const path = new URL(c.req.url).pathname;
+  // The camera only for the event check-in pages, where staff scan volunteer passes (opened with a full page load).
+  h.set("Permissions-Policy", `camera=${path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=(), geolocation=()`);
   const file = path.startsWith("/api/") && h.has("Content-Disposition");
   h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : local ? CSP_LOCAL : CSP);
   if (path.startsWith("/api/") || path.startsWith("/auth/") || path.startsWith("/oauth/") || path === "/mcp" || path.startsWith("/.well-known/")) {
@@ -426,6 +429,8 @@ member.route("/photo", photo);
 member.route("/community", community);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
 member.route("/nearby", nearby);
+// Their own volunteer pass for event check-in (member-pass.ts).
+member.route("/pass", memberPass);
 member.route("/", access);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
@@ -451,6 +456,9 @@ app.route("/api/time", timeStaff);
 app.route("/api/alerts", alerts);
 // Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).
 app.route("/api/development", development);
+// Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
+app.route("/api/events", eventsStaff);
+app.route("/api/volunteers", volunteersStaff);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);

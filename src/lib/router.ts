@@ -4,7 +4,7 @@ import type { SummaryDays, SummaryProgram } from "./types";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "signin" | "reset" | "join";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "signin" | "reset" | "join";
 
 /** Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler). */
 export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
@@ -18,6 +18,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handl
   { page: "dog", href: "/member/dog", label: "My dog", handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Practice log", handlerOnly: true },
   { page: "training", href: "/member/training", label: "Training", handlerOnly: true },
+  { page: "pass", href: "/member/pass", label: "Volunteer pass" },
   { page: "account", href: "/member/account", label: "Account" },
 ];
 
@@ -50,6 +51,11 @@ export type Route =
   | { name: "alertSettings" }
   | { name: "development"; view: "overview" | "grants" | "report"; period: OutcomesPeriod }
   | { name: "geography"; show: GeoShow; level: GeoLevel; months: GeoMonths }
+  /** Event check-in on a staff phone: the events, one event's list, and the pass scanner (its own page load, for the camera). */
+  | { name: "checkin" }
+  | { name: "checkinEvent"; id: string }
+  | { name: "checkinScan"; id: string }
+  | { name: "volunteers"; tab: "hours" | "find" }
   | { name: "menu" }
   /** A staff member's own AI agents; connect: the outcome of a connection that was stopped. */
   | { name: "agents"; connect: string | null }
@@ -106,6 +112,10 @@ export function parse(loc: Location): Route {
       months: q.get("months") === "24" ? 24 : 12,
     };
   }
+  if (p === "/check-in") return { name: "checkin" };
+  const ci = /^\/check-in\/([A-Za-z0-9]{15,18})(\/scan)?$/.exec(p);
+  if (ci) return ci[2] ? { name: "checkinScan", id: ci[1] } : { name: "checkinEvent", id: ci[1] };
+  if (p === "/volunteers") return { name: "volunteers", tab: q.get("tab") === "find" ? "find" : "hours" };
   if (p === "/menu") return { name: "menu" };
   if (p === "/agents") return { name: "agents", connect: q.get("connect") };
   if (p === "/connect-agent") return { name: "connectAgent", request: q.get("request") ?? "" };

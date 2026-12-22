@@ -1,0 +1,123 @@
+// Event check-in, volunteer hours and finding volunteers by skill: the shapes the app sends to the browser.
+// Shared by the Worker (worker/events-*.ts) and the pages. Names, sign-up status, times and hours only: never an
+// email, phone number, note or program. No browser or Worker globals here.
+
+/** How the hours were recorded: a scanned pass, a tapped name, someone who hadn't signed up, or added afterwards. */
+export type CheckInMethod = "Scan" | "Tap" | "Walk-in" | "Entered";
+export const CHECKIN_METHODS: readonly CheckInMethod[] = ["Scan", "Tap", "Walk-in", "Entered"];
+
+/** A volunteer event (a Volunteers Campaign in Salesforce). */
+export interface EventSummary {
+  id: string;
+  name: string;
+  start: string | null;
+  end: string | null;
+  /** Ticked while the event is on the website. */
+  active: boolean;
+  /** Check-in is open: from the day before the event to the day after it. */
+  open: boolean;
+  signedUp: number;
+  checkedIn: number;
+  hours: number;
+  /** People checked in whose hours aren't filled in yet. */
+  hoursToFill: number;
+}
+
+export interface EventsList {
+  asOf: string | null;
+  today: string | null;
+  events: EventSummary[];
+}
+
+export interface EventPerson {
+  contactId: string;
+  name: string;
+  /** Their sign-up status on the event (Confirmed, Completed, Canceled...), or null for someone with hours but no sign-up. */
+  signup: string | null;
+  /** Checked in (their hours are Completed). */
+  came: boolean;
+  checkedInAt: string | null;
+  checkedOutAt: string | null;
+  hours: number | null;
+  method: CheckInMethod | null;
+  /** This is the signed-in staff member's own record: they can't check themselves in. */
+  own: boolean;
+}
+
+export interface EventInfo extends EventSummary {
+  /** What the event says about itself (date, time, place). */
+  about: string | null;
+  /** Skills the event's volunteer job asks for, if any. */
+  skills: string[];
+  /** Length of today's shift in hours, when the event has one. */
+  shiftHours: number | null;
+}
+
+export interface EventDetail {
+  asOf: string | null;
+  today: string | null;
+  event: EventInfo;
+  people: EventPerson[];
+  /** The person just checked in or changed, for the scanner's answer. */
+  last: EventPerson | null;
+  /** "Set hours for everyone": how many were filled in. */
+  updated?: number;
+}
+
+export interface HoursRow {
+  id: string;
+  personId: string | null;
+  name: string | null;
+  eventId: string | null;
+  event: string | null;
+  day: string | null;
+  hours: number | null;
+  method: CheckInMethod | null;
+}
+
+export interface HoursLog {
+  asOf: string | null;
+  today: string | null;
+  /** Last 12 months and last 30 days. */
+  totals: { hoursYear: number; hoursMonth: number; volunteersYear: number; hoursToFill: number };
+  top: { personId: string; name: string | null; hours: number }[];
+  /** Hours given in the last 90 days, newest first. */
+  rows: HoursRow[];
+  /** Events hours can be added to: the last year's, and open-ended ones. */
+  events: { id: string; name: string; start: string | null }[];
+}
+
+export interface Volunteer {
+  id: string;
+  name: string;
+  skills: string[];
+  groups: string[];
+  availability: string[];
+  status: string | null;
+  hours: number;
+  lastDay: string | null;
+  /** How many of the skills (and skill groups) asked for this person has. */
+  matched: number;
+  matchedGroups: number;
+}
+
+export interface VolunteerOptions {
+  skills: { skill: string; group: string | null }[];
+  groups: string[];
+  availability: string[];
+}
+
+export interface VolunteerMatches {
+  asOf: string | null;
+  /** Volunteers looked at, and how many are shown (200 at most). */
+  total: number;
+  shown: number;
+  more: boolean;
+  people: Volunteer[];
+  options: VolunteerOptions;
+}
+
+/** Every volunteer pass (the QR code a volunteer shows at an event) starts with this. */
+export const PASS_PREFIX = "WCFP1.";
+/** A pass is never longer than this. */
+export const MAX_PASS = 200;

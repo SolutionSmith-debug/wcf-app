@@ -32,7 +32,7 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu", "/agents", "/agents?connect=other_user", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -249,6 +249,31 @@ const memberSteps = (t) => [
   ["/member/course", async () => {
     await t.go("/member/course");
     await t.page.waitForSelector(".weeks");
+  }],
+  ["/check-in/701SAMPLE0000001 (checked in, hours open, walk-in error)", async () => {
+    await t.go("/check-in/701SAMPLE0000001");
+    await t.page.waitForSelector(".vol-list");
+    const tap = t.page.locator(".vol-acts .btn-red").first();
+    if (await tap.count()) { await tap.click(); await t.page.waitForSelector(".said .ok, [role=alert]"); }
+    const hrs = t.page.locator(".vol-acts button:has-text('hours')").first();
+    if (await hrs.count()) { await hrs.click(); await t.page.waitForSelector(".vol-row .hours-form"); }
+    await t.page.click(".walkin-form button[type=submit]");
+    await t.page.waitForSelector("[role=alert]");
+  }],
+  ["/check-in/701SAMPLE0000001/scan (no camera)", async () => {
+    await t.go("/check-in/701SAMPLE0000001/scan");
+    await t.page.waitForSelector(".scan-box p, .scan-box .panel");
+  }],
+  ["/volunteers?tab=find (skill picked)", async () => {
+    await t.go("/volunteers?tab=find");
+    await t.page.waitForSelector(".vfilter .chip");
+    await t.page.click(".vfilter details summary");
+    await t.page.click(".vfilter .chip >> nth=0");
+    await t.page.waitForSelector("#matches");
+  }],
+  ["/member/pass", async () => {
+    await t.go("/member/pass");
+    await t.page.waitForSelector(".pass-qr");
   }],
   ["/member/graduates", async () => {
     await t.go("/member/graduates");
