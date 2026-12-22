@@ -12,6 +12,8 @@
   //   MEMBER_KEY                       32-byte base64 key for member password/email/code hashes.
   //                                    Losing or changing it ends every member account.
   //   SF_MEMBER_CLIENT_ID, SF_MEMBER_CLIENT_SECRET   the member side's own Salesforce user
+  //   VA_API_KEY                       "Help near you": free key for VA's facility directory (developer.va.gov).
+  //                                    Without it the page points members to VA's own finder instead.
   //   TURNSTILE_SECRET                 Cloudflare Turnstile secret (bot check on join and new password).
   //                                    Its site key goes in wrangler.local.jsonc vars as TURNSTILE_SITE_KEY.
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -48,7 +50,10 @@
     "MAIL_MODE": "outbox",
     "MAIL_ALLOW": "",
     // Storage alerts (photo and video storage filling up). WCF's admin mailbox, set in wrangler.local.jsonc.
-    "STAFF_ALERT_TO": ""
+    "STAFF_ALERT_TO": "",
+    // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
+    // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
+    "VA_FACILITIES_URL": ""
   },
   "d1_databases": [
     {

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Outreach__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The outreach record this time was logged after, if any.</description>
+    <label>Outreach</label>
+    <referenceTo>WCF_Outreach__c</referenceTo>
+    <relationshipLabel>Time Entries</relationshipLabel>
+    <relationshipName>WCF_Time_Entries</relationshipName>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <type>Lookup</type>
+</CustomField>

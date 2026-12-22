@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Time a staff member spent on WCF work, logged in the WCF web app (My time). The owner is the staff member. Private: staff see only their own; super admins (WCF Spending Admin permission set) see everyone's and the cost worked out from Staff Cost Rates. Function is set by WCF_TimeEntries from Activity and Program, in the three groups Form 990 Part IX uses. A running timer has Started At and no Minutes yet, and isn't counted.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Time Entry</label>
+    <nameField>
+        <displayFormat>TIME-{000000}</displayFormat>
+        <label>Time Entry Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Time Entries</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

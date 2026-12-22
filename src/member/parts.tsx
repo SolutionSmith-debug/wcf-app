@@ -29,7 +29,7 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <a href="/member" onClick={onLink} className="brand">
-          <img src="/wordmark-white.png" alt="Warriors Choice Foundation home" width="240" height="21" />
+          <img src="/brand-white.png" alt="Warriors Choice Foundation home" width="292" height="38" />
         </a>
         {onSignOut && <button type="button" className="link-btn" onClick={onSignOut}>Sign out</button>}
       </header>

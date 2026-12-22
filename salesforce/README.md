@@ -48,6 +48,16 @@ Sandbox (LetterFix) first; Production only after sign-off.
   needs edit access to the enrollment), and one person's certificate and comparison categories (`person`).
   `WCF_AppApi` sorts the "Check-in Follow-up" outreach that `WCF_BaselineComparison` opens into Resiliency work.
   Deploy order: `WCF_BaselineComparison` (with the Reason__c value "Check-in Follow-up"), `WCF_AppApi`, then these.
+- `classes/WCF_AppAttendance.cls` + `WCF_AppAttendanceTest.cls` — `/services/apexrest/wcfapp/v1/attendance/cohort?id=`
+  for staff (Resiliency page), with sharing and USER_MODE, read only: each night of one cohort from `Attendance__c`
+  (present / part / missed, as `ZoomEventProcessor` filed them from Zoom), each make-up's progress (`WCF_Makeup`) and
+  each week's `Makeup_Video__c` (not uploaded / waiting for approval / approved / links sent). A past night with no
+  rows at all is "no data", never "missed" (a silent Zoom feed). Never reads the worksheet answers, the make-up token,
+  watched segments, Zoom participant ids or `Zoom_Event__c`. Needs the org's existing Zoom/make-up objects only.
+  `WCF_App_User` gains class access and read on those `Attendance__c` and `Makeup_Video__c` fields (the System
+  Administrator profile has no read on the make-up fields, so admins need the permission set too). Before Production,
+  check the sharing setting of `Attendance__c` and `Makeup_Video__c`: rows the processor creates belong to the site's
+  automated user, so a staff member without View All sees them only if the sharing setting allows it.
 - Resiliency check-ins in the app (the intake and every follow-up), writing the same Assessment Result as the
   website Forms 13 and 33:
   - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:
@@ -222,6 +232,39 @@ another go is allowed any time.
 Deploy after the handler training pieces: the three fields, `WCF_MemberKnowledge`, the test, then the
 `WCF_Member_Service` and `WCF_Weekly_Checks_Staff` permission sets. The question text is WCF's course material:
 load it as records, never in this repo.
+
+## Staff time and Spending
+Seth, Dec 21 2026: staff log the time they spend (outreach or any other task) so WCF can see what its work
+costs; super admins see that cost over 6, 12 or 18 months. Cost tracking only: no payroll rules, no weekly
+sign-off. Nothing is worked out from sign-ins.
+- `objects/WCF_Time_Entry__c` — one record per piece of time, owned by the person who worked it (Private
+  sharing, so staff see only their own). Day, minutes (1 to 960), activity, program, a short note, how it was
+  entered (typed, timer, after an outreach), optional Contact and outreach. `Function__c` is the Form 990
+  column (Program services, Management and general, Fundraising), set by the trigger from activity and program.
+  A running timer is an entry with `Started_At__c` and no minutes; one per person.
+- `objects/WCF_Staff_Cost_Rate__c` — a staff user's hourly cost (pay plus what WCF spends on top of it) from a
+  start date. The rate in effect on the day prices that day's time. Private, and only `WCF_Spending_Admin` gives
+  any access, so other staff never see what anyone costs.
+- `classes/WCF_TimeEntries.cls` + `triggers/WCF_TimeEntryTrigger.trigger` — the rules, kept in Salesforce so they
+  hold whatever saves the record: no future days (Eastern time), minutes in range, known activity and program,
+  one running timer, and nobody but a super admin changes or deletes time more than 14 days old (stopping a
+  timer that has been running is allowed).
+- `classes/WCF_AppTime.cls` — `/services/apexrest/wcfapptime/v1/*`, `with sharing`, USER_MODE: `mine` (your own
+  time for up to 62 days), `save`, `delete`, `start`, `stop`, `outreach` (time after recording an outreach: the
+  program comes from the outreach's track, the person from its Contact), and for super admins only `spending`
+  (hours and cost by month, Form 990 column, activity and program, and person; time with no hourly cost is
+  counted apart, never as free), `rate` and `rate-delete`. Uses `WCF_AppApi` and `WCF_AppStaff`.
+- `classes/WCF_AppTimeTest.cls` — tests (made-up users "ZZTEST Time Staff" and "ZZTEST Time Admin").
+- `customPermissions/WCF_Spending_Admin` + `permissionsets/WCF_Spending_Admin` — the super admin: sees and
+  corrects everyone's time and keeps the hourly costs. Seth only, for now. Assign with `WCF_App_User`.
+- `WCF_App_User` now also carries `WCF_AppTime` and create, read, edit and delete on the user's own time entries.
+- Deploy order: both objects and their fields, the custom permission, `WCF_TimeEntries`, the trigger,
+  `WCF_AppTime`, `WCF_AppTimeTest`, then the permission sets `WCF_App_User` and `WCF_Spending_Admin`. Then
+  assign `WCF_Spending_Admin` and enter hourly costs in the app (Finance page).
+- Production: same order, after the sandbox test and Seth's go-ahead. Org-wide default for both objects must be
+  Private (the object files set it; check it after deploying).
+- Not here yet: other spending (bills, purchases, subscriptions). The Finance page says so until WCF says where
+  that is recorded.
 
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.
