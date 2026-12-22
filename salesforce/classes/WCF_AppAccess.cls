@@ -56,7 +56,8 @@ global with sharing class WCF_AppAccess {
     };
     /** Integration users: never listed, never changed here. */
     static final Set<String> SERVICE_SETS = new Set<String>{ 'WCF_Member_Service', 'WCF_Alert_Service' };
-    static final String SERVICE_LICENSE = 'Salesforce Integration';
+    /** Licenses for integrations say so in their name ("Salesforce Integration", "Sales Insights Integration User"). */
+    static final String SERVICE_LICENSE = 'Integration';
     /** Salesforce admin powers no app role may carry (User Permissions on the permission set; ones an org doesn't have are skipped). */
     static final List<String> POWERS = new List<String>{
         'PermissionsModifyAllData', 'PermissionsViewAllData', 'PermissionsManageUsers', 'PermissionsViewSetup',
@@ -234,7 +235,7 @@ global with sharing class WCF_AppAccess {
             return out;
         }
         Boolean ordinary(User u, Set<Id> robots) {
-            return u.UserType == 'Standard' && !robots.contains(u.Id) && (u.Profile == null || u.Profile.UserLicense.Name != SERVICE_LICENSE);
+            return u.UserType == 'Standard' && !robots.contains(u.Id) && (u.Profile == null || !u.Profile.UserLicense.Name.contains(SERVICE_LICENSE));
         }
 
         List<Object> people(Map<String, PermissionSet> sets) {

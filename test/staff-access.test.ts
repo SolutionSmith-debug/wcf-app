@@ -226,4 +226,14 @@ describe("kept in step with Salesforce", () => {
     expect(new Set(ROLE_NAMES.map((r) => roleInfo(r).title)).size).toBe(ROLE_NAMES.length);
     for (const m of apex.matchAll(/(?:return|fail\(409,) '([a-z_]+)'/g)) expect(Object.keys(REFUSALS)).toContain(m[1]);
   });
+
+  it("knows every permission set in the repo: on the page, or left off for a reason", () => {
+    const leftOff = [
+      "WCF_Member_Service", "WCF_Alert_Service", // the integration user's own
+      "WCF_Board_Director", // directors aren't staff, and their sign-in is off
+    ];
+    const files = Object.keys(import.meta.glob("../salesforce/permissionsets/*.permissionset-meta.xml")).map((f) => /([^/]+)\.permissionset/.exec(f)![1]);
+    expect(files.length).toBeGreaterThan(10);
+    expect(files.filter((f) => !(ROLE_NAMES as readonly string[]).includes(f) && !leftOff.includes(f))).toEqual([]);
+  });
 });
