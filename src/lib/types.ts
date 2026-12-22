@@ -283,3 +283,33 @@ export interface AfterCourseData {
   certificate: { available: boolean; value: null | { enrollmentId: string; cohort: string | null; certificateOn: string | null; binder: BinderStaffStatus | null; mailedOn: string | null } };
   comparisons: { available: boolean; rows: { label: string; on: string | null; result: ComparisonResult; emailedOn: string | null }[] };
 }
+
+// ── Resiliency team builder (/api/teams). Same shape as worker/types.ts. ─────
+export const TEAM_NAMES = ["Alpha", "Bravo", "Charlie"] as const;
+export type TeamName = (typeof TEAM_NAMES)[number];
+/** Where someone stands in their team's Google Chat space (Salesforce's WCF_TeamChat). */
+export type ChatState = "in" | "invited" | "waiting" | "failed" | "pending" | "removing";
+export interface TeamPerson {
+  /** The Program Enrollment. */
+  id: string;
+  personId: string;
+  name: string;
+  status: string;
+  team: TeamName | null;
+  inClass: boolean;
+  own: boolean;
+  movable: boolean;
+  chat: ChatState | null;
+}
+export interface TeamsData {
+  asOf: string;
+  available: boolean;
+  cohort: { id: string; name: string; status: string; finished: boolean; week1: string | null; placedAt: string | null; automation: boolean };
+  canEdit: boolean;
+  chat: { available: boolean; on: boolean };
+  teams: { name: TeamName; space: boolean; url: string | null }[];
+  people: TeamPerson[];
+  saved?: number;
+}
+export interface TeamMove { id: string; from: TeamName | null; to: TeamName | null }
+

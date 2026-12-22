@@ -525,3 +525,48 @@ export interface ScoresData {
   person: { id: string; name: string };
   rows: ScoreRow[];
 }
+
+// ── Resiliency team builder (/api/teams, teams.ts) ───────────────────────────
+export const TEAM_NAMES = ["Alpha", "Bravo", "Charlie"] as const;
+export type TeamName = (typeof TEAM_NAMES)[number];
+/**
+ * Where someone stands in their team's Google Chat space (Salesforce's WCF_TeamChat): in it, invited (must accept),
+ * waiting for them to make a Google account, could not be added, being added at the next run, or being taken out.
+ */
+export const CHAT_STATES = ["in", "invited", "waiting", "failed", "pending", "removing"] as const;
+export type ChatState = (typeof CHAT_STATES)[number];
+export interface TeamPerson {
+  /** The Program Enrollment. */
+  id: string;
+  personId: string;
+  name: string;
+  status: string;
+  team: TeamName | null;
+  /** Enrolled or Active. Someone who has left but is still on a team can only be taken off it. */
+  inClass: boolean;
+  /** The signed-in staff member's own enrollment: shown, never moved by them. */
+  own: boolean;
+  movable: boolean;
+  /** null when Salesforce's Google Chat step is off, or this person isn't on a team. */
+  chat: ChatState | null;
+}
+export interface TeamsData {
+  asOf: string;
+  available: boolean;
+  cohort: {
+    id: string; name: string; status: string; finished: boolean;
+    /** The Week 1 date: halfway through it Salesforce places everyone who has joined the Zoom on the smallest team. */
+    week1: string | null;
+    /** When that Week 1 placement ran. */
+    placedAt: string | null;
+    /** Automation Enabled on the cohort: the hourly run looks after its Google Chat spaces. */
+    automation: boolean;
+  };
+  canEdit: boolean;
+  chat: { available: boolean; on: boolean };
+  teams: { name: TeamName; space: boolean; url: string | null }[];
+  people: TeamPerson[];
+  /** After a save: how many enrollments changed. */
+  saved?: number;
+}
+export interface TeamMove { id: string; from: TeamName | null; to: TeamName | null }

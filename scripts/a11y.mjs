@@ -30,11 +30,29 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/menu"];
+  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/menu"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
 const memberSteps = (t) => [
+  ["/resiliency/teams (a move not saved yet)", async () => {
+    await t.go("/resiliency/teams?cohort=a0YSAMPLE000004");
+    await t.page.waitForSelector(".teams-board .tmove select");
+    // The passes share the sample teams: fill them evenly while someone is waiting, else move the first person.
+    const fill = t.page.locator(".team-bar button:has-text('Fill teams evenly')");
+    if (await fill.isEnabled()) await fill.click();
+    else {
+      const sel = t.page.locator(".teams-board .tmove select").first();
+      const now = await sel.inputValue();
+      await sel.selectOption(now === "Alpha" ? "Bravo" : "Alpha");
+    }
+    await t.page.waitForSelector(".tcard.moved");
+  }],
+  ["/resiliency/teams (saved)", async () => {
+    await t.page.click(".team-bar .btn-red");
+    // Saved, or (when another pass already moved the same sample people) the "changed" message.
+    await t.page.waitForSelector(".notice-ok, [role=alert]");
+  }],
   ["/training (marking form, staff)", async () => {
     await t.go("/training");
     await t.page.click(".rows .btn-line.rec");

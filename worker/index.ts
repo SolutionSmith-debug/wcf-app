@@ -28,6 +28,7 @@ import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
 import { afterCourse } from "./postclass";
+import { teams } from "./teams";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -398,6 +399,8 @@ app.route("/api/accounts", accounts);
 app.route("/api/training", trainingStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
+// Resiliency teams: build them by drag and drop; Salesforce keeps each team's Google Chat space in step (teams.ts).
+app.route("/api/teams", teams);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 

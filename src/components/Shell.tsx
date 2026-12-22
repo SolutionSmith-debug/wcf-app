@@ -17,7 +17,7 @@ const COMING = ["Development", "Donor Geography", "Community & Events", "Finance
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog", handlerUploads: "Handler uploads",
+  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", k9: "Service Dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", training: "Handler training", menu: "Menu", notfound: "Page not found",
 };
 
@@ -38,7 +38,8 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [page]);
 
-  const at = (n: Route["name"]) => (route.name === n ? "page" : undefined);
+  // The team builder sits inside Resiliency.
+  const at = (n: Route["name"]) => (route.name === n || (n === "resiliency" && route.name === "teams") ? "page" : undefined);
   return (
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
@@ -77,7 +78,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
         <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
         <a href="/people" onClick={onLink} aria-current={at("people")}>People</a>
-        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
+        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || route.name === "teams" || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
       </nav>
     </div>
   );

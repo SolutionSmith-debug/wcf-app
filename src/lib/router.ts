@@ -24,6 +24,7 @@ export type Route =
   | { name: "person"; id: string }
   | { name: "people" }
   | { name: "resiliency"; cohort: string | null }
+  | { name: "teams"; cohort: string }
   | { name: "k9"; stage: string | null }
   | { name: "handlerUploads"; show: "new" | "all" }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
@@ -43,6 +44,8 @@ export function parse(loc: Location): Route {
   if (p === "/work") return { name: "work", filter: q.get("filter") ?? "all" };
   if (p === "/people") return { name: "people" };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
+  const tc = q.get("cohort");
+  if (p === "/resiliency/teams" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "teams", cohort: tc };
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : "new" };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
