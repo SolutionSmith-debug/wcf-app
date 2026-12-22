@@ -3,6 +3,7 @@ import type {
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffUploads } from "./handler";
+import type { AttendanceData } from "./attendance-types";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 import type { EventInput, EventList, SiteImage, WebsiteEventsData } from "./website-events";
 
@@ -103,6 +104,7 @@ export const api = {
   markBinder: (enrollmentId: string, status: "Mailed" | "Ready to Mail") =>
     req<BindersData>(`/api/after-course/binders/${encodeURIComponent(enrollmentId)}`, { method: "POST", body: JSON.stringify({ status }) }),
   afterCourse: (personId: string) => req<AfterCourseData>(`/api/after-course/person/${encodeURIComponent(personId)}`),
+  attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
   /** Each call is written to the activity log. */
   scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
   myTime: (from: string, to: string) => req<MyTime>(`/api/time?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
