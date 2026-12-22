@@ -44,6 +44,7 @@ export interface Env {
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";
+import type { DogStage, FollowUp, ResStage } from "../src/lib/journey";
 
 export interface MemberSession {
   idHash: string;
@@ -59,10 +60,16 @@ export interface MemberVars {
   member: MemberSession;
 }
 
-/** The member's own home page: plain steps only. Never notes, flags, scores or staff names. */
+/**
+ * The member's own home page: plain steps only. Never notes, flags, scores or staff names.
+ * stage is where the journey bar puts them (src/lib/journey.ts); followUps are the 30-day and 60-day check-ins (Resiliency only).
+ */
 export interface MemberHome {
   firstName: string | null;
-  tracks: { key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[] }[];
+  tracks: {
+    key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[];
+    stage: ResStage | DogStage | null; followUps: FollowUp[];
+  }[];
 }
 
 /** Where a session sits against today (Eastern time, WCF's working day). */
@@ -92,6 +99,8 @@ export interface MemberClass {
     team: "Alpha" | "Bravo" | "Charlie" | null;
     /** Their own team's Google Chat space, only ever on Google Chat. */
     teamChatUrl: string | null;
+    /** The day they said Zoom's test meeting worked for them ("Test your Zoom"), or null. */
+    zoomTestedOn: string | null;
   };
   checkins: { label: string; due: string | null; state: CheckinState }[];
   workbookUrl: string | null;
@@ -374,7 +383,8 @@ export interface Cohort {
   id: string; name: string; status: string; type: string | null;
   start: string | null; end: string | null; capacity: number | null; finished: boolean;
   enrolled: number; lapsed: number; closedRisk: number;
-  people: { personId: string; name: string; status: string }[];
+  /** zoomTestedOn: the day they said Zoom's test meeting worked (the member's "Test your Zoom" step). */
+  people: { personId: string; name: string; status: string; zoomTestedOn: string | null }[];
   checkins: CheckinRow[];
   risk: RiskRow[];
   /** One-tap session ratings from the app: average per week (1 to 5) and how many. Anonymous. */
@@ -385,6 +395,8 @@ export interface ResiliencyData {
   asOf: string;
   available: boolean;
   rosters: boolean;
+  /** Whether "Zoom tested" could be read (a field of its own: false leaves the roster without it). */
+  zoomTests: boolean;
   checkins: boolean;
   riskAvailable: boolean;
   ratingsAvailable: boolean;

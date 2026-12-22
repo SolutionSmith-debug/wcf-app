@@ -4,6 +4,7 @@ import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler"
 import type { BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
+import type { MemberEvent, MemberEvents, MemberGiveBack } from "../lib/community";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -43,6 +44,11 @@ export const memberApi = {
   removePhoto: () => post<{ photo: false }>("/photo/remove"),
   call: () => send<MemberCall>("/api/member/call"),
   askCall: (about: CallAbout, when: CallWhen) => post<MemberCall & { created: boolean }>("/call", { about, when }),
+  zoomTested: () => post<{ zoomTestedOn: string }>("/zoom-tested"),
+  events: () => send<MemberEvents>("/api/member/community/events"),
+  signUp: (ref: string, going: boolean) => post<{ event: MemberEvent }>("/community/events", { event: ref, going }),
+  giveBack: () => send<MemberGiveBack>("/api/member/community/giveback"),
+  offer: (skills: string[]) => post<MemberGiveBack>("/community/giveback", { skills }),
   rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
   checkin: () => send<MemberCheckin>("/api/member/checkin"),
   saveCheckin: (kind: "draft" | "submit", v: CheckinSave) => post<{ state: "open" | "received" }>(`/checkin/${kind}`, { ...v }),
@@ -126,6 +132,8 @@ export function memberError(e: unknown): string {
     case "bad_zip": return "Type a 5-digit ZIP code, like 33458 (or ZIP+4, like 33458-1234).";
     case "bad_size": return "That picture is too small, or too long and thin. Choose another photo.";
     case "rejected": return "That photo couldn't be saved. Try a different one, or email info@warriorschoice.org.";
+    case "closed": return "Sign-ups for that event have closed. Reload the page to see what's open.";
+    case "not_graduate": return "This is for people who have finished the course. If you have, email info@warriorschoice.org and we'll fix your account.";
     case "no_binder": return "Your binder doesn't need an address right now. If something looks wrong, email info@warriorschoice.org.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }

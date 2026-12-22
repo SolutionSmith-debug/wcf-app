@@ -223,7 +223,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li>You see your own information. Other members see only your first name and last initial, and your photo if you add one: the people in your class (with your team), and, once you finish the course, other graduates.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
-          <li>When you ask WCF to call you or rate a session, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
+          <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event or offer to volunteer, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts and dog records in Salesforce, training photos and videos in this website's storage.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
           <li>No ads, no tracking, and we never sell your information.</li>
@@ -235,7 +235,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>The ID of your record in Salesforce</strong>, so your account opens your record and no one else's.</li>
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them. We don't record the kind of device or where it was.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address) or added or removed your photo (not the photo), and when you saved or handed in a check-in and which one (never your answers), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or removed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one) or offered to volunteer (not your skills), and when you saved or handed in a check-in and which one (never your answers), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>Who at WCF can see what</h2>
@@ -286,6 +286,23 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             WCF staff who have access to your record can see them. If your class asks for every weekly check, your certificate waits
             until they are all done.
           </li>
+          <li>
+            <strong>&ldquo;Test your Zoom&rdquo;</strong>: when you tap &ldquo;It worked&rdquo;, the date is saved with your place in your
+            class in Salesforce, so WCF staff who run your class can see you&rsquo;re ready. The test meeting itself is on Zoom&rsquo;s
+            website, under Zoom&rsquo;s privacy notice. WCF doesn&rsquo;t see or hear it.
+          </li>
+          <li>
+            <strong>WCF events</strong>: once you finish the course, you can sign up here to volunteer at upcoming WCF events. Signing
+            up adds you to that event&rsquo;s list in Salesforce, the same list the event sign-up form on WCF&rsquo;s website uses, and
+            WCF staff who run events see it and may contact you about it. Cancelling here marks your sign-up cancelled. Other members
+            don&rsquo;t see who signed up.
+          </li>
+          <li>
+            <strong>&ldquo;Give back&rdquo;</strong>: once you finish the course, you can offer to volunteer. The skills you pick are
+            saved to your record in Salesforce as your volunteer skills, the same as on the volunteer form on WCF&rsquo;s website, and
+            your record is marked as interested in volunteering. WCF staff who work with volunteers see this and may contact you. To
+            stop, email <Mail />.
+          </li>
         </ul>
         <h2>Your photo</h2>
         <p>
@@ -333,7 +350,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Salesforce</strong> holds WCF's program records.</li>
           <li><strong>Cloudflare</strong> hosts this website and the account information above, and stores training photos and videos.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
-          <li><strong>Zoom</strong> (your class) and <strong>Google Chat</strong> (your team) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing.</li>
+          <li><strong>Zoom</strong> (your class and Zoom&rsquo;s test meeting) and <strong>Google Chat</strong> (your team) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing.</li>
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
         </ul>
         <p>We don't send your records to AI services. Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>
