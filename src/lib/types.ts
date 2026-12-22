@@ -231,6 +231,10 @@ export type SummaryData = ResiliencySummary | ServiceDogSummary | CommunitySumma
 // ── Member side ──
 
 export interface MemberSessionInfo { idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean }
+/** A device on the member's Account page: a rough name only ("Safari on iPhone"). ref works only for this member. */
+export interface MemberDevice { ref: string; label: string; here: boolean; signedIn: boolean; remembered: boolean; since: string; lastActive: string }
+export interface MemberPasskey { ref: string; label: string; addedOn: string; lastUsedOn: string | null }
+export interface MemberPasskeys { passkeys: MemberPasskey[]; max: number }
 export interface MemberHome {
   firstName: string | null;
   tracks: { key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[] }[];

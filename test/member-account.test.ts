@@ -22,7 +22,7 @@ const count = async (sql: string) => (await env.DB.prepare(sql).first<{ n: numbe
 const waitOut = () => env.DB.prepare("UPDATE throttle SET next_at = 0").run();
 
 beforeEach(async () => {
-  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "outbox", "app_state", "audit_log"]) await env.DB.exec(`DELETE FROM ${t}`);
+  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "member_passkeys", "member_challenges", "throttle", "outbox", "app_state", "audit_log"]) await env.DB.exec(`DELETE FROM ${t}`);
   outside();
 });
 afterEach(() => vi.restoreAllMocks());
@@ -377,9 +377,10 @@ describe("sessions", () => {
     await invite(CONTACT_B, "bo@example.org");
     await env.DB.prepare("INSERT INTO member_invites (id, contact_id, email_mac, source, status, created_at) VALUES ('r', ?, 'x', 'form', 'review', 1)").bind(CONTACT_B).run();
     await new Browser(e).post("/api/member/reset", { email: ANN });
-    for (const [t, col] of [["member_sessions", "last_seen_at"], ["member_devices", "last_seen_at"], ["member_codes", "expires_at"], ["throttle", "updated_at"], ["outbox", "at"], ["member_invites", "created_at"]]) await env.DB.exec(`UPDATE ${t} SET ${col} = 1`);
+    await new Browser(e).post("/api/member/passkey/start");
+    for (const [t, col] of [["member_sessions", "last_seen_at"], ["member_devices", "last_seen_at"], ["member_codes", "expires_at"], ["member_challenges", "expires_at"], ["throttle", "updated_at"], ["outbox", "at"], ["member_invites", "created_at"]]) await env.DB.exec(`UPDATE ${t} SET ${col} = 1`);
     await prune(e);
-    for (const t of ["member_sessions", "member_devices", "member_codes", "throttle", "outbox"]) expect(await count(`SELECT COUNT(*) n FROM ${t}`), t).toBe(0);
+    for (const t of ["member_sessions", "member_devices", "member_codes", "member_challenges", "throttle", "outbox"]) expect(await count(`SELECT COUNT(*) n FROM ${t}`), t).toBe(0);
     expect(await count("SELECT COUNT(*) n FROM member_invites WHERE status = 'review'")).toBe(1);
     expect(await count("SELECT COUNT(*) n FROM member_invites")).toBe(1);
     expect(await count("SELECT COUNT(*) n FROM members")).toBe(1);

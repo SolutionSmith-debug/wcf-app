@@ -13,7 +13,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - One Cloudflare Worker (`worker/`) serves the React SPA (`src/`) and same-origin `/api/*`.
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
-  address, Salesforce Contact Id), member sessions, known devices, short-lived codes,
+  address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations, slow-down counts, held emails (encrypted), photo and video storage counts and an
   audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos only (too big for Salesforce). Each has a
@@ -48,6 +48,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   member's name sees their photo; another member's photo is reached only by a sealed ref made for the viewer, and
   Salesforce re-checks `WCF_MemberApi.canSee`. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
 - A web page in a browser only: not installable, no push.
+- Account security (Dec 22 2026): Turnstile on join and new password (off until `TURNSTILE_SITE_KEY` +
+  `TURNSTILE_SECRET` are set; fails closed), optional passkeys (`worker/webauthn.ts`, no attestation, user
+  verification required; adding one asks for the password again), a devices list with "sign out this device"
+  (rough labels only, never the browser string). A new password and "sign out on every device" remove passkeys.
+- Every member screen has text size and read-aloud (`src/member/ReadingHelp.tsx`); read-aloud uses on-device voices only.
 
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
 - Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.

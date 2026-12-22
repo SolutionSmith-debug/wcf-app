@@ -4,6 +4,7 @@ import { MEMBER_MENU, onLink, type MemberPage } from "../lib/router";
 import { CrisisLine } from "../components/CrisisLine";
 import { initials } from "../lib/photo";
 import { LegalFooter } from "../components/LegalFooter";
+import { ReadingHelp, useTextSize } from "./ReadingHelp";
 
 /**
  * Every member screen. Signed-in pages pass `menu` (the page they are), which shows the member menu.
@@ -22,8 +23,9 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
     shown.current = menu;
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [menu]);
+  const textSize = useTextSize();
   return (
-    <div className="member">
+    <div className="member" data-text={textSize}>
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <a href="/member" onClick={onLink} className="brand">
@@ -33,6 +35,7 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
       </header>
       <div className="redbar" aria-hidden="true" />
       <CrisisLine />
+      <ReadingHelp page={title} />
       {menu && (
         <nav className="member-nav" aria-label="Your pages">
           <ul>

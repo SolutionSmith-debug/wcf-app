@@ -1,7 +1,7 @@
 import { ApiError, send } from "../lib/api";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
-import type { BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
+import type { BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 
@@ -63,10 +63,20 @@ export const memberApi = {
   signIn: (email: string, password: string) => post<{ next: "home" | "code" }>("/signin", { email, password }),
   code: (code: string, shared: boolean) => post<{ next: "home" }>("/code", { code, shared }),
   resendCode: () => post<{ ok: true }>("/code/resend"),
-  reset: (email: string) => post<{ ok: true }>("/reset", { email }),
+  /** botToken: the Turnstile answer, when the bot check is on (src/member/botcheck.ts). */
+  reset: (email: string, botToken?: string) => post<{ ok: true }>("/reset", { email, botToken }),
   finishReset: (code: string, password: string, shared: boolean) => post<{ next: "home" }>("/reset/finish", { code, password, shared }),
-  join: (v: { email: string; code: string; password: string; accept: boolean; shared: boolean }) => post<{ next: "home" }>("/join", v),
-  resendInvite: (email: string) => post<{ ok: true }>("/join/resend", { email }),
+  join: (v: { email: string; code: string; password: string; accept: boolean; shared: boolean }, botToken?: string) => post<{ next: "home" }>("/join", { ...v, botToken }),
+  resendInvite: (email: string, botToken?: string) => post<{ ok: true }>("/join/resend", { email, botToken }),
+  botCheck: () => send<{ siteKey: string | null }>("/api/member/bot-check"),
+  devices: () => send<{ devices: MemberDevice[] }>("/api/member/devices"),
+  signOutDevice: (ref: string) => post<{ here: boolean; devices: MemberDevice[] }>("/devices/signout", { ref }),
+  passkeys: () => send<MemberPasskeys>("/api/member/passkeys"),
+  passkeyAddStart: (email: string, password: string) => post<{ options: Record<string, unknown> }>("/passkeys/add/start", { email, password }),
+  passkeyAddFinish: (credential: Record<string, unknown>) => post<MemberPasskeys>("/passkeys/add/finish", { credential }),
+  removePasskey: (ref: string) => post<MemberPasskeys>("/passkeys/remove", { ref }),
+  passkeyStart: () => post<{ options: Record<string, unknown> }>("/passkey/start"),
+  passkeyFinish: (credential: Record<string, unknown>) => post<{ next: "home" }>("/passkey/finish", { credential }),
   acceptNotices: () => post<{ ok: true }>("/notices"),
   signOut: () => post<{ ok: true }>("/signout"),
   signOutEverywhere: () => post<{ ok: true }>("/signout-everywhere"),
@@ -96,6 +106,15 @@ export function memberError(e: unknown): string {
     case "password_breached": return "That password has shown up in a data leak on another website, so it isn't safe to use. Choose a different one.";
     case "password_check_unavailable": return "We couldn't check that password just now. Wait a minute and try again.";
     case "accept_required": return "Check the box to agree to the terms before you continue.";
+    case "bot_check": return "We couldn't confirm a person is using this page. Reload the page and try again.";
+    case "bot_check_unavailable": return "We can't finish the security check right now. Wait a minute and try again.";
+    case "bad_passkey": return "That passkey didn't work. Try again, or sign in with your email address and password.";
+    case "passkey_expired": return "That took too long. Try again.";
+    case "passkey_unknown": return "That passkey isn't set up for a WCF account any more. Sign in with your email address and password.";
+    case "passkey_cancelled": return "The passkey request was cancelled or timed out. Try again when you're ready.";
+    case "passkey_unsupported": return "This browser can't use passkeys. Sign in with your email address and password.";
+    case "already_added": return "That passkey is already on your account.";
+    case "too_many_passkeys": return "You have the most passkeys an account can have. Remove one you don't use, then add the new one.";
     case "not_set_up": return "Member accounts aren't open yet.";
     case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
     case "too_late": return "Ratings close a week after each session.";

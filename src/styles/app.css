@@ -236,6 +236,29 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .member > .legal-foot { max-width: 680px; width: 100%; margin: 0 auto; padding: 16px max(4vw, 16px) 24px; }
 .crisis { background: #333; color: #fff; text-align: center; font-size: 15px; padding: 10px 14px; }
 .crisis a { color: #fff; font-weight: 700; display: inline-block; padding: 2px 0; }
+/* Reading help: text size and read-aloud (Dec 22 2026). Larger text zooms everything under the header, so the page
+   reflows the way browser zoom does and nothing is cut off at 320 px. */
+.reading-help { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; padding: 6px max(4vw, 12px); background: var(--paper); border-bottom: 1px solid var(--line); font-size: 15px; }
+.text-size { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.text-size > span { font-weight: 700; margin-right: 4px; }
+.reading-help button { font: inherit; font-weight: 700; min-height: 36px; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer; }
+.reading-help button:hover { background: var(--chip); }
+.reading-help .ts[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.member[data-text="2"] > :is(.crisis, .reading-help, .member-nav, .sample, .member-main, .legal-foot) { zoom: 1.25; }
+.member[data-text="3"] > :is(.crisis, .reading-help, .member-nav, .sample, .member-main, .legal-foot) { zoom: 1.5; }
+/* Larger text on a narrow screen: labels go above titles and padding shrinks, so lines keep room. */
+@media (max-width: 600px) {
+  .member:is([data-text="2"], [data-text="3"]) .member-main { padding-left: 10px; padding-right: 10px; overflow-wrap: anywhere; }
+  .member:is([data-text="2"], [data-text="3"]) .panel { padding: 12px 10px; }
+  .member:is([data-text="2"], [data-text="3"]) .panel-head { flex-wrap: wrap; }
+  .member:is([data-text="2"], [data-text="3"]) .sessions li { grid-template-columns: minmax(0, 1fr) auto; }
+  .member:is([data-text="2"], [data-text="3"]) .weeks li { grid-template-columns: minmax(0, 1fr); }
+  .member:is([data-text="2"], [data-text="3"]) :is(.s-week, .s-date) { grid-column: 1 / -1; }
+  .member:is([data-text="2"], [data-text="3"]) .mod { grid-template-columns: 26px minmax(0, 1fr); }
+  .member:is([data-text="2"], [data-text="3"]) .mod-mark { grid-row: span 4; }
+  .member:is([data-text="2"], [data-text="3"]) :is(.mod-num, .mod-title, .mod-state, .mod-meta) { grid-column: 2; }
+}
+::highlight(wcf-reading) { background-color: #FFE45C; color: #0D0D0D; }
 .member .sample { background: #0D0D0D; }
 .stack { display: flex; flex-direction: column; gap: 16px; margin: 16px 0; }
 .stack .btn-red { align-self: flex-start; }
@@ -477,3 +500,15 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .ck-nav { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 22px 0; }
 .ck-gaps { margin: 4px 0 12px; padding-left: 20px; }
 .hint-inline { font-weight: 400; color: var(--muted); font-size: 14px; }
+
+/* member account: devices and passkeys */
+.devices { list-style: none; margin: 8px 0 12px; padding: 0; }
+.devices li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.devices li:last-child { border-bottom: 0; }
+.dev-name { font-weight: 700; }
+.dev-name .tag { margin-left: 4px; vertical-align: 1px; }
+.dev-meta { font-size: 15px; color: var(--soft); }
+.sub-h { font-size: 16px; margin: 16px 0 4px; text-transform: none; letter-spacing: 0; }
+.passkey-in { margin: 18px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.passkey-in .hint { margin: 0; }
+.bot-box:empty { display: none; }

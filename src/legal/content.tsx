@@ -139,7 +139,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
     title: "Cookie notice",
     body: (
       <>
-        <p>This app sets cookies only when you sign in or ask for an emailed code. Staff get the first one below. Members can get the other three.</p>
+        <p>This app sets cookies only when you sign in, ask for an emailed code or use a passkey. Staff get the first one below. Members can get the other four.</p>
         <table className="legal-table">
           <thead>
             <tr><th scope="col">Cookie</th><th scope="col">Purpose</th><th scope="col">How long</th></tr>
@@ -165,6 +165,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
               <td data-label="Purpose">Links this browser to the code we just emailed, so the code works nowhere else.</td>
               <td data-label="How long">15 minutes, or until the code is used</td>
             </tr>
+            <tr>
+              <td data-label="Cookie"><code>__Host-wcf_passkey</code></td>
+              <td data-label="Purpose">Links this browser to a passkey request (signing in with a passkey, or adding one), so the answer works only here and only once.</td>
+              <td data-label="How long">5 minutes, or until the passkey answers</td>
+            </tr>
           </tbody>
         </table>
         <p>
@@ -178,6 +183,18 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           Salesforce sets its own cookies on its sign-in page, which only staff use. Those are covered by Salesforce's
           notices.
         </p>
+        <h2>Other things kept in your browser</h2>
+        <ul>
+          <li>
+            <strong>Text size.</strong> If a member picks a larger text size, the browser remembers it on that device so every page
+            uses it. It is never sent to WCF. Choosing &ldquo;Standard&rdquo; clears it.
+          </li>
+          <li>
+            <strong>The bot check.</strong> When WCF switches on its bot check, the create-account and new-password pages show
+            Cloudflare Turnstile in a small frame from Cloudflare. That frame may keep its own strictly necessary item for the check.
+            It isn&rsquo;t used for advertising. See the members&rsquo; <a href="/member/privacy">privacy notice</a>.
+          </li>
+        </ul>
       </>
     ),
   },
@@ -195,12 +212,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Buttons and form fields have clear text labels, and images have text alternatives.</li>
           <li>Text meets AA contrast in light and dark mode. Status is never shown by color alone.</li>
           <li>Pages work at 200% zoom and on phone screens.</li>
+          <li>Every member page has a text size choice (Standard, Large, Largest) and, when the phone or computer has its own voice, a &ldquo;Read this page aloud&rdquo; button that marks each part as it reads.</li>
           <li>Each release is checked with automated accessibility tests in light and dark mode. Keyboard use was last checked on December 20, 2026.</li>
         </ul>
         <h2>Known gaps</h2>
         <p>
           The app is new and still being built, and it has not had a full manual review with
-          screen readers yet. Some steps, such as staff opening a full application, happen in Salesforce,
+          screen readers yet. The bot check on the create-account and new-password pages comes from Cloudflare; if it
+          stops you, email us and we&rsquo;ll set up your account another way. Some steps, such as staff opening a full application, happen in Salesforce,
           which has its own accessibility support.
         </p>
         <h2>Tell us about a problem</h2>
@@ -234,8 +253,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Your email address</strong>, also scrambled one way, so we can match it when you sign in. While an emailed code is running (15 minutes), the address is kept encrypted so the code can be sent again.</li>
           <li><strong>The ID of your record in Salesforce</strong>, so your account opens your record and no one else's.</li>
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
-          <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them. We don't record the kind of device or where it was.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address) or added or removed your photo (not the photo), and when you saved or handed in a check-in and which one (never your answers), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
+          <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address) or added or removed your photo (not the photo), added, removed or signed in with a passkey, signed out one of your devices, and when you saved or handed in a check-in and which one (never your answers), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>Who at WCF can see what</h2>
@@ -323,7 +343,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Emails</h2>
         <p>
           We email you about your account only: an invitation, a code, or a notice that your password
-          changed. These emails don't name a program, in case someone else sees your phone. Email
+          changed or a passkey was added. These emails don't name a program, in case someone else sees your phone. Email
           sending isn't switched on yet: account emails are held, encrypted, where a WCF admin can
           read them, and are deleted within two days. This notice will name the company that delivers
           them before real emails start.
@@ -335,7 +355,19 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
           <li><strong>Zoom</strong> (your class) and <strong>Google Chat</strong> (your team) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing.</li>
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
+          <li>
+            <strong>Cloudflare Turnstile</strong>, when WCF switches it on, checks that a person and not a program is using the
+            create-account and new-password pages. Your browser loads it from Cloudflare, which receives your internet address and
+            details about your browser for that check, under Cloudflare&rsquo;s Turnstile privacy addendum. It isn&rsquo;t used for
+            advertising, and it never sees your email address, code or password.
+          </li>
         </ul>
+        <h2>Text size and read-aloud</h2>
+        <p>
+          The text size you choose is kept in your browser on that device, not sent to WCF. &ldquo;Read this page aloud&rdquo; uses
+          a voice that runs on your own phone or computer, so the words on the page aren&rsquo;t sent anywhere. If your device has no
+          voice of its own, the button doesn&rsquo;t appear.
+        </p>
         <p>We don't send your records to AI services. Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>
         <h2>Your choices</h2>
         <p>
@@ -364,7 +396,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>The account is for you alone. Don't share your password or let someone else use it.</li>
           <li>Never tell anyone a code we email you. WCF will never ask for it.</li>
           <li>On a shared or public device, check "This is a shared or public device" and sign out when you're done.</li>
-          <li>If you think someone else got in, change your password, which signs out every device, and email <Mail />.</li>
+          <li>Your Account page lists the devices signed in to your account. Sign out any you don&rsquo;t recognize.</li>
+          <li>If you think someone else got in, change your password, which signs out every device and removes your passkeys, and email <Mail />.</li>
         </ul>
         <h2>Other members</h2>
         <p>

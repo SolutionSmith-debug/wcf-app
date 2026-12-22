@@ -24,6 +24,7 @@ import { checkin } from "./checkin";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
+import { access } from "./member-access";
 import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
@@ -42,8 +43,11 @@ const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 // ── Security headers ─────────────────────────────────────────────────────────
 // ASSETS responses have immutable headers, so rebuild every response with a mutable
 // copy (the ITS template's 2026-06-08 hotfix). Typekit is allowed for the Proxima Nova kit.
+// challenges.cloudflare.com is Turnstile, the bot check on creating an account and choosing a new password: its
+// script and its frame (Cloudflare's CSP guidance). The pages load it only while the check is switched on.
 const CSP =
-  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; media-src 'self'; " +
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; " +
+  "connect-src 'self'; media-src 'self'; " +
   "style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net; " +
   "font-src 'self' https://use.typekit.net; img-src 'self' data:; manifest-src 'self'; " +
   "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
@@ -391,6 +395,7 @@ member.route("/handler", handler);
 member.route("/checkin", checkin);
 // Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
 member.route("/photo", photo);
+member.route("/", access);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);

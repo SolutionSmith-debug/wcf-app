@@ -41,6 +41,12 @@ export interface Env {
   MEDIA?: R2Bucket;
   /** Where storage alerts go (WCF's admin mailbox). Set in wrangler.local.jsonc, never committed. */
   STAFF_ALERT_TO?: string;
+  /**
+   * Cloudflare Turnstile bot check on creating an account and choosing a new password (worker/turnstile.ts).
+   * Off until both are set. The site key is public (every browser sees it); the secret is a Worker secret.
+   */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET?: string;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";
