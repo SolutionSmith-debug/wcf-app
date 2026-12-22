@@ -158,6 +158,17 @@ export interface SystemsData {
   appLog: AuditRow[] | null;
   /** Account emails held while real sending is off. Admins only; null when emails are really sent. */
   outbox?: OutboxMail[] | null;
+  /** The hourly watchdog's last look, and whether Google Chat notices are set up. Admins only. */
+  watch?: WatchData | null;
+}
+
+/** ok; quiet = something expected didn't come; problem = failed, stuck or late; idle = nothing expected; unknown = couldn't tell. */
+export type FeedState = "ok" | "quiet" | "problem" | "idle" | "unknown";
+export interface WatchFeed { key: string; label: string; state: FeedState; last: string | null; detail: string }
+export interface WatchData {
+  checkedAt: string | null;
+  feeds: WatchFeed[];
+  chat: { urgent: boolean; systems: boolean; lastSent: string | null; failingSince: string | null };
 }
 
 // ── Summaries: the daily and weekly staff report emails as pages (mirror of worker/types.ts) ──
@@ -298,4 +309,22 @@ export interface AfterCourseData {
   asOf: string;
   certificate: { available: boolean; value: null | { enrollmentId: string; cohort: string | null; certificateOn: string | null; binder: BinderStaffStatus | null; mailedOn: string | null } };
   comparisons: { available: boolean; rows: { label: string; on: string | null; result: ComparisonResult; emailedOn: string | null }[] };
+}
+
+/** GET /api/agents: the staff member's own connected AI agents (worker/agent-oauth.ts). */
+export interface AgentsData {
+  mcpUrl: string;
+  /** Salesforce lets this staff member connect an agent (WCF App Agent permission set). */
+  allowed: boolean;
+  agents: { id: string; name: string; host: string; canWrite: boolean; connectedAt: string; endsAt: string; lastUsedAt: string }[];
+}
+
+/** GET /api/agents/requests/:id: what a waiting agent asks for, shown on the allow page. */
+export interface AgentRequestView {
+  /** name: what the agent calls itself. verifiedHost: where its details were read from (null = name not checked). */
+  agent: { name: string; verifiedHost: string | null; returnsTo: string; onThisComputer: boolean };
+  asksToWrite: boolean;
+  allowed: boolean;
+  user: string;
+  expiresIn: number;
 }
