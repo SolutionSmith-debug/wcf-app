@@ -26,7 +26,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   profiles, permission sets and sharing decide what each person sees.
 - **Members (participants) are NOT Salesforce users.** They sign in with email and password
   (`worker/member.ts`, own cookies, own tables). Member data is read by one Salesforce
-  integration user that can run the Apex class `WCF_MemberApi` and nothing else.
+  integration user that can run the Apex class `WCF_MemberApi` and nothing else. The same user runs
+  `WCF_ChatAlerts` (permission set `WCF_Alert_Service`) for the urgent-follow-up Google Chat notices and the hourly
+  Systems watchdog (`worker/chat.ts`, `worker/watch.ts`): counts, kinds, times and safety roles only, never a name.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
 
 ## Member side rules
