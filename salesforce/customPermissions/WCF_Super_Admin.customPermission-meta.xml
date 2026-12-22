@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>Super admin of the WCF web app: decides which alerts staff get in the app and who receives the staff report emails, and which sections those emails carry. Granted by the WCF Super Admin permission set.</description>
-    <isLicensed>false</isLicensed>
-    <label>WCF Super Admin</label>
-</CustomPermission>

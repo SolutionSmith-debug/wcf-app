@@ -2,7 +2,7 @@
 // will be available in a holistic manner for the back-end office staff", and super admins adjust the report emails and
 // who gets them. Runs as the signed-in staff user through the Apex class WCF_AppAlerts ("with sharing", USER_MODE), so
 // an alert only ever shows a record the person can read in Salesforce; high-risk results reach safety responders only
-// and nobody gets an alert about their own participant record. The settings belong to WCF_Super_Admin holders only
+// and nobody gets an alert about their own participant record. The settings belong to WCF_Alerts_Admin holders only
 // (WCF_AlertSettings); changes are written to the activity log as "which setting", never names or addresses.
 
 import { Hono } from "hono";
@@ -209,7 +209,7 @@ alerts.post("/settings", requireAppWrite, async (c) => {
     return c.json(shapeSettings(raw));
   } catch (e) {
     if (e instanceof SalesforceError && e.code === "bad_request") {
-      const code = e.message in SETTING_ERRORS ? e.message : "bad_request";
+      const code = e.apexCode && e.apexCode in SETTING_ERRORS ? e.apexCode : "bad_request";
       await log("denied", `${what} (${code})`);
       return c.json({ error: code, message: SETTING_ERRORS[code] }, 400);
     }

@@ -8,7 +8,7 @@ import { Section } from "../components/Section";
 
 function saveError(e: unknown): string {
   if (e instanceof ApiError && e.status === 400) return typeof e.body.message === "string" ? e.body.message : SETTING_ERRORS[e.code] ?? SETTING_ERRORS.bad_request;
-  if (e instanceof ApiError && e.status === 403) return "Only super admins can change alerts and report emails.";
+  if (e instanceof ApiError && e.status === 403) return "Only super admins for alerts and reports can change these. A Salesforce admin can give you the WCF Alerts Admin permission set.";
   return errorText(e);
 }
 

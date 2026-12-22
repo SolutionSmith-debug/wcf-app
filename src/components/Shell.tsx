@@ -12,14 +12,15 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
   { href: "/service-dog", label: "Service Dog", route: "k9" },
   { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
   { href: "/training", label: "Handler training", route: "training" },
+  { href: "/finance", label: "Finance", route: "finance" },
   { href: "/systems", label: "Systems & Governance", route: "systems" },
 ];
-const COMING = ["Development", "Donor Geography", "Community & Events", "Finance"];
+export const COMING = ["Development", "Donor Geography", "Community & Events"];
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
   home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog", handlerUploads: "Handler uploads",
-  summary: "Summaries", systems: "Systems & Governance", training: "Handler training", menu: "Menu", notfound: "Page not found",
+  summary: "Summaries", systems: "Systems & Governance", training: "Handler training", time: "My time", finance: "Finance", menu: "Menu", notfound: "Page not found",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
 };
 
@@ -46,7 +47,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <a href="/" onClick={onLink} className="brand" aria-label="WCF Home">
-          <img src="/wordmark-white.png" alt="Warriors Choice Foundation" width="240" height="21" />
+          <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />
         </a>
         <div className="top-right">
           <AlertBell route={route} />
@@ -64,6 +65,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
           <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
           <a href="/alerts" onClick={onLink} aria-current={route.name === "alerts" || route.name === "alertSettings" ? "page" : undefined}>Alerts</a>
+          <a href="/time" onClick={onLink} aria-current={at("time")}>My time</a>
           {SECTIONS.map((x) => (
             <a key={x.href} href={x.href} onClick={onLink} aria-current={at(x.route)}>{x.label}</a>
           ))}
@@ -81,7 +83,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
         <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
         <a href="/people" onClick={onLink} aria-current={at("people")}>People</a>
-        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
+        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || route.name === "time" || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
       </nav>
     </div>
   );

@@ -1,6 +1,6 @@
 @IsTest
 private class WCF_AppAlertsTest {
-    static final String APP = 'WCF_App_User', SUPER = 'WCF_Super_Admin';
+    static final String APP = 'WCF_App_User', SUPER = 'WCF_Alerts_Admin';
 
     @TestSetup
     static void data() {

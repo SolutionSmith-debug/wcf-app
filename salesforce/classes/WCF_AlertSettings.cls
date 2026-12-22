@@ -20,11 +20,11 @@
  *   call('recipients', {report, defaults})     List<String> staff keys, the defaults when nothing is saved
  *   call('shows',      {report, section})      Boolean, true when nothing is saved
  *   call('chatSpace',  {kind})                 'urgent', 'systems' or null
- * Settings hold no participant data and are read in system mode. Only holders of the WCF_Super_Admin custom permission
+ * Settings hold no participant data and are read in system mode. Only holders of the WCF_Alerts_Admin custom permission
  * may open the settings screen or change anything (screen, save).
  */
 public without sharing class WCF_AlertSettings implements Callable {
-    public static final String PERM = 'WCF_Super_Admin';
+    public static final String PERM = 'WCF_Alerts_Admin';
     public static final String KIND_ALERT = 'Alert', KIND_REPORT = 'Email report';
     public static final String EVERYONE = 'Everyone with access', CHOSEN = 'Chosen people';
     public static final String CHAT_OFF = 'Off', CHAT_SAFETY = 'Safety space', CHAT_SYSTEMS = 'Systems space';

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>WCF web app super admin for spending: sees every staff member's time, sets hourly costs, sees the Spending page, and can change Time Entries after the 14-day lock. Granted by the WCF Spending Admin permission set.</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Spending Admin</label>
+</CustomPermission>
