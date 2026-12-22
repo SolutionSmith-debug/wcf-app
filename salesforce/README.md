@@ -299,9 +299,10 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   months ahead; open-ended ones with no date while active). Check-in is open from the day before `StartDate` to the
   day after. The website events page creates these campaigns (its own class, `WCF_AppSiteEvents`); this side only
   reads them.
-- A check-in is a V4S `GW_Volunteers__Volunteer_Hours__c` with Status "Completed", on the event's oldest active
+- A check-in is a V4S `GW_Volunteers__Volunteer_Hours__c` on the event's oldest active
   Volunteer Job (one called "Event volunteers" is made when the event has none) and the day's Shift if there is
-  one. It turns the person's existing V4S sign-up into the check-in, sets their Campaign Member Status to Completed
+  one: Status "Confirmed" with `Checked_In_At__c` set until it has hours, then "Completed" (V4S refuses Completed
+  without Hours Worked). It turns the person's existing V4S sign-up into the check-in, sets their Campaign Member Status to Completed
   (adding a Campaign Member for a walk-in), and V4S keeps the Contact's hour totals. Undo (within 12 hours) deletes a
   check-in made at the door, or puts a converted sign-up back to Confirmed.
 - New fields on Volunteer Hours: `Checked_In_At__c`, `Checked_Out_At__c` (date/time) and `Check_In_Method__c`
