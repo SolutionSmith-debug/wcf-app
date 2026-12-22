@@ -17,6 +17,8 @@ import { SummaryPage } from "./pages/SummaryPage";
 import { SystemsPage } from "./pages/SystemsPage";
 import { MenuPage } from "./pages/MenuPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
+import { TimePage } from "./pages/TimePage";
+import { SpendingPage } from "./pages/SpendingPage";
 import { CheckInListPage, CheckInEventPage } from "./pages/CheckInPage";
 import { VolunteersPage } from "./pages/VolunteersPage";
 
@@ -88,6 +90,8 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
       {route.name === "systems" && <SystemsPage />}
       {route.name === "training" && <TrainingStaffPage />}
+      {route.name === "time" && <TimePage week={route.week} />}
+      {route.name === "finance" && <SpendingPage months={route.months} />}
       {route.name === "checkin" && <CheckInListPage />}
       {route.name === "checkinEvent" && <CheckInEventPage id={route.id} />}
       {route.name === "checkinScan" && <Suspense fallback={<p className="empty">Opening the scanner…</p>}><ScanPage id={route.id} /></Suspense>}

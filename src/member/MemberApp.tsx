@@ -15,6 +15,7 @@ import { CoursePage } from "./CoursePage";
 import { DogPage } from "./DogPage";
 import { GraduatesPage } from "./GraduatesPage";
 import { HomePage } from "./HomePage";
+import { NearbyPage } from "./NearbyPage";
 import { PhotoPage } from "./PhotoPage";
 import { PassPage } from "./PassPage";
 import { TrainingPage } from "./TrainingPage";
@@ -64,8 +65,8 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", dog: "My dog", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass" };
-type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "dog" | "training" | "account" | "certificate" | "photo" | "pass";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", dog: "My dog", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass" };
+type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "training" | "account" | "certificate" | "photo" | "pass";
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
 function SignedIn({ page, n, session, onEnd, refresh, joined }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void>; joined: boolean }) {
@@ -95,6 +96,7 @@ function SignedIn({ page, n, session, onEnd, refresh, joined }: { page: SignedIn
       {page === "course" && <CoursePage onEnd={onEnd} />}
       {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
       {page === "graduates" && <GraduatesPage onEnd={onEnd} />}
+      {page === "help" && <NearbyPage onEnd={onEnd} />}
       {page === "dog" && <DogPage info={handler} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} onEnd={onEnd} />}
       {page === "account" && <AccountPage onEnd={onEnd} />}

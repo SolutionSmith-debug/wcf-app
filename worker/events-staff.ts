@@ -203,7 +203,7 @@ async function change(c: C, action: string, eventId: string, detail: string, wor
 /** Reasons WCF_AppEvents gives for saying no that staff can act on. Anything else stays "rejected". */
 const REASONS = new Set(["not_open", "cannot_undo", "not_checked_in", "bad_hours", "bad_day", "bad_name", "bad_email", "bad_phone", "need_contact", "ambiguous", "bad_method"]);
 function reason(e: unknown): string | null {
-  return e instanceof SalesforceError && e.code === "bad_request" && REASONS.has(e.message) ? e.message : null;
+  return e instanceof SalesforceError && e.code === "bad_request" && e.apexCode !== null && REASONS.has(e.apexCode) ? e.apexCode : null;
 }
 
 export const eventsStaff = new Hono<{ Bindings: Env; Variables: Vars }>();

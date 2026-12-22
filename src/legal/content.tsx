@@ -51,10 +51,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             deleted.
           </li>
           <li>
-            <strong>An activity log</strong>: when you sign in or out, save an update, invite someone to
+            <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
             create an account, open or mark seen a dog handler's upload, open a person's assessment scores, or try to open your
             own participant record, with the record's ID and whether it worked. The log never holds notes, assessment
-            scores or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
+            scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
             admins can read it on the app's Systems &amp; Governance page.
           </li>
         </ul>
@@ -91,6 +91,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <p>
           Notes you save go onto the person's Salesforce record and can be read by other staff who
           have access to it. Write only what is needed to follow up.
+        </p>
+        <h2>Your time log</h2>
+        <p>
+          Time you log on My time (the day, how long, the activity and program, a short note, and the person it was for when
+          you log it after outreach) is saved in Salesforce under your own user. You see only your own time and can change it
+          for 14 days. WCF&rsquo;s super admins see everyone&rsquo;s time and what it costs, worked out from an hourly cost they
+          keep for each person. Other staff can&rsquo;t see hourly costs. The app counts only the time you log: it doesn&rsquo;t
+          work out your hours from when you sign in.
         </p>
         <h2>Questions or requests</h2>
         <p>
@@ -225,6 +233,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you or rate a session, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts and dog records in Salesforce, training photos and videos in this website's storage.</li>
+          <li>If you help at a WCF event, staff can scan your volunteer pass to check you in. That records in WCF's Salesforce that you came and your volunteer hours. The pass is a code made by this website: it shows no name, email address or ID.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
           <li>No ads, no tracking, and we never sell your information.</li>
         </ul>
@@ -333,7 +342,13 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Salesforce</strong> holds WCF's program records.</li>
           <li><strong>Cloudflare</strong> hosts this website and the account information above, and stores training photos and videos.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
-          <li><strong>Zoom</strong> (your class) and <strong>Google Chat</strong> (your team) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing.</li>
+          <li>
+            <strong>U.S. Department of Veterans Affairs (VA)</strong>: on Help near you, this website turns the ZIP code you type into
+            the point in the middle of that ZIP code, and asks VA&rsquo;s public facility directory for places near that point. VA gets
+            only the point, from WCF&rsquo;s server: never your ZIP code, your name or anything about your account. The ZIP code
+            isn&rsquo;t saved anywhere, not even in the activity log.
+          </li>
+          <li><strong>Zoom</strong> (your class), <strong>Google Chat</strong> (your team), and <strong>Google Maps</strong> and <strong>VA.gov</strong> (directions and details on Help near you) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing about you.</li>
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
         </ul>
         <p>We don't send your records to AI services. Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>
