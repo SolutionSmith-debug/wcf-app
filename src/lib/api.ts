@@ -8,6 +8,7 @@ import type { AccessCheck, BoardCycle, BoardOverview, BoardRoles, Register, Rost
 
 /** What a board operation answers with: the record it changed, shown fresh. */
 export type BoardAnswer = { cycle: BoardCycle } | { overview: BoardOverview } | { register: Register } | { roster: Roster } | { ok: true };
+import type { AttendanceData } from "./attendance-types";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 
 export class ApiError extends Error {
@@ -100,6 +101,7 @@ export const api = {
   boardAccess: (seatId: string) => req<AccessCheck>(`/api/board/access/${encodeURIComponent(seatId)}`),
   /** One board operation (see OPS in worker/board.ts). A null clears a field. */
   boardOp: (op: string, body: Record<string, unknown>) => req<BoardAnswer>(`/api/board/${encodeURIComponent(op)}`, { method: "POST", body: JSON.stringify(body) }),
+  attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
   /** Each call is written to the activity log. */
   scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
   myTime: (from: string, to: string) => req<MyTime>(`/api/time?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
