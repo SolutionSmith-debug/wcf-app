@@ -184,6 +184,26 @@ them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_A
 - Google Workspace: incoming webhooks need Business or Enterprise and the admin setting "Allow users to add and use
   incoming webhooks" (Admin console > Apps > Google Workspace > Google Chat > Chat apps).
 
+## Systems & Governance: limits and the quarterly access review (Seth, Dec 21 2026)
+For Salesforce admins only (users with "View Setup and Configuration", the same line as background jobs and the
+activity log). Read-only towards access: nobody is given or refused anything here; changes are made in Setup.
+- `classes/WCF_AppGovernance.cls` — `/services/apexrest/wcfapp/v1/governance/*` (longer mapping, wins over
+  `WCF_AppApi`'s). `GET limits`: Salesforce's own org limits as numbers only (API calls in 24 hours, data and file
+  storage, background Apex runs, emails from Apex and from flows). `GET access`: every assigned permission set and
+  permission set group, plus each profile that gives Modify All Data, View All Data, Manage Users or View Setup, or
+  a WCF safety, score, spending or approvals custom permission; who holds each (name, profile, active, last
+  sign-in) and flags (switched off, no sign-in for 90 days, never signed in); this quarter (Eastern time) and the
+  last 8 reviews. `POST access {note?}`: records a review. Answers 403 to anyone else.
+- `objects/WCF_Access_Review__c` — one record per review: who, when, quarter, counts, the note, and a plain-text
+  snapshot of the list at that moment. Public Read Only; written and read by the class in system mode after the
+  admin check, so admins see each other's reviews. To read these in Salesforce itself, give your profile field
+  access first (the app shows the last 8).
+- `classes/WCF_AppGovernanceTest.cls` — limits, holders and flags, a review with its snapshot, bad input, refused
+  for a non-admin profile, Eastern quarters.
+- Deploy order: the object and its fields, `WCF_AppGovernance`, the test, then `WCF_App_User` (class access).
+- The app adds its own storage beside Salesforce's numbers (dog handlers' photos and videos in R2, and the D1
+  database size), only after Salesforce has answered for an admin.
+
 ## Fields and values the app needs (add before deploying the classes)
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
 - `WCF_Outreach__c.Reason__c` (restricted picklist): add the value **Call Request** ("Ask WCF to call me" in the

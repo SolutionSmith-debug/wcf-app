@@ -26,6 +26,7 @@ import { chatDaily, pollUrgent } from "./chat";
 import { pollInterest } from "./interest";
 import { readOutbox } from "./mail";
 import { checkin } from "./checkin";
+import { governance } from "./governance";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
@@ -416,6 +417,8 @@ member.route("/nearby", nearby);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
+// Systems & Governance for Salesforce admins: limits and storage meters, the quarterly access review (governance.ts).
+app.route("/api/governance", governance);
 // Handler training: what trainers mark, and where each handler stands.
 app.route("/api/training", trainingStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).

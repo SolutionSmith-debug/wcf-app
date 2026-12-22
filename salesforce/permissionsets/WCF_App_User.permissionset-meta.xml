@@ -9,7 +9,15 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>WCF_AppAttendance</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>WCF_AppBoard</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_AppGovernance</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
@@ -18,10 +26,6 @@
     </classAccesses>
     <classAccesses>
         <apexClass>WCF_AppPostClass</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
-        <apexClass>WCF_AppAttendance</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
