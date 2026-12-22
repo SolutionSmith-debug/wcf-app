@@ -25,10 +25,13 @@ import { governance } from "./governance";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
+import { nearby } from "./nearby";
 import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
+import { timeStaff } from "./time";
 import { afterCourse } from "./postclass";
+import { attendanceStaff } from "./attendance";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -392,6 +395,8 @@ member.route("/handler", handler);
 member.route("/checkin", checkin);
 // Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
 member.route("/photo", photo);
+// "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
+member.route("/nearby", nearby);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
@@ -401,6 +406,10 @@ app.route("/api/governance", governance);
 app.route("/api/training", trainingStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
+// Class attendance and make-ups on the Resiliency page (attendance.ts).
+app.route("/api/attendance", attendanceStaff);
+// Staff time: My time for everyone, Spending for super admins (time.ts).
+app.route("/api/time", timeStaff);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
