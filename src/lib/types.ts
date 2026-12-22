@@ -158,6 +158,17 @@ export interface SystemsData {
   appLog: AuditRow[] | null;
   /** Account emails held while real sending is off. Admins only; null when emails are really sent. */
   outbox?: OutboxMail[] | null;
+  /** The hourly watchdog's last look, and whether Google Chat notices are set up. Admins only. */
+  watch?: WatchData | null;
+}
+
+/** ok; quiet = something expected didn't come; problem = failed, stuck or late; idle = nothing expected; unknown = couldn't tell. */
+export type FeedState = "ok" | "quiet" | "problem" | "idle" | "unknown";
+export interface WatchFeed { key: string; label: string; state: FeedState; last: string | null; detail: string }
+export interface WatchData {
+  checkedAt: string | null;
+  feeds: WatchFeed[];
+  chat: { urgent: boolean; systems: boolean; lastSent: string | null; failingSince: string | null };
 }
 
 // ── Summaries: the daily and weekly staff report emails as pages (mirror of worker/types.ts) ──
