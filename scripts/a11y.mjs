@@ -30,11 +30,19 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find"];
+  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
 const memberSteps = (t) => [
+  ["/connect-agent (an AI agent asks to connect, staff)", async () => {
+    const redirect = "http://127.0.0.1:9/callback";
+    const reg = await t.page.request.post(BASE + "/oauth/register", { data: { client_name: "Sample agent", redirect_uris: [redirect] } });
+    const { client_id } = await reg.json();
+    const q = new URLSearchParams({ response_type: "code", client_id, redirect_uri: redirect, code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", code_challenge_method: "S256", scope: "dashboard.read dashboard.write" });
+    await t.go("/oauth/authorize?" + q);
+    await t.page.waitForSelector("button.btn-red");
+  }],
   ["/time (timer running)", async () => {
     // The passes share one sample store, so the timer may already be running.
     await t.go("/time");
@@ -72,6 +80,14 @@ const memberSteps = (t) => [
     await t.go("/person/003SAMPLE0000002");
     await t.page.click(".scores-panel button:has-text('Show scores')");
     await t.page.waitForSelector(".scores-panel table.scores");
+  }],
+  ["/systems (access review marked done, all lists open)", async () => {
+    await t.go("/systems");
+    await t.page.waitForSelector(".meters");
+    await t.page.fill(".gov-form textarea", "Sample: nothing to change.");
+    await t.page.click(".gov-form button[type=submit]");
+    await t.page.waitForSelector(".gov-form .notice-ok");
+    await t.page.$$eval("details.grant", (ds) => ds.forEach((d) => { d.open = true; }));
   }],
   ["/member/reset (code step)", async () => {
     await t.go("/member/reset");

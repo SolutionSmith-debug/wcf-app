@@ -2,6 +2,7 @@ import { api } from "../lib/api";
 import { ago, timeOfDay } from "../lib/format";
 import { useData } from "../lib/useData";
 import { Section } from "../components/Section";
+import { AccessReviewPanel, HealthPanel } from "../components/Governance";
 import type { FeedState } from "../lib/types";
 
 const ACTION: Record<string, string> = {
@@ -9,8 +10,13 @@ const ACTION: Record<string, string> = {
   "outreach.assign": "Changed owner", "outreach.followup": "Changed follow-up date",
   "account.invite": "Invited to create an account", "account.review": "Account check", "member.join": "Member created an account",
   "member.signin": "Member signed in", "member.signout": "Member signed out", "member.reset": "Member changed password", "member.notices": "Member accepted new notices",
+  "access.review": "Marked the access review done",
+  "agent.connect": "Connected an AI agent", "agent.disconnect": "Disconnected an AI agent", "agent.access": "AI agent permission check",
   "chat.notice": "Google Chat notice", "watch.alert": "Watchdog alert",
 };
+
+/** agent.<tool>: something a staff member's AI agent did as them (worker/mcp.ts). */
+const actionLabel = (a: string): string => ACTION[a] ?? (a.startsWith("agent.") ? `AI agent: ${a.slice(6).replace(/_/g, " ")}` : a);
 
 /** The app's own links and timers: "idle" there means switched off, not "nothing was due". */
 const OWN = /^(app_|salesforce$)/;
@@ -18,13 +24,16 @@ const STATE: Record<FeedState, string> = {
   ok: "OK", quiet: "Quiet", problem: "Problem", idle: "Nothing due", unknown: "Can't tell",
 };
 
-/** Systems & Governance: form errors for everyone who can see them; jobs and the app's own log for admins. */
+/**
+ * Systems & Governance: form errors for everyone who can see them; for admins, limits and storage, the quarterly
+ * access review, background jobs and the app's own log.
+ */
 export function SystemsPage() {
   const { data: d, err } = useData(() => api.systems(), "systems");
   const head = (
     <div className="page-head">
       <h1>Systems &amp; Governance</h1>
-      <p className="fresh">Form errors, background jobs and the app&rsquo;s activity log.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+      <p className="fresh">Form errors, limits and storage, access, background jobs and the app&rsquo;s activity log.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
   if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
@@ -48,7 +57,10 @@ export function SystemsPage() {
         )}
       </Section>
 
-      {!d.admin && <p className="hint">Background jobs and the activity log are shown to Salesforce admins only.</p>}
+      {!d.admin && <p className="hint">Limits, the access review, background jobs and the activity log are shown to Salesforce admins only.</p>}
+
+      {d.admin && <HealthPanel />}
+      {d.admin && <AccessReviewPanel />}
 
       {d.watch && (
         <Section id="watch" title="Feeds the app watches" count={d.watch.feeds.filter((f) => f.state === "quiet" || f.state === "problem").length}
@@ -139,7 +151,7 @@ export function SystemsPage() {
                   <tr key={r.at + i}>
                     <td data-label="When">{when(r.at)}</td>
                     <td data-label="Who">{r.actor ?? "Unknown"}</td>
-                    <td data-label="What">{ACTION[r.action] ?? r.action}{r.detail && <span className="muted"> · {r.detail}</span>}</td>
+                    <td data-label="What">{actionLabel(r.action)}{r.detail && <span className="muted"> · {r.detail}</span>}</td>
                     <td data-label="Result">{r.outcome === "ok" ? "OK" : r.outcome === "denied" ? "Refused" : "Error"}</td>
                   </tr>
                 ))}

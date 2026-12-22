@@ -51,9 +51,16 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             deleted.
           </li>
           <li>
+            <strong>AI agents you connect</strong> (see below): the name the agent gives, the address it returns to, whether
+            you let it record changes, when it was connected and last used, and its own Salesforce access keys, stored
+            encrypted. A connection ends after 12 hours at most, when you disconnect it, or when WCF takes away your
+            permission, and is then deleted.
+          </li>
+          <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, or try to open your
-            own participant record, with the record's ID and whether it worked. The log never holds notes, assessment
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, try to open your
+            own participant record, connect or disconnect an AI agent, or an agent you connected does something as you,
+            with the record's ID and whether it worked. The log never holds notes, assessment
             scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
             admins can read it on the app's Systems &amp; Governance page.
           </li>
@@ -71,11 +78,20 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>No one can open their own participant record, flags or scores through a staff account.</li>
         </ul>
+        <h2>AI agents</h2>
+        <p>
+          Staff whom WCF permits in Salesforce may connect their own AI agent (such as an AI assistant) to this app. They
+          approve each connection here, and WCF doesn't limit it to one company. The agent works as that staff member and
+          sees only what they can see, but never assessment scores, high-risk or check-in follow-ups, safety roles, the
+          Systems page or member accounts. It can record outreach, assign work or set follow-up dates only if the staff
+          member allows that when connecting it. What an agent reads leaves WCF and goes to the company that runs the
+          agent, under that company's terms.
+        </p>
         <h2>What this app does not do</h2>
         <ul>
           <li>No advertising, no analytics or tracking tools, and no selling or sharing of data for marketing.</li>
           <li>No cookies other than the sign-in cookies described in the <a href="/cookies">cookie notice</a>.</li>
-          <li>No AI processing of records.</li>
+          <li>The app itself doesn't send records to AI services. Only an AI agent that a staff member connects, as described above, reads them.</li>
         </ul>
         <h2>Services this app uses</h2>
         <ul>
@@ -122,6 +138,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Do not copy, export, photograph or forward records outside WCF's systems unless WCF has approved it.</li>
           <li>Sign out on shared devices. The app signs you out after 30 minutes without activity.</li>
           <li>Report a lost device, a suspected leak, or anything that looks wrong to a WCF Salesforce admin or <Mail /> straight away.</li>
+          <li>
+            Connect an AI agent only if WCF has given you that permission in Salesforce, and only one you trust with
+            participants' information. You answer for what it does as you: check what it changes, and disconnect it
+            when you're done.
+          </li>
         </ul>
         <h2>Records and accuracy</h2>
         <p>
@@ -130,7 +151,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </p>
         <h2>Monitoring</h2>
         <p>
-          WCF keeps an activity log of sign-ins and saved updates (see the <a href="/privacy">privacy notice</a>).
+          WCF keeps an activity log of sign-ins, saved updates and what AI agents do as you (see the <a href="/privacy">privacy notice</a>).
           Salesforce keeps its own history of changes.
         </p>
         <h2>Access</h2>
@@ -147,7 +168,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
     title: "Cookie notice",
     body: (
       <>
-        <p>This app sets cookies only when you sign in or ask for an emailed code. Staff get the first one below. Members can get the other three.</p>
+        <p>This app sets cookies only when you sign in, ask for an emailed code or connect an AI agent. Staff get the first and last ones below. Members can get the other three.</p>
         <table className="legal-table">
           <thead>
             <tr><th scope="col">Cookie</th><th scope="col">Purpose</th><th scope="col">How long</th></tr>
@@ -172,6 +193,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
               <td data-label="Cookie"><code>__Host-wcf_code</code></td>
               <td data-label="Purpose">Links this browser to the code we just emailed, so the code works nowhere else.</td>
               <td data-label="How long">15 minutes, or until the code is used</td>
+            </tr>
+            <tr>
+              <td data-label="Cookie"><code>__Host-wcf_agent</code></td>
+              <td data-label="Purpose">Links this browser to an AI agent's request to connect, so the request can be allowed only here.</td>
+              <td data-label="How long">10 minutes, or until the agent is allowed or turned away</td>
             </tr>
           </tbody>
         </table>
@@ -351,7 +377,15 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Zoom</strong> (your class), <strong>Google Chat</strong> (your team), and <strong>Google Maps</strong> and <strong>VA.gov</strong> (directions and details on Help near you) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing about you.</li>
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
         </ul>
-        <p>We don't send your records to AI services. Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>
+        <h2>AI agents used by WCF staff</h2>
+        <p>
+          WCF staff may use an AI agent (such as an AI assistant) to help with their work. A staff member&rsquo;s agent works as
+          them on the staff side of this website and can read what they can see about you there, such as your program steps,
+          your class and notes about WCF&rsquo;s calls with you. What it reads goes to the company that runs the agent. It never
+          gets your assessment scores or safety follow-ups, and each time it opens your record that is logged. This website
+          itself doesn&rsquo;t send your records to AI services.
+        </p>
+        <p>Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>
         <h2>Your choices</h2>
         <p>
           Email <Mail /> to see or correct your information, to close your account, or to ask about

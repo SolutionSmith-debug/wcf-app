@@ -40,6 +40,10 @@ export type Route =
   | { name: "checkinScan"; id: string }
   | { name: "volunteers"; tab: "hours" | "find" }
   | { name: "menu" }
+  /** A staff member's own AI agents; connect: the outcome of a connection that was stopped. */
+  | { name: "agents"; connect: string | null }
+  /** The allow page an agent sends the staff member to (worker/agent-oauth.ts). */
+  | { name: "connectAgent"; request: string }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
   /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. */
@@ -72,6 +76,8 @@ export function parse(loc: Location): Route {
   if (ci) return ci[2] ? { name: "checkinScan", id: ci[1] } : { name: "checkinEvent", id: ci[1] };
   if (p === "/volunteers") return { name: "volunteers", tab: q.get("tab") === "find" ? "find" : "hours" };
   if (p === "/menu") return { name: "menu" };
+  if (p === "/agents") return { name: "agents", connect: q.get("connect") };
+  if (p === "/connect-agent") return { name: "connectAgent", request: q.get("request") ?? "" };
   if (p === "/login") return { name: "login", error: q.get("error") };
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };
   if (p === "/member/privacy" || p === "/member/terms") return { name: "legal", doc: p === "/member/privacy" ? "member-privacy" : "member-terms" };
