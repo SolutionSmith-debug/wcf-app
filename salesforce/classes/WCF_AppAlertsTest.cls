@@ -61,6 +61,11 @@ private class WCF_AppAlertsTest {
         for (Object o : (List<Object>) feed.get('items')) s.add((String) ((Map<String, Object>) o).get('kind'));
         return s;
     }
+    static Set<String> keysIn(Map<String, Object> feed) {
+        Set<String> s = new Set<String>();
+        for (Object o : (List<Object>) feed.get('items')) s.add((String) ((Map<String, Object>) o).get('key'));
+        return s;
+    }
     static Map<String, Object> first(Map<String, Object> feed, String kind) {
         for (Object o : (List<Object>) feed.get('items')) if (((Map<String, Object>) o).get('kind') == kind) return (Map<String, Object>) o;
         return null;
@@ -114,9 +119,9 @@ private class WCF_AppAlertsTest {
             Map<String, Object> later = WCF_AppAlerts.feed();
             System.assertEquals(waiting - 1, later.get('count'));
             System.assertEquals(1, later.get('done'));
-            System.assertEquals(null, first(later, 'interest'));
+            System.assert(!keysIn(later).contains(key), 'a done alert is hidden');
             rest('POST', 'undone', new Map<String, Object>{ 'keys' => new List<String>{ key } });
-            System.assertNotEquals(null, first(WCF_AppAlerts.feed(), 'interest'));
+            System.assert(keysIn(WCF_AppAlerts.feed()).contains(key), 'undo brings it back');
             System.assertEquals(1, [SELECT COUNT() FROM WCF_Alert_Inbox__c WHERE OwnerId = :u.Id]);
 
             // Only well-formed keys of known kinds, a list of them, nothing else in the body.
