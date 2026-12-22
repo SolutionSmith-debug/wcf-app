@@ -33,7 +33,7 @@
 global without sharing class WCF_MemberCommunity {
     /** The record type of the Campaigns Form 32 signs people up to (WCF_EventSignups.RT). */
     static final String RT = 'Volunteers_Campaign';
-    public static final String GOING = 'Confirmed';
+    public static final String CONFIRMED = 'Confirmed';
     public static final String CANCELED = 'Canceled';
     /** Statuses WCF records after an event. The app never changes them. */
     static final Set<String> SETTLED = new Set<String>{ 'Completed', 'No-Show' };
@@ -134,7 +134,7 @@ global without sharing class WCF_MemberCommunity {
         return new Map<String, Object>{
             'id' => c.Id, 'name' => c.Name, 'start' => day(c.StartDate), 'end' => day(c.EndDate),
             'details' => String.isBlank(details) ? null : details.abbreviate(DETAILS_MAX),
-            'going' => status == GOING
+            'going' => status == CONFIRMED
         };
     }
 
@@ -152,12 +152,12 @@ global without sharing class WCF_MemberCommunity {
         List<CampaignMember> ms = [SELECT Id, Status FROM CampaignMember WHERE ContactId = :cid AND CampaignId = :eid LIMIT 1];
         String status = ms.isEmpty() ? null : ms[0].Status;
         if (going && ms.isEmpty()) {
-            insert new CampaignMember(CampaignId = eid, ContactId = cid, Status = GOING);
-            status = GOING;
-        } else if (going && status != GOING && !SETTLED.contains(status)) {
-            update new CampaignMember(Id = ms[0].Id, Status = GOING);
-            status = GOING;
-        } else if (!going && status == GOING) {
+            insert new CampaignMember(CampaignId = eid, ContactId = cid, Status = CONFIRMED);
+            status = CONFIRMED;
+        } else if (going && status != CONFIRMED && !SETTLED.contains(status)) {
+            update new CampaignMember(Id = ms[0].Id, Status = CONFIRMED);
+            status = CONFIRMED;
+        } else if (!going && status == CONFIRMED) {
             update new CampaignMember(Id = ms[0].Id, Status = CANCELED);
             status = CANCELED;
         }
