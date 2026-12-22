@@ -48,6 +48,15 @@ Sandbox (LetterFix) first; Production only after sign-off.
   needs edit access to the enrollment), and one person's certificate and comparison categories (`person`).
   `WCF_AppApi` sorts the "Check-in Follow-up" outreach that `WCF_BaselineComparison` opens into Resiliency work.
   Deploy order: `WCF_BaselineComparison` (with the Reason__c value "Check-in Follow-up"), `WCF_AppApi`, then these.
+- `classes/WCF_AppAttendance.cls` + `WCF_AppAttendanceTest.cls` — `/services/apexrest/wcfapp/v1/attendance/cohort?id=`
+  for staff (Resiliency page), with sharing and USER_MODE, read only: each night of one cohort from `Attendance__c`
+  (present / part / missed, as `ZoomEventProcessor` filed them from Zoom), each make-up's progress (`WCF_Makeup`) and
+  each week's `Makeup_Video__c` (not uploaded / waiting for approval / approved / links sent). A past night with no
+  rows at all is "no data", never "missed" (a silent Zoom feed). Never reads the worksheet answers, the make-up token,
+  watched segments, Zoom participant ids or `Zoom_Event__c`. Needs the org's existing Zoom/make-up objects only.
+  `WCF_App_User` gains class access and read on those `Attendance__c` and `Makeup_Video__c` fields. Before Production,
+  check the sharing setting of `Attendance__c` and `Makeup_Video__c`: rows the processor creates belong to the site's
+  automated user, so a staff member without View All sees them only if the sharing setting allows it.
 - Resiliency check-ins in the app (the intake and every follow-up), writing the same Assessment Result as the
   website Forms 13 and 33:
   - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:

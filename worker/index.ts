@@ -28,6 +28,7 @@ import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
 import { afterCourse } from "./postclass";
+import { attendanceStaff } from "./attendance";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -398,6 +399,8 @@ app.route("/api/accounts", accounts);
 app.route("/api/training", trainingStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
+// Class attendance and make-ups on the Resiliency page (attendance.ts).
+app.route("/api/attendance", attendanceStaff);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
