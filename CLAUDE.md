@@ -14,8 +14,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id), member sessions, known devices, short-lived codes,
-  invitations, slow-down counts, held emails (encrypted), photo and video storage counts and an
-  audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
+  invitations, slow-down counts, held emails (encrypted), photo and video storage counts, staff
+  last-visit times ("since you were last here") and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).

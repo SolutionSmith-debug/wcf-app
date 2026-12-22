@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { onLink, type Route } from "../lib/router";
 import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
+import { QuickFind } from "./QuickFind";
 
 /** Built sections, in blueprint order. */
 export const SECTIONS: { href: string; label: string; route: Route["name"] }[] = [
@@ -14,6 +15,8 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
   { href: "/systems", label: "Systems & Governance", route: "systems" },
 ];
 const COMING = ["Development", "Donor Geography", "Community & Events", "Finance"];
+/** Pages the quick search can open. */
+const PAGES = [{ href: "/", label: "Home" }, { href: "/work", label: "My work" }, ...SECTIONS];
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
@@ -47,6 +50,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <img src="/wordmark-white.png" alt="Warriors Choice Foundation" width="240" height="21" />
         </a>
         <div className="top-right">
+          <QuickFind pages={PAGES} />
           <span className="org" title="Which Salesforce org this app is reading">{session.org}</span>
           <span className="who">{session.user.name}</span>
           <button type="button" className="link-btn" onClick={props.onSignOut}>Sign out</button>

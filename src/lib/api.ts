@@ -3,6 +3,7 @@ import type {
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffUploads } from "./handler";
+import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from "./tools-types";
 
 export class ApiError extends Error {
   /** body: whatever else the answer said, such as how long to wait. */
@@ -81,6 +82,16 @@ export const api = {
   afterCourse: (personId: string) => req<AfterCourseData>(`/api/after-course/person/${encodeURIComponent(personId)}`),
   /** Each call is written to the activity log. */
   scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
+  /** The quick search key. POST so the search text never sits in an address. */
+  find: (q: string) => req<FindData>("/api/tools/find", { method: "POST", body: JSON.stringify({ q }) }),
+  since: () => req<SinceData>("/api/tools/since"),
+  sinceSeen: () => req<{ ok: true }>("/api/tools/since/seen", { method: "POST" }),
+  timeline: (personId: string) => req<TimelineData>(`/api/tools/timeline/${encodeURIComponent(personId)}`),
+  stageRules: () => req<StageRules>("/api/tools/k9-stage"),
+  moveStage: (programId: string, stage: string, reason: string) =>
+    req<K9Data>(`/api/tools/k9-stage/${encodeURIComponent(programId)}`, { method: "POST", body: JSON.stringify({ stage, reason }) }),
+  /** Each check is written to the activity log (the verdict only, never the address). */
+  checkAddress: (enrollmentId: string) => req<AddressCheck>(`/api/tools/address-check/${encodeURIComponent(enrollmentId)}`, { method: "POST" }),
 };
 
 export function errorText(e: unknown): string {
@@ -102,6 +113,11 @@ export function errorText(e: unknown): string {
       case "note_too_long": return "The note is too long (1,000 characters max).";
       case "bad_state": return "Someone changed this binder just now. The list below is up to date.";
       case "bad_points": return "Points must be a whole number from 0 to what the question is worth.";
+      case "bad_reason": return "Write a reason of 3 to 500 characters.";
+      case "usps_not_set_up": return "The USPS address check isn't set up yet (WCF adds its free USPS key).";
+      case "usps_busy": return "USPS has had a lot of checks this hour. Try again later.";
+      case "usps_unavailable": return "USPS didn't answer. Try again in a minute.";
+      case "address_incomplete": return "The address on this record isn't complete (street, city, state and ZIP). Fix it in Salesforce first.";
       default: return "Something went wrong. Try again.";
     }
   }

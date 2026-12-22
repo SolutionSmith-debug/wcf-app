@@ -23,7 +23,7 @@ import {
   SINCE_KEYS, STAGE_FROM, STAGE_TO, TIMELINE_KINDS,
   type AddressCheck, type FindData, type SinceData, type SinceItem, type SinceKey, type StageRules, type TimelineData, type TimelineEvent,
 } from "./tools-types";
-import { addressLines, checkAddress, UspsError, type PlainAddress } from "./usps";
+import { checkAddress, UspsError, verdictFrom, type PlainAddress } from "./usps";
 import type { AccountStatus, Env, StaffSession, Vars } from "./types";
 
 const SF_ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
@@ -240,11 +240,14 @@ function mockTimeline(id: string): TimelineData {
   }, id);
 }
 
-/** Sample binders ready to mail (worker/postclass.ts): Dana's has a ZIP+4 USPS would add. */
+/** Sample binders ready to mail (worker/postclass.ts), judged by the same rules as a real USPS answer. */
 function mockAddressCheck(id: string): AddressCheck | "not_found" | "bad_state" {
   if (id === "a0XSAMPLE0000102") {
     const a: PlainAddress = { street: "100 Sample Ln", street2: "", city: "Jupiter", state: "FL", postal: "33458" };
-    return { verdict: "corrected", onFile: addressLines(a), usps: ["100 SAMPLE LN", "JUPITER, FL 33458-1234"], notes: [] };
+    return verdictFrom(a, {
+      address: { streetAddress: "100 SAMPLE LN", city: "JUPITER", state: "FL", ZIPCode: "33458", ZIPPlus4: "1234" },
+      additionalInfo: { DPVConfirmation: "Y", vacant: "N", business: "N", DPVCMRA: "N" },
+    });
   }
   if (id === "a0XSAMPLE0000101" || id === "a0XSAMPLE0000103") return "bad_state";
   return "not_found";

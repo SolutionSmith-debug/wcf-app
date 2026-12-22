@@ -35,6 +35,29 @@ async function signIn({ page, go }) {
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
 const memberSteps = (t) => [
+  ["/ (quick search open, with results)", async () => {
+    await t.go("/");
+    await t.page.waitForSelector("#lastvisit-h");
+    await t.page.keyboard.press("Control+k");
+    await t.page.waitForSelector("dialog.find[open]");
+    await t.page.keyboard.type("sample");
+    await t.page.waitForSelector("dialog.find .find-group");
+  }],
+  ["/person (timeline, filtered)", async () => {
+    await t.go("/person/003SAMPLE0000002");
+    await t.page.waitForSelector(".timeline .tl-row");
+    await t.page.click(".timeline .chip:has-text('Follow-ups')");
+  }],
+  ["/service-dog (move stage form)", async () => {
+    await t.go("/service-dog");
+    await t.page.click("button:has-text('Move stage')");
+    await t.page.waitForSelector(".move-form textarea");
+  }],
+  ["/resiliency (USPS address check)", async () => {
+    await t.go("/resiliency");
+    await t.page.click(".usps button");
+    await t.page.waitForSelector(".usps-result");
+  }],
   ["/training (marking form, staff)", async () => {
     await t.go("/training");
     await t.page.click(".rows .btn-line.rec");

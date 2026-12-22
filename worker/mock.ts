@@ -61,6 +61,7 @@ let store: MockOutreach[] = seed();
 /** Test hook: restore the sample set. */
 export function resetMock(): void {
   store = seed();
+  sampleStages.clear();
 }
 
 const OPEN = (o: MockOutreach) => o.status === "Pending Outreach" || (o.reason === "High-Risk Result" && o.status === "Contacted");

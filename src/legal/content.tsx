@@ -51,8 +51,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             deleted.
           </li>
           <li>
+            <strong>When you were last here</strong>: the time you were last active in the app, kept with your Salesforce
+            user ID so the home page can show what changed since then. Deleted after 12 months without a visit.
+          </li>
+          <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, or try to open your
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, move a service
+            dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
+            USPS (USPS's answer, not the address), or try to open your
             own participant record, with the record's ID and whether it worked. The log never holds notes, assessment
             scores or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
             admins can read it on the app's Systems &amp; Governance page.
@@ -81,6 +87,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li><strong>Salesforce</strong>: WCF's system of record and the sign-in provider.</li>
           <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos.</li>
+          <li>
+            <strong>USPS</strong>: when you press "Check address with USPS" on a binder ready to mail, the street, apartment,
+            city, state and ZIP code (never a name) go to the US Postal Service's address service, which answers whether it
+            can deliver there. Nothing USPS says is saved.
+          </li>
           <li>
             <strong>Adobe Fonts</strong>: serves WCF's brand typeface. Your browser asks Adobe for the
             font files, so Adobe receives your IP address and the page address for font licensing.
@@ -332,6 +343,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li><strong>Salesforce</strong> holds WCF's program records.</li>
           <li><strong>Cloudflare</strong> hosts this website and the account information above, and stores training photos and videos.</li>
+          <li><strong>USPS</strong>: before WCF mails your printed binder, staff may check your mailing address with the US Postal Service's address service. Only the address goes to USPS, never your name, and nothing USPS says is saved.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
           <li><strong>Zoom</strong> (your class) and <strong>Google Chat</strong> (your team) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing.</li>
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
