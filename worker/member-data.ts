@@ -1,16 +1,18 @@
 // Salesforce for the member side. Members have no Salesforce login, so these calls run as one
-// limited Salesforce user (client credentials) that can run the Apex class WCF_MemberApi and
-// nothing else: it has no access to any object, so its key opens no records on its own.
+// limited Salesforce user (client credentials) that can run the Apex classes WCF_MemberApi and
+// WCF_MemberApplication and nothing else: it has no access to any object, so its key opens no records on its own.
 
 import { mac, open, seal } from "./crypto";
 import { memberKey } from "./member-store";
-import { mockMemberCall, mockMemberClass, mockMemberClassmates, mockMemberCourse, mockMemberGraduates, mockMemberHome, mockMemberRate } from "./mock";
+import { mockMemberCall, mockMemberClass, mockMemberClassmates, mockMemberCourse, mockMemberGraduates, mockMemberHome, mockMemberRate, mockZoomTested } from "./mock";
 import { SalesforceError, isSalesforceHost } from "./salesforce";
 import { isPhotoId, withPhotoRefs } from "./photo-data";
 import { now } from "./session";
 import type { CheckinState, Env, MemberCall, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, Rating, SessionWhen } from "./types";
+import { DOG_STAGES, FOLLOW_UP_WAVES, RES_STAGES, type FollowUp } from "../src/lib/journey";
 
 const BASE = "/services/apexrest/wcfmember/v1";
+export const APPLY_BASE = "/services/apexrest/wcfmemberapply/v1";
 const TIMEOUT_MS = 15_000;
 const TOKEN_KEY = "service_token";
 
@@ -122,10 +124,19 @@ export async function ownRecord(env: Env, path: string, contactId: string, extra
  */
 export const raterKey = (env: Env, contactId: string): Promise<string> => mac(memberKey(env), "session-rating", contactId);
 
-/** The signed-in member's own steps. contactId comes from the session and is checked again on the answer. */
-export async function memberHome(env: Env, contactId: string, mock: boolean): Promise<MemberHome> {
-  if (mock) return mockMemberHome(contactId);
-  const raw = await ownRecord(env, "/home", contactId);
+/** The 30-day and 60-day check-ins, each once, in the states a member may see. */
+function followUps(x: unknown): FollowUp[] {
+  const seen = new Set<string>();
+  return list(x).flatMap((f) => {
+    const wave = FOLLOW_UP_WAVES.find((w) => w === f.wave), state = CHECKIN_STATES.find((st) => st === f.state);
+    if (!wave || !state || seen.has(wave)) return [];
+    seen.add(wave);
+    return [{ wave, state }];
+  });
+}
+
+/** Field by field: the plain steps, and the stage the journey bar shows. */
+export function shapeHome(raw: Record<string, unknown>): MemberHome {
   return {
     firstName: typeof raw.firstName === "string" && raw.firstName ? raw.firstName.slice(0, 80) : null,
     tracks: list(raw.tracks).flatMap((t) => (t.key === "resiliency" || t.key === "k9" ? [{
@@ -136,8 +147,15 @@ export async function memberHome(env: Env, contactId: string, mock: boolean): Pr
         done: s.done === true,
         date: typeof s.date === "string" && YMD.test(s.date) ? s.date : null,
       })),
+      stage: (t.key === "resiliency" ? RES_STAGES : DOG_STAGES).find((x) => x === t.stage) ?? null,
+      followUps: t.key === "resiliency" ? followUps(t.followUps) : [],
     }] : [])),
   };
+}
+
+/** The signed-in member's own steps. contactId comes from the session and is checked again on the answer. */
+export async function memberHome(env: Env, contactId: string, mock: boolean): Promise<MemberHome> {
+  return shapeHome(mock ? mockMemberHome(contactId) : await ownRecord(env, "/home", contactId));
 }
 
 // ── the member's class and the course ────────────────────────────────────────
@@ -253,6 +271,7 @@ export function shapeClass(raw: Record<string, unknown>, today: string, clock: s
       joinUrl: safeLink(c.joinUrl, ZOOM),
       team,
       teamChatUrl: team ? safeLink(c.teamChatUrl, CHAT, 255) : null,
+      zoomTestedOn: ymd(c.zoomTestedOn),
     };
   }
   const checkins = list(raw.checkins).flatMap((k) => {
@@ -305,6 +324,17 @@ export async function rateSession(env: Env, contactId: string, week: number, rat
     : mustBeFor(await servicePost(env, "/rate", { contact: contactId, rater: await raterKey(env, contactId), week, rating }), contactId);
   if (raw.week !== week || raw.rating !== rating) throw new SalesforceError("upstream", "rating answer did not match");
   return { week, rating };
+}
+
+// ── "Test your Zoom" ─────────────────────────────────────────────────────────
+
+/** "It worked": stamps the day on their own class. Salesforce refuses (no_class) once the class is over, or without one. */
+export async function zoomTested(env: Env, contactId: string, mock: boolean): Promise<{ zoomTestedOn: string }> {
+  const raw = mock ? mockZoomTested(contactId) : mustBeFor(await servicePost(env, "/zoom-tested", { contact: contactId }), contactId);
+  if (!raw) throw new MemberRefused("no_class");
+  const on = ymd(raw.zoomTestedOn);
+  if (!on) throw new SalesforceError("upstream", "zoom answer had no date");
+  return { zoomTestedOn: on };
 }
 
 // ── the class dates as a calendar file ───────────────────────────────────────

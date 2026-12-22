@@ -1,10 +1,19 @@
 import type {
-  AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
+  AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, TeamMove, TeamsData, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
-import type { StaffUploads } from "./handler";
+import type { StaffDue, StaffUploads } from "./handler";
+import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
+import type { AccessCheck, BoardCycle, BoardOverview, BoardRoles, Register, Roster } from "./board-types";
+import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from "./tools-types";
+import type { StaffPractice } from "./practice";
 import type { AttendanceData } from "./attendance-types";
+import type { StoreData, StoreOrder } from "./store";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
+import type { EventInput, EventList, SiteImage, WebsiteEventsData } from "./website-events";
+
+/** What a board operation answers with: the record it changed, shown fresh. */
+export type BoardAnswer = { cycle: BoardCycle } | { overview: BoardOverview } | { register: Register } | { roster: Roster } | { ok: true };
 
 export class ApiError extends Error {
   /** body: whatever else the answer said, such as how long to wait. */
@@ -21,7 +30,7 @@ export async function send<T>(path: string, init: RequestInit = {}): Promise<T> 
   headers.set("Accept", "application/json");
   if (init.method && init.method !== "GET") {
     headers.set("X-WCF-App", "1");
-    if (init.body) headers.set("Content-Type", "application/json");
+    if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   }
   const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
   let body: unknown = null;
@@ -74,16 +83,71 @@ export const api = {
   accountReview: () => req<{ count: number; rows: ReviewRow[] }>("/api/accounts/review"),
   closeReview: (id: string) => req<{ ok: true }>(`/api/accounts/review/${encodeURIComponent(id)}/close`, { method: "POST" }),
   logout: () => req<{ ok: true }>("/api/logout", { method: "POST" }),
+  websiteEvents: () => req<WebsiteEventsData>("/api/website-events"),
+  saveWebsiteEvent: (version: string, list: EventList, id: string | undefined, event: EventInput) =>
+    req<WebsiteEventsData>("/api/website-events/save", { method: "POST", body: JSON.stringify({ version, list, id, event }) }),
+  moveWebsiteEvent: (version: string, id: string, to: EventList) =>
+    req<WebsiteEventsData>("/api/website-events/move", { method: "POST", body: JSON.stringify({ version, id, to }) }),
+  deleteWebsiteEvent: (version: string, id: string) =>
+    req<WebsiteEventsData>("/api/website-events/delete", { method: "POST", body: JSON.stringify({ version, id }) }),
+  websiteImages: () => req<{ images: SiteImage[] }>("/api/website-events/images"),
+  /** A picture for the website's media library. Sent as a form, so not through req's JSON body. */
+  uploadWebsiteImage: async (file: File, alt: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("alt", alt);
+    const res = await fetch("/api/website-events/images", { method: "POST", body: form, credentials: "same-origin", headers: { Accept: "application/json", "X-WCF-App": "1" } });
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok) {
+      const e = new ApiError(res.status, typeof body.error === "string" ? body.error : `http_${res.status}`, body);
+      if (res.status === 401) window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT, { detail: e.code }));
+      throw e;
+    }
+    return body as unknown as { image: SiteImage };
+  },
   handlerUploads: (show: "new" | "all") => req<StaffUploads>(`/api/handler-uploads?show=${show}`),
+  handlerDue: () => req<StaffDue>("/api/handler-uploads/due"),
+  handlerPractice: (weeks: number) => req<StaffPractice>(`/api/handler-uploads/practice?weeks=${weeks}`),
   handlerSeen: (id: string) => req<{ ok: true }>(`/api/handler-uploads/${encodeURIComponent(id)}/seen`, { method: "POST" }),
   handlerPlay: (id: string) => req<{ url: string; type: string }>(`/api/handler-uploads/${encodeURIComponent(id)}/play`),
   binders: () => req<BindersData>("/api/after-course/binders"),
+  teams: (cohortId: string) => req<TeamsData>(`/api/teams/${encodeURIComponent(cohortId)}`),
+  saveTeams: (cohortId: string, moves: TeamMove[]) =>
+    req<TeamsData>(`/api/teams/${encodeURIComponent(cohortId)}`, { method: "POST", body: JSON.stringify({ moves }) }),
+  syncTeams: (cohortId: string) => req<{ queued: true }>(`/api/teams/${encodeURIComponent(cohortId)}/sync`, { method: "POST" }),
   markBinder: (enrollmentId: string, status: "Mailed" | "Ready to Mail") =>
     req<BindersData>(`/api/after-course/binders/${encodeURIComponent(enrollmentId)}`, { method: "POST", body: JSON.stringify({ status }) }),
   afterCourse: (personId: string) => req<AfterCourseData>(`/api/after-course/person/${encodeURIComponent(personId)}`),
+  approvals: () => req<ApprovalQueue>("/api/approvals"),
+  askApproval: (ask: ApprovalAsk) => req<ApprovalRequest>("/api/approvals/request", { method: "POST", body: JSON.stringify(ask) }),
+  decideApproval: (id: string, decision: "approve" | "decline" | "board", note: string | null) =>
+    req<ApprovalRequest>(`/api/approvals/${encodeURIComponent(id)}/decide`, { method: "POST", body: JSON.stringify({ decision, note }) }),
+  withdrawApproval: (id: string) => req<ApprovalRequest>(`/api/approvals/${encodeURIComponent(id)}/withdraw`, { method: "POST", body: "{}" }),
+  approvalDone: (id: string, evidence: string) =>
+    req<ApprovalRequest>(`/api/approvals/${encodeURIComponent(id)}/done`, { method: "POST", body: JSON.stringify({ evidence }) }),
+  boardMe: () => req<BoardRoles>("/api/board/me"),
+  board: () => req<BoardOverview>("/api/board"),
+  boardCycle: (id: string) => req<BoardCycle>(`/api/board/cycle/${encodeURIComponent(id)}`),
+  boardRoster: () => req<Roster>("/api/board/roster"),
+  boardRegister: () => req<Register>("/api/board/register"),
+  boardAccess: (seatId: string) => req<AccessCheck>(`/api/board/access/${encodeURIComponent(seatId)}`),
+  /** One board operation (see OPS in worker/board.ts). A null clears a field. */
+  boardOp: (op: string, body: Record<string, unknown>) => req<BoardAnswer>(`/api/board/${encodeURIComponent(op)}`, { method: "POST", body: JSON.stringify(body) }),
   attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
+  storeOrders: () => req<StoreData>("/api/store/orders"),
+  markPrinted: (id: number, printed: boolean) => req<{ order: StoreOrder }>(`/api/store/orders/${id}/printed`, { method: "POST", body: JSON.stringify({ printed }) }),
   /** Each call is written to the activity log. */
   scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
+  /** The quick search key. POST so the search text never sits in an address. */
+  find: (q: string) => req<FindData>("/api/tools/find", { method: "POST", body: JSON.stringify({ q }) }),
+  since: () => req<SinceData>("/api/tools/since"),
+  sinceSeen: () => req<{ ok: true }>("/api/tools/since/seen", { method: "POST" }),
+  timeline: (personId: string) => req<TimelineData>(`/api/tools/timeline/${encodeURIComponent(personId)}`),
+  stageRules: () => req<StageRules>("/api/tools/k9-stage"),
+  moveStage: (programId: string, stage: string, reason: string) =>
+    req<K9Data>(`/api/tools/k9-stage/${encodeURIComponent(programId)}`, { method: "POST", body: JSON.stringify({ stage, reason }) }),
+  /** Each check is written to the activity log (the verdict only, never the address). */
+  checkAddress: (enrollmentId: string) => req<AddressCheck>(`/api/tools/address-check/${encodeURIComponent(enrollmentId)}`, { method: "POST" }),
   agents: () => req<AgentsData>("/api/agents"),
   disconnectAgent: (id: string) => req<{ ok: true }>(`/api/agents/${encodeURIComponent(id)}/disconnect`, { method: "POST" }),
   agentRequest: (id: string) => req<AgentRequestView>(`/api/agents/requests/${encodeURIComponent(id)}`),
@@ -106,6 +170,8 @@ export const api = {
   deleteRate: (id: string) => req<{ ok: true }>("/api/time/rate-delete", { method: "POST", body: JSON.stringify({ id }) }),
 };
 
+/** The frozen attendee PDF for a review (opened in a new tab; the Worker checks its fingerprint first). */
+export const packetUrl = (cycleId: string) => `/api/board/cycle/${encodeURIComponent(cycleId)}/packet`;
 /** Time and spending answers in plain words; anything else as errorText says it. */
 export function timeErrorText(e: unknown): string {
   if (e instanceof ApiError) {
@@ -143,12 +209,26 @@ export function errorText(e: unknown): string {
       case "not_set_up": return "Member accounts aren't switched on yet.";
       case "note_too_long": return "The note is too long (1,000 characters max).";
       case "bad_state": return "Someone changed this binder just now. The list below is up to date.";
+      case "changed": return "Someone changed these teams while you were working, so nothing was saved. The teams below are up to date: make your changes again.";
+      case "finished": return "This class has finished, so its teams can't be changed.";
+      case "chat_off": return "The Google Chat step is switched off in Salesforce, so nothing was sent to Google.";
+      case "busy": return "Salesforce is busy. Try again in a minute.";
       case "bad_points": return "Points must be a whole number from 0 to what the question is worth.";
+      case "bad_reason": return "Write a reason of 3 to 500 characters.";
+      case "usps_not_set_up": return "The USPS address check isn't set up yet (WCF adds its free USPS key).";
+      case "usps_busy": return "USPS has had a lot of checks this hour. Try again later.";
+      case "usps_unavailable": return "USPS didn't answer. Try again in a minute.";
+      case "address_incomplete": return "The address on this record isn't complete (street, city, state and ZIP). Fix it in Salesforce first.";
       case "agents_off": return "Connecting AI agents is switched off in this app.";
       case "agents_not_allowed": return "Your Salesforce access doesn't include connecting an AI agent. Ask an admin for the WCF App Agent permission set.";
       case "request_gone": return "This connection request has ended (they last 10 minutes). Start again from your agent.";
       case "other_browser": return "This request was started in a different browser. Open the link your agent gave you in the browser you use for this app, or start again from your agent.";
       case "signin_required": return "Your Salesforce sign-in has ended. Sign out, sign in again, then try once more.";
+      case "store_only": return "Store orders are only for staff with the WCF Store Orders permission set. A Salesforce admin can add it.";
+      case "shop_unavailable": return "The website shop didn't answer, so this may not have saved. Refresh to see where the order stands.";
+      case "order_not_found": return "That order isn't in the shop any more. Refresh the page.";
+      case "not_open": return "That order has already shipped or was cancelled. Refresh the page.";
+      case "nothing_to_print": return "That order has nothing to print. Refresh the page.";
       default: return "Something went wrong. Try again.";
     }
   }

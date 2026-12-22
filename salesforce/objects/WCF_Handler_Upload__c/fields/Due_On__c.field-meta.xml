@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Due_On__c</fullName>
+    <description>Dog records: when the next one is due (a vaccination, a license and the like), as the handler entered it. The app shows a reminder from 30 days before until a newer record of the same kind replaces this one, and emails the handler 30 and 7 days before and the day after.</description>
+    <label>Next Due</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

@@ -22,14 +22,17 @@ import {
 } from "./member-store";
 import {
   MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, rateSession,
+  zoomTested,
 } from "./member-data";
 import { certificatePdf } from "./certificate-pdf";
 import { cleanAddress, memberCertificate, memberProgress, saveBinderAddress } from "./postclass";
 import { MAX_MODULE, TrainingNo, cleanAnswers, cleanName, cleanVersion, memberModule, memberTraining, memberTrainingFile, signAck, submitQuiz } from "./training";
 import { CheckNo, cleanLetters, memberCheck, memberChecks, sendCheck, weekNumber } from "./knowledge";
 import { breachProblem, hashPassword, localProblem, verifyPassword, wastePasswordCheck } from "./password";
+import { botCheck, type BotNo } from "./turnstile";
 import { audit, now } from "./session";
 import { CALL_ABOUT, CALL_WHEN, NOTICE_VERSION, type Env, type MemberVars, type Rating } from "./types";
+import { applyOpen } from "./application-data";
 
 export const member = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 
@@ -59,7 +62,7 @@ export const noInput = createMiddleware(async (c, next) => {
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 /** The caller's network. An IPv6 home has a whole /64 to itself, so only that part counts. */
-function network(c: MC): string {
+export function network(c: MC): string {
   const ip = c.req.header("CF-Connecting-IP") ?? "local";
   if (!ip.includes(":")) return ip;
   const [head, tail] = ip.split("::");
@@ -76,6 +79,8 @@ export const wait = (c: MC, seconds: number) => {
   c.header("Retry-After", String(seconds));
   return c.json({ error: "slow_down", seconds }, 429);
 };
+/** The bot check said no, or couldn't be asked. Either way nothing was looked up or sent. */
+const botNo = (c: MC, why: BotNo) => c.json({ error: why }, why === "bot_check" ? 400 : 503);
 export const origin = (c: MC): string => (useMock(c.env, c.req.url) || !c.env.APP_ORIGIN ? new URL(c.req.url).origin : c.env.APP_ORIGIN);
 const sixDigitCode = (x: unknown): string | null => {
   const s = typeof x === "string" ? x.replace(/[\s-]/g, "") : "";
@@ -99,7 +104,8 @@ member.post("/signin", requireAppWrite, async (c) => {
 
   const net = network(c), eMac = await emailMac(c.env, email);
   const who = await memberBy(c.env, "email_mac", eMac);
-  const known = who !== null && (await knownDevice(c, who.id));
+  const device = who ? await knownDevice(c, who.id) : null;
+  const known = device !== null;
   // A known device has its own count, so a stranger guessing at this address can't slow its owner down.
   const [kind, key] = known ? ["password-known", eMac] : ["password", from(c, eMac)];
   const w = (await slowDown(c.env, "network", net, NETWORK_LIMIT)) || (await slowDown(c.env, kind, key, PASSWORD_LIMIT))
@@ -118,7 +124,7 @@ member.post("/signin", requireAppWrite, async (c) => {
   await uncount(c.env, "network", net);
 
   if (known) {
-    await createMemberSession(c, who.id);
+    await createMemberSession(c, who.id, device);
     await log(c, "member.signin", who.contact_id, "ok");
     return c.json({ next: "home" });
   }
@@ -146,8 +152,7 @@ member.post("/code", requireAppWrite, async (c) => {
   if (!who || !(await useCode(c, row))) return c.json({ error: "code_expired" }, 400);
   await clearSlowDown(c.env, "code", from(c, row.email_mac));
   await clearSlowDown(c.env, "mail-signin", row.email_mac);
-  if (b?.shared !== true) await rememberDevice(c, who.id);
-  await createMemberSession(c, who.id);
+  await createMemberSession(c, who.id, b?.shared !== true ? await rememberDevice(c, who.id) : null);
   await log(c, "member.signin", who.contact_id, "ok", b?.shared === true ? "new device, not remembered" : "new device");
   return c.json({ next: "home" });
 });
@@ -168,10 +173,15 @@ member.post("/code/resend", requireAppWrite, async (c) => {
 
 /** Always the same answer. An address without an account gets no email. */
 member.post("/reset", requireAppWrite, async (c) => {
-  const email = cleanEmail((await jsonObject(c))?.email);
+  const b = await jsonObject(c);
+  const email = cleanEmail(b?.email);
   if (!email) return c.json({ error: "bad_email" }, 400);
   const eMac = await emailMac(c.env, email);
-  const w = (await slowDown(c.env, "network", network(c), NETWORK_LIMIT)) || (await mailWait(c, eMac));
+  const nw = await slowDown(c.env, "network", network(c), NETWORK_LIMIT);
+  if (nw) return wait(c, nw);
+  const bot = await botCheck(c, "reset", b?.botToken, origin(c));
+  if (bot) return botNo(c, bot);
+  const w = await mailWait(c, eMac);
   if (w) return wait(c, w);
   const who = await memberBy(c.env, "email_mac", eMac);
   const code = await startCode(c, "reset", who?.id ?? null, email);
@@ -203,15 +213,14 @@ member.post("/reset/finish", requireAppWrite, async (c) => {
   }
   const who = await memberBy(c.env, "id", row.member_id!);
   if (!who || !(await useCode(c, row))) return c.json({ error: "code_expired" }, 400);
-  // A new password ends every session and forgets every device: whoever knew the old one is out.
+  // A new password ends every session, forgets every device and removes every passkey: whoever knew the old one is out.
   await c.env.DB.batch([
     c.env.DB.prepare("UPDATE members SET pw_hash = ?, pw_changed_at = ? WHERE id = ?").bind(await hashPassword(memberKey(c.env), pw), now(), who.id),
     ...endEverywhere(c.env, who.id),
   ]);
   for (const k of ["password", "mail"]) await clearSlowDown(c.env, k, from(c, row.email_mac));
   for (const k of ["password-known", "password-all", "mail-all", "mail-signin"]) await clearSlowDown(c.env, k, row.email_mac);
-  if (b?.shared !== true) await rememberDevice(c, who.id);
-  await createMemberSession(c, who.id);
+  await createMemberSession(c, who.id, b?.shared !== true ? await rememberDevice(c, who.id) : null);
   await log(c, "member.reset", who.contact_id, "ok");
   mailLater(c, "changed", email);
   return c.json({ next: "home" });
@@ -230,7 +239,11 @@ member.post("/join", requireAppWrite, async (c) => {
   if (local) return c.json({ error: local }, 400);
 
   const eMac = await emailMac(c.env, email), net = network(c);
-  const w = (await slowDown(c.env, "network", net, NETWORK_LIMIT)) || (await slowDown(c.env, "invite", from(c, eMac), CODE_LIMIT));
+  const nw = await slowDown(c.env, "network", net, NETWORK_LIMIT);
+  if (nw) return wait(c, nw);
+  const bot = await botCheck(c, "join", b?.botToken, origin(c));
+  if (bot) return botNo(c, bot);
+  const w = await slowDown(c.env, "invite", from(c, eMac), CODE_LIMIT);
   if (w) return wait(c, w);
   // One answer whether the code is wrong, run out, or there was never an invitation.
   const inv = await checkInvite(c.env, email, code);
@@ -247,17 +260,21 @@ member.post("/join", requireAppWrite, async (c) => {
   if (!id) return c.json({ error: "already_joined" }, 409);
   await clearSlowDown(c.env, "mail", from(c, eMac));
   // The code proved the address, so this browser counts as known unless it's a shared one.
-  if (b?.shared !== true) await rememberDevice(c, id);
-  await createMemberSession(c, id);
+  await createMemberSession(c, id, b?.shared !== true ? await rememberDevice(c, id) : null);
   await log(c, "member.join", inv.contactId, "ok");
   return c.json({ next: "home" });
 });
 
 /** Always the same answer. Only an address with a live invitation gets an email. */
 member.post("/join/resend", requireAppWrite, async (c) => {
-  const email = cleanEmail((await jsonObject(c))?.email);
+  const b = await jsonObject(c);
+  const email = cleanEmail(b?.email);
   if (!email) return c.json({ error: "bad_email" }, 400);
-  const w = (await slowDown(c.env, "network", network(c), NETWORK_LIMIT)) || (await mailWait(c, await emailMac(c.env, email)));
+  const nw = await slowDown(c.env, "network", network(c), NETWORK_LIMIT);
+  if (nw) return wait(c, nw);
+  const bot = await botCheck(c, "join", b?.botToken, origin(c));
+  if (bot) return botNo(c, bot);
+  const w = await mailWait(c, await emailMac(c.env, email));
   if (w) return wait(c, w);
   const site = origin(c);
   c.executionCtx.waitUntil((async () => {
@@ -276,7 +293,7 @@ member.get("/sample", async (c) => {
   await c.env.DB.prepare(
     "INSERT OR IGNORE INTO members (id, contact_id, email_mac, pw_hash, adult_at, notice_version, created_at, pw_changed_at) VALUES ('sample', '003SAMPLE0000001', ?, 'none', 0, ?, ?, ?)",
   ).bind(await emailMac(c.env, "sample.member@example.org"), NOTICE_VERSION, t, t).run();
-  await createMemberSession(c, "sample");
+  await createMemberSession(c, "sample", null);
   return c.redirect("/member", 302);
 });
 
@@ -285,7 +302,7 @@ member.get("/sample", async (c) => {
 member.get("/session", requireMember, noInput, (c) =>
   c.json({
     idleSeconds: MEMBER_IDLE_S, expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
-    noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION,
+    noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
   }));
 
 /** The terms or privacy notice changed since this member last accepted them, and they have now read the new ones. */
@@ -373,6 +390,25 @@ member.post("/rate", requireMember, requireAppWrite, noInput, async (c) => {
     return c.json(r);
   } catch (e) {
     return trouble(c, "rate", e);
+  }
+});
+
+/**
+ * "Test your Zoom": they joined Zoom's own test meeting and it worked. Stamped on their own class, so staff can see
+ * before the first night who might need help. Nothing to send: the Contact is the session's, the day is today.
+ */
+member.post("/zoom-tested", requireMember, requireAppWrite, noInput, async (c) => {
+  const b = await jsonObject(c);
+  if (!b || Object.keys(b).length !== 0) return c.json({ error: "bad_request" }, 400);
+  const m = c.get("member");
+  const w = await slowDown(c.env, "member-write", m.memberId, WRITE_LIMIT);
+  if (w) return wait(c, w);
+  try {
+    const r = await zoomTested(c.env, m.contactId, useMock(c.env, c.req.url));
+    await log(c, "member.zoom-tested", m.contactId, "ok");
+    return c.json(r);
+  } catch (e) {
+    return trouble(c, "zoom_tested", e);
   }
 });
 
@@ -566,7 +602,7 @@ member.post("/signout", requireAppWrite, async (c) => {
   return c.json({ ok: true });
 });
 
-/** A lost phone: sign out every browser and ask for a code everywhere next time. */
+/** A lost phone: sign out every browser, remove every passkey, and ask for a code everywhere next time. */
 member.post("/signout-everywhere", requireMember, requireAppWrite, async (c) => {
   const m = c.get("member");
   await c.env.DB.batch(endEverywhere(c.env, m.memberId));

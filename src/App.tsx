@@ -11,7 +11,9 @@ import { PersonPage } from "./pages/PersonPage";
 import { LegalPage } from "./pages/LegalPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { ResiliencyPage } from "./pages/ResiliencyPage";
+import { TeamsPage } from "./pages/TeamsPage";
 import { ServiceDogPage } from "./pages/ServiceDogPage";
+import { HandlerPracticePage } from "./pages/HandlerPracticePage";
 import { HandlerUploadsPage } from "./pages/HandlerUploadsPage";
 import { SummaryPage } from "./pages/SummaryPage";
 import { SystemsPage } from "./pages/SystemsPage";
@@ -20,8 +22,23 @@ import { MenuPage } from "./pages/MenuPage";
 import { AgentsPage } from "./pages/AgentsPage";
 import { ConnectAgentPage } from "./pages/ConnectAgentPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
+import { ApprovalsPage } from "./pages/ApprovalsPage";
+import { BoardPage } from "./pages/BoardPage";
+import { BoardCyclePage } from "./pages/BoardCyclePage";
+import { BoardRosterPage } from "./pages/BoardRosterPage";
+import { BoardRegisterPage } from "./pages/BoardRegisterPage";
 import { TimePage } from "./pages/TimePage";
 import { SpendingPage } from "./pages/SpendingPage";
+import { StorePage } from "./pages/StorePage";
+import { AlertsPage } from "./pages/AlertsPage";
+import { AlertSettingsPage } from "./pages/AlertSettingsPage";
+import { DevelopmentPage } from "./pages/DevelopmentPage";
+import { GeographyPage } from "./pages/GeographyPage";
+import { CheckInListPage, CheckInEventPage } from "./pages/CheckInPage";
+import { VolunteersPage } from "./pages/VolunteersPage";
+
+const ScanPage = lazy(() => import("./pages/ScanPage"));
+import { WebsiteEventsPage } from "./pages/WebsiteEventsPage";
 
 const MemberApp = lazy(() => import("./member/MemberApp"));
 
@@ -84,14 +101,31 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "person" && <PersonPage id={route.id} />}
       {route.name === "people" && <PeoplePage />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
+      {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
       {route.name === "handlerUploads" && <HandlerUploadsPage show={route.show} />}
+      {route.name === "handlerPractice" && <HandlerPracticePage weeks={route.weeks} />}
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
       {route.name === "systems" && <SystemsPage />}
       {route.name === "staffAccess" && <StaffAccessPage />}
       {route.name === "training" && <TrainingStaffPage />}
+      {route.name === "approvals" && <ApprovalsPage show={route.show} />}
+      {route.name === "board" && <BoardPage />}
+      {route.name === "boardCycle" && <BoardCyclePage key={route.id} id={route.id} />}
+      {route.name === "boardRoster" && <BoardRosterPage />}
+      {route.name === "boardRegister" && <BoardRegisterPage />}
       {route.name === "time" && <TimePage week={route.week} />}
       {route.name === "finance" && <SpendingPage months={route.months} />}
+      {route.name === "store" && <StorePage />}
+      {route.name === "alerts" && <AlertsPage area={route.area} />}
+      {route.name === "alertSettings" && <AlertSettingsPage />}
+      {route.name === "development" && <DevelopmentPage view={route.view} period={route.period} />}
+      {route.name === "geography" && <GeographyPage show={route.show} level={route.level} months={route.months} />}
+      {route.name === "checkin" && <CheckInListPage />}
+      {route.name === "checkinEvent" && <CheckInEventPage id={route.id} />}
+      {route.name === "checkinScan" && <Suspense fallback={<p className="empty">Opening the scanner…</p>}><ScanPage id={route.id} /></Suspense>}
+      {route.name === "volunteers" && <VolunteersPage tab={route.tab} />}
+      {route.name === "websiteEvents" && <WebsiteEventsPage />}
       {route.name === "menu" && <MenuPage />}
       {route.name === "agents" && <AgentsPage connect={route.connect} />}
       {route.name === "connectAgent" && <ConnectAgentPage request={route.request} />}

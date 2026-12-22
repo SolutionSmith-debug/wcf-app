@@ -11,8 +11,8 @@ import { open, seal } from "./crypto";
 import { useMock } from "./data";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import {
-  MemberServiceOff, Refused, amendUpload, createUpload, handlerInfo, handlerUploads, isStorageKey, newStorageKey, openDogRef, openUploadRef,
-  removeUpload, uploadFile, type UploadFields,
+  MemberServiceOff, Refused, addPractice, amendUpload, createUpload, etToday, handlerInfo, handlerUploads, isStorageKey, newStorageKey, openDogRef,
+  openPracticeRef, openUploadRef, practiceLog, removePractice, removeUpload, uploadFile, type UploadFields,
 } from "./handler-data";
 import { cleanFileName, fileHeaders, serveStored, sniff, storedHead } from "./media";
 import { log, noInput, requireMember, wait } from "./member";
@@ -21,9 +21,10 @@ import { checkStorageAlert, released, reserve, roomForPhoto, storageUse, stored,
 import { now } from "./session";
 import type { Env, MemberVars } from "./types";
 import {
-  AMOUNT_MAX, DOC_TYPES, MAX_DOC_BYTES, MAX_PARTS, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, PART_BYTES, PHOTO_TYPES, VENDOR_MAX, VIDEO_TYPES,
-  categoriesFor, isAmount, isDay, type UploadKind,
+  AMOUNT_MAX, DOC_TYPES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PARTS, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, PART_BYTES, PHOTO_TYPES, VENDOR_MAX, VIDEO_TYPES,
+  addYears, categoriesFor, daysBetween, isAmount, isDay, type UploadKind,
 } from "../src/lib/handler";
+import { BACK_DAYS, MINUTES_MAX, SKILLS_MAX, SKILL_MAX_LEN } from "../src/lib/practice";
 
 export const handler = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 handler.use("*", requireMember);
@@ -31,6 +32,8 @@ handler.use("*", requireMember);
 /** New uploads per member: plenty for a busy week, not enough to fill storage. Changes are cheaper. */
 const UPLOAD_LIMIT: Limit = { free: 40, capS: 3600 };
 const CHANGE_LIMIT: Limit = { free: 60, capS: 600 };
+/** Practice sessions: a few a day is normal; this only stops a script. */
+const PRACTICE_LIMIT: Limit = { free: 30, capS: 3600 };
 const MEDIA_TOKEN_S = 6 * 3600;
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -41,7 +44,7 @@ const mock = (c: MC) => useMock(c.env, c.req.url);
 function trouble(c: MC, what: string, e: unknown) {
   if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
   if (e instanceof Refused) {
-    const known = ["not_handler", "not_your_dog", "already_seen", "not_editable", "bad_request", "bad_file"];
+    const known = ["not_handler", "not_your_dog", "already_seen", "not_editable", "bad_request", "bad_file", "too_old"];
     return c.json({ error: known.includes(e.code) ? e.code : "rejected" }, 400);
   }
   console.error(`handler_${what}_failed`, e instanceof Error ? e.message.slice(0, 120) : "unknown");
@@ -78,21 +81,35 @@ function money(x: unknown): number | null | "bad" {
   return isAmount(r) && r > 0 && r <= AMOUNT_MAX ? r : "bad";
 }
 
-interface Details { category: string | null; date: string | null; amount: number | null; vendor: string | null; note: string | null }
+/** When a dog record is next due: a day from 2000 up to ten years ahead. */
+function dueDay(x: unknown): string | null | "bad" {
+  if (x === undefined || x === null || x === "") return null;
+  if (!isDay(x)) return "bad";
+  return x < "2000-01-01" || x > addYears(etToday(), DUE_MAX_YEARS) ? "bad" : x;
+}
 
-/** The details of a receipt or dog record. A receipt needs a date, an amount and what it was for; a record needs its type and date. */
+const blank = (x: unknown) => x === undefined || x === null || x === "";
+
+interface Details { category: string | null; date: string | null; amount: number | null; vendor: string | null; note: string | null; due: string | null; dueFor: string | null }
+
+/**
+ * The details of a receipt or dog record. A receipt needs a date, an amount and what it was for; a record needs its type
+ * and date, and can say when the next one is due and what is due.
+ */
 function details(kind: UploadKind, b: Record<string, unknown>): Details | null {
   const category = typeof b.category === "string" && categoriesFor(kind).includes(b.category) ? b.category : null;
   const date = pastDay(b.date), note = text(b.note, NOTE_MAX);
   if (!category || date === "bad" || !date || note === "bad") return null;
   if (kind === "receipt") {
     const amount = money(b.amount), vendor = text(b.vendor, VENDOR_MAX);
-    if (amount === "bad" || amount === null || vendor === "bad") return null;
-    return { category, date, amount, vendor, note };
+    if (amount === "bad" || amount === null || vendor === "bad" || !blank(b.due) || !blank(b.dueFor)) return null;
+    return { category, date, amount, vendor, note, due: null, dueFor: null };
   }
-  if (b.amount !== undefined && b.amount !== null && b.amount !== "") return null;
-  if (b.vendor !== undefined && b.vendor !== null && b.vendor !== "") return null;
-  return { category, date, amount: null, vendor: null, note };
+  if (!blank(b.amount) || !blank(b.vendor)) return null;
+  const due = dueDay(b.due), dueFor = text(b.dueFor, DUE_FOR_MAX);
+  // The next one falls due after the date on this record.
+  if (due === "bad" || dueFor === "bad" || (due !== null && due <= date)) return null;
+  return { category, date, amount: null, vendor: null, note, due, dueFor };
 }
 
 const flag = (x: unknown) => x === true || x === "1" || x === "true";
@@ -137,7 +154,7 @@ handler.post("/file", noInput, requireAppWrite, async (c) => {
   if (kind !== "receipt" && kind !== "document") return c.json({ error: "bad_request" }, 400);
   const dog = await openDogRef(c.env, m.contactId, get("dog"));
   if (!dog) return c.json({ error: "bad_dog" }, 400);
-  const d = details(kind, { category: get("category"), date: get("date"), amount: get("amount"), vendor: get("vendor"), note: get("note") });
+  const d = details(kind, { category: get("category"), date: get("date"), amount: get("amount"), vendor: get("vendor"), note: get("note"), due: get("due"), dueFor: get("dueFor") });
   if (!d) return c.json({ error: "bad_details" }, 400);
   const file = form.get("file") as unknown as File | string | null;
   if (!file || typeof file === "string") return c.json({ error: "no_file" }, 400);
@@ -286,7 +303,7 @@ handler.post("/media/finish", noInput, requireAppWrite, async (c) => {
       return c.json({ error: "bad_file" }, 400);
     }
     const f: UploadFields = {
-      kind: t.kind, dogId: t.dog, category: null, date: t.date, amount: null, vendor: null, note: t.note,
+      kind: t.kind, dogId: t.dog, category: null, date: t.date, amount: null, vendor: null, note: t.note, due: null, dueFor: null,
       fileName: t.name, fileType: type, size: obj.size, autofilled: false, changed: false,
     };
     const upload = await createUpload(c.env, m.contactId, f, null, t.k, mock(c));
@@ -375,5 +392,61 @@ handler.post("/uploads/:ref/remove", noInput, requireAppWrite, async (c) => {
     return c.json({ ok: true });
   } catch (e) {
     return trouble(c, "remove", e);
+  }
+});
+
+// ── practice log ─────────────────────────────────────────────────────────────
+
+/** Their practice sessions (the last 13 weeks) and the skills to choose from. */
+handler.get("/practice", noInput, async (c) => {
+  try {
+    return c.json(await practiceLog(c.env, c.get("member").contactId, mock(c)));
+  } catch (e) {
+    return trouble(c, "practice", e);
+  }
+});
+
+const PRACTICE_KEYS = ["dog", "date", "minutes", "skills", "note"];
+
+/** Log one session: which dog, the day (up to 30 days back), whole minutes, the skills, and a note. Nothing else. */
+handler.post("/practice", noInput, requireAppWrite, async (c) => {
+  const m = c.get("member");
+  const b = await jsonObject(c);
+  if (!b || Object.keys(b).some((k) => !PRACTICE_KEYS.includes(k))) return c.json({ error: "bad_request" }, 400);
+  const dog = await openDogRef(c.env, m.contactId, b.dog);
+  if (!dog) return c.json({ error: "bad_dog" }, 400);
+  const today = etToday();
+  const date = isDay(b.date) && b.date <= today && daysBetween(b.date, today) <= BACK_DAYS ? b.date : null;
+  const minutes = typeof b.minutes === "number" && Number.isInteger(b.minutes) && b.minutes >= 1 && b.minutes <= MINUTES_MAX ? b.minutes : null;
+  const raw = Array.isArray(b.skills) ? (b.skills as unknown[]) : null;
+  const skills = raw?.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= SKILL_MAX_LEN) ?? [];
+  const note = text(b.note, NOTE_MAX);
+  if (!date || minutes === null || !raw || skills.length !== raw.length || !skills.length || skills.length > SKILLS_MAX
+    || new Set(skills).size !== skills.length || note === "bad") return c.json({ error: "bad_details" }, 400);
+  const wait_s = await slowDown(c.env, "handler-practice", m.memberId, PRACTICE_LIMIT);
+  if (wait_s) return wait(c, wait_s);
+  try {
+    const session = await addPractice(c.env, m.contactId, { dogId: dog.id, date, minutes, skills, note }, mock(c));
+    await log(c, "handler.practice", m.contactId, "ok");
+    return c.json({ session });
+  } catch (e) {
+    await log(c, "handler.practice", m.contactId, "error");
+    return trouble(c, "practice_add", e);
+  }
+});
+
+/** Take a session back (for 14 days after logging it). */
+handler.post("/practice/:ref/remove", noInput, requireAppWrite, async (c) => {
+  const m = c.get("member");
+  const p = await openPracticeRef(c.env, m.contactId, c.req.param("ref"));
+  if (!p) return c.json({ error: "not_found" }, 404);
+  const wait_s = await slowDown(c.env, "handler-change", m.memberId, CHANGE_LIMIT);
+  if (wait_s) return wait(c, wait_s);
+  try {
+    await removePractice(c.env, m.contactId, p.id, mock(c));
+    await log(c, "handler.practice_remove", m.contactId, "ok");
+    return c.json({ ok: true });
+  } catch (e) {
+    return trouble(c, "practice_remove", e);
   }
 });

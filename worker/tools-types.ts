@@ -1,0 +1,66 @@
+// Staff tools (quick search, "since you were last here", one timeline per person, service dog stage moves,
+// USPS address check): the shapes the app sends to the browser. Mirrored for the browser in src/lib/tools-types.ts.
+
+/** The quick search key (/ or Ctrl+K): people, cohorts and dogs by name. */
+export interface FindData {
+  query: string;
+  people: { id: string; name: string; email: string | null; place: string | null; status: string | null }[];
+  cohorts: { id: string; name: string; status: string | null; start: string | null }[];
+  /** handlerId: the person the dog is with now (open or pending placement). Without one, salesforceUrl opens the dog in Salesforce. */
+  dogs: { id: string; name: string; handlerId: string | null; handlerName: string | null; salesforceUrl: string | null }[];
+  /** Parts this user can't read in Salesforce (left out, not an error). */
+  hidden: string[];
+}
+
+export const SINCE_KEYS = ["work", "updated", "interest", "intake", "checkins", "apps", "stages", "certificates", "binders", "formErrors"] as const;
+export type SinceKey = (typeof SINCE_KEYS)[number];
+export interface SinceRow { personId: string | null; name: string; note: string | null }
+export interface SinceItem { key: SinceKey; label: string; count: number; href: string; rows: SinceRow[] }
+export interface SinceData {
+  /** When "since" starts (UTC ISO). */
+  since: string;
+  /** No earlier visit on record: the last 24 hours instead. */
+  first: boolean;
+  /** The last visit was longer ago than the app looks back (30 days). */
+  capped: boolean;
+  items: SinceItem[];
+  hidden: string[];
+}
+
+export const TIMELINE_KINDS = ["form", "checkin", "class", "dog", "outreach", "email", "account"] as const;
+export type TimelineKind = (typeof TIMELINE_KINDS)[number];
+/** at: Eastern local time "YYYY-MM-DDTHH:MM", or a day "YYYY-MM-DD". */
+export interface TimelineEvent {
+  at: string; kind: TimelineKind; title: string; detail: string | null; by: string | null; upcoming: boolean; cohortId: string | null;
+}
+export interface TimelineData {
+  asOf: string;
+  today: string | null;
+  person: { id: string; name: string };
+  /** Where the person stands now, e.g. { label: "Service dog", value: "Interview" }. */
+  current: { label: string; value: string }[];
+  /** Newest first; still to come at the top. */
+  events: TimelineEvent[];
+  hidden: string[];
+}
+
+/** Where an applicant can be moved from the Service Dog board, and from which stages. */
+export const STAGE_TO = ["Interview", "Board Review"] as const;
+export const STAGE_FROM = ["Application Submitted", "Fee Paid", "Interview", "Board Review"] as const;
+export interface StageRules { canMove: boolean; from: string[]; to: string[] }
+
+/**
+ * USPS's answer for a binder's mailing address.
+ * match: delivers as written. corrected: delivers, USPS writes it differently. missing_unit: the building needs an
+ * apartment or suite. bad_unit: USPS doesn't know that apartment or suite. not_found: USPS can't deliver to it.
+ */
+export type AddressVerdict = "match" | "corrected" | "missing_unit" | "bad_unit" | "not_found";
+export interface AddressCheck {
+  verdict: AddressVerdict;
+  /** The address on the Salesforce record, as checked. */
+  onFile: string[];
+  /** USPS's version (when it found one). */
+  usps: string[] | null;
+  /** Plain notes: vacant, business, mailbox service. */
+  notes: string[];
+}

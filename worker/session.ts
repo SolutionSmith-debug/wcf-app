@@ -37,15 +37,22 @@ export interface NewSession {
   refreshToken: string | null;
 }
 
+/** "Since you were last here": the staff member's last activity in the app before this sign-in (null = none on record). */
+const visitUpsert = (env: Env, sfUserId: string, t: number) =>
+  env.DB.prepare("INSERT INTO staff_visits (sf_user_id, last_seen_at) VALUES (?, ?) ON CONFLICT (sf_user_id) DO UPDATE SET last_seen_at = excluded.last_seen_at")
+    .bind(sfUserId, t);
+
 export async function createSession(c: C, s: NewSession): Promise<void> {
   const raw = randomToken();
   const t = now();
   const key = c.env.TOKEN_ENC_KEY;
-  await c.env.DB.prepare(
-    `INSERT INTO sessions (id_hash, sf_user_id, sf_org_id, display_name, instance_url, access_enc, refresh_enc, created_at, last_seen_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
+  const prev = await c.env.DB.prepare("SELECT last_seen_at FROM staff_visits WHERE sf_user_id = ?").bind(s.sfUserId)
+    .first<{ last_seen_at: number }>();
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO sessions (id_hash, sf_user_id, sf_org_id, display_name, instance_url, access_enc, refresh_enc, created_at, last_seen_at, since_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
       await sha256Hex(raw),
       s.sfUserId,
       s.sfOrgId,
@@ -55,8 +62,10 @@ export async function createSession(c: C, s: NewSession): Promise<void> {
       s.refreshToken ? await seal(key, s.refreshToken) : null,
       t,
       t,
-    )
-    .run();
+      prev?.last_seen_at ?? null,
+    ),
+    visitUpsert(c.env, s.sfUserId, t),
+  ]);
   setCookie(c, cookieName(c), raw, {
     httpOnly: true,
     secure: isHttps(c),
@@ -101,7 +110,10 @@ export async function loadSession(c: C): Promise<LoadResult> {
     return { ok: false, reason: "idle" };
   }
   if (t - row.last_seen_at >= TOUCH_EVERY_S) {
-    await c.env.DB.prepare("UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?").bind(t, row.id_hash).run();
+    await c.env.DB.batch([
+      c.env.DB.prepare("UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?").bind(t, row.id_hash),
+      visitUpsert(c.env, row.sf_user_id, t),
+    ]);
   }
   try {
     const key = c.env.TOKEN_ENC_KEY;
@@ -168,9 +180,11 @@ export async function prune(env: Env): Promise<void> {
     env.DB.prepare("DELETE FROM sessions WHERE last_seen_at < ? OR created_at < ?").bind(t - IDLE_S, t - ABSOLUTE_S),
     env.DB.prepare("DELETE FROM oauth_states WHERE created_at < ?").bind(t - 600),
     env.DB.prepare("DELETE FROM audit_log WHERE at < ?").bind(t - 365 * 24 * 3600),
+    env.DB.prepare("DELETE FROM staff_visits WHERE last_seen_at < ?").bind(t - 365 * 24 * 3600),
     env.DB.prepare("DELETE FROM member_sessions WHERE last_seen_at < ? OR created_at < ?").bind(t - MEMBER_IDLE_S, t - MEMBER_ABSOLUTE_S),
     env.DB.prepare("DELETE FROM member_devices WHERE last_seen_at < ?").bind(t - DEVICE_S),
     env.DB.prepare("DELETE FROM member_codes WHERE expires_at < ?").bind(t),
+    env.DB.prepare("DELETE FROM member_challenges WHERE expires_at < ?").bind(t),
     // Settled or never-used invitations go after 90 days. Ones waiting for staff stay until settled.
     env.DB.prepare("DELETE FROM member_invites WHERE status <> 'review' AND created_at < ?").bind(t - INVITE_S),
     env.DB.prepare("DELETE FROM throttle WHERE updated_at < ?").bind(t - 86400),

@@ -38,7 +38,7 @@ export const emailMac = (env: Env, email: string): Promise<string> => mac(member
 
 // ── cookies ──────────────────────────────────────────────────────────────────
 
-type CookieKind = "member" | "device" | "code";
+type CookieKind = "member" | "device" | "code" | "passkey";
 const isHttps = (c: MC) => new URL(c.req.url).protocol === "https:";
 /** __Host- prefix on HTTPS (no Domain, Path=/, Secure enforced by the browser). */
 const cookieName = (c: MC, k: CookieKind) => `${isHttps(c) ? "__Host-" : ""}wcf_${k}`;
@@ -56,12 +56,29 @@ async function cookieHash(c: MC, k: CookieKind): Promise<string | null> {
 
 // ── sessions ─────────────────────────────────────────────────────────────────
 
-export async function createMemberSession(c: MC, memberId: string): Promise<void> {
+/**
+ * A rough name for the browser and system, from a fixed list ("Safari on iPhone"), so a member can tell their devices
+ * apart. Never the full browser string, and nothing that could single a person out.
+ */
+export function deviceLabel(ua: string | undefined): string {
+  const u = (ua ?? "").slice(0, 512);
+  const system = /iPhone|iPod/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android" : /CrOS/.test(u) ? "Chromebook"
+    : /Windows/.test(u) ? "Windows" : /Macintosh|Mac OS X/.test(u) ? "Mac" : /Linux/.test(u) ? "Linux" : null;
+  const browser = /Edg(e|A|iOS)?\//.test(u) ? "Edge" : /SamsungBrowser/.test(u) ? "Samsung Internet" : /Firefox|FxiOS/.test(u) ? "Firefox"
+    : /OPR\/|OPiOS/.test(u) ? "Opera" : /Chrome|CriOS/.test(u) ? "Chrome" : /Safari/.test(u) ? "Safari" : null;
+  if (!system && !browser) return "Unknown device";
+  return `${browser ?? "A browser"} on ${system ?? "another device"}`;
+}
+const labelOf = (c: MC) => deviceLabel(c.req.header("User-Agent"));
+
+/** deviceHash: the remembered device this sign-in came from (or was just remembered as), so "sign out this device" ends it too. */
+export async function createMemberSession(c: MC, memberId: string, deviceHash: string | null): Promise<void> {
   const raw = randomToken(), t = now(), old = await cookieHash(c, "member");
   await c.env.DB.batch([
     // Whoever was signed in on this browser before is signed out for good, not just replaced.
     c.env.DB.prepare("DELETE FROM member_sessions WHERE id_hash = ?").bind(old ?? ""),
-    c.env.DB.prepare("INSERT INTO member_sessions (id_hash, member_id, created_at, last_seen_at) VALUES (?, ?, ?, ?)").bind(await sha256Hex(raw), memberId, t, t),
+    c.env.DB.prepare("INSERT INTO member_sessions (id_hash, member_id, created_at, last_seen_at, device_hash, label) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(await sha256Hex(raw), memberId, t, t, deviceHash, labelOf(c)),
     c.env.DB.prepare("UPDATE members SET last_signin_at = ? WHERE id = ?").bind(t, memberId),
   ]);
   put(c, "member", raw, MEMBER_ABSOLUTE_S);
@@ -91,33 +108,41 @@ export async function endMemberSession(env: Env, idHash: string): Promise<void> 
   await env.DB.prepare("DELETE FROM member_sessions WHERE id_hash = ?").bind(idHash).run();
 }
 
-/** Signs the member out on every browser and forgets every known device. */
+/**
+ * Signs the member out on every browser, forgets every known device and removes every passkey. Used by "sign out on
+ * every device" (a lost phone) and by a new password (someone else may have got in): either way, nothing that worked
+ * before still works, and only the new password and an emailed code get back in.
+ */
 export function endEverywhere(env: Env, memberId: string): D1PreparedStatement[] {
   return [
     env.DB.prepare("DELETE FROM member_sessions WHERE member_id = ?").bind(memberId),
     env.DB.prepare("DELETE FROM member_devices WHERE member_id = ?").bind(memberId),
+    env.DB.prepare("DELETE FROM member_passkeys WHERE member_id = ?").bind(memberId),
+    env.DB.prepare("DELETE FROM member_challenges WHERE member_id = ?").bind(memberId),
   ];
 }
 
 // ── known devices ────────────────────────────────────────────────────────────
 
-/** True when this browser already passed an emailed code for this member. */
-export async function knownDevice(c: MC, memberId: string): Promise<boolean> {
+/** When this browser already passed an emailed code for this member: that device's hash. Otherwise null. */
+export async function knownDevice(c: MC, memberId: string): Promise<string | null> {
   const raw = getCookie(c, cookieName(c, "device")), hash = await cookieHash(c, "device");
-  if (!raw || !hash) return false;
+  if (!raw || !hash) return null;
   const t = now();
   const r = await c.env.DB.prepare("UPDATE member_devices SET last_seen_at = ? WHERE id_hash = ? AND member_id = ? AND last_seen_at > ?")
     .bind(t, hash, memberId, t - DEVICE_S).run();
-  if (r.meta.changes !== 1) return false;
+  if (r.meta.changes !== 1) return null;
   put(c, "device", raw, DEVICE_S);
-  return true;
+  return hash;
 }
 
-export async function rememberDevice(c: MC, memberId: string): Promise<void> {
-  const raw = randomToken(), t = now();
-  await c.env.DB.prepare("INSERT INTO member_devices (id_hash, member_id, created_at, last_seen_at) VALUES (?, ?, ?, ?)")
-    .bind(await sha256Hex(raw), memberId, t, t).run();
+/** Remember this browser (it just passed an emailed code). Returns its hash. */
+export async function rememberDevice(c: MC, memberId: string): Promise<string> {
+  const raw = randomToken(), t = now(), hash = await sha256Hex(raw);
+  await c.env.DB.prepare("INSERT INTO member_devices (id_hash, member_id, created_at, last_seen_at, label) VALUES (?, ?, ?, ?, ?)")
+    .bind(hash, memberId, t, t, labelOf(c)).run();
   put(c, "device", raw, DEVICE_S);
+  return hash;
 }
 
 // ── slow-down ────────────────────────────────────────────────────────────────
@@ -222,6 +247,36 @@ export async function useCode(c: MC, row: CodeRow): Promise<boolean> {
 export async function keepCode(env: Env, row: CodeRow): Promise<void> {
   await env.DB.prepare("UPDATE member_codes SET attempts = MAX(attempts - 1, 0) WHERE id_hash = ?").bind(row.id_hash).run();
 }
+
+// ── passkey challenges ───────────────────────────────────────────────────────
+
+export const CHALLENGE_S = 5 * 60;
+export type ChallengePurpose = "add" | "signin";
+export interface ChallengeRow { member_id: string | null; challenge: string; email_enc: string | null }
+
+/** A fresh one-time challenge for this browser (a new one replaces any it had). */
+export async function startChallenge(c: MC, purpose: ChallengePurpose, memberId: string | null, emailEnc: string | null = null): Promise<string> {
+  const raw = randomToken(), challenge = randomToken(), t = now(), old = await cookieHash(c, "passkey");
+  await c.env.DB.batch([
+    c.env.DB.prepare("DELETE FROM member_challenges WHERE id_hash = ? OR expires_at < ?").bind(old ?? "", t),
+    c.env.DB.prepare("INSERT INTO member_challenges (id_hash, purpose, member_id, challenge, email_enc, expires_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(await sha256Hex(raw), purpose, memberId, challenge, emailEnc, t + CHALLENGE_S),
+  ]);
+  put(c, "passkey", raw, CHALLENGE_S);
+  return challenge;
+}
+
+/** This browser's challenge, used up whatever happens next, so it can never be answered twice. */
+export async function takeChallenge(c: MC, purpose: ChallengePurpose): Promise<ChallengeRow | null> {
+  const hash = await cookieHash(c, "passkey");
+  dropCookie(c, "passkey");
+  if (!hash) return null;
+  return c.env.DB.prepare("DELETE FROM member_challenges WHERE id_hash = ? AND purpose = ? AND expires_at > ? RETURNING member_id, challenge, email_enc")
+    .bind(hash, purpose, now()).first<ChallengeRow>();
+}
+
+/** The hash of this browser's member cookie (to tell "this device" in the devices list). */
+export const memberCookieHash = (c: MC) => cookieHash(c, "member");
 
 // ── invitations ──────────────────────────────────────────────────────────────
 

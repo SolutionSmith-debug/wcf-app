@@ -38,6 +38,8 @@ export const ROLES = {
   WCF_Handler_Uploads: { title: "Handler uploads", what: "See what dog handlers send in (photos, videos, receipts, dog records) and mark it seen.", area: "programs" },
   WCF_Volunteer_Staff: { title: "Event check-in and volunteers", what: "Check volunteers in and out at events, record their hours and find volunteers by skill.", area: "programs" },
   WCF_Website_Events: { title: "Website events", what: "Post, change and take down events on warriorschoice.org.", area: "programs" },
+  WCF_Store_Orders: { title: "Store orders", what: "Follow website shop orders from paid to shipped and mark ornaments printed. Shows the name and city an order ships to.", area: "programs" },
+  WCF_Service_Dog_Health: { title: "Service dog health answers", what: "Read the health and disability answers and family contacts on service dog applications. For the service dog team only.", area: "programs", sensitive: true },
   WCF_Development: { title: "Development", what: "See gifts, lapsed donors, grants and the donor map. Read only.", area: "admin", sensitive: true },
   WCF_App_Agent: { title: "Connect an AI agent", what: "Connect their own AI agent to this app. It sees what they see, minus scores and safety follow-ups, and what it reads goes to that agent's company.", area: "admin", sensitive: true },
   WCF_Safety_Lead: { title: "Safety lead", what: "New high-risk follow-ups go to this person. Shows the flag only, never scores.", area: "safety", sensitive: true, single: true, notWith: "WCF_Safety_Deputy" },

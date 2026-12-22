@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Reads every cycle and conflict disclosure; signs off the release check. Cannot record a disposition alone.</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Board Chair</label>
+</CustomPermission>

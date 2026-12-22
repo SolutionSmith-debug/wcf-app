@@ -5,6 +5,7 @@ import { FLAG_REASONS, type OutreachEntry, type PersonData, type StaffMember } f
 import { AfterCoursePanel } from "../components/AfterCourse";
 import { AppAccount } from "../components/AppAccount";
 import { ScoresPanel } from "../components/ScoresPanel";
+import { Timeline } from "../components/Timeline";
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 
 export function PersonPage({ id }: { id: string }) {
@@ -82,6 +83,8 @@ export function PersonPage({ id }: { id: string }) {
           })}
         </div>
       )}
+
+      <Timeline personId={p.id} />
 
       <AfterCoursePanel personId={p.id} />
 

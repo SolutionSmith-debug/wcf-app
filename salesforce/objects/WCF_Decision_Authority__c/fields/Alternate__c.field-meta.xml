@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Alternate__c</fullName>
+    <description>Decides instead when the approver is the one asking.</description>
+    <label>Alternate</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Authority_Alternate</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

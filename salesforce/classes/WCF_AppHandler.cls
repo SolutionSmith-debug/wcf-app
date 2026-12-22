@@ -6,12 +6,18 @@
  *   GET  /services/apexrest/wcfapphandler/v1/media?id=<upload Id>   where one photo or video is in the app's storage, so the
  *                                                                  app can play it for this user
  *   POST /services/apexrest/wcfapphandler/v1/seen   {id}            mark one seen (the handler can no longer take it back)
+ *   GET  /services/apexrest/wcfapphandler/v1/due                    every dog record of handlers with an open placement, for
+ *                                                                  that dog, with its next due date; the app works out which
+ *                                                                  are coming due (the newest record of a kind counts)
+ *   GET  /services/apexrest/wcfapphandler/v1/practice?weeks=8       every handler with an open placement, and the practice
+ *                                                                  sessions logged in those weeks (and the week before)
  *
  * Runs as the signed-in staff user: "with sharing" and every query in user mode, so their profile, permission sets
  * (WCF Handler Uploads) and sharing decide what they see. Contract mirrored in the app's worker/handler-staff.ts.
  */
 @RestResource(urlMapping='/wcfapphandler/v1/*')
 global with sharing class WCF_AppHandler {
+    static final Set<String> OPEN = new Set<String>{ 'Pending', 'Active' };
     public class StopException extends Exception { public Integer status; public String code; }
     static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; s.code = code; return s; }
 
@@ -27,6 +33,13 @@ global with sharing class WCF_AppHandler {
                 return;
             }
             if (r == 'media') { send(200, media(req.params.get('id'))); return; }
+            if (r == 'due') { send(200, due()); return; }
+            if (r == 'practice') {
+                String w = req.params.get('weeks');
+                if (String.isBlank(w) || !Pattern.matches('\\d{1,2}', w) || Integer.valueOf(w) < 1 || Integer.valueOf(w) > 26) throw fail(400, 'bad_request');
+                send(200, practice(Integer.valueOf(w)));
+                return;
+            }
             throw fail(404, 'not_found');
         } catch (StopException s) {
             send(s.status, err(s.code));
@@ -70,10 +83,10 @@ global with sharing class WCF_AppHandler {
     static Map<String, Object> uploads(Boolean onlyNew) {
         List<Object> items = new List<Object>();
         List<WCF_Handler_Upload__c> us = onlyNew
-            ? [SELECT Id, Kind__c, Handler__c, Handler__r.Name, Dog__r.Name, Category__c, Taken_On__c, Amount__c, Vendor__c, Handler_Note__c,
+            ? [SELECT Id, Kind__c, Handler__c, Handler__r.Name, Dog__r.Name, Category__c, Taken_On__c, Amount__c, Vendor__c, Handler_Note__c, Due_On__c, Due_For__c,
                       File_Name__c, File_Type__c, File_Size__c, Stored_In__c, Seen_By_Staff__c, Autofilled__c, Changed_After_Autofill__c, CreatedDate
                FROM WCF_Handler_Upload__c WHERE Seen_By_Staff__c = false WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 200]
-            : [SELECT Id, Kind__c, Handler__c, Handler__r.Name, Dog__r.Name, Category__c, Taken_On__c, Amount__c, Vendor__c, Handler_Note__c,
+            : [SELECT Id, Kind__c, Handler__c, Handler__r.Name, Dog__r.Name, Category__c, Taken_On__c, Amount__c, Vendor__c, Handler_Note__c, Due_On__c, Due_For__c,
                       File_Name__c, File_Type__c, File_Size__c, Stored_In__c, Seen_By_Staff__c, Autofilled__c, Changed_After_Autofill__c, CreatedDate
                FROM WCF_Handler_Upload__c WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 200];
         Map<Id, Id> docOf = new Map<Id, Id>();
@@ -88,7 +101,7 @@ global with sharing class WCF_AppHandler {
                 'category' => u.Category__c, 'takenOn' => u.Taken_On__c == null ? null : String.valueOf(u.Taken_On__c), 'amount' => u.Amount__c,
                 'vendor' => u.Vendor__c, 'note' => u.Handler_Note__c, 'fileName' => u.File_Name__c, 'fileType' => u.File_Type__c,
                 'fileSize' => u.File_Size__c, 'seen' => u.Seen_By_Staff__c, 'autofilled' => u.Autofilled__c, 'changed' => u.Changed_After_Autofill__c,
-                'documentId' => docOf.get(u.Id),
+                'documentId' => docOf.get(u.Id), 'dueOn' => u.Due_On__c == null ? null : String.valueOf(u.Due_On__c), 'dueFor' => u.Due_For__c,
                 'createdDate' => u.CreatedDate.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\'')
             });
         }
@@ -99,6 +112,60 @@ global with sharing class WCF_AppHandler {
                                   WITH USER_MODE GROUP BY Dog__r.Name, Handler__r.Name ORDER BY SUM(Amount__c) DESC LIMIT 200])
             totals.add(new Map<String, Object>{ 'dogName' => a.get('dn'), 'handlerName' => a.get('hn'), 'total' => a.get('amt'), 'count' => a.get('n') });
         return new Map<String, Object>{ 'items' => items, 'totals' => totals, 'year' => year };
+    }
+
+    /** The open placements: who handles which dog now. */
+    static List<Placement__c> openPlacements() {
+        return [SELECT Recipient__c, Recipient__r.Name, Dog__c, Dog__r.Name FROM Placement__c
+                WHERE Placement_Status__c IN :OPEN AND Dog__c != null AND Recipient__c != null WITH USER_MODE
+                ORDER BY Recipient__r.Name LIMIT 1000];
+    }
+
+    static Map<String, Object> due() {
+        // Not "open": Apex names ignore case, so that would hide OPEN.
+        Set<String> pairs = new Set<String>();
+        Set<Id> hids = new Set<Id>();
+        for (Placement__c p : openPlacements()) {
+            pairs.add(p.Recipient__c + '|' + p.Dog__c);
+            hids.add(p.Recipient__c);
+        }
+        List<WCF_Handler_Upload__c> us = hids.isEmpty() ? new List<WCF_Handler_Upload__c>()
+            : [SELECT Id, Handler__c, Handler__r.Name, Dog__c, Dog__r.Name, Category__c, Taken_On__c, Due_On__c, Due_For__c, CreatedDate
+               FROM WCF_Handler_Upload__c WHERE Kind__c = 'Dog document' AND Handler__c IN :hids AND Dog__c != null
+               WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 2000];
+        Set<Id> withDue = new Set<Id>();
+        for (WCF_Handler_Upload__c u : us) if (u.Due_On__c != null) withDue.add(u.Id);
+        Map<Id, Id> docOf = new Map<Id, Id>();
+        if (!withDue.isEmpty())
+            for (ContentDocumentLink l : [SELECT LinkedEntityId, ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId IN :withDue])
+                docOf.put(l.LinkedEntityId, l.ContentDocumentId);
+        List<Object> records = new List<Object>();
+        for (WCF_Handler_Upload__c u : us) {
+            if (!pairs.contains(u.Handler__c + '|' + u.Dog__c)) continue;
+            records.add(new Map<String, Object>{
+                'id' => u.Id, 'handlerId' => u.Handler__c, 'handlerName' => u.Handler__r?.Name, 'dogId' => u.Dog__c, 'dogName' => u.Dog__r?.Name,
+                'category' => u.Category__c, 'takenOn' => u.Taken_On__c == null ? null : String.valueOf(u.Taken_On__c),
+                'dueOn' => u.Due_On__c == null ? null : String.valueOf(u.Due_On__c), 'dueFor' => u.Due_For__c, 'documentId' => docOf.get(u.Id),
+                'createdDate' => u.CreatedDate.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\'')
+            });
+        }
+        return new Map<String, Object>{ 'records' => records };
+    }
+
+    static Map<String, Object> practice(Integer weeks) {
+        Date since = Date.today().addDays(-7 * (weeks + 1));
+        List<Object> handlers = new List<Object>();
+        for (Placement__c p : openPlacements())
+            handlers.add(new Map<String, Object>{ 'handlerId' => p.Recipient__c, 'handlerName' => p.Recipient__r?.Name, 'dogId' => p.Dog__c, 'dogName' => p.Dog__r?.Name });
+        List<Object> sessions = new List<Object>();
+        for (WCF_Practice_Session__c s : [SELECT Handler__c, Dog__c, Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c FROM WCF_Practice_Session__c
+                                          WHERE Practice_Date__c >= :since AND Handler__c != null WITH USER_MODE
+                                          ORDER BY Practice_Date__c DESC, CreatedDate DESC LIMIT 5000])
+            sessions.add(new Map<String, Object>{
+                'handlerId' => s.Handler__c, 'dogId' => s.Dog__c, 'date' => s.Practice_Date__c == null ? null : String.valueOf(s.Practice_Date__c),
+                'minutes' => s.Minutes__c, 'skills' => String.isBlank(s.Skills__c) ? new List<String>() : s.Skills__c.split(';'), 'note' => s.Handler_Note__c
+            });
+        return new Map<String, Object>{ 'since' => String.valueOf(since), 'handlers' => handlers, 'sessions' => sessions };
     }
 
     static Map<String, Object> media(String raw) {

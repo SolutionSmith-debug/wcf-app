@@ -11,9 +11,10 @@ import { SalesforceError } from "./salesforce";
 import { now } from "./session";
 import type { Env } from "./types";
 import {
-  AMOUNT_MAX, NAME_MAX, NOTE_MAX, VENDOR_MAX, categoriesFor, isAmount, isDay,
-  type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptTotals, type UploadKind,
+  AMOUNT_MAX, DUE_FOR_MAX, NAME_MAX, NOTE_MAX, VENDOR_MAX, categoriesFor, dueReminders, dueWhat, isAmount, isDay,
+  type DueRecord, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptTotals, type UploadKind,
 } from "../src/lib/handler";
+import { MINUTES_MAX, REMOVE_DAYS, SKILLS_MAX, SKILL_MAX_LEN, type PracticeLog, type PracticeSession } from "../src/lib/practice";
 
 export const HANDLER_BASE = "/services/apexrest/wcfmemberhandler/v1";
 const REF_S = 12 * 3600;
@@ -25,7 +26,7 @@ const SF_ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
 const SAMPLE = /^a0XSAMPLE[0-9]{7}$/;
 const KEY = /^handler\/[0-9a-f-]{36}$/;
 
-interface Ref { p: "dog" | "up"; c: string; i: string; k?: string; t?: string; x: number }
+interface Ref { p: "dog" | "up" | "pr"; c: string; i: string; k?: string; t?: string; x: number }
 export interface DogRef { id: string }
 export interface UploadRef { id: string; storageKey: string | null; type: string | null }
 
@@ -56,6 +57,12 @@ export async function openDogRef(env: Env, contactId: string, ref: unknown): Pro
 export async function openUploadRef(env: Env, contactId: string, ref: unknown): Promise<UploadRef | null> {
   const r = await readRef(env, "up", contactId, ref);
   return r ? { id: r.i, storageKey: r.k ?? null, type: r.t ?? null } : null;
+}
+
+/** A practice session ref from this member's own log, or null. */
+export async function openPracticeRef(env: Env, contactId: string, ref: unknown): Promise<{ id: string } | null> {
+  const r = await readRef(env, "pr", contactId, ref);
+  return r ? { id: r.i } : null;
 }
 
 /** A new key for a photo or video in app storage. It says nothing about who sent it. */
@@ -102,16 +109,54 @@ export class Refused extends Error {
 
 // ── who is a handler ─────────────────────────────────────────────────────────
 
-/** A handler is a member who is the recipient on a pending or active placement. Their dogs come from those placements. */
-export async function handlerInfo(env: Env, contactId: string, mock: boolean): Promise<HandlerInfo> {
+/** Today's day in Eastern time (WCF's day), YYYY-MM-DD. */
+export const etToday = (at = Date.now()): string => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+
+interface Me { handler: boolean; dogs: { id: string; name: string }[]; reminders: DueReminder[] }
+
+/** Salesforce's "me" answer, re-shaped: their dogs (with Salesforce ids, never sent to the browser) and their reminders today. */
+async function me(env: Env, contactId: string, mock: boolean, today = etToday()): Promise<Me> {
   const raw = mock ? mockMe(contactId) : own(await call(env, "/me", { contact: contactId }), contactId);
-  const dogs: HandlerDog[] = [];
+  const dogs: { id: string; name: string }[] = [];
   for (const d of list(raw.dogs).slice(0, 10)) {
     const id = typeof d.id === "string" && (SF_ID.test(d.id) || (mock && SAMPLE.test(d.id))) ? d.id : null;
     const name = str(d.name, 80);
-    if (id && name) dogs.push({ ref: await makeRef(env, { p: "dog", c: contactId, i: id }), name });
+    if (id && name) dogs.push({ id, name });
   }
-  return { handler: raw.handler === true && dogs.length > 0, dogs };
+  const handler = raw.handler === true && dogs.length > 0;
+  const names = new Map(dogs.map((d) => [d.id, d.name]));
+  const records: DueRecord[] = [];
+  for (const r of list(raw.records).slice(0, 300)) {
+    // Only records of the dogs they have now, of a kind the app knows.
+    const cat = str(r.category, 40);
+    if (typeof r.dogId !== "string" || !names.has(r.dogId) || !cat || !categoriesFor("document").includes(cat)) continue;
+    const sentAt = typeof r.createdDate === "string" && !Number.isNaN(Date.parse(r.createdDate)) ? new Date(r.createdDate).toISOString() : null;
+    if (!sentAt) continue;
+    records.push({ dogKey: r.dogId, category: cat, date: isDay(r.takenOn) ? r.takenOn : null, dueOn: isDay(r.dueOn) ? r.dueOn : null, dueFor: str(r.dueFor, DUE_FOR_MAX), sentAt });
+  }
+  const reminders = handler ? dueReminders(records, today).map((r) => ({ dog: names.get(r.dogKey)!, what: dueWhat(r), dueOn: r.dueOn, days: r.days })) : [];
+  return { handler, dogs, reminders };
+}
+
+/** A handler is a member who is the recipient on a pending or active placement. Their dogs come from those placements. */
+export async function handlerInfo(env: Env, contactId: string, mock: boolean): Promise<HandlerInfo> {
+  const m = await me(env, contactId, mock);
+  const dogs: HandlerDog[] = [];
+  for (const d of m.dogs) dogs.push({ ref: await makeRef(env, { p: "dog", c: contactId, i: d.id }), name: d.name });
+  return m.handler ? { handler: true, dogs, reminders: m.reminders } : { handler: false, dogs };
+}
+
+/** For the daily reminder run: this handler's reminders on that day (nothing for someone who isn't a handler now). */
+export async function remindersFor(env: Env, contactId: string, today: string): Promise<DueReminder[]> {
+  const m = await me(env, contactId, false, today);
+  return m.handler ? m.reminders : [];
+}
+
+/** For the daily reminder run: handlers Salesforce says may need an email that day, with the address it holds for them. */
+export async function dueToday(env: Env, today: string): Promise<{ contactId: string; email: unknown }[]> {
+  const raw = obj(await call(env, "/due", { day: today }));
+  if (raw.day !== today) throw new SalesforceError("upstream", "due answer was for a different day");
+  return list(raw.people).slice(0, 500).flatMap((p) => (isRecordId(p.contactId) ? [{ contactId: p.contactId, email: p.email }] : []));
 }
 
 // ── what they sent ───────────────────────────────────────────────────────────
@@ -179,6 +224,8 @@ async function shapeUpload(env: Env, contactId: string, u: Record<string, unknow
     amount: kind === "receipt" && isAmount(u.amount) ? u.amount : null,
     vendor: kind === "receipt" ? str(u.vendor, VENDOR_MAX) : null,
     note: str(u.note, NOTE_MAX),
+    dueOn: kind === "document" && isDay(u.dueOn) ? u.dueOn : null,
+    dueFor: kind === "document" ? str(u.dueFor, DUE_FOR_MAX) : null,
     fileName: str(u.fileName, NAME_MAX) ?? "File",
     fileType,
     size: Math.max(0, Math.round(num(u.fileSize) ?? 0)),
@@ -209,6 +256,9 @@ export interface UploadFields {
   amount: number | null;
   vendor: string | null;
   note: string | null;
+  /** Dog records: when the next one is due and what is due. */
+  due: string | null;
+  dueFor: string | null;
   fileName: string;
   fileType: string;
   size: number;
@@ -217,13 +267,15 @@ export interface UploadFields {
   changed: boolean;
 }
 
-function fieldParams(f: { category: string | null; date: string | null; amount: number | null; vendor: string | null; note: string | null; changed: boolean }): Record<string, string> {
+function fieldParams(f: { category: string | null; date: string | null; amount: number | null; vendor: string | null; note: string | null; due: string | null; dueFor: string | null; changed: boolean }): Record<string, string> {
   return {
     category: f.category ?? "",
     date: f.date ?? "",
     amount: f.amount === null ? "" : f.amount.toFixed(2),
     vendor: f.vendor ?? "",
     note: f.note ?? "",
+    due: f.due ?? "",
+    dueFor: f.dueFor ?? "",
     changed: f.changed ? "1" : "0",
   };
 }
@@ -247,7 +299,8 @@ export async function createUpload(env: Env, contactId: string, f: UploadFields,
 
 /** Correct a receipt's or record's details. Salesforce keeps that it was changed after the reader filled it in. */
 export async function amendUpload(
-  env: Env, contactId: string, id: string, f: { category: string | null; date: string | null; amount: number | null; vendor: string | null; note: string | null }, mock: boolean,
+  env: Env, contactId: string, id: string,
+  f: { category: string | null; date: string | null; amount: number | null; vendor: string | null; note: string | null; due: string | null; dueFor: string | null }, mock: boolean,
 ): Promise<HandlerUpload> {
   const raw = mock
     ? mockAmend(contactId, id, f)
@@ -286,6 +339,64 @@ export async function uploadFile(env: Env, contactId: string, id: string, mock: 
   return { body: res.body, type: TYPES.has(type) ? type : "application/octet-stream", size: Number.isFinite(len) && len > 0 ? len : null };
 }
 
+// ── practice log ─────────────────────────────────────────────────────────────
+
+const DAY_MS = 86_400_000;
+
+/** One session as the handler sees it. Anything odd is dropped rather than shown. */
+async function shapeSession(env: Env, contactId: string, x: Record<string, unknown>, dogNames: Map<string, string>, mock: boolean, at = Date.now()): Promise<PracticeSession | null> {
+  const id = typeof x.id === "string" && (SF_ID.test(x.id) || (mock && SAMPLE.test(x.id))) ? x.id : null;
+  const minutes = num(x.minutes);
+  const loggedAt = typeof x.createdDate === "string" && !Number.isNaN(Date.parse(x.createdDate)) ? new Date(x.createdDate).toISOString() : null;
+  if (!id || !isDay(x.date) || minutes === null || !Number.isInteger(minutes) || minutes < 1 || minutes > MINUTES_MAX || !loggedAt) return null;
+  const skills = Array.isArray(x.skills) ? x.skills.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= SKILL_MAX_LEN).slice(0, SKILLS_MAX) : [];
+  return {
+    ref: await makeRef(env, { p: "pr", c: contactId, i: id }),
+    dog: typeof x.dogId === "string" ? dogNames.get(x.dogId) ?? null : null,
+    date: x.date,
+    minutes,
+    skills,
+    note: str(x.note, NOTE_MAX),
+    loggedAt,
+    canRemove: at - Date.parse(loggedAt) < REMOVE_DAYS * DAY_MS,
+  };
+}
+
+const cleanSkills = (x: unknown): string[] => (Array.isArray(x) ? x.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= SKILL_MAX_LEN).slice(0, 60) : []);
+
+/** Their practice sessions (the last 13 weeks, newest first) and the skills to choose from. */
+export async function practiceLog(env: Env, contactId: string, mock: boolean): Promise<PracticeLog> {
+  const raw = mock ? mockPractice(contactId) : own(await call(env, "/practice", { contact: contactId }), contactId);
+  const names = new Map<string, string>();
+  for (const d of list(raw.dogs)) if (typeof d.id === "string" && typeof d.name === "string") names.set(d.id, d.name.slice(0, 80));
+  const sessions: PracticeSession[] = [];
+  for (const x of list(raw.sessions).slice(0, 500)) {
+    const s = await shapeSession(env, contactId, x, names, mock);
+    if (s) sessions.push(s);
+  }
+  return { skills: cleanSkills(raw.skills), sessions };
+}
+
+/** The fields of one practice session, already checked by the Worker. */
+export interface PracticeFields { dogId: string; date: string; minutes: number; skills: string[]; note: string | null }
+
+export async function addPractice(env: Env, contactId: string, f: PracticeFields, mock: boolean): Promise<PracticeSession> {
+  const raw = mock
+    ? mockAddPractice(contactId, f)
+    : own(await call(env, "/practice", {}, { type: "application/json", data: JSON.stringify({ contact: contactId, dog: f.dogId, date: f.date, minutes: f.minutes, skills: f.skills, note: f.note }) }), contactId);
+  const names = new Map(list(raw.dogs).map((d) => [String(d.id), String(d.name).slice(0, 80)]));
+  const shaped = await shapeSession(env, contactId, obj(raw.session), names, mock);
+  if (!shaped) throw new SalesforceError("upstream", "bad practice answer");
+  return shaped;
+}
+
+export async function removePractice(env: Env, contactId: string, id: string, mock: boolean): Promise<void> {
+  const raw = mock
+    ? mockRemovePractice(contactId, id)
+    : own(await call(env, "/practice/remove", {}, { type: "application/json", data: JSON.stringify({ contact: contactId, session: id }) }), contactId);
+  if (raw.removed !== true) throw new SalesforceError("upstream", "not removed");
+}
+
 export { MemberServiceOff };
 
 // ── sample data (localhost with DEV_MOCK=1 only) ─────────────────────────────
@@ -297,7 +408,9 @@ const mockFiles = new Map<string, Uint8Array>();
 let mockSeq = 200;
 
 function mockMe(contactId: string): Record<string, unknown> {
-  return { contactId, handler: true, dogs: [SAMPLE_DOG] };
+  const records = mockRows(contactId).filter((r) => r.kind === "Dog document")
+    .map((r) => ({ dogId: r.dogId, category: r.category, takenOn: r.takenOn, dueOn: r.dueOn ?? null, dueFor: r.dueFor ?? null, createdDate: r.createdDate }));
+  return { contactId, handler: true, dogs: [SAMPLE_DOG], records };
 }
 function mockRows(contactId: string): MockRow[] {
   let rows = mockStore.get(contactId);
@@ -305,12 +418,18 @@ function mockRows(contactId: string): MockRow[] {
     const y = etYearMonth()[0];
     rows = [
       { id: "a0XSAMPLE0000102", kind: "Receipt", dogId: SAMPLE_DOG.id, category: "Food", takenOn: `${y}-01-09`, amount: 64.99, vendor: "Sample Pet Supply", note: null, fileName: "receipt.jpg", fileType: "image/jpeg", fileSize: 18_000, createdDate: `${y}-01-09T15:00:00.000Z`, seen: true },
-      { id: "a0XSAMPLE0000103", kind: "Dog document", dogId: SAMPLE_DOG.id, category: "Vaccination record", takenOn: `${y}-01-05`, amount: null, vendor: null, note: "Rabies booster", fileName: "rabies.pdf", fileType: "application/pdf", fileSize: 52_000, createdDate: `${y}-01-05T15:00:00.000Z`, seen: false },
+      { id: "a0XSAMPLE0000103", kind: "Dog document", dogId: SAMPLE_DOG.id, category: "Vaccination record", takenOn: `${y}-01-05`, amount: null, vendor: null, note: "Rabies booster", fileName: "rabies.pdf", fileType: "application/pdf", fileSize: 52_000, createdDate: `${y}-01-05T15:00:00.000Z`, seen: false, dueOn: mockDay(20), dueFor: "Rabies" },
+      { id: "a0XSAMPLE0000104", kind: "Dog document", dogId: SAMPLE_DOG.id, category: "License or registration", takenOn: `${y - 1}-02-01`, amount: null, vendor: null, note: null, fileName: "license.jpg", fileType: "image/jpeg", fileSize: 30_000, createdDate: `${y - 1}-02-01T15:00:00.000Z`, seen: true, dueOn: mockDay(-3), dueFor: "County license" },
     ];
     mockStore.set(contactId, rows);
   }
   return rows;
 }
+/** A day this many days from today (sample data only). */
+function mockDay(n: number): string {
+  return new Date(Date.parse(`${etToday()}T12:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+}
+
 function mockTotals(rows: MockRow[]) {
   const sums = new Map<string, { year: number; month: number; category: string; amount: number; count: number }>();
   for (const r of rows) {
@@ -331,7 +450,7 @@ function mockUploads(contactId: string): Record<string, unknown> {
 function mockCreate(contactId: string, f: UploadFields, storageKey: string | null, file: Uint8Array | null): Record<string, unknown> {
   const row: MockRow = {
     id: `a0XSAMPLE${String(mockSeq++).padStart(7, "0")}`, kind: SF_KIND[f.kind], dogId: f.dogId, category: f.category, takenOn: f.date, amount: f.amount,
-    vendor: f.vendor, note: f.note, fileName: f.fileName, fileType: f.fileType, fileSize: f.size, storageKey, createdDate: new Date().toISOString(), seen: false,
+    vendor: f.vendor, note: f.note, dueOn: f.due, dueFor: f.dueFor, fileName: f.fileName, fileType: f.fileType, fileSize: f.size, storageKey, createdDate: new Date().toISOString(), seen: false,
   };
   mockRows(contactId).push(row);
   if (file?.length) mockFiles.set(row.id, file);
@@ -345,7 +464,7 @@ function mockFind(contactId: string, id: string): MockRow {
 function mockAmend(contactId: string, id: string, f: Record<string, unknown>): Record<string, unknown> {
   const row = mockFind(contactId, id);
   if (row.kind !== "Receipt" && row.kind !== "Dog document") throw new Refused("not_editable");
-  Object.assign(row, { category: f.category, takenOn: f.date, note: f.note, ...(row.kind === "Receipt" ? { amount: f.amount, vendor: f.vendor } : {}) });
+  Object.assign(row, { category: f.category, takenOn: f.date, note: f.note, ...(row.kind === "Receipt" ? { amount: f.amount, vendor: f.vendor } : { dueOn: f.due, dueFor: f.dueFor }) });
   return { contactId, dogs: [SAMPLE_DOG], upload: row };
 }
 function mockRemove(contactId: string, id: string): Record<string, unknown> {
@@ -355,4 +474,40 @@ function mockRemove(contactId: string, id: string): Record<string, unknown> {
   rows.splice(rows.indexOf(row), 1);
   mockFiles.delete(id);
   return { contactId, removed: true, storageKey: row.storageKey ?? null };
+}
+
+const MOCK_SKILLS = ["Focus and name", "Sit", "Down", "Stand", "Stay or wait", "Recall", "Heel", "Loose-leash walking", "Place", "Settle",
+  "Leave it", "Out or drop", "Under", "Crate", "Public places", "Handling and grooming", "Service tasks", "Other"];
+const mockSessions = new Map<string, MockRow[]>();
+function mockSessionRows(contactId: string): MockRow[] {
+  let rows = mockSessions.get(contactId);
+  if (!rows) {
+    const at = (n: number) => `${mockDay(-n)}T22:00:00.000Z`;
+    rows = [
+      { id: "a0XSAMPLE0000401", dogId: SAMPLE_DOG.id, date: mockDay(-1), minutes: 25, skills: ["Heel", "Settle"], note: "Calm at the hardware store", createdDate: at(1) },
+      { id: "a0XSAMPLE0000402", dogId: SAMPLE_DOG.id, date: mockDay(-3), minutes: 15, skills: ["Recall", "Leave it"], note: null, createdDate: at(3) },
+      { id: "a0XSAMPLE0000403", dogId: SAMPLE_DOG.id, date: mockDay(-9), minutes: 40, skills: ["Public places", "Heel"], note: null, createdDate: at(9) },
+      { id: "a0XSAMPLE0000404", dogId: SAMPLE_DOG.id, date: mockDay(-16), minutes: 20, skills: ["Place", "Stay or wait"], note: null, createdDate: at(16) },
+    ];
+    mockSessions.set(contactId, rows);
+  }
+  return rows;
+}
+function mockPractice(contactId: string): Record<string, unknown> {
+  const rows = [...mockSessionRows(contactId)].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdDate).localeCompare(String(a.createdDate)));
+  return { contactId, dogs: [SAMPLE_DOG], skills: MOCK_SKILLS, sessions: rows };
+}
+function mockAddPractice(contactId: string, f: PracticeFields): Record<string, unknown> {
+  if (f.dogId !== SAMPLE_DOG.id) throw new Refused("not_your_dog");
+  if (f.skills.some((k) => !MOCK_SKILLS.includes(k))) throw new Refused("bad_request");
+  const row: MockRow = { id: `a0XSAMPLE${String(mockSeq++).padStart(7, "0")}`, dogId: f.dogId, date: f.date, minutes: f.minutes, skills: f.skills, note: f.note, createdDate: new Date().toISOString() };
+  mockSessionRows(contactId).push(row);
+  return { contactId, dogs: [SAMPLE_DOG], session: row };
+}
+function mockRemovePractice(contactId: string, id: string): Record<string, unknown> {
+  const rows = mockSessionRows(contactId);
+  const i = rows.findIndex((r) => r.id === id);
+  if (i < 0) throw new SalesforceError("not_found", "not found");
+  rows.splice(i, 1);
+  return { contactId, removed: true };
 }

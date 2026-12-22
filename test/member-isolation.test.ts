@@ -3,7 +3,10 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PW, json, outside } from "./member-helpers";
+import { FakeSalesforce, FakeStripe, GOOD, PDF as APP_PDF } from "./application-helpers";
+import { forgetForm } from "../worker/application-data";
 import { createInvite } from "../worker/member-store";
+import { SoftPasskey } from "./passkey-fake";
 import { todayEt } from "../worker/member-data";
 import { pollInterest } from "../worker/interest";
 import { mails } from "./member-helpers";
@@ -14,6 +17,7 @@ import { seal } from "../worker/crypto";
 import { now } from "../worker/session";
 import worker from "../worker/index";
 import { toAnsi } from "../worker/certificate-pdf";
+import { readPass } from "../worker/event-pass";
 import type { Env } from "../worker/types";
 import type { MemberNearby } from "../src/lib/types";
 
@@ -28,7 +32,9 @@ const e = makeEnv({
 const record = (contactId: string, firstName: string) => ({
   contactId, firstName, email: "leak@example.org", score: 27,
   tracks: [
-    { key: "resiliency", label: "forged", steps: [{ label: "Interest form received", done: true, date: "2026-12-01", note: "staff leak", sourceId: "leak" }] },
+    { key: "resiliency", label: "forged", steps: [{ label: "Interest form received", done: true, date: "2026-12-01", note: "staff leak", sourceId: "leak" }],
+      stage: "finished", followUps: [{ wave: "30-Day", state: "open", resultId: "a0ZWK0000000LEAKAA" }, { wave: "3-Month", state: "open" }, { wave: "60-Day", state: "flagged" }, { wave: "30-Day", state: "done" }] },
+    { key: "k9", label: "forged", steps: [], stage: "declined", followUps: [{ wave: "30-Day", state: "open" }] },
     { key: "secret", steps: [{ label: "leak", done: true }] },
   ],
 });
@@ -40,6 +46,7 @@ const classRecord = (contactId: string, tk: string) => ({
     name: "Cohort 9", status: "Active", finished: false, startDate: "2026-12-01", endDate: null, startTime: "19:00", minutes: 90,
     sessions: [{ week: 1, date: "2026-12-01", present: false }, { week: 2, date: "2026-12-08" }],
     joinUrl: `https://us06web.zoom.us/w/123?tk=${tk}`, team: "Bravo", teamChatUrl: "https://chat.google.com/room/BRAVO", facilitatorId: "003WK0000000FACILT",
+    zoomTestedOn: "2026-11-30", zoomTestedBy: "Pat Staff",
   },
   checkins: [{ wave: "3-Month", due: "2027-03-01", state: "later", resultId: "a0ZWK0000000000AAA", note: "staff leak" }],
 });
@@ -88,6 +95,43 @@ let interest: unknown[] = [];
 let calls: Record<string, { waiting: boolean; askedOn: string | null }> = {};
 let rated: Record<string, unknown>[] = [];
 let people: Record<string, { name: string; email: string | null }> = {};
+/** Who has a class to stamp "Zoom tested" on (WCF_MemberApi /zoom-tested), and the day it holds. */
+let zoom: Record<string, { on: string | null }> = {};
+/** WCF_MemberCommunity per Contact: finished the course, events signed up for, volunteer skills. */
+let community: Record<string, { graduate: boolean; going: Set<string>; offered: boolean; skills: string[] }> = {};
+const COMMUNITY = "/services/apexrest/wcfmembercommunity/v1";
+const EV1 = "701WK00000EVENT1AA", EV2 = "701WK00000EVENT2AA", EV_CLOSED = "701WK00000EVENT3AA";
+/** Events as Salesforce sends them, with things it should never send (who else is going, member ids), and two it can't. */
+const sfEvent = (id: string, going: boolean) => ({
+  id, name: id === EV1 ? "Pantry Day" : "Meals That Matter", start: "2027-01-09", end: id === EV1 ? "2027-01-09" : "2027-01-10",
+  details: id === EV1 ? "1 to 4 PM.\r\nSample Hall\u0007" : null, going, status: going ? "Confirmed" : null,
+  attendees: ["Bo Example"], campaignMemberId: "00vWK0000000LEAKAA",
+});
+function communityFake(u: URL, init?: RequestInit): Response {
+  if ((init?.method ?? "GET") === "GET") {
+    const id = u.searchParams.get("contact") ?? "", c = community[id];
+    if (!c || [...u.searchParams.keys()].length !== 1) return json({ error: "not_found" }, 404);
+    if (u.pathname.endsWith("/events")) {
+      return json({ contactId: id, graduate: c.graduate, events: [sfEvent(EV1, c.going.has(EV1)), sfEvent(EV2, c.going.has(EV2)), { id: "not-an-id", name: "x" }, { id: EV_CLOSED, name: "" }] });
+    }
+    return json({ contactId: id, graduate: c.graduate, offered: c.offered, skills: [...c.skills, "Landscaping"], hours: 12 });
+  }
+  const b = JSON.parse(String(init?.body)) as Record<string, unknown>;
+  const c = community[String(b.contact)];
+  if (u.search || !c) return json({ error: "not_found" }, 404);
+  if (!c.graduate) return json({ error: "not_graduate" }, 409);
+  if (u.pathname.endsWith("/events")) {
+    if (Object.keys(b).length !== 3) return json({ error: "bad_request" }, 400);
+    const ev = String(b.event);
+    if (ev !== EV1 && ev !== EV2) return json({ error: "closed" }, 409);
+    if (b.going) c.going.add(ev); else c.going.delete(ev);
+    return json({ contactId: b.contact, event: sfEvent(ev, b.going === true) });
+  }
+  if (Object.keys(b).length !== 2) return json({ error: "bad_request" }, 400);
+  c.offered = true;
+  c.skills = b.skills as string[];
+  return json({ contactId: b.contact, graduate: true, offered: true, skills: c.skills, volunteerId: "a3XWK0000000LEAKAA" });
+}
 let tokens = 0;
 function salesforce() {
   tokens = 0;
@@ -134,6 +178,15 @@ function salesforce() {
       rated.push(b);
       return json({ contactId: b.contact, week: b.week, rating: b.rating, id: "a2BWK0000000LEAKAA" });
     }
+    if (u.pathname === "/services/apexrest/wcfmember/v1/zoom-tested") {
+      const b = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      if (u.search || Object.keys(b).length !== 1) return json({ error: "bad_request" }, 400);
+      const z = zoom[String(b.contact)];
+      if (!z) return json({ error: "no_class" }, 409);
+      z.on ??= "2026-12-22";
+      return json({ contactId: b.contact, zoomTestedOn: z.on, enrollmentId: "a1PWK0000000LEAKAA" });
+    }
+    if (u.pathname.startsWith(COMMUNITY)) return communityFake(u, init);
     if (u.pathname === "/services/apexrest/wcfmember/v1/course") {
       return u.search ? json({ error: "bad_request" }, 400) : json(classRecord(CONTACT_A, "x").course);
     }
@@ -152,6 +205,8 @@ function salesforce() {
       return json({ people: Object.entries(people).filter(([, p]) => p.email?.toLowerCase().includes(q)).map(([id, p]) => ({ id, name: p.name, email: p.email })), leads: [] });
     }
     if (u.pathname.endsWith("/wcfapphandler/v1/uploads")) return json({ items: staffItems, totals: [], year: 2026, contactEmail: "leak@example.org" });
+    if (u.pathname.endsWith("/wcfapphandler/v1/due")) return json({ records: staffDue, contactEmail: "leak@example.org" });
+    if (u.pathname.endsWith("/wcfapphandler/v1/practice")) return json({ since: "2026-01-01", handlers: staffHandlers, sessions: staffSessions });
     if (u.pathname.endsWith("/wcfapphandler/v1/media")) {
       const x = fake.uploads.find((f) => f.id === u.searchParams.get("id") && f.storageKey);
       return x ? json({ id: x.id, storageKey: x.storageKey, fileType: x.fileType }) : json({ error: "not_found" }, 404);
@@ -166,8 +221,9 @@ function salesforce() {
   });
 }
 let staffItems: unknown[] = [];
-async function join(contactId: string, email: string): Promise<Browser> {
-  const b = new Browser(e);
+let staffDue: unknown[] = [], staffHandlers: unknown[] = [], staffSessions: unknown[] = [];
+async function join(contactId: string, email: string, on: Env = e): Promise<Browser> {
+  const b = new Browser(on);
   const code = await createInvite(e, { contactId, email, source: "staff" });
   expect((await b.post("/api/member/join", { email, code, password: GOOD_PW, accept: true })).status).toBe(200);
   return b;
@@ -181,7 +237,7 @@ async function staff(): Promise<string> {
 const poll = (en: Env = e) => pollInterest(en);
 
 beforeEach(async () => {
-  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "outbox", "app_state", "audit_log", "sessions", "media_objects", "media_reserved", "media_ops"]) await env.DB.exec(`DELETE FROM ${t}`);
+  for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "member_passkeys", "member_challenges", "throttle", "outbox", "app_state", "audit_log", "sessions", "media_objects", "media_reserved", "media_ops"]) await env.DB.exec(`DELETE FROM ${t}`);
   answers = { [CONTACT_A]: record(CONTACT_A, "Ann"), [CONTACT_B]: record(CONTACT_B, "Bo") };
   classes = { [CONTACT_A]: classRecord(CONTACT_A, "ANN"), [CONTACT_B]: classRecord(CONTACT_B, "BO") };
   mates = { [CONTACT_A]: matesRecord(CONTACT_A), [CONTACT_B]: matesRecord(CONTACT_B) };
@@ -189,7 +245,7 @@ beforeEach(async () => {
   certs = { [CONTACT_A]: certRecord(CONTACT_A, "Ann Example", "1 Ann St"), [CONTACT_B]: certRecord(CONTACT_B, "Bo Example", "2 Bo Rd") };
   progress = { [CONTACT_A]: progressRecord(CONTACT_A), [CONTACT_B]: { contactId: CONTACT_B, items: [] } };
   binderAnswerFor = null;
-  interest = []; people = {}; staffItems = [];
+  interest = []; people = {}; staffItems = []; staffDue = []; staffHandlers = []; staffSessions = [];
   resetFake();
   resetCheckins();
   resetPhotos();
@@ -197,6 +253,11 @@ beforeEach(async () => {
   if (stored.objects.length) await e.MEDIA!.delete(stored.objects.map((o) => o.key));
   calls = { [CONTACT_A]: { waiting: false, askedOn: null }, [CONTACT_B]: { waiting: false, askedOn: null } };
   rated = [];
+  zoom = { [CONTACT_A]: { on: null } };
+  community = {
+    [CONTACT_A]: { graduate: true, going: new Set(), offered: false, skills: ["Grant Writing"] },
+    [CONTACT_B]: { graduate: false, going: new Set(), offered: false, skills: [] },
+  };
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -205,7 +266,11 @@ describe("a member sees their own record and nothing else", () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
     const homeA = await (await a.go("/api/member/home")).json(), homeB = await (await b.go("/api/member/home")).json();
-    expect(homeA).toEqual({ firstName: "Ann", tracks: [{ key: "resiliency", label: "Resiliency Program", steps: [{ label: "Interest form received", done: true, date: "2026-12-01" }] }] });
+    // The journey stage comes through only when it's one the bar knows (a "declined" never does); follow-ups are the 30 and 60 days only.
+    expect(homeA).toEqual({ firstName: "Ann", tracks: [
+      { key: "resiliency", label: "Resiliency Program", steps: [{ label: "Interest form received", done: true, date: "2026-12-01" }], stage: "finished", followUps: [{ wave: "30-Day", state: "open" }] },
+      { key: "k9", label: "Service Dog Program", steps: [], stage: null, followUps: [] },
+    ] });
     expect(homeB).toMatchObject({ firstName: "Bo" });
     expect(seen.filter((s) => s.url.includes("/home")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
   });
@@ -216,9 +281,9 @@ describe("a member sees their own record and nothing else", () => {
     const classA = await (await a.go("/api/member/class")).json<Record<string, unknown>>();
     const classB = await (await b.go("/api/member/class")).json<Record<string, unknown>>();
     expect(Object.keys(classA).sort()).toEqual(["checkins", "cohort", "workbookUrl"]);
-    expect(Object.keys(classA.cohort as object).sort()).toEqual(["endDate", "joinUrl", "name", "sessions", "startDate", "state", "team", "teamChatUrl", "time"]);
+    expect(Object.keys(classA.cohort as object).sort()).toEqual(["endDate", "joinUrl", "name", "sessions", "startDate", "state", "team", "teamChatUrl", "time", "zoomTestedOn"]);
     expect(classA).toMatchObject({
-      cohort: { name: "Cohort 9", state: "active", time: "7:00 to 8:30 PM ET", joinUrl: "https://us06web.zoom.us/w/123?tk=ANN", team: "Bravo",
+      cohort: { name: "Cohort 9", state: "active", time: "7:00 to 8:30 PM ET", joinUrl: "https://us06web.zoom.us/w/123?tk=ANN", team: "Bravo", zoomTestedOn: "2026-11-30",
         sessions: [{ week: 1, title: "Understanding Resilience and Support", date: "2026-12-01" }, { week: 2, title: "Gratitude and Strengths", date: "2026-12-08" }] },
       checkins: [{ label: "3-month check-in", due: "2027-03-01", state: "later" }],
       workbookUrl: "https://warriorschoice.org/wp-content/uploads/2026/07/Workbook.pdf",
@@ -540,6 +605,133 @@ describe("a member sees their own record and nothing else", () => {
     const off = { ...e, SF_MEMBER_CLIENT_SECRET: undefined };
     const r = await call(off, `${APP}/api/member/home`, { cookie: `__Host-wcf_member=${a.jar.get("__Host-wcf_member")}` });
     expect([r.status, await r.json()]).toEqual([503, { error: "not_connected" }]);
+  });
+});
+
+describe("sign-in security: devices and passkeys are each member's own", () => {
+  const list = async (b: Browser, what: "devices" | "passkeys") => ((await (await b.go(`/api/member/${what}`)).json()) as Record<string, { ref: string }[]>)[what];
+  async function addKey(b: Browser, email: string, key: SoftPasskey) {
+    const start = await b.post("/api/member/passkeys/add/start", { email, password: GOOD_PW });
+    return b.post("/api/member/passkeys/add/finish", { credential: await key.create(start.body.options as Record<string, unknown>, APP) });
+  }
+
+  it("each member's lists hold only their own, and another member's refs match nothing", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const b = await join(CONTACT_B, "bo@example.org");
+    const keyA = await SoftPasskey.make();
+    expect((await addKey(a, "ann@example.org", keyA)).status).toBe(200);
+    const [aDevices, aKeys] = [await list(a, "devices"), await list(a, "passkeys")];
+    const [bDevices, bKeys] = [await list(b, "devices"), await list(b, "passkeys")];
+    expect([aDevices.length, aKeys.length, bDevices.length, bKeys.length]).toEqual([1, 1, 1, 0]);
+    expect(bDevices[0].ref).not.toBe(aDevices[0].ref);
+    // B tries A's refs: nothing happens to A.
+    expect((await b.post("/api/member/devices/signout", { ref: aDevices[0].ref })).status).toBe(404);
+    expect((await b.post("/api/member/passkeys/remove", { ref: aKeys[0].ref })).status).toBe(404);
+    expect((await a.go("/api/member/session")).status).toBe(200);
+    expect(await list(a, "passkeys")).toHaveLength(1);
+    // Adding needs the member's own address and password, not someone else's.
+    expect((await b.post("/api/member/passkeys/add/start", { email: "ann@example.org", password: GOOD_PW })).body.error).toBe("bad_signin");
+  });
+
+  it("a passkey being added belongs to the member who started it, and a passkey signs in only as its own member", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const b = await join(CONTACT_B, "bo@example.org");
+    const keyA = await SoftPasskey.make();
+    // A starts adding; B's browser holds A's challenge cookie and answers it.
+    const start = await a.post("/api/member/passkeys/add/start", { email: "ann@example.org", password: GOOD_PW });
+    b.jar.set("__Host-wcf_passkey", a.jar.get("__Host-wcf_passkey")!);
+    const r = await b.post("/api/member/passkeys/add/finish", { credential: await keyA.create(start.body.options as Record<string, unknown>, APP) });
+    expect(r.body.error).toBe("passkey_expired");
+    expect((await env.DB.prepare("SELECT COUNT(*) n FROM member_passkeys").first<{ n: number }>())!.n).toBe(0);
+
+    expect((await addKey(a, "ann@example.org", keyA)).status).toBe(200);
+    await b.post("/api/member/passkeys/add/start", { email: "bo@example.org", password: GOOD_PW });
+    const bHandle = (await env.DB.prepare("SELECT passkey_user FROM members WHERE contact_id = ?").bind(CONTACT_B).first<{ passkey_user: string }>())!.passkey_user;
+    // A's passkey claiming to be B's account is refused.
+    const c = new Browser(e);
+    const s1 = await c.post("/api/member/passkey/start");
+    expect((await c.post("/api/member/passkey/finish", { credential: await keyA.get(s1.body.options as Record<string, unknown>, APP, { userHandle: bHandle }) })).body.error).toBe("bad_passkey");
+    // A's passkey opens A's account, whose data is A's.
+    const s2 = await c.post("/api/member/passkey/start");
+    expect((await c.post("/api/member/passkey/finish", { credential: await keyA.get(s2.body.options as Record<string, unknown>, APP) })).body).toEqual({ next: "home" });
+    const home = await (await c.go("/api/member/home")).json<{ firstName: string }>();
+    expect(home.firstName).toBe("Ann");
+  });
+
+  it("these routes take no query string, need a member sign-in, and a staff cookie opens none of them", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    expect((await a.go(`/api/member/devices?contact=${CONTACT_B}`)).status).toBe(400);
+    expect((await a.go(`/api/member/passkeys?contact=${CONTACT_B}`)).status).toBe(400);
+    const cookie = await staff();
+    for (const [method, p] of [["GET", "devices"], ["GET", "passkeys"], ["POST", "devices/signout"], ["POST", "passkeys/remove"], ["POST", "passkeys/add/start"], ["POST", "passkeys/add/finish"]]) {
+      const r = await call(e, `${APP}/api/member/${p}`, { method, cookie, write: method === "POST", body: method === "POST" ? JSON.stringify({ ref: "0".repeat(32) }) : undefined });
+      expect(r.status, p).toBe(401);
+    }
+  });
+});
+
+describe("a member's application is theirs alone", () => {
+  const P = "/api/member/application";
+  const WRITES = ["save", "file/dd214/remove", "discard", "waiver", "submit", "finish", "unlock"];
+  const body = { answers: GOOD, code: "FREE" };
+  let sf: FakeSalesforce;
+  const paying = { ...e, STRIPE_KEY: "sk_test_unit", MEMBER_APPLY: "1" };
+  beforeEach(() => {
+    sf = new FakeSalesforce();
+    forgetForm();
+    const st = new FakeStripe();
+    outside((u, init) => sf.answer(u, init) ?? st.answer(u, init));
+    Object.assign(sf.of(CONTACT_B), { status: "draft", answers: { ...GOOD, name: "Bo" }, files: [{ slot: "dd214", size: 1, type: "pdf" }] });
+  });
+  const upload = (b: Browser, query = "", headers = {}) => call(paying, `${APP}${P}/file/dd214${query}`, {
+    method: "POST", write: true, cookie: `__Host-wcf_member=${b.jar.get("__Host-wcf_member")}`, body: APP_PDF, headers: { "content-type": "application/pdf", "Content-Length": String(APP_PDF.byteLength), ...headers },
+  });
+
+  it("no route takes someone else's Contact, wherever it is put", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", paying);
+    const before = JSON.stringify(sf.of(CONTACT_B));
+    for (const k of ["contact", "contactId", "id", "draftId"]) {
+      expect((await a.go(`${P}?${k}=${CONTACT_B}`)).status, k).toBe(400);
+      expect((await upload(a, `?${k}=${CONTACT_B}`)).status, k).toBe(400);
+      for (const w of WRITES) expect((await a.go(`${P}/${w}?${k}=${CONTACT_B}`, { method: "POST", body })).status, w).toBe(400);
+    }
+    expect(sf.calls).toHaveLength(0);
+    const claim = { ...body, contact: CONTACT_B, contactId: CONTACT_B, answers: { ...GOOD, contact: CONTACT_B, contactId: CONTACT_B } };
+    for (const w of WRITES) await a.go(`${P}/${w}`, { method: "POST", body: claim, headers: { "X-Contact-Id": CONTACT_B } });
+    expect((await upload(a, "", { "X-Contact-Id": CONTACT_B })).status).toBe(200);
+    expect(await (await a.go(P)).json()).toMatchObject({ me: { firstName: CONTACT_A } });
+    for (const p of [`${P}/${CONTACT_B}`, `${P}/state/${CONTACT_B}`, `${P}/form`, `${P}/paying`]) {
+      // Not addresses at all: refused without the app's header, and not found with it.
+      expect((await a.go(p, { write: false })).status, p).toBe(403);
+      expect((await a.go(p, { write: true })).status, p).toBe(404);
+    }
+    expect(new Set(sf.calls.filter((x) => x.op !== "form").map((x) => x.contact))).toEqual(new Set([CONTACT_A]));
+    expect(JSON.stringify(sf.calls)).not.toContain(CONTACT_B);
+    expect(JSON.stringify(sf.of(CONTACT_B))).toBe(before);
+  });
+
+  it("shows nothing when Salesforce answers about someone else", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", paying);
+    sf.lie = CONTACT_B;
+    const wrong = async (r: Response, what: string) => { expect([r.status, await r.json()], what).toEqual([502, { error: "salesforce_unavailable" }]); };
+    await wrong(await a.go(P), "open");
+    await wrong(await upload(a), "file");
+    for (const w of WRITES) await wrong(await a.go(`${P}/${w}`, { method: "POST", body }), w);
+  });
+
+  it("needs a member's sign-in: none, or a staff one, opens nothing", async () => {
+    const none = new Browser(paying);
+    expect((await none.go(P)).status).toBe(401);
+    for (const w of [...WRITES, "file/dd214"]) expect((await none.go(`${P}/${w}`, { method: "POST", body })).status, w).toBe(401);
+    expect(sf.calls).toHaveLength(0);
+    vi.restoreAllMocks();
+    salesforce();
+    const cookie = await staff();
+    expect((await call(paying, `${APP}${P}`, { cookie })).status).toBe(401);
+    expect((await call(paying, `${APP}${P}`, { cookie: cookie.replace("wcf_session", "wcf_member") })).status).toBe(401);
   });
 });
 
@@ -1424,14 +1616,57 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await e.MEDIA!.list()).objects).toHaveLength(0);
   });
 
+  it("practice sessions: logged and listed for the session's Contact only; someone else's can't be taken back", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const dogA = await dogOf(a), dogB = await dogOf(b);
+    const s = (await a.post("/api/member/handler/practice", { dog: dogA, date: today(), minutes: 20, skills: ["Sit"], note: "" })).body.session as { ref: string };
+    const asked = fake.asked.length;
+    // Bo can't log against Ann's dog, name a Contact, or take Ann's session back.
+    expect((await b.post("/api/member/handler/practice", { dog: dogA, date: today(), minutes: 20, skills: ["Sit"], note: "" })).body).toEqual({ error: "bad_dog" });
+    expect((await b.post("/api/member/handler/practice", { dog: dogB, date: today(), minutes: 20, skills: ["Sit"], note: "", contact: CONTACT_A })).status).toBe(400);
+    expect((await b.post(`/api/member/handler/practice/${s.ref}/remove`)).status).toBe(404);
+    // A dog ref or an upload ref is not a session ref; a raw Salesforce id isn't either.
+    expect((await a.post(`/api/member/handler/practice/${dogA}/remove`)).status).toBe(404);
+    expect((await a.post(`/api/member/handler/practice/${fake.sessions[0].id}/remove`)).status).toBe(404);
+    // None of that reached Salesforce.
+    expect(fake.asked.length).toBe(asked);
+    expect(fake.sessions).toHaveLength(1);
+    expect((await (await b.go("/api/member/handler/practice")).json<{ sessions: unknown[] }>()).sessions).toEqual([]);
+    for (const x of seen.filter((v) => v.url.includes("/wcfmemberhandler/v1/practice"))) {
+      const who = new URL(x.url).searchParams.get("contact") ?? (JSON.parse(x.body!) as { contact: string }).contact;
+      expect([CONTACT_A, CONTACT_B]).toContain(who);
+    }
+    // An answer about someone else is refused.
+    fake.lie = CONTACT_B;
+    expect((await a.go("/api/member/handler/practice")).status).toBe(502);
+    expect((await a.post("/api/member/handler/practice", { dog: dogA, date: today(), minutes: 5, skills: ["Sit"], note: "" })).status).toBe(502);
+    expect((await a.post(`/api/member/handler/practice/${s.ref}/remove`)).status).toBe(502);
+  });
+
+  it("reminders come only from the member's own records, for the dogs they have now", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const soon = new Date(Date.now() + 10 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    await sendForm(e, b, { kind: "document", dog: await dogOf(b), category: "Vaccination record", date: today(), due: soon.replace(/^\d{4}/, (y) => String(Number(y) + 1)), dueFor: "Bo's shot" }, PDF, "r.pdf");
+    fake.uploads[0].dueOn = soon;
+    expect((await (await a.go("/api/member/handler")).json<{ reminders: unknown[] }>()).reminders).toEqual([]);
+    expect((await (await b.go("/api/member/handler")).json<{ reminders: { what: string }[] }>()).reminders.map((r) => r.what)).toEqual(["Bo's shot"]);
+    // A record of a dog no longer theirs is left out.
+    fake.uploads[0].dogId = DOG_A;
+    expect((await (await b.go("/api/member/handler")).json<{ reminders: unknown[] }>()).reminders).toEqual([]);
+  });
+
   it("handler routes take no query string, and need a member sign-in", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     const dog = await dogOf(a);
     await sendForm(e, a, receiptFields(dog), JPEG);
     const [up] = await uploadsOf(a);
+    const pr = (await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 20, skills: ["Sit"], note: "" })).body.session as { ref: string };
     const routes: [string, string][] = [["GET", ""], ["GET", "/uploads"], ["POST", "/file"], ["POST", "/media/start"], ["PUT", "/media/part/1"], ["POST", "/media/finish"],
-      ["POST", "/media/abort"], ["GET", `/uploads/${up.ref}/file`], ["POST", `/uploads/${up.ref}/amend`], ["POST", `/uploads/${up.ref}/remove`]];
+      ["POST", "/media/abort"], ["GET", `/uploads/${up.ref}/file`], ["POST", `/uploads/${up.ref}/amend`], ["POST", `/uploads/${up.ref}/remove`],
+      ["GET", "/practice"], ["POST", "/practice"], ["POST", `/practice/${pr.ref}/remove`]];
     const asked = fake.asked.length;
     for (const [method, p] of routes) {
       expect((await a.go(`/api/member/handler${p}?contact=${CONTACT_B}`, { method, body: method === "GET" ? undefined : {} })).status, `${method} ${p}`).toBe(400);
@@ -1439,6 +1674,29 @@ describe("a dog handler's uploads are theirs alone", () => {
     }
     expect(fake.asked.length).toBe(asked);
     expect(fake.uploads).toHaveLength(1);
+    expect(fake.sessions).toHaveLength(1);
+  });
+
+  it("staff see records coming due and practice only through their own sign-in, re-shaped", async () => {
+    salesforce();
+    const soon = new Date(Date.now() + 5 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    staffDue = [{ id: "a0XWK00000UP0001AA", handlerId: CONTACT_A, handlerName: "Ann Example", dogId: DOG_A, dogName: "Ranger", category: "Vaccination record", takenOn: today(),
+      dueOn: soon, dueFor: "Rabies", createdDate: new Date().toISOString(), documentId: "069WK0000000001AAA", email: "leak@example.org", staffNote: "leak" }];
+    staffHandlers = [{ handlerId: CONTACT_A, handlerName: "Ann Example", dogId: DOG_A, dogName: "Ranger", phone: "leak" }];
+    staffSessions = [{ id: "a0YWK00000PR0001AA", handlerId: CONTACT_A, dogId: DOG_A, date: today(), minutes: 30, skills: ["Sit"], note: "Went well", score: "leak" }];
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const p of ["/api/handler-uploads/due", "/api/handler-uploads/practice"]) expect((await a.go(p)).status, p).toBe(401);
+    const cookie = await staff();
+    const due = await (await call(e, `${APP}/api/handler-uploads/due`, { cookie })).json<{ items: Record<string, unknown>[] }>();
+    expect(due.items).toHaveLength(1);
+    expect(Object.keys(due.items[0]).sort()).toEqual(["date", "days", "dogName", "dueOn", "fileUrl", "handlerId", "handlerName", "what"]);
+    expect(due.items[0]).toMatchObject({ what: "Rabies", days: 5, fileUrl: `${SF}/lightning/r/ContentDocument/069WK0000000001AAA/view` });
+    const pr = await (await call(e, `${APP}/api/handler-uploads/practice?weeks=4`, { cookie })).json<{ rows: Record<string, unknown>[] }>();
+    expect(pr.rows).toHaveLength(1);
+    expect(pr.rows[0]).toMatchObject({ handlerName: "Ann Example", dogName: "Ranger", quiet: false, lastOn: today(), topSkills: ["Sit"] });
+    expect(JSON.stringify([due, pr])).not.toMatch(/leak|a0X|a0Y/);
+    for (const q of ["?weeks=0", "?weeks=27", "?weeks=x", "?weeks=4&contact=1"]) expect((await call(e, `${APP}/api/handler-uploads/practice${q}`, { cookie })).status, q).toBe(400);
+    expect((await call(e, `${APP}/api/handler-uploads/due?x=1`, { cookie })).status).toBe(400);
   });
 
   it("staff see uploads only through their own sign-in; a member's cookie and tickets don't open them", async () => {
@@ -1469,6 +1727,142 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await call(e, `${APP}${play.url}x`, { cookie })).status).toBe(404);
     // A member's upload ref is not a staff ticket.
     expect((await call(e, `${APP}/api/handler-uploads/media/${ref}`, { cookie })).status).toBe(404);
+  });
+});
+
+describe("Test your Zoom, events and give back: the member's own, and nothing about anyone else", () => {
+  const refOf = async (b: Browser, i = 0) => (await (await b.go("/api/member/community/events")).json<{ events: { ref: string }[] }>()).events[i].ref;
+  const sealFor = (contactId: string, id: string, x = now() + 600, p = "event") => seal(e.TOKEN_ENC_KEY, JSON.stringify({ p, c: contactId, i: id, x }));
+  const posts = (seen: { url: string; method: string; body: string | null }[], path: string) =>
+    seen.filter((s) => s.method === "POST" && new URL(s.url).pathname === path).map((s) => JSON.parse(s.body!) as Record<string, unknown>);
+
+  it("\"It worked\" stamps the session's own class, takes nothing, and the log holds no more than that", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    expect(await a.post("/api/member/zoom-tested", {})).toEqual({ status: 200, body: { zoomTestedOn: "2026-12-22" } });
+    expect(await a.post("/api/member/zoom-tested", {})).toEqual({ status: 200, body: { zoomTestedOn: "2026-12-22" } });
+    expect(posts(seen, "/services/apexrest/wcfmember/v1/zoom-tested")).toEqual([{ contact: CONTACT_A }, { contact: CONTACT_A }]);
+    for (const bad of [{ contact: CONTACT_B }, { contactId: CONTACT_B }, { Contact: CONTACT_B }, { id: CONTACT_B }, { on: "2026-01-01" }, [], "x"])
+      expect((await a.go("/api/member/zoom-tested", { method: "POST", body: bad })).status, JSON.stringify(bad)).toBe(400);
+    for (const k of ["contact", "contactId", "id"]) expect((await a.go(`/api/member/zoom-tested?${k}=${CONTACT_B}`, { method: "POST", body: {} })).status).toBe(400);
+    expect((await a.go(`/api/member/zoom-tested/${CONTACT_B}`, { method: "POST", body: {} })).status).toBe(404);
+    expect(posts(seen, "/services/apexrest/wcfmember/v1/zoom-tested")).toHaveLength(2);
+    // Bo has no class to stamp: Salesforce says so, and nothing of Ann's changes.
+    expect(await b.post("/api/member/zoom-tested", {})).toEqual({ status: 409, body: { error: "no_class" } });
+    expect(zoom).toEqual({ [CONTACT_A]: { on: "2026-12-22" } });
+    expect((await new Browser(e).go("/api/member/zoom-tested", { method: "POST", body: {} })).status).toBe(401);
+    expect((await a.go("/api/member/zoom-tested", { method: "POST", body: {}, write: false })).status).toBe(403);
+    const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.zoom-tested'").all()).results;
+    expect(log).toEqual([{ record_id: CONTACT_A, detail: null }, { record_id: CONTACT_A, detail: null }]);
+    // An answer for someone else, or with no day, is refused.
+    for (const bad of [{ contactId: CONTACT_B, zoomTestedOn: "2026-12-22" }, { zoomTestedOn: "2026-12-22" }, { contactId: CONTACT_A, zoomTestedOn: "soon" }]) {
+      vi.restoreAllMocks();
+      outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : json(bad)));
+      expect((await a.go("/api/member/zoom-tested", { method: "POST", body: {} })).status, JSON.stringify(bad)).toBe(502);
+    }
+  });
+
+  it("a graduate sees upcoming events, re-shaped, with refs made for them alone and nothing about who else is going", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    community[CONTACT_A].going.add(EV2);
+    const raw = await (await a.go("/api/member/community/events")).text();
+    const ev = JSON.parse(raw) as { graduate: boolean; events: Record<string, unknown>[] };
+    expect(ev.graduate).toBe(true);
+    expect(ev.events.map((x) => Object.keys(x).sort())).toEqual([["details", "end", "going", "name", "ref", "start"], ["details", "end", "going", "name", "ref", "start"]]);
+    expect(ev.events.map(({ ref: _r, ...x }) => x)).toEqual([
+      { name: "Pantry Day", start: "2027-01-09", end: "2027-01-09", details: "1 to 4 PM.\nSample Hall", going: false },
+      { name: "Meals That Matter", start: "2027-01-09", end: "2027-01-10", details: null, going: true },
+    ]);
+    expect(raw).not.toMatch(/701WK|Bo Example|LEAK|attendees|Confirmed|00v/);
+    // Not finished: no events, even if Salesforce sent some.
+    expect(await (await b.go("/api/member/community/events")).json()).toEqual({ graduate: false, events: [] });
+    expect(seen.filter((s) => s.url.includes("/wcfmembercommunity/v1/events?")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
+    // Refs are new each time and say nothing readable.
+    const again = await refOf(a);
+    expect(again).not.toBe(ev.events[0].ref);
+    expect(again).toMatch(/^[A-Za-z0-9_-]+$/);
+  });
+
+  it("one tap signs up or cancels, with the member's own ref only", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const ref = await refOf(a);
+    const r = await a.post("/api/member/community/events", { event: ref, going: true });
+    expect(r.status).toBe(200);
+    expect(r.body.event).toMatchObject({ name: "Pantry Day", going: true });
+    expect(JSON.stringify(r.body)).not.toMatch(/701WK|LEAK|Bo Example/);
+    expect((await a.post("/api/member/community/events", { event: (r.body.event as { ref: string }).ref, going: false })).body.event).toMatchObject({ going: false });
+    expect(posts(seen, `${COMMUNITY}/events`)).toEqual([{ contact: CONTACT_A, event: EV1, going: true }, { contact: CONTACT_A, event: EV1, going: false }]);
+    // Bo can't use Ann's ref, a bare Salesforce id, a ref that has run out, or one made for something else.
+    expect(await b.post("/api/member/community/events", { event: ref, going: true })).toEqual({ status: 404, body: { error: "not_found" } });
+    for (const forged of [EV1, await sealFor(CONTACT_B, EV1, now() - 1), await sealFor(CONTACT_A, EV1, now() - 1), await sealFor(CONTACT_A, EV1, now() + 600, "photo"),
+      await sealFor(CONTACT_A, CONTACT_B), "x".repeat(40), ref.slice(0, -2)])
+      expect((await a.go("/api/member/community/events", { method: "POST", body: { event: forged, going: true } })).status).toBe(404);
+    for (const bad of [{ event: ref }, { going: true }, { event: ref, going: "yes" }, { event: ref, going: 1 }, { event: ref, going: true, contact: CONTACT_B },
+      { event: ref, going: true, contactId: CONTACT_B }, { event: ref, going: true, campaign: EV2 }, [], "x"])
+      expect((await a.go("/api/member/community/events", { method: "POST", body: bad })).status, JSON.stringify(bad)).toBe(400);
+    for (const k of ["contact", "contactId", "id", "event"]) expect((await a.go(`/api/member/community/events?${k}=${CONTACT_B}`, { method: "POST", body: { event: ref, going: true } })).status).toBe(400);
+    expect(posts(seen, `${COMMUNITY}/events`)).toHaveLength(2);
+    // Salesforce's own refusals pass on as plain reasons.
+    expect(await a.post("/api/member/community/events", { event: await sealFor(CONTACT_A, EV_CLOSED), going: true })).toEqual({ status: 409, body: { error: "closed" } });
+    expect(await b.post("/api/member/community/events", { event: await sealFor(CONTACT_B, EV1), going: true })).toEqual({ status: 409, body: { error: "not_graduate" } });
+    expect(community[CONTACT_B].going.size).toBe(0);
+    const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.event' ORDER BY id").all()).results;
+    expect(log).toEqual([{ record_id: CONTACT_A, detail: "signed up" }, { record_id: CONTACT_A, detail: "cancelled" }]);
+    expect((await new Browser(e).go("/api/member/community/events", { method: "POST", body: { event: ref, going: true } })).status).toBe(401);
+    // An answer for someone else, or about another event, or not what was asked, is refused.
+    for (const bad of [{ contactId: CONTACT_B, event: sfEvent(EV1, true) }, { event: sfEvent(EV1, true) }, { contactId: CONTACT_A, event: sfEvent(EV2, true) }, { contactId: CONTACT_A, event: sfEvent(EV1, false) }]) {
+      vi.restoreAllMocks();
+      outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : json(bad)));
+      expect((await a.go("/api/member/community/events", { method: "POST", body: { event: ref, going: true } })).status, JSON.stringify(bad)).toBe(502);
+    }
+  });
+
+  it("give back saves only skills from the volunteer form's list, for the session's own Contact", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    // A skill from before (not on the form's list) isn't shown; nothing else Salesforce sends is.
+    expect(await (await a.go("/api/member/community/giveback")).json()).toEqual({ graduate: true, offered: false, skills: ["Grant Writing"] });
+    expect(await (await b.go("/api/member/community/giveback")).json()).toEqual({ graduate: false, offered: false, skills: [] });
+    const r = await a.post("/api/member/community/giveback", { skills: ["Grant Writing", "Event Planning"] });
+    expect(r).toEqual({ status: 200, body: { graduate: true, offered: true, skills: ["Event Planning", "Grant Writing"] } });
+    expect(posts(seen, `${COMMUNITY}/giveback`)).toEqual([{ contact: CONTACT_A, skills: ["Event Planning", "Grant Writing"] }]);
+    for (const bad of [{}, { skills: [] }, { skills: ["Landscaping"] }, { skills: ["Marketing", "Marketing"] }, { skills: "Marketing" }, { skills: [1] },
+      { skills: ["Marketing"], contact: CONTACT_B }, { skills: ["Marketing"], note: "call me" }, [], "x"])
+      expect((await a.go("/api/member/community/giveback", { method: "POST", body: bad })).status, JSON.stringify(bad)).toBe(400);
+    for (const k of ["contact", "contactId", "id"]) {
+      expect((await a.go(`/api/member/community/giveback?${k}=${CONTACT_B}`, { method: "POST", body: { skills: ["Marketing"] } })).status).toBe(400);
+      for (const p of ["events", "giveback"]) expect((await a.go(`/api/member/community/${p}?${k}=${CONTACT_B}`)).status, p).toBe(400);
+    }
+    expect(posts(seen, `${COMMUNITY}/giveback`)).toHaveLength(1);
+    expect(await b.post("/api/member/community/giveback", { skills: ["Marketing"] })).toEqual({ status: 409, body: { error: "not_graduate" } });
+    expect(community[CONTACT_B]).toMatchObject({ offered: false, skills: [] });
+    const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.giveback'").all()).results;
+    expect(log).toEqual([{ record_id: CONTACT_A, detail: "2 skills" }]);
+    for (const p of [`/api/member/community/giveback/${CONTACT_B}`, `/api/member/community/events/${CONTACT_B}`, `/api/member/community/${CONTACT_B}`])
+      expect([401, 404], p).toContain((await a.go(p)).status);
+    // An answer for someone else, or with other skills than sent, is refused.
+    for (const bad of [{ contactId: CONTACT_B, graduate: true, offered: true, skills: ["Marketing"] }, { contactId: CONTACT_A, graduate: true, offered: true, skills: ["Grant Writing"] },
+      { contactId: CONTACT_A, graduate: true, offered: false, skills: ["Marketing"] }, { graduate: true, offered: true, skills: ["Marketing"] }]) {
+      vi.restoreAllMocks();
+      outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : json(bad)));
+      expect((await a.go("/api/member/community/giveback", { method: "POST", body: { skills: ["Marketing"] } })).status, JSON.stringify(bad)).toBe(502);
+    }
+    vi.restoreAllMocks();
+    outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : json({ contactId: CONTACT_B, graduate: true, offered: true, skills: ["Marketing"] })));
+    expect((await a.go("/api/member/community/giveback")).status).toBe(502);
+    expect((await a.go("/api/member/community/events")).status).toBe(502);
+  });
+
+  it("needs a member sign-in: signed out or with a staff cookie, nothing opens", async () => {
+    const seen = salesforce();
+    const cookie = await staff();
+    for (const [method, p] of [["GET", "community/events"], ["POST", "community/events"], ["GET", "community/giveback"], ["POST", "community/giveback"], ["POST", "zoom-tested"]]) {
+      expect((await new Browser(e).go(`/api/member/${p}`, method === "POST" ? { method, body: {} } : {})).status, p).toBe(401);
+      expect((await call(e, `${APP}/api/member/${p}`, { method, cookie, write: method === "POST", body: method === "POST" ? "{}" : undefined })).status, p).toBe(401);
+    }
+    expect(seen.some((s) => s.url.includes("wcfmembercommunity") || s.url.includes("zoom-tested"))).toBe(false);
   });
 });
 
@@ -1554,7 +1948,8 @@ describe("Help near you: VA places near a ZIP code, and the ZIP kept nowhere", (
     }
     // Salesforce isn't asked anything, and the ZIP is in no table: not the log, not the slow-down counts.
     expect(seen.filter((s) => s.url.includes("salesforce"))).toEqual([]);
-    expect(await everything()).not.toContain(ZIP);
+    // Long hex values (hashed keys, MACs) are random each run and can hold any five digits, so they are left out.
+    expect((await everything()).replace(/[0-9a-f]{32,}/g, "")).not.toContain(ZIP);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE '%nearby%'").first<{ n: number }>())!.n).toBe(0);
   });
 
@@ -1597,7 +1992,8 @@ describe("Help near you: VA places near a ZIP code, and the ZIP kept nowhere", (
     const off = await call(e, `${APP}/api/member/nearby`, { method: "POST", write: true, cookie: `__Host-wcf_member=${a.jar.get("__Host-wcf_member")}`, body: JSON.stringify({ zip: ZIP }) });
     expect([off.status, await off.json()]).toEqual([503, { error: "va_off" }]);
     expect(va).toHaveLength(2);
-    expect(await everything()).not.toContain(ZIP);
+    // Long hex values (hashed keys, MACs) are random each run and can hold any five digits, so they are left out.
+    expect((await everything()).replace(/[0-9a-f]{32,}/g, "")).not.toContain(ZIP);
   });
 
   it("slows down a stuck button before it uses up WCF's VA key", async () => {
@@ -1608,5 +2004,32 @@ describe("Help near you: VA places near a ZIP code, and the ZIP kept nowhere", (
     expect(r.status).toBe(429);
     expect(Number(r.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect(va).toHaveLength(40);
+  });
+});
+
+describe("a member's volunteer pass", () => {
+  it("is made from the session's own Contact, takes no input, and asks Salesforce nothing", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const before = seen.length;
+    const pass = async (x: Browser) => {
+      const r = await x.go("/api/member/pass");
+      expect(r.headers.get("Cache-Control")).toBe("no-store");
+      return (await r.json<{ pass: string }>()).pass;
+    };
+    const pa = await pass(a), pb = await pass(b);
+    expect(await readPass(e.TOKEN_ENC_KEY, pa)).toBe(CONTACT_A);
+    expect(await readPass(e.TOKEN_ENC_KEY, pb)).toBe(CONTACT_B);
+    expect(pa).not.toContain(CONTACT_A);
+    expect(seen.length).toBe(before);
+    for (const k of ["contact", "contactId", "Contact", "id"]) expect((await a.go(`/api/member/pass?${k}=${CONTACT_B}`)).status, k).toBe(400);
+    expect([401, 404]).toContain((await a.go(`/api/member/pass/${CONTACT_B}`)).status);
+    expect((await a.go("/api/member/pass", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
+    a.jar.set("contact", CONTACT_B);
+    expect(await readPass(e.TOKEN_ENC_KEY, await pass(a))).toBe(CONTACT_A);
+    expect((await new Browser(e).go("/api/member/pass")).status).toBe(401);
+    // A staff cookie is not a member session.
+    const ck = await staff();
+    expect((await call(e, `${APP}/api/member/pass`, { cookie: ck })).status).toBe(401);
   });
 });

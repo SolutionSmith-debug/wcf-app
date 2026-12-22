@@ -41,7 +41,7 @@ global with sharing class WCF_AppAccess {
     public static final List<String> ROLES = new List<String>{
         APP,
         'WCF_Checkin_Staff', 'WCF_Weekly_Checks_Staff', 'WCF_Training_Staff', 'WCF_Handler_Uploads', 'WCF_Volunteer_Staff',
-        'WCF_Website_Events', 'WCF_Development', 'WCF_App_Agent',
+        'WCF_Website_Events', 'WCF_Store_Orders', 'WCF_Service_Dog_Health', 'WCF_Development', 'WCF_App_Agent',
         'WCF_Safety_Lead', 'WCF_Safety_Deputy', 'WCF_Safety_Responder', 'WCF_Score_Viewer',
         'WCF_Spending_Admin', 'WCF_Alerts_Admin', 'WCF_Approvals_Admin',
         'WCF_Board_Secretary', 'WCF_Board_Chair', 'WCF_Board_Responder',

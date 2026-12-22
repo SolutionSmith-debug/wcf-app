@@ -1,0 +1,244 @@
+// Made-up events, volunteers and hours for local sample-data mode (DEV_MOCK=1 on localhost). Nobody here is real.
+// Behaves like WCF_AppEvents closely enough to click through every screen; nothing is saved anywhere.
+
+import { mockSearch } from "./mock";
+import type { CheckInMethod, EventDetail, EventPerson, EventsList, EventSummary, HoursLog, VolunteerMatches, VolunteerOptions } from "../src/lib/events-types";
+
+type Ev = { id: string; name: string; offset: number | null; about: string; skills: string[]; shiftHours: number | null };
+type Person = { id: string; first: string; last: string; skills: string[]; availability: string[]; status: string | null; hours: number; lastDay: string | null };
+type Signup = { eventId: string; contactId: string; status: string };
+type Hours = { id: string; eventId: string; contactId: string; day: string; hours: number | null; inAt: string | null; outAt: string | null; method: CheckInMethod; createdAt: number };
+
+const EVENTS: Ev[] = [
+  { id: "701SAMPLE0000001", name: "Sample Pantry Day", offset: 0, about: "Sample event, 12-3 PM, sample community center.", skills: ["Event Support and Logistics"], shiftHours: 3 },
+  { id: "701SAMPLE0000002", name: "Sample Meals Day", offset: 12, about: "Sample event, 10 AM-2 PM, sample park.", skills: [], shiftHours: null },
+  { id: "701SAMPLE0000003", name: "Sample Park Cleanup", offset: -5, about: "Sample event, 9 AM-noon.", skills: [], shiftHours: null },
+  { id: "701SAMPLE0000004", name: "Sample General Volunteering", offset: null, about: "Open-ended sample volunteering.", skills: [], shiftHours: null },
+];
+
+const SKILL_GROUPS: Record<string, string> = {
+  "K9 Training & Support": "K9 and Peer Support", "Mentoring and Peer Support": "K9 and Peer Support", "Driving and Transport": "Events and Logistics",
+  "Event Planning": "Events and Logistics", "Event Support and Logistics": "Events and Logistics", "Grant Writing": "Fundraising and Partnerships",
+  "Donor Outreach and Stewardship": "Fundraising and Partnerships", "Social Media and Outreach": "Marketing and Creative",
+  "Graphic Design, Photo, and Video": "Marketing and Creative", "Writing and Editing": "Marketing and Creative",
+  "Technology and Websites": "Tech and Operations", "Admin and Data Entry": "Tech and Operations", "Licensed Professional Services": "Professional Services",
+  "Other": "Other",
+};
+const GROUPS = ["K9 and Peer Support", "Events and Logistics", "Fundraising and Partnerships", "Marketing and Creative", "Tech and Operations", "Professional Services", "Other"];
+const AVAILABILITY = ["Weekdays", "Weekends", "Morning", "Afternoon", "Evening"];
+
+const PEOPLE: Person[] = [
+  { id: "003SAMPLE0000101", first: "Avery", last: "Sample", skills: ["Event Planning", "Grant Writing"], availability: ["Weekends"], status: "Active", hours: 14.5, lastDay: null },
+  { id: "003SAMPLE0000102", first: "Blake", last: "Example", skills: ["Event Support and Logistics", "Driving and Transport"], availability: ["Weekdays", "Morning"], status: "Active", hours: 6, lastDay: null },
+  { id: "003SAMPLE0000103", first: "Casey", last: "Testperson", skills: ["Social Media and Outreach"], availability: ["Evening"], status: "New Sign Up", hours: 0, lastDay: null },
+  { id: "003SAMPLE0000104", first: "Devon", last: "Madeup", skills: ["K9 Training & Support", "Mentoring and Peer Support"], availability: ["Weekends", "Afternoon"], status: "Active", hours: 22, lastDay: null },
+  { id: "003SAMPLE0000105", first: "Emery", last: "Fictional", skills: ["Technology and Websites", "Admin and Data Entry"], availability: [], status: null, hours: 3, lastDay: null },
+  { id: "003SAMPLE0000106", first: "Finley", last: "Placeholder", skills: [], availability: ["Weekdays"], status: "Active", hours: 0, lastDay: null },
+];
+
+let signups: Signup[] = [];
+let hours: Hours[] = [];
+let walkIns: Person[] = [];
+let seq = 0;
+
+function todayEt(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+}
+function addDays(ymd: string, n: number): string {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+const startOf = (e: Ev) => (e.offset === null ? null : addDays(todayEt(), e.offset));
+
+export function resetEventsMock(): void {
+  seq = 0;
+  walkIns = [];
+  signups = [
+    { eventId: "701SAMPLE0000001", contactId: "003SAMPLE0000101", status: "Confirmed" },
+    { eventId: "701SAMPLE0000001", contactId: "003SAMPLE0000102", status: "Confirmed" },
+    { eventId: "701SAMPLE0000001", contactId: "003SAMPLE0000103", status: "Confirmed" },
+    { eventId: "701SAMPLE0000001", contactId: "003SAMPLE0000106", status: "Canceled" },
+    { eventId: "701SAMPLE0000002", contactId: "003SAMPLE0000104", status: "Confirmed" },
+    { eventId: "701SAMPLE0000003", contactId: "003SAMPLE0000101", status: "Completed" },
+    { eventId: "701SAMPLE0000003", contactId: "003SAMPLE0000104", status: "Completed" },
+  ];
+  const past = addDays(todayEt(), -5);
+  hours = [
+    { id: "a1HSAMPLE0000001", eventId: "701SAMPLE0000003", contactId: "003SAMPLE0000101", day: past, hours: 3, inAt: null, outAt: null, method: "Tap", createdAt: 1 },
+    { id: "a1HSAMPLE0000002", eventId: "701SAMPLE0000003", contactId: "003SAMPLE0000104", day: past, hours: null, inAt: null, outAt: null, method: "Tap", createdAt: 2 },
+    { id: "a1HSAMPLE0000003", eventId: "701SAMPLE0000004", contactId: "003SAMPLE0000105", day: addDays(todayEt(), -20), hours: 3, inAt: null, outAt: null, method: "Entered", createdAt: 3 },
+  ];
+}
+resetEventsMock();
+
+const everyone = () => [...PEOPLE, ...walkIns];
+/** Someone from the main sample set (found with "Find a person"), who can be checked in as a walk-in. */
+function fromSearch(id: string): Person | null {
+  const p = mockSearch("").people.find((x) => x.id === id);
+  if (!p) return null;
+  const [first, ...rest] = p.name.split(" ");
+  return { id, first, last: rest.join(" ") || first, skills: [], availability: [], status: null, hours: 0, lastDay: null };
+}
+const personOf = (id: string) => everyone().find((p) => p.id === id) ?? fromSearch(id);
+const nameOf = (p: Person) => `${p.first} ${p.last}`;
+const findEv = (id: string) => EVENTS.find((e) => e.id === id) ?? null;
+
+function openNow(e: Ev): boolean {
+  const s = startOf(e);
+  if (!s) return true;
+  const t = todayEt();
+  return t >= addDays(s, -1) && t <= addDays(s, 1);
+}
+
+function summary(e: Ev): EventSummary {
+  const hs = hours.filter((h) => h.eventId === e.id);
+  return {
+    id: e.id, name: e.name, start: startOf(e), end: startOf(e), active: true, open: openNow(e),
+    signedUp: signups.filter((s) => s.eventId === e.id && s.status !== "Canceled").length,
+    checkedIn: new Set(hs.map((h) => h.contactId)).size,
+    hours: hs.reduce((n, h) => n + (h.hours ?? 0), 0),
+    hoursToFill: hs.filter((h) => h.hours === null).length,
+  };
+}
+
+export function mockEvents(): EventsList {
+  const t = todayEt();
+  const evs = EVENTS.filter((e) => { const s = startOf(e); return s === null || (s >= addDays(t, -14) && s <= addDays(t, 60)); })
+    .sort((a, b) => (startOf(a) ?? "9999").localeCompare(startOf(b) ?? "9999"));
+  return { asOf: new Date().toISOString(), today: t, events: evs.map(summary) };
+}
+
+function row(e: Ev, contactId: string): EventPerson {
+  const p = personOf(contactId);
+  const s = signups.find((x) => x.eventId === e.id && x.contactId === contactId) ?? null;
+  const h = hours.find((x) => x.eventId === e.id && x.contactId === contactId) ?? null;
+  return {
+    contactId, name: p ? nameOf(p) : "Unknown", signup: s?.status ?? null, came: !!h,
+    checkedInAt: h?.inAt ?? null, checkedOutAt: h?.outAt ?? null, hours: h?.hours ?? null, method: h?.method ?? null, own: false,
+  };
+}
+
+export function mockEvent(id: string, last: string | null = null): EventDetail | null {
+  const e = findEv(id);
+  if (!e) return null;
+  const ids = new Set([...signups.filter((s) => s.eventId === id).map((s) => s.contactId), ...hours.filter((h) => h.eventId === id).map((h) => h.contactId)]);
+  const people = [...ids].map((c) => row(e, c)).sort((a, b) => {
+    const pa = personOf(a.contactId), pb = personOf(b.contactId);
+    return `${pa?.last} ${pa?.first}`.localeCompare(`${pb?.last} ${pb?.first}`);
+  });
+  return {
+    asOf: new Date().toISOString(), today: todayEt(),
+    event: { ...summary(e), about: e.about, skills: e.skills, shiftHours: e.shiftHours },
+    people, last: last ? people.find((p) => p.contactId === last) ?? null : null,
+  };
+}
+
+export type MockAnswer = EventDetail | { status: 400 | 404; error: string };
+
+function setSignup(eventId: string, contactId: string, status: string, add: boolean) {
+  const s = signups.find((x) => x.eventId === eventId && x.contactId === contactId);
+  if (s) s.status = status;
+  else if (add) signups.push({ eventId, contactId, status });
+}
+
+function checkIn(e: Ev, contactId: string, method: CheckInMethod) {
+  if (hours.some((h) => h.eventId === e.id && h.contactId === contactId)) return;
+  hours.push({ id: `a1HSAMPLE${String(++seq + 100).padStart(7, "0")}`, eventId: e.id, contactId, day: todayEt(), hours: null,
+    inAt: new Date().toISOString(), outAt: null, method, createdAt: Date.now() });
+  setSignup(e.id, contactId, "Completed", true);
+}
+
+export function mockEventWrite(kind: "checkin" | "undo" | "checkout" | "hours", eventId: string, contactId: string, extra: { method?: CheckInMethod; hours?: number } = {}): MockAnswer {
+  const e = findEv(eventId);
+  if (!e || !personOf(contactId)) return { status: 404, error: "not_found" };
+  const h = hours.find((x) => x.eventId === eventId && x.contactId === contactId);
+  if (kind === "checkin") {
+    if (!openNow(e)) return { status: 400, error: "not_open" };
+    checkIn(e, contactId, extra.method ?? "Tap");
+  } else if (kind === "undo") {
+    if (!h || !h.inAt || Date.parse(h.inAt) < Date.now() - 12 * 3600_000) return { status: 400, error: "cannot_undo" };
+    hours = hours.filter((x) => x !== h);
+    setSignup(eventId, contactId, "Confirmed", false);
+  } else if (kind === "checkout") {
+    if (!h || !h.inAt) return { status: 400, error: "not_checked_in" };
+    if (!h.outAt) {
+      h.outAt = new Date().toISOString();
+      if (h.hours === null) h.hours = Math.min(16, Math.max(1, Math.round((Date.parse(h.outAt) - Date.parse(h.inAt)) / 900_000)) * 0.25);
+    }
+  } else {
+    if (!h) return { status: 400, error: "not_checked_in" };
+    h.hours = extra.hours ?? h.hours;
+  }
+  return mockEvent(eventId, contactId)!;
+}
+
+export function mockHoursAll(eventId: string, each: number): MockAnswer {
+  if (!findEv(eventId)) return { status: 404, error: "not_found" };
+  let n = 0;
+  for (const h of hours) if (h.eventId === eventId && h.hours === null) { h.hours = each; n++; }
+  return { ...mockEvent(eventId)!, updated: n };
+}
+
+export function mockWalkIn(eventId: string, w: { firstName: string; lastName: string; email: string | null; phone: string | null }): MockAnswer {
+  const e = findEv(eventId);
+  if (!e) return { status: 404, error: "not_found" };
+  if (!openNow(e)) return { status: 400, error: "not_open" };
+  // The sample people have no email on file, so "taken@example.org" stands in for an address someone else already uses.
+  if (w.email === "taken@example.org") return { status: 400, error: "ambiguous" };
+  const p: Person = { id: `003SAMPLE${String(200 + ++seq).padStart(7, "0")}`, first: w.firstName, last: w.lastName, skills: [], availability: [], status: null, hours: 0, lastDay: null };
+  walkIns.push(p);
+  checkIn(e, p.id, "Walk-in");
+  return mockEvent(eventId, p.id)!;
+}
+
+export function mockAddHours(contactId: string, eventId: string, day: string, h: number): HoursLog | { status: 400 | 404; error: string } {
+  const e = findEv(eventId);
+  if (!e || !personOf(contactId)) return { status: 404, error: "not_found" };
+  if (day > todayEt() || day < addDays(todayEt(), -365)) return { status: 400, error: "bad_day" };
+  hours.push({ id: `a1HSAMPLE${String(++seq + 100).padStart(7, "0")}`, eventId, contactId, day, hours: h, inAt: null, outAt: null, method: "Entered", createdAt: Date.now() });
+  setSignup(eventId, contactId, "Completed", true);
+  return mockLog();
+}
+
+export function mockLog(): HoursLog {
+  const t = todayEt(), yearAgo = addDays(t, -365), monthAgo = addDays(t, -30), since = addDays(t, -90);
+  const done = hours.filter((h) => h.day >= yearAgo && h.day <= t);
+  const byPerson = new Map<string, number>();
+  for (const h of done) byPerson.set(h.contactId, (byPerson.get(h.contactId) ?? 0) + (h.hours ?? 0));
+  return {
+    asOf: new Date().toISOString(), today: t,
+    totals: {
+      hoursYear: done.reduce((n, h) => n + (h.hours ?? 0), 0),
+      hoursMonth: done.filter((h) => h.day >= monthAgo).reduce((n, h) => n + (h.hours ?? 0), 0),
+      volunteersYear: byPerson.size, hoursToFill: done.filter((h) => h.hours === null).length,
+    },
+    top: [...byPerson.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 10)
+      .map(([id, n]) => ({ personId: id, name: personOf(id) ? nameOf(personOf(id)!) : null, hours: n })),
+    rows: hours.filter((h) => h.day >= since).sort((a, b) => b.day.localeCompare(a.day) || b.createdAt - a.createdAt).map((h) => ({
+      id: h.id, personId: h.contactId, name: personOf(h.contactId) ? nameOf(personOf(h.contactId)!) : null,
+      eventId: h.eventId, event: findEv(h.eventId)?.name ?? null, day: h.day, hours: h.hours, method: h.method,
+    })),
+    events: EVENTS.filter((e) => { const s = startOf(e); return s === null || (s <= t && s >= yearAgo); })
+      .map((e) => ({ id: e.id, name: e.name, start: startOf(e) })),
+  };
+}
+
+export function mockOptions(): VolunteerOptions {
+  return { skills: Object.entries(SKILL_GROUPS).map(([skill, group]) => ({ skill, group })), groups: GROUPS, availability: AVAILABILITY };
+}
+
+export function mockVolunteers(skills: string[], groups: string[], availability: string[]): VolunteerMatches {
+  const wantS = new Set(skills), wantG = new Set(groups), wantA = new Set(availability);
+  const filtered = wantS.size > 0 || wantG.size > 0;
+  const found = everyone().filter((p) => p.status !== "Inactive" && (p.skills.length > 0 || p.status === "Active" || p.hours > 0)).flatMap((p) => {
+    const g = GROUPS.filter((x) => p.skills.some((s) => SKILL_GROUPS[s] === x));
+    const hitS = p.skills.filter((s) => wantS.has(s)).length, hitG = g.filter((x) => wantG.has(x)).length;
+    if (filtered && hitS + hitG === 0) return [];
+    if (wantA.size > 0 && p.availability.length > 0 && !p.availability.some((a) => wantA.has(a))) return [];
+    const total = p.hours + hours.filter((h) => h.contactId === p.id).reduce((n, h) => n + (h.hours ?? 0), 0);
+    return [{ id: p.id, name: nameOf(p), skills: p.skills, groups: g, availability: p.availability, status: p.status, hours: total,
+      lastDay: hours.filter((h) => h.contactId === p.id).map((h) => h.day).sort().pop() ?? p.lastDay, matched: hitS, matchedGroups: hitG }];
+  }).sort((a, b) => b.matched - a.matched || b.matchedGroups - a.matchedGroups || b.hours - a.hours || a.name.localeCompare(b.name));
+  return { asOf: new Date().toISOString(), total: everyone().length, shown: found.length, more: false, people: found, options: mockOptions() };
+}

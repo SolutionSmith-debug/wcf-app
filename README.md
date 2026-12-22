@@ -38,6 +38,7 @@ database ids live in `wrangler.local.jsonc` (gitignored: copy `wrangler.jsonc`, 
 2. Secrets (once): `wrangler secret put SF_CLIENT_ID`, `SF_CLIENT_SECRET`, `TOKEN_ENC_KEY`, `MEMBER_KEY`
    (with the same `XDG_CONFIG_HOME` and `--config wrangler.local.jsonc`). Keep a copy of `MEMBER_KEY`
    in WCF's password manager: member passwords can't be checked without it.
+   Optional: `SHOP_ORDERS_KEY`, the website shop's key (see "Store orders").
 3. `npm run deploy` (refuses to run without `wrangler.local.jsonc`)
 
 Password checking needs more processor time than Cloudflare's free plan allows, so the WCF account
@@ -51,7 +52,22 @@ must be on Workers Paid.
    password (12+ characters, no spaces, checked against known data leaks), terms.
 3. **Sign in** at `/member/signin`. A new device needs an emailed code (15 minutes). Wrong guesses
    slow down and never lock out. 30 minutes idle with a warning, 12 hours at most.
-4. **Reset** at `/member/reset` by emailed code; it signs out every other device.
+4. **Reset** at `/member/reset` by emailed code; it signs out every other device and removes passkeys.
+5. **Account page** (`/member/account`): the devices signed in or remembered, each with "Sign out this
+   device"; optional passkeys (adding one asks for the email address and password again, and emails a
+   notice); "Sign out on every device" (ends every sign-in, forgets every device, removes passkeys).
+6. **Reading help** on every member screen: text size (kept in the browser) and "Read this page aloud"
+   (only with a voice that runs on the device).
+
+Bot check (Cloudflare Turnstile, free) on creating an account and choosing a new password. Off until
+both are set: create a Turnstile widget for the app's own host name (Managed mode) in the WCF Cloudflare
+account, put its site key in `wrangler.local.jsonc` under `vars` as `TURNSTILE_SITE_KEY`, and the secret
+key with `wrangler secret put TURNSTILE_SECRET`. The check must be made on that form and that host name,
+so Cloudflare's test keys (which report `example.com`) are refused.
+
+Passkeys are tied to the host name they were made on. Moving the app to `app.warriorschoice.org` makes
+any passkeys made on the workers.dev address stop working there; members sign in with their password and
+add a new one.
 
 Email: `MAIL_MODE="outbox"` keeps account emails, encrypted, on Systems & Governance for Salesforce
 admins. Real sending needs `MAIL_MODE="send"`, a `send_email` binding named `EMAIL`, `MAIL_FROM`, and
@@ -75,6 +91,47 @@ agent's server address is `https://<app>/mcp`; the AI agents page (`/agents`) sh
    Agents never get scores, high-risk or check-in follow-ups, safety roles, the Systems page or member accounts,
    whatever roles the staff member holds. Each call is in the activity log as `agent.<tool>`; record ids, never notes.
 5. The permission is checked again every 5 minutes; taking the permission set away ends the connection.
+
+## Store orders
+Staff with the Salesforce permission set `WCF_Store_Orders` follow the website shop's orders on **Store orders**: paid,
+to print, ready to ship, shipped. Orders stay in WooCommerce. "Printed" is the mark the shop's print-ticket email sets,
+and "shipped" is what ShipStation tells WooCommerce, so the emails, the website and the app agree. The Development page's
+shop totals come through the same add-on and key.
+
+The app reads the shop through a small add-on on the website (`website/app-orders.php`, a WPCode PHP snippet), not
+with a WooCommerce key. The add-on has three routes: list orders, set or undo the printed mark, and shop totals with no
+names. It never sends an email address, phone number, street address or payment detail. All three are POST, because the
+website's host keeps copies of GET answers. Check it with `php website/app-orders.test.php`.
+
+Setup (WCF does the steps with the key):
+1. On the website, WooCommerce > WCF App Link > **Make the key**. It is shown once; only its hash is kept there.
+2. Cloudflare: add it as the secret `SHOP_ORDERS_KEY` (`wrangler secret put SHOP_ORDERS_KEY`, or the Worker's
+   Settings > Variables and Secrets). Set `WC_URL`, the shop site's address, in `wrangler.local.jsonc`.
+3. To stop it, press **Switch off** on the same page.
+
+## Website events
+Staff with the Salesforce permission set `WCF_Website_Events` post, edit, take down and archive the
+events on warriorschoice.org from **Website events**. The lists stay WordPress content: the app reads
+and rewrites only the event list inside three UX blocks (upcoming, past, and a private "taken down"
+block), between `/*wcf-events*/` marks it adds on the first save. Volunteer events get a Salesforce
+sign-up campaign (see `salesforce/README.md`); archiving or taking one down unticks its Active box.
+
+Every save checks that nobody changed the lists in between, reads the block back to make sure WordPress
+kept it exactly, and puts it back if not. Pictures come from the website's media library or are uploaded
+(JPEG or PNG, taken apart again first). The activity log records what was done, never event text.
+
+Setup (WCF does the steps with a password):
+1. WordPress: a user for the app with the **Editor** role, and an application password for it
+   (Users, Profile, Application Passwords). Never an administrator's own sign-in.
+2. Cloudflare: `wrangler secret put WP_USER` and `wrangler secret put WP_APP_PASSWORD` (same
+   `XDG_CONFIG_HOME` and `--config wrangler.local.jsonc` as above).
+3. `wrangler.local.jsonc`: `WP_SITE` (https origin, no path) and the three block ids `WP_EVENTS_UPCOMING`,
+   `WP_EVENTS_PAST`, `WP_EVENTS_HELD`.
+4. **Test mode** (`WP_EVENTS_LIVE="0"`, the default): the app writes only if all three blocks are private
+   or drafts, so point it at private copies on a private test page. The real lists switch over only at
+   the app's go-live (Seth, Dec 21 2026): then `WP_EVENTS_LIVE="1"` and the real block ids. The
+   "taken down" block always stays private. In live mode the app also asks the host to clear its page
+   cache after each visible change.
 
 ## Notices
 Privacy, terms, cookie and accessibility notices are in `src/legal/content.tsx`. Staff and

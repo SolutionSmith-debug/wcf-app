@@ -2,7 +2,8 @@
   // ── WCF web app — one Cloudflare Worker serving the React SPA + same-origin /api/* ──
   // Salesforce is the system of record. D1 holds ONLY app working data: sign-in sessions
   // (Salesforce tokens encrypted at rest), member sign-in records (hashed password, hashed
-  // email address, Salesforce Contact Id), short-lived codes, photo and video storage counts, and the audit log.
+  // email address, Salesforce Contact Id, passkey public keys), short-lived codes, photo and video storage counts,
+  // staff last-visit times, and the audit log.
   // No program, donor or assessment data is ever stored here.
   //
   // SECRETS (never in this file): wrangler secret put <NAME>, or .dev.vars locally.
@@ -11,12 +12,20 @@
   //   MEMBER_KEY                       32-byte base64 key for member password/email/code hashes.
   //                                    Losing or changing it ends every member account.
   //   SF_MEMBER_CLIENT_ID, SF_MEMBER_CLIENT_SECRET   the member side's own Salesforce user
+  //   USPS_CLIENT_ID, USPS_CLIENT_SECRET             free USPS developer app, for the binder address check (optional)
   //   CHAT_URGENT_WEBHOOK              Google Chat webhook of the small safety-only space (high-risk and call-request
   //                                    notices: counts and roles only). Unset = no notices.
   //   CHAT_SYSTEMS_WEBHOOK             optional: Chat webhook of a systems space for the hourly watchdog (it emails
   //                                    STAFF_ALERT_TO either way)
   //   VA_API_KEY                       "Help near you": free key for VA's facility directory (developer.va.gov).
   //                                    Without it the page points members to VA's own finder instead.
+  //   SHOP_ORDERS_KEY                  the website shop's key for this app (Store orders and the Development page).
+  //                                    WCF's admin makes it on the website: WooCommerce > WCF App Link. Not a
+  //                                    WooCommerce key.
+  //   TURNSTILE_SECRET                 Cloudflare Turnstile secret (bot check on join and new password).
+  //                                    Its site key goes in wrangler.local.jsonc vars as TURNSTILE_SITE_KEY.
+  //   WP_USER, WP_APP_PASSWORD         the website's own WordPress user for the app (Editor role) and its
+  //                                    application password. Set by WCF, never by anyone else.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wcf-app",
   "compatibility_date": "2026-06-04",
@@ -52,12 +61,26 @@
     "MAIL_ALLOW": "",
     // Storage alerts (photo and video storage filling up). WCF's admin mailbox, set in wrangler.local.jsonc.
     "STAFF_ALERT_TO": "",
+    // "1" = board directors may use the board area with their own sign-in. Stays "0" until board-only access and
+    // licenses are verified (leadership review, Dec 21 2026); the Secretary still checks each director's access in the app.
+    "BOARD_DIRECTOR_SIGNIN": "0",
     // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
     // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
     "VA_FACILITIES_URL": "",
+    // The website shop's address, for Store orders and the Development page. Empty = "not connected yet".
+    "WC_URL": "",
     // "1" = staff whose Salesforce user has the WCF App Agent permission set may connect their own AI agent (MCP,
     // /mcp). Any other value switches it off at once, connections already made included.
-    "AGENTS": "1"
+    "AGENTS": "1",
+    // Website events (README "Website events"). The website's address and the ids of its three event
+    // blocks (upcoming, past, taken down), set in wrangler.local.jsonc. Empty = the page says "not set up".
+    "WP_SITE": "",
+    "WP_EVENTS_UPCOMING": "",
+    "WP_EVENTS_PAST": "",
+    "WP_EVENTS_HELD": "",
+    // "0" = test mode: the app refuses to write unless all three blocks are private or drafts.
+    // "1" = the real lists (published). Only at the app's go-live, with Seth's go (his decision, Dec 21 2026).
+    "WP_EVENTS_LIVE": "0"
   },
   "d1_databases": [
     {
