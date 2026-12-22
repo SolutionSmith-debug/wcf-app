@@ -122,10 +122,11 @@ global with sharing class WCF_AppHandler {
     }
 
     static Map<String, Object> due() {
-        Set<String> open = new Set<String>();
+        // Not "open": Apex names ignore case, so that would hide OPEN.
+        Set<String> pairs = new Set<String>();
         Set<Id> hids = new Set<Id>();
         for (Placement__c p : openPlacements()) {
-            open.add(p.Recipient__c + '|' + p.Dog__c);
+            pairs.add(p.Recipient__c + '|' + p.Dog__c);
             hids.add(p.Recipient__c);
         }
         List<WCF_Handler_Upload__c> us = hids.isEmpty() ? new List<WCF_Handler_Upload__c>()
@@ -140,7 +141,7 @@ global with sharing class WCF_AppHandler {
                 docOf.put(l.LinkedEntityId, l.ContentDocumentId);
         List<Object> records = new List<Object>();
         for (WCF_Handler_Upload__c u : us) {
-            if (!open.contains(u.Handler__c + '|' + u.Dog__c)) continue;
+            if (!pairs.contains(u.Handler__c + '|' + u.Dog__c)) continue;
             records.add(new Map<String, Object>{
                 'id' => u.Id, 'handlerId' => u.Handler__c, 'handlerName' => u.Handler__r?.Name, 'dogId' => u.Dog__c, 'dogName' => u.Dog__r?.Name,
                 'category' => u.Category__c, 'takenOn' => u.Taken_On__c == null ? null : String.valueOf(u.Taken_On__c),

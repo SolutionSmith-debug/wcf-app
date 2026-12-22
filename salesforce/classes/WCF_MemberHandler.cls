@@ -404,12 +404,13 @@ global without sharing class WCF_MemberHandler {
                                           WHERE Kind__c = 'Dog document' AND Due_On__c IN :days AND Handler__c != null AND Dog__c != null LIMIT 2000];
         Set<Id> hids = new Set<Id>();
         for (WCF_Handler_Upload__c u : us) hids.add(u.Handler__c);
-        Set<String> open = new Set<String>();
+        // Not "open": Apex names ignore case, so that would hide OPEN.
+        Set<String> pairs = new Set<String>();
         for (Placement__c p : [SELECT Recipient__c, Dog__c FROM Placement__c WHERE Recipient__c IN :hids AND Placement_Status__c IN :OPEN AND Dog__c != null])
-            open.add(p.Recipient__c + '|' + p.Dog__c);
+            pairs.add(p.Recipient__c + '|' + p.Dog__c);
         Map<Id, String> people = new Map<Id, String>();
         for (WCF_Handler_Upload__c u : us)
-            if (open.contains(u.Handler__c + '|' + u.Dog__c) && String.isNotBlank(u.Handler__r.Email)) people.put(u.Handler__c, u.Handler__r.Email);
+            if (pairs.contains(u.Handler__c + '|' + u.Dog__c) && String.isNotBlank(u.Handler__r.Email)) people.put(u.Handler__c, u.Handler__r.Email);
         List<Object> out = new List<Object>();
         for (Id h : people.keySet()) {
             if (out.size() >= 500) break;
