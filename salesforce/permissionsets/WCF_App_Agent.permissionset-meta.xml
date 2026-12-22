@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_App_Agent</name>
+    </customPermissions>
+    <description>Connect your own AI agent to the WCF web app staff dashboard (MCP). The agent acts as you and sees only what you see, minus scores and safety follow-ups. What it reads goes to the agent&apos;s company. Assign with WCF App User.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF App Agent</label>
+</PermissionSet>
