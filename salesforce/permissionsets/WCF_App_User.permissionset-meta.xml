@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <label>WCF App User</label>
-    <description>Lets a staff user sign in to the WCF web app and use its Apex endpoint, read the app's anonymous session ratings, ask for staff approvals and decide the ones the Decision Authority table names them for. Everything else they see is still limited by their own profile, permission sets and sharing (handler training also needs WCF Training Staff).</description>
+    <description>Lets a staff user use the WCF web app and its Apex endpoints, read anonymous session ratings, ask for staff approvals and decide those the Decision Authority table names them for. All else follows their own profile, permission sets and sharing.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <classAccesses>
         <apexClass>WCF_AppApi</apexClass>
