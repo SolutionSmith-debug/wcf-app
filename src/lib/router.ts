@@ -29,6 +29,9 @@ export type Route =
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
   | { name: "training" }
+  /** week: the Monday shown, YYYY-MM-DD; null = this week. */
+  | { name: "time"; week: string | null }
+  | { name: "finance"; months: 6 | 12 | 18 }
   | { name: "menu" }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
@@ -49,6 +52,14 @@ export function parse(loc: Location): Route {
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems" };
   if (p === "/training") return { name: "training" };
+  if (p === "/time") {
+    const w = q.get("week");
+    return { name: "time", week: w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : null };
+  }
+  if (p === "/finance") {
+    const m = q.get("months");
+    return { name: "finance", months: m === "6" ? 6 : m === "18" ? 18 : 12 };
+  }
   if (p === "/menu") return { name: "menu" };
   if (p === "/login") return { name: "login", error: q.get("error") };
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };
