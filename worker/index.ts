@@ -13,11 +13,14 @@
 //  - safety roles (Salesforce's WCF_AppSafety decides): high-risk flags for responders only, scores for the one
 //    approved viewer, nobody opens their own participant record with a staff account
 //  - members (participants) sign in separately: see member.ts
+//  - Google Chat notices for urgent follow-ups (chat.ts) and the hourly watchdog (watch.ts) carry counts, safety roles,
+//    times and job names only: never a person's name, an answer, a score or a record Id
 
 import { Hono } from "hono";
 import { accounts, accountStatus } from "./accounts";
 import { isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
+import { chatDaily, pollUrgent } from "./chat";
 import { pollInterest } from "./interest";
 import { readOutbox } from "./mail";
 import { checkin } from "./checkin";
@@ -27,6 +30,7 @@ import { member } from "./member";
 import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
+import { markDaily, mockWatch, readWatch, runWatch } from "./watch";
 import { afterCourse } from "./postclass";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
@@ -323,6 +327,8 @@ app.get("/api/systems", requireSession, async (c) => {
         at: new Date(r.at * 1000).toISOString(), actor: r.actor_name, action: r.action, recordId: r.record_id, outcome: r.outcome, detail: r.detail,
       }));
       data.outbox = c.env.MAIL_MODE === "send" && c.env.MAIL_ALLOW === "*" ? null : await readOutbox(c.env);
+      // The hourly watchdog's last look (labels, states and times only) and whether Google Chat notices are set up.
+      data.watch = useMock(c.env, c.req.url) ? mockWatch() : await readWatch(c.env);
     }
     return c.json(data);
   } catch (e) {
@@ -404,17 +410,33 @@ app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 // SPA + static assets
 app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
-/** The clean-up run. Every other trigger looks for new interest forms. Keep in step with wrangler.jsonc. */
+/** The clean-up run, the hourly watchdog, and every minute (new urgent follow-ups, new interest forms). Keep in step with wrangler.jsonc. */
 const DAILY = "0 9 * * *";
+const HOURLY = "7 * * * *";
+
+/** One job failing never stops the next. */
+async function step(name: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch (e) {
+    console.error("scheduled_failed", name, e instanceof Error ? e.message.slice(0, 120) : "unknown");
+  }
+}
 
 export default {
   fetch: app.fetch,
   scheduled: async (ctl: ScheduledController, env: Env) => {
     if (ctl.cron === DAILY) {
-      await prune(env);
-      await storageDaily(env);
+      await step("prune", () => prune(env));
+      await step("storage", () => storageDaily(env));
+      await step("chat", () => chatDaily(env));
+      await step("mark", () => markDaily(env));
+    } else if (ctl.cron === HOURLY) {
+      await step("watch", () => runWatch(env));
     } else {
-      await pollInterest(env);
+      // Urgent follow-ups first: they matter most if the run is cut short.
+      await step("urgent", () => pollUrgent(env));
+      await step("interest", () => pollInterest(env));
     }
   },
 } satisfies ExportedHandler<Env>;

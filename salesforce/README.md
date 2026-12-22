@@ -136,6 +136,31 @@ Roles come from permission sets, never names in code. Sandbox first; Production 
   emails that send scores or answers to staff (assessment summary, high-risk alert PDF attachment, weekly
   Resiliency progress summary).
 
+## Google Chat notices and the Systems watchdog (Dec 22 2026)
+- `classes/WCF_ChatAlerts.cls` + `WCF_ChatAlertsTest.cls` — `/services/apexrest/wcfchatalerts/v1/*`, run by the
+  member service user (system mode). It returns no names, emails, answers, scores, notes or record details:
+  - `GET urgent?since=<ISO time>` — open "High-Risk Result" and "Call Request" follow-ups opened since then (at most
+    8 days back, oldest first, 50 a page): the outreach Id (the app keeps only a one-way hash of it, to announce each
+    once), kind, time, the safety ROLE it was routed to (lead or deputy, from `WCF_AppSafety.roleOf`) and the Chat
+    space chosen for that kind. The app posts one content-free notice per space: counts, roles and a link.
+  - `GET feeds` — the health of each feed into Salesforce, for the hourly watchdog: Zoom attendance (quiet when a
+    class met in the last week and no `Zoom_Event__c` arrived since; problem when events wait over 2 hours), the
+    Resiliency interest form (quiet after 14 days), check-ins (quiet when some were due in the last 14 days and none
+    came), service dog applications (quiet after 30 days), new form errors in the last day, scheduled jobs (late,
+    paused or in error) and failed background jobs in the last day. Times, counts and job names only.
+  - The space for each alert kind comes from the dashboard alerts' settings (`WCF_AlertSettings`, loaded by name, so
+    this class deploys without it). Defaults: high-risk and call requests to the safety space, the watchdog to the
+    systems space. High-risk can only ever go to the safety space, or nowhere.
+- `permissionsets/WCF_Alert_Service` — Apex class access to `WCF_ChatAlerts` only. Assign it to the member service
+  user ("WCF App Member Service") beside `WCF_Member_Service`. Nobody else.
+- Deploy order (after the safety roles build): `WCF_ChatAlerts`, `WCF_ChatAlertsTest`, then `WCF_Alert_Service`.
+- Cloudflare (Seth adds these himself; never in this repo): `wrangler secret put CHAT_URGENT_WEBHOOK` (the safety
+  space's incoming webhook address) and, if wanted, `CHAT_SYSTEMS_WEBHOOK` (a systems space for watchdog notices).
+  Without them no Chat notice is sent and the watchdog only emails `STAFF_ALERT_TO`. The hourly cron
+  `7 * * * *` must be in `wrangler.local.jsonc` too (crons: `0 9 * * *`, `7 * * * *`, `* * * * *`).
+- Google Workspace: incoming webhooks need Business or Enterprise and the admin setting "Allow users to add and use
+  incoming webhooks" (Admin console > Apps > Google Workspace > Google Chat > Chat apps).
+
 ## Fields and values the app needs (add before deploying the classes)
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
 - `WCF_Outreach__c.Reason__c` (restricted picklist): add the value **Call Request** ("Ask WCF to call me" in the
@@ -227,7 +252,8 @@ load it as records, never in this repo.
 Members have no Salesforce login, so the app reads their steps as one integration user.
 1. User "WCF App Member Service": license Salesforce Integration, profile "Minimum Access - API Only
    Integrations", permission set `WCF_Member_Service`. No other access. (The profile also lists classes
-   from installed packages, as Salesforce sets it up. It must list none of WCF's own.)
+   from installed packages, as Salesforce sets it up. It must list none of WCF's own.) Also `WCF_Alert_Service`
+   for the Google Chat notices and the watchdog (see above).
 2. A second External Client App "WCF App Member Service": client credentials flow only, scope `api`.
    Policies: admin-approved users only, permission set `WCF_Member_Service`, run as that user. The
    callback address is required but not used.

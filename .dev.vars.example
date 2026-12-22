@@ -7,3 +7,6 @@ TOKEN_ENC_KEY=
 MEMBER_KEY=
 # Local only: serve sample data instead of Salesforce
 DEV_MOCK=1
+# Optional: Google Chat incoming webhooks (each address is a secret). Leave empty locally.
+CHAT_URGENT_WEBHOOK=
+CHAT_SYSTEMS_WEBHOOK=
