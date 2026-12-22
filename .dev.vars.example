@@ -5,6 +5,9 @@ SF_CLIENT_SECRET=
 TOKEN_ENC_KEY=
 # Another 32 random bytes, base64: member password, email and code hashes
 MEMBER_KEY=
+# Optional: free USPS developer app for the binder address check
+USPS_CLIENT_ID=
+USPS_CLIENT_SECRET=
 # Local only: serve sample data instead of Salesforce
 DEV_MOCK=1
 # Optional: Google Chat incoming webhooks (each address is a secret). Leave empty locally.

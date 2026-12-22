@@ -8,6 +8,7 @@ import type { AccessCheck, BoardCycle, BoardOverview, BoardRoles, Register, Rost
 
 /** What a board operation answers with: the record it changed, shown fresh. */
 export type BoardAnswer = { cycle: BoardCycle } | { overview: BoardOverview } | { register: Register } | { roster: Roster } | { ok: true };
+import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from "./tools-types";
 import type { AttendanceData } from "./attendance-types";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 
@@ -108,6 +109,16 @@ export const api = {
   attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
   /** Each call is written to the activity log. */
   scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
+  /** The quick search key. POST so the search text never sits in an address. */
+  find: (q: string) => req<FindData>("/api/tools/find", { method: "POST", body: JSON.stringify({ q }) }),
+  since: () => req<SinceData>("/api/tools/since"),
+  sinceSeen: () => req<{ ok: true }>("/api/tools/since/seen", { method: "POST" }),
+  timeline: (personId: string) => req<TimelineData>(`/api/tools/timeline/${encodeURIComponent(personId)}`),
+  stageRules: () => req<StageRules>("/api/tools/k9-stage"),
+  moveStage: (programId: string, stage: string, reason: string) =>
+    req<K9Data>(`/api/tools/k9-stage/${encodeURIComponent(programId)}`, { method: "POST", body: JSON.stringify({ stage, reason }) }),
+  /** Each check is written to the activity log (the verdict only, never the address). */
+  checkAddress: (enrollmentId: string) => req<AddressCheck>(`/api/tools/address-check/${encodeURIComponent(enrollmentId)}`, { method: "POST" }),
   agents: () => req<AgentsData>("/api/agents"),
   disconnectAgent: (id: string) => req<{ ok: true }>(`/api/agents/${encodeURIComponent(id)}/disconnect`, { method: "POST" }),
   agentRequest: (id: string) => req<AgentRequestView>(`/api/agents/requests/${encodeURIComponent(id)}`),
@@ -174,6 +185,11 @@ export function errorText(e: unknown): string {
       case "chat_off": return "The Google Chat step is switched off in Salesforce, so nothing was sent to Google.";
       case "busy": return "Salesforce is busy. Try again in a minute.";
       case "bad_points": return "Points must be a whole number from 0 to what the question is worth.";
+      case "bad_reason": return "Write a reason of 3 to 500 characters.";
+      case "usps_not_set_up": return "The USPS address check isn't set up yet (WCF adds its free USPS key).";
+      case "usps_busy": return "USPS has had a lot of checks this hour. Try again later.";
+      case "usps_unavailable": return "USPS didn't answer. Try again in a minute.";
+      case "address_incomplete": return "The address on this record isn't complete (street, city, state and ZIP). Fix it in Salesforce first.";
       case "agents_off": return "Connecting AI agents is switched off in this app.";
       case "agents_not_allowed": return "Your Salesforce access doesn't include connecting an AI agent. Ask an admin for the WCF App Agent permission set.";
       case "request_gone": return "This connection request has ended (they last 10 minutes). Start again from your agent.";

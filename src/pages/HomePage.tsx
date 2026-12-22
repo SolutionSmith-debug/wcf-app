@@ -4,6 +4,7 @@ import { timeOfDay } from "../lib/format";
 import { onLink } from "../lib/router";
 import type { HomeData } from "../lib/types";
 import { WorkList } from "../components/WorkList";
+import { SinceLastVisit } from "../components/SinceLastVisit";
 
 const URGENT = new Set(["risk", "overdue"]);
 
@@ -60,6 +61,7 @@ export function HomePage({ name, org }: { name: string; org: string }) {
           {" "}These are operational roles. Clinical questions go to a qualified professional.
         </p>
       )}
+      <SinceLastVisit />
       <section className="panel" aria-labelledby="mywork">
         <div className="panel-head">
           <h2 id="mywork">Most urgent work</h2>

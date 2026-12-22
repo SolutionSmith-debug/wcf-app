@@ -48,6 +48,9 @@ export interface Env {
   MEDIA?: R2Bucket;
   /** Where storage alerts go (WCF's admin mailbox). Set in wrangler.local.jsonc, never committed. */
   STAFF_ALERT_TO?: string;
+  /** USPS developer app (free) for the binder address check. Secrets; without them the check says "not set up". */
+  USPS_CLIENT_ID?: string;
+  USPS_CLIENT_SECRET?: string;
   /**
    * "1" = board directors may use the board area with their own Salesforce sign-in (leadership review, Dec 21 2026: only once
    * board-only permissions and licenses are verified). Off by default: until then only the Secretary, Chair and staff

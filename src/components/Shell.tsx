@@ -4,6 +4,7 @@ import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
 import { ANNOUNCER_ID } from "../lib/announce";
 import { AlertBell } from "./AlertBell";
+import { QuickFind } from "./QuickFind";
 
 /** Built sections, in blueprint order. */
 export const SECTIONS: { href: string; label: string; route: Route["name"] }[] = [
@@ -21,6 +22,8 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
   { href: "/systems", label: "Systems & Governance", route: "systems" },
 ];
 export const COMING = ["Community & Events"];
+/** Pages the quick search can open. */
+const PAGES = [{ href: "/", label: "Home" }, { href: "/work", label: "My work" }, { href: "/alerts", label: "Alerts" }, ...SECTIONS];
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
@@ -59,6 +62,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />
         </a>
         <div className="top-right">
+          <QuickFind pages={PAGES} />
           <AlertBell route={route} />
           <span className="org" title="Which Salesforce org this app is reading">{session.org}</span>
           <span className="who">{session.user.name}</span>

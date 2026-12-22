@@ -61,6 +61,7 @@ let store: MockOutreach[] = seed();
 /** Test hook: restore the sample set. */
 export function resetMock(): void {
   store = seed();
+  sampleStages.clear();
 }
 
 const OPEN = (o: MockOutreach) => o.status === "Pending Outreach" || (o.reason === "High-Risk Result" && o.status === "Contacted");
@@ -299,22 +300,31 @@ export function mockResiliency(): ResiliencyData {
   };
 }
 
+/** Sample stage moves made from the Service Dog board (kept while the dev server runs). */
+const sampleStages = new Map<string, string>();
+const SAMPLE_DOG_APPS: K9Data["open"] = [
+  { id: "a0ZSAMPLE000001", ref: "PROG-00101", personId: "003SAMPLE0000003", name: "Marcus Bell", stage: "Application Submitted", submittedOn: ymd(9), daysWaiting: 9, feePaid: false, feeWaived: true, outreachStatus: "Pending Outreach", owner: "Sample Staff" },
+  { id: "a0ZSAMPLE000002", ref: "PROG-00102", personId: "003SAMPLE0000005", name: "Tom Okafor", stage: "Fee Paid", submittedOn: ymd(5), daysWaiting: 5, feePaid: true, feeWaived: false, outreachStatus: "Pending Outreach", owner: null },
+  { id: "a0ZSAMPLE000003", ref: "PROG-00103", personId: "003SAMPLE0000004", name: "Alicia Moreno", stage: "Registration Started", submittedOn: null, daysWaiting: null, feePaid: false, feeWaived: false, outreachStatus: null, owner: null },
+];
+const SAMPLE_STAGE_ORDER = ["Registration Started", "Application Submitted", "Fee Paid", "Interview", "Board Review", "Approved/Placed", "Declined"];
+
 export function mockK9(): K9Data {
+  const open = SAMPLE_DOG_APPS.map((a) => ({ ...a, stage: sampleStages.get(a.id) ?? a.stage }));
   return {
-    asOf: new Date().toISOString(), available: true, outreachAvailable: true, total: 3,
-    stages: [
-      { stage: "Registration Started", count: 1, closed: false },
-      { stage: "Application Submitted", count: 1, closed: false },
-      { stage: "Fee Paid", count: 1, closed: false },
-      { stage: "Approved/Placed", count: 0, closed: true },
-      { stage: "Declined", count: 0, closed: true },
-    ],
-    open: [
-      { id: "a0ZSAMPLE000001", ref: "PROG-00101", personId: "003SAMPLE0000003", name: "Marcus Bell", stage: "Application Submitted", submittedOn: ymd(9), daysWaiting: 9, feePaid: false, feeWaived: true, outreachStatus: "Pending Outreach", owner: "Sample Staff" },
-      { id: "a0ZSAMPLE000002", ref: "PROG-00102", personId: "003SAMPLE0000005", name: "Tom Okafor", stage: "Fee Paid", submittedOn: ymd(5), daysWaiting: 5, feePaid: true, feeWaived: false, outreachStatus: "Pending Outreach", owner: null },
-      { id: "a0ZSAMPLE000003", ref: "PROG-00103", personId: "003SAMPLE0000004", name: "Alicia Moreno", stage: "Registration Started", submittedOn: null, daysWaiting: null, feePaid: false, feeWaived: false, outreachStatus: null, owner: null },
-    ],
+    asOf: new Date().toISOString(), available: true, outreachAvailable: true, total: open.length,
+    stages: SAMPLE_STAGE_ORDER.map((stage) => ({ stage, count: open.filter((a) => a.stage === stage).length, closed: stage === "Approved/Placed" || stage === "Declined" })),
+    open,
   };
+}
+
+/** Move a sample applicant (the same rules as WCF_AppTools.moveStage). */
+export function mockMoveStage(id: string, stage: string, from: readonly string[]): K9Data | "not_found" | "bad_state" {
+  const a = mockK9().open.find((x) => x.id === id);
+  if (!a) return "not_found";
+  if (!from.includes(a.stage)) return "bad_state";
+  sampleStages.set(id, stage);
+  return mockK9();
 }
 
 // ── summaries (sample data) ──────────────────────────────────────────────────

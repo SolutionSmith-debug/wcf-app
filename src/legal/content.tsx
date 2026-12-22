@@ -51,6 +51,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             deleted.
           </li>
           <li>
+            <strong>When you were last here</strong>: the time you were last active in the app, kept with your Salesforce
+            user ID so the home page can show what changed since then. Deleted after 12 months without a visit.
+          </li>
+          <li>
             <strong>AI agents you connect</strong> (see below): the name the agent gives, the address it returns to, whether
             you let it record changes, when it was connected and last used, and its own Salesforce access keys, stored
             encrypted. A connection ends after 12 hours at most, when you disconnect it, or when WCF takes away your
@@ -58,9 +62,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, try to open your
-            own participant record, connect or disconnect an AI agent, or an agent you connected does something as you,
-            with the record's ID and whether it worked. The log never holds notes, assessment
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, move a service
+            dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
+            USPS (USPS's answer, not the address), try to open your own participant record, connect or disconnect an AI
+            agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
+            never holds notes, assessment
             scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
             admins can read it on the app's Systems &amp; Governance page.
           </li>
@@ -113,6 +119,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos.</li>
           <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): read only, for shop totals on the Development page.</li>
           <li><strong>Mailchimp</strong> (WCF&rsquo;s newsletter): sign-up counts, read through Salesforce.</li>
+          <li>
+            <strong>USPS</strong>: when you press "Check address with USPS" on a binder ready to mail, the street, apartment,
+            city, state and ZIP code (never a name) go to the US Postal Service's address service, which answers whether it
+            can deliver there. Nothing USPS says is saved.
+          </li>
           <li>
             <strong>Adobe Fonts</strong>: serves WCF's brand typeface. Your browser asks Adobe for the
             font files, so Adobe receives your IP address and the page address for font licensing.
@@ -382,6 +393,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li><strong>Salesforce</strong> holds WCF's program records.</li>
           <li><strong>Cloudflare</strong> hosts this website and the account information above, and stores training photos and videos.</li>
+          <li><strong>USPS</strong>: before WCF mails your printed binder, staff may check your mailing address with the US Postal Service's address service. Only the address goes to USPS, never your name, and nothing USPS says is saved.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
           <li>
             <strong>U.S. Department of Veterans Affairs (VA)</strong>: on Help near you, this website turns the ZIP code you type into

@@ -2,7 +2,7 @@
   // ── WCF web app — one Cloudflare Worker serving the React SPA + same-origin /api/* ──
   // Salesforce is the system of record. D1 holds ONLY app working data: sign-in sessions
   // (Salesforce tokens encrypted at rest), member sign-in records (hashed password, hashed
-  // email address, Salesforce Contact Id), short-lived codes, photo and video storage counts, and the audit log.
+  // email address, Salesforce Contact Id), short-lived codes, photo and video storage counts, staff last-visit times, and the audit log.
   // No program, donor or assessment data is ever stored here.
   //
   // SECRETS (never in this file): wrangler secret put <NAME>, or .dev.vars locally.
@@ -11,6 +11,7 @@
   //   MEMBER_KEY                       32-byte base64 key for member password/email/code hashes.
   //                                    Losing or changing it ends every member account.
   //   SF_MEMBER_CLIENT_ID, SF_MEMBER_CLIENT_SECRET   the member side's own Salesforce user
+  //   USPS_CLIENT_ID, USPS_CLIENT_SECRET             free USPS developer app, for the binder address check (optional)
   //   CHAT_URGENT_WEBHOOK              Google Chat webhook of the small safety-only space (high-risk and call-request
   //                                    notices: counts and roles only). Unset = no notices.
   //   CHAT_SYSTEMS_WEBHOOK             optional: Chat webhook of a systems space for the hourly watchdog (it emails

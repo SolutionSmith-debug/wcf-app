@@ -95,6 +95,29 @@ const memberSteps = (t) => [
     // Saved, or (when another pass already moved the same sample people) the "changed" message.
     await t.page.waitForSelector(".notice-ok, [role=alert]");
   }],
+  ["/ (quick search open, with results)", async () => {
+    await t.go("/");
+    await t.page.waitForSelector("#lastvisit-h");
+    await t.page.keyboard.press("Control+k");
+    await t.page.waitForSelector("dialog.find[open]");
+    await t.page.keyboard.type("sample");
+    await t.page.waitForSelector("dialog.find .find-group");
+  }],
+  ["/person (timeline, filtered)", async () => {
+    await t.go("/person/003SAMPLE0000002");
+    await t.page.waitForSelector(".timeline .tl-row");
+    await t.page.click(".timeline .chip:has-text('Follow-ups')");
+  }],
+  ["/service-dog (move stage form)", async () => {
+    await t.go("/service-dog");
+    await t.page.click("button:has-text('Move stage')");
+    await t.page.waitForSelector(".move-form textarea");
+  }],
+  ["/resiliency (USPS address check)", async () => {
+    await t.go("/resiliency");
+    await t.page.click(".usps button");
+    await t.page.waitForSelector(".usps-result");
+  }],
   ["/connect-agent (an AI agent asks to connect, staff)", async () => {
     const redirect = "http://127.0.0.1:9/callback";
     const reg = await t.page.request.post(BASE + "/oauth/register", { data: { client_name: "Sample agent", redirect_uris: [redirect] } });
@@ -125,7 +148,7 @@ const memberSteps = (t) => [
   }],
   ["/person (time after outreach)", async () => {
     await t.go("/auth/login?return=/");
-    const person = await t.page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
+    const person = await t.page.$eval('.work a[href^="/person/"]', (a) => a.getAttribute("href"));
     await t.go(person);
     await t.page.click(".outreach.open .radios label");
     await t.page.click(".outreach.open button[type=submit]");

@@ -34,6 +34,7 @@ import { nearby } from "./nearby";
 import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
+import { tools } from "./staff-tools";
 import { markDaily, mockWatch, readWatch, runWatch } from "./watch";
 import { timeStaff } from "./time";
 import { afterCourse } from "./postclass";
@@ -431,6 +432,8 @@ app.route("/api/approvals", approvals);
 app.route("/api/board", board);
 // Resiliency teams: build them by drag and drop; Salesforce keeps each team's Google Chat space in step (teams.ts).
 app.route("/api/teams", teams);
+// Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).
+app.route("/api/tools", tools);
 // Class attendance and make-ups on the Resiliency page (attendance.ts).
 app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).
