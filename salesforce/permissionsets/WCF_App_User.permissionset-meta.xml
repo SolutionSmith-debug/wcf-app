@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <label>WCF App User</label>
-    <description>Lets a staff user sign in to the WCF web app and use its Apex endpoint, and read the app's anonymous session ratings. Everything else they see is still limited by their own profile, permission sets and sharing (handler training also needs WCF Training Staff).</description>
+    <description>Lets a staff user sign in to the WCF web app and use its Apex endpoints, read the anonymous session ratings and keep their own alerts-done list. All else stays limited by their profile, permission sets and sharing.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <classAccesses>
         <apexClass>WCF_AppApi</apexClass>
@@ -19,6 +19,15 @@
         <apexClass>WCF_AppPostClass</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_AppAlerts</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Alert_Inbox__c.Done_Keys__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
         <field>Session_Feedback__c.Cohort__c</field>
@@ -34,6 +43,15 @@
         <field>Session_Feedback__c.Week__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>WCF_Alert_Inbox__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
     <objectPermissions>
         <allowCreate>false</allowCreate>
         <allowDelete>false</allowDelete>
