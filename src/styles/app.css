@@ -193,6 +193,7 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .row-meta { font-size: 14px; color: var(--muted); }
 .row-note { flex-basis: 100%; font-size: 14px; }
 .tag { font-size: 12px; font-weight: 700; border: 1px solid var(--ink); border-radius: 3px; padding: 1px 6px; }
+.dtable .tag, .dtable .tag-overdue { white-space: nowrap; }
 .search { margin: 16px 0; display: flex; flex-direction: column; gap: 6px; }
 .search label { font-weight: 700; }
 .search-row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -321,6 +322,7 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .weeks li { grid-template-columns: 5.2em minmax(0, 1fr); }
 .plain-list { margin: 0; padding-left: 20px; }
 .plain-list li { margin: 8px 0; }
+.check-hint { display: block; margin: 2px 0 0; }
 
 /* handler training (member) */
 .back { margin: 0 0 8px; font-size: 15px; }

@@ -141,8 +141,9 @@ describe("sample-data mode (localhost only)", () => {
     const k9 = await get<{ open: { daysWaiting: number | null }[] }>("/api/k9");
     expect(k9.open.length).toBe(3);
     // Admin view gets the app's own activity log (from D1), which already holds this sign-in.
-    const sys = await get<{ admin: boolean; appLog: { action: string; actor: string }[] }>("/api/systems");
+    const sys = await get<{ admin: boolean; appLog: { action: string; actor: string }[]; watch: { feeds: { key: string; state: string }[] } }>("/api/systems");
     expect(sys.admin).toBe(true);
+    expect(sys.watch.feeds.find((f) => f.key === "zoom")?.state).toBe("quiet");
     expect(sys.appLog.some((r) => r.action === "login" && r.actor === "Sample Staff")).toBe(true);
     expect((await search("a")).status).toBe(400);
     expect((await search("x".repeat(81))).status).toBe(400);
