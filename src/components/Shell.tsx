@@ -17,6 +17,7 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
   { href: "/training", label: "Handler training", route: "training" },
   { href: "/approvals", label: "Approvals", route: "approvals" },
   { href: "/board", label: "Board review", route: "board" },
+  { href: "/store", label: "Store orders", route: "store" },
   { href: "/finance", label: "Finance", route: "finance" },
   { href: "/development", label: "Development", route: "development" },
   { href: "/donor-geography", label: "Donor Geography", route: "geography" },
@@ -32,7 +33,7 @@ const PAGES = [{ href: "/", label: "Home" }, { href: "/work", label: "My work" }
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
   home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", k9: "Service Dog", handlerUploads: "Handler uploads",
-  summary: "Summaries", systems: "Systems & Governance", training: "Handler training", time: "My time", finance: "Finance", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
+  summary: "Summaries", systems: "Systems & Governance", training: "Handler training", time: "My time", finance: "Finance", store: "Store orders", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", geography: "Donor Geography", handlerPractice: "Handler practice",

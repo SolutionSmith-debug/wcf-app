@@ -4,7 +4,7 @@
 //
 //   GET /api/development/overview      gifts this year and last, by month, type and campaign; recent gifts; recurring; lapsed
 //   GET /api/development/signups       newsletter sign-ups by month (counts from Mailchimp, through Salesforce)
-//   GET /api/development/shop          website shop orders (WooCommerce, read-only key)
+//   GET /api/development/shop          the website shop's totals (WCF's add-on on the site, shop.ts)
 //   GET /api/development/geography?show=donors|shop&level=state|county&months=12|24
 //   GET /api/development/grants        grant pipeline
 //   GET /api/development/outcomes?period=ytd|last-year|12m|all   the funder report: counts only
@@ -24,7 +24,8 @@ import { useMock } from "./data";
 import { handleSfError, requireSession, type C } from "./guard";
 import { apex, SalesforceError } from "./salesforce";
 import type { Env, Vars } from "./types";
-import { PAID, WooError, fetchOrders, wooConfigured, type WooOrder } from "./woo";
+import { ShopError, shopConfigured } from "./shop";
+import { PAID, fetchOrders, type WooOrder } from "./woo";
 import { countyOf } from "./zip-county";
 
 // ── small checks ─────────────────────────────────────────────────────────────
@@ -357,12 +358,12 @@ development.get("/shop", async (c) => {
   } catch (e) {
     return fail(c, e);
   }
-  if (!wooConfigured(c.env)) return c.json({ ...NOT_CONNECTED, asOf: new Date().toISOString() });
+  if (!shopConfigured(c.env)) return c.json({ ...NOT_CONNECTED, asOf: new Date().toISOString() });
   try {
     const { orders, truncated } = await fetchOrders(c.env, monthStart(today, 11));
     return c.json(shopSummary(orders, today, truncated));
   } catch (e) {
-    if (e instanceof WooError || (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError" || e.name === "TypeError")))
+    if (e instanceof ShopError)
       return c.json({ ...NOT_CONNECTED, configured: true, asOf: new Date().toISOString() });
     throw e;
   }
@@ -384,12 +385,12 @@ development.get("/geography", async (c) => {
   } catch (e) {
     return fail(c, e);
   }
-  if (!wooConfigured(c.env)) return c.json(emptyGeo(show, level, months, false));
+  if (!shopConfigured(c.env)) return c.json(emptyGeo(show, level, months, false));
   try {
     const { orders, truncated } = await fetchOrders(c.env, monthStart(today, months - 1));
     return c.json(shopGeography(orders, level, months, truncated));
   } catch (e) {
-    if (e instanceof WooError || (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError" || e.name === "TypeError")))
+    if (e instanceof ShopError)
       return c.json(emptyGeo(show, level, months));
     throw e;
   }

@@ -19,12 +19,12 @@ export interface Env {
   /** "1" = serve built-in sample data (localhost only). */
   DEV_MOCK?: string;
   /**
-   * The website shop (WooCommerce), read only, for the Development page (woo.ts). WC_URL is the site's address (a var);
-   * WC_KEY and WC_SECRET are a READ-ONLY REST API key (secrets). Without all three the shop block says "not connected".
+   * The website shop, through WCF's own add-on on the site (shop.ts), for Store orders and the Development page.
+   * WC_URL is the site's address (a var); SHOP_ORDERS_KEY is the key WCF's admin makes there (a secret). Without both
+   * the pages say "not connected".
    */
   WC_URL?: string;
-  WC_KEY?: string;
-  WC_SECRET?: string;
+  SHOP_ORDERS_KEY?: string;
 
   // ── Member side. Without MEMBER_KEY the member routes answer "not set up yet". ──
   /** base64 32-byte key for the email, code and password hashes. Changing it ends every member account. */

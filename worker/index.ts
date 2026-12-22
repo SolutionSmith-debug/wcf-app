@@ -50,6 +50,7 @@ import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
 import { mcp } from "./mcp";
 import { attendanceStaff } from "./attendance";
+import { store } from "./store";
 import { alerts } from "./alerts";
 import { eventsStaff, volunteersStaff } from "./events-staff";
 import { memberPass } from "./member-pass";
@@ -468,6 +469,8 @@ app.route("/api/tools", tools);
 app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).
 app.route("/api/time", timeStaff);
+// Store orders: the website shop's orders, printed and shipped (store.ts).
+app.route("/api/store", store);
 // Alerts: each thing the daily report emails list, and the super admin settings for alerts and report emails (alerts.ts).
 app.route("/api/alerts", alerts);
 // Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).

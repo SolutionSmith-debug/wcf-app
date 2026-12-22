@@ -250,6 +250,14 @@ Sandbox first; Production only with Seth's go. Read only: nothing here changes a
   "not available" for staff but works for admins, give the permission set access to the Mailchimp credential.
 - LetterFix (Dec 22 2026): deployed by Metadata deploy, tests 11/11, class 92% covered. Production: not yet.
 
+## Store orders (Dec 22 2026)
+Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may see them:
+- **WCF_AppStore**: `/wcfapp/v1/store/access` answers whether the signed-in person has the custom permission
+  `WCF_Store_Orders`. The Worker asks on every call, before it reads the shop or marks an order printed.
+- **WCF_Store_Orders** (permission set): that custom permission and the class. Give it to staff who print or ship orders;
+  they see buyers' names, cities and order notes. It reads no Salesforce records.
+- **WCF_AppStoreTest**: runs as test users with and without the permission set.
+
 ## Staff members' own AI agents (MCP)
 A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as
 them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_App_Agent` (assign with `WCF_App_User`).

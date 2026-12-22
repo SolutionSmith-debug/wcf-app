@@ -17,13 +17,11 @@ const SHOP = "https://shop.example.org";
 const DONOR = "003WK0000000AAAAAA";
 const GIFT = "006WK0000000AAAAAA";
 
-/** A shop order as WooCommerce sends it, with the buyer's details the app must never pass on. */
+/** A shop order as the website's add-on sends it, plus buyer details it never sends: if it ever did, they must stop here. */
 const wooOrder = (over: Record<string, unknown> = {}) => ({
-  id: 901, number: "5401", status: "completed", date_created: "2026-12-10T14:03:00", total: "31.00",
-  billing: { first_name: "Pat", last_name: "Buyer", email: "pat.buyer@example.org", phone: "555-0100", address_1: "1 Main St", city: "Jupiter", state: "FL", postcode: "33458-1234", country: "US" },
-  shipping: { first_name: "Pat", last_name: "Buyer", address_1: "1 Main St", city: "Jupiter", state: "FL", postcode: "33458", country: "US" },
-  line_items: [{ name: "Holiday Ornament - Blue", parent_name: "Holiday Ornament", quantity: 1, total: "25.00", meta_data: [{ key: "Name on ornament", value: "Pat" }] }],
-  refunds: [], customer_note: "Leave at the door", ...over,
+  number: "5401", status: "completed", date: "2026-12-10", total: 31, refunded: 0, state: "FL", zip: "33458",
+  items: [{ name: "Holiday Ornament", qty: 1, total: 25, options: "Color: Blue", words: "Pat" }],
+  name: "Pat Buyer", email: "pat.buyer@example.org", phone: "555-0100", address: "1 Main St", city: "Jupiter", note: "Leave at the door", ...over,
 });
 
 describe("shaping", () => {
@@ -65,8 +63,9 @@ describe("shaping", () => {
       number: "5401", status: "completed", date: "2026-12-10", total: 31, refunded: 0, items: 1, state: "FL", zip: "33458",
       lines: [{ name: "Holiday Ornament", quantity: 1, total: 25 }],
     });
-    expect(shapeOrder(wooOrder({ shipping: { state: "ON", country: "CA" }, billing: {} }))).toMatchObject({ state: null, zip: null });
-    const s = shopSummary([o, shapeOrder(wooOrder({ number: "5402", status: "processing", total: "10" }))!], "2026-12-22", false);
+    expect(shapeOrder(wooOrder({ state: "ON", zip: "33458" }))).toMatchObject({ state: null, zip: null });
+    expect(shapeOrder(wooOrder({ status: "cancelled" }))).toBeNull();
+    const s = shopSummary([o, shapeOrder(wooOrder({ number: "5402", status: "processing", total: 10 }))!], "2026-12-22", false);
     expect(s).toMatchObject({ waitingToShip: 1, yearToDate: { orders: 2, sales: 41 } });
     const text = JSON.stringify(s);
     for (const leak of ["Pat", "Buyer", "example.org", "555", "Main", "Jupiter", "33458", "door", "Blue"]) expect(text).not.toContain(leak);
@@ -95,10 +94,12 @@ describe("shaping", () => {
 });
 
 describe("routes", () => {
-  const shopEnv = { WC_URL: SHOP, WC_KEY: "ck_test", WC_SECRET: "cs_test" };
+  const shopEnv = { WC_URL: SHOP, SHOP_ORDERS_KEY: "wcfo_test" };
+  const keys: (string | null)[] = [];
+  let pages = 1;
   let allowed = true;
   function salesforce() {
-    return outside((u) => {
+    return outside((u, init) => {
       if (u.href === "https://test.salesforce.com/services/oauth2/token")
         return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: SF, id: `https://test.salesforce.com/id/${ORG}/${STAFF}` });
       if (u.href.startsWith("https://test.salesforce.com/id/")) return json({ user_id: STAFF, organization_id: ORG, display_name: "Pat Staff", active: true });
@@ -112,10 +113,9 @@ describe("routes", () => {
         return json({ available: true });
       }
       if (u.origin === SHOP) {
-        if (u.pathname !== "/wp-json/wc/v3/orders") return undefined;
-        return new Response(JSON.stringify([wooOrder(), wooOrder({ number: "5400", shipping: { state: "FL", postcode: "33458", country: "US" } })]), {
-          headers: { "Content-Type": "application/json", "X-WP-TotalPages": "1" },
-        });
+        if (u.pathname !== "/wp-json/wcf/v1/app-orders/sales" || init?.method !== "POST") return undefined;
+        keys.push(new Headers(init.headers).get("X-WCF-App-Key"));
+        return json({ version: 1, pages, orders: [wooOrder(), wooOrder({ number: "5400" })] });
       }
       return undefined;
     });
@@ -128,6 +128,8 @@ describe("routes", () => {
   beforeEach(async () => {
     for (const t of ["sessions", "oauth_states", "audit_log"]) await env.DB.exec(`DELETE FROM ${t}`);
     allowed = true;
+    pages = 1;
+    keys.length = 0;
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -143,7 +145,7 @@ describe("routes", () => {
     expect(seen.some((s) => s.url.startsWith(SHOP))).toBe(false);
   });
 
-  it("reads the shop with the read-only key, and only after Salesforce says yes", async () => {
+  it("reads the shop's totals with the app's shop key, and only after Salesforce says yes", async () => {
     const e = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG, ...shopEnv });
     const seen = salesforce();
     const cookie = await staff(e);
@@ -154,15 +156,29 @@ describe("routes", () => {
     expect(body.recentOrders).toHaveLength(2);
     expect(JSON.stringify(body)).not.toMatch(/Pat|Buyer|example\.org|Main St|33458/);
     const shopCall = seen.find((s) => s.url.startsWith(SHOP))!;
-    expect(shopCall.auth).toBe("Basic " + btoa("ck_test:cs_test"));
-    expect(new URL(shopCall.url).searchParams.get("_fields")).not.toMatch(/email|first_name|address_1|phone/);
+    expect(keys).toEqual(["wcfo_test"]);
+    expect(shopCall.url).toBe(`${SHOP}/wp-json/wcf/v1/app-orders/sales`); // the key and the dates stay out of the address
+    expect(JSON.parse(shopCall.body!)).toEqual({ after: expect.stringMatching(/^\d{4}-\d{2}-01$/), page: 1 });
     const access = seen.findIndex((s) => s.url.endsWith("/development/access"));
     expect(access).toBeGreaterThan(-1);
     expect(access).toBeLessThan(seen.indexOf(shopCall));
   });
 
+  it("reads every page, and says so when there are more than it reads at once", async () => {
+    const e = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG, ...shopEnv });
+    const seen = salesforce();
+    const cookie = await staff(e);
+    const shop = async () => (await call(e, `${APP}/api/development/shop`, { cookie })).json<{ truncated: boolean }>();
+    pages = 3;
+    expect((await shop()).truncated).toBe(false);
+    expect(seen.filter((s) => s.url.startsWith(SHOP)).map((s) => JSON.parse(s.body!).page)).toEqual([1, 2, 3]);
+    pages = 21;
+    expect((await shop()).truncated).toBe(true);
+    expect(keys).toHaveLength(3 + 20);
+  });
+
   it("says the shop isn't connected when there's no key", async () => {
-    const e = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG, WC_URL: "", WC_KEY: "", WC_SECRET: "" });
+    const e = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG, WC_URL: "", SHOP_ORDERS_KEY: "" });
     salesforce();
     const cookie = await staff(e);
     expect(await (await call(e, `${APP}/api/development/shop`, { cookie })).json()).toMatchObject({ configured: false, available: false });

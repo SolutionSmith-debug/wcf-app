@@ -8,6 +8,7 @@ import type { AccessCheck, BoardCycle, BoardOverview, BoardRoles, Register, Rost
 import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from "./tools-types";
 import type { StaffPractice } from "./practice";
 import type { AttendanceData } from "./attendance-types";
+import type { StoreData, StoreOrder } from "./store";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 import type { EventInput, EventList, SiteImage, WebsiteEventsData } from "./website-events";
 
@@ -133,6 +134,8 @@ export const api = {
   /** One board operation (see OPS in worker/board.ts). A null clears a field. */
   boardOp: (op: string, body: Record<string, unknown>) => req<BoardAnswer>(`/api/board/${encodeURIComponent(op)}`, { method: "POST", body: JSON.stringify(body) }),
   attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
+  storeOrders: () => req<StoreData>("/api/store/orders"),
+  markPrinted: (id: number, printed: boolean) => req<{ order: StoreOrder }>(`/api/store/orders/${id}/printed`, { method: "POST", body: JSON.stringify({ printed }) }),
   /** Each call is written to the activity log. */
   scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
   /** The quick search key. POST so the search text never sits in an address. */
@@ -221,6 +224,11 @@ export function errorText(e: unknown): string {
       case "request_gone": return "This connection request has ended (they last 10 minutes). Start again from your agent.";
       case "other_browser": return "This request was started in a different browser. Open the link your agent gave you in the browser you use for this app, or start again from your agent.";
       case "signin_required": return "Your Salesforce sign-in has ended. Sign out, sign in again, then try once more.";
+      case "store_only": return "Store orders are only for staff with the WCF Store Orders permission set. A Salesforce admin can add it.";
+      case "shop_unavailable": return "The website shop didn't answer, so this may not have saved. Refresh to see where the order stands.";
+      case "order_not_found": return "That order isn't in the shop any more. Refresh the page.";
+      case "not_open": return "That order has already shipped or was cancelled. Refresh the page.";
+      case "nothing_to_print": return "That order has nothing to print. Refresh the page.";
       default: return "Something went wrong. Try again.";
     }
   }

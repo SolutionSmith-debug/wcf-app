@@ -47,6 +47,7 @@ export type Route =
   /** week: the Monday shown, YYYY-MM-DD; null = this week. */
   | { name: "time"; week: string | null }
   | { name: "finance"; months: 6 | 12 | 18 }
+  | { name: "store" }
   | { name: "alerts"; area: string | null }
   | { name: "alertSettings" }
   | { name: "development"; view: "overview" | "grants" | "report"; period: OutcomesPeriod }
@@ -101,6 +102,7 @@ export function parse(loc: Location): Route {
     const m = q.get("months");
     return { name: "finance", months: m === "6" ? 6 : m === "18" ? 18 : 12 };
   }
+  if (p === "/store") return { name: "store" };
   if (p === "/alerts") return { name: "alerts", area: q.get("area") };
   if (p === "/alerts/settings") return { name: "alertSettings" };
   if (p === "/development" || p === "/development/grants" || p === "/development/report") {

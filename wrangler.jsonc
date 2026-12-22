@@ -19,7 +19,9 @@
   //                                    STAFF_ALERT_TO either way)
   //   VA_API_KEY                       "Help near you": free key for VA's facility directory (developer.va.gov).
   //                                    Without it the page points members to VA's own finder instead.
-  //   WC_KEY, WC_SECRET                The website shop's READ-ONLY WooCommerce REST API key (Development page).
+  //   SHOP_ORDERS_KEY                  the website shop's key for this app (Store orders and the Development page).
+  //                                    WCF's admin makes it on the website: WooCommerce > WCF App Link. Not a
+  //                                    WooCommerce key.
   //   TURNSTILE_SECRET                 Cloudflare Turnstile secret (bot check on join and new password).
   //                                    Its site key goes in wrangler.local.jsonc vars as TURNSTILE_SITE_KEY.
   //   WP_USER, WP_APP_PASSWORD         the website's own WordPress user for the app (Editor role) and its
@@ -65,7 +67,7 @@
     // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
     // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
     "VA_FACILITIES_URL": "",
-    // The website shop (WooCommerce), read only, for the Development page. Empty = "not connected yet".
+    // The website shop's address, for Store orders and the Development page. Empty = "not connected yet".
     "WC_URL": "",
     // "1" = staff whose Salesforce user has the WCF App Agent permission set may connect their own AI agent (MCP,
     // /mcp). Any other value switches it off at once, connections already made included.
