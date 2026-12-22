@@ -11,6 +11,10 @@
   //   MEMBER_KEY                       32-byte base64 key for member password/email/code hashes.
   //                                    Losing or changing it ends every member account.
   //   SF_MEMBER_CLIENT_ID, SF_MEMBER_CLIENT_SECRET   the member side's own Salesforce user
+  //   CHAT_URGENT_WEBHOOK              Google Chat webhook of the small safety-only space (high-risk and call-request
+  //                                    notices: counts and roles only). Unset = no notices.
+  //   CHAT_SYSTEMS_WEBHOOK             optional: Chat webhook of a systems space for the hourly watchdog (it emails
+  //                                    STAFF_ALERT_TO either way)
   //   VA_API_KEY                       "Help near you": free key for VA's facility directory (developer.va.gov).
   //                                    Without it the page points members to VA's own finder instead.
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -53,7 +57,10 @@
     "BOARD_DIRECTOR_SIGNIN": "0",
     // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
     // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
-    "VA_FACILITIES_URL": ""
+    "VA_FACILITIES_URL": "",
+    // "1" = staff whose Salesforce user has the WCF App Agent permission set may connect their own AI agent (MCP,
+    // /mcp). Any other value switches it off at once, connections already made included.
+    "AGENTS": "1"
   },
   "d1_databases": [
     {
@@ -72,7 +79,8 @@
   "r2_buckets": [
     { "binding": "MEDIA", "bucket_name": "wcf-app-handler-media" }
   ],
-  // Daily prune of expired sessions, codes and OAuth states; audit rows kept 1 year; storage count check.
-  // Every minute: look for new interest forms (does nothing while INTEREST_INVITES is "0").
-  "triggers": { "crons": ["0 9 * * *", "* * * * *"] }
+  // Daily prune of expired sessions, codes, OAuth states and agent connections; audit rows kept 1 year; storage count check.
+  // Hourly (minute 7): the Systems watchdog (worker/watch.ts). Every minute: new urgent follow-ups for Google Chat (does
+  // nothing until a Chat webhook is set) and new interest forms (does nothing while INTEREST_INVITES is "0").
+  "triggers": { "crons": ["0 9 * * *", "7 * * * *", "* * * * *"] }
 }

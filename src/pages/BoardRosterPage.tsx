@@ -23,8 +23,8 @@ const SEAT_FIELDS: Field[] = [
 
 /** The verified roster: who receives packets, and whose board-only sign-in has been checked. Secretary and Chair. */
 export function BoardRosterPage() {
-  const { data, err } = useData(() => api.boardRoster(), "roster", refusalText);
-  const { data: me } = useData(() => api.boardMe(), "board-me", refusalText);
+  const { data, err } = useData(() => api.boardRoster(), "roster", { keep: true, text: refusalText });
+  const { data: me } = useData(() => api.boardMe(), "board-me", { keep: true, text: refusalText });
   const [fresh, setFresh] = useState<Roster | null>(null);
   const [adding, setAdding] = useState(false);
   const d = fresh ?? data;

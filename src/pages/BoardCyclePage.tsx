@@ -29,7 +29,7 @@ const ITEM_FIELDS: Field[] = [
 
 /** One review: its release checks, recipients, items, notes and, once closed, each item's recorded outcome. */
 export function BoardCyclePage({ id }: { id: string }) {
-  const { data, err, reload } = useData(() => api.boardCycle(id), `cycle-${id}`, refusalText);
+  const { data, err, reload } = useData(() => api.boardCycle(id), `cycle-${id}`, { keep: true, text: refusalText });
   const [fresh, setFresh] = useState<BoardCycle | null>(null);
   const cy = fresh && fresh.id === id ? fresh : data;
   const take = (a: BoardAnswer) => {
@@ -163,7 +163,7 @@ function CheckToggle({ cy, k, take }: { cy: BoardCycle; k: (typeof CHECKS)[numbe
 }
 
 function IssueForm({ cy, ready, take }: { cy: BoardCycle; ready: boolean; take: (a: BoardAnswer) => void }) {
-  const { data: roster, err } = useData(() => api.boardRoster(), "roster", refusalText);
+  const { data: roster, err } = useData(() => api.boardRoster(), "roster", { keep: true, text: refusalText });
   if (err) return <p className="error" role="alert">{err}</p>;
   if (!roster) return <p className="empty">Loading the roster…</p>;
   const seats = roster.seats.filter((s) => s.active && s.verifiedOn);

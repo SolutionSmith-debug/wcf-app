@@ -40,8 +40,8 @@ const EXEC_FIELDS: Field[] = [
 
 /** The governance register: each document's adoption, and each seat's receipt, acknowledgment and signature. */
 export function BoardRegisterPage() {
-  const { data, err } = useData(() => api.boardRegister(), "register", refusalText);
-  const { data: me } = useData(() => api.boardMe(), "board-me", refusalText);
+  const { data, err } = useData(() => api.boardRegister(), "register", { keep: true, text: refusalText });
+  const { data: me } = useData(() => api.boardMe(), "board-me", { keep: true, text: refusalText });
   const [fresh, setFresh] = useState<Register | null>(null);
   const [adding, setAdding] = useState(false);
   const d = fresh ?? data;

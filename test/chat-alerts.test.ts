@@ -1,0 +1,349 @@
+// Google Chat notices for urgent follow-ups, and the hourly Systems watchdog (Dec 22 2026).
+// Seth, Dec 21 2026: high-risk and call-request notices go to a small safety-only space. A notice carries counts,
+// the safety ROLE it went to and a link: never a name, answer, score or record Id.
+import { env } from "cloudflare:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import worker from "../worker/index";
+import { makeEnv } from "./helpers";
+import { APP, json, mails, outside } from "./member-helpers";
+import { CHAT_FAILING, CHAT_OK, CHAT_SENT, chatSpaceFor, getState, pollUrgent, setState, urgentText, webhookFor, type UrgentItem } from "../worker/chat";
+import { DAILY_RAN, readWatch, runWatch } from "../worker/watch";
+import { now } from "../worker/session";
+import type { Env } from "../worker/types";
+
+const SF = "https://example--sandbox.sandbox.my.salesforce.com";
+// Fictional test addresses: a real webhook address is a secret and never goes in this repository.
+const URGENT = "https://chat.googleapis.com/v1/spaces/TESTSAFETY/messages?key=test-key&token=test-token";
+const SYSTEMS = "https://chat.googleapis.com/v1/spaces/TESTSYSTEMS/messages?key=test-key&token=test-token";
+const ALERTS = "alerts@example.org";
+const SVC = { SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret" };
+const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, ...SVC, CHAT_URGENT_WEBHOOK: URGENT, CHAT_SYSTEMS_WEBHOOK: SYSTEMS, STAFF_ALERT_TO: ALERTS });
+
+const RISK_1 = "a2XWK0000000AAAAAA";
+const RISK_2 = "a2XWK0000000BBBBBB";
+const CALL_1 = "a2XWK0000000CCCCCC";
+
+interface Posted { space: string; text: string }
+let items: unknown[] = [];
+let feeds: Record<string, unknown> = {};
+let chatStatus = 200;
+let sfStatus = 200;
+let posted: Posted[] = [];
+
+function fakes() {
+  posted = [];
+  return outside((u, init) => {
+    if (u.href === `${SF}/services/oauth2/token`) return json({ access_token: "svc-1", instance_url: SF });
+    if (u.origin === SF && u.pathname === "/services/apexrest/wcfchatalerts/v1/urgent") return sfStatus === 200 ? json({ asOf: "x", items }) : json({ error: "x" }, sfStatus);
+    if (u.origin === SF && u.pathname === "/services/apexrest/wcfchatalerts/v1/feeds") return sfStatus === 200 ? json(feeds) : json({ error: "x" }, sfStatus);
+    if (u.hostname === "chat.googleapis.com") {
+      posted.push({ space: u.pathname.split("/")[3], text: (JSON.parse(String(init?.body)) as { text: string }).text });
+      return new Response(chatStatus === 200 ? "{}" : "nope", { status: chatStatus });
+    }
+    return undefined;
+  });
+}
+
+const item = (key: string, kind: string, minsAgo: number, more: Record<string, unknown> = {}) =>
+  ({ key, kind, openedOn: new Date(Date.now() - minsAgo * 60_000).toISOString(), routed: "lead", space: "urgent", ...more });
+const seen = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM chat_seen").first<{ n: number }>())!.n;
+const log = async (action: string) =>
+  (await env.DB.prepare("SELECT actor_name, outcome, detail FROM audit_log WHERE action = ? ORDER BY id").bind(action).all<{ actor_name: string; outcome: string; detail: string }>()).results;
+/** Put the cursor where the last look ended, so the next one asks Salesforce. */
+const startAt = (secondsAgo: number) => setState(e, "chat_cursor", String(now() - secondsAgo));
+
+beforeEach(async () => {
+  for (const t of ["app_state", "chat_seen", "audit_log", "outbox"]) await env.DB.exec(`DELETE FROM ${t}`);
+  items = [];
+  feeds = {};
+  chatStatus = 200;
+  sfStatus = 200;
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("where a notice may go", () => {
+  it("takes only a real Google Chat webhook address", () => {
+    const w = (u: string) => webhookFor(makeEnv({ CHAT_URGENT_WEBHOOK: u }), "urgent");
+    expect(w(URGENT)?.hostname).toBe("chat.googleapis.com");
+    expect(w(` ${URGENT} `)).not.toBeNull();
+    for (const bad of [
+      "", "not a url", URGENT.replace("https:", "http:"), URGENT.replace("chat.googleapis.com", "chat.example.org"),
+      URGENT.replace("chat.googleapis.com", "chat.googleapis.com:8443"), URGENT.replace("https://", "https://user:pw@"),
+      URGENT.replace("&token=test-token", ""), URGENT.replace("key=test-key&", ""), URGENT.replace("/messages", "/members"),
+      URGENT.replace("TESTSAFETY", "TEST%2Fx"), URGENT.replace("/v1/spaces/TESTSAFETY", "/v1/spaces/A/B"),
+    ]) expect(w(bad), bad).toBeNull();
+    expect(webhookFor(makeEnv({ CHAT_SYSTEMS_WEBHOOK: undefined }), "systems")).toBeNull();
+  });
+
+  it("uses the default space until a setting says otherwise, and never sends high-risk outside the safety space", () => {
+    expect(chatSpaceFor("high_risk")).toBe("urgent");
+    expect(chatSpaceFor("call_request")).toBe("urgent");
+    expect(chatSpaceFor("system_watch")).toBe("systems");
+    expect(chatSpaceFor("call_request", "systems")).toBe("systems");
+    expect(chatSpaceFor("call_request", null)).toBeNull();
+    expect(chatSpaceFor("high_risk", "systems")).toBeNull();
+    expect(chatSpaceFor("high_risk", "everyone")).toBeNull();
+    expect(chatSpaceFor("system_watch", "urgent")).toBe("urgent");
+  });
+
+  it("words a notice with counts, safety roles and a link only", () => {
+    const i = (kind: UrgentItem["kind"], routed: UrgentItem["routed"]): UrgentItem => ({ key: RISK_1, kind, openedOn: "x", routed, space: "urgent" });
+    expect(urgentText([i("high_risk", "lead")], APP)).toBe(
+      `<users/all> *1 new urgent follow-up* in the WCF app. It went to the safety lead.\n<${APP}/work?filter=risk|Open urgent follow-ups>`);
+    expect(urgentText([i("high_risk", "deputy"), i("high_risk", "deputy")], APP)).toContain("*2 new urgent follow-ups* in the WCF app. They went to the safety deputy.");
+    expect(urgentText([i("high_risk", null)], APP)).toContain("No safety lead or deputy is set up, so it is waiting for any responder.");
+    expect(urgentText([i("high_risk", "lead"), i("high_risk", "deputy"), i("high_risk", null)], APP)).toContain("Sent 1 to the safety lead, 1 to the safety deputy, 1 waiting for any responder.");
+    // A call request alone doesn't ping everyone.
+    const call = urgentText([i("call_request", null)], APP);
+    expect(call).toBe(`*1 new call request* in the WCF app: a member asked WCF to call them.\n<${APP}/work?filter=calls|Open call requests>`);
+    expect(call).not.toContain("<users/all>");
+    expect(urgentText([i("high_risk", "lead"), i("call_request", null)], APP)).not.toContain(RISK_1);
+  });
+});
+
+describe("urgent follow-ups to the safety space, every minute", () => {
+  it("does nothing until a space and the service user are set up, and forgets its place when switched off", async () => {
+    const seenCalls = fakes();
+    await startAt(60);
+    await pollUrgent(makeEnv({ ...e, CHAT_URGENT_WEBHOOK: undefined, CHAT_SYSTEMS_WEBHOOK: undefined }));
+    expect(await getState(e, "chat_cursor")).toBeNull();
+    await startAt(60);
+    await pollUrgent(makeEnv({ ...e, SF_MEMBER_URL: undefined }));
+    expect(await getState(e, "chat_cursor")).toBeNull();
+    expect(seenCalls).toEqual([]);
+  });
+
+  it("starts from now on its first run, so switching on doesn't announce old items", async () => {
+    const seenCalls = fakes();
+    items = [item(RISK_1, "high_risk", 30)];
+    await pollUrgent(e);
+    expect(Number((await getState(e, "chat_cursor"))!.value)).toBeGreaterThanOrEqual(now() - 1);
+    expect(await getState(e, CHAT_OK)).not.toBeNull();
+    expect(seenCalls).toEqual([]);
+  });
+
+  it("posts one notice to the safety space with counts only, logs it, and never repeats it", async () => {
+    const seenCalls = fakes();
+    await startAt(120);
+    items = [
+      item(RISK_1, "high_risk", 2, { name: "Jordan Sample", email: "jordan@example.org", answers: [3, 3], score: 21 }),
+      item(RISK_2, "high_risk", 1, { routed: "deputy" }),
+      item(CALL_1, "call_request", 1, { routed: null }),
+    ];
+    await pollUrgent(e);
+    expect(posted).toHaveLength(1);
+    expect(posted[0].space).toBe("TESTSAFETY");
+    expect(posted[0].text).toContain("<users/all> *2 new urgent follow-ups* in the WCF app. Sent 1 to the safety lead, 1 to the safety deputy.");
+    expect(posted[0].text).toContain("*1 new call request* in the WCF app");
+    for (const leak of [RISK_1, RISK_2, CALL_1, "Jordan", "jordan@", "21"]) expect(posted[0].text).not.toContain(leak);
+    // Looked back from the cursor, with some overlap for late saves.
+    const ask = new URL(seenCalls.find((s) => s.url.includes("/urgent"))!.url);
+    expect(Date.parse(ask.searchParams.get("since")!) / 1000).toBeCloseTo(now() - 120 - 600, -1);
+    expect(seenCalls.find((s) => s.url.includes("/urgent"))!.auth).toBe("Bearer svc-1");
+    expect(await seen()).toBe(3);
+    expect(await log("chat.notice")).toEqual([{ actor_name: "Google Chat", outcome: "ok", detail: "safety space: 2 urgent follow-ups, 1 call request" }]);
+    expect(await getState(e, CHAT_SENT)).not.toBeNull();
+    // Nothing about any person in D1: only one-way hashes of the items.
+    const rows = (await env.DB.prepare("SELECT key_mac FROM chat_seen").all<{ key_mac: string }>()).results;
+    expect(rows.every((r) => ![RISK_1, RISK_2, CALL_1].includes(r.key_mac))).toBe(true);
+
+    await pollUrgent(e);
+    expect(posted).toHaveLength(1);
+  });
+
+  it("follows the super admin's space setting: off means no notice, and high-risk can't be moved out of the safety space", async () => {
+    fakes();
+    await startAt(60);
+    items = [item(CALL_1, "call_request", 1, { space: null }), item(RISK_1, "high_risk", 1, { space: "systems" })];
+    await pollUrgent(e);
+    expect(posted).toEqual([]);
+    expect(await seen()).toBe(2); // remembered, so turning the setting back on doesn't announce them late
+
+    items = [item(RISK_2, "call_request", 1, { space: "systems", routed: null })];
+    await pollUrgent(e);
+    expect(posted.map((p) => p.space)).toEqual(["TESTSYSTEMS"]);
+  });
+
+  it("skips rows that aren't what Salesforce should send", async () => {
+    fakes();
+    await startAt(60);
+    items = [
+      item("003WK0000000AAAAAA'", "high_risk", 1), item(RISK_1, "note", 1), item(RISK_2, "high_risk", 1, { openedOn: "yesterday" }), null, "x",
+      item(CALL_1, "call_request", 1),
+    ];
+    await pollUrgent(e);
+    expect(posted).toHaveLength(1);
+    expect(posted[0].text).not.toContain("urgent follow-up");
+    expect(await seen()).toBe(1);
+  });
+
+  it("keeps its place when Chat refuses, logs the failure once, and recovers", async () => {
+    fakes();
+    await startAt(60);
+    const cursor = (await getState(e, "chat_cursor"))!.value;
+    items = [item(RISK_1, "high_risk", 1)];
+    chatStatus = 500;
+    await pollUrgent(e);
+    await pollUrgent(e);
+    expect(posted).toHaveLength(2);
+    expect((await getState(e, "chat_cursor"))!.value).toBe(cursor);
+    expect(await seen()).toBe(0);
+    expect(await getState(e, CHAT_FAILING)).not.toBeNull();
+    expect(await log("chat.notice")).toEqual([{ actor_name: "Google Chat", outcome: "error", detail: "safety space: 1 urgent follow-up" }]);
+
+    chatStatus = 200;
+    await pollUrgent(e);
+    expect(posted).toHaveLength(3);
+    expect(await getState(e, CHAT_FAILING)).toBeNull();
+    expect(await seen()).toBe(1);
+    expect(Number((await getState(e, "chat_cursor"))!.value)).toBeGreaterThan(Number(cursor));
+  });
+
+  it("keeps its place when Salesforce doesn't answer", async () => {
+    fakes();
+    await startAt(60);
+    const cursor = (await getState(e, "chat_cursor"))!.value;
+    sfStatus = 500;
+    items = [item(RISK_1, "high_risk", 1)];
+    await pollUrgent(e);
+    expect(posted).toEqual([]);
+    expect((await getState(e, "chat_cursor"))!.value).toBe(cursor);
+  });
+
+  it("runs on the every-minute timer", async () => {
+    fakes();
+    await startAt(60);
+    items = [item(RISK_1, "high_risk", 1)];
+    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now(), noRetry() {} } as ScheduledController, e);
+    expect(posted).toHaveLength(1);
+  });
+});
+
+describe("the hourly watchdog", () => {
+  const sfFeeds = (over: Record<string, Record<string, unknown>> = {}, jobs: string[] = ["Daily wave processor", "Session reminder"]) => ({
+    asOf: "x", space: "systems", jobs,
+    feeds: ["zoom", "interest", "checkins", "dog_apps", "form_errors", "jobs", "failed_jobs"].map((key) => ({
+      key, state: "ok", last: new Date(Date.now() - 3600_000).toISOString(), date: null, count: 0, names: [], ...over[key],
+    })),
+  });
+  /** The app's own timers are fine. */
+  async function healthy(en: Env = e) {
+    await setState(en, CHAT_OK, String(now()));
+    await setState(en, DAILY_RAN, "1");
+  }
+  const byKey = async () => Object.fromEntries((await readWatch(e)).feeds.map((f) => [f.key, f]));
+
+  it("says nothing while all is well, then tells the admin mailbox and the systems space once when a feed goes quiet", async () => {
+    fakes();
+    await healthy();
+    feeds = sfFeeds();
+    await runWatch(e);
+    expect(await mails(e)).toEqual([]);
+    expect(posted).toEqual([]);
+    expect((await byKey()).zoom.state).toBe("ok");
+
+    feeds = sfFeeds({ zoom: { state: "quiet", date: "2026-12-18", last: "2026-11-09T01:02:00.000Z" } });
+    await runWatch(e);
+    await runWatch(e);
+    const m = await mails(e);
+    expect(m).toHaveLength(1);
+    expect(m[0].to).toBe(ALERTS);
+    expect(m[0].subject).toBe("WCF app: Zoom attendance needs a look");
+    expect(m[0].text).toContain("Zoom attendance: A class met on Fri, Dec 18, but nothing has come from Zoom since Nov 8, 8:02 PM.");
+    expect(posted.map((p) => p.space)).toEqual(["TESTSYSTEMS"]);
+    expect(posted[0].text).toContain("*Zoom attendance needs a look*");
+    expect(posted[0].text).not.toContain("<users/all>");
+    expect(await log("watch.alert")).toEqual([{ actor_name: "Watchdog", outcome: "ok", detail: "Zoom attendance: quiet (email outbox, chat posted)" }]);
+
+    feeds = sfFeeds();
+    await runWatch(e);
+    const after = await mails(e);
+    expect(after).toHaveLength(2);
+    expect(after[0].subject).toBe("WCF app: Zoom attendance is back to normal");
+  });
+
+  it("reports a scheduled job that disappears, by job name only", async () => {
+    fakes();
+    await healthy();
+    feeds = sfFeeds();
+    await runWatch(e);
+    feeds = sfFeeds({}, ["Daily wave processor"]);
+    await runWatch(e);
+    const jobs = (await byKey()).jobs;
+    expect(jobs.state).toBe("problem");
+    expect(jobs.detail).toBe("No longer scheduled: Session reminder.");
+    expect((await mails(e))[0].subject).toBe("WCF app: Scheduled jobs needs a look");
+  });
+
+  it("cleans what Salesforce sends: unknown feeds and states, markup in job names", async () => {
+    fakes();
+    await healthy();
+    feeds = sfFeeds({ interest: { state: "on fire" }, failed_jobs: { state: "problem", count: 1, names: ["<users/all> *Job*"] } });
+    (feeds.feeds as unknown[]).push({ key: "people", state: "ok", last: null });
+    await runWatch(e);
+    const k = await byKey();
+    expect(k.people).toBeUndefined();
+    expect(k.interest.state).toBe("unknown");
+    expect(k.failed_jobs.detail).toBe("1 job failed in the last day: users/all Job.");
+    expect(posted[0].text).not.toContain("<users/all>");
+  });
+
+  it("keeps the last known feeds when Salesforce misses a check, and calls it a problem after three hours", async () => {
+    fakes();
+    await healthy();
+    feeds = sfFeeds();
+    await runWatch(e);
+    sfStatus = 500;
+    await runWatch(e);
+    let k = await byKey();
+    expect(k.salesforce.state).toBe("ok");
+    expect(k.zoom.state).toBe("ok");
+    expect(await mails(e)).toEqual([]);
+
+    await setState(e, "watch_sf_ok", "1", now() - 4 * 3600);
+    await runWatch(e);
+    k = await byKey();
+    expect(k.salesforce.state).toBe("problem");
+    expect((await mails(e))[0].subject).toBe("WCF app: Salesforce link needs a look");
+  });
+
+  it("watches the app's own timers", async () => {
+    fakes();
+    feeds = sfFeeds();
+    await setState(e, CHAT_OK, "1", now() - 3600);
+    await setState(e, DAILY_RAN, "1", now() - 30 * 3600);
+    await runWatch(e);
+    const k = await byKey();
+    expect(k.app_chat.state).toBe("problem");
+    expect(k.app_daily.state).toBe("problem");
+    expect(k.app_interest.state).toBe("idle");
+    expect((await mails(e))[0].subject).toBe("WCF app: 2 things need a look");
+
+    await setState(e, CHAT_FAILING, "1");
+    await runWatch(e);
+    expect((await byKey()).app_chat.detail).toMatch(/^Posting to Google Chat has failed since /);
+  });
+
+  it("still emails when no Chat space is set up, and says Chat is off", async () => {
+    fakes();
+    const off = makeEnv({ ...e, CHAT_URGENT_WEBHOOK: undefined, CHAT_SYSTEMS_WEBHOOK: undefined });
+    await setState(off, DAILY_RAN, "1");
+    feeds = sfFeeds({ form_errors: { state: "problem", count: 2 } });
+    await runWatch(off);
+    expect(posted).toEqual([]);
+    expect((await mails(off))[0].text).toContain("Form errors: 2 new form errors in the last day.");
+    const w = await readWatch(off);
+    expect(w.chat).toEqual({ urgent: false, systems: false, lastSent: null, failingSince: null });
+    expect(w.feeds.find((f) => f.key === "app_chat")?.state).toBe("idle");
+  });
+
+  it("runs on the hourly timer, and the daily run marks itself", async () => {
+    fakes();
+    feeds = sfFeeds();
+    const ctl = (cron: string) => ({ cron, scheduledTime: Date.now(), noRetry() {} }) as ScheduledController;
+    await worker.scheduled(ctl("0 9 * * *"), e);
+    expect(await getState(e, DAILY_RAN)).not.toBeNull();
+    await worker.scheduled(ctl("7 * * * *"), e);
+    expect((await readWatch(e)).checkedAt).not.toBeNull();
+  });
+});

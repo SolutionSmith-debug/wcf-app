@@ -22,7 +22,7 @@ const NEW_CYCLE: Field[] = [
 
 /** Board and committee review: every review, items waiting for one, and formal actions with their follow-through. */
 export function BoardPage() {
-  const { data: d, err, reload } = useData(() => api.board(), "board", refusalText);
+  const { data: d, err, reload } = useData(() => api.board(), "board", { keep: true, text: refusalText });
   const [adding, setAdding] = useState(false);
   const head = (
     <div className="page-head">

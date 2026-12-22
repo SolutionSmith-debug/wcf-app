@@ -32,7 +32,7 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu", "/agents", "/agents?connect=other_user"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -76,6 +76,14 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".rows .btn-line.rec");
     await t.page.click(".rows .btn-line.rec");
     await t.page.$$eval("details", (ds) => ds.forEach((d) => { d.open = true; }));
+  }],
+  ["/connect-agent (an AI agent asks to connect, staff)", async () => {
+    const redirect = "http://127.0.0.1:9/callback";
+    const reg = await t.page.request.post(BASE + "/oauth/register", { data: { client_name: "Sample agent", redirect_uris: [redirect] } });
+    const { client_id } = await reg.json();
+    const q = new URLSearchParams({ response_type: "code", client_id, redirect_uri: redirect, code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", code_challenge_method: "S256", scope: "dashboard.read dashboard.write" });
+    await t.go("/oauth/authorize?" + q);
+    await t.page.waitForSelector("button.btn-red");
   }],
   ["/time (timer running)", async () => {
     // The passes share one sample store, so the timer may already be running.

@@ -14,7 +14,7 @@ export function TimePage({ week }: { week: string | null }) {
   const thisWeek = weekStart(todayEt());
   const from = week ? weekStart(week) : thisWeek;
   const to = addDays(from, 6);
-  const { data: d, err, reload } = useData(() => api.myTime(from, to), `time-${from}`);
+  const { data: d, err, reload } = useData(() => api.myTime(from, to), `time-${from}`, { keep: true });
   const [editing, setEditing] = useState<TimeEntry | null>(null);
   const formRef = useRef<HTMLElement>(null);
 

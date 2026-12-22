@@ -38,7 +38,7 @@ const LONG: AskField[] = ["before", "after"];
 
 /** Staff approvals: ask a named person to approve one exact action before anyone takes it. */
 export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
-  const { data: d, err, reload } = useData(() => api.approvals(), "approvals");
+  const { data: d, err, reload } = useData(() => api.approvals(), "approvals", { keep: true });
   const [asking, setAsking] = useState(false);
   // What the last change did: kept at page level because the row it came from may move to another list.
   const [flash, setFlash] = useState<string | null>(null);

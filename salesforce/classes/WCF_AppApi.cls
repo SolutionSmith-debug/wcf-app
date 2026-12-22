@@ -11,6 +11,8 @@
  *   GET  /services/apexrest/wcfapp/v1/scores?id=<Contact Id>    one person's score totals: the score viewer only (WCF_AppSafety)
  *   GET  /services/apexrest/wcfapp/v1/intake | resiliency | k9 | systems   section pages (WCF_AppViews)
  *   GET  /services/apexrest/wcfapp/v1/summary?program=resiliency|service-dog|community&days=1|7   daily / weekly summaries (WCF_AppReports)
+ *   GET  /services/apexrest/wcfapp/v1/me         {"agents":true|false}: may this staff member connect their own AI agent
+ *                                                (custom permission WCF_App_Agent, from the WCF App Agent permission set)
  *   POST /services/apexrest/wcfapp/v1/people     {"q":"<2-80 chars>"}   name / email / phone search (read-only)
  *   POST /services/apexrest/wcfapp/v1/outreach   {"id":"<WCF_Outreach__c Id>","status":"Contacted","note":"..."}
  *   POST /services/apexrest/wcfapp/v1/assign     {"id":"<WCF_Outreach__c Id>","userId":"<User Id>"|null}   (claim = own Id)
@@ -25,6 +27,8 @@
  */
 @RestResource(urlMapping='/wcfapp/v1/*')
 global with sharing class WCF_AppApi {
+    /** Custom permission: may connect a personal AI agent to the web app (checked by the app at approval and every 5 minutes). */
+    public static final String PERM_AGENT = 'WCF_App_Agent';
     public static final Set<String> COMMUNITY = new Set<String>{ 'Website Inquiry', 'Volunteer Application', 'Partnership Inquiry' };
     /** A member pressed "Ask WCF to call me" in the app (WCF_MemberApi). Not crisis care: the app shows the crisis line beside it. */
     public static final String REASON_CALL = 'Call Request';
@@ -56,6 +60,7 @@ global with sharing class WCF_AppApi {
                 send(200, WCF_AppReports.summary(prog, Integer.valueOf(d)));
                 return;
             }
+            if (route == 'me') { send(200, new Map<String, Object>{ 'agents' => FeatureManagement.checkPermission(PERM_AGENT) }); return; }
             if (route == 'staff') { send(200, new Map<String, Object>{ 'staff' => WCF_AppStaff.everyone() }); return; }
             if (route == 'scores') {
                 Id cid = toId(req.params.get('id'), Contact.SObjectType);
