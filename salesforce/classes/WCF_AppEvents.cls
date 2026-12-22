@@ -480,9 +480,9 @@ global with sharing class WCF_AppEvents {
             for (String x : g) if (wantG.contains(x)) hitG++;
             if (filtered && hitS + hitG == 0) continue;
             if (!wantA.isEmpty() && !a.isEmpty()) {
-                Boolean any = false;
-                for (String x : a) if (wantA.contains(x)) any = true;
-                if (!any) continue;
+                Boolean free = false;
+                for (String x : a) if (wantA.contains(x)) free = true;
+                if (!free) continue;
             }
             found.add(new Match(c, s, g, a, hitS, hitG));
         }
