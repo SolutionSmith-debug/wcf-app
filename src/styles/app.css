@@ -29,7 +29,7 @@ h2 { font-size: 18px; margin: 0; font-weight: 700; text-transform: uppercase; le
 
 /* header */
 .top { background: #0D0D0D; color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px max(3vw, 14px); padding-top: max(12px, env(safe-area-inset-top)); }
-.brand img { display: block; width: clamp(170px, 22vw, 240px); height: auto; }
+.brand img { display: block; width: clamp(200px, 26vw, 292px); height: auto; }
 .top-right { display: flex; align-items: center; gap: 14px; font-size: 14px; color: #EBEBEB; flex-wrap: wrap; justify-content: flex-end; }
 .org { border: 1px solid #555; border-radius: 3px; padding: 2px 8px; color: #BDBEBF; }
 .top .link-btn { color: #fff; }

@@ -44,7 +44,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <a href="/" onClick={onLink} className="brand" aria-label="WCF Home">
-          <img src="/wordmark-white.png" alt="Warriors Choice Foundation" width="240" height="21" />
+          <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />
         </a>
         <div className="top-right">
           <span className="org" title="Which Salesforce org this app is reading">{session.org}</span>
