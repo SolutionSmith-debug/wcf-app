@@ -80,8 +80,11 @@ global without sharing class WCF_MemberPhoto {
         Map<Id, Id> out = new Map<Id, Id>();
         if (cids == null || cids.isEmpty()) return out;
         Map<Id, DateTime> newest = new Map<Id, DateTime>();
-        for (ContentDocumentLink l : [SELECT LinkedEntityId, ContentDocumentId, ContentDocument.CreatedDate FROM ContentDocumentLink
-                WHERE LinkedEntityId IN :cids AND ContentDocument.Title = :TITLE]) {
+        // Salesforce lets a File link query filter on the File's title only for one record at a time, so the title is
+        // checked here instead.
+        for (ContentDocumentLink l : [SELECT LinkedEntityId, ContentDocumentId, ContentDocument.Title, ContentDocument.CreatedDate
+                FROM ContentDocumentLink WHERE LinkedEntityId IN :cids]) {
+            if (l.ContentDocument.Title != TITLE) continue;
             DateTime t = l.ContentDocument.CreatedDate;
             if (newest.containsKey(l.LinkedEntityId) && newest.get(l.LinkedEntityId) >= t) continue;
             newest.put(l.LinkedEntityId, t);
@@ -99,10 +102,11 @@ global without sharing class WCF_MemberPhoto {
         Id docId = idOf(raw, ContentDocument.SObjectType);
         if (docId == null) throw fail(404, 'not_found');
         Set<Id> people = new Set<Id>();
-        for (ContentDocumentLink l : [SELECT LinkedEntityId FROM ContentDocumentLink WHERE ContentDocumentId = :docId AND ContentDocument.Title = :TITLE])
+        for (ContentDocumentLink l : [SELECT LinkedEntityId FROM ContentDocumentLink WHERE ContentDocumentId = :docId])
             if (l.LinkedEntityId.getSObjectType() == Contact.SObjectType) people.add(l.LinkedEntityId);
         if (people.size() != 1) throw fail(404, 'not_found');
         Id other = new List<Id>(people)[0];
+        // photoOf checks the title: only that person's current photo File passes.
         if (photoOf(other) != docId || !WCF_MemberApi.canSee(viewer, other)) throw fail(404, 'not_found');
         return docId;
     }
