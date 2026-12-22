@@ -167,14 +167,23 @@ function IssueForm({ cy, ready, take }: { cy: BoardCycle; ready: boolean; take: 
   if (err) return <p className="error" role="alert">{err}</p>;
   if (!roster) return <p className="empty">Loading the roster…</p>;
   const seats = roster.seats.filter((s) => s.active && s.verifiedOn);
-  const options = seats.map((s) => ({ value: s.id, label: `${s.name}${s.office !== "None" ? `, ${s.office}` : ""}${s.voting ? "" : " (non-voting)"}` }));
+  const label = (s: (typeof seats)[number]) => `${s.name}${s.office !== "None" ? `, ${s.office}` : ""}${s.voting ? "" : " (non-voting)"}`;
+  const hint = "Issuing freezes the packet as a PDF with a fingerprint.";
   return (
     <>
       {!ready && <p className="small">Finish the dates, the release checks and the Chair&rsquo;s sign-off first.</p>}
-      <OpForm key={options.length} disabled={!ready} red submit="Issue the packet" fixed={{ id: cy.id }}
-        initial={{ seatIds: seats.filter((s) => s.voting).map((s) => s.id) }}
-        fields={[{ name: "seatIds", label: "Send to", kind: "pick", options, required: true, hint: "Verified, active seats only. Issuing freezes the packet as a PDF with a fingerprint." }]}
-        run={(b) => api.boardOp("issue", b)} onDone={take} done="Issued. Send the notice the way the bylaws require, then mark it sent below." />
+      {cy.kind === "Committee" ? (
+        <OpForm key={seats.length} disabled={!ready} red submit="Issue the packet" fixed={{ id: cy.id }} initial={{ seatIds: [] }}
+          fields={[{ name: "seatIds", label: "Committee members", kind: "pick", options: seats.map((s) => ({ value: s.id, label: label(s) })), required: true, hint: `Verified, active seats only. ${hint}` }]}
+          run={(b) => api.boardOp("issue", b)} onDone={take} done="Issued. Send the notice the way the bylaws require, then mark it sent below." />
+      ) : (
+        <>
+          <p className="small">A board review goes to every verified, active seat on the roster ({seats.length}). {hint}</p>
+          {seats.length > 0 && <ul className="plain-list">{seats.map((s) => <li key={s.id}>{label(s)}</li>)}</ul>}
+          <OpButton red label="Issue the packet" disabled={!ready || seats.length === 0} confirm="Issue it now? The wording is frozen once it goes out."
+            run={() => api.boardOp("issue", { id: cy.id })} onDone={take} done="Issued. Send the notice the way the bylaws require, then mark it sent below." />
+        </>
+      )}
     </>
   );
 }

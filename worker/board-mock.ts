@@ -238,7 +238,11 @@ export function mockBoardPost(op: string, b: Raw): unknown {
         if (!c.chairOk) refuse("chair_sign_off_needed");
         if (!c.datesConfirmedOn) refuse("dates_not_confirmed");
         if (items.some((i) => i.cycleId === c.id && (i.lane === "Decision" || i.lane === "Proposed consent") && i.revision < 1)) refuse("items_not_ready");
-        for (const s of seats.filter((x) => x.active && x.verifiedOn)) recipients.push({ id: nextId(), cycleId: c.id, seatId: s.id, noticeSentAt: null, openedAt: null, accessIssue: null });
+        // A board review goes to the whole verified roster; a committee review to the members the Secretary picks.
+        const picked = c.kind === "Committee" ? new Set(((b.seatIds as string[] | undefined) ?? [])) : null;
+        const to = seats.filter((x) => x.active && x.verifiedOn && (!picked || picked.has(String(x.id))));
+        if (picked && to.length !== picked.size) refuse("seat_not_verified");
+        for (const s of to) recipients.push({ id: nextId(), cycleId: c.id, seatId: s.id, noticeSentAt: null, openedAt: null, accessIssue: null });
         c.status = "Issued"; c.issuedAt = new Date().toISOString(); c.issuedBy = ME.name;
       } else c.version += 1;
       c.pdf = String(b.pdf); c.fingerprint = String(b.fingerprint);
