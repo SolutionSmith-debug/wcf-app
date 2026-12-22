@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>WCF_AppSiteEvents</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_Website_Events</name>
+    </customPermissions>
+    <description>Website events page in the WCF web app: post, change, take down and archive events on warriorschoice.org, and make, open and close their volunteer sign-up campaigns. Assign with WCF App User. Making a campaign also needs the user&apos;s Marketing User box ticked.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Website Events</label>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Campaign</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+</PermissionSet>

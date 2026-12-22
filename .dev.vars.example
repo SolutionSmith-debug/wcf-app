@@ -7,3 +7,6 @@ TOKEN_ENC_KEY=
 MEMBER_KEY=
 # Local only: serve sample data instead of Salesforce
 DEV_MOCK=1
+# Website events (optional locally; sample mode uses a made-up website). Never real values here.
+# WP_USER=
+# WP_APP_PASSWORD=

@@ -52,8 +52,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, or try to open your
-            own participant record, with the record's ID and whether it worked. The log never holds notes, assessment
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, try to open your
+            own participant record, or post, change, move or take down a website event or add a picture to the website,
+            with the record's ID and whether it worked. The log never holds notes, assessment
             scores or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
             admins can read it on the app's Systems &amp; Governance page.
           </li>
@@ -81,6 +82,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li><strong>Salesforce</strong>: WCF's system of record and the sign-in provider.</li>
           <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos.</li>
+          <li>
+            <strong>WCF&rsquo;s website</strong> (warriorschoice.org, run on WordPress): on the Website events page the app saves
+            the events and pictures you post there, where anyone can see them, and your browser loads the website&rsquo;s pictures.
+          </li>
           <li>
             <strong>Adobe Fonts</strong>: serves WCF's brand typeface. Your browser asks Adobe for the
             font files, so Adobe receives your IP address and the page address for font licensing.

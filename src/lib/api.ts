@@ -3,6 +3,7 @@ import type {
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffUploads } from "./handler";
+import type { EventInput, EventList, SiteImage, WebsiteEventsData } from "./website-events";
 
 export class ApiError extends Error {
   /** body: whatever else the answer said, such as how long to wait. */
@@ -72,6 +73,28 @@ export const api = {
   accountReview: () => req<{ count: number; rows: ReviewRow[] }>("/api/accounts/review"),
   closeReview: (id: string) => req<{ ok: true }>(`/api/accounts/review/${encodeURIComponent(id)}/close`, { method: "POST" }),
   logout: () => req<{ ok: true }>("/api/logout", { method: "POST" }),
+  websiteEvents: () => req<WebsiteEventsData>("/api/website-events"),
+  saveWebsiteEvent: (version: string, list: EventList, id: string | undefined, event: EventInput) =>
+    req<WebsiteEventsData>("/api/website-events/save", { method: "POST", body: JSON.stringify({ version, list, id, event }) }),
+  moveWebsiteEvent: (version: string, id: string, to: EventList) =>
+    req<WebsiteEventsData>("/api/website-events/move", { method: "POST", body: JSON.stringify({ version, id, to }) }),
+  deleteWebsiteEvent: (version: string, id: string) =>
+    req<WebsiteEventsData>("/api/website-events/delete", { method: "POST", body: JSON.stringify({ version, id }) }),
+  websiteImages: () => req<{ images: SiteImage[] }>("/api/website-events/images"),
+  /** A picture for the website's media library. Sent as a form, so not through req's JSON body. */
+  uploadWebsiteImage: async (file: File, alt: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("alt", alt);
+    const res = await fetch("/api/website-events/images", { method: "POST", body: form, credentials: "same-origin", headers: { Accept: "application/json", "X-WCF-App": "1" } });
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok) {
+      const e = new ApiError(res.status, typeof body.error === "string" ? body.error : `http_${res.status}`, body);
+      if (res.status === 401) window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT, { detail: e.code }));
+      throw e;
+    }
+    return body as unknown as { image: SiteImage };
+  },
   handlerUploads: (show: "new" | "all") => req<StaffUploads>(`/api/handler-uploads?show=${show}`),
   handlerSeen: (id: string) => req<{ ok: true }>(`/api/handler-uploads/${encodeURIComponent(id)}/seen`, { method: "POST" }),
   handlerPlay: (id: string) => req<{ url: string; type: string }>(`/api/handler-uploads/${encodeURIComponent(id)}/play`),

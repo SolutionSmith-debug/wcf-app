@@ -11,6 +11,8 @@
   //   MEMBER_KEY                       32-byte base64 key for member password/email/code hashes.
   //                                    Losing or changing it ends every member account.
   //   SF_MEMBER_CLIENT_ID, SF_MEMBER_CLIENT_SECRET   the member side's own Salesforce user
+  //   WP_USER, WP_APP_PASSWORD         the website's own WordPress user for the app (Editor role) and its
+  //                                    application password. Set by WCF, never by anyone else.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wcf-app",
   "compatibility_date": "2026-06-04",
@@ -45,7 +47,16 @@
     "MAIL_MODE": "outbox",
     "MAIL_ALLOW": "",
     // Storage alerts (photo and video storage filling up). WCF's admin mailbox, set in wrangler.local.jsonc.
-    "STAFF_ALERT_TO": ""
+    "STAFF_ALERT_TO": "",
+    // Website events (README "Website events"). The website's address and the ids of its three event
+    // blocks (upcoming, past, taken down), set in wrangler.local.jsonc. Empty = the page says "not set up".
+    "WP_SITE": "",
+    "WP_EVENTS_UPCOMING": "",
+    "WP_EVENTS_PAST": "",
+    "WP_EVENTS_HELD": "",
+    // "0" = test mode: the app refuses to write unless all three blocks are private or drafts.
+    // "1" = the real lists (published). Only at the app's go-live, with Seth's go (his decision, Dec 21 2026).
+    "WP_EVENTS_LIVE": "0"
   },
   "d1_databases": [
     {

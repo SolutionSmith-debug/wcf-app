@@ -41,6 +41,19 @@ export interface Env {
   MEDIA?: R2Bucket;
   /** Where storage alerts go (WCF's admin mailbox). Set in wrangler.local.jsonc, never committed. */
   STAFF_ALERT_TO?: string;
+
+  // ── Website events (worker/wordpress.ts). Without all of these the Website events page says "not set up". ──
+  /** The website, https://warriorschoice.org. */
+  WP_SITE?: string;
+  /** The WordPress user the app signs in as, and its application password. Secrets, set by WCF's admin. */
+  WP_USER?: string;
+  WP_APP_PASSWORD?: string;
+  /** WordPress block ids of the upcoming, past and held-back event lists. Private test blocks until go-live. */
+  WP_EVENTS_UPCOMING?: string;
+  WP_EVENTS_PAST?: string;
+  WP_EVENTS_HELD?: string;
+  /** "1" lets the app change the website's published event lists. Only with Seth's go, at the app's go-live. */
+  WP_EVENTS_LIVE?: string;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";
