@@ -163,9 +163,10 @@ public with sharing class WCF_AppSafety implements Callable {
 
     @TestVisible static Boolean routeInTests = false;
 
-    /** Callable, so the hourly schedule loads this class by name and never blocks a redeploy of it. */
+    /** Callable, so the hourly schedule and the routing trigger load this class by name and never block a redeploy of it. */
     public Object call(String action, Map<String, Object> args) {
         if (action == 'backstop') return backstop(System.now());
+        if (action == 'route') { route((List<WCF_Outreach__c>) args.get('rows')); return null; }
         throw new IllegalArgumentException('unknown action');
     }
 
