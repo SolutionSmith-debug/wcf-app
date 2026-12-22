@@ -129,21 +129,24 @@ export async function loadSession(c: C): Promise<LoadResult> {
  * Store refreshed tokens. Salesforce External Client Apps always rotate refresh tokens, so the
  * new refresh token (when one is returned) must replace the old one, which stops working.
  */
-export async function updateTokens(env: Env, idHash: string, accessToken: string, refreshToken: string | null): Promise<void> {
+export async function updateTokens(env: Env, s: Pick<StaffSession, "idHash" | "agentGrant">, accessToken: string, refreshToken: string | null): Promise<void> {
   const key = env.TOKEN_ENC_KEY;
+  // A connected agent keeps its own Salesforce keys (agent-store.ts), keyed by the connection's id.
+  const [table, idCol] = s.agentGrant ? ["agent_grants", "id"] : ["sessions", "id_hash"];
   if (refreshToken) {
-    await env.DB.prepare("UPDATE sessions SET access_enc = ?, refresh_enc = ? WHERE id_hash = ?")
-      .bind(await seal(key, accessToken), await seal(key, refreshToken), idHash)
+    await env.DB.prepare(`UPDATE ${table} SET access_enc = ?, refresh_enc = ? WHERE ${idCol} = ?`)
+      .bind(await seal(key, accessToken), await seal(key, refreshToken), s.idHash)
       .run();
   } else {
-    await env.DB.prepare("UPDATE sessions SET access_enc = ? WHERE id_hash = ?").bind(await seal(key, accessToken), idHash).run();
+    await env.DB.prepare(`UPDATE ${table} SET access_enc = ? WHERE ${idCol} = ?`).bind(await seal(key, accessToken), s.idHash).run();
   }
 }
 
-/** The session's current access token, or null if the session is gone or unreadable. */
-export async function currentAccessToken(env: Env, idHash: string): Promise<string | null> {
+/** The session's (or connected agent's) current access token, or null if it is gone or unreadable. */
+export async function currentAccessToken(env: Env, s: Pick<StaffSession, "idHash" | "agentGrant">): Promise<string | null> {
   try {
-    const row = await env.DB.prepare("SELECT access_enc FROM sessions WHERE id_hash = ?").bind(idHash).first<{ access_enc: string }>();
+    const row = await env.DB.prepare(s.agentGrant ? "SELECT access_enc FROM agent_grants WHERE id = ?" : "SELECT access_enc FROM sessions WHERE id_hash = ?")
+      .bind(s.idHash).first<{ access_enc: string }>();
     return row ? await open(env.TOKEN_ENC_KEY, row.access_enc) : null;
   } catch {
     return null;

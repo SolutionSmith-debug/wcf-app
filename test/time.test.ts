@@ -5,7 +5,8 @@ import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { checkEntry, checkRate, checkStart, cleanEntry, cleanMine, cleanSpending, todayEt } from "../worker/time";
 import {
-  addDays, cleanNote, duration, functionOf, lockedDay, monthList, monthlyPace, shares, total, weekStart, type MonthRow,
+  addDays, cleanNote, duration, firstMonth, functionOf, lockedDay, monthList, monthlyPace, shares, shownMonths, total, weekStart,
+  type MonthRow,
 } from "../src/lib/time";
 
 const APP = "https://app.warriorschoice.org";
@@ -51,8 +52,16 @@ describe("sums and rules shared with Salesforce", () => {
     expect(monthList("2026-11-01", "2027-02-10")).toEqual(["2026-11", "2026-12", "2027-01", "2027-02"]);
     const row = (month: string, fn: MonthRow["fn"], cost: number): MonthRow => ({ month, fn, cost, minutes: 60, uncostedMinutes: 0 });
     const rows = [row("2026-09", "Program services", 300), row("2026-10", "Program services", 300), row("2026-11", "Fundraising", 300), row("2026-12", "Program services", 9999)];
-    expect(monthlyPace(rows, "2026-07-01", "2026-12-21")).toBe(300); // Sep, Oct, Nov; December is in progress
-    expect(monthlyPace(rows, "2026-10-01", "2026-12-21")).toBeNull(); // only two whole months
+    expect(monthlyPace(rows, "2026-07-01", "2026-12-21")).toEqual({ perMonth: 300, months: 3 }); // Sep, Oct, Nov; December is in progress
+    expect(monthlyPace(rows, "2026-10-01", "2026-12-21")).toEqual({ perMonth: 300, months: 2 }); // the period starts in October
+    // Logging started in November: months before it aren't counted as $0, and the month in progress never is.
+    const fresh = [row("2026-11", "Program services", 120), row("2026-12", "Program services", 50)];
+    expect(firstMonth(fresh)).toBe("2026-11");
+    expect(shownMonths(fresh, "2026-01-01", "2026-12-21")).toEqual(["2026-11", "2026-12"]);
+    expect(monthlyPace(fresh, "2026-01-01", "2026-12-21")).toEqual({ perMonth: 120, months: 1 });
+    expect(monthlyPace([row("2026-12", "Fundraising", 80)], "2026-01-01", "2026-12-21")).toBeNull();
+    expect(monthlyPace([], "2026-01-01", "2026-12-21")).toBeNull();
+    expect(shownMonths([], "2026-01-01", "2026-12-21")).toEqual([]);
     const s = shares([row("2026-12", "Program services", 1), row("2026-12", "Management and general", 1), row("2026-12", "Fundraising", 1)]);
     expect(s["Program services"] + s["Management and general"] + s.Fundraising).toBe(100);
     expect(total(rows)).toEqual({ minutes: 240, cost: 10899, uncostedMinutes: 0 });

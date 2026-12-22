@@ -59,6 +59,23 @@ admins. Real sending needs `MAIL_MODE="send"`, a `send_email` binding named `EMA
 
 Program steps and form invitations need the Salesforce service user: see `salesforce/README.md`.
 
+## Staff members' AI agents (MCP)
+A staff member can connect their own AI agent (any MCP client, such as Claude) to the staff dashboard. The
+agent's server address is `https://<app>/mcp`; the AI agents page (`/agents`) shows it.
+1. Salesforce decides who may: the `WCF App Agent` permission set (`salesforce/README.md`). `AGENTS="1"` in
+   `wrangler.jsonc` switches the feature on; anything else switches it off and every connection stops working.
+2. The agent finds the app's sign-in from `/.well-known/oauth-protected-resource/mcp` and identifies itself by a
+   client ID metadata document (an https address) or by registering at `/oauth/register`. Return addresses must
+   be https or this computer (`localhost`, `127.0.0.1`); app-scheme addresses are refused.
+3. The staff member signs in, checks the agent's name and return address on `/connect-agent`, and allows it,
+   with or without record changes. Only the browser that started it can allow it. Salesforce then signs them in
+   once more so the agent gets its own Salesforce keys (refresh keys rotate, so the browser's can't be shared).
+   The agent gets the app's own keys: 1 hour, refreshed for at most 12 hours. A key shown twice ends the connection.
+4. `/mcp` answers MCP 2026-07-28 and older clients (2025-03-26 to 2025-11-25). Tools are in `worker/agent-tools.ts`.
+   Agents never get scores, high-risk or check-in follow-ups, safety roles, the Systems page or member accounts,
+   whatever roles the staff member holds. Each call is in the activity log as `agent.<tool>`; record ids, never notes.
+5. The permission is checked again every 5 minutes; taking the permission set away ends the connection.
+
 ## Website events
 Staff with the Salesforce permission set `WCF_Website_Events` post, edit, take down and archive the
 events on warriorschoice.org from **Website events**. The lists stay WordPress content: the app reads
