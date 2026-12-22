@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Staff_User__c</fullName>
+    <description>Whose time this rate is for.</description>
+    <label>Staff Member</label>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Staff Cost Rates</relationshipLabel>
+    <relationshipName>WCF_Staff_Cost_Rates</relationshipName>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <type>Lookup</type>
+</CustomField>

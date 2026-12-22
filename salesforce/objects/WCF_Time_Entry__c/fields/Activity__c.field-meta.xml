@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Activity__c</fullName>
+    <description>What kind of work. Keep in step with ACTIVITIES in the app (src/lib/time.ts) and WCF_TimeEntries.functionOf.</description>
+    <label>Activity</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Outreach and follow-up</fullName>
+                <default>false</default>
+                <label>Outreach and follow-up</label>
+            </value>
+            <value>
+                <fullName>Intake and applications</fullName>
+                <default>false</default>
+                <label>Intake and applications</label>
+            </value>
+            <value>
+                <fullName>Classes and sessions</fullName>
+                <default>false</default>
+                <label>Classes and sessions</label>
+            </value>
+            <value>
+                <fullName>Dog training and placements</fullName>
+                <default>false</default>
+                <label>Dog training and placements</label>
+            </value>
+            <value>
+                <fullName>Community and events</fullName>
+                <default>false</default>
+                <label>Community and events</label>
+            </value>
+            <value>
+                <fullName>Donors and fundraising</fullName>
+                <default>false</default>
+                <label>Donors and fundraising</label>
+            </value>
+            <value>
+                <fullName>Grants</fullName>
+                <default>false</default>
+                <label>Grants</label>
+            </value>
+            <value>
+                <fullName>Administration and finance</fullName>
+                <default>false</default>
+                <label>Administration and finance</label>
+            </value>
+            <value>
+                <fullName>Board and governance</fullName>
+                <default>false</default>
+                <label>Board and governance</label>
+            </value>
+            <value>
+                <fullName>Systems and technology</fullName>
+                <default>false</default>
+                <label>Systems and technology</label>
+            </value>
+            <value>
+                <fullName>Staff training and meetings</fullName>
+                <default>false</default>
+                <label>Staff training and meetings</label>
+            </value>
+            <value>
+                <fullName>Other</fullName>
+                <default>false</default>
+                <label>Other</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

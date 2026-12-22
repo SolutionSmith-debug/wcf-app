@@ -3,7 +3,7 @@ import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "signin" | "reset" | "join";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "signin" | "reset" | "join";
 
 /** Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler). */
 export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
@@ -13,6 +13,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handl
   { page: "course", href: "/member/course", label: "The course" },
   { page: "checks", href: "/member/checks", label: "Weekly checks" },
   { page: "graduates", href: "/member/graduates", label: "Graduates" },
+  { page: "help", href: "/member/help", label: "Help near you" },
   { page: "dog", href: "/member/dog", label: "My dog", handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Practice log", handlerOnly: true },
   { page: "training", href: "/member/training", label: "Training", handlerOnly: true },
@@ -35,6 +36,9 @@ export type Route =
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
   | { name: "training" }
+  /** week: the Monday shown, YYYY-MM-DD; null = this week. */
+  | { name: "time"; week: string | null }
+  | { name: "finance"; months: 6 | 12 | 18 }
   | { name: "menu" }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
@@ -56,6 +60,14 @@ export function parse(loc: Location): Route {
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems" };
   if (p === "/training") return { name: "training" };
+  if (p === "/time") {
+    const w = q.get("week");
+    return { name: "time", week: w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : null };
+  }
+  if (p === "/finance") {
+    const m = q.get("months");
+    return { name: "finance", months: m === "6" ? 6 : m === "18" ? 18 : 12 };
+  }
   if (p === "/menu") return { name: "menu" };
   if (p === "/login") return { name: "login", error: q.get("error") };
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };

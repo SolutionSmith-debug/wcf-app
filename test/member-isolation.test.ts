@@ -15,6 +15,7 @@ import { now } from "../worker/session";
 import worker from "../worker/index";
 import { toAnsi } from "../worker/certificate-pdf";
 import type { Env } from "../worker/types";
+import type { MemberNearby } from "../src/lib/types";
 
 const ORG = "00DWK000000TEST1AA";
 const STAFF = "005WK000000TEST1AA";
@@ -1537,5 +1538,144 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await call(e, `${APP}${play.url}x`, { cookie })).status).toBe(404);
     // A member's upload ref is not a staff ticket.
     expect((await call(e, `${APP}/api/handler-uploads/media/${ref}`, { cookie })).status).toBe(404);
+  });
+});
+
+describe("Help near you: VA places near a ZIP code, and the ZIP kept nowhere", () => {
+  const ve = makeEnv({ ...e, VA_API_KEY: "va-test-key" });
+  const ZIP = "33458";
+  /** What VA's directory sends, with things a member page has no use for (ids, lat/long, VISN, satisfaction). */
+  const vaFacility = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+    id, type: "va_facilities",
+    attributes: {
+      name, classification: "Vet Center", facilityType: "vet_center", lat: 26.9, long: -80.1, visn: "8", mobile: false,
+      address: { physical: { address1: "100 Example St", address2: "", address3: null, city: "Jupiter", state: "FL", zip: "33458" }, mailing: { address1: "PO Box 1" } },
+      phone: { main: "561-555-0100 x12", fax: "561-555-0199", afterHours: "561-555-0198" },
+      website: "https://www.va.gov/example-vet-center/", operatingStatus: { code: "NORMAL" },
+      satisfaction: { health: { primaryCareUrgent: 0.9 } }, hours: { monday: "800AM-430PM" }, ...extra,
+    },
+  });
+  let va: { url: URL; headers: Headers }[] = [];
+  function vaOnly(status = 200) {
+    va = [];
+    return outside((u, init) => {
+      if (u.hostname !== "api.va.gov") return undefined;
+      va.push({ url: u, headers: new Headers(init?.headers) });
+      if (status !== 200) return json({ errors: [{ title: "down" }] }, status);
+      const vc = u.searchParams.get("type") === "vet_center";
+      return json({
+        data: [
+          vaFacility(vc ? "vc_0001V" : "vha_001", vc ? "Far Vet Center" : "Far Clinic"),
+          vaFacility(vc ? "vc_0002V" : "vha_002", vc ? "Near Vet Center" : "Near Clinic", { website: "https://evil.example.org/va.gov" }),
+          vaFacility("vc_0003MVC", "Mobile Vet Center", { mobile: true }),
+          vaFacility("vc_0004V", "Closed Vet Center", { operatingStatus: { code: "CLOSED", additionalInfo: "Closed" } }),
+          vaFacility("vc_0005V", "Limited Vet Center", { operatingStatus: { code: "LIMITED", additionalInfo: "Open Tuesdays only." }, phone: { main: "call us" } }),
+          vaFacility("vc_0006V", "Fifth Vet Center"),
+        ],
+        meta: { distances: [
+          { id: vc ? "vc_0001V" : "vha_001", distance: 40.4 }, { id: vc ? "vc_0002V" : "vha_002", distance: 3.2 }, { id: "vc_0003MVC", distance: 1 },
+          { id: "vc_0004V", distance: 2 }, { id: "vc_0005V", distance: 12.6 }, { id: "vc_0006V", distance: 80 },
+        ] },
+      });
+    });
+  }
+  async function joinWith(en: Env, contactId: string, email: string): Promise<Browser> {
+    const b = new Browser(en);
+    const code = await createInvite(en, { contactId, email, source: "staff" });
+    expect((await b.post("/api/member/join", { email, code, password: GOOD_PW, accept: true })).status).toBe(200);
+    return b;
+  }
+  /** Every row the app keeps, as text. */
+  async function everything(): Promise<string> {
+    const tables = (await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name != 'd1_migrations'").all<{ name: string }>()).results;
+    let all = "";
+    for (const t of tables) all += JSON.stringify((await env.DB.prepare(`SELECT * FROM ${t.name}`).all()).results);
+    return all;
+  }
+
+  it("asks VA near the ZIP's point, never with the ZIP or anything about the member, and keeps the ZIP nowhere", async () => {
+    const seen = vaOnly();
+    const a = await joinWith(ve, CONTACT_A, "ann@example.org");
+    const r = await a.go("/api/member/nearby", { body: { zip: `${ZIP}-1234` } });
+    const raw = await r.text();
+    expect(r.status).toBe(200);
+    const body = JSON.parse(raw) as MemberNearby;
+    expect(Object.keys(body).sort()).toEqual(["health", "radiusMiles", "vetCenters"]);
+    // Nearest first, three at most, no mobile unit, nothing closed, and only fields the page shows.
+    expect(body.vetCenters.map((p) => [p.name, p.miles])).toEqual([["Near Vet Center", 3], ["Limited Vet Center", 13], ["Far Vet Center", 40]]);
+    expect(body.vetCenters[0]).toEqual({
+      name: "Near Vet Center", label: "Vet Center", miles: 3, address: { street: "100 Example St", city: "Jupiter", state: "FL", zip: "33458" },
+      phone: "561-555-0100 x12", website: null, status: "normal", statusNote: null,
+    });
+    expect(body.vetCenters[1]).toMatchObject({ status: "limited", statusNote: "Open Tuesdays only.", phone: null });
+    expect(body.vetCenters[2].website).toBe("https://www.va.gov/example-vet-center/");
+    expect(body.health.map((p) => p.name)).toEqual(["Near Clinic", "Limited Vet Center", "Far Clinic"]);
+    expect(raw).not.toMatch(/vc_000|vha_00|visn|satisfaction|PO Box|555-0199|555-0198|evil|lat|long|003WK/);
+    // VA was asked twice, for a point (2 decimal places) and nothing else.
+    expect(va.map((x) => x.url.searchParams.get("type")).sort()).toEqual(["health", "vet_center"]);
+    for (const x of va) {
+      expect(x.url.origin + x.url.pathname).toBe("https://api.va.gov/services/va_facilities/v1/facilities");
+      expect([...x.url.searchParams.keys()].sort()).toEqual(["lat", "long", "per_page", "radius", "type"]);
+      expect([x.url.searchParams.get("lat"), x.url.searchParams.get("long"), x.url.searchParams.get("radius")]).toEqual(["26.94", "-80.13", "100"]);
+      expect(x.url.href).not.toContain(ZIP);
+      expect(x.headers.get("apikey")).toBe("va-test-key");
+      expect([x.headers.get("cookie"), x.headers.get("authorization")]).toEqual([null, null]);
+    }
+    // Salesforce isn't asked anything, and the ZIP is in no table: not the log, not the slow-down counts.
+    expect(seen.filter((s) => s.url.includes("salesforce"))).toEqual([]);
+    expect(await everything()).not.toContain(ZIP);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE '%nearby%'").first<{ n: number }>())!.n).toBe(0);
+  });
+
+  it("refuses every way of naming someone else's record, or anything but a ZIP", async () => {
+    vaOnly();
+    const a = await joinWith(ve, CONTACT_A, "ann@example.org");
+    for (const k of ["contact", "contactId", "Contact", "id", "member"]) {
+      expect((await a.go("/api/member/nearby", { body: { zip: ZIP, [k]: CONTACT_B } })).status, `body ${k}`).toBe(400);
+      expect((await a.go(`/api/member/nearby?${k}=${CONTACT_B}`, { body: { zip: ZIP } })).status, `?${k}`).toBe(400);
+    }
+    expect((await a.go(`/api/member/nearby?zip=${ZIP}`, { body: {} })).status).toBe(400);
+    expect((await a.go(`/api/member/nearby?zip=${ZIP}`)).status).toBe(404); // never in the address bar
+    expect([404, 401]).toContain((await a.go(`/api/member/nearby/${CONTACT_B}`, { body: { zip: ZIP } })).status);
+    expect((await a.go("/api/member/nearby", { body: { zip: ZIP, address: "1 Main St" } })).status).toBe(400);
+    expect((await a.go("/api/member/nearby", { body: [ZIP] })).status).toBe(400);
+    for (const zip of ["3345", "334588", "abcde", "33458 x", 33458, null, "１２３４５"])
+      expect(await a.post("/api/member/nearby", { zip }), String(zip)).toEqual({ status: 400, body: { error: "bad_zip" } });
+    // A real ZIP with no Census area (one building's ZIP) gets no guessed point.
+    expect(await a.post("/api/member/nearby", { zip: "20500" })).toEqual({ status: 400, body: { error: "unknown_zip" } });
+    expect((await a.go("/api/member/nearby", { body: { zip: ZIP }, write: false })).status).toBe(403);
+    expect(va).toEqual([]);
+    // Signed out, a made-up cookie, and a staff cookie open nothing.
+    expect((await new Browser(ve).go("/api/member/nearby", { body: { zip: ZIP } })).status).toBe(401);
+    const none = new Browser(ve);
+    none.jar.set("__Host-wcf_member", "x".repeat(43));
+    expect((await none.go("/api/member/nearby", { body: { zip: ZIP } })).status).toBe(401);
+    expect(va).toEqual([]);
+  });
+
+  it("a staff cookie opens nothing here", async () => {
+    salesforce();
+    const cookie = await staff();
+    expect((await call(ve, `${APP}/api/member/nearby`, { method: "POST", write: true, cookie, body: JSON.stringify({ zip: ZIP }) })).status).toBe(401);
+  });
+
+  it("says so plainly without a VA key or when VA is down, and still keeps the ZIP nowhere", async () => {
+    vaOnly(500);
+    const a = await joinWith(ve, CONTACT_A, "ann@example.org");
+    expect(await a.post("/api/member/nearby", { zip: ZIP })).toEqual({ status: 502, body: { error: "va_unavailable" } });
+    const off = await call(e, `${APP}/api/member/nearby`, { method: "POST", write: true, cookie: `__Host-wcf_member=${a.jar.get("__Host-wcf_member")}`, body: JSON.stringify({ zip: ZIP }) });
+    expect([off.status, await off.json()]).toEqual([503, { error: "va_off" }]);
+    expect(va).toHaveLength(2);
+    expect(await everything()).not.toContain(ZIP);
+  });
+
+  it("slows down a stuck button before it uses up WCF's VA key", async () => {
+    vaOnly();
+    const a = await joinWith(ve, CONTACT_A, "ann@example.org");
+    for (let i = 0; i < 20; i++) expect((await a.go("/api/member/nearby", { body: { zip: ZIP } })).status).toBe(200);
+    const r = await a.go("/api/member/nearby", { body: { zip: ZIP } });
+    expect(r.status).toBe(429);
+    expect(Number(r.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(va).toHaveLength(40);
   });
 });
