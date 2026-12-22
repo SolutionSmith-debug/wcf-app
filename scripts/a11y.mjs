@@ -110,6 +110,20 @@ const memberSteps = (t) => [
     await t.go("/member/graduates");
     await t.page.waitForSelector(".names");
   }],
+  ["/member/help", async () => {
+    await t.go("/member/help");
+    await t.page.waitForSelector("input[name=zip]");
+  }],
+  ["/member/help (bad ZIP)", async () => {
+    await t.page.fill("input[name=zip]", "123");
+    await t.page.click("form button[type=submit]");
+    await t.page.waitForSelector("form [role=alert]");
+  }],
+  ["/member/help (places found)", async () => {
+    await t.page.fill("input[name=zip]", "33458");
+    await t.page.click("form button[type=submit]");
+    await t.page.waitForSelector(".places");
+  }],
   ["/member/photo", async () => {
     await t.go("/member/photo");
     await t.page.waitForSelector("input[type=file]");

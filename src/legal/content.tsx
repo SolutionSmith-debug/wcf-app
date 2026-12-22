@@ -333,7 +333,13 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Salesforce</strong> holds WCF's program records.</li>
           <li><strong>Cloudflare</strong> hosts this website and the account information above, and stores training photos and videos.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
-          <li><strong>Zoom</strong> (your class) and <strong>Google Chat</strong> (your team) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing.</li>
+          <li>
+            <strong>U.S. Department of Veterans Affairs (VA)</strong>: on Help near you, this website turns the ZIP code you type into
+            the point in the middle of that ZIP code, and asks VA&rsquo;s public facility directory for places near that point. VA gets
+            only the point, from WCF&rsquo;s server: never your ZIP code, your name or anything about your account. The ZIP code
+            isn&rsquo;t saved anywhere, not even in the activity log.
+          </li>
+          <li><strong>Zoom</strong> (your class), <strong>Google Chat</strong> (your team), and <strong>Google Maps</strong> and <strong>VA.gov</strong> (directions and details on Help near you) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing about you.</li>
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
         </ul>
         <p>We don't send your records to AI services. Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>

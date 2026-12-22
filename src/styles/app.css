@@ -427,6 +427,14 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .cert-date { font-weight: 700; margin-top: 12px !important; }
 .addr { font-style: normal; margin: 8px 0 12px; padding: 10px 12px; border-left: 5px solid var(--ink); background: var(--chip); }
 .field .zip { max-width: 11em; }
+/* Help near you */
+.places { list-style: none; margin: 0; padding: 0; }
+.places > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.places > li:last-child { border-bottom: 0; }
+.places h3 { margin: 0 0 2px; font-size: 18px; overflow-wrap: anywhere; }
+.places p { margin: 4px 0; }
+.place-links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.place-links a { display: inline-block; padding: 6px 0; font-weight: 700; }
 .progress-list { list-style: none; margin: 0; padding: 0; }
 .progress-list > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .progress-list > li:last-child { border-bottom: 0; }
