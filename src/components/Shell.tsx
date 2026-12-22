@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { onLink, type Route } from "../lib/router";
 import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
+import { AlertBell } from "./AlertBell";
 
 /** Built sections, in blueprint order. */
 export const SECTIONS: { href: string; label: string; route: Route["name"] }[] = [
@@ -19,6 +20,7 @@ const COMING = ["Development", "Donor Geography", "Community & Events", "Finance
 const TITLES: Partial<Record<Route["name"], string>> = {
   home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", training: "Handler training", menu: "Menu", notfound: "Page not found",
+  alerts: "Alerts", alertSettings: "Alerts and reports settings",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
@@ -47,6 +49,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <img src="/wordmark-white.png" alt="Warriors Choice Foundation" width="240" height="21" />
         </a>
         <div className="top-right">
+          <AlertBell route={route} />
           <span className="org" title="Which Salesforce org this app is reading">{session.org}</span>
           <span className="who">{session.user.name}</span>
           <button type="button" className="link-btn" onClick={props.onSignOut}>Sign out</button>
@@ -60,6 +63,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         <nav className="side" aria-label="Main">
           <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
           <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
+          <a href="/alerts" onClick={onLink} aria-current={route.name === "alerts" || route.name === "alertSettings" ? "page" : undefined}>Alerts</a>
           {SECTIONS.map((x) => (
             <a key={x.href} href={x.href} onClick={onLink} aria-current={at(x.route)}>{x.label}</a>
           ))}

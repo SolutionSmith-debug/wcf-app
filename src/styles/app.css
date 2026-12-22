@@ -477,3 +477,27 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .ck-nav { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 22px 0; }
 .ck-gaps { margin: 4px 0 12px; padding-left: 20px; }
 .hint-inline { font-weight: 400; color: var(--muted); font-size: 14px; }
+
+/* alerts */
+.bell { display: inline-flex; align-items: center; gap: 6px; color: #fff; text-decoration: none; font-weight: 700; min-height: 44px; padding: 0 4px; }
+.bell:hover .bell-text, .bell[aria-current="page"] .bell-text { text-decoration: underline; text-decoration-color: #DB0000; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.bell-count { background: #DB0000; color: #fff; border-radius: 999px; min-width: 24px; height: 24px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
+.alert-list { list-style: none; margin: 0; padding: 0; }
+.alert-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.alert-row:last-child { border-bottom: 0; }
+.alert-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.alert-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.alert-day { font-size: 17px; margin: 18px 0 2px; }
+.alert-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0 4px; }
+.alert-undo { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-left: 5px solid var(--ink); padding: 8px 12px; margin: 12px 0; }
+.set-table td .check { padding: 0; }
+.set-people { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin: 8px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.set-people legend { font-weight: 700; padding: 0 4px; font-size: 14px; }
+.set-select { font: inherit; min-height: 44px; padding: 6px 10px; border: 1px solid var(--muted); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.report-card fieldset, .row-form fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin: 10px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.report-card legend { font-weight: 700; padding: 0 4px; }
+.set-actions { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 12px; }
+@media (max-width: 560px) {
+  .alert-row { grid-template-columns: 1fr; }
+  .bell-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

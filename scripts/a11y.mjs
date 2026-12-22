@@ -30,7 +30,7 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/menu"];
+  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/menu", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -39,6 +39,22 @@ const memberSteps = (t) => [
     await t.go("/training");
     await t.page.click(".rows .btn-line.rec");
     await t.page.waitForSelector(".mark-form select");
+  }],
+  ["/alerts/settings (alert editor open, chosen people)", async () => {
+    await t.go("/alerts/settings");
+    await t.page.click("button[aria-label='Change: New interest form']");
+    await t.page.click("text=Only the people I choose");
+    await t.page.waitForSelector(".set-people .set-people");
+  }],
+  ["/alerts/settings (report email editor open)", async () => {
+    await t.go("/alerts/settings");
+    await t.page.click("button[aria-label='Change: Service dog daily summary']");
+    await t.page.waitForSelector(".report-card fieldset");
+  }],
+  ["/alerts (after marking one done)", async () => {
+    await t.go("/alerts");
+    await t.page.click(".alert-row button");
+    await t.page.waitForSelector(".alert-undo");
   }],
   ["/person (assessment scores shown, score viewer)", async () => {
     await t.go("/person/003SAMPLE0000002");

@@ -8,6 +8,7 @@ const ACTION: Record<string, string> = {
   "outreach.assign": "Changed owner", "outreach.followup": "Changed follow-up date",
   "account.invite": "Invited to create an account", "account.review": "Account check", "member.join": "Member created an account",
   "member.signin": "Member signed in", "member.signout": "Member signed out", "member.reset": "Member changed password", "member.notices": "Member accepted new notices",
+  "alerts.settings": "Changed alert or report settings",
 };
 
 /** Systems & Governance: form errors for everyone who can see them; jobs and the app's own log for admins. */
