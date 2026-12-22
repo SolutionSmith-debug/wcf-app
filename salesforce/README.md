@@ -36,6 +36,21 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_AppHandler`, the tests, then the
     permission sets. Cloudflare: create the bucket once (`wrangler r2 bucket create wcf-app-handler-media`)
     and keep the `MEDIA` binding in `wrangler.local.jsonc`.
+  - Dog record reminders: `Due_On__c` ("Next Due", Date) and `Due_For__c` ("What Is Due", Text 80) on
+    `WCF_Handler_Upload__c`, set only on dog records. The member's `me` answer carries their dog records
+    (`records`) so the app shows reminders 30 days before and after a record falls due; a newer record of the
+    same kind (category and what is due) for the same dog ends it. `GET due?day=` (member service user) lists
+    handlers with a record falling due 30 or 7 days after that day, or the day before, with the Contact's
+    Email; the app's daily run checks each one again and emails only when that address is the one the
+    member signs in with. Staff: `GET due` on `WCF_AppHandler` (the "Dog records coming due" list on
+    Handler uploads).
+  - Practice log: `objects/WCF_Practice_Session__c` — handler (Contact), dog, placement, day, minutes (1 to
+    300), skills (restricted multi-select; edit the values in Setup to change the list handlers pick from),
+    the handler's note. Private sharing. Member routes `GET practice`, `POST practice`, `POST practice/remove`
+    (the handler's own, for 14 days); staff `GET practice?weeks=1..26` (the "Handler practice" page).
+    `WCF_Handler_Uploads` gives staff read and View All on it.
+  - Deploy order for these: the two fields and the Practice Session object, the classes, the tests, then
+    `WCF_Handler_Uploads`.
 - `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`
   (a longer mapping, so it wins over `WCF_MemberApi`'s): after the course, one member's certificate (`certificate`:
   name, class, dates, binder status and, until mailed, their own address), each later check-in against their start
@@ -48,6 +63,16 @@ Sandbox (LetterFix) first; Production only after sign-off.
   needs edit access to the enrollment), and one person's certificate and comparison categories (`person`).
   `WCF_AppApi` sorts the "Check-in Follow-up" outreach that `WCF_BaselineComparison` opens into Resiliency work.
   Deploy order: `WCF_BaselineComparison` (with the Reason__c value "Check-in Follow-up"), `WCF_AppApi`, then these.
+- `classes/WCF_AppTools.cls` + `WCF_AppToolsTest.cls` — `/services/apexrest/wcfapp/v1/tools/*` for staff, with sharing
+  and USER_MODE: the quick search key (`POST find`: people, cohorts, dogs), "since you were last here" (`since?at=`,
+  counts and a few names; the app keeps the time), one person's timeline (`timeline?id=`: forms, check-ins handed in
+  and due, class, certificate, service dog, follow-up log lines, emails sent; never scores, answers or removal
+  reasons), service dog stage moves from the board (`GET`/`POST stage`: only into Interview or Board Review, only
+  from a submitted application in review, reason required and kept on a completed Task on the Contact; needs edit on
+  the program's stage and create on Task) and a ready-to-mail binder's address for the app's USPS check
+  (`address?id=`, read only). Same safety rules as `WCF_AppApi` (flags for responders only, never one's own record).
+  Deploy order: after `WCF_AppSafety`, `WCF_AppViews` and `WCF_AppPostClass`; then add `WCF_AppTools` to the
+  WCF App User permission set.
 - `classes/WCF_AppAttendance.cls` + `WCF_AppAttendanceTest.cls` — `/services/apexrest/wcfapp/v1/attendance/cohort?id=`
   for staff (Resiliency page), with sharing and USER_MODE, read only: each night of one cohort from `Attendance__c`
   (present / part / missed, as `ZoomEventProcessor` filed them from Zoom), each make-up's progress (`WCF_Makeup`) and
@@ -105,11 +130,33 @@ Sandbox (LetterFix) first; Production only after sign-off.
     swaps it for a ref of its own before any browser sees the list, and checks the picture again on the way out.
   - Deploy order: a stub `WCF_MemberPhoto` (it and `WCF_MemberApi` use each other), then `WCF_MemberApi`,
     `WCF_MemberPhoto`, both tests, then `WCF_Member_Service`.
-- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberCheckin`, `WCF_MemberHandler`,
-  `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the
+- Journey bar, "Test your Zoom", WCF events and "Give back" (Seth, Dec 21 2026: every free item from the research doc):
+  - `WCF_MemberApi`'s `home` carries a `stage` per program for the journey bar on My steps (Resiliency from
+    `WCF_TrackChecklist`'s state: interest, invited, waiting, class, finished; service dog from the four plain steps:
+    applying, review, interview, decision, where a decline reads as review, like the steps) and, for Resiliency, the
+    30-Day and 60-Day check-ins (`followUps`: wave and done/open/later/closed only).
+  - `POST zoom-tested` on `WCF_MemberApi`: the member says Zoom's test meeting worked. Stamps the new field
+    `Program_Enrollment__c.Zoom_Tested_On__c` (Date) on their current, unfinished enrollment, first day only.
+    `WCF_AppViews` shows it on the Resiliency roster (its own query, so staff without the field still get the roster).
+  - `classes/WCF_MemberCommunity.cls` + `WCF_MemberCommunityTest.cls` — `/services/apexrest/wcfmembercommunity/v1/*`
+    for the member service user (`without sharing`, Contact always from the app's session), graduates only
+    (`WCF_MemberApi.graduate`): `events` lists active Volunteers Campaigns (record type `Volunteers_Campaign`, the same
+    ones Form 32 offers) that haven't ended, and `POST events` signs the member up (Campaign Member, Status Confirmed) or
+    cancels (Status Canceled; Completed and No-Show are left alone). `WCF_EventSignups` already counts these in the
+    community relations daily and weekly. `giveback` and `POST giveback` read and save Form 7's volunteer skills
+    (`GW_Volunteers__Volunteer_Skills__c`, so `WCF_VolunteerSkillsTrigger` sets the groups) and tick
+    `Interested_in_Volunteering__c`, so `WCF_Inquiry` opens the usual "Volunteer Application" outreach; a member who had
+    already offered and changes skills queues `WCF_Inquiry.Job` for the same follow-up. Skills not on the app's list
+    (older values) are kept.
+  - Deploy order: the field (with read for `WCF_App_User`; no access needed for the service user, which runs the class
+    in system mode), `WCF_MemberApi` + test, `WCF_AppViews` + test, `WCF_MemberCommunity` + test, then both permission
+    sets. Check the org's flows on Campaign Member and Program Enrollment first: the service user now inserts and updates
+    those.
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberCheckin`, `WCF_MemberCommunity`,
+  `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the
   service user only.
 - `permissionsets/WCF_App_User` — Apex class access, plus read on the anonymous session ratings
-  (`Session_Feedback__c`: Cohort, Week, Overall Rating; never `Rater_Key__c`). Assign to every staff user of the app.
+  (`Session_Feedback__c`: Cohort, Week, Overall Rating; never `Rater_Key__c`) and on `Program_Enrollment__c.Zoom_Tested_On__c`. Assign to every staff user of the app.
 
 ## Safety roles and assessment scores (A.J.'s review, Dec 21 2026)
 Roles come from permission sets, never names in code. Sandbox first; Production only with Seth's go.
@@ -145,6 +192,52 @@ Roles come from permission sets, never names in code. Sandbox first; Production 
   Reports" from profiles that shouldn't have them, field history tracking on the score fields, and the existing
   emails that send scores or answers to staff (assessment summary, high-risk alert PDF attachment, weekly
   Resiliency progress summary).
+
+## Resiliency teams (Dec 22 2026)
+Staff build Team Alpha, Bravo and Charlie by drag and drop in the app (Resiliency > a cohort > Build teams). The app only
+changes Team on Program Enrollments; the Google side is what Salesforce already does (Oct 2026, built before this app):
+`WCF_TeamMidpoint` places Week 1 attendees on the smallest team, and the hourly `WCF_TeamChat` run creates each team's
+external Google Chat space (via `WCF_GoogleChat` and the named credential `WCF_Google_Chat`), then adds, moves, removes
+and emails people when Team changes. Nothing touches Google unless the `WCF_Team_Chat__c` custom setting has Enabled ticked
+(it has no record in LetterFix, so the sandbox never calls Google).
+- `classes/WCF_AppTeams.cls` + `WCF_AppTeamsTest.cls` — `/services/apexrest/wcfapp/v1/teams/<Cohort Id>`, with sharing and
+  USER_MODE: `GET` (the teams, who isn't on one, where each person stands in Google Chat as a short code, each team's space
+  link), `POST` `{"moves":[{"id","from","to"}]}` (all or nothing; 409 `changed` with the current teams when someone's team is no
+  longer `from`), and `POST .../sync` (queues `WCF_TeamChat` for that cohort now; 409 `chat_off` while the setting is off).
+  Never returns email addresses or the Chat Status text. A staff member can't move their own enrollment; the shared staff
+  mailboxes' test enrollments are left out, as `WCF_Teams` leaves them out. A finished cohort is read only.
+- Needs `WCF_Teams`, `WCF_TeamChat` and `WCF_AppSafety` in the org. Access: `WCF_App_User` (class access), read on cohorts
+  and enrollments, and edit on `Program_Enrollment__c.Team__c` (plus record edit) to change teams. The chat fields
+  (`Chat_Team__c`, `Chat_Status__c`, `Chat_Membership__c`, the cohort's `Chat_Space_*` fields) are optional: without read on
+  them the page simply doesn't show where people stand in Google Chat.
+- "Update Google Chat now" runs `WCF_TeamChat` as the staff member who presses it, so they need access to the
+  `WCF_Google_Chat` credential's principal (as whoever runs the hourly job does). Before switching the setting on in any
+  org, check which Google account that credential is signed in as.
+- Deploy order: `WCF_AppTeams`, `WCF_AppTeamsTest`, then the `WCF_App_User` permission set.
+
+## Development: gifts, donors, grants, funder report (Dec 22 2026)
+Sandbox first; Production only with Seth's go. Read only: nothing here changes a record or writes to Mailchimp.
+- `classes/WCF_AppDevelopment.cls` — `/services/apexrest/wcfapp/v1/development/*` (a longer mapping, so it wins
+  over `WCF_AppApi`'s), `with sharing`, USER_MODE. Only staff with the `WCF_Development` custom permission get an
+  answer (403 `not_allowed` otherwise). `GET overview` (NPSP gifts: won Opportunities that aren't service dog
+  application fees or ZZTEST records; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
+  counts from Mailchimp's daily list totals, `/lists/{id}/activity`, through the existing `WCF_MailchimpApi` and
+  `MailChimp_API` named credential; reads no member records, so never an address),
+  `GET geography?months=12|24` (donors by state, and by 5-digit ZIP for the app's server to turn into counties),
+  `GET grants` (Grant record type: open asks by stage, awards, deliverables due; never the requirements text),
+  `GET outcomes?period=ytd|last-year|12m|all` (the funder report: whole-number counts only, read without sharing
+  so development staff never need access to program records), `GET access` (the app asks before reading the shop).
+- Never for marketing (Seth, Dec 21 2026): the October 2026 Contact import (created Oct 23-27 2026, no Lead
+  Source). The lapsed-donor list leaves those Contacts out, with deceased and do-not-contact donors, and says how many.
+- `classes/WCF_AppDevelopmentTest.cls` — permission gate, gifts vs fees, lapsed list rules, recurring, map, grants,
+  funder report counts, Mailchimp sign-ups (mocked) without addresses.
+- `customPermissions/WCF_Development` + `permissionsets/WCF_Development` — the class, the custom permission and
+  read on the gift, donor, recurring donation and grant deliverable fields it reads. Assign with `WCF_App_User` to
+  development staff only.
+- Deploy order: the custom permission, `WCF_AppDevelopment`, the permission set, then the test. Needs NPSP,
+  `WCF_MailchimpApi`, `WCF_ServiceDogPipeline` and `WCF_ServiceDogReport` in the org. If the newsletter block says
+  "not available" for staff but works for admins, give the permission set access to the Mailchimp credential.
+- LetterFix (Dec 22 2026): deployed by Metadata deploy, tests 11/11, class 92% covered. Production: not yet.
 
 ## Staff members' own AI agents (MCP)
 A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as
@@ -203,6 +296,43 @@ activity log). Read-only towards access: nobody is given or refused anything her
 - Deploy order: the object and its fields, `WCF_AppGovernance`, the test, then `WCF_App_User` (class access).
 - The app adds its own storage beside Salesforce's numbers (dog handlers' photos and videos in R2, and the D1
   database size), only after Salesforce has answered for an admin.
+
+## Alerts and report settings (Seth, Dec 21 2026)
+"The daily reports should show up as alerts", and super admins adjust the report emails and who gets them.
+Sandbox first; Production only with Seth's go. No report email changes until a super admin changes its setting.
+- `objects/WCF_Alert_Setting__c` (one row per alert kind or report email, key `alert.<kind>` / `report.<key>`:
+  on or off, everyone or chosen people, hidden sections, Google Chat space) and `WCF_Alert_Recipient__c`
+  (master-detail: a chosen User for an alert, or a staff address-book key for an email). No participant data.
+- `objects/WCF_Alert_Inbox__c` — Private, one per staff user (owner): the alerts they marked done (keys only, 30 days).
+- `customPermissions/WCF_Alerts_Admin` + `permissionsets/WCF_Alerts_Admin` — opens and changes the settings. Seth only
+  for now. Also needs `WCF_App_User`.
+- `classes/WCF_AlertSettings.cls` — the catalogue (alert kinds, report emails, sections), the locks (WCF Admin on
+  every summary, info@ on every daily summary; high-risk results on for every safety responder, Google Chat safety
+  space or off), and the settings screen. Report emails and Chat notices load it by name (Callable: `active`,
+  `recipients`, `shows`, `chatSpace`), so a scheduled report job never blocks its deploys. Recipients come only
+  from the staff address book the emails already use (`WCF_Outreach` staff keys); addresses never enter the app's code.
+- `classes/WCF_AppAlerts.cls` — `/wcfalerts/v1/` feed (each daily-report item from the last 14 days, read as the
+  user with USER_MODE, never their own record, high-risk to responders only, no scores, answers, notes or reasons),
+  done/undone, settings. `WCF_AppAlertsTest.cls`.
+- `permissionsets/WCF_App_User` — adds `WCF_AppAlerts` and create/read/edit on `WCF_Alert_Inbox__c`.
+- Deploy order: the three objects, the custom permission, `WCF_AlertSettings`, `WCF_AppAlerts`, the test, then the
+  permission sets. Needs `WCF_Outreach`, `WCF_Inquiry`, `WCF_ProgramReport`, `WCF_ServiceDogReport` in the org.
+- Report emails read the settings only after each email class is changed to ask `WCF_AlertSettings` by name
+  (sandbox patch first). Until then, settings show in the app but the emails keep their built-in recipients.
+
+## Website events (sign-up campaigns)
+- `classes/WCF_AppSiteEvents.cls` + `WCF_AppSiteEventsTest.cls` — `/services/apexrest/wcfsite/v1/*`, `with sharing`,
+  USER_MODE, run as the signed-in staff member. Every call needs the custom permission `WCF_Website_Events`
+  (403 without it). `GET access`, `GET overview` (sign-up campaigns that are active or started in the last 60 days),
+  `GET campaign?id=`, `POST campaign` (a new volunteer sign-up campaign: name, start date = end date, description,
+  Active), `POST campaign/active` (tick or untick Active). Only campaigns of record type `Volunteers_Campaign`.
+  Does not create Volunteer Jobs or Shifts.
+- `customPermissions/WCF_Website_Events` + `permissionsets/WCF_Website_Events` — the class, the custom
+  permission, Campaign read/create/edit. Assign it to whoever runs the website's event lists. Making campaigns
+  also needs the user's **Marketing User** box ticked.
+- Needs: Campaign record type `Volunteers_Campaign`, Campaign `Type` value `Other`, `Status` value `In Progress`.
+  The website's volunteer sign-up form puts people on the campaign named in `?wcf_event=`.
+- Deploy order: custom permission, `WCF_AppSiteEvents`, `WCF_AppSiteEventsTest`, permission set. Sandbox first.
 
 ## Fields and values the app needs (add before deploying the classes)
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
@@ -324,6 +454,36 @@ sign-off. Nothing is worked out from sign-ins.
 - Not here yet: other spending (bills, purchases, subscriptions). The Finance page says so until WCF says where
   that is recorded.
 
+## Event check-in and volunteer hours
+Staff check volunteers in at an event from a phone (tap a name, add a walk-in, or scan the volunteer pass a member
+shows in the app), fill in hours, add hours afterwards, and find volunteers by skill. Built on Volunteers for
+Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
+- An event is a Campaign with record type `Volunteers_Campaign`, listed by `StartDate` (two weeks back to two
+  months ahead; open-ended ones with no date while active). Check-in is open from the day before `StartDate` to the
+  day after. The website events page creates these campaigns (its own class, `WCF_AppSiteEvents`); this side only
+  reads them.
+- A check-in is a V4S `GW_Volunteers__Volunteer_Hours__c` on the event's oldest active
+  Volunteer Job (one called "Event volunteers" is made when the event has none) and the day's Shift if there is
+  one: Status "Confirmed" with `Checked_In_At__c` set until it has hours, then "Completed" (V4S refuses Completed
+  without Hours Worked). It turns the person's existing V4S sign-up into the check-in, sets their Campaign Member Status to Completed
+  (adding a Campaign Member for a walk-in), and V4S keeps the Contact's hour totals. Undo (within 12 hours) deletes a
+  check-in made at the door, or puts a converted sign-up back to Confirmed.
+- New fields on Volunteer Hours: `Checked_In_At__c`, `Checked_Out_At__c` (date/time) and `Check_In_Method__c`
+  (Scan, Tap, Walk-in, Entered).
+- `classes/WCF_AppEvents.cls` — `/services/apexrest/wcfevents/v1/*`, with sharing, run as the staff member:
+  `events`, `event`, POST `checkin`, `undo`, `checkout`, `hours`, `hoursall`, `walkin`, GET/POST `log`, and
+  `volunteers` (skills from `GW_Volunteers__Volunteer_Skills__c`, groups from `WCF_VolunteerSkills`). Sends names,
+  sign-up status, times and hours only: never an email, phone number or note. A staff member can't check themselves
+  in or give themselves hours (`WCF_AppSafety.isOwn`). Walk-ins match an existing Contact only when the email (or
+  mobile) AND last name agree; an address someone else uses sends staff back to search.
+- Test: `WCF_AppEventsTest` (`ZZTEST` records, made and dropped by the test).
+- `permissionsets/WCF_Volunteer_Staff` — the class, the new fields, Volunteer Hours create/edit/delete, Volunteer
+  Job create, Contact create (walk-ins). Adding people to a campaign also needs Campaign edit (Marketing User).
+- Volunteer passes are made by the app (the member's Contact Id sealed with the app's key), never stored in
+  Salesforce.
+Deploy: the three fields, `WCF_AppEvents`, the test, then the permission set. Needs `WCF_VolunteerSkills`,
+`WCF_AppSafety` and `WCF_AppApi` already there.
+
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.
 1. User "WCF App Member Service": license Salesforce Integration, profile "Minimum Access - API Only
@@ -348,3 +508,47 @@ Setup > External Client App Manager > New:
   refresh token valid until revoked or 12 hours; IP relaxation per WCF policy.
 - Put the consumer key/secret in Cloudflare secrets SF_CLIENT_ID / SF_CLIENT_SECRET.
   Never in this repo.
+
+## Staff approvals and board review
+From WCF's Asynchronous Board Review template and the Dec 21 2026 leadership review. Review is not authorization:
+nothing here approves, votes or signs for the board. The rules live in triggers, so they hold for the app and for
+anyone editing records in Salesforce.
+- Staff approvals:
+  - `objects/WCF_Decision_Authority__c` — who decides each kind of request (group message, program or marketing
+    claim, service dog operating cost, personal-data export, record merge, system change): approver, alternate,
+    second person, staff limit, how long an approval lasts, status (Recommended or Ratified). One active row per kind.
+    **Names are entered in Salesforce only, never in this repo.** Leave a kind's approver empty until leadership
+    names one: its requests wait "approver not named". Payments are not a kind: all payments are final and the
+    app never releases or refunds one.
+  - `objects/WCF_Approval_Request__c` — one exact action asked for. What was asked can't change once sent; the
+    asker can't approve it; over the limit it can only go to the board ("Awaiting board" makes a draft board item).
+  - `classes/WCF_Approvals.cls` (trigger rules), `WCF_AppApprovals.cls` (`/services/apexrest/wcfapprovals/v1/*`,
+    with sharing, USER_MODE), `WCF_AppApprovalsTest.cls`; triggers `WCF_ApprovalRequestTrigger`,
+    `WCF_DecisionAuthorityTrigger`.
+  - `permissionsets/WCF_App_User` now also grants the two classes, asking for approvals and reading the authority
+    table. `WCF_Approvals_Admin` edits the authority table (leadership or an admin).
+- Board and committee review:
+  - Objects: `WCF_Board_Seat__c` (the verified roster), `WCF_Board_Cycle__c` (one review, Board or Committee,
+    dates in UTC, release checks, Chair sign-off, frozen packet fingerprint and PDF file id), `WCF_Board_Item__c`,
+    `WCF_Board_Revision__c` (every wording kept), `WCF_Board_Recipient__c`, `WCF_Board_Note__c` (private to the
+    director who wrote it, the Secretary, the Chair and the staff contact), `WCF_Board_Disclosure__c` (that a
+    conflict exists and its disposition, never the details), `WCF_Governance_Doc__c` and
+    `WCF_Governance_Execution__c` (the register: D01–D15, S01–S05 and policies, and each seat's receipt,
+    acknowledgment and signature).
+  - `classes/WCF_Board.cls` (trigger rules), `WCF_BoardShare.cls` (the few steps that need system access: Chair
+    sign-off, read receipts, note status, sharing a review with its recipients, director access checks),
+    `WCF_AppBoard.cls` (`/services/apexrest/wcfboard/v1/*`), `WCF_AppBoardTest.cls`; triggers `WCF_Board*Trigger`
+    and `WCF_Governance*Trigger`.
+  - Permission sets (each with its custom permission): `WCF_Board_Secretary`, `WCF_Board_Chair`,
+    `WCF_Board_Responder` (the staff contact who answers questions), `WCF_Board_Director` (board-only; for
+    directors' own logins later).
+  - The Worker builds the attendee PDF, its SHA-256 fingerprint and the wording versions at issue; Salesforce keeps
+    the PDF as a File and refuses an issue whose fingerprint doesn't match. Official minutes and signed consents stay
+    where WCF keeps them; items only link to them.
+  - Director sign-in is off twice: the Worker's `BOARD_DIRECTOR_SIGNIN` var (`"0"` in `wrangler.jsonc`) and, per
+    seat, the Secretary's access check (`Access_Verified_On__c`), which passes only for a login that reaches the
+    board area and nothing else. Open it only when board-only permissions and licenses are verified.
+- Deploy order (LetterFix first): custom permissions, the objects and fields, `WCF_Approvals`, `WCF_Board`,
+  `WCF_BoardShare`, the triggers, `WCF_AppApprovals`, `WCF_AppBoard`, the tests, then the permission sets
+  (`WCF_App_User` last). Then, in Salesforce: authority rows for each kind (approvers only once named), the roster
+  seats, and assign the Secretary, Chair and responder permission sets to the people in those roles.

@@ -13,6 +13,8 @@ const SF_ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
 const SAMPLE_ID = /^(003|a0X)SAMPLE[0-9]{7}$/;
 
 export const isSfId = (id: string): boolean => SF_ID.test(id);
+/** Sample ids, for DEV_MOCK data on localhost only. */
+export const isSampleId = (id: string): boolean => SAMPLE_ID.test(id);
 export function validId(c: C, id: string): boolean {
   return SF_ID.test(id) || (useMock(c.env, c.req.url) && SAMPLE_ID.test(id));
 }

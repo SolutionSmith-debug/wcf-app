@@ -59,6 +59,36 @@ private class WCF_MemberApiTest {
         System.assertEquals(true, doneIn(b, 'resiliency').get('Intake check-in completed'));
         System.assertEquals(null, doneIn(a, 'k9'), 'no service dog application, no track');
         System.assertEquals(new Set<String>{ 'contactId', 'firstName', 'tracks', '_status' }, a.keySet());
+        Map<String, Object> res = track(b, 'resiliency');
+        System.assertEquals(new Set<String>{ 'key', 'steps', 'stage', 'followUps' }, res.keySet(), 'the journey bar needs only these');
+        System.assertEquals('waiting', res.get('stage'), 'intake done, no class yet');
+        System.assertEquals(new List<Object>(), res.get('followUps'));
+    }
+
+    static Map<String, Object> track(Map<String, Object> h, String key) {
+        for (Object t : (List<Object>) h.get('tracks')) if (((Map<String, Object>) t).get('key') == key) return (Map<String, Object>) t;
+        return null;
+    }
+
+    @IsTest static void theJourneyFollowsTheClassAndTheLaterCheckins() {
+        Contact one = who('MemberApiOne');
+        Cohort__c c = cohort('Member Api Journey', 'Active', Date.today().addDays(-60));
+        insert c;
+        Program_Enrollment__c pe = new Program_Enrollment__c(Contact__c = one.Id, Cohort__c = c.Id, Status__c = 'Active');
+        insert pe;
+        System.assertEquals('class', track(home(one.Id), 'resiliency').get('stage'));
+        pe.Status__c = 'Completed';
+        update pe;
+        insert new List<Wave_Schedule__c>{
+            new Wave_Schedule__c(Participant__c = one.Id, Source_Cohort__c = c.Id, Wave__c = '30-Day', Status__c = 'Completed', Due_Date__c = Date.today().addDays(-5)),
+            new Wave_Schedule__c(Participant__c = one.Id, Source_Cohort__c = c.Id, Wave__c = '60-Day', Status__c = 'Scheduled', Due_Date__c = Date.today().addDays(25)),
+            new Wave_Schedule__c(Participant__c = one.Id, Source_Cohort__c = c.Id, Wave__c = '3-Month', Status__c = 'Scheduled', Due_Date__c = Date.today().addDays(55))
+        };
+        Map<String, Object> res = track(home(one.Id), 'resiliency');
+        System.assertEquals('finished', res.get('stage'));
+        System.assertEquals(new List<Object>{
+            new Map<String, Object>{ 'wave' => '30-Day', 'state' => 'done' }, new Map<String, Object>{ 'wave' => '60-Day', 'state' => 'later' }
+        }, res.get('followUps'), 'only the 30-day and 60-day check-ins');
     }
 
     @IsTest static void refusesAnythingElse() {
@@ -116,7 +146,7 @@ private class WCF_MemberApiTest {
         System.assertEquals(one.Id, a.get('contactId'));
         System.assertEquals(new Set<String>{ 'contactId', 'cohort', 'checkins', 'course', 'ratings', '_status' }, a.keySet());
         Map<String, Object> ca = (Map<String, Object>) a.get('cohort');
-        System.assertEquals(new Set<String>{ 'name', 'status', 'finished', 'startDate', 'endDate', 'startTime', 'minutes', 'sessions', 'joinUrl', 'team', 'teamChatUrl' }, ca.keySet(),
+        System.assertEquals(new Set<String>{ 'name', 'status', 'finished', 'startDate', 'endDate', 'startTime', 'minutes', 'sessions', 'joinUrl', 'team', 'teamChatUrl', 'zoomTestedOn' }, ca.keySet(),
             'no facilitator, classmates or attendance');
         System.assertEquals('Member Api Cohort', ca.get('name'));
         System.assertEquals(false, ca.get('finished'));
@@ -268,6 +298,48 @@ private class WCF_MemberApiTest {
         System.assertEquals(new Map<String, Boolean>{ 'Application received' => true, 'In review' => true, 'Interview' => true, 'Decision' => true }, dogAt('Approved/Placed'));
         for (String closed : new List<String>{ 'Declined', 'Disqualified' })
             System.assertEquals(new Map<String, Boolean>{ 'Application received' => true, 'In review' => true, 'Interview' => false, 'Decision' => false }, dogAt(closed));
+    }
+
+    static String dogStageAt(String stage) {
+        WCF_TrackChecklist.Ctx c = new WCF_TrackChecklist.Ctx();
+        c.dog = new WCF_Program__c(Service_Dog_Stage__c = stage);
+        return WCF_MemberApi.dogStage(WCF_MemberApi.dogSteps(c));
+    }
+
+    @IsTest static void theDogJourneyNeverSaysAnInterviewIsComingAfterADecline() {
+        System.assertEquals('applying', dogStageAt('Registration Started'));
+        System.assertEquals('review', dogStageAt('Application Submitted'));
+        System.assertEquals('interview', dogStageAt('Board Review'));
+        System.assertEquals('decision', dogStageAt('Approved/Placed'));
+        System.assertEquals('review', dogStageAt('Declined'), 'reads like an application still in review');
+        System.assertEquals('review', dogStageAt('Disqualified'));
+    }
+
+    // =========================== "Test your Zoom" ===========================
+    @IsTest static void testingZoomIsStampedOnTheirOwnClassOnce() {
+        Contact one = who('MemberApiOne'), two = who('MemberApiTwo');
+        Cohort__c c = cohort('Member Api Zoom', 'Planned', Date.today().addDays(10));
+        insert c;
+        insert new List<Program_Enrollment__c>{
+            new Program_Enrollment__c(Contact__c = one.Id, Cohort__c = c.Id, Status__c = 'Enrolled'),
+            new Program_Enrollment__c(Contact__c = two.Id, Cohort__c = c.Id, Status__c = 'Enrolled')
+        };
+        System.assertEquals(null, ((Map<String, Object>) myClass(one.Id).get('cohort')).get('zoomTestedOn'));
+        String today = String.valueOf(WCF_AppApi.todayEt());
+        System.assertEquals(new Map<String, Object>{ 'contactId' => String.valueOf(one.Id), 'zoomTestedOn' => today, '_status' => 200 },
+            post('zoom-tested', new Map<String, Object>{ 'contact' => one.Id }));
+        System.assertEquals(today, ((Map<String, Object>) myClass(one.Id).get('cohort')).get('zoomTestedOn'));
+        System.assertEquals(null, ((Map<String, Object>) myClass(two.Id).get('cohort')).get('zoomTestedOn'), 'only their own enrollment');
+        Program_Enrollment__c pe = [SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :one.Id];
+        update new Program_Enrollment__c(Id = pe.Id, Zoom_Tested_On__c = Date.today().addDays(-2));
+        System.assertEquals(String.valueOf(Date.today().addDays(-2)), post('zoom-tested', new Map<String, Object>{ 'contact' => one.Id }).get('zoomTestedOn'),
+            'the first day counts');
+
+        System.assertEquals(400, post('zoom-tested', new Map<String, Object>{ 'contact' => one.Id, 'on' => today }).get('_status'), 'nothing but the contact');
+        System.assertEquals(400, post('zoom-tested', new Map<String, Object>{ 'contact' => pe.Id }).get('_status'), 'wrong kind of record');
+        System.assertEquals('no_class', post('zoom-tested', new Map<String, Object>{ 'contact' => who('MemberApiTwin').Id }).get('error'));
+        update new Program_Enrollment__c(Id = pe.Id, Status__c = 'Completed');
+        System.assertEquals('no_class', post('zoom-tested', new Map<String, Object>{ 'contact' => one.Id }).get('error'), 'not once the class is over');
     }
 
     @IsTest static void interestFormsWithTheExactContact() {

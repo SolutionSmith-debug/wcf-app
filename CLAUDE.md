@@ -13,9 +13,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - One Cloudflare Worker (`worker/`) serves the React SPA (`src/`) and same-origin `/api/*`.
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
-  address, Salesforce Contact Id), member sessions, known devices, short-lived codes,
-  invitations, slow-down counts, held emails (encrypted), photo and video storage counts and an
-  audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
+  address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
+  invitations, slow-down counts, held emails (encrypted), photo and video storage counts, staff
+  last-visit times ("since you were last here") and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
@@ -30,6 +30,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_ChatAlerts` (permission set `WCF_Alert_Service`) for the urgent-follow-up Google Chat notices and the hourly
   Systems watchdog (`worker/chat.ts`, `worker/watch.ts`): counts, kinds, times and safety roles only, never a name.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
+- Development pages (`worker/development.ts`, Apex `WCF_AppDevelopment`): WCF Development permission set only. The
+  website shop is read with a READ-ONLY WooCommerce key (`WC_KEY`/`WC_SECRET` secrets, `WC_URL` var) and never passes on
+  a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into
+  county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. The
+  October 2026 Contact import is never used for outreach (Seth, Dec 21 2026). The funder report is counts only.
 
 ## Member side rules
 - The Contact comes only from the signed-in session, never from the request. Member data routes
@@ -50,6 +55,20 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   member's name sees their photo; another member's photo is reached only by a sealed ref made for the viewer, and
   Salesforce re-checks `WCF_MemberApi.canSee`. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
 - A web page in a browser only: not installable, no push.
+- Account security (Dec 22 2026): Turnstile on join and new password (off until `TURNSTILE_SITE_KEY` +
+  `TURNSTILE_SECRET` are set; fails closed), optional passkeys (`worker/webauthn.ts`, no attestation, user
+  verification required; adding one asks for the password again), a devices list with "sign out this device"
+  (rough labels only, never the browser string). A new password and "sign out on every device" remove passkeys.
+- Every member screen has text size and read-aloud (`src/member/ReadingHelp.tsx`); read-aloud uses on-device voices only.
+
+## Approvals and board review rules
+- Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not
+  votes; no response is not consent. Only the Secretary records an outcome, after the review closes, with a verified
+  meeting or written action, its record link and the current wording (Salesforce triggers enforce this).
+- Approvers and board members are named in Salesforce only (`WCF_Decision_Authority__c`, `WCF_Board_Seat__c`), never
+  in this repo. Payments are never a request type: all payments are final and never automated.
+- Directors' own sign-in stays off until `BOARD_DIRECTOR_SIGNIN` is "1" and the Secretary's access check passes per seat.
+- The audit log gets the operation and its code only: never request wording, notes, answers or disclosures.
 
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
 - Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.

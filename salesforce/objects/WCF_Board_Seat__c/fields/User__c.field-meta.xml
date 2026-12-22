@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>User__c</fullName>
+    <description>Salesforce user for signing in to the board area. Only once board-only access is verified.</description>
+    <label>App Sign-in User</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Board_Seats</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

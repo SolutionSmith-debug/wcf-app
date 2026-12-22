@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One per staff user of the WCF web app, owned by them (OwnerId): which alerts they marked done in the last 30 days (alert keys only: type, record Id and day; never a name). Private.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Alert Inbox</label>
+    <nameField>
+        <displayFormat>ALI-{00000}</displayFormat>
+        <label>Alert Inbox Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Alert Inboxes</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

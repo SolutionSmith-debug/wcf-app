@@ -1,0 +1,183 @@
+@IsTest
+private class WCF_AppApprovalsTest {
+    @TestSetup
+    static void data() {
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            String tag = String.valueOf(Crypto.getRandomInteger()).replace('-', '');
+            List<User> us = new List<User>();
+            for (String n : new List<String>{ 'Requester', 'Approver', 'Alternate', 'Second' }) {
+                us.add(new User(ProfileId = UserInfo.getProfileId(), LastName = 'ZZTEST ' + n, Alias = ('zz' + n).left(8), Email = 'zztest.' + n.toLowerCase() + '@example.org',
+                    Username = 'zztest.' + n.toLowerCase() + '.' + tag + '@example.org', EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US',
+                    LocaleSidKey = 'en_US', TimeZoneSidKey = 'America/New_York'));
+            }
+            insert us;
+            Id ps = [SELECT Id FROM PermissionSet WHERE Name = 'WCF_App_User'].Id;
+            List<PermissionSetAssignment> a = new List<PermissionSetAssignment>();
+            for (User u : us) a.add(new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps));
+            insert a;
+        }
+        insert new List<WCF_Decision_Authority__c>{
+            new WCF_Decision_Authority__c(Request_Type__c = 'Group message', Active__c = true, Approver__c = u('Approver').Id, Alternate__c = u('Alternate').Id,
+                Second_Review__c = 'Never', Expires_After_Days__c = 7, Status__c = 'Recommended'),
+            new WCF_Decision_Authority__c(Request_Type__c = 'Personal-data export', Active__c = true, Approver__c = u('Approver').Id, Second_Review__c = 'If clinical data',
+                Second_Approver__c = u('Second').Id, Status__c = 'Recommended'),
+            new WCF_Decision_Authority__c(Request_Type__c = 'K9 operating cost', Active__c = true, Approver__c = u('Approver').Id, Max_Amount__c = 500, Status__c = 'Recommended'),
+            // Nobody named yet: requests wait.
+            new WCF_Decision_Authority__c(Request_Type__c = 'Record merge', Active__c = true, Status__c = 'Recommended')
+        };
+    }
+
+    static User u(String n) { return [SELECT Id FROM User WHERE LastName = :('ZZTEST ' + n) LIMIT 1]; }
+
+    static Map<String, Object> call(String method, String route, Map<String, Object> body) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfapprovals/v1/' + route;
+        req.httpMethod = method;
+        if (body != null) req.requestBody = Blob.valueOf(JSON.serialize(body));
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        if (method == 'GET') WCF_AppApprovals.doGet(); else WCF_AppApprovals.doPost();
+        Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        m.put('_status', RestContext.response.statusCode);
+        return m;
+    }
+
+    static Map<String, Object> message() {
+        return new Map<String, Object>{ 'type' => 'message', 'title' => 'January class reminder', 'reason' => 'Class starts soon',
+            'after' => 'Your class starts Monday at 7 PM ET.', 'audience' => 'January class', 'touches' => 14 };
+    }
+
+    static String ask(String who, Map<String, Object> body) {
+        Map<String, Object> r;
+        System.runAs(u(who)) { r = call('POST', 'request', body); }
+        System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        return (String) r.get('id');
+    }
+
+    static Map<String, Object> decide(String who, String id, String decision, String note) {
+        Map<String, Object> r;
+        System.runAs(u(who)) { r = call('POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => decision, 'note' => note }); }
+        return r;
+    }
+
+    @IsTest
+    static void theAskerCannotApproveAndTheApproverCan() {
+        String id = ask('Requester', message());
+        System.assertEquals('own_request', decide('Requester', id, 'approve', null).get('error'));
+        // The alternate can see it but only decides when the approver is the one asking.
+        System.assertEquals('not_approver', decide('Alternate', id, 'approve', null).get('error'));
+        Map<String, Object> r = decide('Approver', id, 'approve', null);
+        System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        System.assertEquals('Approved', r.get('status'));
+        WCF_Approval_Request__c row = [SELECT Requested_By__c, Decided_By__c, First_Approved_By__c, Expires_On__c FROM WCF_Approval_Request__c WHERE Id = :id];
+        System.assertEquals(u('Requester').Id, row.Requested_By__c);
+        System.assertEquals(u('Approver').Id, row.Decided_By__c);
+        System.assertEquals(Date.today().addDays(7), row.Expires_On__c);
+        System.runAs(u('Requester')) {
+            System.assertEquals('evidence_required', call('POST', 'done', new Map<String, Object>{ 'id' => id }).get('error'));
+            Map<String, Object> d = call('POST', 'done', new Map<String, Object>{ 'id' => id, 'evidence' => 'Sent from Mailchimp, campaign 123' });
+            System.assertEquals('Done', d.get('status'), String.valueOf(d));
+        }
+    }
+
+    @IsTest
+    static void theAlternateDecidesWhenTheApproverAsks() {
+        String id = ask('Approver', message());
+        System.assertEquals('own_request', decide('Approver', id, 'approve', null).get('error'));
+        System.assertEquals('Approved', decide('Alternate', id, 'approve', null).get('status'));
+    }
+
+    @IsTest
+    static void clinicalExportsNeedASecondPerson() {
+        Map<String, Object> b = new Map<String, Object>{ 'type' => 'export', 'title' => 'Outcomes for the clinic', 'reason' => 'Partner report',
+            'purpose' => 'Program evaluation', 'scope' => 'Scores only, no names', 'audience' => 'Partner clinic', 'delivery' => 'Encrypted share link',
+            'touches' => 40, 'clinical' => true };
+        String id = ask('Requester', b);
+        Map<String, Object> first = decide('Approver', id, 'approve', null);
+        System.assertEquals('Waiting', first.get('status'), String.valueOf(first));
+        System.assertEquals(1, ((List<Object>) first.get('approvals')).size());
+        System.assertEquals('already_approved', decide('Approver', id, 'approve', null).get('error'));
+        System.assertEquals('Approved', decide('Second', id, 'approve', null).get('status'));
+        // Without clinical data no second person is needed.
+        b.put('clinical', false);
+        String id2 = ask('Requester', b);
+        System.assertEquals('Approved', decide('Approver', id2, 'approve', null).get('status'));
+    }
+
+    @IsTest
+    static void aRequestWaitsWhileNobodyIsNamed() {
+        String id = ask('Requester', new Map<String, Object>{ 'type' => 'merge', 'title' => 'Merge two records', 'reason' => 'Same person',
+            'before' => 'Two Contacts', 'after' => 'One Contact', 'evidence' => 'Same email and phone', 'recovery' => 'Recycle bin, 15 days', 'touches' => 2 });
+        System.runAs(u('Requester')) {
+            Map<String, Object> q = call('GET', 'queue', null);
+            Map<String, Object> mine;
+            for (Object o : (List<Object>) q.get('requests')) if (((Map<String, Object>) o).get('id') == id) mine = (Map<String, Object>) o;
+            System.assertEquals('approver_not_named', mine.get('blocked'));
+            System.assertEquals(true, mine.get('mine'));
+            System.assertEquals(6, ((List<Object>) q.get('types')).size());
+        }
+        // Not shared with anyone yet; a user who can see every record still cannot decide it.
+        String e = (String) decide('Approver', id, 'approve', null).get('error');
+        System.assert(e == 'not_approver' || e == 'not_found', e);
+    }
+
+    @IsTest
+    static void refusesWhatCannotBeSent() {
+        System.runAs(u('Requester')) {
+            System.assertEquals('bad_type', call('POST', 'request', new Map<String, Object>{ 'type' => 'payment', 'title' => 'Refund', 'reason' => 'x' }).get('error'));
+            System.assertEquals('missing_fields', call('POST', 'request', new Map<String, Object>{ 'type' => 'message', 'title' => 'x', 'reason' => 'y' }).get('error'));
+            Map<String, Object> claim = new Map<String, Object>{ 'type' => 'claim', 'title' => 'x', 'reason' => 'y', 'after' => 'z', 'evidence' => 'e', 'audience' => 'web' };
+            System.assertEquals('type_not_open', call('POST', 'request', claim).get('error'));
+            System.assertEquals(404, call('POST', 'nothing', new Map<String, Object>()).get('_status'));
+        }
+    }
+
+    @IsTest
+    static void overTheLimitGoesToTheBoard() {
+        String id = ask('Requester', new Map<String, Object>{ 'type' => 'k9cost', 'title' => 'Vet surgery', 'reason' => 'Urgent care', 'amount' => 1200 });
+        System.assertEquals('over_limit', decide('Approver', id, 'approve', null).get('error'));
+        System.assertEquals('note_required', decide('Approver', id, 'board', null).get('error'));
+        Map<String, Object> r = decide('Approver', id, 'board', 'Above the staff limit');
+        System.assertEquals('Awaiting board', r.get('status'), String.valueOf(r));
+        WCF_Approval_Request__c row = [SELECT Board_Item__c FROM WCF_Approval_Request__c WHERE Id = :id];
+        WCF_Board_Item__c item = [SELECT From_Request__c, Cycle__c, Lane__c, Authority__c FROM WCF_Board_Item__c WHERE Id = :row.Board_Item__c];
+        System.assertEquals(id, item.From_Request__c);
+        System.assertEquals(null, item.Cycle__c);
+        System.assertEquals('Decision', item.Lane__c);
+        // Only a verified board disposition brings it back.
+        System.runAs(u('Approver')) {
+            try {
+                update new WCF_Approval_Request__c(Id = id, Status__c = 'Approved');
+                System.assert(false, 'should refuse');
+            } catch (DmlException e) { System.assertEquals('awaiting_board', e.getDmlMessage(0)); }
+        }
+    }
+
+    @IsTest
+    static void whatWasAskedCannotChange() {
+        String id = ask('Requester', message());
+        System.runAs(u('Requester')) {
+            try {
+                update new WCF_Approval_Request__c(Id = id, After__c = 'Different words');
+                System.assert(false, 'should refuse');
+            } catch (DmlException e) { System.assertEquals('cannot_change', e.getDmlMessage(0)); }
+            System.assertEquals('Withdrawn', call('POST', 'withdraw', new Map<String, Object>{ 'id' => id }).get('status'));
+        }
+        System.assertEquals('bad_change', decide('Approver', id, 'approve', null).get('error'));
+    }
+
+    @IsTest
+    static void aNewlyNamedApproverGetsWaitingRequests() {
+        String id = ask('Requester', new Map<String, Object>{ 'type' => 'merge', 'title' => 'Merge', 'reason' => 'Same person', 'before' => 'Two',
+            'after' => 'One', 'evidence' => 'Same email', 'recovery' => 'Recycle bin', 'touches' => 2 });
+        WCF_Decision_Authority__c a = [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'Record merge'];
+        a.Approver__c = u('Second').Id;
+        update a;
+        System.assertEquals('Approved', decide('Second', id, 'approve', null).get('status'));
+        // One active row per type.
+        try {
+            insert new WCF_Decision_Authority__c(Request_Type__c = 'Record merge', Active__c = true);
+            System.assert(false, 'should refuse');
+        } catch (DmlException e) { System.assertEquals(StatusCode.DUPLICATE_VALUE, e.getDmlType(0)); }
+    }
+}

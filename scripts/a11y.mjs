@@ -30,11 +30,105 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/store", "/menu", "/agents", "/agents?connect=other_user"];
+  await go("/board");
+  const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/store", "/website-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
 const memberSteps = (t) => [
+  ["/approvals (ask form)", async () => {
+    await t.go("/approvals");
+    await t.page.click("text=Ask for approval");
+    await t.page.selectOption(".panel.stack select", "message");
+    await t.page.click("text=Send request");
+    await t.page.waitForSelector(".panel.stack .error");
+  }],
+  ["/approvals (decide form)", async () => {
+    await t.go("/approvals?show=all");
+    await t.page.click(".rows .btn-line.rec");
+    await t.page.waitForSelector(".detail");
+  }],
+  ["/board/cycle (every form open)", async () => {
+    await t.go("/board");
+    const reviews = await t.page.$$eval('a[href^="/board/cycle/"]', (as) => as.map((a) => a.getAttribute("href")));
+    // The open review has the most forms: notes, conflicts, wording, answers.
+    await t.go(reviews[1] ?? reviews[0]);
+    await t.page.$$eval("details", (ds) => ds.forEach((d) => { d.open = true; }));
+  }],
+  ["/board (start a review form)", async () => {
+    await t.go("/board");
+    await t.page.click("text=Start a review");
+    await t.page.waitForSelector(".panel form");
+  }],
+  ["/board/roster (managing a seat)", async () => {
+    await t.go("/board/roster");
+    await t.page.click("li:has-text('Sample Director Two') >> text=Manage");
+    await t.page.click("text=Check access");
+    await t.page.waitForSelector(".panel [role=status]");
+  }],
+  ["/board/register (standard register, one open)", async () => {
+    await t.go("/board/register");
+    if (await t.page.$("text=Add the standard register as drafts")) {
+      await t.page.click("text=Add the standard register as drafts");
+      await t.page.click("text=Yes, add the standard register as drafts");
+    }
+    await t.page.waitForSelector(".rows .btn-line.rec");
+    await t.page.click(".rows .btn-line.rec");
+    await t.page.$$eval("details", (ds) => ds.forEach((d) => { d.open = true; }));
+  }],
+  ["/resiliency/teams (a move not saved yet)", async () => {
+    await t.go("/resiliency/teams?cohort=a0YSAMPLE000004");
+    await t.page.waitForSelector(".teams-board .tmove select");
+    // The passes share the sample teams: fill them evenly while someone is waiting, else move the first person.
+    const fill = t.page.locator(".team-bar button:has-text('Fill teams evenly')");
+    if (await fill.isEnabled()) await fill.click();
+    else {
+      const sel = t.page.locator(".teams-board .tmove select").first();
+      const now = await sel.inputValue();
+      await sel.selectOption(now === "Alpha" ? "Bravo" : "Alpha");
+    }
+    await t.page.waitForSelector(".tcard.moved");
+  }],
+  ["/resiliency/teams (saved)", async () => {
+    await t.page.click(".team-bar .btn-red");
+    // Saved, or (when another pass already moved the same sample people) the "changed" message.
+    await t.page.waitForSelector(".notice-ok, [role=alert]");
+  }],
+  ["/ (quick search open, with results)", async () => {
+    await t.go("/");
+    await t.page.waitForSelector("#lastvisit-h");
+    await t.page.keyboard.press("Control+k");
+    await t.page.waitForSelector("dialog.find[open]");
+    await t.page.keyboard.type("sample");
+    await t.page.waitForSelector("dialog.find .find-group");
+  }],
+  ["/person (timeline, filtered)", async () => {
+    await t.go("/person/003SAMPLE0000002");
+    await t.page.waitForSelector(".timeline .tl-row");
+    await t.page.click(".timeline .chip:has-text('Follow-ups')");
+  }],
+  ["/service-dog (move stage form)", async () => {
+    await t.go("/service-dog");
+    await t.page.click("button:has-text('Move stage')");
+    await t.page.waitForSelector(".move-form textarea");
+  }],
+  ["/resiliency (USPS address check)", async () => {
+    await t.go("/resiliency");
+    await t.page.click(".usps button");
+    await t.page.waitForSelector(".usps-result");
+  }],
+  ["/website-events (add form with pictures, staff)", async () => {
+    await t.go("/website-events");
+    await t.page.click("button:has-text('Add an event')");
+    await t.page.click("button:has-text('Choose a picture')");
+    await t.page.waitForSelector(".ev-grid");
+  }],
+  ["/website-events (take down, confirm step, staff)", async () => {
+    await t.go("/website-events");
+    await t.page.click("#ev-upcoming ~ * button:has-text('Take down'), .ev-row button:has-text('Take down')");
+    await t.page.waitForSelector(".ev-confirm");
+  }],
   ["/connect-agent (an AI agent asks to connect, staff)", async () => {
     const redirect = "http://127.0.0.1:9/callback";
     const reg = await t.page.request.post(BASE + "/oauth/register", { data: { client_name: "Sample agent", redirect_uris: [redirect] } });
@@ -65,7 +159,7 @@ const memberSteps = (t) => [
   }],
   ["/person (time after outreach)", async () => {
     await t.go("/auth/login?return=/");
-    const person = await t.page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
+    const person = await t.page.$eval('.work a[href^="/person/"]', (a) => a.getAttribute("href"));
     await t.go(person);
     await t.page.click(".outreach.open .radios label");
     await t.page.click(".outreach.open button[type=submit]");
@@ -75,6 +169,22 @@ const memberSteps = (t) => [
     await t.go("/training");
     await t.page.click(".rows .btn-line.rec");
     await t.page.waitForSelector(".mark-form select");
+  }],
+  ["/alerts/settings (alert editor open, chosen people)", async () => {
+    await t.go("/alerts/settings");
+    await t.page.click("button[aria-label='Change: New interest form']");
+    await t.page.click("text=Only the people I choose");
+    await t.page.waitForSelector(".set-people .set-people");
+  }],
+  ["/alerts/settings (report email editor open)", async () => {
+    await t.go("/alerts/settings");
+    await t.page.click("button[aria-label='Change: Service dog daily summary']");
+    await t.page.waitForSelector(".report-card fieldset");
+  }],
+  ["/alerts (after marking one done)", async () => {
+    await t.go("/alerts");
+    await t.page.click(".alert-row button");
+    await t.page.waitForSelector(".alert-undo");
   }],
   ["/person (assessment scores shown, score viewer)", async () => {
     await t.go("/person/003SAMPLE0000002");
@@ -105,6 +215,7 @@ const memberSteps = (t) => [
   ["/member", async () => {
     await t.go("/api/member/sample");
     await t.page.waitForSelector(".steps");
+    await t.page.waitForSelector(".journey");
   }],
   ["/member/class", async () => {
     await t.go("/member/class");
@@ -150,9 +261,47 @@ const memberSteps = (t) => [
     await t.go("/member/course");
     await t.page.waitForSelector(".weeks");
   }],
+  ["/check-in/701SAMPLE0000001 (checked in, hours open, walk-in error)", async () => {
+    await t.go("/check-in/701SAMPLE0000001");
+    await t.page.waitForSelector(".vol-list");
+    const tap = t.page.locator(".vol-acts .btn-red").first();
+    if (await tap.count()) { await tap.click(); await t.page.waitForSelector(".said .ok, [role=alert]"); }
+    const hrs = t.page.locator(".vol-acts button:has-text('hours')").first();
+    if (await hrs.count()) { await hrs.click(); await t.page.waitForSelector(".vol-row .hours-form"); }
+    await t.page.click(".walkin-form button[type=submit]");
+    await t.page.waitForSelector("[role=alert]");
+  }],
+  ["/check-in/701SAMPLE0000001/scan (no camera)", async () => {
+    await t.go("/check-in/701SAMPLE0000001/scan");
+    await t.page.waitForSelector(".scan-box p, .scan-box .panel");
+  }],
+  ["/volunteers?tab=find (skill picked)", async () => {
+    await t.go("/volunteers?tab=find");
+    await t.page.waitForSelector(".vfilter .chip");
+    await t.page.click(".vfilter details summary");
+    await t.page.click(".vfilter .chip >> nth=0");
+    await t.page.waitForSelector("#matches");
+  }],
+  ["/member/pass", async () => {
+    await t.go("/member/pass");
+    await t.page.waitForSelector(".pass-qr");
+  }],
   ["/member/graduates", async () => {
     await t.go("/member/graduates");
     await t.page.waitForSelector(".names");
+    await t.page.waitForSelector(".events");
+    await t.page.waitForSelector("fieldset.skills, .skill-list");
+  }],
+  ["/member/graduates (signed up for an event, skills sent)", async () => {
+    await t.go("/member/graduates");
+    await t.page.waitForSelector(".events button");
+    await t.page.click(".events li:first-child button");
+    await t.page.waitForSelector(".events ~ .notice-ok, .events ~ .error, .panel .notice-ok, .panel .error");
+    if (await t.page.$("fieldset.skills")) {
+      await t.page.locator("fieldset.skills label", { hasText: "Grant Writing" }).click();
+      await t.page.click("form button[type=submit]");
+      await t.page.waitForSelector(".skill-list, form .error, .panel .error");
+    }
   }],
   ["/member/help", async () => {
     await t.go("/member/help");
@@ -242,6 +391,22 @@ const memberSteps = (t) => [
   ["/member/dog", async () => {
     await t.go("/member/dog");
     await t.page.waitForSelector(".sent");
+    await t.page.waitForSelector(".due-list");
+  }],
+  ["/member/dog (fixing a record's next due date)", async () => {
+    await t.go("/member/dog");
+    await t.page.waitForSelector(".sent");
+    await t.page.click(".sent li:has-text('Dog record') .row-actions button:has-text('Fix details')");
+    await t.page.waitForSelector("form.amend .due-fields");
+  }],
+  ["/member/practice", async () => {
+    await t.go("/member/practice");
+    await t.page.waitForSelector(".skill-grid");
+    await t.page.waitForSelector(".weeks");
+  }],
+  ["/member/practice (missing minutes)", async () => {
+    await t.page.click("form .btn-red");
+    await t.page.waitForSelector("form [role=alert], form .error, form .notice-plain");
   }],
   ["/member/dog (fixing a receipt)", async () => {
     await t.go("/member/dog");
@@ -300,6 +465,27 @@ const memberSteps = (t) => [
   ["/member/account", async () => {
     await t.go("/member/account");
     await t.page.waitForSelector("#devices-h");
+    await t.page.waitForSelector(".devices li");
+    await t.page.waitForFunction(() => !document.body.textContent.includes("Loading"));
+  }],
+  ["/member/account (adding a passkey)", async () => {
+    await t.page.click("button:has-text('Add a passkey on this device')");
+    await t.page.waitForSelector("#add-key-h");
+  }],
+  ["/member/account (largest text)", async () => {
+    await t.go("/member/account");
+    await t.page.click(".reading-help button:has-text('Largest')");
+    await t.page.waitForSelector(".member[data-text='3'] .devices li");
+  }],
+  ["/member/class (largest text)", async () => {
+    await t.go("/member/class");
+    await t.page.waitForSelector(".member[data-text='3'] .sessions");
+  }],
+  ["/member (largest text)", async () => {
+    await t.go("/member");
+    await t.page.waitForSelector(".member[data-text='3'] .steps");
+    await t.page.click(".reading-help button:has-text('Standard')");
+    await t.page.waitForSelector(".member[data-text='1']");
   }],
   ["/member (sign-out warning)", async () => {
     await t.page.clock.install();

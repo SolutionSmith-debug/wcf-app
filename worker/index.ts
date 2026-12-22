@@ -30,18 +30,30 @@ import { governance } from "./governance";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
+import { community } from "./community";
 import { nearby } from "./nearby";
+import { access } from "./member-access";
 import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
+import { dueRemindersDaily } from "./reminders";
 import { trainingStaff } from "./training-staff";
+import { tools } from "./staff-tools";
 import { markDaily, mockWatch, readWatch, runWatch } from "./watch";
 import { timeStaff } from "./time";
 import { afterCourse } from "./postclass";
+import { approvals } from "./approvals";
+import { board } from "./board";
+import { teams } from "./teams";
+import { development } from "./development";
 import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
 import { mcp } from "./mcp";
 import { attendanceStaff } from "./attendance";
 import { store } from "./store";
+import { alerts } from "./alerts";
+import { eventsStaff, volunteersStaff } from "./events-staff";
+import { memberPass } from "./member-pass";
+import { websiteEvents } from "./website-events-routes";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -56,11 +68,26 @@ const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 // ── Security headers ─────────────────────────────────────────────────────────
 // ASSETS responses have immutable headers, so rebuild every response with a mutable
 // copy (the ITS template's 2026-06-08 hotfix). Typekit is allowed for the Proxima Nova kit.
+// challenges.cloudflare.com is Turnstile, the bot check on creating an account and choosing a new password: its
+// script and its frame (Cloudflare's CSP guidance). The pages load it only while the check is switched on.
 const CSP =
-  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; media-src 'self'; " +
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; " +
+  "connect-src 'self'; media-src 'self'; " +
   "style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net; " +
   "font-src 'self' https://use.typekit.net; img-src 'self' data:; manifest-src 'self'; " +
   "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
+
+/** Event pictures on the Website events page come from the website's own media library (WP_SITE, an https origin). */
+function withSiteImages(csp: string, site: string | undefined): string {
+  if (!site) return csp;
+  try {
+    const u = new URL(site);
+    if (u.protocol !== "https:" || u.origin !== site.replace(/\/+$/, "")) return csp;
+    return csp.replace("img-src 'self' data:", `img-src 'self' data: ${u.origin}`);
+  } catch {
+    return csp;
+  }
+}
 
 // Local dev only: Vite's React refresh needs one inline script. Never on a real host.
 const CSP_LOCAL = CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'").replace("connect-src 'self'", "connect-src 'self' ws://localhost:*");
@@ -73,11 +100,13 @@ app.use("*", async (c, next) => {
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "same-origin");
   h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-  h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   // A file someone uploaded (an /api/ answer with Content-Disposition) is never run as a page, whatever is inside it.
   const path = new URL(c.req.url).pathname;
+  // The camera only for the event check-in pages, where staff scan volunteer passes (opened with a full page load).
+  h.set("Permissions-Policy", `camera=${path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=(), geolocation=()`);
   const file = path.startsWith("/api/") && h.has("Content-Disposition");
-  h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : local ? CSP_LOCAL : CSP);
+  const csp = withSiteImages(local ? CSP_LOCAL : CSP, c.env.WP_SITE);
+  h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : csp);
   if (path.startsWith("/api/") || path.startsWith("/auth/") || path.startsWith("/oauth/") || path === "/mcp" || path.startsWith("/.well-known/")) {
     h.set("Cache-Control", "no-store");
   }
@@ -411,8 +440,13 @@ member.route("/handler", handler);
 member.route("/checkin", checkin);
 // Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
 member.route("/photo", photo);
+// Graduates: upcoming volunteer events and offering to volunteer by skill (community.ts).
+member.route("/community", community);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
 member.route("/nearby", nearby);
+// Their own volunteer pass for event check-in (member-pass.ts).
+member.route("/pass", memberPass);
+member.route("/", access);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
@@ -422,12 +456,28 @@ app.route("/api/governance", governance);
 app.route("/api/training", trainingStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
+// Staff approvals (approvals.ts) and board and committee review, roster and governance register (board.ts).
+app.route("/api/approvals", approvals);
+app.route("/api/board", board);
+// Resiliency teams: build them by drag and drop; Salesforce keeps each team's Google Chat space in step (teams.ts).
+app.route("/api/teams", teams);
+// Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).
+app.route("/api/tools", tools);
 // Class attendance and make-ups on the Resiliency page (attendance.ts).
 app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).
 app.route("/api/time", timeStaff);
 // Store orders: the website shop's orders, printed and shipped (store.ts).
 app.route("/api/store", store);
+// Alerts: each thing the daily report emails list, and the super admin settings for alerts and report emails (alerts.ts).
+app.route("/api/alerts", alerts);
+// Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).
+app.route("/api/development", development);
+// Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
+app.route("/api/events", eventsStaff);
+app.route("/api/volunteers", volunteersStaff);
+// Website events: post, take down and archive events on warriorschoice.org (website-events-routes.ts).
+app.route("/api/website-events", websiteEvents);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);
@@ -459,6 +509,7 @@ export default {
       await step("prune", () => prune(env));
       await step("agents", () => pruneAgents(env));
       await step("storage", () => storageDaily(env));
+      await step("reminders", async () => { await dueRemindersDaily(env); });
       await step("chat", () => chatDaily(env));
       await step("mark", () => markDaily(env));
     } else if (ctl.cron === HOURLY) {

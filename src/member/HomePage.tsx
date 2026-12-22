@@ -1,24 +1,34 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { shortDate } from "../lib/format";
+import { dogJourney, resiliencyJourney, type DogStage, type ResStage, type TrainingCount } from "../lib/journey";
 import { onLink } from "../lib/router";
-import type { MemberClass } from "../lib/types";
+import type { DueReminder } from "../lib/handler";
+import type { MemberClass, MemberHome } from "../lib/types";
 import { binderNeeded } from "./AfterCourse";
 import { memberApi } from "./api";
 import { CallMe } from "./CallMe";
 import { OutLink, longDay, useMemberRead } from "./parts";
+import { JourneyBar } from "./Journey";
 import { ChecksNote } from "./knowledge/ChecksPage";
 import { RateSession } from "./RateSession";
+import { needsZoomTest } from "./ZoomTest";
+import { DueReminders } from "./Reminders";
 
-/** "My steps": where they are in each program, and what's coming up next. */
-export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
+/**
+ * "My steps": where they are in each program, and what's coming up next.
+ * reminders: a dog handler's records coming due (from the handler check the menu already makes).
+ */
+export function HomePage({ onEnd, handler, reminders }: { onEnd: (why: string) => void; handler: boolean; reminders?: DueReminder[] }) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
   const cert = useMemberRead(memberApi.certificate, onEnd);
+  const training = useTrainingCount(handler);
   const data = home.data;
   return (
     <>
       <h1>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
       {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} />}
+      <DueReminders items={reminders} link />
       <PhotoReminder onEnd={onEnd} />
       <ChecksNote onEnd={onEnd} />
       {!data && !home.problem && <p className="empty">Loading…</p>}
@@ -31,9 +41,9 @@ export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
         <section key={t.key} className="panel" aria-labelledby={`t-${t.key}`}>
           <div className="panel-head">
             <h2 id={`t-${t.key}`}>{t.label}</h2>
-            <span className="progress">{t.steps.filter((s) => s.done).length} of {t.steps.length} done</span>
           </div>
-          <ol className="steps">
+          <TrackJourney t={t} training={training} />
+          <ol className="steps" aria-label="Your steps">
             {t.steps.map((s, k) => (
               <li key={k} className={s.done ? "done" : "todo"}>
                 <span className="mark" aria-hidden="true">{s.done ? "✓" : ""}</span>
@@ -47,6 +57,26 @@ export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
       {(data || home.problem === "down") && <CallMe onEnd={onEnd} />}
     </>
   );
+}
+
+/** The bar for one program. Nothing when Salesforce didn't say where they are (the steps below still show). */
+function TrackJourney({ t, training }: { t: MemberHome["tracks"][number]; training: TrainingCount | null }) {
+  const j = t.key === "resiliency" ? resiliencyJourney(t.stage as ResStage | null, t.followUps) : dogJourney(t.stage as DogStage | null, training);
+  return j ? <JourneyBar j={j} /> : null;
+}
+
+/** A handler's modules done of all, for the bar's Training stop. Asked only for handlers; trouble just leaves the stop out. */
+function useTrainingCount(handler: boolean): TrainingCount | null {
+  const [count, setCount] = useState<TrainingCount | null>(null);
+  useEffect(() => {
+    if (!handler) return setCount(null);
+    let live = true;
+    memberApi.training().then((t) => {
+      if (live && t.handler) setCount({ done: t.modules.filter((m) => m.state === "done").length, total: t.modules.length });
+    }).catch(() => { /* the bar ends at Decision */ });
+    return () => { live = false; };
+  }, [handler]);
+  return count;
 }
 
 /** Until they add a profile photo (they may have chosen "Not now" when they made their account). Nothing if it can't be checked. */
@@ -73,7 +103,8 @@ function ComingUp({ c, binder }: { c: MemberClass; binder: boolean }) {
   const open = c.checkins.find((x) => x.state === "open");
   // Asked once per session: it stays until they rate it or the week to rate it ends.
   const [rate] = useState(() => k?.sessions.filter((s) => s.canRate && s.rating === null).at(-1));
-  if (!today && !next && !open && !rate && !binder) return null;
+  const zoom = needsZoomTest(c);
+  if (!today && !next && !open && !rate && !binder && !zoom) return null;
   return (
     <section className="coming" aria-labelledby="coming-h">
       <h2 id="coming-h">Coming up</h2>
@@ -91,6 +122,11 @@ function ComingUp({ c, binder }: { c: MemberClass; binder: boolean }) {
           <p>Week {next.week}{next.title ? `, ${next.title}` : ""}{k.time ? `. ${k.time}, on Zoom.` : "."}</p>
           <p><a href="/member/class" onClick={onLink}>See your class</a></p>
         </>
+      )}
+      {zoom && (
+        <p className={today || next ? "coming-also" : "coming-what"}>
+          Before your first class, test Zoom on the device you&rsquo;ll use. It takes about two minutes. <a href="/member/class" onClick={onLink}>Test your Zoom</a>
+        </p>
       )}
       {open && (
         <p className={today || next ? "coming-also" : "coming-what"}>

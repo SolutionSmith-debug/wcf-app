@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Authority__c</fullName>
+    <description>"Verify" blocks the packet from being issued until the Secretary resolves it.</description>
+    <label>Authority to Decide</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Board</fullName>
+                <default>false</default>
+                <label>Board</label>
+            </value>
+            <value>
+                <fullName>Committee</fullName>
+                <default>false</default>
+                <label>Committee</label>
+            </value>
+            <value>
+                <fullName>Delegated staff</fullName>
+                <default>false</default>
+                <label>Delegated staff</label>
+            </value>
+            <value>
+                <fullName>Verify</fullName>
+                <default>false</default>
+                <label>Verify</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

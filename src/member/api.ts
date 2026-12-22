@@ -1,9 +1,11 @@
 import { ApiError, send } from "../lib/api";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
-import type { BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberNearby, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
+import type { PracticeLog, PracticeSession } from "../lib/practice";
+import type { BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
+import type { MemberEvent, MemberEvents, MemberGiveBack } from "../lib/community";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -43,6 +45,11 @@ export const memberApi = {
   removePhoto: () => post<{ photo: false }>("/photo/remove"),
   call: () => send<MemberCall>("/api/member/call"),
   askCall: (about: CallAbout, when: CallWhen) => post<MemberCall & { created: boolean }>("/call", { about, when }),
+  zoomTested: () => post<{ zoomTestedOn: string }>("/zoom-tested"),
+  events: () => send<MemberEvents>("/api/member/community/events"),
+  signUp: (ref: string, going: boolean) => post<{ event: MemberEvent }>("/community/events", { event: ref, going }),
+  giveBack: () => send<MemberGiveBack>("/api/member/community/giveback"),
+  offer: (skills: string[]) => post<MemberGiveBack>("/community/giveback", { skills }),
   /** "Help near you". The ZIP goes in the body, never the address bar. */
   nearby: (zip: string) => post<MemberNearby>("/nearby", { zip }),
   rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
@@ -59,16 +66,29 @@ export const memberApi = {
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
+  practice: () => send<PracticeLog>("/api/member/handler/practice"),
+  logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string }) => post<{ session: PracticeSession }>("/handler/practice", { ...v }),
+  removePractice: (ref: string) => post<{ ok: true }>(`/handler/practice/${encodeURIComponent(ref)}/remove`),
   certificate: () => send<MemberCertificate>("/api/member/certificate"),
   progress: () => send<MemberProgress>("/api/member/progress"),
   binderAddress: (a: BinderAddress) => post<MemberCertificate>("/binder-address", { ...a }),
   signIn: (email: string, password: string) => post<{ next: "home" | "code" }>("/signin", { email, password }),
   code: (code: string, shared: boolean) => post<{ next: "home" }>("/code", { code, shared }),
   resendCode: () => post<{ ok: true }>("/code/resend"),
-  reset: (email: string) => post<{ ok: true }>("/reset", { email }),
+  /** botToken: the Turnstile answer, when the bot check is on (src/member/botcheck.ts). */
+  reset: (email: string, botToken?: string) => post<{ ok: true }>("/reset", { email, botToken }),
   finishReset: (code: string, password: string, shared: boolean) => post<{ next: "home" }>("/reset/finish", { code, password, shared }),
-  join: (v: { email: string; code: string; password: string; accept: boolean; shared: boolean }) => post<{ next: "home" }>("/join", v),
-  resendInvite: (email: string) => post<{ ok: true }>("/join/resend", { email }),
+  join: (v: { email: string; code: string; password: string; accept: boolean; shared: boolean }, botToken?: string) => post<{ next: "home" }>("/join", { ...v, botToken }),
+  resendInvite: (email: string, botToken?: string) => post<{ ok: true }>("/join/resend", { email, botToken }),
+  botCheck: () => send<{ siteKey: string | null }>("/api/member/bot-check"),
+  devices: () => send<{ devices: MemberDevice[] }>("/api/member/devices"),
+  signOutDevice: (ref: string) => post<{ here: boolean; devices: MemberDevice[] }>("/devices/signout", { ref }),
+  passkeys: () => send<MemberPasskeys>("/api/member/passkeys"),
+  passkeyAddStart: (email: string, password: string) => post<{ options: Record<string, unknown> }>("/passkeys/add/start", { email, password }),
+  passkeyAddFinish: (credential: Record<string, unknown>) => post<MemberPasskeys>("/passkeys/add/finish", { credential }),
+  removePasskey: (ref: string) => post<MemberPasskeys>("/passkeys/remove", { ref }),
+  passkeyStart: () => post<{ options: Record<string, unknown> }>("/passkey/start"),
+  passkeyFinish: (credential: Record<string, unknown>) => post<{ next: "home" }>("/passkey/finish", { credential }),
   acceptNotices: () => post<{ ok: true }>("/notices"),
   signOut: () => post<{ ok: true }>("/signout"),
   signOutEverywhere: () => post<{ ok: true }>("/signout-everywhere"),
@@ -98,6 +118,15 @@ export function memberError(e: unknown): string {
     case "password_breached": return "That password has shown up in a data leak on another website, so it isn't safe to use. Choose a different one.";
     case "password_check_unavailable": return "We couldn't check that password just now. Wait a minute and try again.";
     case "accept_required": return "Check the box to agree to the terms before you continue.";
+    case "bot_check": return "We couldn't confirm a person is using this page. Reload the page and try again.";
+    case "bot_check_unavailable": return "We can't finish the security check right now. Wait a minute and try again.";
+    case "bad_passkey": return "That passkey didn't work. Try again, or sign in with your email address and password.";
+    case "passkey_expired": return "That took too long. Try again.";
+    case "passkey_unknown": return "That passkey isn't set up for a WCF account any more. Sign in with your email address and password.";
+    case "passkey_cancelled": return "The passkey request was cancelled or timed out. Try again when you're ready.";
+    case "passkey_unsupported": return "This browser can't use passkeys. Sign in with your email address and password.";
+    case "already_added": return "That passkey is already on your account.";
+    case "too_many_passkeys": return "You have the most passkeys an account can have. Remove one you don't use, then add the new one.";
     case "not_set_up": return "Member accounts aren't open yet.";
     case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
     case "too_late": return "Ratings close a week after each session.";
@@ -114,6 +143,7 @@ export function memberError(e: unknown): string {
     case "bad_details": return "Check the details: pick what it is, a date that isn't in the future, and for a receipt an amount above $0.";
     case "bad_dog": case "not_your_dog": return "That dog isn't on your account. Reload the page and try again.";
     case "not_handler": return "This page is for service dog handlers. If you have a WCF dog, email WCF and we'll fix your account.";
+    case "too_old": return "That can't be taken back any more. Email WCF if it needs to go.";
     case "already_seen": return "WCF has already looked at this, so it can't be taken back here. Email WCF if it needs to go.";
     case "not_editable": return "Photos and videos can't be changed. Remove it and send it again instead.";
     case "bad_upload": return "That upload took too long and stopped. Please send it again.";
@@ -128,6 +158,8 @@ export function memberError(e: unknown): string {
     case "bad_zip": return "Type a 5-digit ZIP code, like 33458 (or ZIP+4, like 33458-1234).";
     case "bad_size": return "That picture is too small, or too long and thin. Choose another photo.";
     case "rejected": return "That photo couldn't be saved. Try a different one, or email info@warriorschoice.org.";
+    case "closed": return "Sign-ups for that event have closed. Reload the page to see what's open.";
+    case "not_graduate": return "This is for people who have finished the course. If you have, email info@warriorschoice.org and we'll fix your account.";
     case "no_binder": return "Your binder doesn't need an address right now. If something looks wrong, email info@warriorschoice.org.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }

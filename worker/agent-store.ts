@@ -119,8 +119,8 @@ export async function createGrant(env: Env, g: NewGrant): Promise<string> {
       g.scope, g.resource, t, t + GRANT_S, t, t,
     )
     .run();
-  // Keep each person's connections to a handful: the oldest beyond that ends.
-  const extra = await env.DB.prepare("SELECT id FROM agent_grants WHERE sf_user_id = ? ORDER BY created_at DESC, id LIMIT -1 OFFSET ?")
+  // Keep each person's connections to a handful: the oldest beyond that ends (rowid: the order added, within one second).
+  const extra = await env.DB.prepare("SELECT id FROM agent_grants WHERE sf_user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?")
     .bind(g.sfUserId, MAX_PER_USER).all<{ id: string }>();
   for (const r of extra.results) await endGrant(env, r.id);
   return id;

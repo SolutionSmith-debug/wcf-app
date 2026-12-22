@@ -76,4 +76,54 @@ private class WCF_AppHandlerTest {
             System.assertEquals(404, call('GET', 'nothing', null, null).get('_status'));
         }
     }
+
+    @IsTest
+    static void dueGivesDogRecordsOfOpenPlacementsOnly() {
+        Contact a = [SELECT Id FROM Contact WHERE LastName = 'Handler A'];
+        Dog__c d = [SELECT Id FROM Dog__c WHERE Name = 'ZZTEST Ranger'];
+        Contact gone = new Contact(FirstName = 'ZZTEST', LastName = 'Ended');
+        insert gone;
+        insert new List<Placement__c>{
+            new Placement__c(Recipient__c = a.Id, Dog__c = d.Id, Placement_Status__c = 'Active'),
+            new Placement__c(Recipient__c = gone.Id, Dog__c = d.Id, Placement_Status__c = 'Ended')
+        };
+        insert new List<WCF_Handler_Upload__c>{
+            new WCF_Handler_Upload__c(Handler__c = a.Id, Dog__c = d.Id, Kind__c = 'Dog document', Category__c = 'Vaccination record', Taken_On__c = Date.today(),
+                Due_On__c = Date.today().addDays(20), Due_For__c = 'Rabies', Stored_In__c = 'Salesforce Files', File_Type__c = 'application/pdf', File_Name__c = 'r.pdf'),
+            new WCF_Handler_Upload__c(Handler__c = gone.Id, Dog__c = d.Id, Kind__c = 'Dog document', Category__c = 'License or registration', Taken_On__c = Date.today(),
+                Due_On__c = Date.today().addDays(5), Stored_In__c = 'Salesforce Files', File_Type__c = 'application/pdf', File_Name__c = 'l.pdf')
+        };
+        System.runAs(staff()) {
+            Map<String, Object> r = call('GET', 'due', null, null);
+            System.assertEquals(200, r.get('_status'), r);
+            List<Object> records = (List<Object>) r.get('records');
+            System.assertEquals(1, records.size(), 'the ended placement is left out');
+            Map<String, Object> x = (Map<String, Object>) records[0];
+            System.assertEquals('Rabies', x.get('dueFor'));
+            System.assertEquals(String.valueOf(Date.today().addDays(20)), x.get('dueOn'));
+        }
+    }
+
+    @IsTest
+    static void practiceGivesEveryOpenPlacementAndTheWeeksSessions() {
+        Contact a = [SELECT Id FROM Contact WHERE LastName = 'Handler A'];
+        Dog__c d = [SELECT Id FROM Dog__c WHERE Name = 'ZZTEST Ranger'];
+        insert new Placement__c(Recipient__c = a.Id, Dog__c = d.Id, Placement_Status__c = 'Pending');
+        String skill = WCF_MemberHandler.skillList()[0];
+        insert new List<WCF_Practice_Session__c>{
+            new WCF_Practice_Session__c(Handler__c = a.Id, Dog__c = d.Id, Practice_Date__c = Date.today(), Minutes__c = 20, Skills__c = skill, Handler_Note__c = 'Calm'),
+            new WCF_Practice_Session__c(Handler__c = a.Id, Dog__c = d.Id, Practice_Date__c = Date.today().addDays(-200), Minutes__c = 30, Skills__c = skill)
+        };
+        System.runAs(staff()) {
+            Map<String, Object> r = call('GET', 'practice', new Map<String, String>{ 'weeks' => '8' }, null);
+            System.assertEquals(200, r.get('_status'), r);
+            System.assertEquals(1, ((List<Object>) r.get('handlers')).size());
+            List<Object> sessions = (List<Object>) r.get('sessions');
+            System.assertEquals(1, sessions.size(), 'only the weeks asked for');
+            System.assertEquals('Calm', ((Map<String, Object>) sessions[0]).get('note'));
+            System.assertEquals(400, call('GET', 'practice', new Map<String, String>{ 'weeks' => '0' }, null).get('_status'));
+            System.assertEquals(400, call('GET', 'practice', new Map<String, String>{ 'weeks' => '27' }, null).get('_status'));
+            System.assertEquals(400, call('GET', 'practice', null, null).get('_status'));
+        }
+    }
 }

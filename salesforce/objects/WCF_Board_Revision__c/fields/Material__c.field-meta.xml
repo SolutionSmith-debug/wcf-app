@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Material__c</fullName>
+    <description>A material change reopens review of the item and needs the roster to be told.</description>
+    <label>Material Change</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

@@ -16,12 +16,20 @@ const BASE = "/services/apexrest/wcfmemberhandler/v1/";
 export interface FakeUpload {
   id: string; contact: string; kind: string; dogId: string; category: string | null; takenOn: string | null; amount: number | null;
   vendor: string | null; note: string | null; fileName: string; fileType: string; fileSize: number; storageKey: string | null;
-  createdDate: string; seen: boolean; file: Uint8Array | null; autofilled: boolean; changed: boolean;
+  createdDate: string; seen: boolean; file: Uint8Array | null; autofilled: boolean; changed: boolean; dueOn: string | null; dueFor: string | null;
 }
+
+export interface FakeSession { id: string; contact: string; dogId: string; date: string; minutes: number; skills: string[]; note: string | null; createdDate: string }
+export const SKILLS = ["Focus and name", "Sit", "Down", "Recall", "Heel", "Settle", "Other"];
 
 export const fake = {
   dogs: {} as Record<string, { id: string; name: string }[]>,
   uploads: [] as FakeUpload[],
+  sessions: [] as FakeSession[],
+  /** The address Salesforce holds for each Contact (for the daily reminder list). */
+  emails: {} as Record<string, string>,
+  /** When set, the reminder list answers for this day instead of the one asked. */
+  dueDayLie: null as string | null,
   /** When set, every answer names this Contact instead of the one asked about. */
   lie: null as string | null,
   /** When set, the file answer's X-WCF-Contact says this. */
@@ -33,6 +41,9 @@ export const fake = {
 export function resetFake(): void {
   fake.dogs = { [CONTACT_A]: [{ id: DOG_A, name: "Ranger" }], [CONTACT_B]: [{ id: DOG_B, name: "Scout" }], [CONTACT_C]: [] };
   fake.uploads = [];
+  fake.sessions = [];
+  fake.emails = {};
+  fake.dueDayLie = null;
   fake.lie = null;
   fake.fileLie = null;
   fake.seq = 0;
@@ -42,6 +53,7 @@ export function resetFake(): void {
 const row = (u: FakeUpload) => ({
   id: u.id, kind: u.kind, dogId: u.dogId, dogName: "Ranger", category: u.category, takenOn: u.takenOn, amount: u.amount, vendor: u.vendor, note: u.note,
   fileName: u.fileName, fileType: u.fileType, fileSize: u.fileSize, storageKey: u.storageKey, seen: u.seen, createdDate: u.createdDate,
+  dueOn: u.dueOn, dueFor: u.dueFor,
   // things the Worker must never pass on
   staffNote: "staff leak", seenBy: "Pat Staff", contact: u.contact,
 });
@@ -55,12 +67,39 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
   if (typeof init?.body === "string") body = JSON.parse(init.body) as Record<string, unknown>;
   const contact = (p.get("contact") ?? (body.contact as string | undefined) ?? "") as string;
   fake.asked.push(`${route}:${contact}`);
+  if (route === "due") return dueList(p.get("day") ?? "");
   const dogs = fake.dogs[contact];
   if (!dogs) return json({ error: "not_found" }, 404);
   const answer = (o: Record<string, unknown>) => json({ ...o, contactId: fake.lie ?? contact });
   const mine = (id: unknown) => fake.uploads.find((x) => x.id === id && x.contact === contact);
 
-  if (route === "me") return answer({ handler: dogs.length > 0, dogs: dogs.map((d) => ({ ...d, microchip: "leak" })) });
+  if (route === "me") {
+    const records = fake.uploads.filter((x) => x.contact === contact && x.kind === "Dog document")
+      .map((x) => ({ dogId: x.dogId, category: x.category, takenOn: x.takenOn, dueOn: x.dueOn, dueFor: x.dueFor, createdDate: x.createdDate, staffNote: "staff leak" }));
+    return answer({ handler: dogs.length > 0, dogs: dogs.map((d) => ({ ...d, microchip: "leak" })), records });
+  }
+  if (route === "practice" && init?.method !== "POST") {
+    const sessions = fake.sessions.filter((s) => s.contact === contact).sort((a, b) => b.date.localeCompare(a.date))
+      .map((s) => ({ ...s, contact: undefined, trainerNote: "staff leak" }));
+    return answer({ dogs, skills: SKILLS, sessions });
+  }
+  if (route === "practice") {
+    if (!dogs.length) return json({ error: "not_handler" }, 400);
+    if (!dogs.some((d) => d.id === body.dog)) return json({ error: "not_your_dog" }, 400);
+    const s: FakeSession = {
+      id: `a0YWK00000PR${String(++fake.seq).padStart(4, "0")}AA`, contact, dogId: body.dog as string, date: body.date as string,
+      minutes: body.minutes as number, skills: body.skills as string[], note: (body.note as string | null) ?? null, createdDate: new Date().toISOString(),
+    };
+    fake.sessions.push(s);
+    return answer({ dogs, session: { ...s, contact: undefined } });
+  }
+  if (route === "practice/remove") {
+    const s = fake.sessions.find((x) => x.id === body.session && x.contact === contact);
+    if (!s) return json({ error: "not_found" }, 404);
+    if (Date.now() - Date.parse(s.createdDate) > 14 * 86_400_000) return json({ error: "too_old" }, 400);
+    fake.sessions.splice(fake.sessions.indexOf(s), 1);
+    return answer({ removed: true });
+  }
   if (route === "uploads") {
     const list = fake.uploads.filter((x) => x.contact === contact).reverse();
     const sums = new Map<string, { year: number; month: number; category: string; amount: number; count: number }>();
@@ -84,6 +123,7 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
       takenOn: p.get("date") || null, amount: p.get("amount") ? Number(p.get("amount")) : null, vendor: p.get("vendor") || null, note: p.get("note") || null,
       fileName: p.get("name")!, fileType: p.get("type")!, fileSize: file?.length || Number(p.get("size")), storageKey: p.get("key") || null,
       createdDate: new Date().toISOString(), seen: false, file: file?.length ? file : null, autofilled: p.get("autofilled") === "1", changed: p.get("changed") === "1",
+      dueOn: p.get("due") || null, dueFor: p.get("dueFor") || null,
     };
     fake.uploads.push(up);
     return answer({ dogs, upload: row(up) });
@@ -91,7 +131,7 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
   if (route === "amend") {
     const x = mine(body.upload);
     if (!x) return json({ error: "not_found" }, 404);
-    Object.assign(x, { category: body.category, takenOn: body.date, amount: body.amount ?? null, vendor: body.vendor ?? null, note: body.note ?? null });
+    Object.assign(x, { category: body.category, takenOn: body.date, amount: body.amount ?? null, vendor: body.vendor ?? null, note: body.note ?? null, dueOn: body.due ?? null, dueFor: body.dueFor ?? null });
     return answer({ dogs, upload: row(x) });
   }
   if (route === "remove") {
@@ -107,6 +147,15 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
     return new Response(x.file, { headers: { "Content-Type": x.fileType, "X-WCF-Contact": fake.fileLie ?? contact } });
   }
   return json({ error: "not_found" }, 404);
+}
+
+/** Like WCF_MemberHandler's "due": handlers with a dog record falling due 30 or 7 days after the day, or the day before. */
+function dueList(day: string): Response {
+  const plus = (n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const days = new Set([plus(30), plus(7), plus(-1)]);
+  const people = [...new Set(fake.uploads.filter((x) => x.kind === "Dog document" && x.dueOn && days.has(x.dueOn)).map((x) => x.contact))]
+    .filter((c) => fake.emails[c]).map((c) => ({ contactId: c, email: fake.emails[c] }));
+  return json({ day: fake.dueDayLie ?? day, people });
 }
 
 // ── test helpers ─────────────────────────────────────────────────────────────

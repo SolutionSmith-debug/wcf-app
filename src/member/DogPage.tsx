@@ -2,15 +2,17 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import { CONTACT_EMAIL } from "../legal/content";
 import { ApiError } from "../lib/api";
 import {
-  DOCUMENT_CATEGORIES, MAX_DOC_BYTES, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, RECEIPT_CATEGORIES, VENDOR_MAX, money,
-  type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
+  DOCUMENT_CATEGORIES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, RECEIPT_CATEGORIES, VENDOR_MAX,
+  addYears, money, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
 } from "../lib/handler";
 import { memberApi, memberError } from "./api";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
+import { DueReminders } from "./Reminders";
 import { guessType, sendFile, sendMedia, shrinkPhoto } from "./upload";
 import { BUSY_EVENT } from "./useStaySignedIn";
 
 const todayEt = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const dayAfter = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const KIND_LABEL: Record<HandlerUpload["kind"], string> = { photo: "Training photo", video: "Training video", receipt: "Receipt", document: "Dog record" };
 const sizeText = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 
@@ -19,7 +21,7 @@ const sizeText = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n >
  * Receipts are read on this device (no outside service) to fill in the date, amount, store and category, which the
  * handler checks before saving and can correct later.
  */
-export function DogPage({ info, onEnd }: { info: HandlerInfo | null; onEnd: (why: string) => void }) {
+export function DogPage({ info, onEnd, onChanged }: { info: HandlerInfo | null; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
   if (!info) return <><h1>My dog</h1><p className="empty">Loading…</p></>;
   if (!info.handler) {
     return (
@@ -29,20 +31,27 @@ export function DogPage({ info, onEnd }: { info: HandlerInfo | null; onEnd: (why
       </>
     );
   }
-  return <HandlerPages dogs={info.dogs} mediaOpen={info.mediaOpen !== false} onEnd={onEnd} />;
+  return <HandlerPages info={info} onEnd={onEnd} onChanged={onChanged} />;
 }
 
-function HandlerPages({ dogs, mediaOpen, onEnd }: { dogs: HandlerDog[]; mediaOpen: boolean; onEnd: (why: string) => void }) {
+function HandlerPages({ info, onEnd, onChanged }: { info: HandlerInfo; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
+  const { dogs } = info;
+  const mediaOpen = info.mediaOpen !== false;
   const r = useMemberRead(memberApi.uploads, onEnd);
   const [list, setList] = useState<HandlerUploads | null>(null);
   useEffect(() => { if (r.data) setList(r.data); }, [r.data]);
-  const added = useCallback(() => r.retry(), [r]);
+  const added = useCallback(() => {
+    r.retry();
+    // A new or fixed dog record can end or move a reminder; the menu's handler check carries them.
+    if (onChanged) memberApi.handler().then(onChanged).catch(() => undefined);
+  }, [r, onChanged]);
   const names = dogs.map((d) => d.name).join(" and ");
   return (
     <>
       <h1>My dog</h1>
       <p className="lede">{names}</p>
       <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
+      <DueReminders items={info.reminders} />
       {mediaOpen ? <SendTraining dogs={dogs} onAdded={added} /> : <TrainingClosed />}
       <AddReceipt dogs={dogs} onAdded={added} />
       <AddRecord dogs={dogs} onAdded={added} />
@@ -96,6 +105,37 @@ function NoteField({ label, value, onChange }: { label: string; value: string; o
     <Field label={label} id={id} hint={`Optional. Up to ${NOTE_MAX} characters.`}>
       <textarea id={id} rows={3} maxLength={NOTE_MAX} aria-describedby={`${id}-h`} value={value} onChange={(e) => onChange(e.target.value)} />
     </Field>
+  );
+}
+
+/**
+ * When the next record of this kind is due (a rabies shot, a license), and what is due. Both optional. The quick buttons
+ * count from the date on the record; the handler can type any date instead.
+ */
+function DueFields({ date, due, dueFor, onDue, onDueFor }: {
+  date: string; due: string; dueFor: string; onDue: (v: string) => void; onDueFor: (v: string) => void;
+}) {
+  const id = useId(), forId = useId();
+  const okDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const min = okDate ? dayAfter(date) : "2000-01-01";
+  return (
+    <fieldset className="due-fields">
+      <legend>When is the next one due?</legend>
+      <p className="hint">Optional. For shots and licenses that need renewing. WCF reminds you 30 days before.</p>
+      <Field label="Next due date" id={id}>
+        <input id={id} type="date" min={min} max={addYears(todayEt(), DUE_MAX_YEARS)} value={due} onChange={(e) => onDue(e.target.value)} />
+      </Field>
+      {okDate && (
+        <div className="quick" role="group" aria-label="Fill in the next due date">
+          <button type="button" className="btn-line" onClick={() => onDue(addYears(date, 1))}>1 year after the record date</button>
+          <button type="button" className="btn-line" onClick={() => onDue(addYears(date, 3))}>3 years after the record date</button>
+          {due && <button type="button" className="btn-line" onClick={() => onDue("")}>Clear the date</button>}
+        </div>
+      )}
+      <Field label="What’s due" id={forId} hint="Optional. For example: rabies shot, county dog license.">
+        <input id={forId} type="text" maxLength={DUE_FOR_MAX} autoComplete="off" aria-describedby={`${forId}-h`} value={dueFor} onChange={(e) => onDueFor(e.target.value)} />
+      </Field>
+    </fieldset>
   );
 }
 
@@ -332,6 +372,8 @@ function AddRecord({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void 
   const [dog, setDog] = useState(dogs[0]?.ref ?? "");
   const [category, setCategory] = useState("");
   const [date, setDate] = useState(todayEt());
+  const [due, setDue] = useState("");
+  const [dueFor, setDueFor] = useState("");
   const [note, setNote] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const a = useAction(memberError);
@@ -347,9 +389,11 @@ function AddRecord({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void 
       const small = type.startsWith("image/") ? await shrinkPhoto(file, 2560) : null;
       const blob = small?.blob ?? file;
       if (blob.size > MAX_DOC_BYTES) throw new ApiError(413, "too_big");
-      await sendFile({ kind: "document", dog, category, date, note }, blob, small ? file.name.replace(/\.\w+$/, "") + ".jpg" : file.name);
+      await sendFile({ kind: "document", dog, category, date, note, due, dueFor }, blob, small ? file.name.replace(/\.\w+$/, "") + ".jpg" : file.name);
       setFile(null);
       setCategory("");
+      setDue("");
+      setDueFor("");
       setNote("");
       if (input.current) input.current.value = "";
       onAdded();
@@ -365,6 +409,7 @@ function AddRecord({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void 
         <DogField dogs={dogs} value={dog} onChange={setDog} />
         <CategoryField label="What it is" options={DOCUMENT_CATEGORIES} value={category} onChange={setCategory} />
         <DateField label="Date on the record" value={date} onChange={setDate} />
+        <DueFields date={date} due={due} dueFor={dueFor} onDue={setDue} onDueFor={setDueFor} />
         <Field label="Photo or PDF of the record" id={fileId} hint="Up to 4.5 MB.">
           <input ref={input} id={fileId} type="file" accept="image/jpeg,image/png,image/heic,image/heif,application/pdf,.pdf,.heic" aria-describedby={`${fileId}-h`}
             disabled={a.busy} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -439,6 +484,7 @@ function SentItem({ u, onChanged }: { u: HandlerUpload; onChanged: () => void })
         {u.dog && <>{u.dog} · </>}
         {u.fileName} ({sizeText(u.size)})
       </p>
+      {u.dueOn && <p className="sent-meta">Next due {longDay(u.dueOn)}{u.dueFor ? ` (${u.dueFor})` : ""}</p>}
       {u.note && <p className="sent-note">{u.note}</p>}
       <Message msg={a.msg} />
       {editing ? (
@@ -466,6 +512,8 @@ function Amend({ u, onDone }: { u: HandlerUpload; onDone: (saved: boolean) => vo
   const [date, setDate] = useState(u.date ?? todayEt());
   const [amount, setAmount] = useState(u.amount !== null ? u.amount.toFixed(2) : "");
   const [vendor, setVendor] = useState(u.vendor ?? "");
+  const [due, setDue] = useState(u.dueOn ?? "");
+  const [dueFor, setDueFor] = useState(u.dueFor ?? "");
   const [note, setNote] = useState(u.note ?? "");
   const a = useAction(memberError);
   const amtId = useId(), vendorId = useId();
@@ -474,7 +522,7 @@ function Amend({ u, onDone }: { u: HandlerUpload; onDone: (saved: boolean) => vo
     void a.run(async () => {
       await memberApi.amendUpload(u.ref, {
         kind: u.kind, category, date, note,
-        ...(receipt ? { amount: Number(amount.replace(/[$,\s]/g, "")), vendor } : {}),
+        ...(receipt ? { amount: Number(amount.replace(/[$,\s]/g, "")), vendor } : { due, dueFor }),
       });
       onDone(true);
     });
@@ -494,6 +542,7 @@ function Amend({ u, onDone }: { u: HandlerUpload; onDone: (saved: boolean) => vo
         </Field>
       )}
       <CategoryField label={receipt ? "What it was for" : "What it is"} options={receipt ? RECEIPT_CATEGORIES : DOCUMENT_CATEGORIES} value={category} onChange={setCategory} />
+      {!receipt && <DueFields date={date} due={due} dueFor={dueFor} onDue={setDue} onDueFor={setDueFor} />}
       <NoteField label="Note" value={note} onChange={setNote} />
       <div className="row-actions">
         <button type="submit" className="btn-red" disabled={a.busy}>Save changes</button>

@@ -347,7 +347,7 @@ function cleanCohort(x: unknown): Cohort {
     enrolled: Math.max(0, intOrNull(o.enrolled) ?? 0), lapsed: Math.max(0, intOrNull(o.lapsed) ?? 0), closedRisk: Math.max(0, intOrNull(o.closedRisk) ?? 0),
     people: arr(o.people).slice(0, 200).map((p) => {
       const r = obj(p);
-      return { personId: idOrNull(r.personId) ?? "", name: str(r.name, 160) || "Unknown person", status: str(r.status, 40) };
+      return { personId: idOrNull(r.personId) ?? "", name: str(r.name, 160) || "Unknown person", status: str(r.status, 40), zoomTestedOn: ymdOrNull(r.zoomTestedOn) };
     }),
     checkins: arr(o.checkins).slice(0, 500).map(cleanCheckin),
     risk: arr(o.risk).slice(0, 200).map(cleanRisk),
@@ -371,7 +371,7 @@ function cleanRatings(x: unknown): Cohort["ratings"] {
 export function cleanResiliency(x: unknown): ResiliencyData {
   const o = obj(x);
   return {
-    asOf: str(o.asOf, 40), available: o.available === true, rosters: o.rosters === true, checkins: o.checkins === true,
+    asOf: str(o.asOf, 40), available: o.available === true, rosters: o.rosters === true, zoomTests: o.zoomTests === true, checkins: o.checkins === true,
     riskAvailable: o.riskAvailable === true, ratingsAvailable: o.ratingsAvailable === true,
     cohorts: arr(o.cohorts).slice(0, 50).map(cleanCohort).filter((c) => c.id !== ""),
     riskNoCohort: arr(o.riskNoCohort).slice(0, 200).map(cleanRisk),

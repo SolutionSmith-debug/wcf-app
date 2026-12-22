@@ -1,6 +1,7 @@
 import { onLink } from "../lib/router";
 import type { MemberGraduates } from "../lib/types";
 import { memberApi, peerPhotoUrl } from "./api";
+import { GiveBack, UpcomingEvents } from "./Community";
 import { Avatar, useMemberRead } from "./parts";
 
 /** "March 2026" from "2026-03". */
@@ -24,7 +25,8 @@ function byClass(list: Graduate[]): [string | null, Graduate[]][] {
 /**
  * "Graduates": once a member has finished the course, everyone else who has, by first name and last initial, with their
  * photo if they added one. Seth, Dec 21 2026: after they are complete, members see everyone else who is complete, with
- * no opt-out, and whoever sees a name sees the photo.
+ * no opt-out, and whoever sees a name sees the photo. Then WCF's upcoming volunteer events and "Give back" (Seth, Dec 21 2026:
+ * every free item from the research doc).
  */
 export function GraduatesPage({ onEnd }: { onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.graduates, onEnd);
@@ -57,6 +59,8 @@ export function GraduatesPage({ onEnd }: { onEnd: (why: string) => void }) {
               <ul className="names">{people.map((p, j) => <li key={j}><Avatar name={p.name} src={p.photo && peerPhotoUrl(p.photo)} /><span>{p.name}</span></li>)}</ul>
             </section>
           ))}
+          <UpcomingEvents onEnd={onEnd} />
+          <GiveBack onEnd={onEnd} />
         </>
       )}
     </>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Dates_Confirmed_By__c</fullName>
+    <description>The Secretary confirms the dates: notice timing comes from the bylaws, not the app.</description>
+    <label>Dates Confirmed By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Cycle_Dates</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

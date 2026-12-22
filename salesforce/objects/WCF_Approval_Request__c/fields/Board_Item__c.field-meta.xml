@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Board_Item__c</fullName>
+    <description>The board item made when this was sent to the board.</description>
+    <label>Board Item</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Board_Item__c</referenceTo>
+    <relationshipLabel>Approval Requests</relationshipLabel>
+    <relationshipName>Approval_Requests</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

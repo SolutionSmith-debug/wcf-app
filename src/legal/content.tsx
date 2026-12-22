@@ -51,6 +51,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             deleted.
           </li>
           <li>
+            <strong>When you were last here</strong>: the time you were last active in the app, kept with your Salesforce
+            user ID so the home page can show what changed since then. Deleted after 12 months without a visit.
+          </li>
+          <li>
             <strong>AI agents you connect</strong> (see below): the name the agent gives, the address it returns to, whether
             you let it record changes, when it was connected and last used, and its own Salesforce access keys, stored
             encrypted. A connection ends after 12 hours at most, when you disconnect it, or when WCF takes away your
@@ -58,9 +62,12 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, try to open your
-            own participant record, connect or disconnect an AI agent, or an agent you connected does something as you,
-            with the record's ID and whether it worked. The log never holds notes, assessment
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, move a service
+            dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
+            USPS (USPS's answer, not the address), try to open your own participant record, post, change, move or take
+            down a website event, add a picture to the website, connect or disconnect an AI
+            agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
+            never holds notes, assessment
             scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
             admins can read it on the app's Systems &amp; Governance page.
           </li>
@@ -77,6 +84,20 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             no download. Each time they are opened, the activity log records who opened them, whose record and when.
           </li>
           <li>No one can open their own participant record, flags or scores through a staff account.</li>
+        </ul>
+        <h2>Donors, the shop and the newsletter</h2>
+        <ul>
+          <li>The Development pages show gifts, donors and grants from Salesforce, only to staff given the WCF Development permission set.</li>
+          <li>
+            Shop orders are read from WCF&rsquo;s website shop with a read-only key: order number, date, status, items, total and the
+            state it ships to. The app never shows or keeps a buyer&rsquo;s name, email address, phone number or street address.
+          </li>
+          <li>Newsletter numbers come from Mailchimp, through WCF&rsquo;s Salesforce, as counts only. No one&rsquo;s email address comes into the app.</li>
+          <li>
+            The donor map shades states and counties by how many donors or orders are there. ZIP codes are used only on the app&rsquo;s
+            server to find the county, and are never shown or kept. A county with fewer than 5 shows only as &ldquo;fewer than 5&rdquo;.
+          </li>
+          <li>Contacts that came in with the October 2026 contact import are never used for outreach, and are left off the lapsed-donor list.</li>
         </ul>
         <h2>AI agents</h2>
         <p>
@@ -97,6 +118,17 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li><strong>Salesforce</strong>: WCF's system of record and the sign-in provider.</li>
           <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos.</li>
+          <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): read only, for shop totals on the Development page.</li>
+          <li><strong>Mailchimp</strong> (WCF&rsquo;s newsletter): sign-up counts, read through Salesforce.</li>
+          <li>
+            <strong>USPS</strong>: when you press "Check address with USPS" on a binder ready to mail, the street, apartment,
+            city, state and ZIP code (never a name) go to the US Postal Service's address service, which answers whether it
+            can deliver there. Nothing USPS says is saved.
+          </li>
+          <li>
+            <strong>WCF&rsquo;s website</strong> (warriorschoice.org, run on WordPress): on the Website events page the app saves
+            the events and pictures you post there, where anyone can see them, and your browser loads the website&rsquo;s pictures.
+          </li>
           <li>
             <strong>Adobe Fonts</strong>: serves WCF's brand typeface. Your browser asks Adobe for the
             font files, so Adobe receives your IP address and the page address for font licensing.
@@ -168,7 +200,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
     title: "Cookie notice",
     body: (
       <>
-        <p>This app sets cookies only when you sign in, ask for an emailed code or connect an AI agent. Staff get the first and last ones below. Members can get the other three.</p>
+        <p>This app sets cookies only when you sign in, ask for an emailed code, use a passkey or connect an AI agent. Staff get the first and last ones below. Members can get the other four.</p>
         <table className="legal-table">
           <thead>
             <tr><th scope="col">Cookie</th><th scope="col">Purpose</th><th scope="col">How long</th></tr>
@@ -195,6 +227,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
               <td data-label="How long">15 minutes, or until the code is used</td>
             </tr>
             <tr>
+              <td data-label="Cookie"><code>__Host-wcf_passkey</code></td>
+              <td data-label="Purpose">Links this browser to a passkey request (signing in with a passkey, or adding one), so the answer works only here and only once.</td>
+              <td data-label="How long">5 minutes, or until the passkey answers</td>
+            </tr>
+            <tr>
               <td data-label="Cookie"><code>__Host-wcf_agent</code></td>
               <td data-label="Purpose">Links this browser to an AI agent's request to connect, so the request can be allowed only here.</td>
               <td data-label="How long">10 minutes, or until the agent is allowed or turned away</td>
@@ -212,6 +249,18 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           Salesforce sets its own cookies on its sign-in page, which only staff use. Those are covered by Salesforce's
           notices.
         </p>
+        <h2>Other things kept in your browser</h2>
+        <ul>
+          <li>
+            <strong>Text size.</strong> If a member picks a larger text size, the browser remembers it on that device so every page
+            uses it. It is never sent to WCF. Choosing &ldquo;Standard&rdquo; clears it.
+          </li>
+          <li>
+            <strong>The bot check.</strong> When WCF switches on its bot check, the create-account and new-password pages show
+            Cloudflare Turnstile in a small frame from Cloudflare. That frame may keep its own strictly necessary item for the check.
+            It isn&rsquo;t used for advertising. See the members&rsquo; <a href="/member/privacy">privacy notice</a>.
+          </li>
+        </ul>
       </>
     ),
   },
@@ -229,12 +278,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Buttons and form fields have clear text labels, and images have text alternatives.</li>
           <li>Text meets AA contrast in light and dark mode. Status is never shown by color alone.</li>
           <li>Pages work at 200% zoom and on phone screens.</li>
+          <li>Every member page has a text size choice (Standard, Large, Largest) and, when the phone or computer has its own voice, a &ldquo;Read this page aloud&rdquo; button that marks each part as it reads.</li>
           <li>Each release is checked with automated accessibility tests in light and dark mode. Keyboard use was last checked on December 20, 2026.</li>
         </ul>
         <h2>Known gaps</h2>
         <p>
           The app is new and still being built, and it has not had a full manual review with
-          screen readers yet. Some steps, such as staff opening a full application, happen in Salesforce,
+          screen readers yet. The bot check on the create-account and new-password pages comes from Cloudflare; if it
+          stops you, email us and we&rsquo;ll set up your account another way. Some steps, such as staff opening a full application, happen in Salesforce,
           which has its own accessibility support.
         </p>
         <h2>Tell us about a problem</h2>
@@ -257,8 +308,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li>You see your own information. Other members see only your first name and last initial, and your photo if you add one: the people in your class (with your team), and, once you finish the course, other graduates.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
-          <li>When you ask WCF to call you or rate a session, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
-          <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts and dog records in Salesforce, training photos and videos in this website's storage.</li>
+          <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event or offer to volunteer, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
+          <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts, dog records and your practice log in Salesforce, training photos and videos in this website's storage.</li>
+          <li>If you help at a WCF event, staff can scan your volunteer pass to check you in. That records in WCF's Salesforce that you came and your volunteer hours. The pass is a code made by this website: it shows no name, email address or ID.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
           <li>No ads, no tracking, and we never sell your information.</li>
         </ul>
@@ -268,8 +320,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Your email address</strong>, also scrambled one way, so we can match it when you sign in. While an emailed code is running (15 minutes), the address is kept encrypted so the code can be sent again.</li>
           <li><strong>The ID of your record in Salesforce</strong>, so your account opens your record and no one else's.</li>
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
-          <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them. We don't record the kind of device or where it was.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address) or added or removed your photo (not the photo), and when you saved or handed in a check-in and which one (never your answers), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
+          <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or removed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), and when we sent you a reminder (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>Who at WCF can see what</h2>
@@ -320,6 +373,23 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             WCF staff who have access to your record can see them. If your class asks for every weekly check, your certificate waits
             until they are all done.
           </li>
+          <li>
+            <strong>&ldquo;Test your Zoom&rdquo;</strong>: when you tap &ldquo;It worked&rdquo;, the date is saved with your place in your
+            class in Salesforce, so WCF staff who run your class can see you&rsquo;re ready. The test meeting itself is on Zoom&rsquo;s
+            website, under Zoom&rsquo;s privacy notice. WCF doesn&rsquo;t see or hear it.
+          </li>
+          <li>
+            <strong>WCF events</strong>: once you finish the course, you can sign up here to volunteer at upcoming WCF events. Signing
+            up adds you to that event&rsquo;s list in Salesforce, the same list the event sign-up form on WCF&rsquo;s website uses, and
+            WCF staff who run events see it and may contact you about it. Cancelling here marks your sign-up cancelled. Other members
+            don&rsquo;t see who signed up.
+          </li>
+          <li>
+            <strong>&ldquo;Give back&rdquo;</strong>: once you finish the course, you can offer to volunteer. The skills you pick are
+            saved to your record in Salesforce as your volunteer skills, the same as on the volunteer form on WCF&rsquo;s website, and
+            your record is marked as interested in volunteering. WCF staff who work with volunteers see this and may contact you. To
+            stop, email <Mail />.
+          </li>
         </ul>
         <h2>Your photo</h2>
         <p>
@@ -345,10 +415,13 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>If you care for a WCF dog</h2>
         <p>
           On the My dog page you can send training photos and videos, receipts for what your dog costs, and your
-          dog's records, such as vet visits. Here is what happens to them.
+          dog's records, such as vet visits. On the Practice log page you can log the time you practice with your
+          dog. Here is what happens to them.
         </p>
         <ul>
           <li><strong>Receipts and dog records</strong> go into WCF's Salesforce as files on your record and your dog's record, with the details you give: the date, the amount, the store, what it was for and your note. You see a running total of your receipts.</li>
+          <li><strong>When the next one is due</strong>: if you give a dog record a next due date, such as for a rabies shot or a license, it is kept with the record. You see a reminder from 30 days before, and we email you 30 days before, 7 days before and the day after (see Emails below).</li>
+          <li><strong>Your practice log</strong> goes into WCF's Salesforce under your record: the day, the minutes, the skills you worked on and your note. You can take a session back for 14 days after you log it.</li>
           <li><strong>Reading a receipt</strong> happens on your own phone or computer. Open-source text recognition (Tesseract) runs in your browser to fill in the amount, date, store and what it was for. The receipt isn't sent anywhere to be read. You check and fix the details before you save, and you can fix them later.</li>
           <li><strong>Training photos and videos</strong> are stored for WCF by Cloudflare, in this website's own storage. Salesforce keeps a record of each one: the date, your note, the file's name and size. Photos are usually made smaller before they leave your device, which also removes where they were taken. Videos, and any photo your browser can't open, are sent as they are, so they can carry where they were taken if your phone's camera records that.</li>
           <li><strong>Who sees them</strong>: you, and WCF staff who work with dogs and their handlers. No other member can.</li>
@@ -356,8 +429,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </ul>
         <h2>Emails</h2>
         <p>
-          We email you about your account only: an invitation, a code, or a notice that your password
-          changed. These emails don't name a program, in case someone else sees your phone. Email
+          We email you about your account: an invitation, a code, or a notice that your password
+          changed or a passkey was added. If you care for a WCF dog and give a dog record a next due date, we also email a reminder
+          that something in your account is due, without saying what. These emails don't name a program, your
+          dog or your records, in case someone else sees your phone. Email
           sending isn't switched on yet: account emails are held, encrypted, where a WCF admin can
           read them, and are deleted within two days. This notice will name the company that delivers
           them before real emails start.
@@ -366,6 +441,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li><strong>Salesforce</strong> holds WCF's program records.</li>
           <li><strong>Cloudflare</strong> hosts this website and the account information above, and stores training photos and videos.</li>
+          <li><strong>USPS</strong>: before WCF mails your printed binder, staff may check your mailing address with the US Postal Service's address service. Only the address goes to USPS, never your name, and nothing USPS says is saved.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
           <li>
             <strong>U.S. Department of Veterans Affairs (VA)</strong>: on Help near you, this website turns the ZIP code you type into
@@ -373,9 +449,21 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             only the point, from WCF&rsquo;s server: never your ZIP code, your name or anything about your account. The ZIP code
             isn&rsquo;t saved anywhere, not even in the activity log.
           </li>
-          <li><strong>Zoom</strong> (your class), <strong>Google Chat</strong> (your team), and <strong>Google Maps</strong> and <strong>VA.gov</strong> (directions and details on Help near you) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing about you.</li>
+          <li><strong>Zoom</strong> (your class and Zoom&rsquo;s test meeting), <strong>Google Chat</strong> (your team), and <strong>Google Maps</strong> and <strong>VA.gov</strong> (directions and details on Help near you) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing about you.</li>
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
+          <li>
+            <strong>Cloudflare Turnstile</strong>, when WCF switches it on, checks that a person and not a program is using the
+            create-account and new-password pages. Your browser loads it from Cloudflare, which receives your internet address and
+            details about your browser for that check, under Cloudflare&rsquo;s Turnstile privacy addendum. It isn&rsquo;t used for
+            advertising, and it never sees your email address, code or password.
+          </li>
         </ul>
+        <h2>Text size and read-aloud</h2>
+        <p>
+          The text size you choose is kept in your browser on that device, not sent to WCF. &ldquo;Read this page aloud&rdquo; uses
+          a voice that runs on your own phone or computer, so the words on the page aren&rsquo;t sent anywhere. If your device has no
+          voice of its own, the button doesn&rsquo;t appear.
+        </p>
         <h2>AI agents used by WCF staff</h2>
         <p>
           WCF staff may use an AI agent (such as an AI assistant) to help with their work. A staff member&rsquo;s agent works as
@@ -412,7 +500,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>The account is for you alone. Don't share your password or let someone else use it.</li>
           <li>Never tell anyone a code we email you. WCF will never ask for it.</li>
           <li>On a shared or public device, check "This is a shared or public device" and sign out when you're done.</li>
-          <li>If you think someone else got in, change your password, which signs out every device, and email <Mail />.</li>
+          <li>Your Account page lists the devices signed in to your account. Sign out any you don&rsquo;t recognize.</li>
+          <li>If you think someone else got in, change your password, which signs out every device and removes your passkeys, and email <Mail />.</li>
         </ul>
         <h2>Other members</h2>
         <p>

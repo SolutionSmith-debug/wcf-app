@@ -2,6 +2,9 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { onLink, type Route } from "../lib/router";
 import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
+import { ANNOUNCER_ID } from "../lib/announce";
+import { AlertBell } from "./AlertBell";
+import { QuickFind } from "./QuickFind";
 
 /** Built sections, in blueprint order. */
 export const SECTIONS: { href: string; label: string; route: Route["name"] }[] = [
@@ -10,22 +13,37 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
   { href: "/resiliency", label: "Resiliency", route: "resiliency" },
   { href: "/service-dog", label: "Service Dog", route: "k9" },
   { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
+  { href: "/service-dog/practice", label: "Handler practice", route: "handlerPractice" },
   { href: "/training", label: "Handler training", route: "training" },
+  { href: "/approvals", label: "Approvals", route: "approvals" },
+  { href: "/board", label: "Board review", route: "board" },
   { href: "/store", label: "Store orders", route: "store" },
   { href: "/finance", label: "Finance", route: "finance" },
+  { href: "/development", label: "Development", route: "development" },
+  { href: "/donor-geography", label: "Donor Geography", route: "geography" },
+  { href: "/check-in", label: "Event check-in", route: "checkin" },
+  { href: "/volunteers", label: "Volunteers", route: "volunteers" },
+  { href: "/website-events", label: "Website events", route: "websiteEvents" },
   { href: "/systems", label: "Systems & Governance", route: "systems" },
 ];
-export const COMING = ["Development", "Donor Geography", "Community & Events"];
+export const COMING = ["Community & Events"];
+/** Pages the quick search can open. */
+const PAGES = [{ href: "/", label: "Home" }, { href: "/work", label: "My work" }, { href: "/alerts", label: "Alerts" }, ...SECTIONS];
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog", handlerUploads: "Handler uploads",
+  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", k9: "Service Dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", training: "Handler training", time: "My time", finance: "Finance", store: "Store orders", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
+  approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
+  alerts: "Alerts", alertSettings: "Alerts and reports settings",
+  development: "Development", geography: "Donor Geography", handlerPractice: "Handler practice",
+  checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
+  websiteEvents: "Website events",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
-  const page = route.name === "person" ? `person/${route.id}` : route.name;
+  const page = route.name === "person" ? `person/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name;
   const shown = useRef(page);
 
   useEffect(() => {
@@ -40,7 +58,10 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [page]);
 
-  const at = (n: Route["name"]) => (route.name === n ? "page" : undefined);
+  const BOARD: Route["name"][] = ["board", "boardCycle", "boardRoster", "boardRegister"];
+  // Pages that sit inside another section: the team builder in Resiliency, one event and its scanner in Event check-in.
+  const current = BOARD.includes(route.name) ? "board" : route.name === "teams" ? "resiliency" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin" : route.name;
+  const at = (n: Route["name"]) => (current === n ? "page" : undefined);
   return (
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
@@ -49,6 +70,8 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />
         </a>
         <div className="top-right">
+          <QuickFind pages={PAGES} />
+          <AlertBell route={route} />
           <span className="org" title="Which Salesforce org this app is reading">{session.org}</span>
           <span className="who">{session.user.name}</span>
           <button type="button" className="link-btn" onClick={props.onSignOut}>Sign out</button>
@@ -62,6 +85,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         <nav className="side" aria-label="Main">
           <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
           <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
+          <a href="/alerts" onClick={onLink} aria-current={route.name === "alerts" || route.name === "alertSettings" ? "page" : undefined}>Alerts</a>
           <a href="/time" onClick={onLink} aria-current={at("time")}>My time</a>
           {SECTIONS.map((x) => (
             <a key={x.href} href={x.href} onClick={onLink} aria-current={at(x.route)}>{x.label}</a>
@@ -74,6 +98,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         </nav>
         <main id="main" tabIndex={-1}>
           {props.children}
+          <div id={ANNOUNCER_ID} className="sr-only" role="status" aria-live="polite" />
           <LegalFooter />
         </main>
       </div>
@@ -81,7 +106,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
         <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
         <a href="/people" onClick={onLink} aria-current={at("people")}>People</a>
-        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || route.name === "time" || route.name === "agents" || route.name === "connectAgent" || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
+        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || route.name === "time" || route.name === "agents" || route.name === "connectAgent" || SECTIONS.some((x) => x.route === current && x.route !== "people") ? "page" : undefined}>More</a>
       </nav>
     </div>
   );

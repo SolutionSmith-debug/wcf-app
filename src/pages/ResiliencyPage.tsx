@@ -1,6 +1,6 @@
 import { api } from "../lib/api";
 import { ago, shortDate, timeOfDay } from "../lib/format";
-import { navigate } from "../lib/router";
+import { navigate, onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import type { Cohort, RiskRow } from "../lib/types";
 import { Binders } from "../components/AfterCourse";
@@ -36,7 +36,7 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
         ))}
       </div>
 
-      {picked ? <CohortDetail c={picked} d={{ rosters: d.rosters, checkins: d.checkins, risk: d.riskAvailable, ratings: d.ratingsAvailable }} /> : <p className="empty">No cohorts yet.</p>}
+      {picked ? <CohortDetail c={picked} d={{ rosters: d.rosters, zoom: d.zoomTests, checkins: d.checkins, risk: d.riskAvailable, ratings: d.ratingsAvailable }} /> : <p className="empty">No cohorts yet.</p>}
 
       <Section id="norisk" title="High-risk follow-ups for people not in a cohort" count={d.riskNoCohort.length} available={d.riskAvailable}>
         <RiskList rows={d.riskNoCohort} />
@@ -72,8 +72,12 @@ function seats(c: Cohort): string {
   return c.capacity ? `${c.enrolled} of ${c.capacity}` : `${c.enrolled}`;
 }
 
-function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; checkins: boolean; risk: boolean; ratings: boolean } }) {
+function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; zoom: boolean; checkins: boolean; risk: boolean; ratings: boolean } }) {
   const lateCheckins = c.checkins.filter((k) => k.overdue).length;
+  // The member's "Test your Zoom" step: worth seeing until the class is over; before it starts, who hasn't is worth a nudge.
+  const zoom = d.zoom && !c.finished;
+  const planned = c.status === "Planned";
+  const tested = c.people.filter((p) => p.zoomTestedOn).length;
   return (
     <>
       <section className="panel cohort-card" aria-labelledby="cohort-name">
@@ -89,6 +93,14 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; checkins: bo
           <div><dt>Check-ins outstanding</dt><dd>{c.checkins.length}{lateCheckins > 0 && ` (${lateCheckins} late)`}</dd></div>
         </dl>
       </section>
+
+      {d.rosters && (
+        <section className="panel" aria-labelledby="teams-h">
+          <div className="panel-head"><h2 id="teams-h">Teams</h2></div>
+          <p className="hint">Team Alpha, Bravo and Charlie, and each team&rsquo;s Google Chat space.{c.finished ? "" : " Drag people between teams, then save."}</p>
+          <a className="btn-line" href={`/resiliency/teams?cohort=${encodeURIComponent(c.id)}`} onClick={onLink}>{c.finished ? "See the teams" : "Build teams"}</a>
+        </section>
+      )}
 
       <Section id="risk" title="Open high-risk follow-ups" count={c.risk.length} available={d.risk}>
         <RiskList rows={c.risk} />
@@ -130,11 +142,17 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; checkins: bo
 
       <Section id="roster" title="Roster" count={c.people.length} available={d.rosters}>
         {c.people.length === 0 ? <p className="empty">No one enrolled yet.</p> : (
-          <ul className="rows cols">
-            {c.people.map((p) => (
-              <li key={p.personId}><PersonLink id={p.personId || null} name={p.name} /><span className="row-meta">{p.status}</span></li>
-            ))}
-          </ul>
+          <>
+            {zoom && planned && <p className="hint">{tested} of {c.people.length} have said Zoom&rsquo;s test meeting worked for them (members&rsquo; &ldquo;Test your Zoom&rdquo; step).</p>}
+            <ul className="rows cols">
+              {c.people.map((p) => (
+                <li key={p.personId}>
+                  <PersonLink id={p.personId || null} name={p.name} />
+                  <span className="row-meta">{p.status}{zoom && p.zoomTestedOn ? ` · Zoom tested ${shortDate(p.zoomTestedOn)}` : zoom && planned ? " · Zoom not tested yet" : ""}</span>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Section>
     </>
