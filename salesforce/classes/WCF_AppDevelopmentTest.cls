@@ -4,14 +4,6 @@ private class WCF_AppDevelopmentTest {
 
     @TestSetup
     static void data() {
-        // The runner holds WCF_Development for every test; the denial test uses a synthetic user without it.
-        Id me = UserInfo.getUserId();
-        System.runAs(new User(Id = me)) {
-            Id ps = [SELECT Id FROM PermissionSet WHERE Name = :WCF_AppDevelopment.PERMISSION LIMIT 1].Id;
-            if ([SELECT COUNT() FROM PermissionSetAssignment WHERE AssigneeId = :me AND PermissionSetId = :ps] == 0)
-                insert new PermissionSetAssignment(AssigneeId = me, PermissionSetId = ps);
-        }
-
         List<Contact> cs = new List<Contact>{
             new Contact(FirstName = 'Ann', LastName = 'Donor', MailingState = 'FL', MailingPostalCode = '33458', MailingCountry = 'United States'),
             new Contact(FirstName = 'Bea', LastName = 'Lapsed', MailingState = 'New York', MailingPostalCode = '10001'),
@@ -89,6 +81,9 @@ private class WCF_AppDevelopmentTest {
         out.put('_status', RestContext.response.statusCode);
         return out;
     }
+    /** A staff user holding only WCF_Development: a permission added to the runner mid-test is not seen by checkPermission. */
+    static User dev() { return WCF_AppTestRoles.staff('dev', new List<String>{ WCF_AppDevelopment.PERMISSION }); }
+
     static Map<String, Object> m(Object x) { return (Map<String, Object>) x; }
     static List<Object> l(Object x) { return (List<Object>) x; }
     static List<Object> pluck(Object rows, String key) {
@@ -111,86 +106,100 @@ private class WCF_AppDevelopmentTest {
     }
 
     @IsTest static void answersAccessAndRefusesUnknownRequests() {
-        System.assertEquals(true, call('access', null).get('allowed'));
-        System.assertEquals(404, call('nothing', null).get('_status'));
-        System.assertEquals(404, call('overview', new Map<String, String>{ 'x' => '1' }).get('_status'));
-        System.assertEquals(400, call('geography', new Map<String, String>{ 'months' => '6' }).get('_status'));
-        System.assertEquals(400, call('outcomes', new Map<String, String>{ 'period' => 'forever' }).get('_status'));
-        System.assertEquals('overview', WCF_AppDevelopment.route('/services/apexrest/wcfapp/v1/development/Overview/'));
+        System.runAs(dev()) {
+            System.assertEquals(true, call('access', null).get('allowed'));
+            System.assertEquals(404, call('nothing', null).get('_status'));
+            System.assertEquals(404, call('overview', new Map<String, String>{ 'x' => '1' }).get('_status'));
+            System.assertEquals(400, call('geography', new Map<String, String>{ 'months' => '6' }).get('_status'));
+            System.assertEquals(400, call('outcomes', new Map<String, String>{ 'period' => 'forever' }).get('_status'));
+            System.assertEquals('overview', WCF_AppDevelopment.route('/services/apexrest/wcfapp/v1/development/Overview/'));
+        }
     }
 
     @IsTest static void countsGiftsButNotFeesOrTestRecords() {
-        Map<String, Object> b = call('overview', null);
-        System.assertEquals(200, b.get('_status'));
-        Map<String, Object> g = m(b.get('gifts'));
-        System.assertEquals(true, g.get('available'));
-        Map<String, Object> recent = m(g.get('recent'));
-        System.assertEquals(1, recent.get('gifts'), 'only Ann\'s gift in the last 30 days: no fee, no ZZTEST');
-        System.assertEquals(100, ((Decimal) recent.get('amount')).intValue());
-        System.assertEquals(new List<Object>{ 'Ann Donor' }, pluck(g.get('recentGifts'), 'donor'));
-        System.assertEquals(12, l(g.get('months')).size());
-        System.assert((Integer) g.get('thanksWaiting') >= 1);
-        System.assert(!JSON.serialize(b).contains('ZZTEST'));
+        System.runAs(dev()) {
+            Map<String, Object> b = call('overview', null);
+            System.assertEquals(200, b.get('_status'));
+            Map<String, Object> g = m(b.get('gifts'));
+            System.assertEquals(true, g.get('available'));
+            Map<String, Object> recent = m(g.get('recent'));
+            System.assertEquals(1, recent.get('gifts'), 'only Ann\'s gift in the last 30 days: no fee, no ZZTEST');
+            System.assertEquals(100, ((Decimal) recent.get('amount')).intValue());
+            System.assertEquals(new List<Object>{ 'Ann Donor' }, pluck(g.get('recentGifts'), 'donor'));
+            System.assertEquals(12, l(g.get('months')).size());
+            System.assert((Integer) g.get('thanksWaiting') >= 1);
+            System.assert(!JSON.serialize(b).contains('ZZTEST'));
+        }
     }
 
     @IsTest static void listsLapsedDonorsButNeverTheImportOrDeceased() {
-        Map<String, Object> lapsed = m(call('overview', null).get('lapsed'));
-        System.assertEquals(true, lapsed.get('available'));
-        System.assertEquals(3, lapsed.get('count'), 'Bea, Cy and Dot gave 13-24 months ago and not since');
-        System.assertEquals(2, lapsed.get('leftOff'), 'Cy came in with the October 2026 import; Dot is deceased');
-        System.assertEquals(new List<Object>{ 'Bea Lapsed' }, pluck(lapsed.get('rows'), 'donor'));
-        System.assertEquals(1, lapsed.get('retained'), 'Ann gave in both years');
+        System.runAs(dev()) {
+            Map<String, Object> lapsed = m(call('overview', null).get('lapsed'));
+            System.assertEquals(true, lapsed.get('available'));
+            System.assertEquals(3, lapsed.get('count'), 'Bea, Cy and Dot gave 13-24 months ago and not since');
+            System.assertEquals(2, lapsed.get('leftOff'), 'Cy came in with the October 2026 import; Dot is deceased');
+            System.assertEquals(new List<Object>{ 'Bea Lapsed' }, pluck(lapsed.get('rows'), 'donor'));
+            System.assertEquals(1, lapsed.get('retained'), 'Ann gave in both years');
+        }
     }
 
     @IsTest static void summarizesRecurringDonations() {
-        Map<String, Object> r = m(call('overview', null).get('recurring'));
-        System.assertEquals(true, r.get('available'));
-        System.assertEquals(1, r.get('active'));
-        System.assertEquals(25, ((Decimal) r.get('monthlyValue')).intValue());
-        System.assert(pluck(r.get('attention'), 'status').contains('Lapsed'));
+        System.runAs(dev()) {
+            Map<String, Object> r = m(call('overview', null).get('recurring'));
+            System.assertEquals(true, r.get('available'));
+            System.assertEquals(1, r.get('active'));
+            System.assertEquals(25, ((Decimal) r.get('monthlyValue')).intValue());
+            System.assert(pluck(r.get('attention'), 'status').contains('Lapsed'));
+        }
     }
 
     @IsTest static void mapsDonorsByStateAndZipOnly() {
-        Map<String, Object> b = call('geography', new Map<String, String>{ 'months' => '12' });
-        System.assertEquals(true, b.get('available'));
-        Map<Object, Object> donors = new Map<Object, Object>();
-        for (Object r : l(b.get('states'))) donors.put(m(r).get('state'), m(r).get('donors'));
-        System.assertEquals(1, donors.get('FL'));
-        System.assertEquals(1, donors.get('TX'));
-        System.assert(!donors.containsKey('NY'), 'Bea last gave 18 months ago');
-        System.assert(pluck(b.get('zips'), 'zip').contains('33458'));
-        String text = JSON.serialize(b);
-        System.assert(!text.contains('Ann') && !text.contains('Helping Fund'), 'no names on the map');
+        System.runAs(dev()) {
+            Map<String, Object> b = call('geography', new Map<String, String>{ 'months' => '12' });
+            System.assertEquals(true, b.get('available'));
+            Map<Object, Object> donors = new Map<Object, Object>();
+            for (Object r : l(b.get('states'))) donors.put(m(r).get('state'), m(r).get('donors'));
+            System.assertEquals(1, donors.get('FL'));
+            System.assertEquals(1, donors.get('TX'));
+            System.assert(!donors.containsKey('NY'), 'Bea last gave 18 months ago');
+            System.assert(pluck(b.get('zips'), 'zip').contains('33458'));
+            String text = JSON.serialize(b);
+            System.assert(!text.contains('Ann') && !text.contains('Helping Fund'), 'no names on the map');
+        }
     }
 
     @IsTest static void showsTheGrantPipeline() {
-        Map<String, Object> b = call('grants', null);
-        System.assertEquals(true, b.get('available'));
-        Map<String, Object> ask = m(l(b.get('open'))[0]);
-        System.assertEquals('Dev Grant Ask', ask.get('name'));
-        System.assertEquals('Helping Fund', ask.get('funder'));
-        System.assertEquals(25000, ((Decimal) ask.get('requested')).intValue());
-        System.assertEquals(new List<Object>{ 'Dev Grant Won' }, pluck(b.get('awarded'), 'name'));
-        System.assertEquals(new List<Object>{ 'Dev Grant Won' }, pluck(b.get('ending'), 'name'));
-        Map<String, Object> due = m(b.get('deliverables'));
-        System.assertEquals(new List<Object>{ 'Interim Report' }, pluck(due.get('rows'), 'type'));
-        System.assert(!JSON.serialize(b).contains('Private requirement text'));
+        System.runAs(dev()) {
+            Map<String, Object> b = call('grants', null);
+            System.assertEquals(true, b.get('available'));
+            Map<String, Object> ask = m(l(b.get('open'))[0]);
+            System.assertEquals('Dev Grant Ask', ask.get('name'));
+            System.assertEquals('Helping Fund', ask.get('funder'));
+            System.assertEquals(25000, ((Decimal) ask.get('requested')).intValue());
+            System.assertEquals(new List<Object>{ 'Dev Grant Won' }, pluck(b.get('awarded'), 'name'));
+            System.assertEquals(new List<Object>{ 'Dev Grant Won' }, pluck(b.get('ending'), 'name'));
+            Map<String, Object> due = m(b.get('deliverables'));
+            System.assertEquals(new List<Object>{ 'Interim Report' }, pluck(due.get('rows'), 'type'));
+            System.assert(!JSON.serialize(b).contains('Private requirement text'));
+        }
     }
 
     @IsTest static void funderReportIsCountsOnly() {
-        Map<String, Object> b = call('outcomes', new Map<String, String>{ 'period' => '12m' });
-        System.assertEquals(200, b.get('_status'));
-        Map<String, Object> res = m(b.get('resiliency'));
-        System.assertEquals(1, res.get('intakes'), 'Pat; the ZZTEST person is left out');
-        System.assertEquals(1, res.get('checkins'));
-        System.assertEquals(1, res.get('classesStarted'));
-        System.assertEquals(1, res.get('enrolled'));
-        Map<String, Object> people = m(b.get('people'));
-        System.assertEquals(2, people.get('served'));
-        System.assertEquals(2, people.get('states'));
-        String text = JSON.serialize(b);
-        for (String name : new List<String>{ 'Pat', 'Quinn', 'Served', 'Later' }) System.assert(!text.contains(name), name);
-        System.assertEquals(200, call('outcomes', new Map<String, String>{ 'period' => 'all' }).get('_status'));
+        System.runAs(dev()) {
+            Map<String, Object> b = call('outcomes', new Map<String, String>{ 'period' => '12m' });
+            System.assertEquals(200, b.get('_status'));
+            Map<String, Object> res = m(b.get('resiliency'));
+            System.assertEquals(1, res.get('intakes'), 'Pat; the ZZTEST person is left out');
+            System.assertEquals(1, res.get('checkins'));
+            System.assertEquals(1, res.get('classesStarted'));
+            System.assertEquals(1, res.get('enrolled'));
+            Map<String, Object> people = m(b.get('people'));
+            System.assertEquals(2, people.get('served'));
+            System.assertEquals(2, people.get('states'));
+            String text = JSON.serialize(b);
+            for (String name : new List<String>{ 'Pat', 'Quinn', 'Served', 'Later' }) System.assert(!text.contains(name), name);
+            System.assertEquals(200, call('outcomes', new Map<String, String>{ 'period' => 'all' }).get('_status'));
+        }
     }
 
     class Mailchimp implements HttpCalloutMock {
@@ -217,22 +226,32 @@ private class WCF_AppDevelopmentTest {
     }
 
     @IsTest static void countsNewsletterSignupsWithoutAddresses() {
-        Test.setMock(HttpCalloutMock.class, new Mailchimp(200));
-        Map<String, Object> b = call('signups', null);
-        System.assertEquals(true, b.get('available'));
-        System.assertEquals(1234, b.get('subscribed'));
-        System.assertEquals(2, b.get('signups'));
-        System.assertEquals(1, b.get('added'), 'imports are counted apart');
-        System.assertEquals(1, b.get('unsubscribes'));
-        System.assertEquals(new List<Object>{ 'Hosted Signup Form' }, pluck(b.get('sources'), 'source'));
-        System.assert(!JSON.serialize(b).contains('@'), 'no email addresses');
+        User u = dev(); // made before startTest: a callout cannot follow uncommitted DML
+        Test.startTest();
+        System.runAs(u) {
+            Test.setMock(HttpCalloutMock.class, new Mailchimp(200));
+            Map<String, Object> b = call('signups', null);
+            System.assertEquals(true, b.get('available'));
+            System.assertEquals(1234, b.get('subscribed'));
+            System.assertEquals(2, b.get('signups'));
+            System.assertEquals(1, b.get('added'), 'imports are counted apart');
+            System.assertEquals(1, b.get('unsubscribes'));
+            System.assertEquals(new List<Object>{ 'Hosted Signup Form' }, pluck(b.get('sources'), 'source'));
+            System.assert(!JSON.serialize(b).contains('@'), 'no email addresses');
+        }
+        Test.stopTest();
     }
 
     @IsTest static void signupsSayUnavailableWhenMailchimpFails() {
-        Test.setMock(HttpCalloutMock.class, new Mailchimp(500));
-        Map<String, Object> b = call('signups', null);
-        System.assertEquals(200, b.get('_status'));
-        System.assertEquals(false, b.get('available'));
+        User u = dev(); // made before startTest: a callout cannot follow uncommitted DML
+        Test.startTest();
+        System.runAs(u) {
+            Test.setMock(HttpCalloutMock.class, new Mailchimp(500));
+            Map<String, Object> b = call('signups', null);
+            System.assertEquals(200, b.get('_status'));
+            System.assertEquals(false, b.get('available'));
+        }
+        Test.stopTest();
     }
 
     @IsTest static void helpers() {
