@@ -1,5 +1,9 @@
 @IsTest
 private class WCF_AppViewsTest {
+    static User resp;
+    /** Calls run as the test runner with a response duty added (WCF_Safety_Responder), so high-risk follow-ups show (WCF_AppSafety). */
+    static User responder() { if (resp == null) resp = WCF_AppTestRoles.runnerAsResponder(); return resp; }
+
     @TestSetup
     static void data() {
         Date today = WCF_AppApi.todayEt();
@@ -30,7 +34,7 @@ private class WCF_AppViewsTest {
         else if (params != null) req.params.putAll(params);
         RestContext.request = req;
         RestContext.response = new RestResponse();
-        if (path == 'people') WCF_AppApi.doPost(); else WCF_AppApi.doGet();
+        System.runAs(responder()) { if (path == 'people') WCF_AppApi.doPost(); else WCF_AppApi.doGet(); }
         Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
         out.put('_status', RestContext.response.statusCode);
         return out;

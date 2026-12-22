@@ -239,7 +239,7 @@ describe("signing in", () => {
     expect(top.body.seconds as number).toBeLessThanOrEqual(900);
     await waitOut();
     expect((await stranger.post("/api/member/signin", { email: ANN, password: GOOD_PW })).body).toEqual({ next: "code" });
-  });
+  }, 20_000); // about 20 real password checks: 4-6 s on a CI runner, over vitest's 5 s default
 
   it("a stranger can't hold the owner up on a new device either", async () => {
     await joined();

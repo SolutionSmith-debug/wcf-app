@@ -68,6 +68,11 @@ const memberSteps = (t) => [
     await t.page.click(".rows .btn-line.rec");
     await t.page.waitForSelector(".mark-form select");
   }],
+  ["/person (assessment scores shown, score viewer)", async () => {
+    await t.go("/person/003SAMPLE0000002");
+    await t.page.click(".scores-panel button:has-text('Show scores')");
+    await t.page.waitForSelector(".scores-panel table.scores");
+  }],
   ["/member/reset (code step)", async () => {
     await t.go("/member/reset");
     await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
@@ -132,6 +137,39 @@ const memberSteps = (t) => [
   ["/member/graduates", async () => {
     await t.go("/member/graduates");
     await t.page.waitForSelector(".names");
+  }],
+  ["/member/photo", async () => {
+    await t.go("/member/photo");
+    await t.page.waitForSelector("input[type=file]");
+  }],
+  ["/member/photo (framing a new photo)", async () => {
+    await t.go("/member/photo");
+    await t.page.waitForSelector("input[type=file]");
+    // A made-up picture, drawn in the page: a landscape, so it has to be framed square.
+    const b64 = await t.page.evaluate(() => {
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 420;
+      const x = c.getContext("2d");
+      x.fillStyle = "#456";
+      x.fillRect(0, 0, 640, 420);
+      x.fillStyle = "#ddd";
+      x.beginPath();
+      x.arc(320, 170, 90, 0, 7);
+      x.fill();
+      return c.toDataURL("image/jpeg", 0.9).split(",")[1];
+    });
+    await t.page.setInputFiles("input[type=file]", { name: "me.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") });
+    await t.page.waitForSelector(".photo-controls input[type=range]");
+  }],
+  ["/member/photo (saved, asked to remove)", async () => {
+    await t.page.click('button:has-text("Save photo")');
+    // Saved, or (late in a run, when the sample member has used up its changes) the slow-down message.
+    await t.page.waitForSelector(':is(p:has-text("Your photo is saved."), [role=alert])');
+    if (await t.page.$('button:has-text("Remove my photo")')) {
+      await t.page.click('button:has-text("Remove my photo")');
+      await t.page.waitForSelector('button:has-text("Yes, remove my photo")');
+    }
   }],
   ["/member/checkin (disclosure)", async () => {
     await t.go("/member/checkin");

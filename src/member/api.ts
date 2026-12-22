@@ -10,6 +10,27 @@ const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`
 /** The member's remaining class dates as a calendar file (a plain download, signed in by cookie). */
 export const CALENDAR_URL = "/api/member/class.ics";
 
+/** Their own profile photo, as a picture to show (signed in by cookie). */
+export const MY_PHOTO_URL = "/api/member/photo";
+/** A classmate's or fellow graduate's photo, by the ref their list came with. */
+export const peerPhotoUrl = (ref: string) => `/api/member/photo/of/${encodeURIComponent(ref)}`;
+
+/** A new profile photo: the JPEG itself is the body. */
+async function sendPhoto(jpeg: Blob): Promise<{ photo: true }> {
+  const res = await fetch(MY_PHOTO_URL, {
+    method: "POST", body: jpeg, credentials: "same-origin",
+    headers: { Accept: "application/json", "Content-Type": "image/jpeg", "X-WCF-App": "1" },
+  });
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await res.json()) as Record<string, unknown>;
+  } catch {
+    /* not JSON */
+  }
+  if (!res.ok) throw new ApiError(res.status, typeof body.error === "string" ? body.error : `http_${res.status}`, body);
+  return body as { photo: true };
+}
+
 export const memberApi = {
   session: () => send<MemberSessionInfo>("/api/member/session"),
   home: () => send<MemberHome>("/api/member/home"),
@@ -17,6 +38,9 @@ export const memberApi = {
   course: () => send<MemberCourse>("/api/member/course"),
   classmates: () => send<MemberClassmates>("/api/member/classmates"),
   graduates: () => send<MemberGraduates>("/api/member/graduates"),
+  photoStatus: () => send<{ photo: boolean }>("/api/member/photo/status"),
+  savePhoto: sendPhoto,
+  removePhoto: () => post<{ photo: false }>("/photo/remove"),
   call: () => send<MemberCall>("/api/member/call"),
   askCall: (about: CallAbout, when: CallWhen) => post<MemberCall & { created: boolean }>("/call", { about, when }),
   rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
@@ -100,6 +124,8 @@ export function memberError(e: unknown): string {
     case "address_long": return "One of those lines is too long. Use 120 characters or fewer in each.";
     case "bad_state": return "Choose your state from the list.";
     case "bad_zip": return "Type a 5-digit ZIP code, like 33458 (or ZIP+4, like 33458-1234).";
+    case "bad_size": return "That picture is too small, or too long and thin. Choose another photo.";
+    case "rejected": return "That photo couldn't be saved. Try a different one, or email info@warriorschoice.org.";
     case "no_binder": return "Your binder doesn't need an address right now. If something looks wrong, email info@warriorschoice.org.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }

@@ -6,6 +6,7 @@ import { mac, open, seal } from "./crypto";
 import { memberKey } from "./member-store";
 import { mockMemberCall, mockMemberClass, mockMemberClassmates, mockMemberCourse, mockMemberGraduates, mockMemberHome, mockMemberRate } from "./mock";
 import { SalesforceError, isSalesforceHost } from "./salesforce";
+import { isPhotoId, withPhotoRefs } from "./photo-data";
 import { now } from "./session";
 import type { CheckinState, Env, MemberCall, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, Rating, SessionWhen } from "./types";
 
@@ -366,10 +367,16 @@ export function memberName(p: Record<string, unknown>): string | null {
   return initial ? `${first} ${initial}.` : first;
 }
 
+/**
+ * The Id of a listed person's profile photo (a Salesforce File), or null. It never reaches the browser: the list
+ * swaps it for a ref that opens only for the member who asked (withPhotoRefs).
+ */
+const photoOf = (p: Record<string, unknown>): string | null => (isPhotoId(p.photo) ? p.photo : null);
+
 export function shapeClassmates(raw: Record<string, unknown>): MemberClassmates {
   const classmates = list(raw.classmates).flatMap((p) => {
     const name = memberName(p);
-    return name ? [{ name, team: TEAMS.find((t) => t === p.team) ?? null }] : [];
+    return name ? [{ name, team: TEAMS.find((t) => t === p.team) ?? null, photo: photoOf(p) }] : [];
   }).slice(0, 200);
   return { classmates };
 }
@@ -379,19 +386,24 @@ export function shapeGraduates(raw: Record<string, unknown>): MemberGraduates {
   const graduates = graduate ? list(raw.graduates).flatMap((p) => {
     const name = memberName(p);
     const classOf = typeof p.classOf === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(p.classOf) ? p.classOf : null;
-    return name ? [{ name, classOf }] : [];
+    return name ? [{ name, classOf, photo: photoOf(p) }] : [];
   }).slice(0, 2000) : [];
   return { graduate, graduates };
 }
 
-/** The rest of the signed-in member's own class (Seth, Dec 21 2026: classmates see each other). */
+/**
+ * The rest of the signed-in member's own class (Seth, Dec 21 2026: classmates see each other), each with a ref to
+ * their photo if they have one (Seth, Dec 21 2026: whoever sees the name sees the photo).
+ */
 export async function memberClassmates(env: Env, contactId: string, mock: boolean): Promise<MemberClassmates> {
-  return shapeClassmates(mock ? mockMemberClassmates(contactId) : await ownRecord(env, "/classmates", contactId));
+  const s = shapeClassmates(mock ? mockMemberClassmates(contactId) : await ownRecord(env, "/classmates", contactId));
+  return { classmates: await withPhotoRefs(env, contactId, s.classmates) };
 }
 
-/** Once the signed-in member has finished: everyone else who has. Salesforce decides who has finished. */
+/** Once the signed-in member has finished: everyone else who has, with photo refs. Salesforce decides who has finished. */
 export async function memberGraduates(env: Env, contactId: string, mock: boolean): Promise<MemberGraduates> {
-  return shapeGraduates(mock ? mockMemberGraduates(contactId) : await ownRecord(env, "/graduates", contactId));
+  const s = shapeGraduates(mock ? mockMemberGraduates(contactId) : await ownRecord(env, "/graduates", contactId));
+  return { graduate: s.graduate, graduates: await withPhotoRefs(env, contactId, s.graduates) };
 }
 
 /** The seven weeks and the workbook. Nothing personal, but still only for signed-in members. */

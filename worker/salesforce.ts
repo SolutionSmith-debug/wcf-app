@@ -163,6 +163,9 @@ export async function revoke(env: Env, token: string): Promise<void> {
   }
 }
 
+/** Salesforce refused because the record is the signed-in staff member's own (no self-access, A.J. Dec 21 2026). */
+export const OWN_RECORD = "own_record";
+
 /**
  * Call the WCF_AppApi Apex REST endpoint (or another of the app's staff classes, by `base`) as the
  * signed-in user. One silent refresh on 401. `path` is a fixed route chosen by the Worker, never user input.
@@ -198,7 +201,11 @@ export async function apex<T>(
     res = await go(fresh);
   }
   if (res.status === 401) throw new SalesforceError("auth", "unauthorized");
-  if (res.status === 403) throw new SalesforceError("forbidden", "no access");
+  if (res.status === 403) {
+    // A staff member opening their own participant record is told so (WCF_AppSafety); any other refusal is just "no access".
+    const why = await res.json().catch(() => null) as { error?: unknown } | null;
+    throw new SalesforceError("forbidden", why?.error === OWN_RECORD ? OWN_RECORD : "no access");
+  }
   if (res.status === 404) throw new SalesforceError("not_found", "not found");
   if (res.status === 400) throw new SalesforceError("bad_request", "rejected", await apexCodeOf(res));
   if (res.status === 409) throw new SalesforceError("upstream", "salesforce 409", await apexCodeOf(res));

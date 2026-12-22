@@ -1,5 +1,9 @@
 @IsTest
 private class WCF_AppPostClassTest {
+    static User resp;
+    /** Calls run as the test runner with a response duty added (WCF_Safety_Responder), so high-risk follow-ups show (WCF_AppSafety). */
+    static User responder() { if (resp == null) resp = WCF_AppTestRoles.runnerAsResponder(); return resp; }
+
 
     @TestSetup
     static void data() {
@@ -37,7 +41,7 @@ private class WCF_AppPostClassTest {
         if (body != null) req.requestBody = Blob.valueOf(JSON.serialize(body));
         RestContext.request = req;
         RestContext.response = new RestResponse();
-        if (method == 'GET') WCF_AppPostClass.doGet(); else WCF_AppPostClass.doPost();
+        System.runAs(responder()) { if (method == 'GET') WCF_AppPostClass.doGet(); else WCF_AppPostClass.doPost(); }
         Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
         out.put('_status', RestContext.response.statusCode);
         return out;

@@ -44,7 +44,7 @@ function NotCrisis() {
   return (
     <p className="notice-plain not-crisis">
       <strong>This is not for a crisis.</strong> WCF calls back during business hours. If you are in crisis or thinking about harming yourself,
-      {" "}<a href="tel:988">call 988</a> and press 1, or <a href="sms:838255">text 838255</a>, right now.
+      {" "}<a href="tel:988">call 988</a> and press 1, or <a href="sms:838255">text 838255</a>, right now. If anyone is in immediate danger, <a href="tel:911">call 911</a>.
     </p>
   );
 }

@@ -131,6 +131,8 @@ export function mockHome(): HomeData {
       { key: "community", label: "Inquiries and volunteers", count: c((i) => i.track === "community"), hint: "Website, partner and volunteer inquiries waiting for follow-up", filter: "community" },
     ],
     work: sorted(open).slice(0, 10),
+    // Sample roles: the sample staff member is the deputy and the score viewer, so every panel can be tried.
+    safety: { lead: "Sample Coordinator", deputy: "Sample Staff", flags: true, scores: true },
   };
 }
 
@@ -180,6 +182,7 @@ export function mockPerson(id: string): PersonData {
       assignedToId: o.assignedToId ?? null, assignedToName: staffName(o.assignedToId), followUpOn: o.followUpOn ?? null,
     })),
     salesforceUrl: "#sample-data",
+    canViewScores: true,
   };
 }
 
@@ -200,7 +203,13 @@ function logLine(o: MockOutreach, what: string): void {
 }
 
 export function mockStaff(): StaffData {
-  return { staff: STAFF.map((x) => ({ id: x.id, name: x.name, me: x.id === ME })) };
+  return {
+    staff: STAFF.map((x) => ({
+      id: x.id, name: x.name, me: x.id === ME,
+      responder: x.id !== "005SAMPLE000000003",
+      role: x.id === "005SAMPLE000000002" ? "lead" as const : x.id === ME ? "deputy" as const : null,
+    })),
+  };
 }
 
 export function mockAssign(id: string, userId: string | null): WorkItem {
@@ -502,7 +511,8 @@ export function mockMemberClassmates(contactId: string): Record<string, unknown>
     ["Alex", "P", "Bravo"], ["Casey", "N", "Bravo"], ["Drew", "H", "Alpha"], ["Jamie", "L", "Alpha"],
     ["Morgan", "T", "Charlie"], ["Riley", "S", "Bravo"], ["Taylor", "K", "Charlie"],
   ];
-  return { contactId, classmates: people.map(([first, initial, team]) => ({ first, initial, team })) };
+  // A few have sample photos, so both kinds show (worker/photo-data.ts serves any 069SAMPLE id the same outline).
+  return { contactId, classmates: people.map(([first, initial, team], i) => ({ first, initial, team, photo: i % 3 === 0 ? `069SAMPLE00${String(100 + i).padStart(4, "0")}` : null })) };
 }
 
 /**
@@ -516,5 +526,26 @@ export function mockMemberGraduates(contactId: string): Record<string, unknown> 
     ["Emerson", "G", "2026-06"], ["Finley", "J", "2026-06"], ["Harper", "M", "2026-06"],
     ["Jordan", "Q", "2026-03"], ["Kendall", "R", "2026-03"], ["Logan", "V", "2026-03"],
   ];
-  return { contactId, graduate: true, graduates: people.map(([first, initial, classOf]) => ({ first, initial, classOf })) };
+  return { contactId, graduate: true, graduates: people.map(([first, initial, classOf], i) => ({ first, initial, classOf, photo: i % 3 === 1 ? `069SAMPLE00${String(200 + i).padStart(4, "0")}` : null })) };
+}
+
+/** Made-up scores for the sample people (Salesforce's answer shape, before cleanScores). Fictional, like all sample data. */
+export function mockScores(id: string): Record<string, unknown> {
+  const p = PEOPLE[id];
+  if (!p) throw new SalesforceError("not_found", "not found");
+  const m = (value: number, category: string) => ({ value, category });
+  return {
+    asOf: new Date().toISOString(),
+    person: { id, name: p.name },
+    rows: [
+      { ref: "AR-9002", wave: "Course Completion", on: ymd(5), measures: {
+        pcl5: m(31, "DoesNotMeetCriteria"), who5: m(56, "Moderate Well-Being"), cdrisc: m(31, "Moderate"), ders: m(52, "Moderate difficulty"),
+        cope: m(0.4, "Balanced"), mspss: m(5.4, "Moderate Support"), gad7: m(6, "Mild"),
+      } },
+      { ref: "AR-9001", wave: "Baseline", on: ymd(70), measures: {
+        pcl5: m(44, "MeetsPTSDCriteria"), who5: m(36, "Low Well-Being"), cdrisc: m(26, "Low"), ders: m(61, "Moderate difficulty"),
+        cope: m(-0.2, "Balanced"), mspss: m(4.6, "Moderate Support"),
+      } },
+    ],
+  };
 }

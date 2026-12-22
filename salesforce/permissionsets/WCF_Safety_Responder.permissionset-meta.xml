@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_Safety_Responder</name>
+    </customPermissions>
+    <description>Staff with a response duty: see and work high-risk and check-in follow-ups in the WCF web app (the status flag only). No scores, no answers. Not for K9, Marketing, Finance or board accounts.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Safety Responder</label>
+</PermissionSet>
