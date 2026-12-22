@@ -3,7 +3,7 @@ import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "dog" | "training" | "account" | "certificate" | "photo" | "signin" | "reset" | "join";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "dog" | "training" | "account" | "certificate" | "photo" | "pass" | "signin" | "reset" | "join";
 
 /** Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler). */
 export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
@@ -15,6 +15,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handl
   { page: "graduates", href: "/member/graduates", label: "Graduates" },
   { page: "dog", href: "/member/dog", label: "My dog", handlerOnly: true },
   { page: "training", href: "/member/training", label: "Training", handlerOnly: true },
+  { page: "pass", href: "/member/pass", label: "Volunteer pass" },
   { page: "account", href: "/member/account", label: "Account" },
 ];
 
@@ -29,6 +30,11 @@ export type Route =
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
   | { name: "training" }
+  /** Event check-in on a staff phone: the events, one event's list, and the pass scanner (its own page load, for the camera). */
+  | { name: "checkin" }
+  | { name: "checkinEvent"; id: string }
+  | { name: "checkinScan"; id: string }
+  | { name: "volunteers"; tab: "hours" | "find" }
   | { name: "menu" }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
@@ -49,6 +55,10 @@ export function parse(loc: Location): Route {
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems" };
   if (p === "/training") return { name: "training" };
+  if (p === "/check-in") return { name: "checkin" };
+  const ci = /^\/check-in\/([A-Za-z0-9]{15,18})(\/scan)?$/.exec(p);
+  if (ci) return ci[2] ? { name: "checkinScan", id: ci[1] } : { name: "checkinEvent", id: ci[1] };
+  if (p === "/volunteers") return { name: "volunteers", tab: q.get("tab") === "find" ? "find" : "hours" };
   if (p === "/menu") return { name: "menu" };
   if (p === "/login") return { name: "login", error: q.get("error") };
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };

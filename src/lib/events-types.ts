@@ -1,6 +1,6 @@
 // Event check-in, volunteer hours and finding volunteers by skill: the shapes the app sends to the browser.
-// Mirrored for the browser in src/lib/events-types.ts. Names, sign-up status, times and hours only: never an email,
-// phone number, note or program.
+// Shared by the Worker (worker/events-*.ts) and the pages. Names, sign-up status, times and hours only: never an
+// email, phone number, note or program. No browser or Worker globals here.
 
 /** How the hours were recorded: a scanned pass, a tapped name, someone who hadn't signed up, or added afterwards. */
 export type CheckInMethod = "Scan" | "Tap" | "Walk-in" | "Entered";
@@ -116,3 +116,8 @@ export interface VolunteerMatches {
   people: Volunteer[];
   options: VolunteerOptions;
 }
+
+/** Every volunteer pass (the QR code a volunteer shows at an event) starts with this. */
+export const PASS_PREFIX = "WCFP1.";
+/** A pass is never longer than this. */
+export const MAX_PASS = 200;

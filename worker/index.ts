@@ -29,6 +29,7 @@ import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
 import { afterCourse } from "./postclass";
 import { eventsStaff, volunteersStaff } from "./events-staff";
+import { memberPass } from "./member-pass";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -393,6 +394,8 @@ member.route("/handler", handler);
 member.route("/checkin", checkin);
 // Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
 member.route("/photo", photo);
+// Their own volunteer pass for event check-in (member-pass.ts).
+member.route("/pass", memberPass);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);

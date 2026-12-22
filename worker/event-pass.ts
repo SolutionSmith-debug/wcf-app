@@ -5,12 +5,11 @@
 // needs a signed-in staff member, and Salesforce still decides whether that staff member may check the person in.
 
 import { open, seal } from "./crypto";
+import { MAX_PASS, PASS_PREFIX } from "../src/lib/events-types";
 
-export const PASS_PREFIX = "WCFP1.";
+export { MAX_PASS, PASS_PREFIX };
 const LABEL = "vpass1|";
 const CONTACT = /^(003[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?|003SAMPLE[0-9]{7})$/;
-/** Longer than any real pass, short enough to refuse junk before decrypting. */
-export const MAX_PASS = 200;
 
 export async function makePass(keyB64: string, contactId: string): Promise<string> {
   if (!CONTACT.test(contactId)) throw new Error("not a contact id");

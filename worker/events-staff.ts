@@ -13,7 +13,7 @@ import { readPass } from "./event-pass";
 import {
   mockAddHours, mockEvent, mockEventWrite, mockEvents, mockHoursAll, mockLog, mockVolunteers, mockWalkIn, type MockAnswer,
 } from "./events-mock";
-import { CHECKIN_METHODS, type CheckInMethod, type EventDetail, type EventInfo, type EventPerson, type EventsList, type EventSummary, type HoursLog, type VolunteerMatches } from "./events-types";
+import { CHECKIN_METHODS, type CheckInMethod, type EventDetail, type EventInfo, type EventPerson, type EventsList, type EventSummary, type HoursLog, type VolunteerMatches } from "../src/lib/events-types";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
@@ -45,7 +45,11 @@ export function okHours(x: unknown, max = 24): x is number {
 export function okDay(d: unknown): d is string {
   if (typeof d !== "string" || !YMD.test(d)) return false;
   const t = Date.parse(`${d}T12:00:00Z`);
-  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== d) return false;
+  // Hours are added for a day in the last 12 months (Eastern time, as Salesforce counts it), never ahead.
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const from = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
+  return d <= today && d >= from;
 }
 
 /** A name as typed at the door: control characters out, spaces squeezed, 1 to max characters. */
@@ -166,7 +170,7 @@ export function shapeVolunteers(raw: unknown): VolunteerMatches {
 const sf = <T,>(c: C, method: "GET" | "POST", path: string, query?: Record<string, string>, body?: unknown) =>
   apex<T>(c.env, c.get("session"), method, path, query, body, BASE);
 const noQuery = (c: C) => new URL(c.req.url).search === "";
-const isAnswer = (x: MockAnswer): x is { status: 400 | 404 | 409; error: string } => "error" in x;
+const isAnswer = (x: MockAnswer): x is { status: 400 | 404; error: string } => "error" in x;
 
 function log(c: C, action: string, recordId: string | null, outcome: "ok" | "error" | "denied", detail?: string) {
   const s = c.get("session");
@@ -178,17 +182,28 @@ async function change(c: C, action: string, eventId: string, detail: string, wor
   try {
     const r = await work();
     if ("error" in r && isAnswer(r as MockAnswer)) {
-      const a = r as { status: 400 | 404 | 409; error: string };
+      const a = r as { status: 400 | 404; error: string };
       await log(c, action, eventId, "denied", a.error);
       return c.json({ error: a.error }, a.status);
     }
     await log(c, action, eventId, "ok", detail);
     return c.json(r);
   } catch (e) {
+    const why = reason(e);
+    if (why) {
+      await log(c, action, eventId, "denied", why);
+      return c.json({ error: why }, 400);
+    }
     const code = e instanceof SalesforceError ? (e.message === "own_record" ? "own_record" : e.code) : "error";
     await log(c, action, eventId, code === "own_record" || code === "forbidden" ? "denied" : "error", code);
     return handleSfError(c, e);
   }
+}
+
+/** Reasons WCF_AppEvents gives for saying no that staff can act on. Anything else stays "rejected". */
+const REASONS = new Set(["not_open", "cannot_undo", "not_checked_in", "bad_hours", "bad_day", "bad_name", "bad_email", "bad_phone", "need_contact", "ambiguous", "bad_method"]);
+function reason(e: unknown): string | null {
+  return e instanceof SalesforceError && e.code === "bad_request" && REASONS.has(e.message) ? e.message : null;
 }
 
 export const eventsStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -347,6 +362,11 @@ volunteersStaff.post("/hours", requireAppWrite, async (c) => {
     await log(c, "volunteer.hours", body.eventId, "ok", "entered");
     return c.json(out);
   } catch (e) {
+    const why = reason(e);
+    if (why) {
+      await log(c, "volunteer.hours", body.eventId, "denied", why);
+      return c.json({ error: why }, 400);
+    }
     const code = e instanceof SalesforceError ? (e.message === "own_record" ? "own_record" : e.code) : "error";
     await log(c, "volunteer.hours", body.eventId, code === "own_record" || code === "forbidden" ? "denied" : "error", code);
     return handleSfError(c, e);

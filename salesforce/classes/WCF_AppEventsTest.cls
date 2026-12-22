@@ -163,7 +163,7 @@ private class WCF_AppEventsTest {
             System.assertEquals(String.valueOf(who('ZZTESTVolOne')), ((Map<String, Object>) d.get('last')).get('contactId'));
             // Same email, another last name: staff search instead.
             call('POST', 'walkin', null, new Map<String, Object>{ 'eventId' => e, 'firstName' => 'Zed', 'lastName' => 'Other',
-                'email' => 'ava.zztestvol@example.org' }, 409);
+                'email' => 'ava.zztestvol@example.org' }, 400);
             // Nobody matches: a new Contact, signed up and checked in as a walk-in.
             d = call('POST', 'walkin', null, new Map<String, Object>{ 'eventId' => e, 'firstName' => 'Dee', 'lastName' => 'ZZTESTWalkin',
                 'phone' => '5615550199' }, 200);

@@ -194,7 +194,11 @@ export async function apex<T>(
     throw new SalesforceError("forbidden", why?.error === OWN_RECORD ? OWN_RECORD : "no access");
   }
   if (res.status === 404) throw new SalesforceError("not_found", "not found");
-  if (res.status === 400) throw new SalesforceError("bad_request", "rejected");
+  if (res.status === 400) {
+    // An Apex class may say why in a short code ("not_open"). Only routes that know the code pass it on (sfAnswer says "rejected").
+    const why = await res.json().catch(() => null) as { error?: unknown } | null;
+    throw new SalesforceError("bad_request", typeof why?.error === "string" && /^[a-z_]{2,30}$/.test(why.error) ? why.error : "rejected");
+  }
   if (!res.ok) throw new SalesforceError("upstream", `salesforce ${res.status}`);
   return (await res.json()) as T;
 }

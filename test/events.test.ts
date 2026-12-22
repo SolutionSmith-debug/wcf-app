@@ -1,0 +1,277 @@
+// Event check-in, volunteer hours and finding volunteers by skill (events-staff.ts, event-pass.ts, member-pass.ts).
+// Sample-data mode walks every staff step; a stubbed Salesforce checks that answers are re-shaped field by field,
+// that Salesforce's reasons for saying no reach staff, and that the activity log names the event, never the person.
+import { env } from "cloudflare:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { call, cookieFrom, makeEnv } from "./helpers";
+import { resetMock } from "../worker/mock";
+import { resetEventsMock } from "../worker/events-mock";
+import { makePass, readPass } from "../worker/event-pass";
+import { seal } from "../worker/crypto";
+import type { EventDetail, EventsList, HoursLog, VolunteerMatches } from "../src/lib/events-types";
+
+const LOCAL = "http://localhost:5173";
+const KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+const ASSETS = { fetch: async () => new Response("<!doctype html><title>app</title>", { headers: { "content-type": "text/html" } }) } as unknown as Fetcher;
+const mockEnv = makeEnv({ DEV_MOCK: "1", ASSETS });
+
+const TODAY_EV = "701SAMPLE0000001", LATER_EV = "701SAMPLE0000002", PAST_EV = "701SAMPLE0000003";
+const AVERY = "003SAMPLE0000101", BLAKE = "003SAMPLE0000102", CASEY = "003SAMPLE0000103";
+
+async function signIn(): Promise<string> {
+  const r = await call(mockEnv, `${LOCAL}/auth/login?return=/check-in`);
+  return cookieFrom(r);
+}
+const get = (ck: string, path: string) => call(mockEnv, `${LOCAL}${path}`, { cookie: ck });
+const post = (ck: string, path: string, body: unknown) => call(mockEnv, `${LOCAL}${path}`, { method: "POST", cookie: ck, write: true, body: JSON.stringify(body) });
+const person = (d: EventDetail, id: string) => d.people.find((p) => p.contactId === id);
+
+type LogRow = { action: string; record_id: string | null; outcome: string; detail: string | null };
+async function eventLog(): Promise<LogRow[]> {
+  return (await env.DB.prepare("SELECT action, record_id, outcome, detail FROM audit_log WHERE action LIKE 'event.%' OR action LIKE 'volunteer.%' ORDER BY id").all<LogRow>()).results;
+}
+
+beforeEach(async () => {
+  resetMock();
+  resetEventsMock();
+  await env.DB.exec("DELETE FROM audit_log");
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("volunteer passes", () => {
+  it("open only as passes made with the app's key for a Contact", async () => {
+    const pass = await makePass(KEY, BLAKE);
+    expect(pass.startsWith("WCFP1.")).toBe(true);
+    expect(pass).not.toContain(BLAKE);
+    expect(await readPass(KEY, pass)).toBe(BLAKE);
+    // Another sealed value (a different label), a changed pass, junk and something too long are all refused.
+    expect(await readPass(KEY, "WCFP1." + (await seal(KEY, `other|${BLAKE}`)))).toBeNull();
+    expect(await readPass(KEY, pass.slice(0, -2) + (pass.endsWith("A") ? "BB" : "AA"))).toBeNull();
+    expect(await readPass(KEY, "WCFP1.not-a-pass")).toBeNull();
+    expect(await readPass(KEY, BLAKE)).toBeNull();
+    expect(await readPass(KEY, pass + "A".repeat(200))).toBeNull();
+    expect(await readPass("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=", pass)).toBeNull();
+    await expect(makePass(KEY, "001SAMPLE0000001")).rejects.toThrow();
+  });
+});
+
+describe("event check-in (sample data)", () => {
+  it("lists events and one event's list, and refuses anything else", async () => {
+    expect((await call(mockEnv, `${LOCAL}/api/events`)).status).toBe(401);
+    const ck = await signIn();
+    const list = await (await get(ck, "/api/events")).json<EventsList>();
+    expect(list.events.map((e) => e.id)).toContain(TODAY_EV);
+    expect(list.events.find((e) => e.id === TODAY_EV)).toMatchObject({ open: true, signedUp: 3, checkedIn: 0 });
+    expect(list.events.find((e) => e.id === LATER_EV)?.open).toBe(false);
+    const d = await (await get(ck, `/api/events/${TODAY_EV}`)).json<EventDetail>();
+    expect(d.people.map((p) => p.name)).toEqual(["Blake Example", "Finley Placeholder", "Avery Sample", "Casey Testperson"]);
+    expect(Object.keys(d.people[0]).sort()).toEqual(["came", "checkedInAt", "checkedOutAt", "contactId", "hours", "method", "name", "own", "signup"]);
+    expect((await get(ck, "/api/events?id=x")).status).toBe(400);
+    expect((await get(ck, `/api/events/${TODAY_EV}?contact=${AVERY}`)).status).toBe(400);
+    expect((await get(ck, "/api/events/not-an-id")).status).toBe(400);
+    expect((await get(ck, "/api/events/701SAMPLE0000099")).status).toBe(404);
+  });
+
+  it("checks in by tap, checks out with hours, changes hours, and undoes", async () => {
+    const ck = await signIn();
+    // Writes need the app's header.
+    expect((await call(mockEnv, `${LOCAL}/api/events/${TODAY_EV}/checkin`, { method: "POST", cookie: ck, body: JSON.stringify({ contactId: AVERY }) })).status).toBe(403);
+    let d = await (await post(ck, `/api/events/${TODAY_EV}/checkin`, { contactId: AVERY })).json<EventDetail>();
+    expect(d.last).toMatchObject({ contactId: AVERY, came: true, method: "Tap", hours: null });
+    expect(d.event.checkedIn).toBe(1);
+    // Twice is still once.
+    d = await (await post(ck, `/api/events/${TODAY_EV}/checkin`, { contactId: AVERY })).json<EventDetail>();
+    expect(d.event.checkedIn).toBe(1);
+    d = await (await post(ck, `/api/events/${TODAY_EV}/checkout`, { contactId: AVERY })).json<EventDetail>();
+    expect(d.last?.checkedOutAt).toBeTruthy();
+    expect(d.last?.hours).toBe(0.25);
+    d = await (await post(ck, `/api/events/${TODAY_EV}/hours`, { contactId: AVERY, hours: 2.5 })).json<EventDetail>();
+    expect(person(d, AVERY)?.hours).toBe(2.5);
+    for (const hours of [2.3, 0, -1, 25, "3", null]) {
+      const r = await post(ck, `/api/events/${TODAY_EV}/hours`, { contactId: AVERY, hours });
+      expect(r.status, String(hours)).toBe(400);
+      expect((await r.json<{ error: string }>()).error).toBe("bad_hours");
+    }
+    d = await (await post(ck, `/api/events/${TODAY_EV}/undo`, { contactId: AVERY })).json<EventDetail>();
+    expect(person(d, AVERY)).toMatchObject({ came: false, signup: "Confirmed" });
+    expect((await (await post(ck, `/api/events/${TODAY_EV}/checkout`, { contactId: AVERY })).json<{ error: string }>()).error).toBe("not_checked_in");
+    // Only Tap and Walk-in can be asked for; a scan goes through the pass.
+    expect((await post(ck, `/api/events/${TODAY_EV}/checkin`, { contactId: AVERY, method: "Scan" })).status).toBe(400);
+    expect((await post(ck, `/api/events/${TODAY_EV}/checkin`, { contactId: "001SAMPLE0000001" })).status).toBe(400);
+    // Check-in is open from the day before to the day after.
+    const late = await post(ck, `/api/events/${LATER_EV}/checkin`, { contactId: AVERY });
+    expect([late.status, (await late.json<{ error: string }>()).error]).toEqual([400, "not_open"]);
+    // The log names the event and what was done, never the person.
+    const log = await eventLog();
+    expect(log.map((l) => [l.action, l.outcome])).toEqual([
+      ["event.checkin", "ok"], ["event.checkin", "ok"], ["event.checkout", "ok"], ["event.hours", "ok"], ["event.undo", "ok"],
+      ["event.checkout", "denied"], ["event.checkin", "denied"],
+    ]);
+    expect(log.every((l) => l.record_id === TODAY_EV || l.record_id === LATER_EV)).toBe(true);
+    expect(JSON.stringify(log)).not.toMatch(/Avery|Sample|003SAMPLE/);
+  });
+
+  it("checks in by scanned pass, and refuses anything that isn't one", async () => {
+    const ck = await signIn();
+    const d = await (await post(ck, `/api/events/${TODAY_EV}/scan`, { code: await makePass(KEY, BLAKE) })).json<EventDetail>();
+    expect(d.last).toMatchObject({ contactId: BLAKE, name: "Blake Example", came: true, method: "Scan" });
+    for (const code of ["WCFP1.forged", BLAKE, "https://example.org/", "WCFP1." + (await seal(KEY, `other|${CASEY}`)), 42]) {
+      const r = await post(ck, `/api/events/${TODAY_EV}/scan`, { code });
+      expect(r.status, String(code)).toBe(400);
+    }
+    const log = await eventLog();
+    expect(log[0]).toMatchObject({ action: "event.checkin", outcome: "ok", detail: "scan", record_id: TODAY_EV });
+    expect(log.filter((l) => l.detail === "not_a_pass")).toHaveLength(4);
+  });
+
+  it("fills in the same hours for everyone without them, and keeps hours already given", async () => {
+    const ck = await signIn();
+    await post(ck, `/api/events/${TODAY_EV}/checkin`, { contactId: AVERY });
+    await post(ck, `/api/events/${TODAY_EV}/checkin`, { contactId: BLAKE });
+    await post(ck, `/api/events/${TODAY_EV}/hours`, { contactId: BLAKE, hours: 1 });
+    const d = await (await post(ck, `/api/events/${TODAY_EV}/hours-all`, { hours: 3 })).json<EventDetail>();
+    expect(d.updated).toBe(1);
+    expect([person(d, AVERY)?.hours, person(d, BLAKE)?.hours]).toEqual([3, 1]);
+    expect((await post(ck, `/api/events/${TODAY_EV}/hours-all`, { hours: 17 })).status).toBe(400);
+  });
+
+  it("adds walk-ins with a name and an email or mobile, and sends look-alikes back to search", async () => {
+    const ck = await signIn();
+    const no = async (body: Record<string, unknown>) => (await (await post(ck, `/api/events/${TODAY_EV}/walkin`, body)).json<{ error: string }>()).error;
+    expect(await no({ firstName: "", lastName: "Walker", email: "w@example.org" })).toBe("bad_name");
+    expect(await no({ firstName: "Wren", lastName: "Walker" })).toBe("need_contact");
+    expect(await no({ firstName: "Wren", lastName: "Walker", email: "not an email" })).toBe("bad_email");
+    expect(await no({ firstName: "Wren", lastName: "Walker", phone: "555-01" })).toBe("bad_phone");
+    expect(await no({ firstName: "Wren", lastName: "Walker", email: "taken@example.org" })).toBe("ambiguous");
+    const d = await (await post(ck, `/api/events/${TODAY_EV}/walkin`, { firstName: " Wren ", lastName: "Walker", phone: "(561) 555-0199" })).json<EventDetail>();
+    expect(d.last).toMatchObject({ name: "Wren Walker", came: true, method: "Walk-in" });
+    // Someone found with "Find a person" is checked in as a walk-in too.
+    const r = await (await post(ck, `/api/events/${TODAY_EV}/checkin`, { contactId: "003SAMPLE0000004", method: "Walk-in" })).json<EventDetail>();
+    expect(r.last).toMatchObject({ name: "Alicia Moreno", method: "Walk-in", signup: "Completed" });
+    const log = await eventLog();
+    expect(JSON.stringify(log)).not.toMatch(/Wren|Walker|555|example\.org|Alicia/);
+  });
+
+  it("allows the camera only on the check-in pages", async () => {
+    const scan = await call(mockEnv, `${LOCAL}/check-in/${TODAY_EV}/scan`);
+    expect(scan.headers.get("Permissions-Policy")).toContain("camera=(self)");
+    for (const p of ["/", "/check-in", "/volunteers", "/member/pass", "/api/events"]) {
+      expect((await call(mockEnv, `${LOCAL}${p}`)).headers.get("Permissions-Policy"), p).toContain("camera=()");
+    }
+  });
+});
+
+describe("volunteer hours and skills (sample data)", () => {
+  it("shows the hours log and adds hours given on a past day", async () => {
+    const ck = await signIn();
+    const log = await (await get(ck, "/api/volunteers/hours")).json<HoursLog>();
+    expect(log.totals).toMatchObject({ hoursYear: 6, volunteersYear: 3, hoursToFill: 1 });
+    expect(log.top[0]).toMatchObject({ personId: AVERY, hours: 3 });
+    expect((await get(ck, "/api/volunteers/hours?contact=x")).status).toBe(400);
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    const after = await (await post(ck, "/api/volunteers/hours", { contactId: CASEY, eventId: PAST_EV, day: today, hours: 4 })).json<HoursLog>();
+    expect(after.totals.hoursYear).toBe(10);
+    expect(after.rows[0]).toMatchObject({ personId: CASEY, hours: 4, method: "Entered" });
+    const bad = async (body: Record<string, unknown>) => (await (await post(ck, "/api/volunteers/hours", { contactId: CASEY, eventId: PAST_EV, day: today, hours: 1, ...body })).json<{ error: string }>()).error;
+    expect(await bad({ day: "2099-01-01" })).toBe("bad_day");
+    expect(await bad({ day: "2020-01-01" })).toBe("bad_day");
+    expect(await bad({ day: "yesterday" })).toBe("bad_day");
+    expect(await bad({ hours: 0.1 })).toBe("bad_hours");
+    expect(await bad({ eventId: "x" })).toBe("bad_request");
+    expect((await eventLog()).map((l) => [l.action, l.record_id, l.detail])).toEqual([["volunteer.hours", PAST_EV, "entered"]]);
+  });
+
+  it("finds volunteers by skill, skill group and availability, best match first, with no contact details", async () => {
+    const ck = await signIn();
+    const all = await (await get(ck, "/api/volunteers")).json<VolunteerMatches>();
+    expect(all.options.groups).toContain("Events and Logistics");
+    expect(all.people.length).toBeGreaterThan(3);
+    const m = await (await get(ck, `/api/volunteers?skills=${encodeURIComponent("Event Planning;Grant Writing")}`)).json<VolunteerMatches>();
+    expect(m.people[0]).toMatchObject({ id: AVERY, matched: 2 });
+    expect(Object.keys(m.people[0]).sort()).toEqual(["availability", "groups", "hours", "id", "lastDay", "matched", "matchedGroups", "name", "skills", "status"]);
+    const g = await (await get(ck, `/api/volunteers?groups=${encodeURIComponent("Events and Logistics")}&availability=Weekdays`)).json<VolunteerMatches>();
+    expect(g.people.map((p) => p.id)).toEqual([BLAKE]);
+    expect((await get(ck, "/api/volunteers?contact=x")).status).toBe(400);
+    expect((await get(ck, `/api/volunteers?skills=${encodeURIComponent("<script>")}`)).status).toBe(400);
+  });
+});
+
+// ── against a stubbed Salesforce ─────────────────────────────────────────────
+
+const BASE = "https://app.warriorschoice.org";
+const ORG = "00DWK000000TEST1AA";
+const USER = "005WK000000TEST4AA";
+const EV = "701WK0000000EVTAAA";
+const VOL = "003WK0000000VOLAAA";
+const APEX = "https://example--sandbox.sandbox.my.salesforce.com/services/apexrest/wcfevents/v1";
+const sfEnv = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG });
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
+
+/** Salesforce's event answer, with things the app must never pass on. */
+const detail = (contactId = VOL) => ({
+  asOf: "2026-12-22T15:00:00Z", today: "2026-12-22", Email: "leak@example.org",
+  event: { id: EV, name: "Pantry Day", start: "2026-12-22", end: "2026-12-22", active: true, open: true, signedUp: 2, checkedIn: 1, hours: 0, hoursToFill: 1, about: "Noon to 3", skills: ["Event Planning"], shiftHours: 3, OwnerId: "005leak" },
+  people: [{ contactId, name: "Val Example", signup: "Completed", came: true, checkedInAt: "2026-12-22T15:00:00Z", checkedOutAt: null, hours: null, method: "Scan", own: false, email: "leak@example.org", phone: "5550100", notes: "leak note" }],
+  last: { contactId, name: "Val Example", signup: "Completed", came: true, checkedInAt: "2026-12-22T15:00:00Z", checkedOutAt: null, hours: null, method: "Teleport", own: false, email: "leak@example.org" },
+});
+
+function salesforce(answer: (path: string, body: Record<string, unknown> | null) => Response) {
+  const seen: { path: string; body: Record<string, unknown> | null }[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    if (url === "https://test.salesforce.com/services/oauth2/token")
+      return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: "https://example--sandbox.sandbox.my.salesforce.com", id: `https://test.salesforce.com/id/${ORG}/${USER}` });
+    if (url.startsWith("https://test.salesforce.com/id/")) return json({ user_id: USER, organization_id: ORG, display_name: "Sam Staff", active: true });
+    if (url.startsWith(APEX)) {
+      const u = new URL(url);
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : null;
+      seen.push({ path: u.pathname.replace("/services/apexrest/wcfevents/v1", "") + u.search, body });
+      return answer(u.pathname.replace("/services/apexrest/wcfevents/v1", ""), body);
+    }
+    throw new Error("unexpected fetch " + url);
+  });
+  return seen;
+}
+async function staffIn(): Promise<string> {
+  const start = await call(sfEnv, `${BASE}/auth/login`);
+  const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+  return cookieFrom(await call(sfEnv, `${BASE}/auth/callback?code=abc&state=${encodeURIComponent(state)}`));
+}
+
+describe("event check-in against Salesforce", () => {
+  it("re-shapes Salesforce's answer field by field and sends only the pass's Contact", async () => {
+    const seen = salesforce(() => json(detail()));
+    const ck = await staffIn();
+    const r = await call(sfEnv, `${BASE}/api/events/${EV}/scan`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ code: await makePass(KEY, VOL) }) });
+    expect(r.status).toBe(200);
+    const d = await r.json<EventDetail & Record<string, unknown>>();
+    expect(JSON.stringify(d)).not.toMatch(/leak|5550100|OwnerId|Teleport/);
+    expect(d.last?.method).toBeNull();
+    expect(seen).toEqual([{ path: "/checkin", body: { eventId: EV, contactId: VOL, method: "Scan" } }]);
+  });
+
+  it("passes on Salesforce's reasons for saying no, and keeps anything else plain", async () => {
+    let reason = "not_open";
+    salesforce(() => json({ error: reason }, 400));
+    const ck = await staffIn();
+    const tap = () => call(sfEnv, `${BASE}/api/events/${EV}/checkin`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ contactId: VOL }) });
+    for (const code of ["not_open", "cannot_undo", "ambiguous", "not_checked_in"]) {
+      reason = code;
+      const r = await tap();
+      expect([r.status, (await r.json<{ error: string }>()).error]).toEqual([400, code]);
+    }
+    reason = "Something internal: FIELD_CUSTOM_VALIDATION_EXCEPTION";
+    expect(await (await tap()).json()).toEqual({ error: "rejected" });
+    reason = "made_up_code";
+    expect(await (await tap()).json()).toEqual({ error: "rejected" });
+  });
+
+  it("tells staff when it's their own record, and logs it as refused", async () => {
+    salesforce(() => json({ error: "own_record" }, 403));
+    const ck = await staffIn();
+    const r = await call(sfEnv, `${BASE}/api/events/${EV}/hours`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ contactId: VOL, hours: 2 }) });
+    expect([r.status, (await r.json<{ error: string }>()).error]).toEqual([403, "own_record"]);
+    const log = (await env.DB.prepare("SELECT action, record_id, outcome FROM audit_log WHERE sf_user_id = ? AND action LIKE 'event.%'").bind(USER).all()).results;
+    expect(log).toEqual([{ action: "event.hours", record_id: EV, outcome: "denied" }]);
+  });
+});

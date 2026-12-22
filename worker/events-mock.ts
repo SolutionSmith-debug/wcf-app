@@ -1,7 +1,8 @@
 // Made-up events, volunteers and hours for local sample-data mode (DEV_MOCK=1 on localhost). Nobody here is real.
 // Behaves like WCF_AppEvents closely enough to click through every screen; nothing is saved anywhere.
 
-import type { CheckInMethod, EventDetail, EventPerson, EventsList, EventSummary, HoursLog, VolunteerMatches, VolunteerOptions } from "./events-types";
+import { mockSearch } from "./mock";
+import type { CheckInMethod, EventDetail, EventPerson, EventsList, EventSummary, HoursLog, VolunteerMatches, VolunteerOptions } from "../src/lib/events-types";
 
 type Ev = { id: string; name: string; offset: number | null; about: string; skills: string[]; shiftHours: number | null };
 type Person = { id: string; first: string; last: string; skills: string[]; availability: string[]; status: string | null; hours: number; lastDay: string | null };
@@ -72,7 +73,14 @@ export function resetEventsMock(): void {
 resetEventsMock();
 
 const everyone = () => [...PEOPLE, ...walkIns];
-const personOf = (id: string) => everyone().find((p) => p.id === id) ?? null;
+/** Someone from the main sample set (found with "Find a person"), who can be checked in as a walk-in. */
+function fromSearch(id: string): Person | null {
+  const p = mockSearch("").people.find((x) => x.id === id);
+  if (!p) return null;
+  const [first, ...rest] = p.name.split(" ");
+  return { id, first, last: rest.join(" ") || first, skills: [], availability: [], status: null, hours: 0, lastDay: null };
+}
+const personOf = (id: string) => everyone().find((p) => p.id === id) ?? fromSearch(id);
 const nameOf = (p: Person) => `${p.first} ${p.last}`;
 const findEv = (id: string) => EVENTS.find((e) => e.id === id) ?? null;
 
@@ -126,7 +134,7 @@ export function mockEvent(id: string, last: string | null = null): EventDetail |
   };
 }
 
-export type MockAnswer = EventDetail | { status: 400 | 404 | 409; error: string };
+export type MockAnswer = EventDetail | { status: 400 | 404; error: string };
 
 function setSignup(eventId: string, contactId: string, status: string, add: boolean) {
   const s = signups.find((x) => x.eventId === eventId && x.contactId === contactId);
@@ -177,7 +185,7 @@ export function mockWalkIn(eventId: string, w: { firstName: string; lastName: st
   if (!e) return { status: 404, error: "not_found" };
   if (!openNow(e)) return { status: 400, error: "not_open" };
   // The sample people have no email on file, so "taken@example.org" stands in for an address someone else already uses.
-  if (w.email === "taken@example.org") return { status: 409, error: "ambiguous" };
+  if (w.email === "taken@example.org") return { status: 400, error: "ambiguous" };
   const p: Person = { id: `003SAMPLE${String(200 + ++seq).padStart(7, "0")}`, first: w.firstName, last: w.lastName, skills: [], availability: [], status: null, hours: 0, lastDay: null };
   walkIns.push(p);
   checkIn(e, p.id, "Walk-in");

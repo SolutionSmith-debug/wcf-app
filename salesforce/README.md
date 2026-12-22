@@ -223,6 +223,35 @@ Deploy after the handler training pieces: the three fields, `WCF_MemberKnowledge
 `WCF_Member_Service` and `WCF_Weekly_Checks_Staff` permission sets. The question text is WCF's course material:
 load it as records, never in this repo.
 
+## Event check-in and volunteer hours
+Staff check volunteers in at an event from a phone (tap a name, add a walk-in, or scan the volunteer pass a member
+shows in the app), fill in hours, add hours afterwards, and find volunteers by skill. Built on Volunteers for
+Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
+- An event is a Campaign with record type `Volunteers_Campaign`, listed by `StartDate` (two weeks back to two
+  months ahead; open-ended ones with no date while active). Check-in is open from the day before `StartDate` to the
+  day after. The website events page creates these campaigns (its own class, `WCF_AppSiteEvents`); this side only
+  reads them.
+- A check-in is a V4S `GW_Volunteers__Volunteer_Hours__c` with Status "Completed", on the event's oldest active
+  Volunteer Job (one called "Event volunteers" is made when the event has none) and the day's Shift if there is
+  one. It turns the person's existing V4S sign-up into the check-in, sets their Campaign Member Status to Completed
+  (adding a Campaign Member for a walk-in), and V4S keeps the Contact's hour totals. Undo (within 12 hours) deletes a
+  check-in made at the door, or puts a converted sign-up back to Confirmed.
+- New fields on Volunteer Hours: `Checked_In_At__c`, `Checked_Out_At__c` (date/time) and `Check_In_Method__c`
+  (Scan, Tap, Walk-in, Entered).
+- `classes/WCF_AppEvents.cls` — `/services/apexrest/wcfevents/v1/*`, with sharing, run as the staff member:
+  `events`, `event`, POST `checkin`, `undo`, `checkout`, `hours`, `hoursall`, `walkin`, GET/POST `log`, and
+  `volunteers` (skills from `GW_Volunteers__Volunteer_Skills__c`, groups from `WCF_VolunteerSkills`). Sends names,
+  sign-up status, times and hours only: never an email, phone number or note. A staff member can't check themselves
+  in or give themselves hours (`WCF_AppSafety.isOwn`). Walk-ins match an existing Contact only when the email (or
+  mobile) AND last name agree; an address someone else uses sends staff back to search.
+- Test: `WCF_AppEventsTest` (`ZZTEST` records, made and dropped by the test).
+- `permissionsets/WCF_Volunteer_Staff` — the class, the new fields, Volunteer Hours create/edit/delete, Volunteer
+  Job create, Contact create (walk-ins). Adding people to a campaign also needs Campaign edit (Marketing User).
+- Volunteer passes are made by the app (the member's Contact Id sealed with the app's key), never stored in
+  Salesforce.
+Deploy: the three fields, `WCF_AppEvents`, the test, then the permission set. Needs `WCF_VolunteerSkills`,
+`WCF_AppSafety` and `WCF_AppApi` already there.
+
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.
 1. User "WCF App Member Service": license Salesforce Integration, profile "Minimum Access - API Only

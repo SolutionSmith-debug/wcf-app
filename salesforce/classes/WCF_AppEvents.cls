@@ -357,7 +357,7 @@ global with sharing class WCF_AppEvents {
         for (Contact x : same) if (x.LastName != null && x.LastName.equalsIgnoreCase(last)) named.add(x);
         Id p;
         if (named.size() == 1) p = named[0].Id;
-        else if (!same.isEmpty()) return fail(409, 'ambiguous');   // someone else uses that address: staff search instead
+        else if (!same.isEmpty()) return fail(400, 'ambiguous');   // someone else uses that address: staff search instead
         else {
             Contact n = new Contact(FirstName = first, LastName = last, Email = email, MobilePhone = phone);
             Database.insert(n, AccessLevel.USER_MODE);
