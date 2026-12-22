@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Checked_Out_At__c</fullName>
+    <description>When staff checked this volunteer out (WCF web app). Hours Worked is then the time between check-in and check-out, to the quarter hour, unless staff changed it.</description>
+    <label>Checked Out At</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

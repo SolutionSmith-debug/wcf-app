@@ -21,7 +21,9 @@
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
     "hono": "^4.13.27",
+    "jsqr": "1.4.0",
     "pdfjs-dist": "^6.5.438",
+    "qrcode-generator": "2.0.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "tesseract.js": "^7.0.0"

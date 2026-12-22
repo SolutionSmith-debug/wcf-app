@@ -28,6 +28,7 @@ import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
 import { afterCourse } from "./postclass";
+import { eventsStaff, volunteersStaff } from "./events-staff";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -59,9 +60,10 @@ app.use("*", async (c, next) => {
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "same-origin");
   h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-  h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   // A file someone uploaded (an /api/ answer with Content-Disposition) is never run as a page, whatever is inside it.
   const path = new URL(c.req.url).pathname;
+  // The camera only for the event check-in pages, where staff scan volunteer passes (opened with a full page load).
+  h.set("Permissions-Policy", `camera=${path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=(), geolocation=()`);
   const file = path.startsWith("/api/") && h.has("Content-Disposition");
   h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : local ? CSP_LOCAL : CSP);
   if (path.startsWith("/api/") || path.startsWith("/auth/")) h.set("Cache-Control", "no-store");
@@ -398,6 +400,9 @@ app.route("/api/accounts", accounts);
 app.route("/api/training", trainingStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
+// Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
+app.route("/api/events", eventsStaff);
+app.route("/api/volunteers", volunteersStaff);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 

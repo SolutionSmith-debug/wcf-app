@@ -1,0 +1,262 @@
+@IsTest
+private class WCF_AppEventsTest {
+    static final List<String> PERMS = new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff' };
+
+    @TestSetup
+    static void data() {
+        Id rt = [SELECT Id FROM RecordType WHERE SobjectType = 'Campaign' AND DeveloperName = :WCF_AppEvents.RT LIMIT 1].Id;
+        Date d0 = WCF_AppEvents.todayEt();
+        Campaign now = new Campaign(Name = 'ZZTEST Pantry Today', RecordTypeId = rt, StartDate = d0, EndDate = d0, IsActive = true);
+        Campaign later = new Campaign(Name = 'ZZTEST Pantry Later', RecordTypeId = rt, StartDate = d0.addDays(10), EndDate = d0.addDays(10), IsActive = true);
+        Campaign other = new Campaign(Name = 'ZZTEST Not Volunteers', StartDate = d0, IsActive = true);
+        insert new List<Campaign>{ now, later, other };
+        statuses(new List<Campaign>{ now, later });
+        List<Contact> cs = new List<Contact>{
+            new Contact(FirstName = 'Ava', LastName = 'ZZTESTVolOne', Email = 'ava.zztestvol@example.org',
+                GW_Volunteers__Volunteer_Skills__c = 'Event Planning;Grant Writing', GW_Volunteers__Volunteer_Availability__c = 'Weekends'),
+            new Contact(FirstName = 'Ben', LastName = 'ZZTESTVolTwo', GW_Volunteers__Volunteer_Skills__c = 'Event Planning',
+                GW_Volunteers__Volunteer_Availability__c = 'Weekdays'),
+            new Contact(FirstName = 'Cal', LastName = 'ZZTESTVolThree', GW_Volunteers__Volunteer_Status__c = 'Inactive',
+                GW_Volunteers__Volunteer_Skills__c = 'Event Planning')
+        };
+        insert cs;
+        insert new List<CampaignMember>{
+            new CampaignMember(CampaignId = now.Id, ContactId = cs[0].Id, Status = WCF_AppEvents.SIGNED),
+            new CampaignMember(CampaignId = now.Id, ContactId = cs[1].Id, Status = WCF_AppEvents.SIGNED),
+            new CampaignMember(CampaignId = later.Id, ContactId = cs[0].Id, Status = WCF_AppEvents.SIGNED)
+        };
+    }
+
+    /** V4S normally adds these member statuses itself; make sure the test campaigns have them either way. */
+    static void statuses(List<Campaign> cs) {
+        Set<String> have = new Set<String>();
+        for (CampaignMemberStatus s : [SELECT CampaignId, Label FROM CampaignMemberStatus WHERE CampaignId IN :cs]) have.add(s.CampaignId + s.Label);
+        List<CampaignMemberStatus> add = new List<CampaignMemberStatus>();
+        Integer n = 60;
+        for (Campaign c : cs) for (String l : new List<String>{ WCF_AppEvents.SIGNED, WCF_AppEvents.DONE })
+            if (!have.contains(c.Id + l)) add.add(new CampaignMemberStatus(CampaignId = c.Id, Label = l, SortOrder = n++, HasResponded = true));
+        if (!add.isEmpty()) insert add;
+    }
+
+    /** JSON numbers come back as Integer or Decimal: compare them as Decimals. */
+    static Decimal num(Object o) { return o == null ? null : Decimal.valueOf(String.valueOf(o)); }
+
+    static User staff() { return WCF_AppTestRoles.staff('Vol', PERMS); }
+    static Id ev(String name) { return [SELECT Id FROM Campaign WHERE Name = :name LIMIT 1].Id; }
+    static Id who(String last) { return [SELECT Id FROM Contact WHERE LastName = :last LIMIT 1].Id; }
+
+    static Map<String, Object> call(String method, String path, Map<String, String> params, Object body, Integer expect) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfevents/v1/' + path;
+        req.httpMethod = method;
+        if (params != null) req.params.putAll(params);
+        if (body != null) req.requestBody = Blob.valueOf(body instanceof String ? (String) body : JSON.serialize(body));
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        if (method == 'GET') WCF_AppEvents.doGet(); else WCF_AppEvents.doPost();
+        String raw = RestContext.response.responseBody.toString();
+        System.assertEquals(expect, RestContext.response.statusCode, raw);
+        return (Map<String, Object>) JSON.deserializeUntyped(raw);
+    }
+
+    static Map<String, Object> person(Map<String, Object> detail, Id contactId) {
+        for (Object o : (List<Object>) detail.get('people')) {
+            Map<String, Object> r = (Map<String, Object>) o;
+            if (r.get('contactId') == String.valueOf(contactId)) return r;
+        }
+        return null;
+    }
+
+    @IsTest static void listsVolunteerEventsWithTheirCounts() {
+        System.runAs(staff()) {
+            Map<String, Object> o = call('GET', 'events', null, null, 200);
+            Map<String, Map<String, Object>> byName = new Map<String, Map<String, Object>>();
+            for (Object e : (List<Object>) o.get('events')) byName.put((String) ((Map<String, Object>) e).get('name'), (Map<String, Object>) e);
+            System.assert(!byName.containsKey('ZZTEST Not Volunteers'), 'only volunteer events');
+            Map<String, Object> t = byName.get('ZZTEST Pantry Today');
+            System.assertEquals(2, t.get('signedUp'));
+            System.assertEquals(0, t.get('checkedIn'));
+            System.assertEquals(true, t.get('open'));
+            System.assertEquals(false, byName.get('ZZTEST Pantry Later').get('open'));
+
+            Map<String, Object> d = call('GET', 'event', new Map<String, String>{ 'id' => ev('ZZTEST Pantry Today') }, null, 200);
+            List<Object> people = (List<Object>) d.get('people');
+            System.assertEquals(2, people.size());
+            Map<String, Object> first = (Map<String, Object>) people[0];
+            System.assertEquals('Ava ZZTESTVolOne', first.get('name'), 'sorted by last name');
+            System.assertEquals(WCF_AppEvents.SIGNED, first.get('signup'));
+            System.assertEquals(false, first.get('came'));
+            System.assert(!JSON.serialize(d).contains('example.org'), 'no email leaves the class');
+
+            call('GET', 'event', new Map<String, String>{ 'id' => ev('ZZTEST Not Volunteers') }, null, 404);
+            call('GET', 'event', new Map<String, String>{ 'id' => 'nope' }, null, 404);
+            call('GET', 'nothing', null, null, 404);
+        }
+    }
+
+    @IsTest static void checkInCheckOutAndUndo() {
+        Id e = ev('ZZTEST Pantry Today'), ava = who('ZZTESTVolOne'), ben = who('ZZTESTVolTwo');
+        System.runAs(staff()) {
+            Map<String, Object> d = call('POST', 'checkin', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ava, 'method' => 'Tap' }, 200);
+            Map<String, Object> last = (Map<String, Object>) d.get('last');
+            System.assertEquals(true, last.get('came'));
+            System.assertEquals('Tap', last.get('method'));
+            System.assertNotEquals(null, last.get('checkedInAt'));
+            System.assertEquals(null, last.get('hours'));
+            // Twice is the same as once.
+            call('POST', 'checkin', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ava, 'method' => 'Scan' }, 200);
+            System.assertEquals(1, [SELECT COUNT() FROM GW_Volunteers__Volunteer_Hours__c WHERE GW_Volunteers__Contact__c = :ava]);
+            System.assertEquals(WCF_AppEvents.DONE, [SELECT Status FROM CampaignMember WHERE CampaignId = :e AND ContactId = :ava].Status);
+            System.assertEquals(WCF_AppEvents.DEFAULT_JOB, [SELECT Name FROM GW_Volunteers__Volunteer_Job__c WHERE GW_Volunteers__Campaign__c = :e].Name);
+
+            d = call('POST', 'checkout', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ava }, 200);
+            last = (Map<String, Object>) d.get('last');
+            System.assert(num(last.get('hours')) == 0.25, 'at least a quarter hour: ' + last.get('hours'));
+            System.assertNotEquals(null, last.get('checkedOutAt'));
+
+            call('POST', 'checkin', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ben, 'method' => 'Tap' }, 200);
+            d = call('POST', 'undo', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ben }, 200);
+            System.assertEquals(false, person(d, ben).get('came'));
+            System.assertEquals(0, [SELECT COUNT() FROM GW_Volunteers__Volunteer_Hours__c WHERE GW_Volunteers__Contact__c = :ben]);
+            System.assertEquals(WCF_AppEvents.SIGNED, [SELECT Status FROM CampaignMember WHERE CampaignId = :e AND ContactId = :ben].Status);
+            call('POST', 'undo', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ben }, 400);
+            call('POST', 'checkout', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ben }, 400);
+
+            call('POST', 'checkin', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ben, 'method' => 'Shout' }, 400);
+            call('POST', 'checkin', null, new Map<String, Object>{ 'eventId' => ev('ZZTEST Pantry Later'), 'contactId' => ava, 'method' => 'Tap' }, 400);
+            call('POST', 'checkin', null, '{not json', 400);
+            Map<String, Object> o = call('GET', 'events', null, null, 200);
+            for (Object x : (List<Object>) o.get('events')) {
+                Map<String, Object> r = (Map<String, Object>) x;
+                if (r.get('id') == String.valueOf(e)) { System.assertEquals(1, r.get('checkedIn')); System.assert(num(r.get('hours')) == 0.25, String.valueOf(num(r.get('hours')))); }
+            }
+        }
+    }
+
+    @IsTest static void hoursForOneAndForEveryone() {
+        Id e = ev('ZZTEST Pantry Today'), ava = who('ZZTESTVolOne'), ben = who('ZZTESTVolTwo');
+        System.runAs(staff()) {
+            call('POST', 'hours', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ava, 'hours' => 2 }, 400);   // not checked in yet
+            call('POST', 'checkin', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ava, 'method' => 'Tap' }, 200);
+            call('POST', 'checkin', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ben, 'method' => 'Tap' }, 200);
+            call('POST', 'hours', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ava, 'hours' => 0.3 }, 400);
+            call('POST', 'hours', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ava, 'hours' => 25 }, 400);
+            call('POST', 'hours', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ava, 'hours' => '2' }, 400);
+            Map<String, Object> d = call('POST', 'hours', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ava, 'hours' => 2.5 }, 200);
+            System.assert(num(person(d, ava).get('hours')) == 2.5, String.valueOf(num(person(d, ava).get('hours'))));
+            d = call('POST', 'hoursall', null, new Map<String, Object>{ 'eventId' => e, 'hours' => 3 }, 200);
+            System.assertEquals(1, d.get('updated'), 'only the one without hours');
+            System.assert(num(person(d, ben).get('hours')) == 3, String.valueOf(num(person(d, ben).get('hours'))));
+            System.assert(num(person(d, ava).get('hours')) == 2.5, String.valueOf(num(person(d, ava).get('hours'))));
+            System.assert(num(((Map<String, Object>) d.get('event')).get('hours')) == 5.5, String.valueOf(num(((Map<String, Object>) d.get('event')).get('hours'))));
+        }
+        Decimal total = [SELECT GW_Volunteers__Volunteer_Hours__c FROM Contact WHERE Id = :ava].GW_Volunteers__Volunteer_Hours__c;
+        System.assert(total == 2.5, 'V4S totals it: ' + total);
+    }
+
+    @IsTest static void walkInsMatchOnlyWhenEmailAndLastNameAgree() {
+        Id e = ev('ZZTEST Pantry Today');
+        System.runAs(staff()) {
+            // Same email and last name: the existing person.
+            Map<String, Object> d = call('POST', 'walkin', null, new Map<String, Object>{ 'eventId' => e, 'firstName' => 'Ava',
+                'lastName' => 'zztestvolone', 'email' => 'AVA.zztestvol@example.org' }, 200);
+            System.assertEquals(String.valueOf(who('ZZTESTVolOne')), ((Map<String, Object>) d.get('last')).get('contactId'));
+            // Same email, another last name: staff search instead.
+            call('POST', 'walkin', null, new Map<String, Object>{ 'eventId' => e, 'firstName' => 'Zed', 'lastName' => 'Other',
+                'email' => 'ava.zztestvol@example.org' }, 409);
+            // Nobody matches: a new Contact, signed up and checked in as a walk-in.
+            d = call('POST', 'walkin', null, new Map<String, Object>{ 'eventId' => e, 'firstName' => 'Dee', 'lastName' => 'ZZTESTWalkin',
+                'phone' => '5615550199' }, 200);
+            Map<String, Object> last = (Map<String, Object>) d.get('last');
+            System.assertEquals('Walk-in', last.get('method'));
+            System.assertEquals(true, last.get('came'));
+            call('POST', 'walkin', null, new Map<String, Object>{ 'eventId' => e, 'firstName' => 'No', 'lastName' => 'Contact' }, 400);
+            call('POST', 'walkin', null, new Map<String, Object>{ 'eventId' => e, 'firstName' => 'Bad', 'lastName' => 'Mail', 'email' => 'nope' }, 400);
+            call('POST', 'walkin', null, new Map<String, Object>{ 'eventId' => e, 'firstName' => 'Bad', 'lastName' => 'Phone', 'phone' => '12' }, 400);
+        }
+        Contact n = [SELECT Id, MobilePhone FROM Contact WHERE LastName = 'ZZTESTWalkin'];
+        System.assertEquals(WCF_AppEvents.DONE, [SELECT Status FROM CampaignMember WHERE CampaignId = :e AND ContactId = :n.Id].Status);
+        System.assertEquals(0, [SELECT COUNT() FROM Contact WHERE LastName = 'Other']);
+    }
+
+    @IsTest static void nobodyChecksThemselvesIn() {
+        User u = staff();
+        Id ava = who('ZZTESTVolOne'), e = ev('ZZTEST Pantry Today');
+        update new Contact(Id = ava, WCF_Staff_User__c = u.Id);
+        WCF_AppSafety.reset();
+        System.runAs(u) {
+            Map<String, Object> d = call('GET', 'event', new Map<String, String>{ 'id' => e }, null, 200);
+            System.assertEquals(true, person(d, ava).get('own'));
+            call('POST', 'checkin', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ava, 'method' => 'Tap' }, 403);
+            call('POST', 'log', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ava, 'day' => String.valueOf(WCF_AppEvents.todayEt()), 'hours' => 2 }, 403);
+        }
+        System.assertEquals(0, [SELECT COUNT() FROM GW_Volunteers__Volunteer_Hours__c]);
+    }
+
+    @IsTest static void hoursAddedAfterwardsAndTheLog() {
+        Id e = ev('ZZTEST Pantry Today'), ben = who('ZZTESTVolTwo');
+        Date d0 = WCF_AppEvents.todayEt();
+        System.runAs(staff()) {
+            Map<String, Object> o = call('POST', 'log', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ben,
+                'day' => String.valueOf(d0.addDays(-1)), 'hours' => 4 }, 200);
+            Map<String, Object> totals = (Map<String, Object>) o.get('totals');
+            System.assert(num(totals.get('hoursYear')) == 4, String.valueOf(num(totals.get('hoursYear'))));
+            System.assert(num(totals.get('hoursMonth')) == 4, String.valueOf(num(totals.get('hoursMonth'))));
+            System.assertEquals(1, totals.get('volunteersYear'));
+            List<Object> rows = (List<Object>) o.get('rows');
+            System.assertEquals(1, rows.size());
+            System.assertEquals('Entered', ((Map<String, Object>) rows[0]).get('method'));
+            System.assertEquals('ZZTEST Pantry Today', ((Map<String, Object>) rows[0]).get('event'));
+            System.assertEquals('Ben ZZTESTVolTwo', ((Map<String, Object>) ((List<Object>) o.get('top'))[0]).get('name'));
+            System.assert(((List<Object>) o.get('events')).size() >= 1);
+            call('POST', 'log', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ben, 'day' => String.valueOf(d0.addDays(1)), 'hours' => 4 }, 400);
+            call('POST', 'log', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ben, 'day' => '2026-02-30', 'hours' => 4 }, 400);
+            call('POST', 'log', null, new Map<String, Object>{ 'eventId' => e, 'contactId' => ben, 'day' => String.valueOf(d0), 'hours' => 0 }, 400);
+            System.assertEquals(1, ((List<Object>) call('GET', 'log', null, null, 200).get('rows')).size());
+        }
+    }
+
+    @IsTest static void findsVolunteersBySkillGroupAndAvailability() {
+        System.runAs(staff()) {
+            Map<String, Object> o = call('GET', 'volunteers', new Map<String, String>{ 'skills' => 'Grant Writing;Event Planning' }, null, 200);
+            List<Object> people = (List<Object>) o.get('people');
+            System.assertEquals(2, people.size(), 'the inactive volunteer is left out');
+            Map<String, Object> top = (Map<String, Object>) people[0];
+            System.assertEquals('Ava ZZTESTVolOne', top.get('name'), 'two skills matched beats one');
+            System.assertEquals(2, top.get('matched'));
+            System.assert(!JSON.serialize(o).contains('example.org'), 'no email leaves the class');
+            Map<String, Object> opts = (Map<String, Object>) o.get('options');
+            System.assert(!((List<Object>) opts.get('skills')).isEmpty());
+            System.assert(!((List<Object>) opts.get('groups')).isEmpty());
+
+            o = call('GET', 'volunteers', new Map<String, String>{ 'skills' => 'Event Planning', 'availability' => 'Weekdays' }, null, 200);
+            people = (List<Object>) o.get('people');
+            System.assertEquals(1, people.size());
+            System.assertEquals('Ben ZZTESTVolTwo', ((Map<String, Object>) people[0]).get('name'));
+
+            o = call('GET', 'volunteers', new Map<String, String>{ 'groups' => WCF_VolunteerSkills.groupOf('Grant Writing') }, null, 200);
+            Boolean ava = false;
+            for (Object p : (List<Object>) o.get('people')) if (((Map<String, Object>) p).get('name') == 'Ava ZZTESTVolOne') ava = true;
+            System.assert(ava, 'found by skill group');
+            System.assertEquals(2, ((List<Object>) call('GET', 'volunteers', null, null, 200).get('people')).size(), 'no filter: every active volunteer');
+        }
+    }
+
+    @IsTest static void quarterHoursAndHourChecks() {
+        DateTime a = DateTime.newInstanceGmt(2027, 3, 24, 16, 0, 0);
+        System.assert(WCF_AppEvents.quarterHours(a, a.addMinutes(3)) == 0.25);
+        System.assert(WCF_AppEvents.quarterHours(a, a.addMinutes(163)) == 2.75);
+        System.assert(WCF_AppEvents.quarterHours(a, a.addHours(30)) == 16);
+        System.assert(WCF_AppEvents.toHours(1.5) == 1.5);
+        System.assert(WCF_AppEvents.toHours(3) == 3);
+        System.assertEquals(null, WCF_AppEvents.toHours(0.1));
+        System.assertEquals(null, WCF_AppEvents.toHours(1.6));
+        System.assertEquals(null, WCF_AppEvents.toHours('2'));
+        System.assertEquals(null, WCF_AppEvents.toHours(null));
+        Campaign c = new Campaign(StartDate = Date.newInstance(2027, 3, 24));
+        System.assert(WCF_AppEvents.openNow(c, Date.newInstance(2027, 3, 23)));
+        System.assert(WCF_AppEvents.openNow(c, Date.newInstance(2027, 3, 25)));
+        System.assert(!WCF_AppEvents.openNow(c, Date.newInstance(2027, 3, 26)));
+        System.assert(WCF_AppEvents.openNow(new Campaign(), Date.newInstance(2027, 3, 26)), 'no date: always open');
+    }
+}
