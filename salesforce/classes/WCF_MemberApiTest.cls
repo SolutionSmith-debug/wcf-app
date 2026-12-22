@@ -170,7 +170,8 @@ private class WCF_MemberApiTest {
         List<String> out = new List<String>();
         for (Object o : (List<Object>) answer.get(key)) {
             Map<String, Object> p = (Map<String, Object>) o;
-            System.assertEquals(new Set<String>{ 'first', 'initial', extra }, p.keySet(), 'name and ' + extra + ' only');
+            System.assertEquals(new Set<String>{ 'first', 'initial', extra, 'photo' }, p.keySet(), 'name, ' + extra + ' and photo only');
+            System.assertEquals(null, p.get('photo'), 'nobody here has added a photo');
             out.add(p.get('first') + ' ' + p.get('initial') + '. ' + p.get(extra));
         }
         return out;

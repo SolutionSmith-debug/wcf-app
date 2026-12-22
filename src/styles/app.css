@@ -348,7 +348,17 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 /* Other members: first name and last initial, in columns that wrap down to one at phone width. */
 .names-h { margin: 14px 0 4px; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--soft); }
 .names { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 16px; }
-.names li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.names li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; display: flex; align-items: center; gap: 10px; }
+/* Profile photos (member side): another member's photo or initials, and their own. */
+.avatar { width: 40px; height: 40px; flex: none; border-radius: 50%; object-fit: cover; background: var(--chip); border: 1px solid var(--line); }
+.avatar-none { display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; letter-spacing: .02em; color: var(--ink); }
+.avatar-lg { width: 160px; height: 160px; display: block; margin: 4px 0 8px; }
+.tips { margin: 0 0 12px; padding-left: 20px; }
+.photo-frame { margin-top: 12px; }
+.photo-preview { display: block; width: min(240px, 100%); height: auto; aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--line); margin: 0 0 12px; background: var(--chip); }
+.photo-controls { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; max-width: 360px; }
+.field.slider input[type="range"] { min-height: 32px; padding: 0; border: 0; background: transparent; accent-color: #DB0000; }
+.confirm { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
 .names .row-meta { display: block; font-size: 14px; color: var(--muted); }
 
 /* dog handlers: My dog page */

@@ -118,16 +118,22 @@ export interface MemberCourse {
 /** Another member, as other members see them: first name and last initial ("Sam R."), nothing else that identifies. */
 export type MemberName = string;
 
+/**
+ * A listed person's profile photo: a sealed ref the member's browser asks /api/member/photo/of/<ref> with, made for
+ * that member alone. null = no photo. (Inside the Worker, before the list is sent, it is the photo's File Id.)
+ */
+export type PhotoRef = string | null;
+
 /** The rest of the member's current class. Empty when they aren't in one. */
 export interface MemberClassmates {
-  classmates: { name: MemberName; team: "Alpha" | "Bravo" | "Charlie" | null }[];
+  classmates: { name: MemberName; team: "Alpha" | "Bravo" | "Charlie" | null; photo: PhotoRef }[];
 }
 
 /** Everyone else who has finished the course, shown only once this member has (graduate: true). */
 export interface MemberGraduates {
   graduate: boolean;
   /** classOf = the month their class began, "2026-03". */
-  graduates: { name: MemberName; classOf: string | null }[];
+  graduates: { name: MemberName; classOf: string | null; photo: PhotoRef }[];
 }
 
 /** A mailing address for the printed binder, as the member types it. region = two-letter state or territory. */

@@ -502,7 +502,8 @@ export function mockMemberClassmates(contactId: string): Record<string, unknown>
     ["Alex", "P", "Bravo"], ["Casey", "N", "Bravo"], ["Drew", "H", "Alpha"], ["Jamie", "L", "Alpha"],
     ["Morgan", "T", "Charlie"], ["Riley", "S", "Bravo"], ["Taylor", "K", "Charlie"],
   ];
-  return { contactId, classmates: people.map(([first, initial, team]) => ({ first, initial, team })) };
+  // A few have sample photos, so both kinds show (worker/photo-data.ts serves any 069SAMPLE id the same outline).
+  return { contactId, classmates: people.map(([first, initial, team], i) => ({ first, initial, team, photo: i % 3 === 0 ? `069SAMPLE00${String(100 + i).padStart(4, "0")}` : null })) };
 }
 
 /**
@@ -516,5 +517,5 @@ export function mockMemberGraduates(contactId: string): Record<string, unknown> 
     ["Emerson", "G", "2026-06"], ["Finley", "J", "2026-06"], ["Harper", "M", "2026-06"],
     ["Jordan", "Q", "2026-03"], ["Kendall", "R", "2026-03"], ["Logan", "V", "2026-03"],
   ];
-  return { contactId, graduate: true, graduates: people.map(([first, initial, classOf]) => ({ first, initial, classOf })) };
+  return { contactId, graduate: true, graduates: people.map(([first, initial, classOf], i) => ({ first, initial, classOf, photo: i % 3 === 1 ? `069SAMPLE00${String(200 + i).padStart(4, "0")}` : null })) };
 }

@@ -22,6 +22,7 @@ import { checkin } from "./checkin";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
+import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
 import { afterCourse } from "./postclass";
@@ -361,6 +362,8 @@ app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
 // ── Member side (its own sessions, its own cookie) and the staff screens that manage accounts ──
 member.route("/handler", handler);
 member.route("/checkin", checkin);
+// Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
+member.route("/photo", photo);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
