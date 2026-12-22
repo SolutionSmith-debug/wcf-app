@@ -8,7 +8,7 @@
         <enabled>true</enabled>
         <name>WCF_Board_Director</name>
     </customPermissions>
-    <description>Board-only access for a director signing in to the board area: read the issued packets of the cycles they are on, write notes and disclose a conflict (no details). Nothing else: no staff sections, no participant data, no drafts. Assign alone, never with WCF_App_User.</description>
+    <description>Board-only access for a director's own sign-in: read the issued packets of their reviews, write notes and record a conflict (no details). No staff sections or participant data. Never with WCF_App_User.</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>WCF_Board_Cycle__c.Answers_Due__c</field>
