@@ -80,6 +80,7 @@ describe("staff: the team builder routes", () => {
   const e = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG });
   let posted: { path: string; body: unknown }[] = [];
   let answer: { status: number; body: unknown } = { status: 200, body: board() };
+  let getAnswer: { status: number; body: unknown } | null = null;
   function salesforce() {
     posted = [];
     return outside((u, init) => {
@@ -87,7 +88,7 @@ describe("staff: the team builder routes", () => {
         return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: SF, id: `https://test.salesforce.com/id/${ORG}/${STAFF}` });
       if (u.href.startsWith("https://test.salesforce.com/id/")) return json({ user_id: STAFF, organization_id: ORG, display_name: "Pat Staff", active: true });
       if (u.pathname.startsWith("/services/apexrest/wcfapp/v1/teams/")) {
-        if ((init?.method ?? "GET") === "GET") return json(board());
+        if ((init?.method ?? "GET") === "GET") return getAnswer ? json(getAnswer.body, getAnswer.status) : json(board());
         posted.push({ path: u.pathname, body: JSON.parse(String(init?.body)) });
         return json(answer.body, answer.status);
       }
@@ -135,6 +136,29 @@ describe("staff: the team builder routes", () => {
     const f = await post();
     expect([f.status, await f.json()]).toEqual([409, { error: "finished" }]);
     expect((await log()).map((x) => [x.outcome, x.detail])).toEqual([["denied", "changed"], ["denied", "finished"]]);
+  });
+
+  it("says when Salesforce doesn't let this person read teams", async () => {
+    salesforce();
+    const cookie = await staff();
+    getAnswer = { status: 403, body: { error: "no_team_access" } };
+    answer = { status: 403, body: { error: "no_team_access" } };
+    try {
+      const g = await call(e, `${APP}/api/teams/${COHORT}`, { cookie });
+      expect(g.status).toBe(403);
+      expect(await g.json()).toEqual({ error: "no_team_access" });
+      const p = await call(e, `${APP}/api/teams/${COHORT}`, { cookie, method: "POST", write: true, body: JSON.stringify({ moves: [{ id: E1, from: "Alpha", to: "Bravo" }] }) });
+      expect(p.status).toBe(403);
+      expect(await p.json()).toEqual({ error: "no_team_access" });
+      const sy = await call(e, `${APP}/api/teams/${COHORT}/sync`, { cookie, method: "POST", write: true, body: "{}" });
+      expect(await sy.json()).toEqual({ error: "no_team_access" });
+      // Any other refusal stays the plain "forbidden".
+      getAnswer = { status: 403, body: { error: "forbidden" } };
+      expect(await (await call(e, `${APP}/api/teams/${COHORT}`, { cookie })).json()).toEqual({ error: "forbidden" });
+    } finally {
+      getAnswer = null;
+      answer = { status: 200, body: board() };
+    }
   });
 
   it("refuses anything but moves, needs the app header, and needs staff sign-in", async () => {
