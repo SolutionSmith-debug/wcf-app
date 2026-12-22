@@ -35,7 +35,7 @@ export function HomePage({ name, org }: { name: string; org: string }) {
       <section aria-labelledby="needs">
         <h2 id="needs" className="sr-only">What needs attention</h2>
         <div className="tiles">
-          {(data?.tiles ?? Array.from({ length: 6 }, (_, k) => ({ key: `s${k}`, label: "", count: 0, hint: "", filter: "all" }))).map((t) => (
+          {(data?.tiles ?? Array.from({ length: 7 }, (_, k) => ({ key: `s${k}`, label: "", count: 0, hint: "", filter: "all" }))).map((t) => (
             <a
               key={t.key}
               href={`/work?filter=${t.filter}`}
@@ -50,6 +50,16 @@ export function HomePage({ name, org }: { name: string; org: string }) {
           ))}
         </div>
       </section>
+      {data?.safety.flags && (
+        <p className="safety-roles">
+          <strong>Program safety:</strong>{" "}
+          {data.safety.lead ? <>lead {data.safety.lead}</> : <>no lead set up yet</>}
+          {" · "}
+          {data.safety.deputy ? <>deputy {data.safety.deputy}</> : <>no deputy set up yet</>}.
+          {" "}New high-risk follow-ups go to the lead (the deputy when there is no lead); any not contacted within 24 hours go to the deputy.
+          {" "}These are operational roles. Clinical questions go to a qualified professional.
+        </p>
+      )}
       <section className="panel" aria-labelledby="mywork">
         <div className="panel-head">
           <h2 id="mywork">Most urgent work</h2>

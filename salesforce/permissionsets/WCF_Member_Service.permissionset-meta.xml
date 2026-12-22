@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <label>WCF Member Service</label>
-    <description>For the single "WCF App Member Service" integration user only. Grants the WCF_MemberApi and WCF_MemberApplication classes and nothing else: no objects, no fields, no reports. Never assign it to a person.</description>
-    <hasActivationRequired>false</hasActivationRequired>
     <classAccesses>
         <apexClass>WCF_MemberApi</apexClass>
         <enabled>true</enabled>
@@ -11,4 +8,31 @@
         <apexClass>WCF_MemberApplication</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_MemberCheckin</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_MemberHandler</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_MemberKnowledge</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_MemberPhoto</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_MemberPostClass</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_MemberTraining</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>For the single "WCF App Member Service" integration user only. Grants the WCF_MemberApi, WCF_MemberCheckin, WCF_MemberHandler, WCF_MemberKnowledge, WCF_MemberPhoto, WCF_MemberTraining, WCF_MemberPostClass and WCF_MemberApplication classes and nothing else: no objects, no fields, no reports. Never assign it to a person.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Member Service</label>
 </PermissionSet>

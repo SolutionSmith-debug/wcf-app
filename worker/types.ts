@@ -1,7 +1,7 @@
 // Cloudflare bindings + shared types for the WCF web app Worker.
 
 export interface Env {
-  /** D1: sign-in records, sessions, short-lived codes and the audit log only (see migrations/). */
+  /** D1: sign-in records, sessions, short-lived codes, storage counts and the audit log only (see migrations/). */
   DB: D1Database;
   /** Built SPA assets. */
   ASSETS: Fetcher;
@@ -31,6 +31,8 @@ export interface Env {
   STRIPE_LIVE?: string;
   /** "1" = send the account email when a new interest form arrives. */
   INTEREST_INVITES?: string;
+  /** "1" = members can open the service dog application. Only once WCF_MemberApplication and its fields are in that org. */
+  MEMBER_APPLY?: string;
   /** "send" = real email. Anything else keeps emails in the encrypted outbox. */
   MAIL_MODE?: string;
   /** Comma-separated addresses that may get real email. "*" = anyone (Production only). */
@@ -40,6 +42,26 @@ export interface Env {
   APP_ORIGIN?: string;
   /** Cloudflare Email Service. Present only once the domain is set up for it. */
   EMAIL?: SendEmail;
+  /** R2: dog handlers' training photos and videos (Seth, Dec 21 2026). Receipts and dog records go to Salesforce Files. */
+  MEDIA?: R2Bucket;
+  /** Where storage alerts go (WCF's admin mailbox). Set in wrangler.local.jsonc, never committed. */
+  STAFF_ALERT_TO?: string;
+  /**
+   * Google Chat incoming webhook addresses (secrets: each holds the space's token). URGENT = the small safety-only space
+   * (lead, deputy, responders; Seth, Dec 21 2026) for high-risk and call-request notices. SYSTEMS = optional space for
+   * the watchdog. Unset = no Chat notices of that kind (the watchdog still emails STAFF_ALERT_TO).
+   */
+  CHAT_URGENT_WEBHOOK?: string;
+  CHAT_SYSTEMS_WEBHOOK?: string;
+  /** "Help near you" (nearby.ts): WCF's free key for VA's facility directory, from developer.va.gov. A secret. */
+  VA_API_KEY?: string;
+  /** VA's facility directory. Empty = production; a sandbox key needs https://sandbox-api.va.gov/services/va_facilities/v1. */
+  VA_FACILITIES_URL?: string;
+  /**
+   * "1" = staff with the WCF App Agent permission set may connect their own AI agent to the dashboard (/mcp).
+   * Anything else switches it off at once, connections already made included.
+   */
+  AGENTS?: string;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";
@@ -81,7 +103,11 @@ export interface MemberClass {
     endDate: string | null;
     /** "7:00 to 8:30 PM ET" */
     time: string | null;
-    sessions: { week: number; title: string | null; date: string; when: SessionWhen }[];
+    /**
+     * rating: their own one-tap rating of that session (1 Poor to 5 Excellent), or null.
+     * canRate: the session has ended and it is no more than RATE_DAYS days ago.
+     */
+    sessions: { week: number; title: string | null; date: string; when: SessionWhen; rating: Rating | null; canRate: boolean }[];
     /** Their own Zoom registration link, only ever on zoom.us. */
     joinUrl: string | null;
     team: "Alpha" | "Bravo" | "Charlie" | null;
@@ -92,6 +118,18 @@ export interface MemberClass {
   workbookUrl: string | null;
 }
 
+/** Same scale and words as the Session Feedback form (Form 18): 1 Poor, 2 Fair, 3 Good, 4 Very good, 5 Excellent. */
+export type Rating = 1 | 2 | 3 | 4 | 5;
+
+/** "Ask WCF to call me": whether a request is still waiting, and the last four digits of the number on their record. */
+export interface MemberCall {
+  waiting: boolean;
+  askedOn: string | null;
+  phoneEnding: string | null;
+}
+export const CALL_ABOUT = ["class", "checkin", "dog", "other"] as const;
+export const CALL_WHEN = ["morning", "afternoon", "evening", "any"] as const;
+
 /** The course itself: the same for every member. */
 export interface MemberCourse {
   weeks: { week: number; title: string }[];
@@ -101,16 +139,62 @@ export interface MemberCourse {
 /** Another member, as other members see them: first name and last initial ("Sam R."), nothing else that identifies. */
 export type MemberName = string;
 
+/**
+ * A listed person's profile photo: a sealed ref the member's browser asks /api/member/photo/of/<ref> with, made for
+ * that member alone. null = no photo. (Inside the Worker, before the list is sent, it is the photo's File Id.)
+ */
+export type PhotoRef = string | null;
+
 /** The rest of the member's current class. Empty when they aren't in one. */
 export interface MemberClassmates {
-  classmates: { name: MemberName; team: "Alpha" | "Bravo" | "Charlie" | null }[];
+  classmates: { name: MemberName; team: "Alpha" | "Bravo" | "Charlie" | null; photo: PhotoRef }[];
 }
 
 /** Everyone else who has finished the course, shown only once this member has (graduate: true). */
 export interface MemberGraduates {
   graduate: boolean;
   /** classOf = the month their class began, "2026-03". */
-  graduates: { name: MemberName; classOf: string | null }[];
+  graduates: { name: MemberName; classOf: string | null; photo: PhotoRef }[];
+}
+
+/** A mailing address for the printed binder, as the member types it. region = two-letter state or territory. */
+export interface BinderAddress { street: string; street2: string; city: string; region: string; postal: string }
+
+/**
+ * The member's own Certificate of Recognition once WCF has issued it, and where their printed binder stands.
+ * Their own address shows only while it can still change (not once the binder is mailed).
+ */
+export interface MemberCertificate {
+  certificate: null | { name: string; cohort: string; completedOn: string | null; issuedOn: string | null };
+  binder: null | { status: "needed" | "ready" | "mailed"; mailedOn: string | null; address: BinderAddress | null };
+}
+
+/**
+ * Each later check-in against the one they gave when they started (WCF_BaselineComparison): the areas that improved,
+ * or "steady" / "support" for the supportive wording. Never a score, never an area that moved the wrong way.
+ */
+export interface MemberProgress {
+  items: { label: string; on: string | null; result: "improved" | "steady" | "support"; improved: string[]; othersSteady: boolean }[];
+}
+
+/** Staff: printed binders waiting for an address, ready to mail (with the address), or mailed lately. */
+export interface BinderRow {
+  enrollmentId: string; personId: string; name: string; cohort: string | null; certificateOn: string | null;
+  /** Needed: days since the certificate went out. */
+  days: number | null;
+  /** Ready: the envelope lines and when the person confirmed them. */
+  address: string[]; confirmedOn: string | null;
+  /** Mailed: the day it went out. */
+  mailedOn: string | null;
+}
+export interface BindersData { asOf: string; available: boolean; mailedDays: number; needed: BinderRow[]; ready: BinderRow[]; mailed: BinderRow[] }
+export type BinderStaffStatus = "Address Needed" | "Ready to Mail" | "Mailed" | "Not Needed";
+export type ComparisonResult = "Improved" | "Holding steady" | "Reach out";
+/** Staff: one person's certificate and binder, and each check-in's comparison with their start (the category only). */
+export interface AfterCourseData {
+  asOf: string;
+  certificate: { available: boolean; value: null | { enrollmentId: string; cohort: string | null; certificateOn: string | null; binder: BinderStaffStatus | null; mailedOn: string | null } };
+  comparisons: { available: boolean; rows: { label: string; on: string | null; result: ComparisonResult; emailedOn: string | null }[] };
 }
 
 /** What staff see about a person's app account. */
@@ -126,7 +210,10 @@ export interface OutboxMail { id: number; at: string; to: string; subject: strin
 export interface ReviewRow { id: string; personId: string; name: string | null; reason: string; at: string }
 
 export interface StaffSession {
+  /** The browser session's id hash, or a connected agent's id (agentGrant). */
   idHash: string;
+  /** True when this is a staff member's connected AI agent (agent-store.ts), not their browser. */
+  agentGrant?: boolean;
   sfUserId: string;
   sfOrgId: string;
   displayName: string;
@@ -174,10 +261,22 @@ export interface Tile {
   filter: string;          // My Work filter the tile opens
 }
 
+/**
+ * Safety roles (WCF_AppSafety). Names only. `flags`: this user has a response duty and sees high-risk follow-ups;
+ * `scores`: this user is the approved score viewer.
+ */
+export interface SafetyInfo {
+  lead: string | null;
+  deputy: string | null;
+  flags: boolean;
+  scores: boolean;
+}
+
 export interface HomeData {
   asOf: string;
   tiles: Tile[];
   work: WorkItem[];
+  safety: SafetyInfo;
 }
 
 export interface WorkData {
@@ -219,6 +318,9 @@ export interface StaffMember {
   id: string;
   name: string;
   me: boolean;
+  /** May take a high-risk or check-in follow-up (holds a safety role). */
+  responder: boolean;
+  role: "lead" | "deputy" | null;
 }
 
 export interface StaffData {
@@ -238,11 +340,13 @@ export interface PersonData {
   tracks: PersonTrack[];
   outreach: OutreachEntry[];
   salesforceUrl: string;
+  /** The signed-in user is the approved score viewer: the page offers "Show scores" (each view is logged). */
+  canViewScores: boolean;
   /** The person's member account in this app (added by the Worker, not Salesforce). */
   account?: AccountStatus;
 }
 
-export const WORK_FILTERS = ["all", "mine", "unassigned", "overdue", "risk", "interest", "k9", "community"] as const;
+export const WORK_FILTERS = ["all", "mine", "unassigned", "overdue", "risk", "interest", "calls", "k9", "community"] as const;
 export type WorkFilter = (typeof WORK_FILTERS)[number];
 
 export const OUTREACH_STATUSES = ["Contacted", "Follow-up Complete", "Unable to Reach"] as const;
@@ -297,6 +401,8 @@ export interface Cohort {
   people: { personId: string; name: string; status: string }[];
   checkins: CheckinRow[];
   risk: RiskRow[];
+  /** One-tap session ratings from the app: average per week (1 to 5) and how many. Anonymous. */
+  ratings: { week: number; average: number; count: number }[];
 }
 
 export interface ResiliencyData {
@@ -305,6 +411,7 @@ export interface ResiliencyData {
   rosters: boolean;
   checkins: boolean;
   riskAvailable: boolean;
+  ratingsAvailable: boolean;
   cohorts: Cohort[];
   riskNoCohort: RiskRow[];
 }
@@ -338,6 +445,19 @@ export interface SystemsData {
   appLog: AuditRow[] | null;
   /** Emails held because real sending is off. Admins only; null when the app sends real email. */
   outbox?: OutboxMail[] | null;
+  /** The hourly watchdog's last look, and whether Google Chat notices are set up. Admins only. */
+  watch?: WatchData | null;
+}
+
+/** ok; quiet = something expected didn't come; problem = failed, stuck or late; idle = nothing expected; unknown = couldn't tell. */
+export const FEED_STATES = ["ok", "quiet", "problem", "idle", "unknown"] as const;
+export type FeedState = (typeof FEED_STATES)[number];
+export interface WatchFeed { key: string; label: string; state: FeedState; last: string | null; detail: string }
+export interface WatchData {
+  /** When the watchdog last looked (null = not yet). */
+  checkedAt: string | null;
+  feeds: WatchFeed[];
+  chat: { urgent: boolean; systems: boolean; lastSent: string | null; failingSince: string | null };
 }
 
 // ── Summaries: the daily and weekly staff report emails as pages (Apex class WCF_AppReports) ──
@@ -408,3 +528,37 @@ export interface CommunitySummary extends SummaryBase {
   skills: SumSkills | null;
 }
 export type SummaryData = ResiliencySummary | ServiceDogSummary | CommunitySummary;
+
+// ── Assessment scores: the approved score viewer only (A.J.'s review, Dec 21 2026) ──
+// Totals and Salesforce's own category, one person at a time. Never the answers, never notes, no export.
+
+/** Key, plain name (the results letters' names) and instrument, in the order shown. */
+export const SCORE_MEASURES = [
+  ["pcl5", "PTSD symptoms", "PCL-5"],
+  ["who5", "Well-being", "WHO-5 (0 to 100)"],
+  ["cdrisc", "Resilience", "CD-RISC-10"],
+  ["ders", "Emotional regulation", "DERS"],
+  ["cope", "Coping balance", "Brief COPE"],
+  ["mspss", "Recognized support", "MSPSS (average)"],
+  ["gad2", "Socialization apprehension", "GAD-2"],
+  ["gad7", "Social regulation", "GAD-7"],
+] as const;
+export type ScoreKey = (typeof SCORE_MEASURES)[number][0];
+
+export interface ScoreValue {
+  value: number | null;
+  category: string | null;
+}
+
+export interface ScoreRow {
+  ref: string;
+  wave: string;
+  on: string | null;                                  // YYYY-MM-DD
+  measures: Partial<Record<ScoreKey, ScoreValue>>;
+}
+
+export interface ScoresData {
+  asOf: string;
+  person: { id: string; name: string };
+  rows: ScoreRow[];
+}

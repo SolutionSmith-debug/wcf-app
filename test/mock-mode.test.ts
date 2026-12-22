@@ -136,13 +136,14 @@ describe("sample-data mode (localhost only)", () => {
     expect((await search(5)).status).toBe(400);
     expect((await call(mockEnv, `${LOCAL}/api/people?q=okafor`, { cookie: ck })).status).toBe(404); // no GET: search text never in a URL
     const res = await get<{ cohorts: { risk: unknown[]; checkins: { overdue: boolean }[] }[] }>("/api/resiliency");
-    expect(res.cohorts.length).toBe(2);
-    expect(res.cohorts[1].checkins[0].overdue).toBe(true);
+    expect(res.cohorts.length).toBe(3);
+    expect(res.cohorts[2].checkins[0].overdue).toBe(true);
     const k9 = await get<{ open: { daysWaiting: number | null }[] }>("/api/k9");
     expect(k9.open.length).toBe(3);
     // Admin view gets the app's own activity log (from D1), which already holds this sign-in.
-    const sys = await get<{ admin: boolean; appLog: { action: string; actor: string }[] }>("/api/systems");
+    const sys = await get<{ admin: boolean; appLog: { action: string; actor: string }[]; watch: { feeds: { key: string; state: string }[] } }>("/api/systems");
     expect(sys.admin).toBe(true);
+    expect(sys.watch.feeds.find((f) => f.key === "zoom")?.state).toBe("quiet");
     expect(sys.appLog.some((r) => r.action === "login" && r.actor === "Sample Staff")).toBe(true);
     expect((await search("a")).status).toBe(400);
     expect((await search("x".repeat(81))).status).toBe(400);
@@ -161,7 +162,7 @@ describe("sample-data mode (localhost only)", () => {
     const daily = await get("/api/summary/resiliency?days=1");
     expect(daily).toMatchObject({ program: "resiliency", days: 1 });
     expect(daily.risk.count).toBe(2);
-    expect(daily.current.count + daily.past.count).toBe(2);
+    expect(daily.current.count + daily.past.count).toBe(3);
     expect((await get("/api/summary/resiliency")).days).toBe(1); // daily unless asked
     // The weekly period moves outreach from "earlier" to "recorded"; nobody is listed twice.
     const weekly = await get("/api/summary/resiliency?days=7");
@@ -216,7 +217,8 @@ describe("sample-data mode (localhost only)", () => {
     const local = (await call(mockEnv, `${LOCAL}/api/home`)).headers.get("content-security-policy") ?? "";
     const real = (await call(mockEnv, "https://app.warriorschoice.org/api/home")).headers.get("content-security-policy") ?? "";
     expect(local).toContain("'unsafe-inline'");
-    expect(real).toContain("script-src 'self';");
+    // WebAssembly (the receipt reader) may compile; JavaScript eval stays off.
+    expect(real).toContain("script-src 'self' 'wasm-unsafe-eval';");
     expect(real).not.toMatch(/script-src[^;]*unsafe-inline/);
   });
 });

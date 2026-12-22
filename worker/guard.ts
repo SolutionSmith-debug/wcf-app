@@ -3,7 +3,7 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { mockSource, salesforceSource, useMock, type DataSource } from "./data";
-import { SalesforceError } from "./salesforce";
+import { OWN_RECORD, SalesforceError } from "./salesforce";
 import { clearCookie, destroyByHash, loadSession } from "./session";
 import type { Env, Vars } from "./types";
 
@@ -35,7 +35,7 @@ export async function handleSfError(c: C, e: unknown) {
 /** Salesforce trouble as a plain answer. Anything that isn't Salesforce trouble is thrown on. */
 export function sfAnswer(e: unknown): { error: string; status: 400 | 403 | 404 | 502 | 504 } {
   if (e instanceof SalesforceError) {
-    if (e.code === "forbidden") return { error: "forbidden", status: 403 };
+    if (e.code === "forbidden") return { error: e.message === OWN_RECORD ? OWN_RECORD : "forbidden", status: 403 };
     if (e.code === "not_found") return { error: "not_found", status: 404 };
     if (e.code === "bad_request") return { error: "rejected", status: 400 };
     return { error: "salesforce_unavailable", status: 502 };

@@ -1,8 +1,36 @@
 import { ApiError, send } from "../lib/api";
 import type { Answers, Problem } from "../lib/form";
-import type { ApplicationData, ApplicationPay, ApplicationView, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberSessionInfo } from "../lib/types";
+import type { CheckinSave, MemberCheckin } from "../lib/checkin";
+import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
+import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberNearby, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
+import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
+import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
+
+/** The member's remaining class dates as a calendar file (a plain download, signed in by cookie). */
+export const CALENDAR_URL = "/api/member/class.ics";
+
+/** Their own profile photo, as a picture to show (signed in by cookie). */
+export const MY_PHOTO_URL = "/api/member/photo";
+/** A classmate's or fellow graduate's photo, by the ref their list came with. */
+export const peerPhotoUrl = (ref: string) => `/api/member/photo/of/${encodeURIComponent(ref)}`;
+
+/** A new profile photo: the JPEG itself is the body. */
+async function sendPhoto(jpeg: Blob): Promise<{ photo: true }> {
+  const res = await fetch(MY_PHOTO_URL, {
+    method: "POST", body: jpeg, credentials: "same-origin",
+    headers: { Accept: "application/json", "Content-Type": "image/jpeg", "X-WCF-App": "1" },
+  });
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await res.json()) as Record<string, unknown>;
+  } catch {
+    /* not JSON */
+  }
+  if (!res.ok) throw new ApiError(res.status, typeof body.error === "string" ? body.error : `http_${res.status}`, body);
+  return body as { photo: true };
+}
 
 export const memberApi = {
   session: () => send<MemberSessionInfo>("/api/member/session"),
@@ -11,6 +39,30 @@ export const memberApi = {
   course: () => send<MemberCourse>("/api/member/course"),
   classmates: () => send<MemberClassmates>("/api/member/classmates"),
   graduates: () => send<MemberGraduates>("/api/member/graduates"),
+  photoStatus: () => send<{ photo: boolean }>("/api/member/photo/status"),
+  savePhoto: sendPhoto,
+  removePhoto: () => post<{ photo: false }>("/photo/remove"),
+  call: () => send<MemberCall>("/api/member/call"),
+  askCall: (about: CallAbout, when: CallWhen) => post<MemberCall & { created: boolean }>("/call", { about, when }),
+  /** "Help near you". The ZIP goes in the body, never the address bar. */
+  nearby: (zip: string) => post<MemberNearby>("/nearby", { zip }),
+  rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
+  checkin: () => send<MemberCheckin>("/api/member/checkin"),
+  saveCheckin: (kind: "draft" | "submit", v: CheckinSave) => post<{ state: "open" | "received" }>(`/checkin/${kind}`, { ...v }),
+  training: () => send<MemberTraining>("/api/member/training"),
+  trainingModule: (n: number) => send<TrainingModule>(`/api/member/training/${n}`),
+  submitQuiz: (n: number, answers: QuizAnswers) => post<{ try: TrainingTry }>(`/training/${n}/quiz`, { answers }),
+  signAck: (n: number, name: string, version: string) => post<{ signedOn: string | null }>(`/training/${n}/ack`, { name, version }),
+  checks: () => send<MemberChecks>("/api/member/checks"),
+  check: (week: number) => send<MemberCheck>(`/api/member/checks/${week}`),
+  sendCheck: (week: number, answers: CheckAnswers) => post<CheckSent>(`/checks/${week}`, { answers }),
+  handler: () => send<HandlerInfo>("/api/member/handler"),
+  uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
+  amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
+  removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
+  certificate: () => send<MemberCertificate>("/api/member/certificate"),
+  progress: () => send<MemberProgress>("/api/member/progress"),
+  binderAddress: (a: BinderAddress) => post<MemberCertificate>("/binder-address", { ...a }),
   signIn: (email: string, password: string) => post<{ next: "home" | "code" }>("/signin", { email, password }),
   code: (code: string, shared: boolean) => post<{ next: "home" }>("/code", { code, shared }),
   resendCode: () => post<{ ok: true }>("/code/resend"),
@@ -68,6 +120,36 @@ export function memberError(e: unknown): string {
     case "pay_unavailable": return "The card page didn't answer. Your application is saved. Reload this page to see where it stands.";
     case "incomplete": return "Some answers still need finishing.";
     case "not_set_up": return "Member accounts aren't open yet.";
+    case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
+    case "too_late": return "Ratings close a week after each session.";
+    case "no_class": return "You're not in a class right now, so there's nothing to rate.";
+    case "incomplete": return "Some questions don't have an answer yet. Answer every question, then send again.";
+    case "bad_answer": return "Some answers couldn't be read. Check each question has one choice picked, and written answers are under 4,000 characters.";
+    case "not_open": return "This quiz can't be taken right now. Reload the page to see when you can take it.";
+    case "bad_name": return "Type your full name to sign.";
+    case "changed": return "This acknowledgment was just updated. Reload the page, read the new version, and sign again.";
+    case "too_long": return "Your answers are too long to send. Shorten your written answers and try again.";
+    case "too_big": return "That file is too big. Receipts and records can be up to 4.5 MB, photos 20 MB and videos 500 MB.";
+    case "bad_file": return "That file type can't be sent. Use a photo (JPG, PNG or HEIC), a PDF, or a video (MP4 or MOV).";
+    case "no_file": return "Choose a file first.";
+    case "bad_details": return "Check the details: pick what it is, a date that isn't in the future, and for a receipt an amount above $0.";
+    case "bad_dog": case "not_your_dog": return "That dog isn't on your account. Reload the page and try again.";
+    case "not_handler": return "This page is for service dog handlers. If you have a WCF dog, email WCF and we'll fix your account.";
+    case "already_seen": return "WCF has already looked at this, so it can't be taken back here. Email WCF if it needs to go.";
+    case "not_editable": return "Photos and videos can't be changed. Remove it and send it again instead.";
+    case "bad_upload": return "That upload took too long and stopped. Please send it again.";
+    case "not_open": return "This check-in isn't open any more. It may already have been handed in.";
+    case "bad_answers": return "Some of your answers couldn't be saved. Check the pages before this one and try again.";
+    case "not_found": return "That item isn't there any more. Reload the page.";
+    case "storage_full": return "Photos and videos can't be sent or opened right now. WCF knows and is working on it. Receipts and dog records still work.";
+    case "not_connected": case "storage_unavailable": case "salesforce_unavailable": return "We can't save that right now. Please try again in a few minutes.";
+    case "address_missing": return "Fill in your street address, city, state and ZIP code.";
+    case "address_long": return "One of those lines is too long. Use 120 characters or fewer in each.";
+    case "bad_state": return "Choose your state from the list.";
+    case "bad_zip": return "Type a 5-digit ZIP code, like 33458 (or ZIP+4, like 33458-1234).";
+    case "bad_size": return "That picture is too small, or too long and thin. Choose another photo.";
+    case "rejected": return "That photo couldn't be saved. Try a different one, or email info@warriorschoice.org.";
+    case "no_binder": return "Your binder doesn't need an address right now. If something looks wrong, email info@warriorschoice.org.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }
 }

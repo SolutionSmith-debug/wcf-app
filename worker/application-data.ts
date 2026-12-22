@@ -3,6 +3,7 @@
 
 import { MAX_FILE, type Answers, type FileType, type FormDef } from "../src/lib/form";
 import { APPLY_BASE, isRecordId, serviceCall } from "./member-data";
+import { useMock } from "./data";
 import { SalesforceError } from "./salesforce";
 import type { Env } from "./types";
 
@@ -19,6 +20,9 @@ export interface AppState {
 export interface Signed { answers: Answers; files: string[]; ip: string }
 export interface Payment { ref: string; cents: number; charge: string | null; email: string | null }
 export type WaiverAnswer = "valid" | "invalid" | "used" | "expired" | "limit" | "blank";
+
+/** The application is open here: switched on for this deployment, or sample data on localhost. */
+export const applyOpen = (env: Env, url: string): boolean => useMock(env, url) || env.MEMBER_APPLY === "1";
 
 /** Salesforce said no for a reason the person can act on, such as "already" or "waiver_refused". */
 export class Refused extends Error {}

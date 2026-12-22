@@ -59,7 +59,10 @@ function copy(kind: MailKind, origin: string, code: string): Copy {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function render(kind: MailKind, origin: string, code = ""): { subject: string; text: string; html: string } {
-  const m = copy(kind, origin, code);
+  return layout(copy(kind, origin, code));
+}
+
+function layout(m: Copy): { subject: string; text: string; html: string } {
   const text = [
     "Hello,", m.lead, ...(m.steps ? [m.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")] : []),
     ...(m.code ? [`Your code: ${m.code}`] : []), ...m.after, "Warriors Choice Foundation",
@@ -86,7 +89,15 @@ function mayReceive(env: Env, to: string): boolean {
 
 /** Addresses never reach the logs. */
 export async function sendMail(env: Env, origin: string, kind: MailKind, to: string, code = ""): Promise<"sent" | "outbox" | "failed"> {
-  const m = render(kind, origin, code);
+  return send(env, kind, to, render(kind, origin, code));
+}
+
+/** A note to WCF staff (not a member): a subject, a first line and the lines after it, in the same plain layout. */
+export async function deliver(env: Env, kind: string, to: string, m: { subject: string; lead: string; after: string[] }): Promise<"sent" | "outbox" | "failed"> {
+  return send(env, kind, to, layout({ subject: m.subject, lead: m.lead, after: m.after }));
+}
+
+async function send(env: Env, kind: string, to: string, m: { subject: string; text: string; html: string }): Promise<"sent" | "outbox" | "failed"> {
   if (env.MAIL_MODE === "send" && env.EMAIL && env.MAIL_FROM && mayReceive(env, to)) {
     try {
       await env.EMAIL.send({ from: { email: env.MAIL_FROM, name: "Warriors Choice Foundation" }, to, subject: m.subject, text: m.text, html: m.html });

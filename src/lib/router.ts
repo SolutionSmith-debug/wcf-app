@@ -3,14 +3,19 @@ import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "course" | "graduates" | "account" | "signin" | "reset" | "join" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "training" | "account" | "certificate" | "photo" | "signin" | "reset" | "join" | "apply";
 
-/** Signed-in member pages, in menu order. */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string }[] = [
+/** Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler). */
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class" },
+  { page: "checkin", href: "/member/checkin", label: "Check-in" },
   { page: "course", href: "/member/course", label: "The course" },
+  { page: "checks", href: "/member/checks", label: "Weekly checks" },
   { page: "graduates", href: "/member/graduates", label: "Graduates" },
+  { page: "help", href: "/member/help", label: "Help near you" },
+  { page: "dog", href: "/member/dog", label: "My dog", handlerOnly: true },
+  { page: "training", href: "/member/training", label: "Training", handlerOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];
 
@@ -21,12 +26,22 @@ export type Route =
   | { name: "people" }
   | { name: "resiliency"; cohort: string | null }
   | { name: "k9"; stage: string | null }
+  | { name: "handlerUploads"; show: "new" | "all" }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
+  | { name: "training" }
+  /** week: the Monday shown, YYYY-MM-DD; null = this week. */
+  | { name: "time"; week: string | null }
+  | { name: "finance"; months: 6 | 12 | 18 }
   | { name: "menu" }
+  /** A staff member's own AI agents; connect: the outcome of a connection that was stopped. */
+  | { name: "agents"; connect: string | null }
+  /** The allow page an agent sends the staff member to (worker/agent-oauth.ts). */
+  | { name: "connectAgent"; request: string }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
-  | { name: "member"; page: MemberPage }
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. */
+  | { name: "member"; page: MemberPage; n?: number }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -37,10 +52,22 @@ export function parse(loc: Location): Route {
   if (p === "/people") return { name: "people" };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
+  if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : "new" };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems" };
+  if (p === "/training") return { name: "training" };
+  if (p === "/time") {
+    const w = q.get("week");
+    return { name: "time", week: w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : null };
+  }
+  if (p === "/finance") {
+    const m = q.get("months");
+    return { name: "finance", months: m === "6" ? 6 : m === "18" ? 18 : 12 };
+  }
   if (p === "/menu") return { name: "menu" };
+  if (p === "/agents") return { name: "agents", connect: q.get("connect") };
+  if (p === "/connect-agent") return { name: "connectAgent", request: q.get("request") ?? "" };
   if (p === "/login") return { name: "login", error: q.get("error") };
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };
   if (p === "/member/privacy" || p === "/member/terms") return { name: "legal", doc: p === "/member/privacy" ? "member-privacy" : "member-terms" };
@@ -48,6 +75,14 @@ export function parse(loc: Location): Route {
   if (p === "/member") return { name: "member", page: "home" };
   if (p === "/member/apply") return { name: "member", page: "apply" };
   if (p === "/member/signin" || p === "/member/reset") return { name: "member", page: p === "/member/signin" ? "signin" : "reset" };
+  const tm = /^\/member\/training\/(\d{1,2})$/.exec(p);
+  if (tm && Number(tm[1]) <= 19) return { name: "member", page: "training", n: Number(tm[1]) };
+  const wk = /^\/member\/checks\/([1-7])$/.exec(p);
+  if (wk) return { name: "member", page: "checks", n: Number(wk[1]) };
+  // Not in the menu: reached from My class and My steps once there is a certificate.
+  if (p === "/member/certificate") return { name: "member", page: "certificate" };
+  // Not in the menu: reached straight after creating an account, and from My steps and Account.
+  if (p === "/member/photo") return { name: "member", page: "photo" };
   const mp = MEMBER_MENU.find((x) => x.href === p);
   if (mp) return { name: "member", page: mp.page };
   const m = /^\/person\/([A-Za-z0-9]{15,18})$/.exec(p);

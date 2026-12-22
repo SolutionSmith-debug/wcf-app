@@ -1,9 +1,12 @@
 import { CONTACT_EMAIL } from "../legal/content";
 import { onLink } from "../lib/router";
 import type { MemberClass } from "../lib/types";
-import { memberApi } from "./api";
+import { CALENDAR_URL, memberApi } from "./api";
+import { CallMe } from "./CallMe";
+import { CertificateNote, SinceYouStarted } from "./AfterCourse";
 import { Classmates } from "./Classmates";
 import { OutLink, longDay, useMemberRead } from "./parts";
+import { SessionRow } from "./SessionRow";
 
 type Cohort = NonNullable<MemberClass["cohort"]>;
 
@@ -30,6 +33,8 @@ export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
       )}
       {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} onEnd={onEnd} />}
       {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
+      {c && <SinceYouStarted onEnd={onEnd} />}
+      {c && <CallMe onEnd={onEnd} />}
       {c && <p className="hint after">Can&rsquo;t make a session, or something here looks wrong? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
     </>
   );
@@ -42,11 +47,17 @@ function statusLine(k: Cohort): string {
 }
 
 function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | null; onEnd: (why: string) => void }) {
+  // Weekly checks only add a link per session; if they can't be read, My class shows without them.
+  const checks = useMemberRead(memberApi.checks, onEnd).data;
+  const checkOf = (week: number) => (checks?.inClass ? checks.weeks.find((w) => w.week === week) : undefined);
   const done = k.state === "finished";
+  const ahead = k.sessions.some((s) => s.when !== "past");
+  const rateable = k.sessions.some((s) => s.canRate);
   return (
     <>
       <p className="lede">{k.name}</p>
       <p className="lede-sub">{statusLine(k)}</p>
+      <CertificateNote onEnd={onEnd} />
 
       {!done && (
         <section className="panel" aria-labelledby="join-h">
@@ -72,16 +83,18 @@ function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | nul
         {k.sessions.length === 0 ? (
           <p className="empty">Your dates aren&rsquo;t set yet. They&rsquo;ll show here once they are.</p>
         ) : (
-          <ol className="sessions">
-            {k.sessions.map((s) => (
-              <li key={`${s.week}-${s.date}`} className={`s-${s.when}`}>
-                <span className="s-week">Week {s.week}</span>
-                <span className="s-title">{s.title ?? `Session ${s.week}`}</span>
-                {(s.when === "today" || s.when === "next") && <span className="tag">{s.when === "today" ? "Today" : "Next"}</span>}
-                <span className="s-date">{longDay(s.date)}</span>
-              </li>
-            ))}
-          </ol>
+          <>
+            {rateable && <p className="hint">After each session, tap how it went. Your rating doesn&rsquo;t carry your name.</p>}
+            <ol className="sessions">
+              {k.sessions.map((s) => <SessionRow key={`${s.week}-${s.date}`} s={s} check={checkOf(s.week)} />)}
+            </ol>
+          </>
+        )}
+        {!done && ahead && k.time && (
+          <p className="cal">
+            <a className="btn-line" href={CALENDAR_URL} download="wcf-class.ics">Add dates to my calendar</a>
+            <span className="hint">A calendar file with your remaining dates and times. It has no Zoom link: join from this page.</span>
+          </p>
         )}
       </section>
 
@@ -109,7 +122,7 @@ function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | nul
 function checkinText(x: MemberClass["checkins"][number]): string {
   switch (x.state) {
     case "done": return "Done";
-    case "open": return "Open now. Look for the email from WCF with your link.";
+    case "open": return "Open now";
     case "closed": return "Closed";
     default: return x.due ? `Around ${longDay(x.due)}` : "Later";
   }
@@ -119,12 +132,12 @@ function Checkins({ list }: { list: MemberClass["checkins"] }) {
   return (
     <section className="panel" aria-labelledby="checkins-h">
       <div className="panel-head"><h2 id="checkins-h">Check-ins</h2></div>
-      <p className="hint">Short check-ins show how you&rsquo;re doing over time. Each one comes by email with your own link.</p>
+      <p className="hint">Short check-ins show how you&rsquo;re doing over time. WCF emails you when each one opens, and you fill it in on your <a href="/member/checkin" onClick={onLink}>Check-in</a> page.</p>
       <ul className="rows">
         {list.map((x, i) => (
           <li key={i}>
             <span className="step-label">{x.label}</span>
-            <span className="row-meta">{checkinText(x)}</span>
+            <span className="row-meta">{checkinText(x)}{x.state === "open" && <>. <a href="/member/checkin" onClick={onLink}>Fill it in</a></>}</span>
           </li>
         ))}
       </ul>

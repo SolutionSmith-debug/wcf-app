@@ -3,13 +3,15 @@ import { ApiError } from "../lib/api";
 import { MEMBER_MENU, onLink, type MemberPage } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { CrisisLine } from "../components/CrisisLine";
+import { initials } from "../lib/photo";
 import { LegalFooter } from "../components/LegalFooter";
 
 /**
  * Every member screen. Signed-in pages pass `menu` (the page they are), which shows the member menu.
  * Links here don't reload the page, so moving between menu pages moves focus to the new page's content.
+ * Pages only for someone matched with a service dog show when `handler` is true (or when that page is open).
  */
-export function MemberFrame({ title, onSignOut, sample, menu, children }: { title: string; onSignOut?: () => void; sample?: boolean; menu?: MemberPage; children: ReactNode }) {
+export function MemberFrame({ title, onSignOut, sample, menu, handler = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; menu?: MemberPage; handler?: boolean; children: ReactNode }) {
   const shown = useRef(menu);
   useEffect(() => {
     // Neutral on purpose: titles end up in browser history on shared devices.
@@ -26,7 +28,7 @@ export function MemberFrame({ title, onSignOut, sample, menu, children }: { titl
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <a href="/member" onClick={onLink} className="brand">
-          <img src="/wordmark-white.png" alt="Warriors Choice Foundation home" width="240" height="21" />
+          <img src="/brand-white.png" alt="Warriors Choice Foundation home" width="292" height="38" />
         </a>
         {onSignOut && <button type="button" className="link-btn" onClick={onSignOut}>Sign out</button>}
       </header>
@@ -35,7 +37,7 @@ export function MemberFrame({ title, onSignOut, sample, menu, children }: { titl
       {menu && (
         <nav className="member-nav" aria-label="Your pages">
           <ul>
-            {MEMBER_MENU.map((x) => (
+            {MEMBER_MENU.filter((x) => !x.handlerOnly || handler || x.page === menu).map((x) => (
               <li key={x.page}><a href={x.href} onClick={onLink} aria-current={x.page === menu ? "page" : undefined}>{x.label}</a></li>
             ))}
           </ul>
@@ -82,6 +84,13 @@ export function longDay(ymd: string | null, withYear = false): string {
   if (Number.isNaN(d.getTime())) return "";
   const year = withYear || ymd.slice(0, 4) !== new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4);
   return d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}) });
+}
+
+/** "November 30, 2026": a calendar day with its year, without the weekday. */
+export function fullDate(ymd: string | null): string {
+  if (!ymd) return "";
+  const d = new Date(`${ymd}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
 }
 
 /** Shows a problem or a confirmation and moves to it, so it is seen and read out. */
@@ -192,4 +201,14 @@ export function NoticesChanged({ refresh }: { refresh: () => Promise<void> }) {
       <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.acceptNotices(); await refresh(); })}>I&rsquo;ve read them and agree</button>
     </section>
   );
+}
+
+/**
+ * Another member's photo beside their name, or their initials when they have none (or it can't be shown).
+ * Empty alt text: the name is right beside it, so a screen reader doesn't read it twice.
+ */
+export function Avatar({ name, src }: { name: string; src: string | null }) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken) return <span className="avatar avatar-none" aria-hidden="true">{initials(name)}</span>;
+  return <img className="avatar" src={src} alt="" width="40" height="40" loading="lazy" decoding="async" onError={() => setBroken(true)} />;
 }

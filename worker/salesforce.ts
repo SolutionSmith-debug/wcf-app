@@ -14,8 +14,21 @@ export class SalesforceError extends Error {
   constructor(
     public readonly code: "auth" | "forbidden" | "not_found" | "bad_request" | "upstream",
     message: string,
+    /** The Apex class's own error code (its {"error": "..."} answer), when it gave one: a short word, never shown as is. */
+    public readonly apexCode: string | null = null,
   ) {
     super(message);
+  }
+}
+
+/** The {"error": "word"} an Apex class answered with, if it is a short plain word. */
+async function apexCodeOf(res: Response): Promise<string | null> {
+  try {
+    const b = (await res.json()) as unknown;
+    const e = b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>).error : null;
+    return typeof e === "string" && /^[a-z_]{1,40}$/.test(e) ? e : null;
+  } catch {
+    return null;
   }
 }
 
@@ -132,13 +145,13 @@ async function refresh(env: Env, s: StaffSession): Promise<string | null> {
   if (!res.ok) {
     // Another request in the same session may have refreshed first and rotated the refresh
     // token. If the stored access token has changed since this request started, use it.
-    const now = await currentAccessToken(env, s.idHash);
+    const now = await currentAccessToken(env, s);
     return now && now !== s.accessToken ? now : null;
   }
   const j = (await res.json()) as Record<string, unknown>;
   const tok = typeof j.access_token === "string" ? j.access_token : null;
   const rotated = typeof j.refresh_token === "string" && j.refresh_token ? j.refresh_token : null;
-  if (tok) await updateTokens(env, s.idHash, tok, rotated);
+  if (tok) await updateTokens(env, s, tok, rotated);
   return tok;
 }
 
@@ -150,9 +163,12 @@ export async function revoke(env: Env, token: string): Promise<void> {
   }
 }
 
+/** Salesforce refused because the record is the signed-in staff member's own (no self-access, A.J. Dec 21 2026). */
+export const OWN_RECORD = "own_record";
+
 /**
- * Call the WCF_AppApi Apex REST endpoint as the signed-in user. One silent refresh on
- * 401. `path` is a fixed route chosen by the Worker, never user input.
+ * Call the WCF_AppApi Apex REST endpoint (or another of the app's staff classes, by `base`) as the
+ * signed-in user. One silent refresh on 401. `path` is a fixed route chosen by the Worker, never user input.
  */
 export async function apex<T>(
   env: Env,
@@ -161,9 +177,10 @@ export async function apex<T>(
   path: string,
   query?: Record<string, string>,
   body?: unknown,
+  base: string = APEX_BASE,
 ): Promise<T> {
   if (!isSalesforceHost(s.instanceUrl)) throw new SalesforceError("auth", "bad instance url");
-  const u = new URL(APEX_BASE + path, s.instanceUrl);
+  const u = new URL(base + path, s.instanceUrl);
   for (const [k, v] of Object.entries(query ?? {})) u.searchParams.set(k, v);
   const go = (token: string) =>
     fetch(u.toString(), {
@@ -184,9 +201,14 @@ export async function apex<T>(
     res = await go(fresh);
   }
   if (res.status === 401) throw new SalesforceError("auth", "unauthorized");
-  if (res.status === 403) throw new SalesforceError("forbidden", "no access");
+  if (res.status === 403) {
+    // A staff member opening their own participant record is told so (WCF_AppSafety); any other refusal is just "no access".
+    const why = await res.json().catch(() => null) as { error?: unknown } | null;
+    throw new SalesforceError("forbidden", why?.error === OWN_RECORD ? OWN_RECORD : "no access");
+  }
   if (res.status === 404) throw new SalesforceError("not_found", "not found");
-  if (res.status === 400) throw new SalesforceError("bad_request", "rejected");
+  if (res.status === 400) throw new SalesforceError("bad_request", "rejected", await apexCodeOf(res));
+  if (res.status === 409) throw new SalesforceError("upstream", "salesforce 409", await apexCodeOf(res));
   if (!res.ok) throw new SalesforceError("upstream", `salesforce ${res.status}`);
   return (await res.json()) as T;
 }

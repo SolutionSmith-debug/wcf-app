@@ -40,7 +40,7 @@ export function CoursePage({ onEnd }: { onEnd: (why: string) => void }) {
           <li>One live session a week for seven weeks, on Zoom. <a href="/member/class" onClick={onLink}>My class</a> shows your dates and time.</li>
           <li>Zoom emails you a personal link to join, and WCF emails you a reminder two hours before each session.</li>
           <li>After the first week, you&rsquo;ll be placed on a small team.</li>
-          <li>Short check-ins at the end of the course and at 3, 6, 12, 18 and 24 months show how you&rsquo;re doing over time. Each one comes by email with your own link.</li>
+          <li>Short check-ins at the end of the course, 30 and 60 days later, and at 3, 6, 12, 18 and 24 months show how you&rsquo;re doing over time. WCF emails you when each one opens, and you fill it in here on your Check-in page.</li>
           <li>Can&rsquo;t make a session? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> ahead of time.</li>
         </ul>
       </section>

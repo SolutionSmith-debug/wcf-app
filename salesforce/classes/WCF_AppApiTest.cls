@@ -1,5 +1,9 @@
 @IsTest
 private class WCF_AppApiTest {
+    static User resp;
+    /** Calls run as the test runner with a response duty added (WCF_Safety_Responder), so high-risk follow-ups show (WCF_AppSafety). */
+    static User responder() { if (resp == null) resp = WCF_AppTestRoles.runnerAsResponder(); return resp; }
+
     @TestSetup
     static void data() {
         Contact c = new Contact(FirstName = 'Zz', LastName = 'AppApiTest', Email = 'zz.appapi@example.com');
@@ -21,7 +25,7 @@ private class WCF_AppApiTest {
         if (body != null) req.requestBody = Blob.valueOf(body);
         RestContext.request = req;
         RestContext.response = new RestResponse();
-        if (method == 'GET') WCF_AppApi.doGet(); else WCF_AppApi.doPost();
+        System.runAs(responder()) { if (method == 'GET') WCF_AppApi.doGet(); else WCF_AppApi.doPost(); }
         Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
         out.put('_status', RestContext.response.statusCode);
         return out;
@@ -68,7 +72,7 @@ private class WCF_AppApiTest {
         WCF_Outreach__c after = [SELECT Status__c, Log__c, Last_Update_By__c FROM WCF_Outreach__c WHERE Id = :o.Id];
         System.assertEquals('Contacted', after.Status__c);
         System.assert(after.Log__c.contains('Spoke by phone'));
-        System.assertEquals(UserInfo.getName().left(80), after.Last_Update_By__c);
+        System.assertEquals(UserInfo.getName().left(80), after.Last_Update_By__c, 'written as the signed-in staff user');
     }
 
     @IsTest static void rejectsBadWrites() {
@@ -91,9 +95,8 @@ private class WCF_AppApiTest {
     static String body(Map<String, Object> m) { return JSON.serialize(m); }
 
     @IsTest static void claimAssignAndViews() {
-        ensureAppUser();
         WCF_Outreach__c o = [SELECT Id FROM WCF_Outreach__c WHERE Reason__c = 'High-Risk Result' LIMIT 1];
-        Id me = UserInfo.getUserId();
+        Id me = responder().Id;   // the signed-in staff user in call()
 
         Map<String, Object> staff = call('GET', 'staff', null, null);
         Boolean found = false;
@@ -165,10 +168,34 @@ private class WCF_AppApiTest {
         System.assertEquals(null, [SELECT Follow_Up_On__c FROM WCF_Outreach__c WHERE Id = :o.Id].Follow_Up_On__c);
     }
 
+    @IsTest static void meSaysWhetherAgentsMayConnect() {
+        User plain = WCF_AppTestRoles.staff('plain', new List<String>{ WCF_AppTestRoles.APP });
+        User agent = WCF_AppTestRoles.staff('agent', new List<String>{ WCF_AppTestRoles.APP, 'WCF_App_Agent' });
+        System.assertEquals(false, getAs(plain, 'me').get('agents'));
+        Map<String, Object> yes = getAs(agent, 'me');
+        System.assertEquals(200, yes.get('_status'));
+        System.assertEquals(true, yes.get('agents'));
+        System.assertEquals(2, yes.size(), 'only the answer, nothing about the person');
+    }
+
+    static Map<String, Object> getAs(User u, String path) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfapp/v1/' + path;
+        req.httpMethod = 'GET';
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        System.runAs(u) { WCF_AppApi.doGet(); }
+        Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        out.put('_status', RestContext.response.statusCode);
+        return out;
+    }
+
     @IsTest static void helpers() {
         System.assertEquals('home', WCF_AppApi.route('/services/apexrest/wcfapp/v1/home/?x=1'));
         System.assertEquals(null, WCF_AppApi.toId('003\'; DROP', Contact.SObjectType));
         System.assertEquals('k9', WCF_AppApi.track('Service Dog Application'));
         System.assertEquals(3, WCF_AppApi.priority('Volunteer Application'));
+        System.assertEquals('resiliency', WCF_AppApi.track(WCF_AppApi.REASON_CALL));
+        System.assertEquals(2, WCF_AppApi.priority(WCF_AppApi.REASON_CALL));
     }
 }

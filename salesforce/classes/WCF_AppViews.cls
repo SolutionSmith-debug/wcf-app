@@ -124,7 +124,7 @@ public with sharing class WCF_AppViews {
                 'capacity' => c.Capacity__c == null ? null : (Object) c.Capacity__c.intValue(),
                 'finished' => c.Status__c == 'Completed',
                 'people' => new List<Object>(), 'checkins' => new List<Object>(), 'risk' => new List<Object>(),
-                'enrolled' => 0, 'closedRisk' => 0, 'lapsed' => 0
+                'ratings' => new List<Object>(), 'enrolled' => 0, 'closedRisk' => 0, 'lapsed' => 0
             };
             byId.put(c.Id, m);
             cohortList.add(m);
@@ -157,10 +157,13 @@ public with sharing class WCF_AppViews {
         } catch (Exception e) { out.put('checkins', false); }
         List<Object> riskNoCohort = new List<Object>();
         try {
+            // Only staff with a response duty see high-risk follow-ups (WCF_AppSafety); nobody sees their own.
+            if (!WCF_AppSafety.canSeeFlags()) throw new WCF_AppSafety.NotAllowedException();
             String risk = WCF_Outreach.REASON_RISK;
             for (WCF_Outreach__c o : Database.query('SELECT Id, Name, Status__c, Opened_On__c, Contact__c, Contact__r.Name, Assigned_To__r.Name '
                     + 'FROM WCF_Outreach__c WHERE Reason__c = :risk AND ' + WCF_Outreach.OPEN_WHERE + ' ORDER BY Opened_On__c LIMIT 500',
                     AccessLevel.USER_MODE)) {
+                if (WCF_AppSafety.isOwn(o.Contact__c)) continue;
                 Map<String, Object> r = new Map<String, Object>{
                     'outreachId' => o.Id, 'ref' => o.Name, 'personId' => o.Contact__c,
                     'name' => o.Contact__r == null ? 'Unknown person' : o.Contact__r.Name, 'status' => o.Status__c,
@@ -173,11 +176,30 @@ public with sharing class WCF_AppViews {
             Set<Id> contacts = cohortByContact.keySet();
             for (AggregateResult ar : [SELECT Contact__c c FROM WCF_Outreach__c WHERE Reason__c = :risk AND Status__c IN :closed
                     AND Contact__c IN :contacts WITH USER_MODE GROUP BY Contact__c]) {
+                if (WCF_AppSafety.isOwn((Id) ar.get('c'))) continue;
                 Id cid = cohortByContact.get((Id) ar.get('c'));
                 if (cid != null) byId.get(cid).put('closedRisk', (Integer) byId.get(cid).get('closedRisk') + 1);
             }
             out.put('riskAvailable', true);
         } catch (Exception e) { out.put('riskAvailable', false); }
+        // Session ratings from the app (Session Feedback, anonymous): average and count per week. Who rated is never read.
+        try {
+            Map<Id, Map<Integer, Object>> rated = new Map<Id, Map<Integer, Object>>();
+            for (AggregateResult ar : [SELECT Cohort__c c, Week__c w, AVG(Overall_Rating__c) a, COUNT(Id) n FROM Session_Feedback__c
+                    WHERE Cohort__c IN :cohortIds AND Overall_Rating__c != null WITH USER_MODE GROUP BY Cohort__c, Week__c LIMIT 500]) {
+                Integer wk = weekOf((String) ar.get('w'));
+                if (wk == null || ar.get('a') == null) continue;
+                Id cid = (Id) ar.get('c');
+                if (!rated.containsKey(cid)) rated.put(cid, new Map<Integer, Object>());
+                rated.get(cid).put(wk, new Map<String, Object>{
+                    'week' => wk, 'average' => ((Decimal) ar.get('a')).setScale(1, RoundingMode.HALF_UP), 'count' => (Integer) ar.get('n') });
+            }
+            for (Id cid : rated.keySet()) {
+                List<Object> rows = (List<Object>) byId.get(cid).get('ratings');
+                for (Integer wk = 1; wk <= 12; wk++) if (rated.get(cid).containsKey(wk)) rows.add(rated.get(cid).get(wk));
+            }
+            out.put('ratingsAvailable', true);
+        } catch (Exception e) { out.put('ratingsAvailable', false); }
         out.put('cohorts', cohortList);
         out.put('riskNoCohort', riskNoCohort);
         return out;
@@ -314,5 +336,10 @@ public with sharing class WCF_AppViews {
         return new Map<String, Object>{ 'available' => false, 'count' => 0, 'rows' => new List<Object>() };
     }
     static String ymd(Date d) { return d == null ? null : String.valueOf(d); }
+    /** 3 from "Week 3 - Values Based Goals" (Session_Feedback__c.Week__c). */
+    @TestVisible static Integer weekOf(String label) {
+        Matcher m = Pattern.compile('^Week (\\d{1,2})( .*)?$').matcher(label == null ? '' : label);
+        return m.matches() ? Integer.valueOf(m.group(1)) : null;
+    }
     static String nameKey(String f, String l) { return ((f == null ? '' : f) + '|' + (l == null ? '' : l)).toLowerCase(); }
 }

@@ -10,7 +10,7 @@ import { DRAFT_ID, FORM, FakeSalesforce, FakeStripe, GOOD, JPG, PDF, SF } from "
 import { APP, Browser, CONTACT_A, GOOD_PW, outside } from "./member-helpers";
 import type { Env } from "../worker/types";
 
-const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret", STRIPE_KEY: "sk_test_unit" });
+const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret", STRIPE_KEY: "sk_test_unit", MEMBER_APPLY: "1" });
 const P = "/api/member/application";
 let sf: FakeSalesforce, st: FakeStripe;
 
@@ -35,6 +35,19 @@ const upload = async (b: Browser, slot: string, data: Uint8Array, length = data.
 };
 /** A finished draft, ready to send. */
 const ready = (answers: Record<string, unknown> = GOOD) => Object.assign(sf.of(CONTACT_A), { status: "draft", answers, files: [{ slot: "dd214", size: 9, type: "pdf" }] });
+
+describe("switched off", () => {
+  it("is closed, and says so, until MEMBER_APPLY is \"1\" on that deployment", async () => {
+    const b = await member({ MEMBER_APPLY: undefined });
+    expect(await (await b.go("/api/member/session")).json()).toMatchObject({ applyOpen: false });
+    const shut = { status: 503, body: { error: "not_connected" } };
+    expect([(await b.go(P)).status]).toEqual([503]);
+    for (const p of ["save", "file/dd214", "file/dd214/remove", "discard", "waiver", "submit", "finish", "unlock"]) expect(await b.post(`${P}/${p}`, { answers: GOOD }), p).toEqual(shut);
+    ready();
+    await settlePayments({ ...e, MEMBER_APPLY: undefined });
+    expect(sf.calls).toHaveLength(0);
+  });
+});
 
 describe("the answer rules", () => {
   const none = new Set<string>(), today = "2026-12-21";
@@ -67,7 +80,9 @@ describe("the answer rules", () => {
 describe("filling it in", () => {
   it("opens with the questions and that person's draft, and nothing staff wrote", async () => {
     ready();
-    const r = await (await (await member()).go(P)).json<Record<string, unknown>>();
+    const b = await member();
+    expect(await (await b.go("/api/member/session")).json()).toMatchObject({ applyOpen: true });
+    const r = await (await b.go(P)).json<Record<string, unknown>>();
     expect(r).toMatchObject({ status: "draft", answers: GOOD, canPay: true, form: { version: "t1" }, files: [{ slot: "dd214", size: 9, type: "pdf" }], me: { lastName: "Example", phone: "" } });
     expect(JSON.stringify(r)).not.toMatch(/leak|a0XWK|_sign|003WK0000000AAAAAA"?,"?contactId/);
   });

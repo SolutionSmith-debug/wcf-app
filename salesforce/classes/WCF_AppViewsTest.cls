@@ -1,5 +1,9 @@
 @IsTest
 private class WCF_AppViewsTest {
+    static User resp;
+    /** Calls run as the test runner with a response duty added (WCF_Safety_Responder), so high-risk follow-ups show (WCF_AppSafety). */
+    static User responder() { if (resp == null) resp = WCF_AppTestRoles.runnerAsResponder(); return resp; }
+
     @TestSetup
     static void data() {
         Date today = WCF_AppApi.todayEt();
@@ -30,7 +34,7 @@ private class WCF_AppViewsTest {
         else if (params != null) req.params.putAll(params);
         RestContext.request = req;
         RestContext.response = new RestResponse();
-        if (path == 'people') WCF_AppApi.doPost(); else WCF_AppApi.doGet();
+        System.runAs(responder()) { if (path == 'people') WCF_AppApi.doPost(); else WCF_AppApi.doGet(); }
         Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
         out.put('_status', RestContext.response.statusCode);
         return out;
@@ -62,6 +66,13 @@ private class WCF_AppViewsTest {
     }
 
     @IsTest static void resiliencyCohorts() {
+        Id cohortId = [SELECT Id FROM Cohort__c WHERE Name = 'Views Test Cohort'].Id;
+        String week2 = WCF_MemberApi.weekLabels().get(2);
+        insert new List<Session_Feedback__c>{
+            new Session_Feedback__c(Cohort__c = cohortId, Week__c = week2, Overall_Rating__c = 4, Rater_Key__c = 'a'.repeat(64)),
+            new Session_Feedback__c(Cohort__c = cohortId, Week__c = week2, Overall_Rating__c = 5, Rater_Key__c = 'b'.repeat(64)),
+            new Session_Feedback__c(Week__c = week2, Overall_Rating__c = 1)   // Form 18: no class on it, not counted here
+        };
         Map<String, Object> r = call('resiliency', null);
         System.assertEquals(200, r.get('_status'));
         System.assertEquals(true, r.get('available'));
@@ -75,6 +86,10 @@ private class WCF_AppViewsTest {
         Map<String, Object> ck = (Map<String, Object>) ((List<Object>) cohort.get('checkins'))[0];
         System.assertEquals(true, ck.get('overdue'));
         System.assertEquals(1, ((List<Object>) r.get('riskNoCohort')).size(), 'contacted high-risk outside a cohort is still open');
+        System.assertEquals(true, r.get('ratingsAvailable'));
+        System.assertEquals(new List<Object>{ new Map<String, Object>{ 'week' => 2, 'average' => 4.5, 'count' => 2 } }, cohort.get('ratings'));
+        System.assert(!JSON.serialize(cohort.get('ratings')).contains('aaaa'), 'who rated is never read');
+        System.assertEquals(3, WCF_AppViews.weekOf('Week 3 - Values Based Goals'));
         // Nothing score-like leaves the class.
         String body = JSON.serialize(r);
         System.assert(!body.containsIgnoreCase('score') && !body.containsIgnoreCase('Log__c'), body);

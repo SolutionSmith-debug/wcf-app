@@ -10,7 +10,9 @@ export interface WorkItem {
   assignedToId: string | null; assignedToName: string | null; mine: boolean; followUpOn: string | null;
 }
 export interface Tile { key: string; label: string; count: number; hint: string; filter: string }
-export interface HomeData { asOf: string; tiles: Tile[]; work: WorkItem[] }
+/** Safety roles (Salesforce decides): names of the lead and deputy; whether this user sees high-risk flags, and scores. */
+export interface SafetyInfo { lead: string | null; deputy: string | null; flags: boolean; scores: boolean }
+export interface HomeData { asOf: string; tiles: Tile[]; work: WorkItem[]; safety: SafetyInfo }
 export interface WorkData { asOf: string; items: WorkItem[] }
 export interface TrackStep { label: string; done: boolean; date: string | null; note: string }
 export interface PersonTrack { key: Track; label: string; current: string; steps: TrackStep[] }
@@ -19,7 +21,9 @@ export interface OutreachEntry {
   lastUpdateOn: string | null; lastUpdateBy: string | null; log: string[]; open: boolean;
   assignedToId: string | null; assignedToName: string | null; followUpOn: string | null;
 }
-export interface StaffMember { id: string; name: string; me: boolean }
+export interface StaffMember { id: string; name: string; me: boolean; responder: boolean; role: "lead" | "deputy" | null }
+/** Follow-ups that say something about a person's scores: only staff with a safety role see or take them. */
+export const FLAG_REASONS = new Set(["High-Risk Result", "Check-in Follow-up"]);
 export interface PersonData {
   asOf: string;
   person: { id: string; name: string; email: string | null; phone: string | null; city: string | null; state: string | null };
@@ -27,7 +31,25 @@ export interface PersonData {
   outreach: OutreachEntry[];
   salesforceUrl: string;
   account?: AccountStatus;
+  /** This user is the approved score viewer. */
+  canViewScores: boolean;
 }
+
+/** Assessment scores, for the approved score viewer only: totals and Salesforce's category. Never answers. */
+export const SCORE_MEASURES = [
+  ["pcl5", "PTSD symptoms", "PCL-5"],
+  ["who5", "Well-being", "WHO-5 (0 to 100)"],
+  ["cdrisc", "Resilience", "CD-RISC-10"],
+  ["ders", "Emotional regulation", "DERS"],
+  ["cope", "Coping balance", "Brief COPE"],
+  ["mspss", "Recognized support", "MSPSS (average)"],
+  ["gad2", "Socialization apprehension", "GAD-2"],
+  ["gad7", "Social regulation", "GAD-7"],
+] as const;
+export type ScoreKey = (typeof SCORE_MEASURES)[number][0];
+export interface ScoreValue { value: number | null; category: string | null }
+export interface ScoreRow { ref: string; wave: string; on: string | null; measures: Partial<Record<ScoreKey, ScoreValue>> }
+export interface ScoresData { asOf: string; person: { id: string; name: string }; rows: ScoreRow[] }
 /** A person's app account, as staff see it. */
 export interface AccountStatus {
   state: "none" | "invited" | "review" | "active";
@@ -43,7 +65,7 @@ export interface SessionInfo {
   idleSeconds: number;
   expiresAt: number;
 }
-export type WorkFilter = "all" | "mine" | "unassigned" | "overdue" | "risk" | "interest" | "k9" | "community";
+export type WorkFilter = "all" | "mine" | "unassigned" | "overdue" | "risk" | "interest" | "calls" | "k9" | "community";
 export const OUTREACH_STATUSES = ["Contacted", "Follow-up Complete", "Unable to Reach"] as const;
 
 // ── Section pages (mirror of worker/types.ts) ──
@@ -95,6 +117,7 @@ export interface Cohort {
   people: { personId: string; name: string; status: string }[];
   checkins: CheckinRow[];
   risk: RiskRow[];
+  ratings: { week: number; average: number; count: number }[];
 }
 
 export interface ResiliencyData {
@@ -103,6 +126,7 @@ export interface ResiliencyData {
   rosters: boolean;
   checkins: boolean;
   riskAvailable: boolean;
+  ratingsAvailable: boolean;
   cohorts: Cohort[];
   riskNoCohort: RiskRow[];
 }
@@ -136,6 +160,17 @@ export interface SystemsData {
   appLog: AuditRow[] | null;
   /** Account emails held while real sending is off. Admins only; null when emails are really sent. */
   outbox?: OutboxMail[] | null;
+  /** The hourly watchdog's last look, and whether Google Chat notices are set up. Admins only. */
+  watch?: WatchData | null;
+}
+
+/** ok; quiet = something expected didn't come; problem = failed, stuck or late; idle = nothing expected; unknown = couldn't tell. */
+export type FeedState = "ok" | "quiet" | "problem" | "idle" | "unknown";
+export interface WatchFeed { key: string; label: string; state: FeedState; last: string | null; detail: string }
+export interface WatchData {
+  checkedAt: string | null;
+  feeds: WatchFeed[];
+  chat: { urgent: boolean; systems: boolean; lastSent: string | null; failingSince: string | null };
 }
 
 // ── Summaries: the daily and weekly staff report emails as pages (mirror of worker/types.ts) ──
@@ -224,7 +259,11 @@ export interface ApplicationData extends ApplicationView {
 /** After the card page: sent, still open to pay, or closed without paying. */
 export interface ApplicationPay extends ApplicationView { pay: "sent" | "open" | "closed"; url: string | null }
 
-export interface MemberSessionInfo { idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean }
+export interface MemberSessionInfo {
+  idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean;
+  /** The service dog application can be opened here. */
+  applyOpen: boolean;
+}
 export interface MemberHome {
   firstName: string | null;
   tracks: { key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[] }[];
@@ -238,7 +277,7 @@ export interface MemberClass {
     startDate: string | null;
     endDate: string | null;
     time: string | null;
-    sessions: { week: number; title: string | null; date: string; when: SessionWhen }[];
+    sessions: { week: number; title: string | null; date: string; when: SessionWhen; rating: Rating | null; canRate: boolean }[];
     joinUrl: string | null;
     team: "Alpha" | "Bravo" | "Charlie" | null;
     teamChatUrl: string | null;
@@ -247,7 +286,67 @@ export interface MemberClass {
   workbookUrl: string | null;
 }
 export interface MemberCourse { weeks: { week: number; title: string }[]; workbookUrl: string | null }
-/** Other members appear as first name and last initial only ("Sam R."). */
-export interface MemberClassmates { classmates: { name: string; team: "Alpha" | "Bravo" | "Charlie" | null }[] }
+export type Rating = 1 | 2 | 3 | 4 | 5;
+export interface MemberCall { waiting: boolean; askedOn: string | null; phoneEnding: string | null }
+export type CallAbout = "class" | "checkin" | "dog" | "other";
+/** "Help near you": one VA place from VA's public facility directory. Nothing in it is about the member. */
+export interface NearbyPlace {
+  name: string;
+  /** VA's own label, such as "VA Medical Center (VAMC)" or "Vet Center - Outstation". */
+  label: string | null;
+  /** Whole miles in a straight line from the middle of the ZIP code. */
+  miles: number | null;
+  address: { street: string; city: string; state: string; zip: string } | null;
+  phone: string | null;
+  /** The place's page on va.gov. */
+  website: string | null;
+  /** "limited" or "notice" when VA says something about its hours; closed places are left out. */
+  status: "normal" | "limited" | "notice";
+  statusNote: string | null;
+}
+export interface MemberNearby { radiusMiles: number; vetCenters: NearbyPlace[]; health: NearbyPlace[] }
+export type CallWhen = "morning" | "afternoon" | "evening" | "any";
+/** Other members appear as first name and last initial only ("Sam R."), with their photo if they added one. photo = a ref for /api/member/photo/of/<ref>. */
+export interface MemberClassmates { classmates: { name: string; team: "Alpha" | "Bravo" | "Charlie" | null; photo: string | null }[] }
 /** graduate = this member has finished; only then is the list filled. classOf = month their class began, "2026-03". */
-export interface MemberGraduates { graduate: boolean; graduates: { name: string; classOf: string | null }[] }
+export interface MemberGraduates { graduate: boolean; graduates: { name: string; classOf: string | null; photo: string | null }[] }
+
+/** After the course (worker/postclass.ts). */
+export interface BinderAddress { street: string; street2: string; city: string; region: string; postal: string }
+export interface MemberCertificate {
+  certificate: null | { name: string; cohort: string; completedOn: string | null; issuedOn: string | null };
+  binder: null | { status: "needed" | "ready" | "mailed"; mailedOn: string | null; address: BinderAddress | null };
+}
+export interface MemberProgress {
+  items: { label: string; on: string | null; result: "improved" | "steady" | "support"; improved: string[]; othersSteady: boolean }[];
+}
+export interface BinderRow {
+  enrollmentId: string; personId: string; name: string; cohort: string | null; certificateOn: string | null;
+  days: number | null; address: string[]; confirmedOn: string | null; mailedOn: string | null;
+}
+export interface BindersData { asOf: string; available: boolean; mailedDays: number; needed: BinderRow[]; ready: BinderRow[]; mailed: BinderRow[] }
+export type BinderStaffStatus = "Address Needed" | "Ready to Mail" | "Mailed" | "Not Needed";
+export type ComparisonResult = "Improved" | "Holding steady" | "Reach out";
+export interface AfterCourseData {
+  asOf: string;
+  certificate: { available: boolean; value: null | { enrollmentId: string; cohort: string | null; certificateOn: string | null; binder: BinderStaffStatus | null; mailedOn: string | null } };
+  comparisons: { available: boolean; rows: { label: string; on: string | null; result: ComparisonResult; emailedOn: string | null }[] };
+}
+
+/** GET /api/agents: the staff member's own connected AI agents (worker/agent-oauth.ts). */
+export interface AgentsData {
+  mcpUrl: string;
+  /** Salesforce lets this staff member connect an agent (WCF App Agent permission set). */
+  allowed: boolean;
+  agents: { id: string; name: string; host: string; canWrite: boolean; connectedAt: string; endsAt: string; lastUsedAt: string }[];
+}
+
+/** GET /api/agents/requests/:id: what a waiting agent asks for, shown on the allow page. */
+export interface AgentRequestView {
+  /** name: what the agent calls itself. verifiedHost: where its details were read from (null = name not checked). */
+  agent: { name: string; verifiedHost: string | null; returnsTo: string; onThisComputer: boolean };
+  asksToWrite: boolean;
+  allowed: boolean;
+  user: string;
+  expiresIn: number;
+}

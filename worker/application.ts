@@ -6,7 +6,7 @@
 
 import { Hono } from "hono";
 import { FILE_TYPES, MAX_FILE, cleanAnswers, easternToday, fileSlots, fileType, finalAnswers, problems, shows, type FormDef } from "../src/lib/form";
-import { Refused, payingNow, salesforceApplications, type Applications, type AppState, type Signed } from "./application-data";
+import { Refused, applyOpen, payingNow, salesforceApplications, type Applications, type AppState, type Signed } from "./application-data";
 import { useMock } from "./data";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { MemberServiceOff, serviceReady } from "./member-data";
@@ -19,7 +19,10 @@ import type { Env, MemberVars } from "./types";
 
 export const application = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 
-application.use("*", requireMember, noInput);
+application.use("*", requireMember, noInput, async (c, next) => {
+  if (!applyOpen(c.env, c.req.url)) return c.json({ error: "not_connected" }, 503);
+  await next();
+});
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -200,7 +203,7 @@ application.all("*", (c) => c.json({ error: "not_found" }, 404));
 
 /** Every 10 minutes: someone paid and closed the browser before coming back. Their application still goes in. */
 export async function settlePayments(env: Env): Promise<void> {
-  if (!serviceReady(env) || !stripeReady(env)) return;
+  if (env.MEMBER_APPLY !== "1" || !serviceReady(env) || !stripeReady(env)) return;
   let waiting: Awaited<ReturnType<typeof payingNow>> = [];
   try {
     waiting = await payingNow(env);

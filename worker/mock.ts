@@ -52,6 +52,7 @@ function seed(): MockOutreach[] {
     { id: "a0XSAMPLE000006", ref: "OUT-00106", reason: "Partnership Inquiry", track: "community", status: "Pending Outreach", personId: "003SAMPLE0000006", personName: "Riverside VFW Post", openedDaysAgo: 3, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(3)} | System | Opened: Partnership Inquiry`] },
     { id: "a0XSAMPLE000007", ref: "OUT-00107", reason: "Service Dog Application", track: "k9", status: "Pending Outreach", personId: "003SAMPLE0000005", personName: "Tom Okafor", openedDaysAgo: 5, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(5)} | System | Opened: Service Dog Application (Fee Paid)`] },
     { id: "a0XSAMPLE000008", ref: "OUT-00108", reason: "Website Inquiry", track: "community", status: "Pending Outreach", personId: null, personName: "Priya Nandan", phone: "(555) 010-3348", email: "priya.n@example.com", details: "Contact Us form. Prefers email. Message: How can my office volunteer at the next pack-out?", openedDaysAgo: 0, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(0)} | System | Opened: Website Inquiry`] },
+    { id: "a0XSAMPLE000010", ref: "OUT-00110", reason: "Call Request", track: "resiliency", status: "Pending Outreach", personId: "003SAMPLE0000002", personName: "Dana Whitfield", openedDaysAgo: 0, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(0)} | Member, in the WCF app | Asked for a call. About: A check-in. Best time: Afternoon (Eastern)`] },
     { id: "a0XSAMPLE000009", ref: "OUT-00109", reason: "Volunteer Application", track: "community", status: "Follow-up Complete", personId: "003SAMPLE0000004", personName: "Alicia Moreno", openedDaysAgo: 14, lastUpdateDaysAgo: 12, lastUpdateBy: "Sample Coordinator", log: [`${s(12)} | Sample Coordinator | Follow-up Complete`, `${s(14)} | System | Opened: Volunteer Application`] },
   ];
 }
@@ -66,7 +67,7 @@ const OPEN = (o: MockOutreach) => o.status === "Pending Outreach" || (o.reason =
 
 function priority(o: MockOutreach): 1 | 2 | 3 {
   if (o.reason === "High-Risk Result") return 1;
-  if (o.reason === "Service Dog Application" || o.reason === "New Interest") return 2;
+  if (o.reason === "Service Dog Application" || o.reason === "New Interest" || o.reason === "Call Request") return 2;
   return 3;
 }
 
@@ -80,6 +81,7 @@ function nextAction(o: MockOutreach): string {
   if (o.reason === "High-Risk Result") return o.status === "Contacted" ? "Finish the follow-up call" : "Call today";
   if (o.reason === "Service Dog Application") return "Call the applicant about next steps";
   if (o.reason === "New Interest") return "Welcome call and intake reminder";
+  if (o.reason === "Call Request") return "Call them back: they asked in the app";
   return "Reply to the inquiry";
 }
 
@@ -107,6 +109,7 @@ export function mockWork(filter: WorkFilter): WorkData {
     overdue: (i) => i.overdue,
     risk: (i) => i.reason === "High-Risk Result",
     interest: (i) => i.reason === "New Interest",
+    calls: (i) => i.reason === "Call Request",
     k9: (i) => i.track === "k9",
     community: (i) => i.track === "community",
   };
@@ -122,11 +125,14 @@ export function mockHome(): HomeData {
       { key: "mine", label: "Assigned to me", count: c((i) => i.mine), hint: "Open follow-ups you have claimed or been given", filter: "mine" },
       { key: "risk", label: "High-risk follow-ups", count: c((i) => i.reason === "High-Risk Result"), hint: "Open high-risk outreach: not yet contacted, or contacted and not closed", filter: "risk" },
       { key: "overdue", label: "Overdue", count: c((i) => i.overdue), hint: "Past its follow-up date, or not contacted yet: high-risk after 1 day, everything else after 2 days", filter: "overdue" },
+      { key: "calls", label: "Asked for a call", count: c((i) => i.reason === "Call Request"), hint: "Members who pressed \"Ask WCF to call me\" in the app", filter: "calls" },
       { key: "interest", label: "New Resiliency interest", count: c((i) => i.reason === "New Interest"), hint: "Interest forms waiting for a first contact", filter: "interest" },
       { key: "k9", label: "Service dog applicants waiting", count: c((i) => i.track === "k9"), hint: "Applications waiting for outreach", filter: "k9" },
       { key: "community", label: "Inquiries and volunteers", count: c((i) => i.track === "community"), hint: "Website, partner and volunteer inquiries waiting for follow-up", filter: "community" },
     ],
     work: sorted(open).slice(0, 10),
+    // Sample roles: the sample staff member is the deputy and the score viewer, so every panel can be tried.
+    safety: { lead: "Sample Coordinator", deputy: "Sample Staff", flags: true, scores: true },
   };
 }
 
@@ -176,6 +182,7 @@ export function mockPerson(id: string): PersonData {
       assignedToId: o.assignedToId ?? null, assignedToName: staffName(o.assignedToId), followUpOn: o.followUpOn ?? null,
     })),
     salesforceUrl: "#sample-data",
+    canViewScores: true,
   };
 }
 
@@ -196,7 +203,13 @@ function logLine(o: MockOutreach, what: string): void {
 }
 
 export function mockStaff(): StaffData {
-  return { staff: STAFF.map((x) => ({ id: x.id, name: x.name, me: x.id === ME })) };
+  return {
+    staff: STAFF.map((x) => ({
+      id: x.id, name: x.name, me: x.id === ME,
+      responder: x.id !== "005SAMPLE000000003",
+      role: x.id === "005SAMPLE000000002" ? "lead" as const : x.id === ME ? "deputy" as const : null,
+    })),
+  };
 }
 
 export function mockAssign(id: string, userId: string | null): WorkItem {
@@ -254,12 +267,22 @@ export function mockResiliency(): ResiliencyData {
   const risk = (o: MockOutreach) => ({ outreachId: o.id, ref: o.ref, personId: o.personId, name: o.personName, status: o.status, openedOn: iso(o.openedDaysAgo), owner: staffName(o.assignedToId) });
   const openRisk = store.filter((o) => OPEN(o) && o.reason === "High-Risk Result");
   return {
-    asOf: new Date().toISOString(), available: true, rosters: true, checkins: true, riskAvailable: true,
+    asOf: new Date().toISOString(), available: true, rosters: true, checkins: true, riskAvailable: true, ratingsAvailable: true,
     cohorts: [
       {
         id: "a0YSAMPLE000004", name: "Cohort 4 (January)", status: "Planned", type: "Veteran", start: ymd(-25), end: ymd(-75), capacity: 15, finished: false,
         enrolled: 1, lapsed: 0, closedRisk: 0, people: [{ personId: "003SAMPLE0000001", name: "Jordan Reyes", status: "Enrolled" }], checkins: [],
         risk: openRisk.filter((o) => o.personId === "003SAMPLE0000001").map(risk),
+        ratings: [{ week: 1, average: 4.6, count: 9 }, { week: 2, average: 4.2, count: 8 }, { week: 3, average: 3.9, count: 7 }],
+      },
+      {
+        id: "a0YSAMPLE000005", name: "Cohort 5 (sample, in progress)", status: "Active", type: "Veteran", start: ymd(16), end: ymd(-26), capacity: 15, finished: false,
+        enrolled: 4, lapsed: 0, closedRisk: 0,
+        people: [
+          { personId: "003SAMPLE0000002", name: "Dana Whitfield", status: "Active" }, { personId: "003SAMPLE0000003", name: "Marcus Bell", status: "Active" },
+          { personId: "003SAMPLE0000005", name: "Tom Okafor", status: "Active" }, { personId: "003SAMPLE0000001", name: "Jordan Reyes", status: "Active" },
+        ],
+        checkins: [], risk: [], ratings: [{ week: 1, average: 4.4, count: 4 }],
       },
       {
         id: "a0YSAMPLE000003", name: "Cohort 3", status: "Completed", type: "Veteran", start: ymd(120), end: ymd(70), capacity: 15, finished: true,
@@ -269,6 +292,7 @@ export function mockResiliency(): ResiliencyData {
           { personId: "003SAMPLE0000002", name: "Dana Whitfield", wave: "3-Month", status: "Invited", due: ymd(-6), overdue: false },
         ],
         risk: openRisk.filter((o) => o.personId === "003SAMPLE0000002").map(risk),
+        ratings: [],
       },
     ],
     riskNoCohort: [],
@@ -329,7 +353,7 @@ export function mockSummary(program: SummaryProgram, days: SummaryDays): Summary
   if (program === "resiliency") {
     const cohorts = mockResiliency().cohorts;
     const cohortOf = (id: string | null) => cohorts.find((c) => c.people.some((p) => p.personId === id))?.name ?? null;
-    const sum = cohorts.map((c) => ({ ...c, people: undefined, risk: undefined, openRisk: c.risk.length, checkins: c.checkins.length }));
+    const sum = cohorts.map((c) => ({ ...c, people: undefined, risk: undefined, ratings: undefined, openRisk: c.risk.length, checkins: c.checkins.length }));
     return {
       ...base, program,
       risk: sampleBlock(of("resiliency").filter((o) => OPEN(o) && o.reason === "High-Risk Result").map((o) => sumOutreach(o, cohortOf(o.personId)))),
@@ -438,6 +462,32 @@ export function mockMemberCourse(): Record<string, unknown> {
   };
 }
 
+// ── the sample member's call request and ratings (local sample data only, kept until the dev server restarts) ──
+const sampleCalls = new Map<string, string>();
+const sampleRatings = new Map<string, Map<number, number>>();
+
+/** Like WCF_MemberApi /call. Asking adds a "Call Request" to the sample staff work, so both sides can be tried locally. */
+export function mockMemberCall(contactId: string, ask?: { about: string; when: string }): Record<string, unknown> {
+  let created = false;
+  if (ask && !sampleCalls.has(contactId)) {
+    sampleCalls.set(contactId, todayEt());
+    const p = PEOPLE[contactId];
+    const at = new Date().toISOString().slice(0, 16).replace("T", " ");
+    store.push({ id: `a0XSAMPLE${String(100 + store.length).padStart(6, "0")}`, ref: `OUT-00${200 + store.length}`, reason: "Call Request", track: "resiliency",
+      status: "Pending Outreach", personId: contactId, personName: p?.name ?? "Sample Member", openedDaysAgo: 0, lastUpdateDaysAgo: null, lastUpdateBy: null,
+      log: [`${at} | Member, in the WCF app | Asked for a call. About: ${ask.about}. Best time: ${ask.when} (Eastern)`] });
+    created = true;
+  }
+  return { contactId, waiting: sampleCalls.has(contactId), askedOn: sampleCalls.get(contactId) ?? null, phoneEnding: contactId.endsWith("2") ? null : "2231", ...(ask ? { created } : {}) };
+}
+/** Like WCF_MemberApi /rate: one rating per session, tapping again changes it. */
+export function mockMemberRate(contactId: string, week: number, rating: number): Record<string, unknown> {
+  const mine = sampleRatings.get(contactId) ?? new Map<number, number>();
+  mine.set(week, rating);
+  sampleRatings.set(contactId, mine);
+  return { contactId, week, rating };
+}
+
 /** A made-up member's class, shaped like Salesforce's answer. The second sample person isn't in a class yet. */
 export function mockMemberClass(contactId: string, today: string): Record<string, unknown> {
   const day = (n: number) => {
@@ -445,7 +495,7 @@ export function mockMemberClass(contactId: string, today: string): Record<string
     d.setUTCDate(d.getUTCDate() + n);
     return d.toISOString().slice(0, 10);
   };
-  const base = { contactId, course: mockMemberCourse() };
+  const base = { contactId, course: mockMemberCourse(), ratings: [...(sampleRatings.get(contactId) ?? new Map<number, number>())].map(([week, rating]) => ({ week, rating })) };
   if (contactId.endsWith("2")) return { ...base, cohort: null, checkins: [] };
   return {
     ...base,
@@ -470,7 +520,8 @@ export function mockMemberClassmates(contactId: string): Record<string, unknown>
     ["Alex", "P", "Bravo"], ["Casey", "N", "Bravo"], ["Drew", "H", "Alpha"], ["Jamie", "L", "Alpha"],
     ["Morgan", "T", "Charlie"], ["Riley", "S", "Bravo"], ["Taylor", "K", "Charlie"],
   ];
-  return { contactId, classmates: people.map(([first, initial, team]) => ({ first, initial, team })) };
+  // A few have sample photos, so both kinds show (worker/photo-data.ts serves any 069SAMPLE id the same outline).
+  return { contactId, classmates: people.map(([first, initial, team], i) => ({ first, initial, team, photo: i % 3 === 0 ? `069SAMPLE00${String(100 + i).padStart(4, "0")}` : null })) };
 }
 
 /**
@@ -484,5 +535,26 @@ export function mockMemberGraduates(contactId: string): Record<string, unknown> 
     ["Emerson", "G", "2026-06"], ["Finley", "J", "2026-06"], ["Harper", "M", "2026-06"],
     ["Jordan", "Q", "2026-03"], ["Kendall", "R", "2026-03"], ["Logan", "V", "2026-03"],
   ];
-  return { contactId, graduate: true, graduates: people.map(([first, initial, classOf]) => ({ first, initial, classOf })) };
+  return { contactId, graduate: true, graduates: people.map(([first, initial, classOf], i) => ({ first, initial, classOf, photo: i % 3 === 1 ? `069SAMPLE00${String(200 + i).padStart(4, "0")}` : null })) };
+}
+
+/** Made-up scores for the sample people (Salesforce's answer shape, before cleanScores). Fictional, like all sample data. */
+export function mockScores(id: string): Record<string, unknown> {
+  const p = PEOPLE[id];
+  if (!p) throw new SalesforceError("not_found", "not found");
+  const m = (value: number, category: string) => ({ value, category });
+  return {
+    asOf: new Date().toISOString(),
+    person: { id, name: p.name },
+    rows: [
+      { ref: "AR-9002", wave: "Course Completion", on: ymd(5), measures: {
+        pcl5: m(31, "DoesNotMeetCriteria"), who5: m(56, "Moderate Well-Being"), cdrisc: m(31, "Moderate"), ders: m(52, "Moderate difficulty"),
+        cope: m(0.4, "Balanced"), mspss: m(5.4, "Moderate Support"), gad7: m(6, "Mild"),
+      } },
+      { ref: "AR-9001", wave: "Baseline", on: ymd(70), measures: {
+        pcl5: m(44, "MeetsPTSDCriteria"), who5: m(36, "Low Well-Being"), cdrisc: m(26, "Low"), ders: m(61, "Moderate difficulty"),
+        cope: m(-0.2, "Balanced"), mspss: m(4.6, "Moderate Support"),
+      } },
+    ],
+  };
 }

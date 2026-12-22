@@ -14,23 +14,33 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id), member sessions, known devices, short-lived codes,
-  invitations, slow-down counts, held emails (encrypted) and an audit log. No copies of
-  people's records. Drafts of member forms go to Salesforce, not D1.
+  invitations, slow-down counts, held emails (encrypted), photo and video storage counts and an
+  audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
+- R2 (`MEDIA`) holds dog handlers' training photos and videos only (too big for Salesforce). Each has a
+  `WCF_Handler_Upload__c` record in Salesforce that decides who sees it; receipts and dog records are
+  Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
+  R2 must stay inside Cloudflare's free allowance (Seth, Dec 21 2026): every R2 call counts through
+  `worker/storage-budget.ts`, which refuses uploads before the line and emails `STAFF_ALERT_TO`.
 - Staff sign in with **"Log in with Salesforce"** (OAuth web-server flow + PKCE). Every data
   call runs as that user via the Apex REST class `WCF_AppApi` (`salesforce/`), so Salesforce
   profiles, permission sets and sharing decide what each person sees.
 - **Members (participants) are NOT Salesforce users.** They sign in with email and password
   (`worker/member.ts`, own cookies, own tables). Member data is read by one Salesforce
-  integration user that can run the Apex classes `WCF_MemberApi` and `WCF_MemberApplication` and nothing else.
+  integration user that can run the member Apex classes (`WCF_MemberApi`, `WCF_MemberApplication` and the others in permission set
+  `WCF_Member_Service`) and nothing else. The same user runs
+  `WCF_ChatAlerts` (permission set `WCF_Alert_Service`) for the urgent-follow-up Google Chat notices and the hourly
+  Systems watchdog (`worker/chat.ts`, `worker/watch.ts`): counts, kinds, times and safety roles only, never a name.
 - **Service dog application** (`/member/apply`, `worker/application.ts`): questions come from Salesforce, drafts and
   files go to Salesforce, and the fee is paid on Stripe's page (`worker/stripe.ts`; a live key is refused unless
-  `STRIPE_LIVE` is "1"). Answers to the form's health part live in `WCF_Application_Health__c` and never go in emails or summaries.
+  `STRIPE_LIVE` is "1"). Closed unless `MEMBER_APPLY` is "1": set it only once `WCF_MemberApplication`, its objects and the
+  `WCF_DogApplicationForm` static resource are in that org. Answers to the form's health part live in `WCF_Application_Health__c` and never go in emails or summaries.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
 
 ## Member side rules
 - The Contact comes only from the signed-in session, never from the request. Member data routes
-  take no input, and the Worker checks that Salesforce answered for that same Contact. Every new
-  member route gets a test in `test/member-isolation.test.ts` that asks for someone else's record.
+  take no input, write routes take only their own form fields (anything naming a record is refused),
+  and the Worker checks that Salesforce answered for that same Contact. Every new member route gets a
+  test in `test/member-isolation.test.ts` that asks for someone else's record.
 - Sign-in, reset and join answers never reveal whether an address has an account or invitation.
 - An account is bound to one Contact at invitation time. Anything ambiguous waits for staff.
 - Members see plain steps: never notes, scores, flags, staff names, or a decline.
@@ -40,7 +50,27 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (a new date, or the same date with `.2`, `.3` for another change that day); members are then asked to accept it.
 - Other members appear by first name and last initial only: classmates (with team) and, once a member has
   finished, other graduates (Seth, Dec 21 2026, no opt-out). Never an Id, full last name or contact detail.
+- Profile photos (Seth, Dec 21 2026): asked for right after a member creates their account ("Not now" allowed,
+  a reminder stays on My steps). A Salesforce File on the Contact (`WCF_MemberPhoto`), not R2. Whoever sees a
+  member's name sees their photo; another member's photo is reached only by a sealed ref made for the viewer, and
+  Salesforce re-checks `WCF_MemberApi.canSee`. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
 - A web page in a browser only: not installable, no push.
+
+## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
+- Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.
+- High-risk flags: responders only. Scores: the score viewer only, view only (totals and categories, never answers,
+  no export, no print), every look logged in the activity log without the scores. No staff member opens their own
+  participant record, flags or scores.
+- Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
+  `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
+
+## Staff members' AI agents (Seth, Dec 21 2026: any agent a permitted staff member approves)
+- `/mcp` (`worker/mcp.ts`, `agent-oauth.ts`, `agent-store.ts`, `agent-tools.ts`): who may connect is the `WCF_App_Agent`
+  permission set only. An agent acts as its staff member with its own Salesforce keys, for 12 hours at most.
+- Agents never get scores, high-risk or check-in follow-ups, safety roles, Systems, member accounts or the outbox, even
+  when the staff member holds those roles. A new tool filters its answer field by field and gets a test in
+  `test/agents.test.ts`. Writes only with the `dashboard.write` scope, and only on open work the staff member can see.
+- The notices say staff may use AI agents without naming a company; keep them true if what agents get changes.
 
 ## Rules carried from the WCF project
 - Salesforce changes go to the sandbox first, are tested end to end, and reach Production only

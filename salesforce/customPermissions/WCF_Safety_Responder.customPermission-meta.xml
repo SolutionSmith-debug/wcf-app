@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Staff with a response duty: see the minimal status flag in the WCF web app (an open high-risk follow-up, or a check-in that came back Reach out) and work it. Never scores or answers.</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Safety Responder</label>
+</CustomPermission>

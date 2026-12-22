@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ack_Version__c</fullName>
+    <description>Change this (e.g. to the date) when the acknowledgment wording changes: everyone is asked to sign the new wording.</description>
+    <inlineHelpText>Change this (e.g. to the date) when the acknowledgment wording changes: everyone is asked to sign the new wording.</inlineHelpText>
+    <label>Acknowledgment Version</label>
+    <length>20</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

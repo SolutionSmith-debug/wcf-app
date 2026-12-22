@@ -6,20 +6,33 @@
  *                                                                    their team, their check-in dates
  *   GET /services/apexrest/wcfmember/v1/course                       the seven weeks and the workbook (the same for everyone)
  *   GET /services/apexrest/wcfmember/v1/classmates?contact=<Id>      the other people in that person's class: first name,
- *                                                                    last initial and team only
+ *                                                                    last initial, team and the Id of their profile photo
  *   GET /services/apexrest/wcfmember/v1/graduates?contact=<Id>       once that person has finished: everyone else who has,
- *                                                                    first name, last initial and the month their class began
+ *                                                                    first name, last initial, the month their class began
+ *                                                                    and the Id of their profile photo
  *   GET /services/apexrest/wcfmember/v1/interest?since=<ISO time>    new Resiliency interest forms, to send account invitations
+ *   GET /services/apexrest/wcfmember/v1/call?contact=<Contact Id>    whether that person has asked for a call that is still waiting
+ *   POST /services/apexrest/wcfmember/v1/call  {"contact","about","when"}   "Ask WCF to call me": opens a Call Request outreach
+ *   POST /services/apexrest/wcfmember/v1/rate  {"contact","rater","week","rating"}   one-tap session rating (Session_Feedback__c)
+ *
+ * /class also takes rater=<64 hex>: the app's one-way key for this member, so it can show which sessions they rated.
  *
  * It is called by one Salesforce user, "WCF App Member Service", whose permission set (WCF_Member_Service) grants
  * this class and no object at all. So the class runs "without sharing" and in system mode on purpose, and these
- * answers are everything that user can reach: its key opens no record, list, report or search by itself.
+ * answers are everything that user can reach: its key opens no record, list, report or search by itself. Its only writes
+ * are a call request (one waiting at a time per person) and a session rating (one per session per member).
  *
  * The app sends the Contact Id of the signed-in member's own session and checks it again on the answer.
  * Members see plain steps. Never notes, scores, flags, staff names (so no facilitator), attendance, or a decision not
  * yet given by phone. Other members appear by first name and last initial only, never with an Id, email, phone or
- * address (Seth, Dec 21 2026: classmates see each other; graduates see every other graduate; no opt-out).
- * Read only. Contract mirrored in the app's worker/member-data.ts and worker/interest.ts.
+ * address (Seth, Dec 21 2026: classmates see each other; graduates see every other graduate; no opt-out). The one Id
+ * sent with them is their profile photo's File Id (WCF_MemberPhoto), which the app swaps for a ref of its own before
+ * any browser sees the list (Seth, Dec 21 2026: whoever sees the name sees the photo). canSee() is the same rule,
+ * asked about one person, for WCF_MemberPhoto to check before it sends anyone's photo.
+ * Contract mirrored in the app's worker/member-data.ts and worker/interest.ts.
+ *
+ * Session ratings stay anonymous, like the Session Feedback form (FormAssembly Form 18) they sit beside: the record
+ * holds the week, the rating, the class and the app's one-way rater key, never the Contact.
  */
 @RestResource(urlMapping='/wcfmember/v1/*')
 global without sharing class WCF_MemberApi {
@@ -41,8 +54,9 @@ global without sharing class WCF_MemberApi {
             }
             if (r == 'class') {
                 Id cid = contactId(req.params.get('contact'));
-                if (cid == null) { send(400, err('bad_id')); return; }
-                Map<String, Object> c = myClass(cid);
+                String rater = req.params.get('rater');
+                if (cid == null || (rater != null && !isRater(rater))) { send(400, err('bad_id')); return; }
+                Map<String, Object> c = myClass(cid, rater);
                 if (c == null) { send(404, err('not_found')); return; }
                 send(200, c);
                 return;
@@ -60,6 +74,14 @@ global without sharing class WCF_MemberApi {
                 send(200, course());
                 return;
             }
+            if (r == 'call') {
+                Id cid = contactId(req.params.get('contact'));
+                if (cid == null) { send(400, err('bad_id')); return; }
+                Map<String, Object> c = callState(cid);
+                if (c == null) { send(404, err('not_found')); return; }
+                send(200, c);
+                return;
+            }
             if (r == 'interest') {
                 DateTime since = toTime(req.params.get('since'));
                 if (since == null) { send(400, err('bad_time')); return; }
@@ -71,6 +93,147 @@ global without sharing class WCF_MemberApi {
             System.debug(LoggingLevel.ERROR, 'WCF_MemberApi ' + e.getTypeName() + ': ' + e.getMessage());
             send(500, err('server_error'));
         }
+    }
+
+    /** The member's two writes. Each names the Contact from the app's session, and nothing else from the member is free text. */
+    @HttpPost
+    global static void doPost() {
+        RestRequest req = RestContext.request;
+        try {
+            String r = req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfmember/v1/').removeEnd('/').toLowerCase();
+            if (r != 'call' && r != 'rate') { send(404, err('not_found')); return; }
+            if (!req.params.isEmpty()) { send(400, err('bad_request')); return; }
+            Map<String, Object> body;
+            try {
+                Object raw = JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
+                body = raw instanceof Map<String, Object> ? (Map<String, Object>) raw : null;
+            } catch (Exception e) { body = null; }
+            if (body == null) { send(400, err('bad_json')); return; }
+            Id cid = contactId(body.get('contact') instanceof String ? (String) body.get('contact') : null);
+            if (cid == null) { send(400, err('bad_id')); return; }
+            if (r == 'call') { askForCall(cid, body); return; }
+            rate(cid, body);
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_MemberApi POST ' + e.getTypeName() + ': ' + e.getMessage());
+            send(500, err('server_error'));
+        }
+    }
+
+    // =========================== "Ask WCF to call me" ===========================
+    /** What the member picked, in the words staff see on the outreach. No free text: a crisis can't be typed into a box no one is watching. */
+    @TestVisible static final Map<String, String> CALL_ABOUT = new Map<String, String>{
+        'class' => 'My class', 'checkin' => 'A check-in', 'dog' => 'The service dog program', 'other' => 'Something else' };
+    @TestVisible static final Map<String, String> CALL_WHEN = new Map<String, String>{
+        'morning' => 'Morning', 'afternoon' => 'Afternoon', 'evening' => 'Evening', 'any' => 'Any time' };
+
+    static WCF_Outreach__c waitingCall(Id cid) {
+        List<WCF_Outreach__c> os = [SELECT Id, Opened_On__c FROM WCF_Outreach__c WHERE Contact__c = :cid
+            AND Reason__c = :WCF_AppApi.REASON_CALL AND Status__c = :WCF_Outreach.PENDING ORDER BY Opened_On__c DESC LIMIT 1];
+        return os.isEmpty() ? null : os[0];
+    }
+
+    /** Whether a call request is still waiting, and the last four digits of the number staff will call (the member's own). */
+    static Map<String, Object> callState(Id cid) {
+        List<Contact> cs = [SELECT Id, MobilePhone, Phone, HomePhone FROM Contact WHERE Id = :cid];
+        if (cs.isEmpty()) return null;
+        Contact c = cs[0];
+        String p = String.isNotBlank(c.MobilePhone) ? c.MobilePhone : String.isNotBlank(c.Phone) ? c.Phone : c.HomePhone;
+        String digits = p == null ? '' : p.replaceAll('[^0-9]', '');
+        WCF_Outreach__c o = waitingCall(cid);
+        return new Map<String, Object>{
+            'contactId' => c.Id, 'waiting' => o != null,
+            'askedOn' => o == null || o.Opened_On__c == null ? null : o.Opened_On__c.format('yyyy-MM-dd', 'America/New_York'),
+            'phoneEnding' => digits.length() >= 7 ? digits.right(4) : null
+        };
+    }
+
+    /** Opens one Call Request outreach for staff (My Work in the app, and the open-outreach lists). One waiting at a time. */
+    static void askForCall(Id cid, Map<String, Object> body) {
+        String about = CALL_ABOUT.get(body.get('about') instanceof String ? (String) body.get('about') : '');
+        String whenText = CALL_WHEN.get(body.get('when') instanceof String ? (String) body.get('when') : '');
+        if (about == null || whenText == null || body.size() != 3) { send(400, err('bad_request')); return; }
+        if ([SELECT COUNT() FROM Contact WHERE Id = :cid] == 0) { send(404, err('not_found')); return; }
+        Boolean created = false;
+        if (waitingCall(cid) == null) {
+            String details = 'Asked for a call in the WCF app. About: ' + about + '. Best time: ' + whenText + ' (Eastern).';
+            WCF_Outreach__c o = WCF_Outreach.newOutreach(cid, null, WCF_AppApi.REASON_CALL, details);
+            o.Log__c = WCF_Outreach.stamp(System.now()) + ' | Member, in the WCF app | Asked for a call. About: ' + about + '. Best time: ' + whenText + ' (Eastern)';
+            insert o;
+            created = true;
+        }
+        Map<String, Object> out = callState(cid);
+        out.put('created', created);
+        send(200, out);
+    }
+
+    // =========================== one-tap session rating ===========================
+    /** A session can be rated from the time it starts until this many days after it. */
+    @TestVisible static final Integer RATE_DAYS = 7;
+
+    static Boolean isRater(String s) { return s != null && Pattern.matches('[0-9a-f]{64}', s); }
+
+    /** Session_Feedback__c.Week__c holds "Week 3 - Values Based Goals", the same labels Form 18 uses. */
+    @TestVisible static Map<Integer, String> weekLabels() {
+        Map<Integer, String> out = new Map<Integer, String>();
+        for (Schema.PicklistEntry e : Session_Feedback__c.Week__c.getDescribe().getPicklistValues()) {
+            Integer n = weekNumber(e.getValue());
+            if (e.isActive() && n != null && !out.containsKey(n)) out.put(n, e.getValue());
+        }
+        return out;
+    }
+    @TestVisible static Integer weekNumber(String label) {
+        if (label == null) return null;
+        Matcher m = Pattern.compile('^Week (\\d{1,2})( .*)?$').matcher(label);
+        return m.matches() ? Integer.valueOf(m.group(1)) : null;
+    }
+
+    /** This member's ratings in this class: week -> 1 to 5. */
+    static List<Object> ratings(Id cohortId, String rater) {
+        List<Object> out = new List<Object>();
+        if (cohortId == null || !isRater(rater)) return out;
+        for (Session_Feedback__c f : [SELECT Week__c, Overall_Rating__c FROM Session_Feedback__c
+                WHERE Rater_Key__c = :rater AND Cohort__c = :cohortId AND Overall_Rating__c != null ORDER BY Submission_Date__c LIMIT 20]) {
+            Integer n = weekNumber(f.Week__c);
+            if (n != null) out.add(new Map<String, Object>{ 'week' => n, 'rating' => f.Overall_Rating__c.intValue() });
+        }
+        return out;
+    }
+
+    /**
+     * Same scale and words as Form 18's "Overall, how was today's session?" (1 Poor to 5 Excellent), on the same object, so
+     * the ratings sit together. Only a session of the member's own class, once it has started and for RATE_DAYS after.
+     * Tapping again changes the rating; it never adds a second one.
+     */
+    static void rate(Id cid, Map<String, Object> body) {
+        Object w = body.get('week'), g = body.get('rating'), k = body.get('rater');
+        String rater = k instanceof String ? (String) k : null;
+        if (!(w instanceof Integer) || !(g instanceof Integer) || !isRater(rater) || body.size() != 4) { send(400, err('bad_request')); return; }
+        Integer week = (Integer) w, rating = (Integer) g;
+        if (week < 1 || week > 7 || rating < 1 || rating > 5) { send(400, err('bad_request')); return; }
+        Program_Enrollment__c pe = current(cid);
+        if (pe == null) { send(409, err('no_class')); return; }
+        Cohort__c c = pe.Cohort__r;
+        List<Date> ds = new List<Date>{ c.Session_1_Date__c, c.Session_2_Date__c, c.Session_3_Date__c, c.Session_4_Date__c,
+                                        c.Session_5_Date__c, c.Session_6_Date__c, c.Session_7_Date__c };
+        Date d = ds[week - 1];
+        if (d == null) { send(409, err('not_yet')); return; }
+        Date today = WCF_AppApi.todayEt();
+        Time t = c.Session_Start_Time__c;
+        String nowEt = System.now().format('HH:mm', 'America/New_York');
+        String startEt = t == null ? '00:00' : String.valueOf(t.hour()).leftPad(2, '0') + ':' + String.valueOf(t.minute()).leftPad(2, '0');
+        if (d > today || (d == today && nowEt < startEt)) { send(409, err('not_yet')); return; }
+        if (d.daysBetween(today) > RATE_DAYS) { send(409, err('too_late')); return; }
+        String label = weekLabels().get(week);
+        if (label == null) { send(409, err('not_yet')); return; }
+        List<Session_Feedback__c> had = [SELECT Id FROM Session_Feedback__c WHERE Rater_Key__c = :rater AND Cohort__c = :pe.Cohort__c
+            AND Week__c = :label ORDER BY CreatedDate LIMIT 1];
+        Session_Feedback__c f = had.isEmpty()
+            ? new Session_Feedback__c(Week__c = label, Cohort__c = pe.Cohort__c, Rater_Key__c = rater)
+            : new Session_Feedback__c(Id = had[0].Id);
+        f.Overall_Rating__c = rating;
+        f.Submission_Date__c = System.now();
+        upsert f;
+        send(200, new Map<String, Object>{ 'contactId' => cid, 'week' => week, 'rating' => rating });
     }
 
     // =========================== a member's own steps ===========================
@@ -121,11 +284,13 @@ global without sharing class WCF_MemberApi {
         'Scheduled' => 'later', 'Invited' => 'open', 'Reminded' => 'open', 'Completed' => 'done', 'Lapsed' => 'closed'
     };
 
-    static Map<String, Object> myClass(Id cid) {
+    static Map<String, Object> myClass(Id cid, String rater) {
         List<Contact> cs = [SELECT Id FROM Contact WHERE Id = :cid];
         if (cs.isEmpty()) return null;
+        Program_Enrollment__c pe = current(cid);
         return new Map<String, Object>{
-            'contactId' => cs[0].Id, 'cohort' => cohort(current(cid)), 'checkins' => checkins(cid), 'course' => course()
+            'contactId' => cs[0].Id, 'cohort' => cohort(pe), 'checkins' => checkins(cid), 'course' => course(),
+            'ratings' => ratings(pe == null ? null : pe.Cohort__c, rater)
         };
     }
 
@@ -199,21 +364,45 @@ global without sharing class WCF_MemberApi {
         Boolean out = takenOut(cid);
         if (out == null) return null;
         Program_Enrollment__c me = out ? null : current(cid);
-        List<Object> people = new List<Object>();
+        Listed people = new Listed();
         if (me != null && IN_CLASS.contains(me.Status__c)) {
-            Set<Id> seen = new Set<Id>{ cid };
             for (Program_Enrollment__c pe : [SELECT Contact__c, Contact__r.FirstName, Contact__r.LastName, Team__c
                     FROM Program_Enrollment__c WHERE Cohort__c = :me.Cohort__c AND Contact__c != :cid AND Status__c IN :IN_CLASS
                     AND (Contact__r.Interest_Status__c = null OR Contact__r.Interest_Status__c NOT IN :GONE)
                     AND Contact__r.npsp__Deceased__c = false
                     ORDER BY Contact__r.FirstName ASC, Contact__r.LastName ASC LIMIT :MAX_CLASS]) {
-                Map<String, Object> p = person(pe.Contact__r);
-                if (p == null || !seen.add(pe.Contact__c)) continue;
-                p.put('team', pe.Team__c);
-                people.add(p);
+                Map<String, Object> p = person(pe.Contact__c, pe.Contact__r, people);
+                if (p != null) p.put('team', pe.Team__c);
             }
         }
-        return new Map<String, Object>{ 'contactId' => cid, 'classmates' => people };
+        return new Map<String, Object>{ 'contactId' => cid, 'classmates' => people.withPhotos() };
+    }
+
+    /** The people on one list, in order, each once. */
+    class Listed {
+        public List<Id> ids = new List<Id>();
+        public Set<Id> seen = new Set<Id>();
+        public List<Map<String, Object>> people = new List<Map<String, Object>>();
+        /** Each with their profile photo's File Id, or null. */
+        public List<Object> withPhotos() {
+            Map<Id, Id> photos = WCF_MemberPhoto.photosFor(seen);
+            List<Object> out = new List<Object>();
+            for (Integer i = 0; i < ids.size(); i++) {
+                people[i].put('photo', photos.get(ids[i]));
+                out.add(people[i]);
+            }
+            return out;
+        }
+    }
+    /** Add one person to a list (first name and initial), unless they have no first name or are on it already. */
+    static Map<String, Object> person(Id cid, Contact c, Listed onto) {
+        if (onto.seen.contains(cid)) return null;
+        Map<String, Object> p = person(c);
+        if (p == null) return null;
+        onto.seen.add(cid);
+        onto.ids.add(cid);
+        onto.people.add(p);
+        return p;
     }
 
     /**
@@ -223,11 +412,9 @@ global without sharing class WCF_MemberApi {
     static Map<String, Object> graduates(Id cid) {
         Boolean out = takenOut(cid);
         if (out == null) return null;
-        Boolean done = !out && ![SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :cid AND Cohort__c != null AND Status__c IN :IN_CLASS
-                         AND (Status__c = 'Completed' OR Cohort__r.Status__c = 'Completed') LIMIT 1].isEmpty();
-        List<Object> people = new List<Object>();
+        Boolean done = !out && finished(cid);
+        Listed people = new Listed();
         if (done) {
-            Set<Id> seen = new Set<Id>{ cid };
             for (Program_Enrollment__c pe : [SELECT Contact__c, Contact__r.FirstName, Contact__r.LastName, Cohort__r.Start_Date__c
                     FROM Program_Enrollment__c WHERE Contact__c != :cid AND Cohort__c != null AND Status__c IN :IN_CLASS
                     AND (Status__c = 'Completed' OR Cohort__r.Status__c = 'Completed')
@@ -235,14 +422,35 @@ global without sharing class WCF_MemberApi {
                     AND Contact__r.npsp__Deceased__c = false
                     ORDER BY Cohort__r.Start_Date__c DESC NULLS LAST, Contact__r.FirstName ASC, Contact__r.LastName ASC
                     LIMIT :MAX_GRADUATES]) {
-                Map<String, Object> p = person(pe.Contact__r);
-                if (p == null || !seen.add(pe.Contact__c)) continue;
+                Map<String, Object> p = person(pe.Contact__c, pe.Contact__r, people);
+                if (p == null) continue;
                 Date d = pe.Cohort__r.Start_Date__c;
                 p.put('classOf', d == null ? null : String.valueOf(d).left(7));
-                people.add(p);
             }
         }
-        return new Map<String, Object>{ 'contactId' => cid, 'graduate' => done, 'graduates' => people };
+        return new Map<String, Object>{ 'contactId' => cid, 'graduate' => done, 'graduates' => people.withPhotos() };
+    }
+
+    /** Finished the course: the certificate rule (Seth, Dec 7 2026). */
+    static Boolean finished(Id cid) {
+        return ![SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :cid AND Cohort__c != null AND Status__c IN :IN_CLASS
+                 AND (Status__c = 'Completed' OR Cohort__r.Status__c = 'Completed') LIMIT 1].isEmpty();
+    }
+
+    /**
+     * Whether `viewer` is shown `other` today: in the viewer's current class (classmates()), or both have finished
+     * (graduates()). The lists' own rule, asked about one person, so a photo goes to no one a list wouldn't name.
+     */
+    public static Boolean canSee(Id viewer, Id other) {
+        if (viewer == null || other == null || viewer == other) return false;
+        Boolean out = takenOut(viewer);
+        if (out == null || out) return false;
+        if ([SELECT Id FROM Contact WHERE Id = :other AND (Interest_Status__c = null OR Interest_Status__c NOT IN :GONE)
+             AND npsp__Deceased__c = false].isEmpty()) return false;
+        Program_Enrollment__c me = current(viewer);
+        if (me != null && IN_CLASS.contains(me.Status__c) && ![SELECT Id FROM Program_Enrollment__c
+                WHERE Cohort__c = :me.Cohort__c AND Contact__c = :other AND Status__c IN :IN_CLASS LIMIT 1].isEmpty()) return true;
+        return finished(viewer) && finished(other);
     }
 
     /** null = no such Contact; true = taken out of the program, so they see no one either. */

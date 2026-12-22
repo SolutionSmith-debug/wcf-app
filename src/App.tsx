@@ -12,9 +12,15 @@ import { LegalPage } from "./pages/LegalPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { ResiliencyPage } from "./pages/ResiliencyPage";
 import { ServiceDogPage } from "./pages/ServiceDogPage";
+import { HandlerUploadsPage } from "./pages/HandlerUploadsPage";
 import { SummaryPage } from "./pages/SummaryPage";
 import { SystemsPage } from "./pages/SystemsPage";
 import { MenuPage } from "./pages/MenuPage";
+import { AgentsPage } from "./pages/AgentsPage";
+import { ConnectAgentPage } from "./pages/ConnectAgentPage";
+import { TrainingStaffPage } from "./pages/TrainingStaffPage";
+import { TimePage } from "./pages/TimePage";
+import { SpendingPage } from "./pages/SpendingPage";
 
 const MemberApp = lazy(() => import("./member/MemberApp"));
 
@@ -23,7 +29,7 @@ type State = { kind: "loading" } | { kind: "out"; reason: string | null } | { ki
 export function App() {
   const route = useRoute();
   // Members and staff are separate sign-ins, so a member page never asks about a staff session.
-  if (route.name === "member") return <Suspense fallback={<div className="boot" aria-busy="true" />}><MemberApp page={route.page} /></Suspense>;
+  if (route.name === "member") return <Suspense fallback={<div className="boot" aria-busy="true" />}><MemberApp page={route.page} n={route.n} /></Suspense>;
   return <StaffApp route={route} />;
 }
 
@@ -78,9 +84,15 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "people" && <PeoplePage />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
+      {route.name === "handlerUploads" && <HandlerUploadsPage show={route.show} />}
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
       {route.name === "systems" && <SystemsPage />}
+      {route.name === "training" && <TrainingStaffPage />}
+      {route.name === "time" && <TimePage week={route.week} />}
+      {route.name === "finance" && <SpendingPage months={route.months} />}
       {route.name === "menu" && <MenuPage />}
+      {route.name === "agents" && <AgentsPage connect={route.connect} />}
+      {route.name === "connectAgent" && <ConnectAgentPage request={route.request} />}
       {route.name === "notfound" && (
         <div className="panel">
           <h1>Page not found</h1>

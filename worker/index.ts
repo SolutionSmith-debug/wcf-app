@@ -9,22 +9,44 @@
 //  - server-side sessions, 30-minute idle + 12-hour absolute limit
 //  - state-changing requests need the X-WCF-App header + same-origin Origin (CSRF)
 //  - all input bounds-checked; Salesforce responses re-shaped field by field
-//  - audit log of sign-ins and changes, never storing notes or scores
+//  - audit log of sign-ins and changes, never storing notes or scores; every look at a person's scores is logged
+//  - safety roles (Salesforce's WCF_AppSafety decides): high-risk flags for responders only, scores for the one
+//    approved viewer, nobody opens their own participant record with a staff account
 //  - members (participants) sign in separately: see member.ts
+//  - staff members' own AI agents (MCP, /mcp) sign in through the app's own OAuth server, approved by a staff
+//    member with the WCF App Agent permission set; never scores or safety flags: see agent-oauth.ts and mcp.ts
+//  - Google Chat notices for urgent follow-ups (chat.ts) and the hourly watchdog (watch.ts) carry counts, safety roles,
+//    times and job names only: never a person's name, an answer, a score or a record Id
 
 import { Hono } from "hono";
 import { accounts, accountStatus } from "./accounts";
 import { isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
+import { chatDaily, pollUrgent } from "./chat";
 import { pollInterest } from "./interest";
 import { readOutbox } from "./mail";
 import { application, settlePayments } from "./application";
+import { checkin } from "./checkin";
+import { governance } from "./governance";
+import { handler } from "./handler";
+import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
+import { nearby } from "./nearby";
+import { photo } from "./photo";
+import { storageDaily } from "./storage-budget";
+import { trainingStaff } from "./training-staff";
+import { markDaily, mockWatch, readWatch, runWatch } from "./watch";
+import { timeStaff } from "./time";
+import { afterCourse } from "./postclass";
+import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
+import { pruneAgents } from "./agent-store";
+import { mcp } from "./mcp";
+import { attendanceStaff } from "./attendance";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
 } from "./session";
-import { SalesforceError, authorizeUrl, exchangeCode, fetchIdentity, revoke, sameOrg } from "./salesforce";
+import { OWN_RECORD, SalesforceError, authorizeUrl, exchangeCode, fetchIdentity, revoke, sameOrg } from "./salesforce";
 import {
   OUTREACH_STATUSES, SUMMARY_PROGRAMS, WORK_FILTERS, type Env, type OutreachStatus, type SummaryProgram, type Vars, type WorkFilter,
 } from "./types";
@@ -35,7 +57,7 @@ const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 // ASSETS responses have immutable headers, so rebuild every response with a mutable
 // copy (the ITS template's 2026-06-08 hotfix). Typekit is allowed for the Proxima Nova kit.
 const CSP =
-  "default-src 'self'; script-src 'self'; connect-src 'self'; " +
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; media-src 'self'; " +
   "style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net; " +
   "font-src 'self' https://use.typekit.net; img-src 'self' data:; manifest-src 'self'; " +
   "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
@@ -52,9 +74,13 @@ app.use("*", async (c, next) => {
   h.set("Referrer-Policy", "same-origin");
   h.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-  h.set("Content-Security-Policy", local ? CSP_LOCAL : CSP);
+  // A file someone uploaded (an /api/ answer with Content-Disposition) is never run as a page, whatever is inside it.
   const path = new URL(c.req.url).pathname;
-  if (path.startsWith("/api/") || path.startsWith("/auth/")) h.set("Cache-Control", "no-store");
+  const file = path.startsWith("/api/") && h.has("Content-Disposition");
+  h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : local ? CSP_LOCAL : CSP);
+  if (path.startsWith("/api/") || path.startsWith("/auth/") || path.startsWith("/oauth/") || path === "/mcp" || path.startsWith("/.well-known/")) {
+    h.set("Cache-Control", "no-store");
+  }
   c.res = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers: h });
 });
 
@@ -110,9 +136,9 @@ app.get("/auth/callback", async (c) => {
   if (!code || !state || code.length > 2000 || state.length > 100) return fail("invalid");
 
   // Single-use state: DELETE ... RETURNING so a replayed callback finds nothing.
-  const row = await c.env.DB.prepare("DELETE FROM oauth_states WHERE state_hash = ? RETURNING verifier_enc, return_to, created_at")
+  const row = await c.env.DB.prepare("DELETE FROM oauth_states WHERE state_hash = ? RETURNING verifier_enc, return_to, created_at, agent_request")
     .bind(await sha256Hex(state))
-    .first<{ verifier_enc: string; return_to: string; created_at: number }>();
+    .first<{ verifier_enc: string; return_to: string; created_at: number; agent_request: string | null }>();
   if (!row || now() - row.created_at > 600) return fail("expired");
 
   try {
@@ -124,6 +150,8 @@ app.get("/auth/callback", async (c) => {
       await audit(c.env, { sfUserId: who.userId, actorName: who.displayName, action: "login", outcome: "denied", detail: !who.active ? "inactive" : "wrong_org" });
       return fail("org");
     }
+    // The second sign-in for a staff member's AI agent: its own Salesforce keys, then the agent's one-time code.
+    if (row.agent_request) return c.redirect(await finishAgent(c, row.agent_request, tokens, who), 302);
     await createSession(c, {
       sfUserId: who.userId, sfOrgId: who.orgId, displayName: who.displayName,
       instanceUrl: tokens.instanceUrl, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
@@ -188,6 +216,31 @@ app.get("/api/person/:id", requireSession, async (c) => {
     data.account = await accountStatus(c.env, data.person.id);
     return c.json(data);
   } catch (e) {
+    if (e instanceof SalesforceError && e.message === OWN_RECORD) {
+      const s = c.get("session");
+      await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "person.view", recordId: id, outcome: "denied", detail: OWN_RECORD });
+    }
+    return handleSfError(c, e);
+  }
+});
+
+// One person's assessment scores. View only (A.J.'s review, Dec 21 2026): Salesforce answers only for the approved score
+// viewer, never for the viewer's own record. No query string at all, so there is no list, format or export form of this.
+// Every look is written to the activity log: who, whose record, when, allowed or not. Never the scores themselves.
+app.get("/api/scores/:id", requireSession, async (c) => {
+  const id = c.req.param("id");
+  if (!validId(c, id) || c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
+  const s = c.get("session");
+  try {
+    const data = await source(c).scores(id);
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "scores.view", recordId: id, outcome: "ok", detail: `${data.rows.length} results` });
+    return c.json(data);
+  } catch (e) {
+    const denied = e instanceof SalesforceError && e.code === "forbidden";
+    await audit(c.env, {
+      sfUserId: s.sfUserId, actorName: s.displayName, action: "scores.view", recordId: id, outcome: denied ? "denied" : "error",
+      detail: e instanceof SalesforceError ? (e.message === OWN_RECORD ? OWN_RECORD : e.code) : "error",
+    });
     return handleSfError(c, e);
   }
 });
@@ -288,6 +341,8 @@ app.get("/api/systems", requireSession, async (c) => {
         at: new Date(r.at * 1000).toISOString(), actor: r.actor_name, action: r.action, recordId: r.record_id, outcome: r.outcome, detail: r.detail,
       }));
       data.outbox = c.env.MAIL_MODE === "send" && c.env.MAIL_ALLOW === "*" ? null : await readOutbox(c.env);
+      // The hourly watchdog's last look (labels, states and times only) and whether Google Chat notices are set up.
+      data.watch = useMock(c.env, c.req.url) ? mockWatch() : await readWatch(c.env);
     }
     return c.json(data);
   } catch (e) {
@@ -353,23 +408,66 @@ app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
 
 // ── Member side (its own sessions, its own cookie) and the staff screens that manage accounts ──
 member.route("/application", application);
+member.route("/handler", handler);
+member.route("/checkin", checkin);
+// Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
+member.route("/photo", photo);
+// "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
+member.route("/nearby", nearby);
 app.route("/api/member", member);
+app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
+// Systems & Governance for Salesforce admins: limits and storage meters, the quarterly access review (governance.ts).
+app.route("/api/governance", governance);
+// Handler training: what trainers mark, and where each handler stands.
+app.route("/api/training", trainingStaff);
+// After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
+app.route("/api/after-course", afterCourse);
+// Class attendance and make-ups on the Resiliency page (attendance.ts).
+app.route("/api/attendance", attendanceStaff);
+// Staff time: My time for everyone, Spending for super admins (time.ts).
+app.route("/api/time", timeStaff);
+
+// Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
+app.route("/api/agents", agentsApi);
+app.route("/", agentOAuth);
+app.route("/mcp", mcp);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
 // SPA + static assets
 app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
-/** The clean-up run. Every other trigger looks for new interest forms and, every 10 minutes, for paid
- *  applications whose browser never came back. Keep in step with wrangler.jsonc. */
+/** The clean-up run, the hourly watchdog, and every minute (new urgent follow-ups, new interest forms). Keep in step with wrangler.jsonc. */
 const DAILY = "0 9 * * *";
+const HOURLY = "7 * * * *";
+
+/** One job failing never stops the next. */
+async function step(name: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch (e) {
+    console.error("scheduled_failed", name, e instanceof Error ? e.message.slice(0, 120) : "unknown");
+  }
+}
 
 export default {
   fetch: app.fetch,
   scheduled: async (ctl: ScheduledController, env: Env) => {
-    if (ctl.cron === DAILY) return prune(env);
-    await pollInterest(env);
-    if (new Date(ctl.scheduledTime).getUTCMinutes() % 10 === 0) await settlePayments(env);
+    if (ctl.cron === DAILY) {
+      await step("prune", () => prune(env));
+      await step("agents", () => pruneAgents(env));
+      await step("storage", () => storageDaily(env));
+      await step("chat", () => chatDaily(env));
+      await step("mark", () => markDaily(env));
+    } else if (ctl.cron === HOURLY) {
+      await step("watch", () => runWatch(env));
+    } else {
+      // Urgent follow-ups first: they matter most if the run is cut short.
+      await step("urgent", () => pollUrgent(env));
+      await step("interest", () => pollInterest(env));
+      // Paid applications whose browser never came back, every 10 minutes.
+      if (new Date(ctl.scheduledTime).getUTCMinutes() % 10 === 0) await step("payments", () => settlePayments(env));
+    }
   },
 } satisfies ExportedHandler<Env>;

@@ -1,0 +1,504 @@
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { CONTACT_EMAIL } from "../legal/content";
+import { ApiError } from "../lib/api";
+import {
+  DOCUMENT_CATEGORIES, MAX_DOC_BYTES, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, RECEIPT_CATEGORIES, VENDOR_MAX, money,
+  type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
+} from "../lib/handler";
+import { memberApi, memberError } from "./api";
+import { Message, longDay, useAction, useMemberRead } from "./parts";
+import { guessType, sendFile, sendMedia, shrinkPhoto } from "./upload";
+import { BUSY_EVENT } from "./useStaySignedIn";
+
+const todayEt = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const KIND_LABEL: Record<HandlerUpload["kind"], string> = { photo: "Training photo", video: "Training video", receipt: "Receipt", document: "Dog record" };
+const sizeText = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
+
+/**
+ * "My dog": dog handlers send training photos and videos, dog expense receipts and dog records, and see what they sent.
+ * Receipts are read on this device (no outside service) to fill in the date, amount, store and category, which the
+ * handler checks before saving and can correct later.
+ */
+export function DogPage({ info, onEnd }: { info: HandlerInfo | null; onEnd: (why: string) => void }) {
+  if (!info) return <><h1>My dog</h1><p className="empty">Loading…</p></>;
+  if (!info.handler) {
+    return (
+      <>
+        <h1>My dog</h1>
+        <p className="notice-plain">This page is for service dog handlers. It opens once your dog is placed with you. Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+      </>
+    );
+  }
+  return <HandlerPages dogs={info.dogs} mediaOpen={info.mediaOpen !== false} onEnd={onEnd} />;
+}
+
+function HandlerPages({ dogs, mediaOpen, onEnd }: { dogs: HandlerDog[]; mediaOpen: boolean; onEnd: (why: string) => void }) {
+  const r = useMemberRead(memberApi.uploads, onEnd);
+  const [list, setList] = useState<HandlerUploads | null>(null);
+  useEffect(() => { if (r.data) setList(r.data); }, [r.data]);
+  const added = useCallback(() => r.retry(), [r]);
+  const names = dogs.map((d) => d.name).join(" and ");
+  return (
+    <>
+      <h1>My dog</h1>
+      <p className="lede">{names}</p>
+      <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
+      {mediaOpen ? <SendTraining dogs={dogs} onAdded={added} /> : <TrainingClosed />}
+      <AddReceipt dogs={dogs} onAdded={added} />
+      <AddRecord dogs={dogs} onAdded={added} />
+      {!list && !r.problem && <p className="empty">Loading what you&rsquo;ve sent…</p>}
+      {r.problem && (
+        <p className="error" role="alert">We can&rsquo;t show what you&rsquo;ve sent right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
+      )}
+      {list && <Totals t={list.totals} />}
+      {list && <Sent items={list.uploads} onChanged={added} />}
+      <p className="hint after">Photos and videos are kept in WCF&rsquo;s app storage. Receipts and records are kept in WCF&rsquo;s records under your name. Something wrong? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+    </>
+  );
+}
+
+// ── shared fields ────────────────────────────────────────────────────────────
+
+function Field({ label, hint, children, id }: { label: string; hint?: string; id: string; children: ReactNode }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {hint && <p className="hint" id={`${id}-h`}>{hint}</p>}
+      {children}
+    </div>
+  );
+}
+
+function DogField({ dogs, value, onChange }: { dogs: HandlerDog[]; value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  if (dogs.length < 2) return null;
+  return (
+    <Field label="Which dog" id={id}>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+        {dogs.map((d) => <option key={d.ref} value={d.ref}>{d.name}</option>)}
+      </select>
+    </Field>
+  );
+}
+
+function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  return (
+    <Field label={label} id={id}>
+      <input id={id} type="date" required max={todayEt()} min="2000-01-01" value={value} onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  );
+}
+
+function NoteField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  return (
+    <Field label={label} id={id} hint={`Optional. Up to ${NOTE_MAX} characters.`}>
+      <textarea id={id} rows={3} maxLength={NOTE_MAX} aria-describedby={`${id}-h`} value={value} onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  );
+}
+
+function CategoryField({ label, options, value, onChange }: { label: string; options: readonly string[]; value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  return (
+    <Field label={label} id={id}>
+      <select id={id} required value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Choose one</option>
+        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </Field>
+  );
+}
+
+/** Keeps the sign-out timer from running out while a long upload is going. */
+function useBusy(busy: boolean) {
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    const t = window.setInterval(() => window.dispatchEvent(new Event(BUSY_EVENT)), 60_000);
+    return () => { window.removeEventListener("beforeunload", warn); window.clearInterval(t); };
+  }, [busy]);
+}
+
+// ── training photos and videos ───────────────────────────────────────────────
+
+/** Storage for photos and videos is full (or not set up yet): say so before anyone picks a file. */
+function TrainingClosed() {
+  return (
+    <section className="panel" aria-labelledby="train-h">
+      <div className="panel-head"><h2 id="train-h">Training photos and videos</h2></div>
+      <p className="notice-plain">Photos and videos can&rsquo;t be sent right now. WCF knows and is working on it. You can still send receipts and dog records below.</p>
+    </section>
+  );
+}
+
+function SendTraining({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void }) {
+  const [dog, setDog] = useState(dogs[0]?.ref ?? "");
+  const [date, setDate] = useState(todayEt());
+  const [note, setNote] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [progress, setProgress] = useState<{ n: number; of: number; name: string; pct: number } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const stop = useRef<AbortController | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const fileId = useId();
+  useBusy(progress !== null);
+  useEffect(() => () => stop.current?.abort(), []);
+
+  const send = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!files.length) return setMsg({ ok: false, text: "Choose at least one photo or video." });
+    setMsg(null);
+    const ctl = new AbortController();
+    stop.current = ctl;
+    let sent = 0;
+    try {
+      for (const [i, f] of files.entries()) {
+        const type = guessType(f);
+        const video = type.startsWith("video/");
+        if (!video && !type.startsWith("image/")) throw new ApiError(400, "bad_file");
+        setProgress({ n: i + 1, of: files.length, name: f.name, pct: 0 });
+        let blob: Blob = f, sendType = type;
+        if (!video) {
+          const small = await shrinkPhoto(f, 2560);
+          if (small) { blob = small.blob; sendType = "image/jpeg"; }
+          if (blob.size > MAX_PHOTO_BYTES) throw new ApiError(413, "too_big");
+        } else if (f.size > MAX_VIDEO_BYTES) {
+          throw new ApiError(413, "too_big");
+        }
+        await sendMedia(blob, sendType, { kind: video ? "video" : "photo", dog, date, note, name: f.name }, (s, total) => {
+          setProgress({ n: i + 1, of: files.length, name: f.name, pct: Math.floor((s / total) * 100) });
+        }, ctl.signal);
+        sent++;
+      }
+      setMsg({ ok: true, text: sent === 1 ? "Sent. Thank you!" : `All ${sent} sent. Thank you!` });
+      setFiles([]);
+      setNote("");
+      if (input.current) input.current.value = "";
+    } catch (err) {
+      const stopped = err instanceof DOMException && err.name === "AbortError";
+      const before = sent ? `${sent} of ${files.length} sent. ` : "";
+      setMsg({ ok: stopped, text: stopped ? `${before}Stopped.` : `${before}${memberError(err)}` });
+    } finally {
+      setProgress(null);
+      stop.current = null;
+      if (sent) onAdded();
+    }
+  };
+
+  return (
+    <section className="panel" aria-labelledby="train-h">
+      <div className="panel-head"><h2 id="train-h">Training photos and videos</h2></div>
+      <form className="stack" onSubmit={(e) => void send(e)} noValidate>
+        <Message msg={msg} />
+        <DogField dogs={dogs} value={dog} onChange={setDog} />
+        <Field label="Photos or videos" id={fileId} hint="Videos up to 500 MB each. Photos are made smaller before they're sent.">
+          <input ref={input} id={fileId} type="file" multiple accept="image/jpeg,image/png,image/heic,image/heif,video/mp4,video/quicktime,.mov,.mp4,.heic"
+            aria-describedby={`${fileId}-h`} disabled={progress !== null} onChange={(e) => setFiles([...(e.target.files ?? [])].slice(0, 20))} />
+        </Field>
+        <DateField label="Day of the training" value={date} onChange={setDate} />
+        <NoteField label="What you worked on" value={note} onChange={setNote} />
+        {progress ? (
+          <div className="sending">
+            <label htmlFor={`${fileId}-p`}>Sending {progress.of > 1 ? `${progress.n} of ${progress.of}: ` : ""}{progress.name}</label>
+            <progress id={`${fileId}-p`} max={100} value={progress.pct}>{progress.pct}%</progress>
+            <p className="hint" aria-live="polite">{progress.pct}%. Keep this page open until it says sent.</p>
+            <button type="button" className="btn-line" onClick={() => stop.current?.abort()}>Stop sending</button>
+          </div>
+        ) : (
+          <button type="submit" className="btn-red">Send</button>
+        )}
+      </form>
+      <p className="hint">Videos can show where they were filmed. If that matters to you, film somewhere you don&rsquo;t mind WCF seeing.</p>
+    </section>
+  );
+}
+
+// ── receipts ─────────────────────────────────────────────────────────────────
+
+interface ReceiptForm { category: string; date: string; amount: string; vendor: string; note: string }
+const blankReceipt = (): ReceiptForm => ({ category: "", date: todayEt(), amount: "", vendor: "", note: "" });
+
+function AddReceipt({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void }) {
+  const [dog, setDog] = useState(dogs[0]?.ref ?? "");
+  const [file, setFile] = useState<{ blob: Blob; name: string } | null>(null);
+  const [form, setForm] = useState<ReceiptForm>(blankReceipt());
+  const [guess, setGuess] = useState<ReceiptGuess | null>(null);
+  const [status, setStatus] = useState("");
+  const [reading, setReading] = useState(false);
+  const a = useAction(memberError);
+  const input = useRef<HTMLInputElement>(null);
+  const fileId = useId(), amtId = useId(), vendorId = useId();
+  const set = (k: keyof ReceiptForm) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const pick = async (f: File | undefined) => {
+    a.setMsg(null);
+    setGuess(null);
+    setFile(null);
+    setForm(blankReceipt());
+    if (!f) return;
+    const type = guessType(f);
+    if (type !== "application/pdf" && !type.startsWith("image/")) return a.setMsg({ ok: false, text: memberError(new ApiError(400, "bad_file")) });
+    setReading(true);
+    try {
+      const { readReceipt } = await import("./receipt-reader");
+      let g: ReceiptGuess = {};
+      if (type === "application/pdf") {
+        if (f.size > MAX_DOC_BYTES) throw new ApiError(413, "too_big");
+        setFile({ blob: f, name: f.name });
+        g = await readReceipt({ pdf: f }, setStatus).catch(() => ({}));
+      } else {
+        const small = await shrinkPhoto(f, 2000);
+        const blob = small?.blob ?? f;
+        if (blob.size > MAX_DOC_BYTES) throw new ApiError(413, "too_big");
+        setFile({ blob, name: small ? f.name.replace(/\.\w+$/, "") + ".jpg" : f.name });
+        if (small) g = await readReceipt({ picture: small.canvas }, setStatus).catch(() => ({}));
+      }
+      setGuess(g);
+      setForm((x) => ({
+        ...x,
+        ...(g.date ? { date: g.date } : {}), ...(g.amount !== undefined ? { amount: g.amount.toFixed(2) } : {}),
+        ...(g.vendor ? { vendor: g.vendor } : {}), ...(g.category ? { category: g.category } : {}),
+      }));
+      const found = [g.amount !== undefined && "amount", g.date && "date", g.vendor && "store", g.category && "category"].filter(Boolean);
+      setStatus(found.length ? `We filled in the ${found.join(", ")} from your receipt. Check each one and fix anything that's wrong.` : "We couldn't read this receipt. Please type the details.");
+    } catch (e) {
+      setFile(null);
+      setStatus("");
+      a.setMsg({ ok: false, text: memberError(e) });
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (!file) return a.setMsg({ ok: false, text: memberError(new ApiError(400, "no_file")) });
+    const amount = Number(form.amount.replace(/[$,\s]/g, ""));
+    const autofilled = !!guess && Object.keys(guess).length > 0;
+    const changed = autofilled && (
+      (guess.amount !== undefined && Math.abs(guess.amount - amount) > 0.001) || (guess.date !== undefined && guess.date !== form.date)
+      || (guess.vendor !== undefined && guess.vendor !== form.vendor.trim()) || (guess.category !== undefined && guess.category !== form.category)
+    );
+    void a.run(async () => {
+      await sendFile({
+        kind: "receipt", dog, category: form.category, date: form.date, amount: Number.isFinite(amount) ? amount.toFixed(2) : form.amount,
+        vendor: form.vendor, note: form.note, autofilled: autofilled ? "1" : "0", changed: changed ? "1" : "0",
+      }, file.blob, file.name);
+      setFile(null);
+      setGuess(null);
+      setForm(blankReceipt());
+      setStatus("");
+      if (input.current) input.current.value = "";
+      onAdded();
+    }, "Receipt saved. It's added to your totals below.");
+  };
+
+  return (
+    <section className="panel" aria-labelledby="receipt-h">
+      <div className="panel-head"><h2 id="receipt-h">Add a dog expense receipt</h2></div>
+      <form className="stack" onSubmit={save} noValidate>
+        <Message msg={a.msg} />
+        <DogField dogs={dogs} value={dog} onChange={setDog} />
+        <Field label="Photo or PDF of the receipt" id={fileId} hint="We read it on this device to fill in the details below. Up to 4.5 MB.">
+          <input ref={input} id={fileId} type="file" accept="image/jpeg,image/png,image/heic,image/heif,application/pdf,.pdf,.heic" aria-describedby={`${fileId}-h`}
+            disabled={reading || a.busy} onChange={(e) => void pick(e.target.files?.[0])} />
+        </Field>
+        <p className="hint" role="status" aria-live="polite">{reading ? status || "Reading your receipt…" : status}</p>
+        {file && !reading && (
+          <>
+            <Field label="Amount paid" id={amtId} hint="The total, in dollars.">
+              <input id={amtId} type="text" inputMode="decimal" required aria-describedby={`${amtId}-h`} autoComplete="off" value={form.amount} onChange={(e) => set("amount")(e.target.value)} />
+            </Field>
+            <DateField label="Date on the receipt" value={form.date} onChange={set("date")} />
+            <Field label="Store or business" id={vendorId} hint="Optional.">
+              <input id={vendorId} type="text" maxLength={VENDOR_MAX} aria-describedby={`${vendorId}-h`} autoComplete="off" value={form.vendor} onChange={(e) => set("vendor")(e.target.value)} />
+            </Field>
+            <CategoryField label="What it was for" options={RECEIPT_CATEGORIES} value={form.category} onChange={set("category")} />
+            <NoteField label="Note" value={form.note} onChange={set("note")} />
+            <button type="submit" className="btn-red" disabled={a.busy}>Save receipt</button>
+          </>
+        )}
+      </form>
+    </section>
+  );
+}
+
+// ── dog records ──────────────────────────────────────────────────────────────
+
+function AddRecord({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void }) {
+  const [dog, setDog] = useState(dogs[0]?.ref ?? "");
+  const [category, setCategory] = useState("");
+  const [date, setDate] = useState(todayEt());
+  const [note, setNote] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const a = useAction(memberError);
+  const input = useRef<HTMLInputElement>(null);
+  const fileId = useId();
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (!file) return a.setMsg({ ok: false, text: memberError(new ApiError(400, "no_file")) });
+    void a.run(async () => {
+      const type = guessType(file);
+      if (type !== "application/pdf" && !type.startsWith("image/")) throw new ApiError(400, "bad_file");
+      const small = type.startsWith("image/") ? await shrinkPhoto(file, 2560) : null;
+      const blob = small?.blob ?? file;
+      if (blob.size > MAX_DOC_BYTES) throw new ApiError(413, "too_big");
+      await sendFile({ kind: "document", dog, category, date, note }, blob, small ? file.name.replace(/\.\w+$/, "") + ".jpg" : file.name);
+      setFile(null);
+      setCategory("");
+      setNote("");
+      if (input.current) input.current.value = "";
+      onAdded();
+    }, "Record saved.");
+  };
+
+  return (
+    <section className="panel" aria-labelledby="record-h">
+      <div className="panel-head"><h2 id="record-h">Add a dog record</h2></div>
+      <form className="stack" onSubmit={save} noValidate>
+        <Message msg={a.msg} />
+        <p className="hint">Vet visits, vaccinations, prescriptions, licenses and the like.</p>
+        <DogField dogs={dogs} value={dog} onChange={setDog} />
+        <CategoryField label="What it is" options={DOCUMENT_CATEGORIES} value={category} onChange={setCategory} />
+        <DateField label="Date on the record" value={date} onChange={setDate} />
+        <Field label="Photo or PDF of the record" id={fileId} hint="Up to 4.5 MB.">
+          <input ref={input} id={fileId} type="file" accept="image/jpeg,image/png,image/heic,image/heif,application/pdf,.pdf,.heic" aria-describedby={`${fileId}-h`}
+            disabled={a.busy} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </Field>
+        <NoteField label="Note" value={note} onChange={setNote} />
+        <button type="submit" className="btn-red" disabled={a.busy}>Save record</button>
+      </form>
+    </section>
+  );
+}
+
+// ── totals and what they sent ────────────────────────────────────────────────
+
+function Totals({ t }: { t: HandlerUploads["totals"] }) {
+  const past = t.years.filter((y) => y.year !== t.year);
+  return (
+    <section className="panel" aria-labelledby="totals-h">
+      <div className="panel-head"><h2 id="totals-h">Your dog expenses</h2></div>
+      {t.yearCount === 0 && past.length === 0 ? (
+        <p>No receipts yet. Each receipt you add is counted here.</p>
+      ) : (
+        <>
+          <dl className="totals">
+            <div><dt>{t.year} so far</dt><dd>{money(t.yearTotal)}</dd></div>
+            <div><dt>This month</dt><dd>{money(t.monthTotal)}</dd></div>
+            <div><dt>Receipts in {t.year}</dt><dd>{t.yearCount}</dd></div>
+          </dl>
+          {t.byCategory.length > 0 && (
+            <table className="dtable">
+              <caption className="sr-only">{t.year} by what it was for</caption>
+              <thead><tr><th scope="col">What it was for ({t.year})</th><th scope="col">Receipts</th><th scope="col">Total</th></tr></thead>
+              <tbody>
+                {t.byCategory.map((c) => (
+                  <tr key={c.category}><td data-label="For">{c.category}</td><td data-label="Receipts">{c.count}</td><td data-label="Total">{money(c.total)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {past.length > 0 && <p className="hint after">Earlier years: {past.map((y) => `${y.year}, ${money(y.total)} (${y.count} receipt${y.count === 1 ? "" : "s"})`).join("; ")}.</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Sent({ items, onChanged }: { items: HandlerUpload[]; onChanged: () => void }) {
+  return (
+    <section className="panel" aria-labelledby="sent-h">
+      <div className="panel-head"><h2 id="sent-h">What you&rsquo;ve sent</h2></div>
+      {items.length === 0 ? <p>Nothing yet.</p> : (
+        <ul className="sent">
+          {items.map((u) => <SentItem key={u.ref} u={u} onChanged={onChanged} />)}
+        </ul>
+      )}
+      <p className="hint">You can take something back until WCF has looked at it.</p>
+    </section>
+  );
+}
+
+function SentItem({ u, onChanged }: { u: HandlerUpload; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [sure, setSure] = useState(false);
+  const a = useAction(memberError);
+  const fileUrl = `/api/member/handler/uploads/${encodeURIComponent(u.ref)}/file`;
+  const headId = useId();
+  const title = [KIND_LABEL[u.kind], u.category].filter(Boolean).join(": ");
+  return (
+    <li aria-labelledby={headId}>
+      <p className="sent-head" id={headId}><strong>{title}</strong>{u.date && <> · {longDay(u.date)}</>}</p>
+      <p className="sent-meta">
+        {u.amount !== null && <>{money(u.amount)}{u.vendor ? ` at ${u.vendor}` : ""} · </>}
+        {u.dog && <>{u.dog} · </>}
+        {u.fileName} ({sizeText(u.size)})
+      </p>
+      {u.note && <p className="sent-note">{u.note}</p>}
+      <Message msg={a.msg} />
+      {editing ? (
+        <Amend u={u} onDone={(saved) => { setEditing(false); if (saved) onChanged(); }} />
+      ) : (
+        <div className="row-actions">
+          <a className="btn-line" href={fileUrl} target="_blank" rel="noopener">View<span className="sr-only"> {title} (opens in a new tab)</span></a>
+          {(u.kind === "receipt" || u.kind === "document") && <button type="button" className="btn-line" onClick={() => setEditing(true)}>Fix details<span className="sr-only"> of {title}</span></button>}
+          {u.canRemove && !sure && <button type="button" className="btn-line" onClick={() => setSure(true)}>Take back<span className="sr-only"> {title}</span></button>}
+          {u.canRemove && sure && (
+            <>
+              <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.removeUpload(u.ref); onChanged(); })}>Yes, take it back</button>
+              <button type="button" className="btn-line" onClick={() => setSure(false)}>Keep it</button>
+            </>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Amend({ u, onDone }: { u: HandlerUpload; onDone: (saved: boolean) => void }) {
+  const receipt = u.kind === "receipt";
+  const [category, setCategory] = useState(u.category ?? "");
+  const [date, setDate] = useState(u.date ?? todayEt());
+  const [amount, setAmount] = useState(u.amount !== null ? u.amount.toFixed(2) : "");
+  const [vendor, setVendor] = useState(u.vendor ?? "");
+  const [note, setNote] = useState(u.note ?? "");
+  const a = useAction(memberError);
+  const amtId = useId(), vendorId = useId();
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    void a.run(async () => {
+      await memberApi.amendUpload(u.ref, {
+        kind: u.kind, category, date, note,
+        ...(receipt ? { amount: Number(amount.replace(/[$,\s]/g, "")), vendor } : {}),
+      });
+      onDone(true);
+    });
+  };
+  return (
+    <form className="stack amend" onSubmit={save} noValidate>
+      <Message msg={a.msg} />
+      {receipt && (
+        <Field label="Amount paid" id={amtId}>
+          <input id={amtId} type="text" inputMode="decimal" required autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+      )}
+      <DateField label={receipt ? "Date on the receipt" : "Date on the record"} value={date} onChange={setDate} />
+      {receipt && (
+        <Field label="Store or business" id={vendorId} hint="Optional.">
+          <input id={vendorId} type="text" maxLength={VENDOR_MAX} aria-describedby={`${vendorId}-h`} autoComplete="off" value={vendor} onChange={(e) => setVendor(e.target.value)} />
+        </Field>
+      )}
+      <CategoryField label={receipt ? "What it was for" : "What it is"} options={receipt ? RECEIPT_CATEGORIES : DOCUMENT_CATEGORIES} value={category} onChange={setCategory} />
+      <NoteField label="Note" value={note} onChange={setNote} />
+      <div className="row-actions">
+        <button type="submit" className="btn-red" disabled={a.busy}>Save changes</button>
+        <button type="button" className="btn-line" onClick={() => onDone(false)}>Cancel</button>
+      </div>
+    </form>
+  );
+}

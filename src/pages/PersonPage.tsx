@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { addDays, ago, dueDate, shortDate, todayEt } from "../lib/format";
-import type { OutreachEntry, PersonData, StaffMember } from "../lib/types";
+import { FLAG_REASONS, type OutreachEntry, type PersonData, type StaffMember } from "../lib/types";
+import { AfterCoursePanel } from "../components/AfterCourse";
 import { AppAccount } from "../components/AppAccount";
+import { ScoresPanel } from "../components/ScoresPanel";
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 
 export function PersonPage({ id }: { id: string }) {
@@ -80,6 +82,10 @@ export function PersonPage({ id }: { id: string }) {
           })}
         </div>
       )}
+
+      <AfterCoursePanel personId={p.id} />
+
+      {data.canViewScores && <ScoresPanel personId={p.id} />}
 
       <section className="panel" aria-labelledby="out">
         <div className="panel-head"><h2 id="out">Outreach</h2></div>
@@ -160,6 +166,10 @@ function OwnerAndDate({ o, staff, onSaved }: { o: OutreachEntry; staff: StaffMem
   };
 
   const ownerName = (id: string) => staff?.find((m) => m.id === id)?.name ?? "them";
+  // A high-risk or check-in follow-up goes only to someone with a safety role (Salesforce refuses anyone else too).
+  const flag = FLAG_REASONS.has(o.reason);
+  const choices = (staff ?? []).filter((m) => !flag || m.responder);
+  const roleNote = (m: StaffMember) => (m.role === "lead" ? ", safety lead" : m.role === "deputy" ? ", safety deputy" : "");
   const saveOwner = (e: React.FormEvent) => {
     e.preventDefault();
     const id = owner === "" ? null : owner;
@@ -185,13 +195,13 @@ function OwnerAndDate({ o, staff, onSaved }: { o: OutreachEntry; staff: StaffMem
             Claim it
           </button>
         )}
-        {staff && staff.length > 0 && (
+        {choices.length > 0 && (
           <form className="inline-form" onSubmit={saveOwner}>
             <label htmlFor={ownerId}>Owner</label>
             <select id={ownerId} value={owner} onChange={(e) => setOwner(e.target.value)}>
               <option value="">Unassigned</option>
-              {staff.map((m) => (
-                <option key={m.id} value={m.id}>{m.name}{m.me ? " (you)" : ""}</option>
+              {choices.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}{m.me ? " (you)" : ""}{flag ? roleNote(m) : ""}</option>
               ))}
             </select>
             <button type="submit" className="btn-line" disabled={!ownerChanged || busy}>Save owner</button>

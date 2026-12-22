@@ -9,14 +9,17 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
   { href: "/people", label: "People & Intake", route: "people" },
   { href: "/resiliency", label: "Resiliency", route: "resiliency" },
   { href: "/service-dog", label: "Service Dog", route: "k9" },
+  { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
+  { href: "/training", label: "Handler training", route: "training" },
+  { href: "/finance", label: "Finance", route: "finance" },
   { href: "/systems", label: "Systems & Governance", route: "systems" },
 ];
-const COMING = ["Development", "Donor Geography", "Community & Events", "Finance"];
+export const COMING = ["Development", "Donor Geography", "Community & Events"];
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog",
-  summary: "Summaries", systems: "Systems & Governance", menu: "Menu", notfound: "Page not found",
+  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog", handlerUploads: "Handler uploads",
+  summary: "Summaries", systems: "Systems & Governance", training: "Handler training", time: "My time", finance: "Finance", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
@@ -42,7 +45,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <a href="/" onClick={onLink} className="brand" aria-label="WCF Home">
-          <img src="/wordmark-white.png" alt="Warriors Choice Foundation" width="240" height="21" />
+          <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />
         </a>
         <div className="top-right">
           <span className="org" title="Which Salesforce org this app is reading">{session.org}</span>
@@ -58,9 +61,11 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         <nav className="side" aria-label="Main">
           <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
           <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
+          <a href="/time" onClick={onLink} aria-current={at("time")}>My time</a>
           {SECTIONS.map((x) => (
             <a key={x.href} href={x.href} onClick={onLink} aria-current={at(x.route)}>{x.label}</a>
           ))}
+          <a href="/agents" onClick={onLink} aria-current={route.name === "agents" || route.name === "connectAgent" ? "page" : undefined}>AI agents</a>
           <div className="soon-head">Coming next</div>
           {COMING.map((c) => (
             <span key={c} className="soon">{c}<span className="sr-only"> (not available yet)</span></span>
@@ -75,7 +80,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
         <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
         <a href="/people" onClick={onLink} aria-current={at("people")}>People</a>
-        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
+        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || route.name === "time" || route.name === "agents" || route.name === "connectAgent" || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
       </nav>
     </div>
   );

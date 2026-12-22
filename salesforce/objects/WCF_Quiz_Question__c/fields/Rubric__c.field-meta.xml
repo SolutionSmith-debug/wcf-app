@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rubric__c</fullName>
+    <description>Model answer and scoring for trainers. Never shown to handlers.</description>
+    <inlineHelpText>Model answer and scoring for trainers. Never shown to handlers.</inlineHelpText>
+    <label>Marking Guide</label>
+    <length>4000</length>
+    <type>LongTextArea</type>
+    <visibleLines>6</visibleLines>
+</CustomField>

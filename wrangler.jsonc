@@ -2,7 +2,7 @@
   // ── WCF web app — one Cloudflare Worker serving the React SPA + same-origin /api/* ──
   // Salesforce is the system of record. D1 holds ONLY app working data: sign-in sessions
   // (Salesforce tokens encrypted at rest), member sign-in records (hashed password, hashed
-  // email address, Salesforce Contact Id), short-lived codes, and the audit log.
+  // email address, Salesforce Contact Id), short-lived codes, photo and video storage counts, and the audit log.
   // No program, donor or assessment data is ever stored here.
   //
   // SECRETS (never in this file): wrangler secret put <NAME>, or .dev.vars locally.
@@ -11,6 +11,12 @@
   //   MEMBER_KEY                       32-byte base64 key for member password/email/code hashes.
   //                                    Losing or changing it ends every member account.
   //   SF_MEMBER_CLIENT_ID, SF_MEMBER_CLIENT_SECRET   the member side's own Salesforce user
+  //   CHAT_URGENT_WEBHOOK              Google Chat webhook of the small safety-only space (high-risk and call-request
+  //                                    notices: counts and roles only). Unset = no notices.
+  //   CHAT_SYSTEMS_WEBHOOK             optional: Chat webhook of a systems space for the hourly watchdog (it emails
+  //                                    STAFF_ALERT_TO either way)
+  //   VA_API_KEY                       "Help near you": free key for VA's facility directory (developer.va.gov).
+  //                                    Without it the page points members to VA's own finder instead.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wcf-app",
   "compatibility_date": "2026-06-04",
@@ -43,7 +49,15 @@
     // "outbox" keeps account emails in an encrypted list for Salesforce admins. "send" sends real
     // email to the addresses on MAIL_ALLOW ("*" = everyone, Production only) and needs the send_email binding.
     "MAIL_MODE": "outbox",
-    "MAIL_ALLOW": ""
+    "MAIL_ALLOW": "",
+    // Storage alerts (photo and video storage filling up). WCF's admin mailbox, set in wrangler.local.jsonc.
+    "STAFF_ALERT_TO": "",
+    // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
+    // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
+    "VA_FACILITIES_URL": "",
+    // "1" = staff whose Salesforce user has the WCF App Agent permission set may connect their own AI agent (MCP,
+    // /mcp). Any other value switches it off at once, connections already made included.
+    "AGENTS": "1"
   },
   "d1_databases": [
     {
@@ -53,7 +67,17 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Daily prune of expired sessions, codes and OAuth states; audit rows kept 1 year.
-  // Every minute: look for new interest forms (does nothing while INTEREST_INVITES is "0").
-  "triggers": { "crons": ["0 9 * * *", "* * * * *"] }
+  // Dog handlers' training photos and videos (up to 500 MB each). Receipts and dog records go to
+  // Salesforce Files instead. Create the bucket once in the WCF account, and clear unfinished uploads after a day:
+  //   wrangler r2 bucket create wcf-app-handler-media
+  //   wrangler r2 bucket lifecycle add wcf-app-handler-media abort-unfinished --abort-multipart-days 1 --force
+  // The app keeps the bucket inside Cloudflare's free allowance itself (worker/storage-budget.ts) and emails
+  // STAFF_ALERT_TO (set in wrangler.local.jsonc) as it fills.
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "wcf-app-handler-media" }
+  ],
+  // Daily prune of expired sessions, codes, OAuth states and agent connections; audit rows kept 1 year; storage count check.
+  // Hourly (minute 7): the Systems watchdog (worker/watch.ts). Every minute: new urgent follow-ups for Google Chat (does
+  // nothing until a Chat webhook is set) and new interest forms (does nothing while INTEREST_INVITES is "0").
+  "triggers": { "crons": ["0 9 * * *", "7 * * * *", "* * * * *"] }
 }

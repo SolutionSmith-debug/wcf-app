@@ -30,11 +30,65 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", person, "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/menu"];
+  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu", "/agents", "/agents?connect=other_user"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
 const memberSteps = (t) => [
+  ["/connect-agent (an AI agent asks to connect, staff)", async () => {
+    const redirect = "http://127.0.0.1:9/callback";
+    const reg = await t.page.request.post(BASE + "/oauth/register", { data: { client_name: "Sample agent", redirect_uris: [redirect] } });
+    const { client_id } = await reg.json();
+    const q = new URLSearchParams({ response_type: "code", client_id, redirect_uri: redirect, code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", code_challenge_method: "S256", scope: "dashboard.read dashboard.write" });
+    await t.go("/oauth/authorize?" + q);
+    await t.page.waitForSelector("button.btn-red");
+  }],
+  ["/time (timer running)", async () => {
+    // The passes share one sample store, so the timer may already be running.
+    await t.go("/time");
+    const form = t.page.locator('form[aria-label="Start a timer"]');
+    if (await form.count()) {
+      await form.locator("select").nth(0).selectOption({ index: 1 });
+      await form.locator("select").nth(1).selectOption({ index: 1 });
+      await form.locator("button[type=submit]").click();
+    }
+    await t.page.waitForSelector("text=Stop timer");
+  }],
+  ["/time (changing an entry)", async () => {
+    await t.page.click("tbody .link-btn");
+    await t.page.waitForSelector("text=Change this entry");
+  }],
+  ["/finance (setting an hourly cost)", async () => {
+    await t.go("/finance");
+    await t.page.click(".sent .btn-line");
+    await t.page.waitForSelector(".rate-form");
+  }],
+  ["/person (time after outreach)", async () => {
+    await t.go("/auth/login?return=/");
+    const person = await t.page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
+    await t.go(person);
+    await t.page.click(".outreach.open .radios label");
+    await t.page.click(".outreach.open button[type=submit]");
+    await t.page.waitForSelector(".time-ask");
+  }],
+  ["/training (marking form, staff)", async () => {
+    await t.go("/training");
+    await t.page.click(".rows .btn-line.rec");
+    await t.page.waitForSelector(".mark-form select");
+  }],
+  ["/person (assessment scores shown, score viewer)", async () => {
+    await t.go("/person/003SAMPLE0000002");
+    await t.page.click(".scores-panel button:has-text('Show scores')");
+    await t.page.waitForSelector(".scores-panel table.scores");
+  }],
+  ["/systems (access review marked done, all lists open)", async () => {
+    await t.go("/systems");
+    await t.page.waitForSelector(".meters");
+    await t.page.fill(".gov-form textarea", "Sample: nothing to change.");
+    await t.page.click(".gov-form button[type=submit]");
+    await t.page.waitForSelector(".gov-form .notice-ok");
+    await t.page.$$eval("details.grant", (ds) => ds.forEach((d) => { d.open = true; }));
+  }],
   ["/member/reset (code step)", async () => {
     await t.go("/member/reset");
     await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
@@ -98,6 +152,41 @@ const memberSteps = (t) => [
     await t.go("/member/class");
     await t.page.waitForSelector(".sessions");
     await t.page.waitForSelector(".names");
+    await t.page.waitForSelector("#since-h");
+    await t.page.waitForSelector("#cert-h");
+  }],
+  ["/member/certificate", async () => {
+    await t.go("/member/certificate");
+    await t.page.waitForSelector(".cert");
+    await t.page.waitForSelector("#binder-h");
+  }],
+  ["/member/certificate (address saved)", async () => {
+    // The four passes share one sample member, so the address may already be saved.
+    const change = await t.page.$("text=Change the address");
+    if (change) await change.click();
+    await t.page.selectOption("select[name=address-level1]", "FL");
+    await t.page.fill("input[name=postal-code]", "33458");
+    await t.page.click("form button[type=submit]");
+    // Saved, or (late in a run, when the sample member has used up its writes) the slow-down message.
+    await t.page.waitForSelector(".notice-ok, .panel .error");
+  }],
+  ["/member/class (rated, call form error)", async () => {
+    await t.go("/member/class");
+    await t.page.waitForSelector(".sessions");
+    const rate = await t.page.$(".sessions .rate-btn");
+    if (rate) { await rate.click(); await t.page.waitForSelector(".rate .notice-ok, .rate .error"); }
+    const ask = t.page.locator(".callme button[type=submit]");
+    if (await ask.count()) { await ask.click(); await t.page.waitForSelector("#about-err"); }
+  }],
+  ["/member (asked for a call)", async () => {
+    await t.go("/member");
+    await t.page.waitForSelector(".callme");
+    const ask = t.page.locator(".callme button[type=submit]");
+    if (await ask.count()) {
+      await t.page.locator(".callme label", { hasText: "My class" }).click();
+      await ask.click();
+      await t.page.waitForSelector(".callme .notice-ok, .callme .error");
+    }
   }],
   ["/member/course", async () => {
     await t.go("/member/course");
@@ -106,6 +195,149 @@ const memberSteps = (t) => [
   ["/member/graduates", async () => {
     await t.go("/member/graduates");
     await t.page.waitForSelector(".names");
+  }],
+  ["/member/help", async () => {
+    await t.go("/member/help");
+    await t.page.waitForSelector("input[name=zip]");
+  }],
+  ["/member/help (bad ZIP)", async () => {
+    await t.page.fill("input[name=zip]", "123");
+    await t.page.click("form button[type=submit]");
+    await t.page.waitForSelector("form [role=alert]");
+  }],
+  ["/member/help (places found)", async () => {
+    await t.page.fill("input[name=zip]", "33458");
+    await t.page.click("form button[type=submit]");
+    await t.page.waitForSelector(".places");
+  }],
+  ["/member/photo", async () => {
+    await t.go("/member/photo");
+    await t.page.waitForSelector("input[type=file]");
+  }],
+  ["/member/photo (framing a new photo)", async () => {
+    await t.go("/member/photo");
+    await t.page.waitForSelector("input[type=file]");
+    // A made-up picture, drawn in the page: a landscape, so it has to be framed square.
+    const b64 = await t.page.evaluate(() => {
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 420;
+      const x = c.getContext("2d");
+      x.fillStyle = "#456";
+      x.fillRect(0, 0, 640, 420);
+      x.fillStyle = "#ddd";
+      x.beginPath();
+      x.arc(320, 170, 90, 0, 7);
+      x.fill();
+      return c.toDataURL("image/jpeg", 0.9).split(",")[1];
+    });
+    await t.page.setInputFiles("input[type=file]", { name: "me.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") });
+    await t.page.waitForSelector(".photo-controls input[type=range]");
+  }],
+  ["/member/photo (saved, asked to remove)", async () => {
+    await t.page.click('button:has-text("Save photo")');
+    // Saved, or (late in a run, when the sample member has used up its changes) the slow-down message.
+    await t.page.waitForSelector(':is(p:has-text("Your photo is saved."), [role=alert])');
+    if (await t.page.$('button:has-text("Remove my photo")')) {
+      await t.page.click('button:has-text("Remove my photo")');
+      await t.page.waitForSelector('button:has-text("Yes, remove my photo")');
+    }
+  }],
+  ["/member/checkin (disclosure)", async () => {
+    await t.go("/member/checkin");
+    await t.page.waitForSelector(".checkin .ck-title");
+  }],
+  ["/member/checkin (disclosure, nothing chosen)", async () => {
+    await t.page.click(".ck-nav .btn-red");
+    await t.page.waitForSelector("#ck-err-agree");
+  }],
+  ["/member/checkin (about you)", async () => {
+    await t.page.check(".ck-page .check input");
+    await t.page.check("input[name=ck-research][value=no]");
+    await t.page.click(".ck-nav .btn-red");
+    await t.page.waitForSelector("input[name=ck-veteran]");
+    await t.page.check("input[name=ck-veteran][value=yes]");
+    await t.page.waitForSelector(".ck-page .check");
+  }],
+  ["/member/checkin (a part, with a blank left)", async () => {
+    await t.page.fill("input[type=tel]", "555 010 4321");
+    await t.page.click(".ck-nav .btn-red");
+    await t.page.waitForSelector(".ck-questions");
+    await t.page.check(".ck-questions input[type=radio] >> nth=0");
+    await t.page.click(".ck-nav .btn-red");
+    await t.page.waitForSelector(".notice-plain[role=alert]");
+  }],
+  ["/member/checkin (last look)", async () => {
+    for (let i = 0; i < 20 && !(await t.page.$(".ck-nav button:has-text('Hand in')")); i++) {
+      // Next either shows the blank-questions note (once per part) or moves on a part.
+      const was = await t.page.evaluate(() => [document.querySelector(".ck-progress")?.textContent, !!document.querySelector(".notice-plain[role=alert]")]);
+      await t.page.click(".ck-nav .btn-red");
+      await t.page.waitForFunction(([p, note]) => document.querySelector(".ck-progress")?.textContent !== p
+        || (!note && !!document.querySelector(".notice-plain[role=alert]")), was);
+    }
+    await t.page.waitForSelector(".ck-gaps");
+  }],
+  ["/member/checkin (handed in)", async () => {
+    await t.page.click(".ck-nav .btn-red");
+    await t.page.waitForSelector("h1:has-text('Thank you')");
+  }],
+  ["/member/dog", async () => {
+    await t.go("/member/dog");
+    await t.page.waitForSelector(".sent");
+  }],
+  ["/member/dog (fixing a receipt)", async () => {
+    await t.go("/member/dog");
+    await t.page.waitForSelector(".sent");
+    await t.page.click(".sent li .row-actions button:has-text('Fix details')");
+    await t.page.waitForSelector("form.amend");
+  }],
+  ["/member/training", async () => {
+    await t.go("/member/training");
+    await t.page.waitForSelector(".mods");
+  }],
+  ["/member/training/0 (passed, with answers)", async () => {
+    await t.go("/member/training/0");
+    await t.page.waitForSelector(".review");
+  }],
+  ["/member/training/1 (quiz)", async () => {
+    await t.go("/member/training/1");
+    await t.page.waitForSelector(".quiz");
+  }],
+  ["/member/training/1 (unanswered)", async () => {
+    await t.page.click(".quiz ~ button[type=submit], form .btn-red");
+    await t.page.waitForSelector(".q-missing");
+  }],
+  ["/member/training/2 (locked)", async () => {
+    await t.go("/member/training/2");
+    await t.page.waitForSelector(".lede");
+  }],
+  ["/member/checks", async () => {
+    await t.go("/member/checks");
+    await t.page.waitForSelector(".mods");
+  }],
+  ["/member/checks/1 (done, with answers and why)", async () => {
+    await t.go("/member/checks/1");
+    await t.page.waitForSelector(".review");
+  }],
+  ["/member/checks/2 (questions)", async () => {
+    // The passes share one sample member, so another pass may have sent this week already.
+    await t.go("/member/checks/2");
+    await t.page.waitForSelector(".quiz, .review");
+    if (!(await t.page.$(".quiz"))) await t.page.click("text=Take this check again");
+    await t.page.waitForSelector(".quiz");
+  }],
+  ["/member/checks/2 (unanswered)", async () => {
+    await t.page.click("form .btn-red");
+    await t.page.waitForSelector(".q-missing");
+  }],
+  ["/member/checks/2 (sent)", async () => {
+    for (const fs of await t.page.$$(".quiz fieldset")) await (await fs.$("input[type=radio]")).check();
+    await t.page.click("form .btn-red");
+    await t.page.waitForSelector(".result");
+  }],
+  ["/member/checks/5 (not open yet)", async () => {
+    await t.go("/member/checks/5");
+    await t.page.waitForSelector(".notice-plain");
   }],
   ["/member/account", async () => {
     await t.go("/member/account");
