@@ -1,0 +1,252 @@
+// Google Chat notices for urgent follow-ups (research doc item 1, Dec 21 2026).
+//
+// Seth, Dec 21 2026: high-risk and call-request notices go to a small safety-only Chat space (the safety lead, the deputy
+// and responders), not an all-staff one. Every minute the Worker asks Salesforce (WCF_ChatAlerts, as the member service
+// user) for open High-Risk Result and Call Request follow-ups opened since its last look, and posts one short notice per
+// space: how many, which safety ROLE each went to, and a link to the app. Never a name, an answer, a score or a record Id:
+// Chat keeps messages outside WCF's own systems, and anyone added to the space later reads its history.
+//
+// Which space each alert kind goes to is a super admin setting kept in Salesforce (the dashboard alerts' settings);
+// Salesforce sends it with each item. A high-risk notice only ever goes to the safety space, or nowhere.
+//
+// Delivery is a Chat incoming webhook: one secret address per space (wrangler secret put CHAT_URGENT_WEBHOOK), one-way,
+// posted under the webhook's own name. The address is never logged. D1 keeps only a one-way hash of each item announced,
+// for 8 days, so nothing is announced twice.
+
+import { mac } from "./crypto";
+import { serviceFetch, serviceReady } from "./member-data";
+import { SalesforceError } from "./salesforce";
+import { audit, now } from "./session";
+import type { Env } from "./types";
+
+export type ChatSpace = "urgent" | "systems";
+export type AlertKind = "high_risk" | "call_request" | "system_watch";
+export type UrgentKind = Exclude<AlertKind, "system_watch">;
+
+const BASE = "/services/apexrest/wcfchatalerts/v1";
+/** Until a super admin chooses otherwise (in Salesforce). */
+const DEFAULT_SPACE: Record<AlertKind, ChatSpace> = { high_risk: "urgent", call_request: "urgent", system_watch: "systems" };
+
+const CURSOR = "chat_cursor";
+/** Last look that finished: Salesforce answered and every notice due was posted. */
+export const CHAT_OK = "chat_ok";
+/** Last notice posted. */
+export const CHAT_SENT = "chat_sent";
+/** When posting started failing; gone once one gets through. */
+export const CHAT_FAILING = "chat_failing";
+/** Look back a little each time: a record can become visible just after a newer one. Repeats are skipped. */
+const OVERLAP_S = 600;
+/** WCF_ChatAlerts' page size. */
+const PAGE = 50;
+/** Hashes of announced items are kept a little longer than Salesforce looks back (8 days). */
+const KEEP_S = 9 * 86400;
+const POST_TIMEOUT_MS = 10_000;
+
+// ── small working values (app_state) ─────────────────────────────────────────
+
+export async function getState(env: Env, key: string): Promise<{ value: string; at: number } | null> {
+  const r = await env.DB.prepare("SELECT value, updated_at FROM app_state WHERE key = ?").bind(key).first<{ value: string; updated_at: number }>();
+  return r ? { value: r.value, at: r.updated_at } : null;
+}
+export async function setState(env: Env, key: string, value: string, t = now()): Promise<void> {
+  await env.DB.prepare("INSERT INTO app_state (key, value, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = ?2, updated_at = ?3")
+    .bind(key, value, t).run();
+}
+export async function dropState(env: Env, ...keys: string[]): Promise<void> {
+  for (const k of keys) await env.DB.prepare("DELETE FROM app_state WHERE key = ?").bind(k).run();
+}
+
+// ── where a notice goes ──────────────────────────────────────────────────────
+
+/**
+ * The space for an alert kind. `chosen` is what Salesforce sent: undefined = no setting (use the default), null or anything
+ * else = no Chat notice. High-risk only ever goes to the safety space.
+ */
+export function chatSpaceFor(kind: AlertKind, chosen?: unknown): ChatSpace | null {
+  const s = chosen === undefined ? DEFAULT_SPACE[kind] : chosen === "urgent" || chosen === "systems" ? chosen : null;
+  if (kind === "high_risk" && s !== "urgent") return null;
+  return s;
+}
+
+/** The webhook address for a space, only if it is a real Google Chat one. Never logged: it holds the space's token. */
+export function webhookFor(env: Env, space: ChatSpace): URL | null {
+  const raw = (space === "urgent" ? env.CHAT_URGENT_WEBHOOK : env.CHAT_SYSTEMS_WEBHOOK)?.trim();
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" || u.hostname !== "chat.googleapis.com" || u.port || u.username || u.password) return null;
+    if (!/^\/v1\/spaces\/[A-Za-z0-9_-]{1,64}\/messages$/.test(u.pathname)) return null;
+    if (!u.searchParams.get("key") || !u.searchParams.get("token")) return null;
+    return u;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether any Chat space is set up. */
+export const chatOn = (env: Env): boolean => Boolean(webhookFor(env, "urgent") || webhookFor(env, "systems"));
+
+/** Post one plain message. True when Google took it. */
+export async function postChat(env: Env, space: ChatSpace, text: string): Promise<boolean> {
+  const u = webhookFor(env, space);
+  if (!u) return false;
+  try {
+    const res = await fetch(u, {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({ text: text.slice(0, 4000) }),
+      redirect: "manual",
+      signal: AbortSignal.timeout(POST_TIMEOUT_MS),
+    });
+    if (!res.ok) console.error("chat_post_failed", space, res.status);
+    return res.ok;
+  } catch (e) {
+    console.error("chat_post_failed", space, e instanceof Error ? e.name : "unknown");
+    return false;
+  }
+}
+
+// ── the notice ───────────────────────────────────────────────────────────────
+
+export interface UrgentItem { key: string; kind: UrgentKind; openedOn: string; routed: "lead" | "deputy" | null; space: ChatSpace | null }
+
+const many = (n: number, one: string, more = one + "s") => `${n} ${n === 1 ? one : more}`;
+
+function routedLine(items: UrgentItem[]): string {
+  const lead = items.filter((i) => i.routed === "lead").length;
+  const deputy = items.filter((i) => i.routed === "deputy").length;
+  const none = items.length - lead - deputy;
+  const it = items.length === 1 ? "It" : "They";
+  if (lead === items.length) return `${it} went to the safety lead.`;
+  if (deputy === items.length) return `${it} went to the safety deputy.`;
+  if (none === items.length) return `No safety lead or deputy is set up, so ${items.length === 1 ? "it is" : "they are"} waiting for any responder.`;
+  const parts = [lead && `${lead} to the safety lead`, deputy && `${deputy} to the safety deputy`, none && `${none} waiting for any responder`].filter(Boolean);
+  return `Sent ${parts.join(", ")}.`;
+}
+
+/**
+ * The words posted in the space: counts, safety roles and links only. High-risk notices ping everyone in the (small,
+ * safety-only) space so the lead and deputy are told on their phones; a call request alone doesn't.
+ */
+export function urgentText(items: UrgentItem[], origin: string): string {
+  const risk = items.filter((i) => i.kind === "high_risk");
+  const calls = items.filter((i) => i.kind === "call_request");
+  const lines: string[] = [];
+  if (risk.length) {
+    lines.push(`<users/all> *${many(risk.length, "new urgent follow-up")}* in the WCF app. ${routedLine(risk)}`);
+    lines.push(`<${origin}/work?filter=risk|Open urgent follow-ups>`);
+  }
+  if (calls.length) {
+    lines.push(`*${many(calls.length, "new call request")}* in the WCF app: a member asked WCF to call them.`);
+    lines.push(`<${origin}/work?filter=calls|Open call requests>`);
+  }
+  return lines.join("\n");
+}
+
+// ── every minute ─────────────────────────────────────────────────────────────
+
+/** A GET from WCF_ChatAlerts as the service user. */
+export async function alertsGet(env: Env, path: string, query: Record<string, string> = {}): Promise<unknown> {
+  const res = await serviceFetch(env, path, { base: BASE, query });
+  if (!res.ok) throw new SalesforceError(res.status === 403 || res.status === 404 ? "forbidden" : "upstream", `chat alerts ${res.status}`);
+  return res.json();
+}
+
+function cleanItem(x: unknown): UrgentItem | null {
+  const r = (x && typeof x === "object" && !Array.isArray(x) ? x : {}) as Record<string, unknown>;
+  if (typeof r.key !== "string" || !/^[A-Za-z0-9]{18}$/.test(r.key)) return null;
+  if (r.kind !== "high_risk" && r.kind !== "call_request") return null;
+  if (typeof r.openedOn !== "string" || Number.isNaN(Date.parse(r.openedOn))) return null;
+  return {
+    key: r.key, kind: r.kind, openedOn: r.openedOn,
+    routed: r.routed === "lead" || r.routed === "deputy" ? r.routed : null,
+    space: chatSpaceFor(r.kind, "space" in r ? r.space : undefined),
+  };
+}
+
+const iso = (s: number) => new Date(s * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+/** Look for new urgent follow-ups and post a notice for them. Does nothing until a Chat space and the service user are set up. */
+export async function pollUrgent(env: Env): Promise<void> {
+  if (!chatOn(env) || !serviceReady(env)) {
+    // Switched off: forget the place, so switching on later doesn't announce everything in between.
+    await dropState(env, CURSOR);
+    return;
+  }
+  const t = now();
+  const cursor = await getState(env, CURSOR);
+  if (!cursor) {
+    await setState(env, CURSOR, String(t), t);
+    await setState(env, CHAT_OK, String(t), t);
+    return;
+  }
+
+  let answer: unknown;
+  try {
+    answer = await alertsGet(env, "/urgent", { since: iso(Math.max(0, Number(cursor.value) - OVERLAP_S)) });
+  } catch (e) {
+    console.error("chat_poll_failed", e instanceof Error ? e.message : "unknown");
+    return; // the place hasn't moved, so the next run asks again
+  }
+  const raw = (answer as { items?: unknown } | null)?.items;
+  const rows = Array.isArray(raw) ? raw : [];
+  const items: (UrgentItem & { mac: string })[] = [];
+  let last = Number(cursor.value);
+  for (const x of rows) {
+    const r = cleanItem(x);
+    if (!r) { console.error("chat_row_skipped"); continue; }
+    last = Math.max(last, Math.floor(Date.parse(r.openedOn) / 1000));
+    const m = await mac(env.TOKEN_ENC_KEY, "chat-alert", r.key);
+    if (await env.DB.prepare("SELECT 1 FROM chat_seen WHERE key_mac = ?").bind(m).first()) continue;
+    items.push({ ...r, mac: m });
+  }
+
+  // One notice per space. An item whose space is off (or not set up here) is remembered without a notice.
+  const bySpace = new Map<ChatSpace, typeof items>();
+  const quiet: typeof items = [];
+  for (const i of items) {
+    if (i.space && webhookFor(env, i.space)) bySpace.set(i.space, [...(bySpace.get(i.space) ?? []), i]);
+    else quiet.push(i);
+  }
+  const failing = await getState(env, CHAT_FAILING);
+  let allPosted = true;
+  for (const [space, list] of bySpace) {
+    const ok = await postChat(env, space, urgentText(list, env.APP_ORIGIN ?? ""));
+    const what = `${space === "urgent" ? "safety" : "systems"} space: ${[
+      list.some((i) => i.kind === "high_risk") && many(list.filter((i) => i.kind === "high_risk").length, "urgent follow-up"),
+      list.some((i) => i.kind === "call_request") && many(list.filter((i) => i.kind === "call_request").length, "call request"),
+    ].filter(Boolean).join(", ")}`;
+    if (ok) {
+      await remember(env, list, t);
+      await setState(env, CHAT_SENT, String(t), t);
+      await audit(env, { actorName: "Google Chat", action: "chat.notice", outcome: "ok", detail: what });
+    } else {
+      allPosted = false;
+      // One line in the activity log when it starts failing, not one a minute.
+      if (!failing) await audit(env, { actorName: "Google Chat", action: "chat.notice", outcome: "error", detail: what });
+    }
+  }
+  await remember(env, quiet, t);
+
+  if (!allPosted) {
+    if (!failing) await setState(env, CHAT_FAILING, String(t), t);
+    return; // try again next minute; what did get through is remembered
+  }
+  if (failing) await dropState(env, CHAT_FAILING);
+  // A full page means more are waiting: carry on from the newest one read (the look-back is skipped once, or a rush would
+  // repeat the same page forever). Otherwise everything up to now has been seen; the look-back covers late saves.
+  const next = rows.length >= PAGE ? last + OVERLAP_S : Math.max(last, t);
+  await setState(env, CURSOR, String(Math.max(next, Number(cursor.value))), t);
+  await setState(env, CHAT_OK, String(t), t);
+}
+
+async function remember(env: Env, list: { mac: string }[], t: number): Promise<void> {
+  for (let i = 0; i < list.length; i += 50) {
+    await env.DB.batch(list.slice(i, i + 50).map((x) => env.DB.prepare("INSERT OR IGNORE INTO chat_seen (key_mac, at) VALUES (?, ?)").bind(x.mac, t)));
+  }
+}
+
+/** Daily: forget announced items once Salesforce no longer looks back that far. */
+export async function chatDaily(env: Env): Promise<void> {
+  await env.DB.prepare("DELETE FROM chat_seen WHERE at < ?").bind(now() - KEEP_S).run();
+}

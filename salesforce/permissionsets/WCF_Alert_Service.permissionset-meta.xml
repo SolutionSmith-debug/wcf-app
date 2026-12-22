@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>WCF_ChatAlerts</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>Only for the &quot;WCF App Member Service&quot; integration user, next to WCF Member Service. Runs WCF_ChatAlerts and nothing else: kind, time and safety role of new urgent follow-ups for Google Chat, and the hourly feed check. Never for a person.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Alert Service</label>
+</PermissionSet>
