@@ -35,6 +35,7 @@ import { nearby } from "./nearby";
 import { access } from "./member-access";
 import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
+import { dueRemindersDaily } from "./reminders";
 import { trainingStaff } from "./training-staff";
 import { tools } from "./staff-tools";
 import { markDaily, mockWatch, readWatch, runWatch } from "./watch";
@@ -481,6 +482,7 @@ export default {
       await step("prune", () => prune(env));
       await step("agents", () => pruneAgents(env));
       await step("storage", () => storageDaily(env));
+      await step("reminders", async () => { await dueRemindersDaily(env); });
       await step("chat", () => chatDaily(env));
       await step("mark", () => markDaily(env));
     } else if (ctl.cron === HOURLY) {

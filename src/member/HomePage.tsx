@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { shortDate } from "../lib/format";
 import { dogJourney, resiliencyJourney, type DogStage, type ResStage, type TrainingCount } from "../lib/journey";
 import { onLink } from "../lib/router";
+import type { DueReminder } from "../lib/handler";
 import type { MemberClass, MemberHome } from "../lib/types";
 import { binderNeeded } from "./AfterCourse";
 import { memberApi } from "./api";
@@ -11,9 +12,13 @@ import { JourneyBar } from "./Journey";
 import { ChecksNote } from "./knowledge/ChecksPage";
 import { RateSession } from "./RateSession";
 import { needsZoomTest } from "./ZoomTest";
+import { DueReminders } from "./Reminders";
 
-/** "My steps": where they are in each program, and what's coming up next. */
-export function HomePage({ onEnd, handler }: { onEnd: (why: string) => void; handler: boolean }) {
+/**
+ * "My steps": where they are in each program, and what's coming up next.
+ * reminders: a dog handler's records coming due (from the handler check the menu already makes).
+ */
+export function HomePage({ onEnd, handler, reminders }: { onEnd: (why: string) => void; handler: boolean; reminders?: DueReminder[] }) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
   const cert = useMemberRead(memberApi.certificate, onEnd);
@@ -23,6 +28,7 @@ export function HomePage({ onEnd, handler }: { onEnd: (why: string) => void; han
     <>
       <h1>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
       {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} />}
+      <DueReminders items={reminders} link />
       <PhotoReminder onEnd={onEnd} />
       <ChecksNote onEnd={onEnd} />
       {!data && !home.problem && <p className="empty">Loading…</p>}

@@ -57,7 +57,8 @@ describe("receipts and dog records", () => {
     const r = await sendForm(e, a, receiptFields(await dogRef(a)), JPEG);
     expect(r.status).toBe(200);
     const { upload } = await r.json<{ upload: Record<string, unknown> }>();
-    expect(Object.keys(upload).sort()).toEqual(["amount", "canRemove", "category", "date", "dog", "fileName", "fileType", "kind", "note", "ref", "sentAt", "size", "vendor"]);
+    expect(Object.keys(upload).sort()).toEqual(["amount", "canRemove", "category", "date", "dog", "dueFor", "dueOn", "fileName", "fileType", "kind", "note", "ref", "sentAt", "size", "vendor"]);
+    expect(upload).toMatchObject({ dueOn: null, dueFor: null });
     expect(upload).toMatchObject({ kind: "receipt", amount: 64.99, category: "Food", vendor: "Sample Pet Supply", fileType: "image/jpeg", canRemove: true });
     expect(JSON.stringify(upload)).not.toMatch(/leak|Pat Staff|a0X|003WK/);
     const sent = fake.uploads[0];

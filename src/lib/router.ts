@@ -4,7 +4,7 @@ import type { SummaryDays, SummaryProgram } from "./types";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "training" | "account" | "certificate" | "photo" | "signin" | "reset" | "join";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "signin" | "reset" | "join";
 
 /** Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler). */
 export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
@@ -16,9 +16,14 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handl
   { page: "graduates", href: "/member/graduates", label: "Graduates" },
   { page: "help", href: "/member/help", label: "Help near you" },
   { page: "dog", href: "/member/dog", label: "My dog", handlerOnly: true },
+  { page: "practice", href: "/member/practice", label: "Practice log", handlerOnly: true },
   { page: "training", href: "/member/training", label: "Training", handlerOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];
+
+/** Weeks a trainer can look back on the practice page. */
+export const PRACTICE_SPANS = [4, 8, 13] as const;
+export type PracticeSpan = (typeof PRACTICE_SPANS)[number];
 
 export type Route =
   | { name: "home" }
@@ -29,6 +34,7 @@ export type Route =
   | { name: "teams"; cohort: string }
   | { name: "k9"; stage: string | null }
   | { name: "handlerUploads"; show: "new" | "all" }
+  | { name: "handlerPractice"; weeks: PracticeSpan }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
   | { name: "training" }
@@ -66,6 +72,7 @@ export function parse(loc: Location): Route {
   if (p === "/resiliency/teams" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "teams", cohort: tc };
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : "new" };
+  if (p === "/service-dog/practice") return { name: "handlerPractice", weeks: PRACTICE_SPANS.find((w) => String(w) === q.get("weeks")) ?? 8 };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems" };

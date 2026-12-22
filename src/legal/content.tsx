@@ -304,7 +304,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>You see your own information. Other members see only your first name and last initial, and your photo if you add one: the people in your class (with your team), and, once you finish the course, other graduates.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event or offer to volunteer, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
-          <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts and dog records in Salesforce, training photos and videos in this website's storage.</li>
+          <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts, dog records and your practice log in Salesforce, training photos and videos in this website's storage.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
           <li>No ads, no tracking, and we never sell your information.</li>
         </ul>
@@ -316,7 +316,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or removed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, and when you saved or handed in a check-in and which one (never your answers), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or removed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), and when we sent you a reminder (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>Who at WCF can see what</h2>
@@ -409,10 +409,13 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>If you care for a WCF dog</h2>
         <p>
           On the My dog page you can send training photos and videos, receipts for what your dog costs, and your
-          dog's records, such as vet visits. Here is what happens to them.
+          dog's records, such as vet visits. On the Practice log page you can log the time you practice with your
+          dog. Here is what happens to them.
         </p>
         <ul>
           <li><strong>Receipts and dog records</strong> go into WCF's Salesforce as files on your record and your dog's record, with the details you give: the date, the amount, the store, what it was for and your note. You see a running total of your receipts.</li>
+          <li><strong>When the next one is due</strong>: if you give a dog record a next due date, such as for a rabies shot or a license, it is kept with the record. You see a reminder from 30 days before, and we email you 30 days before, 7 days before and the day after (see Emails below).</li>
+          <li><strong>Your practice log</strong> goes into WCF's Salesforce under your record: the day, the minutes, the skills you worked on and your note. You can take a session back for 14 days after you log it.</li>
           <li><strong>Reading a receipt</strong> happens on your own phone or computer. Open-source text recognition (Tesseract) runs in your browser to fill in the amount, date, store and what it was for. The receipt isn't sent anywhere to be read. You check and fix the details before you save, and you can fix them later.</li>
           <li><strong>Training photos and videos</strong> are stored for WCF by Cloudflare, in this website's own storage. Salesforce keeps a record of each one: the date, your note, the file's name and size. Photos are usually made smaller before they leave your device, which also removes where they were taken. Videos, and any photo your browser can't open, are sent as they are, so they can carry where they were taken if your phone's camera records that.</li>
           <li><strong>Who sees them</strong>: you, and WCF staff who work with dogs and their handlers. No other member can.</li>
@@ -420,8 +423,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </ul>
         <h2>Emails</h2>
         <p>
-          We email you about your account only: an invitation, a code, or a notice that your password
-          changed or a passkey was added. These emails don't name a program, in case someone else sees your phone. Email
+          We email you about your account: an invitation, a code, or a notice that your password
+          changed or a passkey was added. If you care for a WCF dog and give a dog record a next due date, we also email a reminder
+          that something in your account is due, without saying what. These emails don't name a program, your
+          dog or your records, in case someone else sees your phone. Email
           sending isn't switched on yet: account emails are held, encrypted, where a WCF admin can
           read them, and are deleted within two days. This notice will name the company that delivers
           them before real emails start.

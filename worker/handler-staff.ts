@@ -7,14 +7,20 @@
 import { Hono } from "hono";
 import { open, seal } from "./crypto";
 import { useMock } from "./data";
-import { handleSfError, isSfId, requireAppWrite, requireSession, type C } from "./guard";
-import { SF_KIND, isStorageKey } from "./handler-data";
+import { handleSfError, isSampleId, isSfId, requireAppWrite, requireSession, type C } from "./guard";
+import { SF_KIND, etToday, isStorageKey } from "./handler-data";
 import { serveStored } from "./media";
 import { checkStorageAlert, storageUse, takeOps } from "./storage-budget";
 import { apex } from "./salesforce";
 import { audit, now } from "./session";
 import type { Env, StaffSession, Vars } from "./types";
-import { NOTE_MAX, VENDOR_MAX, categoriesFor, isAmount, isDay, type StaffUpload, type StaffUploads, type UploadKind } from "../src/lib/handler";
+import {
+  DUE_FOR_MAX, NOTE_MAX, REMIND_DAYS, VENDOR_MAX, categoriesFor, dueReminders, dueWhat, isAmount, isDay,
+  type DueRecord, type StaffDue, type StaffUpload, type StaffUploads, type UploadKind,
+} from "../src/lib/handler";
+import {
+  MINUTES_MAX, PRACTICE_WEEKS, QUIET_DAYS, SKILLS_MAX, SKILL_MAX_LEN, practiceWeeks, topSkills, type StaffPractice, type StaffPracticeRow,
+} from "../src/lib/practice";
 
 export const handlerStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
 handlerStaff.use("*", requireSession);
@@ -45,6 +51,8 @@ function cleanItem(x: Record<string, unknown>, instanceUrl: string): StaffUpload
     amount: kind === "receipt" && isAmount(x.amount) ? x.amount : null,
     vendor: kind === "receipt" ? str(x.vendor, VENDOR_MAX) : null,
     note: str(x.note, NOTE_MAX),
+    dueOn: kind === "document" && isDay(x.dueOn) ? x.dueOn : null,
+    dueFor: kind === "document" ? str(x.dueFor, DUE_FOR_MAX) : null,
     fileName: str(x.fileName, 120) ?? "File",
     fileType: typeof x.fileType === "string" && TYPES.has(x.fileType) ? x.fileType : "application/octet-stream",
     size: typeof x.fileSize === "number" && x.fileSize > 0 ? Math.round(x.fileSize) : 0,
@@ -70,7 +78,90 @@ export function cleanStaffUploads(x: unknown, instanceUrl: string): StaffUploads
   };
 }
 
+const DOC_ID = /^069[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$/;
+const docUrl = (x: unknown, instanceUrl: string) => (typeof x === "string" && DOC_ID.test(x) ? new URL(`/lightning/r/ContentDocument/${x}/view`, instanceUrl).href : null);
+
+/** A Salesforce id (or, for sample data on localhost, a sample id). */
+const idOf = (x: unknown, sample: boolean): string | null => (typeof x === "string" && (isSfId(x) || (sample && isSampleId(x))) ? x : null);
+
+/** Dog records coming due (or past due) for handlers with an open placement, worked out the same way as the handler's own reminders. */
+export function cleanStaffDue(x: unknown, instanceUrl: string, today = etToday(), sample = false): StaffDue {
+  type R = DueRecord & { handlerId: string; handlerName: string; dogName: string; documentId: unknown };
+  const records: R[] = [];
+  for (const r of list(obj(x).records).slice(0, 2000)) {
+    const handlerId = idOf(r.handlerId, sample), dogId = idOf(r.dogId, sample);
+    const cat = str(r.category, 40);
+    const sentAt = typeof r.createdDate === "string" && !Number.isNaN(Date.parse(r.createdDate)) ? new Date(r.createdDate).toISOString() : null;
+    if (!handlerId || !dogId || !sentAt || !cat || !categoriesFor("document").includes(cat)) continue;
+    records.push({
+      dogKey: `${handlerId}:${dogId}`, category: cat, date: isDay(r.takenOn) ? r.takenOn : null, dueOn: isDay(r.dueOn) ? r.dueOn : null,
+      dueFor: str(r.dueFor, DUE_FOR_MAX), sentAt, handlerId, handlerName: str(r.handlerName, 120) ?? "Handler", dogName: str(r.dogName, 80) ?? "Dog", documentId: r.documentId,
+    });
+  }
+  const items = dueReminders(records, today).map((r) => ({
+    handlerId: r.handlerId, handlerName: r.handlerName, dogName: r.dogName, what: dueWhat(r), date: r.date, dueOn: r.dueOn, days: r.days, fileUrl: docUrl(r.documentId, instanceUrl),
+  }));
+  return { items, remindDays: REMIND_DAYS };
+}
+
+/** Each handler with an open placement and their last weeks of practice. Quiet ones (nothing for 14 days) first. */
+export function cleanStaffPractice(x: unknown, weeks: number, today = etToday(), sample = false): StaffPractice {
+  const o = obj(x);
+  const rows = new Map<string, StaffPracticeRow & { sessions: { date: string; minutes: number; skills: string[]; note: string | null }[] }>();
+  for (const h of list(o.handlers).slice(0, 1000)) {
+    const handlerId = idOf(h.handlerId, sample), dogId = idOf(h.dogId, sample);
+    if (!handlerId || !dogId || rows.has(`${handlerId}:${dogId}`)) continue;
+    rows.set(`${handlerId}:${dogId}`, {
+      handlerId, handlerName: str(h.handlerName, 120) ?? "Handler", dogName: str(h.dogName, 80) ?? "Dog", weeks: [], lastOn: null, topSkills: [], recent: [], quiet: true, sessions: [],
+    });
+  }
+  for (const s of list(o.sessions).slice(0, 5000)) {
+    const row = rows.get(`${String(s.handlerId)}:${String(s.dogId)}`);
+    const minutes = typeof s.minutes === "number" && Number.isInteger(s.minutes) && s.minutes >= 1 && s.minutes <= MINUTES_MAX ? s.minutes : null;
+    if (!row || !isDay(s.date) || s.date > today || minutes === null) continue;
+    const skills = Array.isArray(s.skills) ? s.skills.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= SKILL_MAX_LEN).slice(0, SKILLS_MAX) : [];
+    row.sessions.push({ date: s.date, minutes, skills, note: str(s.note, NOTE_MAX) });
+  }
+  const quietFrom = new Date(Date.parse(`${today}T12:00:00Z`) - QUIET_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const out: StaffPracticeRow[] = [...rows.values()].map(({ sessions, ...r }) => {
+    sessions.sort((a, b) => b.date.localeCompare(a.date));
+    const lastOn = sessions[0]?.date ?? null;
+    return { ...r, weeks: practiceWeeks(sessions, today, weeks), lastOn, topSkills: topSkills(sessions), recent: sessions.slice(0, 5), quiet: !lastOn || lastOn <= quietFrom };
+  });
+  out.sort((a, b) => Number(b.quiet) - Number(a.quiet) || a.handlerName.localeCompare(b.handlerName) || a.dogName.localeCompare(b.dogName));
+  return { weeks, quietDays: QUIET_DAYS, rows: out };
+}
+
 // ── sample data (localhost with DEV_MOCK=1 only) ─────────────────────────────
+
+const mockDay = (n: number) => new Date(Date.parse(`${etToday()}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+function mockStaffDue(): unknown {
+  const at = (n: number) => `${mockDay(n)}T15:00:00.000Z`;
+  return {
+    records: [
+      { id: "a0XSAMPLE0000501", handlerId: "003SAMPLE0000001", handlerName: "Sample Member", dogId: "a0XSAMPLE0000101", dogName: "Ranger", category: "Vaccination record", takenOn: mockDay(-345), dueOn: mockDay(20), dueFor: "Rabies", createdDate: at(-345) },
+      { id: "a0XSAMPLE0000502", handlerId: "003SAMPLE0000001", handlerName: "Sample Member", dogId: "a0XSAMPLE0000101", dogName: "Ranger", category: "License or registration", takenOn: mockDay(-368), dueOn: mockDay(-3), dueFor: "County license", createdDate: at(-368) },
+      { id: "a0XSAMPLE0000503", handlerId: "003SAMPLE0000002", handlerName: "Sample Handler", dogId: "a0XSAMPLE0000102", dogName: "Scout", category: "Vaccination record", takenOn: mockDay(-700), dueOn: mockDay(25), dueFor: "Rabies", createdDate: at(-700) },
+      { id: "a0XSAMPLE0000504", handlerId: "003SAMPLE0000002", handlerName: "Sample Handler", dogId: "a0XSAMPLE0000102", dogName: "Scout", category: "Vaccination record", takenOn: mockDay(-5), dueOn: mockDay(1090), dueFor: "Rabies", createdDate: at(-5) },
+    ],
+  };
+}
+
+function mockStaffPractice(): unknown {
+  return {
+    handlers: [
+      { handlerId: "003SAMPLE0000001", handlerName: "Sample Member", dogId: "a0XSAMPLE0000101", dogName: "Ranger" },
+      { handlerId: "003SAMPLE0000002", handlerName: "Sample Handler", dogId: "a0XSAMPLE0000102", dogName: "Scout" },
+    ],
+    sessions: [
+      { handlerId: "003SAMPLE0000001", dogId: "a0XSAMPLE0000101", date: mockDay(-1), minutes: 25, skills: ["Heel", "Settle"], note: "Calm at the hardware store" },
+      { handlerId: "003SAMPLE0000001", dogId: "a0XSAMPLE0000101", date: mockDay(-3), minutes: 15, skills: ["Recall", "Leave it"], note: null },
+      { handlerId: "003SAMPLE0000001", dogId: "a0XSAMPLE0000101", date: mockDay(-9), minutes: 40, skills: ["Public places", "Heel"], note: null },
+      { handlerId: "003SAMPLE0000002", dogId: "a0XSAMPLE0000102", date: mockDay(-20), minutes: 30, skills: ["Place"], note: "Short one, it was hot" },
+    ],
+  };
+}
 
 function mockStaffUploads(): StaffUploads {
   const y = new Date().getUTCFullYear();
@@ -79,12 +170,12 @@ function mockStaffUploads(): StaffUploads {
     items: [
       {
         id: "a0XSAMPLE0000301", kind: "video", handlerId: "003SAMPLE0000001", handlerName: "Sample Member", dogName: "Ranger", category: null, date: `${y}-01-12`,
-        amount: null, vendor: null, note: "Practicing settle at the hardware store", fileName: "settle.mp4", fileType: "video/mp4", size: 0, sentAt: `${y}-01-12T20:00:00.000Z`,
+        amount: null, vendor: null, note: "Practicing settle at the hardware store", dueOn: null, dueFor: null, fileName: "settle.mp4", fileType: "video/mp4", size: 0, sentAt: `${y}-01-12T20:00:00.000Z`,
         seen: false, autofilled: false, changed: false, fileUrl: null,
       },
       {
         id: "a0XSAMPLE0000302", kind: "receipt", handlerId: "003SAMPLE0000001", handlerName: "Sample Member", dogName: "Ranger", category: "Food", date: `${y}-01-09`,
-        amount: 64.99, vendor: "Sample Pet Supply", note: null, fileName: "receipt.jpg", fileType: "image/jpeg", size: 18_000, sentAt: `${y}-01-09T15:00:00.000Z`,
+        amount: 64.99, vendor: "Sample Pet Supply", note: null, dueOn: null, dueFor: null, fileName: "receipt.jpg", fileType: "image/jpeg", size: 18_000, sentAt: `${y}-01-09T15:00:00.000Z`,
         seen: true, autofilled: true, changed: true, fileUrl: null,
       },
     ],
@@ -108,6 +199,32 @@ handlerStaff.get("/", async (c) => {
   const s = c.get("session");
   try {
     return c.json({ ...cleanStaffUploads(await apexHandler(c.env, s, "GET", "/uploads", { show }), s.instanceUrl), storage });
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+/** Dog records coming due or past due, for handlers with an open placement. */
+handlerStaff.get("/due", async (c) => {
+  if (new URL(c.req.url).search) return c.json({ error: "bad_request" }, 400);
+  if (useMock(c.env, c.req.url)) return c.json(cleanStaffDue(mockStaffDue(), "https://example.my.salesforce.com", etToday(), true));
+  const s = c.get("session");
+  try {
+    return c.json(cleanStaffDue(await apexHandler(c.env, s, "GET", "/due"), s.instanceUrl));
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+/** Each handler's practice over the last weeks. */
+handlerStaff.get("/practice", async (c) => {
+  const w = c.req.query("weeks") ?? String(PRACTICE_WEEKS);
+  if (!/^\d{1,2}$/.test(w) || Number(w) < 1 || Number(w) > 26 || [...new URL(c.req.url).searchParams.keys()].some((k) => k !== "weeks")) return c.json({ error: "bad_request" }, 400);
+  const weeks = Number(w);
+  if (useMock(c.env, c.req.url)) return c.json(cleanStaffPractice(mockStaffPractice(), weeks, etToday(), true));
+  const s = c.get("session");
+  try {
+    return c.json(cleanStaffPractice(await apexHandler(c.env, s, "GET", "/practice", { weeks: String(weeks) }), weeks));
   } catch (e) {
     return handleSfError(c, e);
   }

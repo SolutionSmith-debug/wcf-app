@@ -2,15 +2,16 @@ import type {
   AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, TeamMove, TeamsData, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
-import type { StaffUploads } from "./handler";
+import type { StaffDue, StaffUploads } from "./handler";
 import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
 import type { AccessCheck, BoardCycle, BoardOverview, BoardRoles, Register, Roster } from "./board-types";
+import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from "./tools-types";
+import type { StaffPractice } from "./practice";
+import type { AttendanceData } from "./attendance-types";
+import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 
 /** What a board operation answers with: the record it changed, shown fresh. */
 export type BoardAnswer = { cycle: BoardCycle } | { overview: BoardOverview } | { register: Register } | { roster: Roster } | { ok: true };
-import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from "./tools-types";
-import type { AttendanceData } from "./attendance-types";
-import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 
 export class ApiError extends Error {
   /** body: whatever else the answer said, such as how long to wait. */
@@ -81,6 +82,8 @@ export const api = {
   closeReview: (id: string) => req<{ ok: true }>(`/api/accounts/review/${encodeURIComponent(id)}/close`, { method: "POST" }),
   logout: () => req<{ ok: true }>("/api/logout", { method: "POST" }),
   handlerUploads: (show: "new" | "all") => req<StaffUploads>(`/api/handler-uploads?show=${show}`),
+  handlerDue: () => req<StaffDue>("/api/handler-uploads/due"),
+  handlerPractice: (weeks: number) => req<StaffPractice>(`/api/handler-uploads/practice?weeks=${weeks}`),
   handlerSeen: (id: string) => req<{ ok: true }>(`/api/handler-uploads/${encodeURIComponent(id)}/seen`, { method: "POST" }),
   handlerPlay: (id: string) => req<{ url: string; type: string }>(`/api/handler-uploads/${encodeURIComponent(id)}/play`),
   binders: () => req<BindersData>("/api/after-course/binders"),

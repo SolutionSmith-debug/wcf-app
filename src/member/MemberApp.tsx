@@ -13,6 +13,7 @@ import { CertificatePage } from "./CertificatePage";
 import { ClassPage } from "./ClassPage";
 import { CoursePage } from "./CoursePage";
 import { DogPage } from "./DogPage";
+import { PracticePage } from "./PracticePage";
 import { GraduatesPage } from "./GraduatesPage";
 import { HomePage } from "./HomePage";
 import { NearbyPage } from "./NearbyPage";
@@ -64,8 +65,8 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", dog: "My dog", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo" };
-type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "training" | "account" | "certificate" | "photo";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", dog: "My dog", practice: "Practice log", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo" };
+type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "practice" | "training" | "account" | "certificate" | "photo";
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
 function SignedIn({ page, n, session, onEnd, refresh, joined }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void>; joined: boolean }) {
@@ -89,14 +90,15 @@ function SignedIn({ page, n, session, onEnd, refresh, joined }: { page: SignedIn
         </section>
       )}
       <Message msg={a.msg} />
-      {page === "home" && <HomePage onEnd={onEnd} handler={handler?.handler === true} />}
+      {page === "home" && <HomePage onEnd={onEnd} handler={handler?.handler === true} reminders={handler?.reminders} />}
       {page === "class" && <ClassPage onEnd={onEnd} />}
       {page === "checkin" && <CheckinPage onEnd={onEnd} />}
       {page === "course" && <CoursePage onEnd={onEnd} />}
       {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
       {page === "graduates" && <GraduatesPage onEnd={onEnd} />}
       {page === "help" && <NearbyPage onEnd={onEnd} />}
-      {page === "dog" && <DogPage info={handler} onEnd={onEnd} />}
+      {page === "dog" && <DogPage info={handler} onEnd={onEnd} onChanged={setHandler} />}
+      {page === "practice" && <PracticePage info={handler} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} onEnd={onEnd} />}
       {page === "account" && <AccountPage onEnd={onEnd} />}
       {page === "certificate" && <CertificatePage onEnd={onEnd} />}

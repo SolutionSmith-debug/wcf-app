@@ -36,6 +36,21 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_AppHandler`, the tests, then the
     permission sets. Cloudflare: create the bucket once (`wrangler r2 bucket create wcf-app-handler-media`)
     and keep the `MEDIA` binding in `wrangler.local.jsonc`.
+  - Dog record reminders: `Due_On__c` ("Next Due", Date) and `Due_For__c` ("What Is Due", Text 80) on
+    `WCF_Handler_Upload__c`, set only on dog records. The member's `me` answer carries their dog records
+    (`records`) so the app shows reminders 30 days before and after a record falls due; a newer record of the
+    same kind (category and what is due) for the same dog ends it. `GET due?day=` (member service user) lists
+    handlers with a record falling due 30 or 7 days after that day, or the day before, with the Contact's
+    Email; the app's daily run checks each one again and emails only when that address is the one the
+    member signs in with. Staff: `GET due` on `WCF_AppHandler` (the "Dog records coming due" list on
+    Handler uploads).
+  - Practice log: `objects/WCF_Practice_Session__c` — handler (Contact), dog, placement, day, minutes (1 to
+    300), skills (restricted multi-select; edit the values in Setup to change the list handlers pick from),
+    the handler's note. Private sharing. Member routes `GET practice`, `POST practice`, `POST practice/remove`
+    (the handler's own, for 14 days); staff `GET practice?weeks=1..26` (the "Handler practice" page).
+    `WCF_Handler_Uploads` gives staff read and View All on it.
+  - Deploy order for these: the two fields and the Practice Session object, the classes, the tests, then
+    `WCF_Handler_Uploads`.
 - `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`
   (a longer mapping, so it wins over `WCF_MemberApi`'s): after the course, one member's certificate (`certificate`:
   name, class, dates, binder status and, until mailed, their own address), each later check-in against their start
