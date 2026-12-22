@@ -320,6 +320,20 @@ Sandbox first; Production only with Seth's go. No report email changes until a s
 - Report emails read the settings only after each email class is changed to ask `WCF_AlertSettings` by name
   (sandbox patch first). Until then, settings show in the app but the emails keep their built-in recipients.
 
+## Website events (sign-up campaigns)
+- `classes/WCF_AppSiteEvents.cls` + `WCF_AppSiteEventsTest.cls` — `/services/apexrest/wcfsite/v1/*`, `with sharing`,
+  USER_MODE, run as the signed-in staff member. Every call needs the custom permission `WCF_Website_Events`
+  (403 without it). `GET access`, `GET overview` (sign-up campaigns that are active or started in the last 60 days),
+  `GET campaign?id=`, `POST campaign` (a new volunteer sign-up campaign: name, start date = end date, description,
+  Active), `POST campaign/active` (tick or untick Active). Only campaigns of record type `Volunteers_Campaign`.
+  Does not create Volunteer Jobs or Shifts.
+- `customPermissions/WCF_Website_Events` + `permissionsets/WCF_Website_Events` — the class, the custom
+  permission, Campaign read/create/edit. Assign it to whoever runs the website's event lists. Making campaigns
+  also needs the user's **Marketing User** box ticked.
+- Needs: Campaign record type `Volunteers_Campaign`, Campaign `Type` value `Other`, `Status` value `In Progress`.
+  The website's volunteer sign-up form puts people on the campaign named in `?wcf_event=`.
+- Deploy order: custom permission, `WCF_AppSiteEvents`, `WCF_AppSiteEventsTest`, permission set. Sandbox first.
+
 ## Fields and values the app needs (add before deploying the classes)
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
 - `WCF_Outreach__c.Reason__c` (restricted picklist): add the value **Call Request** ("Ask WCF to call me" in the

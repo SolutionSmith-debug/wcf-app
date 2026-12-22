@@ -22,6 +22,7 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
   { href: "/donor-geography", label: "Donor Geography", route: "geography" },
   { href: "/check-in", label: "Event check-in", route: "checkin" },
   { href: "/volunteers", label: "Volunteers", route: "volunteers" },
+  { href: "/website-events", label: "Website events", route: "websiteEvents" },
   { href: "/systems", label: "Systems & Governance", route: "systems" },
 ];
 export const COMING = ["Community & Events"];
@@ -36,6 +37,7 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
+  websiteEvents: "Website events",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {

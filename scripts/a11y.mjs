@@ -32,7 +32,7 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/website-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -117,6 +117,17 @@ const memberSteps = (t) => [
     await t.go("/resiliency");
     await t.page.click(".usps button");
     await t.page.waitForSelector(".usps-result");
+  }],
+  ["/website-events (add form with pictures, staff)", async () => {
+    await t.go("/website-events");
+    await t.page.click("button:has-text('Add an event')");
+    await t.page.click("button:has-text('Choose a picture')");
+    await t.page.waitForSelector(".ev-grid");
+  }],
+  ["/website-events (take down, confirm step, staff)", async () => {
+    await t.go("/website-events");
+    await t.page.click("#ev-upcoming ~ * button:has-text('Take down'), .ev-row button:has-text('Take down')");
+    await t.page.waitForSelector(".ev-confirm");
   }],
   ["/connect-agent (an AI agent asks to connect, staff)", async () => {
     const redirect = "http://127.0.0.1:9/callback";

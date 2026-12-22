@@ -64,7 +64,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
             create an account, open or mark seen a dog handler's upload, open a person's assessment scores, move a service
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
-            USPS (USPS's answer, not the address), try to open your own participant record, connect or disconnect an AI
+            USPS (USPS's answer, not the address), try to open your own participant record, post, change, move or take
+            down a website event, add a picture to the website, connect or disconnect an AI
             agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
             never holds notes, assessment
             scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
@@ -123,6 +124,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             <strong>USPS</strong>: when you press "Check address with USPS" on a binder ready to mail, the street, apartment,
             city, state and ZIP code (never a name) go to the US Postal Service's address service, which answers whether it
             can deliver there. Nothing USPS says is saved.
+          </li>
+          <li>
+            <strong>WCF&rsquo;s website</strong> (warriorschoice.org, run on WordPress): on the Website events page the app saves
+            the events and pictures you post there, where anyone can see them, and your browser loads the website&rsquo;s pictures.
           </li>
           <li>
             <strong>Adobe Fonts</strong>: serves WCF's brand typeface. Your browser asks Adobe for the

@@ -36,6 +36,7 @@ import { CheckInListPage, CheckInEventPage } from "./pages/CheckInPage";
 import { VolunteersPage } from "./pages/VolunteersPage";
 
 const ScanPage = lazy(() => import("./pages/ScanPage"));
+import { WebsiteEventsPage } from "./pages/WebsiteEventsPage";
 
 const MemberApp = lazy(() => import("./member/MemberApp"));
 
@@ -120,6 +121,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "checkinEvent" && <CheckInEventPage id={route.id} />}
       {route.name === "checkinScan" && <Suspense fallback={<p className="empty">Opening the scanner…</p>}><ScanPage id={route.id} /></Suspense>}
       {route.name === "volunteers" && <VolunteersPage tab={route.tab} />}
+      {route.name === "websiteEvents" && <WebsiteEventsPage />}
       {route.name === "menu" && <MenuPage />}
       {route.name === "agents" && <AgentsPage connect={route.connect} />}
       {route.name === "connectAgent" && <ConnectAgentPage request={route.request} />}

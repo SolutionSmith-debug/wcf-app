@@ -93,6 +93,30 @@ agent's server address is `https://<app>/mcp`; the AI agents page (`/agents`) sh
    whatever roles the staff member holds. Each call is in the activity log as `agent.<tool>`; record ids, never notes.
 5. The permission is checked again every 5 minutes; taking the permission set away ends the connection.
 
+## Website events
+Staff with the Salesforce permission set `WCF_Website_Events` post, edit, take down and archive the
+events on warriorschoice.org from **Website events**. The lists stay WordPress content: the app reads
+and rewrites only the event list inside three UX blocks (upcoming, past, and a private "taken down"
+block), between `/*wcf-events*/` marks it adds on the first save. Volunteer events get a Salesforce
+sign-up campaign (see `salesforce/README.md`); archiving or taking one down unticks its Active box.
+
+Every save checks that nobody changed the lists in between, reads the block back to make sure WordPress
+kept it exactly, and puts it back if not. Pictures come from the website's media library or are uploaded
+(JPEG or PNG, taken apart again first). The activity log records what was done, never event text.
+
+Setup (WCF does the steps with a password):
+1. WordPress: a user for the app with the **Editor** role, and an application password for it
+   (Users, Profile, Application Passwords). Never an administrator's own sign-in.
+2. Cloudflare: `wrangler secret put WP_USER` and `wrangler secret put WP_APP_PASSWORD` (same
+   `XDG_CONFIG_HOME` and `--config wrangler.local.jsonc` as above).
+3. `wrangler.local.jsonc`: `WP_SITE` (https origin, no path) and the three block ids `WP_EVENTS_UPCOMING`,
+   `WP_EVENTS_PAST`, `WP_EVENTS_HELD`.
+4. **Test mode** (`WP_EVENTS_LIVE="0"`, the default): the app writes only if all three blocks are private
+   or drafts, so point it at private copies on a private test page. The real lists switch over only at
+   the app's go-live (Seth, Dec 21 2026): then `WP_EVENTS_LIVE="1"` and the real block ids. The
+   "taken down" block always stays private. In live mode the app also asks the host to clear its page
+   cache after each visible change.
+
 ## Notices
 Privacy, terms, cookie and accessibility notices are in `src/legal/content.tsx`. Staff and
 members have separate privacy notices and terms. They must stay

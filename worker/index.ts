@@ -52,6 +52,7 @@ import { attendanceStaff } from "./attendance";
 import { alerts } from "./alerts";
 import { eventsStaff, volunteersStaff } from "./events-staff";
 import { memberPass } from "./member-pass";
+import { websiteEvents } from "./website-events-routes";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -75,6 +76,18 @@ const CSP =
   "font-src 'self' https://use.typekit.net; img-src 'self' data:; manifest-src 'self'; " +
   "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
+/** Event pictures on the Website events page come from the website's own media library (WP_SITE, an https origin). */
+function withSiteImages(csp: string, site: string | undefined): string {
+  if (!site) return csp;
+  try {
+    const u = new URL(site);
+    if (u.protocol !== "https:" || u.origin !== site.replace(/\/+$/, "")) return csp;
+    return csp.replace("img-src 'self' data:", `img-src 'self' data: ${u.origin}`);
+  } catch {
+    return csp;
+  }
+}
+
 // Local dev only: Vite's React refresh needs one inline script. Never on a real host.
 const CSP_LOCAL = CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'").replace("connect-src 'self'", "connect-src 'self' ws://localhost:*");
 
@@ -91,7 +104,8 @@ app.use("*", async (c, next) => {
   // The camera only for the event check-in pages, where staff scan volunteer passes (opened with a full page load).
   h.set("Permissions-Policy", `camera=${path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=(), geolocation=()`);
   const file = path.startsWith("/api/") && h.has("Content-Disposition");
-  h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : local ? CSP_LOCAL : CSP);
+  const csp = withSiteImages(local ? CSP_LOCAL : CSP, c.env.WP_SITE);
+  h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : csp);
   if (path.startsWith("/api/") || path.startsWith("/auth/") || path.startsWith("/oauth/") || path === "/mcp" || path.startsWith("/.well-known/")) {
     h.set("Cache-Control", "no-store");
   }
@@ -459,6 +473,8 @@ app.route("/api/development", development);
 // Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
 app.route("/api/events", eventsStaff);
 app.route("/api/volunteers", volunteersStaff);
+// Website events: post, take down and archive events on warriorschoice.org (website-events-routes.ts).
+app.route("/api/website-events", websiteEvents);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);

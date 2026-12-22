@@ -56,6 +56,7 @@ export type Route =
   | { name: "checkinEvent"; id: string }
   | { name: "checkinScan"; id: string }
   | { name: "volunteers"; tab: "hours" | "find" }
+  | { name: "websiteEvents" }
   | { name: "menu" }
   /** A staff member's own AI agents; connect: the outcome of a connection that was stopped. */
   | { name: "agents"; connect: string | null }
@@ -116,6 +117,7 @@ export function parse(loc: Location): Route {
   const ci = /^\/check-in\/([A-Za-z0-9]{15,18})(\/scan)?$/.exec(p);
   if (ci) return ci[2] ? { name: "checkinScan", id: ci[1] } : { name: "checkinEvent", id: ci[1] };
   if (p === "/volunteers") return { name: "volunteers", tab: q.get("tab") === "find" ? "find" : "hours" };
+  if (p === "/website-events") return { name: "websiteEvents" };
   if (p === "/menu") return { name: "menu" };
   if (p === "/agents") return { name: "agents", connect: q.get("connect") };
   if (p === "/connect-agent") return { name: "connectAgent", request: q.get("request") ?? "" };

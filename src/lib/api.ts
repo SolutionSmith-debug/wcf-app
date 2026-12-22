@@ -9,6 +9,7 @@ import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from
 import type { StaffPractice } from "./practice";
 import type { AttendanceData } from "./attendance-types";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
+import type { EventInput, EventList, SiteImage, WebsiteEventsData } from "./website-events";
 
 /** What a board operation answers with: the record it changed, shown fresh. */
 export type BoardAnswer = { cycle: BoardCycle } | { overview: BoardOverview } | { register: Register } | { roster: Roster } | { ok: true };
@@ -81,6 +82,28 @@ export const api = {
   accountReview: () => req<{ count: number; rows: ReviewRow[] }>("/api/accounts/review"),
   closeReview: (id: string) => req<{ ok: true }>(`/api/accounts/review/${encodeURIComponent(id)}/close`, { method: "POST" }),
   logout: () => req<{ ok: true }>("/api/logout", { method: "POST" }),
+  websiteEvents: () => req<WebsiteEventsData>("/api/website-events"),
+  saveWebsiteEvent: (version: string, list: EventList, id: string | undefined, event: EventInput) =>
+    req<WebsiteEventsData>("/api/website-events/save", { method: "POST", body: JSON.stringify({ version, list, id, event }) }),
+  moveWebsiteEvent: (version: string, id: string, to: EventList) =>
+    req<WebsiteEventsData>("/api/website-events/move", { method: "POST", body: JSON.stringify({ version, id, to }) }),
+  deleteWebsiteEvent: (version: string, id: string) =>
+    req<WebsiteEventsData>("/api/website-events/delete", { method: "POST", body: JSON.stringify({ version, id }) }),
+  websiteImages: () => req<{ images: SiteImage[] }>("/api/website-events/images"),
+  /** A picture for the website's media library. Sent as a form, so not through req's JSON body. */
+  uploadWebsiteImage: async (file: File, alt: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("alt", alt);
+    const res = await fetch("/api/website-events/images", { method: "POST", body: form, credentials: "same-origin", headers: { Accept: "application/json", "X-WCF-App": "1" } });
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok) {
+      const e = new ApiError(res.status, typeof body.error === "string" ? body.error : `http_${res.status}`, body);
+      if (res.status === 401) window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT, { detail: e.code }));
+      throw e;
+    }
+    return body as unknown as { image: SiteImage };
+  },
   handlerUploads: (show: "new" | "all") => req<StaffUploads>(`/api/handler-uploads?show=${show}`),
   handlerDue: () => req<StaffDue>("/api/handler-uploads/due"),
   handlerPractice: (weeks: number) => req<StaffPractice>(`/api/handler-uploads/practice?weeks=${weeks}`),
