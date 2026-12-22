@@ -29,7 +29,7 @@ h2 { font-size: 18px; margin: 0; font-weight: 700; text-transform: uppercase; le
 
 /* header */
 .top { background: #0D0D0D; color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px max(3vw, 14px); padding-top: max(12px, env(safe-area-inset-top)); }
-.brand img { display: block; width: clamp(170px, 22vw, 240px); height: auto; }
+.brand img { display: block; width: clamp(200px, 26vw, 292px); height: auto; }
 .top-right { display: flex; align-items: center; gap: 14px; font-size: 14px; color: #EBEBEB; flex-wrap: wrap; justify-content: flex-end; }
 .org { border: 1px solid #555; border-radius: 3px; padding: 2px 8px; color: #BDBEBF; }
 .top .link-btn { color: #fff; }
@@ -207,6 +207,14 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
   .dtable td { border: 0; padding: 2px 0; }
   .dtable td::before { content: attr(data-label) ": "; font-size: 13px; font-weight: 700; color: var(--muted); }
 }
+/* attendance and make-ups (Resiliency page) */
+.att-sub { font-size: 17px; margin: 18px 0 6px; }
+.att-people { font-size: 14px; }
+.att-nights th[scope="row"], .att-people th[scope="row"] { font-size: 15px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.att-nights th[scope="row"] { font-weight: 700; }
+.att-present { font-weight: 700; }
+.att-makeup { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+@media (min-width: 641px) { .att-people td { min-width: 72px; } }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
 .facts div { border-left: 4px solid var(--line); padding-left: 10px; }
 .facts dt { font-size: 13px; color: var(--muted); font-weight: 700; }
@@ -427,6 +435,14 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .cert-date { font-weight: 700; margin-top: 12px !important; }
 .addr { font-style: normal; margin: 8px 0 12px; padding: 10px 12px; border-left: 5px solid var(--ink); background: var(--chip); }
 .field .zip { max-width: 11em; }
+/* Help near you */
+.places { list-style: none; margin: 0; padding: 0; }
+.places > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.places > li:last-child { border-bottom: 0; }
+.places h3 { margin: 0 0 2px; font-size: 18px; overflow-wrap: anywhere; }
+.places p { margin: 4px 0; }
+.place-links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.place-links a { display: inline-block; padding: 6px 0; font-weight: 700; }
 .progress-list { list-style: none; margin: 0; padding: 0; }
 .progress-list > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .progress-list > li:last-child { border-bottom: 0; }
@@ -508,3 +524,17 @@ table.scores .muted.small { display: block; font-weight: 400; }
 }
 .drag-ghost { position: fixed; z-index: 20; pointer-events: none; background: #0D0D0D; color: #fff; border-left: 4px solid #DB0000; border-radius: 4px; padding: 6px 10px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 
+/* Staff time (My time) and Spending */
+.dtable tbody th { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--ink); font-weight: 700; }
+@media (max-width: 640px) { .dtable tbody th { display: block; border: 0; padding: 2px 0; } }
+.time-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; }
+.time-grid .wide { grid-column: 1 / -1; }
+.time-grid select { font: inherit; width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--muted); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.time-len { border: 0; padding: 0; margin: 0; min-width: 0; }
+.time-len legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+.small-field { display: flex; flex-direction: column; gap: 4px; flex: 1; font-weight: 700; }
+.time-ask { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 0; }
+.time-ask .chip { min-height: 40px; padding: 6px 12px; }
+.sp-facts { margin: 16px 0 8px; }
+.rate-form { margin: 8px 0; }
+.rate-form input { font: inherit; min-height: 44px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); max-width: 11em; }
