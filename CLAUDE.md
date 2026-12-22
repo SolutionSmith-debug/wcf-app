@@ -31,10 +31,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Systems watchdog (`worker/chat.ts`, `worker/watch.ts`): counts, kinds, times and safety roles only, never a name.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
 - Development pages (`worker/development.ts`, Apex `WCF_AppDevelopment`): WCF Development permission set only. The
-  website shop is read with a READ-ONLY WooCommerce key (`WC_KEY`/`WC_SECRET` secrets, `WC_URL` var) and never passes on
-  a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into
+  website shop's totals come without a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into
   county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. The
   October 2026 Contact import is never used for outreach (Seth, Dec 21 2026). The funder report is counts only.
+- Store orders (`worker/store.ts`, Apex `WCF_AppStore`): WCF Store Orders permission set only. The website shop is read
+  only through WCF's own add-on on the site (`website/app-orders.php`, `worker/shop.ts`; secret `SHOP_ORDERS_KEY`, var
+  `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The one write is the
+  printed mark, the same one the shop's print-ticket email sets (Seth, Dec 22 2026). The add-on is live on the website:
+  a change to that file reaches shoppers' site only when WCF pastes it into its WPCode snippet, with Seth's OK.
 
 ## Member side rules
 - The Contact comes only from the signed-in session, never from the request. Member data routes

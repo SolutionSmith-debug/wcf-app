@@ -65,7 +65,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             create an account, open or mark seen a dog handler's upload, open a person's assessment scores, move a service
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
             USPS (USPS's answer, not the address), try to open your own participant record, post, change, move or take
-            down a website event, add a picture to the website, connect or disconnect an AI
+            down a website event, add a picture to the website, mark a shop order printed or undo that, connect or disconnect an AI
             agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
             never holds notes, assessment
             scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
@@ -89,8 +89,17 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li>The Development pages show gifts, donors and grants from Salesforce, only to staff given the WCF Development permission set.</li>
           <li>
-            Shop orders are read from WCF&rsquo;s website shop with a read-only key: order number, date, status, items, total and the
-            state it ships to. The app never shows or keeps a buyer&rsquo;s name, email address, phone number or street address.
+            The Development pages also show totals from WCF&rsquo;s website shop: order number, date, status, items, total and the
+            state it ships to, with no buyer&rsquo;s name.
+          </li>
+          <li>
+            The Store orders page shows staff given the WCF Store Orders permission set what they need to print and ship an
+            order: its number, date and status, the items and any words to print on them, the name, city and state it ships to,
+            the customer&rsquo;s note and the tracking number. Staff can mark an order&rsquo;s ornaments printed, which is saved on the order in the shop.
+          </li>
+          <li>
+            A buyer&rsquo;s email address, phone number, street address and payment details never come into the app, and the app
+            keeps no copy of an order.
           </li>
           <li>Newsletter numbers come from Mailchimp, through WCF&rsquo;s Salesforce, as counts only. No one&rsquo;s email address comes into the app.</li>
           <li>
@@ -118,7 +127,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li><strong>Salesforce</strong>: WCF's system of record and the sign-in provider.</li>
           <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos.</li>
-          <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): read only, for shop totals on the Development page.</li>
+          <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): shop totals on the Development page, and orders and their printed mark on the Store orders page.</li>
           <li><strong>Mailchimp</strong> (WCF&rsquo;s newsletter): sign-up counts, read through Salesforce.</li>
           <li>
             <strong>USPS</strong>: when you press "Check address with USPS" on a binder ready to mail, the street, apartment,

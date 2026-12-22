@@ -240,10 +240,10 @@ function Signups() {
 function Shop() {
   const { data: s, err } = useDev<ShopData>(devApi.shop, "shop");
   return (
-    <Section id="dev-shop" title="Website shop" hint="Paid orders from the WooCommerce shop, read only. No buyer's name or address comes into the app.">
+    <Section id="dev-shop" title="Website shop" hint="Paid orders from the website shop: dates, totals and items. No buyer's name or address comes with them.">
       {err && <p className="error" role="alert">{err}</p>}
       {!s && !err && <p className="empty">Loading…</p>}
-      {s && !s.configured && <p className="empty">The shop isn&rsquo;t connected yet. It needs a read-only key from WooCommerce, added to the app by an admin.</p>}
+      {s && !s.configured && <p className="empty">The shop isn&rsquo;t connected yet. A website administrator makes its key in WooCommerce, under WCF App Link.</p>}
       {s && s.configured && !s.available && <p className="empty">The shop didn&rsquo;t answer. Try again later.</p>}
       {s && s.available && <ShopBody s={s} />}
     </Section>

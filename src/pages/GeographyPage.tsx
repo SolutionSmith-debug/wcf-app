@@ -40,7 +40,7 @@ export function GeographyPage({ show, level, months }: { show: GeoShow; level: G
       </div>
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
-      {d && !d.configured && <p className="empty">The shop isn&rsquo;t connected yet. It needs a read-only key from WooCommerce, added to the app by an admin.</p>}
+      {d && !d.configured && <p className="empty">The shop isn&rsquo;t connected yet. A website administrator makes its key in WooCommerce, under WCF App Link.</p>}
       {d && d.configured && !d.available && (
         <p className="empty">{show === "shop" ? "The shop didn't answer. Try again later." : "Your Salesforce access doesn't include gifts."}</p>
       )}
