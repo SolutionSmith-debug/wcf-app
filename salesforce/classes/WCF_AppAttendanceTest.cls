@@ -15,7 +15,7 @@ private class WCF_AppAttendanceTest {
         return c;
     }
 
-    static Date today() { return WCF_AppApi.todayEt(); }
+    static Date etToday() { return WCF_AppApi.todayEt(); }
 
     @TestSetup
     static void data() {
@@ -25,8 +25,8 @@ private class WCF_AppAttendanceTest {
             new Contact(FirstName = 'Ed', LastName = 'AttQuiet')
         };
         // Week 1 two weeks ago, Week 2 last week, Week 3 tonight.
-        Cohort__c c = cohort('Attendance Test Cohort', today().addDays(-14));
-        Cohort__c quiet = cohort('Attendance Quiet Cohort', today().addDays(-14));
+        Cohort__c c = cohort('Attendance Test Cohort', etToday().addDays(-14));
+        Cohort__c quiet = cohort('Attendance Quiet Cohort', etToday().addDays(-14));
         insert new List<Cohort__c>{ c, quiet };
         insert new List<Program_Enrollment__c>{
             new Program_Enrollment__c(Contact__c = who('AttAlways').Id, Cohort__c = c.Id, Status__c = 'Active'),
@@ -98,7 +98,7 @@ private class WCF_AppAttendanceTest {
         Map<String, Object> b = forCohort('Attendance Test Cohort');
         System.assertEquals(200, b.get('_status'));
         System.assertEquals(45, b.get('thresholdMinutes'));
-        System.assertEquals(String.valueOf(today()), ((Map<String, Object>) b.get('attendance')).get('lastZoomOn'));
+        System.assertEquals(String.valueOf(etToday()), ((Map<String, Object>) b.get('attendance')).get('lastZoomOn'));
 
         Map<String, Object> ava = person(b, 'Ava AttAlways');
         System.assertEquals('present', cell(ava, 1).get('state'));
@@ -173,7 +173,7 @@ private class WCF_AppAttendanceTest {
         System.assertEquals(400, call('cohort', new Map<String, String>{ 'id' => 'not-an-id' }).get('_status'));
         System.assertEquals(400, call('cohort', new Map<String, String>{ 'id' => who('AttAlways').Id }).get('_status'), 'a Contact Id is not a cohort');
         System.assertEquals(400, call('cohort', new Map<String, String>{ 'id' => cid, 'contact' => who('AttAlways').Id }).get('_status'));
-        Cohort__c gone = cohort('Attendance Gone Cohort', today());
+        Cohort__c gone = cohort('Attendance Gone Cohort', etToday());
         insert gone;
         delete gone;
         System.assertEquals(404, call('cohort', new Map<String, String>{ 'id' => gone.Id }).get('_status'));

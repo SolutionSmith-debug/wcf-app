@@ -130,13 +130,13 @@ global with sharing class WCF_AppAttendance {
             Integer attended = 0, madeUp = 0, missed = 0, unknown = 0;
             for (Integer i = 0; i < WEEKS; i++) {
                 Date d = dates[i];
-                String when = whenOf(d, today);
+                String timing = whenOf(d, today);
                 Night s = d == null ? null : nights.get(pe.Id + '|' + String.valueOf(d));
                 Boolean recorded = d != null && rowsOn.containsKey(d);
                 String state;
-                if (when == 'upcoming' || when == 'unscheduled') state = when;
+                if (timing == 'upcoming' || timing == 'unscheduled') state = timing;
                 else if (s != null && s.present) state = 'present';
-                else if (when == 'today') state = 'today';
+                else if (timing == 'today') state = 'today';
                 else if (s != null && s.minutes > 0) state = 'partial';
                 else if (recorded) state = 'absent';
                 else state = 'no_data';
