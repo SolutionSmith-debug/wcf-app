@@ -1,4 +1,7 @@
+import type { Answers, FormDef } from "./form";
+
 // Mirror of worker/types.ts data contract (kept separate: client and worker typecheck apart).
+import type { DogStage, FollowUp, ResStage } from "./journey";
 export type Track = "resiliency" | "k9" | "community";
 
 export interface WorkItem {
@@ -112,7 +115,8 @@ export interface Cohort {
   id: string; name: string; status: string; type: string | null;
   start: string | null; end: string | null; capacity: number | null; finished: boolean;
   enrolled: number; lapsed: number; closedRisk: number;
-  people: { personId: string; name: string; status: string }[];
+  /** zoomTestedOn: the day they said Zoom's test meeting worked (the member's "Test your Zoom" step). */
+  people: { personId: string; name: string; status: string; zoomTestedOn: string | null }[];
   checkins: CheckinRow[];
   risk: RiskRow[];
   ratings: { week: number; average: number; count: number }[];
@@ -122,6 +126,8 @@ export interface ResiliencyData {
   asOf: string;
   available: boolean;
   rosters: boolean;
+  /** Whether "Zoom tested" could be read (a field of its own: false leaves the roster without it). */
+  zoomTests: boolean;
   checkins: boolean;
   riskAvailable: boolean;
   ratingsAvailable: boolean;
@@ -241,10 +247,37 @@ export type SummaryData = ResiliencySummary | ServiceDogSummary | CommunitySumma
 
 // ── Member side ──
 
-export interface MemberSessionInfo { idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean }
+/** A member's own service dog application, as the Worker sends it. */
+export interface ApplicationView {
+  status: "none" | "draft" | "paying" | "submitted";
+  answers: Answers;
+  files: { slot: string; size: number; type: string }[];
+  savedOn: string | null;
+  sentOn: string | null;
+}
+export interface ApplicationData extends ApplicationView {
+  form: FormDef;
+  me: { firstName: string; lastName: string; email: string; phone: string };
+  canPay: boolean;
+}
+/** After the card page: sent, still open to pay, or closed without paying. */
+export interface ApplicationPay extends ApplicationView { pay: "sent" | "open" | "closed"; url: string | null }
+
+export interface MemberSessionInfo {
+  idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean;
+  /** The service dog application can be opened here. */
+  applyOpen: boolean;
+}
+/** A device on the member's Account page: a rough name only ("Safari on iPhone"). ref works only for this member. */
+export interface MemberDevice { ref: string; label: string; here: boolean; signedIn: boolean; remembered: boolean; since: string; lastActive: string }
+export interface MemberPasskey { ref: string; label: string; addedOn: string; lastUsedOn: string | null }
+export interface MemberPasskeys { passkeys: MemberPasskey[]; max: number }
 export interface MemberHome {
   firstName: string | null;
-  tracks: { key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[] }[];
+  tracks: {
+    key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[];
+    stage: ResStage | DogStage | null; followUps: FollowUp[];
+  }[];
 }
 export type SessionWhen = "past" | "today" | "next" | "later";
 export type CheckinState = "done" | "open" | "later" | "closed";
@@ -259,6 +292,7 @@ export interface MemberClass {
     joinUrl: string | null;
     team: "Alpha" | "Bravo" | "Charlie" | null;
     teamChatUrl: string | null;
+    zoomTestedOn: string | null;
   };
   checkins: { label: string; due: string | null; state: CheckinState }[];
   workbookUrl: string | null;
@@ -310,6 +344,35 @@ export interface AfterCourseData {
   certificate: { available: boolean; value: null | { enrollmentId: string; cohort: string | null; certificateOn: string | null; binder: BinderStaffStatus | null; mailedOn: string | null } };
   comparisons: { available: boolean; rows: { label: string; on: string | null; result: ComparisonResult; emailedOn: string | null }[] };
 }
+
+// ── Resiliency team builder (/api/teams). Same shape as worker/types.ts. ─────
+export const TEAM_NAMES = ["Alpha", "Bravo", "Charlie"] as const;
+export type TeamName = (typeof TEAM_NAMES)[number];
+/** Where someone stands in their team's Google Chat space (Salesforce's WCF_TeamChat). */
+export type ChatState = "in" | "invited" | "waiting" | "failed" | "pending" | "removing";
+export interface TeamPerson {
+  /** The Program Enrollment. */
+  id: string;
+  personId: string;
+  name: string;
+  status: string;
+  team: TeamName | null;
+  inClass: boolean;
+  own: boolean;
+  movable: boolean;
+  chat: ChatState | null;
+}
+export interface TeamsData {
+  asOf: string;
+  available: boolean;
+  cohort: { id: string; name: string; status: string; finished: boolean; week1: string | null; placedAt: string | null; automation: boolean };
+  canEdit: boolean;
+  chat: { available: boolean; on: boolean };
+  teams: { name: TeamName; space: boolean; url: string | null }[];
+  people: TeamPerson[];
+  saved?: number;
+}
+export interface TeamMove { id: string; from: TeamName | null; to: TeamName | null }
 
 /** GET /api/agents: the staff member's own connected AI agents (worker/agent-oauth.ts). */
 export interface AgentsData {

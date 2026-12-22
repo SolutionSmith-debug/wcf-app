@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, api, errorText } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
 import { useData } from "../lib/useData";
+import { UspsCheck } from "./UspsCheck";
 import type { AfterCourseData, BinderRow, BindersData } from "../lib/types";
 import { PersonLink, Section } from "./Section";
 
@@ -50,6 +51,7 @@ export function Binders() {
                     <PersonLink id={r.personId} name={r.name} />
                     <span className="row-meta"> {[r.cohort, r.confirmedOn && `address confirmed ${shortDate(r.confirmedOn)}`].filter(Boolean).join(" · ")}</span>
                     {r.address.length > 0 ? <address className="env">{r.address.map((l, i) => <span key={i}>{l}<br /></span>)}</address> : <p className="empty">No address on the record.</p>}
+                    {r.address.length > 0 && <UspsCheck enrollmentId={r.enrollmentId} name={r.name} />}
                   </div>
                   <button type="button" className="btn-line rec" disabled={busy !== null} onClick={() => void mark(r, "Mailed")}>
                     Mark mailed<span className="sr-only"> for {r.name}</span>

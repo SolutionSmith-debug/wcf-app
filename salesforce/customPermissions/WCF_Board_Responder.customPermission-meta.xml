@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Staff contact who answers directors' questions and writes new revisions as sponsor.</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Board Staff Responder</label>
+</CustomPermission>

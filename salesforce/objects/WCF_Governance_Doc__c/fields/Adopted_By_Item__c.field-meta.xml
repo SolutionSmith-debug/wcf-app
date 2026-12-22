@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Adopted_By_Item__c</fullName>
+    <description>The board item whose verified disposition adopted this revision.</description>
+    <label>Adopted By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Board_Item__c</referenceTo>
+    <relationshipLabel>Governance Documents</relationshipLabel>
+    <relationshipName>Governance_Documents</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

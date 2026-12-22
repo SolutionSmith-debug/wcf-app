@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Done_Keys__c</fullName>
+    <description>Alerts marked done, one key per line (type:record Id:day). Keys older than 30 days are dropped on the next change.</description>
+    <label>Done Keys</label>
+    <length>32768</length>
+    <visibleLines>3</visibleLines>
+    <type>LongTextArea</type>
+</CustomField>

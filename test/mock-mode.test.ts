@@ -218,7 +218,9 @@ describe("sample-data mode (localhost only)", () => {
     const real = (await call(mockEnv, "https://app.warriorschoice.org/api/home")).headers.get("content-security-policy") ?? "";
     expect(local).toContain("'unsafe-inline'");
     // WebAssembly (the receipt reader) may compile; JavaScript eval stays off.
-    expect(real).toContain("script-src 'self' 'wasm-unsafe-eval';");
+    // Turnstile (the bot check on join and new password) is the one outside script, and its frame the one outside frame.
+    expect(real).toContain("script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com;");
+    expect(real).toContain("frame-src https://challenges.cloudflare.com;");;
     expect(real).not.toMatch(/script-src[^;]*unsafe-inline/);
   });
 });

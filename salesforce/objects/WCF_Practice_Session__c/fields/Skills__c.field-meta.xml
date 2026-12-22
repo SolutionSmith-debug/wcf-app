@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Skills__c</fullName>
+    <description>What the handler practiced. The app offers the active values in this order, so WCF can add, rename or deactivate skills here. Starting list from the K9 command lesson form (Dec 21 2026); A.J. to confirm.</description>
+    <label>Skills</label>
+    <required>false</required>
+    <type>MultiselectPicklist</type>
+    <visibleLines>6</visibleLines>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Focus and name</fullName>
+                <default>false</default>
+                <label>Focus and name</label>
+            </value>
+            <value>
+                <fullName>Sit</fullName>
+                <default>false</default>
+                <label>Sit</label>
+            </value>
+            <value>
+                <fullName>Down</fullName>
+                <default>false</default>
+                <label>Down</label>
+            </value>
+            <value>
+                <fullName>Stand</fullName>
+                <default>false</default>
+                <label>Stand</label>
+            </value>
+            <value>
+                <fullName>Stay or wait</fullName>
+                <default>false</default>
+                <label>Stay or wait</label>
+            </value>
+            <value>
+                <fullName>Recall</fullName>
+                <default>false</default>
+                <label>Recall</label>
+            </value>
+            <value>
+                <fullName>Heel</fullName>
+                <default>false</default>
+                <label>Heel</label>
+            </value>
+            <value>
+                <fullName>Loose-leash walking</fullName>
+                <default>false</default>
+                <label>Loose-leash walking</label>
+            </value>
+            <value>
+                <fullName>Place</fullName>
+                <default>false</default>
+                <label>Place</label>
+            </value>
+            <value>
+                <fullName>Settle</fullName>
+                <default>false</default>
+                <label>Settle</label>
+            </value>
+            <value>
+                <fullName>Leave it</fullName>
+                <default>false</default>
+                <label>Leave it</label>
+            </value>
+            <value>
+                <fullName>Out or drop</fullName>
+                <default>false</default>
+                <label>Out or drop</label>
+            </value>
+            <value>
+                <fullName>Under</fullName>
+                <default>false</default>
+                <label>Under</label>
+            </value>
+            <value>
+                <fullName>Crate</fullName>
+                <default>false</default>
+                <label>Crate</label>
+            </value>
+            <value>
+                <fullName>Public places</fullName>
+                <default>false</default>
+                <label>Public places</label>
+            </value>
+            <value>
+                <fullName>Handling and grooming</fullName>
+                <default>false</default>
+                <label>Handling and grooming</label>
+            </value>
+            <value>
+                <fullName>Service tasks</fullName>
+                <default>false</default>
+                <label>Service tasks</label>
+            </value>
+            <value>
+                <fullName>Other</fullName>
+                <default>false</default>
+                <label>Other</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

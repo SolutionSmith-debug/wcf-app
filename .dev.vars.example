@@ -5,6 +5,11 @@ SF_CLIENT_SECRET=
 TOKEN_ENC_KEY=
 # Another 32 random bytes, base64: member password, email and code hashes
 MEMBER_KEY=
+# Optional: free USPS developer app for the binder address check
+USPS_CLIENT_ID=
+USPS_CLIENT_SECRET=
+# Application fee: a Stripe TEST key. Leave empty to switch card payments off.
+STRIPE_KEY=
 # Local only: serve sample data instead of Salesforce
 DEV_MOCK=1
 # Optional: Google Chat incoming webhooks (each address is a secret). Leave empty locally.
@@ -12,3 +17,9 @@ CHAT_URGENT_WEBHOOK=
 CHAT_SYSTEMS_WEBHOOK=
 # Optional: "Help near you" (VA facility directory key from developer.va.gov). Sample data needs none.
 VA_API_KEY=
+# Optional: the website shop on the Development page (a READ-ONLY WooCommerce REST API key). Sample data needs none.
+WC_KEY=
+WC_SECRET=
+# Website events (optional locally; sample mode uses a made-up website). Never real values here.
+# WP_USER=
+# WP_APP_PASSWORD=

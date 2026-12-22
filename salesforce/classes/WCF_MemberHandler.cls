@@ -7,14 +7,25 @@
  *   POST /services/apexrest/wcfmemberhandler/v1/upload?contact=&kind=&dog=&...  a new upload; the body is the file
  *                                                                              (receipts and dog documents) or empty
  *                                                                              (photos and videos stay in app storage)
- *   POST /services/apexrest/wcfmemberhandler/v1/amend   {contact, upload, category, date, amount, vendor, note}
+ *   POST /services/apexrest/wcfmemberhandler/v1/amend   {contact, upload, category, date, amount, vendor, note, due, dueFor}
  *   POST /services/apexrest/wcfmemberhandler/v1/remove  {contact, upload}     only until staff have seen it
+ *   GET  /services/apexrest/wcfmemberhandler/v1/practice?contact=<Contact Id>  their practice sessions (last 13 weeks) and
+ *                                                                              the skills to choose from
+ *   POST /services/apexrest/wcfmemberhandler/v1/practice  {contact, dog, date, minutes, skills, note}   log a session
+ *   POST /services/apexrest/wcfmemberhandler/v1/practice/remove  {contact, session}   only for 14 days after logging it
+ *   GET  /services/apexrest/wcfmemberhandler/v1/due?day=<YYYY-MM-DD>            for the app's daily reminder run (no Contact):
+ *                                                                              handlers with a dog record due again 30 or 7
+ *                                                                              days after that day, or the day before it. The
+ *                                                                              app then asks "me" for each one and decides.
  *
  * A handler is the Recipient on a Placement whose status is Pending or Active, and can send only for the dogs on those
  * placements. Called by the one "WCF App Member Service" user (permission set WCF_Member_Service), which can reach no
  * object by itself, so this class runs "without sharing" on purpose. The app sends the Contact Id from the signed-in
  * member's own session and checks it again on every answer. Every answer names the Contact it is for.
  * Receipts and dog documents become Files on the upload record, linked to the handler's Contact and to the dog.
+ * A dog document can carry when the next one is due (Due_On__c) and what is due (Due_For__c); "me" returns each dog
+ * record's dates so the app can show reminders (the newest record of a kind replaces older ones).
+ * Practice sessions (WCF_Practice_Session__c) are the handler's own log; the skills are the active values of Skills__c.
  * Contract mirrored in the app's worker/handler-data.ts.
  */
 @RestResource(urlMapping='/wcfmemberhandler/v1/*')
@@ -30,6 +41,10 @@ global without sharing class WCF_MemberHandler {
     };
     @TestVisible static final Integer MAX_FILE = 4500000;
     static final Integer PAGE = 300;
+    /** Practice: up to 5 hours a session, logged up to 30 days back, taken back up to 14 days after logging, 13 weeks shown. */
+    static final Integer MINUTES_MAX = 300, BACK_DAYS = 30, REMOVE_DAYS = 14, LIST_DAYS = 91, SKILLS_MAX = 12;
+    /** The reminder emails: 30 and 7 days before a record is due, and the day after. */
+    static final List<Integer> EMAIL_DAYS = new List<Integer>{ 30, 7, -1 };
 
     public class StopException extends Exception { public Integer status; public String code; }
     static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; s.code = code; return s; }
@@ -39,10 +54,12 @@ global without sharing class WCF_MemberHandler {
         RestRequest req = RestContext.request;
         try {
             String r = route(req);
+            if (r == 'due') { send(200, due(req.params.get('day'))); return; }
             Contact c = who(req.params.get('contact'));
             if (r == 'me') { send(200, me(c)); return; }
             if (r == 'uploads') { send(200, uploads(c)); return; }
             if (r == 'file') { sendFile(c, req.params.get('upload')); return; }
+            if (r == 'practice') { send(200, practice(c)); return; }
             throw fail(404, 'not_found');
         } catch (StopException s) {
             send(s.status, err(s.code));
@@ -66,6 +83,8 @@ global without sharing class WCF_MemberHandler {
             Contact c = who(b.get('contact') instanceof String ? (String) b.get('contact') : null);
             if (r == 'amend') { send(200, amend(c, b)); return; }
             if (r == 'remove') { send(200, remove(c, b.get('upload') instanceof String ? (String) b.get('upload') : null)); return; }
+            if (r == 'practice') { send(200, addPractice(c, b)); return; }
+            if (r == 'practice/remove') { send(200, removePractice(c, str(b.get('session')))); return; }
             throw fail(404, 'not_found');
         } catch (StopException s) {
             Database.rollback(sp);
@@ -106,11 +125,27 @@ global without sharing class WCF_MemberHandler {
 
     static Map<String, Object> me(Contact c) {
         List<Placement__c> ps = placements(c.Id);
-        return new Map<String, Object>{ 'contactId' => c.Id, 'handler' => !ps.isEmpty(), 'dogs' => dogList(ps) };
+        return new Map<String, Object>{ 'contactId' => c.Id, 'handler' => !ps.isEmpty(), 'dogs' => dogList(ps), 'records' => dogRecords(c.Id, ps) };
+    }
+
+    /** Their dog records for the dogs they have now, newest first, with the dates the app's reminders work from. */
+    static List<Object> dogRecords(Id cid, List<Placement__c> ps) {
+        Set<Id> dogIds = new Set<Id>();
+        for (Placement__c p : ps) dogIds.add(p.Dog__c);
+        List<Object> out = new List<Object>();
+        if (dogIds.isEmpty()) return out;
+        for (WCF_Handler_Upload__c u : [SELECT Id, Dog__c, Category__c, Taken_On__c, Due_On__c, Due_For__c, CreatedDate FROM WCF_Handler_Upload__c
+                                        WHERE Handler__c = :cid AND Kind__c = 'Dog document' AND Dog__c IN :dogIds
+                                        ORDER BY CreatedDate DESC, Id DESC LIMIT :PAGE])
+            out.add(new Map<String, Object>{
+                'dogId' => u.Dog__c, 'category' => u.Category__c, 'takenOn' => u.Taken_On__c == null ? null : String.valueOf(u.Taken_On__c),
+                'dueOn' => u.Due_On__c == null ? null : String.valueOf(u.Due_On__c), 'dueFor' => u.Due_For__c, 'createdDate' => gmt(u.CreatedDate)
+            });
+        return out;
     }
 
     // =========================== what they sent ===========================
-    static final String FIELDS = 'Id, Kind__c, Dog__c, Dog__r.Name, Category__c, Taken_On__c, Amount__c, Vendor__c, Handler_Note__c, '
+    static final String FIELDS = 'Id, Kind__c, Dog__c, Dog__r.Name, Category__c, Taken_On__c, Amount__c, Vendor__c, Handler_Note__c, Due_On__c, Due_For__c, '
         + 'File_Name__c, File_Type__c, File_Size__c, Stored_In__c, Storage_Key__c, Seen_By_Staff__c, Autofilled__c, Changed_After_Autofill__c, CreatedDate';
 
     static Map<String, Object> row(WCF_Handler_Upload__c u) {
@@ -119,7 +154,8 @@ global without sharing class WCF_MemberHandler {
             'takenOn' => u.Taken_On__c == null ? null : String.valueOf(u.Taken_On__c), 'amount' => u.Amount__c, 'vendor' => u.Vendor__c,
             'note' => u.Handler_Note__c, 'fileName' => u.File_Name__c, 'fileType' => u.File_Type__c, 'fileSize' => u.File_Size__c,
             'storageKey' => u.Stored_In__c == 'App storage' ? u.Storage_Key__c : null, 'seen' => u.Seen_By_Staff__c,
-            'createdDate' => u.CreatedDate == null ? null : u.CreatedDate.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\'')
+            'dueOn' => u.Due_On__c == null ? null : String.valueOf(u.Due_On__c), 'dueFor' => u.Due_For__c,
+            'createdDate' => gmt(u.CreatedDate)
         };
     }
 
@@ -176,6 +212,7 @@ global without sharing class WCF_MemberHandler {
             if (!FILE_TYPES.contains(type) || size == 0 || size > MAX_FILE) throw fail(400, 'bad_file');
             u.File_Size__c = size;
             details(u, kind, p.get('category'), p.get('date'), p.get('amount'), p.get('vendor'));
+            dueFields(u, kind, p.get('due'), p.get('dueFor'));
             u.Autofilled__c = kind == 'Receipt' && p.get('autofilled') == '1';
             u.Changed_After_Autofill__c = u.Autofilled__c && p.get('changed') == '1';
         }
@@ -217,12 +254,30 @@ global without sharing class WCF_MemberHandler {
         }
     }
 
+    /** Dog records only: when the next one is due (from 2000 to ten years ahead) and, optionally, what is due. Blank clears them. */
+    static void dueFields(WCF_Handler_Upload__c u, String kind, String dueRaw, String dueFor) {
+        if (kind != 'Dog document') {
+            if (String.isNotBlank(dueRaw) || String.isNotBlank(dueFor)) throw fail(400, 'bad_request');
+            return;
+        }
+        u.Due_On__c = null;
+        if (String.isNotBlank(dueRaw)) {
+            if (!Pattern.matches('\\d{4}-\\d{2}-\\d{2}', dueRaw)) throw fail(400, 'bad_request');
+            Date d;
+            try { d = Date.valueOf(dueRaw); } catch (Exception e) { throw fail(400, 'bad_request'); }
+            if (String.valueOf(d) != dueRaw || d < Date.newInstance(2000, 1, 1) || d > Date.today().addYears(10)) throw fail(400, 'bad_request');
+            u.Due_On__c = d;
+        }
+        u.Due_For__c = text(dueFor, 80);
+    }
+
     // =========================== correct, take back, read the file ===========================
     static Map<String, Object> amend(Contact c, Map<String, Object> b) {
         WCF_Handler_Upload__c u = one(c.Id, b.get('upload') instanceof String ? (String) b.get('upload') : null);
         if (u.Kind__c != 'Receipt' && u.Kind__c != 'Dog document') throw fail(400, 'not_editable');
         String amount = b.get('amount') == null ? null : String.valueOf(b.get('amount'));
         details(u, u.Kind__c, str(b.get('category')), str(b.get('date')), amount, str(b.get('vendor')));
+        dueFields(u, u.Kind__c, str(b.get('due')), str(b.get('dueFor')));
         u.Handler_Note__c = text(str(b.get('note')), 500);
         if (u.Autofilled__c) u.Changed_After_Autofill__c = true;
         u.Amended_On__c = System.now();
@@ -263,7 +318,109 @@ global without sharing class WCF_MemberHandler {
         res.responseBody = vs[0].VersionData;
     }
 
+    // =========================== practice log ===========================
+    /** The skills a handler can pick: the active values of Skills__c, in their order in Salesforce. */
+    @TestVisible static List<String> skillList() {
+        List<String> out = new List<String>();
+        for (Schema.PicklistEntry e : WCF_Practice_Session__c.Skills__c.getDescribe().getPicklistValues()) if (e.isActive()) out.add(e.getValue());
+        return out;
+    }
+
+    static Map<String, Object> practiceRow(WCF_Practice_Session__c s) {
+        return new Map<String, Object>{
+            'id' => s.Id, 'dogId' => s.Dog__c, 'date' => s.Practice_Date__c == null ? null : String.valueOf(s.Practice_Date__c),
+            'minutes' => s.Minutes__c, 'skills' => String.isBlank(s.Skills__c) ? new List<String>() : s.Skills__c.split(';'),
+            'note' => s.Handler_Note__c, 'createdDate' => gmt(s.CreatedDate)
+        };
+    }
+
+    static Map<String, Object> practice(Contact c) {
+        Id cid = c.Id;
+        Date since = Date.today().addDays(-LIST_DAYS);
+        List<Object> rows = new List<Object>();
+        for (WCF_Practice_Session__c s : [SELECT Id, Dog__c, Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c, CreatedDate FROM WCF_Practice_Session__c
+                                          WHERE Handler__c = :cid AND Practice_Date__c >= :since ORDER BY Practice_Date__c DESC, CreatedDate DESC LIMIT 500])
+            rows.add(practiceRow(s));
+        return new Map<String, Object>{ 'contactId' => cid, 'dogs' => dogList(placements(cid)), 'skills' => skillList(), 'sessions' => rows };
+    }
+
+    /** One session: a dog on one of their open placements, a day in the last 30, 1 to 300 whole minutes, 1 to 12 known skills. */
+    static Map<String, Object> addPractice(Contact c, Map<String, Object> b) {
+        List<Placement__c> ps = placements(c.Id);
+        if (ps.isEmpty()) throw fail(400, 'not_handler');
+        Id dogId = idOf(str(b.get('dog')), Dog__c.SObjectType);
+        Placement__c pl;
+        for (Placement__c x : ps) if (dogId != null && x.Dog__c == dogId) { pl = x; break; }
+        if (pl == null) throw fail(400, 'not_your_dog');
+        Date d = day(str(b.get('date')), false);
+        if (d < Date.today().addDays(-BACK_DAYS)) throw fail(400, 'bad_request');
+        Object mo = b.get('minutes');
+        Integer minutes = mo instanceof Integer ? (Integer) mo : null;
+        if (minutes == null || minutes < 1 || minutes > MINUTES_MAX) throw fail(400, 'bad_request');
+        if (!(b.get('skills') instanceof List<Object>)) throw fail(400, 'bad_request');
+        Set<String> allowed = new Set<String>(skillList());
+        List<String> picked = new List<String>();
+        for (Object o : (List<Object>) b.get('skills')) {
+            if (!(o instanceof String) || !allowed.contains((String) o) || picked.contains((String) o)) throw fail(400, 'bad_request');
+            picked.add((String) o);
+        }
+        if (picked.isEmpty() || picked.size() > SKILLS_MAX) throw fail(400, 'bad_request');
+        WCF_Practice_Session__c s = new WCF_Practice_Session__c(
+            Handler__c = c.Id, Dog__c = dogId, Placement__c = pl.Id, Practice_Date__c = d, Minutes__c = minutes,
+            Skills__c = String.join(picked, ';'), Handler_Note__c = text(str(b.get('note')), 500)
+        );
+        insert s;
+        s = [SELECT Id, Dog__c, Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c, CreatedDate FROM WCF_Practice_Session__c WHERE Id = :s.Id];
+        return new Map<String, Object>{ 'contactId' => c.Id, 'dogs' => dogList(ps), 'session' => practiceRow(s) };
+    }
+
+    /** Gone for good. Only their own, and only for 14 days after they logged it. */
+    static Map<String, Object> removePractice(Contact c, String raw) {
+        Id sid = idOf(raw, WCF_Practice_Session__c.SObjectType);
+        if (sid == null) throw fail(400, 'bad_request');
+        Id cid = c.Id;
+        List<WCF_Practice_Session__c> ss = [SELECT Id, CreatedDate FROM WCF_Practice_Session__c WHERE Id = :sid AND Handler__c = :cid];
+        if (ss.isEmpty()) throw fail(404, 'not_found'); // someone else's reads the same as none at all
+        if (ss[0].CreatedDate < System.now().addDays(-REMOVE_DAYS)) throw fail(400, 'too_old');
+        delete ss;
+        Database.emptyRecycleBin(ss);
+        return new Map<String, Object>{ 'contactId' => cid, 'removed' => true };
+    }
+
+    // =========================== the daily reminder run ===========================
+    /**
+     * Handlers who may need a reminder email on this day: one of their dog records (for a dog on an open placement of theirs)
+     * is due again 30 or 7 days after it, or was due the day before. The app asks "me" for each one, works out whether a
+     * newer record has replaced it, and checks the address matches their app account before emailing anyone.
+     */
+    static Map<String, Object> due(String raw) {
+        if (String.isBlank(raw) || !Pattern.matches('\\d{4}-\\d{2}-\\d{2}', raw)) throw fail(400, 'bad_request');
+        Date d;
+        try { d = Date.valueOf(raw); } catch (Exception e) { throw fail(400, 'bad_request'); }
+        if (String.valueOf(d) != raw || d < Date.today().addDays(-2) || d > Date.today().addDays(2)) throw fail(400, 'bad_request');
+        Set<Date> days = new Set<Date>();
+        for (Integer n : EMAIL_DAYS) days.add(d.addDays(n));
+        List<WCF_Handler_Upload__c> us = [SELECT Handler__c, Handler__r.Email, Dog__c FROM WCF_Handler_Upload__c
+                                          WHERE Kind__c = 'Dog document' AND Due_On__c IN :days AND Handler__c != null AND Dog__c != null LIMIT 2000];
+        Set<Id> hids = new Set<Id>();
+        for (WCF_Handler_Upload__c u : us) hids.add(u.Handler__c);
+        // Not "open": Apex names ignore case, so that would hide OPEN.
+        Set<String> pairs = new Set<String>();
+        for (Placement__c p : [SELECT Recipient__c, Dog__c FROM Placement__c WHERE Recipient__c IN :hids AND Placement_Status__c IN :OPEN AND Dog__c != null])
+            pairs.add(p.Recipient__c + '|' + p.Dog__c);
+        Map<Id, String> people = new Map<Id, String>();
+        for (WCF_Handler_Upload__c u : us)
+            if (pairs.contains(u.Handler__c + '|' + u.Dog__c) && String.isNotBlank(u.Handler__r.Email)) people.put(u.Handler__c, u.Handler__r.Email);
+        List<Object> out = new List<Object>();
+        for (Id h : people.keySet()) {
+            if (out.size() >= 500) break;
+            out.add(new Map<String, Object>{ 'contactId' => h, 'email' => people.get(h) });
+        }
+        return new Map<String, Object>{ 'day' => String.valueOf(d), 'people' => out };
+    }
+
     // =========================== helpers ===========================
+    static String gmt(Datetime t) { return t == null ? null : t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\''); }
     static String route(RestRequest req) {
         return req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfmemberhandler/v1/').removeEnd('/').toLowerCase();
     }

@@ -158,6 +158,133 @@ private class WCF_MemberHandlerTest {
         System.assertEquals('already_seen', post('remove', new Map<String, Object>{ 'contact' => a.Id, 'upload' => second }).get('error'));
     }
 
+    // =========================== next due dates on dog records ===========================
+    static Map<String, String> record(Id cid, Id dogId, String due, String dueFor) {
+        return new Map<String, String>{
+            'contact' => cid, 'kind' => 'Dog document', 'dog' => dogId, 'category' => 'Vaccination record', 'date' => String.valueOf(Date.today()),
+            'note' => '', 'name' => 'rabies.jpg', 'type' => 'image/jpeg', 'due' => due, 'dueFor' => dueFor
+        };
+    }
+
+    @IsTest
+    static void aDogRecordCarriesWhenTheNextOneIsDue() {
+        Contact a = person('Handler A');
+        Id dogId = dog('ZZTEST Ranger').Id;
+        String inAYear = String.valueOf(Date.today().addYears(1));
+        Map<String, Object> r = call('POST', 'upload', record(a.Id, dogId, inAYear, 'Rabies'), jpeg());
+        System.assertEquals(200, r.get('_status'), r);
+        Map<String, Object> row = (Map<String, Object>) r.get('upload');
+        System.assertEquals(inAYear, row.get('dueOn'));
+        System.assertEquals('Rabies', row.get('dueFor'));
+        String id = (String) row.get('id');
+
+        List<Object> records = (List<Object>) call('GET', 'me', new Map<String, String>{ 'contact' => a.Id }, null).get('records');
+        System.assertEquals(1, records.size());
+        System.assertEquals(inAYear, ((Map<String, Object>) records[0]).get('dueOn'));
+
+        String inThree = String.valueOf(Date.today().addYears(3));
+        Map<String, Object> m = post('amend', new Map<String, Object>{
+            'contact' => a.Id, 'upload' => id, 'category' => 'Vaccination record', 'date' => String.valueOf(Date.today()), 'due' => inThree, 'dueFor' => 'Rabies (3 year)'
+        });
+        System.assertEquals(200, m.get('_status'), m);
+        System.assertEquals(Date.today().addYears(3), [SELECT Due_On__c FROM WCF_Handler_Upload__c WHERE Id = :id].Due_On__c);
+        post('amend', new Map<String, Object>{ 'contact' => a.Id, 'upload' => id, 'category' => 'Vaccination record', 'date' => String.valueOf(Date.today()) });
+        WCF_Handler_Upload__c cleared = [SELECT Due_On__c, Due_For__c FROM WCF_Handler_Upload__c WHERE Id = :id];
+        System.assertEquals(null, cleared.Due_On__c, 'a blank date clears it');
+        System.assertEquals(null, cleared.Due_For__c);
+
+        System.assertEquals(400, call('POST', 'upload', record(a.Id, dogId, String.valueOf(Date.today().addYears(11)), null), jpeg()).get('_status'), 'not more than 10 years ahead');
+        System.assertEquals(400, call('POST', 'upload', record(a.Id, dogId, '2027-02-30', null), jpeg()).get('_status'));
+        Map<String, String> rc = receipt(a.Id, dogId);
+        rc.put('due', inAYear);
+        System.assertEquals(400, call('POST', 'upload', rc, jpeg()).get('_status'), 'receipts have no due date');
+    }
+
+    @IsTest
+    static void dueListsHandlersWithARecordComingDueOnTheEmailDays() {
+        Contact a = person('Handler A'), b = person('Handler B'), n = person('Not Handler');
+        a.Email = 'zztest.a@example.org';
+        b.Email = 'zztest.b@example.org';
+        n.Email = 'zztest.n@example.org';
+        update new List<Contact>{ a, b, n };
+        insert new List<WCF_Handler_Upload__c>{
+            new WCF_Handler_Upload__c(Handler__c = a.Id, Dog__c = dog('ZZTEST Ranger').Id, Kind__c = 'Dog document', Category__c = 'Vaccination record',
+                Taken_On__c = Date.today().addYears(-1), Due_On__c = Date.today().addDays(30), Stored_In__c = 'Salesforce Files'),
+            new WCF_Handler_Upload__c(Handler__c = b.Id, Dog__c = dog('ZZTEST Scout').Id, Kind__c = 'Dog document', Category__c = 'Vaccination record',
+                Taken_On__c = Date.today().addYears(-1), Due_On__c = Date.today().addDays(10), Stored_In__c = 'Salesforce Files'),
+            new WCF_Handler_Upload__c(Handler__c = n.Id, Dog__c = dog('ZZTEST Old').Id, Kind__c = 'Dog document', Category__c = 'Vaccination record',
+                Taken_On__c = Date.today().addYears(-1), Due_On__c = Date.today().addDays(7), Stored_In__c = 'Salesforce Files')
+        };
+        Map<String, Object> r = call('GET', 'due', new Map<String, String>{ 'day' => String.valueOf(Date.today()) }, null);
+        System.assertEquals(200, r.get('_status'), r);
+        List<Object> people = (List<Object>) r.get('people');
+        System.assertEquals(1, people.size(), 'B is not on an email day; the ended placement is not a handler');
+        System.assertEquals(String.valueOf(a.Id), ((Map<String, Object>) people[0]).get('contactId'));
+        System.assertEquals('zztest.a@example.org', ((Map<String, Object>) people[0]).get('email'));
+        System.assertEquals(400, call('GET', 'due', new Map<String, String>{ 'day' => String.valueOf(Date.today().addDays(9)) }, null).get('_status'));
+        System.assertEquals(400, call('GET', 'due', new Map<String, String>{ 'day' => 'today' }, null).get('_status'));
+    }
+
+    // =========================== practice log ===========================
+    static Map<String, Object> session(Id cid, Id dogId, Object minutes, List<Object> skills) {
+        return new Map<String, Object>{ 'contact' => cid, 'dog' => dogId, 'date' => String.valueOf(Date.today()), 'minutes' => minutes, 'skills' => skills, 'note' => 'Good focus' };
+    }
+
+    @IsTest
+    static void practiceIsLoggedListedAndTakenBack() {
+        Contact a = person('Handler A'), b = person('Handler B');
+        Id dogId = dog('ZZTEST Ranger').Id;
+        List<String> skills = WCF_MemberHandler.skillList();
+        System.assert(skills.size() >= 2, 'the skills come from the picklist');
+        Map<String, Object> r = post('practice', session(a.Id, dogId, 25, new List<Object>{ skills[0], skills[1] }));
+        System.assertEquals(200, r.get('_status'), r);
+        Map<String, Object> row = (Map<String, Object>) r.get('session');
+        System.assertEquals('25', String.valueOf(row.get('minutes')));
+        System.assertEquals(2, ((List<Object>) row.get('skills')).size());
+        WCF_Practice_Session__c s = [SELECT Handler__c, Dog__c, Placement__c, Minutes__c, Skills__c, Handler_Note__c FROM WCF_Practice_Session__c];
+        System.assertEquals(a.Id, s.Handler__c);
+        System.assertNotEquals(null, s.Placement__c);
+        System.assertEquals('Good focus', s.Handler_Note__c);
+
+        Map<String, Object> list1 = call('GET', 'practice', new Map<String, String>{ 'contact' => a.Id }, null);
+        System.assertEquals(1, ((List<Object>) list1.get('sessions')).size());
+        System.assertEquals(skills.size(), ((List<Object>) list1.get('skills')).size());
+        System.assertEquals(0, ((List<Object>) call('GET', 'practice', new Map<String, String>{ 'contact' => b.Id }, null).get('sessions')).size());
+
+        String id = (String) row.get('id');
+        System.assertEquals(404, post('practice/remove', new Map<String, Object>{ 'contact' => b.Id, 'session' => id }).get('_status'), 'not someone else\'s');
+        System.assertEquals(true, post('practice/remove', new Map<String, Object>{ 'contact' => a.Id, 'session' => id }).get('removed'));
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Practice_Session__c]);
+    }
+
+    @IsTest
+    static void practiceChecksEverything() {
+        Contact a = person('Handler A'), n = person('Not Handler');
+        Id dogId = dog('ZZTEST Ranger').Id;
+        String skill = WCF_MemberHandler.skillList()[0];
+        List<Map<String, Object>> bad = new List<Map<String, Object>>{
+            session(a.Id, dogId, 0, new List<Object>{ skill }), session(a.Id, dogId, 301, new List<Object>{ skill }),
+            session(a.Id, dogId, 12.5, new List<Object>{ skill }), session(a.Id, dogId, '20', new List<Object>{ skill }),
+            session(a.Id, dogId, 20, new List<Object>()), session(a.Id, dogId, 20, new List<Object>{ 'Juggling' }),
+            session(a.Id, dogId, 20, new List<Object>{ skill, skill })
+        };
+        Map<String, Object> old = session(a.Id, dogId, 20, new List<Object>{ skill });
+        old.put('date', String.valueOf(Date.today().addDays(-31)));
+        bad.add(old);
+        Map<String, Object> future = session(a.Id, dogId, 20, new List<Object>{ skill });
+        future.put('date', String.valueOf(Date.today().addDays(5)));
+        bad.add(future);
+        for (Map<String, Object> m : bad) System.assertEquals(400, post('practice', m).get('_status'), m);
+        System.assertEquals('not_your_dog', post('practice', session(a.Id, dog('ZZTEST Scout').Id, 20, new List<Object>{ skill })).get('error'));
+        System.assertEquals('not_handler', post('practice', session(n.Id, dog('ZZTEST Old').Id, 20, new List<Object>{ skill })).get('error'));
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Practice_Session__c]);
+
+        insert new WCF_Practice_Session__c(Handler__c = a.Id, Dog__c = dogId, Practice_Date__c = Date.today().addDays(-20), Minutes__c = 15, Skills__c = skill);
+        WCF_Practice_Session__c s = [SELECT Id FROM WCF_Practice_Session__c];
+        Test.setCreatedDate(s.Id, System.now().addDays(-15));
+        System.assertEquals('too_old', post('practice/remove', new Map<String, Object>{ 'contact' => a.Id, 'session' => s.Id }).get('error'));
+    }
+
     @IsTest
     static void unknownRoutesAndBadBodies() {
         System.assertEquals(404, call('GET', 'nothing', new Map<String, String>{ 'contact' => person('Handler A').Id }, null).get('_status'));

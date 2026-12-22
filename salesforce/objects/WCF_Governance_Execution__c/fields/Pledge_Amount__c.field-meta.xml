@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Pledge_Amount__c</fullName>
+    <description>S01 event fundraising commitment (at least $100,000). Funds received are tracked separately, never here.</description>
+    <label>Pledge Amount</label>
+    <precision>12</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>

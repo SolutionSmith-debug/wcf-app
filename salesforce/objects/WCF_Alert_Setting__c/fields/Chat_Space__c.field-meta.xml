@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Chat_Space__c</fullName>
+    <description>Alerts only: which Google Chat space gets a content-free notice (no names, no answers) when this alert arrives. Blank = the built-in default. High-risk results may only go to the safety space, or nowhere.</description>
+    <label>Google Chat</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Off</fullName>
+                <default>false</default>
+                <label>Off</label>
+            </value>
+            <value>
+                <fullName>Safety space</fullName>
+                <default>false</default>
+                <label>Safety space</label>
+            </value>
+            <value>
+                <fullName>Systems space</fullName>
+                <default>false</default>
+                <label>Systems space</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

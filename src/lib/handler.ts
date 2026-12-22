@@ -25,6 +25,14 @@ export const MAX_PARTS = Math.ceil(MAX_VIDEO_BYTES / PART_BYTES);
 
 export const NOTE_MAX = 500;
 export const VENDOR_MAX = 80;
+/** Dog records: what is due again, in the handler's words ("Rabies", "County license"). */
+export const DUE_FOR_MAX = 80;
+/** A next due date can be up to this many years ahead. */
+export const DUE_MAX_YEARS = 10;
+/** A reminder shows from this many days before a record is due, and stays until a newer record of the same kind replaces it. */
+export const REMIND_DAYS = 30;
+/** The handler is emailed this many days before a record is due (a negative number is after). Keep in step with WCF_MemberHandler. */
+export const EMAIL_DAYS = [30, 7, -1] as const;
 export const NAME_MAX = 120;
 /** Biggest single receipt the app takes, in dollars. */
 export const AMOUNT_MAX = 100_000;
@@ -40,7 +48,16 @@ export interface HandlerDog { ref: string; name: string }
  * GET /api/member/handler. handler is false for anyone without a pending or active placement.
  * mediaOpen is false while photos and videos can't be taken (storage full or not set up): the page says so up front.
  */
-export interface HandlerInfo { handler: boolean; dogs: HandlerDog[]; mediaOpen?: boolean }
+export interface HandlerInfo { handler: boolean; dogs: HandlerDog[]; mediaOpen?: boolean; reminders?: DueReminder[] }
+
+/** A dog record that is due again soon (days 0 to 30) or already past due (days below 0). */
+export interface DueReminder {
+  dog: string;
+  /** What is due: the handler's words, or else the kind of record. */
+  what: string;
+  dueOn: string;
+  days: number;
+}
 
 /** One thing the handler sent. */
 export interface HandlerUpload {
@@ -54,6 +71,9 @@ export interface HandlerUpload {
   amount: number | null;
   vendor: string | null;
   note: string | null;
+  /** Dog records: when the next one is due, and what is due (both optional). */
+  dueOn: string | null;
+  dueFor: string | null;
   fileName: string;
   fileType: string;
   size: number;
@@ -87,6 +107,8 @@ export interface StaffUpload {
   amount: number | null;
   vendor: string | null;
   note: string | null;
+  dueOn: string | null;
+  dueFor: string | null;
   fileName: string;
   fileType: string;
   size: number;
@@ -107,6 +129,21 @@ export interface StaffUploads {
   storage?: StorageUse | null;
 }
 
+/** Staff: a dog record of a handler with an open placement that is coming due or past due (GET /api/handler-uploads/due). */
+export interface StaffDueItem {
+  handlerId: string;
+  handlerName: string;
+  dogName: string;
+  what: string;
+  /** The date on the record itself. */
+  date: string | null;
+  dueOn: string;
+  days: number;
+  /** The record's File in Salesforce. */
+  fileUrl: string | null;
+}
+export interface StaffDue { items: StaffDueItem[]; remindDays: number }
+
 /** What the receipt reader found. Anything it couldn't find is left out. */
 export interface ReceiptGuess { date?: string; amount?: number; vendor?: string; category?: string }
 
@@ -116,6 +153,47 @@ export function isDay(x: unknown): x is string {
   const t = Date.parse(`${x}T12:00:00Z`);
   return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === x;
 }
+
+/** Whole days from one calendar day to another (negative when "to" is earlier). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+}
+
+/** The same day a number of whole years later (Feb 29 becomes Feb 28). */
+export function addYears(day: string, years: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const last = new Date(Date.UTC(y + years, m, 0)).getUTCDate();
+  return `${String(y + years).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}
+
+/** One dog record as the reminders see it. dogKey tells one handler's dog from another (never shown). */
+export interface DueRecord { dogKey: string; category: string | null; date: string | null; dueOn: string | null; dueFor: string | null; sentAt: string }
+
+/** Records of one dog, of the same kind, saying the same thing is due, replace each other. */
+const dueGroup = (r: DueRecord) => `${r.dogKey}\u0000${(r.category ?? "").toLowerCase()}\u0000${(r.dueFor ?? "").trim().replace(/\s+/g, " ").toLowerCase()}`;
+const newer = (a: DueRecord, b: DueRecord) => (a.date ?? "") > (b.date ?? "") || ((a.date ?? "") === (b.date ?? "") && a.sentAt > b.sentAt);
+
+/**
+ * The dog records to remind about on this day: in each group the newest record counts (a newer one without a due date
+ * ends the reminder), and it shows from REMIND_DAYS before its due date until it is replaced. Soonest first.
+ */
+export function dueReminders<T extends DueRecord>(records: T[], today: string, within = REMIND_DAYS): (T & { dueOn: string; days: number })[] {
+  const latest = new Map<string, T>();
+  for (const r of records) {
+    const k = dueGroup(r), had = latest.get(k);
+    if (!had || newer(r, had)) latest.set(k, r);
+  }
+  const out: (T & { dueOn: string; days: number })[] = [];
+  for (const r of latest.values()) {
+    if (!r.dueOn || !isDay(r.dueOn)) continue;
+    const days = daysBetween(today, r.dueOn);
+    if (days <= within) out.push({ ...r, dueOn: r.dueOn, days });
+  }
+  return out.sort((a, b) => a.days - b.days || a.dogKey.localeCompare(b.dogKey));
+}
+
+/** What a reminder calls the record: the handler's words, or else the kind of record. */
+export const dueWhat = (r: { dueFor: string | null; category: string | null }): string => r.dueFor?.trim() || r.category || "Dog record";
 
 /** Dollars with at most two decimal places, from 0 up to AMOUNT_MAX. */
 export function isAmount(x: unknown): x is number {

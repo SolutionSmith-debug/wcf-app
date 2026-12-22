@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
+import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "training" | "account" | "certificate" | "photo" | "signin" | "reset" | "join";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "signin" | "reset" | "join" | "apply";
 
 /** Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler). */
 export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
@@ -15,9 +16,15 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handl
   { page: "graduates", href: "/member/graduates", label: "Graduates" },
   { page: "help", href: "/member/help", label: "Help near you" },
   { page: "dog", href: "/member/dog", label: "My dog", handlerOnly: true },
+  { page: "practice", href: "/member/practice", label: "Practice log", handlerOnly: true },
   { page: "training", href: "/member/training", label: "Training", handlerOnly: true },
+  { page: "pass", href: "/member/pass", label: "Volunteer pass" },
   { page: "account", href: "/member/account", label: "Account" },
 ];
+
+/** Weeks a trainer can look back on the practice page. */
+export const PRACTICE_SPANS = [4, 8, 13] as const;
+export type PracticeSpan = (typeof PRACTICE_SPANS)[number];
 
 export type Route =
   | { name: "home" }
@@ -25,14 +32,31 @@ export type Route =
   | { name: "person"; id: string }
   | { name: "people" }
   | { name: "resiliency"; cohort: string | null }
+  | { name: "teams"; cohort: string }
   | { name: "k9"; stage: string | null }
   | { name: "handlerUploads"; show: "new" | "all" }
+  | { name: "handlerPractice"; weeks: PracticeSpan }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
   | { name: "training" }
+  | { name: "approvals"; show: "mine" | "all" | "waiting" }
+  | { name: "board" }
+  | { name: "boardCycle"; id: string }
+  | { name: "boardRoster" }
+  | { name: "boardRegister" }
   /** week: the Monday shown, YYYY-MM-DD; null = this week. */
   | { name: "time"; week: string | null }
   | { name: "finance"; months: 6 | 12 | 18 }
+  | { name: "alerts"; area: string | null }
+  | { name: "alertSettings" }
+  | { name: "development"; view: "overview" | "grants" | "report"; period: OutcomesPeriod }
+  | { name: "geography"; show: GeoShow; level: GeoLevel; months: GeoMonths }
+  /** Event check-in on a staff phone: the events, one event's list, and the pass scanner (its own page load, for the camera). */
+  | { name: "checkin" }
+  | { name: "checkinEvent"; id: string }
+  | { name: "checkinScan"; id: string }
+  | { name: "volunteers"; tab: "hours" | "find" }
+  | { name: "websiteEvents" }
   | { name: "menu" }
   /** A staff member's own AI agents; connect: the outcome of a connection that was stopped. */
   | { name: "agents"; connect: string | null }
@@ -51,12 +75,24 @@ export function parse(loc: Location): Route {
   if (p === "/work") return { name: "work", filter: q.get("filter") ?? "all" };
   if (p === "/people") return { name: "people" };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
+  const tc = q.get("cohort");
+  if (p === "/resiliency/teams" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "teams", cohort: tc };
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : "new" };
+  if (p === "/service-dog/practice") return { name: "handlerPractice", weeks: PRACTICE_SPANS.find((w) => String(w) === q.get("weeks")) ?? 8 };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems" };
   if (p === "/training") return { name: "training" };
+  if (p === "/approvals") {
+    const show = q.get("show");
+    return { name: "approvals", show: show === "mine" || show === "all" ? show : "waiting" };
+  }
+  if (p === "/board") return { name: "board" };
+  if (p === "/board/roster") return { name: "boardRoster" };
+  if (p === "/board/register") return { name: "boardRegister" };
+  const bc = /^\/board\/cycle\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (bc) return { name: "boardCycle", id: bc[1] };
   if (p === "/time") {
     const w = q.get("week");
     return { name: "time", week: w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : null };
@@ -65,6 +101,23 @@ export function parse(loc: Location): Route {
     const m = q.get("months");
     return { name: "finance", months: m === "6" ? 6 : m === "18" ? 18 : 12 };
   }
+  if (p === "/alerts") return { name: "alerts", area: q.get("area") };
+  if (p === "/alerts/settings") return { name: "alertSettings" };
+  if (p === "/development" || p === "/development/grants" || p === "/development/report") {
+    const period = OUTCOME_PERIODS.find((x) => x.key === q.get("period"))?.key ?? "ytd";
+    return { name: "development", view: p === "/development" ? "overview" : p === "/development/grants" ? "grants" : "report", period };
+  }
+  if (p === "/donor-geography") {
+    return {
+      name: "geography", show: q.get("show") === "shop" ? "shop" : "donors", level: q.get("level") === "county" ? "county" : "state",
+      months: q.get("months") === "24" ? 24 : 12,
+    };
+  }
+  if (p === "/check-in") return { name: "checkin" };
+  const ci = /^\/check-in\/([A-Za-z0-9]{15,18})(\/scan)?$/.exec(p);
+  if (ci) return ci[2] ? { name: "checkinScan", id: ci[1] } : { name: "checkinEvent", id: ci[1] };
+  if (p === "/volunteers") return { name: "volunteers", tab: q.get("tab") === "find" ? "find" : "hours" };
+  if (p === "/website-events") return { name: "websiteEvents" };
   if (p === "/menu") return { name: "menu" };
   if (p === "/agents") return { name: "agents", connect: q.get("connect") };
   if (p === "/connect-agent") return { name: "connectAgent", request: q.get("request") ?? "" };
@@ -73,6 +126,7 @@ export function parse(loc: Location): Route {
   if (p === "/member/privacy" || p === "/member/terms") return { name: "legal", doc: p === "/member/privacy" ? "member-privacy" : "member-terms" };
   if (p === "/join") return { name: "member", page: "join" };
   if (p === "/member") return { name: "member", page: "home" };
+  if (p === "/member/apply") return { name: "member", page: "apply" };
   if (p === "/member/signin" || p === "/member/reset") return { name: "member", page: p === "/member/signin" ? "signin" : "reset" };
   const tm = /^\/member\/training\/(\d{1,2})$/.exec(p);
   if (tm && Number(tm[1]) <= 19) return { name: "member", page: "training", n: Number(tm[1]) };

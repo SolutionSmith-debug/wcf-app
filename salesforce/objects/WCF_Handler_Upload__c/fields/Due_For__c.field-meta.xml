@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Due_For__c</fullName>
+    <description>Dog records: what is due again, in the handler's words (for example Rabies or County license). Records of one dog with the same kind and the same words replace each other for reminders.</description>
+    <label>What Is Due</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

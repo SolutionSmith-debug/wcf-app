@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../lib/api";
 import { MEMBER_MENU, onLink, type MemberPage } from "../lib/router";
+import { memberApi, memberError } from "./api";
 import { CrisisLine } from "../components/CrisisLine";
 import { initials } from "../lib/photo";
 import { LegalFooter } from "../components/LegalFooter";
+import { ReadingHelp, useTextSize } from "./ReadingHelp";
 
 /**
  * Every member screen. Signed-in pages pass `menu` (the page they are), which shows the member menu.
@@ -22,8 +24,9 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
     shown.current = menu;
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [menu]);
+  const textSize = useTextSize();
   return (
-    <div className="member">
+    <div className="member" data-text={textSize}>
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <a href="/member" onClick={onLink} className="brand">
@@ -33,6 +36,7 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
       </header>
       <div className="redbar" aria-hidden="true" />
       <CrisisLine />
+      <ReadingHelp page={title} />
       {menu && (
         <nav className="member-nav" aria-label="Your pages">
           <ul>
@@ -168,6 +172,38 @@ export function useAction(errorText: (e: unknown) => string) {
     }
   };
   return { busy, msg, setMsg, run };
+}
+
+/** The warning before sign-out. */
+export function StillThere({ minutes, onStay, onOut }: { minutes: number; onStay: () => void; onOut: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    d?.showModal();
+    return () => d?.close();
+  }, []);
+  return (
+    <dialog ref={ref} className="still" aria-labelledby="still-h" aria-describedby="still-p" onCancel={(e) => { e.preventDefault(); onStay(); }}>
+      <h2 id="still-h">Are you still there?</h2>
+      <p id="still-p">To keep your information private, you&rsquo;ll be signed out in about {minutes} minute{minutes === 1 ? "" : "s"}.</p>
+      <div className="search-row">
+        <button type="button" className="btn-red" onClick={onStay}>Stay signed in</button>
+        <button type="button" className="btn-line" onClick={onOut}>Sign out now</button>
+      </div>
+    </dialog>
+  );
+}
+
+/** The terms or privacy notice changed since this member last agreed to them. */
+export function NoticesChanged({ refresh }: { refresh: () => Promise<void> }) {
+  const a = useAction(memberError);
+  return (
+    <section className="notice-plain" aria-label="Changed notices">
+      <Message msg={a.msg} />
+      <p>We changed our <a href="/member/terms" target="_blank" rel="noopener">terms<span className="sr-only"> (opens in a new tab)</span></a> or <a href="/member/privacy" target="_blank" rel="noopener">privacy notice<span className="sr-only"> (opens in a new tab)</span></a> since you last agreed to them. Please read what&rsquo;s new.</p>
+      <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.acceptNotices(); await refresh(); })}>I&rsquo;ve read them and agree</button>
+    </section>
+  );
 }
 
 /**

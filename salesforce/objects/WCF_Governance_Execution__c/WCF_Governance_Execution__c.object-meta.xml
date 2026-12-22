@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One seat and one revision of one governance document: issued, received, reviewed, acknowledged, signed, exception and the Secretary's verification, each its own field. Never a vote. Event pledges are tracked here separately from funds received.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Governance Execution</label>
+    <nameField>
+        <displayFormat>EXE-{00000}</displayFormat>
+        <label>Execution Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Governance Executions</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

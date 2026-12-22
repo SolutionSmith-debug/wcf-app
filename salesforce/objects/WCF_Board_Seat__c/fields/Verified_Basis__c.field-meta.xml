@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Verified_Basis__c</fullName>
+    <description>The appointment record checked.</description>
+    <label>Verified From</label>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

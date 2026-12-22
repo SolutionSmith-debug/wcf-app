@@ -131,16 +131,30 @@ public with sharing class WCF_AppViews {
         }
         Set<Id> cohortIds = byId.keySet();
         Map<Id, Id> cohortByContact = new Map<Id, Id>();
+        Map<Id, Map<String, Object>> rosterRow = new Map<Id, Map<String, Object>>();
         try {
-            for (Program_Enrollment__c pe : [SELECT Contact__c, Contact__r.Name, Status__c, Cohort__c FROM Program_Enrollment__c
+            for (Program_Enrollment__c pe : [SELECT Id, Contact__c, Contact__r.Name, Status__c, Cohort__c FROM Program_Enrollment__c
                     WHERE Cohort__c IN :cohortIds AND Status__c != 'Withdrawn' WITH USER_MODE ORDER BY Contact__r.LastName LIMIT 2000]) {
                 Map<String, Object> m = byId.get(pe.Cohort__c);
-                ((List<Object>) m.get('people')).add(new Map<String, Object>{ 'personId' => pe.Contact__c, 'name' => pe.Contact__r.Name, 'status' => pe.Status__c });
+                Map<String, Object> row = new Map<String, Object>{ 'personId' => pe.Contact__c, 'name' => pe.Contact__r.Name, 'status' => pe.Status__c };
+                ((List<Object>) m.get('people')).add(row);
+                rosterRow.put(pe.Id, row);
                 m.put('enrolled', (Integer) m.get('enrolled') + 1);
                 cohortByContact.put(pe.Contact__c, pe.Cohort__c);
             }
             out.put('rosters', true);
         } catch (Exception e) { out.put('rosters', false); }
+        // Who has said Zoom's test meeting worked for them (the member's "Test your Zoom" step). Its own query, so a
+        // user without that field still gets the roster.
+        try {
+            if (!rosterRow.isEmpty()) {
+                Set<Id> rows = rosterRow.keySet();
+                for (Program_Enrollment__c pe : [SELECT Id, Zoom_Tested_On__c FROM Program_Enrollment__c
+                        WHERE Id IN :rows AND Zoom_Tested_On__c != null WITH USER_MODE LIMIT 2000])
+                    rosterRow.get(pe.Id).put('zoomTestedOn', ymd(pe.Zoom_Tested_On__c));
+            }
+            out.put('zoomTests', true);
+        } catch (Exception e) { out.put('zoomTests', false); }
         try {
             for (Wave_Schedule__c w : [SELECT Wave__c, Status__c, Due_Date__c, Source_Cohort__c, Participant__c, Participant__r.Name
                     FROM Wave_Schedule__c WHERE Source_Cohort__c IN :cohortIds AND Status__c IN :CHECKIN_OPEN

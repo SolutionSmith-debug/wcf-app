@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
+import { useBotCheck } from "./botcheck";
+import { getPasskey, passkeysWork } from "./passkey";
 import { Check, CodeField, EmailField, MemberFrame, Message, PasswordField, SharedDevice, useAction } from "./parts";
 
 const ENDED: Record<string, string> = {
@@ -68,6 +70,16 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
         <button type="submit" className="btn-red" disabled={a.busy}>Sign in</button>
       </form>
       <p className="after"><a href="/member/reset" onClick={onLink}>Forgot your password?</a></p>
+      {passkeysWork() && (
+        <div className="passkey-in">
+          <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => {
+            const { options } = await memberApi.passkeyStart();
+            await memberApi.passkeyFinish(await getPasskey(options));
+            await onIn();
+          })}>Sign in with a passkey</button>
+          <p className="hint">If you added a passkey on your Account page, use your face, fingerprint or device PIN instead of a password and emailed code.</p>
+        </div>
+      )}
       <div className="panel">
         <h2>New here?</h2>
         <p>If WCF sent you an email with a code, <a href="/join" onClick={onLink}>create your account</a>.</p>
@@ -90,15 +102,17 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
   const [code, setCode] = useState("");
   const [shared, setShared] = useState(false);
   const a = useAction(memberError);
+  const bot = useBotCheck("reset");
 
   if (step === "email") {
     return (
       <MemberFrame title="Choose a new password">
         <h1>Choose a new password</h1>
         <p>Type your email address and we&rsquo;ll send you a 6-digit code.</p>
-        <form className="stack" onSubmit={go(() => void a.run(async () => { await memberApi.reset(email); setStep("code"); }))}>
+        <form className="stack" onSubmit={go(() => void a.run(async () => { await memberApi.reset(email, await bot.token()); setStep("code"); }))}>
           <Message msg={a.msg} />
           <EmailField value={email} onChange={setEmail} />
+          <div ref={bot.box} className="bot-box" />
           <button type="submit" className="btn-red" disabled={a.busy}>Send the code</button>
         </form>
         <p className="after"><a href="/member/signin" onClick={onLink}>Back to sign-in</a></p>
@@ -108,7 +122,7 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
   return (
     <MemberFrame title="Choose a new password">
       <StepHeading move>Check your email</StepHeading>
-      <p>If <strong className="wrap">{email.trim()}</strong> has a WCF account, a 6-digit code is on its way. It works for 15 minutes. Your new password signs you out everywhere else.</p>
+      <p>If <strong className="wrap">{email.trim()}</strong> has a WCF account, a 6-digit code is on its way. It works for 15 minutes. Your new password signs you out everywhere else and removes any passkeys.</p>
       <form className="stack" onSubmit={go(() => void a.run(async () => { await memberApi.finishReset(code, password, shared); await onIn(); }))}>
         <Message msg={a.msg} />
         <CodeField value={code} onChange={setCode} />
@@ -116,8 +130,9 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
         <SharedDevice checked={shared} onChange={setShared} />
         <button type="submit" className="btn-red" disabled={a.busy}>Save and sign in</button>
       </form>
+      <div ref={bot.box} className="bot-box" />
       <p className="after">
-        <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.reset(email); setCode(""); }, "If that address has an account, a new code is on its way. Older codes no longer work.")}>Send the code again</button>
+        <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.reset(email, await bot.token()); setCode(""); }, "If that address has an account, a new code is on its way. Older codes no longer work.")}>Send the code again</button>
         <button type="button" className="link-btn" onClick={() => { a.setMsg(null); setCode(""); setStep("email"); }}>Use a different email address</button>
       </p>
       <p className="hint">No email? Look in your spam or junk folder, or check that you used the address WCF has for you.</p>
@@ -129,12 +144,13 @@ export function Join({ onIn }: { onIn: () => Promise<void> }) {
   const [v, setV] = useState({ email: "", code: "", password: "", accept: false, shared: false });
   const set = <K extends keyof typeof v>(k: K) => (x: (typeof v)[K]) => setV((o) => ({ ...o, [k]: x }));
   const a = useAction(memberError);
+  const bot = useBotCheck("join");
 
   return (
     <MemberFrame title="Create your account">
       <h1>Create your account</h1>
       <p>Use the email address and the 6-digit code from the email WCF sent you.</p>
-      <form className="stack" onSubmit={go(() => void a.run(async () => { await memberApi.join(v); await onIn(); }))}>
+      <form className="stack" onSubmit={go(() => void a.run(async () => { await memberApi.join(v, await bot.token()); await onIn(); }))}>
         <Message msg={a.msg} />
         <EmailField value={v.email} onChange={set("email")} />
         <CodeField value={v.code} onChange={set("code")} />
@@ -144,10 +160,11 @@ export function Join({ onIn }: { onIn: () => Promise<void> }) {
           have read the <a href="/member/privacy" target="_blank" rel="noopener">privacy notice<span className="sr-only"> (opens in a new tab)</span></a>.
         </Check>
         <SharedDevice checked={v.shared} onChange={set("shared")} />
+        <div ref={bot.box} className="bot-box" />
         <button type="submit" className="btn-red" disabled={a.busy}>Create account</button>
       </form>
       <p className="after">
-        <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.resendInvite(v.email); set("code")(""); }, "If WCF has an invitation for that address, a new code is on its way. Older codes no longer work.")}>Send the code again</button>
+        <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.resendInvite(v.email, await bot.token()); set("code")(""); }, "If WCF has an invitation for that address, a new code is on its way. Older codes no longer work.")}>Send the code again</button>
         <a href="/member/signin" onClick={onLink}>I already have an account</a>
       </p>
       <p className="hint">The code works for 7 days. No email? Look in your spam or junk folder.</p>

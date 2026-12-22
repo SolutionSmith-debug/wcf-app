@@ -18,6 +18,13 @@ export interface Env {
   TOKEN_ENC_KEY: string;
   /** "1" = serve built-in sample data (localhost only). */
   DEV_MOCK?: string;
+  /**
+   * The website shop (WooCommerce), read only, for the Development page (woo.ts). WC_URL is the site's address (a var);
+   * WC_KEY and WC_SECRET are a READ-ONLY REST API key (secrets). Without all three the shop block says "not connected".
+   */
+  WC_URL?: string;
+  WC_KEY?: string;
+  WC_SECRET?: string;
 
   // ── Member side. Without MEMBER_KEY the member routes answer "not set up yet". ──
   /** base64 32-byte key for the email, code and password hashes. Changing it ends every member account. */
@@ -26,8 +33,13 @@ export interface Env {
   SF_MEMBER_URL?: string;
   SF_MEMBER_CLIENT_ID?: string;
   SF_MEMBER_CLIENT_SECRET?: string;
+  /** The application fee. Secret, never committed. A live key is refused unless STRIPE_LIVE is "1". */
+  STRIPE_KEY?: string;
+  STRIPE_LIVE?: string;
   /** "1" = send the account email when a new interest form arrives. */
   INTEREST_INVITES?: string;
+  /** "1" = members can open the service dog application. Only once WCF_MemberApplication and its fields are in that org. */
+  MEMBER_APPLY?: string;
   /** "send" = real email. Anything else keeps emails in the encrypted outbox. */
   MAIL_MODE?: string;
   /** Comma-separated addresses that may get real email. "*" = anyone (Production only). */
@@ -41,6 +53,15 @@ export interface Env {
   MEDIA?: R2Bucket;
   /** Where storage alerts go (WCF's admin mailbox). Set in wrangler.local.jsonc, never committed. */
   STAFF_ALERT_TO?: string;
+  /** USPS developer app (free) for the binder address check. Secrets; without them the check says "not set up". */
+  USPS_CLIENT_ID?: string;
+  USPS_CLIENT_SECRET?: string;
+  /**
+   * "1" = board directors may use the board area with their own Salesforce sign-in (leadership review, Dec 21 2026: only once
+   * board-only permissions and licenses are verified). Off by default: until then only the Secretary, Chair and staff
+   * responder use it, and each director's own access must also pass the Secretary's check in Salesforce.
+   */
+  BOARD_DIRECTOR_SIGNIN?: string;
   /**
    * Google Chat incoming webhook addresses (secrets: each holds the space's token). URGENT = the small safety-only space
    * (lead, deputy, responders; Seth, Dec 21 2026) for high-risk and call-request notices. SYSTEMS = optional space for
@@ -53,13 +74,33 @@ export interface Env {
   /** VA's facility directory. Empty = production; a sandbox key needs https://sandbox-api.va.gov/services/va_facilities/v1. */
   VA_FACILITIES_URL?: string;
   /**
+   * Cloudflare Turnstile bot check on creating an account and choosing a new password (worker/turnstile.ts).
+   * Off until both are set. The site key is public (every browser sees it); the secret is a Worker secret.
+   */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET?: string;
+  /**
    * "1" = staff with the WCF App Agent permission set may connect their own AI agent to the dashboard (/mcp).
    * Anything else switches it off at once, connections already made included.
    */
   AGENTS?: string;
+
+  // ── Website events (worker/wordpress.ts). Without all of these the Website events page says "not set up". ──
+  /** The website, https://warriorschoice.org. */
+  WP_SITE?: string;
+  /** The WordPress user the app signs in as, and its application password. Secrets, set by WCF's admin. */
+  WP_USER?: string;
+  WP_APP_PASSWORD?: string;
+  /** WordPress block ids of the upcoming, past and held-back event lists. Private test blocks until go-live. */
+  WP_EVENTS_UPCOMING?: string;
+  WP_EVENTS_PAST?: string;
+  WP_EVENTS_HELD?: string;
+  /** "1" lets the app change the website's published event lists. Only with Seth's go, at the app's go-live. */
+  WP_EVENTS_LIVE?: string;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";
+import type { DogStage, FollowUp, ResStage } from "../src/lib/journey";
 
 export interface MemberSession {
   idHash: string;
@@ -75,10 +116,16 @@ export interface MemberVars {
   member: MemberSession;
 }
 
-/** The member's own home page: plain steps only. Never notes, flags, scores or staff names. */
+/**
+ * The member's own home page: plain steps only. Never notes, flags, scores or staff names.
+ * stage is where the journey bar puts them (src/lib/journey.ts); followUps are the 30-day and 60-day check-ins (Resiliency only).
+ */
 export interface MemberHome {
   firstName: string | null;
-  tracks: { key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[] }[];
+  tracks: {
+    key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[];
+    stage: ResStage | DogStage | null; followUps: FollowUp[];
+  }[];
 }
 
 /** Where a session sits against today (Eastern time, WCF's working day). */
@@ -108,6 +155,8 @@ export interface MemberClass {
     team: "Alpha" | "Bravo" | "Charlie" | null;
     /** Their own team's Google Chat space, only ever on Google Chat. */
     teamChatUrl: string | null;
+    /** The day they said Zoom's test meeting worked for them ("Test your Zoom"), or null. */
+    zoomTestedOn: string | null;
   };
   checkins: { label: string; due: string | null; state: CheckinState }[];
   workbookUrl: string | null;
@@ -393,7 +442,8 @@ export interface Cohort {
   id: string; name: string; status: string; type: string | null;
   start: string | null; end: string | null; capacity: number | null; finished: boolean;
   enrolled: number; lapsed: number; closedRisk: number;
-  people: { personId: string; name: string; status: string }[];
+  /** zoomTestedOn: the day they said Zoom's test meeting worked (the member's "Test your Zoom" step). */
+  people: { personId: string; name: string; status: string; zoomTestedOn: string | null }[];
   checkins: CheckinRow[];
   risk: RiskRow[];
   /** One-tap session ratings from the app: average per week (1 to 5) and how many. Anonymous. */
@@ -404,6 +454,8 @@ export interface ResiliencyData {
   asOf: string;
   available: boolean;
   rosters: boolean;
+  /** Whether "Zoom tested" could be read (a field of its own: false leaves the roster without it). */
+  zoomTests: boolean;
   checkins: boolean;
   riskAvailable: boolean;
   ratingsAvailable: boolean;
@@ -557,3 +609,48 @@ export interface ScoresData {
   person: { id: string; name: string };
   rows: ScoreRow[];
 }
+
+// ── Resiliency team builder (/api/teams, teams.ts) ───────────────────────────
+export const TEAM_NAMES = ["Alpha", "Bravo", "Charlie"] as const;
+export type TeamName = (typeof TEAM_NAMES)[number];
+/**
+ * Where someone stands in their team's Google Chat space (Salesforce's WCF_TeamChat): in it, invited (must accept),
+ * waiting for them to make a Google account, could not be added, being added at the next run, or being taken out.
+ */
+export const CHAT_STATES = ["in", "invited", "waiting", "failed", "pending", "removing"] as const;
+export type ChatState = (typeof CHAT_STATES)[number];
+export interface TeamPerson {
+  /** The Program Enrollment. */
+  id: string;
+  personId: string;
+  name: string;
+  status: string;
+  team: TeamName | null;
+  /** Enrolled or Active. Someone who has left but is still on a team can only be taken off it. */
+  inClass: boolean;
+  /** The signed-in staff member's own enrollment: shown, never moved by them. */
+  own: boolean;
+  movable: boolean;
+  /** null when Salesforce's Google Chat step is off, or this person isn't on a team. */
+  chat: ChatState | null;
+}
+export interface TeamsData {
+  asOf: string;
+  available: boolean;
+  cohort: {
+    id: string; name: string; status: string; finished: boolean;
+    /** The Week 1 date: halfway through it Salesforce places everyone who has joined the Zoom on the smallest team. */
+    week1: string | null;
+    /** When that Week 1 placement ran. */
+    placedAt: string | null;
+    /** Automation Enabled on the cohort: the hourly run looks after its Google Chat spaces. */
+    automation: boolean;
+  };
+  canEdit: boolean;
+  chat: { available: boolean; on: boolean };
+  teams: { name: TeamName; space: boolean; url: string | null }[];
+  people: TeamPerson[];
+  /** After a save: how many enrollments changed. */
+  saved?: number;
+}
+export interface TeamMove { id: string; from: TeamName | null; to: TeamName | null }

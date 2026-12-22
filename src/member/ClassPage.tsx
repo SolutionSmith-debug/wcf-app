@@ -7,6 +7,7 @@ import { CertificateNote, SinceYouStarted } from "./AfterCourse";
 import { Classmates } from "./Classmates";
 import { OutLink, longDay, useMemberRead } from "./parts";
 import { SessionRow } from "./SessionRow";
+import { ZoomTest } from "./ZoomTest";
 
 type Cohort = NonNullable<MemberClass["cohort"]>;
 
@@ -74,6 +75,8 @@ function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | nul
           <p className="hint after">WCF also emails you a reminder two hours before each session.</p>
         </section>
       )}
+
+      <ZoomTest k={k} />
 
       <section className="panel" aria-labelledby="sched-h">
         <div className="panel-head">
