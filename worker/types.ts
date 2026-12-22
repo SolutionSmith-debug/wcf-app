@@ -237,10 +237,22 @@ export interface Tile {
   filter: string;          // My Work filter the tile opens
 }
 
+/**
+ * Safety roles (WCF_AppSafety). Names only. `flags`: this user has a response duty and sees high-risk follow-ups;
+ * `scores`: this user is the approved score viewer.
+ */
+export interface SafetyInfo {
+  lead: string | null;
+  deputy: string | null;
+  flags: boolean;
+  scores: boolean;
+}
+
 export interface HomeData {
   asOf: string;
   tiles: Tile[];
   work: WorkItem[];
+  safety: SafetyInfo;
 }
 
 export interface WorkData {
@@ -282,6 +294,9 @@ export interface StaffMember {
   id: string;
   name: string;
   me: boolean;
+  /** May take a high-risk or check-in follow-up (holds a safety role). */
+  responder: boolean;
+  role: "lead" | "deputy" | null;
 }
 
 export interface StaffData {
@@ -301,6 +316,8 @@ export interface PersonData {
   tracks: PersonTrack[];
   outreach: OutreachEntry[];
   salesforceUrl: string;
+  /** The signed-in user is the approved score viewer: the page offers "Show scores" (each view is logged). */
+  canViewScores: boolean;
   /** The person's member account in this app (added by the Worker, not Salesforce). */
   account?: AccountStatus;
 }
@@ -474,3 +491,37 @@ export interface CommunitySummary extends SummaryBase {
   skills: SumSkills | null;
 }
 export type SummaryData = ResiliencySummary | ServiceDogSummary | CommunitySummary;
+
+// ── Assessment scores: the approved score viewer only (A.J.'s review, Dec 21 2026) ──
+// Totals and Salesforce's own category, one person at a time. Never the answers, never notes, no export.
+
+/** Key, plain name (the results letters' names) and instrument, in the order shown. */
+export const SCORE_MEASURES = [
+  ["pcl5", "PTSD symptoms", "PCL-5"],
+  ["who5", "Well-being", "WHO-5 (0 to 100)"],
+  ["cdrisc", "Resilience", "CD-RISC-10"],
+  ["ders", "Emotional regulation", "DERS"],
+  ["cope", "Coping balance", "Brief COPE"],
+  ["mspss", "Recognized support", "MSPSS (average)"],
+  ["gad2", "Socialization apprehension", "GAD-2"],
+  ["gad7", "Social regulation", "GAD-7"],
+] as const;
+export type ScoreKey = (typeof SCORE_MEASURES)[number][0];
+
+export interface ScoreValue {
+  value: number | null;
+  category: string | null;
+}
+
+export interface ScoreRow {
+  ref: string;
+  wave: string;
+  on: string | null;                                  // YYYY-MM-DD
+  measures: Partial<Record<ScoreKey, ScoreValue>>;
+}
+
+export interface ScoresData {
+  asOf: string;
+  person: { id: string; name: string };
+  rows: ScoreRow[];
+}

@@ -52,12 +52,25 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, invite someone to
-            create an account, or open or mark seen a dog handler's upload, with the record's ID and whether it worked. The log never holds notes, assessment
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, or try to open your
+            own participant record, with the record's ID and whether it worked. The log never holds notes, assessment
             scores or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
             admins can read it on the app's Systems &amp; Governance page.
           </li>
         </ul>
         <p>This app does not store your password. You sign in on Salesforce's own page.</p>
+        <h2>Safety flags and assessment scores</h2>
+        <ul>
+          <li>
+            High-risk follow-ups, and check-in results that need a call, show only to staff with a safety role (the program
+            safety lead, the deputy and staff with a response duty). They see that a follow-up is needed, never scores or answers.
+          </li>
+          <li>
+            Assessment scores show only to the one person WCF has approved to view them: one person at a time, read only, with
+            no download. Each time they are opened, the activity log records who opened them, whose record and when.
+          </li>
+          <li>No one can open their own participant record, flags or scores through a staff account.</li>
+        </ul>
         <h2>What this app does not do</h2>
         <ul>
           <li>No advertising, no analytics or tracking tools, and no selling or sharing of data for marketing.</li>

@@ -36,6 +36,7 @@ global with sharing class WCF_AppPostClass {
             if (r == 'person') {
                 Id cid = toId(req.params.get('id'), Contact.SObjectType);
                 if (cid == null || req.params.size() != 1) { send(400, err('bad_id')); return; }
+                if (WCF_AppSafety.isOwn(cid)) { send(403, err('own_record')); return; }   // never their own record
                 List<Contact> cs = Database.query('SELECT Id FROM Contact WHERE Id = :cid LIMIT 1', AccessLevel.USER_MODE);
                 if (cs.isEmpty()) { send(404, err('not_found')); return; }
                 send(200, person(cid));
@@ -170,6 +171,8 @@ global with sharing class WCF_AppPostClass {
             out.put('certificate', new Map<String, Object>{ 'available' => false, 'value' => null });
         }
         try {
+            // The result category ("Reach out") is a status flag: staff with a response duty only (WCF_AppSafety).
+            if (!WCF_AppSafety.canSeeFlags()) throw new WCF_AppSafety.NotAllowedException();
             List<Object> rows = new List<Object>();
             for (Assessment_Result__c r : Database.query('SELECT Assessment_Wave__c, Administration_Date__c, Baseline_Comparison_Result__c, '
                     + 'Baseline_Comparison_Sent_On__c FROM Assessment_Result__c WHERE Contact__c = :cid AND Baseline_Comparison_Result__c != null '

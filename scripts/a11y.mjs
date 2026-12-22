@@ -40,6 +40,11 @@ const memberSteps = (t) => [
     await t.page.click(".rows .btn-line.rec");
     await t.page.waitForSelector(".mark-form select");
   }],
+  ["/person (assessment scores shown, score viewer)", async () => {
+    await t.go("/person/003SAMPLE0000002");
+    await t.page.click(".scores-panel button:has-text('Show scores')");
+    await t.page.waitForSelector(".scores-panel table.scores");
+  }],
   ["/member/reset (code step)", async () => {
     await t.go("/member/reset");
     await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);

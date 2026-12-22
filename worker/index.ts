@@ -9,7 +9,9 @@
 //  - server-side sessions, 30-minute idle + 12-hour absolute limit
 //  - state-changing requests need the X-WCF-App header + same-origin Origin (CSRF)
 //  - all input bounds-checked; Salesforce responses re-shaped field by field
-//  - audit log of sign-ins and changes, never storing notes or scores
+//  - audit log of sign-ins and changes, never storing notes or scores; every look at a person's scores is logged
+//  - safety roles (Salesforce's WCF_AppSafety decides): high-risk flags for responders only, scores for the one
+//    approved viewer, nobody opens their own participant record with a staff account
 //  - members (participants) sign in separately: see member.ts
 
 import { Hono } from "hono";
@@ -30,7 +32,7 @@ import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
 } from "./session";
-import { SalesforceError, authorizeUrl, exchangeCode, fetchIdentity, revoke, sameOrg } from "./salesforce";
+import { OWN_RECORD, SalesforceError, authorizeUrl, exchangeCode, fetchIdentity, revoke, sameOrg } from "./salesforce";
 import {
   OUTREACH_STATUSES, SUMMARY_PROGRAMS, WORK_FILTERS, type Env, type OutreachStatus, type SummaryProgram, type Vars, type WorkFilter,
 } from "./types";
@@ -196,6 +198,31 @@ app.get("/api/person/:id", requireSession, async (c) => {
     data.account = await accountStatus(c.env, data.person.id);
     return c.json(data);
   } catch (e) {
+    if (e instanceof SalesforceError && e.message === OWN_RECORD) {
+      const s = c.get("session");
+      await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "person.view", recordId: id, outcome: "denied", detail: OWN_RECORD });
+    }
+    return handleSfError(c, e);
+  }
+});
+
+// One person's assessment scores. View only (A.J.'s review, Dec 21 2026): Salesforce answers only for the approved score
+// viewer, never for the viewer's own record. No query string at all, so there is no list, format or export form of this.
+// Every look is written to the activity log: who, whose record, when, allowed or not. Never the scores themselves.
+app.get("/api/scores/:id", requireSession, async (c) => {
+  const id = c.req.param("id");
+  if (!validId(c, id) || c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
+  const s = c.get("session");
+  try {
+    const data = await source(c).scores(id);
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "scores.view", recordId: id, outcome: "ok", detail: `${data.rows.length} results` });
+    return c.json(data);
+  } catch (e) {
+    const denied = e instanceof SalesforceError && e.code === "forbidden";
+    await audit(c.env, {
+      sfUserId: s.sfUserId, actorName: s.displayName, action: "scores.view", recordId: id, outcome: denied ? "denied" : "error",
+      detail: e instanceof SalesforceError ? (e.message === OWN_RECORD ? OWN_RECORD : e.code) : "error",
+    });
     return handleSfError(c, e);
   }
 });

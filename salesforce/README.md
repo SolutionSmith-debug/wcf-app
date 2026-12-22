@@ -101,6 +101,41 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - `permissionsets/WCF_App_User` — Apex class access, plus read on the anonymous session ratings
   (`Session_Feedback__c`: Cohort, Week, Overall Rating; never `Rater_Key__c`). Assign to every staff user of the app.
 
+## Safety roles and assessment scores (A.J.'s review, Dec 21 2026)
+Roles come from permission sets, never names in code. Sandbox first; Production only with Seth's go.
+- `customPermissions/` — `WCF_Safety_Lead`, `WCF_Safety_Deputy`, `WCF_Safety_Responder`, `WCF_View_Scores`.
+- `permissionsets/WCF_Safety_Lead` (lead + responder), `WCF_Safety_Deputy` (deputy + responder),
+  `WCF_Safety_Responder` (staff with a response duty: the high-risk flag and status only, never scores),
+  `WCF_Score_Viewer` (view scores in the app: read-only on `Assessment_Result__c` wave, date and the 16 score
+  fields; no answers, no edit, no export). Each also needs `WCF_App_User`.
+- `objects/Contact/fields/WCF_Staff_User__c` — Lookup(User) on a participant Contact who is also staff. With the
+  Contact's Email matching the User's, this is how the app knows a staff member's own record: they can't open it,
+  its flags or its scores, and its high-risk outreach is never routed or assigned to them.
+- `classes/WCF_AppSafety.cls` — the rules: who sees high-risk flags (responders and the score viewer), who sees
+  scores (the score viewer only, never their own record), `GET scores` (totals and categories only, as the user,
+  USER_MODE), routing and the 24-hour backstop. `WCF_AppApi`, `WCF_AppViews`, `WCF_AppReports`, `WCF_AppPostClass`
+  and `WCF_AppStaff` call it; staff without a responder role see no high-risk items, tiles, reasons or comparisons.
+- `triggers/WCF_SafetyRoutingTrigger.trigger` — before insert on `WCF_Outreach__c`: a new, unassigned, open
+  "High-Risk Result" goes to the safety lead (to the deputy when there is no lead or it is the lead's own record),
+  with a line in the outreach log. Nothing else is routed.
+- `classes/WCF_SafetyBackstop.cls` — Schedulable. A high-risk outreach still "Pending Outreach" 24 hours after it
+  opened goes to the deputy once, with a log line, and the lead, deputy and assignee get a "[WCF Internal]" email
+  with no name or score, only a button to the app. A backstop, never a response promise. Schedule it hourly:
+  `System.schedule('WCF_Safety_Backstop', '0 5 * * * ?', new WCF_SafetyBackstop());`
+- `classes/WCF_AppTestRoles.cls` (test helper: synthetic role holders, real holders removed inside tests) and
+  `WCF_AppSafetyTest.cls` (routing, hand-off, backstop, claim and log without scores, score viewer only,
+  staff-member participant).
+- Deploy order: the field, the custom permissions, `WCF_AppSafety`, `WCF_SafetyBackstop`, the trigger, then
+  `WCF_AppStaff`, `WCF_AppViews`, `WCF_AppReports`, `WCF_AppPostClass`, `WCF_AppApi`, `WCF_AppTestRoles`, the tests,
+  then the permission sets. Needs `WCF_EmailLayout` (staff email shell) in the org.
+- After deploy: assign `WCF_Safety_Lead` to the safety lead (needs a Salesforce user first; until then alerts go to
+  the deputy), `WCF_Safety_Deputy` + `WCF_Score_Viewer` to the deputy, `WCF_Safety_Responder` to anyone else with a
+  response duty. Set `WCF_Staff_User__c` on any staff member's own participant Contact. Schedule the backstop.
+- Not done by the app (Salesforce setup, Production with Seth's go): remove score field access and "Export
+  Reports" from profiles that shouldn't have them, field history tracking on the score fields, and the existing
+  emails that send scores or answers to staff (assessment summary, high-risk alert PDF attachment, weekly
+  Resiliency progress summary).
+
 ## Fields and values the app needs (add before deploying the classes)
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
 - `WCF_Outreach__c.Reason__c` (restricted picklist): add the value **Call Request** ("Ask WCF to call me" in the
