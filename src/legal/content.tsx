@@ -51,10 +51,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             deleted.
           </li>
           <li>
-            <strong>An activity log</strong>: when you sign in or out, save an update, invite someone to
+            <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
             create an account, open or mark seen a dog handler's upload, open a person's assessment scores, or try to open your
             own participant record, with the record's ID and whether it worked. The log never holds notes, assessment
-            scores or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
+            scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
             admins can read it on the app's Systems &amp; Governance page.
           </li>
         </ul>
@@ -91,6 +91,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <p>
           Notes you save go onto the person's Salesforce record and can be read by other staff who
           have access to it. Write only what is needed to follow up.
+        </p>
+        <h2>Your time log</h2>
+        <p>
+          Time you log on My time (the day, how long, the activity and program, a short note, and the person it was for when
+          you log it after outreach) is saved in Salesforce under your own user. You see only your own time and can change it
+          for 14 days. WCF&rsquo;s super admins see everyone&rsquo;s time and what it costs, worked out from an hourly cost they
+          keep for each person. Other staff can&rsquo;t see hourly costs. The app counts only the time you log: it doesn&rsquo;t
+          work out your hours from when you sign in.
         </p>
         <h2>Questions or requests</h2>
         <p>
