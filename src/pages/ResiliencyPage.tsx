@@ -36,7 +36,7 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
         ))}
       </div>
 
-      {picked ? <CohortDetail c={picked} d={{ rosters: d.rosters, checkins: d.checkins, risk: d.riskAvailable, ratings: d.ratingsAvailable }} /> : <p className="empty">No cohorts yet.</p>}
+      {picked ? <CohortDetail c={picked} d={{ rosters: d.rosters, zoom: d.zoomTests, checkins: d.checkins, risk: d.riskAvailable, ratings: d.ratingsAvailable }} /> : <p className="empty">No cohorts yet.</p>}
 
       <Section id="norisk" title="High-risk follow-ups for people not in a cohort" count={d.riskNoCohort.length} available={d.riskAvailable}>
         <RiskList rows={d.riskNoCohort} />
@@ -72,8 +72,12 @@ function seats(c: Cohort): string {
   return c.capacity ? `${c.enrolled} of ${c.capacity}` : `${c.enrolled}`;
 }
 
-function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; checkins: boolean; risk: boolean; ratings: boolean } }) {
+function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; zoom: boolean; checkins: boolean; risk: boolean; ratings: boolean } }) {
   const lateCheckins = c.checkins.filter((k) => k.overdue).length;
+  // The member's "Test your Zoom" step: worth seeing until the class is over; before it starts, who hasn't is worth a nudge.
+  const zoom = d.zoom && !c.finished;
+  const planned = c.status === "Planned";
+  const tested = c.people.filter((p) => p.zoomTestedOn).length;
   return (
     <>
       <section className="panel cohort-card" aria-labelledby="cohort-name">
@@ -138,11 +142,17 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; checkins: bo
 
       <Section id="roster" title="Roster" count={c.people.length} available={d.rosters}>
         {c.people.length === 0 ? <p className="empty">No one enrolled yet.</p> : (
-          <ul className="rows cols">
-            {c.people.map((p) => (
-              <li key={p.personId}><PersonLink id={p.personId || null} name={p.name} /><span className="row-meta">{p.status}</span></li>
-            ))}
-          </ul>
+          <>
+            {zoom && planned && <p className="hint">{tested} of {c.people.length} have said Zoom&rsquo;s test meeting worked for them (members&rsquo; &ldquo;Test your Zoom&rdquo; step).</p>}
+            <ul className="rows cols">
+              {c.people.map((p) => (
+                <li key={p.personId}>
+                  <PersonLink id={p.personId || null} name={p.name} />
+                  <span className="row-meta">{p.status}{zoom && p.zoomTestedOn ? ` · Zoom tested ${shortDate(p.zoomTestedOn)}` : zoom && planned ? " · Zoom not tested yet" : ""}</span>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Section>
     </>

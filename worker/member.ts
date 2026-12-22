@@ -22,6 +22,7 @@ import {
 } from "./member-store";
 import {
   MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, rateSession,
+  zoomTested,
 } from "./member-data";
 import { certificatePdf } from "./certificate-pdf";
 import { cleanAddress, memberCertificate, memberProgress, saveBinderAddress } from "./postclass";
@@ -388,6 +389,25 @@ member.post("/rate", requireMember, requireAppWrite, noInput, async (c) => {
     return c.json(r);
   } catch (e) {
     return trouble(c, "rate", e);
+  }
+});
+
+/**
+ * "Test your Zoom": they joined Zoom's own test meeting and it worked. Stamped on their own class, so staff can see
+ * before the first night who might need help. Nothing to send: the Contact is the session's, the day is today.
+ */
+member.post("/zoom-tested", requireMember, requireAppWrite, noInput, async (c) => {
+  const b = await jsonObject(c);
+  if (!b || Object.keys(b).length !== 0) return c.json({ error: "bad_request" }, 400);
+  const m = c.get("member");
+  const w = await slowDown(c.env, "member-write", m.memberId, WRITE_LIMIT);
+  if (w) return wait(c, w);
+  try {
+    const r = await zoomTested(c.env, m.contactId, useMock(c.env, c.req.url));
+    await log(c, "member.zoom-tested", m.contactId, "ok");
+    return c.json(r);
+  } catch (e) {
+    return trouble(c, "zoom_tested", e);
   }
 });
 

@@ -115,11 +115,33 @@ Sandbox (LetterFix) first; Production only after sign-off.
     swaps it for a ref of its own before any browser sees the list, and checks the picture again on the way out.
   - Deploy order: a stub `WCF_MemberPhoto` (it and `WCF_MemberApi` use each other), then `WCF_MemberApi`,
     `WCF_MemberPhoto`, both tests, then `WCF_Member_Service`.
-- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberCheckin`, `WCF_MemberHandler`,
-  `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the
+- Journey bar, "Test your Zoom", WCF events and "Give back" (Seth, Dec 21 2026: every free item from the research doc):
+  - `WCF_MemberApi`'s `home` carries a `stage` per program for the journey bar on My steps (Resiliency from
+    `WCF_TrackChecklist`'s state: interest, invited, waiting, class, finished; service dog from the four plain steps:
+    applying, review, interview, decision, where a decline reads as review, like the steps) and, for Resiliency, the
+    30-Day and 60-Day check-ins (`followUps`: wave and done/open/later/closed only).
+  - `POST zoom-tested` on `WCF_MemberApi`: the member says Zoom's test meeting worked. Stamps the new field
+    `Program_Enrollment__c.Zoom_Tested_On__c` (Date) on their current, unfinished enrollment, first day only.
+    `WCF_AppViews` shows it on the Resiliency roster (its own query, so staff without the field still get the roster).
+  - `classes/WCF_MemberCommunity.cls` + `WCF_MemberCommunityTest.cls` — `/services/apexrest/wcfmembercommunity/v1/*`
+    for the member service user (`without sharing`, Contact always from the app's session), graduates only
+    (`WCF_MemberApi.graduate`): `events` lists active Volunteers Campaigns (record type `Volunteers_Campaign`, the same
+    ones Form 32 offers) that haven't ended, and `POST events` signs the member up (Campaign Member, Status Confirmed) or
+    cancels (Status Canceled; Completed and No-Show are left alone). `WCF_EventSignups` already counts these in the
+    community relations daily and weekly. `giveback` and `POST giveback` read and save Form 7's volunteer skills
+    (`GW_Volunteers__Volunteer_Skills__c`, so `WCF_VolunteerSkillsTrigger` sets the groups) and tick
+    `Interested_in_Volunteering__c`, so `WCF_Inquiry` opens the usual "Volunteer Application" outreach; a member who had
+    already offered and changes skills queues `WCF_Inquiry.Job` for the same follow-up. Skills not on the app's list
+    (older values) are kept.
+  - Deploy order: the field (with read for `WCF_App_User`; no access needed for the service user, which runs the class
+    in system mode), `WCF_MemberApi` + test, `WCF_AppViews` + test, `WCF_MemberCommunity` + test, then both permission
+    sets. Check the org's flows on Campaign Member and Program Enrollment first: the service user now inserts and updates
+    those.
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberCheckin`, `WCF_MemberCommunity`,
+  `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the
   service user only.
 - `permissionsets/WCF_App_User` — Apex class access, plus read on the anonymous session ratings
-  (`Session_Feedback__c`: Cohort, Week, Overall Rating; never `Rater_Key__c`). Assign to every staff user of the app.
+  (`Session_Feedback__c`: Cohort, Week, Overall Rating; never `Rater_Key__c`) and on `Program_Enrollment__c.Zoom_Tested_On__c`. Assign to every staff user of the app.
 
 ## Safety roles and assessment scores (A.J.'s review, Dec 21 2026)
 Roles come from permission sets, never names in code. Sandbox first; Production only with Seth's go.

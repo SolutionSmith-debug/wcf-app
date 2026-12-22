@@ -30,6 +30,7 @@ import { governance } from "./governance";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
+import { community } from "./community";
 import { nearby } from "./nearby";
 import { access } from "./member-access";
 import { photo } from "./photo";
@@ -420,6 +421,8 @@ member.route("/handler", handler);
 member.route("/checkin", checkin);
 // Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
 member.route("/photo", photo);
+// Graduates: upcoming volunteer events and offering to volunteer by skill (community.ts).
+member.route("/community", community);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
 member.route("/nearby", nearby);
 member.route("/", access);

@@ -204,6 +204,7 @@ const memberSteps = (t) => [
   ["/member", async () => {
     await t.go("/api/member/sample");
     await t.page.waitForSelector(".steps");
+    await t.page.waitForSelector(".journey");
   }],
   ["/member/class", async () => {
     await t.go("/member/class");
@@ -252,6 +253,19 @@ const memberSteps = (t) => [
   ["/member/graduates", async () => {
     await t.go("/member/graduates");
     await t.page.waitForSelector(".names");
+    await t.page.waitForSelector(".events");
+    await t.page.waitForSelector("fieldset.skills, .skill-list");
+  }],
+  ["/member/graduates (signed up for an event, skills sent)", async () => {
+    await t.go("/member/graduates");
+    await t.page.waitForSelector(".events button");
+    await t.page.click(".events li:first-child button");
+    await t.page.waitForSelector(".events ~ .notice-ok, .events ~ .error, .panel .notice-ok, .panel .error");
+    if (await t.page.$("fieldset.skills")) {
+      await t.page.locator("fieldset.skills label", { hasText: "Grant Writing" }).click();
+      await t.page.click("form button[type=submit]");
+      await t.page.waitForSelector(".skill-list, form .error, .panel .error");
+    }
   }],
   ["/member/help", async () => {
     await t.go("/member/help");

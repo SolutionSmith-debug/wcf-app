@@ -1,4 +1,5 @@
 // Mirror of worker/types.ts data contract (kept separate: client and worker typecheck apart).
+import type { DogStage, FollowUp, ResStage } from "./journey";
 export type Track = "resiliency" | "k9" | "community";
 
 export interface WorkItem {
@@ -112,7 +113,8 @@ export interface Cohort {
   id: string; name: string; status: string; type: string | null;
   start: string | null; end: string | null; capacity: number | null; finished: boolean;
   enrolled: number; lapsed: number; closedRisk: number;
-  people: { personId: string; name: string; status: string }[];
+  /** zoomTestedOn: the day they said Zoom's test meeting worked (the member's "Test your Zoom" step). */
+  people: { personId: string; name: string; status: string; zoomTestedOn: string | null }[];
   checkins: CheckinRow[];
   risk: RiskRow[];
   ratings: { week: number; average: number; count: number }[];
@@ -122,6 +124,8 @@ export interface ResiliencyData {
   asOf: string;
   available: boolean;
   rosters: boolean;
+  /** Whether "Zoom tested" could be read (a field of its own: false leaves the roster without it). */
+  zoomTests: boolean;
   checkins: boolean;
   riskAvailable: boolean;
   ratingsAvailable: boolean;
@@ -248,7 +252,10 @@ export interface MemberPasskey { ref: string; label: string; addedOn: string; la
 export interface MemberPasskeys { passkeys: MemberPasskey[]; max: number }
 export interface MemberHome {
   firstName: string | null;
-  tracks: { key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[] }[];
+  tracks: {
+    key: "resiliency" | "k9"; label: string; steps: { label: string; done: boolean; date: string | null }[];
+    stage: ResStage | DogStage | null; followUps: FollowUp[];
+  }[];
 }
 export type SessionWhen = "past" | "today" | "next" | "later";
 export type CheckinState = "done" | "open" | "later" | "closed";
@@ -263,6 +270,7 @@ export interface MemberClass {
     joinUrl: string | null;
     team: "Alpha" | "Bravo" | "Charlie" | null;
     teamChatUrl: string | null;
+    zoomTestedOn: string | null;
   };
   checkins: { label: string; due: string | null; state: CheckinState }[];
   workbookUrl: string | null;

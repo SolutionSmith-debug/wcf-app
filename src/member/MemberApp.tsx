@@ -89,7 +89,7 @@ function SignedIn({ page, n, session, onEnd, refresh, joined }: { page: SignedIn
         </section>
       )}
       <Message msg={a.msg} />
-      {page === "home" && <HomePage onEnd={onEnd} />}
+      {page === "home" && <HomePage onEnd={onEnd} handler={handler?.handler === true} />}
       {page === "class" && <ClassPage onEnd={onEnd} />}
       {page === "checkin" && <CheckinPage onEnd={onEnd} />}
       {page === "course" && <CoursePage onEnd={onEnd} />}

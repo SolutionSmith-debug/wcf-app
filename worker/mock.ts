@@ -3,7 +3,7 @@
 
 import { SalesforceError } from "./salesforce";
 import type {
-  HomeData, MemberHome, IntakeData, K9Data, OutreachStatus, PersonData, ResiliencyData, SearchData, StaffData, SumDogApp, SumDogCheckin,
+  HomeData, IntakeData, K9Data, OutreachStatus, PersonData, ResiliencyData, SearchData, StaffData, SumDogApp, SumDogCheckin,
   SummaryData, SummaryDays, SummaryProgram, SumOutreach, SumPerson, SystemsData, Track, WorkData, WorkFilter, WorkItem,
 } from "./types";
 
@@ -268,11 +268,11 @@ export function mockResiliency(): ResiliencyData {
   const risk = (o: MockOutreach) => ({ outreachId: o.id, ref: o.ref, personId: o.personId, name: o.personName, status: o.status, openedOn: iso(o.openedDaysAgo), owner: staffName(o.assignedToId) });
   const openRisk = store.filter((o) => OPEN(o) && o.reason === "High-Risk Result");
   return {
-    asOf: new Date().toISOString(), available: true, rosters: true, checkins: true, riskAvailable: true, ratingsAvailable: true,
+    asOf: new Date().toISOString(), available: true, rosters: true, zoomTests: true, checkins: true, riskAvailable: true, ratingsAvailable: true,
     cohorts: [
       {
         id: "a0YSAMPLE000004", name: "Cohort 4 (January)", status: "Planned", type: "Veteran", start: ymd(-25), end: ymd(-75), capacity: 15, finished: false,
-        enrolled: 1, lapsed: 0, closedRisk: 0, people: [{ personId: "003SAMPLE0000001", name: "Jordan Reyes", status: "Enrolled" }], checkins: [],
+        enrolled: 1, lapsed: 0, closedRisk: 0, people: [{ personId: "003SAMPLE0000001", name: "Jordan Reyes", status: "Enrolled", zoomTestedOn: sampleZoom.get("003SAMPLE0000001") ?? null }], checkins: [],
         risk: openRisk.filter((o) => o.personId === "003SAMPLE0000001").map(risk),
         ratings: [{ week: 1, average: 4.6, count: 9 }, { week: 2, average: 4.2, count: 8 }, { week: 3, average: 3.9, count: 7 }],
       },
@@ -280,14 +280,14 @@ export function mockResiliency(): ResiliencyData {
         id: "a0YSAMPLE000005", name: "Cohort 5 (sample, in progress)", status: "Active", type: "Veteran", start: ymd(16), end: ymd(-26), capacity: 15, finished: false,
         enrolled: 4, lapsed: 0, closedRisk: 0,
         people: [
-          { personId: "003SAMPLE0000002", name: "Dana Whitfield", status: "Active" }, { personId: "003SAMPLE0000003", name: "Marcus Bell", status: "Active" },
-          { personId: "003SAMPLE0000005", name: "Tom Okafor", status: "Active" }, { personId: "003SAMPLE0000001", name: "Jordan Reyes", status: "Active" },
+          { personId: "003SAMPLE0000002", name: "Dana Whitfield", status: "Active", zoomTestedOn: ymd(18) }, { personId: "003SAMPLE0000003", name: "Marcus Bell", status: "Active", zoomTestedOn: null },
+          { personId: "003SAMPLE0000005", name: "Tom Okafor", status: "Active", zoomTestedOn: null }, { personId: "003SAMPLE0000001", name: "Jordan Reyes", status: "Active", zoomTestedOn: null },
         ],
         checkins: [], risk: [], ratings: [{ week: 1, average: 4.4, count: 4 }],
       },
       {
         id: "a0YSAMPLE000003", name: "Cohort 3", status: "Completed", type: "Veteran", start: ymd(120), end: ymd(70), capacity: 15, finished: true,
-        enrolled: 1, lapsed: 1, closedRisk: 0, people: [{ personId: "003SAMPLE0000002", name: "Dana Whitfield", status: "Completed" }],
+        enrolled: 1, lapsed: 1, closedRisk: 0, people: [{ personId: "003SAMPLE0000002", name: "Dana Whitfield", status: "Completed", zoomTestedOn: null }],
         checkins: [
           { personId: "003SAMPLE0000002", name: "Dana Whitfield", wave: "60-Day", status: "Lapsed", due: ymd(8), overdue: true },
           { personId: "003SAMPLE0000002", name: "Dana Whitfield", wave: "3-Month", status: "Invited", due: ymd(-6), overdue: false },
@@ -441,18 +441,20 @@ export function mockSystems(): SystemsData {
 }
 
 /** A member's own home page. */
-export function mockMemberHome(contactId: string): MemberHome {
+/** Shaped like WCF_MemberApi /home, before the Worker re-shapes it. */
+export function mockMemberHome(contactId: string): Record<string, unknown> {
   const step = (label: string, done: boolean, date: string | null = null) => ({ label, done, date });
   return {
+    contactId,
     firstName: contactId.endsWith("2") ? "Dana" : "Sample",
     tracks: [
       {
-        key: "resiliency", label: "Resiliency Program",
-        steps: [step("Interest form received", true, "2026-12-01"), step("Intake check-in", true, "2026-12-04"), step("Placed in a cohort", true, "2026-12-15"),
+        key: "resiliency", stage: contactId.endsWith("2") ? "waiting" : "class", followUps: [],
+        steps: [step("Interest form received", true, "2026-12-01"), step("Intake check-in", true, "2026-12-04"), step("Placed in a cohort", !contactId.endsWith("2"), "2026-12-15"),
           step("Course completed", false), step("3-month check-in", false), step("6-month check-in", false)],
       },
       {
-        key: "k9", label: "Service Dog Program",
+        key: "k9", stage: "review",
         steps: [step("Application received", true, "2026-12-10"), step("In review", true), step("Interview", false), step("Decision", false)],
       },
     ],
@@ -474,6 +476,13 @@ export function mockMemberCourse(): Record<string, unknown> {
 
 // ── the sample member's call request and ratings (local sample data only, kept until the dev server restarts) ──
 const sampleCalls = new Map<string, string>();
+const sampleZoom = new Map<string, string>();
+/** Like WCF_MemberApi /zoom-tested: the first day counts. null = no class to stamp (the second sample person). */
+export function mockZoomTested(contactId: string): Record<string, unknown> | null {
+  if (contactId.endsWith("2")) return null;
+  if (!sampleZoom.has(contactId)) sampleZoom.set(contactId, todayEt());
+  return { contactId, zoomTestedOn: sampleZoom.get(contactId) };
+}
 const sampleRatings = new Map<string, Map<number, number>>();
 
 /** Like WCF_MemberApi /call. Asking adds a "Call Request" to the sample staff work, so both sides can be tried locally. */
@@ -514,6 +523,7 @@ export function mockMemberClass(contactId: string, today: string): Record<string
       startTime: "19:00", minutes: 90,
       sessions: SAMPLE_WEEKS.map((_, i) => ({ week: i + 1, date: day(-14 + 7 * i) })),
       joinUrl: "https://example.zoom.us/w/0000000000?tk=SAMPLE", team: "Bravo", teamChatUrl: "https://chat.google.com/room/SAMPLE",
+      zoomTestedOn: sampleZoom.get(contactId) ?? null,
     },
     checkins: [
       { wave: "Course Completion", due: day(29), state: "later" },

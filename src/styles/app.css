@@ -668,6 +668,44 @@ dialog.find::backdrop { background: rgba(0, 0, 0, .6); }
 .usps-result.is-ok { border-left-color: var(--ok); }
 .usps-result p { margin: 2px 0; }
 .usps-h { font-weight: 700; }
+
+/* Journey bar on My steps: one row of stops per program. Red only as the dot fill and the bar between done stops;
+   labels stay ink or muted (small text never red). */
+.journey { margin: 4px 0 14px; }
+.journey-stops { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.journey-stops.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.journey-stops li { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.journey-stops li::before { content: ""; position: absolute; top: 12px; left: -50%; right: 50%; height: 4px; background: var(--line); }
+.journey-stops li:first-child::before { display: none; }
+.journey-stops li.j-done::before, .journey-stops li.j-now::before { background: #DB0000; }
+.j-dot { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--muted); background: var(--paper); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; line-height: 1; }
+.j-done .j-dot { background: #DB0000; border-color: #DB0000; color: #fff; }
+.j-now .j-dot { border-color: #DB0000; }
+.j-now .j-dot::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #DB0000; }
+.j-label { margin-top: 6px; font-size: 13px; line-height: 1.2; padding: 0 2px; overflow-wrap: anywhere; }
+.j-ahead .j-label { color: var(--muted); }
+.j-now .j-label { font-weight: 800; }
+.journey-now { margin: 12px 0 0; font-weight: 700; }
+@media (max-width: 420px) { .j-label { font-size: 12px; } }
+
+/* "Test your Zoom" on My class. */
+.plain-steps { margin: 4px 0 12px; padding-left: 22px; }
+.plain-steps li { margin: 4px 0; }
+.zoom-done { margin: 8px 0; }
+
+/* Graduates: upcoming events and Give back. */
+.events { list-style: none; margin: 0; padding: 0; }
+.events li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.events li:last-child { border-bottom: 0; }
+.events li.going { border-left: 4px solid #DB0000; padding-left: 12px; }
+.event-name { margin: 0; font-size: 17px; font-weight: 800; }
+.event-when { margin: 2px 0; font-weight: 600; }
+.event-details { margin: 4px 0 8px; white-space: pre-line; color: var(--soft); font-size: 15px; }
+.event-going { margin: 4px 0; font-weight: 700; color: var(--ok); }
+fieldset.skills { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin: 10px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 16px; }
+fieldset.skills legend { font-weight: 700; padding: 0 4px; }
+.skill-list { margin: 4px 0 12px; padding-left: 22px; }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 14px 0 0; }
 /* Staff time (My time) and Spending */
 .dtable tbody th { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--ink); font-weight: 700; }
 @media (max-width: 640px) { .dtable tbody th { display: block; border: 0; padding: 2px 0; } }

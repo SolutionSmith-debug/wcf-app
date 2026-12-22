@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Zoom_Tested_On__c</fullName>
+    <description>The day the person said Zoom's test meeting worked for them, tapped in the web app before their first class (WCF_MemberApi zoom-tested). Shown on the app's Resiliency roster so staff can help anyone who hasn't before the first night.</description>
+    <inlineHelpText>When this person confirmed in the web app that Zoom's test meeting worked for them. Blank = not yet.</inlineHelpText>
+    <label>Zoom Tested On</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+</CustomField>

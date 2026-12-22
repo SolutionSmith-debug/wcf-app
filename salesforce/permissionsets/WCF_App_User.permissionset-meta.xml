@@ -131,6 +131,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Program_Enrollment__c.Zoom_Tested_On__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Session_Feedback__c.Cohort__c</field>
         <readable>true</readable>
     </fieldPermissions>

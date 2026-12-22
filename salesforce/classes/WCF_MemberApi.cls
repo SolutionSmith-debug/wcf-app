@@ -14,13 +14,19 @@
  *   GET /services/apexrest/wcfmember/v1/call?contact=<Contact Id>    whether that person has asked for a call that is still waiting
  *   POST /services/apexrest/wcfmember/v1/call  {"contact","about","when"}   "Ask WCF to call me": opens a Call Request outreach
  *   POST /services/apexrest/wcfmember/v1/rate  {"contact","rater","week","rating"}   one-tap session rating (Session_Feedback__c)
+ *   POST /services/apexrest/wcfmember/v1/zoom-tested  {"contact"}   "I tested Zoom" before the first class: stamps
+ *                                                                    Program_Enrollment__c.Zoom_Tested_On__c on their class
+ *
+ * /home also carries, per program, the stage the member's journey bar shows ("stage"), and for Resiliency the 30-day
+ * and 60-day check-ins ("followUps"). A service dog decline reads as "review", like the steps (given by phone first).
  *
  * /class also takes rater=<64 hex>: the app's one-way key for this member, so it can show which sessions they rated.
  *
  * It is called by one Salesforce user, "WCF App Member Service", whose permission set (WCF_Member_Service) grants
  * this class and no object at all. So the class runs "without sharing" and in system mode on purpose, and these
  * answers are everything that user can reach: its key opens no record, list, report or search by itself. Its only writes
- * are a call request (one waiting at a time per person) and a session rating (one per session per member).
+ * are a call request (one waiting at a time per person), a session rating (one per session per member) and the day they
+ * tested Zoom on their own class enrollment.
  *
  * The app sends the Contact Id of the signed-in member's own session and checks it again on the answer.
  * Members see plain steps. Never notes, scores, flags, staff names (so no facilitator), attendance, or a decision not
@@ -95,13 +101,13 @@ global without sharing class WCF_MemberApi {
         }
     }
 
-    /** The member's two writes. Each names the Contact from the app's session, and nothing else from the member is free text. */
+    /** The member's writes. Each names the Contact from the app's session, and nothing else from the member is free text. */
     @HttpPost
     global static void doPost() {
         RestRequest req = RestContext.request;
         try {
             String r = req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfmember/v1/').removeEnd('/').toLowerCase();
-            if (r != 'call' && r != 'rate') { send(404, err('not_found')); return; }
+            if (r != 'call' && r != 'rate' && r != 'zoom-tested') { send(404, err('not_found')); return; }
             if (!req.params.isEmpty()) { send(400, err('bad_request')); return; }
             Map<String, Object> body;
             try {
@@ -112,6 +118,7 @@ global without sharing class WCF_MemberApi {
             Id cid = contactId(body.get('contact') instanceof String ? (String) body.get('contact') : null);
             if (cid == null) { send(400, err('bad_id')); return; }
             if (r == 'call') { askForCall(cid, body); return; }
+            if (r == 'zoom-tested') { zoomTested(cid, body); return; }
             rate(cid, body);
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_MemberApi POST ' + e.getTypeName() + ': ' + e.getMessage());
@@ -246,10 +253,12 @@ global without sharing class WCF_MemberApi {
         if (r != null) {
             List<Object> steps = new List<Object>();
             for (WCF_TrackChecklist.Step s : WCF_TrackChecklist.resSteps(r)) steps.add(step(s.label, s.done, s.onDate)); // never s.note
-            tracks.add(new Map<String, Object>{ 'key' => 'resiliency', 'steps' => steps });
+            tracks.add(new Map<String, Object>{ 'key' => 'resiliency', 'steps' => steps, 'stage' => RES_STAGE.get(r.state()), 'followUps' => followUps(cid) });
         }
-        if (dog.dog != null && dog.dog.Service_Dog_Stage__c != 'Withdrawn')
-            tracks.add(new Map<String, Object>{ 'key' => 'k9', 'steps' => dogSteps(dog) });
+        if (dog.dog != null && dog.dog.Service_Dog_Stage__c != 'Withdrawn') {
+            List<Object> steps = dogSteps(dog);
+            tracks.add(new Map<String, Object>{ 'key' => 'k9', 'steps' => steps, 'stage' => dogStage(steps) });
+        }
         return new Map<String, Object>{ 'contactId' => cs[0].Id, 'firstName' => cs[0].FirstName, 'tracks' => tracks };
     }
 
@@ -272,6 +281,32 @@ global without sharing class WCF_MemberApi {
             step('Interview', interview, null),
             step('Decision', placed, null)
         };
+    }
+
+    /**
+     * The journey bar's stage, from the furthest dog step reached. "Application received" and "In review" both read as
+     * "review", so a decline (which marks In review done) never makes the bar say an interview comes next.
+     */
+    @TestVisible static String dogStage(List<Object> steps) {
+        Boolean received = stepDone(steps, 0), review = stepDone(steps, 1), interview = stepDone(steps, 2), placed = stepDone(steps, 3);
+        return placed ? 'decision' : interview ? 'interview' : received || review ? 'review' : 'applying';
+    }
+    static Boolean stepDone(List<Object> steps, Integer i) { return steps.size() > i && ((Map<String, Object>) steps[i]).get('done') == true; }
+
+    /** Resiliency stage for the journey bar, from the same state the staff person page shows. */
+    @TestVisible static final Map<String, String> RES_STAGE = new Map<String, String>{
+        WCF_TrackChecklist.RES_NONE => 'interest', WCF_TrackChecklist.RES_INTEREST => 'interest', WCF_TrackChecklist.RES_INVITED => 'invited',
+        WCF_TrackChecklist.RES_AWAITING => 'waiting', WCF_TrackChecklist.RES_IN_COHORT => 'class', WCF_TrackChecklist.RES_DONE => 'finished'
+    };
+
+    /** The 30-day and 60-day check-ins after the course (A.J., Dec 7 2026), in the states a member may see. */
+    static final Set<String> FOLLOW_UPS = new Set<String>{ '30-Day', '60-Day' };
+    static List<Object> followUps(Id cid) {
+        List<Object> out = new List<Object>();
+        for (Wave_Schedule__c w : [SELECT Wave__c, Status__c FROM Wave_Schedule__c WHERE Participant__c = :cid AND Wave__c IN :FOLLOW_UPS
+                AND Status__c IN :CHECKIN_STATE.keySet() ORDER BY Due_Date__c ASC NULLS LAST LIMIT 4])
+            out.add(new Map<String, Object>{ 'wave' => w.Wave__c, 'state' => CHECKIN_STATE.get(w.Status__c) });
+        return out;
     }
 
     static Map<String, Object> step(String label, Boolean done, Date onDate) {
@@ -300,7 +335,7 @@ global without sharing class WCF_MemberApi {
      */
     @TestVisible static Program_Enrollment__c current(Id cid) {
         Program_Enrollment__c best;
-        for (Program_Enrollment__c pe : [SELECT Id, Status__c, Team__c, Zoom_Join_URL__c, Cohort__c, Cohort__r.Name, Cohort__r.Status__c,
+        for (Program_Enrollment__c pe : [SELECT Id, Status__c, Team__c, Zoom_Join_URL__c, Zoom_Tested_On__c, Cohort__c, Cohort__r.Name, Cohort__r.Status__c,
                 Cohort__r.Start_Date__c, Cohort__r.Completion_Date__c, Cohort__r.Session_1_Date__c, Cohort__r.Session_2_Date__c,
                 Cohort__r.Session_3_Date__c, Cohort__r.Session_4_Date__c, Cohort__r.Session_5_Date__c, Cohort__r.Session_6_Date__c,
                 Cohort__r.Session_7_Date__c, Cohort__r.Session_Start_Time__c, Cohort__r.Session_Length_Minutes__c,
@@ -330,8 +365,28 @@ global without sharing class WCF_MemberApi {
             'startDate' => day(c.Start_Date__c), 'endDate' => day(c.Completion_Date__c),
             'startTime' => t == null ? null : String.valueOf(t.hour()).leftPad(2, '0') + ':' + String.valueOf(t.minute()).leftPad(2, '0'),
             'minutes' => c.Session_Length_Minutes__c == null ? null : c.Session_Length_Minutes__c.intValue(),
-            'sessions' => sessions, 'joinUrl' => pe.Zoom_Join_URL__c, 'team' => pe.Team__c, 'teamChatUrl' => chat
+            'sessions' => sessions, 'joinUrl' => pe.Zoom_Join_URL__c, 'team' => pe.Team__c, 'teamChatUrl' => chat,
+            'zoomTestedOn' => day(pe.Zoom_Tested_On__c)
         };
+    }
+
+    // =========================== "Test your Zoom" ===========================
+    /**
+     * "I tested Zoom": the day the member says Zoom's test meeting worked for them, on their own class enrollment, so
+     * staff can see before the first night who may need help. The first day counts; tapping again changes nothing.
+     * Only while their class hasn't finished.
+     */
+    static void zoomTested(Id cid, Map<String, Object> body) {
+        if (body.size() != 1) { send(400, err('bad_request')); return; }
+        if ([SELECT COUNT() FROM Contact WHERE Id = :cid] == 0) { send(404, err('not_found')); return; }
+        Program_Enrollment__c pe = current(cid);
+        if (pe == null || pe.Status__c == 'Completed' || pe.Cohort__r.Status__c == 'Completed') { send(409, err('no_class')); return; }
+        Date tested = pe.Zoom_Tested_On__c;
+        if (tested == null) {
+            tested = WCF_AppApi.todayEt();
+            update new Program_Enrollment__c(Id = pe.Id, Zoom_Tested_On__c = tested);
+        }
+        send(200, new Map<String, Object>{ 'contactId' => cid, 'zoomTestedOn' => day(tested) });
     }
 
     static List<Object> checkins(Id cid) {
@@ -429,6 +484,16 @@ global without sharing class WCF_MemberApi {
             }
         }
         return new Map<String, Object>{ 'contactId' => cid, 'graduate' => done, 'graduates' => people.withPhotos() };
+    }
+
+    /**
+     * Whether this person is a graduate: finished the course and not taken out of the program. null = no such Contact.
+     * The Graduates list's own rule, for WCF_MemberCommunity (events and volunteering are for graduates).
+     */
+    public static Boolean graduate(Id cid) {
+        Boolean out = takenOut(cid);
+        if (out == null) return null;
+        return !out && finished(cid);
     }
 
     /** Finished the course: the certificate rule (Seth, Dec 7 2026). */
