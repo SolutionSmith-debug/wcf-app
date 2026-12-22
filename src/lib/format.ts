@@ -48,3 +48,47 @@ export const TRACK_LABEL: Record<string, string> = {
   k9: "Service dog",
   community: "Community",
 };
+
+const ET_PARTS = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+});
+
+/** A moment as Eastern wall time, "YYYY-MM-DDTHH:mm" (what a datetime-local input holds). */
+export function etInput(iso: string | null): string {
+  if (!iso) return "";
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  const p = Object.fromEntries(ET_PARTS.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+/** Eastern wall time "YYYY-MM-DDTHH:mm" as a UTC ISO moment, across daylight saving changes. */
+export function fromEtInput(local: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local);
+  if (!m) return null;
+  const want = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  let t = want + 5 * 3_600_000;
+  for (let k = 0; k < 3; k++) {
+    const seen = etInput(new Date(t).toISOString());
+    const sm = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(seen);
+    if (!sm) return null;
+    const diff = want - Date.UTC(+sm[1], +sm[2] - 1, +sm[3], +sm[4], +sm[5]);
+    if (diff === 0) break;
+    t += diff;
+  }
+  return new Date(t).toISOString();
+}
+
+/** "Mon, Jan 11, 2027, 9:00 AM ET": board times are stored in UTC and always shown in Eastern time. */
+export function etTime(iso: string | null): string {
+  if (!iso) return "";
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  return `${new Date(t).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })} ET`;
+}
+
+/** Dollars, with cents only when there are any. */
+export function money(n: number | null): string {
+  if (n === null) return "";
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
+}

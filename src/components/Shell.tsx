@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { onLink, type Route } from "../lib/router";
 import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
+import { ANNOUNCER_ID } from "../lib/announce";
 
 /** Built sections, in blueprint order. */
 export const SECTIONS: { href: string; label: string; route: Route["name"] }[] = [
@@ -11,6 +12,8 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
   { href: "/service-dog", label: "Service Dog", route: "k9" },
   { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
   { href: "/training", label: "Handler training", route: "training" },
+  { href: "/approvals", label: "Approvals", route: "approvals" },
+  { href: "/board", label: "Board review", route: "board" },
   { href: "/finance", label: "Finance", route: "finance" },
   { href: "/systems", label: "Systems & Governance", route: "systems" },
 ];
@@ -20,11 +23,12 @@ export const COMING = ["Development", "Donor Geography", "Community & Events"];
 const TITLES: Partial<Record<Route["name"], string>> = {
   home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", training: "Handler training", time: "My time", finance: "Finance", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
+  approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
-  const page = route.name === "person" ? `person/${route.id}` : route.name;
+  const page = route.name === "person" ? `person/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name;
   const shown = useRef(page);
 
   useEffect(() => {
@@ -39,7 +43,8 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [page]);
 
-  const at = (n: Route["name"]) => (route.name === n ? "page" : undefined);
+  const BOARD: Route["name"][] = ["board", "boardCycle", "boardRoster", "boardRegister"];
+  const at = (n: Route["name"]) => (route.name === n || (n === "board" && BOARD.includes(route.name)) ? "page" : undefined);
   return (
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
@@ -73,6 +78,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         </nav>
         <main id="main" tabIndex={-1}>
           {props.children}
+          <div id={ANNOUNCER_ID} className="sr-only" role="status" aria-live="polite" />
           <LegalFooter />
         </main>
       </div>
@@ -80,7 +86,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
         <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
         <a href="/people" onClick={onLink} aria-current={at("people")}>People</a>
-        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || route.name === "time" || route.name === "agents" || route.name === "connectAgent" || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
+        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || route.name === "time" || route.name === "agents" || route.name === "connectAgent" || BOARD.includes(route.name) || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
       </nav>
     </div>
   );

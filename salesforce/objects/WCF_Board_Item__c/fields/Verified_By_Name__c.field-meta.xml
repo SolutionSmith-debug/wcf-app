@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Verified_By_Name__c</fullName>
+    <description>Who verified the formal action (a role or name, entered by the Secretary).</description>
+    <label>Verified By</label>
+    <length>120</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Check_Version__c</fullName>
+    <description>Release check. Issue stays locked until every check is ticked.</description>
+    <label>Check: version</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

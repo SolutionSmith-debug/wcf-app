@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Authority_Basis__c</fullName>
+    <description>Committee reviews: the charter or board delegation that gives the committee its authority.</description>
+    <label>Committee Authority</label>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

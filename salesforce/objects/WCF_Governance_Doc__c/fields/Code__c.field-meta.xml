@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Code__c</fullName>
+    <description>D01-D15, S01-S05, or P-&lt;n&gt; for policies. Unique.</description>
+    <label>Code</label>
+    <length>10</length>
+    <required>false</required>
+    <unique>true</unique>
+    <caseSensitive>false</caseSensitive>
+    <externalId>true</externalId>
+    <type>Text</type>
+</CustomField>

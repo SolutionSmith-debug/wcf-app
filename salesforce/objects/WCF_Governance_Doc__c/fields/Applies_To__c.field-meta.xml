@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Applies_To__c</fullName>
+    <label>Applies To</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Voting directors</fullName>
+                <default>false</default>
+                <label>Voting directors</label>
+            </value>
+            <value>
+                <fullName>All seats</fullName>
+                <default>false</default>
+                <label>All seats</label>
+            </value>
+            <value>
+                <fullName>Officers</fullName>
+                <default>false</default>
+                <label>Officers</label>
+            </value>
+            <value>
+                <fullName>Trustees and advisors</fullName>
+                <default>false</default>
+                <label>Trustees and advisors</label>
+            </value>
+            <value>
+                <fullName>Event fundraising</fullName>
+                <default>false</default>
+                <label>Event fundraising</label>
+            </value>
+            <value>
+                <fullName>Each formal action</fullName>
+                <default>false</default>
+                <label>Each formal action</label>
+            </value>
+            <value>
+                <fullName>Separation</fullName>
+                <default>false</default>
+                <label>Separation</label>
+            </value>
+            <value>
+                <fullName>Not signed by seats</fullName>
+                <default>false</default>
+                <label>Not signed by seats</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

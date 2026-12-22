@@ -51,6 +51,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Salesforce re-checks `WCF_MemberApi.canSee`. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
 - A web page in a browser only: not installable, no push.
 
+## Approvals and board review rules
+- Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not
+  votes; no response is not consent. Only the Secretary records an outcome, after the review closes, with a verified
+  meeting or written action, its record link and the current wording (Salesforce triggers enforce this).
+- Approvers and board members are named in Salesforce only (`WCF_Decision_Authority__c`, `WCF_Board_Seat__c`), never
+  in this repo. Payments are never a request type: all payments are final and never automated.
+- Directors' own sign-in stays off until `BOARD_DIRECTOR_SIGNIN` is "1" and the Secretary's access check passes per seat.
+- The audit log gets the operation and its code only: never request wording, notes, answers or disclosures.
+
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
 - Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.
 - High-risk flags: responders only. Scores: the score viewer only, view only (totals and categories, never answers,

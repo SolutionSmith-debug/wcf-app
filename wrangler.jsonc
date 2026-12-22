@@ -52,6 +52,9 @@
     "MAIL_ALLOW": "",
     // Storage alerts (photo and video storage filling up). WCF's admin mailbox, set in wrangler.local.jsonc.
     "STAFF_ALERT_TO": "",
+    // "1" = board directors may use the board area with their own sign-in. Stays "0" until board-only access and
+    // licenses are verified (leadership review, Dec 21 2026); the Secretary still checks each director's access in the app.
+    "BOARD_DIRECTOR_SIGNIN": "0",
     // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
     // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
     "VA_FACILITIES_URL": "",

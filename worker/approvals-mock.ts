@@ -1,0 +1,176 @@
+// Made-up staff approvals for local development with DEV_MOCK=1 (localhost only). Every name here is invented.
+// The rules behave like Salesforce's (WCF_Approvals), closely enough to try every screen.
+
+import { SalesforceError } from "./salesforce";
+import { REQUIRED, type ApprovalAsk, type ApprovalType } from "./approvals-types";
+
+interface Rule { key: ApprovalType; label: string; approver: string | null; alternate: string | null; second: "Never" | "Always" | "If clinical data"; secondApprover: string | null; max: number | null; days: number; status: "Recommended" | "Ratified"; basis: string | null; requirements: string | null }
+interface Req {
+  id: string; ref: string; type: ApprovalType; status: string; title: string; reason: string; ask: ApprovalAsk; by: string; on: number;
+  first: { by: string; on: number } | null; second: { by: string; on: number } | null; decidedBy: string | null; decidedOn: number | null; note: string | null;
+  expires: string | null; done: { by: string; on: number; evidence: string } | null; boardItemId: string | null;
+}
+
+const DAY = 86_400_000;
+const ME = "Sample Staff";
+let rules: Rule[] = [];
+let reqs: Req[] = [];
+let seq = 1010;
+
+const ymd = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+export function resetApprovalsMock(): void {
+  const now = Date.now();
+  rules = [
+    { key: "message", label: "Group message", approver: ME, alternate: "Sample Coordinator", second: "Never", secondApprover: null, max: null, days: 14, status: "Recommended",
+      basis: "leadership review, Dec 21 2026 (sample)", requirements: "Exact wording, who gets it and how many people." },
+    { key: "claim", label: "Program or marketing claim", approver: "Sample Program Lead", alternate: null, second: "Never", secondApprover: null, max: null, days: 30, status: "Recommended",
+      basis: "leadership review, Dec 21 2026 (sample)", requirements: "The claim exactly as it will appear, and the evidence for it." },
+    { key: "k9cost", label: "K9 operating cost", approver: "Sample Program Lead", alternate: null, second: "Never", secondApprover: null, max: 500, days: 14, status: "Recommended",
+      basis: "leadership review, Dec 21 2026 (sample)", requirements: "Amount and what it pays for. Payments themselves stay with Finance." },
+    { key: "export", label: "Personal-data export", approver: null, alternate: null, second: "If clinical data", secondApprover: null, max: null, days: 7, status: "Recommended",
+      basis: "leadership review, Dec 21 2026 (sample)", requirements: "Purpose, the least data needed, who receives it and how it is sent securely." },
+    { key: "merge", label: "Record merge", approver: null, alternate: null, second: "Never", secondApprover: null, max: null, days: 7, status: "Recommended",
+      basis: "leadership review, Dec 21 2026 (sample)", requirements: "Matching evidence and how to undo it." },
+  ];
+  const mk = (n: number, type: ApprovalType, by: string, daysAgo: number, ask: Partial<ApprovalAsk> & { title: string; reason: string }): Req => ({
+    id: `a0XSAMPLE${String(1000000 + n).slice(-7)}`, ref: `APR-${String(n).padStart(5, "0")}`, type, status: "Waiting", title: ask.title, reason: ask.reason,
+    ask: { type, ...ask }, by, on: now - daysAgo * DAY, first: null, second: null, decidedBy: null, decidedOn: null, note: null, expires: null, done: null, boardItemId: null,
+  });
+  const r1 = mk(1001, "message", "Sample Trainer", 1, { title: "January class reminder (sample)", reason: "Reminds the January class of their first session.",
+    after: "Sample wording. Your class starts Monday at 7 PM ET. Your Zoom link is in your member page.", audience: "January class (sample)", touches: 18 });
+  const r2 = mk(1002, "export", ME, 2, { title: "Outcome counts for a partner report (sample)", reason: "Quarterly partner report.",
+    purpose: "Program evaluation", scope: "Counts only, no names or contact details", audience: "Partner clinic (sample)", delivery: "Encrypted share link, 7 days", touches: 40 });
+  const r3 = mk(1003, "k9cost", "Sample Trainer", 4, { title: "Vet surgery for a program dog (sample)", reason: "Urgent care recommended by the vet.", amount: 1200 });
+  r3.status = "Awaiting board"; r3.decidedBy = "Sample Program Lead"; r3.decidedOn = now - 3 * DAY; r3.note = "Above the staff limit."; r3.boardItemId = "a0XSAMPLE0002004";
+  const r4 = mk(1004, "claim", ME, 6, { title: "Website line about graduates (sample)", reason: "Homepage refresh.",
+    after: "Sample claim. Most graduates say they would recommend the program to another veteran.", evidence: "Sample survey summary", audience: "Website" });
+  r4.status = "Approved"; r4.first = { by: "Sample Program Lead", on: now - 5 * DAY }; r4.decidedBy = "Sample Program Lead"; r4.decidedOn = now - 5 * DAY; r4.expires = ymd(now + 25 * DAY);
+  const r5 = mk(1005, "merge", "Sample Coordinator", 20, { title: "Two records for one person (sample)", reason: "Same person entered twice.",
+    before: "Two Contacts", after: "One Contact", evidence: "Same email and phone", recovery: "Recycle bin for 15 days", touches: 2 });
+  r5.status = "Done"; r5.first = { by: ME, on: now - 19 * DAY }; r5.decidedBy = ME; r5.decidedOn = now - 19 * DAY; r5.expires = ymd(now - 12 * DAY);
+  r5.done = { by: "Sample Coordinator", on: now - 18 * DAY, evidence: "Merged in Salesforce" };
+  reqs = [r1, r2, r3, r4, r5];
+  seq = 1010;
+}
+resetApprovalsMock();
+
+const ruleOf = (t: ApprovalType) => rules.find((r) => r.key === t) ?? null;
+const needsSecond = (a: Rule, r: Req) => a.second === "Always" || (a.second === "If clinical data" && r.ask.clinical === true);
+const decider = (a: Rule, r: Req) => (a.approver !== null && a.approver === r.by ? a.alternate : a.approver);
+function blocked(a: Rule | null, r: Req): string | null {
+  if (!a) return "type_not_open";
+  if (!a.approver) return "approver_not_named";
+  if (a.approver === r.by && !a.alternate) return "alternate_not_named";
+  if (needsSecond(a, r) && !a.secondApprover) return "second_not_named";
+  if (needsSecond(a, r) && a.secondApprover === r.by) return "second_is_requester";
+  return null;
+}
+function partFor(a: Rule | null, r: Req, me: string): "approver" | "second" | null {
+  if (!a || me === r.by) return null;
+  if (decider(a, r) === me && !r.first) return "approver";
+  if (needsSecond(a, r) && a.secondApprover === me && !r.second && r.first?.by !== me) return "second";
+  if (decider(a, r) === me) return "approver";
+  return null;
+}
+const overLimit = (a: Rule | null, r: Req) => !!a && a.max !== null && (r.ask.amount ?? 0) > a.max;
+const iso = (t: number | null | undefined) => (t ? new Date(t).toISOString() : null);
+
+function shape(r: Req, me: string): Record<string, unknown> {
+  const a = ruleOf(r.type);
+  const status = r.status === "Approved" && r.expires && r.expires < ymd(Date.now()) ? "Expired" : r.status;
+  const part = r.status === "Waiting" ? partFor(a, r, me) : null;
+  const mine = r.by === me;
+  return {
+    id: r.id, ref: r.ref, type: r.type, status, title: r.title, reason: r.reason, before: r.ask.before ?? null, after: r.ask.after ?? null,
+    touches: r.ask.touches ?? null, audience: r.ask.audience ?? null, purpose: r.ask.purpose ?? null, scope: r.ask.scope ?? null, delivery: r.ask.delivery ?? null,
+    clinical: r.ask.clinical === true, evidence: r.ask.evidence ?? null, recovery: r.ask.recovery ?? null, amount: r.ask.amount ?? null,
+    requestedBy: r.by, requestedOn: iso(r.on), mine,
+    approvals: [r.first && { part: "approver", by: r.first.by, on: iso(r.first.on) }, r.second && { part: "second", by: r.second.by, on: iso(r.second.on) }].filter(Boolean),
+    needsSecond: !!a && needsSecond(a, r), decidedBy: r.decidedBy, decidedOn: iso(r.decidedOn), note: r.note, expiresOn: r.expires,
+    doneOn: iso(r.done?.on), doneBy: r.done?.by ?? null, doneEvidence: r.done?.evidence ?? null, boardItemId: r.boardItemId,
+    blocked: r.status === "Waiting" ? blocked(a, r) : null, overLimit: overLimit(a, r), part, canDecide: part !== null,
+    canWithdraw: mine && r.status === "Waiting", canMarkDone: (mine || (!!a && decider(a, r) === me)) && status === "Approved",
+  };
+}
+
+export function mockQueue(me: string): unknown {
+  const labels: [ApprovalType, string][] = [["message", "Group message"], ["claim", "Program or marketing claim"], ["k9cost", "K9 operating cost"],
+    ["export", "Personal-data export"], ["merge", "Record merge"], ["system", "System change"]];
+  return {
+    asOf: new Date().toISOString(),
+    types: labels.map(([key, label]) => {
+      const a = ruleOf(key);
+      return a ? { key, label, open: true, approver: a.approver, alternate: a.alternate, secondReview: a.second, secondApprover: a.secondApprover,
+        maxAmount: a.max, days: a.days, status: a.status, basis: a.basis, requirements: a.requirements } : { key, label, open: false };
+    }),
+    requests: [...reqs].sort((x, y) => y.on - x.on).map((r) => shape(r, me)),
+  };
+}
+
+const refuse = (code: string): never => { throw new SalesforceError("bad_request", "rejected", code); };
+function find(rid: string): Req {
+  const r = reqs.find((x) => x.id === rid);
+  if (!r) throw new SalesforceError("not_found", "not found");
+  return r;
+}
+
+export function mockAsk(me: string, ask: ApprovalAsk): unknown {
+  const a = ruleOf(ask.type);
+  if (!a) refuse("type_not_open");
+  for (const k of REQUIRED[ask.type]) if (ask[k] === null || ask[k] === undefined) refuse("missing_fields");
+  const n = ++seq;
+  const r: Req = { id: `a0XSAMPLE${String(1000000 + n).slice(-7)}`, ref: `APR-${String(n).padStart(5, "0")}`, type: ask.type, status: "Waiting", title: ask.title,
+    reason: ask.reason, ask, by: me, on: Date.now(), first: null, second: null, decidedBy: null, decidedOn: null, note: null, expires: null, done: null, boardItemId: null };
+  reqs.push(r);
+  return shape(r, me);
+}
+
+export function mockDecide(me: string, rid: string, decision: "approve" | "decline" | "board", note: string | null): unknown {
+  const r = find(rid), a = ruleOf(r.type);
+  if (r.status !== "Waiting") refuse("bad_change");
+  if (r.by === me) refuse("own_request");
+  const part = partFor(a, r, me);
+  if (!a || !part) return refuse("not_approver");
+  const now = Date.now();
+  if (decision !== "approve") {
+    if (!note) refuse("note_required");
+    if (decision === "board" && part !== "approver") refuse("not_approver");
+    r.status = decision === "board" ? "Awaiting board" : "Not approved";
+    r.note = note; r.decidedBy = me; r.decidedOn = now;
+    if (decision === "board") r.boardItemId = `a0XSAMPLE${String(2000000 + now % 1000).slice(-7)}`;
+    return shape(r, me);
+  }
+  const why = blocked(a, r);
+  if (why) refuse(why);
+  if (overLimit(a, r)) refuse("over_limit");
+  if (part === "approver") {
+    if (r.first) refuse("already_approved");
+    r.first = { by: me, on: now };
+  } else {
+    if (r.second) refuse("already_approved");
+    r.second = { by: me, on: now };
+  }
+  if (r.first && (!needsSecond(a, r) || r.second)) {
+    r.status = "Approved"; r.decidedBy = me; r.decidedOn = now; r.expires = ymd(now + a.days * DAY);
+  }
+  return shape(r, me);
+}
+
+export function mockWithdraw(me: string, rid: string): unknown {
+  const r = find(rid);
+  if (r.by !== me) refuse("not_yours");
+  if (r.status !== "Waiting") refuse("bad_change");
+  r.status = "Withdrawn";
+  return shape(r, me);
+}
+
+export function mockDone(me: string, rid: string, evidence: string): unknown {
+  const r = find(rid), a = ruleOf(r.type);
+  if (r.status !== "Approved") refuse("bad_change");
+  if (r.by !== me && (!a || decider(a, r) !== me)) refuse("not_yours");
+  if (r.expires && r.expires < ymd(Date.now())) refuse("expired");
+  r.status = "Done";
+  r.done = { by: me, on: Date.now(), evidence };
+  return shape(r, me);
+}

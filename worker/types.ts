@@ -42,6 +42,12 @@ export interface Env {
   /** Where storage alerts go (WCF's admin mailbox). Set in wrangler.local.jsonc, never committed. */
   STAFF_ALERT_TO?: string;
   /**
+   * "1" = board directors may use the board area with their own Salesforce sign-in (leadership review, Dec 21 2026: only once
+   * board-only permissions and licenses are verified). Off by default: until then only the Secretary, Chair and staff
+   * responder use it, and each director's own access must also pass the Secretary's check in Salesforce.
+   */
+  BOARD_DIRECTOR_SIGNIN?: string;
+  /**
    * Google Chat incoming webhook addresses (secrets: each holds the space's token). URGENT = the small safety-only space
    * (lead, deputy, responders; Seth, Dec 21 2026) for high-risk and call-request notices. SYSTEMS = optional space for
    * the watchdog. Unset = no Chat notices of that kind (the watchdog still emails STAFF_ALERT_TO).

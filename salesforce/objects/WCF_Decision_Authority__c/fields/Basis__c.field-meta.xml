@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Basis__c</fullName>
+    <description>Where this row comes from (for example a dated review or a board decision).</description>
+    <label>Basis</label>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

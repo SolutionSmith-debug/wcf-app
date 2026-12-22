@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Request_Type__c</fullName>
+    <description>One active row per request type. Payments are not a request type: all payments are final and the app never releases or refunds one.</description>
+    <label>Request Type</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Group message</fullName>
+                <default>false</default>
+                <label>Group message</label>
+            </value>
+            <value>
+                <fullName>Program or marketing claim</fullName>
+                <default>false</default>
+                <label>Program or marketing claim</label>
+            </value>
+            <value>
+                <fullName>K9 operating cost</fullName>
+                <default>false</default>
+                <label>K9 operating cost</label>
+            </value>
+            <value>
+                <fullName>Personal-data export</fullName>
+                <default>false</default>
+                <label>Personal-data export</label>
+            </value>
+            <value>
+                <fullName>Record merge</fullName>
+                <default>false</default>
+                <label>Record merge</label>
+            </value>
+            <value>
+                <fullName>System change</fullName>
+                <default>false</default>
+                <label>System change</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

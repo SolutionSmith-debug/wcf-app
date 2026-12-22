@@ -3,6 +3,11 @@ import type {
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffUploads } from "./handler";
+import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
+import type { AccessCheck, BoardCycle, BoardOverview, BoardRoles, Register, Roster } from "./board-types";
+
+/** What a board operation answers with: the record it changed, shown fresh. */
+export type BoardAnswer = { cycle: BoardCycle } | { overview: BoardOverview } | { register: Register } | { roster: Roster } | { ok: true };
 import type { AttendanceData } from "./attendance-types";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 
@@ -81,6 +86,21 @@ export const api = {
   markBinder: (enrollmentId: string, status: "Mailed" | "Ready to Mail") =>
     req<BindersData>(`/api/after-course/binders/${encodeURIComponent(enrollmentId)}`, { method: "POST", body: JSON.stringify({ status }) }),
   afterCourse: (personId: string) => req<AfterCourseData>(`/api/after-course/person/${encodeURIComponent(personId)}`),
+  approvals: () => req<ApprovalQueue>("/api/approvals"),
+  askApproval: (ask: ApprovalAsk) => req<ApprovalRequest>("/api/approvals/request", { method: "POST", body: JSON.stringify(ask) }),
+  decideApproval: (id: string, decision: "approve" | "decline" | "board", note: string | null) =>
+    req<ApprovalRequest>(`/api/approvals/${encodeURIComponent(id)}/decide`, { method: "POST", body: JSON.stringify({ decision, note }) }),
+  withdrawApproval: (id: string) => req<ApprovalRequest>(`/api/approvals/${encodeURIComponent(id)}/withdraw`, { method: "POST", body: "{}" }),
+  approvalDone: (id: string, evidence: string) =>
+    req<ApprovalRequest>(`/api/approvals/${encodeURIComponent(id)}/done`, { method: "POST", body: JSON.stringify({ evidence }) }),
+  boardMe: () => req<BoardRoles>("/api/board/me"),
+  board: () => req<BoardOverview>("/api/board"),
+  boardCycle: (id: string) => req<BoardCycle>(`/api/board/cycle/${encodeURIComponent(id)}`),
+  boardRoster: () => req<Roster>("/api/board/roster"),
+  boardRegister: () => req<Register>("/api/board/register"),
+  boardAccess: (seatId: string) => req<AccessCheck>(`/api/board/access/${encodeURIComponent(seatId)}`),
+  /** One board operation (see OPS in worker/board.ts). A null clears a field. */
+  boardOp: (op: string, body: Record<string, unknown>) => req<BoardAnswer>(`/api/board/${encodeURIComponent(op)}`, { method: "POST", body: JSON.stringify(body) }),
   attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
   /** Each call is written to the activity log. */
   scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
@@ -106,6 +126,8 @@ export const api = {
   deleteRate: (id: string) => req<{ ok: true }>("/api/time/rate-delete", { method: "POST", body: JSON.stringify({ id }) }),
 };
 
+/** The frozen attendee PDF for a review (opened in a new tab; the Worker checks its fingerprint first). */
+export const packetUrl = (cycleId: string) => `/api/board/cycle/${encodeURIComponent(cycleId)}/packet`;
 /** Time and spending answers in plain words; anything else as errorText says it. */
 export function timeErrorText(e: unknown): string {
   if (e instanceof ApiError) {

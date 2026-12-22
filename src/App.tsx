@@ -19,6 +19,11 @@ import { MenuPage } from "./pages/MenuPage";
 import { AgentsPage } from "./pages/AgentsPage";
 import { ConnectAgentPage } from "./pages/ConnectAgentPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
+import { ApprovalsPage } from "./pages/ApprovalsPage";
+import { BoardPage } from "./pages/BoardPage";
+import { BoardCyclePage } from "./pages/BoardCyclePage";
+import { BoardRosterPage } from "./pages/BoardRosterPage";
+import { BoardRegisterPage } from "./pages/BoardRegisterPage";
 import { TimePage } from "./pages/TimePage";
 import { SpendingPage } from "./pages/SpendingPage";
 
@@ -88,6 +93,11 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
       {route.name === "systems" && <SystemsPage />}
       {route.name === "training" && <TrainingStaffPage />}
+      {route.name === "approvals" && <ApprovalsPage show={route.show} />}
+      {route.name === "board" && <BoardPage />}
+      {route.name === "boardCycle" && <BoardCyclePage key={route.id} id={route.id} />}
+      {route.name === "boardRoster" && <BoardRosterPage />}
+      {route.name === "boardRegister" && <BoardRegisterPage />}
       {route.name === "time" && <TimePage week={route.week} />}
       {route.name === "finance" && <SpendingPage months={route.months} />}
       {route.name === "menu" && <MenuPage />}

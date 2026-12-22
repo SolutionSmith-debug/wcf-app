@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Pulled_From_Consent__c</fullName>
+    <description>Any one director can pull a consent item. Nobody can undo it.</description>
+    <label>Pulled From Consent</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

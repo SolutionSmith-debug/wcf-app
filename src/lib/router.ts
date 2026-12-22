@@ -30,6 +30,11 @@ export type Route =
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
   | { name: "systems" }
   | { name: "training" }
+  | { name: "approvals"; show: "mine" | "all" | "waiting" }
+  | { name: "board" }
+  | { name: "boardCycle"; id: string }
+  | { name: "boardRoster" }
+  | { name: "boardRegister" }
   /** week: the Monday shown, YYYY-MM-DD; null = this week. */
   | { name: "time"; week: string | null }
   | { name: "finance"; months: 6 | 12 | 18 }
@@ -57,6 +62,15 @@ export function parse(loc: Location): Route {
   if (sum) return { name: "summary", program: (sum[1] ?? "resiliency") as SummaryProgram, days: q.get("days") === "7" ? 7 : 1 };
   if (p === "/systems") return { name: "systems" };
   if (p === "/training") return { name: "training" };
+  if (p === "/approvals") {
+    const show = q.get("show");
+    return { name: "approvals", show: show === "mine" || show === "all" ? show : "waiting" };
+  }
+  if (p === "/board") return { name: "board" };
+  if (p === "/board/roster") return { name: "boardRoster" };
+  if (p === "/board/register") return { name: "boardRegister" };
+  const bc = /^\/board\/cycle\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (bc) return { name: "boardCycle", id: bc[1] };
   if (p === "/time") {
     const w = q.get("week");
     return { name: "time", week: w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : null };
