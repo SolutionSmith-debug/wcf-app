@@ -48,6 +48,10 @@ export interface Env {
    */
   CHAT_URGENT_WEBHOOK?: string;
   CHAT_SYSTEMS_WEBHOOK?: string;
+  /** "Help near you" (nearby.ts): WCF's free key for VA's facility directory, from developer.va.gov. A secret. */
+  VA_API_KEY?: string;
+  /** VA's facility directory. Empty = production; a sandbox key needs https://sandbox-api.va.gov/services/va_facilities/v1. */
+  VA_FACILITIES_URL?: string;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";
