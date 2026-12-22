@@ -54,7 +54,10 @@
     "STAFF_ALERT_TO": "",
     // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
     // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
-    "VA_FACILITIES_URL": ""
+    "VA_FACILITIES_URL": "",
+    // "1" = staff whose Salesforce user has the WCF App Agent permission set may connect their own AI agent (MCP,
+    // /mcp). Any other value switches it off at once, connections already made included.
+    "AGENTS": "1"
   },
   "d1_databases": [
     {
@@ -73,7 +76,7 @@
   "r2_buckets": [
     { "binding": "MEDIA", "bucket_name": "wcf-app-handler-media" }
   ],
-  // Daily prune of expired sessions, codes and OAuth states; audit rows kept 1 year; storage count check.
+  // Daily prune of expired sessions, codes, OAuth states and agent connections; audit rows kept 1 year; storage count check.
   // Hourly (minute 7): the Systems watchdog (worker/watch.ts). Every minute: new urgent follow-ups for Google Chat (does
   // nothing until a Chat webhook is set) and new interest forms (does nothing while INTEREST_INVITES is "0").
   "triggers": { "crons": ["0 9 * * *", "7 * * * *", "* * * * *"] }

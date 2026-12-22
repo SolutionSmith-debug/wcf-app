@@ -11,8 +11,12 @@ const ACTION: Record<string, string> = {
   "account.invite": "Invited to create an account", "account.review": "Account check", "member.join": "Member created an account",
   "member.signin": "Member signed in", "member.signout": "Member signed out", "member.reset": "Member changed password", "member.notices": "Member accepted new notices",
   "access.review": "Marked the access review done",
+  "agent.connect": "Connected an AI agent", "agent.disconnect": "Disconnected an AI agent", "agent.access": "AI agent permission check",
   "chat.notice": "Google Chat notice", "watch.alert": "Watchdog alert",
 };
+
+/** agent.<tool>: something a staff member's AI agent did as them (worker/mcp.ts). */
+const actionLabel = (a: string): string => ACTION[a] ?? (a.startsWith("agent.") ? `AI agent: ${a.slice(6).replace(/_/g, " ")}` : a);
 
 /** The app's own links and timers: "idle" there means switched off, not "nothing was due". */
 const OWN = /^(app_|salesforce$)/;
@@ -147,7 +151,7 @@ export function SystemsPage() {
                   <tr key={r.at + i}>
                     <td data-label="When">{when(r.at)}</td>
                     <td data-label="Who">{r.actor ?? "Unknown"}</td>
-                    <td data-label="What">{ACTION[r.action] ?? r.action}{r.detail && <span className="muted"> · {r.detail}</span>}</td>
+                    <td data-label="What">{actionLabel(r.action)}{r.detail && <span className="muted"> · {r.detail}</span>}</td>
                     <td data-label="Result">{r.outcome === "ok" ? "OK" : r.outcome === "denied" ? "Refused" : "Error"}</td>
                   </tr>
                 ))}
