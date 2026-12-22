@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { shortDate } from "../lib/format";
 import { onLink } from "../lib/router";
+import type { DueReminder } from "../lib/handler";
 import type { MemberClass } from "../lib/types";
 import { binderNeeded } from "./AfterCourse";
 import { memberApi } from "./api";
@@ -8,9 +9,11 @@ import { CallMe } from "./CallMe";
 import { OutLink, longDay, useMemberRead } from "./parts";
 import { ChecksNote } from "./knowledge/ChecksPage";
 import { RateSession } from "./RateSession";
+import { DueReminders } from "./Reminders";
 
 /** "My steps": where they are in each program, and what's coming up next. */
-export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
+/** reminders: a dog handler's records coming due (from the handler check the menu already makes). */
+export function HomePage({ onEnd, reminders }: { onEnd: (why: string) => void; reminders?: DueReminder[] }) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
   const cert = useMemberRead(memberApi.certificate, onEnd);
@@ -19,6 +22,7 @@ export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
     <>
       <h1>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
       {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} />}
+      <DueReminders items={reminders} link />
       <PhotoReminder onEnd={onEnd} />
       <ChecksNote onEnd={onEnd} />
       {!data && !home.problem && <p className="empty">Loading…</p>}

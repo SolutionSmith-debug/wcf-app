@@ -384,6 +384,29 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .amend { border-left: 4px solid var(--line); padding-left: 12px; }
 .media { display: block; max-width: 100%; max-height: 70vh; margin: 8px 0; background: #000; border-radius: 4px; }
 
+/* Dog records coming due: a grey bar, a red bar once past due (red only as a bar). Next due fields on a dog record. */
+.due-list { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.due-list li { display: flex; flex-direction: column; gap: 2px; background: var(--chip); border-left: 5px solid var(--line); padding: 8px 12px; overflow-wrap: anywhere; }
+.due-list li.past { border-left-color: #DB0000; }
+.due-list span { font-size: 15px; color: var(--soft); }
+.due-fields { border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.due-fields legend { font-weight: 700; padding: 0 4px; }
+.due-fields .hint { margin: 0; }
+
+/* Practice log: quick minute chips, a grid of skill checkboxes, a bar per week (bars are decoration; numbers are in the table). */
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
+input.short { max-width: 8em; }
+.skills { border: 0; padding: 0; margin: 0; min-width: 0; }
+.skills legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+.skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.skill-grid .choice { align-items: center; }
+.wbar { display: block; height: 10px; min-width: 60px; background: var(--chip); border: 1px solid var(--line); }
+.wbar span { display: block; height: 100%; background: #DB0000; }
+.sent-head .tag { margin-left: 8px; white-space: nowrap; }
+.practice-recent { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+.practice-recent p { margin: 2px 0 0; }
+details.more { margin-top: 6px; }
+
 /* One-tap session rating: five word buttons, the chosen one filled. 44px targets; wraps at phone width. */
 .s-actions { grid-column: 1 / -1; margin-top: 6px; }
 .s-check { margin: 6px 0 0; }

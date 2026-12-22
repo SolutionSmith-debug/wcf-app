@@ -30,7 +30,7 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/menu"];
+  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/menu"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -184,6 +184,22 @@ const memberSteps = (t) => [
   ["/member/dog", async () => {
     await t.go("/member/dog");
     await t.page.waitForSelector(".sent");
+    await t.page.waitForSelector(".due-list");
+  }],
+  ["/member/dog (fixing a record's next due date)", async () => {
+    await t.go("/member/dog");
+    await t.page.waitForSelector(".sent");
+    await t.page.click(".sent li:has-text('Dog record') .row-actions button:has-text('Fix details')");
+    await t.page.waitForSelector("form.amend .due-fields");
+  }],
+  ["/member/practice", async () => {
+    await t.go("/member/practice");
+    await t.page.waitForSelector(".skill-grid");
+    await t.page.waitForSelector(".weeks");
+  }],
+  ["/member/practice (missing minutes)", async () => {
+    await t.page.click("form .btn-red");
+    await t.page.waitForSelector("form [role=alert], form .error, form .notice-plain");
   }],
   ["/member/dog (fixing a receipt)", async () => {
     await t.go("/member/dog");

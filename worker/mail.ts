@@ -9,13 +9,18 @@ import { open, seal } from "./crypto";
 import { now } from "./session";
 import type { Env, OutboxMail } from "./types";
 
-export type MailKind = "invite" | "exists" | "device" | "reset" | "changed";
+export type MailKind = "invite" | "exists" | "device" | "reset" | "changed" | "reminder";
+
+/** A reminder email's one fact: the day something is due, and whether that day has passed. Never what it is. */
+export interface ReminderFacts { dueOn: string; past: boolean }
+
+const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 export const OUTBOX_S = 24 * 3600;
 
 interface Copy { subject: string; lead: string; steps?: string[]; code?: string; after: string[] }
 
-function copy(kind: MailKind, origin: string, code: string): Copy {
+function copy(kind: MailKind, origin: string, code: string, facts?: ReminderFacts): Copy {
   const ignore = "If you weren't expecting this, you can ignore it. WCF will never ask you to tell anyone this code.";
   switch (kind) {
     case "invite":
@@ -53,13 +58,23 @@ function copy(kind: MailKind, origin: string, code: string): Copy {
         lead: "The password for your WCF account was just changed, and every other device was signed out.",
         after: [`If this wasn't you, choose a new password at ${origin}/member/reset and email info@warriorschoice.org.`],
       };
+    case "reminder": {
+      // Says only that something is due and when: not the dog, the record or a program.
+      const day = facts ? longDate(facts.dueOn) : "soon";
+      return {
+        subject: "You have a reminder from WCF",
+        lead: facts?.past ? `Something in your WCF account was due on ${day}.` : `Something in your WCF account is due on ${day}.`,
+        steps: [`Go to ${origin}/member/signin`, "Sign in with this email address and your password", "Open My steps to see what it is"],
+        after: ["If you've already taken care of it, you can ignore this email.", "Questions? Email info@warriorschoice.org."],
+      };
+    }
   }
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function render(kind: MailKind, origin: string, code = ""): { subject: string; text: string; html: string } {
-  return layout(copy(kind, origin, code));
+export function render(kind: MailKind, origin: string, code = "", facts?: ReminderFacts): { subject: string; text: string; html: string } {
+  return layout(copy(kind, origin, code, facts));
 }
 
 function layout(m: Copy): { subject: string; text: string; html: string } {
@@ -88,8 +103,8 @@ function mayReceive(env: Env, to: string): boolean {
 }
 
 /** Addresses never reach the logs. */
-export async function sendMail(env: Env, origin: string, kind: MailKind, to: string, code = ""): Promise<"sent" | "outbox" | "failed"> {
-  return send(env, kind, to, render(kind, origin, code));
+export async function sendMail(env: Env, origin: string, kind: MailKind, to: string, code = "", facts?: ReminderFacts): Promise<"sent" | "outbox" | "failed"> {
+  return send(env, kind, to, render(kind, origin, code, facts));
 }
 
 /** A note to WCF staff (not a member): a subject, a first line and the lines after it, in the same plain layout. */

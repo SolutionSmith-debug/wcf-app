@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One practice session a dog handler logged in the WCF web app: the day, how many minutes, which skills, and an optional note. Trainers see weekly totals per handler in the app ("Handler practice"). Service dog staff read these with the WCF Handler Uploads permission set. The skills to choose from are the active values of Skills__c, so WCF can change the list here without an app change.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Practice Session</label>
+    <nameField>
+        <displayFormat>PRAC-{000000}</displayFormat>
+        <label>Practice Session Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Practice Sessions</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

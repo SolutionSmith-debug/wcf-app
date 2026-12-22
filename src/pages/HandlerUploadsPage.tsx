@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, errorText } from "../lib/api";
 import { ago, shortDate } from "../lib/format";
-import { money, type StaffUpload, type StorageUse } from "../lib/handler";
+import { money, type StaffDue, type StaffUpload, type StorageUse } from "../lib/handler";
 import { navigate } from "../lib/router";
 import { useData } from "../lib/useData";
 import { PersonLink, Section } from "../components/Section";
@@ -40,6 +40,7 @@ export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
               </table>
             )}
           </Section>
+          <ComingDue />
           <Section id="uploads" title={show === "new" ? "Not seen yet" : "Recent uploads"} count={d.items.length}
             hint="Marking something seen stops the handler from taking it back.">
             {d.items.length === 0 ? <p className="empty">{show === "new" ? "Nothing new." : "Nothing yet."}</p> : (
@@ -52,6 +53,35 @@ export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
         </>
       )}
     </>
+  );
+}
+
+/** Dog records (shots, licenses) coming due in the next weeks or past due, from the next due dates handlers give. */
+function ComingDue() {
+  const { data: d, err } = useData(() => api.handlerDue(), "handler-due");
+  return (
+    <Section id="due" title="Dog records coming due" count={d?.items.length}
+      hint={d ? `Due in the next ${d.remindDays} days or past due, soonest first. Handlers see the same reminder and get an email ${d.remindDays} days before, 7 days before and the day after. A newer record of the same kind ends it.` : undefined}>
+      {err && <p className="error" role="alert">{err}</p>}
+      {!d && !err && <p className="empty">Loading…</p>}
+      {d && (d.items.length === 0 ? <p className="empty">Nothing coming due.</p> : (
+        <ul className="due-list">
+          {d.items.map((r, i) => <DueItem key={`${r.handlerId}-${r.dogName}-${r.what}-${i}`} r={r} />)}
+        </ul>
+      ))}
+    </Section>
+  );
+}
+
+function DueItem({ r }: { r: StaffDue["items"][number] }) {
+  const when = r.days > 0 ? `due ${shortDate(r.dueOn)}, in ${r.days} day${r.days === 1 ? "" : "s"}` : r.days === 0 ? "due today" : `was due ${shortDate(r.dueOn)}, ${-r.days} day${r.days === -1 ? "" : "s"} ago`;
+  return (
+    <li className={r.days < 0 ? "past" : undefined}>
+      <strong>{r.dogName}: {r.what}</strong>
+      <span><PersonLink id={r.handlerId} name={r.handlerName} /> · {when}{r.date && <> · record dated {shortDate(r.date)}</>}
+        {r.fileUrl && <> · <a href={r.fileUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> ({r.dogName}: {r.what}, opens in a new tab)</span></a></>}
+      </span>
+    </li>
   );
 }
 

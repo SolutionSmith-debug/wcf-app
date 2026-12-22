@@ -26,6 +26,7 @@ import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
 import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
+import { dueRemindersDaily } from "./reminders";
 import { trainingStaff } from "./training-staff";
 import { afterCourse } from "./postclass";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
@@ -412,7 +413,14 @@ export default {
   scheduled: async (ctl: ScheduledController, env: Env) => {
     if (ctl.cron === DAILY) {
       await prune(env);
-      await storageDaily(env);
+      // One failing job doesn't stop the next.
+      for (const job of [storageDaily, dueRemindersDaily]) {
+        try {
+          await job(env);
+        } catch (e) {
+          console.error("daily_job_failed", job.name, e instanceof Error ? e.message.slice(0, 120) : "unknown");
+        }
+      }
     } else {
       await pollInterest(env);
     }
