@@ -124,6 +124,9 @@ global with sharing class WCF_AppTime {
             e = own(b.get('id'));
             if (WCF_TimeEntries.running(e)) throw fail(400, 'running');
             if (!WCF_TimeEntries.isAdmin() && WCF_TimeEntries.locked(e.Worked_On__c)) throw fail(400, 'locked');
+            // Only the fields being changed: a queried record also carries fields this user can only read (Function),
+            // and USER_MODE refuses an update that holds them.
+            e = new WCF_Time_Entry__c(Id = e.Id);
         } else {
             e = new WCF_Time_Entry__c(Source__c = 'Entered');
         }
@@ -163,8 +166,8 @@ global with sharing class WCF_AppTime {
         Long ms = System.now().getTime() - e.Started_At__c.getTime();
         Decimal raw = Decimal.valueOf(ms).divide(60000, 2);
         Boolean tooLong = raw > WCF_TimeEntries.MAX_MINUTES;
-        e.Minutes__c = Math.max(1, Math.min(WCF_TimeEntries.MAX_MINUTES, raw.round(System.RoundingMode.HALF_UP).intValue()));
-        Database.update(e, AccessLevel.USER_MODE);
+        Integer minutes = Math.max(1, Math.min(WCF_TimeEntries.MAX_MINUTES, raw.round(System.RoundingMode.HALF_UP).intValue()));
+        Database.update(new WCF_Time_Entry__c(Id = e.Id, Minutes__c = minutes), AccessLevel.USER_MODE);
         return new Map<String, Object>{ 'entry' => out(load(e.Id)), 'capped' => tooLong };
     }
 
