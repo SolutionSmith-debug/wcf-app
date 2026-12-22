@@ -736,13 +736,13 @@ global with sharing class WCF_AppDevelopment {
             return m;
         }
     }
-    static List<Object> topRows(Map<String, Tally> by, String keyName, Integer n) {
-        List<String> keys = new List<String>(by.keySet());
+    static List<Object> topRows(Map<String, Tally> tallies, String keyName, Integer n) {
+        List<String> keys = new List<String>(tallies.keySet());
         List<Object> out = new List<Object>();
         while (!keys.isEmpty() && out.size() < n) {
             Integer best = 0;
-            for (Integer i = 1; i < keys.size(); i++) if (by.get(keys[i]).amount > by.get(keys[best]).amount) best = i;
-            out.add(by.get(keys[best]).row(keyName, keys[best]));
+            for (Integer i = 1; i < keys.size(); i++) if (tallies.get(keys[i]).amount > tallies.get(keys[best]).amount) best = i;
+            out.add(tallies.get(keys[best]).row(keyName, keys[best]));
             keys.remove(best);
         }
         return out;
