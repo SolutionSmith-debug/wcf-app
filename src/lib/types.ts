@@ -256,6 +256,22 @@ export interface MemberCourse { weeks: { week: number; title: string }[]; workbo
 export type Rating = 1 | 2 | 3 | 4 | 5;
 export interface MemberCall { waiting: boolean; askedOn: string | null; phoneEnding: string | null }
 export type CallAbout = "class" | "checkin" | "dog" | "other";
+/** "Help near you": one VA place from VA's public facility directory. Nothing in it is about the member. */
+export interface NearbyPlace {
+  name: string;
+  /** VA's own label, such as "VA Medical Center (VAMC)" or "Vet Center - Outstation". */
+  label: string | null;
+  /** Whole miles in a straight line from the middle of the ZIP code. */
+  miles: number | null;
+  address: { street: string; city: string; state: string; zip: string } | null;
+  phone: string | null;
+  /** The place's page on va.gov. */
+  website: string | null;
+  /** "limited" or "notice" when VA says something about its hours; closed places are left out. */
+  status: "normal" | "limited" | "notice";
+  statusNote: string | null;
+}
+export interface MemberNearby { radiusMiles: number; vetCenters: NearbyPlace[]; health: NearbyPlace[] }
 export type CallWhen = "morning" | "afternoon" | "evening" | "any";
 /** Other members appear as first name and last initial only ("Sam R."), with their photo if they added one. photo = a ref for /api/member/photo/of/<ref>. */
 export interface MemberClassmates { classmates: { name: string; team: "Alpha" | "Bravo" | "Charlie" | null; photo: string | null }[] }

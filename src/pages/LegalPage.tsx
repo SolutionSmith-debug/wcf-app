@@ -17,7 +17,7 @@ export function LegalPage({ doc, signedIn }: { doc: LegalDoc; signedIn: boolean 
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <a href={member ? "/member" : "/"} onClick={onLink} className="brand">
-          <img src="/wordmark-white.png" alt="Warriors Choice Foundation home" width="240" height="21" />
+          <img src="/brand-white.png" alt="Warriors Choice Foundation home" width="292" height="38" />
         </a>
         <div className="top-links">
           {(member || !signedIn) && <a href="/member" onClick={onLink} className="top-link">Member page</a>}

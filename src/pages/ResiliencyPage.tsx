@@ -4,16 +4,17 @@ import { navigate } from "../lib/router";
 import { useData } from "../lib/useData";
 import type { Cohort, RiskRow } from "../lib/types";
 import { Binders } from "../components/AfterCourse";
+import { Attendance } from "../components/Attendance";
 import { PersonLink, Section } from "../components/Section";
 
-/** Resiliency: every cohort with seats, open high-risk follow-ups and outstanding check-ins. No scores. */
+/** Resiliency: every cohort with seats, open high-risk follow-ups, attendance and make-ups, and outstanding check-ins. No scores. */
 export function ResiliencyPage({ cohort }: { cohort: string | null }) {
   const { data: d, err } = useData(() => api.resiliency(), "resiliency");
 
   const head = (
     <div className="page-head">
       <h1>Resiliency</h1>
-      <p className="fresh">Cohorts, open high-risk follow-ups, check-ins and certificate binders.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+      <p className="fresh">Cohorts, open high-risk follow-ups, attendance, check-ins and certificate binders.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
   if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
@@ -92,6 +93,8 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; checkins: bo
       <Section id="risk" title="Open high-risk follow-ups" count={c.risk.length} available={d.risk}>
         <RiskList rows={c.risk} />
       </Section>
+
+      <Attendance cohortId={c.id} />
 
       <Section id="checkins" title="Check-ins not done yet" count={c.checkins.length} available={d.checkins} hint="Invited, reminded or lapsed. Late ones first.">
         {c.checkins.length === 0 ? <p className="empty">Every check-in is done.</p> : (
