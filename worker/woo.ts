@@ -86,7 +86,8 @@ export async function fetchOrders(env: Env, after: string): Promise<{ orders: Wo
     u.search = new URLSearchParams({
       after: `${after}T00:00:00`, status: STATUSES, per_page: "100", page: String(page), orderby: "date", order: "desc", _fields: FIELDS,
     }).toString();
-    const res = await fetch(u.toString(), { headers: { Authorization: auth, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    // "manual", since the Workers runtime refuses "error": a redirect then fails the ok check below.
+    const res = await fetch(u.toString(), { headers: { Authorization: auth, Accept: "application/json" }, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) throw new WooError(`shop ${res.status}`);
     const body = await res.json().catch(() => null);
     if (!Array.isArray(body)) throw new WooError("shop answered oddly");
