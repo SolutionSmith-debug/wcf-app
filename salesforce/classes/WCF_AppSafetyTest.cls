@@ -117,6 +117,7 @@ private class WCF_AppSafetyTest {
             System.assertEquals(403, call('GET', 'scores', new Map<String, String>{ 'id' => cid }, null).get('_status'));
             System.assertEquals(false, WCF_AppViews.resiliency().get('riskAvailable'), 'Resiliency page: no high-risk list');
         }
+        Test.startTest();   // the lead and deputy steps get their own query allowance
         System.runAs(lead) {
             WCF_AppSafety.reset();
             System.assert(workIds('mine').contains(o.Id), 'routed to the lead');
@@ -134,6 +135,7 @@ private class WCF_AppSafetyTest {
             System.assertEquals(200, done.get('_status'), done.get('_raw'));
             System.assert(!String.valueOf(done.get('_raw')).containsIgnoreCase('PCL5'), 'no score in the answer');
         }
+        Test.stopTest();
         String log = [SELECT Log__c FROM WCF_Outreach__c WHERE Id = :o.Id].Log__c;
         System.assert(log.contains('Routed to the safety lead'), log);
         System.assert(log.contains('Assigned to Zz ZZTEST dep'), log);

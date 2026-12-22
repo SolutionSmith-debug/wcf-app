@@ -33,6 +33,26 @@ public class WCF_AppTestRoles {
         return u;
     }
 
+    /**
+     * The running user, with the app and a response duty added where missing: for tests of pages that also need the
+     * runner's other permission sets (form errors, service dog applications). No score access is added.
+     */
+    public static User runnerAsResponder() {
+        Id me = UserInfo.getUserId();
+        Set<String> wanted = new Set<String>{ APP, 'WCF_Safety_Responder' };
+        System.runAs(new User(Id = me)) {
+            Set<String> has = new Set<String>();
+            for (PermissionSetAssignment a : [SELECT PermissionSet.Name FROM PermissionSetAssignment
+                    WHERE AssigneeId = :me AND PermissionSet.Name IN :wanted]) has.add(a.PermissionSet.Name);
+            List<PermissionSetAssignment> add = new List<PermissionSetAssignment>();
+            for (PermissionSet ps : [SELECT Id, Name FROM PermissionSet WHERE Name IN :wanted])
+                if (!has.contains(ps.Name)) add.add(new PermissionSetAssignment(AssigneeId = me, PermissionSetId = ps.Id));
+            if (!add.isEmpty()) insert add;
+        }
+        WCF_AppSafety.reset();
+        return new User(Id = me);
+    }
+
     /** A staff user who works high-risk follow-ups (the minimal status flag, no scores). */
     public static User responder() { return staff('resp', new List<String>{ APP, 'WCF_Safety_Responder' }); }
 }

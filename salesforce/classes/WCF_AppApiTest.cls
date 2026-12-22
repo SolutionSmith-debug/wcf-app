@@ -1,8 +1,8 @@
 @IsTest
 private class WCF_AppApiTest {
     static User resp;
-    /** Calls run as a synthetic staff user with a response duty (WCF_Safety_Responder), who sees high-risk follow-ups (WCF_AppSafety). */
-    static User responder() { if (resp == null) resp = WCF_AppTestRoles.responder(); return resp; }
+    /** Calls run as the test runner with a response duty added (WCF_Safety_Responder), so high-risk follow-ups show (WCF_AppSafety). */
+    static User responder() { if (resp == null) resp = WCF_AppTestRoles.runnerAsResponder(); return resp; }
 
     @TestSetup
     static void data() {
@@ -72,7 +72,7 @@ private class WCF_AppApiTest {
         WCF_Outreach__c after = [SELECT Status__c, Log__c, Last_Update_By__c FROM WCF_Outreach__c WHERE Id = :o.Id];
         System.assertEquals('Contacted', after.Status__c);
         System.assert(after.Log__c.contains('Spoke by phone'));
-        System.assertEquals('Zz ZZTEST resp', after.Last_Update_By__c, 'written as the signed-in staff user');
+        System.assertEquals(UserInfo.getName().left(80), after.Last_Update_By__c, 'written as the signed-in staff user');
     }
 
     @IsTest static void rejectsBadWrites() {

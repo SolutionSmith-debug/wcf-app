@@ -1,8 +1,8 @@
 @IsTest
 private class WCF_AppViewsTest {
     static User resp;
-    /** Calls run as a synthetic staff user with a response duty (WCF_Safety_Responder), who sees high-risk follow-ups (WCF_AppSafety). */
-    static User responder() { if (resp == null) resp = WCF_AppTestRoles.responder(); return resp; }
+    /** Calls run as the test runner with a response duty added (WCF_Safety_Responder), so high-risk follow-ups show (WCF_AppSafety). */
+    static User responder() { if (resp == null) resp = WCF_AppTestRoles.runnerAsResponder(); return resp; }
 
     @TestSetup
     static void data() {
