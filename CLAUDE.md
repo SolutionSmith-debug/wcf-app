@@ -28,6 +28,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (`worker/member.ts`, own cookies, own tables). Member data is read by one Salesforce
   integration user that can run the Apex class `WCF_MemberApi` and nothing else.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
+- Development pages (`worker/development.ts`, Apex `WCF_AppDevelopment`): WCF Development permission set only. The
+  website shop is read with a READ-ONLY WooCommerce key (`WC_KEY`/`WC_SECRET` secrets, `WC_URL` var) and never passes on
+  a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into
+  county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. The
+  October 2026 Contact import is never used for outreach (Seth, Dec 21 2026). The funder report is counts only.
 
 ## Member side rules
 - The Contact comes only from the signed-in session, never from the request. Member data routes

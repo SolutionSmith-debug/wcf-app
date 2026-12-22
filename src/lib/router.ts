@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
+import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
 export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "training" | "account" | "certificate" | "photo" | "signin" | "reset" | "join";
@@ -33,6 +34,8 @@ export type Route =
   /** week: the Monday shown, YYYY-MM-DD; null = this week. */
   | { name: "time"; week: string | null }
   | { name: "finance"; months: 6 | 12 | 18 }
+  | { name: "development"; view: "overview" | "grants" | "report"; period: OutcomesPeriod }
+  | { name: "geography"; show: GeoShow; level: GeoLevel; months: GeoMonths }
   | { name: "menu" }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
@@ -60,6 +63,16 @@ export function parse(loc: Location): Route {
   if (p === "/finance") {
     const m = q.get("months");
     return { name: "finance", months: m === "6" ? 6 : m === "18" ? 18 : 12 };
+  }
+  if (p === "/development" || p === "/development/grants" || p === "/development/report") {
+    const period = OUTCOME_PERIODS.find((x) => x.key === q.get("period"))?.key ?? "ytd";
+    return { name: "development", view: p === "/development" ? "overview" : p === "/development/grants" ? "grants" : "report", period };
+  }
+  if (p === "/donor-geography") {
+    return {
+      name: "geography", show: q.get("show") === "shop" ? "shop" : "donors", level: q.get("level") === "county" ? "county" : "state",
+      months: q.get("months") === "24" ? 24 : 12,
+    };
   }
   if (p === "/menu") return { name: "menu" };
   if (p === "/login") return { name: "login", error: q.get("error") };

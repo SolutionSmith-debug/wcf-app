@@ -1,0 +1,256 @@
+@IsTest
+private class WCF_AppDevelopmentTest {
+    static final Date TODAY = WCF_AppApi.todayEt();
+
+    @TestSetup
+    static void data() {
+        // The runner holds WCF_Development for every test; the denial test uses a synthetic user without it.
+        Id me = UserInfo.getUserId();
+        System.runAs(new User(Id = me)) {
+            Id ps = [SELECT Id FROM PermissionSet WHERE Name = :WCF_AppDevelopment.PERMISSION LIMIT 1].Id;
+            if ([SELECT COUNT() FROM PermissionSetAssignment WHERE AssigneeId = :me AND PermissionSetId = :ps] == 0)
+                insert new PermissionSetAssignment(AssigneeId = me, PermissionSetId = ps);
+        }
+
+        List<Contact> cs = new List<Contact>{
+            new Contact(FirstName = 'Ann', LastName = 'Donor', MailingState = 'FL', MailingPostalCode = '33458', MailingCountry = 'United States'),
+            new Contact(FirstName = 'Bea', LastName = 'Lapsed', MailingState = 'New York', MailingPostalCode = '10001'),
+            new Contact(FirstName = 'Cy', LastName = 'Imported', MailingState = 'GA'),
+            new Contact(FirstName = 'Dot', LastName = 'Gone', MailingState = 'OH', npsp__Deceased__c = true),
+            new Contact(FirstName = 'Pat', LastName = 'Served', MailingState = 'Florida'),
+            new Contact(FirstName = 'Quinn', LastName = 'Later', MailingState = 'TX'),
+            new Contact(FirstName = 'Zed', LastName = 'ZZTEST Person', MailingState = 'CA')
+        };
+        insert cs;
+        Test.setCreatedDate(cs[2].Id, DateTime.newInstanceGmt(2026, 10, 24, 15, 0, 0)); // the October 2026 import
+        Map<Id, Contact> byId = new Map<Id, Contact>([SELECT Id, AccountId FROM Contact WHERE Id IN :cs]);
+
+        Map<String, Schema.RecordTypeInfo> rts = Schema.SObjectType.Opportunity.getRecordTypeInfosByDeveloperName();
+        Id donation = rts.get('Donation').getRecordTypeId();
+        Id grant = rts.get('Grant').getRecordTypeId();
+        Map<String, Schema.RecordTypeInfo> accRts = Schema.SObjectType.Account.getRecordTypeInfosByDeveloperName();
+        Account fund = new Account(Name = 'Helping Fund', BillingState = 'Texas', BillingPostalCode = '78701');
+        if (accRts.containsKey('Organization')) fund.RecordTypeId = accRts.get('Organization').getRecordTypeId();
+        insert fund;
+
+        List<Opportunity> opps = new List<Opportunity>{
+            gift('Ann recent', donation, byId.get(cs[0].Id), 100, TODAY.addDays(-3)),
+            gift('Ann last year', donation, byId.get(cs[0].Id), 50, TODAY.addDays(-400)),
+            gift('Bea old', donation, byId.get(cs[1].Id), 500, TODAY.addMonths(-18)),
+            gift('Cy old', donation, byId.get(cs[2].Id), 900, TODAY.addMonths(-15)),
+            gift('Dot old', donation, byId.get(cs[3].Id), 200, TODAY.addMonths(-16)),
+            gift('ZZTEST gift', donation, byId.get(cs[0].Id), 1000, TODAY.addDays(-2)),
+            new Opportunity(Name = 'Dev Grant Ask', RecordTypeId = grant, AccountId = fund.Id, StageName = 'Application Submitted',
+                CloseDate = TODAY.addDays(40), npsp__Requested_Amount__c = 25000),
+            new Opportunity(Name = 'Dev Grant Won', RecordTypeId = grant, AccountId = fund.Id, StageName = 'Closed Won', Amount = 10000,
+                CloseDate = TODAY.addDays(-45), npsp__Grant_Period_End_Date__c = TODAY.addDays(60))
+        };
+        if (rts.containsKey('Service_Dog_Application_Fee'))
+            opps.add(gift('Fee', rts.get('Service_Dog_Application_Fee').getRecordTypeId(), byId.get(cs[0].Id), 35, TODAY.addDays(-1)));
+        insert opps;
+        insert new npsp__Grant_Deadline__c(Name = 'Interim report', npsp__Opportunity__c = opps[6].Id, npsp__Type__c = 'Interim Report',
+            npsp__Grant_Deadline_Due_Date__c = TODAY.addDays(10), npsp__Grant_Deliverable_Requirements__c = 'Private requirement text');
+
+        insert new List<npe03__Recurring_Donation__c>{
+            recurring(cs[0].Id, 25, 'Active'),
+            recurring(cs[1].Id, 10, 'Lapsed')
+        };
+
+        // Program records for the funder report.
+        insert new List<Assessment_Result__c>{
+            new Assessment_Result__c(Contact__c = cs[4].Id, Assessment_Wave__c = 'Baseline', Administration_Date__c = TODAY.addDays(-5)),
+            new Assessment_Result__c(Contact__c = cs[5].Id, Assessment_Wave__c = '30-Day', Administration_Date__c = TODAY.addDays(-2)),
+            new Assessment_Result__c(Contact__c = cs[6].Id, Assessment_Wave__c = 'Baseline', Administration_Date__c = TODAY.addDays(-2))
+        };
+        Cohort__c c = new Cohort__c(Name = 'Development Test Cohort', Status__c = 'Active', Start_Date__c = TODAY.addDays(-10), Capacity__c = 12);
+        insert c;
+        insert new Program_Enrollment__c(Contact__c = cs[5].Id, Cohort__c = c.Id, Status__c = 'Active');
+    }
+
+    static Opportunity gift(String name, Id rt, Contact c, Decimal amount, Date closeOn) {
+        return new Opportunity(Name = name, RecordTypeId = rt, AccountId = c.AccountId, npsp__Primary_Contact__c = c.Id,
+            StageName = 'Closed Won', Amount = amount, CloseDate = closeOn);
+    }
+    static npe03__Recurring_Donation__c recurring(Id contactId, Decimal amount, String status) {
+        return new npe03__Recurring_Donation__c(npe03__Contact__c = contactId, npe03__Amount__c = amount, npsp__Status__c = status,
+            npsp__RecurringType__c = 'Open', npe03__Installment_Period__c = 'Monthly', npsp__InstallmentFrequency__c = 1,
+            npsp__Day_of_Month__c = '15', npe03__Date_Established__c = TODAY, npsp__StartDate__c = TODAY);
+    }
+
+    static Map<String, Object> call(String path, Map<String, String> params) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfapp/v1/development/' + path;
+        req.httpMethod = 'GET';
+        if (params != null) req.params.putAll(params);
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        WCF_AppDevelopment.doGet();
+        Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        out.put('_status', RestContext.response.statusCode);
+        return out;
+    }
+    static Map<String, Object> m(Object x) { return (Map<String, Object>) x; }
+    static List<Object> l(Object x) { return (List<Object>) x; }
+    static List<Object> pluck(Object rows, String key) {
+        List<Object> out = new List<Object>();
+        for (Object r : l(rows)) out.add(m(r).get(key));
+        return out;
+    }
+
+    @IsTest static void refusesStaffWithoutTheDevelopmentRole() {
+        User u = WCF_AppTestRoles.staff('nodev', new List<String>{ WCF_AppTestRoles.APP });
+        System.runAs(u) {
+            for (String path : new List<String>{ 'access', 'overview', 'grants', 'signups' }) {
+                Map<String, Object> b = call(path, null);
+                System.assertEquals(403, b.get('_status'), path);
+                System.assertEquals('not_allowed', b.get('error'), path);
+            }
+            System.assertEquals(403, call('outcomes', new Map<String, String>{ 'period' => '12m' }).get('_status'));
+            System.assertEquals(403, call('geography', new Map<String, String>{ 'months' => '12' }).get('_status'));
+        }
+    }
+
+    @IsTest static void answersAccessAndRefusesUnknownRequests() {
+        System.assertEquals(true, call('access', null).get('allowed'));
+        System.assertEquals(404, call('nothing', null).get('_status'));
+        System.assertEquals(404, call('overview', new Map<String, String>{ 'x' => '1' }).get('_status'));
+        System.assertEquals(400, call('geography', new Map<String, String>{ 'months' => '6' }).get('_status'));
+        System.assertEquals(400, call('outcomes', new Map<String, String>{ 'period' => 'forever' }).get('_status'));
+        System.assertEquals('overview', WCF_AppDevelopment.route('/services/apexrest/wcfapp/v1/development/Overview/'));
+    }
+
+    @IsTest static void countsGiftsButNotFeesOrTestRecords() {
+        Map<String, Object> b = call('overview', null);
+        System.assertEquals(200, b.get('_status'));
+        Map<String, Object> g = m(b.get('gifts'));
+        System.assertEquals(true, g.get('available'));
+        Map<String, Object> recent = m(g.get('recent'));
+        System.assertEquals(1, recent.get('gifts'), 'only Ann\'s gift in the last 30 days: no fee, no ZZTEST');
+        System.assertEquals(100, ((Decimal) recent.get('amount')).intValue());
+        System.assertEquals(new List<Object>{ 'Ann Donor' }, pluck(g.get('recentGifts'), 'donor'));
+        System.assertEquals(12, l(g.get('months')).size());
+        System.assert((Integer) g.get('thanksWaiting') >= 1);
+        System.assert(!JSON.serialize(b).contains('ZZTEST'));
+    }
+
+    @IsTest static void listsLapsedDonorsButNeverTheImportOrDeceased() {
+        Map<String, Object> lapsed = m(call('overview', null).get('lapsed'));
+        System.assertEquals(true, lapsed.get('available'));
+        System.assertEquals(3, lapsed.get('count'), 'Bea, Cy and Dot gave 13-24 months ago and not since');
+        System.assertEquals(2, lapsed.get('leftOff'), 'Cy came in with the October 2026 import; Dot is deceased');
+        System.assertEquals(new List<Object>{ 'Bea Lapsed' }, pluck(lapsed.get('rows'), 'donor'));
+        System.assertEquals(1, lapsed.get('retained'), 'Ann gave in both years');
+    }
+
+    @IsTest static void summarizesRecurringDonations() {
+        Map<String, Object> r = m(call('overview', null).get('recurring'));
+        System.assertEquals(true, r.get('available'));
+        System.assertEquals(1, r.get('active'));
+        System.assertEquals(25, ((Decimal) r.get('monthlyValue')).intValue());
+        System.assert(pluck(r.get('attention'), 'status').contains('Lapsed'));
+    }
+
+    @IsTest static void mapsDonorsByStateAndZipOnly() {
+        Map<String, Object> b = call('geography', new Map<String, String>{ 'months' => '12' });
+        System.assertEquals(true, b.get('available'));
+        Map<Object, Object> donors = new Map<Object, Object>();
+        for (Object r : l(b.get('states'))) donors.put(m(r).get('state'), m(r).get('donors'));
+        System.assertEquals(1, donors.get('FL'));
+        System.assertEquals(1, donors.get('TX'));
+        System.assert(!donors.containsKey('NY'), 'Bea last gave 18 months ago');
+        System.assert(pluck(b.get('zips'), 'zip').contains('33458'));
+        String text = JSON.serialize(b);
+        System.assert(!text.contains('Ann') && !text.contains('Helping Fund'), 'no names on the map');
+    }
+
+    @IsTest static void showsTheGrantPipeline() {
+        Map<String, Object> b = call('grants', null);
+        System.assertEquals(true, b.get('available'));
+        Map<String, Object> ask = m(l(b.get('open'))[0]);
+        System.assertEquals('Dev Grant Ask', ask.get('name'));
+        System.assertEquals('Helping Fund', ask.get('funder'));
+        System.assertEquals(25000, ((Decimal) ask.get('requested')).intValue());
+        System.assertEquals(new List<Object>{ 'Dev Grant Won' }, pluck(b.get('awarded'), 'name'));
+        System.assertEquals(new List<Object>{ 'Dev Grant Won' }, pluck(b.get('ending'), 'name'));
+        Map<String, Object> due = m(b.get('deliverables'));
+        System.assertEquals(new List<Object>{ 'Interim Report' }, pluck(due.get('rows'), 'type'));
+        System.assert(!JSON.serialize(b).contains('Private requirement text'));
+    }
+
+    @IsTest static void funderReportIsCountsOnly() {
+        Map<String, Object> b = call('outcomes', new Map<String, String>{ 'period' => '12m' });
+        System.assertEquals(200, b.get('_status'));
+        Map<String, Object> res = m(b.get('resiliency'));
+        System.assertEquals(1, res.get('intakes'), 'Pat; the ZZTEST person is left out');
+        System.assertEquals(1, res.get('checkins'));
+        System.assertEquals(1, res.get('classesStarted'));
+        System.assertEquals(1, res.get('enrolled'));
+        Map<String, Object> people = m(b.get('people'));
+        System.assertEquals(2, people.get('served'));
+        System.assertEquals(2, people.get('states'));
+        String text = JSON.serialize(b);
+        for (String name : new List<String>{ 'Pat', 'Quinn', 'Served', 'Later' }) System.assert(!text.contains(name), name);
+        System.assertEquals(200, call('outcomes', new Map<String, String>{ 'period' => 'all' }).get('_status'));
+    }
+
+    class Mailchimp implements HttpCalloutMock {
+        Integer status;
+        Mailchimp(Integer status) { this.status = status; }
+        public HttpResponse respond(HttpRequest req) {
+            HttpResponse res = new HttpResponse();
+            res.setStatusCode(status);
+            String month = DateTime.now().format('yyyy-MM', 'America/New_York');
+            String url = req.getEndpoint();
+            System.assertEquals('GET', req.getMethod());
+            if (url.contains('status=unsubscribed')) {
+                res.setBody('{"total_items":1,"members":[{"email_address":"left@example.org","last_changed":"' + month + '-02T10:00:00+00:00"}]}');
+            } else if (url.contains('/members')) {
+                res.setBody('{"total_items":3,"members":['
+                    + '{"email_address":"a@example.org","timestamp_opt":"' + month + '-01T10:00:00+00:00","source":"Hosted Signup Form"},'
+                    + '{"email_address":"b@example.org","timestamp_opt":"' + month + '-01T11:00:00+00:00","source":"Hosted Signup Form"},'
+                    + '{"email_address":"c@example.org","timestamp_opt":"' + month + '-01T12:00:00+00:00","source":"Import"}]}');
+            } else {
+                res.setBody('{"stats":{"member_count":1234,"unsubscribe_count":56,"cleaned_count":7}}');
+            }
+            return res;
+        }
+    }
+
+    @IsTest static void countsNewsletterSignupsWithoutAddresses() {
+        Test.setMock(HttpCalloutMock.class, new Mailchimp(200));
+        Map<String, Object> b = call('signups', null);
+        System.assertEquals(true, b.get('available'));
+        System.assertEquals(1234, b.get('subscribed'));
+        System.assertEquals(2, b.get('signups'));
+        System.assertEquals(1, b.get('added'), 'imports are counted apart');
+        System.assertEquals(1, b.get('unsubscribes'));
+        System.assertEquals(new List<Object>{ 'Hosted Signup Form' }, pluck(b.get('sources'), 'source'));
+        System.assert(!JSON.serialize(b).contains('@'), 'no email addresses');
+    }
+
+    @IsTest static void signupsSayUnavailableWhenMailchimpFails() {
+        Test.setMock(HttpCalloutMock.class, new Mailchimp(500));
+        Map<String, Object> b = call('signups', null);
+        System.assertEquals(200, b.get('_status'));
+        System.assertEquals(false, b.get('available'));
+    }
+
+    @IsTest static void helpers() {
+        System.assertEquals('FL', WCF_AppDevelopment.stateCode(' fl '));
+        System.assertEquals('FL', WCF_AppDevelopment.stateCode('Florida'));
+        System.assertEquals('DC', WCF_AppDevelopment.stateCode('District of Columbia'));
+        System.assertEquals('AE', WCF_AppDevelopment.stateCode('AE'));
+        System.assertEquals(null, WCF_AppDevelopment.stateCode('Ontario'));
+        System.assertEquals('33458', WCF_AppDevelopment.zip5('33458-1234'));
+        System.assertEquals(null, WCF_AppDevelopment.zip5('3345'));
+        System.assertEquals(null, WCF_AppDevelopment.zip5('K1A 0B1'));
+        System.assertEquals(true, WCF_AppDevelopment.isUs(null));
+        System.assertEquals(true, WCF_AppDevelopment.isUs('USA'));
+        System.assertEquals(false, WCF_AppDevelopment.isUs('Canada'));
+        System.assertEquals(10, WCF_AppDevelopment.perMonth(120, 'Yearly', 1).intValue());
+        System.assertEquals(50, WCF_AppDevelopment.perMonth(25, '1st and 15th', 1).intValue());
+        System.assertEquals(true, WCF_AppDevelopment.fromOctoberImport(DateTime.newInstanceGmt(2026, 10, 27, 20, 0, 0), null));
+        System.assertEquals(false, WCF_AppDevelopment.fromOctoberImport(DateTime.newInstanceGmt(2026, 10, 27, 20, 0, 0), 'Website'));
+        System.assertEquals(false, WCF_AppDevelopment.fromOctoberImport(DateTime.newInstanceGmt(2026, 11, 2, 20, 0, 0), null));
+    }
+}

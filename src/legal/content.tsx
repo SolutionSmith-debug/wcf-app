@@ -71,6 +71,20 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>No one can open their own participant record, flags or scores through a staff account.</li>
         </ul>
+        <h2>Donors, the shop and the newsletter</h2>
+        <ul>
+          <li>The Development pages show gifts, donors and grants from Salesforce, only to staff given the WCF Development permission set.</li>
+          <li>
+            Shop orders are read from WCF&rsquo;s website shop with a read-only key: order number, date, status, items, total and the
+            state it ships to. The app never shows or keeps a buyer&rsquo;s name, email address, phone number or street address.
+          </li>
+          <li>Newsletter numbers come from Mailchimp, through WCF&rsquo;s Salesforce, as counts only. No one&rsquo;s email address comes into the app.</li>
+          <li>
+            The donor map shades states and counties by how many donors or orders are there. ZIP codes are used only on the app&rsquo;s
+            server to find the county, and are never shown or kept. A county with fewer than 5 shows only as &ldquo;fewer than 5&rdquo;.
+          </li>
+          <li>Contacts that came in with the October 2026 contact import are never used for outreach, and are left off the lapsed-donor list.</li>
+        </ul>
         <h2>What this app does not do</h2>
         <ul>
           <li>No advertising, no analytics or tracking tools, and no selling or sharing of data for marketing.</li>
@@ -81,6 +95,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li><strong>Salesforce</strong>: WCF's system of record and the sign-in provider.</li>
           <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos.</li>
+          <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): read only, for shop totals on the Development page.</li>
+          <li><strong>Mailchimp</strong> (WCF&rsquo;s newsletter): sign-up counts, read through Salesforce.</li>
           <li>
             <strong>Adobe Fonts</strong>: serves WCF's brand typeface. Your browser asks Adobe for the
             font files, so Adobe receives your IP address and the page address for font licensing.

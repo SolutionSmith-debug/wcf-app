@@ -12,14 +12,16 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
   { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
   { href: "/training", label: "Handler training", route: "training" },
   { href: "/finance", label: "Finance", route: "finance" },
+  { href: "/development", label: "Development", route: "development" },
+  { href: "/donor-geography", label: "Donor Geography", route: "geography" },
   { href: "/systems", label: "Systems & Governance", route: "systems" },
 ];
-export const COMING = ["Development", "Donor Geography", "Community & Events"];
+export const COMING = ["Community & Events"];
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
   home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog", handlerUploads: "Handler uploads",
-  summary: "Summaries", systems: "Systems & Governance", training: "Handler training", time: "My time", finance: "Finance", menu: "Menu", notfound: "Page not found",
+  summary: "Summaries", systems: "Systems & Governance", training: "Handler training", time: "My time", finance: "Finance", development: "Development", geography: "Donor Geography", menu: "Menu", notfound: "Page not found",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {

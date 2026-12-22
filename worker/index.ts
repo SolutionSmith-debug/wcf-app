@@ -30,6 +30,7 @@ import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
 import { timeStaff } from "./time";
 import { afterCourse } from "./postclass";
+import { development } from "./development";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -404,6 +405,8 @@ app.route("/api/training", trainingStaff);
 app.route("/api/after-course", afterCourse);
 // Staff time: My time for everyone, Spending for super admins (time.ts).
 app.route("/api/time", timeStaff);
+// Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).
+app.route("/api/development", development);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 

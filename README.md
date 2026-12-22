@@ -38,6 +38,8 @@ database ids live in `wrangler.local.jsonc` (gitignored: copy `wrangler.jsonc`, 
 2. Secrets (once): `wrangler secret put SF_CLIENT_ID`, `SF_CLIENT_SECRET`, `TOKEN_ENC_KEY`, `MEMBER_KEY`
    (with the same `XDG_CONFIG_HOME` and `--config wrangler.local.jsonc`). Keep a copy of `MEMBER_KEY`
    in WCF's password manager: member passwords can't be checked without it.
+   Optional: `WC_KEY` and `WC_SECRET`, a READ-ONLY WooCommerce REST API key for the Development page's shop
+   numbers (set `WC_URL`, the shop site's address, in `wrangler.local.jsonc`).
 3. `npm run deploy` (refuses to run without `wrangler.local.jsonc`)
 
 Password checking needs more processor time than Cloudflare's free plan allows, so the WCF account

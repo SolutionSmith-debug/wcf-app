@@ -13,6 +13,7 @@
   //   SF_MEMBER_CLIENT_ID, SF_MEMBER_CLIENT_SECRET   the member side's own Salesforce user
   //   VA_API_KEY                       "Help near you": free key for VA's facility directory (developer.va.gov).
   //                                    Without it the page points members to VA's own finder instead.
+  //   WC_KEY, WC_SECRET                The website shop's READ-ONLY WooCommerce REST API key (Development page).
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wcf-app",
   "compatibility_date": "2026-06-04",
@@ -50,7 +51,9 @@
     "STAFF_ALERT_TO": "",
     // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
     // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
-    "VA_FACILITIES_URL": ""
+    "VA_FACILITIES_URL": "",
+    // The website shop (WooCommerce), read only, for the Development page. Empty = "not connected yet".
+    "WC_URL": ""
   },
   "d1_databases": [
     {
