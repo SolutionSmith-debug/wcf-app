@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <label>WCF App User</label>
-    <description>Lets a staff user use the WCF web app and its Apex endpoints, read anonymous session ratings, ask for staff approvals and decide those the Decision Authority table names them for. All else follows their own profile, permission sets and sharing.</description>
-    <hasActivationRequired>false</hasActivationRequired>
     <classAccesses>
         <apexClass>WCF_AppApi</apexClass>
         <enabled>true</enabled>
@@ -20,13 +17,18 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>WCF_AppTraining</apexClass>
-        <enabled>true</enabled>
-    </classAccesses>
-    <classAccesses>
         <apexClass>WCF_AppPostClass</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_AppTime</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_AppTraining</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>WCF web app sign-in and Apex endpoints, anonymous session ratings, own time log (private), asking for staff approvals and deciding those Decision Authority names. All else follows the user's profile, permission sets and sharing.</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>Session_Feedback__c.Cohort__c</field>
@@ -252,6 +254,58 @@
         <field>WCF_Decision_Authority__c.Type_Key__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Time_Entry__c.Activity__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Time_Entry__c.Contact__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WCF_Time_Entry__c.Function__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Time_Entry__c.Minutes__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Time_Entry__c.Note__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Time_Entry__c.Outreach__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Time_Entry__c.Program__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Time_Entry__c.Source__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Time_Entry__c.Started_At__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Time_Entry__c.Worked_On__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF App User</label>
     <objectPermissions>
         <allowCreate>false</allowCreate>
         <allowDelete>false</allowDelete>
@@ -278,5 +332,14 @@
         <modifyAllRecords>false</modifyAllRecords>
         <object>WCF_Decision_Authority__c</object>
         <viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>true</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>WCF_Time_Entry__c</object>
+        <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
 </PermissionSet>

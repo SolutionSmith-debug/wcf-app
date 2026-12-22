@@ -14,18 +14,19 @@ export class SalesforceError extends Error {
   constructor(
     public readonly code: "auth" | "forbidden" | "not_found" | "bad_request" | "upstream",
     message: string,
-    /** For a refusal: the short rule code the Apex class answered with ("own_request"), when it gave one. */
-    public readonly reason: string | null = null,
+    /** The Apex class's own error code (its {"error": "..."} answer), when it gave one: a short word, never shown as is. */
+    public readonly apexCode: string | null = null,
   ) {
     super(message);
   }
 }
 
-/** The rule code in a refusal's body ({"error":"own_request"}), or null. Only short lower-case codes pass. */
-async function refusalCode(res: Response): Promise<string | null> {
+/** The {"error": "word"} an Apex class answered with, if it is a short plain word. */
+async function apexCodeOf(res: Response): Promise<string | null> {
   try {
-    const b = (await res.json()) as { error?: unknown } | null;
-    return typeof b?.error === "string" && /^[a-z_]{2,40}$/.test(b.error) ? b.error : null;
+    const b = (await res.json()) as unknown;
+    const e = b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>).error : null;
+    return typeof e === "string" && /^[a-z_]{1,40}$/.test(e) ? e : null;
   } catch {
     return null;
   }
@@ -206,7 +207,8 @@ export async function apex<T>(
     throw new SalesforceError("forbidden", why?.error === OWN_RECORD ? OWN_RECORD : "no access");
   }
   if (res.status === 404) throw new SalesforceError("not_found", "not found");
-  if (res.status === 400) throw new SalesforceError("bad_request", "rejected", await refusalCode(res));
+  if (res.status === 400) throw new SalesforceError("bad_request", "rejected", await apexCodeOf(res));
+  if (res.status === 409) throw new SalesforceError("upstream", "salesforce 409", await apexCodeOf(res));
   if (!res.ok) throw new SalesforceError("upstream", `salesforce ${res.status}`);
   return (await res.json()) as T;
 }

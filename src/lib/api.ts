@@ -8,6 +8,7 @@ import type { AccessCheck, BoardCycle, BoardOverview, BoardRoles, Register, Rost
 
 /** What a board operation answers with: the record it changed, shown fresh. */
 export type BoardAnswer = { cycle: BoardCycle } | { overview: BoardOverview } | { register: Register } | { roster: Roster } | { ok: true };
+import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 
 export class ApiError extends Error {
   /** body: whatever else the answer said, such as how long to wait. */
@@ -101,10 +102,41 @@ export const api = {
   boardOp: (op: string, body: Record<string, unknown>) => req<BoardAnswer>(`/api/board/${encodeURIComponent(op)}`, { method: "POST", body: JSON.stringify(body) }),
   /** Each call is written to the activity log. */
   scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
+  myTime: (from: string, to: string) => req<MyTime>(`/api/time?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  saveTime: (e: { id?: string; workedOn: string; minutes: number; activity: string; program: string; note: string }) =>
+    req<{ entry: TimeEntry }>("/api/time/save", { method: "POST", body: JSON.stringify(e) }),
+  deleteTime: (id: string) => req<{ ok: true }>("/api/time/delete", { method: "POST", body: JSON.stringify({ id }) }),
+  startTimer: (activity: string, program: string, note: string) =>
+    req<{ entry: TimeEntry }>("/api/time/start", { method: "POST", body: JSON.stringify({ activity, program, note }) }),
+  stopTimer: (id: string) => req<{ entry: TimeEntry; capped: boolean }>("/api/time/stop", { method: "POST", body: JSON.stringify({ id }) }),
+  timeAfterOutreach: (outreachId: string, minutes: number) =>
+    req<{ entry: TimeEntry }>("/api/time/outreach", { method: "POST", body: JSON.stringify({ outreachId, minutes }) }),
+  spending: (months: SpendingMonths) => req<Spending>(`/api/time/spending?months=${months}`),
+  setRate: (userId: string, hourlyCost: number, effectiveFrom: string) =>
+    req<{ ok: true }>("/api/time/rate", { method: "POST", body: JSON.stringify({ userId, hourlyCost, effectiveFrom }) }),
+  deleteRate: (id: string) => req<{ ok: true }>("/api/time/rate-delete", { method: "POST", body: JSON.stringify({ id }) }),
 };
 
 /** The frozen attendee PDF for a review (opened in a new tab; the Worker checks its fingerprint first). */
 export const packetUrl = (cycleId: string) => `/api/board/cycle/${encodeURIComponent(cycleId)}/packet`;
+/** Time and spending answers in plain words; anything else as errorText says it. */
+export function timeErrorText(e: unknown): string {
+  if (e instanceof ApiError) {
+    switch (e.code) {
+      case "locked": return "Time more than 14 days old can only be changed by a super admin.";
+      case "running": return "A timer is already running. Stop it first.";
+      case "not_running": return "That timer was already stopped. The list below is up to date.";
+      case "bad_day": return "Pick a day that isn't after today.";
+      case "bad_minutes": return "Enter how long, from 1 minute to 16 hours.";
+      case "bad_note": return "The note is too long (255 characters max).";
+      case "bad_amount": return "Enter an hourly cost from $0 to $1,000, in dollars and cents.";
+      case "bad_rate_day": return "Pick a start day from 2020 to one year ahead.";
+      case "bad_rate_user": return "That staff member wasn't found in Salesforce.";
+      case "forbidden": return "Only super admins can see spending and hourly costs. A Salesforce admin can give you the WCF Spending Admin permission set.";
+    }
+  }
+  return errorText(e);
+}
 
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) {

@@ -11,6 +11,8 @@
   //   MEMBER_KEY                       32-byte base64 key for member password/email/code hashes.
   //                                    Losing or changing it ends every member account.
   //   SF_MEMBER_CLIENT_ID, SF_MEMBER_CLIENT_SECRET   the member side's own Salesforce user
+  //   VA_API_KEY                       "Help near you": free key for VA's facility directory (developer.va.gov).
+  //                                    Without it the page points members to VA's own finder instead.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wcf-app",
   "compatibility_date": "2026-06-04",
@@ -48,7 +50,10 @@
     "STAFF_ALERT_TO": "",
     // "1" = board directors may use the board area with their own sign-in. Stays "0" until board-only access and
     // licenses are verified (leadership review, Dec 21 2026); the Secretary still checks each director's access in the app.
-    "BOARD_DIRECTOR_SIGNIN": "0"
+    "BOARD_DIRECTOR_SIGNIN": "0",
+    // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
+    // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
+    "VA_FACILITIES_URL": ""
   },
   "d1_databases": [
     {

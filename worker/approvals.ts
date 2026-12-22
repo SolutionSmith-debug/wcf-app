@@ -138,7 +138,7 @@ const sf = <T,>(c: C, method: "GET" | "POST", path: string, body?: unknown) => a
 
 /** A refusal by one of Salesforce's rules goes back as its code ("own_request"), so the app can say why in plain words. */
 async function answerError(c: C, e: unknown) {
-  if (e instanceof SalesforceError && e.code === "bad_request" && e.reason) return c.json({ error: e.reason }, 400);
+  if (e instanceof SalesforceError && e.code === "bad_request" && e.apexCode) return c.json({ error: e.apexCode }, 400);
   return handleSfError(c, e);
 }
 
@@ -167,7 +167,7 @@ approvals.post("/request", requireAppWrite, async (c) => {
     await audit(c.env, { sfUserId: c.get("session").sfUserId, actorName: c.get("session").displayName, action: "approvals.request", recordId: r.id, outcome: "ok", detail: ask.type });
     return c.json(r);
   } catch (e) {
-    await log("error", e instanceof SalesforceError ? (e.reason ?? e.code) : "error");
+    await log("error", e instanceof SalesforceError ? (e.apexCode ?? e.code) : "error");
     return answerError(c, e);
   }
 });
@@ -189,7 +189,7 @@ approvals.post("/:id/decide", requireAppWrite, async (c) => {
     await log("ok", decision);
     return c.json(r);
   } catch (e) {
-    await log("error", `${decision}: ${e instanceof SalesforceError ? (e.reason ?? e.code) : "error"}`);
+    await log("error", `${decision}: ${e instanceof SalesforceError ? (e.apexCode ?? e.code) : "error"}`);
     return answerError(c, e);
   }
 });
@@ -204,7 +204,7 @@ approvals.post("/:id/withdraw", requireAppWrite, async (c) => {
     await log("ok");
     return c.json(r);
   } catch (e) {
-    await log("error", e instanceof SalesforceError ? (e.reason ?? e.code) : "error");
+    await log("error", e instanceof SalesforceError ? (e.apexCode ?? e.code) : "error");
     return answerError(c, e);
   }
 });
@@ -221,7 +221,7 @@ approvals.post("/:id/done", requireAppWrite, async (c) => {
     await log("ok");
     return c.json(r);
   } catch (e) {
-    await log("error", e instanceof SalesforceError ? (e.reason ?? e.code) : "error");
+    await log("error", e instanceof SalesforceError ? (e.apexCode ?? e.code) : "error");
     return answerError(c, e);
   }
 });

@@ -388,7 +388,7 @@ const open = (c: C) => c.env.BOARD_DIRECTOR_SIGNIN === "1";
 
 /** A refusal by one of Salesforce's rules goes back as its code ("review_closed"), so the app can say why in plain words. */
 async function answerError(c: C, e: unknown) {
-  if (e instanceof SalesforceError && e.code === "bad_request" && e.reason) return c.json({ error: e.reason }, 400);
+  if (e instanceof SalesforceError && e.code === "bad_request" && e.apexCode) return c.json({ error: e.apexCode }, 400);
   return handleSfError(c, e);
 }
 
@@ -524,7 +524,7 @@ board.post("/:op", requireAppWrite, async (c) => {
     await log("ok", detailOf());
     return c.json(shapeAnswer(raw, open(c)));
   } catch (e) {
-    await log("error", e instanceof SalesforceError ? (e.reason ?? e.code) : "error");
+    await log("error", e instanceof SalesforceError ? (e.apexCode ?? e.code) : "error");
     return answerError(c, e);
   }
 });

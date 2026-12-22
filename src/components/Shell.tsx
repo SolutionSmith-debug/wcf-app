@@ -14,14 +14,15 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
   { href: "/training", label: "Handler training", route: "training" },
   { href: "/approvals", label: "Approvals", route: "approvals" },
   { href: "/board", label: "Board review", route: "board" },
+  { href: "/finance", label: "Finance", route: "finance" },
   { href: "/systems", label: "Systems & Governance", route: "systems" },
 ];
-const COMING = ["Development", "Donor Geography", "Community & Events", "Finance"];
+export const COMING = ["Development", "Donor Geography", "Community & Events"];
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
   home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog", handlerUploads: "Handler uploads",
-  summary: "Summaries", systems: "Systems & Governance", training: "Handler training", menu: "Menu", notfound: "Page not found",
+  summary: "Summaries", systems: "Systems & Governance", training: "Handler training", time: "My time", finance: "Finance", menu: "Menu", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
 };
 
@@ -65,6 +66,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         <nav className="side" aria-label="Main">
           <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
           <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
+          <a href="/time" onClick={onLink} aria-current={at("time")}>My time</a>
           {SECTIONS.map((x) => (
             <a key={x.href} href={x.href} onClick={onLink} aria-current={at(x.route)}>{x.label}</a>
           ))}
@@ -83,7 +85,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
         <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
         <a href="/people" onClick={onLink} aria-current={at("people")}>People</a>
-        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || BOARD.includes(route.name) || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
+        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || route.name === "time" || BOARD.includes(route.name) || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
       </nav>
     </div>
   );

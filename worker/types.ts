@@ -47,6 +47,10 @@ export interface Env {
    * responder use it, and each director's own access must also pass the Secretary's check in Salesforce.
    */
   BOARD_DIRECTOR_SIGNIN?: string;
+  /** "Help near you" (nearby.ts): WCF's free key for VA's facility directory, from developer.va.gov. A secret. */
+  VA_API_KEY?: string;
+  /** VA's facility directory. Empty = production; a sandbox key needs https://sandbox-api.va.gov/services/va_facilities/v1. */
+  VA_FACILITIES_URL?: string;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";
