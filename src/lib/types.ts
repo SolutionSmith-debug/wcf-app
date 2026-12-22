@@ -340,3 +340,20 @@ export interface TeamsData {
 }
 export interface TeamMove { id: string; from: TeamName | null; to: TeamName | null }
 
+/** GET /api/agents: the staff member's own connected AI agents (worker/agent-oauth.ts). */
+export interface AgentsData {
+  mcpUrl: string;
+  /** Salesforce lets this staff member connect an agent (WCF App Agent permission set). */
+  allowed: boolean;
+  agents: { id: string; name: string; host: string; canWrite: boolean; connectedAt: string; endsAt: string; lastUsedAt: string }[];
+}
+
+/** GET /api/agents/requests/:id: what a waiting agent asks for, shown on the allow page. */
+export interface AgentRequestView {
+  /** name: what the agent calls itself. verifiedHost: where its details were read from (null = name not checked). */
+  agent: { name: string; verifiedHost: string | null; returnsTo: string; onThisComputer: boolean };
+  asksToWrite: boolean;
+  allowed: boolean;
+  user: string;
+  expiresIn: number;
+}

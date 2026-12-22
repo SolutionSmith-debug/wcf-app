@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { api, timeErrorText } from "../lib/api";
+import { ApiError, api, timeErrorText } from "../lib/api";
 import { dueDate, timeOfDay, todayEt } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
 import {
-  FUNCTIONS, FUNCTION_HINT, MAX_HOURLY, PROGRAM_LABEL, SPENDING_MONTHS, addDays, dollars, hours, monthList, monthlyPace, shares, total,
+  FUNCTIONS, FUNCTION_HINT, MAX_HOURLY, PROGRAM_LABEL, SPENDING_MONTHS, addDays, dollars, hours, monthlyPace, shares, shownMonths, total,
   type Fn, type RateRow, type Spending, type SpendingMonths,
 } from "../lib/time";
 import { Section } from "../components/Section";
@@ -12,7 +12,7 @@ const monthName = (ym: string) => new Date(`${ym}-15T12:00:00Z`).toLocaleDateStr
 
 /** Finance: what staff time costs WCF. Super admins only (Salesforce decides, through the WCF Spending Admin permission set). */
 export function SpendingPage({ months }: { months: SpendingMonths }) {
-  const { data: d, err, reload } = useSpending(months);
+  const { data: d, err, forbidden, reload } = useSpending(months);
   return (
     <>
       <div className="page-head">
@@ -22,11 +22,13 @@ export function SpendingPage({ months }: { months: SpendingMonths }) {
           {d && <> Updated {timeOfDay(d.asOf)}. <button type="button" className="link-btn" onClick={reload}>Refresh</button></>}
         </p>
       </div>
-      <div className="chips" role="group" aria-label="How far back">
-        {SPENDING_MONTHS.map((m) => (
-          <button key={m} type="button" className="chip" aria-pressed={months === m} onClick={() => navigate(`/finance?months=${m}`)}>Last {m} months</button>
-        ))}
-      </div>
+      {!forbidden && (
+        <div className="chips" role="group" aria-label="How far back">
+          {SPENDING_MONTHS.map((m) => (
+            <button key={m} type="button" className="chip" aria-pressed={months === m} onClick={() => navigate(`/finance?months=${m}`)}>Last {m} months</button>
+          ))}
+        </div>
+      )}
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && <Report d={d} onRates={reload} />}
@@ -34,19 +36,27 @@ export function SpendingPage({ months }: { months: SpendingMonths }) {
   );
 }
 
-/** Like useData, but a refusal says plainly that this page is for super admins. */
+/**
+ * Like useData, but a refusal says plainly that this page is for super admins, and a refresh (after an hourly cost is
+ * set) keeps the report on screen until the new one arrives. A different period starts from "Loading…".
+ */
 function useSpending(months: SpendingMonths) {
   const [data, setData] = useState<Spending | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
   const [n, setN] = useState(0);
+  const shown = useRef<SpendingMonths | null>(null);
   useEffect(() => {
     let live = true;
-    setData(null);
+    if (shown.current !== months) setData(null);
+    shown.current = months;
     setErr(null);
-    api.spending(months).then((x) => live && setData(x)).catch((e) => live && setErr(timeErrorText(e)));
+    api.spending(months)
+      .then((x) => { if (live) { setData(x); setForbidden(false); } })
+      .catch((e) => { if (live) { setErr(timeErrorText(e)); setForbidden(e instanceof ApiError && e.code === "forbidden"); } });
     return () => { live = false; };
   }, [months, n]);
-  return { data, err, reload: () => setN((x) => x + 1) };
+  return { data, err, forbidden, reload: () => setN((x) => x + 1) };
 }
 
 function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
@@ -55,7 +65,7 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
   const share = shares(d.months);
   const byFn = (f: Fn) => total(d.months.filter((r) => r.fn === f));
   const missing = d.people.filter((p) => p.uncostedMinutes > 0);
-  const months = monthList(d.from, d.to).reverse();
+  const months = shownMonths(d.months, d.from, d.to).reverse();
   return (
     <>
       {d.truncated && <p className="notice-plain" role="status">There is more time in this period than Salesforce sends at once, so these totals are short. Pick a shorter period.</p>}
@@ -65,13 +75,13 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
           <div><dt>Staff hours</dt><dd>{hours(all.minutes)}</dd></div>
           <div><dt>Staff cost</dt><dd>{dollars(all.cost)}</dd></div>
           <div><dt>Hours with no hourly cost</dt><dd>{hours(all.uncostedMinutes)}</dd></div>
-          <div><dt>Monthly pace</dt><dd>{pace === null ? "Not yet" : dollars(pace)}</dd></div>
+          <div><dt>Monthly pace</dt><dd>{pace === null ? "Not yet" : dollars(pace.perMonth)}</dd></div>
         </dl>
         <p className="hint">
           Since the start of {monthName(d.from.slice(0, 7))}.{" "}
           {pace === null
-            ? "The monthly pace needs three whole months of time."
-            : <>Monthly pace = the average of the last three whole months. At that pace, staff time costs about {dollars(pace * 6)} over the next 6 months, {dollars(pace * 12)} over 12 and {dollars(pace * 18)} over 18.</>}
+            ? "The monthly pace shows once a whole month of time has been logged."
+            : <>Monthly pace = the average of {pace.months === 1 ? "the last whole month" : `the last ${pace.months === 2 ? "two" : "three"} whole months`} of logged time. At that pace, staff time costs about {dollars(pace.perMonth * 6)} over the next 6 months, {dollars(pace.perMonth * 12)} over 12 and {dollars(pace.perMonth * 18)} over 18.</>}
         </p>
         {missing.length > 0 && (
           <p className="notice-plain">
@@ -99,29 +109,31 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
         </table>
       </Section>
 
-      <Section id="sp-month" title="By month" hint="Newest first. The current month is so far.">
-        <table className="dtable">
-          <thead>
-            <tr><th scope="col">Month</th><th scope="col">Hours</th><th scope="col">Program services</th><th scope="col">Management and general</th><th scope="col">Fundraising</th><th scope="col">Total cost</th></tr>
-          </thead>
-          <tbody>
-            {months.map((m) => {
-              const rows = d.months.filter((r) => r.month === m);
-              const t = total(rows);
-              const c = (f: Fn) => dollars(total(rows.filter((r) => r.fn === f)).cost);
-              return (
-                <tr key={m}>
-                  <th scope="row" data-label="Month">{monthName(m)}</th>
-                  <td data-label="Hours">{hours(t.minutes)}</td>
-                  <td data-label="Program services">{c("Program services")}</td>
-                  <td data-label="Management and general">{c("Management and general")}</td>
-                  <td data-label="Fundraising">{c("Fundraising")}</td>
-                  <td data-label="Total cost"><strong>{dollars(t.cost)}</strong></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <Section id="sp-month" title="By month" hint="Newest first, from the first month with logged time. The current month is so far.">
+        {months.length === 0 ? <p className="empty">No time logged in this period.</p> : (
+          <table className="dtable">
+            <thead>
+              <tr><th scope="col">Month</th><th scope="col">Hours</th><th scope="col">Program services</th><th scope="col">Management and general</th><th scope="col">Fundraising</th><th scope="col">Total cost</th></tr>
+            </thead>
+            <tbody>
+              {months.map((m) => {
+                const rows = d.months.filter((r) => r.month === m);
+                const t = total(rows);
+                const c = (f: Fn) => dollars(total(rows.filter((r) => r.fn === f)).cost);
+                return (
+                  <tr key={m}>
+                    <th scope="row" data-label="Month">{monthName(m)}</th>
+                    <td data-label="Hours">{hours(t.minutes)}</td>
+                    <td data-label="Program services">{c("Program services")}</td>
+                    <td data-label="Management and general">{c("Management and general")}</td>
+                    <td data-label="Fundraising">{c("Fundraising")}</td>
+                    <td data-label="Total cost"><strong>{dollars(t.cost)}</strong></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
       </Section>
 
       <Section id="sp-act" title="By activity and program" count={d.groups.length}>

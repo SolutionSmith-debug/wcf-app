@@ -52,6 +52,11 @@ export interface Env {
   VA_API_KEY?: string;
   /** VA's facility directory. Empty = production; a sandbox key needs https://sandbox-api.va.gov/services/va_facilities/v1. */
   VA_FACILITIES_URL?: string;
+  /**
+   * "1" = staff with the WCF App Agent permission set may connect their own AI agent to the dashboard (/mcp).
+   * Anything else switches it off at once, connections already made included.
+   */
+  AGENTS?: string;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";
@@ -200,7 +205,10 @@ export interface OutboxMail { id: number; at: string; to: string; subject: strin
 export interface ReviewRow { id: string; personId: string; name: string | null; reason: string; at: string }
 
 export interface StaffSession {
+  /** The browser session's id hash, or a connected agent's id (agentGrant). */
   idHash: string;
+  /** True when this is a staff member's connected AI agent (agent-store.ts), not their browser. */
+  agentGrant?: boolean;
   sfUserId: string;
   sfOrgId: string;
   displayName: string;
