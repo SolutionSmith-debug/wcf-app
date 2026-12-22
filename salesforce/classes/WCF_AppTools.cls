@@ -385,10 +385,10 @@ global with sharing class WCF_AppTools {
 
     /** One thing that happened (or is due). at = Eastern local time "yyyy-MM-ddTHH:mm", or a day "yyyy-MM-dd". Newest first. */
     public class Entry implements Comparable {
-        public String at; public String kind; public String title; public String detail; public String by;
+        public String at; public String kind; public String title; public String detail; public String who;
         public Boolean upcoming = false; public Id cohortId;
-        public Entry(String at, String kind, String title, String detail, String by) {
-            this.at = at; this.kind = kind; this.title = title; this.detail = detail; this.by = by;
+        public Entry(String at, String kind, String title, String detail, String who) {
+            this.at = at; this.kind = kind; this.title = title; this.detail = detail; this.who = who;
         }
         public Entry cohort(Id c) { this.cohortId = c; return this; }
         public Integer compareTo(Object other) {
@@ -397,7 +397,7 @@ global with sharing class WCF_AppTools {
             return d == 0 ? 0 : (d > 0 ? -1 : 1);
         }
         public Map<String, Object> toMap() {
-            return new Map<String, Object>{ 'at' => at, 'kind' => kind, 'title' => title, 'detail' => detail, 'by' => by, 'upcoming' => upcoming, 'cohortId' => cohortId };
+            return new Map<String, Object>{ 'at' => at, 'kind' => kind, 'title' => title, 'detail' => detail, 'by' => who, 'upcoming' => upcoming, 'cohortId' => cohortId };
         }
     }
 
