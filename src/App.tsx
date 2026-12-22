@@ -27,6 +27,8 @@ import { BoardRosterPage } from "./pages/BoardRosterPage";
 import { BoardRegisterPage } from "./pages/BoardRegisterPage";
 import { TimePage } from "./pages/TimePage";
 import { SpendingPage } from "./pages/SpendingPage";
+import { AlertsPage } from "./pages/AlertsPage";
+import { AlertSettingsPage } from "./pages/AlertSettingsPage";
 
 const MemberApp = lazy(() => import("./member/MemberApp"));
 
@@ -102,6 +104,8 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "boardRegister" && <BoardRegisterPage />}
       {route.name === "time" && <TimePage week={route.week} />}
       {route.name === "finance" && <SpendingPage months={route.months} />}
+      {route.name === "alerts" && <AlertsPage area={route.area} />}
+      {route.name === "alertSettings" && <AlertSettingsPage />}
       {route.name === "menu" && <MenuPage />}
       {route.name === "agents" && <AgentsPage connect={route.connect} />}
       {route.name === "connectAgent" && <ConnectAgentPage request={route.request} />}

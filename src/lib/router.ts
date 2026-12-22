@@ -39,6 +39,8 @@ export type Route =
   /** week: the Monday shown, YYYY-MM-DD; null = this week. */
   | { name: "time"; week: string | null }
   | { name: "finance"; months: 6 | 12 | 18 }
+  | { name: "alerts"; area: string | null }
+  | { name: "alertSettings" }
   | { name: "menu" }
   /** A staff member's own AI agents; connect: the outcome of a connection that was stopped. */
   | { name: "agents"; connect: string | null }
@@ -82,6 +84,8 @@ export function parse(loc: Location): Route {
     const m = q.get("months");
     return { name: "finance", months: m === "6" ? 6 : m === "18" ? 18 : 12 };
   }
+  if (p === "/alerts") return { name: "alerts", area: q.get("area") };
+  if (p === "/alerts/settings") return { name: "alertSettings" };
   if (p === "/menu") return { name: "menu" };
   if (p === "/agents") return { name: "agents", connect: q.get("connect") };
   if (p === "/connect-agent") return { name: "connectAgent", request: q.get("request") ?? "" };

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Staff_Key__c</fullName>
+    <description>Report emails: the key in the staff address book the emails already use (WCF_Outreach staff keys). The address itself stays in Salesforce.</description>
+    <label>Staff Key</label>
+    <length>30</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

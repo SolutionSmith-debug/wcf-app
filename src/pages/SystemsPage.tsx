@@ -11,6 +11,7 @@ const ACTION: Record<string, string> = {
   "account.invite": "Invited to create an account", "account.review": "Account check", "member.join": "Member created an account",
   "member.signin": "Member signed in", "member.signout": "Member signed out", "member.reset": "Member changed password", "member.notices": "Member accepted new notices",
   "access.review": "Marked the access review done",
+  "alerts.settings": "Changed alert or report settings",
   "agent.connect": "Connected an AI agent", "agent.disconnect": "Disconnected an AI agent", "agent.access": "AI agent permission check",
   "chat.notice": "Google Chat notice", "watch.alert": "Watchdog alert",
 };

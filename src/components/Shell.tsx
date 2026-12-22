@@ -3,6 +3,7 @@ import { onLink, type Route } from "../lib/router";
 import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
 import { ANNOUNCER_ID } from "../lib/announce";
+import { AlertBell } from "./AlertBell";
 
 /** Built sections, in blueprint order. */
 export const SECTIONS: { href: string; label: string; route: Route["name"] }[] = [
@@ -24,6 +25,7 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", k9: "Service Dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", training: "Handler training", time: "My time", finance: "Finance", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
+  alerts: "Alerts", alertSettings: "Alerts and reports settings",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
@@ -54,6 +56,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />
         </a>
         <div className="top-right">
+          <AlertBell route={route} />
           <span className="org" title="Which Salesforce org this app is reading">{session.org}</span>
           <span className="who">{session.user.name}</span>
           <button type="button" className="link-btn" onClick={props.onSignOut}>Sign out</button>
@@ -67,6 +70,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         <nav className="side" aria-label="Main">
           <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
           <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
+          <a href="/alerts" onClick={onLink} aria-current={route.name === "alerts" || route.name === "alertSettings" ? "page" : undefined}>Alerts</a>
           <a href="/time" onClick={onLink} aria-current={at("time")}>My time</a>
           {SECTIONS.map((x) => (
             <a key={x.href} href={x.href} onClick={onLink} aria-current={at(x.route)}>{x.label}</a>

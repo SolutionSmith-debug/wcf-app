@@ -32,7 +32,7 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu", "/agents", "/agents?connect=other_user"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/menu", "/agents", "/agents?connect=other_user", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -135,6 +135,22 @@ const memberSteps = (t) => [
     await t.go("/training");
     await t.page.click(".rows .btn-line.rec");
     await t.page.waitForSelector(".mark-form select");
+  }],
+  ["/alerts/settings (alert editor open, chosen people)", async () => {
+    await t.go("/alerts/settings");
+    await t.page.click("button[aria-label='Change: New interest form']");
+    await t.page.click("text=Only the people I choose");
+    await t.page.waitForSelector(".set-people .set-people");
+  }],
+  ["/alerts/settings (report email editor open)", async () => {
+    await t.go("/alerts/settings");
+    await t.page.click("button[aria-label='Change: Service dog daily summary']");
+    await t.page.waitForSelector(".report-card fieldset");
+  }],
+  ["/alerts (after marking one done)", async () => {
+    await t.go("/alerts");
+    await t.page.click(".alert-row button");
+    await t.page.waitForSelector(".alert-undo");
   }],
   ["/person (assessment scores shown, score viewer)", async () => {
     await t.go("/person/003SAMPLE0000002");

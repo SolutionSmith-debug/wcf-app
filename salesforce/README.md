@@ -226,6 +226,29 @@ activity log). Read-only towards access: nobody is given or refused anything her
 - The app adds its own storage beside Salesforce's numbers (dog handlers' photos and videos in R2, and the D1
   database size), only after Salesforce has answered for an admin.
 
+## Alerts and report settings (Seth, Dec 21 2026)
+"The daily reports should show up as alerts", and super admins adjust the report emails and who gets them.
+Sandbox first; Production only with Seth's go. No report email changes until a super admin changes its setting.
+- `objects/WCF_Alert_Setting__c` (one row per alert kind or report email, key `alert.<kind>` / `report.<key>`:
+  on or off, everyone or chosen people, hidden sections, Google Chat space) and `WCF_Alert_Recipient__c`
+  (master-detail: a chosen User for an alert, or a staff address-book key for an email). No participant data.
+- `objects/WCF_Alert_Inbox__c` — Private, one per staff user (owner): the alerts they marked done (keys only, 30 days).
+- `customPermissions/WCF_Alerts_Admin` + `permissionsets/WCF_Alerts_Admin` — opens and changes the settings. Seth only
+  for now. Also needs `WCF_App_User`.
+- `classes/WCF_AlertSettings.cls` — the catalogue (alert kinds, report emails, sections), the locks (WCF Admin on
+  every summary, info@ on every daily summary; high-risk results on for every safety responder, Google Chat safety
+  space or off), and the settings screen. Report emails and Chat notices load it by name (Callable: `active`,
+  `recipients`, `shows`, `chatSpace`), so a scheduled report job never blocks its deploys. Recipients come only
+  from the staff address book the emails already use (`WCF_Outreach` staff keys); addresses never enter the app's code.
+- `classes/WCF_AppAlerts.cls` — `/wcfalerts/v1/` feed (each daily-report item from the last 14 days, read as the
+  user with USER_MODE, never their own record, high-risk to responders only, no scores, answers, notes or reasons),
+  done/undone, settings. `WCF_AppAlertsTest.cls`.
+- `permissionsets/WCF_App_User` — adds `WCF_AppAlerts` and create/read/edit on `WCF_Alert_Inbox__c`.
+- Deploy order: the three objects, the custom permission, `WCF_AlertSettings`, `WCF_AppAlerts`, the test, then the
+  permission sets. Needs `WCF_Outreach`, `WCF_Inquiry`, `WCF_ProgramReport`, `WCF_ServiceDogReport` in the org.
+- Report emails read the settings only after each email class is changed to ask `WCF_AlertSettings` by name
+  (sandbox patch first). Until then, settings show in the app but the emails keep their built-in recipients.
+
 ## Fields and values the app needs (add before deploying the classes)
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
 - `WCF_Outreach__c.Reason__c` (restricted picklist): add the value **Call Request** ("Ask WCF to call me" in the
