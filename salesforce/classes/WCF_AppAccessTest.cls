@@ -130,7 +130,7 @@ private class WCF_AppAccessTest {
         Test.startTest();
         // Someone adds a Salesforce admin power to a role in Setup: the app stops handing it out.
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            update new PermissionSet(Id = [SELECT Id FROM PermissionSet WHERE Name = 'WCF_Handler_Uploads'].Id, PermissionsViewSetup = true);
+            update new PermissionSet(Id = [SELECT Id FROM PermissionSet WHERE Name = 'WCF_Handler_Uploads'].Id, PermissionsViewRoles = true, PermissionsViewSetup = true);
         }
         refused('role_has_power', ask(b, s.Id, 'WCF_Handler_Uploads', true));
         for (Object o : (List<Object>) call(b, 'GET', 'access', null).get('roles')) {
