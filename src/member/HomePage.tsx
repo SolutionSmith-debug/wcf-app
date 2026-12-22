@@ -17,8 +17,9 @@ import { DueReminders } from "./Reminders";
 /**
  * "My steps": where they are in each program, and what's coming up next.
  * reminders: a dog handler's records coming due (from the handler check the menu already makes).
+ * applyOpen: the service dog application can be opened here.
  */
-export function HomePage({ onEnd, handler, reminders }: { onEnd: (why: string) => void; handler: boolean; reminders?: DueReminder[] }) {
+export function HomePage({ onEnd, handler, reminders, applyOpen }: { onEnd: (why: string) => void; handler: boolean; reminders?: DueReminder[]; applyOpen: boolean }) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
   const cert = useMemberRead(memberApi.certificate, onEnd);
@@ -54,6 +55,13 @@ export function HomePage({ onEnd, handler, reminders }: { onEnd: (why: string) =
           </ol>
         </section>
       ))}
+      {applyOpen && data && !data.tracks.some((t) => t.key === "k9") && (
+        <section className="panel" aria-labelledby="apply">
+          <div className="panel-head"><h2 id="apply">Apply for a service dog</h2></div>
+          <p>Fill it in a little at a time. We save your answers as you go.</p>
+          <a className="btn-red" href="/member/apply" onClick={onLink}>Start or continue</a>
+        </section>
+      )}
       {(data || home.problem === "down") && <CallMe onEnd={onEnd} />}
     </>
   );

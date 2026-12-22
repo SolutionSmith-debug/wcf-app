@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>WCF_Program__c</fullName>
+    <label>WCF Program</label>
+    <referenceTo>WCF_Program__c</referenceTo>
+    <relationshipLabel>Application Health Details</relationshipLabel>
+    <relationshipName>Application_Health_Details</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <type>MasterDetail</type>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>

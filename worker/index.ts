@@ -25,6 +25,7 @@ import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, sou
 import { chatDaily, pollUrgent } from "./chat";
 import { pollInterest } from "./interest";
 import { readOutbox } from "./mail";
+import { application, settlePayments } from "./application";
 import { checkin } from "./checkin";
 import { governance } from "./governance";
 import { handler } from "./handler";
@@ -435,6 +436,7 @@ app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
 });
 
 // ── Member side (its own sessions, its own cookie) and the staff screens that manage accounts ──
+member.route("/application", application);
 member.route("/handler", handler);
 member.route("/checkin", checkin);
 // Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
@@ -515,6 +517,8 @@ export default {
       // Urgent follow-ups first: they matter most if the run is cut short.
       await step("urgent", () => pollUrgent(env));
       await step("interest", () => pollInterest(env));
+      // Paid applications whose browser never came back, every 10 minutes.
+      if (new Date(ctl.scheduledTime).getUTCMinutes() % 10 === 0) await step("payments", () => settlePayments(env));
     }
   },
 } satisfies ExportedHandler<Env>;

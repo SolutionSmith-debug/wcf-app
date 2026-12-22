@@ -1,3 +1,5 @@
+import type { Answers, FormDef } from "./form";
+
 // Mirror of worker/types.ts data contract (kept separate: client and worker typecheck apart).
 import type { DogStage, FollowUp, ResStage } from "./journey";
 export type Track = "resiliency" | "k9" | "community";
@@ -245,7 +247,27 @@ export type SummaryData = ResiliencySummary | ServiceDogSummary | CommunitySumma
 
 // ── Member side ──
 
-export interface MemberSessionInfo { idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean }
+/** A member's own service dog application, as the Worker sends it. */
+export interface ApplicationView {
+  status: "none" | "draft" | "paying" | "submitted";
+  answers: Answers;
+  files: { slot: string; size: number; type: string }[];
+  savedOn: string | null;
+  sentOn: string | null;
+}
+export interface ApplicationData extends ApplicationView {
+  form: FormDef;
+  me: { firstName: string; lastName: string; email: string; phone: string };
+  canPay: boolean;
+}
+/** After the card page: sent, still open to pay, or closed without paying. */
+export interface ApplicationPay extends ApplicationView { pay: "sent" | "open" | "closed"; url: string | null }
+
+export interface MemberSessionInfo {
+  idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean;
+  /** The service dog application can be opened here. */
+  applyOpen: boolean;
+}
 /** A device on the member's Account page: a rough name only ("Safari on iPhone"). ref works only for this member. */
 export interface MemberDevice { ref: string; label: string; here: boolean; signedIn: boolean; remembered: boolean; since: string; lastActive: string }
 export interface MemberPasskey { ref: string; label: string; addedOn: string; lastUsedOn: string | null }

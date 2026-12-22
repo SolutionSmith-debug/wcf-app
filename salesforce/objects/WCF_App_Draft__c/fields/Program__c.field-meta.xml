@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Program__c</fullName>
+    <description>The application this became.</description>
+    <label>WCF Program</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Program__c</referenceTo>
+    <relationshipLabel>WCF App Drafts</relationshipLabel>
+    <relationshipName>WCF_App_Drafts</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

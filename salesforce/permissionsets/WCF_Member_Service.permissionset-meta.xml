@@ -5,6 +5,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>WCF_MemberApplication</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>WCF_MemberCheckin</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -32,7 +36,7 @@
         <apexClass>WCF_MemberTraining</apexClass>
         <enabled>true</enabled>
     </classAccesses>
-    <description>For the single "WCF App Member Service" integration user only. Grants the WCF_MemberApi, WCF_MemberCheckin, WCF_MemberCommunity, WCF_MemberHandler, WCF_MemberKnowledge, WCF_MemberPhoto, WCF_MemberTraining and WCF_MemberPostClass classes and nothing else: no objects, no fields, no reports. Never assign it to a person.</description>
+    <description>For the "WCF App Member Service" integration user only. Grants the member Apex classes listed here and nothing else: no objects, no fields, no reports. Never assign it to a person.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>WCF Member Service</label>
 </PermissionSet>
