@@ -1,6 +1,6 @@
 @IsTest
 private class WCF_AppAlertsTest {
-    static final String APP = 'WCF_App_User', SUPER = 'WCF_Alerts_Admin';
+    static final String APP = 'WCF_App_User', ALERTS_ADMIN = 'WCF_Alerts_Admin';
 
     @TestSetup
     static void data() {
@@ -108,13 +108,13 @@ private class WCF_AppAlertsTest {
         System.runAs(u) {
             Map<String, Object> f = WCF_AppAlerts.feed();
             String key = (String) first(f, 'interest').get('key');
-            Integer before = (Integer) f.get('count');
+            Integer waiting = (Integer) f.get('count');
             Map<String, Object> r = rest('POST', 'done', new Map<String, Object>{ 'keys' => new List<String>{ key } });
             System.assertEquals(200, r.get('_status'));
-            Map<String, Object> after = WCF_AppAlerts.feed();
-            System.assertEquals(before - 1, after.get('count'));
-            System.assertEquals(1, after.get('done'));
-            System.assertEquals(null, first(after, 'interest'));
+            Map<String, Object> later = WCF_AppAlerts.feed();
+            System.assertEquals(waiting - 1, later.get('count'));
+            System.assertEquals(1, later.get('done'));
+            System.assertEquals(null, first(later, 'interest'));
             rest('POST', 'undone', new Map<String, Object>{ 'keys' => new List<String>{ key } });
             System.assertNotEquals(null, first(WCF_AppAlerts.feed(), 'interest'));
             System.assertEquals(1, [SELECT COUNT() FROM WCF_Alert_Inbox__c WHERE OwnerId = :u.Id]);
@@ -154,7 +154,7 @@ private class WCF_AppAlertsTest {
 
     @IsTest
     static void chosenPeopleNarrowAnAlert() {
-        User boss = WCF_AppTestRoles.staff('boss', new List<String>{ APP, SUPER });
+        User boss = WCF_AppTestRoles.staff('boss', new List<String>{ APP, ALERTS_ADMIN });
         User chosen = WCF_AppTestRoles.staff('chosen', new List<String>{ APP });
         User other = WCF_AppTestRoles.staff('other', new List<String>{ APP });
         User noApp = WCF_AppTestRoles.staff('noapp', new List<String>());
@@ -186,7 +186,7 @@ private class WCF_AppAlertsTest {
 
     @IsTest
     static void lockedRulesCannotBeBroken() {
-        User boss = WCF_AppTestRoles.staff('boss', new List<String>{ APP, SUPER });
+        User boss = WCF_AppTestRoles.staff('boss', new List<String>{ APP, ALERTS_ADMIN });
         System.runAs(boss) {
             Map<String, Object> off = new Map<String, Object>{ 'kind' => 'alert', 'key' => 'high_risk', 'active' => false, 'audience' => 'everyone' };
             System.assertEquals('locked', rest('POST', 'settings', off).get('error'));
@@ -221,7 +221,7 @@ private class WCF_AppAlertsTest {
         System.assertEquals('systems', c.call('chatSpace', new Map<String, Object>{ 'kind' => 'system_watch' }));
         System.assertEquals(null, c.call('chatSpace', new Map<String, Object>{ 'kind' => 'interest' }));
 
-        User boss = WCF_AppTestRoles.staff('boss', new List<String>{ APP, SUPER });
+        User boss = WCF_AppTestRoles.staff('boss', new List<String>{ APP, ALERTS_ADMIN });
         System.runAs(boss) {
             Map<String, Object> r = rest('POST', 'settings', new Map<String, Object>{ 'kind' => 'report', 'key' => 'res.daily', 'active' => false,
                 'recipients' => new List<String>{ 'info', 'admin' }, 'hidden' => new List<String>{ 'history', 'past' } });

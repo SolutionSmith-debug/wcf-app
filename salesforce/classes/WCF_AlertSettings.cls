@@ -168,7 +168,7 @@ public without sharing class WCF_AlertSettings implements Callable {
         cache = new Map<String, WCF_Alert_Setting__c>();
         for (WCF_Alert_Setting__c s : [SELECT Id, Name, Key__c, Kind__c, Active__c, Audience__c, Chat_Space__c, Hidden_Sections__c,
                 LastModifiedDate, LastModifiedBy.Name,
-                (SELECT User__c, User__r.Name, User__r.IsActive, Staff_Key__c FROM Recipients ORDER BY CreatedDate, Name)
+                (SELECT User__c, User__r.Name, User__r.IsActive, Staff_Key__c FROM Recipients__r ORDER BY CreatedDate, Name)
                 FROM WCF_Alert_Setting__c LIMIT 200])
             cache.put(s.Key__c.toLowerCase(), s);
         return cache;
@@ -185,7 +185,7 @@ public without sharing class WCF_AlertSettings implements Callable {
         if (s == null) return true;
         if (s.Active__c != true) return false;
         if (s.Audience__c != CHOSEN) return true;
-        for (WCF_Alert_Recipient__c r : s.Recipients) if (r.User__c == userId) return true;
+        for (WCF_Alert_Recipient__c r : s.Recipients__r) if (r.User__c == userId) return true;
         return false;
     }
 
@@ -210,11 +210,11 @@ public without sharing class WCF_AlertSettings implements Callable {
         Report r = report(reportKey);
         WCF_Alert_Setting__c s = reportSetting(reportKey);
         List<String> out = new List<String>();
-        if (s == null || s.Recipients.isEmpty()) {
+        if (s == null || s.Recipients__r.isEmpty()) {
             if (defaults != null) out.addAll(defaults);
         } else {
             Map<String, List<String>> book = directory();
-            for (WCF_Alert_Recipient__c x : s.Recipients) if (x.Staff_Key__c != null && book.containsKey(x.Staff_Key__c)) out.add(x.Staff_Key__c);
+            for (WCF_Alert_Recipient__c x : s.Recipients__r) if (x.Staff_Key__c != null && book.containsKey(x.Staff_Key__c)) out.add(x.Staff_Key__c);
         }
         if (r != null) for (String k : r.locked()) if (!out.contains(k)) out.add(k);
         List<String> unique = new List<String>();
@@ -266,7 +266,7 @@ public without sharing class WCF_AlertSettings implements Callable {
         for (Kind k : KINDS) {
             WCF_Alert_Setting__c s = alertSetting(k.key);
             List<Object> people = new List<Object>();
-            if (s != null) for (WCF_Alert_Recipient__c r : s.Recipients)
+            if (s != null) for (WCF_Alert_Recipient__c r : s.Recipients__r)
                 if (r.User__c != null) people.add(new Map<String, Object>{ 'id' => r.User__c, 'name' => r.User__r == null ? null : r.User__r.Name,
                     'appUser' => staff.containsKey(r.User__c) });
             Boolean locked = k.key == HIGH_RISK;
@@ -356,21 +356,21 @@ public without sharing class WCF_AlertSettings implements Callable {
         }
         if (k.inApp != true && (!active || audience != 'everyone' || !people.isEmpty())) throw new SettingException('chat_only');
         Map<Id, String> staff = staffNames();
-        List<Id> chosen = new List<Id>();
+        List<Id> picked = new List<Id>();
         for (String p : people) {
             Id uid;
             try { uid = Id.valueOf(p); } catch (Exception e) { throw new SettingException('bad_request'); }
             if (uid.getSObjectType() != User.SObjectType || !staff.containsKey(uid)) throw new SettingException('not_app_user');
-            if (!chosen.contains(uid)) chosen.add(uid);
+            if (!picked.contains(uid)) picked.add(uid);
         }
-        if (audience == 'chosen' && chosen.isEmpty()) throw new SettingException('choose_people');
-        if (audience == 'everyone') chosen.clear();
+        if (audience == 'chosen' && picked.isEmpty()) throw new SettingException('choose_people');
+        if (audience == 'everyone') picked.clear();
 
         WCF_Alert_Setting__c s = new WCF_Alert_Setting__c(Key__c = 'alert.' + k.key, Name = k.label, Kind__c = KIND_ALERT, Active__c = active,
             Audience__c = audience == 'chosen' ? CHOSEN : EVERYONE,
             Chat_Space__c = chat == null ? null : chat == URGENT ? CHAT_SAFETY : chat == SYSTEMS ? CHAT_SYSTEMS : CHAT_OFF);
         List<WCF_Alert_Recipient__c> rows = new List<WCF_Alert_Recipient__c>();
-        for (Id u : chosen) rows.add(new WCF_Alert_Recipient__c(User__c = u));
+        for (Id u : picked) rows.add(new WCF_Alert_Recipient__c(User__c = u));
         store(s, rows);
     }
 

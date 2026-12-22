@@ -277,11 +277,11 @@ global with sharing class WCF_AppAlerts {
 
     /**
      * Add (done) or take away (undone) keys on the user's own inbox; keys older than KEEP_DAYS fall off. Returns how many
-     * are kept. One inbox per person (owned by them); should two ever exist, the oldest keeps everything and the rest are emptied.
+     * are kept. One inbox per person (owned by them); should two ever exist, the first keeps everything and the rest are emptied.
      */
     static Integer mark(List<String> keys, Boolean done) {
         Id me = UserInfo.getUserId();
-        List<WCF_Alert_Inbox__c> box = [SELECT Id, Done_Keys__c FROM WCF_Alert_Inbox__c WHERE OwnerId = :me ORDER BY CreatedDate LIMIT 5 FOR UPDATE];
+        List<WCF_Alert_Inbox__c> box = [SELECT Id, Done_Keys__c FROM WCF_Alert_Inbox__c WHERE OwnerId = :me LIMIT 5 FOR UPDATE];
         Set<String> kept = new Set<String>();
         for (WCF_Alert_Inbox__c b : box) kept.addAll(lines(b.Done_Keys__c));
         if (done) kept.addAll(keys); else kept.removeAll(keys);
