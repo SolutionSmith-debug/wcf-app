@@ -13,14 +13,20 @@
 //  - safety roles (Salesforce's WCF_AppSafety decides): high-risk flags for responders only, scores for the one
 //    approved viewer, nobody opens their own participant record with a staff account
 //  - members (participants) sign in separately: see member.ts
+//  - staff members' own AI agents (MCP, /mcp) sign in through the app's own OAuth server, approved by a staff
+//    member with the WCF App Agent permission set; never scores or safety flags: see agent-oauth.ts and mcp.ts
+//  - Google Chat notices for urgent follow-ups (chat.ts) and the hourly watchdog (watch.ts) carry counts, safety roles,
+//    times and job names only: never a person's name, an answer, a score or a record Id
 
 import { Hono } from "hono";
 import { accounts, accountStatus } from "./accounts";
 import { isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
+import { chatDaily, pollUrgent } from "./chat";
 import { pollInterest } from "./interest";
 import { readOutbox } from "./mail";
 import { checkin } from "./checkin";
+import { governance } from "./governance";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
@@ -29,8 +35,12 @@ import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
 import { tools } from "./staff-tools";
+import { markDaily, mockWatch, readWatch, runWatch } from "./watch";
 import { timeStaff } from "./time";
 import { afterCourse } from "./postclass";
+import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
+import { pruneAgents } from "./agent-store";
+import { mcp } from "./mcp";
 import { attendanceStaff } from "./attendance";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
@@ -68,7 +78,9 @@ app.use("*", async (c, next) => {
   const path = new URL(c.req.url).pathname;
   const file = path.startsWith("/api/") && h.has("Content-Disposition");
   h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : local ? CSP_LOCAL : CSP);
-  if (path.startsWith("/api/") || path.startsWith("/auth/")) h.set("Cache-Control", "no-store");
+  if (path.startsWith("/api/") || path.startsWith("/auth/") || path.startsWith("/oauth/") || path === "/mcp" || path.startsWith("/.well-known/")) {
+    h.set("Cache-Control", "no-store");
+  }
   c.res = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers: h });
 });
 
@@ -124,9 +136,9 @@ app.get("/auth/callback", async (c) => {
   if (!code || !state || code.length > 2000 || state.length > 100) return fail("invalid");
 
   // Single-use state: DELETE ... RETURNING so a replayed callback finds nothing.
-  const row = await c.env.DB.prepare("DELETE FROM oauth_states WHERE state_hash = ? RETURNING verifier_enc, return_to, created_at")
+  const row = await c.env.DB.prepare("DELETE FROM oauth_states WHERE state_hash = ? RETURNING verifier_enc, return_to, created_at, agent_request")
     .bind(await sha256Hex(state))
-    .first<{ verifier_enc: string; return_to: string; created_at: number }>();
+    .first<{ verifier_enc: string; return_to: string; created_at: number; agent_request: string | null }>();
   if (!row || now() - row.created_at > 600) return fail("expired");
 
   try {
@@ -138,6 +150,8 @@ app.get("/auth/callback", async (c) => {
       await audit(c.env, { sfUserId: who.userId, actorName: who.displayName, action: "login", outcome: "denied", detail: !who.active ? "inactive" : "wrong_org" });
       return fail("org");
     }
+    // The second sign-in for a staff member's AI agent: its own Salesforce keys, then the agent's one-time code.
+    if (row.agent_request) return c.redirect(await finishAgent(c, row.agent_request, tokens, who), 302);
     await createSession(c, {
       sfUserId: who.userId, sfOrgId: who.orgId, displayName: who.displayName,
       instanceUrl: tokens.instanceUrl, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
@@ -327,6 +341,8 @@ app.get("/api/systems", requireSession, async (c) => {
         at: new Date(r.at * 1000).toISOString(), actor: r.actor_name, action: r.action, recordId: r.record_id, outcome: r.outcome, detail: r.detail,
       }));
       data.outbox = c.env.MAIL_MODE === "send" && c.env.MAIL_ALLOW === "*" ? null : await readOutbox(c.env);
+      // The hourly watchdog's last look (labels, states and times only) and whether Google Chat notices are set up.
+      data.watch = useMock(c.env, c.req.url) ? mockWatch() : await readWatch(c.env);
     }
     return c.json(data);
   } catch (e) {
@@ -400,6 +416,8 @@ member.route("/nearby", nearby);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
+// Systems & Governance for Salesforce admins: limits and storage meters, the quarterly access review (governance.ts).
+app.route("/api/governance", governance);
 // Handler training: what trainers mark, and where each handler stands.
 app.route("/api/training", trainingStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
@@ -411,22 +429,44 @@ app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).
 app.route("/api/time", timeStaff);
 
+// Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
+app.route("/api/agents", agentsApi);
+app.route("/", agentOAuth);
+app.route("/mcp", mcp);
+
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
 // SPA + static assets
 app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
 
-/** The clean-up run. Every other trigger looks for new interest forms. Keep in step with wrangler.jsonc. */
+/** The clean-up run, the hourly watchdog, and every minute (new urgent follow-ups, new interest forms). Keep in step with wrangler.jsonc. */
 const DAILY = "0 9 * * *";
+const HOURLY = "7 * * * *";
+
+/** One job failing never stops the next. */
+async function step(name: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch (e) {
+    console.error("scheduled_failed", name, e instanceof Error ? e.message.slice(0, 120) : "unknown");
+  }
+}
 
 export default {
   fetch: app.fetch,
   scheduled: async (ctl: ScheduledController, env: Env) => {
     if (ctl.cron === DAILY) {
-      await prune(env);
-      await storageDaily(env);
+      await step("prune", () => prune(env));
+      await step("agents", () => pruneAgents(env));
+      await step("storage", () => storageDaily(env));
+      await step("chat", () => chatDaily(env));
+      await step("mark", () => markDaily(env));
+    } else if (ctl.cron === HOURLY) {
+      await step("watch", () => runWatch(env));
     } else {
-      await pollInterest(env);
+      // Urgent follow-ups first: they matter most if the run is cut short.
+      await step("urgent", () => pollUrgent(env));
+      await step("interest", () => pollInterest(env));
     }
   },
 } satisfies ExportedHandler<Env>;

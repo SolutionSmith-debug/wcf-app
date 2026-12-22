@@ -44,10 +44,22 @@ export interface Env {
   /** USPS developer app (free) for the binder address check. Secrets; without them the check says "not set up". */
   USPS_CLIENT_ID?: string;
   USPS_CLIENT_SECRET?: string;
+  /**
+   * Google Chat incoming webhook addresses (secrets: each holds the space's token). URGENT = the small safety-only space
+   * (lead, deputy, responders; Seth, Dec 21 2026) for high-risk and call-request notices. SYSTEMS = optional space for
+   * the watchdog. Unset = no Chat notices of that kind (the watchdog still emails STAFF_ALERT_TO).
+   */
+  CHAT_URGENT_WEBHOOK?: string;
+  CHAT_SYSTEMS_WEBHOOK?: string;
   /** "Help near you" (nearby.ts): WCF's free key for VA's facility directory, from developer.va.gov. A secret. */
   VA_API_KEY?: string;
   /** VA's facility directory. Empty = production; a sandbox key needs https://sandbox-api.va.gov/services/va_facilities/v1. */
   VA_FACILITIES_URL?: string;
+  /**
+   * "1" = staff with the WCF App Agent permission set may connect their own AI agent to the dashboard (/mcp).
+   * Anything else switches it off at once, connections already made included.
+   */
+  AGENTS?: string;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";
@@ -196,7 +208,10 @@ export interface OutboxMail { id: number; at: string; to: string; subject: strin
 export interface ReviewRow { id: string; personId: string; name: string | null; reason: string; at: string }
 
 export interface StaffSession {
+  /** The browser session's id hash, or a connected agent's id (agentGrant). */
   idHash: string;
+  /** True when this is a staff member's connected AI agent (agent-store.ts), not their browser. */
+  agentGrant?: boolean;
   sfUserId: string;
   sfOrgId: string;
   displayName: string;
@@ -428,6 +443,19 @@ export interface SystemsData {
   appLog: AuditRow[] | null;
   /** Emails held because real sending is off. Admins only; null when the app sends real email. */
   outbox?: OutboxMail[] | null;
+  /** The hourly watchdog's last look, and whether Google Chat notices are set up. Admins only. */
+  watch?: WatchData | null;
+}
+
+/** ok; quiet = something expected didn't come; problem = failed, stuck or late; idle = nothing expected; unknown = couldn't tell. */
+export const FEED_STATES = ["ok", "quiet", "problem", "idle", "unknown"] as const;
+export type FeedState = (typeof FEED_STATES)[number];
+export interface WatchFeed { key: string; label: string; state: FeedState; last: string | null; detail: string }
+export interface WatchData {
+  /** When the watchdog last looked (null = not yet). */
+  checkedAt: string | null;
+  feeds: WatchFeed[];
+  chat: { urgent: boolean; systems: boolean; lastSent: string | null; failingSince: string | null };
 }
 
 // ── Summaries: the daily and weekly staff report emails as pages (Apex class WCF_AppReports) ──

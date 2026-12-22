@@ -193,6 +193,7 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .row-meta { font-size: 14px; color: var(--muted); }
 .row-note { flex-basis: 100%; font-size: 14px; }
 .tag { font-size: 12px; font-weight: 700; border: 1px solid var(--ink); border-radius: 3px; padding: 1px 6px; }
+.dtable .tag, .dtable .tag-overdue { white-space: nowrap; }
 .search { margin: 16px 0; display: flex; flex-direction: column; gap: 6px; }
 .search label { font-weight: 700; }
 .search-row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -298,6 +299,7 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .weeks li { grid-template-columns: 5.2em minmax(0, 1fr); }
 .plain-list { margin: 0; padding-left: 20px; }
 .plain-list li { margin: 8px 0; }
+.check-hint { display: block; margin: 2px 0 0; }
 
 /* handler training (member) */
 .back { margin: 0 0 8px; font-size: 15px; }
@@ -464,6 +466,30 @@ table.scores { border-collapse: collapse; min-width: 100%; font-size: 15px; }
 table.scores th, table.scores td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--line, #d0d3d8); }
 table.scores .muted.small { display: block; font-weight: 400; }
 @media print { .scores-panel { display: none !important; } }
+
+/* Systems & Governance: limits and storage meters, quarterly access review. Bars: ink when fine, deep red filling up,
+   WCF red near the limit (red only as a bar; the words beside it say the same). */
+.meters td { vertical-align: middle; }
+.meters td:nth-child(2), .meters td:nth-child(3) { white-space: nowrap; }
+.gov-sub { display: block; font-weight: 400; }
+.gov-bar { display: block; height: 8px; min-width: 80px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 2px 0 4px; }
+.gov-bar span { display: block; height: 100%; background: var(--ink); }
+.gov-bar.near span { background: #8B0000; }
+.gov-bar.high span { background: #DB0000; }
+.gov-level { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.gov-warn { margin: 6px 0 0; padding-left: 20px; }
+.gov-facts { margin: 12px 0; }
+.grant-group h3 { font-size: 16px; margin: 20px 0 6px; text-transform: uppercase; letter-spacing: .03em; }
+.grant { border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 8px 0; }
+.grant[open] { padding-bottom: 10px; }
+.grant summary { font-size: 16px; gap: 8px; }
+.grant summary::before { content: "+"; display: inline-flex; justify-content: center; width: 1.2em; font-weight: 800; flex: none; }
+.grant[open] summary::before { content: "\2212"; }
+.grant-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 4px 0 8px; }
+.grant .tag-miss { display: inline-block; margin: 0 4px 4px 0; }
+.gov-form fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 18px 0 0; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.gov-form legend { font-weight: 700; padding: 0 4px; }
+.gov-form .note { align-self: stretch; }
 
 /* Check-ins: one part per page, a big target for every answer. */
 .ck-progress { font-size: 14px; font-weight: 700; color: var(--muted); margin: 4px 0 6px; }

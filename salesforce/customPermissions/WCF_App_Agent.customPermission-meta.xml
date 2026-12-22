@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>May connect a personal AI agent to the WCF web app staff dashboard, acting as this user for up to 12 hours. Never scores, safety follow-ups or safety roles. Every agent call is logged.</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF App Agent</label>
+</CustomPermission>
