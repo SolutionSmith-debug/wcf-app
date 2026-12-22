@@ -142,7 +142,8 @@ Sandbox first; Production only with Seth's go. Read only: nothing here changes a
   over `WCF_AppApi`'s), `with sharing`, USER_MODE. Only staff with the `WCF_Development` custom permission get an
   answer (403 `not_allowed` otherwise). `GET overview` (NPSP gifts: won Opportunities that aren't service dog
   application fees or ZZTEST records; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
-  counts, through the existing `WCF_MailchimpApi` and `MailChimp_API` named credential; never an address),
+  counts from Mailchimp's daily list totals, `/lists/{id}/activity`, through the existing `WCF_MailchimpApi` and
+  `MailChimp_API` named credential; reads no member records, so never an address),
   `GET geography?months=12|24` (donors by state, and by 5-digit ZIP for the app's server to turn into counties),
   `GET grants` (Grant record type: open asks by stage, awards, deliverables due; never the requirements text),
   `GET outcomes?period=ytd|last-year|12m|all` (the funder report: whole-number counts only, read without sharing
@@ -157,6 +158,7 @@ Sandbox first; Production only with Seth's go. Read only: nothing here changes a
 - Deploy order: the custom permission, `WCF_AppDevelopment`, the permission set, then the test. Needs NPSP,
   `WCF_MailchimpApi`, `WCF_ServiceDogPipeline` and `WCF_ServiceDogReport` in the org. If the newsletter block says
   "not available" for staff but works for admins, give the permission set access to the Mailchimp credential.
+- LetterFix (Dec 22 2026): deployed by Metadata deploy, tests 11/11, class 92% covered. Production: not yet.
 
 ## Fields and values the app needs (add before deploying the classes)
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
