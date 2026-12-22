@@ -1,5 +1,5 @@
 import type {
-  AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
+  AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, TeamMove, TeamsData, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffUploads } from "./handler";
@@ -83,6 +83,10 @@ export const api = {
   handlerSeen: (id: string) => req<{ ok: true }>(`/api/handler-uploads/${encodeURIComponent(id)}/seen`, { method: "POST" }),
   handlerPlay: (id: string) => req<{ url: string; type: string }>(`/api/handler-uploads/${encodeURIComponent(id)}/play`),
   binders: () => req<BindersData>("/api/after-course/binders"),
+  teams: (cohortId: string) => req<TeamsData>(`/api/teams/${encodeURIComponent(cohortId)}`),
+  saveTeams: (cohortId: string, moves: TeamMove[]) =>
+    req<TeamsData>(`/api/teams/${encodeURIComponent(cohortId)}`, { method: "POST", body: JSON.stringify({ moves }) }),
+  syncTeams: (cohortId: string) => req<{ queued: true }>(`/api/teams/${encodeURIComponent(cohortId)}/sync`, { method: "POST" }),
   markBinder: (enrollmentId: string, status: "Mailed" | "Ready to Mail") =>
     req<BindersData>(`/api/after-course/binders/${encodeURIComponent(enrollmentId)}`, { method: "POST", body: JSON.stringify({ status }) }),
   afterCourse: (personId: string) => req<AfterCourseData>(`/api/after-course/person/${encodeURIComponent(personId)}`),
@@ -165,6 +169,10 @@ export function errorText(e: unknown): string {
       case "not_set_up": return "Member accounts aren't switched on yet.";
       case "note_too_long": return "The note is too long (1,000 characters max).";
       case "bad_state": return "Someone changed this binder just now. The list below is up to date.";
+      case "changed": return "Someone changed these teams while you were working, so nothing was saved. The teams below are up to date: make your changes again.";
+      case "finished": return "This class has finished, so its teams can't be changed.";
+      case "chat_off": return "The Google Chat step is switched off in Salesforce, so nothing was sent to Google.";
+      case "busy": return "Salesforce is busy. Try again in a minute.";
       case "bad_points": return "Points must be a whole number from 0 to what the question is worth.";
       case "agents_off": return "Connecting AI agents is switched off in this app.";
       case "agents_not_allowed": return "Your Salesforce access doesn't include connecting an AI agent. Ask an admin for the WCF App Agent permission set.";

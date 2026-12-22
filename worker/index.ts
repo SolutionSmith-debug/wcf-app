@@ -39,6 +39,7 @@ import { timeStaff } from "./time";
 import { afterCourse } from "./postclass";
 import { approvals } from "./approvals";
 import { board } from "./board";
+import { teams } from "./teams";
 import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
 import { mcp } from "./mcp";
@@ -426,6 +427,8 @@ app.route("/api/after-course", afterCourse);
 // Staff approvals (approvals.ts) and board and committee review, roster and governance register (board.ts).
 app.route("/api/approvals", approvals);
 app.route("/api/board", board);
+// Resiliency teams: build them by drag and drop; Salesforce keeps each team's Google Chat space in step (teams.ts).
+app.route("/api/teams", teams);
 // Class attendance and make-ups on the Resiliency page (attendance.ts).
 app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).

@@ -146,6 +146,28 @@ Roles come from permission sets, never names in code. Sandbox first; Production 
   emails that send scores or answers to staff (assessment summary, high-risk alert PDF attachment, weekly
   Resiliency progress summary).
 
+## Resiliency teams (Dec 22 2026)
+Staff build Team Alpha, Bravo and Charlie by drag and drop in the app (Resiliency > a cohort > Build teams). The app only
+changes Team on Program Enrollments; the Google side is what Salesforce already does (Oct 2026, built before this app):
+`WCF_TeamMidpoint` places Week 1 attendees on the smallest team, and the hourly `WCF_TeamChat` run creates each team's
+external Google Chat space (via `WCF_GoogleChat` and the named credential `WCF_Google_Chat`), then adds, moves, removes
+and emails people when Team changes. Nothing touches Google unless the `WCF_Team_Chat__c` custom setting has Enabled ticked
+(it has no record in LetterFix, so the sandbox never calls Google).
+- `classes/WCF_AppTeams.cls` + `WCF_AppTeamsTest.cls` — `/services/apexrest/wcfapp/v1/teams/<Cohort Id>`, with sharing and
+  USER_MODE: `GET` (the teams, who isn't on one, where each person stands in Google Chat as a short code, each team's space
+  link), `POST` `{"moves":[{"id","from","to"}]}` (all or nothing; 409 `changed` with the current teams when someone's team is no
+  longer `from`), and `POST .../sync` (queues `WCF_TeamChat` for that cohort now; 409 `chat_off` while the setting is off).
+  Never returns email addresses or the Chat Status text. A staff member can't move their own enrollment; the shared staff
+  mailboxes' test enrollments are left out, as `WCF_Teams` leaves them out. A finished cohort is read only.
+- Needs `WCF_Teams`, `WCF_TeamChat` and `WCF_AppSafety` in the org. Access: `WCF_App_User` (class access), read on cohorts
+  and enrollments, and edit on `Program_Enrollment__c.Team__c` (plus record edit) to change teams. The chat fields
+  (`Chat_Team__c`, `Chat_Status__c`, `Chat_Membership__c`, the cohort's `Chat_Space_*` fields) are optional: without read on
+  them the page simply doesn't show where people stand in Google Chat.
+- "Update Google Chat now" runs `WCF_TeamChat` as the staff member who presses it, so they need access to the
+  `WCF_Google_Chat` credential's principal (as whoever runs the hourly job does). Before switching the setting on in any
+  org, check which Google account that credential is signed in as.
+- Deploy order: `WCF_AppTeams`, `WCF_AppTeamsTest`, then the `WCF_App_User` permission set.
+
 ## Staff members' own AI agents (MCP)
 A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as
 them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_App_Agent` (assign with `WCF_App_User`).

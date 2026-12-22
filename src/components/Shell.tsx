@@ -21,7 +21,7 @@ export const COMING = ["Development", "Donor Geography", "Community & Events"];
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", k9: "Service Dog", handlerUploads: "Handler uploads",
+  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", k9: "Service Dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", training: "Handler training", time: "My time", finance: "Finance", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
 };
@@ -44,7 +44,8 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   }, [page]);
 
   const BOARD: Route["name"][] = ["board", "boardCycle", "boardRoster", "boardRegister"];
-  const at = (n: Route["name"]) => (route.name === n || (n === "board" && BOARD.includes(route.name)) ? "page" : undefined);
+  // Pages that sit inside another section: the team builder is part of Resiliency.
+  const at = (n: Route["name"]) => (route.name === n || (n === "board" && BOARD.includes(route.name)) || (n === "resiliency" && route.name === "teams") ? "page" : undefined);
   return (
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
@@ -86,7 +87,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
         <a href="/" onClick={onLink} aria-current={at("home")}>Home</a>
         <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
         <a href="/people" onClick={onLink} aria-current={at("people")}>People</a>
-        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || route.name === "time" || route.name === "agents" || route.name === "connectAgent" || BOARD.includes(route.name) || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
+        <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || route.name === "teams" || route.name === "time" || route.name === "agents" || route.name === "connectAgent" || BOARD.includes(route.name) || SECTIONS.some((x) => x.route === route.name && x.route !== "people") ? "page" : undefined}>More</a>
       </nav>
     </div>
   );

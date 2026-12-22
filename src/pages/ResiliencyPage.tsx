@@ -1,6 +1,6 @@
 import { api } from "../lib/api";
 import { ago, shortDate, timeOfDay } from "../lib/format";
-import { navigate } from "../lib/router";
+import { navigate, onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import type { Cohort, RiskRow } from "../lib/types";
 import { Binders } from "../components/AfterCourse";
@@ -89,6 +89,14 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; checkins: bo
           <div><dt>Check-ins outstanding</dt><dd>{c.checkins.length}{lateCheckins > 0 && ` (${lateCheckins} late)`}</dd></div>
         </dl>
       </section>
+
+      {d.rosters && (
+        <section className="panel" aria-labelledby="teams-h">
+          <div className="panel-head"><h2 id="teams-h">Teams</h2></div>
+          <p className="hint">Team Alpha, Bravo and Charlie, and each team&rsquo;s Google Chat space.{c.finished ? "" : " Drag people between teams, then save."}</p>
+          <a className="btn-line" href={`/resiliency/teams?cohort=${encodeURIComponent(c.id)}`} onClick={onLink}>{c.finished ? "See the teams" : "Build teams"}</a>
+        </section>
+      )}
 
       <Section id="risk" title="Open high-risk follow-ups" count={c.risk.length} available={d.risk}>
         <RiskList rows={c.risk} />

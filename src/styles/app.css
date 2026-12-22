@@ -555,6 +555,36 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .ck-gaps { margin: 4px 0 12px; padding-left: 20px; }
 .hint-inline { font-weight: 400; color: var(--muted); font-size: 14px; }
 
+/* Resiliency team builder (TeamsPage). Columns side by side on a wide screen, stacked on a phone. */
+.teams-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0; align-items: start; }
+@media (max-width: 1100px) { .teams-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .teams-board { grid-template-columns: 1fr; } }
+.team-col { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-height: 140px; }
+.team-col.drop { outline: 3px dashed var(--ink); outline-offset: 2px; }
+.team-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; border-bottom: 2px solid var(--ink); padding-bottom: 6px; margin-bottom: 10px; }
+.team-head h2 { font-size: 16px; }
+.team-list { list-style: none; margin: 0; padding: 0; }
+.tcard { display: flex; gap: 6px; align-items: flex-start; background: var(--chip); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 6px; padding: 6px 8px 8px 4px; margin-bottom: 8px; }
+.tcard.moved { border-left-color: #DB0000; }
+.tcard.lifted { opacity: .5; }
+.tcard.left { border-style: dashed; }
+.tcard-body { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.tcard-body .row-meta { font-size: 13px; }
+.grip { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; min-height: 44px; font-size: 20px; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.grip:active { cursor: grabbing; }
+.grip.off { cursor: default; }
+.tmove select { font: inherit; font-size: 14px; min-height: 36px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: var(--ink); max-width: 100%; }
+/* The save bar stays in view only while there are moves to save. */
+.team-bar { position: static; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--paper); border: 1px solid var(--line); border-top: 2px solid var(--ink); border-radius: 8px 8px 0 0; padding: 10px 12px; margin-top: 12px; }
+.team-bar.dirty { position: sticky; box-shadow: 0 -4px 14px rgba(0,0,0,.18); }
+.team-bar .btn-red { margin: 0; }
+.team-bar-count { font-weight: 700; margin-right: auto; }
+@media (max-width: 760px) {
+  .team-bar { bottom: calc(56px + env(safe-area-inset-bottom)); padding: 8px; gap: 8px; }
+  .team-bar .btn-line, .team-bar .btn-red { min-height: 44px; padding: 8px 12px; font-size: 14px; }
+}
+.drag-ghost { position: fixed; z-index: 20; pointer-events: none; background: #0D0D0D; color: #fff; border-left: 4px solid #DB0000; border-radius: 4px; padding: 6px 10px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+
 /* Staff time (My time) and Spending */
 .dtable tbody th { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--ink); font-weight: 700; }
 @media (max-width: 640px) { .dtable tbody th { display: block; border: 0; padding: 2px 0; } }
