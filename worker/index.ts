@@ -40,6 +40,7 @@ import { afterCourse } from "./postclass";
 import { approvals } from "./approvals";
 import { board } from "./board";
 import { teams } from "./teams";
+import { development } from "./development";
 import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
 import { mcp } from "./mcp";
@@ -436,6 +437,8 @@ app.route("/api/attendance", attendanceStaff);
 app.route("/api/time", timeStaff);
 // Alerts: each thing the daily report emails list, and the super admin settings for alerts and report emails (alerts.ts).
 app.route("/api/alerts", alerts);
+// Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).
+app.route("/api/development", development);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);

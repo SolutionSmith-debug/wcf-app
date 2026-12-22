@@ -168,6 +168,30 @@ and emails people when Team changes. Nothing touches Google unless the `WCF_Team
   org, check which Google account that credential is signed in as.
 - Deploy order: `WCF_AppTeams`, `WCF_AppTeamsTest`, then the `WCF_App_User` permission set.
 
+## Development: gifts, donors, grants, funder report (Dec 22 2026)
+Sandbox first; Production only with Seth's go. Read only: nothing here changes a record or writes to Mailchimp.
+- `classes/WCF_AppDevelopment.cls` — `/services/apexrest/wcfapp/v1/development/*` (a longer mapping, so it wins
+  over `WCF_AppApi`'s), `with sharing`, USER_MODE. Only staff with the `WCF_Development` custom permission get an
+  answer (403 `not_allowed` otherwise). `GET overview` (NPSP gifts: won Opportunities that aren't service dog
+  application fees or ZZTEST records; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
+  counts from Mailchimp's daily list totals, `/lists/{id}/activity`, through the existing `WCF_MailchimpApi` and
+  `MailChimp_API` named credential; reads no member records, so never an address),
+  `GET geography?months=12|24` (donors by state, and by 5-digit ZIP for the app's server to turn into counties),
+  `GET grants` (Grant record type: open asks by stage, awards, deliverables due; never the requirements text),
+  `GET outcomes?period=ytd|last-year|12m|all` (the funder report: whole-number counts only, read without sharing
+  so development staff never need access to program records), `GET access` (the app asks before reading the shop).
+- Never for marketing (Seth, Dec 21 2026): the October 2026 Contact import (created Oct 23-27 2026, no Lead
+  Source). The lapsed-donor list leaves those Contacts out, with deceased and do-not-contact donors, and says how many.
+- `classes/WCF_AppDevelopmentTest.cls` — permission gate, gifts vs fees, lapsed list rules, recurring, map, grants,
+  funder report counts, Mailchimp sign-ups (mocked) without addresses.
+- `customPermissions/WCF_Development` + `permissionsets/WCF_Development` — the class, the custom permission and
+  read on the gift, donor, recurring donation and grant deliverable fields it reads. Assign with `WCF_App_User` to
+  development staff only.
+- Deploy order: the custom permission, `WCF_AppDevelopment`, the permission set, then the test. Needs NPSP,
+  `WCF_MailchimpApi`, `WCF_ServiceDogPipeline` and `WCF_ServiceDogReport` in the org. If the newsletter block says
+  "not available" for staff but works for admins, give the permission set access to the Mailchimp credential.
+- LetterFix (Dec 22 2026): deployed by Metadata deploy, tests 11/11, class 92% covered. Production: not yet.
+
 ## Staff members' own AI agents (MCP)
 A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as
 them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_App_Agent` (assign with `WCF_App_User`).
