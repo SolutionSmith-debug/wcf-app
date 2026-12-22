@@ -136,6 +136,19 @@ Roles come from permission sets, never names in code. Sandbox first; Production 
   emails that send scores or answers to staff (assessment summary, high-risk alert PDF attachment, weekly
   Resiliency progress summary).
 
+## Staff members' own AI agents (MCP)
+A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as
+them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_App_Agent` (assign with `WCF_App_User`).
+- `GET me` in `WCF_AppApi` answers `{"agents": true|false}` for the signed-in user. The app asks at approval and again
+  every 5 minutes while the agent works; taking the permission set away ends the connection at the next check.
+- The agent gets its own Salesforce sign-in through the same External Client App (refresh tokens rotate, so the
+  browser's can't be shared), which is why a connection lasts at most 12 hours (the app's refresh token policy).
+  Salesforce's login history shows it as another "WCF Web App" sign-in; the app's activity log names the agent.
+- Agents never get scores, high-risk or check-in follow-ups, safety roles, the Systems page or member accounts,
+  even when the staff member holds those roles. Record changes (outreach status, assign, follow-up date) only if
+  the staff member ticks the box when approving.
+- Deploy order: the custom permission, the permission set, then `WCF_AppApi` and `WCF_AppApiTest`.
+
 ## Fields and values the app needs (add before deploying the classes)
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
 - `WCF_Outreach__c.Reason__c` (restricted picklist): add the value **Call Request** ("Ask WCF to call me" in the

@@ -8,7 +8,11 @@ const ACTION: Record<string, string> = {
   "outreach.assign": "Changed owner", "outreach.followup": "Changed follow-up date",
   "account.invite": "Invited to create an account", "account.review": "Account check", "member.join": "Member created an account",
   "member.signin": "Member signed in", "member.signout": "Member signed out", "member.reset": "Member changed password", "member.notices": "Member accepted new notices",
+  "agent.connect": "Connected an AI agent", "agent.disconnect": "Disconnected an AI agent", "agent.access": "AI agent permission check",
 };
+
+/** agent.<tool>: something a staff member's AI agent did as them (worker/mcp.ts). */
+const actionLabel = (a: string): string => ACTION[a] ?? (a.startsWith("agent.") ? `AI agent: ${a.slice(6).replace(/_/g, " ")}` : a);
 
 /** Systems & Governance: form errors for everyone who can see them; jobs and the app's own log for admins. */
 export function SystemsPage() {
@@ -106,7 +110,7 @@ export function SystemsPage() {
                   <tr key={r.at + i}>
                     <td data-label="When">{when(r.at)}</td>
                     <td data-label="Who">{r.actor ?? "Unknown"}</td>
-                    <td data-label="What">{ACTION[r.action] ?? r.action}{r.detail && <span className="muted"> · {r.detail}</span>}</td>
+                    <td data-label="What">{actionLabel(r.action)}{r.detail && <span className="muted"> · {r.detail}</span>}</td>
                     <td data-label="Result">{r.outcome === "ok" ? "OK" : r.outcome === "denied" ? "Refused" : "Error"}</td>
                   </tr>
                 ))}

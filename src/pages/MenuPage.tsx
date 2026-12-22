@@ -10,6 +10,7 @@ export function MenuPage() {
         <a href="/" onClick={onLink}>Home</a>
         <a href="/work" onClick={onLink}>My work</a>
         {SECTIONS.map((x) => <a key={x.href} href={x.href} onClick={onLink}>{x.label}</a>)}
+        <a href="/agents" onClick={onLink}>AI agents</a>
       </nav>
       <p className="hint">Coming next: Development, Donor Geography, Community &amp; Events, Finance.</p>
     </>

@@ -57,6 +57,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
   `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
 
+## Staff members' AI agents (Seth, Dec 21 2026: any agent a permitted staff member approves)
+- `/mcp` (`worker/mcp.ts`, `agent-oauth.ts`, `agent-store.ts`, `agent-tools.ts`): who may connect is the `WCF_App_Agent`
+  permission set only. An agent acts as its staff member with its own Salesforce keys, for 12 hours at most.
+- Agents never get scores, high-risk or check-in follow-ups, safety roles, Systems, member accounts or the outbox, even
+  when the staff member holds those roles. A new tool filters its answer field by field and gets a test in
+  `test/agents.test.ts`. Writes only with the `dashboard.write` scope, and only on open work the staff member can see.
+- The notices say staff may use AI agents without naming a company; keep them true if what agents get changes.
+
 ## Rules carried from the WCF project
 - Salesforce changes go to the sandbox first, are tested end to end, and reach Production only
   with Seth's go-ahead and a verified-live checklist.

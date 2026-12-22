@@ -45,7 +45,10 @@
     "MAIL_MODE": "outbox",
     "MAIL_ALLOW": "",
     // Storage alerts (photo and video storage filling up). WCF's admin mailbox, set in wrangler.local.jsonc.
-    "STAFF_ALERT_TO": ""
+    "STAFF_ALERT_TO": "",
+    // "1" = staff whose Salesforce user has the WCF App Agent permission set may connect their own AI agent (MCP,
+    // /mcp). Any other value switches it off at once, connections already made included.
+    "AGENTS": "1"
   },
   "d1_databases": [
     {
@@ -64,7 +67,7 @@
   "r2_buckets": [
     { "binding": "MEDIA", "bucket_name": "wcf-app-handler-media" }
   ],
-  // Daily prune of expired sessions, codes and OAuth states; audit rows kept 1 year; storage count check.
+  // Daily prune of expired sessions, codes, OAuth states and agent connections; audit rows kept 1 year; storage count check.
   // Every minute: look for new interest forms (does nothing while INTEREST_INVITES is "0").
   "triggers": { "crons": ["0 9 * * *", "* * * * *"] }
 }
