@@ -205,4 +205,22 @@ private class WCF_AppTeamsTest {
         System.assertEquals(new List<Id>{ cid }, WCF_AppTeams.queued);
         System.assertEquals(409, call('POST', cohort('Teams Done Cohort') + '/sync', null).get('_status'), 'not for a finished cohort');
     }
+
+    @IsTest static void saysWhenSalesforceDoesNotShowTeams() {
+        Id cid = cohort('Teams Cohort');
+        Map<String, Object> one = move('TeamsC', null, 'Alpha');
+        User plain = WCF_AppTestRoles.staff('noteam', new List<String>{ WCF_AppTestRoles.APP });
+        System.runAs(plain) {
+            Map<String, Object> r = call('GET', cid, null);
+            if (Schema.SObjectType.Program_Enrollment__c.fields.Team__c.isAccessible()) {
+                System.assertNotEquals('no_team_access', r.get('error'), 'this org gives everyone read on Team');
+            } else {
+                System.assertEquals(403, r.get('_status'));
+                System.assertEquals('no_team_access', r.get('error'));
+                System.assertEquals('no_team_access', call('POST', cid, moves(new List<Object>{ one })).get('error'));
+                System.assertEquals('no_team_access', call('POST', cid + '/sync', null).get('error'));
+            }
+        }
+        System.assertEquals(null, teamOf('TeamsC'), 'nothing saved');
+    }
 }

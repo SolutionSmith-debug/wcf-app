@@ -210,7 +210,7 @@ export async function apex<T>(
   if (res.status === 403) {
     // A staff member opening their own participant record is told so (WCF_AppSafety); any other refusal is just "no access".
     const why = await res.json().catch(() => null) as { error?: unknown } | null;
-    throw new SalesforceError("forbidden", why?.error === OWN_RECORD ? OWN_RECORD : "no access");
+    throw new SalesforceError("forbidden", why?.error === OWN_RECORD ? OWN_RECORD : "no access", apexCodeIn(why));
   }
   if (res.status === 404) throw new SalesforceError("not_found", "not found");
   if (res.status === 400) throw new SalesforceError("bad_request", "rejected", apexCodeIn(await bodyOf(res)));

@@ -211,6 +211,7 @@ export function errorText(e: unknown): string {
       case "bad_state": return "Someone changed this binder just now. The list below is up to date.";
       case "changed": return "Someone changed these teams while you were working, so nothing was saved. The teams below are up to date: make your changes again.";
       case "finished": return "This class has finished, so its teams can't be changed.";
+      case "no_team_access": return "Your Salesforce access doesn't include people's teams (the Team field on program enrollments). Ask a Salesforce admin to give you access to it.";
       case "chat_off": return "The Google Chat step is switched off in Salesforce, so nothing was sent to Google.";
       case "busy": return "Salesforce is busy. Try again in a minute.";
       case "bad_points": return "Points must be a whole number from 0 to what the question is worth.";
