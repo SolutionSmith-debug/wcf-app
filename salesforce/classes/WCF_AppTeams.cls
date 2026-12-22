@@ -243,7 +243,9 @@ global with sharing class WCF_AppTeams {
         }
         if (!updates.isEmpty()) {
             Set<Id> need = new Map<Id, Program_Enrollment__c>(updates).keySet();
-            Integer canEdit = [SELECT COUNT() FROM UserRecordAccess WHERE UserId = :UserInfo.getUserId() AND RecordId IN :need AND HasEditAccess = true];
+            Integer canEdit = 0;
+            for (UserRecordAccess a : [SELECT RecordId, HasEditAccess FROM UserRecordAccess WHERE UserId = :UserInfo.getUserId() AND RecordId IN :need])
+                if (a.HasEditAccess) canEdit++;
             if (canEdit != need.size()) { send(403, err('forbidden')); return; }
             Database.update(updates, true, AccessLevel.USER_MODE);
         }
