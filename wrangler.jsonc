@@ -11,6 +11,8 @@
   //   MEMBER_KEY                       32-byte base64 key for member password/email/code hashes.
   //                                    Losing or changing it ends every member account.
   //   SF_MEMBER_CLIENT_ID, SF_MEMBER_CLIENT_SECRET   the member side's own Salesforce user
+  //   VA_API_KEY                       "Help near you": free key for VA's facility directory (developer.va.gov).
+  //                                    Without it the page points members to VA's own finder instead.
   //   WP_USER, WP_APP_PASSWORD         the website's own WordPress user for the app (Editor role) and its
   //                                    application password. Set by WCF, never by anyone else.
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -48,6 +50,9 @@
     "MAIL_ALLOW": "",
     // Storage alerts (photo and video storage filling up). WCF's admin mailbox, set in wrangler.local.jsonc.
     "STAFF_ALERT_TO": "",
+    // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
+    // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
+    "VA_FACILITIES_URL": "",
     // Website events (README "Website events"). The website's address and the ids of its three event
     // blocks (upcoming, past, taken down), set in wrangler.local.jsonc. Empty = the page says "not set up".
     "WP_SITE": "",

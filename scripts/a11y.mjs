@@ -30,7 +30,7 @@ async function open(colorScheme, viewport) {
 async function signIn({ page, go }) {
   await go("/auth/login?return=/");
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
-  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/website-events", "/menu"];
+  return ["/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/website-events", "/menu"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -45,6 +45,34 @@ const memberSteps = (t) => [
     await t.go("/website-events");
     await t.page.click("#ev-upcoming ~ * button:has-text('Take down'), .ev-row button:has-text('Take down')");
     await t.page.waitForSelector(".ev-confirm");
+  }],
+  ["/time (timer running)", async () => {
+    // The passes share one sample store, so the timer may already be running.
+    await t.go("/time");
+    const form = t.page.locator('form[aria-label="Start a timer"]');
+    if (await form.count()) {
+      await form.locator("select").nth(0).selectOption({ index: 1 });
+      await form.locator("select").nth(1).selectOption({ index: 1 });
+      await form.locator("button[type=submit]").click();
+    }
+    await t.page.waitForSelector("text=Stop timer");
+  }],
+  ["/time (changing an entry)", async () => {
+    await t.page.click("tbody .link-btn");
+    await t.page.waitForSelector("text=Change this entry");
+  }],
+  ["/finance (setting an hourly cost)", async () => {
+    await t.go("/finance");
+    await t.page.click(".sent .btn-line");
+    await t.page.waitForSelector(".rate-form");
+  }],
+  ["/person (time after outreach)", async () => {
+    await t.go("/auth/login?return=/");
+    const person = await t.page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
+    await t.go(person);
+    await t.page.click(".outreach.open .radios label");
+    await t.page.click(".outreach.open button[type=submit]");
+    await t.page.waitForSelector(".time-ask");
   }],
   ["/training (marking form, staff)", async () => {
     await t.go("/training");
@@ -120,6 +148,20 @@ const memberSteps = (t) => [
   ["/member/graduates", async () => {
     await t.go("/member/graduates");
     await t.page.waitForSelector(".names");
+  }],
+  ["/member/help", async () => {
+    await t.go("/member/help");
+    await t.page.waitForSelector("input[name=zip]");
+  }],
+  ["/member/help (bad ZIP)", async () => {
+    await t.page.fill("input[name=zip]", "123");
+    await t.page.click("form button[type=submit]");
+    await t.page.waitForSelector("form [role=alert]");
+  }],
+  ["/member/help (places found)", async () => {
+    await t.page.fill("input[name=zip]", "33458");
+    await t.page.click("form button[type=submit]");
+    await t.page.waitForSelector(".places");
   }],
   ["/member/photo", async () => {
     await t.go("/member/photo");

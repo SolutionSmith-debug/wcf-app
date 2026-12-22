@@ -24,9 +24,11 @@ import { checkin } from "./checkin";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
+import { nearby } from "./nearby";
 import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
+import { timeStaff } from "./time";
 import { afterCourse } from "./postclass";
 import { websiteEvents } from "./website-events-routes";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
@@ -405,6 +407,8 @@ member.route("/handler", handler);
 member.route("/checkin", checkin);
 // Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
 member.route("/photo", photo);
+// "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
+member.route("/nearby", nearby);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
@@ -412,6 +416,8 @@ app.route("/api/accounts", accounts);
 app.route("/api/training", trainingStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
+// Staff time: My time for everyone, Spending for super admins (time.ts).
+app.route("/api/time", timeStaff);
 // Website events: post, take down and archive events on warriorschoice.org (website-events-routes.ts).
 app.route("/api/website-events", websiteEvents);
 
