@@ -435,6 +435,14 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
 .cert-date { font-weight: 700; margin-top: 12px !important; }
 .addr { font-style: normal; margin: 8px 0 12px; padding: 10px 12px; border-left: 5px solid var(--ink); background: var(--chip); }
 .field .zip { max-width: 11em; }
+/* Help near you */
+.places { list-style: none; margin: 0; padding: 0; }
+.places > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.places > li:last-child { border-bottom: 0; }
+.places h3 { margin: 0 0 2px; font-size: 18px; overflow-wrap: anywhere; }
+.places p { margin: 4px 0; }
+.place-links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.place-links a { display: inline-block; padding: 6px 0; font-weight: 700; }
 .progress-list { list-style: none; margin: 0; padding: 0; }
 .progress-list > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .progress-list > li:last-child { border-bottom: 0; }
@@ -485,3 +493,18 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .ck-nav { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 22px 0; }
 .ck-gaps { margin: 4px 0 12px; padding-left: 20px; }
 .hint-inline { font-weight: 400; color: var(--muted); font-size: 14px; }
+
+/* Staff time (My time) and Spending */
+.dtable tbody th { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--ink); font-weight: 700; }
+@media (max-width: 640px) { .dtable tbody th { display: block; border: 0; padding: 2px 0; } }
+.time-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; }
+.time-grid .wide { grid-column: 1 / -1; }
+.time-grid select { font: inherit; width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--muted); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.time-len { border: 0; padding: 0; margin: 0; min-width: 0; }
+.time-len legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+.small-field { display: flex; flex-direction: column; gap: 4px; flex: 1; font-weight: 700; }
+.time-ask { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 0; }
+.time-ask .chip { min-height: 40px; padding: 6px 12px; }
+.sp-facts { margin: 16px 0 8px; }
+.rate-form { margin: 8px 0; }
+.rate-form input { font: inherit; min-height: 44px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); max-width: 11em; }
