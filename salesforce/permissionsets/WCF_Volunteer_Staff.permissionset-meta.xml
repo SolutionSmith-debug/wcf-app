@@ -4,7 +4,7 @@
         <apexClass>WCF_AppEvents</apexClass>
         <enabled>true</enabled>
     </classAccesses>
-    <description>Event check-in and volunteer hours in the WCF web app (with WCF_App_User): read volunteer events and their sign-ups, check people in and out, add walk-ins (a new Contact only when nobody matches), record and correct Volunteer Hours, and find volunteers by skill. Deletes only an hours record made by a check-in that is undone the same day. Campaign members are updated through the app, so the user also needs Marketing User or edit access to Campaigns.</description>
+    <description>WCF web app event check-in and volunteer hours (with WCF_App_User): check volunteers in and out, add walk-ins, record Volunteer Hours, find volunteers by skill. Updating campaign members also needs Marketing User or Campaign edit.</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>Campaign.Description</field>
@@ -88,11 +88,6 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>GW_Volunteers__Volunteer_Hours__c.GW_Volunteers__Hours_Worked__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>GW_Volunteers__Volunteer_Hours__c.GW_Volunteers__Number_of_Volunteers__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
