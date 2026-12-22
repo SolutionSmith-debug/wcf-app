@@ -205,7 +205,7 @@ export function TeamsPage({ cohort }: { cohort: string }) {
       <p className="sr-only" aria-live="polite">{said}</p>
 
       {!editing && uneven && <p className="hint">The teams differ by more than one person ({Math.min(...sizes)} to {Math.max(...sizes)}).</p>}
-      {d.people.length === 0 ? <p className="empty">No one is enrolled in this cohort yet.</p> : (
+      {d.people.length === 0 ? <p className="empty">{d.cohort.finished ? "No one from this class is listed here." : "No one is enrolled in this cohort yet."}</p> : (
         <div className="teams-board">
           {COLS.map((col) => {
             const team = teamOfCol(col);

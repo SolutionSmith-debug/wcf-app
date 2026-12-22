@@ -221,6 +221,8 @@ and emails people when Team changes. Nothing touches Google unless the `WCF_Team
   and enrollments, and edit on `Program_Enrollment__c.Team__c` (plus record edit) to change teams. The chat fields
   (`Chat_Team__c`, `Chat_Status__c`, `Chat_Membership__c`, the cohort's `Chat_Space_*` fields) are optional: without read on
   them the page simply doesn't show where people stand in Google Chat.
+  Without read on `Team__c` the routes answer 403 `no_team_access` and the app says which field is missing. In LetterFix
+  only the `WCF_Resiliency_Zoom` permission set grants Team and the chat fields (the System Administrator profile doesn't).
 - "Update Google Chat now" runs `WCF_TeamChat` as the staff member who presses it, so they need access to the
   `WCF_Google_Chat` credential's principal (as whoever runs the hourly job does). Before switching the setting on in any
   org, check which Google account that credential is signed in as.

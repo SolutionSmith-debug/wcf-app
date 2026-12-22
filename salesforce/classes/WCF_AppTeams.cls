@@ -38,6 +38,7 @@ global with sharing class WCF_AppTeams {
             List<String> parts = route(req.requestURI);
             Id cid = parts.size() == 1 ? toId(parts[0], Cohort__c.SObjectType) : null;
             if (cid == null || !req.params.isEmpty()) { send(400, err('bad_request')); return; }
+            if (!teamReadable()) { send(403, err('no_team_access')); return; }
             Cohort__c c = cohortOf(cid);
             if (c == null) { send(404, err('not_found')); return; }
             send(200, board(c));
@@ -59,6 +60,7 @@ global with sharing class WCF_AppTeams {
             Id cid = parts.isEmpty() ? null : toId(parts[0], Cohort__c.SObjectType);
             Boolean sync = parts.size() == 2 && parts[1] == 'sync';
             if (cid == null || !req.params.isEmpty() || (parts.size() != 1 && !sync)) { send(404, err('not_found')); return; }
+            if (!teamReadable()) { send(403, err('no_team_access')); return; }
             Cohort__c c = cohortOf(cid);
             if (c == null) { send(404, err('not_found')); return; }
             if (!editable()) { send(403, err('forbidden')); return; }
@@ -93,6 +95,9 @@ global with sharing class WCF_AppTeams {
 
     /** May this user change Team at all? (Record-level edit is checked on each save.) */
     static Boolean editable() { return Schema.SObjectType.Program_Enrollment__c.fields.Team__c.isUpdateable(); }
+
+    /** Without read on Team nothing here can load: say so, so the app can name what's missing (not the app's own permission set). */
+    static Boolean teamReadable() { return Schema.SObjectType.Program_Enrollment__c.fields.Team__c.isAccessible(); }
 
     public static Map<String, Object> board(Cohort__c c) {
         Id cid = c.Id;

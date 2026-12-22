@@ -158,6 +158,9 @@ function mockSave(cohortId: string, moves: TeamMove[]): TeamsData | "not_found" 
 
 // ── routes ───────────────────────────────────────────────────────────────────
 
+/** Salesforce doesn't let this staff member read Team on program enrollments (WCF_AppTeams says so by name). */
+const noTeamAccess = (e: unknown) => e instanceof SalesforceError && e.code === "forbidden" && e.apexCode === "no_team_access";
+
 export const teams = new Hono<{ Bindings: Env; Variables: Vars }>();
 teams.use("*", requireSession);
 
@@ -171,6 +174,7 @@ teams.get("/:id", async (c) => {
   try {
     return c.json(cleanTeams(await apex<unknown>(c.env, c.get("session"), "GET", `/teams/${id}`)));
   } catch (e) {
+    if (noTeamAccess(e)) return c.json({ error: "no_team_access" }, 403);
     return handleSfError(c, e);
   }
 });
@@ -205,6 +209,10 @@ teams.post("/:id", requireAppWrite, async (c) => {
       await log("denied", why);
       return c.json(why === "changed" ? { ...cleanTeams(e.body), error: why } : { error: why }, 409);
     }
+    if (noTeamAccess(e)) {
+      await log("denied", "no_team_access");
+      return c.json({ error: "no_team_access" }, 403);
+    }
     await log(e instanceof SalesforceError && e.code === "forbidden" ? "denied" : "error", e instanceof SalesforceError ? (e.message === "own_record" ? e.message : e.code) : "error");
     return handleSfError(c, e);
   }
@@ -234,6 +242,10 @@ teams.post("/:id/sync", requireAppWrite, async (c) => {
       const why = obj(e.body).error === "chat_off" ? "chat_off" : "finished";
       await log("denied", why);
       return c.json({ error: why }, 409);
+    }
+    if (noTeamAccess(e)) {
+      await log("denied", "no_team_access");
+      return c.json({ error: "no_team_access" }, 403);
     }
     if (e instanceof SalesforceError && e.message === "salesforce 503") {
       await log("error", "busy");
