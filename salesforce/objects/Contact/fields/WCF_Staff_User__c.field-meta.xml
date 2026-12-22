@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>WCF_Staff_User__c</fullName>
+    <description>When this participant is also WCF staff: their own Salesforce user. The WCF web app then never shows them their own record, flags or scores through their staff account, and never hands them their own case. Set by an admin.</description>
+    <inlineHelpText>Only for a participant who is also on WCF staff: their staff user. The app keeps their own record away from their staff account.</inlineHelpText>
+    <label>WCF Staff User</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Staff_Contacts</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

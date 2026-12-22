@@ -1,7 +1,8 @@
 /**
  * WCF_AppStaff: who can be assigned work in the WCF web app = active users holding the
  * WCF_App_User permission set. Permission set assignments are setup data, so this reads them in
- * system context ("without sharing"); only each user's Id and name leave this class.
+ * system context ("without sharing"); only each user's Id and name leave this class, with whether they may take a
+ * flagged follow-up (a safety responder) and their safety role, if any.
  */
 public without sharing class WCF_AppStaff {
     public static final String APP_PERMSET = 'WCF_App_User';
@@ -9,7 +10,9 @@ public without sharing class WCF_AppStaff {
 
     public static List<Object> everyone() {
         List<Object> out = new List<Object>();
-        for (User u : users()) out.add(new Map<String, Object>{ 'id' => u.Id, 'name' => u.Name, 'me' => u.Id == UserInfo.getUserId() });
+        Set<Id> responders = WCF_AppSafety.responders();
+        for (User u : users()) out.add(new Map<String, Object>{ 'id' => u.Id, 'name' => u.Name, 'me' => u.Id == UserInfo.getUserId(),
+            'responder' => responders.contains(u.Id), 'role' => WCF_AppSafety.roleOf(u.Id) });
         return out;
     }
 

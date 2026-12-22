@@ -8,7 +8,9 @@ export interface WorkItem {
   assignedToId: string | null; assignedToName: string | null; mine: boolean; followUpOn: string | null;
 }
 export interface Tile { key: string; label: string; count: number; hint: string; filter: string }
-export interface HomeData { asOf: string; tiles: Tile[]; work: WorkItem[] }
+/** Safety roles (Salesforce decides): names of the lead and deputy; whether this user sees high-risk flags, and scores. */
+export interface SafetyInfo { lead: string | null; deputy: string | null; flags: boolean; scores: boolean }
+export interface HomeData { asOf: string; tiles: Tile[]; work: WorkItem[]; safety: SafetyInfo }
 export interface WorkData { asOf: string; items: WorkItem[] }
 export interface TrackStep { label: string; done: boolean; date: string | null; note: string }
 export interface PersonTrack { key: Track; label: string; current: string; steps: TrackStep[] }
@@ -17,7 +19,9 @@ export interface OutreachEntry {
   lastUpdateOn: string | null; lastUpdateBy: string | null; log: string[]; open: boolean;
   assignedToId: string | null; assignedToName: string | null; followUpOn: string | null;
 }
-export interface StaffMember { id: string; name: string; me: boolean }
+export interface StaffMember { id: string; name: string; me: boolean; responder: boolean; role: "lead" | "deputy" | null }
+/** Follow-ups that say something about a person's scores: only staff with a safety role see or take them. */
+export const FLAG_REASONS = new Set(["High-Risk Result", "Check-in Follow-up"]);
 export interface PersonData {
   asOf: string;
   person: { id: string; name: string; email: string | null; phone: string | null; city: string | null; state: string | null };
@@ -25,7 +29,25 @@ export interface PersonData {
   outreach: OutreachEntry[];
   salesforceUrl: string;
   account?: AccountStatus;
+  /** This user is the approved score viewer. */
+  canViewScores: boolean;
 }
+
+/** Assessment scores, for the approved score viewer only: totals and Salesforce's category. Never answers. */
+export const SCORE_MEASURES = [
+  ["pcl5", "PTSD symptoms", "PCL-5"],
+  ["who5", "Well-being", "WHO-5 (0 to 100)"],
+  ["cdrisc", "Resilience", "CD-RISC-10"],
+  ["ders", "Emotional regulation", "DERS"],
+  ["cope", "Coping balance", "Brief COPE"],
+  ["mspss", "Recognized support", "MSPSS (average)"],
+  ["gad2", "Socialization apprehension", "GAD-2"],
+  ["gad7", "Social regulation", "GAD-7"],
+] as const;
+export type ScoreKey = (typeof SCORE_MEASURES)[number][0];
+export interface ScoreValue { value: number | null; category: string | null }
+export interface ScoreRow { ref: string; wave: string; on: string | null; measures: Partial<Record<ScoreKey, ScoreValue>> }
+export interface ScoresData { asOf: string; person: { id: string; name: string }; rows: ScoreRow[] }
 /** A person's app account, as staff see it. */
 export interface AccountStatus {
   state: "none" | "invited" | "review" | "active";
@@ -235,10 +257,10 @@ export type Rating = 1 | 2 | 3 | 4 | 5;
 export interface MemberCall { waiting: boolean; askedOn: string | null; phoneEnding: string | null }
 export type CallAbout = "class" | "checkin" | "dog" | "other";
 export type CallWhen = "morning" | "afternoon" | "evening" | "any";
-/** Other members appear as first name and last initial only ("Sam R."). */
-export interface MemberClassmates { classmates: { name: string; team: "Alpha" | "Bravo" | "Charlie" | null }[] }
+/** Other members appear as first name and last initial only ("Sam R."), with their photo if they added one. photo = a ref for /api/member/photo/of/<ref>. */
+export interface MemberClassmates { classmates: { name: string; team: "Alpha" | "Bravo" | "Charlie" | null; photo: string | null }[] }
 /** graduate = this member has finished; only then is the list filled. classOf = month their class began, "2026-03". */
-export interface MemberGraduates { graduate: boolean; graduates: { name: string; classOf: string | null }[] }
+export interface MemberGraduates { graduate: boolean; graduates: { name: string; classOf: string | null; photo: string | null }[] }
 
 /** After the course (worker/postclass.ts). */
 export interface BinderAddress { street: string; street2: string; city: string; region: string; postal: string }

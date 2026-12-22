@@ -1,7 +1,7 @@
 import { onLink } from "../lib/router";
 import type { MemberGraduates } from "../lib/types";
-import { memberApi } from "./api";
-import { useMemberRead } from "./parts";
+import { memberApi, peerPhotoUrl } from "./api";
+import { Avatar, useMemberRead } from "./parts";
 
 /** "March 2026" from "2026-03". */
 function monthYear(ym: string): string {
@@ -10,19 +10,21 @@ function monthYear(ym: string): string {
 }
 
 /** Graduates grouped by the month their class started, newest first (Salesforce sends them in that order). */
-function byClass(list: MemberGraduates["graduates"]): [string | null, string[]][] {
-  const groups = new Map<string | null, string[]>();
+type Graduate = MemberGraduates["graduates"][number];
+function byClass(list: Graduate[]): [string | null, Graduate[]][] {
+  const groups = new Map<string | null, Graduate[]>();
   for (const g of list) {
-    const names = groups.get(g.classOf) ?? [];
-    names.push(g.name);
-    groups.set(g.classOf, names);
+    const people = groups.get(g.classOf) ?? [];
+    people.push(g);
+    groups.set(g.classOf, people);
   }
   return [...groups.entries()];
 }
 
 /**
- * "Graduates": once a member has finished the course, everyone else who has, by first name and last initial.
- * Seth, Dec 21 2026: after they are complete, members see everyone else who is complete, with no opt-out.
+ * "Graduates": once a member has finished the course, everyone else who has, by first name and last initial, with their
+ * photo if they added one. Seth, Dec 21 2026: after they are complete, members see everyone else who is complete, with
+ * no opt-out, and whoever sees a name sees the photo.
  */
 export function GraduatesPage({ onEnd }: { onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.graduates, onEnd);
@@ -44,15 +46,15 @@ export function GraduatesPage({ onEnd }: { onEnd: (why: string) => void }) {
       {g?.graduate && (
         <>
           <p className="lede">Everyone who has finished the Resiliency Program</p>
-          <p className="lede-sub">Other graduates see your first name, last initial and when your class started, just as you see theirs. Please keep this list among graduates.</p>
+          <p className="lede-sub">Other graduates see your first name, last initial, photo and when your class started, just as you see theirs. Please keep this list among graduates.</p>
           {g.graduates.length === 0 && <p className="empty">No one else yet. Others will show here as their classes finish.</p>}
-          {byClass(g.graduates).map(([classOf, names], i) => (
+          {byClass(g.graduates).map(([classOf, people], i) => (
             <section className="panel" key={classOf ?? "none"} aria-labelledby={`grad-${i}`}>
               <div className="panel-head">
                 <h2 id={`grad-${i}`}>{classOf ? `Started ${monthYear(classOf)}` : "Other classes"}</h2>
-                <span className="progress">{names.length} {names.length === 1 ? "person" : "people"}</span>
+                <span className="progress">{people.length} {people.length === 1 ? "person" : "people"}</span>
               </div>
-              <ul className="names">{names.map((n, j) => <li key={j}>{n}</li>)}</ul>
+              <ul className="names">{people.map((p, j) => <li key={j}><Avatar name={p.name} src={p.photo && peerPhotoUrl(p.photo)} /><span>{p.name}</span></li>)}</ul>
             </section>
           ))}
         </>

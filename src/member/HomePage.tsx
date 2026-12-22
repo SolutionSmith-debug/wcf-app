@@ -19,6 +19,7 @@ export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
     <>
       <h1>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
       {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} />}
+      <PhotoReminder onEnd={onEnd} />
       <ChecksNote onEnd={onEnd} />
       {!data && !home.problem && <p className="empty">Loading…</p>}
       {home.problem === "off" && <p className="notice-plain">Your account is ready. Your program steps will show here soon.</p>}
@@ -45,6 +46,19 @@ export function HomePage({ onEnd }: { onEnd: (why: string) => void }) {
       ))}
       {(data || home.problem === "down") && <CallMe onEnd={onEnd} />}
     </>
+  );
+}
+
+/** Until they add a profile photo (they may have chosen "Not now" when they made their account). Nothing if it can't be checked. */
+function PhotoReminder({ onEnd }: { onEnd: (why: string) => void }) {
+  const r = useMemberRead(memberApi.photoStatus, onEnd);
+  if (!r.data || r.data.photo) return null;
+  return (
+    <section className="panel" aria-labelledby="photo-h">
+      <div className="panel-head"><h2 id="photo-h">Add your photo</h2></div>
+      <p>A photo helps WCF staff and the people in your class know who you are.</p>
+      <p><a href="/member/photo" onClick={onLink} className="btn-line">Add your photo</a></p>
+    </section>
   );
 }
 
@@ -80,7 +94,7 @@ function ComingUp({ c, binder }: { c: MemberClass; binder: boolean }) {
       )}
       {open && (
         <p className={today || next ? "coming-also" : "coming-what"}>
-          Your {open.label.toLowerCase()} is open. Look for the email from WCF with your link.
+          Your {open.label.toLowerCase()} is open. <a href="/member/checkin" onClick={onLink}>Fill it in now</a>
         </p>
       )}
       {rate && (

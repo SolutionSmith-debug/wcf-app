@@ -50,6 +50,16 @@ export function HomePage({ name, org }: { name: string; org: string }) {
           ))}
         </div>
       </section>
+      {data?.safety.flags && (
+        <p className="safety-roles">
+          <strong>Program safety:</strong>{" "}
+          {data.safety.lead ? <>lead {data.safety.lead}</> : <>no lead set up yet</>}
+          {" · "}
+          {data.safety.deputy ? <>deputy {data.safety.deputy}</> : <>no deputy set up yet</>}.
+          {" "}New high-risk follow-ups go to the lead (the deputy when there is no lead); any not contacted within 24 hours go to the deputy.
+          {" "}These are operational roles. Clinical questions go to a qualified professional.
+        </p>
+      )}
       <section className="panel" aria-labelledby="mywork">
         <div className="panel-head">
           <h2 id="mywork">Most urgent work</h2>

@@ -5,15 +5,16 @@
 // contract (types.ts), so an extra or renamed Salesforce field can never leak through
 // to the browser by accident.
 
-import { apex } from "./salesforce";
-import { mockAssign, mockFollowUp, mockHome, mockIntake, mockK9, mockPerson, mockResiliency, mockSearch, mockStaff, mockSummary, mockSystems, mockUpdateOutreach, mockWork } from "./mock";
+import { apex, SalesforceError } from "./salesforce";
+import { mockAssign, mockFollowUp, mockHome, mockIntake, mockK9, mockPerson, mockResiliency, mockScores, mockSearch, mockStaff, mockSummary, mockSystems, mockUpdateOutreach, mockWork } from "./mock";
 import type {
   Block, CheckinRow, Cohort, DogApp, Env, HomeData, IntakeData, K9Data, OutreachEntry, OutreachStatus, PersonData, PersonRow,
-  PersonTrack, ResiliencyData, RiskRow, SearchData, StaffData, StaffMember, StaffSession, SumCheckin, SumChange, SumCohort,
+  PersonTrack, ResiliencyData, RiskRow, SafetyInfo, ScoreRow, ScoresData, ScoreValue, SearchData, StaffData, StaffMember, StaffSession, SumCheckin, SumChange, SumCohort,
   SumDogApp, SumDogCheckin, SumEvent, SummaryData, SummaryDays, SummaryProgram, SumOutreach, SumPerson, SumSignup, SumSkills,
   SystemsData, Tile, Track, TrackStep,
   WorkData, WorkFilter, WorkItem,
 } from "./types";
+import { SCORE_MEASURES } from "./types";
 
 export interface DataSource {
   home(): Promise<HomeData>;
@@ -33,6 +34,8 @@ export interface DataSource {
   summary(program: SummaryProgram, days: SummaryDays): Promise<SummaryData>;
   /** Salesforce part of Systems & Governance (appLog is added by the Worker for admins). */
   systems(): Promise<SystemsData>;
+  /** One person's assessment scores: the approved score viewer only; Salesforce refuses everyone else. */
+  scores(contactId: string): Promise<ScoresData>;
 }
 
 export function isLocalhost(url: string): boolean {
@@ -88,6 +91,9 @@ export function salesforceSource(env: Env, s: StaffSession): DataSource {
     async systems() {
       return cleanSystems(await apex<unknown>(env, s, "GET", "/systems"));
     },
+    async scores(contactId) {
+      return cleanScores(await apex<unknown>(env, s, "GET", "/scores", { id: contactId }), contactId);
+    },
   };
 }
 
@@ -106,6 +112,7 @@ export function mockSource(): DataSource {
     k9: async () => mockK9(),
     summary: async (program, days) => mockSummary(program, days),
     systems: async () => mockSystems(),
+    scores: async (id) => cleanScores(mockScores(id), id),
   };
 }
 
@@ -166,7 +173,10 @@ export function cleanItem(x: unknown): WorkItem {
 
 function cleanMember(x: unknown): StaffMember {
   const o = obj(x);
-  return { id: idOrNull(o.id) ?? "", name: str(o.name, 120) || "Unknown", me: o.me === true };
+  return {
+    id: idOrNull(o.id) ?? "", name: str(o.name, 120) || "Unknown", me: o.me === true,
+    responder: o.responder === true, role: o.role === "lead" || o.role === "deputy" ? o.role : null,
+  };
 }
 
 export function cleanStaff(x: unknown): StaffData {
@@ -178,9 +188,49 @@ function cleanTile(x: unknown): Tile {
   return { key: str(o.key, 40), label: str(o.label, 80), count: Math.max(0, Math.floor(num(o.count))), hint: str(o.hint, 200), filter: str(o.filter, 20) || "all" };
 }
 
+/** Anything missing reads as "no": no flags, no scores. */
+export function cleanSafety(x: unknown): SafetyInfo {
+  const o = obj(x);
+  return { lead: strOrNull(o.lead, 120), deputy: strOrNull(o.deputy, 120), flags: o.flags === true, scores: o.scores === true };
+}
+
 export function cleanHome(x: unknown): HomeData {
   const o = obj(x);
-  return { asOf: str(o.asOf, 40), tiles: arr(o.tiles).slice(0, 12).map(cleanTile), work: arr(o.work).slice(0, 50).map(cleanItem) };
+  return {
+    asOf: str(o.asOf, 40), tiles: arr(o.tiles).slice(0, 12).map(cleanTile), work: arr(o.work).slice(0, 50).map(cleanItem),
+    safety: cleanSafety(o.safety),
+  };
+}
+
+// ── scores (the approved score viewer only) ─────────────────────────────────
+
+function cleanScoreValue(x: unknown): ScoreValue | null {
+  const o = obj(x);
+  const value = typeof o.value === "number" && Number.isFinite(o.value) ? Math.round(o.value * 1000) / 1000 : null;
+  const category = strOrNull(o.category, 60);
+  return value === null && category === null ? null : { value, category };
+}
+
+/**
+ * Field by field: the measures this app knows, a number and Salesforce's category each, and nothing else.
+ * An answer from Salesforce about anyone other than the person asked for is refused.
+ */
+export function cleanScores(x: unknown, askedFor: string): ScoresData {
+  const o = obj(x);
+  const p = obj(o.person);
+  // Only ever the person asked for (already checked by the route): the same id, or its 15-character form.
+  const id = p.id === askedFor ? askedFor : idOrNull(p.id) ?? "";
+  if (!id || (id !== askedFor && id.slice(0, 15) !== askedFor.slice(0, 15))) throw new SalesforceError("upstream", "scores for another record");
+  const rows: ScoreRow[] = arr(o.rows).slice(0, 24).map((r) => {
+    const m = obj(obj(r).measures);
+    const measures: ScoreRow["measures"] = {};
+    for (const [key] of SCORE_MEASURES) {
+      const v = cleanScoreValue(m[key]);
+      if (v) measures[key] = v;
+    }
+    return { ref: str(obj(r).ref, 20), wave: str(obj(r).wave, 40), on: ymdOrNull(obj(r).on), measures };
+  });
+  return { asOf: str(o.asOf, 40), person: { id, name: str(p.name, 160) || "Unknown person" }, rows };
 }
 
 export function cleanWork(x: unknown): WorkData {
@@ -234,6 +284,7 @@ export function cleanPerson(x: unknown, instanceUrl: string): PersonData {
     outreach: arr(o.outreach).slice(0, 50).map(cleanOutreach),
     // Built here, not taken from the response, so the link can only point at the user's own org.
     salesforceUrl: `${instanceUrl}/lightning/r/Contact/${encodeURIComponent(id)}/view`,
+    canViewScores: o.canViewScores === true,
   };
 }
 

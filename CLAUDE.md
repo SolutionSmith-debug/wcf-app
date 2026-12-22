@@ -43,6 +43,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (a new date, or the same date with `.2`, `.3` for another change that day); members are then asked to accept it.
 - Other members appear by first name and last initial only: classmates (with team) and, once a member has
   finished, other graduates (Seth, Dec 21 2026, no opt-out). Never an Id, full last name or contact detail.
+- Profile photos (Seth, Dec 21 2026): asked for right after a member creates their account ("Not now" allowed,
+  a reminder stays on My steps). A Salesforce File on the Contact (`WCF_MemberPhoto`), not R2. Whoever sees a
+  member's name sees their photo; another member's photo is reached only by a sealed ref made for the viewer, and
+  Salesforce re-checks `WCF_MemberApi.canSee`. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
 - A web page in a browser only: not installable, no push.
 
 ## Approvals and board review rules
@@ -53,6 +57,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   in this repo. Payments are never a request type: all payments are final and never automated.
 - Directors' own sign-in stays off until `BOARD_DIRECTOR_SIGNIN` is "1" and the Secretary's access check passes per seat.
 - The audit log gets the operation and its code only: never request wording, notes, answers or disclosures.
+
+## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
+- Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.
+- High-risk flags: responders only. Scores: the score viewer only, view only (totals and categories, never answers,
+  no export, no print), every look logged in the activity log without the scores. No staff member opens their own
+  participant record, flags or scores.
+- Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
+  `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
 
 ## Rules carried from the WCF project
 - Salesforce changes go to the sandbox first, are tested end to end, and reach Production only

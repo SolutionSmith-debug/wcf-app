@@ -7,7 +7,11 @@ import { createInvite } from "../worker/member-store";
 import { todayEt } from "../worker/member-data";
 import { pollInterest } from "../worker/interest";
 import { mails } from "./member-helpers";
-import { DOG_A, JPEG, MP4, PDF, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today } from "./handler-fake";
+import { checkinFake, ck, resetCheckins } from "./checkin-fake";
+import { DOG_A, JPEG, MP4, PDF, cookie, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today } from "./handler-fake";
+import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
+import { seal } from "../worker/crypto";
+import { now } from "../worker/session";
 import worker from "../worker/index";
 import { toAnsi } from "../worker/certificate-pdf";
 import type { Env } from "../worker/types";
@@ -151,6 +155,11 @@ function salesforce() {
       const x = fake.uploads.find((f) => f.id === u.searchParams.get("id") && f.storageKey);
       return x ? json({ id: x.id, storageKey: x.storageKey, fileType: x.fileType }) : json({ error: "not_found" }, 404);
     }
+    // A profile photo (WCF_MemberPhoto).
+    if (u.pathname.startsWith(PHOTO_PATH)) return photoFake(u, init);
+    // A Resiliency check-in (WCF_MemberCheckin).
+    const k = checkinFake(u, init);
+    if (k) return k;
     // Everything a dog handler's pages ask for (WCF_MemberHandler).
     return handlerFake(u, init) as Promise<Response>;
   });
@@ -181,6 +190,8 @@ beforeEach(async () => {
   binderAnswerFor = null;
   interest = []; people = {}; staffItems = [];
   resetFake();
+  resetCheckins();
+  resetPhotos();
   const stored = await e.MEDIA!.list();
   if (stored.objects.length) await e.MEDIA!.delete(stored.objects.map((o) => o.key));
   calls = { [CONTACT_A]: { waiting: false, askedOn: null }, [CONTACT_B]: { waiting: false, askedOn: null } };
@@ -237,11 +248,11 @@ describe("a member sees their own record and nothing else", () => {
     const b = await join(CONTACT_B, "bo@example.org");
     const ra = await a.go("/api/member/classmates");
     const raw = await ra.text();
-    expect(JSON.parse(raw)).toEqual({ classmates: [{ name: "Bo E.", team: "Alpha" }, { name: "Di", team: null }] });
+    expect(JSON.parse(raw)).toEqual({ classmates: [{ name: "Bo E.", team: "Alpha", photo: null }, { name: "Di", team: null, photo: null }] });
     expect(raw).not.toMatch(/Example|003WK|a1OWK|LEAK|@|555|img/);
     const ga = await a.go("/api/member/graduates");
     const graw = await ga.text();
-    expect(JSON.parse(graw)).toEqual({ graduate: true, graduates: [{ name: "Bo E.", classOf: "2026-03" }, { name: "Eve F.", classOf: null }] });
+    expect(JSON.parse(graw)).toEqual({ graduate: true, graduates: [{ name: "Bo E.", classOf: "2026-03", photo: null }, { name: "Eve F.", classOf: null, photo: null }] });
     expect(graw).not.toMatch(/Example|003WK|555|phone/);
     // Not finished: nobody is listed, even if Salesforce sent names.
     expect(await (await b.go("/api/member/graduates")).json()).toEqual({ graduate: false, graduates: [] });
@@ -256,11 +267,13 @@ describe("a member sees their own record and nothing else", () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     for (const k of ["contact", "contactId", "contact_id", "id", "Contact", "contact%5B%5D"]) {
-      for (const p of ["home", "session", "class", "course", "classmates", "graduates", "call", "class.ics"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
+      for (const p of ["home", "session", "class", "course", "classmates", "graduates", "call", "class.ics", "checkin", "photo", "photo/status"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
     }
     for (const p of [`/api/member/home/${CONTACT_B}`, `/api/member/${CONTACT_B}`, `/api/member/person/${CONTACT_B}`, `/api/member/home/../person/${CONTACT_B}`,
       `/api/member/class/${CONTACT_B}`, `/api/member/course/${CONTACT_B}`, `/api/member/classmates/${CONTACT_B}`, `/api/member/graduates/${CONTACT_B}`,
-      `/api/member/call/${CONTACT_B}`, `/api/member/rate/${CONTACT_B}`, `/api/member/class.ics/${CONTACT_B}`]) {
+      `/api/member/call/${CONTACT_B}`, `/api/member/rate/${CONTACT_B}`, `/api/member/class.ics/${CONTACT_B}`, `/api/member/checkin/${CONTACT_B}`,
+      `/api/member/checkin/form/${CONTACT_B}`, `/api/member/checkin/draft/${CONTACT_B}`,
+      `/api/member/photo/${CONTACT_B}`, `/api/member/photo/status/${CONTACT_B}`, `/api/member/photo/of/${CONTACT_B}`, `/api/member/photo/of/${photoDoc(1)}`]) {
       expect([401, 404], p).toContain((await a.go(p)).status);
     }
     expect((await a.go("/api/member/home", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
@@ -273,12 +286,83 @@ describe("a member sees their own record and nothing else", () => {
       expect((await a.go("/api/member/rate", { method: "POST", body: { week: 1, rating: 4, [k]: CONTACT_B } })).status, `rate ${k}`).toBe(400);
       expect((await a.go(`/api/member/call?${k}=${CONTACT_B}`, { method: "POST", body: { about: "class", when: "any" } })).status, `call ?${k}`).toBe(400);
       expect((await a.go(`/api/member/rate?${k}=${CONTACT_B}`, { method: "POST", body: { week: 1, rating: 4 } })).status, `rate ?${k}`).toBe(400);
+      for (const r of ["draft", "submit"]) {
+        expect((await a.go(`/api/member/checkin/${r}`, { method: "POST", body: { wave: "3-Month", step: 1, answers: {}, [k]: CONTACT_B } })).status, `checkin ${r} ${k}`).toBe(400);
+        expect((await a.go(`/api/member/checkin/${r}?${k}=${CONTACT_B}`, { method: "POST", body: { wave: "3-Month", step: 1, answers: {} } })).status, `checkin ${r} ?${k}`).toBe(400);
+      }
     }
+    expect(ck.saves).toEqual([]);
+    // A photo is saved or removed for the session's Contact only: naming anyone, anywhere, is refused.
+    expect((await a.go(`/api/member/photo/remove?contact=${CONTACT_B}`, { method: "POST", body: {} })).status).toBe(400);
+    for (const k of ["contact", "contactId", "Contact", "id"]) expect((await a.go("/api/member/photo/remove", { method: "POST", body: { [k]: CONTACT_B } })).status, `remove ${k}`).toBe(400);
+    expect((await call(e, `${APP}/api/member/photo?contact=${CONTACT_B}`, { method: "POST", write: true, cookie: cookie(a), body: testJpeg(200, 200), headers: { "content-type": "image/jpeg" } })).status).toBe(400);
+    expect(pf.calls.filter((x) => x.route.startsWith("POST"))).toEqual([]);
     expect(await (await a.go("/api/member/class", { headers: { "X-Contact-Id": CONTACT_B } })).json()).toMatchObject({ cohort: { joinUrl: expect.stringContaining("tk=ANN") } });
     // Headers and extra cookies change nothing.
     a.jar.set("contact", CONTACT_B);
     expect(await (await a.go("/api/member/home", { headers: { "X-Contact-Id": CONTACT_B } })).json()).toMatchObject({ firstName: "Ann" });
     expect(seen.some((s) => s.url.includes(CONTACT_B))).toBe(false);
+  });
+
+  it("a check-in is read and saved for the session's own Contact, re-shaped, and logged without answers", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const raw = await (await a.go("/api/member/checkin")).text();
+    const ra = JSON.parse(raw) as Record<string, unknown>;
+    expect(Object.keys(ra).sort()).toEqual(["consent", "draft", "due", "intake", "label", "sections", "state", "wave"]);
+    expect(ra).toMatchObject({ state: "open", wave: "3-Month", label: "3-month check-in", due: "2027-03-01", intake: false, consent: null, draft: { step: 2, intake: null } });
+    const draft = ra.draft as { answers: Record<string, unknown[]> };
+    expect(draft.answers.pcl5).toEqual([4, 3, ...Array(18).fill(null)]);
+    expect(draft.answers.who5).toEqual(Array(5).fill(null));
+    expect((ra.sections as { key: string; items: string[] }[]).map((x) => [x.key, x.items.length]))
+      .toEqual([["pcl5", 20], ["who5", 5], ["cdrisc", 10], ["cope", 28], ["ders", 18], ["mspss", 12], ["gad7", 7]]);
+    expect(raw).not.toMatch(/LEAK|leak|score|High Risk|003WK|resultId|draftId/);
+    expect(await (await b.go("/api/member/checkin")).json()).toMatchObject({
+      state: "open", wave: "Baseline", label: "Starting check-in", intake: true, draft: null,
+      consent: { needPhone: true, branches: ["Army", "Navy", "Law Enforcement"], privacy: "Made-up privacy line." },
+    });
+    expect(ck.asked).toEqual([CONTACT_A, CONTACT_B]);
+
+    const answers = { pcl5: [4, 4, 4], gad7: [3, 3] };
+    expect(await a.post("/api/member/checkin/draft", { wave: "3-Month", step: 3, answers })).toEqual({ status: 200, body: { state: "open" } });
+    expect(await a.post("/api/member/checkin/submit", { wave: "3-Month", step: 8, answers })).toEqual({ status: 200, body: { state: "received" } });
+    expect(ck.saves.map((x) => [x.route, x.body.contact, x.body.wave, x.body.step])).toEqual([["draft", CONTACT_A, "3-Month", 3], ["submit", CONTACT_A, "3-Month", 8]]);
+    expect(Object.keys(ck.saves[0].body).sort()).toEqual(["answers", "contact", "step", "wave"]);
+    expect((ck.saves[0].body.answers as Record<string, unknown>).pcl5).toEqual([4, 4, 4, ...Array(17).fill(null)]);
+    // The intake carries its own answers.
+    const intake = { agree: true, research: "yes", veteran: "yes", branches: ["Army"], phone: "(555) 010-4321" };
+    expect((await b.post("/api/member/checkin/draft", { wave: "Baseline", step: 1, answers: {}, intake })).status).toBe(200);
+    expect(ck.saves[2].body).toMatchObject({ contact: CONTACT_B, wave: "Baseline", step: 1, intake });
+    // Handed in: no more saving, and it reads as received.
+    expect((await a.post("/api/member/checkin/draft", { wave: "3-Month", step: 1, answers })).body).toEqual({ error: "not_open" });
+    expect(await (await a.go("/api/member/checkin")).json()).toEqual({ state: "received", wave: "3-Month", label: "3-month check-in" });
+    // Naming someone else's check-in only asks Salesforce about the member's own, which isn't it.
+    expect((await a.post("/api/member/checkin/draft", { wave: "Baseline", step: 0, answers: {}, intake: {} })).status).toBe(409);
+    expect(ck.saves.filter((x) => x.body.contact === CONTACT_A).map((x) => x.body.wave)).toEqual(["3-Month", "3-Month"]);
+    const log = (await env.DB.prepare("SELECT action, record_id, outcome, detail FROM audit_log WHERE action LIKE 'member.checkin%' ORDER BY id").all()).results;
+    expect(log).toEqual([
+      { action: "member.checkin.draft", record_id: CONTACT_A, outcome: "ok", detail: "3-Month" },
+      { action: "member.checkin.submit", record_id: CONTACT_A, outcome: "ok", detail: "3-Month" },
+      { action: "member.checkin.draft", record_id: CONTACT_B, outcome: "ok", detail: "Baseline" },
+      { action: "member.checkin.draft", record_id: CONTACT_A, outcome: "denied", detail: "3-Month: not_open" },
+      { action: "member.checkin.draft", record_id: CONTACT_A, outcome: "denied", detail: "Baseline: not_open" },
+    ]);
+    for (const r of ["/api/member/checkin", "/api/member/checkin/draft", "/api/member/checkin/submit"])
+      expect((await new Browser(e).go(r, r.endsWith("checkin") ? {} : { method: "POST", body: { wave: "3-Month", step: 0, answers: {} } })).status, r).toBe(401);
+    // Writes need the app's header, like every other write.
+    expect((await a.go("/api/member/checkin/draft", { method: "POST", body: { wave: "3-Month", step: 0, answers: {} }, write: false })).status).toBe(403);
+  });
+
+  it("shows and saves no check-in when Salesforce answers for a different or unnamed record", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const lie of [CONTACT_B, ""]) {
+      ck.lie = lie;
+      const r = await a.go("/api/member/checkin");
+      expect(r.status).toBe(502);
+      expect(await r.text()).not.toMatch(/Made-up|3-Month/);
+      expect((await a.post("/api/member/checkin/draft", { wave: "3-Month", step: 1, answers: {} })).status).toBe(502);
+    }
   });
 
   it("\"Ask WCF to call me\" asks for the session's own Contact, with two fixed choices and nothing typed", async () => {
@@ -455,6 +539,145 @@ describe("a member sees their own record and nothing else", () => {
     const off = { ...e, SF_MEMBER_CLIENT_SECRET: undefined };
     const r = await call(off, `${APP}/api/member/home`, { cookie: `__Host-wcf_member=${a.jar.get("__Host-wcf_member")}` });
     expect([r.status, await r.json()]).toEqual([503, { error: "not_connected" }]);
+  });
+});
+
+describe("profile photos: a member's own, and only the people Salesforce agrees they may see", () => {
+  const send = (b: Browser, bytes: Uint8Array, o: { type?: string; write?: boolean } = {}) =>
+    call(e, `${APP}/api/member/photo`, {
+      method: "POST", write: o.write ?? true, cookie: cookie(b), body: bytes,
+      headers: { "content-type": o.type ?? "image/jpeg", "Content-Length": String(bytes.length), "CF-Connecting-IP": "203.0.113.7" },
+    });
+  const bytesOf = async (r: Response) => new Uint8Array(await r.arrayBuffer());
+  const photoLog = async () => (await env.DB.prepare("SELECT action, record_id, outcome, detail FROM audit_log WHERE action = 'member.photo' ORDER BY id").all()).results;
+
+  it("saves, shows and removes the session's own photo, cleaned, and Salesforce hears only that Contact", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    expect(await (await a.go("/api/member/photo/status")).json()).toEqual({ photo: false });
+    const none = await a.go("/api/member/photo");
+    expect([none.status, await none.json()]).toEqual([404, { error: "no_photo" }]);
+
+    const sent = testJpeg(480, 480, { exif: "GPS 26.9342 -80.0942", comment: "secret", after: [0xff, 0xd9, 7, 7] });
+    const r = await send(a, sent);
+    expect([r.status, await r.json()]).toEqual([200, { photo: true }]);
+    // Salesforce got the picture without the location, the comment or what came after it.
+    expect(pf.photos.get(CONTACT_A)!.bytes).toEqual(testJpeg(480, 480));
+    expect(await (await a.go("/api/member/photo/status")).json()).toEqual({ photo: true });
+    const shown = await a.go("/api/member/photo");
+    expect(shown.status).toBe(200);
+    expect(shown.headers.get("Content-Type")).toBe("image/jpeg");
+    expect(shown.headers.get("Cache-Control")).toBe("no-store");
+    expect(shown.headers.get("Content-Security-Policy")).toContain("sandbox");
+    expect(await bytesOf(shown)).toEqual(testJpeg(480, 480));
+
+    // Bo has none, and asking for "my photo" never reaches Ann's.
+    expect(await (await b.go("/api/member/photo/status")).json()).toEqual({ photo: false });
+    expect((await b.go("/api/member/photo")).status).toBe(404);
+
+    expect(await a.post("/api/member/photo/remove")).toEqual({ status: 200, body: { photo: false } });
+    expect(await (await a.go("/api/member/photo/status")).json()).toEqual({ photo: false });
+    expect(pf.photos.size).toBe(0);
+    expect(pf.calls.map((x) => [x.route, x.contact, x.photo])).toEqual([
+      ["GET me", CONTACT_A, null], ["GET photo", CONTACT_A, null], ["POST photo", CONTACT_A, null], ["GET me", CONTACT_A, null], ["GET photo", CONTACT_A, null],
+      ["GET me", CONTACT_B, null], ["GET photo", CONTACT_B, null], ["POST remove", CONTACT_A, null], ["GET me", CONTACT_A, null],
+    ]);
+    // The log says what happened, never the picture.
+    expect(await photoLog()).toEqual([
+      { action: "member.photo", record_id: CONTACT_A, outcome: "ok", detail: "added" },
+      { action: "member.photo", record_id: CONTACT_A, outcome: "ok", detail: "removed" },
+    ]);
+    for (const p of ["/api/member/photo", "/api/member/photo/status"]) expect((await new Browser(e).go(p)).status, p).toBe(401);
+    expect((await send(new Browser(e), testJpeg(200, 200))).status).toBe(401);
+    expect((await new Browser(e).go("/api/member/photo/remove", { method: "POST", body: {} })).status).toBe(401);
+  });
+
+  it("another member's photo opens only with a ref made for this member, and only while Salesforce agrees", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    pf.photos.set(CONTACT_B, { doc: photoDoc(7), bytes: testJpeg(96, 96, { exif: "GPS 1 2", after: [1, 2, 3] }) });
+    pf.sees.add(`${CONTACT_A}>${CONTACT_B}`);
+    mates[CONTACT_A] = { contactId: CONTACT_A, classmates: [{ first: "Bo", initial: "E", team: "Alpha", photo: photoDoc(7) }, { first: "Cy", initial: "F", team: "Bravo", photo: null }] };
+    grads[CONTACT_A] = { contactId: CONTACT_A, graduate: true, graduates: [{ first: "Bo", initial: "E", classOf: "2026-03", photo: photoDoc(7) }] };
+    const raw = await (await a.go("/api/member/classmates")).text();
+    expect(raw).not.toContain(photoDoc(7));
+    const list = (JSON.parse(raw) as { classmates: { name: string; photo: string | null }[] }).classmates;
+    expect(list.map((x) => [x.name, typeof x.photo])).toEqual([["Bo E.", "string"], ["Cy F.", "object"]]);
+    const ref = list[0].photo!;
+    const graw = await (await a.go("/api/member/graduates")).text();
+    expect(graw).not.toContain(photoDoc(7));
+    expect((JSON.parse(graw) as { graduates: { photo: string }[] }).graduates[0].photo).not.toBe(ref);
+
+    const shown = await a.go(`/api/member/photo/of/${ref}`);
+    expect(shown.status).toBe(200);
+    expect(shown.headers.get("Content-Security-Policy")).toContain("sandbox");
+    expect(await bytesOf(shown)).toEqual(testJpeg(96, 96));
+    expect(pf.calls.at(-1)).toEqual({ route: "GET peer", contact: CONTACT_A, photo: photoDoc(7), bytes: 0 });
+
+    // The same ref in anyone else's hands, changed, run out, or a bare File Id: nothing, and Salesforce isn't asked.
+    const asked = pf.calls.length;
+    const flip = ref.slice(0, 30) + (ref[30] === "A" ? "B" : "A") + ref.slice(31);
+    const old = await seal(e.TOKEN_ENC_KEY, JSON.stringify({ p: "photo", c: CONTACT_A, i: photoDoc(7), x: now() - 1 }));
+    const otherKind = await seal(e.TOKEN_ENC_KEY, JSON.stringify({ p: "file", c: CONTACT_A, i: photoDoc(7), x: now() + 600 }));
+    expect((await b.go(`/api/member/photo/of/${ref}`)).status).toBe(404);
+    for (const x of [flip, old, otherKind, photoDoc(7), CONTACT_B, "x".repeat(500)]) expect((await a.go(`/api/member/photo/of/${x}`)).status, x).toBe(404);
+    expect((await new Browser(e).go(`/api/member/photo/of/${ref}`)).status).toBe(401);
+    expect((await a.go(`/api/member/photo/of/${ref}?contact=${CONTACT_B}`)).status).toBe(400);
+    expect(pf.calls.length).toBe(asked);
+
+    // Once Salesforce no longer agrees (Bo withdrew, or a new photo replaced that one), the ref shows nothing.
+    pf.sees.clear();
+    expect((await a.go(`/api/member/photo/of/${ref}`)).status).toBe(404);
+    pf.sees.add(`${CONTACT_A}>${CONTACT_B}`);
+    pf.photos.set(CONTACT_B, { doc: photoDoc(8), bytes: testJpeg(96, 96) });
+    expect((await a.go(`/api/member/photo/of/${ref}`)).status).toBe(404);
+    expect(pf.calls.slice(asked).map((x) => x.contact)).toEqual([CONTACT_A, CONTACT_A]);
+  });
+
+  it("refuses what isn't a photo of a sensible size before Salesforce is asked, and passes on Salesforce's refusals", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const tries: [string, Response, number, string][] = [
+      ["png type", await send(a, testJpeg(200, 200), { type: "image/png" }), 400, "bad_file"],
+      ["form", await send(a, testJpeg(200, 200), { type: "multipart/form-data; boundary=x" }), 400, "bad_file"],
+      ["empty", await send(a, new Uint8Array(0)), 400, "no_file"],
+      ["too big", await send(a, new Uint8Array(1_000_001)), 413, "too_big"],
+      ["not a jpeg", await send(a, new TextEncoder().encode("<svg onload=alert(1)>")), 400, "bad_file"],
+      ["cut short", await send(a, testJpeg(200, 200, { end: false })), 400, "bad_file"],
+      ["tiny", await send(a, testJpeg(32, 200)), 400, "bad_size"],
+      ["huge", await send(a, testJpeg(2100, 2100)), 400, "bad_size"],
+      ["a strip", await send(a, testJpeg(1500, 100)), 400, "bad_size"],
+    ];
+    for (const [why, r, status, error] of tries) {
+      expect(r.status, why).toBe(status);
+      expect(await r.json(), why).toEqual({ error });
+    }
+    expect((await send(a, testJpeg(200, 200), { write: false })).status).toBe(403);
+    expect(pf.calls).toEqual([]);
+    expect(await photoLog()).toEqual([]);
+
+    pf.refuse = "bad_file";
+    expect(await (await send(a, testJpeg(200, 200))).json()).toEqual({ error: "bad_file" });
+    pf.refuse = "<script>";
+    expect(await (await send(a, testJpeg(200, 200))).json()).toEqual({ error: "rejected" });
+    expect((await photoLog()).map((x) => x.outcome)).toEqual(["error", "error"]);
+  });
+
+  it("shows and saves nothing when Salesforce answers for someone else", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    pf.photos.set(CONTACT_A, { doc: photoDoc(1), bytes: testJpeg(200, 200) });
+    pf.photos.set(CONTACT_B, { doc: photoDoc(2), bytes: testJpeg(200, 200) });
+    pf.sees.add(`${CONTACT_A}>${CONTACT_B}`);
+    mates[CONTACT_A] = { contactId: CONTACT_A, classmates: [{ first: "Bo", initial: "E", team: "Alpha", photo: photoDoc(2) }] };
+    const ref = ((await (await a.go("/api/member/classmates")).json()) as { classmates: { photo: string }[] }).classmates[0].photo;
+    pf.answerAs = CONTACT_B;
+    for (const p of ["/api/member/photo/status", "/api/member/photo", `/api/member/photo/of/${ref}`]) {
+      const r = await a.go(p);
+      expect([r.status, await r.json()], p).toEqual([502, { error: "salesforce_unavailable" }]);
+    }
+    expect((await send(a, testJpeg(200, 200))).status).toBe(502);
+    expect((await a.go("/api/member/photo/remove", { method: "POST", body: {} })).status).toBe(502);
   });
 });
 

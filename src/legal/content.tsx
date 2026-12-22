@@ -52,12 +52,25 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, invite someone to
-            create an account, or open or mark seen a dog handler's upload, with the record's ID and whether it worked. The log never holds notes, assessment
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, or try to open your
+            own participant record, with the record's ID and whether it worked. The log never holds notes, assessment
             scores or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
             admins can read it on the app's Systems &amp; Governance page.
           </li>
         </ul>
         <p>This app does not store your password. You sign in on Salesforce's own page.</p>
+        <h2>Safety flags and assessment scores</h2>
+        <ul>
+          <li>
+            High-risk follow-ups, and check-in results that need a call, show only to staff with a safety role (the program
+            safety lead, the deputy and staff with a response duty). They see that a follow-up is needed, never scores or answers.
+          </li>
+          <li>
+            Assessment scores show only to the one person WCF has approved to view them: one person at a time, read only, with
+            no download. Each time they are opened, the activity log records who opened them, whose record and when.
+          </li>
+          <li>No one can open their own participant record, flags or scores through a staff account.</li>
+        </ul>
         <h2>What this app does not do</h2>
         <ul>
           <li>No advertising, no analytics or tracking tools, and no selling or sharing of data for marketing.</li>
@@ -208,7 +221,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </p>
         <h2>The short version</h2>
         <ul>
-          <li>You see your own information. Other members see only your first name and last initial: the people in your class (with your team), and, once you finish the course, other graduates.</li>
+          <li>You see your own information. Other members see only your first name and last initial, and your photo if you add one: the people in your class (with your team), and, once you finish the course, other graduates.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you or rate a session, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts and dog records in Salesforce, training photos and videos in this website's storage.</li>
@@ -222,7 +235,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>The ID of your record in Salesforce</strong>, so your account opens your record and no one else's.</li>
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them. We don't record the kind of device or where it was.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, and when you asked for a call, rated a session (not the rating) or saved a mailing address (not the address), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address) or added or removed your photo (not the photo), and when you saved or handed in a check-in and which one (never your answers), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>Who at WCF can see what</h2>
@@ -261,19 +274,39 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             terms apply to it.
           </li>
           <li>
+            <strong>Check-ins</strong> (your starting check-in and each one after) go to your record in Salesforce, the same place the
+            check-in forms on WCF&rsquo;s website send them. While you&rsquo;re part way through, your answers so far are kept there too,
+            so you can stop and come back; once you hand it in they become your check-in result and that saved copy is cleared. Your
+            starting check-in also records your choices about the disclosure and research use, whether you are a veteran or first
+            responder and your branch or service, and a phone number if WCF doesn&rsquo;t have one. WCF staff who work with the Resiliency
+            program see your answers and results and may reach out to you about them. This app keeps none of your answers itself.
+          </li>
+          <li>
             <strong>Weekly checks</strong>: your answers and how many you got right are saved to your record in Salesforce, where
             WCF staff who have access to your record can see them. If your class asks for every weekly check, your certificate waits
             until they are all done.
           </li>
         </ul>
+        <h2>Your photo</h2>
+        <p>
+          When you create your account we ask for a photo of yourself. You can choose &ldquo;Not now&rdquo; and add
+          one later, or never. If you add one:
+        </p>
+        <ul>
+          <li>Your phone or computer makes it square and smaller before it&rsquo;s sent, which also leaves out where it was taken. This website checks it again and removes any hidden details a picture can carry.</li>
+          <li>It is saved as a file on your record in WCF&rsquo;s Salesforce, where WCF staff who have access to your record can see it. This website doesn&rsquo;t keep a copy.</li>
+          <li>Other members see it next to your first name and last initial, as described below.</li>
+          <li>You can change it or remove it on your Account page at any time. Removing it deletes it from Salesforce. WCF staff can also remove a photo that doesn&rsquo;t suit the program.</li>
+        </ul>
         <h2>What other members see</h2>
         <p>
           Members can't turn this off. The people in your class see your first name, the first
-          letter of your last name and your team, and you see theirs. Once your class finishes,
-          everyone else who has finished the course sees your first name, last initial and the month
-          your class started, and you see theirs. No member ever sees your full last name, email
-          address, phone number, where you live, your answers or your scores. If you leave a class, or
-          WCF takes you out of a program, you're no longer listed.
+          letter of your last name, your team and your photo if you added one, and you see theirs. Once
+          your class finishes, everyone else who has finished the course sees your first name, last
+          initial, photo and the month your class started, and you see theirs. No member ever sees your
+          full last name, email address, phone number, where you live, your answers or your scores. If
+          you leave a class, or WCF takes you out of a program, you're no longer listed and your photo
+          is no longer shown to other members.
         </p>
         <h2>If you care for a WCF dog</h2>
         <p>
@@ -335,9 +368,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </ul>
         <h2>Other members</h2>
         <p>
-          You'll see the first names and last initials of people in your class and, once you finish,
-          of other graduates. Keep who took part to yourself. Don't share, copy or post these lists,
-          and don't use them to contact anyone who hasn't agreed to hear from you.
+          You'll see the first names, last initials and photos of people in your class and, once you
+          finish, of other graduates. Keep who took part to yourself. Don't share, copy, screenshot or post
+          these lists or photos, and don't use them to contact anyone who hasn't agreed to hear from you.
         </p>
         <h2>What you see here</h2>
         <p>
@@ -346,8 +379,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </p>
         <h2>What you send</h2>
         <p>
-          Send only photos, videos and papers about your own WCF dog and your own training. Ask before you
-          film or photograph other people, and leave out anything you don't want WCF staff to see.
+          Your profile photo must be of you alone, and something you don't mind other members seeing.
+          WCF can remove a photo that doesn't suit the program. Send only photos, videos and papers about
+          your own WCF dog and your own training. Ask before you film or photograph other people, and
+          leave out anything you don't want WCF staff to see.
         </p>
         <h2>Changes</h2>
         <p>

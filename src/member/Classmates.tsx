@@ -1,10 +1,11 @@
 import { onLink } from "../lib/router";
-import { memberApi } from "./api";
-import { useMemberRead } from "./parts";
+import { memberApi, peerPhotoUrl } from "./api";
+import { Avatar, useMemberRead } from "./parts";
 
 /**
- * The rest of the member's class, by first name and last initial only, their own team first.
- * Seth, Dec 21 2026: people in a class see each other, with no opt-out. The privacy notice says so.
+ * The rest of the member's class, by first name and last initial only, with their photo if they added one, their own
+ * team first. Seth, Dec 21 2026: people in a class see each other, with no opt-out, and whoever sees a name sees the
+ * photo. The privacy notice says so.
  */
 export function Classmates({ team, finished, onEnd }: { team: string | null; finished: boolean; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.classmates, onEnd);
@@ -22,7 +23,7 @@ export function Classmates({ team, finished, onEnd }: { team: string | null; fin
       {mine.length > 0 && (
         <>
           <h3 className="names-h">Your team</h3>
-          <ul className="names">{mine.map((p, i) => <li key={i}>{p.name}</li>)}</ul>
+          <ul className="names">{mine.map((p, i) => <li key={i}><Avatar name={p.name} src={p.photo && peerPhotoUrl(p.photo)} /><span>{p.name}</span></li>)}</ul>
         </>
       )}
       {rest.length > 0 && (
@@ -30,12 +31,12 @@ export function Classmates({ team, finished, onEnd }: { team: string | null; fin
           {mine.length > 0 && <h3 className="names-h">The rest of your class</h3>}
           <ul className="names">
             {rest.map((p, i) => (
-              <li key={i}>{p.name}{p.team && <span className="row-meta"> Team {p.team}</span>}</li>
+              <li key={i}><Avatar name={p.name} src={p.photo && peerPhotoUrl(p.photo)} /><span>{p.name}{p.team && <span className="row-meta"> Team {p.team}</span>}</span></li>
             ))}
           </ul>
         </>
       )}
-      <p className="hint after">Your classmates see your first name, last initial and team, just as you see theirs. Please keep who&rsquo;s in your class between you.</p>
+      <p className="hint after">Your classmates see your first name, last initial, team and photo, just as you see theirs. Please keep who&rsquo;s in your class between you. <a href="/member/photo" onClick={onLink}>Your photo</a></p>
       {finished && <p><a href="/member/graduates" onClick={onLink}>See everyone who has finished the course</a></p>}
     </section>
   );

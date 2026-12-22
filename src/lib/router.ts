@@ -3,12 +3,13 @@ import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "course" | "checks" | "graduates" | "dog" | "training" | "account" | "certificate" | "signin" | "reset" | "join";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "dog" | "training" | "account" | "certificate" | "photo" | "signin" | "reset" | "join";
 
 /** Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler). */
 export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class" },
+  { page: "checkin", href: "/member/checkin", label: "Check-in" },
   { page: "course", href: "/member/course", label: "The course" },
   { page: "checks", href: "/member/checks", label: "Weekly checks" },
   { page: "graduates", href: "/member/graduates", label: "Graduates" },
@@ -75,6 +76,8 @@ export function parse(loc: Location): Route {
   if (wk) return { name: "member", page: "checks", n: Number(wk[1]) };
   // Not in the menu: reached from My class and My steps once there is a certificate.
   if (p === "/member/certificate") return { name: "member", page: "certificate" };
+  // Not in the menu: reached straight after creating an account, and from My steps and Account.
+  if (p === "/member/photo") return { name: "member", page: "photo" };
   const mp = MEMBER_MENU.find((x) => x.href === p);
   if (mp) return { name: "member", page: mp.page };
   const m = /^\/person\/([A-Za-z0-9]{15,18})$/.exec(p);

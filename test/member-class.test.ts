@@ -120,19 +120,19 @@ describe("other members", () => {
 
   it("classmates keep a known team only, and drop everything else Salesforce sends", () => {
     expect(shapeClassmates({ classmates: [
-      { first: "Bo", initial: "E", team: "Alpha", id: "003x", email: "bo@example.org" },
-      { first: "Cy", initial: "F", team: "alpha" },
-      { first: "", initial: "G", team: "Bravo" },
+      { first: "Bo", initial: "E", team: "Alpha", id: "003x", email: "bo@example.org", photo: "069WK0000000PHOTOA" },
+      { first: "Cy", initial: "F", team: "alpha", photo: "003WK000000NOTAPHOTO" },
+      { first: "", initial: "G", team: "Bravo", photo: "069WK0000000PHOTOB" },
       "junk",
-    ] })).toEqual({ classmates: [{ name: "Bo E.", team: "Alpha" }, { name: "Cy F.", team: null }] });
+    ] })).toEqual({ classmates: [{ name: "Bo E.", team: "Alpha", photo: "069WK0000000PHOTOA" }, { name: "Cy F.", team: null, photo: null }] });
     expect(shapeClassmates({})).toEqual({ classmates: [] });
     expect(shapeClassmates({ classmates: Array.from({ length: 300 }, () => ({ first: "Bo", initial: "E" })) }).classmates).toHaveLength(200);
   });
 
   it("graduates are listed only to a graduate, with a well-formed month", () => {
-    const list = [{ first: "Bo", initial: "E", classOf: "2026-03" }, { first: "Cy", initial: "F", classOf: "2026-13" }, { first: "Di", initial: "G", classOf: 2026 }];
+    const list = [{ first: "Bo", initial: "E", classOf: "2026-03", photo: "069WK0000000PHOTOA" }, { first: "Cy", initial: "F", classOf: "2026-13", photo: "<img>" }, { first: "Di", initial: "G", classOf: 2026 }];
     expect(shapeGraduates({ graduate: true, graduates: list })).toEqual({ graduate: true, graduates: [
-      { name: "Bo E.", classOf: "2026-03" }, { name: "Cy F.", classOf: null }, { name: "Di G.", classOf: null },
+      { name: "Bo E.", classOf: "2026-03", photo: "069WK0000000PHOTOA" }, { name: "Cy F.", classOf: null, photo: null }, { name: "Di G.", classOf: null, photo: null },
     ] });
     expect(shapeGraduates({ graduate: false, graduates: list })).toEqual({ graduate: false, graduates: [] });
     expect(shapeGraduates({ graduate: "true", graduates: list })).toEqual({ graduate: false, graduates: [] });

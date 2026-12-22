@@ -1,5 +1,5 @@
 import type {
-  AfterCourseData, BindersData, AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem,
+  AfterCourseData, BindersData, AccountStatus, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffUploads } from "./handler";
@@ -99,6 +99,8 @@ export const api = {
   boardAccess: (seatId: string) => req<AccessCheck>(`/api/board/access/${encodeURIComponent(seatId)}`),
   /** One board operation (see OPS in worker/board.ts). A null clears a field. */
   boardOp: (op: string, body: Record<string, unknown>) => req<BoardAnswer>(`/api/board/${encodeURIComponent(op)}`, { method: "POST", body: JSON.stringify(body) }),
+  /** Each call is written to the activity log. */
+  scores: (personId: string) => req<ScoresData>(`/api/scores/${encodeURIComponent(personId)}`),
 };
 
 /** The frozen attendee PDF for a review (opened in a new tab; the Worker checks its fingerprint first). */
@@ -107,6 +109,7 @@ export const packetUrl = (cycleId: string) => `/api/board/cycle/${encodeURICompo
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) {
     switch (e.code) {
+      case "own_record": return "This is your own participant record. Staff accounts can't open their own record, flags or scores. If something on it needs changing, ask another staff member.";
       case "forbidden": return "Your Salesforce access doesn't include this. Ask an admin to add the WCF App permission set.";
       case "not_found": return "That record wasn't found, or you don't have access to it in Salesforce.";
       case "salesforce_unavailable": return "Salesforce didn't answer. Try again in a minute.";

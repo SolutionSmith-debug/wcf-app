@@ -16,7 +16,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
   side: one member's plain steps (`home`), their own class (`class`: dates, meeting time, their own Zoom link,
   their team and team chat, check-in due dates), the course (`course`: week titles and workbook), the rest of
   their class (`classmates`) and, once they have finished, every other graduate (`graduates`), both as first name
-  and last initial only, and new interest forms. Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
+  and last initial only (plus the File Id of their profile photo, see below), and new interest forms. Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
   link from `WCF_SessionReminderJob` and `WCF_ParticipantEmail`, so the app says what the emails say.
   Its only writes: `POST call` (a "Call Request" outreach, one waiting per person) and `POST rate` (an anonymous
   session rating in `Session_Feedback__c`).
@@ -48,10 +48,93 @@ Sandbox (LetterFix) first; Production only after sign-off.
   needs edit access to the enrollment), and one person's certificate and comparison categories (`person`).
   `WCF_AppApi` sorts the "Check-in Follow-up" outreach that `WCF_BaselineComparison` opens into Resiliency work.
   Deploy order: `WCF_BaselineComparison` (with the Reason__c value "Check-in Follow-up"), `WCF_AppApi`, then these.
-- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberHandler`,
-  `WCF_MemberKnowledge`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the service user only.
+- Resiliency check-ins in the app (the intake and every follow-up), writing the same Assessment Result as the
+  website Forms 13 and 33:
+  - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:
+    `form` (the check-in open for that member now, its wording, their saved answers), `draft` (keep answers so
+    far), `submit` (hand it in). Contact always from the app's session; the wave must be the one open for them.
+  - `classes/WCF_CheckinScoring.cls` — every score and category, worked out as the website forms do (their
+    calculation fields and connector formulas, read Dec 21 2026). Blank answers count 0, as there.
+  - `classes/WCF_CheckinProcessor.cls` + `triggers/WCF_CheckinSubmitted.trigger` — turns a handed-in check-in
+    into the Assessment Result (and, for the intake, the Contact's consent/veteran/branch answers and the
+    Resiliency program record, as connector 20 does). A failure keeps the answers, marks the draft Failed and
+    opens a `WCF_Form_Error__c`; `WCF_CheckinProcessor.retry(draftId)` hands it in again.
+  - `objects/WCF_Form_Text__c` — the wording members read (questions, choices, instructions, consent), one
+    record per key such as `checkin.pcl5.q1`. **The questionnaires are licensed: their wording is loaded into
+    each org from a private file and never committed here.** Missing wording = no check-in offered.
+  - `objects/WCF_Checkin_Draft__c` — answers so far (cleared once saved as an Assessment Result).
+  - `objects/WCF_Checkin_Submitted__e` — platform event, published after commit.
+  - `classes/WCF_CheckinTest.cls` — tests (made-up wording).
+  - **Each org, after deploying:** a Platform Event Subscriber Configuration for the trigger
+    `WCF_CheckinSubmitted`, batch size 1, running as the same user the website forms' Salesforce connector
+    uses, so the high-risk alert, results letter and flows run as they do for a website form. Not kept here
+    because it names a user. **Then suspend and resume the subscription** (Setup > Platform Events > Check-In
+    Submitted > Subscriptions > Manage): a trigger that was already subscribed keeps running as Automated
+    Process until then, and the results letter fails as that user. Check the first Assessment Result shows the
+    configured user as Created By. Then load the wording.
+  - Deploy order: the three objects, `WCF_CheckinScoring`, `WCF_MemberCheckin`, `WCF_CheckinProcessor`, the
+    trigger, `WCF_CheckinTest`, then the permission sets.
+  - Going live: the app refuses a check-in once its wave is done, but the website forms do not check. Switch
+    the check-in invitation and reminder emails to the app's Check-in page when members start using it, so
+    nobody hands in the same check-in twice.
+  - `permissionsets/WCF_Checkin_Staff` — for staff who look after check-ins: edit the wording, see drafts that
+    are waiting or failed (not the answers in them). Also needed to load the wording, since new fields come
+    with no field access.
+- Members' profile photos (Seth, Dec 21 2026: asked for when a member creates their account, "Not now" allowed;
+  staff see it, and so do the people who see the member's name: classmates, and graduates once both have finished):
+  - `classes/WCF_MemberPhoto.cls` + `WCF_MemberPhotoTest.cls` — `/services/apexrest/wcfmemberphoto/v1/*` for the
+    member service user (`without sharing`, Contact always from the app's session): `me` (has a photo?), `photo`
+    (their own; `POST` replaces it), `remove`, and `peer` (another member's photo, only while
+    `WCF_MemberApi.canSee` says that person is on one of their lists).
+  - The photo is a Salesforce File titled **Profile photo (WCF app)**, a JPEG of about 50 KB, linked to the
+    Contact (shows in the Contact's Files). No new object or field. Replacing or removing one deletes the old File
+    for good. **Staff take a photo off the app** by deleting the File, or by removing it from the Contact
+    (only a File still linked to the Contact counts). A File staff add with that exact title becomes the photo if
+    it is a JPEG of 1 MB or less.
+  - `WCF_MemberApi`'s `classmates` and `graduates` lists carry each person's photo File Id (`photo`); the app
+    swaps it for a ref of its own before any browser sees the list, and checks the picture again on the way out.
+  - Deploy order: a stub `WCF_MemberPhoto` (it and `WCF_MemberApi` use each other), then `WCF_MemberApi`,
+    `WCF_MemberPhoto`, both tests, then `WCF_Member_Service`.
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberCheckin`, `WCF_MemberHandler`,
+  `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the
+  service user only.
 - `permissionsets/WCF_App_User` — Apex class access, plus read on the anonymous session ratings
   (`Session_Feedback__c`: Cohort, Week, Overall Rating; never `Rater_Key__c`). Assign to every staff user of the app.
+
+## Safety roles and assessment scores (A.J.'s review, Dec 21 2026)
+Roles come from permission sets, never names in code. Sandbox first; Production only with Seth's go.
+- `customPermissions/` — `WCF_Safety_Lead`, `WCF_Safety_Deputy`, `WCF_Safety_Responder`, `WCF_View_Scores`.
+- `permissionsets/WCF_Safety_Lead` (lead + responder), `WCF_Safety_Deputy` (deputy + responder),
+  `WCF_Safety_Responder` (staff with a response duty: the high-risk flag and status only, never scores),
+  `WCF_Score_Viewer` (view scores in the app: read-only on `Assessment_Result__c` wave, date and the 16 score
+  fields; no answers, no edit, no export). Each also needs `WCF_App_User`.
+- `objects/Contact/fields/WCF_Staff_User__c` — Lookup(User) on a participant Contact who is also staff. With the
+  Contact's Email matching the User's, this is how the app knows a staff member's own record: they can't open it,
+  its flags or its scores, and its high-risk outreach is never routed or assigned to them.
+- `classes/WCF_AppSafety.cls` — the rules: who sees high-risk flags (responders and the score viewer), who sees
+  scores (the score viewer only, never their own record), `GET scores` (totals and categories only, as the user,
+  USER_MODE), routing and the 24-hour backstop. `WCF_AppApi`, `WCF_AppViews`, `WCF_AppReports`, `WCF_AppPostClass`
+  and `WCF_AppStaff` call it; staff without a responder role see no high-risk items, tiles, reasons or comparisons.
+- `triggers/WCF_SafetyRoutingTrigger.trigger` — before insert on `WCF_Outreach__c`: a new, unassigned, open
+  "High-Risk Result" goes to the safety lead (to the deputy when there is no lead or it is the lead's own record),
+  with a line in the outreach log. Nothing else is routed.
+- `classes/WCF_SafetyBackstop.cls` — Schedulable. A high-risk outreach still "Pending Outreach" 24 hours after it
+  opened goes to the deputy once, with a log line, and the lead, deputy and assignee get a "[WCF Internal]" email
+  with no name or score, only a button to the app. A backstop, never a response promise. Schedule it hourly:
+  `System.schedule('WCF_Safety_Backstop', '0 5 * * * ?', new WCF_SafetyBackstop());`
+- `classes/WCF_AppTestRoles.cls` (test helper: synthetic role holders, real holders removed inside tests) and
+  `WCF_AppSafetyTest.cls` (routing, hand-off, backstop, claim and log without scores, score viewer only,
+  staff-member participant).
+- Deploy order: the field, the custom permissions, `WCF_AppSafety`, `WCF_SafetyBackstop`, the trigger, then
+  `WCF_AppStaff`, `WCF_AppViews`, `WCF_AppReports`, `WCF_AppPostClass`, `WCF_AppApi`, `WCF_AppTestRoles`, the tests,
+  then the permission sets. Needs `WCF_EmailLayout` (staff email shell) in the org.
+- After deploy: assign `WCF_Safety_Lead` to the safety lead (needs a Salesforce user first; until then alerts go to
+  the deputy), `WCF_Safety_Deputy` + `WCF_Score_Viewer` to the deputy, `WCF_Safety_Responder` to anyone else with a
+  response duty. Set `WCF_Staff_User__c` on any staff member's own participant Contact. Schedule the backstop.
+- Not done by the app (Salesforce setup, Production with Seth's go): remove score field access and "Export
+  Reports" from profiles that shouldn't have them, field history tracking on the score fields, and the existing
+  emails that send scores or answers to staff (assessment summary, high-risk alert PDF attachment, weekly
+  Resiliency progress summary).
 
 ## Fields and values the app needs (add before deploying the classes)
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
