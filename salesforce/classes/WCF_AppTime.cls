@@ -28,8 +28,18 @@ global with sharing class WCF_AppTime {
     static final Integer ROW_CAP = 45000;
     static final Integer NOTE_MAX = 255;
     static final Decimal MAX_HOURLY = 1000;
-    static final String TFIELDS = 'SELECT Id, OwnerId, Worked_On__c, Minutes__c, Started_At__c, Activity__c, Program__c, Function__c, '
-        + 'Note__c, Contact__c, Contact__r.Name, Outreach__c, Source__c FROM WCF_Time_Entry__c ';
+    // A lookup to an object the user can't read is "no such column" in USER_MODE, so the person and outreach
+    // links are asked for only when this user can read them (found in the sandbox: staff without outreach access).
+    static String tfields() {
+        String f = 'SELECT Id, OwnerId, Worked_On__c, Minutes__c, Started_At__c, Activity__c, Program__c, Function__c, Note__c, Source__c';
+        if (Schema.SObjectType.Contact.isAccessible() && Schema.SObjectType.WCF_Time_Entry__c.fields.Contact__c.isAccessible()) {
+            f += ', Contact__c, Contact__r.Name';
+        }
+        if (Schema.SObjectType.WCF_Outreach__c.isAccessible() && Schema.SObjectType.WCF_Time_Entry__c.fields.Outreach__c.isAccessible()) {
+            f += ', Outreach__c';
+        }
+        return f + ' FROM WCF_Time_Entry__c ';
+    }
 
     @HttpGet
     global static void doGet() {
@@ -89,10 +99,10 @@ global with sharing class WCF_AppTime {
         if (f == null || t == null || t < f || f.daysBetween(t) > MAX_RANGE_DAYS) throw fail(400, 'bad_request');
         Id me = UserInfo.getUserId();
         List<Object> entries = new List<Object>();
-        for (WCF_Time_Entry__c e : (List<WCF_Time_Entry__c>) Database.query(TFIELDS
+        for (WCF_Time_Entry__c e : (List<WCF_Time_Entry__c>) Database.query(tfields()
                 + 'WHERE OwnerId = :me AND Worked_On__c >= :f AND Worked_On__c <= :t AND Minutes__c != null '
                 + 'ORDER BY Worked_On__c DESC, CreatedDate DESC LIMIT 500', AccessLevel.USER_MODE)) entries.add(out(e));
-        List<WCF_Time_Entry__c> run = Database.query(TFIELDS
+        List<WCF_Time_Entry__c> run = Database.query(tfields()
             + 'WHERE OwnerId = :me AND Minutes__c = null AND Started_At__c != null ORDER BY CreatedDate DESC LIMIT 1', AccessLevel.USER_MODE);
         return new Map<String, Object>{
             'asOf' => WCF_AppApi.nowIso(), 'today' => String.valueOf(WCF_TimeEntries.todayEt()), 'lockDays' => WCF_TimeEntries.LOCK_DAYS,
@@ -321,16 +331,18 @@ global with sharing class WCF_AppTime {
 
     static Map<String, Object> out(WCF_Time_Entry__c e) {
         Boolean run = WCF_TimeEntries.running(e);
+        Map<String, Object> f = e.getPopulatedFieldsAsMap();
+        Contact person = (Contact) f.get('Contact__r');
         return new Map<String, Object>{
             'id' => e.Id, 'workedOn' => String.valueOf(e.Worked_On__c), 'minutes' => e.Minutes__c == null ? null : e.Minutes__c.intValue(),
             'startedAt' => WCF_AppApi.iso(e.Started_At__c), 'activity' => e.Activity__c, 'program' => e.Program__c, 'function' => e.Function__c,
-            'note' => e.Note__c, 'personId' => e.Contact__c, 'personName' => e.Contact__r?.Name, 'outreachId' => e.Outreach__c, 'source' => e.Source__c,
+            'note' => e.Note__c, 'personId' => f.get('Contact__c'), 'personName' => person?.Name, 'outreachId' => f.get('Outreach__c'), 'source' => e.Source__c,
             'locked' => !run && !WCF_TimeEntries.isAdmin() && WCF_TimeEntries.locked(e.Worked_On__c)
         };
     }
 
     static WCF_Time_Entry__c load(Id eid) {
-        List<WCF_Time_Entry__c> es = Database.query(TFIELDS + 'WHERE Id = :eid LIMIT 1', AccessLevel.USER_MODE);
+        List<WCF_Time_Entry__c> es = Database.query(tfields() + 'WHERE Id = :eid LIMIT 1', AccessLevel.USER_MODE);
         if (es.isEmpty()) throw fail(404, 'not_found');
         return es[0];
     }
