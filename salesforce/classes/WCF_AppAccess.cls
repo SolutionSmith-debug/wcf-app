@@ -164,16 +164,16 @@ global with sharing class WCF_AppAccess {
     // ── the page ─────────────────────────────────────────────────────────────
 
     static Map<String, Object> overview() {
-        List<Object> roles = new List<Object>();
+        List<Object> listed = new List<Object>();
         Map<String, PermissionSet> sets = SYS.sets();
         Set<Id> strong = SYS.powerful(sets.values());
         for (String r : ROLES) {
             PermissionSet p = sets.get(r);
-            roles.add(new Map<String, Object>{ 'name' => r, 'ready' => p != null && !strong.contains(p.Id) });
+            listed.add(new Map<String, Object>{ 'name' => r, 'ready' => p != null && !strong.contains(p.Id) });
         }
         return new Map<String, Object>{
             'asOf' => SYS.stamp(System.now()), 'me' => UserInfo.getUserId(),
-            'roles' => roles, 'people' => SYS.people(sets), 'changes' => SYS.changes()
+            'roles' => listed, 'people' => SYS.people(sets), 'changes' => SYS.changes()
         };
     }
 

@@ -31,11 +31,11 @@ private class WCF_AppAccessTest {
         out.put('_status', RestContext.response.statusCode);
         return out;
     }
-    static Map<String, Object> ask(User by, Id forId, String role, Boolean give) {
-        return call(by, 'POST', 'request', new Map<String, Object>{ 'userId' => forId, 'role' => role, 'give' => give, 'reason' => WHY });
+    static Map<String, Object> ask(User actor, Id forId, String role, Boolean give) {
+        return call(actor, 'POST', 'request', new Map<String, Object>{ 'userId' => forId, 'role' => role, 'give' => give, 'reason' => WHY });
     }
-    static Map<String, Object> apply(User by, Object changeId) {
-        return call(by, 'POST', 'apply', new Map<String, Object>{ 'changeId' => changeId });
+    static Map<String, Object> apply(User actor, Object changeId) {
+        return call(actor, 'POST', 'apply', new Map<String, Object>{ 'changeId' => changeId });
     }
     static void refused(String code, Map<String, Object> r) {
         System.assertEquals(code, r.get('error'));
