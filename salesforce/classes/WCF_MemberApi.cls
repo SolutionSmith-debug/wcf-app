@@ -6,9 +6,10 @@
  *                                                                    their team, their check-in dates
  *   GET /services/apexrest/wcfmember/v1/course                       the seven weeks and the workbook (the same for everyone)
  *   GET /services/apexrest/wcfmember/v1/classmates?contact=<Id>      the other people in that person's class: first name,
- *                                                                    last initial and team only
+ *                                                                    last initial, team and the Id of their profile photo
  *   GET /services/apexrest/wcfmember/v1/graduates?contact=<Id>       once that person has finished: everyone else who has,
- *                                                                    first name, last initial and the month their class began
+ *                                                                    first name, last initial, the month their class began
+ *                                                                    and the Id of their profile photo
  *   GET /services/apexrest/wcfmember/v1/interest?since=<ISO time>    new Resiliency interest forms, to send account invitations
  *   GET /services/apexrest/wcfmember/v1/call?contact=<Contact Id>    whether that person has asked for a call that is still waiting
  *   POST /services/apexrest/wcfmember/v1/call  {"contact","about","when"}   "Ask WCF to call me": opens a Call Request outreach
@@ -24,7 +25,10 @@
  * The app sends the Contact Id of the signed-in member's own session and checks it again on the answer.
  * Members see plain steps. Never notes, scores, flags, staff names (so no facilitator), attendance, or a decision not
  * yet given by phone. Other members appear by first name and last initial only, never with an Id, email, phone or
- * address (Seth, Dec 21 2026: classmates see each other; graduates see every other graduate; no opt-out).
+ * address (Seth, Dec 21 2026: classmates see each other; graduates see every other graduate; no opt-out). The one Id
+ * sent with them is their profile photo's File Id (WCF_MemberPhoto), which the app swaps for a ref of its own before
+ * any browser sees the list (Seth, Dec 21 2026: whoever sees the name sees the photo). canSee() is the same rule,
+ * asked about one person, for WCF_MemberPhoto to check before it sends anyone's photo.
  * Contract mirrored in the app's worker/member-data.ts and worker/interest.ts.
  *
  * Session ratings stay anonymous, like the Session Feedback form (FormAssembly Form 18) they sit beside: the record
@@ -360,21 +364,45 @@ global without sharing class WCF_MemberApi {
         Boolean out = takenOut(cid);
         if (out == null) return null;
         Program_Enrollment__c me = out ? null : current(cid);
-        List<Object> people = new List<Object>();
+        Listed people = new Listed();
         if (me != null && IN_CLASS.contains(me.Status__c)) {
-            Set<Id> seen = new Set<Id>{ cid };
             for (Program_Enrollment__c pe : [SELECT Contact__c, Contact__r.FirstName, Contact__r.LastName, Team__c
                     FROM Program_Enrollment__c WHERE Cohort__c = :me.Cohort__c AND Contact__c != :cid AND Status__c IN :IN_CLASS
                     AND (Contact__r.Interest_Status__c = null OR Contact__r.Interest_Status__c NOT IN :GONE)
                     AND Contact__r.npsp__Deceased__c = false
                     ORDER BY Contact__r.FirstName ASC, Contact__r.LastName ASC LIMIT :MAX_CLASS]) {
-                Map<String, Object> p = person(pe.Contact__r);
-                if (p == null || !seen.add(pe.Contact__c)) continue;
-                p.put('team', pe.Team__c);
-                people.add(p);
+                Map<String, Object> p = person(pe.Contact__c, pe.Contact__r, people);
+                if (p != null) p.put('team', pe.Team__c);
             }
         }
-        return new Map<String, Object>{ 'contactId' => cid, 'classmates' => people };
+        return new Map<String, Object>{ 'contactId' => cid, 'classmates' => people.withPhotos() };
+    }
+
+    /** The people on one list, in order, each once. */
+    class Listed {
+        public List<Id> ids = new List<Id>();
+        public Set<Id> seen = new Set<Id>();
+        public List<Map<String, Object>> people = new List<Map<String, Object>>();
+        /** Each with their profile photo's File Id, or null. */
+        public List<Object> withPhotos() {
+            Map<Id, Id> photos = WCF_MemberPhoto.photosFor(seen);
+            List<Object> out = new List<Object>();
+            for (Integer i = 0; i < ids.size(); i++) {
+                people[i].put('photo', photos.get(ids[i]));
+                out.add(people[i]);
+            }
+            return out;
+        }
+    }
+    /** Add one person to a list (first name and initial), unless they have no first name or are on it already. */
+    static Map<String, Object> person(Id cid, Contact c, Listed onto) {
+        if (onto.seen.contains(cid)) return null;
+        Map<String, Object> p = person(c);
+        if (p == null) return null;
+        onto.seen.add(cid);
+        onto.ids.add(cid);
+        onto.people.add(p);
+        return p;
     }
 
     /**
@@ -384,11 +412,9 @@ global without sharing class WCF_MemberApi {
     static Map<String, Object> graduates(Id cid) {
         Boolean out = takenOut(cid);
         if (out == null) return null;
-        Boolean done = !out && ![SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :cid AND Cohort__c != null AND Status__c IN :IN_CLASS
-                         AND (Status__c = 'Completed' OR Cohort__r.Status__c = 'Completed') LIMIT 1].isEmpty();
-        List<Object> people = new List<Object>();
+        Boolean done = !out && finished(cid);
+        Listed people = new Listed();
         if (done) {
-            Set<Id> seen = new Set<Id>{ cid };
             for (Program_Enrollment__c pe : [SELECT Contact__c, Contact__r.FirstName, Contact__r.LastName, Cohort__r.Start_Date__c
                     FROM Program_Enrollment__c WHERE Contact__c != :cid AND Cohort__c != null AND Status__c IN :IN_CLASS
                     AND (Status__c = 'Completed' OR Cohort__r.Status__c = 'Completed')
@@ -396,14 +422,35 @@ global without sharing class WCF_MemberApi {
                     AND Contact__r.npsp__Deceased__c = false
                     ORDER BY Cohort__r.Start_Date__c DESC NULLS LAST, Contact__r.FirstName ASC, Contact__r.LastName ASC
                     LIMIT :MAX_GRADUATES]) {
-                Map<String, Object> p = person(pe.Contact__r);
-                if (p == null || !seen.add(pe.Contact__c)) continue;
+                Map<String, Object> p = person(pe.Contact__c, pe.Contact__r, people);
+                if (p == null) continue;
                 Date d = pe.Cohort__r.Start_Date__c;
                 p.put('classOf', d == null ? null : String.valueOf(d).left(7));
-                people.add(p);
             }
         }
-        return new Map<String, Object>{ 'contactId' => cid, 'graduate' => done, 'graduates' => people };
+        return new Map<String, Object>{ 'contactId' => cid, 'graduate' => done, 'graduates' => people.withPhotos() };
+    }
+
+    /** Finished the course: the certificate rule (Seth, Dec 7 2026). */
+    static Boolean finished(Id cid) {
+        return ![SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :cid AND Cohort__c != null AND Status__c IN :IN_CLASS
+                 AND (Status__c = 'Completed' OR Cohort__r.Status__c = 'Completed') LIMIT 1].isEmpty();
+    }
+
+    /**
+     * Whether `viewer` is shown `other` today: in the viewer's current class (classmates()), or both have finished
+     * (graduates()). The lists' own rule, asked about one person, so a photo goes to no one a list wouldn't name.
+     */
+    public static Boolean canSee(Id viewer, Id other) {
+        if (viewer == null || other == null || viewer == other) return false;
+        Boolean out = takenOut(viewer);
+        if (out == null || out) return false;
+        if ([SELECT Id FROM Contact WHERE Id = :other AND (Interest_Status__c = null OR Interest_Status__c NOT IN :GONE)
+             AND npsp__Deceased__c = false].isEmpty()) return false;
+        Program_Enrollment__c me = current(viewer);
+        if (me != null && IN_CLASS.contains(me.Status__c) && ![SELECT Id FROM Program_Enrollment__c
+                WHERE Cohort__c = :me.Cohort__c AND Contact__c = :other AND Status__c IN :IN_CLASS LIMIT 1].isEmpty()) return true;
+        return finished(viewer) && finished(other);
     }
 
     /** null = no such Contact; true = taken out of the program, so they see no one either. */

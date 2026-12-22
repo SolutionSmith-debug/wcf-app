@@ -16,7 +16,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
   side: one member's plain steps (`home`), their own class (`class`: dates, meeting time, their own Zoom link,
   their team and team chat, check-in due dates), the course (`course`: week titles and workbook), the rest of
   their class (`classmates`) and, once they have finished, every other graduate (`graduates`), both as first name
-  and last initial only, and new interest forms. Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
+  and last initial only (plus the File Id of their profile photo, see below), and new interest forms. Reads `npsp__Deceased__c` and `Contact.Interest_Status__c`. Uses `WCF_AppApi`, `WCF_TrackChecklist`, `WCF_Outreach`, and the week titles and workbook
   link from `WCF_SessionReminderJob` and `WCF_ParticipantEmail`, so the app says what the emails say.
   Its only writes: `POST call` (a "Call Request" outreach, one waiting per person) and `POST rate` (an anonymous
   session rating in `Session_Feedback__c`).
@@ -80,8 +80,24 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `permissionsets/WCF_Checkin_Staff` — for staff who look after check-ins: edit the wording, see drafts that
     are waiting or failed (not the answers in them). Also needed to load the wording, since new fields come
     with no field access.
+- Members' profile photos (Seth, Dec 21 2026: asked for when a member creates their account, "Not now" allowed;
+  staff see it, and so do the people who see the member's name: classmates, and graduates once both have finished):
+  - `classes/WCF_MemberPhoto.cls` + `WCF_MemberPhotoTest.cls` — `/services/apexrest/wcfmemberphoto/v1/*` for the
+    member service user (`without sharing`, Contact always from the app's session): `me` (has a photo?), `photo`
+    (their own; `POST` replaces it), `remove`, and `peer` (another member's photo, only while
+    `WCF_MemberApi.canSee` says that person is on one of their lists).
+  - The photo is a Salesforce File titled **Profile photo (WCF app)**, a JPEG of about 50 KB, linked to the
+    Contact (shows in the Contact's Files). No new object or field. Replacing or removing one deletes the old File
+    for good. **Staff take a photo off the app** by deleting the File, or by removing it from the Contact
+    (only a File still linked to the Contact counts). A File staff add with that exact title becomes the photo if
+    it is a JPEG of 1 MB or less.
+  - `WCF_MemberApi`'s `classmates` and `graduates` lists carry each person's photo File Id (`photo`); the app
+    swaps it for a ref of its own before any browser sees the list, and checks the picture again on the way out.
+  - Deploy order: a stub `WCF_MemberPhoto` (it and `WCF_MemberApi` use each other), then `WCF_MemberApi`,
+    `WCF_MemberPhoto`, both tests, then `WCF_Member_Service`.
 - `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberCheckin`, `WCF_MemberHandler`,
-  `WCF_MemberKnowledge`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the service user only.
+  `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the
+  service user only.
 - `permissionsets/WCF_App_User` — Apex class access, plus read on the anonymous session ratings
   (`Session_Feedback__c`: Cohort, Week, Overall Rating; never `Rater_Key__c`). Assign to every staff user of the app.
 

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../lib/api";
 import { MEMBER_MENU, onLink, type MemberPage } from "../lib/router";
 import { CrisisLine } from "../components/CrisisLine";
+import { initials } from "../lib/photo";
 import { LegalFooter } from "../components/LegalFooter";
 
 /**
@@ -167,4 +168,14 @@ export function useAction(errorText: (e: unknown) => string) {
     }
   };
   return { busy, msg, setMsg, run };
+}
+
+/**
+ * Another member's photo beside their name, or their initials when they have none (or it can't be shown).
+ * Empty alt text: the name is right beside it, so a screen reader doesn't read it twice.
+ */
+export function Avatar({ name, src }: { name: string; src: string | null }) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken) return <span className="avatar avatar-none" aria-hidden="true">{initials(name)}</span>;
+  return <img className="avatar" src={src} alt="" width="40" height="40" loading="lazy" decoding="async" onError={() => setBroken(true)} />;
 }

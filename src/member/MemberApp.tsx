@@ -15,6 +15,7 @@ import { CoursePage } from "./CoursePage";
 import { DogPage } from "./DogPage";
 import { GraduatesPage } from "./GraduatesPage";
 import { HomePage } from "./HomePage";
+import { PhotoPage } from "./PhotoPage";
 import { TrainingPage } from "./TrainingPage";
 import { ChecksPage } from "./knowledge/ChecksPage";
 
@@ -36,18 +37,25 @@ export default function MemberApp({ page, n }: { page: MemberPage; n?: number })
     await refresh();
     navigate("/member");
   }, [refresh]);
+  // A new account goes straight on to adding a photo (Seth, Dec 21 2026), which they can put off with "Not now".
+  const [joined, setJoined] = useState(false);
+  const onJoined = useCallback(async () => {
+    setJoined(true);
+    await refresh();
+    navigate("/member/photo");
+  }, [refresh]);
   const end = useCallback((why: string) => {
     setState({ kind: "out", ended: why === "unauthenticated" ? null : why });
     navigate("/member/signin");
   }, []);
 
   // Creating an account and resetting a password work whether or not someone is signed in here.
-  if (page === "join") return <Join onIn={onIn} />;
+  if (page === "join") return <Join onIn={onJoined} />;
   if (page === "reset") return <Reset onIn={onIn} />;
   if (state.kind === "loading") return <div className="boot" aria-busy="true" />;
   if (state.kind === "out") return <SignIn ended={state.ended} onIn={onIn} />;
   if (page === "signin") return <GoHome />;
-  return <SignedIn page={page} n={n} session={state.session} onEnd={end} refresh={refresh} />;
+  return <SignedIn page={page} n={n} session={state.session} onEnd={end} refresh={refresh} joined={joined} />;
 }
 
 function GoHome() {
@@ -55,11 +63,11 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", dog: "My dog", training: "Training", account: "Account", certificate: "Your certificate" };
-type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "dog" | "training" | "account" | "certificate";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", dog: "My dog", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo" };
+type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "dog" | "training" | "account" | "certificate" | "photo";
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
-function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
+function SignedIn({ page, n, session, onEnd, refresh, joined }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void>; joined: boolean }) {
   const a = useAction(memberError);
   const { minutesLeft, stay } = useStaySignedIn(session.idleSeconds, onEnd);
   const signOut = useCallback(() => void a.run(async () => { await memberApi.signOut(); onEnd("out"); }), [a, onEnd]);
@@ -90,6 +98,7 @@ function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?
       {page === "training" && <TrainingPage n={n} onEnd={onEnd} />}
       {page === "account" && <AccountPage onEnd={onEnd} />}
       {page === "certificate" && <CertificatePage onEnd={onEnd} />}
+      {page === "photo" && <PhotoPage welcome={joined} onEnd={onEnd} />}
       {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
     </MemberFrame>
   );

@@ -43,6 +43,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (a new date, or the same date with `.2`, `.3` for another change that day); members are then asked to accept it.
 - Other members appear by first name and last initial only: classmates (with team) and, once a member has
   finished, other graduates (Seth, Dec 21 2026, no opt-out). Never an Id, full last name or contact detail.
+- Profile photos (Seth, Dec 21 2026): asked for right after a member creates their account ("Not now" allowed,
+  a reminder stays on My steps). A Salesforce File on the Contact (`WCF_MemberPhoto`), not R2. Whoever sees a
+  member's name sees their photo; another member's photo is reached only by a sealed ref made for the viewer, and
+  Salesforce re-checks `WCF_MemberApi.canSee`. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
 - A web page in a browser only: not installable, no push.
 
 ## Rules carried from the WCF project
