@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>Service dog staff: see what dog handlers sent from the WCF web app (training photos and videos, dog expense receipts, dog records, and when each record is due again) and mark them seen, and read the practice sessions handlers log. Read every Handler Upload and Practice Session; change only the Seen fields.</description>
+    <description>Service dog staff: see what handlers sent from the WCF web app (photos, videos, receipts, dog records and their due dates) and mark it seen; read handlers' practice sessions. Read all Handler Uploads and Practice Sessions; edit only the Seen fields.</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>WCF_Handler_Upload__c.Amended_On__c</field>
