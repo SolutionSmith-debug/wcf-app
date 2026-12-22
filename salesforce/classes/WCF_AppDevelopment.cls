@@ -341,10 +341,10 @@ global with sharing class WCF_AppDevelopment {
         String listPath = '/lists/' + WCF_MailchimpApi.LIST_ID;
         try {
             Map<String, Object> stats = mc(listPath + '?fields=stats.member_count,stats.unsubscribe_count,stats.cleaned_count');
-            Map<String, Object> joined = mc(listPath + '/members?count=1000&since_timestamp_opt=' + since
-                + '&fields=total_items,members.timestamp_opt,members.source');
-            Map<String, Object> left = mc(listPath + '/members?count=1000&status=unsubscribed&since_last_changed=' + since
-                + '&fields=total_items,members.last_changed');
+            Map<String, Object> joined = mcMembers(listPath + '/members?since_timestamp_opt=' + since
+                + '&sort_field=timestamp_opt&sort_dir=DESC&fields=total_items,members.timestamp_opt,members.source');
+            Map<String, Object> left = mcMembers(listPath + '/members?status=unsubscribed&since_last_changed=' + since
+                + '&sort_field=last_changed&sort_dir=DESC&fields=total_items,members.last_changed');
             if (stats == null || joined == null || left == null) return new Map<String, Object>{ 'available' => false };
 
             List<String> keys = new List<String>();
@@ -391,7 +391,7 @@ global with sharing class WCF_AppDevelopment {
                 'available' => true, 'asOf' => WCF_AppApi.nowIso(),
                 'subscribed' => st.get('member_count'), 'unsubscribedAll' => st.get('unsubscribe_count'), 'cleaned' => st.get('cleaned_count'),
                 'signups' => signedUp, 'added' => added, 'unsubscribes' => unsubscribed, 'months' => monthRows, 'sources' => sourceRows,
-                'truncated' => total(joined) > 1000 || total(left) > 1000
+                'truncated' => total(joined) > listOf(joined.get('members')).size() || total(left) > listOf(left.get('members')).size()
             };
         } catch (System.CalloutException e) {
             return new Map<String, Object>{ 'available' => false };
@@ -413,6 +413,21 @@ global with sharing class WCF_AppDevelopment {
         if (res == null || res.getStatusCode() != 200) return null;
         Object body = JSON.deserializeUntyped(res.getBody());
         return body instanceof Map<String, Object> ? (Map<String, Object>) body : null;
+    }
+    static final Integer MC_PAGE = 1000, MC_PAGES = 5;
+    /** Up to 5,000 members, newest first, so a short read leaves out the oldest months rather than the newest. Null if Mailchimp fails. */
+    static Map<String, Object> mcMembers(String path) {
+        List<Object> rows = new List<Object>();
+        Integer totalItems = 0;
+        for (Integer page = 0; page < MC_PAGES; page++) {
+            Map<String, Object> body = mc(path + '&count=' + MC_PAGE + '&offset=' + (page * MC_PAGE));
+            if (body == null) return null;
+            totalItems = total(body);
+            List<Object> got = listOf(body.get('members'));
+            rows.addAll(got);
+            if (got.size() < MC_PAGE || rows.size() >= totalItems) break;
+        }
+        return new Map<String, Object>{ 'members' => rows, 'total_items' => totalItems };
     }
     static List<Object> listOf(Object x) { return x instanceof List<Object> ? (List<Object>) x : new List<Object>(); }
     static Integer total(Map<String, Object> m) { return m.get('total_items') instanceof Integer ? (Integer) m.get('total_items') : 0; }

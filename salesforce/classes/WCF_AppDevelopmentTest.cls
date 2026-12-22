@@ -211,6 +211,7 @@ private class WCF_AppDevelopmentTest {
             String month = DateTime.now().format('yyyy-MM', 'America/New_York');
             String url = req.getEndpoint();
             System.assertEquals('GET', req.getMethod());
+            if (url.contains('/members')) System.assert(url.contains('sort_dir=DESC') && url.contains('offset=0'), 'newest first, paged');
             if (url.contains('status=unsubscribed')) {
                 res.setBody('{"total_items":1,"members":[{"email_address":"left@example.org","last_changed":"' + month + '-02T10:00:00+00:00"}]}');
             } else if (url.contains('/members')) {

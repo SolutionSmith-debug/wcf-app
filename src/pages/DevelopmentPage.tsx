@@ -223,7 +223,7 @@ function Signups() {
             <div><dt>Added by staff</dt><dd>{count(s.added)}</dd><dd className="fact-sub">imports, last 12 months</dd></div>
             <div><dt>Unsubscribed</dt><dd>{count(s.unsubscribes)}</dd><dd className="fact-sub">last 12 months</dd></div>
           </dl>
-          {s.truncated && <p className="notice-plain" role="status">More than 1,000 changes in 12 months, so these counts are short.</p>}
+          {s.truncated && <p className="notice-plain" role="status">More than 5,000 changes in 12 months, so the oldest months are short.</p>}
           <Bars
             rows={s.months.map((m) => ({ key: m.month, label: monthLabel(m.month, true), short: monthLabel(m.month).slice(0, 3), value: m.signups }))}
             measure="Signed up" format={count} summary="Newsletter sign-ups by month for the last 12 months, not counting people added by staff."
