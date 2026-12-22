@@ -27,6 +27,7 @@ import { member } from "./member";
 import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { trainingStaff } from "./training-staff";
+import { tools } from "./staff-tools";
 import { afterCourse } from "./postclass";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
@@ -398,6 +399,8 @@ app.route("/api/accounts", accounts);
 app.route("/api/training", trainingStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
+// Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).
+app.route("/api/tools", tools);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 

@@ -48,6 +48,16 @@ Sandbox (LetterFix) first; Production only after sign-off.
   needs edit access to the enrollment), and one person's certificate and comparison categories (`person`).
   `WCF_AppApi` sorts the "Check-in Follow-up" outreach that `WCF_BaselineComparison` opens into Resiliency work.
   Deploy order: `WCF_BaselineComparison` (with the Reason__c value "Check-in Follow-up"), `WCF_AppApi`, then these.
+- `classes/WCF_AppTools.cls` + `WCF_AppToolsTest.cls` — `/services/apexrest/wcfapp/v1/tools/*` for staff, with sharing
+  and USER_MODE: the quick search key (`POST find`: people, cohorts, dogs), "since you were last here" (`since?at=`,
+  counts and a few names; the app keeps the time), one person's timeline (`timeline?id=`: forms, check-ins handed in
+  and due, class, certificate, service dog, follow-up log lines, emails sent; never scores, answers or removal
+  reasons), service dog stage moves from the board (`GET`/`POST stage`: only into Interview or Board Review, only
+  from a submitted application in review, reason required and kept on a completed Task on the Contact; needs edit on
+  the program's stage and create on Task) and a ready-to-mail binder's address for the app's USPS check
+  (`address?id=`, read only). Same safety rules as `WCF_AppApi` (flags for responders only, never one's own record).
+  Deploy order: after `WCF_AppSafety`, `WCF_AppViews` and `WCF_AppPostClass`; then add `WCF_AppTools` to the
+  WCF App User permission set.
 - Resiliency check-ins in the app (the intake and every follow-up), writing the same Assessment Result as the
   website Forms 13 and 33:
   - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:

@@ -1,0 +1,239 @@
+@IsTest
+private class WCF_AppToolsTest {
+    static User resp;
+    /** The test runner with the app and a response duty added (WCF_Safety_Responder), so high-risk follow-ups show. */
+    static User responder() { if (resp == null) resp = WCF_AppTestRoles.runnerAsResponder(); return resp; }
+
+    @TestSetup
+    static void data() {
+        Date today = WCF_AppApi.todayEt();
+        Contact ann = new Contact(FirstName = 'Zz', LastName = 'ToolsAnn', Email = 'zz.tools1@example.com',
+            Interest_Status__c = 'Intake Invited', Interest_Date__c = today.addDays(-30),
+            MailingStreet = '100 Main St\nApt 4', MailingCity = 'Jupiter', MailingState = 'FL', MailingPostalCode = '33458');
+        Contact dan = new Contact(FirstName = 'Zz', LastName = 'ToolsDan', Email = 'zz.tools2@example.com');
+        Contact reg = new Contact(FirstName = 'Zz', LastName = 'ToolsReg', Email = 'zz.tools3@example.com');
+        insert new List<Contact>{ ann, dan, reg };
+        Cohort__c c = new Cohort__c(Name = 'Tools Test Cohort', Status__c = 'Active', Start_Date__c = today.addDays(-20), Capacity__c = 12);
+        insert c;
+        insert new Program_Enrollment__c(Contact__c = ann.Id, Cohort__c = c.Id, Status__c = 'Completed',
+            Certificate_Sent_On__c = System.now().addDays(-2), Binder_Status__c = 'Ready to Mail');
+        insert new Wave_Schedule__c(Participant__c = ann.Id, Source_Cohort__c = c.Id, Wave__c = '3-Month', Status__c = 'Scheduled',
+            Due_Date__c = today.addDays(10));
+        insert new Assessment_Result__c(Contact__c = ann.Id, Assessment_Wave__c = '30-Day', Administration_Date__c = today.addDays(-1), PCL5_Total__c = 61);
+        insert new List<WCF_Program__c>{
+            new WCF_Program__c(Contact__c = dan.Id, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE,
+                Service_Dog_Stage__c = 'Fee Paid', Application_Submitted_Date__c = System.now().addHours(-3)),
+            new WCF_Program__c(Contact__c = reg.Id, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE, Service_Dog_Stage__c = 'Registration Started')
+        };
+        Dog__c d = new Dog__c(Name = 'ZZTEST Toolsdog');
+        insert d;
+        insert new Placement__c(Dog__c = d.Id, Recipient__c = dan.Id, Placement_Status__c = 'Pending');
+        // Whatever the triggers opened is replaced by a known set.
+        delete [SELECT Id FROM WCF_Outreach__c];
+        insert new List<WCF_Outreach__c>{
+            new WCF_Outreach__c(Contact__c = ann.Id, Reason__c = 'High-Risk Result', Status__c = 'Pending Outreach', Opened_On__c = System.now().addHours(-1)),
+            new WCF_Outreach__c(Contact__c = dan.Id, Reason__c = 'Service Dog Application', Status__c = 'Contacted', Opened_On__c = System.now().addDays(-3),
+                Last_Update_On__c = System.now().addHours(-2), Last_Update_By__c = 'Kim Other',
+                Log__c = '2026-12-19 9:05 AM EST | Kim Other | Contacted: left a message')
+        };
+        insert new List<Task>{
+            new Task(WhoId = dan.Id, Subject = 'Email: We received your service dog application', TaskSubtype = 'Email', Status = 'Completed'),
+            new Task(WhoId = dan.Id, Subject = 'Email: [WCF Internal] Assessment summary', TaskSubtype = 'Email', Status = 'Completed')
+        };
+    }
+
+    static Id contactOf(String last) { return [SELECT Id FROM Contact WHERE LastName = :last LIMIT 1].Id; }
+    static Id programOf(String last) { return [SELECT Id FROM WCF_Program__c WHERE Contact__r.LastName = :last LIMIT 1].Id; }
+
+    static Map<String, Object> call(User u, String method, String path, Map<String, String> params, Map<String, Object> body) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfapp/v1/tools/' + path;
+        req.httpMethod = method;
+        if (params != null) req.params.putAll(params);
+        if (body != null) req.requestBody = Blob.valueOf(JSON.serialize(body));
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        System.runAs(u) { if (method == 'GET') WCF_AppTools.doGet(); else WCF_AppTools.doPost(); }
+        Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        out.put('_status', RestContext.response.statusCode);
+        return out;
+    }
+    static Map<String, Object> call(String method, String path, Map<String, String> params, Map<String, Object> body) {
+        return call(responder(), method, path, params, body);
+    }
+    static Map<String, Map<String, Object>> byKey(Map<String, Object> r) {
+        Map<String, Map<String, Object>> out = new Map<String, Map<String, Object>>();
+        for (Object o : (List<Object>) r.get('items')) out.put((String) ((Map<String, Object>) o).get('key'), (Map<String, Object>) o);
+        return out;
+    }
+    static Map<String, Object> eventTitled(Map<String, Object> t, String title) {
+        for (Object o : (List<Object>) t.get('events')) if (((Map<String, Object>) o).get('title') == title) return (Map<String, Object>) o;
+        return null;
+    }
+    static String iso(DateTime t) { return t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\''); }
+
+    @IsTest static void findsPeopleCohortsAndDogs() {
+        Test.setFixedSearchResults(new List<Id>{ contactOf('ToolsAnn') });
+        Map<String, Object> r = call('POST', 'find', null, new Map<String, Object>{ 'q' => 'Tools' });
+        System.assertEquals(200, r.get('_status'));
+        System.assertEquals(1, ((List<Object>) r.get('people')).size());
+        Map<String, Object> cohort = (Map<String, Object>) ((List<Object>) r.get('cohorts'))[0];
+        System.assertEquals('Tools Test Cohort', cohort.get('name'));
+        Map<String, Object> dog = (Map<String, Object>) ((List<Object>) r.get('dogs'))[0];
+        System.assertEquals('ZZTEST Toolsdog', dog.get('name'));
+        System.assertEquals('Zz ToolsDan', dog.get('handlerName'));
+        System.assertEquals(contactOf('ToolsDan'), (Id) dog.get('handlerId'));
+        System.assertEquals(400, call('POST', 'find', null, new Map<String, Object>{ 'q' => 'a' }).get('_status'));
+        System.assertEquals(400, call('POST', 'find', null, new Map<String, Object>{ 'q' => '%%' }).get('_status'));
+        System.assertEquals(400, call('POST', 'find', null, new Map<String, Object>()).get('_status'));
+        // A wildcard is taken literally: "%" matches no cohort named "Tools...".
+        Test.setFixedSearchResults(new List<Id>());
+        Map<String, Object> lit = call('POST', 'find', null, new Map<String, Object>{ 'q' => 'T%ols' });
+        System.assertEquals(0, ((List<Object>) lit.get('cohorts')).size());
+    }
+
+    @IsTest static void sinceCountsWhatChanged() {
+        Map<String, Object> r = call('GET', 'since', new Map<String, String>{ 'at' => iso(System.now().addDays(-1)) }, null);
+        System.assertEquals(200, r.get('_status'));
+        Map<String, Map<String, Object>> k = byKey(r);
+        System.assertEquals(1, k.get('work').get('count'), 'the high-risk follow-up opened an hour ago (responder)');
+        System.assertEquals(1, k.get('updated').get('count'), 'updated by someone else');
+        Map<String, Object> row = (Map<String, Object>) ((List<Object>) k.get('updated').get('rows'))[0];
+        System.assertEquals('Contacted by Kim Other', row.get('note'));
+        System.assertEquals(1, k.get('apps').get('count'));
+        System.assertEquals(1, k.get('checkins').get('count'));
+        System.assertEquals(0, k.get('stages').get('count'));
+        System.assert(!JSON.serialize(r).containsIgnoreCase('PCL5'));
+
+        // Staff without a response duty never learn that a high-risk follow-up exists.
+        User plain = WCF_AppTestRoles.staff('plain', new List<String>{ WCF_AppTestRoles.APP });
+        Map<String, Object> p = call(plain, 'GET', 'since', new Map<String, String>{ 'at' => iso(System.now().addDays(-1)) }, null);
+        System.assertEquals(0, byKey(p).get('work').get('count'));
+
+        System.assertEquals(400, call('GET', 'since', new Map<String, String>{ 'at' => 'yesterday' }, null).get('_status'));
+        System.assertEquals(400, call('GET', 'since', new Map<String, String>{ 'at' => iso(System.now().addDays(1)) }, null).get('_status'));
+        System.assertEquals(400, call('GET', 'since', new Map<String, String>{ 'at' => iso(System.now().addDays(-40)) }, null).get('_status'));
+    }
+
+    @IsTest static void timelineForResiliency() {
+        Map<String, Object> t = call('GET', 'timeline', new Map<String, String>{ 'id' => contactOf('ToolsAnn') }, null);
+        System.assertEquals(200, t.get('_status'));
+        System.assertNotEquals(null, eventTitled(t, 'Resiliency interest form'));
+        System.assertNotEquals(null, eventTitled(t, '30-Day check-in handed in'));
+        Map<String, Object> due = eventTitled(t, '3-Month check-in due');
+        System.assertEquals(true, due.get('upcoming'));
+        System.assertEquals('Scheduled', due.get('detail'));
+        System.assertNotEquals(null, eventTitled(t, 'Placed in Tools Test Cohort').get('cohortId'));
+        System.assertNotEquals(null, eventTitled(t, 'Certificate sent'));
+        System.assertNotEquals(null, eventTitled(t, 'Follow-up opened: High-Risk Result'), 'a responder sees the flag');
+        // Newest first, so what is still coming sits at the top.
+        List<Object> evs = (List<Object>) t.get('events');
+        System.assertEquals(true, ((Map<String, Object>) evs[0]).get('upcoming'));
+        String body = JSON.serialize(t);
+        System.assert(!body.containsIgnoreCase('PCL5') && !body.containsIgnoreCase('score'), body);
+
+        User plain = WCF_AppTestRoles.staff('plain', new List<String>{ WCF_AppTestRoles.APP });
+        Map<String, Object> p = call(plain, 'GET', 'timeline', new Map<String, String>{ 'id' => contactOf('ToolsAnn') }, null);
+        System.assert(!JSON.serialize(p).containsIgnoreCase('High-Risk'), 'no flag without a response duty');
+
+        System.assertEquals(400, call('GET', 'timeline', new Map<String, String>{ 'id' => 'nope' }, null).get('_status'));
+        System.assertEquals(400, call('GET', 'timeline', new Map<String, String>{ 'id' => programOf('ToolsDan') }, null).get('_status'));
+    }
+
+    @IsTest static void timelineForServiceDog() {
+        Map<String, Object> t = call('GET', 'timeline', new Map<String, String>{ 'id' => contactOf('ToolsDan') }, null);
+        System.assertEquals(200, t.get('_status'));
+        System.assertNotEquals(null, eventTitled(t, 'Email sent: We received your service dog application'));
+        System.assert(!JSON.serialize(t).contains('[WCF Internal]'), 'staff emails are not the person\'s');
+        Map<String, Object> logLine = eventTitled(t, 'Contacted: left a message');
+        System.assertEquals('Kim Other', logLine.get('by'));
+        System.assertEquals('2026-12-19T09:05', logLine.get('at'));
+        System.assertNotEquals(null, eventTitled(t, 'Matched with ZZTEST Toolsdog'));
+        System.assertNotEquals(null, eventTitled(t, 'Service dog application submitted'));
+        Map<String, Object> fact = (Map<String, Object>) ((List<Object>) t.get('current'))[0];
+        System.assertEquals('Fee Paid', fact.get('value'));
+    }
+
+    @IsTest static void ownRecordIsRefused() {
+        User plain = WCF_AppTestRoles.staff('self', new List<String>{ WCF_AppTestRoles.APP });
+        update new Contact(Id = contactOf('ToolsDan'), WCF_Staff_User__c = plain.Id);
+        WCF_AppSafety.reset();
+        Map<String, Object> r = call(plain, 'GET', 'timeline', new Map<String, String>{ 'id' => contactOf('ToolsDan') }, null);
+        System.assertEquals(403, r.get('_status'));
+        System.assertEquals('own_record', r.get('error'));
+        Map<String, Object> m = call(plain, 'POST', 'stage', null,
+            new Map<String, Object>{ 'id' => programOf('ToolsDan'), 'stage' => 'Interview', 'reason' => 'Moving my own' });
+        System.assertEquals(403, m.get('_status'));
+    }
+
+    @IsTest static void movesAStageWithAReason() {
+        Map<String, Object> rules = call('GET', 'stage', null, null);
+        System.assertEquals(true, rules.get('canMove'));
+        System.assertEquals(new List<Object>{ 'Interview', 'Board Review' }, rules.get('to'));
+
+        Id pid = programOf('ToolsDan');
+        Map<String, Object> r = call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => '  Fee in;\n set the interview ' });
+        System.assertEquals(200, r.get('_status'));
+        System.assertEquals(true, r.get('available'), 'answers with the Service Dog page');
+        System.assertEquals('Interview', [SELECT Service_Dog_Stage__c FROM WCF_Program__c WHERE Id = :pid].Service_Dog_Stage__c);
+        Task t = [SELECT Subject, Description, WhoId, Status FROM Task WHERE Subject LIKE 'Service dog stage moved%' LIMIT 1];
+        System.assert(t.Subject.startsWith('Service dog stage moved: Fee Paid to Interview (PROG-'), t.Subject);
+        System.assertEquals('Fee in; set the interview', t.Description);
+        System.assertEquals(contactOf('ToolsDan'), t.WhoId);
+        System.assertEquals('Completed', t.Status);
+
+        // It shows on the timeline with who and why, and in "since" (made by this user, so not "by someone else").
+        Map<String, Object> tl = call('GET', 'timeline', new Map<String, String>{ 'id' => contactOf('ToolsDan') }, null);
+        Boolean seen = false;
+        for (Object o : (List<Object>) tl.get('events')) {
+            Map<String, Object> e = (Map<String, Object>) o;
+            if (((String) e.get('title')).startsWith('Service dog stage moved: Fee Paid to Interview')) {
+                seen = true;
+                System.assertEquals('Fee in; set the interview', e.get('detail'));
+            }
+        }
+        System.assert(seen);
+        System.assertEquals(0, byKey(call('GET', 'since', new Map<String, String>{ 'at' => iso(System.now().addHours(-1)) }, null)).get('stages').get('count'));
+
+        // Same stage again: nothing new written.
+        System.assertEquals(200, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Interview', 'reason' => 'Again' }).get('_status'));
+        System.assertEquals(1, [SELECT COUNT() FROM Task WHERE Subject LIKE 'Service dog stage moved%']);
+
+        // Only review stages, a real reason, and only applications in review.
+        System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Approved/Placed', 'reason' => 'Approved' }).get('_status'));
+        System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Application Submitted', 'reason' => 'Back' }).get('_status'));
+        System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Board Review', 'reason' => 'ok' }).get('_status'));
+        System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => pid, 'stage' => 'Board Review', 'reason' => 'x'.repeat(501) }).get('_status'));
+        System.assertEquals(409, call('POST', 'stage', null,
+            new Map<String, Object>{ 'id' => programOf('ToolsReg'), 'stage' => 'Interview', 'reason' => 'Not sent yet' }).get('_status'));
+        System.assertEquals(400, call('POST', 'stage', null, new Map<String, Object>{ 'id' => contactOf('ToolsDan'), 'stage' => 'Interview', 'reason' => 'Wrong id' }).get('_status'));
+        System.assertEquals(400, call('POST', 'stage', null, null).get('_status'));
+    }
+
+    @IsTest static void binderAddressForTheCheck() {
+        Id eid = [SELECT Id FROM Program_Enrollment__c WHERE Contact__r.LastName = 'ToolsAnn' LIMIT 1].Id;
+        Map<String, Object> a = call('GET', 'address', new Map<String, String>{ 'id' => eid }, null);
+        System.assertEquals(200, a.get('_status'));
+        System.assertEquals('100 Main St', a.get('street'));
+        System.assertEquals('Apt 4', a.get('street2'));
+        System.assertEquals('Jupiter', a.get('city'));
+        System.assertEquals('FL', a.get('state'));
+        System.assertEquals('33458', a.get('postal'));
+        update new Program_Enrollment__c(Id = eid, Binder_Status__c = 'Address Needed');
+        System.assertEquals(409, call('GET', 'address', new Map<String, String>{ 'id' => eid }, null).get('_status'));
+        System.assertEquals(400, call('GET', 'address', new Map<String, String>{ 'id' => contactOf('ToolsAnn') }, null).get('_status'));
+    }
+
+    @IsTest static void plumbing() {
+        System.assertEquals(404, call('GET', 'nothing', null, null).get('_status'));
+        System.assertEquals(404, call('POST', 'since', null, new Map<String, Object>()).get('_status'));
+        System.assertEquals(400, call('GET', 'stage', new Map<String, String>{ 'x' => '1' }, null).get('_status'));
+        System.assertEquals('2026-12-21T00:30', WCF_AppTools.logEvent('2026-12-21 12:30 AM EST | A | Claimed', null).at);
+        System.assertEquals('2026-12-21T12:05', WCF_AppTools.logEvent('2026-12-21 12:05 PM EST | A | Claimed', null).at);
+        System.assertEquals('2026-12-21T15:04', WCF_AppTools.logEvent('2026-12-21 3:04 PM EDT | A | Contacted: x | y', null).at);
+        System.assertEquals('Contacted: x | y', WCF_AppTools.logEvent('2026-12-21 3:04 PM EDT | A | Contacted: x | y', null).title);
+        System.assertEquals(null, WCF_AppTools.logEvent('just a note', null));
+        System.assertEquals(null, WCF_AppTools.parseIso('2026-12-21'));
+        System.assertNotEquals(null, WCF_AppTools.parseIso('2026-12-21T14:00:00Z'));
+    }
+}

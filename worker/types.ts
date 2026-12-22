@@ -41,6 +41,9 @@ export interface Env {
   MEDIA?: R2Bucket;
   /** Where storage alerts go (WCF's admin mailbox). Set in wrangler.local.jsonc, never committed. */
   STAFF_ALERT_TO?: string;
+  /** USPS developer app (free) for the binder address check. Secrets; without them the check says "not set up". */
+  USPS_CLIENT_ID?: string;
+  USPS_CLIENT_SECRET?: string;
 }
 
 export { NOTICE_VERSION } from "../src/legal/version";
