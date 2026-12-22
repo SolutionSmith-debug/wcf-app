@@ -167,8 +167,8 @@ export function AccessReviewPanel() {
             <p className="notice-plain"><strong>{quarterLabel(d.quarter)} review not done yet.</strong> Due by {dueDate(d.dueBy)}.</p>
           )}
           <dl className="facts gov-facts">
-            <div><dt>People with access</dt><dd>{num(d.people)}</dd></div>
-            <div><dt>Flagged</dt><dd>{num(d.flagged)}</dd></div>
+            <div><dt>Active users on these lists</dt><dd>{num(d.people)}</dd></div>
+            <div><dt>Users flagged (switched-off users too)</dt><dd>{num(d.flagged)}</dd></div>
             <div><dt>Lists</dt><dd>{num(d.grants.length)}</dd></div>
           </dl>
           <p className="hint">Flags: {FLAGS.inactive.toLowerCase()} (access left on), no sign-in for {d.staleDays} days, or never signed in. Profiles are listed only when they give admin powers or a WCF safety, score, spending or approvals permission.</p>
