@@ -1,0 +1,90 @@
+import { useState } from "react";
+import { api, errorText } from "../lib/api";
+import { onLink } from "../lib/router";
+import { useData } from "../lib/useData";
+
+/** What an agent never gets, whoever it works for (worker/agent-tools.ts). Shown here and on the AI agents page. */
+export const AGENT_NEVER = "assessment scores, high-risk and check-in follow-ups, safety roles, the Systems page, member accounts, or your Salesforce password and keys";
+
+/**
+ * The page an AI agent sends a staff member to before it may use the dashboard as them. Only in the browser the
+ * agent opened (the server checks), and only for staff Salesforce allows (WCF App Agent permission set).
+ */
+export function ConnectAgentPage({ request }: { request: string }) {
+  const { data: d, err } = useData(() => api.agentRequest(request), `agent-request-${request}`);
+  const [write, setWrite] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actErr, setActErr] = useState<string | null>(null);
+
+  const head = (
+    <div className="page-head">
+      <h1>Connect an AI agent</h1>
+      <p className="fresh">An AI agent asked to use this dashboard as you.</p>
+    </div>
+  );
+  const back = <p><a href="/agents" onClick={onLink}>Go to AI agents</a></p>;
+  if (err) return <>{head}<p className="error" role="alert">{err}</p>{back}</>;
+  if (!d) return <>{head}<p className="empty">Loading…</p></>;
+
+  const canWrite = write ?? d.asksToWrite;
+  // Leaving this page: Salesforce sign-in for the agent's keys, or back to the agent.
+  const go = (p: Promise<{ next: string }>) => {
+    setBusy(true);
+    setActErr(null);
+    p.then((r) => window.location.assign(r.next)).catch((e) => {
+      setActErr(errorText(e));
+      setBusy(false);
+    });
+  };
+  const minutes = Math.max(1, Math.ceil(d.expiresIn / 60));
+
+  return (
+    <>
+      {head}
+      <div className="panel">
+        <h2 className="wrap">It calls itself &ldquo;{d.agent.name}&rdquo;</h2>
+        <ul className="plain-list">
+          <li>
+            {d.agent.verifiedHost
+              ? <>Its details were read from <strong className="wrap">{d.agent.verifiedHost}</strong>.</>
+              : <>Its name isn&rsquo;t checked: any agent can choose a name. Allow it only if you just started connecting it yourself.</>}
+          </li>
+          <li>
+            When you allow it, you&rsquo;re sent back to <strong className="wrap">{d.agent.returnsTo}</strong>
+            {d.agent.onThisComputer ? <> (a program on this computer, for example Claude Code)</> : null}.
+          </li>
+        </ul>
+      </div>
+
+      <div className="panel">
+        <h2>If you allow it</h2>
+        <ul className="plain-list">
+          <li>It sees what you, {d.user}, see in the app: Home, My work, people, Intake, Resiliency, Service Dog and summaries.</li>
+          <li>It never gets {AGENT_NEVER}.</li>
+          <li>What it reads leaves WCF and goes to the company that runs the agent. Only connect one you trust with participants&rsquo; information.</li>
+          <li>It works for up to 12 hours, then has to ask again. You can disconnect it sooner on the AI agents page.</li>
+          <li>Everything it does is in the activity log under your name.</li>
+        </ul>
+        {d.allowed ? (
+          <>
+            <label className="check after">
+              <input type="checkbox" checked={canWrite} onChange={(e) => setWrite(e.target.checked)} />
+              <span>
+                Also let it record outreach, assign work and set follow-up dates
+                <span className="hint check-hint">Only on open items you can see. It can make these changes without asking you each time.</span>
+              </span>
+            </label>
+            <p className="hint">Next, Salesforce asks you to sign in once more (it may go straight through). That gives the agent its own keys; it never sees yours. This request ends in about {minutes} minute{minutes === 1 ? "" : "s"}.</p>
+          </>
+        ) : (
+          <p className="notice-plain">Your Salesforce access doesn&rsquo;t include connecting an AI agent. Ask an admin for the WCF App Agent permission set.</p>
+        )}
+        {actErr && <p className="error" role="alert">{actErr}</p>}
+        <div className="after">
+          {d.allowed && <button type="button" className="btn-red" disabled={busy} onClick={() => go(api.approveAgent(request, canWrite))}>Allow</button>}
+          <button type="button" className="btn-line" disabled={busy} onClick={() => go(api.denyAgent(request))}>Deny</button>
+        </div>
+      </div>
+    </>
+  );
+}
