@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A Resiliency check-in a member is filling in, or has handed in, on the WCF web app. Answers so far are kept here so the member can stop and come back. Once handed in it becomes an Assessment Result, exactly like a website form, and the answers here are cleared. Failed = it could not become an Assessment Result; a Form Error record says so and the answers are kept for staff.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Check-In Draft</label>
+    <nameField>
+        <displayFormat>CID-{00000}</displayFormat>
+        <label>Check-In Draft Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Check-In Drafts</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

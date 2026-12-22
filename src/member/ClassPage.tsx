@@ -122,7 +122,7 @@ function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | nul
 function checkinText(x: MemberClass["checkins"][number]): string {
   switch (x.state) {
     case "done": return "Done";
-    case "open": return "Open now. Look for the email from WCF with your link.";
+    case "open": return "Open now";
     case "closed": return "Closed";
     default: return x.due ? `Around ${longDay(x.due)}` : "Later";
   }
@@ -132,12 +132,12 @@ function Checkins({ list }: { list: MemberClass["checkins"] }) {
   return (
     <section className="panel" aria-labelledby="checkins-h">
       <div className="panel-head"><h2 id="checkins-h">Check-ins</h2></div>
-      <p className="hint">Short check-ins show how you&rsquo;re doing over time. Each one comes by email with your own link.</p>
+      <p className="hint">Short check-ins show how you&rsquo;re doing over time. WCF emails you when each one opens, and you fill it in on your <a href="/member/checkin" onClick={onLink}>Check-in</a> page.</p>
       <ul className="rows">
         {list.map((x, i) => (
           <li key={i}>
             <span className="step-label">{x.label}</span>
-            <span className="row-meta">{checkinText(x)}</span>
+            <span className="row-meta">{checkinText(x)}{x.state === "open" && <>. <a href="/member/checkin" onClick={onLink}>Fill it in</a></>}</span>
           </li>
         ))}
       </ul>

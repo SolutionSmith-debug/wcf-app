@@ -20,6 +20,7 @@ import { isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
 import { pollInterest } from "./interest";
 import { readOutbox } from "./mail";
+import { checkin } from "./checkin";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
@@ -386,6 +387,7 @@ app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
 
 // ── Member side (its own sessions, its own cookie) and the staff screens that manage accounts ──
 member.route("/handler", handler);
+member.route("/checkin", checkin);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);

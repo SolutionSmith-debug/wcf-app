@@ -7,6 +7,7 @@ import { createInvite } from "../worker/member-store";
 import { todayEt } from "../worker/member-data";
 import { pollInterest } from "../worker/interest";
 import { mails } from "./member-helpers";
+import { checkinFake, ck, resetCheckins } from "./checkin-fake";
 import { DOG_A, JPEG, MP4, PDF, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today } from "./handler-fake";
 import worker from "../worker/index";
 import { toAnsi } from "../worker/certificate-pdf";
@@ -151,6 +152,9 @@ function salesforce() {
       const x = fake.uploads.find((f) => f.id === u.searchParams.get("id") && f.storageKey);
       return x ? json({ id: x.id, storageKey: x.storageKey, fileType: x.fileType }) : json({ error: "not_found" }, 404);
     }
+    // A Resiliency check-in (WCF_MemberCheckin).
+    const k = checkinFake(u, init);
+    if (k) return k;
     // Everything a dog handler's pages ask for (WCF_MemberHandler).
     return handlerFake(u, init) as Promise<Response>;
   });
@@ -181,6 +185,7 @@ beforeEach(async () => {
   binderAnswerFor = null;
   interest = []; people = {}; staffItems = [];
   resetFake();
+  resetCheckins();
   const stored = await e.MEDIA!.list();
   if (stored.objects.length) await e.MEDIA!.delete(stored.objects.map((o) => o.key));
   calls = { [CONTACT_A]: { waiting: false, askedOn: null }, [CONTACT_B]: { waiting: false, askedOn: null } };
@@ -256,11 +261,12 @@ describe("a member sees their own record and nothing else", () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     for (const k of ["contact", "contactId", "contact_id", "id", "Contact", "contact%5B%5D"]) {
-      for (const p of ["home", "session", "class", "course", "classmates", "graduates", "call", "class.ics"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
+      for (const p of ["home", "session", "class", "course", "classmates", "graduates", "call", "class.ics", "checkin"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
     }
     for (const p of [`/api/member/home/${CONTACT_B}`, `/api/member/${CONTACT_B}`, `/api/member/person/${CONTACT_B}`, `/api/member/home/../person/${CONTACT_B}`,
       `/api/member/class/${CONTACT_B}`, `/api/member/course/${CONTACT_B}`, `/api/member/classmates/${CONTACT_B}`, `/api/member/graduates/${CONTACT_B}`,
-      `/api/member/call/${CONTACT_B}`, `/api/member/rate/${CONTACT_B}`, `/api/member/class.ics/${CONTACT_B}`]) {
+      `/api/member/call/${CONTACT_B}`, `/api/member/rate/${CONTACT_B}`, `/api/member/class.ics/${CONTACT_B}`, `/api/member/checkin/${CONTACT_B}`,
+      `/api/member/checkin/form/${CONTACT_B}`, `/api/member/checkin/draft/${CONTACT_B}`]) {
       expect([401, 404], p).toContain((await a.go(p)).status);
     }
     expect((await a.go("/api/member/home", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
@@ -273,12 +279,78 @@ describe("a member sees their own record and nothing else", () => {
       expect((await a.go("/api/member/rate", { method: "POST", body: { week: 1, rating: 4, [k]: CONTACT_B } })).status, `rate ${k}`).toBe(400);
       expect((await a.go(`/api/member/call?${k}=${CONTACT_B}`, { method: "POST", body: { about: "class", when: "any" } })).status, `call ?${k}`).toBe(400);
       expect((await a.go(`/api/member/rate?${k}=${CONTACT_B}`, { method: "POST", body: { week: 1, rating: 4 } })).status, `rate ?${k}`).toBe(400);
+      for (const r of ["draft", "submit"]) {
+        expect((await a.go(`/api/member/checkin/${r}`, { method: "POST", body: { wave: "3-Month", step: 1, answers: {}, [k]: CONTACT_B } })).status, `checkin ${r} ${k}`).toBe(400);
+        expect((await a.go(`/api/member/checkin/${r}?${k}=${CONTACT_B}`, { method: "POST", body: { wave: "3-Month", step: 1, answers: {} } })).status, `checkin ${r} ?${k}`).toBe(400);
+      }
     }
+    expect(ck.saves).toEqual([]);
     expect(await (await a.go("/api/member/class", { headers: { "X-Contact-Id": CONTACT_B } })).json()).toMatchObject({ cohort: { joinUrl: expect.stringContaining("tk=ANN") } });
     // Headers and extra cookies change nothing.
     a.jar.set("contact", CONTACT_B);
     expect(await (await a.go("/api/member/home", { headers: { "X-Contact-Id": CONTACT_B } })).json()).toMatchObject({ firstName: "Ann" });
     expect(seen.some((s) => s.url.includes(CONTACT_B))).toBe(false);
+  });
+
+  it("a check-in is read and saved for the session's own Contact, re-shaped, and logged without answers", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const raw = await (await a.go("/api/member/checkin")).text();
+    const ra = JSON.parse(raw) as Record<string, unknown>;
+    expect(Object.keys(ra).sort()).toEqual(["consent", "draft", "due", "intake", "label", "sections", "state", "wave"]);
+    expect(ra).toMatchObject({ state: "open", wave: "3-Month", label: "3-month check-in", due: "2027-03-01", intake: false, consent: null, draft: { step: 2, intake: null } });
+    const draft = ra.draft as { answers: Record<string, unknown[]> };
+    expect(draft.answers.pcl5).toEqual([4, 3, ...Array(18).fill(null)]);
+    expect(draft.answers.who5).toEqual(Array(5).fill(null));
+    expect((ra.sections as { key: string; items: string[] }[]).map((x) => [x.key, x.items.length]))
+      .toEqual([["pcl5", 20], ["who5", 5], ["cdrisc", 10], ["cope", 28], ["ders", 18], ["mspss", 12], ["gad7", 7]]);
+    expect(raw).not.toMatch(/LEAK|leak|score|High Risk|003WK|resultId|draftId/);
+    expect(await (await b.go("/api/member/checkin")).json()).toMatchObject({
+      state: "open", wave: "Baseline", label: "Starting check-in", intake: true, draft: null,
+      consent: { needPhone: true, branches: ["Army", "Navy", "Law Enforcement"], privacy: "Made-up privacy line." },
+    });
+    expect(ck.asked).toEqual([CONTACT_A, CONTACT_B]);
+
+    const answers = { pcl5: [4, 4, 4], gad7: [3, 3] };
+    expect(await a.post("/api/member/checkin/draft", { wave: "3-Month", step: 3, answers })).toEqual({ status: 200, body: { state: "open" } });
+    expect(await a.post("/api/member/checkin/submit", { wave: "3-Month", step: 8, answers })).toEqual({ status: 200, body: { state: "received" } });
+    expect(ck.saves.map((x) => [x.route, x.body.contact, x.body.wave, x.body.step])).toEqual([["draft", CONTACT_A, "3-Month", 3], ["submit", CONTACT_A, "3-Month", 8]]);
+    expect(Object.keys(ck.saves[0].body).sort()).toEqual(["answers", "contact", "step", "wave"]);
+    expect((ck.saves[0].body.answers as Record<string, unknown>).pcl5).toEqual([4, 4, 4, ...Array(17).fill(null)]);
+    // The intake carries its own answers.
+    const intake = { agree: true, research: "yes", veteran: "yes", branches: ["Army"], phone: "(555) 010-4321" };
+    expect((await b.post("/api/member/checkin/draft", { wave: "Baseline", step: 1, answers: {}, intake })).status).toBe(200);
+    expect(ck.saves[2].body).toMatchObject({ contact: CONTACT_B, wave: "Baseline", step: 1, intake });
+    // Handed in: no more saving, and it reads as received.
+    expect((await a.post("/api/member/checkin/draft", { wave: "3-Month", step: 1, answers })).body).toEqual({ error: "not_open" });
+    expect(await (await a.go("/api/member/checkin")).json()).toEqual({ state: "received", wave: "3-Month", label: "3-month check-in" });
+    // Naming someone else's check-in only asks Salesforce about the member's own, which isn't it.
+    expect((await a.post("/api/member/checkin/draft", { wave: "Baseline", step: 0, answers: {}, intake: {} })).status).toBe(409);
+    expect(ck.saves.filter((x) => x.body.contact === CONTACT_A).map((x) => x.body.wave)).toEqual(["3-Month", "3-Month"]);
+    const log = (await env.DB.prepare("SELECT action, record_id, outcome, detail FROM audit_log WHERE action LIKE 'member.checkin%' ORDER BY id").all()).results;
+    expect(log).toEqual([
+      { action: "member.checkin.draft", record_id: CONTACT_A, outcome: "ok", detail: "3-Month" },
+      { action: "member.checkin.submit", record_id: CONTACT_A, outcome: "ok", detail: "3-Month" },
+      { action: "member.checkin.draft", record_id: CONTACT_B, outcome: "ok", detail: "Baseline" },
+      { action: "member.checkin.draft", record_id: CONTACT_A, outcome: "denied", detail: "3-Month: not_open" },
+      { action: "member.checkin.draft", record_id: CONTACT_A, outcome: "denied", detail: "Baseline: not_open" },
+    ]);
+    for (const r of ["/api/member/checkin", "/api/member/checkin/draft", "/api/member/checkin/submit"])
+      expect((await new Browser(e).go(r, r.endsWith("checkin") ? {} : { method: "POST", body: { wave: "3-Month", step: 0, answers: {} } })).status, r).toBe(401);
+    // Writes need the app's header, like every other write.
+    expect((await a.go("/api/member/checkin/draft", { method: "POST", body: { wave: "3-Month", step: 0, answers: {} }, write: false })).status).toBe(403);
+  });
+
+  it("shows and saves no check-in when Salesforce answers for a different or unnamed record", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const lie of [CONTACT_B, ""]) {
+      ck.lie = lie;
+      const r = await a.go("/api/member/checkin");
+      expect(r.status).toBe(502);
+      expect(await r.text()).not.toMatch(/Made-up|3-Month/);
+      expect((await a.post("/api/member/checkin/draft", { wave: "3-Month", step: 1, answers: {} })).status).toBe(502);
+    }
   });
 
   it("\"Ask WCF to call me\" asks for the session's own Contact, with two fixed choices and nothing typed", async () => {

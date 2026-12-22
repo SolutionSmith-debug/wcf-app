@@ -235,7 +235,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>The ID of your record in Salesforce</strong>, so your account opens your record and no one else's.</li>
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them. We don't record the kind of device or where it was.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, and when you asked for a call, rated a session (not the rating) or saved a mailing address (not the address), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you asked for a call, rated a session (not the rating) or saved a mailing address (not the address), and when you saved or handed in a check-in and which one (never your answers), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>Who at WCF can see what</h2>
@@ -272,6 +272,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             <strong>&ldquo;Add dates to my calendar&rdquo;</strong> downloads a file to your device with your remaining class dates and
             times. It doesn&rsquo;t name the program or include your Zoom link. Once you add it, your calendar app&rsquo;s own privacy
             terms apply to it.
+          </li>
+          <li>
+            <strong>Check-ins</strong> (your starting check-in and each one after) go to your record in Salesforce, the same place the
+            check-in forms on WCF&rsquo;s website send them. While you&rsquo;re part way through, your answers so far are kept there too,
+            so you can stop and come back; once you hand it in they become your check-in result and that saved copy is cleared. Your
+            starting check-in also records your choices about the disclosure and research use, whether you are a veteran or first
+            responder and your branch or service, and a phone number if WCF doesn&rsquo;t have one. WCF staff who work with the Resiliency
+            program see your answers and results and may reach out to you about them. This app keeps none of your answers itself.
           </li>
           <li>
             <strong>Weekly checks</strong>: your answers and how many you got right are saved to your record in Salesforce, where

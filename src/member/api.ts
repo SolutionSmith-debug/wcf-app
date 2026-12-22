@@ -1,4 +1,5 @@
 import { ApiError, send } from "../lib/api";
+import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
 import type { BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberGraduates, MemberHome, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
@@ -19,6 +20,8 @@ export const memberApi = {
   call: () => send<MemberCall>("/api/member/call"),
   askCall: (about: CallAbout, when: CallWhen) => post<MemberCall & { created: boolean }>("/call", { about, when }),
   rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),
+  checkin: () => send<MemberCheckin>("/api/member/checkin"),
+  saveCheckin: (kind: "draft" | "submit", v: CheckinSave) => post<{ state: "open" | "received" }>(`/checkin/${kind}`, { ...v }),
   training: () => send<MemberTraining>("/api/member/training"),
   trainingModule: (n: number) => send<TrainingModule>(`/api/member/training/${n}`),
   submitQuiz: (n: number, answers: QuizAnswers) => post<{ try: TrainingTry }>(`/training/${n}/quiz`, { answers }),
@@ -88,6 +91,8 @@ export function memberError(e: unknown): string {
     case "already_seen": return "WCF has already looked at this, so it can't be taken back here. Email WCF if it needs to go.";
     case "not_editable": return "Photos and videos can't be changed. Remove it and send it again instead.";
     case "bad_upload": return "That upload took too long and stopped. Please send it again.";
+    case "not_open": return "This check-in isn't open any more. It may already have been handed in.";
+    case "bad_answers": return "Some of your answers couldn't be saved. Check the pages before this one and try again.";
     case "not_found": return "That item isn't there any more. Reload the page.";
     case "storage_full": return "Photos and videos can't be sent or opened right now. WCF knows and is working on it. Receipts and dog records still work.";
     case "not_connected": case "storage_unavailable": case "salesforce_unavailable": return "We can't save that right now. Please try again in a few minutes.";

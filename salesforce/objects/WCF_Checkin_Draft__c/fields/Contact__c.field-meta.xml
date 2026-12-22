@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Contact__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The member, from their own signed-in session in the app.</description>
+    <label>Contact</label>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>Check-In Drafts</relationshipLabel>
+    <relationshipName>Checkin_Drafts</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>
