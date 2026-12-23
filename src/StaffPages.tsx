@@ -18,6 +18,7 @@ import { MenuPage } from "./pages/MenuPage";
 import { AgentsPage } from "./pages/AgentsPage";
 import { ConnectAgentPage } from "./pages/ConnectAgentPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
+import { DogLessonsPage } from "./pages/DogLessonsPage";
 import { DonorPagesPage } from "./pages/DonorPagesPage";
 import { WeeklyChecksPage } from "./pages/WeeklyChecksPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
@@ -71,6 +72,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "systems" && <SystemsPage />}
       {route.name === "staffAccess" && <StaffAccessPage />}
       {route.name === "training" && <TrainingStaffPage />}
+      {route.name === "dogLessons" && <DogLessonsPage />}
       {route.name === "donorPages" && <DonorPagesPage tab={route.tab} />}
       {route.name === "weeklyChecks" && <WeeklyChecksPage tab={route.tab} week={route.week} cohort={route.cohort} />}
       {route.name === "mergePair" && <MergePairPage keep={route.keep} gone={route.gone} />}

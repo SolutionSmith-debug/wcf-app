@@ -76,6 +76,8 @@ export type Route =
   /** Super admins: who holds which of the app's roles. */
   | { name: "staffAccess" }
   | { name: "training" }
+  /** The 3D dog's lessons, for trainers. Each opens the 3D app, a page of its own at /dog3d/. */
+  | { name: "dogLessons" }
   /** The Resiliency weekly checks: the questions of one week, or one class's scores. */
   | { name: "weeklyChecks"; tab: "questions" | "scores"; week: number | null; cohort: string | null }
   | { name: "approvals"; show: "mine" | "all" | "waiting" }
@@ -154,6 +156,7 @@ export function parse(loc: Location): Route {
   if (p === "/systems") return { name: "systems" };
   if (p === "/staff-access") return { name: "staffAccess" };
   if (p === "/training") return { name: "training" };
+  if (p === "/dog-lessons") return { name: "dogLessons" };
   if (p === "/weekly-checks") {
     const w = q.get("week"), k = q.get("cohort");
     return {

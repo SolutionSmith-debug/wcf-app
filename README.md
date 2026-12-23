@@ -104,6 +104,14 @@ agent's server address is `https://<app>/mcp`; the AI agents page (`/agents`) sh
    whatever roles the staff member holds. Each call is in the activity log as `agent.<tool>`; record ids, never notes.
 5. The permission is checked again every 5 minutes; taking the permission set away ends the connection.
 
+## 3D dog lessons
+`/dog-lessons` lists guided lessons on dog anatomy and first aid; each opens the 3D dog at `/dog3d/`. Signed-in staff only,
+and marked as drafts, until a vet has approved the text.
+The 3D app is built outside this repository and its files are never committed: the lessons aren't approved yet, and a bought
+dog model's license forbids it. They sit in `public/dog3d/` (gitignored) on the computer that deploys: `index.html`, its
+assets and `lessons.json` (`[{ "id", "title", "steps" }]`). `npm run deploy` sends whatever is in that folder, and warns when it
+is empty: without it the page says the 3D dog isn't there. `worker/dog-lessons.ts` asks for the staff sign-in before any file.
+
 ## Store orders
 Staff with the Salesforce permission set `WCF_Store_Orders` follow the website shop's orders on **Store orders**: paid,
 to print, ready to ship, shipped. Orders stay in WooCommerce. "Printed" is the mark the shop's print-ticket email sets,

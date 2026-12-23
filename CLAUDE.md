@@ -223,6 +223,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   their own program's parts). Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
 
+## 3D dog lessons (Seth, Dec 23 2026)
+- `/dog-lessons` and `/dog3d/*` (`worker/dog-lessons.ts`): signed-in staff only and marked as drafts until a vet approves the
+  text. Never opened to members before that. The 3D files live in `public/dog3d/` (gitignored) on the deploying computer:
+  never commit them, the lesson text, or a bought dog model.
+
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
 - Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.
 - High-risk flags: responders only. Scores: the score viewer only, view only (totals and categories, never answers,
