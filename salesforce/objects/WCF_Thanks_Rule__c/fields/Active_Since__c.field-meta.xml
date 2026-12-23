@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Active_Since__c</fullName>
+    <description>When it was last switched on. Gifts received before that day are never thanked by this rule.</description>
+    <label>Active Since</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>
