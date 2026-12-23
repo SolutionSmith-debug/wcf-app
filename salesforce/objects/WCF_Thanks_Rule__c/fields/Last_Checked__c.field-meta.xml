@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Last_Checked__c</fullName>
+    <description>When the daily job last looked at gifts for this rule. The app says so when it stops.</description>
+    <label>Last Checked</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

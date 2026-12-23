@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Minimum_Amount__c</fullName>
+    <description>The smallest gift (or year total) that counts. When a gift reaches more than one amount, only the highest rule of the same kind is used.</description>
+    <label>Minimum Amount</label>
+    <precision>12</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>

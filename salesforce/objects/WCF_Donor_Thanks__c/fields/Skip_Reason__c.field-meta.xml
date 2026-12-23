@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Skip_Reason__c</fullName>
+    <description>Why staff skipped it.</description>
+    <label>Skip Reason</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Already thanked</fullName>
+                <default>false</default>
+                <label>Already thanked</label>
+            </value>
+            <value>
+                <fullName>No address</fullName>
+                <default>false</default>
+                <label>No address</label>
+            </value>
+            <value>
+                <fullName>Donor asked us not to</fullName>
+                <default>false</default>
+                <label>Donor asked us not to</label>
+            </value>
+            <value>
+                <fullName>Not a gift</fullName>
+                <default>false</default>
+                <label>Not a gift</label>
+            </value>
+            <value>
+                <fullName>Other</fullName>
+                <default>false</default>
+                <label>Other</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
