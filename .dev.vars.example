@@ -21,6 +21,9 @@ CHAT_SYSTEMS_WEBHOOK=
 VA_API_KEY=
 # Optional: the website shop on Store orders and the Development page (WooCommerce > WCF App Link). Sample data needs none.
 SHOP_ORDERS_KEY=
+# Optional: WCF's Intuit app for Finances > Spending (use development keys and QBO_ENV=sandbox). Sample data needs none.
+QBO_CLIENT_ID=
+QBO_CLIENT_SECRET=
 # Website events (optional locally; sample mode uses a made-up website). Never real values here.
 # WP_USER=
 # WP_APP_PASSWORD=

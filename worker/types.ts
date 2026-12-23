@@ -27,6 +27,13 @@ export interface Env {
    */
   WC_URL?: string;
   SHOP_ORDERS_KEY?: string;
+  /**
+   * WCF's own Intuit app, for the Spending page (worker/quickbooks.ts, read only). Secrets. Without both, the page says
+   * QuickBooks isn't set up. QBO_ENV "sandbox" reads one of Intuit's practice companies instead of the real books.
+   */
+  QBO_CLIENT_ID?: string;
+  QBO_CLIENT_SECRET?: string;
+  QBO_ENV?: string;
 
   // ── Member side. Without MEMBER_KEY the member routes answer "not set up yet". ──
   /** base64 32-byte key for the email, code and password hashes. Changing it ends every member account. */

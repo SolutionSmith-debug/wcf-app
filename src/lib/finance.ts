@@ -57,7 +57,7 @@ export function totals<K extends string>(rows: Row<K>[], months: string[]): { na
 }
 
 /** The running total at the end of each month of a year; null for months still to come. */
-export function running(rows: SourceRow[], today: string, year: number): (number | null)[] {
+export function running(rows: { month: string; amount: number }[], today: string, year: number): (number | null)[] {
   let t = 0;
   return Array.from({ length: 12 }, (_, i) => {
     const month = `${year}-${String(i + 1).padStart(2, "0")}`;
