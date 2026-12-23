@@ -71,8 +71,8 @@ export const memberApi = {
     post<MemberVolunteering>("/volunteering", { skills, ...(zip ? { zip } : {}), ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
   forum: () => send<MemberForum>("/api/member/forum"),
   forumOlder: (more: string) => post<{ posts: ForumPost[]; more: string | null }>("/forum/older", { more }),
-  /** One topic in the graduates' space, or a group they joined. */
-  forumOpen: (what: { topic: string } | { group: string }) => post<ForumSpace>("/forum/open", what),
+  /** One topic in the graduates' space, a group they joined, or a space the page came with, read again. */
+  forumOpen: (what: { topic: string } | { group: string } | { space: string }) => post<ForumSpace>("/forum/open", what),
   /** photo: the JPEG as base64, and alt what its writer says is in it. */
   forumPost: (space: string, text: string, more: { topic?: string; photo?: string; alt?: string } = {}) => post<ForumPosted>("/forum/post", { space, text, ...more }),
   forumReply: (ref: string, text: string) => post<ForumPosted>("/forum/reply", { post: ref, text }),

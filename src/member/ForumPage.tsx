@@ -27,6 +27,9 @@ import "../styles/forum.css";
 type View = { tab: "class" } | { tab: "graduates"; topic: string | null } | { tab: "groups"; group: string | null };
 /** Topics and groups are named by their name here: a handle changes each time the page is read, and no two open ones share a name. */
 const keyOf = (v: View): string => (v.tab === "class" ? "class" : v.tab === "graduates" ? `graduates:${v.topic ?? ""}` : `group:${v.group ?? ""}`);
+/** What the page came with, by view. Topics and groups are read when they are shown. */
+const cameWith = (d: MemberForum): Record<string, ForumSpace> =>
+  Object.fromEntries(d.spaces.map((s) => [keyOf(s.kind === "class" ? { tab: "class" } : { tab: "graduates", topic: null }), s]));
 
 const spaceTitle = (s: ForumSpace): string => (s.kind === "class" ? s.name ?? "Your class" : s.kind === "group" ? s.name ?? "Group" : "Graduates");
 const spaceWho = (s: ForumSpace): string => (s.kind === "class" ? "the people in your class" : s.kind === "group" ? "graduates in this group" : "everyone who has finished the course");
@@ -61,9 +64,11 @@ function Community({ d, reload, onEnd }: { d: MemberForum; reload: () => void; o
   const [unread, setUnread] = useState(0);
   // What was new when they came in stays marked while they are here, though opening the page counts as having looked.
   const [since] = useState(d.since);
+  const [newGroups] = useState(() => d.groups.filter((g) => g.fresh).map((g) => g.name));
+  const groups = d.groups.map((g) => ({ ...g, fresh: g.fresh || (g.joined && newGroups.includes(g.name)) }));
   const first = d.spaces[0];
   const [view, setView] = useState<View>(first.kind === "class" ? { tab: "class" } : { tab: "graduates", topic: null });
-  const [spaces, setSpaces] = useState<Record<string, ForumSpace>>({});
+  const [spaces, setSpaces] = useState(() => cameWith(d));
   const [down, setDown] = useState(false);
   useEffect(() => {
     let live = true;
@@ -73,25 +78,33 @@ function Community({ d, reload, onEnd }: { d: MemberForum; reload: () => void; o
     return () => { live = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once a visit
   // A fresh read of the page: its spaces replace what was here, and a topic or group is read again when it is shown.
-  useEffect(() => setSpaces(Object.fromEntries(d.spaces.map((s) => [keyOf(s.kind === "class" ? { tab: "class" } : { tab: "graduates", topic: null }), s]))), [d]);
+  useEffect(() => setSpaces(cameWith(d)), [d]);
 
   const key = keyOf(view), space = spaces[key];
   const topic = view.tab === "graduates" && view.topic ? d.topics.find((t) => t.name === view.topic) : undefined;
   const group = view.tab === "groups" && view.group ? d.groups.find((g) => g.name === view.group) : undefined;
-  const open = topic ? { topic: topic.ref } : group ? { group: group.ref } : null, what = topic?.ref ?? group?.ref;
-  const show = useCallback((k: string, from: { topic: string } | { group: string }) => {
+  const all = view.tab === "graduates" ? d.spaces.find((s) => s.kind === "graduates") : undefined;
+  const open = topic ? { topic: topic.ref } : group ? { group: group.ref } : all ? { space: all.ref } : null, what = topic?.ref ?? group?.ref ?? all?.ref;
+  const show = useCallback((k: string, from: { topic: string } | { group: string } | { space: string }) => {
     setDown(false);
-    memberApi.forumOpen(from).then((s) => setSpaces((all) => ({ ...all, [k]: s }))).catch((e: unknown) => {
+    memberApi.forumOpen(from).then((s) => setSpaces((now) => ({ ...now, [k]: s }))).catch((e: unknown) => {
       if (e instanceof ApiError && e.status === 401) onEnd(e.code); else setDown(true);
     });
   }, [onEnd]);
+  // Something they wrote or took back is in more than one view of the graduates' space (all of it, and its topic), and
+  // each view has its own handles: the others are let go, and read again when next shown.
+  const change = (next: (s: ForumSpace) => ForumSpace, same = false) => setSpaces((now) => {
+    if (!now[key]) return now;
+    const rest = same || view.tab !== "graduates" ? now : Object.fromEntries(Object.entries(now).filter(([k]) => !k.startsWith("graduates:")));
+    return { ...rest, [key]: next(now[key]) };
+  });
   useEffect(() => {
     if (open && !space) show(key, open);
   }, [key, what, space === undefined, show]); // eslint-disable-line react-hooks/exhaustive-deps -- `open` is `what` as an object
 
   const tabs = [
     ...d.spaces.map((s) => ({ tab: s.kind === "class" ? "class" as const : "graduates" as const, label: spaceTitle(s), fresh: s.posts.some((p) => isFresh(p, since) || p.replies.some((x) => isFresh(x, since))) })),
-    ...(d.groups.length ? [{ tab: "groups" as const, label: "Groups", fresh: d.groups.some((g) => g.fresh) }] : []),
+    ...(groups.length ? [{ tab: "groups" as const, label: "Groups", fresh: groups.some((g) => g.fresh) }] : []),
   ];
   const go = (tab: View["tab"]) => setView(tab === "class" ? { tab } : tab === "graduates" ? { tab, topic: null } : { tab, group: null });
 
@@ -114,12 +127,12 @@ function Community({ d, reload, onEnd }: { d: MemberForum; reload: () => void; o
           ))}
         </div>
       )}
-      {view.tab === "groups" && !group && <Groups groups={d.groups} onOpen={(name) => setView({ tab: "groups", group: name })} onChanged={reload} onEnd={onEnd} />}
+      {view.tab === "groups" && !group && <Groups groups={groups} onOpen={(name) => setView({ tab: "groups", group: name })} onChanged={reload} onEnd={onEnd} />}
       {view.tab === "groups" && group && <p><button type="button" className="link-btn" onClick={() => setView({ tab: "groups", group: null })}>See all groups</button></p>}
       {(view.tab !== "groups" || group) && (
-        <Space key={key} space={space} d={d} since={since} myPhoto={myPhoto} topic={topic} group={group} onEnd={onEnd} reload={reload}
-          pickTopic={(name) => setView({ tab: "graduates", topic: name })} left={() => { setView({ tab: "groups", group: null }); reload(); }}
-          change={(next) => setSpaces((all) => (all[key] ? { ...all, [key]: next(all[key]) } : all))} />
+        // One Space for every topic, so half-written words stay in the box when the topic is changed.
+        <Space key={view.tab === "graduates" ? "graduates" : key} space={space} to={all ?? space} d={d} since={since} myPhoto={myPhoto} topic={topic} group={group} onEnd={onEnd} reload={reload}
+          pickTopic={(name) => setView({ tab: "graduates", topic: name })} left={() => { setView({ tab: "groups", group: null }); reload(); }} change={change} />
       )}
       {open && !space && (down
         ? <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={() => show(key, open)}>Try again</button></p>
@@ -214,10 +227,14 @@ function Groups({ groups, onOpen, onChanged, onEnd }: { groups: ForumGroup[]; on
 
 interface SpaceProps {
   /** Missing while a topic or a group is being read: its name, and the choice of topic, still show. */
-  space: ForumSpace | undefined; d: MemberForum; since: string | null; myPhoto: boolean; topic?: ForumTopic; group?: ForumGroup; onEnd: (why: string) => void;
-  reload: () => void; pickTopic: (name: string | null) => void; left: () => void; change: (next: (s: ForumSpace) => ForumSpace) => void;
+  space: ForumSpace | undefined;
+  /** Where a new post goes: known in the graduates' space even while a topic is being read. */
+  to: ForumSpace | undefined; d: MemberForum; since: string | null; myPhoto: boolean; topic?: ForumTopic; group?: ForumGroup; onEnd: (why: string) => void;
+  reload: () => void; pickTopic: (name: string | null) => void; left: () => void;
+  /** same = nothing was written or taken back: only more of this view was read. */
+  change: (next: (s: ForumSpace) => ForumSpace, same?: boolean) => void;
 }
-function Space({ space, d, since, myPhoto, topic, group, onEnd, reload, pickTopic, left, change }: SpaceProps) {
+function Space({ space, to, d, since, myPhoto, topic, group, onEnd, reload, pickTopic, left, change }: SpaceProps) {
   const { busy, msg, act } = useActs(forumError, onEnd);
   const [support, setSupport] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -228,8 +245,8 @@ function Space({ space, d, since, myPhoto, topic, group, onEnd, reload, pickTopi
     return p.post.state === "waiting" ? "Thanks. Only you can see this for now: WCF reads some posts before they show to others." : "Posted.";
   };
   const post = (text: string, more: { topic?: string; photo?: string; alt?: string }) => act(async () => {
-    if (!space) return;
-    const p = await memberApi.forumPost(space.ref, text, more);
+    if (!to) return;
+    const p = await memberApi.forumPost(to.ref, text, more);
     change((s) => ({ ...s, posts: [p.post as ForumPost, ...s.posts] }));
     return after(p);
   });
@@ -255,7 +272,7 @@ function Space({ space, d, since, myPhoto, topic, group, onEnd, reload, pickTopi
   const older = () => act(async () => {
     if (!space?.more) return;
     const next = await memberApi.forumOlder(space.more);
-    change((s) => ({ ...s, posts: [...s.posts, ...next.posts], more: next.more }));
+    change((s) => ({ ...s, posts: [...s.posts, ...next.posts], more: next.more }), true);
   });
   const leave = () => act(async () => {
     if (!group) return;
@@ -287,11 +304,10 @@ function Space({ space, d, since, myPhoto, topic, group, onEnd, reload, pickTopi
           {topic?.about && <p className="hint">{topic.about}</p>}
         </div>
       )}
+      {to && d.posting && <Compose space={to} topics={graduates ? d.topics : []} topic={topic} photos={d.photos} busy={busy} hold={!space} onSend={post} />}
       {space && (
         <>
-          {d.posting
-            ? <Compose space={space} topics={graduates ? d.topics : []} topic={topic} photos={d.photos} busy={busy} onSend={post} />
-            : <p className="notice-plain">New posts aren&rsquo;t being taken right now. You can still read what&rsquo;s here.</p>}
+          {!d.posting && <p className="notice-plain">New posts aren&rsquo;t being taken right now. You can still read what&rsquo;s here.</p>}
           {space.posts.length === 0 && <p className="empty">Nothing here yet.{d.posting ? " You can be the first to say hello." : ""}</p>}
           <ol className="forum-threads">
             {space.posts.map((t) => <li key={t.ref}><Thread thread={t} topicShown={!topic} can={can} /></li>)}
@@ -312,13 +328,15 @@ const PHOTO_NO: Record<Exclude<Awaited<ReturnType<typeof wholeJpeg>>, object>, s
   too_big: "That picture is too big to send. Choose another photo.",
 };
 
-/** A new post: the words, and for graduates a topic if they want one. Where WCF takes photos, one of those too. */
-function Compose({ space, topics, topic, photos, busy, onSend }: { space: ForumSpace; topics: ForumTopic[]; topic?: ForumTopic; photos: boolean; busy: boolean; onSend: (text: string, more: { topic?: string; photo?: string; alt?: string }) => Promise<boolean> }) {
+/** A new post: the words, and for graduates a topic if they want one. Where WCF takes photos, one of those too. hold = what's here is still being read. */
+function Compose({ space, topics, topic, photos, busy, hold, onSend }: { space: ForumSpace; topics: ForumTopic[]; topic?: ForumTopic; photos: boolean; busy: boolean; hold: boolean; onSend: (text: string, more: { topic?: string; photo?: string; alt?: string }) => Promise<boolean> }) {
   const id = useId();
   const [under, setUnder] = useState("");
   const [photo, setPhoto] = useState<Extra | null>(null);
   const [alt, setAlt] = useState("");
   const [no, setNo] = useState<string | null>(null);
+  // A big photo takes a moment to make smaller: the post waits for it, or it would go without its photo.
+  const [reading, setReading] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const clear = () => {
     setPhoto(null);
@@ -329,7 +347,9 @@ function Compose({ space, topics, topic, photos, busy, onSend }: { space: ForumS
   const pick = async (f: File | undefined) => {
     setNo(null);
     if (!f) return;
-    const r = await wholeJpeg(f);
+    setReading(true);
+    const r = await wholeJpeg(f).catch(() => "cant_open" as const);
+    setReading(false);
     if (typeof r !== "string") return setPhoto(r);
     clear();
     setNo(PHOTO_NO[r]);
@@ -346,7 +366,7 @@ function Compose({ space, topics, topic, photos, busy, onSend }: { space: ForumS
   const to = space.kind === "class" ? "Write to your class" : space.kind === "group" ? `Write to ${space.name ?? "the group"}` : topic ? `Write to other graduates about ${topic.name}` : "Write to other graduates";
   const choose = topics.length > 0 && !topic;
   return (
-    <Write label={to} max={POST_MAX} busy={busy} button="Post" onSend={send}>
+    <Write label={to} max={POST_MAX} busy={busy} hold={hold || reading} button="Post" onSend={send}>
       {(choose || photos) && (
         <details className="forum-more">
           <summary>{choose && photos ? "Add a topic or a photo" : photos ? "Add a photo" : "Add a topic"}</summary>
@@ -363,7 +383,8 @@ function Compose({ space, topics, topic, photos, busy, onSend }: { space: ForumS
             <div className="field">
               <label htmlFor={`${id}-p`}>Photo</label>
               <p className="hint" id={`${id}-ph`}>Check what&rsquo;s in it first: faces, house numbers and paperwork show too. We make it smaller on this device before it&rsquo;s sent, which also leaves out where it was taken.</p>
-              <input ref={file} id={`${id}-p`} type="file" accept="image/*" aria-describedby={`${id}-ph`} disabled={busy} onChange={(e) => void pick(e.target.files?.[0])} />
+              <input ref={file} id={`${id}-p`} type="file" accept="image/*" aria-describedby={`${id}-ph`} disabled={busy || reading} onChange={(e) => void pick(e.target.files?.[0])} />
+              {reading && <p className="hint" role="status">Getting your photo ready…</p>}
               {no && <p className="error" role="alert">{no}</p>}
             </div>
           )}
