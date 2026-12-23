@@ -54,7 +54,16 @@ export const booksConfigured = (env: Env, w: Which): boolean => Boolean(appKeys(
 // ── the connection ───────────────────────────────────────────────────────────
 
 interface Link { company_id: string; company_name: string; access_enc: string; refresh_enc: string; access_until: number; lapsed: number }
-const link = (env: Env, w: Which) => env.DB.prepare(`SELECT company_id, company_name, access_enc, refresh_enc, access_until, lapsed FROM ${ABOUT[w].table} WHERE id = 1`).first<Link>();
+/**
+ * The saved connection. QuickBooks' number for the company is kept encrypted like the keys (Intuit's security rules ask for
+ * it). A row from before that still holds the number itself, until its keys are next renewed.
+ */
+async function link(env: Env, w: Which): Promise<Link | null> {
+  const l = await env.DB.prepare(`SELECT company_id, company_name, access_enc, refresh_enc, access_until, lapsed FROM ${ABOUT[w].table} WHERE id = 1`).first<Link>();
+  if (!l || /^\d{5,25}$/.test(l.company_id)) return l;
+  // Unreadable only if the app's own key for it changed. The keys are then unreadable too, so someone has to connect again.
+  return open(env.TOKEN_ENC_KEY, l.company_id).then((company_id) => ({ ...l, company_id }), () => ({ ...l, company_id: "", lapsed: 1 }));
+}
 
 /** Which company the app is connected to, for the page about Stripe entries. Never its keys. */
 export async function connectedTo(env: Env, w: Which): Promise<{ id: string; name: string; lapsed: boolean } | null> {
@@ -111,8 +120,8 @@ export async function accessKey(env: Env, w: Which, stale?: string): Promise<{ k
     if (mine) {
       try {
         const k = await keysFor(env, w, { grant_type: "refresh_token", refresh_token: await unsealed(env, l.refresh_enc) });
-        await env.DB.prepare(`UPDATE ${ABOUT[w].table} SET access_enc = ?, refresh_enc = ?, access_until = ?, renewing_until = 0 WHERE id = 1 AND refresh_enc = ?`)
-          .bind(await seal(env.TOKEN_ENC_KEY, k.access), await seal(env.TOKEN_ENC_KEY, k.refresh), now() + k.accessFor, l.refresh_enc).run();
+        await env.DB.prepare(`UPDATE ${ABOUT[w].table} SET company_id = ?, access_enc = ?, refresh_enc = ?, access_until = ?, renewing_until = 0 WHERE id = 1 AND refresh_enc = ?`)
+          .bind(await seal(env.TOKEN_ENC_KEY, l.company_id), await seal(env.TOKEN_ENC_KEY, k.access), await seal(env.TOKEN_ENC_KEY, k.refresh), now() + k.accessFor, l.refresh_enc).run();
         return { key: k.access, company: l.company_id };
       } catch (e) {
         await env.DB.prepare(`UPDATE ${ABOUT[w].table} SET renewing_until = 0, lapsed = ? WHERE id = 1 AND refresh_enc = ?`)
@@ -342,7 +351,7 @@ export async function quickbooksCallback(c: C): Promise<Response> {
       `INSERT INTO ${ABOUT[w].table} (id, company_id, company_name, access_enc, refresh_enc, access_until, connected_at) VALUES (1, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET company_id = excluded.company_id, company_name = excluded.company_name, access_enc = excluded.access_enc,
          refresh_enc = excluded.refresh_enc, access_until = excluded.access_until, connected_at = excluded.connected_at, renewing_until = 0, lapsed = 0`,
-    ).bind(company, name, await seal(c.env.TOKEN_ENC_KEY, k.access), await seal(c.env.TOKEN_ENC_KEY, k.refresh), now() + k.accessFor, now()).run();
+    ).bind(await seal(c.env.TOKEN_ENC_KEY, company), name, await seal(c.env.TOKEN_ENC_KEY, k.access), await seal(c.env.TOKEN_ENC_KEY, k.refresh), now() + k.accessFor, now()).run();
     if (w === "books") forgetBooks();
     await log(c, s, "quickbooks.connect", "ok", noteOf(w));
     return back("connected");

@@ -162,7 +162,7 @@ describe("the connection", () => {
     expect(await finish(e, cookie, u.searchParams.get("state")!)).toBe("/finance/spending?quickbooks=connected");
     const kept = JSON.stringify(await row());
     expect(kept).toContain("Example Foundation");
-    expect(kept).not.toMatch(/qb-access|qb-refresh|qb-secret|books@example|Example St/);
+    expect(kept).not.toMatch(new RegExp(`${COMPANY}|qb-access|qb-refresh|qb-secret|books@example|Example St`));
     expect(JSON.stringify((await env.DB.prepare("SELECT action, outcome, detail FROM audit_log WHERE action LIKE 'quickbooks%'").all()).results)).toBe('[{"action":"quickbooks.connect","outcome":"ok","detail":null}]');
     expect(seen.find((s) => s.url.includes("tokens/bearer"))!.body).toContain("grant_type=authorization_code");
   });
@@ -223,6 +223,21 @@ describe("the connection", () => {
     expect(seen.filter((s) => s.body?.includes("grant_type=refresh_token")).at(-1)!.body).toContain("qb-refresh-2");
   });
 
+  it("still reads a connection saved before the company's number was encrypted, and encrypts it when the keys are next swapped", async () => {
+    const seen = world(), { e, cookie } = await connected();
+    await env.DB.prepare("UPDATE quickbooks_link SET company_id = ?, access_until = 0").bind(COMPANY).run();
+    expect((await read(e, cookie)).state).toBe("ok");
+    expect(seen.at(-1)!.url).toContain(`/v3/company/${COMPANY}/`);
+    expect(JSON.stringify(await row())).not.toContain(COMPANY);
+    forgetBooks();
+    expect((await read(e, cookie)).state).toBe("ok");
+    expect(seen.at(-1)!.url).toContain(`/v3/company/${COMPANY}/`);
+  });
+
+  it("tells the browser not to keep the money pages", async () => {
+    for (const path of ["/finance", "/finance/spending"]) expect((await call(on(), `${APP}${path}`)).headers.get("Cache-Control")).toBe("no-store");
+  });
+
   it("tries a fresh key once when QuickBooks turns one down early", async () => {
     world();
     const { e, cookie } = await connected();
@@ -271,7 +286,7 @@ describe("the connection", () => {
   it("asks to connect again when the app's own key has changed, and can still disconnect", async () => {
     world();
     const { cookie } = await connected();
-    await env.DB.exec("UPDATE quickbooks_link SET access_enc = 'AAAA', refresh_enc = 'AAAA'");
+    await env.DB.exec("UPDATE quickbooks_link SET company_id = 'AAAA', access_enc = 'AAAA', refresh_enc = 'AAAA'");
     expect((await read(on(), cookie)).state).toBe("lapsed");
     expect((await call(on(), `${APP}/api/finance/books/disconnect`, { method: "POST", cookie, write: true })).status).toBe(200);
     expect(await row()).toBeNull();
