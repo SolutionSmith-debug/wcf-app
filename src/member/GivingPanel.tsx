@@ -11,7 +11,11 @@ export function GivingPanel() {
       <div className="panel-head"><h2 id="giving-h">Give</h2></div>
       <p>Your gift helps fund service dogs and the Resiliency Program for veterans and first responders.</p>
       <p><OutLink href={DONATE} className="btn-line" what="opens WCF's donation page in a new tab">Donate</OutLink></p>
-      <p><a href="/member/giving" onClick={onLink}>See your gifts to WCF</a>, with a PDF of each year for your taxes.</p>
+      <ul className="give-links">
+        <li><a href="/member/sponsor" onClick={onLink}>Sponsor a dog, an event or something WCF needs</a></li>
+        <li><a href="/member/impact" onClick={onLink}>See where the money goes</a></li>
+        <li><a href="/member/giving" onClick={onLink}>See your gifts to WCF</a>, with a PDF of each year for your taxes</li>
+      </ul>
     </section>
   );
 }

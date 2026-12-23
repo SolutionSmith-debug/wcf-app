@@ -1,0 +1,246 @@
+// What donors read about WCF's money and what they can sponsor. Shared by the donor pages (/member/impact, /member/sponsor),
+// the staff page that keeps them (/donor-pages) and the Worker.
+//
+// Seth, Dec 23 2026: "a display that shows where the funds go and how we use them, and also allow donors to sponsor
+// specific dogs or events or things." Donors only ever read figures someone published with a note of who approved them, and
+// only listings that can be sponsored today, or that they gave to themselves.
+
+// ── where the money goes ─────────────────────────────────────────────────────
+
+/** The three ways a charity's spending is counted on its tax return, as Salesforce names them. */
+export const PARTS = ["Programs", "Administration", "Fundraising"] as const;
+export type Part = (typeof PARTS)[number];
+export const PART_NAME: Record<Part, string> = { Programs: "Programs", Administration: "Running WCF", Fundraising: "Raising money" };
+/** What each one means, for someone who has never read a tax return. */
+export const PART_MEANS: Record<Part, string> = {
+  Programs: "Service dogs, the Resiliency Program and events for veterans and first responders.",
+  Administration: "What keeps the doors open: accounting, insurance, bank and office costs.",
+  Fundraising: "What it costs to raise the money: fundraising events and asking for gifts.",
+};
+
+export interface FundLine { label: string; amount: number }
+export interface FundPart { part: Part; amount: number; text: string | null; lines: FundLine[] }
+export interface FundReport {
+  period: string;
+  starts: string | null;
+  ends: string | null;
+  source: string;
+  link: string | null;
+  parts: FundPart[];
+}
+export interface MemberImpact { reports: FundReport[] }
+
+export const FUND_MAX = { period: 40, source: 120, link: 255, text: 600, label: 80, lines: 12, money: 99_999_999, approval: 255, approvalMin: 10 } as const;
+
+export const totalOf = (r: Pick<FundReport, "parts">): number => cents(r.parts.reduce((n, p) => n + p.amount, 0));
+/** A share as whole percent. Each is rounded by itself, so three of them can add up to 99 or 101. */
+export function percentOf(amount: number, total: number): string {
+  if (total <= 0) return "0%";
+  const p = (amount / total) * 100;
+  return amount > 0 && p < 0.5 ? "under 1%" : `${Math.round(p)}%`;
+}
+/** What a part's lines leave out, so what is listed never looks like all of it. */
+export const restOf = (p: Pick<FundPart, "amount" | "lines">): number => cents(p.amount - p.lines.reduce((n, l) => n + l.amount, 0));
+/** Rounded to the cent. The + 0 turns JavaScript's "-0" into 0. */
+export const cents = (n: number): number => Math.round(n * 100) / 100 + 0;
+
+// ── sponsorships ─────────────────────────────────────────────────────────────
+
+export const KINDS = ["Dog", "Event", "Item"] as const;
+export type Kind = (typeof KINDS)[number];
+export const CARE_STAGES = { Intake: "new to WCF", "In Kennel": "in WCF's care", "In Training": "in training" } as const;
+export type DogCareStage = keyof typeof CARE_STAGES;
+
+export interface SponsorDog { sex: "Male" | "Female" | null; breed: string | null; born: string | null; stage: DogCareStage | null }
+/** What anyone may read of a listing. */
+export interface ListingWords {
+  /** SP-0001: goes with the gift, so it is counted for the right dog, event or item. */
+  code: string;
+  kind: Kind;
+  title: string;
+  story: string | null;
+  purpose: string | null;
+  fallback: string | null;
+  goal: number | null;
+  raised: number;
+  ends: string | null;
+  news: string | null;
+  newsOn: string | null;
+  photo: boolean;
+  dog: SponsorDog | null;
+  event: { start: string | null; end: string | null } | null;
+}
+export interface Sponsorship extends ListingWords {
+  /** Names the listing for this donor alone, for its photo. */
+  ref: string;
+  state: "open" | "funded" | "closed";
+  /** This donor's own gifts to it, as charged, refunds taken off. */
+  mine: number;
+  /** WCF's donation form with the code filled in. null = not taken online yet. */
+  give: string | null;
+}
+export interface MemberSponsor { listings: Sponsorship[] }
+
+export const LISTING_MAX = { title: 80, story: 1500, purpose: 255, fallback: 255, news: 600 } as const;
+
+/** "Female Belgian Malinois, about 14 months old". today: YYYY-MM-DD. */
+export function dogLine(d: SponsorDog, today: string): string {
+  const who = [d.sex, d.breed].filter(Boolean).join(" ");
+  const age = ageOf(d.born, today);
+  return [who, age].filter(Boolean).join(", ");
+}
+function ageOf(born: string | null, today: string): string {
+  if (!born) return "";
+  const months = (Number(today.slice(0, 4)) - Number(born.slice(0, 4))) * 12 + Number(today.slice(5, 7)) - Number(born.slice(5, 7)) - (today.slice(8) < born.slice(8) ? 1 : 0);
+  if (!Number.isFinite(months) || months < 1 || months > 300) return "";
+  if (months < 24) return `about ${months} month${months === 1 ? "" : "s"} old`;
+  return `about ${Math.floor(months / 12)} years old`;
+}
+
+// ── the staff side ───────────────────────────────────────────────────────────
+
+export interface StaffReport extends FundReport {
+  id: string;
+  version: string;
+  status: "Draft" | "Published";
+  approval: string | null;
+  publishedAt: string | null;
+  publishedBy: string | null;
+}
+export interface StaffFunds { asOf: string | null; reports: StaffReport[] }
+export type ReportInput = FundReport;
+
+/** Why a listing can't be sponsored right now. Staff read these; donors never do. */
+export const STOPPED = {
+  no_dog: "The dog's record is gone from Salesforce.",
+  dog_matched: "Someone is matched with this dog now, so no one can sponsor it: the gift would be for that person. Only people who already gave still see it.",
+  dog_left: "This dog isn't in WCF's care or training any more, so no one can sponsor it. Only people who already gave still see it.",
+  event_off: "This event is over, or the app doesn't show it, so no one can sponsor it. Only people who already gave still see it.",
+  ended: "Its last day has passed, so no one can sponsor it. Only people who already gave still see it.",
+  funded: "It reached its goal. Donors see it as fully sponsored, with no button.",
+} as const;
+export type Stopped = keyof typeof STOPPED;
+export const isStopped = (x: unknown): x is Stopped => typeof x === "string" && Object.hasOwn(STOPPED, x);
+
+export interface StaffListing extends ListingWords {
+  id: string;
+  version: string;
+  status: "Draft" | "Open" | "Closed";
+  stopped: Stopped | null;
+  /** Someone has given: what they were told can't change. */
+  locked: boolean;
+  /** Checks and cash that didn't come through the website. */
+  other: number | null;
+  dogId: string | null;
+  dogName: string | null;
+  eventId: string | null;
+  eventName: string | null;
+  openedAt: string | null;
+  openedBy: string | null;
+}
+export interface DogChoice { id: string; name: string; sex: string | null; breed: string | null; stage: string | null }
+export interface EventChoice { id: string; name: string; start: string | null }
+export interface StaffSponsors {
+  asOf: string | null;
+  listings: StaffListing[];
+  dogs: DogChoice[];
+  events: EventChoice[];
+  /** Whether WCF's donation form is ready to take a gift for each kind. Off = donors see how to email instead of a button. */
+  forms: { dog: boolean; other: boolean };
+}
+export interface ListingInput {
+  kind: Kind;
+  title: string;
+  story: string | null;
+  purpose: string | null;
+  fallback: string | null;
+  goal: number | null;
+  other: number | null;
+  ends: string | null;
+  news: string | null;
+  dog: string | null;
+  event: string | null;
+}
+
+/** Every rule Salesforce can stop a change with, in plain words. */
+export const REFUSALS = {
+  changed: "Someone changed this while you had it open. It now shows how things stand. Check it and try again.",
+  same_period: "Figures for those same dates are already published. Take those down first.",
+  was_published: "Donors have already read these, so they stay on file. Take them down instead.",
+  full: "There are as many of these as the app can keep. Ask a Salesforce admin to clear old drafts.",
+  has_gifts: "Someone has already given to this. What their gift pays for, what happens if plans change, and which dog or event it is can't change now. To offer something different, close this one and add another.",
+  not_ready: "Fill in what it's about, what a gift pays for and what happens if plans change before you open it.",
+  dog_matched: "Someone is matched with that dog, or it isn't in WCF's care any more, so it can't be offered.",
+  dog_left: "That dog isn't in WCF's care or training any more, so it can't be offered.",
+  dog_listed: "That dog already has an open listing.",
+  no_dog: "Choose the dog.",
+  event_off: "That event is over, or the app doesn't show it. Check it on App events.",
+  ended: "Its last day has passed. Change the last day first.",
+  funded: "It has already reached its goal. Raise the goal first.",
+} as const;
+export type Refusal = keyof typeof REFUSALS;
+export const isRefusal = (x: unknown): x is Refusal => typeof x === "string" && Object.hasOwn(REFUSALS, x);
+
+// ── what a form may send, checked the same way in the browser and in the Worker ──
+
+/** One line of plain text. */
+export const oneLine = (s: string): string => s.replace(/[\u0000-\u001F\u007F]+/g, " ").replace(/\s+/g, " ").trim();
+/** Plain text that keeps its line breaks, two in a row at most. */
+export const prose = (s: string): string =>
+  s.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000B-\u001F\u007F]+/g, " ").split("\n").map((l) => l.trimEnd()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+
+const isMoney = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= FUND_MAX.money && cents(n) === n;
+export function isDay(x: unknown): x is string {
+  if (typeof x !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(x)) return false;
+  const t = Date.parse(`${x}T12:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === x;
+}
+/** A full https address on a public site, with nothing in it that could break out of a page. */
+export function isLink(x: string): boolean {
+  return x.length <= FUND_MAX.link && /^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(\/[^\s"<>]*)?$/.test(x);
+}
+
+/** "$330,858" or "12.50" as typed; null when it isn't an amount. Empty is null too: say so where it matters. */
+export function readMoney(typed: string): number | null {
+  const s = typed.replace(/[$,\s]/g, "");
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(s)) return null;
+  const n = Number(s);
+  return isMoney(n) ? n : null;
+}
+
+/** What still needs fixing in a report, in the order of the form. Empty = it can be saved. */
+export function reportProblems(r: ReportInput): string[] {
+  const out: string[] = [];
+  if (!r.period || r.period.length > FUND_MAX.period) out.push("Name the period, like 2025.");
+  if (!isDay(r.starts) || !isDay(r.ends) || r.ends < r.starts) out.push("Give the first and last day the figures cover.");
+  if (!r.source || r.source.length > FUND_MAX.source) out.push("Say where the figures come from.");
+  if (r.link !== null && !isLink(r.link)) out.push("The link must be a full web address starting with https://.");
+  for (const part of PARTS) {
+    const p = r.parts.find((x) => x.part === part), name = PART_NAME[part];
+    if (!p || !isMoney(p.amount)) {
+      out.push(`Type the amount for ${name}. Use 0 if there was none.`);
+      continue;
+    }
+    if ((p.text ?? "").length > FUND_MAX.text) out.push(`Shorten the words about ${name}.`);
+    if (p.lines.length > FUND_MAX.lines || p.lines.some((l) => !l.label || l.label.length > FUND_MAX.label || !isMoney(l.amount) || l.amount === 0)) out.push(`Under ${name}, each line needs a name and an amount.`);
+    else if (restOf(p) < 0) out.push(`The lines under ${name} add up to more than its total.`);
+  }
+  if (r.parts.length !== PARTS.length || (out.length === 0 && totalOf(r) <= 0)) out.push("The three amounts can't all be 0.");
+  return out;
+}
+
+/** What still needs fixing in a listing. open: donors already see it, so nothing they rely on can be blank. */
+export function listingProblems(l: ListingInput, open = false): string[] {
+  const out: string[] = [];
+  if (!l.title || l.title.length > LISTING_MAX.title) out.push("Give it a name donors will see.");
+  if (l.kind === "Dog" && !l.dog) out.push("Choose the dog.");
+  if ((l.story ?? "").length > LISTING_MAX.story) out.push("Shorten what it's about.");
+  if ((l.purpose ?? "").length > LISTING_MAX.purpose) out.push("Shorten what a gift pays for.");
+  if ((l.fallback ?? "").length > LISTING_MAX.fallback) out.push("Shorten what happens if plans change.");
+  if (open && (!l.story || !l.purpose || !l.fallback)) out.push("Donors can see this now, so what it's about, what a gift pays for and what happens if plans change can't be blank.");
+  if (l.goal !== null && (!isMoney(l.goal) || l.goal === 0)) out.push("The goal must be an amount in dollars, or blank.");
+  if (l.other !== null && !isMoney(l.other)) out.push("Checks and cash must be an amount in dollars, or blank.");
+  if (l.ends !== null && !isDay(l.ends)) out.push("Check the last day.");
+  if ((l.news ?? "").length > LISTING_MAX.news) out.push("Shorten the news.");
+  return out;
+}

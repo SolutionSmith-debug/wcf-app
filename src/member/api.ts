@@ -7,6 +7,7 @@ import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, C
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberVolunteering } from "../lib/member-events";
+import type { MemberImpact, MemberSponsor } from "../lib/donor-pages";
 import type { ForumPost, ForumPosted, MemberForum, ReportReason } from "../lib/forum";
 import type { MemberAttendance } from "../lib/attendance-types";
 import type { GivingHistory } from "../lib/giving";
@@ -20,6 +21,9 @@ export const CALENDAR_URL = "/api/member/class.ics";
 export const MY_PHOTO_URL = "/api/member/photo";
 /** A classmate's or fellow graduate's photo, by the ref their list came with. */
 export const peerPhotoUrl = (ref: string) => `/api/member/photo/of/${encodeURIComponent(ref)}`;
+
+/** A sponsor listing's photo, by the ref its list came with. */
+export const listingPhotoUrl = (ref: string) => `/api/member/sponsor/photo/${encodeURIComponent(ref)}`;
 
 /** A new profile photo: the JPEG itself is the body. */
 async function sendPhoto(jpeg: Blob): Promise<{ photo: true }> {
@@ -65,6 +69,9 @@ export const memberApi = {
   forumReply: (ref: string, text: string) => post<ForumPosted>("/forum/reply", { post: ref, text }),
   forumReport: (ref: string, reason: ReportReason) => post<{ ok: true }>("/forum/report", { post: ref, reason }),
   forumRemove: (ref: string) => post<{ ok: true }>("/forum/remove", { post: ref }),
+  /** Donors: where WCF's money goes, and what they can sponsor. */
+  impact: () => send<MemberImpact>("/api/member/impact"),
+  sponsor: () => send<MemberSponsor>("/api/member/sponsor"),
   /** "Help near you". The ZIP goes in the body, never the address bar. */
   nearby: (zip: string) => post<MemberNearby>("/nearby", { zip }),
   rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),

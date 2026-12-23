@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Administration_Text__c</fullName>
+    <description>One or two plain sentences for donors on what the administration money paid for.</description>
+    <label>Administration: What It Pays For</label>
+    <required>false</required>
+    <length>600</length>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

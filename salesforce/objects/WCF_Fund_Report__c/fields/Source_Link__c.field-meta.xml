@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Source_Link__c</fullName>
+    <description>Where donors can read the source themselves (https only). Optional.</description>
+    <label>Source Link</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <type>Url</type>
+</CustomField>
