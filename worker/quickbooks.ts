@@ -62,6 +62,9 @@ export async function connectedTo(env: Env, w: Which): Promise<{ id: string; nam
   return l && { id: l.company_id, name: l.company_name, lapsed: l.lapsed === 1 };
 }
 
+/** Intuit's own number for an answer, kept in the Worker's error log: Intuit's support asks for it when a call fails. */
+const tid = (res: Response): string => /^[\w-]{1,80}$/.exec(res.headers.get("intuit_tid") ?? "")?.[0] ?? "none";
+
 interface Keys { access: string; refresh: string; accessFor: number }
 const basic = (env: Env, w: Which) => `Basic ${btoa(`${appKeys(env, w).id}:${appKeys(env, w).secret}`)}`;
 
@@ -78,8 +81,8 @@ async function keysFor(env: Env, w: Which, form: Record<string, string>): Promis
   }
   const o = obj(await res.json().catch(() => null));
   // 400 invalid_grant: the key was used up, revoked or left alone too long. 401: the app's own keys were changed.
-  if (res.status === 400 || res.status === 401) throw new BooksError("lapsed", `sign-in ${res.status}`);
-  if (!res.ok || typeof o.access_token !== "string" || typeof o.refresh_token !== "string" || !o.access_token || !o.refresh_token) throw new BooksError("down", `sign-in ${res.status}`);
+  if (res.status === 400 || res.status === 401) throw new BooksError("lapsed", `sign-in ${res.status}, intuit_tid ${tid(res)}`);
+  if (!res.ok || typeof o.access_token !== "string" || typeof o.refresh_token !== "string" || !o.access_token || !o.refresh_token) throw new BooksError("down", `sign-in ${res.status}, intuit_tid ${tid(res)}`);
   return { access: o.access_token, refresh: o.refresh_token, accessFor: typeof o.expires_in === "number" && o.expires_in > 120 ? Math.min(o.expires_in, 3600) : 600 };
 }
 
@@ -132,9 +135,9 @@ async function read(w: Which, what: keyof typeof READS, key: string, company: st
   } catch (e) {
     throw new BooksError("down", e instanceof Error ? e.name : "no answer");
   }
-  if (res.status === 401 || res.status === 403) throw new BooksError("lapsed", `books ${res.status}`);
+  if (res.status === 401 || res.status === 403) throw new BooksError("lapsed", `books ${res.status}, intuit_tid ${tid(res)}`);
   const body = res.ok ? await res.json().catch(() => null) : null;
-  if (!body) throw new BooksError("down", `books ${res.status}`);
+  if (!body) throw new BooksError("down", `books ${res.status}, intuit_tid ${tid(res)}`);
   return body;
 }
 
@@ -344,6 +347,7 @@ export async function quickbooksCallback(c: C): Promise<Response> {
     await log(c, s, "quickbooks.connect", "ok", noteOf(w));
     return back("connected");
   } catch (e) {
+    if (e instanceof BooksError) console.error("quickbooks", "connect", e.code, e.message);
     await log(c, s, "quickbooks.connect", "error", [noteOf(w), e instanceof BooksError ? e.code : "error"].filter(Boolean).join(" "));
     return back("failed");
   }
