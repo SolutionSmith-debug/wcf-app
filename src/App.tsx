@@ -103,7 +103,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
   return (
     <Shell session={state.session} route={route} onSignOut={() => void signOut()}>
       {route.name === "home" && <HomePage name={state.session.user.name} org={state.session.org} />}
-      {route.name === "work" && <WorkPage filter={route.filter} />}
+      {route.name === "work" && <WorkPage filter={route.filter} track={route.track} />}
       {route.name === "person" && <PersonPage id={route.id} />}
       {route.name === "people" && <PeoplePage />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}

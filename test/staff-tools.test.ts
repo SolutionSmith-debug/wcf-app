@@ -124,7 +124,7 @@ describe("since you were last here", () => {
     const d = await r.json<{ first: boolean; capped: boolean; since: string; items: { key: string; label: string; href: string; count: number; rows: unknown[] }[]; hidden: string[] }>();
     expect(d.first).toBe(true);
     expect(d.items.map((i) => i.key)).toEqual(["work", "apps"]);
-    expect(d.items[0]).toEqual({ key: "work", label: "New follow-ups", href: "/work", count: 2, rows: [{ personId: PERSON, name: "Ann Example", note: "New Interest" }] });
+    expect(d.items[0]).toEqual({ key: "work", label: "New follow-ups", href: "/work?filter=all", count: 2, rows: [{ personId: PERSON, name: "Ann Example", note: "New Interest" }] });
     expect(d.items[1].count).toBe(0);
     expect(d.hidden).toEqual(["formErrors"]);
     const at = new URL(seen.find((s) => s.url.includes("/tools/since"))!.url).searchParams.get("at")!;
