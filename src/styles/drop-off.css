@@ -1,0 +1,9 @@
+/* Where people drop off. The chart parts themselves are in charts.css. */
+.drop-pick { display: grid; gap: 6px; margin: 4px 0 20px; }
+.drop-label { font-size: 13px; font-weight: 700; color: var(--muted); }
+.drop-h3 { margin: 22px 0 2px; font-size: 16px; }
+.drop-line { margin: 0 0 12px; }
+.drop-notes { margin: 0; padding-left: 20px; }
+.drop-notes li { margin: 4px 0; }
+.drop-test { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.drop-test p { margin: 0; }
