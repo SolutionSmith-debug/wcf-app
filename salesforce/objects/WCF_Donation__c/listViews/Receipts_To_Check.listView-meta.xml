@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Receipts_To_Check</fullName>
+    <columns>NAME</columns>
+    <columns>Donor_First_Name__c</columns>
+    <columns>Donor_Last_Name__c</columns>
+    <columns>Amount__c</columns>
+    <columns>Frequency__c</columns>
+    <columns>Source__c</columns>
+    <columns>Status__c</columns>
+    <columns>Committed_On__c</columns>
+    <columns>Processed_On__c</columns>
+    <columns>Receipt_Status__c</columns>
+    <columns>Receipt_Sent_On__c</columns>
+    <columns>Receipt_Note__c</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>Status__c</field>
+        <operation>equals</operation>
+        <value>Processed</value>
+    </filters>
+    <filters>
+        <field>Receipt_Status__c</field>
+        <operation>equals</operation>
+        <value>Waiting,Could not send</value>
+    </filters>
+    <label>Receipts to check</label>
+</ListView>

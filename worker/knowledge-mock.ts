@@ -1,16 +1,21 @@
 // Made-up weekly checks for local development with DEV_MOCK=1 (localhost only).
 // Nothing here comes from WCF's course or workbook: the questions are invented samples, so the pages can be
-// looked at and checked for accessibility. The answers behave like Salesforce's (WCF_MemberKnowledge).
+// looked at and checked for accessibility. The answers behave like Salesforce's (WCF_MemberKnowledge). The staff side
+// (worker/weekly-checks-sample.ts) changes these same questions.
 
 import { mockMemberCourse } from "./mock";
 import { todayEt } from "./member-data";
 import type { CheckAnswers } from "./knowledge-types";
 
 interface Q { n: number; type: "mc" | "tf"; stem: string; choices: [string, string][]; answer: string; why: string }
-interface Try { at: number; answers: CheckAnswers; right: number }
+/** asked: the questions as they read when this was answered. */
+interface Try { at: number; answers: CheckAnswers; right: number; asked: Q[] }
+/** changedAt: null until someone changes it here (a Worker has no clock while its files load). */
+export interface SampleQuestion extends Q { id: string; on: boolean; changedAt: number | null; changedBy: string }
+export interface SampleWeek { shown: boolean; approved: { at: number; by: string; version: string } | null; questions: SampleQuestion[] }
 
-const TF: [string, string][] = [["A", "True"], ["B", "False"]];
-const SAMPLE: Q[][] = [
+export const TF: [string, string][] = [["A", "True"], ["B", "False"]];
+const START: Q[][] = [
   [
     { n: 1, type: "tf", stem: "Sample question. Resilience is something a person can build with practice.", choices: TF, answer: "A",
       why: "Sample explanation. Like a muscle, it grows with use." },
@@ -83,72 +88,100 @@ const DAY = 86_400_000;
 const SAMPLE_TWO = "003SAMPLE0000002";
 const people = new Map<string, Map<number, Try[]>>();
 
+export const sampleWeeks: SampleWeek[] = START.map((qs, w) => ({
+  shown: true, approved: null,
+  questions: qs.map((q) => ({ ...q, id: `a0QSAMPLE00${w + 1}0${String(q.n).padStart(2, "0")}`, on: true, changedAt: null, changedBy: "Sample Staff" })),
+}));
+/** The questions a week has in use, by number. */
+export const live = (week: number): SampleQuestion[] => (sampleWeeks[week - 1]?.questions ?? []).filter((q) => q.on).sort((a, b) => a.n - b.n);
+const offered = (week: number): boolean => sampleWeeks[week - 1]?.shown === true && live(week).length > 0;
+
+/** Stands in for Salesforce's fingerprint of a set of questions: 16 hex digits that change with any word. */
+export function sampleVersion(qs: SampleQuestion[]): string {
+  const text = JSON.stringify(qs.map((q) => [q.id, q.n, q.type, q.stem, q.choices, q.answer, q.why]));
+  return [0x811c9dc5, 0x01000193].map((seed) => {
+    let h = seed;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16).padStart(8, "0");
+  }).join("");
+}
+
+export function sampleTry(week: number, at: number, answers: CheckAnswers): Try {
+  const asked = live(week).map((q) => ({ ...q }));
+  return { at, answers, asked, right: asked.filter((q) => answers[String(q.n)] === q.answer).length };
+}
+
 function tries(cid: string): Map<number, Try[]> {
   let p = people.get(cid);
   if (!p) {
     // The sample member did week 1 last week and got 3 of 4 right.
-    p = new Map([[1, [{ at: Date.now() - 6 * DAY, answers: { 1: "A", 2: "D", 3: "B", 4: "A" }, right: 3 }]]]);
+    p = new Map([[1, [sampleTry(1, Date.now() - 6 * DAY, { 1: "A", 2: "D", 3: "B", 4: "A" })]]]);
     people.set(cid, p);
   }
   return p;
 }
 
 /** The sample class (worker/mock.ts) met 14 days ago for week 1, so weeks 1 to 3 are open today. */
-function opensOn(week: number): string {
+export function opensOn(week: number): string {
   const d = new Date(`${todayEt()}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() - 14 + 7 * (week - 1));
   return d.toISOString().slice(0, 10);
 }
-const title = (week: number) => (mockMemberCourse().weeks as { week: number; title: string }[]).find((w) => w.week === week)?.title ?? `Week ${week}`;
-const choices = (q: Q) => q.choices.map(([key, text]) => ({ key, text }));
-const iso = (t: number) => new Date(t).toISOString().replace(/\.\d{3}Z$/, ".000Z");
+export const title = (week: number) => (mockMemberCourse().weeks as { week: number; title: string }[]).find((w) => w.week === week)?.title ?? `Week ${week}`;
+export const choices = (q: Pick<Q, "choices">) => q.choices.map(([key, text]) => ({ key, text }));
+export const iso = (t: number) => new Date(t).toISOString().replace(/\.\d{3}Z$/, ".000Z");
+export const count = (t: Try) => ({ at: iso(t.at), right: t.right, total: t.asked.length });
 
 function card(cid: string, week: number) {
   const last = tries(cid).get(week)?.[0];
   return {
-    week, title: title(week), opensOn: opensOn(week), open: opensOn(week) <= todayEt(), done: !!last, questions: SAMPLE[week - 1].length,
-    last: last ? { at: iso(last.at), right: last.right, total: SAMPLE[week - 1].length } : null,
+    week, title: title(week), opensOn: opensOn(week), open: opensOn(week) <= todayEt(), done: !!last, questions: live(week).length,
+    last: last ? count(last) : null,
   };
 }
 
-function tryView(week: number, t: Try) {
-  const qs = SAMPLE[week - 1];
+export function tryView(t: Try) {
   return {
-    at: iso(t.at), right: t.right, total: qs.length,
-    review: qs.map((q) => ({ n: q.n, type: q.type, stem: q.stem, choices: choices(q), yours: t.answers[String(q.n)] ?? null, right: q.answer, correct: t.answers[String(q.n)] === q.answer, why: q.why })),
+    ...count(t),
+    review: t.asked.map((q) => ({ n: q.n, type: q.type, stem: q.stem, choices: choices(q), yours: t.answers[String(q.n)] ?? null, right: q.answer, correct: t.answers[String(q.n)] === q.answer, why: q.why })),
   };
 }
+
+const cards = (cid: string) => sampleWeeks.map((_, i) => i + 1).filter(offered).map((w) => card(cid, w));
 
 export function mockChecks(cid: string): Record<string, unknown> {
   if (cid === SAMPLE_TWO) return { contactId: cid, inClass: false, finished: false, required: false, done: 0, total: 0, weeks: [] };
-  const weeks = SAMPLE.map((_, i) => card(cid, i + 1));
+  const weeks = cards(cid);
   return { contactId: cid, inClass: true, finished: false, required: true, done: weeks.filter((w) => w.done).length, total: weeks.length, weeks };
 }
 
 export function mockCheck(cid: string, week: number): Record<string, unknown> | null {
-  if (cid === SAMPLE_TWO || week < 1 || week > SAMPLE.length) return null;
+  if (cid === SAMPLE_TWO || !offered(week)) return null;
   const c = card(cid, week);
   const last = tries(cid).get(week)?.[0];
   return {
-    ...c, contactId: cid, required: true,
-    quiz: c.open ? SAMPLE[week - 1].map((q) => ({ n: q.n, type: q.type, stem: q.stem, choices: choices(q) })) : [],
-    last: last ? tryView(week, last) : null,
+    ...c, contactId: cid, required: true, version: c.open ? sampleVersion(live(week)) : null,
+    quiz: c.open ? live(week).map((q) => ({ n: q.n, type: q.type, stem: q.stem, choices: choices(q) })) : [],
+    last: last ? tryView(last) : null,
   };
 }
 
-export function mockSendCheck(cid: string, week: number, answers: CheckAnswers): Record<string, unknown> | "not_found" | "not_open" | "changed" | "incomplete" | "bad_answer" {
-  if (cid === SAMPLE_TWO || week < 1 || week > SAMPLE.length) return "not_found";
+export function mockSendCheck(cid: string, week: number, version: string, answers: CheckAnswers): Record<string, unknown> | "not_found" | "not_open" | "changed" | "incomplete" | "bad_answer" {
+  if (cid === SAMPLE_TWO || !offered(week)) return "not_found";
   if (opensOn(week) > todayEt()) return "not_open";
-  const qs = SAMPLE[week - 1];
-  if (Object.keys(answers).some((k) => !qs.some((q) => String(q.n) === k))) return "changed";
+  const qs = live(week);
+  if (version !== sampleVersion(qs) || Object.keys(answers).some((k) => !qs.some((q) => String(q.n) === k))) return "changed";
   for (const q of qs) {
     const a = answers[String(q.n)];
     if (!a) return "incomplete";
     if (!q.choices.some(([k]) => k === a)) return "bad_answer";
   }
-  const t: Try = { at: Date.now(), answers, right: qs.filter((q) => answers[String(q.n)] === q.answer).length };
+  const t = sampleTry(week, Date.now(), answers);
   const mine = tries(cid);
   mine.set(week, [t, ...(mine.get(week) ?? [])]);
-  const done = SAMPLE.filter((_, i) => mine.has(i + 1)).length;
-  return { contactId: cid, week, try: tryView(week, t), done, total: SAMPLE.length, required: true };
+  const now = cards(cid);
+  return { contactId: cid, week, try: tryView(t), done: now.filter((w) => w.done).length, total: now.length, required: true };
 }
+
+/** One sample member's tries at each week, newest first, for the staff side. */
+export const sampleTriesOf = (cid: string): ReadonlyMap<number, Try[]> => tries(cid);

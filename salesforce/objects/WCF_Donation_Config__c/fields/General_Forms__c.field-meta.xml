@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>General_Forms__c</fullName>
+    <description>FormAssembly form numbers that count as the general donation form, separated by commas. Blank means 10.</description>
+    <label>General Donation Form Numbers</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

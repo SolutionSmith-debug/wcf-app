@@ -63,7 +63,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, move a service
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a class's
+            weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
+            never the words, answers or scores), move a service
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
             USPS (USPS's answer, not the address), try to open your own participant record, give
             or take away a colleague's role in the app, post, change, move or take
@@ -91,6 +93,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             Assessment scores show only to the one person WCF has approved to view them: one person at a time, read only, with
             no download. Each time they are opened, the activity log records who opened them, whose record and when.
+          </li>
+          <li>
+            Weekly checks are the short quizzes after each Resiliency session, not assessments. The questions, and each
+            participant&rsquo;s answers and how many they got right, show only to staff with the Weekly checks role. Salesforce keeps who
+            last changed a question and who approved each week.
           </li>
           <li>No one can open their own participant record, flags or scores through a staff account.</li>
           <li>
@@ -415,8 +422,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             program see your answers and results and may reach out to you about them. This app keeps none of your answers itself.
           </li>
           <li>
-            <strong>Weekly checks</strong>: your answers and how many you got right are saved to your record in Salesforce, where
-            WCF staff who have access to your record can see them. If your class asks for every weekly check, your certificate waits
+            <strong>Weekly checks</strong>: your answers and how many you got right are saved to your record in Salesforce, with
+            the questions as you were asked them. WCF staff who run the weekly checks can see them. If your class asks for every weekly check, your certificate waits
             until they are all done.
           </li>
           <li>

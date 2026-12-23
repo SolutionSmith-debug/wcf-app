@@ -102,6 +102,14 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; zoom: boolea
         </section>
       )}
 
+      {d.rosters && (
+        <section className="panel" aria-labelledby="wchecks-h">
+          <div className="panel-head"><h2 id="wchecks-h">Weekly checks</h2></div>
+          <p className="hint">The short quiz after each session: who has done which, and their scores. For staff with the Weekly checks role.</p>
+          <a className="btn-line" href={`/weekly-checks?tab=scores&cohort=${encodeURIComponent(c.id)}`} onClick={onLink}>See weekly check scores</a>
+        </section>
+      )}
+
       <Section id="risk" title="Open high-risk follow-ups" count={c.risk.length} available={d.risk}>
         <RiskList rows={c.risk} />
       </Section>

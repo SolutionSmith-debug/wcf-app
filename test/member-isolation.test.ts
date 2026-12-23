@@ -1527,6 +1527,8 @@ describe("handler training: trainers", () => {
 const weekCard = (tag: string, last: unknown = null) => ({
   week: 1, title: `Week one for ${tag}`, opensOn: "2026-12-01", open: true, done: last !== null, questions: 2, last, facilitator: "Pat Staff", moduleId: "a0QWK0000000MODULE",
 });
+/** The fingerprint Salesforce gives the questions as they were read. */
+const READ = "0123456789abcdef";
 const checksRecord = (contactId: string, tag: string) => ({
   contactId, inClass: true, finished: false, required: true, done: 0, total: 1, classmates: ["Bo Example"], score: 27, weeks: [weekCard(tag)],
 });
@@ -1534,7 +1536,7 @@ const reviewRow = (n: number, yours: string, right: string) => ({
   n, type: "mc", stem: `Question ${n}`, choices: [{ key: "A", text: "a" }, { key: "B", text: "b" }], yours, right, correct: yours === right, why: `Because ${n}`, rubric: SECRET,
 });
 const checkRecord = (contactId: string, tag: string, tried = false) => ({
-  ...weekCard(tag), contactId, required: true,
+  ...weekCard(tag), contactId, required: true, version: READ,
   quiz: [{ n: 1, type: "mc", stem: `Question 1 for ${tag}`, choices: [{ key: "A", text: "a" }, { key: "B", text: "b" }], answer: "B", why: "leak" },
     { n: 2, type: "tf", stem: "True or false?", choices: [{ key: "A", text: "True" }, { key: "B", text: "False" }, { key: "C", text: "leak" }] }],
   last: tried ? { at: "2026-12-20T15:00:00Z", right: 1, total: 2, review: [reviewRow(1, "B", "B"), reviewRow(2, "A", "B")], markedBy: "Pat Staff" } : null,
@@ -1578,11 +1580,12 @@ describe("weekly checks: a member sees their own and nothing else", () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
     const wA = await (await a.go("/api/member/checks/1")).json<Record<string, unknown>>();
-    expect(Object.keys(wA).sort()).toEqual(["last", "quiz", "required", "week"]);
+    expect(Object.keys(wA).sort()).toEqual(["last", "quiz", "required", "version", "week"]);
     expect(wA.quiz).toEqual([
       { n: 1, type: "mc", stem: "Question 1 for ANN", choices: [{ key: "A", text: "a" }, { key: "B", text: "b" }] },
       { n: 2, type: "tf", stem: "True or false?", choices: [{ key: "A", text: "True" }, { key: "B", text: "False" }] },
     ]);
+    expect(wA.version).toBe(READ);
     expect(wA.last).toBeNull();
     expect(JSON.stringify(wA)).not.toMatch(/Pat Staff|leak|answer|why|right|MODULE/);
     const wB = await (await b.go("/api/member/checks/1")).json<{ last: { right: number; total: number; review: Record<string, unknown>[] } }>();
@@ -1598,21 +1601,21 @@ describe("weekly checks: a member sees their own and nothing else", () => {
     const a = await join(CONTACT_A, "ann@example.org");
     for (const k of ["contact", "contactId", "id", "week"]) {
       for (const p of ["checks", "checks/1"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
-      expect((await a.go(`/api/member/checks/1?${k}=${CONTACT_B}`, { method: "POST", body: { answers: { 1: "B" } } })).status, `post ${k}`).toBe(400);
+      expect((await a.go(`/api/member/checks/1?${k}=${CONTACT_B}`, { method: "POST", body: { version: READ, answers: { 1: "B" } } })).status, `post ${k}`).toBe(400);
     }
     for (const p of [`/api/member/checks/${CONTACT_B}`, `/api/member/checks/1/${CONTACT_B}`, "/api/member/checks/0", "/api/member/checks/8", "/api/member/checks/01",
       "/api/member/checks/1x", `/api/member/check/${CONTACT_B}`]) {
       expect([401, 404], p).toContain((await a.go(p)).status);
     }
     // The body can't name anyone either: Salesforce is asked about the session's Contact and the path's week.
-    const r = await a.post("/api/member/checks/1", { contact: CONTACT_B, contactId: CONTACT_B, week: 5, answers: { 1: "b", 2: "A" } });
+    const r = await a.post("/api/member/checks/1", { contact: CONTACT_B, contactId: CONTACT_B, week: 5, version: READ, answers: { 1: "b", 2: "A" } });
     expect(r.status).toBe(200);
     expect(r.body).toEqual({ done: 1, total: 7, required: true,
       try: { at: "2026-12-21T15:00:00Z", right: 1, total: 2, review: [
         { n: 1, type: "mc", stem: "Question 1", choices: [{ key: "A", text: "a" }, { key: "B", text: "b" }], yours: "B", right: "B", correct: true, why: "Because 1" },
         { n: 2, type: "mc", stem: "Question 2", choices: [{ key: "A", text: "a" }, { key: "B", text: "b" }], yours: "A", right: "B", correct: false, why: "Because 2" },
       ] } });
-    expect(JSON.parse(seen.find((s) => s.url.includes("/wcfknowledge/v1/check") && s.method === "POST")!.body!)).toEqual({ contact: CONTACT_A, week: 1, answers: { 1: "B", 2: "A" } });
+    expect(JSON.parse(seen.find((s) => s.url.includes("/wcfknowledge/v1/check") && s.method === "POST")!.body!)).toEqual({ contact: CONTACT_A, week: 1, version: READ, answers: { 1: "B", 2: "A" } });
     expect(seen.some((s) => s.url.includes(CONTACT_B) || (s.body ?? "").includes(CONTACT_B))).toBe(false);
     // No count goes in the activity log.
     const logged = (await env.DB.prepare("SELECT action, detail FROM audit_log WHERE action = 'member.check'").all()).results;
@@ -1623,14 +1626,19 @@ describe("weekly checks: a member sees their own and nothing else", () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     for (const answers of [{}, { 1: "E" }, { 1: "AB" }, { 0: "A" }, { x: "A" }, { 1: 1 }, { 1: "My own words" }, "A", null, Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i + 1, "A"]))]) {
-      expect((await a.post("/api/member/checks/1", { answers })).status, JSON.stringify(answers)).toBe(400);
+      expect((await a.post("/api/member/checks/1", { version: READ, answers })).status, JSON.stringify(answers)).toBe(400);
     }
-    expect((await a.go("/api/member/checks/1", { method: "POST", body: { answers: { 1: "A" }, pad: "x".repeat(5000) } })).status).toBe(413);
+    expect((await a.go("/api/member/checks/1", { method: "POST", body: { version: READ, answers: { 1: "A" }, pad: "x".repeat(5000) } })).status).toBe(413);
+    // Without saying which questions were read, it could be answers to older ones: read them again.
+    for (const version of [undefined, null, 7, "", "0123", `${READ}0`, READ.toUpperCase()]) {
+      const r = await a.post("/api/member/checks/1", { version, answers: { 1: "A" } });
+      expect([r.status, r.body], String(version)).toEqual([409, { error: "changed" }]);
+    }
     // Writes need the app's own header, like every other write.
-    expect((await a.go("/api/member/checks/1", { method: "POST", write: false, body: { answers: { 1: "A" } } })).status).toBe(403);
+    expect((await a.go("/api/member/checks/1", { method: "POST", write: false, body: { version: READ, answers: { 1: "A" } } })).status).toBe(403);
     const none = new Browser(e);
     for (const p of ["/api/member/checks", "/api/member/checks/1"]) expect((await none.go(p)).status).toBe(401);
-    expect((await none.post("/api/member/checks/1", { answers: { 1: "A" } })).status).toBe(401);
+    expect((await none.post("/api/member/checks/1", { version: READ, answers: { 1: "A" } })).status).toBe(401);
     expect(seen.some((s) => s.url.includes("/wcfknowledge/"))).toBe(false);
   });
 
@@ -1639,13 +1647,13 @@ describe("weekly checks: a member sees their own and nothing else", () => {
     const a = await join(CONTACT_A, "ann@example.org");
     for (const [status, error] of [[409, "not_open"], [409, "changed"], [400, "incomplete"], [400, "bad_answer"]] as const) {
       sendAnswer = () => json({ error }, status);
-      const r = await a.post("/api/member/checks/1", { answers: { 1: "A" } });
+      const r = await a.post("/api/member/checks/1", { version: READ, answers: { 1: "A" } });
       expect([r.status, r.body]).toEqual([status, { error }]);
     }
     sendAnswer = () => json({ error: "server_error" }, 500);
-    expect((await a.post("/api/member/checks/1", { answers: { 1: "A" } })).body).toEqual({ error: "salesforce_unavailable" });
+    expect((await a.post("/api/member/checks/1", { version: READ, answers: { 1: "A" } })).body).toEqual({ error: "salesforce_unavailable" });
     sendAnswer = (b) => json({ contactId: CONTACT_B, week: b.week, done: 1, total: 7, try: { right: 1, total: 2, review: [reviewRow(1, "B", "B")] } });
-    expect((await a.post("/api/member/checks/1", { answers: { 1: "A" } })).status).toBe(502);
+    expect((await a.post("/api/member/checks/1", { version: READ, answers: { 1: "A" } })).status).toBe(502);
 
     checkLists[CONTACT_A] = checksRecord(CONTACT_B, "BO");
     checkWeeks[CONTACT_A] = { ...checkRecord(CONTACT_A, "ANN"), contactId: undefined };
