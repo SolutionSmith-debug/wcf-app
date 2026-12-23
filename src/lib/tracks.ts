@@ -41,6 +41,11 @@ const BY_ROLE: Partial<Record<MenuRole, string[]>> = {
   WCF_Board_Secretary: ["board"], WCF_Board_Chair: ["board"], WCF_Board_Responder: ["board"],
 };
 
+/** Pages for leadership alone. Every page in the menu is here or in one of the lists above: a test checks. */
+const LEADERSHIP = ["systems"];
+export const placed = (route: string): boolean =>
+  [EVERYONE, LEADERSHIP, ...Object.values(PAGES), ...Object.values(BY_ROLE)].some((list) => list.includes(route));
+
 /** Whether the menu offers a page. Opening it by its address still works: Salesforce answers, or says no. */
 export function offered(m: MyTrack, route: string): boolean {
   if (!m.track) return true;

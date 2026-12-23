@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { cleanMyTrack, forgetMyTrack } from "../worker/my-track";
-import { MENU_ROLES, NO_TRACK, REASON_TRACK, TRACK_KEYS, mayTake, offered, workFilter, type MyTrack, type TrackKey } from "../src/lib/tracks";
+import { MENU_ROLES, NO_TRACK, REASON_TRACK, TRACK_KEYS, mayTake, offered, placed, workFilter, type MyTrack, type TrackKey } from "../src/lib/tracks";
 import { ROLE_NAMES, TRACKS, TRACK_NAMES } from "../src/lib/staff-access";
 import type { SessionInfo, WorkData, HomeData } from "../src/lib/types";
 import type { SinceData } from "../src/lib/tools-types";
@@ -34,6 +34,13 @@ describe("what the menu offers", () => {
     // A role held on top of the track brings its page.
     expect(offered(on("community", { roles: ["WCF_Development"] }), "development")).toBe(true);
     expect(offered(on("k9", { roles: ["WCF_Community_Moderator"] }), "forum")).toBe(true);
+  });
+
+  it("knows whose every page in the menu is, so a new one isn't silently left out", async () => {
+    const shell = (await import("../src/components/Shell.tsx?raw")).default;
+    const routes = [...shell.matchAll(/href: "[^"]+", label: "[^"]+", route: "(\w+)"/g)].map((m) => m[1]);
+    expect(routes.length).toBeGreaterThan(20);
+    expect(routes.filter((r) => !placed(r))).toEqual([]);
   });
 
   it("offers only work filters that can hold something", () => {
