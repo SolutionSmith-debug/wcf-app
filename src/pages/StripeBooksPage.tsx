@@ -1,0 +1,115 @@
+import { useState } from "react";
+import { plural } from "../lib/development-api";
+import { fullDay, timeOfDay } from "../lib/format";
+import type { LastRun, LeftOver, StripeBooks, Trouble } from "../lib/stripe-books";
+import { stripeBooksApi, stripeBooksErrorText } from "../lib/stripe-books-api";
+import { useData } from "../lib/useData";
+import { Connect, Connection, cameBack } from "../components/BooksConnection";
+import { Section } from "../components/Section";
+
+type On = Extract<StripeBooks, { state: "on" }>;
+
+const TROUBLE: Record<Trouble, string> = {
+  lapsed: "QuickBooks no longer accepts this app's connection, so the run didn't finish. Disconnect it below and connect it again.",
+  quickbooks: "QuickBooks didn't answer, so the run didn't finish. The next one picks up where this one left off.",
+  stripe: "Stripe didn't answer properly, so the run didn't finish. The next one picks up where this one left off.",
+  setup: "The accounts to use in QuickBooks aren't set up right for this app, so nothing can be added. Someone has to correct the app's settings.",
+};
+
+/** Finances, Stripe to QuickBooks: how far the books are and what nobody could place. Super admins for spending only. */
+export function StripeBooksView() {
+  const [said, setSaid] = useState(() => cameBack("the practice company"));
+  const { data: first, err } = useData<StripeBooks>(stripeBooksApi.read, "stripe-books", { text: stripeBooksErrorText });
+  const [newer, setNewer] = useState<StripeBooks | null>(null);
+  const d = newer ?? first;
+  const change = (x: StripeBooks) => { setSaid(undefined); setNewer(x); };
+  return (
+    <>
+      {said && <p className={said.ok ? "notice-plain" : "error"} role="status">{said.text}</p>}
+      {err && <p className="error" role="alert">{err}</p>}
+      {!d && !err && <p className="empty">Loading…</p>}
+      {d?.state === "off" && (
+        <Section id="sb-off" title="Card payments">
+          <p>This isn&rsquo;t switched on yet. Once it is, the app reads WCF&rsquo;s Stripe payments each day and adds them to QuickBooks, sorted into gifts, puppy program gifts, service dog application fees, store sales and events.</p>
+          <p className="hint">It starts with a practice company. WCF&rsquo;s real books aren&rsquo;t touched.</p>
+        </Section>
+      )}
+      {d?.state === "connect" && (
+        <Section id="sb-connect" title="Card payments">
+          <p>{d.lapsed ? "QuickBooks no longer accepts this connection, so nothing is being added." : "The practice company isn’t connected yet, so nothing is being added."} Connecting opens Intuit&rsquo;s own page. Sign in there and pick a practice company.</p>
+          <p className="hint">This connection is apart from the one on the Spending page, which only reads. It can&rsquo;t reach WCF&rsquo;s real books.</p>
+          <Connect label={d.lapsed ? "Connect the practice company again" : "Connect the practice company"} ask={stripeBooksApi.connect} />
+        </Section>
+      )}
+      {d?.state === "on" && <Working d={d} onChange={change} />}
+    </>
+  );
+}
+
+function Working({ d, onChange }: { d: On; onChange: (d: StripeBooks) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [said, setSaid] = useState("");
+  const act = async (call: () => Promise<StripeBooks>, text: string) => {
+    setBusy(true);
+    setErr(null);
+    setSaid("");
+    try { onChange(await call()); setSaid(text); } catch (e) { setErr(stripeBooksErrorText(e)); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <p className="notice-plain">This is a practice run. Everything here goes to {d.company}, a practice company, and not to WCF&rsquo;s real books.</p>
+      <Section id="sb-state" title="Where the books are">
+        <p>{d.through ? <>Card payments are in QuickBooks through <b>{fullDay(d.through)}</b>.</> : "No card payments are in QuickBooks yet."} Each day is added the morning after it ends.</p>
+        {d.last && <Last run={d.last} />}
+        <div className="row-actions">
+          <button type="button" className="btn-line" disabled={busy} onClick={() => void act(stripeBooksApi.run, "Finished.")}>{busy ? "Working…" : "Add finished days now"}</button>
+        </div>
+        {err && <p className="error" role="alert">{err}</p>}
+        <p role="status">{said}</p>
+      </Section>
+      <Section id="sb-left" title="Payments to sort by hand" count={d.unsorted.length}
+        hint="The app couldn’t tell what these were for. Each one is in QuickBooks under the account for payments nobody has sorted. Look it up in Stripe, move it to the right account in QuickBooks, then mark it here.">
+        {d.unsorted.length === 0 ? <p className="empty">Nothing to sort.</p> : (
+          <ul className="rows">{d.unsorted.map((x) => <Left key={`${x.day} ${x.payment}`} x={x} stripe={d.stripe} busy={busy} onDone={() => void act(() => stripeBooksApi.done(x), `The payment from ${fullDay(x.day)} is off the list.`)} />)}</ul>
+        )}
+      </Section>
+      <Section id="sb-notes" title="How it works">
+        <ul className="fin-notes">
+          <li>Each day becomes one entry: what came in by kind, what was given back, and Stripe&rsquo;s fees.</li>
+          <li>Store orders are paid through Stripe, so they are already counted here.</li>
+          <li>A payout from Stripe is a move between two WCF accounts, not new income. In the bank feed, match it to the transfer instead of adding it.</li>
+          <li>The app never changes or deletes anything in QuickBooks, and it never sends a donor&rsquo;s or buyer&rsquo;s name there.</li>
+        </ul>
+      </Section>
+      <Connection id="sb-link" title="Practice connection" disconnect={async () => onChange(await stripeBooksApi.disconnect())} onEnded={() => undefined}>
+        <p>Connected to <b>{d.company}</b>. This is apart from the connection on the Spending page, which only reads.</p>
+      </Connection>
+    </>
+  );
+}
+
+function Last({ run }: { run: LastRun }) {
+  const when = `${fullDay(new Date(run.at).toLocaleDateString("en-CA"))} at ${timeOfDay(run.at)}`;
+  return (
+    <>
+      <p>Last run {when}: {run.added ? `${plural(run.added, "day")} added` : "no new days added"}.</p>
+      {run.trouble && <p className="error">{TROUBLE[run.trouble]}</p>}
+      {run.stopped && <p className="error">It stopped at {fullDay(run.stopped.day)}. Reason: {run.stopped.why}. Nothing from that day on is in QuickBooks until this is put right.</p>}
+      {run.agrees === true && <p>QuickBooks and Stripe agree on how much is waiting in Stripe.</p>}
+      {run.agrees === false && <p className="error">QuickBooks and Stripe don&rsquo;t agree on how much is waiting in Stripe. Someone may have changed an entry in QuickBooks.</p>}
+    </>
+  );
+}
+
+function Left({ x, stripe, busy, onDone }: { x: LeftOver; stripe: string; busy: boolean; onDone: () => void }) {
+  const day = fullDay(x.day);
+  return (
+    <li>
+      <b>{day}</b> <span>{x.why}.</span>{" "}
+      <a href={`${stripe}${x.payment}`} target="_blank" rel="noopener noreferrer" aria-label={`Open in Stripe, payment from ${day}, in a new tab`}>Open in Stripe</a>{" "}
+      <button type="button" className="btn-line" disabled={busy} onClick={onDone} aria-label={`Mark as sorted, payment from ${day}`}>Mark as sorted</button>
+    </li>
+  );
+}

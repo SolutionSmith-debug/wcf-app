@@ -53,8 +53,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Spending role, totals only (never a donor, a record or one payment). Only money that came in counts, sorted by `WCF_Giving`;
   what nobody has sorted is its own striped line, never added to gifts. `/finance/spending` is what QuickBooks says was
   spent, and `/finance/staff-time` staff time, both for the Spending role and never added together (pay is in both).
-- QuickBooks (`worker/quickbooks.ts`; Seth, Dec 23 2026): read only by our own rule, because Intuit has no read-only permission. One
-  function talks to QuickBooks: GET only, the Profit and Loss report and the company's name. Account names and monthly totals leave the
+- QuickBooks (`worker/quickbooks.ts`; Seth, Dec 23 2026): this file is read only by our own rule, because Intuit has no read-only permission. One
+  function there talks to QuickBooks: GET only, the Profit and Loss report and the company's name. Account names and monthly totals leave the
   Worker, nothing is saved, and the keys are encrypted in D1. The books aren't split by program: never show a split no record holds.
 - Giving histories and thank-yous (`worker/giving.ts`, Apex `WCF_Giving`, `WCF_AppGiving`, `WCF_MemberGiving`, `WCF_Thanks`;
   Seth, Dec 23 2026): `WCF_Giving` alone decides what a gift is. Many Salesforce "donations" are event tickets, so anything
@@ -67,6 +67,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The one write is the
   printed mark, the same one the shop's print-ticket email sets (Seth, Dec 22 2026). The add-on is live on the website:
   a change to that file reaches shoppers' site only when WCF pastes it into its WPCode snippet, with Seth's OK.
+- Stripe to QuickBooks (`/finance/stripe`, `worker/books-sort.ts`, `books-stripe.ts`, `books-post.ts`, `books-page.ts`; Seth, Dec 23 2026): **practice company only**, on its own
+  connection and keys (`QBO_TEST_…`), never the read-only one to WCF's real company. Writing to
+  WCF's real books needs Seth's separate yes. Creates one journal entry a day and one transfer a payout, never edits or deletes.
+  Stripe is read with a restricted key. A payment it can't place goes to "unsorted" with a reason, never to a guess. No donor or
+  buyer name goes to QuickBooks. No second connector for the shop: its orders are already in Stripe. D1 keeps ids, days and
+  reasons, no amounts. Runs daily; the page is for the Spending role and never an agent tool.
 
 ## Member side rules
 - The Contact comes only from the signed-in session, never from the request. Member data routes
