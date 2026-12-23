@@ -14,12 +14,13 @@ import { useMock } from "./data";
 import { requireAppWrite, sfAnswer } from "./guard";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff } from "./member-data";
+import { programOnly } from "./member-me";
 import { slowDown, type Limit, type MC } from "./member-store";
 import type { Env, MemberVars } from "./types";
 import { BASELINE, MAX_STEP, cleanAnswers, cleanIntake, isWave, type CheckinSave } from "../src/lib/checkin";
 
 export const checkin = new Hono<{ Bindings: Env; Variables: MemberVars }>();
-checkin.use("*", requireMember);
+checkin.use("*", requireMember, noInput, programOnly);
 
 /** Saving on every page turn: plenty for several sittings, not enough to hammer Salesforce. */
 const DRAFT_LIMIT: Limit = { free: 150, capS: 300 };

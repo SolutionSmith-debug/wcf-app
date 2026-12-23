@@ -7,6 +7,7 @@
 
 import { open, seal } from "./crypto";
 import { MemberServiceOff, isRecordId, serviceCall } from "./member-data";
+import { isSampleSupporter } from "./member-me";
 import { SalesforceError } from "./salesforce";
 import { now } from "./session";
 import type { Env } from "./types";
@@ -408,6 +409,7 @@ const mockFiles = new Map<string, Uint8Array>();
 let mockSeq = 200;
 
 function mockMe(contactId: string): Record<string, unknown> {
+  if (isSampleSupporter(contactId)) return { contactId, handler: false, dogs: [], records: [] };
   const records = mockRows(contactId).filter((r) => r.kind === "Dog document")
     .map((r) => ({ dogId: r.dogId, category: r.category, takenOn: r.takenOn, dueOn: r.dueOn ?? null, dueFor: r.dueFor ?? null, createdDate: r.createdDate }));
   return { contactId, handler: true, dogs: [SAMPLE_DOG], records };

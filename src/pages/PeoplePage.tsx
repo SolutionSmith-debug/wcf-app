@@ -83,7 +83,7 @@ export function PeoplePage() {
   );
 }
 
-/** Interest forms that couldn't be tied to one Contact safely. Hidden when there are none. */
+/** Interest forms and sign-ups that couldn't be tied to one Contact safely. Hidden when there are none. */
 function AccountsToReview() {
   const { data, reload } = useData(() => api.accountReview(), "accounts");
   const [err, setErr] = useState<string | null>(null);
@@ -94,13 +94,13 @@ function AccountsToReview() {
   };
   return (
     <Section id="accounts" title="App accounts to check" count={data.count}
-      hint="These interest forms couldn't be matched to one person safely, so no email went out. Open the record, check it's the right person, and send the invitation from there.">
+      hint="These people couldn't be matched to one record safely, so they have no account yet. Open the record, check it's the right person, and send the invitation from there.">
       {err && <p className="error" role="alert">{err}</p>}
       <ul className="rows">
         {data.rows.map((r) => (
           <li key={r.id}>
             <PersonLink id={r.name ? r.personId : null} name={r.name ?? "A record you can't open"} />
-            <span className="row-meta">Form {shortDate(r.at)}</span>
+            <span className="row-meta">{r.from === "signup" ? "Signed up" : "Form"} {shortDate(r.at)}{r.typedName && <> as {r.typedName}</>}</span>
             <span className="row-note">{REVIEW_REASON[r.reason] ?? r.reason}</span>
             <button type="button" className="btn-line rec" onClick={() => close(r.id)}>No account needed<span className="sr-only"> for {r.name ?? "this record"}</span></button>
           </li>

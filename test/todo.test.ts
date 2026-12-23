@@ -119,7 +119,7 @@ describe("everything waiting on one person", () => {
     const at = Math.floor(Date.now() / 1000) - 3 * 86_400;
     await env.DB.prepare("INSERT INTO member_invites (id, contact_id, email_mac, status, source, reason, created_at) VALUES ('todo-1', ?, 'mac', 'review', 'interest', 'shared_email', ?)").bind(PERSON, at).run();
     const { d, raw } = await load(org());
-    expect(of(d, "accounts")).toEqual([expect.objectContaining({ title: "1 interest form to match to a person", n: 1, since: etDay(-3), href: "/people#accounts" })]);
+    expect(of(d, "accounts")).toEqual([expect.objectContaining({ title: "1 app account to match to a person", n: 1, since: etDay(-3), href: "/people#accounts" })]);
     expect(raw).not.toContain("shared_email");
     // Intake is Resiliency's work: another track isn't handed it.
     vi.restoreAllMocks();

@@ -4,7 +4,8 @@ Warriors Choice Foundation web app, in a browser.
 - **Staff side** (`/`): a home screen of what needs attention, one work queue across Resiliency,
   service dog and community outreach, and a person view with each program track's checklist.
 - **Member side** (`/member`): people in WCF's programs sign in with their email address and see
-  their own steps.
+  their own steps. Volunteers and donors have accounts too: events, volunteering, their hours and giving, and
+  nothing about the programs.
 
 - Front end: React (Vite). Back end: one Cloudflare Worker (Hono). App data: Cloudflare D1.
 - Records: Salesforce. Staff sign in with their own Salesforce login. Members have an app account
@@ -17,7 +18,8 @@ cp .dev.vars.example .dev.vars        # set TOKEN_ENC_KEY and MEMBER_KEY (openss
 npm run db:migrate:local
 npm run dev                            # open http://localhost:5173
 ```
-For the member side, open `/api/member/sample` (sample data only), or invite someone from a person's
+For the member side, open `/api/member/sample` (someone in a program) or `/api/member/sample/supporter` (a
+volunteer or donor), both sample data only, or invite someone from a person's
 page and read the code under Systems & Governance > Held account emails.
 
 ## Test
@@ -58,6 +60,10 @@ must be on Workers Paid.
    notice); "Sign out on every device" (ends every sign-in, forgets every device, removes passkeys).
 6. **Reading help** on every member screen: text size (kept in the browser) and "Read this page aloud"
    (only with a voice that runs on the device).
+
+Volunteers and donors can create an account without an invitation at `/signup`: an emailed code first, then name, password
+and photo. Off unless `SUPPORTER_SIGNUP="1"`; it also needs the member Salesforce connection and, once `MAIL_MODE="send"`, the
+bot check. Someone the app can't place safely waits under People & Intake > App accounts to check.
 
 Bot check (Cloudflare Turnstile, free) on creating an account and choosing a new password. Off until
 both are set: create a Turnstile widget for the app's own host name (Managed mode) in the WCF Cloudflare
@@ -108,6 +114,16 @@ Setup (WCF does the steps with the key):
 2. Cloudflare: add it as the secret `SHOP_ORDERS_KEY` (`wrangler secret put SHOP_ORDERS_KEY`, or the Worker's
    Settings > Variables and Secrets). Set `WC_URL`, the shop site's address, in `wrangler.local.jsonc`.
 3. To stop it, press **Switch off** on the same page.
+
+## App events
+Staff with the Salesforce permission set `WCF_Website_Events` choose on **App events** which events volunteers, donors and program
+members see in the app, and what it says. Events are Salesforce campaigns (see `salesforce/README.md`, "Volunteers and donors"); a
+volunteer event shows by itself, others only when chosen, and one marked Private never does. This is separate from the website's lists.
+
+## Event sign-ups
+Staff with `WCF_Volunteer_Staff` see on **Event sign-ups** who signed up for which events, who came, and who agreed to the volunteer
+policies, and add notes on how each person did and what kinds of event to ask them to first. The kinds are the `Prioritize_For__c` values in
+Salesforce. When WCF changes its volunteer policies page, change `VOLUNTEER_TERMS.version` in `src/lib/member-events.ts`.
 
 ## Spending from QuickBooks
 Super admins for spending (`WCF_Spending_Admin`) see what WCF spent on **Finances > Spending**: by month and by account,

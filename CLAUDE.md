@@ -14,7 +14,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
-  invitations, slow-down counts, held emails (encrypted), photo and video storage counts, staff
+  invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
   last-visit times ("since you were last here"), the QuickBooks connection's encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` record in Salesforce that decides who sees it; receipts and dog records are
@@ -96,6 +96,28 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   row is remembered in that browser, like the text size, and the cookies, privacy and accessibility notices say so. The
   notices a member's pages link to (theirs, cookies, accessibility) have the button too (`src/pages/LegalPage.tsx`).
 
+## Volunteer and donor accounts (Seth, Dec 23 2026)
+- "a volunteer and donor user experience that isn't necessarily resiliency program focused"; people in a program volunteer, give and
+  see events from the same account. Anyone can create an account "after an emailed code" (`/signup`, `worker/signup.ts`, Apex
+  `WCF_MemberSignup`). Off unless `SUPPORTER_SIGNUP` is "1"; with real email on it also needs Turnstile. Every address gets the same answer.
+- The code proves an address, not a person: people share one. An account opens a new Contact, or the only Contact with that address and
+  name that is in no program. An invited address opens the invited Contact only if the name typed is theirs. Anything else waits under
+  People & Intake > App accounts to check, and the page says only that WCF will finish it.
+- "In a program" is decided by `WCF_MemberEvents.inProgram` (`/api/member/me`). Supporters never see or reach program, class, dog or health
+  content: a page is `programOnly` in `MEMBER_MENU`, and a route that would answer someone with no records takes the `programOnly` middleware.
+- Events in the app (`worker/member-events.ts`; staff `/app-events`, `worker/app-events.ts`, Apex `WCF_AppPromote`, permission set
+  `WCF_Website_Events`) are Salesforce campaigns. `App_Listing__c` decides: Show, Featured, Hidden or Private. A Private event never appears
+  in the app or on `/app-events`: an invite-only event must be Private, and is never named in this repo.
+- Members see only their own sign-ups, skills and hours: never who else is going or how many. The audit log never gets the event, its text or the skills.
+- Giving happens on WCF's donation page, never in the app.
+- Volunteering needs an agreement to WCF's volunteer policies and waiver, saved on the person's record ("Yes, we should save it to their
+  record"): a `WCF_Volunteer_Agreement__c` with the day, version and words, never edited. The words and version are `VOLUNTEER_TERMS`
+  (`src/lib/member-events.ts`), never the browser's: when WCF changes the policies page, change the version and everyone is asked again.
+- Event sign-ups, staff side (`/event-signups`, `worker/event-signups.ts`, Apex `WCF_AppEventSignups`, permission set `WCF_Volunteer_Staff`):
+  who signed up for which events, and notes on how each person did and what to ask them first for (`WCF_Event_Note__c`). A Private
+  event never shows. Nobody sees or writes notes about themselves; the person never sees one in the app. A note is taken off, never
+  deleted. No email or phone in the answers, no export, never an agent tool. The audit log gets whose record, never the rating, kinds or words.
+
 ## Member community rules (Seth, Dec 20 2026: the community moves here from Mighty Networks)
 - Called "forum" in code (`worker/forum.ts`, `forum-staff.ts`, Apex `WCF_Forum`, `WCF_MemberForum`, `WCF_AppForum`); members read
   "Community", staff read "Member community". Off unless `MEMBER_COMMUNITY` is "1", and then still closed until a super
@@ -133,6 +155,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never an agent tool. The log gets the step and record Ids: never names, contact details, picks or reasons.
 - The person timeline shows events and volunteer hours to staff who can read them, and gifts to `WCF_Development` holders only
   (`WCF_PersonActivity`, sorted by `WCF_Giving`); nobody else is told gifts were left out.
+  A Private event and its hours are left off for everyone. Someone WCF only invited reads "Invited to", never "Signed up for".
 
 ## Approvals and board review rules
 - Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not

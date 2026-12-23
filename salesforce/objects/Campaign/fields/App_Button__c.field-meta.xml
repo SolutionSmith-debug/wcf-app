@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>App_Button__c</fullName>
+    <description>The words on the button that opens App: Link.</description>
+    <inlineHelpText>The words on the button that opens the link.</inlineHelpText>
+    <label>App: Button</label>
+    <required>false</required>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Get tickets</fullName>
+                <default>false</default>
+                <label>Get tickets</label>
+            </value>
+            <value>
+                <fullName>Register</fullName>
+                <default>false</default>
+                <label>Register</label>
+            </value>
+            <value>
+                <fullName>Donate</fullName>
+                <default>false</default>
+                <label>Donate</label>
+            </value>
+            <value>
+                <fullName>Learn more</fullName>
+                <default>false</default>
+                <label>Learn more</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+    <type>Picklist</type>
+</CustomField>

@@ -158,20 +158,10 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `POST zoom-tested` on `WCF_MemberApi`: the member says Zoom's test meeting worked. Stamps the new field
     `Program_Enrollment__c.Zoom_Tested_On__c` (Date) on their current, unfinished enrollment, first day only.
     `WCF_AppViews` shows it on the Resiliency roster (its own query, so staff without the field still get the roster).
-  - `classes/WCF_MemberCommunity.cls` + `WCF_MemberCommunityTest.cls` — `/services/apexrest/wcfmembercommunity/v1/*`
-    for the member service user (`without sharing`, Contact always from the app's session), graduates only
-    (`WCF_MemberApi.graduate`): `events` lists active Volunteers Campaigns (record type `Volunteers_Campaign`, the same
-    ones Form 32 offers) that haven't ended, and `POST events` signs the member up (Campaign Member, Status Confirmed) or
-    cancels (Status Canceled; Completed and No-Show are left alone). `WCF_EventSignups` already counts these in the
-    community relations daily and weekly. `giveback` and `POST giveback` read and save Form 7's volunteer skills
-    (`GW_Volunteers__Volunteer_Skills__c`, so `WCF_VolunteerSkillsTrigger` sets the groups) and tick
-    `Interested_in_Volunteering__c`, so `WCF_Inquiry` opens the usual "Volunteer Application" outreach; a member who had
-    already offered and changes skills queues `WCF_Inquiry.Job` for the same follow-up. Skills not on the app's list
-    (older values) are kept.
+  - Graduates' events and "Give back" moved to `WCF_MemberEvents` (below), which is for every account.
   - Deploy order: the field (with read for `WCF_App_User`; no access needed for the service user, which runs the class
-    in system mode), `WCF_MemberApi` + test, `WCF_AppViews` + test, `WCF_MemberCommunity` + test, then both permission
-    sets. Check the org's flows on Campaign Member and Program Enrollment first: the service user now inserts and updates
-    those.
+    in system mode), `WCF_MemberApi` + test, `WCF_AppViews` + test, then both permission sets.
+    Check the org's flows on Program Enrollment first: the service user now updates it.
 - `classes/WCF_MemberApplication.cls` + `WCF_MemberApplicationTest.cls` — `/services/apexrest/wcfmemberapply/v1/*`:
   a member's own service dog application (draft, files, waiver code, payment, sending). Same triggers after that as
   the web form's applications.
@@ -199,8 +189,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
   repository. `src/lib/form.ts` describes its shape. The app keeps the application closed until the Worker variable
   `MEMBER_APPLY` is "1"; set it only after all of the above is in that org.
-- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberCheckin`, `WCF_MemberCommunity`,
-  `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
+  `WCF_MemberForum`, `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberPostClass`, `WCF_MemberSignup`,
+  `WCF_MemberTraining`) and nothing else. For the
   service user only.
 - `permissionsets/WCF_App_User` — Apex class access and a person's own time log and alerts. No program records: those come
   with a track or the person's own profile. Every staff user of the app holds it, by itself or through a track.
@@ -617,12 +608,60 @@ Sandbox first; Production only with Seth's go. No report email changes until a s
   `GET campaign?id=`, `POST campaign` (a new volunteer sign-up campaign: name, start date = end date, description,
   Active), `POST campaign/active` (tick or untick Active). Only campaigns of record type `Volunteers_Campaign`.
   Does not create Volunteer Jobs or Shifts.
-- `customPermissions/WCF_Website_Events` + `permissionsets/WCF_Website_Events` — the class, the custom
-  permission, Campaign read/create/edit. Assign it to whoever runs the website's event lists. Making campaigns
+- `customPermissions/WCF_Website_Events` + `permissionsets/WCF_Website_Events` — the class, `WCF_AppPromote` (App events, below),
+  the custom permission, Campaign read/create/edit and its `App_` fields. Assign it to whoever runs the website's event lists. Making campaigns
   also needs the user's **Marketing User** box ticked.
 - Needs: Campaign record type `Volunteers_Campaign`, Campaign `Type` value `Other`, `Status` value `In Progress`.
   The website's volunteer sign-up form puts people on the campaign named in `?wcf_event=`.
 - Deploy order: custom permission, `WCF_AppSiteEvents`, `WCF_AppSiteEventsTest`, permission set. Sandbox first.
+
+## Volunteers and donors (Seth, Dec 23 2026)
+Anyone can have an account, not only people in a program, and people in a program can volunteer and give from the same one.
+- `classes/WCF_MemberEvents.cls` + test — `/services/apexrest/wcfmemberevents/v1/*`, for the member service user (`without
+  sharing`, Contact always from the app's session). Replaces `WCF_MemberCommunity`, which was for graduates only.
+  - `GET me`: first name, and `program`: whether WCF has them in a program, now or before (an interest form or status, an
+    intake invitation, a check-in result, a class, an application, a dog). The app shows program pages only then.
+  - `GET events`: up to 20 active Campaigns that haven't ended. Record type `Volunteers_Campaign` (the ones Form 32 offers)
+    shows by itself unless `App_Listing__c` is Hidden or Private; `Event` and `Fundraising` show only when staff chose Show
+    or Featured; no other record type ever shows. A volunteer event's `Description` is used when nothing is written for the
+    app; another campaign's never is.
+  - `POST events`: a Campaign Member, Status Confirmed, or Canceled (Completed and No-Show are left alone). It adds those two
+    statuses to a campaign that doesn't have them. `WCF_EventSignups` counts volunteer events in the community relations
+    daily and weekly, not sign-ups to an `Event` or `Fundraising` campaign: staff see those on the App events page.
+  - `GET volunteering`: whether they offered to help, their skills, and their own completed Volunteer Hours. `POST skills`
+    saves Form 7's skills (`GW_Volunteers__Volunteer_Skills__c`, so `WCF_VolunteerSkillsTrigger` sets the groups) and ticks
+    `Interested_in_Volunteering__c`, so `WCF_Inquiry` opens the usual "Volunteer Application" outreach. A ZIP code sent with
+    them is saved as the mailing ZIP code only when the Contact has no street, city or ZIP code yet.
+- `classes/WCF_MemberSignup.cls` + test — `POST /services/apexrest/wcfmembersignup/v1/account`, for the member service user:
+  which Contact a new account belongs to, once the person has typed a code emailed to them. No Contact with the address: one is
+  made (Lead Source Web). Exactly one, with that name, in no program: that one. Anything else waits in the app's "App
+  accounts to check" and nothing is made or changed. When WCF already invited the address, the invited Contact counts only if
+  the name typed is theirs, so someone who shares the address never opens that record.
+- `classes/WCF_AppPromote.cls` + test — `/services/apexrest/wcfpromote/v1/*`, `with sharing`, USER_MODE, custom permission
+  `WCF_Website_Events`: the App events page. Lists every active, upcoming campaign of the three record types with its number
+  of sign-ups, adds one, and changes an event's dates and `App_` fields. A campaign's name and `Description` are never changed.
+  - Volunteering means agreeing to WCF's volunteer policies and waiver. The app sends `terms` (the version in force) with every
+    `POST skills` and `POST events`, and `wording` when the person ticked the box. Offering, or signing up to help at a volunteer
+    event, with no agreement to that version is refused (`409 agree_first`) and changes nothing. Coming to an event as a guest needs none.
+- `objects/WCF_Volunteer_Agreement__c` — one time a person agreed: when, which version, the words, and the event if there was one.
+  Made only by `WCF_MemberEvents`; a validation rule stops it being edited. It's under the Contact, as "Volunteer Agreements". Both this and
+  the event note can move to another Contact, so merging duplicates and undoing it keeps them with the right person.
+- `classes/WCF_AppEventSignups.cls` + test — `/services/apexrest/wcfeventsignups/v1/*`, `with sharing`, USER_MODE, permission set
+  `WCF_Volunteer_Staff`: the Event sign-ups page. Every event of the three record types with a date from the last year on (in the app
+  or not, never a Private one) with its counts; one event's people; people by name or by what to ask them first for; one person's
+  events, agreement and notes; and adding or removing a note. "Came" = status Completed or Attended, or hours or a check-in on the
+  event's volunteer job. "Sent" (Salesforce's own first status) counts as invited, not signed up.
+- `objects/WCF_Event_Note__c` — a staff note: how it went (`Rating__c`), what to ask them first for (`Prioritize_For__c`), the words, the
+  event if there was one, and `Removed__c`. The app offers whatever values the two picklists have, so WCF can change
+  `Prioritize_For__c` in Setup. The totals count the ratings "Great job" and "Had problems" by name: keep those two.
+- `objects/Campaign/fields/App_*` — what the app shows about an event: `App_Listing__c` (Show, Featured, Hidden, Private; blank =
+  a volunteer event shows, others don't), `App_Title__c`, `App_Time__c`, `App_Place__c`, `App_Details__c`, `App_Link__c`,
+  `App_Button__c`, `App_Image__c`.
+- **An invite-only event: set `App_Listing__c` to Private on its campaign.** It then can't be put in the app from the App events page.
+- Deploy order: the fields, the two objects, `WCF_MemberEvents` + test, `WCF_AppEventSignups` + test (its test needs `WCF_Volunteer_Staff`), `WCF_MemberSignup` + test, `WCF_AppPromote` + test, then permission sets
+  `WCF_Member_Service`, `WCF_Website_Events` and `WCF_Volunteer_Staff`, then the app, then `SUPPORTER_SIGNUP`. `WCF_MemberCommunity` + test can be deleted once
+  the app that calls `WCF_MemberEvents` is live. Before Production, check the org's flows, triggers and duplicate rules on
+  Contact and Campaign Member: the service user now makes both.
 
 ## Fields and values the app needs (add before deploying the classes)
 Not in this repo as metadata; add them by hand (or Tooling API) in the sandbox, then in Production.
@@ -787,7 +826,7 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   (`worker/volunteer-map.ts`) and drops it.
 - Test: `WCF_AppEventsTest` (`ZZTEST` records, made and dropped by the test).
 - `permissionsets/WCF_Volunteer_Staff` — the class, the new fields, Volunteer Hours create/edit/delete, Volunteer
-  Job create, Contact create (walk-ins). Adding people to a campaign also needs Campaign edit (Marketing User).
+  Job create, Contact create (walk-ins); also event sign-ups and notes (`WCF_AppEventSignups`, under Volunteers and donors). Adding people to a campaign also needs Campaign edit (Marketing User).
 - Volunteer passes are made by the app (the member's Contact Id sealed with the app's key), never stored in
   Salesforce.
 Deploy: the three fields, `WCF_AppEvents`, the test, then the permission set. Needs `WCF_VolunteerSkills`,

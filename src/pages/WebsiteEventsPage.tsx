@@ -351,8 +351,8 @@ function EventForm(props: {
   );
 }
 
-/** The card's picture: one already on the website, or a new one added from here. */
-function Picture(props: { value: string; onChange: (url: string) => void }) {
+/** An event's picture: one already on the website, or a new one added from here. optional = the event can do without one. */
+export function Picture(props: { value: string; onChange: (url: string) => void; optional?: boolean }) {
   const uid = useId();
   const [images, setImages] = useState<SiteImage[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -395,7 +395,12 @@ function Picture(props: { value: string; onChange: (url: string) => void }) {
     <fieldset className="ev-picture">
       <legend>Picture</legend>
       {props.value ? <img className="ev-chosen" src={props.value} alt="The picture chosen for this event" /> : <p className="hint">No picture chosen yet.</p>}
-      {!open && <button type="button" className="btn-line" onClick={() => void show()}>{props.value ? "Choose a different picture" : "Choose a picture"}</button>}
+      {!open && (
+        <div className="row-actions">
+          <button type="button" className="btn-line" onClick={() => void show()}>{props.value ? "Choose a different picture" : "Choose a picture"}</button>
+          {props.optional && props.value && <button type="button" className="btn-line" onClick={() => props.onChange("")}>No picture</button>}
+        </div>
+      )}
       {open && (
         <>
           {!images && !problem && <p className="empty">Loading the website&rsquo;s pictures…</p>}

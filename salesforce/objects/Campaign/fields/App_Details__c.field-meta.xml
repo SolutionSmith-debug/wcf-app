@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>App_Details__c</fullName>
+    <description>What people read about the event in the WCF web app. Public wording only: no names of staff or participants. Blank: a volunteer event shows the campaign description, as the website does; other events show nothing here.</description>
+    <inlineHelpText>What people read about this event in the app. Public wording only.</inlineHelpText>
+    <label>App: Details</label>
+    <length>1000</length>
+    <visibleLines>4</visibleLines>
+    <type>LongTextArea</type>
+</CustomField>
