@@ -34,6 +34,7 @@ import { botCheck, type BotNo } from "./turnstile";
 import { audit, now } from "./session";
 import { CALL_ABOUT, CALL_WHEN, NOTICE_VERSION, type Env, type MemberVars, type Rating } from "./types";
 import { applyOpen } from "./application-data";
+import { communityOpen } from "./forum-switch";
 
 export const member = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 
@@ -304,6 +305,7 @@ member.get("/session", requireMember, noInput, (c) =>
   c.json({
     idleSeconds: MEMBER_IDLE_S, expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
     noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
+    communityOpen: communityOpen(c.env, c.req.url),
   }));
 
 /** The terms or privacy notice changed since this member last accepted them, and they have now read the new ones. */

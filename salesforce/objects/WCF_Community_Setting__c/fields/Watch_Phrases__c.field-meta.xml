@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Watch_Phrases__c</fullName>
+    <description>One phrase per line, lower case. A post that contains one is marked for a moderator to read closely. The list only helps a person review: it decides nothing by itself.</description>
+    <label>Watch Phrases</label>
+    <length>20000</length>
+    <trackHistory>true</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>10</visibleLines>
+</CustomField>

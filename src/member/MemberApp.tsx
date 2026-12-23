@@ -15,6 +15,7 @@ import { ClassPage } from "./ClassPage";
 import { CoursePage } from "./CoursePage";
 import { DogPage } from "./DogPage";
 import { PracticePage } from "./PracticePage";
+import { ForumPage } from "./ForumPage";
 import { GraduatesPage } from "./GraduatesPage";
 import { HomePage } from "./HomePage";
 import { NearbyPage } from "./NearbyPage";
@@ -69,8 +70,8 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", dog: "My dog", practice: "Practice log", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass" };
-type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", dog: "My dog", practice: "Practice log", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass" };
+type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass";
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
 function SignedIn({ page, n, session, onEnd, refresh, joined }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void>; joined: boolean }) {
@@ -86,7 +87,7 @@ function SignedIn({ page, n, session, onEnd, refresh, joined }: { page: SignedIn
   }, []);
 
   return (
-    <MemberFrame title={TITLES[page]} onSignOut={signOut} sample={session.sampleData} menu={page} handler={handler?.handler === true}>
+    <MemberFrame title={TITLES[page]} onSignOut={signOut} sample={session.sampleData} menu={page} handler={handler?.handler === true} community={session.communityOpen}>
       {session.noticesChanged && <NoticesChanged refresh={refresh} />}
       <Message msg={a.msg} />
       {page === "home" && <HomePage onEnd={onEnd} handler={handler?.handler === true} reminders={handler?.reminders} applyOpen={session.applyOpen} />}
@@ -96,6 +97,7 @@ function SignedIn({ page, n, session, onEnd, refresh, joined }: { page: SignedIn
       {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
       {page === "graduates" && <GraduatesPage onEnd={onEnd} />}
       {page === "help" && <NearbyPage onEnd={onEnd} />}
+      {page === "community" && <ForumPage onEnd={onEnd} />}
       {page === "dog" && <DogPage info={handler} onEnd={onEnd} onChanged={setHandler} />}
       {page === "practice" && <PracticePage info={handler} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} onEnd={onEnd} />}

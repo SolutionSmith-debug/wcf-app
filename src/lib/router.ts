@@ -4,16 +4,20 @@ import type { SummaryDays, SummaryProgram } from "./types";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "signin" | "reset" | "join" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "signin" | "reset" | "join" | "apply";
 
-/** Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler). */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean }[] = [
+/**
+ * Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler);
+ * communityOnly pages show only where the member community is switched on (the session's communityOpen).
+ */
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean; communityOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class" },
   { page: "checkin", href: "/member/checkin", label: "Check-in" },
   { page: "course", href: "/member/course", label: "The course" },
   { page: "checks", href: "/member/checks", label: "Weekly checks" },
   { page: "graduates", href: "/member/graduates", label: "Graduates" },
+  { page: "community", href: "/member/community", label: "Community", communityOnly: true },
   { page: "help", href: "/member/help", label: "Help near you" },
   { page: "dog", href: "/member/dog", label: "My dog", handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Practice log", handlerOnly: true },
@@ -50,6 +54,8 @@ export type Route =
   | { name: "time"; week: string | null }
   | { name: "finance"; months: 6 | 12 | 18 }
   | { name: "store" }
+  /** The member community for staff: moderators' waiting list and spaces, super admins' settings. */
+  | { name: "forum" }
   | { name: "alerts"; area: string | null }
   | { name: "alertSettings" }
   | { name: "development"; view: "overview" | "grants" | "report"; period: OutcomesPeriod }
@@ -106,6 +112,7 @@ export function parse(loc: Location): Route {
     return { name: "finance", months: m === "6" ? 6 : m === "18" ? 18 : 12 };
   }
   if (p === "/store") return { name: "store" };
+  if (p === "/member-community") return { name: "forum" };
   if (p === "/alerts") return { name: "alerts", area: q.get("area") };
   if (p === "/alerts/settings") return { name: "alertSettings" };
   if (p === "/development" || p === "/development/grants" || p === "/development/report") {

@@ -30,6 +30,7 @@ import { BoardRegisterPage } from "./pages/BoardRegisterPage";
 import { TimePage } from "./pages/TimePage";
 import { SpendingPage } from "./pages/SpendingPage";
 import { StorePage } from "./pages/StorePage";
+import { CommunityReviewPage } from "./pages/CommunityReviewPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AlertSettingsPage } from "./pages/AlertSettingsPage";
 import { DevelopmentPage } from "./pages/DevelopmentPage";
@@ -117,6 +118,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "time" && <TimePage week={route.week} />}
       {route.name === "finance" && <SpendingPage months={route.months} />}
       {route.name === "store" && <StorePage />}
+      {route.name === "forum" && <CommunityReviewPage />}
       {route.name === "alerts" && <AlertsPage area={route.area} />}
       {route.name === "alertSettings" && <AlertSettingsPage />}
       {route.name === "development" && <DevelopmentPage view={route.view} period={route.period} />}

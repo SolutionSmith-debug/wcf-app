@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>WCF_AppForum</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_Community_Moderator</name>
+    </customPermissions>
+    <description>WCF web app Member community: read members&apos; posts with their names, show or take down a post, post as WCF. No scores or high-risk flags. Members can post only while someone holds this. Assign with WCF App User.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Community Moderator</label>
+</PermissionSet>

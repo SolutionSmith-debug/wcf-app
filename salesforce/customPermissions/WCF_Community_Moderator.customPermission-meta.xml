@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>May moderate the member community in the WCF web app: read members&apos; posts, show or take down a post, and post as WCF. Who holds it is WCF&apos;s decision; no one is named in code.</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Community Moderator</label>
+</CustomPermission>

@@ -359,6 +359,46 @@ below stay in Salesforce Setup.
   one is worth having, because nobody can fix their own access here.
 - Production: same order, after the sandbox test and Seth's go-ahead.
 
+## Member community (Seth, Dec 20 2026: the community moves from Mighty Networks into the web app)
+Posts and replies between the people in a class, and between graduates. Built switched off: the app asks for none of
+this until its `MEMBER_COMMUNITY` var is "1", and members see nothing until a super admin opens the community.
+Two things were still open with A.J. when it was built (who moderates, and how a post about self-harm is handled), so
+both are settings here, not code, and nothing below is a promise to anyone.
+- `objects/WCF_Community_Post__c` — one post or reply: who wrote it (a Contact, or the staff user for a post made as
+  WCF), the space (a class, or Graduates), the thread it replies to, the words, where it stands (Waiting, Shown,
+  Hidden, Removed), why it is waiting, whether it matched a watch phrase, and the last decision on it. Private sharing.
+- `objects/WCF_Community_Report__c` — a member's report of a post: the post, who reported, the reason picked, open
+  or closed. One per member per post. The app never shows who reported.
+- `objects/WCF_Community_Setting__c` — one row (Key `community`): open, posting, read every post first, hold a post
+  that matches a watch phrase, show the support note, how many reports make a showing post wait again (0 to 5), and
+  the watch phrases. With no row the built-in settings apply: closed, every post read first.
+- `classes/WCF_Forum.cls` — the rules both sides share: the settings, who is in a space (the same lists as
+  `WCF_MemberApi`'s classmates and graduates; a test fails if they drift apart), cleaning a post's text, and watch
+  phrases. A watch phrase match only puts the post in front of a moderator (and comes first in their list). It never
+  creates an outreach, a flag or any record about the person: a trained person reading the post decides what happens.
+- `classes/WCF_MemberForum.cls` — `/services/apexrest/wcfmemberforum/v1/*` for the member service user (`without
+  sharing`; the Contact always comes from the app's session): `GET feed`, `POST page`, `post`, `reply`, `report`,
+  `remove`. A member reaches only their own class's space and, once finished, the graduates' space. Others appear as
+  first name and last initial. Nobody can post while the community is closed, posting is paused, or nobody holds the
+  moderator role. 40 posts a day at most per member.
+- `classes/WCF_AppForum.cls` — `/services/apexrest/wcfappforum/v1/*` for staff: `GET overview`, `POST space`,
+  `decide` (show, or hide with a picked reason), `say` (post or reply as WCF), `settings`. Moderators (custom
+  permission `WCF_Community_Moderator`) read and decide; super admins (`WCF_Super_Admin`) change the settings; neither
+  role gives the other. A moderator can't decide on a post they wrote as a participant (`WCF_AppSafety.isOwn`).
+  The community can't be opened while nobody holds the moderator role.
+- `customPermissions/WCF_Community_Moderator` + `permissionsets/WCF_Community_Moderator` — who moderates. Given on the
+  app's Staff access page (it is in `WCF_AppAccess.ROLES`), never named in this repo.
+- `permissionsets/WCF_Member_Service` gains `WCF_MemberForum`; `WCF_Super_Admin` gains `WCF_AppForum`.
+- `classes/WCF_ForumTest.cls` — tests, with made-up people.
+- Deploy order: the three objects and their fields, the custom permission, `WCF_Forum`, `WCF_MemberForum`,
+  `WCF_AppForum`, `WCF_ForumTest`, the changed `WCF_AppAccess`, then the three permission sets. Only then set the app's
+  `MEMBER_COMMUNITY` var to "1".
+- Before members are moved over (A.J., Dec 21 2026): a transition date, named moderators with their hours, and a test
+  of member reporting and of handing an urgent post to the safety lead. None of that is decided here.
+- Not built yet: a Google Chat notice when a post is held or reported, and a moderator's "hand to the safety
+  responders" step. Both wait for A.J.'s answers.
+- Production: same order, after the sandbox test and Seth's go-ahead.
+
 ## Alerts and report settings (Seth, Dec 21 2026)
 "The daily reports should show up as alerts", and super admins adjust the report emails and who gets them.
 Sandbox first; Production only with Seth's go. No report email changes until a super admin changes its setting.

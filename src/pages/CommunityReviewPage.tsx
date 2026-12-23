@@ -1,0 +1,430 @@
+import "../styles/forum.css";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { etTime, timeOfDay } from "../lib/format";
+import { onLink } from "../lib/router";
+import {
+  HIDE_REASONS, PHRASES_MAX, POST_MAX, REPLY_MAX, REPORTS_TO_HIDE_MAX, cleanPhrase, reportLabel,
+  type ForumOverview, type ForumSettings, type HideReason, type StaffCursor, type StaffPost, type StaffSpace, type StaffSpaceData, type StaffThread,
+} from "../lib/forum";
+import { decidePost, forumStaffError, getForum, getForumSpace, postAsWcf, replyAsWcf, saveForumSettings, type SpaceKey } from "../lib/forum-api";
+import { PersonLink, Section } from "../components/Section";
+
+/**
+ * Member community (staff): the posts waiting for a moderator, every space, and WCF's settings.
+ *
+ * Who moderates is the Community moderator role (given on Staff access), never a name in code. How a worrying post is
+ * handled is a set of switches a super admin changes here. Both were still open with A.J. when this was built
+ * (Dec 23 2026), so nothing on this page states a promise: a watch phrase only puts a post in front of a person.
+ */
+export function CommunityReviewPage() {
+  const [d, setD] = useState<ForumOverview | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const doneRef = useRef<HTMLParagraphElement>(null);
+  const load = useCallback(async () => {
+    try {
+      setD(await getForum());
+      setErr(null);
+    } catch (e) {
+      setErr(forumStaffError(e));
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  // The button that was pressed often goes away with its post, so the result takes the focus.
+  useEffect(() => { if (done) doneRef.current?.focus(); }, [done]);
+
+  /** Runs one change. Gives back what went wrong, or null when it is done. */
+  const act = async (work: () => Promise<string>): Promise<string | null> => {
+    setDone(null);
+    try {
+      setDone(await work());
+      await load();
+      return null;
+    } catch (e) {
+      await load();
+      return forumStaffError(e);
+    }
+  };
+
+  const head = (
+    <div className="page-head">
+      <h1>Member community</h1>
+      <p className="fresh">
+        Where members in a class, and graduates, post and reply.
+        {d && <> Updated {timeOfDay(d.asOf)}. <button type="button" className="link-btn" onClick={() => { setDone(null); void load(); }}>Refresh</button></>}
+      </p>
+    </div>
+  );
+  if (!d) return <>{head}{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
+
+  return (
+    <>
+      {head}
+      {err && <p className="error" role="alert">{err}</p>}
+      {done && <p ref={doneRef} tabIndex={-1} className="notice-ok" role="status">{done}</p>}
+      <Standing d={d} />
+      {d.moderator && <Queue d={d} act={act} />}
+      {d.moderator && <Spaces spaces={d.spaces} act={act} />}
+      {!d.moderator && (
+        <p className="notice-plain">You can change the settings, but you don&rsquo;t hold the Community moderator role, so members&rsquo; posts aren&rsquo;t shown to you.</p>
+      )}
+      {d.canSet
+        ? <SettingsForm key={`${d.changedOn ?? ""}:${d.moderators.length}`} d={d} onSaved={(next) => { setD(next); setDone("Settings saved."); }} />
+        : <SettingsRead s={d.settings} />}
+    </>
+  );
+}
+
+type Act = (work: () => Promise<string>) => Promise<string | null>;
+const yesNo = (b: boolean) => (b ? "Yes" : "No");
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const spaceName = (s: { kind: string; name?: string | null; space?: string | null }) => (s.kind === "class" ? s.name ?? s.space ?? "A class" : "Graduates");
+
+/** How things stand right now, in sentences. */
+function Standing({ d }: { d: ForumOverview }) {
+  const s = d.settings;
+  const none = d.moderators.length === 0;
+  return (
+    <Section id="mc-standing" title="Where things stand">
+      <ul className="forum-facts">
+        <li>
+          {s.open ? <><strong>Open.</strong> Members in a class, and graduates, can read their spaces.</> : <><strong>Closed.</strong> Members see &ldquo;The community isn&rsquo;t open yet&rdquo; and nothing else.</>}
+        </li>
+        <li>
+          {none
+            ? <><strong>Nobody moderates.</strong> Nobody holds the Community moderator role, so the community can&rsquo;t be opened and members can&rsquo;t post.</>
+            : <><strong>Moderators ({d.moderators.length}):</strong> {d.moderators.join(", ")}.</>}{" "}
+          A super admin gives and takes away the role on <a href="/staff-access" onClick={onLink}>Staff access</a>.
+        </li>
+        {s.open && <li>{s.posting && !none ? "Members can post and reply." : "Members can read but not post."}</li>}
+        <li>{d.builtIn ? "Nobody has saved the settings yet, so the built-in ones apply." : `Settings last changed${d.changedBy ? ` by ${d.changedBy}` : ""}${d.changedOn ? `, ${etTime(d.changedOn)}` : ""}.`}</li>
+      </ul>
+      <p className="hint">
+        Nothing here watches the community for you. A post is read when a moderator opens this page. Watch phrases and members&rsquo; reports only decide which posts wait and which come first: they
+        never replace reading the posts, and they say nothing certain about the person who wrote one.
+      </p>
+    </Section>
+  );
+}
+
+// ── one post, with what a moderator can do ───────────────────────────────────
+
+const STATUS: Record<StaffPost["status"], string> = { waiting: "Waiting", shown: "Showing", hidden: "Taken down", removed: "Taken back by its writer" };
+const HELD: Record<NonNullable<StaffPost["heldFor"]>, string> = { review: "Every post is read first", watch: "Matched a watch phrase", reported: "Reported by members" };
+
+function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act; context?: boolean; children?: ReactNode }) {
+  const [ask, setAsk] = useState(false);
+  const [reason, setReason] = useState<HideReason | "">("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const id = useId();
+  const safety = p.reports.some((r) => r.reason === "safety");
+  const who = p.author ? p.author.name : "Warriors Choice Foundation";
+  const run = async (action: "show" | "hide") => {
+    setBusy(true);
+    setErr(null);
+    const problem = await act(async () => {
+      await decidePost(p.id, action, action === "hide" ? (reason as HideReason) : null);
+      return action === "hide" ? `${p.ref} taken down. It no longer shows to members.` : p.status === "shown" ? `${p.ref} stays showing, and its reports are closed.` : `${p.ref} now shows to the space.`;
+    });
+    setBusy(false);
+    if (problem) setErr(problem); else setAsk(false);
+  };
+  const decidable = !p.own && p.status !== "removed";
+  return (
+    <div className="forum-post">
+      <p className="forum-meta">
+        <span>{p.ref}</span>
+        {context && <span>{spaceName(p)}</span>}
+        <span>{etTime(p.at)}</span>
+        <span className="tag">{STATUS[p.status]}</span>
+        {(p.watch || safety) && <span className="forum-flag">Read first</span>}
+      </p>
+      <p className="forum-by">
+        <strong>{p.author ? <PersonLink id={p.author.personId} name={p.author.name} /> : who}</strong>
+        {!p.author && p.postedBy && <span className="muted"> (posted by {p.postedBy})</span>}
+        {p.replyTo && <span className="muted"> replied</span>}
+      </p>
+      {context && p.replyTo && <p className="forum-context"><span className="sr-only">In reply to: </span>{p.replyTo.text ?? "A post that is no longer showing."}</p>}
+      <p className="forum-text">{p.text}</p>
+      {(p.heldFor || p.watch || p.reports.length > 0 || p.decided) && (
+        <ul className="forum-facts small">
+          {p.status === "waiting" && p.heldFor && <li>Waiting because: {HELD[p.heldFor].toLowerCase()}.</li>}
+          {p.watch && <li>It matched a watch phrase. That is a prompt to read it closely, not a finding about the person.</li>}
+          {p.reports.map((r, i) => <li key={i}>A member reported it: &ldquo;{reportLabel(r.reason)}&rdquo;{r.at ? `, ${etTime(r.at)}` : ""}.</li>)}
+          {p.decided && (
+            <li>
+              {p.decided.action === "hide" ? "Taken down" : "Shown"}{p.decided.by ? ` by ${p.decided.by}` : ""}{p.decided.on ? `, ${etTime(p.decided.on)}` : ""}
+              {p.decided.reason ? `: ${HIDE_REASONS.find((h) => h.value === p.decided!.reason)?.label ?? ""}` : ""}.
+            </li>
+          )}
+        </ul>
+      )}
+      {p.own && <p className="notice-plain">You wrote this as a participant, so another moderator decides on it.</p>}
+      {err && <p className="error" role="alert">{err}</p>}
+      {decidable && !ask && (
+        <div className="search-row">
+          {p.status !== "shown" && <button type="button" className="btn-line" disabled={busy} onClick={() => void run("show")}>Show to the space<span className="sr-only">: {p.ref}</span></button>}
+          {p.status === "shown" && p.reports.length > 0 && <button type="button" className="btn-line" disabled={busy} onClick={() => void run("show")}>Leave it showing<span className="sr-only">: {p.ref}</span></button>}
+          {p.status !== "hidden" && <button type="button" className="btn-line" disabled={busy} onClick={() => setAsk(true)}>Take down<span className="sr-only">: {p.ref}</span></button>}
+          {children}
+        </div>
+      )}
+      {decidable && ask && (
+        <form className="notice-plain" onSubmit={(e: FormEvent) => { e.preventDefault(); if (reason) void run("hide"); }}>
+          <div className="field">
+            <label htmlFor={`${id}-why`}>Why are you taking {p.ref} down?</label>
+            <select id={`${id}-why`} value={reason} onChange={(e) => setReason(e.target.value as HideReason | "")}>
+              <option value="">Choose a reason</option>
+              {HIDE_REASONS.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
+            </select>
+            <p className="hint">Staff see the reason. Its writer is told only that WCF took the post down. Taking a post down doesn&rsquo;t contact anyone: if you are worried about the person, follow WCF&rsquo;s safety steps as well.</p>
+          </div>
+          <div className="search-row">
+            <button type="submit" className="btn-line" disabled={busy || !reason}>{busy ? "Saving…" : "Take it down"}</button>
+            <button type="button" className="link-btn" onClick={() => { setAsk(false); setErr(null); }}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function Queue({ d, act }: { d: ForumOverview; act: Act }) {
+  return (
+    <Section id="mc-queue" title="Waiting for a moderator" count={d.queue.length} hint="Posts that aren't showing yet, then showing posts that members have reported. Safety reports and watch-phrase matches come first, then the oldest.">
+      {d.queue.length === 0 && <p className="empty">Nothing is waiting.</p>}
+      <ol className="forum-queue">
+        {d.queue.map((p) => <li key={p.id}><PostView p={p} act={act} /></li>)}
+      </ol>
+      {d.own > 0 && <p className="hint">{plural(d.own, "post")} you wrote as a participant {d.own === 1 ? "is" : "are"} left out of this list: another moderator reads {d.own === 1 ? "it" : "them"}.</p>}
+    </Section>
+  );
+}
+
+// ── the spaces ───────────────────────────────────────────────────────────────
+
+const keyOf = (s: SpaceKey) => `${s.kind}:${s.cohortId ?? ""}`;
+
+function Spaces({ spaces, act }: { spaces: StaffSpace[]; act: Act }) {
+  const [open, setOpen] = useState<SpaceKey | null>(null);
+  return (
+    <Section id="mc-spaces" title="Spaces" count={spaces.length} hint="Each class has its own space, and graduates share one. Open a space to read everything in it, whatever its status, and to post as WCF.">
+      {spaces.length === 0 && <p className="empty">No spaces yet. A class gets its space when it is set up in Salesforce.</p>}
+      <table className="dtable">
+        <thead><tr><th scope="col">Space</th><th scope="col">Posts</th><th scope="col">Last post</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
+        <tbody>
+          {spaces.map((s) => {
+            const on = open !== null && keyOf(open) === keyOf(s);
+            return (
+              <tr key={keyOf(s)}>
+                <th scope="row" data-label="Space">{spaceName(s)}</th>
+                <td data-label="Posts">{s.posts}</td>
+                <td data-label="Last post">{s.lastPostOn ? etTime(s.lastPostOn) : <span className="muted">None yet</span>}</td>
+                <td data-label="Open">
+                  <button type="button" className="link-btn" aria-expanded={on} onClick={() => setOpen(on ? null : { kind: s.kind, cohortId: s.cohortId })}>
+                    {on ? "Close" : "Open"}<span className="sr-only"> {spaceName(s)}</span>
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {open && <SpaceView key={keyOf(open)} space={open} act={act} />}
+    </Section>
+  );
+}
+
+function SpaceView({ space, act }: { space: SpaceKey; act: Act }) {
+  const [d, setD] = useState<StaffSpaceData | null>(null);
+  const [threads, setThreads] = useState<StaffThread[]>([]);
+  const [more, setMore] = useState<StaffCursor | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const headRef = useRef<HTMLHeadingElement>(null);
+  const load = useCallback(async (before: StaffCursor | null) => {
+    setBusy(true);
+    try {
+      const next = await getForumSpace(space, before);
+      setD(next);
+      setThreads((old) => (before ? [...old, ...next.threads.filter((t) => !old.some((o) => o.id === t.id))] : next.threads));
+      setMore(next.more);
+      setErr(null);
+    } catch (e) {
+      setErr(forumStaffError(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [space]);
+  useEffect(() => { void load(null); }, [load]);
+  useEffect(() => { if (d) headRef.current?.focus(); /* once, when the space first shows */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d === null]);
+  // After any change here, read the space again from the top so every status is current.
+  const here: Act = async (work) => {
+    const problem = await act(work);
+    await load(null);
+    return problem;
+  };
+  const name = d ? spaceName(d.space) : "";
+  return (
+    <div className="forum-space">
+      {!d && !err && <p className="empty">Loading…</p>}
+      {err && <p className="error" role="alert">{err}</p>}
+      {d && (
+        <>
+          <h3 ref={headRef} tabIndex={-1}>{name}</h3>
+          <Say label={`Post to ${name} as WCF`} max={POST_MAX} button="Post as WCF" send={(text) => here(async () => { await postAsWcf(space, text); return `Posted to ${name} as Warriors Choice Foundation.`; })} />
+          {threads.length === 0 && <p className="empty">Nothing has been posted here yet.</p>}
+          <ol className="forum-threads">
+            {threads.map((t) => (
+              <li key={t.id}>
+                <article className="forum-thread" aria-label={`Thread ${t.ref}`}>
+                  <PostView p={t} act={here} context={false} />
+                  {t.replies.length > 0 && (
+                    <ol className="forum-replies" aria-label="Replies">
+                      {t.replies.map((r) => <li key={r.id}><PostView p={r} act={here} context={false} /></li>)}
+                    </ol>
+                  )}
+                  {t.status === "shown" && <ReplyBox thread={t} send={(text) => here(async () => { await replyAsWcf(t.id, text); return `Replied to ${t.ref} as Warriors Choice Foundation.`; })} />}
+                </article>
+              </li>
+            ))}
+          </ol>
+          {more && <p><button type="button" className="btn-line" disabled={busy} onClick={() => void load(more)}>{busy ? "Loading…" : "Show older posts"}</button></p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function ReplyBox({ thread, send }: { thread: StaffThread; send: (text: string) => Promise<string | null> }) {
+  const [on, setOn] = useState(false);
+  if (!on) return <p className="forum-actions"><button type="button" className="link-btn" onClick={() => setOn(true)}>Reply as WCF<span className="sr-only"> to {thread.ref}</span></button></p>;
+  return <Say label={`Reply to ${thread.ref} as WCF`} max={REPLY_MAX} button="Reply as WCF" send={send} onClose={() => setOn(false)} />;
+}
+
+/** A box for WCF's own words. Members see them as "Warriors Choice Foundation", never a staff name. */
+function Say({ label, max, button, send, onClose }: { label: string; max: number; button: string; send: (text: string) => Promise<string | null>; onClose?: () => void }) {
+  const id = useId();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const left = max - text.trim().length;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!text.trim() || left < 0) return;
+    setBusy(true);
+    setErr(null);
+    const problem = await send(text);
+    setBusy(false);
+    if (problem) return setErr(problem);
+    setText("");
+    onClose?.();
+  };
+  return (
+    <form className="forum-write" onSubmit={(e) => void submit(e)}>
+      <div className="field">
+        <label htmlFor={id}>{label}</label>
+        <textarea id={id} rows={3} value={text} aria-describedby={`${id}-n`} onChange={(e) => setText(e.target.value)} />
+        <p className="hint" id={`${id}-n`}>
+          {left >= 0 ? `${left.toLocaleString("en-US")} characters left.` : `${(-left).toLocaleString("en-US")} characters too long.`} Members see &ldquo;Warriors Choice Foundation&rdquo;, not your name. It shows right away.
+        </p>
+      </div>
+      {err && <p className="error" role="alert">{err}</p>}
+      <div className="search-row">
+        <button type="submit" className="btn-line" disabled={busy || !text.trim() || left < 0}>{busy ? "Sending…" : button}</button>
+        {onClose && <button type="button" className="link-btn" onClick={onClose}>Cancel</button>}
+      </div>
+    </form>
+  );
+}
+
+// ── settings ─────────────────────────────────────────────────────────────────
+
+const SWITCHES: { key: "open" | "posting" | "reviewFirst" | "holdWatched" | "supportNote"; label: string; hint: string }[] = [
+  { key: "open", label: "The community is open to members", hint: "Off: members see “The community isn’t open yet” and nothing else. It can only be on while someone holds the Community moderator role." },
+  { key: "posting", label: "Members can post and reply", hint: "Off: members can read but not post. Use it when nobody can read new posts for a while." },
+  { key: "reviewFirst", label: "A moderator reads every post before it shows", hint: "On: every post and reply waits on this page until a moderator shows it. Off: posts show right away, except the ones the next switch holds." },
+  { key: "holdWatched", label: "Hold a post that matches a watch phrase", hint: "On: the post waits for a moderator even when other posts show right away, and comes first in the list. Off: it shows like any other post and is still marked “Read first” here." },
+  { key: "supportNote", label: "Show the support note after a post that matches a watch phrase", hint: "Its writer sees a short note with 988 press 1, text 838255 and 911, and how to ask WCF for a call. The note never says why it showed, and promises nothing." },
+];
+
+function SettingsRead({ s }: { s: ForumSettings }) {
+  return (
+    <Section id="mc-settings" title="Settings" hint="Only a super admin changes these.">
+      <ul className="forum-facts">
+        {SWITCHES.map((x) => <li key={x.key}>{x.label}: <strong>{yesNo(s[x.key])}</strong></li>)}
+        <li>Reports from different members before a showing post waits again: <strong>{s.reportsToHide === 0 ? "reports never hide a post" : s.reportsToHide}</strong></li>
+        <li>Watch phrases: <strong>{s.watchPhrases.length}</strong></li>
+      </ul>
+    </Section>
+  );
+}
+
+function SettingsForm({ d, onSaved }: { d: ForumOverview; onSaved: (next: ForumOverview) => void }) {
+  const [s, setS] = useState<ForumSettings>(d.settings);
+  const [phrases, setPhrases] = useState(d.settings.watchPhrases.join("\n"));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const id = useId();
+  const none = d.moderators.length === 0;
+  const lines = phrases.split("\n").map((l) => l.trim()).filter(Boolean);
+  const bad = lines.filter((l) => !cleanPhrase(l));
+  const cleaned = [...new Set(lines.map((l) => cleanPhrase(l)).filter((l): l is string => l !== null))];
+  const tooMany = cleaned.length > PHRASES_MAX;
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (bad.length || tooMany) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await saveForumSettings({ ...s, watchPhrases: cleaned });
+      onSaved(r.data);
+    } catch (x) {
+      setErr(forumStaffError(x));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section id="mc-settings" title="Settings" hint="Only a super admin changes these. They take effect as soon as you save.">
+      {d.builtIn && (
+        <p className="notice-plain">
+          These are the built-in settings: closed, every post read first. Who moderates, and how a worrying post is handled, are WCF&rsquo;s decisions. Set them here once they are made, before the community opens.
+        </p>
+      )}
+      <form className="forum-settings" onSubmit={(e) => void save(e)}>
+        {SWITCHES.map((x) => {
+          const locked = x.key === "open" && none && !s.open;
+          return (
+            <label key={x.key} className="check" htmlFor={`${id}-${x.key}`}>
+              <input id={`${id}-${x.key}`} type="checkbox" checked={s[x.key]} disabled={locked} aria-describedby={`${id}-${x.key}-h`} onChange={(e) => setS({ ...s, [x.key]: e.target.checked })} />
+              <span><strong>{x.label}</strong><span className="hint check-hint" id={`${id}-${x.key}-h`}>{x.hint}{locked ? " Nobody holds the role now, so this stays off." : ""}</span></span>
+            </label>
+          );
+        })}
+        <div className="field">
+          <label htmlFor={`${id}-n`}>Reports before a showing post waits for a moderator again</label>
+          <select id={`${id}-n`} value={s.reportsToHide} aria-describedby={`${id}-n-h`} onChange={(e) => setS({ ...s, reportsToHide: Number(e.target.value) })}>
+            <option value={0}>Reports never hide a post</option>
+            {Array.from({ length: REPORTS_TO_HIDE_MAX }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n === 1 ? "1 report" : `${n} reports from different members`}</option>)}
+          </select>
+          <p className="hint" id={`${id}-n-h`}>Every report shows in the waiting list either way. This only decides whether the post stops showing to members until a moderator has read it.</p>
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-p`}>Watch phrases, one on each line</label>
+          <textarea id={`${id}-p`} rows={8} value={phrases} spellCheck={false} aria-describedby={`${id}-p-h`} onChange={(e) => setPhrases(e.target.value)} />
+          <p className="hint" id={`${id}-p-h`}>
+            {plural(cleaned.length, "phrase")} (up to {PHRASES_MAX}). Capitals and punctuation don&rsquo;t matter, and only whole words count. A match only puts the post in front of a moderator sooner: it
+            is not a finding about the person, it misses plenty, and it doesn&rsquo;t replace reading the posts. Members never see this list.
+          </p>
+          {bad.length > 0 && <p className="error" role="alert">Each phrase needs 2 to 80 letters or numbers. Fix: {bad.slice(0, 3).map((b) => `“${b.slice(0, 40)}”`).join(", ")}{bad.length > 3 ? " and more" : ""}.</p>}
+          {tooMany && <p className="error" role="alert">That is more than {PHRASES_MAX} phrases.</p>}
+        </div>
+        {err && <p className="error" role="alert">{err}</p>}
+        <p><button type="submit" className="btn-red" disabled={busy || bad.length > 0 || tooMany}>{busy ? "Saving…" : "Save settings"}</button></p>
+      </form>
+    </Section>
+  );
+}

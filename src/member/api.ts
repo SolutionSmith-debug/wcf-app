@@ -7,6 +7,7 @@ import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, C
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 import type { MemberEvent, MemberEvents, MemberGiveBack } from "../lib/community";
+import type { ForumPost, ForumPosted, MemberForum, ReportReason } from "../lib/forum";
 import type { MemberAttendance } from "../lib/attendance-types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
@@ -53,6 +54,12 @@ export const memberApi = {
   signUp: (ref: string, going: boolean) => post<{ event: MemberEvent }>("/community/events", { event: ref, going }),
   giveBack: () => send<MemberGiveBack>("/api/member/community/giveback"),
   offer: (skills: string[]) => post<MemberGiveBack>("/community/giveback", { skills }),
+  forum: () => send<MemberForum>("/api/member/forum"),
+  forumOlder: (more: string) => post<{ posts: ForumPost[]; more: string | null }>("/forum/older", { more }),
+  forumPost: (space: string, text: string) => post<ForumPosted>("/forum/post", { space, text }),
+  forumReply: (ref: string, text: string) => post<ForumPosted>("/forum/reply", { post: ref, text }),
+  forumReport: (ref: string, reason: ReportReason) => post<{ ok: true }>("/forum/report", { post: ref, reason }),
+  forumRemove: (ref: string) => post<{ ok: true }>("/forum/remove", { post: ref }),
   /** "Help near you". The ZIP goes in the body, never the address bar. */
   nearby: (zip: string) => post<MemberNearby>("/nearby", { zip }),
   rate: (week: number, rating: Rating) => post<{ week: number; rating: Rating }>("/rate", { week, rating }),

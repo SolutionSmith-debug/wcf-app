@@ -40,6 +40,11 @@ export interface Env {
   INTEREST_INVITES?: string;
   /** "1" = members can open the service dog application. Only once WCF_MemberApplication and its fields are in that org. */
   MEMBER_APPLY?: string;
+  /**
+   * "1" = the member community is in the app (worker/forum.ts). Only once WCF_Forum, WCF_MemberForum, WCF_AppForum and
+   * their objects are in that org. It still stays closed to members until a WCF super admin opens it.
+   */
+  MEMBER_COMMUNITY?: string;
   /** "send" = real email. Anything else keeps emails in the encrypted outbox. */
   MAIL_MODE?: string;
   /** Comma-separated addresses that may get real email. "*" = anyone (Production only). */

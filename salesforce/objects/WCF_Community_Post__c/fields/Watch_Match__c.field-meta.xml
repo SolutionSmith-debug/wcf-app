@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Watch_Match__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>The text matched a phrase on the community's watch list when it was posted. A prompt for a moderator to read it closely: never a finding about the person, and never shown to members.</description>
+    <label>Matched A Watch Phrase</label>
+    <type>Checkbox</type>
+</CustomField>

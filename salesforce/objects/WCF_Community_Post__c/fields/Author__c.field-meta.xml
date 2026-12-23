@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Author__c</fullName>
+    <description>The member who wrote it. Comes from their own app session. Empty for a post made as WCF.</description>
+    <label>Author</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>Community Posts</relationshipLabel>
+    <relationshipName>WCF_Community_Posts</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

@@ -11,8 +11,9 @@ import { ReadingHelp, useTextSize } from "./ReadingHelp";
  * Every member screen. Signed-in pages pass `menu` (the page they are), which shows the member menu.
  * Links here don't reload the page, so moving between menu pages moves focus to the new page's content.
  * Pages only for someone matched with a service dog show when `handler` is true (or when that page is open).
+ * The Community page shows when `community` is true: the member community is switched on here.
  */
-export function MemberFrame({ title, onSignOut, sample, menu, handler = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; menu?: MemberPage; handler?: boolean; children: ReactNode }) {
+export function MemberFrame({ title, onSignOut, sample, menu, handler = false, community = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; children: ReactNode }) {
   const shown = useRef(menu);
   useEffect(() => {
     // Neutral on purpose: titles end up in browser history on shared devices.
@@ -40,7 +41,7 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
       {menu && (
         <nav className="member-nav" aria-label="Your pages">
           <ul>
-            {MEMBER_MENU.filter((x) => !x.handlerOnly || handler || x.page === menu).map((x) => (
+            {MEMBER_MENU.filter((x) => (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu)).map((x) => (
               <li key={x.page}><a href={x.href} onClick={onLink} aria-current={x.page === menu ? "page" : undefined}>{x.label}</a></li>
             ))}
           </ul>

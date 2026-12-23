@@ -73,6 +73,26 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (rough labels only, never the browser string). A new password and "sign out on every device" remove passkeys.
 - Every member screen has text size and read-aloud (`src/member/ReadingHelp.tsx`); read-aloud uses on-device voices only.
 
+## Member community rules (Seth, Dec 20 2026: the community moves here from Mighty Networks)
+- Called "forum" in code (`worker/forum.ts`, `forum-staff.ts`, Apex `WCF_Forum`, `WCF_MemberForum`, `WCF_AppForum`); members read
+  "Community", staff read "Member community". Off unless `MEMBER_COMMUNITY` is "1", and then still closed until a super
+  admin opens it in its settings. Posts live in Salesforce (`WCF_Community_Post__c`), never D1.
+- A space is a list the member is already on: their class, and graduates once they finish. Salesforce decides the spaces
+  from the session's Contact every time; the browser gets sealed refs, never an Id. Names as everywhere else: first name
+  and last initial. A writer who is no longer on the list stops showing.
+- Who moderates and how a worrying post is handled were open with A.J. when this was built: both are settings, not code.
+  Moderators are whoever holds `WCF_Community_Moderator` (never a name here); nobody can post while no one holds it. The
+  switches (read every post first, hold watch-phrase posts, support note, reports before a post waits) and the watch
+  phrases live in `WCF_Community_Setting__c` and only a super admin changes them.
+- Watch phrases only put a post in front of a moderator sooner. They never decide anything about a person, never create a
+  follow-up, and never replace reading the posts (A.J., Dec 21 2026). The starter list (`WCF_Forum.STARTER_PHRASES`) is a draft for A.J. to
+  review; sample data uses a made-up phrase.
+- Member copy never says the community is watched or when anyone will read or answer; a waiting post says only that it is
+  waiting. A member is never told why a post was held or taken down, or who reported what. WCF's posts read "Warriors
+  Choice Foundation", never a staff name.
+- A moderator never decides on a post they wrote as a participant. Agents never get community posts. The audit log gets
+  post, reply, report, show, hide and its picked reason: never the words, the watch phrases or who reported.
+
 ## Approvals and board review rules
 - Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not
   votes; no response is not consent. Only the Secretary records an outcome, after the review closes, with a verified
@@ -93,7 +113,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## Staff members' AI agents (Seth, Dec 21 2026: any agent a permitted staff member approves)
 - `/mcp` (`worker/mcp.ts`, `agent-oauth.ts`, `agent-store.ts`, `agent-tools.ts`): who may connect is the `WCF_App_Agent`
   permission set only. An agent acts as its staff member with its own Salesforce keys, for 12 hours at most.
-- Agents never get scores, high-risk or check-in follow-ups, safety roles, Systems, member accounts or the outbox, even
+- Agents never get scores, high-risk or check-in follow-ups, safety roles, Systems, member accounts, community posts or the outbox, even
   when the staff member holds those roles. A new tool filters its answer field by field and gets a test in
   `test/agents.test.ts`. Writes only with the `dashboard.write` scope, and only on open work the staff member can see.
 - The notices say staff may use AI agents without naming a company; keep them true if what agents get changes.

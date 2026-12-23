@@ -267,6 +267,8 @@ export interface MemberSessionInfo {
   idleSeconds: number; expiresAt: number; sampleData: boolean; noticesChanged: boolean;
   /** The service dog application can be opened here. */
   applyOpen: boolean;
+  /** The member community is in the app here (it may still be closed by WCF: the page says so). */
+  communityOpen: boolean;
 }
 /** A device on the member's Account page: a rough name only ("Safari on iPhone"). ref works only for this member. */
 export interface MemberDevice { ref: string; label: string; here: boolean; signedIn: boolean; remembered: boolean; since: string; lastActive: string }

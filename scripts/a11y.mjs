@@ -32,7 +32,7 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/store", "/website-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/store", "/member-community", "/website-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -220,6 +220,21 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".page-head ~ .notice-ok, .sa-form [role=alert]");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
   }],
+  ["/member-community (taking a post down, a space open with a reply box)", async () => {
+    await t.go("/member-community");
+    await t.page.waitForSelector(".forum-queue, #mc-queue .empty");
+    const down = t.page.locator(".forum-queue button", { hasText: "Take down" }).first();
+    if (await down.count()) { await down.click(); await t.page.waitForSelector(".forum-queue select"); }
+    await t.page.locator('section[aria-labelledby="mc-spaces"] button', { hasText: "Open" }).first().click();
+    await t.page.waitForSelector(".forum-space h3");
+    const reply = t.page.locator(".forum-space button", { hasText: "Reply as WCF" }).first();
+    if (await reply.count()) await reply.click();
+  }],
+  ["/member-community (posted as WCF)", async () => {
+    await t.page.locator(".forum-space .forum-write textarea").first().fill("Sample: a note from WCF to the space.");
+    await t.page.locator(".forum-space .forum-write button[type=submit]").first().click();
+    await t.page.waitForSelector(".page-head ~ .notice-ok, .forum-space [role=alert]");
+  }],
   ["/member/reset (code step)", async () => {
     await t.go("/member/reset");
     await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
@@ -365,6 +380,29 @@ const memberSteps = (t) => [
       await t.page.click("form button[type=submit]");
       await t.page.waitForSelector(".skill-list, form .error, .panel .error");
     }
+  }],
+  ["/member/community (how it works, report form and reply box open)", async () => {
+    await t.go("/member/community");
+    await t.page.waitForSelector(".forum-threads");
+    await t.page.click(".forum-how summary");
+    const report = t.page.locator(".forum-entry button", { hasText: "Report" }).first();
+    if (await report.count()) { await report.click(); await t.page.waitForSelector(".forum-entry fieldset"); }
+    const reply = t.page.locator('.forum-thread button:text-is("Reply")').first();
+    if (await reply.count()) await reply.click();
+  }],
+  ["/member/community (posted, waiting, support note)", async () => {
+    await t.go("/member/community");
+    await t.page.waitForSelector(".forum-threads");
+    await t.page.fill(".forum-write textarea", "Sample: a post with the sample watch phrase in it.");
+    await t.page.click(".forum-write button[type=submit]");
+    // Posted, or (late in a run, when the sample member has used up its posts) the slow-down message.
+    await t.page.waitForSelector("section .notice-ok, section .error");
+  }],
+  ["/member/community (taking a post back, graduates' space)", async () => {
+    const back = t.page.locator(".forum-entry button", { hasText: "Take back" }).first();
+    if (await back.count()) { await back.click(); await t.page.waitForSelector(".forum-entry [role=group]"); }
+    const grads = t.page.locator(".chip", { hasText: "Graduates" });
+    if (await grads.count()) await grads.click();
   }],
   ["/member/help", async () => {
     await t.go("/member/help");

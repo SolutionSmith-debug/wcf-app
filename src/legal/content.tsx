@@ -67,7 +67,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
             USPS (USPS's answer, not the address), try to open your own participant record, give
             or take away a colleague's role in the app, post, change, move or take
-            down a website event, add a picture to the website, mark a shop order printed or undo that, connect or disconnect an AI
+            down a website event, add a picture to the website, mark a shop order printed or undo that, show or take down a post
+            in the member community (and the reason you picked, never the post), post there as WCF (not your words), change
+            the community's settings (which switches are on, never the watch phrases), connect or disconnect an AI
             agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
             never holds notes, assessment
             scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
@@ -91,6 +93,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             no download. Each time they are opened, the activity log records who opened them, whose record and when.
           </li>
           <li>No one can open their own participant record, flags or scores through a staff account.</li>
+          <li>
+            Members&rsquo; community posts show, with their names, only to staff who hold the Community moderator role. A
+            moderator who is also a participant can&rsquo;t show or take down their own post. When you post there as WCF,
+            members see &ldquo;Warriors Choice Foundation&rdquo;, and Salesforce keeps which staff member posted it.
+          </li>
         </ul>
         <h2>Donors, the shop and the newsletter</h2>
         <ul>
@@ -120,7 +127,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           Staff whom WCF permits in Salesforce may connect their own AI agent (such as an AI assistant) to this app. They
           approve each connection here, and WCF doesn't limit it to one company. The agent works as that staff member and
           sees only what they can see, but never assessment scores, high-risk or check-in follow-ups, safety roles, the
-          Systems page or member accounts. It can record outreach, assign work or set follow-up dates only if the staff
+          Systems page, member accounts or members&rsquo; community posts. It can record outreach, assign work or set follow-up dates only if the staff
           member allows that when connecting it. What an agent reads leaves WCF and goes to the company that runs the
           agent, under that company's terms.
         </p>
@@ -325,6 +332,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>You see your own information. Other members see only your first name and last initial, and your photo if you add one: the people in your class (with your team), and, once you finish the course, other graduates.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event or offer to volunteer, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
+          <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name.</li>
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts, dog records and your practice log in Salesforce, training photos and videos in this website's storage.</li>
           <li>If you help at a WCF event, staff can scan your volunteer pass to check you in. That records in WCF's Salesforce that you came and your volunteer hours. The pass is a code made by this website: it shows no name, email address or ID.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
@@ -338,7 +346,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or removed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), and when we sent you a reminder (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or removed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you posted, replied, reported a post or took one back in the community (never the words), and when we sent you a reminder (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>If you apply for a service dog here</h2>
@@ -446,6 +454,22 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           you leave a class, or WCF takes you out of a program, you're no longer listed and your photo
           is no longer shown to other members.
         </p>
+        <h2>The community</h2>
+        <p>
+          When WCF has opened it, the Community page has a space for your class and, once you finish the course, a
+          space for graduates. Posting is your choice. If you post or reply:
+        </p>
+        <ul>
+          <li><strong>Who sees it</strong>: the people in that space, beside your first name, last initial and photo. No one outside the space sees it, and no member sees more about you than that.</li>
+          <li><strong>WCF staff</strong> who look after the community can read every post, with your full name, including one that isn&rsquo;t showing to members. WCF&rsquo;s Salesforce administrators can also see posts in Salesforce.</li>
+          <li><strong>Where it is kept</strong>: in WCF&rsquo;s Salesforce, with your record. This website doesn&rsquo;t keep a copy.</li>
+          <li><strong>Waiting and taking down</strong>: a post may wait until WCF staff have read it before others see it, and WCF may take a post down. You&rsquo;re shown when your own post is waiting or was taken down.</li>
+          <li><strong>A list of words and phrases</strong>: this website checks each post against a list that WCF keeps. A match only means WCF staff read that post before it shows, or sooner. The list decides nothing about you on its own, and nothing is sent to an outside service. After some posts you may see a short note with the crisis lines.</li>
+          <li><strong>Taking a post back</strong>: you can take back anything you wrote. It stops showing to members. WCF keeps it in its records.</li>
+          <li><strong>Reporting</strong>: if you report someone&rsquo;s post, WCF staff see the reason you chose and when. Your report is saved with your record in Salesforce so the same post can&rsquo;t be reported twice by one person. The person who wrote the post isn&rsquo;t told who reported it.</li>
+          <li><strong>If you leave</strong>: if you leave a class, or WCF takes you out of a program, your posts in that space stop showing to other members.</li>
+          <li><strong>AI agents</strong> used by WCF staff (see below) never get community posts.</li>
+        </ul>
         <p>
           When you send an application, WCF's service dog staff get an email with a copy of it and your
           files. Your answers in the "Your Health and Disability" part are not in that email.
@@ -510,7 +534,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           WCF staff may use an AI agent (such as an AI assistant) to help with their work. A staff member&rsquo;s agent works as
           them on the staff side of this website and can read what they can see about you there, such as your program steps,
           your class and notes about WCF&rsquo;s calls with you. What it reads goes to the company that runs the agent. It never
-          gets your assessment scores or safety follow-ups, and each time it opens your record that is logged. This website
+          gets your assessment scores, your safety follow-ups or what you post in the community, and each time it opens your record that is logged. This website
           itself doesn&rsquo;t send your records to AI services.
         </p>
         <p>Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>
@@ -550,6 +574,20 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           finish, of other graduates. Keep who took part to yourself. Don't share, copy, screenshot or post
           these lists or photos, and don't use them to contact anyone who hasn't agreed to hear from you.
         </p>
+        <h2>The community</h2>
+        <p>
+          When WCF has opened it, the Community page is a place to talk with the people in your class and, once you
+          finish, with other graduates. No one reads posts as they arrive, and no one watches the community day and
+          night, so it is never the way to get help in an emergency: use the crisis lines above.
+        </p>
+        <ul>
+          <li>What&rsquo;s said there stays there. Don&rsquo;t copy, screenshot or share what someone else wrote, or who wrote it.</li>
+          <li>Be respectful, even when you disagree. No threats, harassment, selling or advertising.</li>
+          <li>Keep private details out: phone numbers, addresses, and health or legal details, yours or anyone else&rsquo;s.</li>
+          <li>What members post is their own view. It isn&rsquo;t advice from WCF, and it isn&rsquo;t medical advice.</li>
+          <li>WCF staff can read every post. WCF may hold a post until staff have read it, take a post down, or pause posting for everyone.</li>
+          <li>If a post worries you or doesn&rsquo;t belong, use &ldquo;Report&rdquo; under it. A report isn&rsquo;t read right away.</li>
+        </ul>
         <h2>What you see here</h2>
         <p>
           Your steps come from WCF's records and can take a while to catch up. If something looks
