@@ -785,11 +785,12 @@ sign-off. Nothing is worked out from sign-ins.
 - `WCF_App_User` now also carries `WCF_AppTime` and create, read, edit and delete on the user's own time entries.
 - Deploy order: both objects and their fields, the custom permission, `WCF_TimeEntries`, the trigger,
   `WCF_AppTime`, `WCF_AppTimeTest`, then the permission sets `WCF_App_User` and `WCF_Spending_Admin`. Then
-  assign `WCF_Spending_Admin` and enter hourly costs in the app (Finances, Spending).
+  assign `WCF_Spending_Admin` and enter hourly costs in the app (Finances, Staff time).
 - Production: same order, after the sandbox test and Seth's go-ahead. Org-wide default for both objects must be
   Private (the object files set it; check it after deploying).
-- Not here yet: other spending (bills, purchases, subscriptions). It is in QuickBooks, not in Salesforce, and not split
-  by program (Seth, Dec 23 2026). The Spending page says so until QuickBooks is connected.
+- Other spending (bills, purchases, subscriptions) is in QuickBooks, not in Salesforce, and not split by program (Seth,
+  Dec 23 2026). The app reads it from QuickBooks for the Spending page (`worker/quickbooks.ts`) and saves none of it in
+  Salesforce. `WCF_AppTime`'s `mine` answer (`spendingAdmin`) is what lets someone see that page.
 
 ## Event check-in and volunteer hours
 Staff check volunteers in at an event from a phone (tap a name, add a walk-in, or scan the volunteer pass a member
