@@ -71,7 +71,8 @@ const str = (x: unknown, max: number): string => {
   const s = x.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
   return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
 };
-const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+const obj = (x: unknown): Record<string, unknown> => (isObj(x) ? x : {});
 
 /** A US phone number as VA writes it ("561-422-8262", "561-422-8262 x1234"). Anything else is left out. */
 export function cleanPhone(x: unknown): string | null {
@@ -99,6 +100,8 @@ const STATUS: Record<string, NearbyPlace["status"]> = { LIMITED: "limited", NOTI
 
 export function shapePlaces(raw: unknown): NearbyPlace[] {
   const r = obj(raw);
+  // With nothing in range, VA leaves "data" out altogether (its schema promises only "links" and "meta").
+  if (r.data === undefined && isObj(r.links) && isObj(r.meta)) return [];
   if (!Array.isArray(r.data)) throw new VaError("bad_answer");
   const miles = new Map<string, number>();
   for (const d of Array.isArray(obj(r.meta).distances) ? (obj(r.meta).distances as unknown[]) : []) {
