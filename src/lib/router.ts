@@ -10,15 +10,15 @@ import { EVENT_KEY } from "./member-events";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
  * a volunteer or donor who isn't never sees them, and their first page is "Home" instead of "My steps".
  * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
- * community is switched on (the session's communityOpen).
+ * community is switched on (the session's communityOpen), and draftOnly pages only where drafts may be seen (dogLessonsOpen).
  */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean }[] = [
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; draftOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
   { page: "checkin", href: "/member/checkin", label: "Check-in", programOnly: true },
@@ -35,6 +35,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Practice log", programOnly: true, handlerOnly: true },
   { page: "training", href: "/member/training", label: "Training", programOnly: true, handlerOnly: true },
+  { page: "dogLessons", href: "/member/dog-lessons", label: "3D dog lessons", programOnly: true, handlerOnly: true, draftOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];
 

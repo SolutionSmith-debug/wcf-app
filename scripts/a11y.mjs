@@ -935,6 +935,11 @@ const memberSteps = (t) => [
     await t.page.click(".sent li .row-actions button:has-text('Fix details')");
     await t.page.waitForSelector("form.amend");
   }],
+  ["/member/dog-lessons (a lesson open to read)", async () => {
+    await t.go("/member/dog-lessons");
+    await t.page.waitForSelector(".dog-lessons");
+    await t.page.click(".dog-lessons summary");
+  }],
   ["/member/training", async () => {
     await t.go("/member/training");
     await t.page.waitForSelector(".mods");

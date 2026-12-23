@@ -1,6 +1,7 @@
 import { ApiError, send } from "../lib/api";
 import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
+import type { DogLessons } from "../lib/dog-lessons";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
 import type { PracticeLog, PracticeSession } from "../lib/practice";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
@@ -107,6 +108,7 @@ export const memberApi = {
   check: (week: number) => send<MemberCheck>(`/api/member/checks/${week}`),
   sendCheck: (week: number, version: string | null, answers: CheckAnswers) => post<CheckSent>(`/checks/${week}`, { version, answers }),
   handler: () => send<HandlerInfo>("/api/member/handler"),
+  dogLessons: () => send<DogLessons>("/api/member/handler/dog-lessons"),
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),

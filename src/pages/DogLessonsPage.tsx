@@ -1,5 +1,6 @@
 import { api } from "../lib/api";
 import { useData } from "../lib/useData";
+import { DogLessonList } from "../components/DogLessonList";
 import { Section } from "../components/Section";
 
 /** The 3D dog for trainers: every guided lesson, and the dog itself to explore. The 3D app is a page of its own (/dog3d/). */
@@ -13,7 +14,7 @@ export function DogLessonsPage() {
       </div>
       <p className="notice-plain">
         <strong>Drafts, waiting for a vet to review.</strong> Don&rsquo;t teach from these lessons or rely on them for a real dog yet. In an emergency, call a vet.
-        Handlers can&rsquo;t see this page.
+        On this test site, dog handlers can see these drafts too. Real handlers can&rsquo;t until a vet approves them.
       </p>
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
@@ -21,16 +22,7 @@ export function DogLessonsPage() {
       {d?.ready && (
         <>
           <Section id="lessons" title="Lessons" count={d.lessons.length} hint="Each one opens the 3D dog at its first step. The dog is a large download, so the first time takes longer.">
-            {d.lessons.length === 0 ? <p className="empty">No lessons yet.</p> : (
-              <ol className="rows">
-                {d.lessons.map((l) => (
-                  <li key={l.id}>
-                    <a href={`/dog3d/?lesson=${encodeURIComponent(l.id)}`}>{l.title}</a>
-                    {l.steps && <span className="row-meta">{l.steps} steps</span>}
-                  </li>
-                ))}
-              </ol>
-            )}
+            <DogLessonList lessons={d.lessons} />
           </Section>
           <p><a href="/dog3d/">Explore the 3D dog</a></p>
         </>

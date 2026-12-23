@@ -14,6 +14,7 @@ import { CheckinPage } from "./CheckinPage";
 import { CertificatePage } from "./CertificatePage";
 import { ClassPage } from "./ClassPage";
 import { CoursePage } from "./CoursePage";
+import { DogLessonsPage } from "./DogLessonsPage";
 import { DogPage } from "./DogPage";
 import { EventsPage } from "./Events";
 import { PracticePage } from "./PracticePage";
@@ -73,8 +74,8 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", messages: "Messages", dog: "My dog", practice: "Practice log", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor" };
-type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", messages: "Messages", dog: "My dog", practice: "Practice log", training: "Training", dogLessons: "3D dog lessons", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor" };
+type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor";
 /** Pages every account has. The rest are for people WCF has in a program. */
 const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "help", "account", "photo", "pass"];
 
@@ -90,7 +91,7 @@ function SignedIn({ page, n, event, session, onEnd, refresh }: { page: SignedInP
   const dog = useMemberRead(memberApi.handler, onEnd);
   const [changed, setHandler] = useState<HandlerInfo | null>(null);
   const handler = changed ?? dog.data ?? (dog.problem === "off" ? NO_DOG : null);
-  const dogDown = !handler && dog.problem === "down" && (page === "dog" || page === "practice");
+  const dogDown = !handler && dog.problem === "down" && (page === "dog" || page === "practice" || page === "dogLessons");
 
   // In a program or not: which home and menu they get. Asked once per visit. Without an answer nothing about a program shows.
   const who = useMe(onEnd);
@@ -101,7 +102,7 @@ function SignedIn({ page, n, event, session, onEnd, refresh }: { page: SignedInP
   const waiting = !who.me && (page === "home" || !EVERYONE.includes(page));
 
   return (
-    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page} handler={handler?.handler === true} community={session.communityOpen} program={who.me?.program === true}>
+    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page} handler={handler?.handler === true} community={session.communityOpen} drafts={session.dogLessonsOpen} program={who.me?.program === true}>
       {session.noticesChanged && <NoticesChanged refresh={refresh} />}
       <Message msg={a.msg} />
       {waiting || lost || dogDown ? (who.down || dogDown ? (
@@ -144,6 +145,7 @@ function Pages({ page, n, event, session, onEnd, me, handler, setHandler }: {
       {page === "dog" && <DogPage info={handler} onEnd={onEnd} onChanged={setHandler} />}
       {page === "practice" && <PracticePage info={handler} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} onEnd={onEnd} />}
+      {page === "dogLessons" && <DogLessonsPage info={handler} open={session.dogLessonsOpen} onEnd={onEnd} />}
       {page === "account" && <AccountPage onEnd={onEnd} supporter={supporter} />}
       {page === "certificate" && <CertificatePage onEnd={onEnd} />}
       {page === "photo" && <PhotoPage onEnd={onEnd} supporter={supporter} />}

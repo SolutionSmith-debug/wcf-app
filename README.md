@@ -105,12 +105,15 @@ agent's server address is `https://<app>/mcp`; the AI agents page (`/agents`) sh
 5. The permission is checked again every 5 minutes; taking the permission set away ends the connection.
 
 ## 3D dog lessons
-`/dog-lessons` lists guided lessons on dog anatomy and first aid; each opens the 3D dog at `/dog3d/`. Signed-in staff only,
-and marked as drafts, until a vet has approved the text.
+`/dog-lessons` lists guided lessons on dog anatomy and first aid; each opens the 3D dog at `/dog3d/`. Dog
+handlers have the same list at `/member/dog-lessons`. Every lesson is marked as a draft until a vet has approved the text.
+Handlers see the drafts only where members are made up: `handlersMayLook` in `worker/dog-lessons.ts` is true only when the
+member side reads a Salesforce sandbox (or with sample data). On real Salesforce the page, its menu line and the 3D files are
+shut to every member, and opening them is a code change to make after the vet's approval.
 The 3D app is built outside this repository and its files are never committed: the lessons aren't approved yet, and a bought
 dog model's license forbids it. They sit in `public/dog3d/` (gitignored) on the computer that deploys: `index.html`, its
-assets and `lessons.json` (`[{ "id", "title", "steps" }]`). `npm run deploy` sends whatever is in that folder, and warns when it
-is empty: without it the page says the 3D dog isn't there. `worker/dog-lessons.ts` asks for the staff sign-in before any file.
+assets and `lessons.json` (`[{ "id", "title", "steps": [{ "title", "text", "note", "sources" }] }]`). `npm run deploy` sends whatever is in that folder, and warns when it
+is empty: without it the page says the 3D dog isn't there. `worker/dog-lessons.ts` asks who is signed in before any file.
 
 ## Store orders
 Staff with the Salesforce permission set `WCF_Store_Orders` follow the website shop's orders on **Store orders**: paid,
