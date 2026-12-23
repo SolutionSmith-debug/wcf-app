@@ -57,7 +57,7 @@ global with sharing class WCF_AppPath {
         NEW_INTEREST, 'Service Dog Application', 'Call Request', 'Website Inquiry', 'Partnership Inquiry', 'Volunteer Application'
     };
     /** A follow-up at one of these has been tried at least once. */
-    static final List<String> TRIED = new List<String>{ 'Contacted', 'Follow-up Complete', 'Unable to Reach' };
+    static final List<String> TRIED_STATUSES = new List<String>{ 'Contacted', 'Follow-up Complete', 'Unable to Reach' };
 
     static final List<String> WAVES = new List<String>{ 'Course Completion', '30-Day', '60-Day', '3-Month', '6-Month', '12-Month', '18-Month', '24-Month' };
     static final List<String> WAVE_KEYS = new List<String>{ 'end', 'd30', 'd60', 'm3', 'm6', 'm12', 'm18', 'm24' };
@@ -153,8 +153,9 @@ global with sharing class WCF_AppPath {
                     WHERE Wave__c IN :WAVES AND Status__c IN ('Invited', 'Reminded', 'Lapsed', 'Completed') WITH USER_MODE LIMIT 10000];
             } catch (Exception e) { hide('checkIns', e); }
             try {
+                String dogType = WCF_ServiceDogPipeline.DOG_TYPE;
                 dogRows = [SELECT Id, Name, Contact__c, Contact__r.Name, Service_Dog_Stage__c, CreatedDate, Application_Submitted_Date__c, Signature_Date__c
-                    FROM WCF_Program__c WHERE Program_Type__c INCLUDES (:WCF_ServiceDogPipeline.DOG_TYPE) WITH USER_MODE LIMIT 5000];
+                    FROM WCF_Program__c WHERE Program_Type__c INCLUDES (:dogType) WITH USER_MODE LIMIT 5000];
             } catch (Exception e) { hide('dogs', e); }
             // These only say more about a dog application, so the page does without what can't be read.
             try {
@@ -330,7 +331,7 @@ global with sharing class WCF_AppPath {
                 if (!interestOpened.containsKey(o.Contact__c) || d < interestOpened.get(o.Contact__c)) interestOpened.put(o.Contact__c, d);
             }
             DateTime tried = firstTry(o.Log__c);
-            if (tried == null && TRIED.contains(o.Status__c)) tried = o.Last_Update_On__c;
+            if (tried == null && TRIED_STATUSES.contains(o.Status__c)) tried = o.Last_Update_On__c;
             if (tried == null && o.Status__c != 'Pending Outreach') return;   // closed without anyone needing to reply
             Reply r = new Reply();
             r.kind = o.Reason__c;
@@ -521,7 +522,7 @@ global with sharing class WCF_AppPath {
         return v[((v.size() - 1) * share).setScale(0, RoundingMode.HALF_UP).intValue()];
     }
 
-    /** When staff first tried the person: the earliest log line that sets one of the TRIED statuses. Lines read "2026-12-09 3:05 PM EST | who | text". */
+    /** When staff first tried the person: the earliest log line that sets one of the TRIED_STATUSES. Lines read "2026-12-09 3:05 PM EST | who | text". */
     @TestVisible static DateTime firstTry(String log) {
         if (String.isBlank(log)) return null;
         DateTime first;
@@ -530,7 +531,7 @@ global with sharing class WCF_AppPath {
             if (parts.size() < 3) continue;
             String text = parts[2].trim();
             Boolean tried = false;
-            for (String s : TRIED) if (text == s || text.startsWith(s + ':')) tried = true;
+            for (String s : TRIED_STATUSES) if (text == s || text.startsWith(s + ':')) tried = true;
             DateTime t = tried ? logTime(parts[0].trim()) : null;
             if (t != null && (first == null || t < first)) first = t;
         }
