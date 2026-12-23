@@ -542,6 +542,13 @@ below stay in Salesforce Setup.
 ## Staff access by track (Seth, Dec 23 2026: "management for tracks" instead of named staff)
 One manager per track, and one step on the Staff access page to give or take it. Leadership holds no track and sees what
 their profile allows, as before. Who is on which track is in Salesforce only, never in this repo.
+- One account per track (Seth, Dec 23 2026: "There will just be a resiliency and a community relations account, and we will hand
+  out the account to the individuals responsible"), as canine operations has. One person at a time: the activity log, approvals
+  and the own-record rule all go by the account. To hand one over, in this order: (1) take the track away on the Staff access
+  page, which signs the old holder out of the app and ends their AI agents (a new password alone does not); (2) in Setup,
+  change the name on the user, reset the password and remove the old holder's sign-in verification; (3) clear
+  `WCF_Staff_User__c` on the old holder's own Contact and set it on the new holder's, if they have ever been a participant or
+  applicant: the account's address isn't theirs, so without it they could open their own record; (4) give the track back.
 - `permissionsetgroups/` — `WCF_Resiliency_Track`, `WCF_Canine_Track`, `WCF_Community_Track`. Each is app sign-in, the track's
   own permission set (`permissionsets/WCF_Track_*`: the records it opens, API sign-in, its marker) and the app roles that
   belong to it. Never a safety, score, money, board, agent or super admin role (`TRACK_PARTS` in `WCF_AppAccess`, and a test).
