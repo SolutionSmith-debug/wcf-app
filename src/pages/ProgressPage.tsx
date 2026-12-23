@@ -139,7 +139,7 @@ function Display({ d, ...route }: { d: ProgressData; group: string | null; area:
             <div>
               <ul className="line-key" aria-hidden="true">
                 <li><i />{who.name}</li>
-                {!isAll && <li><i className="back" />Everyone</li>}
+                {!isAll && <li><i className="behind" />Everyone</li>}
                 <li><i className="dashed" />Where the same people started</li>
               </ul>
               <Trend area={area} name={who.name} at={at(who.id)} behind={isAll ? undefined : { name: "Everyone", at: at(ALL) }} points={points} domain={domain} picked={point}
