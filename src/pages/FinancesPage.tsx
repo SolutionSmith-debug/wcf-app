@@ -144,7 +144,7 @@ function Display({ d, period, source }: { d: Received; period: Period; source: s
               summary={`Money received by month, ${now.label.toLowerCase()}, split by where it came from. ${money(all.amount)} in all, most in ${monthLabel(best, true)}.`} />
           </div>
         </div>
-        <NotSorted amount={waiting.amount} payments={waiting.count} link={d.canSort}>so it is kept apart.</NotSorted>
+        <NotSorted amount={waiting.amount} payments={waiting.count} link={d.canSort} lead="isn’t sorted yet.">so it is kept apart.</NotSorted>
         <AsTable caption={`Money received by month and source, ${now.label.toLowerCase()}`} head={["Month", ...parts.map((p) => p.name), "Total"]}
           rows={[...months].reverse().map((m) => ({ key: m, cells: [monthLabel(m, true), ...parts.map((p) => money(cells(p.key, m))), <b key="t">{money(monthTotal(m))}</b>] }))} />
       </Section>

@@ -12,14 +12,14 @@ export const Out = ({ href, children }: { href: string | null; children: string 
   href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens Salesforce)</span></a> : <>{children}</>;
 
 /** Money nobody has said was a gift or not. It is kept out of gift totals and shown apart, never guessed. */
-export function NotSorted({ amount, payments, link, boxed, children }: { amount: number; payments: number; link: boolean; boxed?: boolean; children: string }) {
-  if (payments === 0) return null;
+export function NotSorted(props: { amount: number; payments: number; link: boolean; boxed?: boolean; lead: string; children: string }) {
+  if (props.payments === 0) return null;
   return (
-    <p className={boxed ? "notice-plain fin-wait" : "fin-wait"}>
+    <p className={props.boxed ? "notice-plain fin-wait" : "fin-wait"}>
       <i className="part p-open" aria-hidden="true" />{" "}
       <span>
-        <b>{money(amount)} isn&rsquo;t sorted yet.</b> Nobody has said if {payments === 1 ? "this payment was a gift" : `these ${count(payments)} payments were gifts`} or something else, {children}
-        {link && <> <a href="/development/giving" onClick={onLink}>Say what they were</a></>}
+        <b>{money(props.amount)} {props.lead}</b> Nobody has said if {props.payments === 1 ? "this payment was a gift" : `these ${count(props.payments)} payments were gifts`} or something else, {props.children}
+        {props.link && <> <a href="/development/giving" onClick={onLink}>Say what they were</a></>}
       </span>
     </p>
   );
@@ -38,7 +38,7 @@ export function GivingDisplay({ d }: { d: DevelopmentOverview }) {
         <>
           {g.truncated && <p className="notice-plain" role="status">There are more gifts than Salesforce sends at once, so these totals are short.</p>}
           {p.gifts > 0 ? <Headline p={p} /> : <p className="empty">Salesforce has no gifts in the last 12 months.</p>}
-          <NotSorted amount={g.unsorted.amount} payments={g.unsorted.count} link boxed>so nothing on this page counts it.</NotSorted>
+          <NotSorted amount={g.unsorted.amount} payments={g.unsorted.count} link boxed lead="more came in and isn’t counted on this page.">such as event tickets.</NotSorted>
           {p.gifts > 0 && <Charts g={g} p={p} />}
           <RecentGifts g={g} />
         </>

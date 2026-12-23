@@ -91,7 +91,7 @@ global with sharing class WCF_AppDevelopment {
             List<WCF_Giving.Line> lines = WCF_Giving.between(FIRST_DAY, today, AccessLevel.USER_MODE);
             scan(lines, new List<GiftVisitor>{ summary, donors, lapsed });
             Map<String, Object> gifts = summary.result(WCF_Giving.truncated);
-            gifts.put('unsorted', unsorted(lines, today.addMonths(-12).addDays(1)));
+            gifts.put('unsorted', unsorted(lines, donors.fromDay)); // the same 12 months as the charts
             out.put('gifts', gifts);
             out.put('donors', donors.result());
             out.put('lapsed', lapsed.result());
