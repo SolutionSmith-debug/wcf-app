@@ -33,7 +33,8 @@ import { StorePage } from "./pages/StorePage";
 import { CommunityReviewPage } from "./pages/CommunityReviewPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AlertSettingsPage } from "./pages/AlertSettingsPage";
-import { DevelopmentPage } from "./pages/DevelopmentPage";
+import { DevelopmentHead, DevelopmentPage } from "./pages/DevelopmentPage";
+import { GivingDonorPage, GivingListPage, ThankYousPage } from "./pages/GivingPages";
 import { GeographyPage } from "./pages/GeographyPage";
 import { CheckInListPage, CheckInEventPage } from "./pages/CheckInPage";
 import { VolunteersPage } from "./pages/VolunteersPage";
@@ -122,6 +123,9 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "alerts" && <AlertsPage area={route.area} />}
       {route.name === "alertSettings" && <AlertSettingsPage />}
       {route.name === "development" && <DevelopmentPage view={route.view} period={route.period} />}
+      {route.name === "giving" && <><DevelopmentHead view="giving" /><GivingListPage key={route.year} year={route.year} /></>}
+      {route.name === "givingDonor" && <><DevelopmentHead view="giving" /><GivingDonorPage key={route.id} id={route.id} /></>}
+      {route.name === "thankYous" && <><DevelopmentHead view="thanks" /><ThankYousPage /></>}
       {route.name === "geography" && <GeographyPage show={route.show} level={route.level} months={route.months} />}
       {route.name === "checkin" && <CheckInListPage />}
       {route.name === "checkinEvent" && <CheckInEventPage id={route.id} />}

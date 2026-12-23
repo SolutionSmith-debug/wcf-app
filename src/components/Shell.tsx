@@ -38,14 +38,14 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", time: "My time", finance: "Finance", store: "Store orders", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
-  development: "Development", geography: "Donor Geography", handlerPractice: "Handler practice",
+  development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
   websiteEvents: "Website events", forum: "Member community",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
-  const page = route.name === "person" ? `person/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name;
+  const page = route.name === "person" ? `person/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}` : route.name;
   const shown = useRef(page);
 
   useEffect(() => {
@@ -61,8 +61,10 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   }, [page]);
 
   const BOARD: Route["name"][] = ["board", "boardCycle", "boardRoster", "boardRegister"];
-  // Pages that sit inside another section: the team builder in Resiliency, one event and its scanner in Event check-in.
-  const current = BOARD.includes(route.name) ? "board" : route.name === "teams" ? "resiliency" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin" : route.name;
+  // Pages that sit inside another section: the team builder in Resiliency, one event and its scanner in Event check-in,
+  // giving histories and thank-yous in Development.
+  const current = BOARD.includes(route.name) ? "board" : route.name === "teams" ? "resiliency" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
+    : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development" : route.name;
   const at = (n: Route["name"]) => (current === n ? "page" : undefined);
   return (
     <div className="shell">

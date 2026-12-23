@@ -26,6 +26,7 @@ import {
 } from "./member-data";
 import { memberAttendance } from "./member-attendance";
 import { certificatePdf } from "./certificate-pdf";
+import { givingFile, memberGiving, pdfYear } from "./giving";
 import { cleanAddress, memberCertificate, memberProgress, saveBinderAddress } from "./postclass";
 import { MAX_MODULE, TrainingNo, cleanAnswers, cleanName, cleanVersion, memberModule, memberTraining, memberTrainingFile, signAck, submitQuiz } from "./training";
 import { CheckNo, cleanLetters, memberCheck, memberChecks, sendCheck, weekNumber } from "./knowledge";
@@ -457,6 +458,20 @@ member.get("/certificate.pdf", requireMember, noInput, async (c) => {
     });
   } catch (e) {
     return trouble(c, "certificate_pdf", e);
+  }
+});
+
+// ── their own gifts (giving.ts) ──
+/** What they have given WCF, year by year. Only what WCF is sure is a gift. */
+member.get("/giving", requireMember, noInput, (c) => read(c, "giving", (id, mock) => memberGiving(c.env, id, mock)));
+/** One year of it as a PDF for their taxes. The year is the only thing a request can say, never whose. */
+member.get("/giving/:file", requireMember, noInput, async (c) => {
+  const year = pdfYear(c.req.param("file"));
+  if (!year) return c.json({ error: "bad_request" }, 400);
+  try {
+    return givingFile(await memberGiving(c.env, c.get("member").contactId, useMock(c.env, c.req.url)), year) ?? c.json({ error: "no_gifts" }, 404);
+  } catch (e) {
+    return trouble(c, "giving_pdf", e);
   }
 });
 
