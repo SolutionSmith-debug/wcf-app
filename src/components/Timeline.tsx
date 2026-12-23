@@ -6,12 +6,14 @@ import type { TimelineData, TimelineEvent, TimelineKind } from "../lib/tools-typ
 import { useData } from "../lib/useData";
 
 const KIND_LABEL: Record<TimelineKind, string> = {
-  form: "Forms and records", checkin: "Check-ins", class: "Class", dog: "Service dog", outreach: "Follow-ups", email: "Emails sent", account: "App account",
+  form: "Forms and records", checkin: "Check-ins", class: "Class", dog: "Service dog", outreach: "Follow-ups", email: "Emails sent",
+  volunteer: "Events and volunteering", gift: "Gifts", account: "App account",
 };
 const FIRST_SHOWN = 15;
 const HIDDEN_LABEL: Record<string, string> = {
   interest: "the interest form", checkins: "check-ins handed in", due: "check-ins due", class: "classes", certificate: "certificates and binders",
   dog: "service dog applications", placements: "dog matches", removals: "program removals", outreach: "follow-ups", emails: "emails and stage moves",
+  events: "event sign-ups", hours: "volunteer hours", gifts: "gifts",
 };
 
 /** "3:04 PM" from "2026-12-21T15:04" (already Eastern time). */
@@ -24,7 +26,7 @@ function clock(at: string): string {
 
 /**
  * One timeline per person: forms, check-ins handed in and due, class, service dog, follow-up log lines, emails
- * sent and their app account, newest first, with what is still to come at the top. From Salesforce as the signed-in
+ * sent, events, volunteer hours, gifts (Development role only) and their app account, newest first, with what is still to come at the top. From Salesforce as the signed-in
  * staff member (their own access applies). Never scores, answers or removal reasons.
  */
 export function Timeline({ personId }: { personId: string }) {

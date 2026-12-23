@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Merged_By__c</fullName>
+    <description>The staff member who carried out the approved merge.</description>
+    <label>Merged By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Merges_Made</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

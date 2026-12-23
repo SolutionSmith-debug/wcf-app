@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Request__c</fullName>
+    <description>The approval request this merge needs. It is carried out only while that request is approved.</description>
+    <label>Approval Request</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Approval_Request__c</referenceTo>
+    <relationshipName>WCF_Merges</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

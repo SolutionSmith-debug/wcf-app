@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Undo_Reason__c</fullName>
+    <description>Why the merge was undone, in the staff member's words (10 to 500 characters).</description>
+    <label>Undo Reason</label>
+    <length>500</length>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

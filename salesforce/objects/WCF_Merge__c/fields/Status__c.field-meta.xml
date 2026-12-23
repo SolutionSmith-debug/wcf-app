@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Status__c</fullName>
+    <description>Asked = waiting for the approval, or approved and not carried out. Merged = done. Undone = taken back.</description>
+    <label>Status</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Asked</fullName>
+                <default>true</default>
+                <label>Asked</label>
+            </value>
+            <value>
+                <fullName>Merged</fullName>
+                <default>false</default>
+                <label>Merged</label>
+            </value>
+            <value>
+                <fullName>Undone</fullName>
+                <default>false</default>
+                <label>Undone</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
