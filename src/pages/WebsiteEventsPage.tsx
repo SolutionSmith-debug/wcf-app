@@ -45,7 +45,8 @@ const LIST_NAMES: Record<EventList, string> = { upcoming: "on the website", past
 
 /** Community & Events: the events on warriorschoice.org. Post, change, take down, move to past events and back. */
 export function WebsiteEventsPage() {
-  const { data: loaded, err, reload } = useData(() => api.websiteEvents(), "website-events");
+  // Kept on screen while the lists load again: someone else's change must not empty a half-written form.
+  const { data: loaded, err, reload } = useData(() => api.websiteEvents(), "website-events", { keep: true });
   const [d, setD] = useState<WebsiteEventsData | null>(null);
   const [edit, setEdit] = useState<{ list: EventList; event: SiteEvent | null } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -55,7 +56,7 @@ export function WebsiteEventsPage() {
     setD(next);
     setEdit(null);
     const later = next.flushed === false ? " Visitors may see the old list for a few minutes." : "";
-    setMsg({ ok: true, text: text + later });
+    setMsg({ ok: true, text: (next.mode === "test" ? `Test list: ${text}` : text) + later });
   };
   const failed = (e: unknown) => {
     setMsg({ ok: false, text: eventError(e) });
@@ -68,10 +69,12 @@ export function WebsiteEventsPage() {
       <p className="fresh">The events on warriorschoice.org: the upcoming list on the home and Events pages, and Past Events.</p>
     </div>
   );
-  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (err && !d) return <>{head}<p className="error" role="alert">{err}</p></>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
 
   const manage = d.canManage && d.mode !== "off";
+  // When loading the lists again failed, say that instead of "the lists below are up to date".
+  const note = err && !msg?.ok ? { ok: false, text: err } : msg;
   return (
     <>
       {head}
@@ -85,7 +88,7 @@ export function WebsiteEventsPage() {
       {d.mode !== "off" && !d.canManage && (
         <p className="hint">You can see the website&rsquo;s events. Posting and changing them needs the WCF Website Events permission set in Salesforce.</p>
       )}
-      {msg && <p className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+      {note && <p className={note.ok ? "notice-ok" : "error"} role={note.ok ? "status" : "alert"}>{note.text}</p>}
       {manage && !edit && (
         <button type="button" className="btn-red" onClick={() => { setMsg(null); setEdit({ list: "upcoming", event: null }); }}>Add an event</button>
       )}
@@ -164,7 +167,7 @@ function Row(props: {
           <div className="ev-confirm" role="group" aria-label={ask === "down" ? "Confirm taking the event down" : "Confirm deleting the event"}>
             <p>{ask === "down"
               ? `Take "${e.title}" off the website?${e.campaignId ? " Its sign-up campaign closes too." : ""} You can post it again later.`
-              : `Delete "${e.title}" for good? Its sign-up campaign stays in Salesforce.`}</p>
+              : `Delete "${e.title}" for good?${e.campaignId ? " Its sign-up campaign stays in Salesforce." : ""}`}</p>
             <div className="row-actions">
               <button type="button" className="btn-line" disabled={busy}
                 onClick={() => ask === "down" ? move("held", "Taken off the website.") : void run(() => api.deleteWebsiteEvent(d.version, e.id), "Deleted.")}>

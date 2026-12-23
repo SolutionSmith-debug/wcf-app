@@ -60,6 +60,15 @@ describe("VA's answer, re-shaped", () => {
     expect(() => shapePlaces(null)).toThrow();
     expect(shapePlaces({ data: [{}, { attributes: { name: "" } }, null] })).toEqual([]);
   });
+
+  it("reads an answer with no \"data\" as nothing in range, which is how VA says it", () => {
+    const links = { self: "https://example.gov/x" }, meta = { pagination: { currentPage: 1, perPage: 10, totalPages: 0, totalEntries: 0 } };
+    expect(shapePlaces({ links, meta })).toEqual([]);
+    expect(shapePlaces({ data: [], links, meta })).toEqual([]);
+    // Anything that isn't VA's own shape is still an error, not "nothing near you".
+    for (const x of [{}, { meta }, { links }, { links, meta: [] }, { data: null, links, meta }, { errors: [{ title: "down" }] }])
+      expect(() => shapePlaces(x), JSON.stringify(x)).toThrow();
+  });
 });
 
 describe("sample data (localhost only)", () => {
