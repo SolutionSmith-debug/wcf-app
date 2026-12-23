@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
+import { WINDOWS, type WindowKey } from "./path";
 import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 
@@ -38,6 +39,8 @@ export type Route =
   | { name: "people" }
   | { name: "resiliency"; cohort: string | null }
   | { name: "teams"; cohort: string }
+  /** How many people get from each step to the next, and how long it takes. */
+  | { name: "dropoff"; since: WindowKey }
   /** Group averages of the check-in scores. group: null = everyone, or a cohort. */
   | { name: "progress"; group: string | null; area: AreaKey | null; point: PointKey }
   | { name: "k9"; stage: string | null }
@@ -91,6 +94,7 @@ export function parse(loc: Location): Route {
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
   const tc = q.get("cohort");
   if (p === "/resiliency/teams" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "teams", cohort: tc };
+  if (p === "/drop-off") return { name: "dropoff", since: WINDOWS.find((w) => w.key === q.get("since"))?.key ?? "all" };
   if (p === "/progress") {
     const g = q.get("cohort");
     return {
