@@ -187,15 +187,23 @@ function SendTraining({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => vo
   useBusy(progress !== null);
   useEffect(() => () => stop.current?.abort(), []);
 
+  // What went is taken off the list, so pressing Send again doesn't send it twice.
+  const keep = (rest: File[]) => {
+    setFiles(rest);
+    const list = new DataTransfer();
+    for (const f of rest) list.items.add(f);
+    if (input.current) input.current.files = list.files;
+  };
   const send = async (e: FormEvent) => {
     e.preventDefault();
     if (!files.length) return setMsg({ ok: false, text: "Choose at least one photo or video." });
     setMsg(null);
     const ctl = new AbortController();
     stop.current = ctl;
-    let sent = 0;
+    let sent = 0, at = "";
     try {
       for (const [i, f] of files.entries()) {
+        at = f.name;
         const type = guessType(f);
         const video = type.startsWith("video/");
         if (!video && !type.startsWith("image/")) throw new ApiError(400, "bad_file");
@@ -219,8 +227,10 @@ function SendTraining({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => vo
       if (input.current) input.current.value = "";
     } catch (err) {
       const stopped = err instanceof DOMException && err.name === "AbortError";
-      const before = sent ? `${sent} of ${files.length} sent. ` : "";
-      setMsg({ ok: stopped, text: stopped ? `${before}Stopped.` : `${before}${memberError(err)}` });
+      const before = sent ? `${sent} of ${files.length} sent. Only the rest are still chosen. ` : "";
+      const which = files.length > 1 && err instanceof ApiError && (err.code === "bad_file" || err.code === "too_big") ? `${at}: ` : "";
+      setMsg({ ok: stopped, text: stopped ? `${before}Stopped.` : `${before}${which}${memberError(err)}` });
+      if (sent) keep(files.slice(sent));
     } finally {
       setProgress(null);
       stop.current = null;
