@@ -236,8 +236,6 @@ export function parse(loc: Location): Route {
   if (p === "/member/photo") return { name: "member", page: "photo" };
   // Not in the menu: reached from Volunteer, and from Home before an event.
   if (p === "/member/pass") return { name: "member", page: "pass" };
-  // Not in the menu: reached from the Give panel on Home.
-  if (p === "/member/impact" || p === "/member/sponsor") return { name: "member", page: p === "/member/impact" ? "impact" : "sponsor" };
   const mp = MEMBER_MENU.find((x) => x.href === p);
   if (mp) return { name: "member", page: mp.page };
   const m = /^\/person\/([A-Za-z0-9]{15,18})$/.exec(p);

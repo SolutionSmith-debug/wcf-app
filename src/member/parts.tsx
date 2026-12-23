@@ -35,7 +35,6 @@ function useMedia(query: string): boolean {
  * into one bar ("Menu" and the page you are on) that stays at the top and opens the list when pressed.
  * `narrow` is for the sign-in, join and new-password forms: a shorter line, so the fields aren't stretched.
  * Text size and read-aloud open from the "Reading help" button in the header, on every screen.
- * `program` false = a volunteer or donor who isn't in a program: the menu leaves the program pages out.
  */
 export function MemberFrame({ title, onSignOut, sample, menu, handler = false, community = false, program = true, narrow = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; program?: boolean; narrow?: boolean; children: ReactNode }) {
   const shown = useRef(menu);
