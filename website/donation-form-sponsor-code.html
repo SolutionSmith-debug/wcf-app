@@ -1,0 +1,18 @@
+<script>
+/* WCF: when the member app sends a sponsorship code, say so at the top of the form (added Dec 23 2026).
+   Source: website/donation-form-sponsor-code.html in the wcf-app repository. FIELD is this form's hidden "Sponsorship code" field.
+   Shows only a code like SP-0001, never any other words from the link. No code: the form looks as it always did. */
+(function () {
+  var FIELD = 'tfa_2278';
+  function show() {
+    var f = document.getElementById(FIELD), box = document.getElementById('tfa_4-D');
+    if (!f || !box || document.getElementById('wcf-sponsor') || !/^SP-[0-9]{4,8}$/.test(f.value)) return;
+    var p = document.createElement('p');
+    p.id = 'wcf-sponsor';
+    p.style.cssText = 'margin:14px 0 18px;padding:10px 14px;border-left:4px solid #DB0000;font-weight:700';
+    p.textContent = 'This gift is for the sponsorship you picked: ' + f.value;
+    box.parentNode.insertBefore(p, box);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+})();
+</script>

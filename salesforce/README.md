@@ -374,6 +374,40 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
 - **Each org, after deploying:** `System.schedule('WCF Donor Thank-Yous', '0 0 10 * * ?', new WCF_ThanksScheduler());`
   as a user who may send from info@. The rules page says so when the job hasn't run for over a day.
 
+## Donor pages: where the money goes, and sponsorships (Seth, Dec 23 2026)
+Donors signed in to the member side read published money figures and can sponsor one dog, event or item. Staff keep both on
+the app's Donor pages page.
+- `objects/WCF_Fund_Report__c` + `WCF_Fund_Line__c` — one period's spending in the three groups of WCF's tax return (Programs,
+  Administration, Fundraising), with a sentence and named lines for each. Draft or Published. Publishing needs a note of who
+  approved the figures; a published report is taken down before it is changed, and one donors have read is never deleted.
+- `objects/WCF_Sponsor_Listing__c` — one dog, event or item. Its number (`SP-0001`) is the code a gift carries. Draft, Open or
+  Closed. Once someone has given, what the gift pays for, what happens if plans change, and which dog or event it is can't change.
+- `objects/WCF_Donation__c/fields/Sponsor_Code__c` — the listing's code on a website donation. A form's connector fills it from a
+  hidden field once WCF adds one to the donation form (`WCF_Donation_Forms` can write it). Later monthly charges of the same gift are
+  found through their Stripe subscription.
+- `classes/WCF_DonorPages.cls` — the rules both sides share. A dog can be sponsored only while it is in WCF's care and nobody is
+  matched with it (no recipient, no Pending or Active placement); an event only while `WCF_MemberEvents.upcoming` lists it. Raised =
+  donations with the code that were charged, less refunds and the added processing fee, plus the checks and cash staff typed in.
+  `titles(codes)` turns codes into the names donors read, for a giving history.
+- `classes/WCF_AppDonorPages.cls` — `/services/apexrest/wcfdonorpages/v1/*`, as the signed-in person. Needs the custom permission
+  `WCF_Donor_Pages`. Never says who gave or how many did.
+- `classes/WCF_MemberDonorPages.cls` — `/services/apexrest/wcfmemberdonor/v1/*`, read only, for the member service user. A closed or
+  stopped listing goes only to a Contact who gave to it, and never with the reason.
+- `customPermissions/WCF_Donor_Pages` + `permissionsets/WCF_Donor_Pages` — the "Donor pages" role in Staff access.
+- `classes/WCF_DonorPagesTest.cls` — tests (made-up donors, dogs and figures).
+- Deploy order: `WCF_MemberEvents` and the website donation tracker first; then the three objects, the field and the custom permission;
+  then the classes and the test together with `WCF_AppAccess`; then permission sets `WCF_Donor_Pages`, `WCF_Donation_Forms`,
+  `WCF_Donation_Tracker` and (from the newest main only) `WCF_Member_Service`.
+- The app's settings `SPONSOR_FORM_DOG` and `SPONSOR_FORM_OTHER` (`wrangler.jsonc`) are the donation form's address ending in the hidden
+  field, like `https://warriorschoice.tfaforms.net/f/donate?tfa_0000=`. Blank = the Sponsor page offers an email to WCF instead.
+- Turning it on, per form (rehearsed Dec 23 2026 on a copy that saves to the sandbox: a code, no code and an over-long code all went
+  through). `Sponsor_Code__c` must be in that org first, or the connector fails and stops the donor's gift.
+  1. Builder: add a Hidden Field named "Sponsorship code" and note its id.
+  2. Custom code: add `website/donation-form-sponsor-code.html` after what is there, with that id as `FIELD`. The donor then sees the code.
+  3. The donation tracker's Salesforce connector (the first one): Get New Salesforce Objects, then map Sponsor Code to the formula
+     `@LEFT(%%tfa_0000%%,20)` with that id. The cut to 20 keeps a badly pasted link from stopping a gift. Change nothing else there.
+  4. Put the address in the setting, then check one gift from the Sponsor page to Salesforce.
+
 ## Store orders (Dec 22 2026)
 Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may see them:
 - **WCF_AppStore**: `/wcfapp/v1/store/access` answers whether the signed-in person has the custom permission

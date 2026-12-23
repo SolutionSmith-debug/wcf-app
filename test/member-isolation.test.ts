@@ -14,6 +14,7 @@ import { checkinFake, ck, resetCheckins } from "./checkin-fake";
 import { DOG_A, JPEG, MP4, PDF, cookie, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today } from "./handler-fake";
 import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { CLASS_A, CLASS_B, FORUM_PATH, ff, forumFake, resetForum, seed } from "./forum-fake";
+import { DOG, DONOR_PATH, OLD, TABLE, df, donorFake, resetDonor, sfReport } from "./donor-fake";
 import { seal } from "../worker/crypto";
 import { now } from "../worker/session";
 import worker from "../worker/index";
@@ -279,6 +280,8 @@ function salesforce() {
     if (u.pathname.startsWith(PHOTO_PATH)) return photoFake(u, init);
     // The member community (WCF_MemberForum).
     if (u.pathname.startsWith(FORUM_PATH)) return forumFake(u, init);
+    // Where the money goes, and sponsorships (WCF_MemberDonorPages).
+    if (u.pathname.startsWith(DONOR_PATH)) return donorFake(u, init);
     // A Resiliency check-in (WCF_MemberCheckin).
     const k = checkinFake(u, init);
     if (k) return k;
@@ -2466,6 +2469,108 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect(r.status).toBe(429);
     expect(Number(r.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect(ff.posts).toHaveLength(12);
+  });
+});
+
+describe("the donor pages: published totals, and nothing about anyone else's gifts", () => {
+  beforeEach(() => {
+    resetDonor();
+    df.gave = { [CONTACT_A]: { [DOG]: 25, [OLD]: 10 }, [CONTACT_B]: {} };
+  });
+  type Listings = { listings: { ref: string; code: string; state: string; mine: number; give: string | null; dog: { stage: string | null } | null }[] };
+
+  it("shows the published figures, re-shaped, asked for with the session's Contact", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const r = await a.go("/api/member/impact");
+    expect(r.headers.get("Cache-Control")).toBe("no-store");
+    const d = await r.json();
+    expect(d).toEqual({ reports: [{
+      period: "2025", starts: "2025-01-01", ends: "2025-12-31", source: "Made-up return", link: "https://example.org/return",
+      parts: [
+        { part: "Programs", amount: 70.5, text: "Dogs\nand classes", lines: [{ label: "Vet bills", amount: 40.25 }] },
+        { part: "Administration", amount: 9.5, text: null, lines: [] },
+        { part: "Fundraising", amount: 20, text: null, lines: [] },
+      ],
+    }] });
+    expect(df.calls).toEqual([{ path: "funds", query: { contact: CONTACT_A }, method: "GET" }]);
+    expect(seen.filter((s) => s.url.includes(DONOR_PATH)).every((s) => s.auth?.startsWith("Bearer svc-"))).toBe(true);
+    // Half a picture of the money is worse than none: a year that can't be read stops the page.
+    df.reports = [sfReport(), sfReport({ parts: [] })];
+    expect((await a.go("/api/member/impact")).status).toBe(502);
+    df.reports = [];
+    expect(await (await a.go("/api/member/impact")).json()).toEqual({ reports: [] });
+  });
+
+  it("each donor sees their own gifts only; one that closed shows only to someone who gave", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const la = await (await a.go("/api/member/sponsor")).json<Listings>(), lb = await (await b.go("/api/member/sponsor")).json<Listings>();
+    expect(la.listings.map((l) => [l.code, l.state, l.mine])).toEqual([["SP-0001", "open", 25], ["SP-0002", "funded", 0], ["SP-0003", "closed", 10]]);
+    expect(lb.listings.map((l) => [l.code, l.state, l.mine])).toEqual([["SP-0001", "open", 0], ["SP-0002", "funded", 0]]);
+    expect(Object.keys(la.listings[0]).sort()).toEqual(["code", "dog", "ends", "event", "fallback", "give", "goal", "kind", "mine", "news", "newsOn", "photo", "purpose", "raised", "ref", "state", "story", "title"]);
+    expect(la.listings[0].dog).toEqual({ sex: "Female", breed: "German Shepherd", born: "2025-10-01", stage: "In Training" });
+    // Why one closed is never said, and neither is where a dog went.
+    expect(la.listings[2].dog?.stage).toBeNull();
+    expect(JSON.stringify([la, lb])).not.toMatch(/Bo Example|K9-LEAK|matched|stopped|donor|signUps|Pat Staff|a0[SD]WK/);
+    expect(df.calls.map((c) => c.query)).toEqual([{ contact: CONTACT_A }, { contact: CONTACT_B }]);
+  });
+
+  it("the way to give is WCF's own form with the listing's code, and nothing about the donor", async () => {
+    salesforce();
+    const on = { ...e, SPONSOR_FORM_DOG: "https://warriorschoice.tfaforms.net/f/dogs?tfa_1=", SPONSOR_FORM_OTHER: "https://evil.example.org/f?tfa_1=" };
+    const a = await join(CONTACT_A, "ann@example.org"), x = await join(CONTACT_B, "bo@example.org", on);
+    // Until WCF's form can take it there is no link, so the page offers an email instead.
+    expect((await (await a.go("/api/member/sponsor")).json<Listings>()).listings.map((l) => l.give)).toEqual([null, null, null]);
+    expect((await (await x.go("/api/member/sponsor")).json<Listings>()).listings.map((l) => l.give)).toEqual(["https://warriorschoice.tfaforms.net/f/dogs?tfa_1=SP-0001", null]);
+  });
+
+  it("a photo opens only by a ref made for this donor, with what the camera hid taken out", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const la = await (await a.go("/api/member/sponsor")).json<Listings>();
+    const [dog, , old] = la.listings.map((l) => l.ref);
+    df.calls = [];
+    const r = await a.go(`/api/member/sponsor/photo/${dog}`);
+    expect([r.status, r.headers.get("Content-Type"), r.headers.get("Cache-Control")]).toEqual([200, "image/jpeg", "no-store"]);
+    expect(new TextDecoder().decode(await r.arrayBuffer())).not.toContain("GPS leak");
+    expect((await a.go(`/api/member/sponsor/photo/${old}`)).status).toBe(200);
+    expect(df.calls.map((c) => c.query)).toEqual([{ contact: CONTACT_A, listing: DOG }, { contact: CONTACT_A, listing: OLD }]);
+    df.calls = [];
+    // Someone else's ref, a Salesforce id, a ref made for something else, an old one: nothing is asked.
+    const other = await seal(e.TOKEN_ENC_KEY, JSON.stringify({ p: "photo", c: CONTACT_B, i: DOG, x: now() + 60 }));
+    const late = await seal(e.TOKEN_ENC_KEY, JSON.stringify({ p: "sponsor", c: CONTACT_B, i: DOG, x: now() - 1 }));
+    for (const ref of [dog, old, DOG, "SP-0001", other, late]) expect((await b.go(`/api/member/sponsor/photo/${ref}`)).status, ref).toBe(404);
+    expect(df.calls).toEqual([]);
+    // Salesforce still has the last word on what this donor may see.
+    const mineOnly = await seal(e.TOKEN_ENC_KEY, JSON.stringify({ p: "sponsor", c: CONTACT_B, i: OLD, x: now() + 60 }));
+    expect((await b.go(`/api/member/sponsor/photo/${mineOnly}`)).status).toBe(404);
+    expect(df.calls).toHaveLength(1);
+  });
+
+  it("takes no input, and shows nothing when Salesforce answers for someone else", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const ref = (await (await a.go("/api/member/sponsor")).json<Listings>()).listings[0].ref;
+    df.calls = [];
+    const paths = ["/api/member/impact", "/api/member/sponsor", `/api/member/sponsor/photo/${ref}`];
+    for (const p of paths) {
+      for (const k of ["contact", "contactId", "id", "listing"]) expect((await a.go(`${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
+      expect([404, 405], p).toContain((await a.go(p, { method: "POST", body: { contact: CONTACT_B, listing: TABLE } })).status);
+      expect((await a.go(`${p}/${CONTACT_B}`)).status, p).toBe(404);
+    }
+    expect(df.calls).toEqual([]);
+    df.answerAs = CONTACT_B;
+    for (const p of paths) {
+      const r = await a.go(p);
+      expect([p, r.status, await r.json()]).toEqual([p, 502, { error: "salesforce_unavailable" }]);
+    }
+    df.answerAs = null;
+    const ck = await staff();
+    for (const p of paths) {
+      expect((await new Browser(e).go(p)).status, p).toBe(401);
+      expect((await call(e, `${APP}${p}`, { cookie: ck })).status, p).toBe(401);
+    }
   });
 });
 

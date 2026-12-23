@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Story__c</fullName>
+    <description>A few plain sentences for donors. Never anything about a participant, a handler or who a dog may go to.</description>
+    <label>About</label>
+    <required>false</required>
+    <length>1500</length>
+    <type>LongTextArea</type>
+    <visibleLines>6</visibleLines>
+</CustomField>

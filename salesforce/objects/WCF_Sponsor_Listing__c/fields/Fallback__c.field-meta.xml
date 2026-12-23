@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Fallback__c</fullName>
+    <description>What the money goes to if more comes in than is needed, or the dog or event no longer needs it. Donors read it before they give. Can&apos;t be changed once a gift has come in.</description>
+    <label>If Plans Change</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <length>255</length>
+    <type>Text</type>
+</CustomField>

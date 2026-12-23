@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Sponsor_Code__c</fullName>
+    <description>What the donor chose to sponsor: the code (SP-0001) of a Sponsor Listing, passed by the WCF web app through a hidden field on the donation form. Blank for a general gift. Later monthly charges have none of their own: WCF_DonorPages follows the subscription back to the first one.</description>
+    <label>Sponsor Code</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <length>20</length>
+    <type>Text</type>
+</CustomField>
