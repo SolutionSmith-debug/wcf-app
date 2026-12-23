@@ -46,6 +46,14 @@
                 <behavior>Edit</behavior>
                 <field>Email__c</field>
             </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Contact_Status__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Contact_Status_On__c</field>
+            </layoutItems>
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>
     </layoutSections>
@@ -80,6 +88,14 @@
     <miniLayout>
         <fields>WCF_Program__c</fields>
     </miniLayout>
+    <relatedLists>
+        <fields>NAME</fields>
+        <fields>Contacted_On__c</fields>
+        <fields>Method__c</fields>
+        <fields>Outcome__c</fields>
+        <fields>CREATEDBY_USER</fields>
+        <relatedList>WCF_Reference_Contact__c.WCF_Reference__c</relatedList>
+    </relatedLists>
     <relatedLists>
         <fields>TASK.SUBJECT</fields>
         <fields>TASK.WHO_NAME</fields>
