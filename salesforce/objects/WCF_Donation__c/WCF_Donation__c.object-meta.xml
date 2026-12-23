@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One gift made on a website donation form (FormAssembly Forms 9 and 10): when the donor committed to it, when Stripe processed it, and when the receipt was emailed. Each charge of a monthly gift is its own record. The form writes the commitment before the card is charged; WCF_Donations does the rest from Stripe notifications. Never card or bank details.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>true</enableSearch>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Website Donation</label>
+    <nameField>
+        <displayFormat>DON-{00000}</displayFormat>
+        <label>Receipt Number</label>
+        <startingNumber>1</startingNumber>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Website Donations</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

@@ -78,7 +78,7 @@ const KINDS: [AlertKind, string, string, string, "" | "responder" | "admin", "ur
 
 const RES = [["intake", "Interest and intake"], ["current", "Current and next cohort"], ["past", "Finished cohorts"], ["recorded", "Outreach recorded"], ["history", "Outreach in the last 30 days"]];
 const DOG = [["form_errors", "Form errors"], ["new_apps", "New applications"], ["waiting", "Waiting for outreach"], ["open", "Open applications"], ["not_res", "Applicants who have not finished Resiliency"], ["recorded", "Outreach recorded"], ["history", "Earlier outreach in the last 30 days"], ["stages", "All applications by stage"], ["dog_checkins", "Dog behavior check-ins"]];
-const CR = [["received", "New arrivals"], ["waiting", "Waiting for follow-up"], ["updated", "Updated (counts)"], ["contacted", "Contacted, follow-up still open"], ["gifts", "Form 9 donations"], ["events", "Event sign-ups"]];
+const CR = [["received", "New arrivals"], ["waiting", "Waiting for follow-up"], ["updated", "Updated (counts)"], ["contacted", "Contacted, follow-up still open"], ["gifts", "Website donations"], ["events", "Event sign-ups"]];
 const REPORTS: [ReportKey, string, string, boolean, boolean, string[], string[][]][] = [
   ["res.daily", "Resiliency daily summary", "Every morning about 7:50 AM ET; skipped when nothing is new", true, true, ["coordinator", "admin", "info"], RES],
   ["res.weekly", "Resiliency weekly report", "Mondays about 8:50 AM ET", false, true, ["coordinator", "admin"], RES],

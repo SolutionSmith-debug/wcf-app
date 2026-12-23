@@ -261,6 +261,47 @@ Sandbox first; Production only with Seth's go. Read only: nothing here changes a
   "not available" for staff but works for admins, give the permission set access to the Mailchimp credential.
 - LetterFix (Dec 22 2026): deployed by Metadata deploy, tests 11/11, class 92% covered. Production: not yet.
 
+## Website donations: commitment, payment, receipt (Seth, Dec 23 2026)
+One record per gift payment from FormAssembly Forms 10 (general) and 9 (Service Dog Program), from the moment the donor
+sends the form to the emailed receipt. Works without the web app; the app does not read it yet.
+- `objects/WCF_Donation__c` ("Website Donations" tab) — donor, amount, one-time or monthly, form, **Committed On**,
+  **Processed On**, failed/refunded, **Receipt Sent On**, Stripe ids (no card details), and the gift (Opportunity),
+  recurring donation and Contact it belongs to. `Gift_Key__c` keeps one record per gift: `FA-<form response id>` for
+  the form's own payment, `INV-<Stripe invoice id>` for each later monthly charge.
+- **Committed:** a Salesforce connector on each form, before the Stripe one, *updates* `WCF_Donation__c` by
+  `Gift_Key__c` and creates it when there is none (a donor whose card is declined sends the same response again). It
+  never maps Status, Processed On or anything about the receipt. Because it runs first, a donor sees an error and is
+  **not** charged when Salesforce is down or refuses the record (rehearsed on a copy of the form, Dec 23 2026). The
+  form's later Salesforce connector also needs `FA_Response_ID__c` on the Opportunity, so the hourly job can find a paid
+  gift whose Stripe notification never came.
+- **Processed:** `classes/WCF_StripeWebhook.cls` — `/services/apexrest/stripewebhook` on the WCF Engine Hooks site.
+  Checks Stripe's signature, keeps a short list of facts in `objects/WCF_Stripe_Event__c` (never the whole message) and
+  publishes `objects/WCF_Donation_Work__e`. Payments that did not come from the donation forms are not saved.
+  `classes/WCF_Donations.cls` (trigger `WCF_DonationWork`) writes them into the tracker, ties the payment to its gift,
+  closes a monthly gift's installment as paid, and closes the recurring donation when it ends in Stripe. It never
+  charges, refunds or cancels anything.
+- **Receipt:** `classes/WCF_DonationReceipt.cls` — from info@, once per payment, only after the payment went through.
+  Also sets the gift's NPSP acknowledgment status and date. To send one again, set Receipt Status back to Waiting.
+- `classes/WCF_DonationScheduler.cls` — hourly: retries, late gifts, "Not paid" after two hours, waiting receipts.
+- `classes/WCF_DonationReport.cls` — the section for the community relations daily and weekly (`WCF_Inquiry`, not kept
+  here). Uses `WCF_EmailLayout` and `WCF_Outreach`, which must be in the org.
+- `objects/WCF_Donation_Config__c` (custom setting, one org-wide row): the signing secret, Send Receipts, Send Receipts
+  From, and the form numbers (blank means 10 and 9). **The secret is typed in Setup by an administrator, never kept
+  here.** While it is blank every notification is refused. (Visibility is Public because Production refuses a Protected
+  setting; Salesforce still shows it only to administrators and Apex.)
+- `permissionsets/WCF_Donation_Tracker` — see the tracker, correct a donor's name or email, send a receipt again. Not an
+  app role. `permissionsets/WCF_Donation_Forms` — for the forms' connector user only: write a commitment (new fields
+  come with no field access, even for an administrator, so the connector needs it).
+- `classes/WCF_DonationTest.cls` — tests (made-up donors).
+- Deploy order: the objects, tab and permission set, then all the classes, the trigger and the test together.
+- **Each org, after deploying:** (1) a Platform Event Subscriber Configuration for `WCF_DonationWork`, batch size 5,
+  running as the user the website forms' connector uses, then suspend and resume the subscription (see the check-ins
+  above); (2) schedule `WCF_DonationScheduler`; (3) let the hooks site's guest profile use the class
+  `WCF_StripeWebhook`, nothing else; (4) in Stripe, an event destination to that address on the account's own API
+  version, with `payment_intent.succeeded`, `payment_intent.payment_failed`, `invoice.paid`, `invoice.payment_failed`,
+  `charge.refunded`, `charge.dispute.created` and `customer.subscription.deleted`; (5) its signing secret into the
+  setting; (6) receipts on, last, together with switching off Form 10's own auto-reply, so nobody gets two.
+
 ## Store orders (Dec 22 2026)
 Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may see them:
 - **WCF_AppStore**: `/wcfapp/v1/store/access` answers whether the signed-in person has the custom permission
