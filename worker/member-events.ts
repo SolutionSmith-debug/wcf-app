@@ -6,6 +6,7 @@
 //   GET  /me            first name, and whether WCF has them in a program (the pages show program things only then)
 //   GET  /events        upcoming events staff show in the app, and which they're signed up for
 //   POST /events        {event: ref, going: true | false, agree?}: sign up, or cancel
+//   GET  /events/:ref/wcf-event.ics   one of those events, for their own calendar
 //   GET  /volunteering  whether they've offered to volunteer, the skills they picked, and their own hours
 //   POST /volunteering  {skills: [...], zip?, agree?}: offer to volunteer with these skills (the volunteer form's own list);
 //                       a ZIP code is kept only when WCF has no address for them
@@ -19,19 +20,20 @@
 // must name the session's own Contact, and is re-shaped field by field here. Nothing about who else is going, or how many.
 
 import { Hono } from "hono";
-import { open, seal } from "./crypto";
+import { mac, open, seal } from "./crypto";
 import { useMock } from "./data";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
-import { log, noInput, requireMember, wait } from "./member";
+import { icsClock, icsDay, icsFile, icsStamp, icsText } from "./ics";
+import { log, noInput, origin, requireMember, wait } from "./member";
 import { MemberServiceOff, mustBeFor, serviceFetch, todayEt } from "./member-data";
 import { EVENTS_BASE, isSampleSupporter, memberMe } from "./member-me";
-import { slowDown, type Limit, type MC } from "./member-store";
+import { memberKey, slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import { now } from "./session";
 import type { Env, MemberVars } from "./types";
-import { safeUrl } from "./website-events";
+import { addDays, safeUrl } from "./website-events";
 import {
-  EVENT_BUTTONS, EVENT_DETAILS_MAX, EVENT_KINDS, SKILLS, VOLUNTEER_TERMS, type EventButton, type EventKind, type MemberEvent, type MemberEvents, type MemberVolunteering,
+  APP_EVENT_LIMITS as MAX, EVENT_BUTTONS, EVENT_DETAILS_MAX, EVENT_KINDS, SKILLS, VOLUNTEER_TERMS, eventHours, eventKeys, type EventButton, type EventKind, type MemberEvent, type MemberEvents, type MemberVolunteering,
 } from "../src/lib/member-events";
 
 // ── refs to events ───────────────────────────────────────────────────────────
@@ -67,10 +69,10 @@ export const list = (x: unknown): Record<string, unknown>[] => (Array.isArray(x)
 /** One line of plain text: no control characters, spaces collapsed. */
 export const line = (x: unknown, max: number): string => (typeof x === "string" ? x.replace(/[\u0000-\u001F\u007F]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
 /** Plain text that keeps its line breaks (at most two in a row), nothing else that isn't printable. */
-export function details(x: unknown): string | null {
+export function details(x: unknown, max: number = EVENT_DETAILS_MAX): string | null {
   if (typeof x !== "string") return null;
   const t = x.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000B-\u001F\u007F]+/g, " ").replace(/[ \t]+/g, " ")
-    .split("\n").map((l) => l.trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, EVENT_DETAILS_MAX);
+    .split("\n").map((l) => l.trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);
   return t || null;
 }
 export const kindOf = (x: unknown): EventKind | null => EVENT_KINDS.find((k) => k === x) ?? null;
@@ -91,8 +93,10 @@ function shapeEvent(raw: Record<string, unknown>, site: string | null): Shaped |
   const name = line(raw.name, 120), kind = kindOf(raw.kind);
   if (!isCampaignId(raw.id) || !name || !kind) return null;
   const url = typeof raw.link === "string" ? safeUrl(raw.link) : null;
+  const say = (k: "time" | "place" | "address" | "cost" | "who" | "bring") => line(raw[k], MAX[k]) || null;
   return {
-    id: raw.id, kind, name, start: ymd(raw.start), end: ymd(raw.end), time: line(raw.time, 60) || null, place: line(raw.place, 120) || null, details: details(raw.details),
+    id: raw.id, kind, name, start: ymd(raw.start), end: ymd(raw.end), time: say("time"), place: say("place"), address: say("address"),
+    cost: say("cost"), who: say("who"), bring: say("bring"), know: details(raw.know, MAX.know), details: details(raw.details),
     link: url ? { url, button: buttonOf(raw.button) ?? "Learn more" } : null, image: pictureUrl(site, raw.image),
     featured: raw.featured === true, signUp: raw.signUp === true, going: raw.going === true,
   };
@@ -167,10 +171,16 @@ export const sampleDay = (n: number) => {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
+/** What staff added about the sample events. Shared with the staff page's samples (app-events.ts). */
+export const SAMPLE_FACTS: Record<string, { address?: string; cost?: string; who?: string; bring?: string; know?: string }> = {
+  "701SAMPLE000001AAA": { address: "100 Sample Way, Jupiter, FL 33458", who: "Anyone 16 or older", bring: "Closed shoes and a water bottle.", know: "Park behind the hall. Check in at the side door." },
+  "701SAMPLE000003AAA": { address: "200 Sample Park Road, Jupiter, FL 33458", cost: "Free", who: "Veterans, first responders and their families", bring: "A folding chair.", know: "Dogs on a leash are welcome.\nThere is shade and a playground." },
+  "701SAMPLE000004AAA": { address: "300 Sample Boulevard, West Palm Beach, FL 33401", cost: "$150 a seat", who: "Everyone 21 or older", bring: "Cocktail attire.", know: "Free parking in the garage next door." },
+};
 function sampleEvents(contactId: string): Record<string, unknown> {
   const going = sampleGoing.get(contactId) ?? new Set<string>();
   const e = (id: string, kind: EventKind, name: string, n: number, time: string, place: string | null, text: string, more: Record<string, unknown> = {}) =>
-    ({ id, kind, name, start: sampleDay(n), end: sampleDay(n), time, place, details: text, featured: false, signUp: true, going: going.has(id), ...more });
+    ({ id, kind, name, start: sampleDay(n), end: sampleDay(n), time, place, details: text, featured: false, signUp: true, going: going.has(id), ...SAMPLE_FACTS[id], ...more });
   return {
     contactId, ...sampleTerms(contactId), events: [
       e("701SAMPLE000001AAA", "volunteer", "Sample Food Pantry", 18, "1 to 4 PM", "Sample Community Hall, Jupiter", "Packing and handing out groceries. Wear closed shoes.\nNo experience needed."),
@@ -216,6 +226,29 @@ export async function signUp(env: Env, contactId: string, campaignId: string, go
   return { event: await withRef(env, contactId, e) };
 }
 
+/**
+ * One event as a calendar file: its name, place and address, and the day, with the hours when staff typed ones a calendar
+ * can hold ("1 to 4 PM"). Anything else is an all-day event with the time in its text, and so is one that runs over
+ * several days. Never whether they signed up. null = it isn't in the app any more.
+ */
+export async function eventCalendar(env: Env, contactId: string, campaignId: string, mock: boolean, site: string, at = Date.now()): Promise<string | null> {
+  const raw = mock ? sampleEvents(contactId) : await ask(env, "/events", contactId);
+  const all = list(raw.events).map((x) => shapeEvent(x, null)).filter((x) => x !== null), e = all.find((x) => x.id === campaignId);
+  if (!e?.start) return null;
+  const last = e.end && e.end > e.start ? e.end : e.start, hours = last === e.start ? eventHours(e.time) : null;
+  const page = `${site}/member/events/${eventKeys(all.map((x) => ({ ref: x.id, start: x.start }))).get(e.id)}`;
+  const where = [e.place, e.address].filter(Boolean).join(", ");
+  // The same event keeps the same id, so adding the file again updates it instead of doubling it.
+  const uid = (await mac(memberKey(env), "calendar", `${contactId}\nevent\n${campaignId}`)).slice(0, 32);
+  return icsFile([
+    "BEGIN:VEVENT", `UID:${uid}@wcf-app`, `DTSTAMP:${icsStamp(at)}`,
+    ...(hours ? [`DTSTART;TZID=America/New_York:${icsDay(e.start)}T${icsClock(hours.start)}`, `DURATION:PT${(hours.end ?? hours.start + 60) - hours.start}M`]
+      : [`DTSTART;VALUE=DATE:${icsDay(e.start)}`, `DTEND;VALUE=DATE:${icsDay(addDays(last, 1))}`]),
+    `SUMMARY:${icsText(e.name)}`, ...(where ? [`LOCATION:${icsText(where)}`] : []),
+    `DESCRIPTION:${icsText(`${e.time ? `${e.time}. ` : ""}Warriors Choice Foundation. Details: ${page}`)}`, `URL:${page}`, "END:VEVENT",
+  ]);
+}
+
 export async function memberVolunteering(env: Env, contactId: string, mock: boolean): Promise<MemberVolunteering> {
   return shapeVolunteering(mock ? sampleVolunteering(contactId) : await ask(env, "/volunteering", contactId));
 }
@@ -258,6 +291,19 @@ memberEvents.get("/me", requireMember, noInput, async (c) => {
 memberEvents.get("/events", requireMember, noInput, async (c) => {
   try {
     return c.json(await memberEventList(c.env, c.get("member").contactId, mock(c)));
+  } catch (e) {
+    return trouble(c, "events", e);
+  }
+});
+
+/** One event for their own calendar. ref comes from their own list, so nobody can ask for an event with someone else's. */
+memberEvents.get("/events/:ref/wcf-event.ics", requireMember, noInput, async (c) => {
+  const m = c.get("member"), id = await openEventRef(c.env, m.contactId, c.req.param("ref"));
+  if (!id) return c.json({ error: "not_found" }, 404);
+  try {
+    const ics = await eventCalendar(c.env, m.contactId, id, mock(c), origin(c));
+    if (!ics) return c.json({ error: "not_found" }, 404);
+    return c.body(ics, 200, { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'attachment; filename="wcf-event.ics"' });
   } catch (e) {
     return trouble(c, "events", e);
   }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>App_Cost__c</fullName>
+    <description>What it costs to come, as people read it in the WCF web app, such as Free or $75 a seat. Blank: the app says nothing about cost.</description>
+    <inlineHelpText>For example: Free, or $75 a seat.</inlineHelpText>
+    <label>App: Cost</label>
+    <length>60</length>
+    <required>false</required>
+    <unique>false</unique>
+    <type>Text</type>
+</CustomField>

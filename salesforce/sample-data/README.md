@@ -38,6 +38,8 @@ Run `WCF_SampleData.remove();` until `System.debug(WCF_SampleData.left());` says
 leaves nothing pointing at a record already gone. Records other threads made by hand are never touched.
 
 ## Good to know
+- `WCF_SampleGiving.refreshWords();` writes the times, places, costs, pictures and other words back onto the sample events, after someone
+  has tried out the App events page on them. The pictures are ones already on warriorschoice.org.
 - Requests waiting on the signed-in person have to come from somebody else, so "Waiting for me" on Approvals stays empty until a second
   staff login asks for something.
 - Salesforce stamps every record with the day it was loaded, so "new this week" figures jump for a week after a load.

@@ -57,9 +57,10 @@ global without sharing class WCF_MemberEvents {
     /** Statuses WCF records after an event. The app never changes them. */
     static final Set<String> SETTLED = new Set<String>{ 'Completed', 'No-Show' };
     @TestVisible static final Integer MAX_EVENTS = 20;
-    static final Integer DETAILS_MAX = 1000, PAST_MAX = 20, WORDING_MAX = 1000;
+    static final Integer DETAILS_MAX = 1000, KNOW_MAX = 500, PAST_MAX = 20, WORDING_MAX = 1000;
     static final String CAMPAIGN_FIELDS = 'SELECT Id, Name, StartDate, EndDate, Description, RecordType.DeveloperName, App_Listing__c, '
-        + 'App_Title__c, App_Time__c, App_Place__c, App_Details__c, App_Link__c, App_Button__c, App_Image__c FROM Campaign WHERE '
+        + 'App_Title__c, App_Time__c, App_Place__c, App_Address__c, App_Cost__c, App_Who__c, App_Bring__c, App_Know__c, App_Details__c, App_Link__c, '
+        + 'App_Button__c, App_Image__c FROM Campaign WHERE '
         + 'IsActive = true AND StartDate != null AND (StartDate >= :today OR EndDate >= :today) AND ('
         + '(RecordType.DeveloperName = :VOLUNTEER_RT AND (App_Listing__c = null OR App_Listing__c NOT IN :NOT_SHOWN)) '
         + 'OR (RecordType.DeveloperName IN :OTHER_RTS AND App_Listing__c IN :SHOWN)) ';
@@ -182,7 +183,8 @@ global without sharing class WCF_MemberEvents {
         if (details == null && kind == 'volunteer') details = text(c.Description, DETAILS_MAX);
         return new Map<String, Object>{
             'id' => c.Id, 'kind' => kind, 'name' => nameOf(c), 'start' => day(c.StartDate), 'end' => day(c.EndDate),
-            'time' => c.App_Time__c, 'place' => c.App_Place__c, 'details' => details,
+            'time' => c.App_Time__c, 'place' => c.App_Place__c, 'address' => c.App_Address__c, 'cost' => c.App_Cost__c, 'who' => c.App_Who__c,
+            'bring' => c.App_Bring__c, 'know' => text(c.App_Know__c, KNOW_MAX), 'details' => details,
             'link' => c.App_Link__c, 'button' => c.App_Button__c, 'image' => c.App_Image__c,
             'featured' => c.App_Listing__c == 'Featured', 'signUp' => canSignUp(c), 'going' => status == CONFIRMED
         };

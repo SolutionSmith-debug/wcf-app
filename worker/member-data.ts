@@ -3,6 +3,7 @@
 // WCF_MemberApplication and nothing else: it has no access to any object, so its key opens no records on its own.
 
 import { mac, open, seal } from "./crypto";
+import { icsClock, icsDay, icsFile, icsStamp, icsText } from "./ics";
 import { memberKey } from "./member-store";
 import { mockMemberCall, mockMemberClass, mockMemberClassmates, mockMemberCourse, mockMemberGraduates, mockMemberHome, mockMemberRate, mockZoomTested } from "./mock";
 import { SalesforceError, isSalesforceHost } from "./salesforce";
@@ -339,17 +340,6 @@ export async function zoomTested(env: Env, contactId: string, mock: boolean): Pr
 
 // ── the class dates as a calendar file ───────────────────────────────────────
 
-const VTIMEZONE = [
-  "BEGIN:VTIMEZONE", "TZID:America/New_York",
-  "BEGIN:DAYLIGHT", "TZOFFSETFROM:-0500", "TZOFFSETTO:-0400", "TZNAME:EDT", "DTSTART:19700308T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU", "END:DAYLIGHT",
-  "BEGIN:STANDARD", "TZOFFSETFROM:-0400", "TZOFFSETTO:-0500", "TZNAME:EST", "DTSTART:19701101T020000", "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU", "END:STANDARD",
-  "END:VTIMEZONE",
-];
-/** iCalendar text: backslash, semicolon and comma escaped, no line breaks. */
-const icsText = (s: string) => s.replace(/[\\;,]/g, (x) => `\\${x}`).replace(/[\r\n]+/g, " ");
-/** Lines longer than 75 bytes are folded, as the format asks. Everything here is plain ASCII. */
-const fold = (line: string) => line.length <= 75 ? line : line.match(/.{1,74}/g)!.join("\r\n ");
-
 /**
  * The member's sessions from today on, as an .ics file for their own calendar. On purpose it names no program and no week
  * topic (calendars are often shared or shown on a lock screen) and carries no Zoom link: the event points back to My class.
@@ -364,15 +354,14 @@ export async function classCalendar(env: Env, contactId: string, mock: boolean, 
   const ahead = dated.filter((s) => s.date >= today);
   if (start === null || ahead.length === 0) return null;
   const page = `${site}/member/class`;
-  const stamp = new Date(at).toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
-  const hhmm = `${String(Math.floor(start / 60)).padStart(2, "0")}${String(start % 60).padStart(2, "0")}00`;
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Warriors Choice Foundation//WCF app//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", ...VTIMEZONE];
+  const stamp = icsStamp(at);
+  const lines: string[] = [];
   for (const s of ahead) {
     // The same event keeps the same id, so adding the file again updates it instead of doubling it.
     const uid = (await mac(memberKey(env), "calendar", `${contactId}\n${str(c.name, 80)}\n${s.week}`)).slice(0, 32);
     lines.push(
       "BEGIN:VEVENT", `UID:${uid}@wcf-app`, `DTSTAMP:${stamp}`,
-      `DTSTART;TZID=America/New_York:${s.date.replace(/-/g, "")}T${hhmm}`, `DURATION:PT${minutes}M`,
+      `DTSTART;TZID=America/New_York:${icsDay(s.date)}T${icsClock(start)}`, `DURATION:PT${minutes}M`,
       `SUMMARY:${icsText(`WCF class, week ${s.week}`)}`,
       `DESCRIPTION:${icsText(`Join on Zoom from your WCF page: ${page}`)}`,
       `LOCATION:${icsText("Zoom (join from your WCF page)")}`,
@@ -381,8 +370,7 @@ export async function classCalendar(env: Env, contactId: string, mock: boolean, 
       "END:VEVENT",
     );
   }
-  lines.push("END:VCALENDAR");
-  return lines.map(fold).join("\r\n") + "\r\n";
+  return icsFile(lines);
 }
 
 // ---------------------------------------------------------------- other members

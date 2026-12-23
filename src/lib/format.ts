@@ -22,6 +22,15 @@ export function todayEt(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 }
 
+/** "Monday, January 5" (with the year when it isn't this year). Dates are calendar days, so read them in UTC. */
+export function longDay(ymd: string | null, withYear = false): string {
+  if (!ymd) return "";
+  const d = new Date(`${ymd}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  const year = withYear || ymd.slice(0, 4) !== todayEt().slice(0, 4);
+  return d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}) });
+}
+
 /** YYYY-MM-DD plus n days. */
 export function addDays(ymd: string, n: number): string {
   const d = new Date(`${ymd}T12:00:00Z`);

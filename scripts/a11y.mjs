@@ -546,6 +546,16 @@ const memberSteps = (t) => [
     // Done, or (late in a run, when the sample person has used up its writes) the slow-down message.
     await t.page.waitForSelector("h1 ~ .notice-ok, h1 ~ .error");
   }],
+  ["/member/events (one event's own page)", async () => {
+    await t.go("/member/events");
+    await t.page.waitForSelector(".event-cards .event-more");
+    await t.page.locator(".event-cards .event-more").last().click();
+    await t.page.waitForSelector(".event-page .event-facts");
+  }],
+  ["/member/events (an event that isn't open any more)", async () => {
+    await t.go("/member/events/2026-01-01");
+    await t.page.waitForSelector("h1 ~ .notice-plain");
+  }],
   ["/member/volunteer (offer with a bad ZIP code, then sent)", async () => {
     await t.go("/member/volunteer");
     await t.page.waitForSelector("fieldset.skills, .skill-list");
@@ -583,6 +593,10 @@ const memberSteps = (t) => [
     await t.page.click(".rh-toggle");
     await t.page.click(".reading-help button:has-text('Largest')");
     await t.page.waitForSelector(".member[data-text='3'] .event-cards");
+  }],
+  ["/member/events (one event's own page, largest text)", async () => {
+    await t.page.locator(".event-cards .event-more").first().click();
+    await t.page.waitForSelector(".member[data-text='3'] .event-page .event-facts");
   }],
   ["/member/impact (largest text)", async () => {
     await t.go("/member/impact");

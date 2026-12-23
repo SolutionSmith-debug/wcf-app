@@ -12,6 +12,10 @@ const SHAPES = {
   more: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />,
   speaker: <path d="M3.5 9.5v5H8l5 4v-13l-5 4H3.5ZM16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />,
   stop: <path d="M6 6h12v12H6z" />,
+  calendar: <path d="M4 5.5h16V20H4zM4 10h16M8 3v4M16 3v4" />,
+  pin: <><path d="M12 21.5c4.5-5 7-8.6 7-11.7a7 7 0 1 0-14 0c0 3.1 2.5 6.7 7 11.7Z" /><circle cx="12" cy="9.8" r="2.3" /></>,
+  ticket: <path d="M3 7h18v3.5a1.5 1.5 0 0 0 0 3V17H3v-3.5a1.5 1.5 0 0 0 0-3zM14.5 7v10" />,
+  back: <path d="m15 5-7 7 7 7" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof SHAPES;

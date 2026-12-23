@@ -18,11 +18,12 @@ const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: BASE, SF_ORG_ID: ORG, WP_SITE: SI
 
 /** An event as Salesforce sends it, with things it should never send on. */
 const sf = (over: Record<string, unknown> = {}) => ({
-  id: EV, kind: "volunteer", name: "Pantry - sign-up", title: "Pantry Day", date: addDays(TODAY, 20), endDate: null, time: "1 to 4 PM", place: "Sample Hall", details: "Wear closed shoes.",
+  id: EV, kind: "volunteer", name: "Pantry - sign-up", title: "Pantry Day", date: addDays(TODAY, 20), endDate: null, time: "1 to 4 PM", place: "Sample Hall", address: "1 Sample Way, Jupiter, FL 33458",
+  cost: "Free", who: "Anyone 16 or older", bring: null, know: "Park behind.\r\nCheck in inside.\u0007", details: "Wear closed shoes.",
   link: null, button: null, image: null, listing: "Show", signUps: 7, ownerId: STAFF, attendees: ["Bo Example"], ...over,
 });
 const input = (over: Record<string, unknown> = {}) => ({
-  kind: "volunteer", title: "Pantry Day", date: addDays(TODAY, 20), endDate: null, time: "1 to 4 PM", place: "Sample Hall", details: "Wear closed shoes.", link: "", button: null, image: "", listing: "Show", ...over,
+  kind: "volunteer", title: "Pantry Day", date: addDays(TODAY, 20), endDate: null, time: "1 to 4 PM", place: "Sample Hall", address: "", cost: "", who: "", bring: "", know: "", details: "Wear closed shoes.", link: "", button: null, image: "", listing: "Show", ...over,
 });
 let list: () => Response, save: (b: Record<string, unknown>) => Response;
 const world = (): Seen[] => outside((u, init) => {
@@ -52,8 +53,8 @@ describe("App events", () => {
     const d = await (await call(e, `${BASE}/api/app-events`, { cookie: await signIn() })).json<AppEventsData>();
     expect(d).toMatchObject({ canManage: true, today: TODAY, pictures: false });
     expect(d.events).toHaveLength(2);
-    expect(Object.keys(d.events[0]).sort()).toEqual(["button", "date", "details", "endDate", "id", "image", "kind", "link", "listing", "name", "place", "signUps", "time", "title"]);
-    expect(d.events[0]).toMatchObject({ id: EV, title: "Pantry Day", name: "Pantry - sign-up", listing: "Show", signUps: 7 });
+    expect(Object.keys(d.events[0]).sort()).toEqual(["address", "bring", "button", "cost", "date", "details", "endDate", "id", "image", "kind", "know", "link", "listing", "name", "place", "signUps", "time", "title", "who"]);
+    expect(d.events[0]).toMatchObject({ id: EV, title: "Pantry Day", name: "Pantry - sign-up", listing: "Show", signUps: 7, address: "1 Sample Way, Jupiter, FL 33458", cost: "Free", who: "Anyone 16 or older", bring: "", know: "Park behind.\nCheck in inside." });
     // What doesn't belong is dropped: a script link, a picture from elsewhere, a listing the app doesn't know (never shown).
     expect(d.events[1]).toMatchObject({ link: "", button: null, image: "", listing: "Hidden", signUps: null });
     // Asked as the staff member, not the member service user.
@@ -77,12 +78,13 @@ describe("App events", () => {
   it("saves only checked fields, and the activity log never has the text", async () => {
     const seen = world();
     const cookie = await signIn();
-    const r = await post(cookie, { id: null, event: input({ title: "  Benefit   Dinner ", kind: "fundraiser", listing: "Featured", link: "https://tickets.example.org/dinner", button: "Get tickets", image: `${SITE}/wp-content/uploads/2027/01/dinner.jpg` }) });
+    const r = await post(cookie, { id: null, event: input({ address: " 1  Sample Way ", cost: "$75 a seat", know: "Free parking.\r\n\r\n\r\nDogs stay home. ", title: "  Benefit   Dinner ", kind: "fundraiser", listing: "Featured", link: "https://tickets.example.org/dinner", button: "Get tickets", image: `${SITE}/wp-content/uploads/2027/01/dinner.jpg` }) });
     expect(r.status).toBe(200);
     expect((await r.json<{ event: Record<string, unknown> }>()).event).toMatchObject({ id: EV, title: "Benefit Dinner", listing: "Featured" });
     expect((await post(cookie, { id: EV, event: input({ listing: "Hidden", time: "", place: "" }) })).status).toBe(200);
     const sent = seen.filter((s) => s.url.endsWith(SAVE)).map((s) => JSON.parse(s.body!) as Record<string, unknown>);
-    expect(sent[0]).toEqual({ id: null, kind: "fundraiser", title: "Benefit Dinner", date: addDays(TODAY, 20), endDate: null, time: "1 to 4 PM", place: "Sample Hall", details: "Wear closed shoes.",
+    expect(sent[0]).toEqual({ id: null, kind: "fundraiser", title: "Benefit Dinner", date: addDays(TODAY, 20), endDate: null, time: "1 to 4 PM", place: "Sample Hall",
+      address: "1 Sample Way", cost: "$75 a seat", who: null, bring: null, know: "Free parking.\n\nDogs stay home.", details: "Wear closed shoes.",
       link: "https://tickets.example.org/dinner", button: "Get tickets", image: `${SITE}/wp-content/uploads/2027/01/dinner.jpg`, listing: "Featured" });
     expect(sent[1]).toMatchObject({ id: EV, time: null, place: null, listing: "Hidden" });
     expect(await log()).toEqual([{ record_id: EV, outcome: "ok", detail: "added, Featured" }, { record_id: EV, outcome: "ok", detail: "changed, Hidden" }]);
@@ -96,7 +98,7 @@ describe("App events", () => {
     const cookie = await signIn();
     for (const [over, error] of [
       [{ kind: "party" }, "bad_kind"], [{ title: "" }, "bad_title"], [{ title: "x".repeat(200) }, "bad_title"], [{ date: "2027-02-30" }, "bad_date"], [{ date: addDays(TODAY, -1) }, "bad_date"],
-      [{ endDate: addDays(TODAY, 19) }, "bad_date"], [{ endDate: addDays(TODAY, 200) }, "bad_date"], [{ time: "x".repeat(200) }, "bad_time"], [{ place: 7 }, "bad_place"], [{ details: "x".repeat(5000) }, "bad_details"],
+      [{ endDate: addDays(TODAY, 19) }, "bad_date"], [{ endDate: addDays(TODAY, 200) }, "bad_date"], [{ time: "x".repeat(200) }, "bad_time"], [{ place: 7 }, "bad_place"], [{ address: "x".repeat(161) }, "bad_address"], [{ cost: undefined }, "bad_cost"], [{ who: ["all"] }, "bad_who"], [{ bring: "x".repeat(256) }, "bad_bring"], [{ know: "x".repeat(501) }, "bad_know"], [{ know: null }, "bad_know"], [{ details: "x".repeat(5000) }, "bad_details"],
       [{ link: "javascript:alert(1)", button: "Learn more" }, "bad_link"], [{ link: "https://tickets.example.org/", button: "Buy now!!" }, "bad_button"],
       [{ image: "https://evil.example/wp-content/uploads/a.jpg" }, "bad_image"], [{ image: `${SITE}/wp-content/uploads/../../x.jpg` }, "bad_image"], [{ image: `${SITE}/wp-content/uploads/a.svg` }, "bad_image"],
       [{ listing: "Private" }, "bad_listing"], [{ owner: STAFF }, "bad_request"],

@@ -119,7 +119,8 @@ const EV1 = "701WK00000EVENT1AA", EV2 = "701WK00000EVENT2AA", EV_CLOSED = "701WK
 /** Events as Salesforce sends them, with things it should never send (who else is going, member ids), and a picture and a link it can't use. */
 const sfEvent = (id: string, going: boolean) => ({
   id, name: id === EV1 ? "Pantry Day" : "Benefit Dinner", kind: id === EV1 ? "volunteer" : "fundraiser", start: "2027-01-09", end: id === EV1 ? "2027-01-09" : "2027-01-10",
-  time: id === EV1 ? "1 to 4 PM" : null, place: id === EV1 ? "Sample Hall" : null, details: id === EV1 ? "Wear closed shoes.\r\nNo experience needed.\u0007" : null,
+  time: id === EV1 ? "1 to 4 PM" : null, place: id === EV1 ? "Sample Hall" : null, address: id === EV1 ? " 1 Sample Way,\n Jupiter " : 5, cost: id === EV1 ? "Free" : "", who: id === EV1 ? "Anyone; 16, or older" : null,
+  bring: null, know: id === EV1 ? "Park behind.\r\nCheck in inside.\u0007" : {}, details: id === EV1 ? "Wear closed shoes.\r\nNo experience needed.\u0007" : null,
   link: id === EV1 ? "javascript:alert(1)" : "https://tickets.example.org/dinner", button: id === EV1 ? null : "Get tickets",
   image: id === EV1 ? "https://evil.example/wp-content/uploads/x.jpg" : `${SITE}/wp-content/uploads/2027/01/dinner.jpg`, featured: id === EV2, signUp: true, going, status: going ? "Confirmed" : null,
   attendees: ["Bo Example"], campaignMemberId: "00vWK0000000LEAKAA", listing: "Show",
@@ -1968,9 +1969,10 @@ describe("Test your Zoom, events and volunteering: the member's own, and nothing
     const raw = await (await a.go("/api/member/events")).text();
     const ev = JSON.parse(raw) as { events: Record<string, unknown>[] };
     expect(ev.events.map(({ ref: _r, ...x }) => x)).toEqual([
-      { kind: "fundraiser", name: "Benefit Dinner", start: "2027-01-09", end: "2027-01-10", time: null, place: null, details: null,
+      { kind: "fundraiser", name: "Benefit Dinner", start: "2027-01-09", end: "2027-01-10", time: null, place: null, address: null, cost: null, who: null, bring: null, know: null, details: null,
         link: { url: "https://tickets.example.org/dinner", button: "Get tickets" }, image: `${SITE}/wp-content/uploads/2027/01/dinner.jpg`, featured: true, signUp: true, going: true },
-      { kind: "volunteer", name: "Pantry Day", start: "2027-01-09", end: "2027-01-09", time: "1 to 4 PM", place: "Sample Hall", details: "Wear closed shoes.\nNo experience needed.",
+      { kind: "volunteer", name: "Pantry Day", start: "2027-01-09", end: "2027-01-09", time: "1 to 4 PM", place: "Sample Hall",
+        address: "1 Sample Way, Jupiter", cost: "Free", who: "Anyone; 16, or older", bring: null, know: "Park behind.\nCheck in inside.", details: "Wear closed shoes.\nNo experience needed.",
         link: null, image: null, featured: false, signUp: true, going: false },
     ]);
     expect(raw).not.toMatch(/701WK|Bo Example|LEAK|attendees|Confirmed|00v|javascript|evil|listing/);
@@ -1982,6 +1984,32 @@ describe("Test your Zoom, events and volunteering: the member's own, and nothing
     const again = await refOf(a);
     expect(again).not.toBe(ev.events[1].ref);
     expect(again).toMatch(/^[A-Za-z0-9_-]+$/);
+  });
+
+  it("an event for their own calendar: with the member's own ref only, and nothing about them in it", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    part[CONTACT_A].going.add(EV1);
+    const file = (x: Browser, ref: string) => x.go(`/api/member/events/${ref}/wcf-event.ics`);
+    const r = await file(a, await refOf(a));
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
+    expect(r.headers.get("content-disposition")).toBe('attachment; filename="wcf-event.ics"');
+    const ics = (await r.text()).replace(/\r\n /g, "");
+    expect(ics).toContain("DTSTART;TZID=America/New_York:20270109T130000\r\nDURATION:PT180M\r\nSUMMARY:Pantry Day\r\nLOCATION:Sample Hall\\, 1 Sample Way\\, Jupiter\r\n");
+    expect(ics).toContain(`URL:${APP}/member/events/2027-01-09-2\r\n`);
+    expect(ics).not.toMatch(/701WK|003WK|Bo Example|LEAK|ann@|signed up/i);
+    // Two days, and no hours staff typed: all day, up to and not including the day after.
+    const dinner = await (await file(a, await refOf(a, 0))).text();
+    expect(dinner).toContain("DTSTART;VALUE=DATE:20270109\r\nDTEND;VALUE=DATE:20270111\r\nSUMMARY:Benefit Dinner\r\nDESCRIPTION:");
+    // The same event keeps its id, and nobody else's copy has the same one.
+    const uid = async (x: Browser) => /UID:(\S+)/.exec(await (await file(x, await refOf(x))).text())![1];
+    expect(await uid(a)).toBe(await uid(a));
+    expect(await uid(a)).not.toBe(await uid(b));
+    for (const ref of [await refOf(b), EV1, await sealFor(CONTACT_A, EV1, now() - 1), await sealFor(CONTACT_A, EV1, undefined, "photo"), await sealFor(CONTACT_A, "003WK0000000AAAAAA"), await sealFor(CONTACT_A, EV_CLOSED)])
+      expect((await file(a, ref)).status, ref.slice(0, 20)).toBe(404);
+    for (const k of ["contact", "contactId", "id"]) expect((await a.go(`/api/member/events/${await refOf(a)}/wcf-event.ics?${k}=${CONTACT_B}`)).status).toBe(400);
+    expect((await file(new Browser(e), await refOf(a))).status).toBe(401);
   });
 
   it("one tap signs up or cancels, with the member's own ref only", async () => {

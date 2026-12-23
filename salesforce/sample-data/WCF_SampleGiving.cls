@@ -55,6 +55,46 @@ public without sharing class WCF_SampleGiving {
         return out;
     }
 
+    /** What the app says about an upcoming event: time | place | cost | who it's for | what to bring | good to know | details | picture on WCF's website. */
+    static final Map<String, String> WORDS = new Map<String, String>{
+        'Sample Packing Day' => '9:00 AM to 1:00 PM|Sample Warehouse||Anyone 16 or older|Closed shoes and a water bottle.|Park behind the building. Check in at the loading door.|'
+            + 'Help pack boxes of groceries for veteran and first responder families. We show you what to do, and there is a job for everyone.|2026/01/mealsthatmatter2-scaled.jpeg',
+        'Sample Open House' => '10:00 AM to 2:00 PM|Sample Training Center||Friendly people who like talking with visitors|A smile. We have a shirt for you.|Lunch is on us. Dogs in training will be there, so please leave yours at home.|'
+            + 'Greet visitors, hand out programs and show people around while the puppies steal the show.|2026/03/litter.jpg',
+        'Sample Golf Day Helpers' => '7:00 AM to 1:00 PM|Sample Golf Club||Anyone 18 or older|Sunscreen, a hat and comfortable shoes.|Breakfast is at 6:30 AM. You do not need to play golf.|'
+            + 'Help golfers check in, drive a cart or run a contest hole.|2026/08/pga-national-championship-course.jpg',
+        'Sample Graduate Cookout' => '11:00 AM to 3:00 PM|Sample Lakeside Park|Free|Graduates, their families and friends of WCF|A folding chair.|Dogs on a leash are welcome. There is shade, parking and a playground.|'
+            + 'Burgers, barbecue and good company. Come celebrate this year\'s graduates.|',
+        'Sample Winter Dinner' => '6:00 PM to 9:00 PM|Sample Ballroom|$75 a seat|Everyone 21 or older|Cocktail attire.|Free parking in the garage next door.|'
+            + 'Dinner, live music and an auction. Every seat helps train a service dog.|2026/08/pga-national-resort.jpg'
+    };
+    /** Fills in the App_ fields of one event. Every event says it is made up. */
+    static void words(Campaign c, String town) {
+        List<String> w = (WORDS.containsKey(c.Name) ? WORDS.get(c.Name) : '9:00 AM to 1:00 PM||||||A sample event.|').split('\\|', -1);
+        c.App_Time__c = w[0];
+        c.App_Place__c = (w[1] == '' ? '' : w[1] + ', ') + town + ', Florida';
+        c.App_Address__c = w[1] == '' ? null : '100 Sample Way, ' + town + ', FL';
+        c.App_Cost__c = w[2] == '' ? null : w[2];
+        c.App_Who__c = w[3] == '' ? null : w[3];
+        c.App_Bring__c = w[4] == '' ? null : w[4];
+        c.App_Know__c = w[5] == '' ? null : w[5];
+        c.App_Details__c = w[6] + '\n\nThis is a made-up event, so the pages have something to show. Nothing here will take place.';
+        c.App_Image__c = w[7] == '' ? null : 'https://warriorschoice.org/wp-content/uploads/' + w[7];
+    }
+    /** For a set loaded before the app had these fields: writes the words onto the sample events already there. */
+    public static void refreshWords() {
+        Map<String, Campaign> have = campaigns();
+        List<Campaign> cs = new List<Campaign>();
+        for (String line : EVENTS) {
+            List<String> e = line.split('\\|', -1);
+            if (e[1] == 'Fundraising' || !have.containsKey(e[0])) continue;
+            Campaign c = new Campaign(Id = have.get(e[0]).Id, Name = e[0]);
+            words(c, e[5]);
+            cs.add(c);
+        }
+        update cs;
+    }
+
     public static void events() {
         if (!campaigns().isEmpty()) return;
         List<Campaign> cs = new List<Campaign>();
@@ -66,9 +106,7 @@ public without sharing class WCF_SampleGiving {
                 Status = starts < 0 && e[1] != 'Fundraising' ? 'Completed' : 'Planned', Type = e[1] == 'Fundraising' ? 'Email' : 'Other', Description = 'Made-up event for the development website.');
             if (e[1] != 'Fundraising') {
                 c.App_Listing__c = starts > 20 && starts < 30 ? 'Featured' : 'Show';
-                c.App_Time__c = '9:00 AM to 1:00 PM';
-                c.App_Place__c = e[5] + ', Florida';
-                c.App_Details__c = 'A made-up event, so the pages have something to show. Nothing here will take place.';
+                words(c, e[5]);
             }
             cs.add(c);
         }

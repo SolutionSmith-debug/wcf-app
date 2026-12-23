@@ -7,11 +7,11 @@
  *   GET  /services/apexrest/wcfpromote/v1/events            may this user manage them, and every upcoming event
  *   POST /services/apexrest/wcfpromote/v1/event             a new event, or changes to one:
  *        {"id":null|"<Campaign Id>","kind":"volunteer|event|fundraiser","title","date","endDate","time","place",
- *         "details","link","button","image","listing":"Show|Featured|Hidden"}
+ *         "address","cost","who","bring","know","details","link","button","image","listing":"Show|Featured|Hidden"}
  *
  * The list is every active Campaign of the three kinds that hasn't ended, in the app or not, except one marked Private
  * (App_Listing__c), such as an invite-only event: it is never listed and can't be changed here. Changing an event
- * changes its dates and App_ fields; its name and Description in Salesforce stay as they are, because reports and
+ * changes its dates and App_ fields (a one-line field or "know" that isn't sent stays as it is); its name and Description in Salesforce stay as they are, because reports and
  * the website's sign-up form use them. What people see is decided by WCF_MemberEvents.
  *
  * Sign-ups are a count here. The names are on the campaign in Salesforce.
@@ -21,11 +21,22 @@
 global with sharing class WCF_AppPromote {
     static final Set<String> LISTINGS = new Set<String>{ 'Show', 'Featured', 'Hidden' };
     static final Set<String> BUTTONS = new Set<String>{ 'Get tickets', 'Register', 'Donate', 'Learn more' };
-    static final Set<String> FIELDS = new Set<String>{ 'id', 'kind', 'title', 'date', 'endDate', 'time', 'place', 'details', 'link', 'button', 'image', 'listing' };
+    static final Set<String> FIELDS = new Set<String>{ 'id', 'kind', 'title', 'date', 'endDate', 'time', 'place', 'address', 'cost', 'who', 'bring', 'know',
+        'details', 'link', 'button', 'image', 'listing' };
+    /** One line of text: where it's kept, and how long it can be. */
+    class Line {
+        final Schema.SObjectField field;
+        final Integer max;
+        Line(Schema.SObjectField field, Integer max) { this.field = field; this.max = max; }
+    }
+    static final Map<String, Line> ONE_LINE = new Map<String, Line>{
+        'time' => new Line(Campaign.App_Time__c, 60), 'place' => new Line(Campaign.App_Place__c, 120), 'address' => new Line(Campaign.App_Address__c, 160),
+        'cost' => new Line(Campaign.App_Cost__c, 60), 'who' => new Line(Campaign.App_Who__c, 120), 'bring' => new Line(Campaign.App_Bring__c, 255) };
     static final String PRIVATE_EVENT = 'Private';
     static final Integer MAX_EVENTS = 100;
     static final String QUERY = 'SELECT Id, Name, StartDate, EndDate, Description, RecordType.DeveloperName, App_Listing__c, App_Title__c, App_Time__c, '
-        + 'App_Place__c, App_Details__c, App_Link__c, App_Button__c, App_Image__c FROM Campaign WHERE RecordType.DeveloperName IN :types '
+        + 'App_Place__c, App_Address__c, App_Cost__c, App_Who__c, App_Bring__c, App_Know__c, App_Details__c, App_Link__c, '
+        + 'App_Button__c, App_Image__c FROM Campaign WHERE RecordType.DeveloperName IN :types '
         + 'AND IsActive = true AND (App_Listing__c = null OR App_Listing__c != :PRIVATE_EVENT) ';
 
     public static Boolean canManage() { return FeatureManagement.checkPermission(WCF_AppSiteEvents.PERM); }
@@ -108,7 +119,8 @@ global with sharing class WCF_AppPromote {
         return new Map<String, Object>{
             'id' => c.Id, 'kind' => kind, 'name' => c.Name, 'title' => WCF_MemberEvents.nameOf(c),
             'date' => day(c.StartDate), 'endDate' => c.EndDate == null || c.EndDate <= c.StartDate ? null : day(c.EndDate),
-            'time' => c.App_Time__c, 'place' => c.App_Place__c,
+            'time' => c.App_Time__c, 'place' => c.App_Place__c, 'address' => c.App_Address__c, 'cost' => c.App_Cost__c, 'who' => c.App_Who__c,
+            'bring' => c.App_Bring__c, 'know' => c.App_Know__c,
             // What people read now: a volunteer event with nothing written for the app shows its Description.
             'details' => String.isBlank(c.App_Details__c) && kind == 'volunteer' ? WCF_MemberEvents.text(c.Description, 1000) : c.App_Details__c,
             'link' => c.App_Link__c, 'button' => c.App_Button__c, 'image' => c.App_Image__c,
@@ -136,11 +148,15 @@ global with sharing class WCF_AppPromote {
         Date today = WCF_AppApi.todayEt();
         Date d1 = toDate(body.get('date')), d2 = body.get('endDate') == null ? d1 : toDate(body.get('endDate'));
         if (d1 == null || d2 == null || d2 < d1 || d2 < today || d1 > today.addDays(3 * 366) || d2 > d1.addDays(60)) { send(400, err('bad_date')); return; }
-        String hours = plain(body.get('time'), 60), place = plain(body.get('place'), 120);
-        if (body.get('time') != null && hours == null) { send(400, err('bad_time')); return; }
-        if (body.get('place') != null && place == null) { send(400, err('bad_place')); return; }
-        Object dt = body.get('details');
-        if (dt != null && (!(dt instanceof String) || String.isBlank((String) dt) || ((String) dt).length() > 1000)) { send(400, err('bad_details')); return; }
+        Map<String, String> typed = new Map<String, String>();
+        for (String k : ONE_LINE.keySet()) {
+            typed.put(k, plain(body.get(k), ONE_LINE.get(k).max));
+            if (body.get(k) != null && typed.get(k) == null) { send(400, err('bad_' + k)); return; }
+        }
+        for (String k : new List<String>{ 'details', 'know' }) {
+            Object t = body.get(k);
+            if (t != null && (!(t instanceof String) || String.isBlank((String) t) || ((String) t).length() > (k == 'know' ? 500 : 1000))) { send(400, err('bad_' + k)); return; }
+        }
         for (String k : new List<String>{ 'link', 'image' }) if (body.get(k) != null && !isWebAddress(body.get(k))) { send(400, err('bad_' + k)); return; }
         Object b = body.get('button');
         if ((body.get('link') == null) != (b == null) || (b != null && !(b instanceof String && BUTTONS.contains((String) b)))) { send(400, err('bad_button')); return; }
@@ -153,9 +169,10 @@ global with sharing class WCF_AppPromote {
         c.StartDate = d1;
         c.EndDate = d2;
         c.App_Title__c = title;
-        c.App_Time__c = hours;
-        c.App_Place__c = place;
-        c.App_Details__c = (String) dt;
+        // A field the app didn't send stays as it is.
+        for (String k : ONE_LINE.keySet()) if (body.containsKey(k)) c.put(ONE_LINE.get(k).field, typed.get(k));
+        if (body.containsKey('know')) c.App_Know__c = (String) body.get('know');
+        c.App_Details__c = (String) body.get('details');
         c.App_Link__c = (String) body.get('link');
         c.App_Button__c = (String) b;
         c.App_Image__c = (String) body.get('image');

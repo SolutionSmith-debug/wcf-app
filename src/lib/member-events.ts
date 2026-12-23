@@ -57,6 +57,8 @@ export const VOLUNTEER_TERMS = {
 
 /** What a member reads about an event. Plain text, kept short. */
 export const EVENT_DETAILS_MAX = 1000;
+/** The longest "good to know" note. */
+export const EVENT_KNOW_MAX = 500;
 
 export const EVENT_KINDS = ["volunteer", "event", "fundraiser"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
@@ -67,9 +69,12 @@ export type EventButton = (typeof EVENT_BUTTONS)[number];
 /**
  * One upcoming WCF event. ref is an opaque handle for this member only (never a Salesforce id). signUp = they can sign up
  * here (an event with a ticket page of its own can't); going = they are. Never who else is going, or how many.
+ * place = the name and town; address = the street address, for directions. cost, who (who it's for), bring (what to bring
+ * or wear) and know (parking, children, anything else) are what staff wrote, or null: the page never fills one in.
  */
 export interface MemberEvent {
-  ref: string; kind: EventKind; name: string; start: string | null; end: string | null; time: string | null; place: string | null; details: string | null;
+  ref: string; kind: EventKind; name: string; start: string | null; end: string | null; time: string | null; place: string | null; address: string | null;
+  cost: string | null; who: string | null; bring: string | null; know: string | null; details: string | null;
   link: { url: string; button: EventButton } | null; image: string | null; featured: boolean; signUp: boolean; going: boolean;
 }
 
@@ -90,17 +95,71 @@ export interface MemberVolunteering {
 
 // ── staff: the App events page ───────────────────────────────────────────────
 
-/** Whether an event is in the app. Featured = first, with its picture. */
+/** Whether an event is in the app. Featured = first, and larger. */
 export const LISTINGS = ["Featured", "Show", "Hidden"] as const;
 export type Listing = (typeof LISTINGS)[number];
 
-export const APP_EVENT_LIMITS = { title: 80, time: 60, place: 120, details: EVENT_DETAILS_MAX, url: 255 } as const;
+export const APP_EVENT_LIMITS = { title: 80, time: 60, place: 120, address: 160, cost: 60, who: 120, bring: 255, know: EVENT_KNOW_MAX, details: EVENT_DETAILS_MAX, url: 255 } as const;
 
 /** One upcoming event as staff see it. name = its campaign in Salesforce; signUps = null when Salesforce wouldn't say. */
 export interface AppEvent {
-  id: string; kind: EventKind; name: string; title: string; date: string; endDate: string | null; time: string; place: string; details: string;
-  link: string; button: EventButton | null; image: string; listing: Listing; signUps: number | null;
+  id: string; kind: EventKind; name: string; title: string; date: string; endDate: string | null; time: string; place: string; address: string;
+  cost: string; who: string; bring: string; know: string; details: string; link: string; button: EventButton | null; image: string; listing: Listing; signUps: number | null;
 }
 export interface AppEventsData { canManage: boolean; events: AppEvent[]; today: string; pictures: boolean }
 /** What the form sends. kind is used for a new event only. */
 export type AppEventInput = Omit<AppEvent, "id" | "name" | "signUps">;
+
+// ── an event's day and time ──────────────────────────────────────────────────
+
+const at = (h: string, m: string | undefined, half: string): number => ((Number(h) % 12) + (half === "p" ? 12 : 0)) * 60 + Number(m ?? 0);
+/**
+ * The hours in what staff typed for the time, in minutes after midnight: "1 to 4 PM", "9:30 AM - 1 PM", "Noon to 4 PM",
+ * "6 PM". end = null when they gave only a start. null for anything else ("Doors open at dusk"): never a guess.
+ */
+export function eventHours(time: string | null): { start: number; end: number | null } | null {
+  const t = (time ?? "").toLowerCase().replace(/(\d|\s)([ap])\.?\s?m\b\.?/g, "$1$2").replace(/\bnoon\b/g, "12p").replace(/\bmidnight\b/g, "12a").replace(/\s+/g, " ").trim();
+  const m = /^(1[0-2]|[1-9])(?::([0-5]\d))? ?([ap])?(?: ?(?:to|until|-|\u2013|\u2014) ?(1[0-2]|[1-9])(?::([0-5]\d))? ?([ap]))?$/.exec(t);
+  if (!m || !(m[3] || m[6])) return null;
+  if (!m[4]) return { start: at(m[1], m[2], m[3]), end: null };
+  let end = at(m[4], m[5], m[6]);
+  if (end === 0) end = 24 * 60; // until midnight
+  // "1 to 4 PM" starts in the afternoon too; "11 to 1 PM" starts in the morning.
+  let start = at(m[1], m[2], m[3] ?? m[6]);
+  if (!m[3] && start >= end) start -= 12 * 60;
+  return start >= 0 && start < end ? { start, end } : null;
+}
+
+const DAY = 86_400_000;
+const noon = (ymd: string) => Date.parse(`${ymd}T12:00:00Z`);
+/** How soon an event is, from today's date (Eastern): "Today", "Tomorrow", "In 5 days", "In 3 weeks", "In 2 months". */
+export function howSoon(start: string | null, end: string | null, today: string): string | null {
+  if (!start) return null;
+  const n = Math.round((noon(start) - noon(today)) / DAY);
+  if (Number.isNaN(n)) return null;
+  if (n < 0) return end && end >= today ? "On now" : null;
+  if (n === 0) return "Today";
+  if (n === 1) return "Tomorrow";
+  if (n < 14) return `In ${n} days`;
+  if (n < 60) return `In ${Math.floor(n / 7)} weeks`;
+  return `In ${Math.round(n / 30.4)} months`;
+}
+
+/**
+ * Where each event's own page is: /member/events/<key>. The key is its day, then a number for a second one that day. It
+ * goes in the browser's history, so it is the same tomorrow (a ref isn't) and says nothing about the event.
+ */
+export function eventKeys(events: readonly { ref: string; start: string | null }[]): Map<string, string> {
+  const seen = new Map<string, number>(), out = new Map<string, string>();
+  for (const e of events) {
+    const day = e.start ?? "undated", n = (seen.get(day) ?? 0) + 1;
+    seen.set(day, n);
+    out.set(e.ref, n === 1 ? day : `${day}-${n}`);
+  }
+  return out;
+}
+/** What an event's key looks like, for the address bar. */
+export const EVENT_KEY = /^(?:\d{4}-\d{2}-\d{2}|undated)(?:-\d{1,2})?$/;
+
+/** Google Maps' directions to a street address. Opens only when someone presses it. */
+export const directionsUrl = (address: string): string => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;

@@ -4,6 +4,7 @@ import { MEMBER_MENU, onLink, type MemberPage } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { CrisisLine } from "../components/CrisisLine";
 import { initials } from "../lib/photo";
+export { longDay } from "../lib/format";
 import { LegalFooter } from "../components/LegalFooter";
 import { ReadingHelp, ReadingHelpButton, useTextSize, type TextSize } from "./ReadingHelp";
 import { Icon } from "../components/Icon";
@@ -141,15 +142,6 @@ export function OutLink({ href, className, children, what = "opens in a new tab"
       {children}<span className="sr-only"> ({what})</span>
     </a>
   );
-}
-
-/** "Monday, January 5" (with the year when it isn't this year). Dates are calendar days, so read them in UTC. */
-export function longDay(ymd: string | null, withYear = false): string {
-  if (!ymd) return "";
-  const d = new Date(`${ymd}T12:00:00Z`);
-  if (Number.isNaN(d.getTime())) return "";
-  const year = withYear || ymd.slice(0, 4) !== new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 4);
-  return d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}) });
 }
 
 /** "November 30, 2026": a calendar day with its year, without the weekday. */

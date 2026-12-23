@@ -2,7 +2,8 @@ import { CONTACT_EMAIL } from "../legal/links";
 import type { MemberEvent } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
-import { EventCards, EventsState, useEvents, when, type Events } from "./Events";
+import { DateTile, when } from "../components/events/EventFace";
+import { EventCards, EventsState, useEvents, type Events } from "./Events";
 import { GivingPanel } from "./GivingPanel";
 import { PhotoReminder } from "./PhotoReminder";
 import { Message, OutLink, useMemberRead } from "./parts";
@@ -23,7 +24,7 @@ export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: stri
   return (
     <>
       <h1>{firstName ? `Hello, ${firstName}` : "Hello"}</h1>
-      {next && <Next e={next} />}
+      {next && <Next e={next} page={ev.pageOf(next)} />}
       <PhotoReminder onEnd={onEnd} supporter />
       <Promoted ev={ev} show={show} />
       <Helping onEnd={onEnd} />
@@ -38,12 +39,17 @@ export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: stri
   );
 }
 
-function Next({ e }: { e: MemberEvent }) {
+function Next({ e, page }: { e: MemberEvent; page: string }) {
   return (
     <section className="coming" aria-labelledby="coming-h">
       <h2 id="coming-h">You&rsquo;re signed up</h2>
-      <p className="coming-what">{e.name}</p>
-      <p>{when(e)}{e.place && <><br />{e.place}</>}</p>
+      <div className="coming-event">
+        <DateTile e={e} />
+        <div>
+          <p className="coming-what"><a href={page} onClick={onLink}>{e.name}</a></p>
+          <p>{when(e)}{e.place && <><br />{e.place}</>}</p>
+        </div>
+      </div>
       {e.kind === "volunteer" && <p>Show your pass when you arrive. <a href="/member/pass" onClick={onLink}>Open your volunteer pass</a></p>}
     </section>
   );
@@ -51,8 +57,8 @@ function Next({ e }: { e: MemberEvent }) {
 
 function Promoted({ ev, show }: { ev: Events; show: MemberEvent[] }) {
   return (
-    <section className="panel" aria-labelledby="soon-h">
-      <div className="panel-head"><h2 id="soon-h">Coming up at WCF</h2></div>
+    <section className="event-group" aria-labelledby="soon-h">
+      <h2 id="soon-h">Coming up at WCF</h2>
       <Message msg={ev.msg} />
       <EventsState ev={ev} none="No events are open right now. New ones will show here." />
       {show.length > 0 && <EventCards events={show} ev={ev} />}

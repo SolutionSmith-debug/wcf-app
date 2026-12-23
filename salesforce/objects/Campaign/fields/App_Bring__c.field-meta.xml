@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>App_Bring__c</fullName>
+    <description>What to bring or wear, as people read it in the WCF web app.</description>
+    <inlineHelpText>For example: closed shoes and a water bottle.</inlineHelpText>
+    <label>App: What to bring or wear</label>
+    <length>255</length>
+    <required>false</required>
+    <unique>false</unique>
+    <type>Text</type>
+</CustomField>

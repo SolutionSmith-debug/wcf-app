@@ -696,7 +696,9 @@ Anyone can have an account, not only people in a program, and people in a progra
   `Prioritize_For__c` in Setup. The totals count the ratings "Great job" and "Had problems" by name: keep those two.
 - `objects/Campaign/fields/App_*` — what the app shows about an event: `App_Listing__c` (Show, Featured, Hidden, Private; blank =
   a volunteer event shows, others don't), `App_Title__c`, `App_Time__c`, `App_Place__c`, `App_Details__c`, `App_Link__c`,
-  `App_Button__c`, `App_Image__c`.
+  `App_Button__c`, `App_Image__c`. The event's own page also has `App_Address__c` (a link to directions), `App_Cost__c`, `App_Who__c`,
+  `App_Bring__c` and `App_Know__c` (parking, children, dogs). Blank ones don't show: the app never fills a gap. These five go in
+  before `WCF_MemberEvents` and `WCF_AppPromote`, which read them.
 - **An invite-only event: set `App_Listing__c` to Private on its campaign.** It then can't be put in the app from the App events page.
 - Deploy order: the fields, the two objects, `WCF_MemberEvents` + test, `WCF_AppEventSignups` + test (its test needs `WCF_Volunteer_Staff`), `WCF_MemberSignup` + test, `WCF_AppPromote` + test, then permission sets
   `WCF_Member_Service`, `WCF_Website_Events` and `WCF_Volunteer_Staff`, then the app, then `SUPPORTER_SIGNUP`. `WCF_MemberCommunity` + test can be deleted once

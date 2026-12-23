@@ -15,7 +15,22 @@
     <description>WCF web app Website events: post, change and archive events on warriorschoice.org, with their sign-up campaigns, and choose the events the app shows. Assign with WCF App User. Making a campaign also needs Marketing User ticked.</description>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Campaign.App_Address__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Campaign.App_Bring__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Campaign.App_Button__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Campaign.App_Cost__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -26,6 +41,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Campaign.App_Image__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Campaign.App_Know__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -51,6 +71,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Campaign.App_Title__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Campaign.App_Who__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

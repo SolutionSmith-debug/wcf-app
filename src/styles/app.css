@@ -1093,18 +1093,6 @@ span.ev-thumb::after { content: "No picture"; }
 @media (max-width: 480px) { .ev-thumb { width: 72px; height: 40px; } }
 
 /* Member side: events, volunteering and the home page of someone who isn't in a program */
-.event-cards { list-style: none; margin: 0; padding: 0; }
-.event-card { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.event-card:first-child { padding-top: 4px; }
-.event-card:last-child { border-bottom: 0; padding-bottom: 4px; }
-.event-card.going { border-left: 4px solid var(--ink); padding-left: 12px; }
-.event-card img { flex: 0 0 180px; width: 180px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: var(--chip); align-self: flex-start; }
-.event-card.big img { flex-basis: 100%; width: 100%; }
-.event-words { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
-.member .event-name { margin: 0; font-size: 18px; font-weight: 700; text-transform: none; letter-spacing: 0; }
-.event-when { margin: 2px 0; font-weight: 700; }
-.event-place { margin: 0; }
-.event-details { margin: 6px 0; white-space: pre-line; color: var(--soft); font-size: 15px; }
 .event-going { margin: 6px 0; font-weight: 700; color: var(--ok); }
 .event-do { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 10px 0 0; }
 .agree-first { margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; }
@@ -1112,9 +1100,6 @@ span.ev-thumb::after { content: "No picture"; }
 .agree-first h4:focus { outline: none; }
 .policies { margin: 16px 0 0; }
 .agree-first .hint, .policies .hint { margin: 4px 0 0; }
-.event-peek { list-style: none; margin: 0 0 12px; padding: 0; }
-.event-peek li { display: flex; flex-direction: column; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-.event-peek .event-going { margin: 2px 0 0; }
 .hours-list { list-style: none; margin: 8px 0; padding: 0; }
 .hours-list li { display: flex; justify-content: space-between; gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .hours-list li > span:last-child { flex: none; font-weight: 700; }

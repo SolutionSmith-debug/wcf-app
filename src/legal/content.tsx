@@ -460,7 +460,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>&ldquo;Add dates to my calendar&rdquo;</strong> downloads a file to your device with your remaining class dates and
-            times. It doesn&rsquo;t name the program or include your Zoom link. Once you add it, your calendar app&rsquo;s own privacy
+            times. It doesn&rsquo;t name the program or include your Zoom link. <strong>&ldquo;Add to my calendar&rdquo;</strong> on a WCF
+            event does the same with that event&rsquo;s name, time and place. Once you add a file, your calendar app&rsquo;s own privacy
             terms apply to it.
           </li>
           <li>
@@ -610,7 +611,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             only the point, from WCF&rsquo;s server: never your ZIP code, your name or anything about your account. The ZIP code
             isn&rsquo;t saved anywhere, not even in the activity log.
           </li>
-          <li><strong>Zoom</strong> (your class and Zoom&rsquo;s test meeting), <strong>Google Chat</strong> (your team), and <strong>Google Maps</strong> and <strong>VA.gov</strong> (directions and details on Help near you) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing about you.</li>
+          <li><strong>Zoom</strong> (your class and Zoom&rsquo;s test meeting), <strong>Google Chat</strong> (your team), and <strong>Google Maps</strong> and <strong>VA.gov</strong> (directions and details on Help near you, and directions to a WCF event) open in their own pages when you choose those links, under their own privacy notices. This website sends them nothing about you.</li>
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
           <li>
             <strong>Cloudflare Turnstile</strong>, when WCF switches it on, checks that a person and not a program is using the

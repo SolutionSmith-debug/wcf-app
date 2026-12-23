@@ -76,6 +76,7 @@ private class WCF_MemberEventsTest {
         update new Campaign(Id = closed.Id, IsActive = false);
         Campaign gala = event('Annual gala', today.addDays(20), 'Fundraising', 'Featured');
         update new Campaign(Id = gala.Id, App_Title__c = 'An Evening for Warriors', App_Time__c = '6 to 9 PM', App_Place__c = 'Sample Hall, Jupiter',
+            App_Address__c = '1 Sample Way, Jupiter, FL 33458', App_Cost__c = '$75 a seat', App_Who__c = 'Anyone 21 or older', App_Bring__c = 'Cocktail attire', App_Know__c = 'Park behind the hall.',
             App_Link__c = 'https://example.com/tickets', App_Button__c = 'Get tickets', App_Image__c = 'https://example.com/a.jpg');
         for (String last : new List<String>{ 'EventsVolunteer', 'EventsInClass' }) {
             Map<String, Object> a = get('events', who(last).Id);
@@ -83,7 +84,8 @@ private class WCF_MemberEventsTest {
             System.assertEquals(new List<String>{ 'Pantry Today', 'Pantry Day', 'An Evening for Warriors' }, names(a), last);
             List<Object> es = (List<Object>) a.get('events');
             Map<String, Object> e = (Map<String, Object>) es[1];
-            System.assertEquals(new Set<String>{ 'id', 'kind', 'name', 'start', 'end', 'time', 'place', 'details', 'link', 'button', 'image', 'featured', 'signUp', 'going' },
+            System.assertEquals(new Set<String>{ 'id', 'kind', 'name', 'start', 'end', 'time', 'place', 'address', 'cost', 'who', 'bring', 'know', 'details', 'link', 'button',
+                'image', 'featured', 'signUp', 'going' },
                 e.keySet(), 'never who else is going, or how many');
             System.assertEquals(soon.Id, e.get('id'));
             System.assertEquals('volunteer', e.get('kind'));
@@ -93,6 +95,9 @@ private class WCF_MemberEventsTest {
             System.assertEquals('fundraiser', g.get('kind'));
             System.assertEquals(null, g.get('details'), 'a fundraiser\'s own Description is not public wording');
             System.assertEquals('Get tickets', g.get('button'));
+            System.assertEquals(new List<Object>{ '1 Sample Way, Jupiter, FL 33458', '$75 a seat', 'Anyone 21 or older', 'Cocktail attire', 'Park behind the hall.' },
+                new List<Object>{ g.get('address'), g.get('cost'), g.get('who'), g.get('bring'), g.get('know') });
+            System.assertEquals(null, e.get('cost'), 'nobody said, so the app does not either');
             System.assertEquals(true, g.get('featured'));
             System.assertEquals(false, g.get('signUp'), 'it has a ticket page of its own');
         }
