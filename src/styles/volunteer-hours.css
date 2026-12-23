@@ -1,5 +1,5 @@
 /* Volunteer hours outside an event: the form (volunteers and staff), the entries to approve, and the certificate picker. */
-.work-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 14px; margin: 12px 0 14px; }
+.work-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(max(240px, 34%), 100%), 1fr)); gap: 14px; margin: 12px 0 14px; }
 .work-fields .field { min-width: 0; }
 .work-details { grid-column: 1 / -1; }
 
