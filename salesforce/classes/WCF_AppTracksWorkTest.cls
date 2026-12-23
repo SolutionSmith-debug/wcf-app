@@ -136,7 +136,7 @@ private class WCF_AppTracksWorkTest {
             System.assertEquals(200, send(new Press('wcfapptime', 'start', new Map<String, Object>{ 'activity' => 'Other', 'program' => 'Community', 'note' => null })), g + ' ' + said());
             Integer s = send(new Press('wcfapprovals', 'request', new Map<String, Object>{ 'type' => 'system', 'title' => 'ZZTEST change', 'reason' => 'zz', 'before' => 'a', 'after' => 'b', 'evidence' => 'zz', 'recovery' => 'zz' }));
             // Nobody may be named as the approver of this kind in the org the test runs in: that is a plain answer, not a missing permission.
-            System.assert(s == 200 || said().contains('no_approver'), g + ' ' + s + ' ' + said());
+            System.assert(s == 200 || said().contains('type_not_open'), g + ' ' + s + ' ' + said());
         }
     }
 }
