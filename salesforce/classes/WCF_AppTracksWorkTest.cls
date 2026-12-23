@@ -205,7 +205,6 @@ private class WCF_AppTracksWorkTest {
         if (uri.startsWith('wcfapp/v1/attendance/')) WCF_AppAttendance.doGet();
         else if (uri.startsWith('wcfapp/v1/postclass/')) WCF_AppPostClass.doGet();
         else if (uri.startsWith('wcfapp/v1/teams/')) WCF_AppTeams.doGet();
-        else if (uri.startsWith('wcfapp/v1/store/')) WCF_AppStore.doGet();
         else if (uri.startsWith('wcfapp/v1/tools/')) WCF_AppTools.doGet();
         else if (uri.startsWith('wcftrain/')) WCF_AppTraining.doGet();
         else if (uri.startsWith('wcfapphandler/')) WCF_AppHandler.doGet();
@@ -221,7 +220,7 @@ private class WCF_AppTracksWorkTest {
             User u = WCF_AppTestRoles.onTrack('reads', g);
             for (String a : addresses.keySet()) System.runAs(u) {
                 String got = read(a, addresses.get(a));
-                System.assert(!got.startsWith('200') || (!got.contains('TrackW') && !got.contains('Track pantry') && !got.contains('"allowed":true')), g + ' must not read ' + a + ': ' + got);
+                System.assert(!got.startsWith('200') || (!got.contains('TrackW') && !got.contains('Track pantry')), g + ' must not read ' + a + ': ' + got);
             }
         }
         User own = WCF_AppTestRoles.onTrack('reader', track);
@@ -261,10 +260,10 @@ private class WCF_AppTracksWorkTest {
         Map<String, String> ev = new Map<String, String>{ 'id' => [SELECT Id FROM Campaign WHERE Name = 'ZZTEST Track pantry'].Id };
         opensOnlyFor(CR, new Map<String, Map<String, String>>{
             'wcfevents/v1/events' => null, 'wcfevents/v1/event' => ev, 'wcfevents/v1/log' => null, 'wcfevents/v1/map' => null,
-            'wcfsite/v1/overview' => null, 'wcfsite/v1/campaign' => ev, 'wcfapp/v1/store/access' => null
+            'wcfsite/v1/overview' => null, 'wcfsite/v1/campaign' => ev
         }, new Map<String, String>{
             'wcfevents/v1/events' => 'Track pantry', 'wcfevents/v1/event' => 'TrackWork', 'wcfevents/v1/log' => '{', 'wcfevents/v1/map' => '{',
-            'wcfsite/v1/overview' => 'Track pantry', 'wcfsite/v1/campaign' => 'Track pantry', 'wcfapp/v1/store/access' => 'true'
+            'wcfsite/v1/overview' => 'Track pantry', 'wcfsite/v1/campaign' => 'Track pantry'
         });
     }
 }

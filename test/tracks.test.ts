@@ -29,11 +29,12 @@ describe("what the menu offers", () => {
     for (const t of TRACK_KEYS) {
       for (const page of ["home", "work", "alerts", "time", "summary", "people"]) expect(offered(on(t), page)).toBe(true);
       for (const o of TRACK_KEYS) for (const page of own[o]) expect([t, page, offered(on(t), page)]).toEqual([t, page, o === t]);
-      for (const page of ["development", "geography", "finance", "board", "systems", "staffAccess", "forum"]) expect([t, page, offered(on(t), page)]).toEqual([t, page, false]);
+      for (const page of ["development", "geography", "finance", "donorPages", "board", "systems", "staffAccess", "forum"]) expect([t, page, offered(on(t), page)]).toEqual([t, page, false]);
     }
     // A role held on top of the track brings its page.
     for (const page of ["development", "geography", "finance"]) expect(offered(on("community", { roles: ["WCF_Development"] }), page)).toBe(true);
     expect(offered(on("k9", { roles: ["WCF_Community_Moderator"] }), "forum")).toBe(true);
+    expect(offered(on("community", { roles: ["WCF_Donor_Pages"] }), "donorPages")).toBe(true);
   });
 
   it("knows whose every page in the menu is, so a new one isn't silently left out", async () => {
