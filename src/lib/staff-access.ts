@@ -43,7 +43,7 @@ export const ROLES = {
   WCF_Community_Moderator: { title: "Community moderator", what: "Read members' community posts with their names, show or take down a post, and post as WCF. Members can only post while someone holds this. WCF decides who.", area: "programs", sensitive: true },
   WCF_Service_Dog_Health: { title: "Service dog health answers", what: "Read the health and disability answers and family contacts on service dog applications. For the service dog team only.", area: "programs", sensitive: true },
   WCF_Development: { title: "Development", what: "See gifts, donors, grants and the donor map, make giving histories, say which payments are gifts, and work through thank-yous.", area: "admin", sensitive: true },
-  WCF_Donor_Pages: { title: "Donor pages", what: "Publish what donors read: where the money goes, and the dogs, events and items they can sponsor. Shows totals only, never who gave. Figures need a named approval.", area: "admin", sensitive: true },
+  WCF_Donor_Pages: { title: "Donor pages", what: "Publish what donors read: where the money goes, and the dogs, events and items they can sponsor. Also opens Use of funds in Finances. Shows totals only, never who gave. Figures need a named approval.", area: "admin", sensitive: true },
   WCF_App_Agent: { title: "Connect an AI agent", what: "Connect their own AI agent to this app. It sees what they see, minus scores and safety follow-ups, and what it reads goes to that agent's company.", area: "admin", sensitive: true },
   WCF_Safety_Lead: { title: "Safety lead", what: "New high-risk follow-ups go to this person. Shows the flag only, never scores.", area: "safety", sensitive: true, single: true, notWith: "WCF_Safety_Deputy" },
   WCF_Safety_Deputy: { title: "Safety deputy", what: "Gets high-risk follow-ups when there is no lead, and any not contacted within 24 hours. Shows the flag only, never scores.", area: "safety", sensitive: true, single: true, notWith: "WCF_Safety_Lead" },
@@ -55,7 +55,7 @@ export const ROLES = {
   WCF_Board_Secretary: { title: "Board Secretary", what: "Keep the roster and register, issue and close board reviews, and record outcomes.", area: "board", sensitive: true, notWith: "WCF_Board_Chair" },
   WCF_Board_Chair: { title: "Board Chair", what: "Read every review, note and conflict disclosure, and sign off the release check.", area: "board", sensitive: true, notWith: "WCF_Board_Secretary" },
   WCF_Board_Responder: { title: "Board staff contact", what: "Answer directors' questions on the reviews shared with them.", area: "board", sensitive: true },
-  WCF_Super_Admin: { title: "Super admin", what: "Use this page: give and take away these roles for other staff. It shows no scores, flags or pay costs by itself.", area: "super", sensitive: true },
+  WCF_Super_Admin: { title: "Super admin", what: "Use this page: give and take away these roles for other staff. Also keep the Donor pages, and see Use of funds in Finances. It shows no scores, flags or pay costs by itself.", area: "super", sensitive: true },
 } as const satisfies Record<string, RoleInfo>;
 export type RoleName = keyof typeof ROLES;
 export const ROLE_NAMES = Object.keys(ROLES) as RoleName[];

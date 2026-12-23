@@ -53,6 +53,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Spending role, totals only (never a donor, a record or one payment). Only money that came in counts, sorted by `WCF_Giving`;
   what nobody has sorted is its own striped line, never added to gifts. `/finance/spending` is what QuickBooks says was
   spent, and `/finance/staff-time` staff time, both for the Spending role and never added together (pay is in both).
+  `/finance/use` ("Use of funds", `src/pages/FundTrackerPage.tsx`; super admins and the Donor pages role) is sponsorships against their
+  goals and the filed figures on how WCF used its money, each with its years and source: never added to or compared with the other views.
 - QuickBooks (`worker/quickbooks.ts`; Seth, Dec 23 2026): this file is read only by our own rule, because Intuit has no read-only permission. One
   function there talks to QuickBooks: GET only, the Profit and Loss report and the company's name. Account names and monthly totals leave the
   Worker, nothing is saved, and the keys are encrypted in D1. The books aren't split by program: never show a split no record holds.
@@ -130,7 +132,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## Donor pages (Seth, Dec 23 2026: "where the funds go and how we use them", "sponsor specific dogs or events or things")
 - Donors: `/member/impact` and `/member/sponsor` (`worker/member-donor.ts`, Apex `WCF_MemberDonorPages`). Staff: `/donor-pages`
-  (`worker/donor-pages.ts`, Apex `WCF_AppDonorPages`), the Donor pages role only (`WCF_Donor_Pages`). Rules both share: `WCF_DonorPages`.
+  (`worker/donor-pages.ts`, Apex `WCF_AppDonorPages`), super admins and the Donor pages role (`WCF_Donor_Pages`): they approve the
+  figures, not any admin (Seth, Dec 23 2026). Rules both share: `WCF_DonorPages`. `/finance/use` adds the same two lists up, read only.
 - Money figures are typed by staff from a final source (WCF's filed Form 990) and reach donors only once published with a note of who
   approved them. Never a sample or worked-out figure, never an amount for one program unless the accountant split it (QuickBooks isn't
   split by program), never "every dollar" or "100%". Published figures are taken down before they are changed.

@@ -31,7 +31,7 @@ export const removePhoto = (l: StaffListing) => post<{ photo: boolean }>(`/spons
 export function donorPagesError(e: unknown): string {
   if (e instanceof ApiError) {
     if (isRefusal(e.code)) return REFUSALS[e.code];
-    if (e.code === "forbidden") return "Donor pages are only for staff with the Donor pages role. A super admin can give it on Staff access.";
+    if (e.code === "forbidden") return "This is only for super admins and staff with the Donor pages role. A super admin can give it on Staff access.";
     if (e.code === "bad_approval") return `Write who approved the figures and when, in ${FUND_MAX.approvalMin} characters or more.`;
     if (e.code === "rejected" || e.code === "bad_request") return "Something here can't be saved. Check each part and try again.";
     if (e.code === "bad_file" || e.code === "bad_size" || e.code === "no_file") return "That picture couldn't be used. Choose another photo.";

@@ -19,15 +19,15 @@ import { toJpeg } from "../member/photo-crop";
 
 /**
  * Donor pages (staff): what donors read when they sign in. Seth, Dec 23 2026: "a display that shows where the funds go
- * and how we use them, and also allow donors to sponsor specific dogs or events or things". For the Donor pages role
- * only. Nothing here reaches a donor until someone publishes figures, with who approved them, or opens a listing.
+ * and how we use them, and also allow donors to sponsor specific dogs or events or things". For super admins and the
+ * Donor pages role. Nothing here reaches a donor until someone publishes figures, with who approved them, or opens a listing.
  */
 export function DonorPagesPage({ tab }: { tab: "money" | "sponsor" }) {
   return (
     <>
       <div className="page-head">
         <h1>Donor pages</h1>
-        <p className="fresh">What donors read when they sign in: where the money goes, and what they can sponsor.</p>
+        <p className="fresh">What donors read when they sign in: where the money goes, and what they can sponsor. <a href="/finance/use" onClick={onLink}>See it added up in Finances</a></p>
       </div>
       <nav className="vtabs" aria-label="Donor pages">
         <a href="/donor-pages" onClick={onLink} aria-current={tab === "money" ? "page" : undefined}>Where the money goes</a>
@@ -128,7 +128,7 @@ function Funds() {
       <Section id="dp-live" title="Donors see these" count={live.length} hint="Newest first. To change one, take it down, change it and publish it again.">
         {live.length === 0 ? <p className="empty">Nothing yet. The page tells donors the figures are being prepared and points them to WCF&rsquo;s public tax returns.</p> : rows(live)}
       </Section>
-      <Section id="dp-draft" title="Drafts" count={drafts.length} hint="Only staff with the Donor pages role see these.">
+      <Section id="dp-draft" title="Drafts" count={drafts.length} hint="Only super admins and staff with the Donor pages role see these.">
         {drafts.length === 0 ? <p className="empty">No drafts.</p> : rows(drafts)}
       </Section>
       <p className="hint">
@@ -343,7 +343,7 @@ function Sponsors() {
       <Section id="dp-open" title="Open to donors" count={by("Open").length} hint="Newest first.">
         {by("Open").length === 0 ? <p className="empty">Nothing is open. The page tells donors that new ones will show there.</p> : rows(by("Open"))}
       </Section>
-      <Section id="dp-sdraft" title="Drafts" count={by("Draft").length} hint="Only staff with the Donor pages role see these.">
+      <Section id="dp-sdraft" title="Drafts" count={by("Draft").length} hint="Only super admins and staff with the Donor pages role see these.">
         {by("Draft").length === 0 ? <p className="empty">No drafts.</p> : rows(by("Draft"))}
       </Section>
       <Section id="dp-closed" title="Closed" count={by("Closed").length} hint="Only the people who gave still see these, with any news you add.">

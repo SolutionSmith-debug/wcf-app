@@ -11,8 +11,9 @@
 //   GET  /sponsors/:id/photo[?v=n]     its photo; POST puts a new one in its place (the body is the JPEG)
 //   POST /sponsors/:id/photo/remove
 //
-// The Apex class WCF_AppDonorPages decides everything, as the signed-in person: only holders of the Donor pages role
-// (permission set WCF_Donor_Pages) get an answer. It shows staff no donor: only totals.
+// Finances > Use of funds reads the two lists too (Seth, Dec 23 2026: "that tracker built in for the super admin in the
+// money management"). The Apex class WCF_AppDonorPages decides everything, as the signed-in person: only super admins and
+// holders of the Donor pages role (permission set WCF_Donor_Pages) get an answer. It shows staff no donor: only totals.
 //
 // The activity log gets which report or listing was changed and how: never the words or the amounts. No AI agent tool
 // reads or writes any of this, and none may be added.

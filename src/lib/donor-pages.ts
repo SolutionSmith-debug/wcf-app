@@ -162,6 +162,37 @@ export interface ListingInput {
   event: string | null;
 }
 
+/** Where a listing stands, in a word or two for a list. */
+export const standing = (l: Pick<StaffListing, "status" | "stopped">): string =>
+  l.status === "Draft" ? "Draft" : l.status === "Closed" ? "Closed" : !l.stopped ? "Open to donors" : l.stopped === "funded" ? "Fully sponsored" : "Stopped";
+
+export interface SponsorTotals {
+  /** Everything donors were ever offered, open ones first, the closest to its goal at the top of each group. */
+  offered: StaffListing[];
+  /** Given toward all of them. */
+  given: number;
+  byKind: { kind: Kind; given: number }[];
+  /** What can be sponsored today, and what its goals still need. */
+  open: number;
+  left: number;
+  /** Open, but something stopped it that staff should look at. Reaching the goal is good news, not a problem. */
+  stopped: StaffListing[];
+}
+/** Sponsorships added up for the Finances page. Drafts are left out: donors never saw them. */
+export function sponsorTotals(listings: StaffListing[]): SponsorTotals {
+  const add = (xs: number[]) => cents(xs.reduce((n, x) => n + x, 0));
+  const share = (l: StaffListing) => (l.goal ? l.raised / l.goal : 0);
+  const offered = listings.filter((l) => l.status !== "Draft")
+    .sort((a, b) => Number(b.status === "Open") - Number(a.status === "Open") || share(b) - share(a) || b.raised - a.raised || a.title.localeCompare(b.title));
+  const open = offered.filter((l) => l.status === "Open" && !l.stopped);
+  return {
+    offered, given: add(offered.map((l) => l.raised)),
+    byKind: KINDS.map((kind) => ({ kind, given: add(offered.filter((l) => l.kind === kind).map((l) => l.raised)) })).filter((k) => k.given > 0),
+    open: open.length, left: add(open.map((l) => Math.max(0, (l.goal ?? 0) - l.raised))),
+    stopped: offered.filter((l) => l.status === "Open" && l.stopped !== null && l.stopped !== "funded"),
+  };
+}
+
 /** Every rule Salesforce can stop a change with, in plain words. */
 export const REFUSALS = {
   changed: "Someone changed this while you had it open. It now shows how things stand. Check it and try again.",
