@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Thanks_Key__c</fullName>
+    <caseSensitive>false</caseSensitive>
+    <description>Rule and donor and year (or gift). Keeps one thank-you per rule, so nobody is thanked twice for the same thing. Blank when staff added it by hand.</description>
+    <externalId>true</externalId>
+    <label>Thanks Key</label>
+    <length>60</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>
