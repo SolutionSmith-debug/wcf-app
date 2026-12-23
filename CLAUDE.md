@@ -114,6 +114,16 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never an agent tool, no export. The audit log gets the class, person, question or week: never the words, answers or scores.
 - Question text is WCF's course material: in Salesforce only, never in this repo (sample questions are invented).
 
+## One person, one record (Seth, Dec 23 2026)
+- Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
+  only with an approved "Record merge" request, never one's own record. A shared name alone is never enough when either record
+  came from the October 2026 import. The rules live in Salesforce; the Worker adds only who has an app account.
+- A copy from before every merge is kept in `WCF_Merge__c`, which nobody can read in Salesforce, and undo works from it. Any new
+  kind of record that can hang on a Contact must survive a merge and an undo: `WCF_PersonMergeTest` has one of each.
+- Never an agent tool. The log gets the step and record Ids: never names, contact details, picks or reasons.
+- The person timeline shows events and volunteer hours to staff who can read them, and gifts to `WCF_Development` holders only
+  (`WCF_PersonActivity`, sorted by `WCF_Giving`); nobody else is told gifts were left out.
+
 ## Approvals and board review rules
 - Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not
   votes; no response is not consent. Only the Secretary records an outcome, after the review closes, with a verified
