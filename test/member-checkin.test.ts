@@ -15,6 +15,8 @@ const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER
 function salesforce() {
   return outside((u, init) => {
     if (u.href === `${SF}/services/oauth2/token`) return json({ access_token: "svc-1", instance_url: SF });
+    // Check-ins are for people in a program (worker/member-me.ts).
+    if (u.pathname === "/services/apexrest/wcfmemberevents/v1/me") return json({ contactId: u.searchParams.get("contact"), firstName: "Ann", program: true });
     return checkinFake(u, init);
   });
 }

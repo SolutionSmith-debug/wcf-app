@@ -171,12 +171,20 @@ private class WCF_AppToolsTest {
         Id rt = Schema.SObjectType.Campaign.getRecordTypeInfosByDeveloperName().get('Volunteers_Campaign').getRecordTypeId();
         Campaign soon = new Campaign(Name = 'ZZTEST Pantry', RecordTypeId = rt, StartDate = today.addDays(9), EndDate = today.addDays(9), IsActive = true);
         Campaign mailing = new Campaign(Name = 'ZZTEST Newsletter', IsActive = true);
-        insert new List<Campaign>{ soon, mailing };
-        insert new List<CampaignMember>{ new CampaignMember(CampaignId = soon.Id, ContactId = cid), new CampaignMember(CampaignId = mailing.Id, ContactId = cid) };
+        Campaign invited = new Campaign(Name = 'ZZTEST Quiet evening', RecordTypeId = rt, StartDate = today.addDays(12), EndDate = today.addDays(12), IsActive = true, App_Listing__c = 'Private');
+        Campaign asked = new Campaign(Name = 'ZZTEST Cleanup', RecordTypeId = rt, StartDate = today.addDays(15), EndDate = today.addDays(15), IsActive = true);
+        insert new List<Campaign>{ soon, mailing, invited, asked };
+        insert new List<CampaignMember>{ new CampaignMember(CampaignId = soon.Id, ContactId = cid, Status = 'Responded'), new CampaignMember(CampaignId = mailing.Id, ContactId = cid),
+            new CampaignMember(CampaignId = invited.Id, ContactId = cid, Status = 'Responded'), new CampaignMember(CampaignId = asked.Id, ContactId = cid, Status = 'Sent') };
         GW_Volunteers__Volunteer_Job__c job = new GW_Volunteers__Volunteer_Job__c(Name = 'Setup', GW_Volunteers__Campaign__c = soon.Id);
-        insert job;
-        insert new GW_Volunteers__Volunteer_Hours__c(GW_Volunteers__Contact__c = cid, GW_Volunteers__Volunteer_Job__c = job.Id, GW_Volunteers__Status__c = 'Completed',
-            GW_Volunteers__Start_Date__c = today.addDays(-5), GW_Volunteers__Hours_Worked__c = 2.5, GW_Volunteers__Number_of_Volunteers__c = 1);
+        GW_Volunteers__Volunteer_Job__c quiet = new GW_Volunteers__Volunteer_Job__c(Name = 'ZZTEST Quiet setup', GW_Volunteers__Campaign__c = invited.Id);
+        insert new List<GW_Volunteers__Volunteer_Job__c>{ job, quiet };
+        insert new List<GW_Volunteers__Volunteer_Hours__c>{
+            new GW_Volunteers__Volunteer_Hours__c(GW_Volunteers__Contact__c = cid, GW_Volunteers__Volunteer_Job__c = job.Id, GW_Volunteers__Status__c = 'Completed',
+                GW_Volunteers__Start_Date__c = today.addDays(-5), GW_Volunteers__Hours_Worked__c = 2.5, GW_Volunteers__Number_of_Volunteers__c = 1),
+            new GW_Volunteers__Volunteer_Hours__c(GW_Volunteers__Contact__c = cid, GW_Volunteers__Volunteer_Job__c = quiet.Id, GW_Volunteers__Status__c = 'Completed',
+                GW_Volunteers__Start_Date__c = today.addDays(-4), GW_Volunteers__Hours_Worked__c = 4, GW_Volunteers__Number_of_Volunteers__c = 1)
+        };
         Id donation = Schema.SObjectType.Opportunity.getRecordTypeInfosByDeveloperName().get('Donation').getRecordTypeId();
         Id home = [SELECT AccountId FROM Contact WHERE Id = :cid].AccountId;
         insert new List<Opportunity>{
@@ -198,9 +206,16 @@ private class WCF_AppToolsTest {
         System.assertNotEquals(null, eventTitled(t, 'Paid $400, not sorted yet'), JSON.serialize(t));
         System.assert(JSON.serialize(t.get('current')).contains('$1,250 in 1 gift'), JSON.serialize(t.get('current')));
         System.assert(!JSON.serialize(t).contains('Newsletter'), 'mailing lists are not events');
+        // Being invited is not signing up.
+        System.assertNotEquals(null, eventTitled(t, 'Invited to ZZTEST Cleanup'), JSON.serialize(t));
+        System.assertEquals(null, eventTitled(t, 'ZZTEST Cleanup'), 'not something they said yes to');
+        // An event marked Private is not on the timeline at all, for staff who can read the mark and staff who can't.
+        System.assert(!JSON.serialize(t).contains('Quiet') && !JSON.serialize(t).contains('4 hours'), JSON.serialize(t));
+        System.assert(JSON.serialize(t.get('current')).contains('2.5 hours in all'), JSON.serialize(t.get('current')));
         // Gifts are for WCF_Development only, and nobody else is told there is something to see.
         Map<String, Object> p = call(plain, 'GET', 'timeline', new Map<String, String>{ 'id' => cid }, null);
         System.assertNotEquals(null, eventTitled(p, 'Volunteered 2.5 hours'));
+        System.assert(!JSON.serialize(p).contains('Quiet') && !JSON.serialize(p.get('hidden')).contains('events'), JSON.serialize(p));
         System.assert(!JSON.serialize(p).contains('$') && !JSON.serialize(p).contains('gift'), JSON.serialize(p));
     }
 

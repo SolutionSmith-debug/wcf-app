@@ -16,6 +16,8 @@ import { ChecksNote } from "./knowledge/ChecksPage";
 import { RateSession } from "./RateSession";
 import { needsZoomTest } from "./ZoomTest";
 import { DueReminders } from "./Reminders";
+import { EventsPeek } from "./Events";
+import { PhotoReminder } from "./PhotoReminder";
 
 /**
  * "My steps": where they are in each program, and what's coming up next.
@@ -60,6 +62,7 @@ export function HomePage({ onEnd, handler, reminders, applyOpen }: { onEnd: (why
           </ol>
         </section>
       ))}
+      <EventsPeek onEnd={onEnd} />
       {applyOpen && data && !data.tracks.some((t) => t.key === "k9") && (
         <section className="panel" aria-labelledby="apply">
           <div className="panel-head"><h2 id="apply">Apply for a service dog</h2></div>
@@ -90,19 +93,6 @@ function useTrainingCount(handler: boolean): TrainingCount | null {
     return () => { live = false; };
   }, [handler]);
   return count;
-}
-
-/** For a member with no photo: their account is older than the rule that every account has one, or WCF took theirs down. Nothing if it can't be checked. */
-function PhotoReminder({ onEnd }: { onEnd: (why: string) => void }) {
-  const r = useMemberRead(memberApi.photoStatus, onEnd);
-  if (!r.data || r.data.photo) return null;
-  return (
-    <section className="panel" aria-labelledby="photo-h">
-      <div className="panel-head"><h2 id="photo-h">Add your photo</h2></div>
-      <p>Every account now needs a photo, so WCF staff and the people in your class know who you are. Please add yours.</p>
-      <p><a href="/member/photo" onClick={onLink} className="btn-line">Add your photo</a></p>
-    </section>
-  );
 }
 
 /**

@@ -20,7 +20,7 @@ const OVERLAP_S = 600;
 /** WCF_MemberApi's page size. */
 const PAGE = 50;
 
-export type ReviewReason = "no_email" | "same_email" | "has_records" | "has_account" | "email_in_use";
+export type ReviewReason = "no_email" | "same_email" | "has_records" | "has_account" | "email_in_use" | "other_name";
 
 interface Row { outreachId: string; contactId: string; email: string | null; sameEmail: number; hasRecords: boolean; fromForm: boolean; openedOn: string }
 

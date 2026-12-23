@@ -1,3 +1,4 @@
+import type { AppEvent, AppEventInput, AppEventsData } from "./member-events";
 import type {
   AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, TeamMove, TeamsData, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
 } from "./types";
@@ -113,6 +114,8 @@ export const api = {
     }
     return body as unknown as { image: SiteImage };
   },
+  appEvents: () => req<AppEventsData>("/api/app-events"),
+  saveAppEvent: (id: string | null, event: AppEventInput) => req<{ event: AppEvent }>("/api/app-events/save", { method: "POST", body: JSON.stringify({ id, event }) }),
   handlerUploads: (show: "new" | "all") => req<StaffUploads>(`/api/handler-uploads?show=${show}`),
   handlerDue: () => req<StaffDue>("/api/handler-uploads/due"),
   handlerPractice: (weeks: number) => req<StaffPractice>(`/api/handler-uploads/practice?weeks=${weeks}`),

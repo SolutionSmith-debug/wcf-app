@@ -70,6 +70,10 @@
     // WCF_Forum, WCF_MemberForum, WCF_AppForum and their objects are in that org. Even then members see nothing until a
     // WCF super admin opens the community in its settings, and nobody can post while no one holds the moderator role.
     "MEMBER_COMMUNITY": "0",
+    // "1" = anyone can create a volunteer or donor account at /signup, with a code emailed to them (Seth, Dec 23 2026).
+    // Set it only once WCF_MemberSignup and WCF_MemberEvents are in that org. While MAIL_MODE is "send" it also needs
+    // Turnstile, and stays closed without it.
+    "SUPPORTER_SIGNUP": "0",
     // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
     // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
     "VA_FACILITIES_URL": "",

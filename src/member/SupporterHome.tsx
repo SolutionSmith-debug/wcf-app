@@ -1,0 +1,75 @@
+import { CONTACT_EMAIL } from "../legal/content";
+import type { MemberEvent } from "../lib/member-events";
+import { onLink } from "../lib/router";
+import { memberApi } from "./api";
+import { EventCards, EventsState, useEvents, when, type Events } from "./Events";
+import { GivingPanel } from "./GivingPanel";
+import { PhotoReminder } from "./PhotoReminder";
+import { Message, OutLink, useMemberRead } from "./parts";
+import { hoursText } from "./Volunteer";
+
+const RESILIENCY = "https://warriorschoice.org/resiliency-program/";
+
+/**
+ * Home for a volunteer, donor or friend of WCF who isn't in a program (Seth, Dec 23 2026: "a volunteer and donor user
+ * experience that isn't necessarily resiliency program focused"): what they've said yes to, what's coming up, and ways
+ * to help and give. Nothing here comes from a program or a health record.
+ */
+export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: string | null; onEnd: (why: string) => void; applyOpen: boolean }) {
+  const ev = useEvents(onEnd);
+  const next = ev.events?.find((e) => e.going);
+  // The featured ones first, then the soonest.
+  const show = [...(ev.events ?? [])].sort((a, b) => Number(b.featured) - Number(a.featured)).slice(0, 3);
+  return (
+    <>
+      <h1>{firstName ? `Hello, ${firstName}` : "Hello"}</h1>
+      {next && <Next e={next} />}
+      <PhotoReminder onEnd={onEnd} supporter />
+      <Promoted ev={ev} show={show} />
+      <Helping onEnd={onEnd} />
+      <GivingPanel />
+      <section className="panel" aria-labelledby="programs-h">
+        <div className="panel-head"><h2 id="programs-h">WCF&rsquo;s programs</h2></div>
+        <p>Are you a veteran or first responder? WCF&rsquo;s programs start with the seven-week Resiliency Program. <OutLink href={RESILIENCY}>Read about it on WCF&rsquo;s website</OutLink></p>
+        {applyOpen && <p>Applying for a service dog? <a href="/member/apply" onClick={onLink}>Start or continue your application</a></p>}
+      </section>
+      <p className="hint">Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+    </>
+  );
+}
+
+function Next({ e }: { e: MemberEvent }) {
+  return (
+    <section className="coming" aria-labelledby="coming-h">
+      <h2 id="coming-h">You&rsquo;re signed up</h2>
+      <p className="coming-what">{e.name}</p>
+      <p>{when(e)}{e.place && <><br />{e.place}</>}</p>
+      {e.kind === "volunteer" && <p>Show your pass when you arrive. <a href="/member/pass" onClick={onLink}>Open your volunteer pass</a></p>}
+    </section>
+  );
+}
+
+function Promoted({ ev, show }: { ev: Events; show: MemberEvent[] }) {
+  return (
+    <section className="panel" aria-labelledby="soon-h">
+      <div className="panel-head"><h2 id="soon-h">Coming up at WCF</h2></div>
+      <Message msg={ev.msg} />
+      <EventsState ev={ev} none="No events are open right now. New ones will show here." />
+      {show.length > 0 && <EventCards events={show} ev={ev} />}
+      {ev.events && ev.events.length > show.length && <p><a href="/member/events" onClick={onLink}>See all {ev.events.length} events</a></p>}
+    </section>
+  );
+}
+
+function Helping({ onEnd }: { onEnd: (why: string) => void }) {
+  const r = useMemberRead(memberApi.volunteering, onEnd);
+  const v = r.data;
+  return (
+    <section className="panel" aria-labelledby="help-h">
+      <div className="panel-head"><h2 id="help-h">Volunteer</h2></div>
+      {v && v.hours > 0 && <p>You&rsquo;ve given <strong>{hoursText(v.hours)}</strong>. Thank you.</p>}
+      {v?.offered ? <p>You&rsquo;ve offered to help, and WCF has your skills. <a href="/member/volunteer" onClick={onLink}>See or change them</a></p>
+        : <p>Tell WCF what you&rsquo;re good at, and the volunteer team will be in touch. <a href="/member/volunteer" onClick={onLink}>Offer to help</a></p>}
+    </section>
+  );
+}

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A staff note about how a volunteer or guest did at a WCF event, and the kinds of event to ask them for first. Written on the WCF web app's Event sign-ups page (WCF_AppEventSignups). Never shown to the person in the app. No health or program details.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Volunteer Event Note</label>
+    <nameField>
+        <displayFormat>VNOTE-{00000}</displayFormat>
+        <label>Note Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Volunteer Event Notes</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

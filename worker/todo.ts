@@ -102,11 +102,11 @@ export function cleanTodo(x: unknown, instanceUrl: string, sample = false): Pick
   };
 }
 
-/** Interest forms whose app account waits for a person to decide (accounts.ts). Every signed-in staff member can. */
+/** Interest forms and sign-ups whose app account waits for a person to decide (accounts.ts). Every signed-in staff member can. */
 async function accountsToCheck(env: Env): Promise<TodoItem[]> {
   const r = await env.DB.prepare("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM member_invites WHERE status = 'review'").first<{ n: number; oldest: number | null }>();
   if (!r?.n) return [];
-  return [item("accounts", "accounts", { title: `${some(r.n, "interest form", "interest forms")} to match to a person`, n: r.n }, r.oldest ? etDay(r.oldest * 1000) : null, null)];
+  return [item("accounts", "accounts", { title: `${some(r.n, "app account", "app accounts")} to match to a person`, n: r.n }, r.oldest ? etDay(r.oldest * 1000) : null, null)];
 }
 
 async function dogRecords(c: C): Promise<TodoItem[]> {

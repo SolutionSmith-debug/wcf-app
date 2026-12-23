@@ -9,25 +9,29 @@ import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type Outc
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "giving" | "signin" | "reset" | "join" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "signin" | "reset" | "join" | "signup" | "apply";
 
 /**
- * Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler);
- * communityOnly pages show only where the member community is switched on (the session's communityOpen).
+ * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
+ * a volunteer or donor who isn't never sees them, and their first page is "Home" instead of "My steps".
+ * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
+ * community is switched on (the session's communityOpen).
  */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handlerOnly?: boolean; communityOnly?: boolean }[] = [
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
-  { page: "class", href: "/member/class", label: "My class" },
-  { page: "checkin", href: "/member/checkin", label: "Check-in" },
-  { page: "course", href: "/member/course", label: "The course" },
-  { page: "checks", href: "/member/checks", label: "Weekly checks" },
-  { page: "graduates", href: "/member/graduates", label: "Graduates" },
-  { page: "community", href: "/member/community", label: "Community", communityOnly: true },
+  { page: "class", href: "/member/class", label: "My class", programOnly: true },
+  { page: "checkin", href: "/member/checkin", label: "Check-in", programOnly: true },
+  { page: "course", href: "/member/course", label: "The course", programOnly: true },
+  { page: "checks", href: "/member/checks", label: "Weekly checks", programOnly: true },
+  { page: "graduates", href: "/member/graduates", label: "Graduates", programOnly: true },
+  { page: "community", href: "/member/community", label: "Community", programOnly: true, communityOnly: true },
+  { page: "events", href: "/member/events", label: "Events" },
+  { page: "volunteer", href: "/member/volunteer", label: "Volunteer" },
+  { page: "giving", href: "/member/giving", label: "My giving" },
   { page: "help", href: "/member/help", label: "Help near you" },
-  { page: "dog", href: "/member/dog", label: "My dog", handlerOnly: true },
-  { page: "practice", href: "/member/practice", label: "Practice log", handlerOnly: true },
-  { page: "training", href: "/member/training", label: "Training", handlerOnly: true },
-  { page: "pass", href: "/member/pass", label: "Volunteer pass" },
+  { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
+  { page: "practice", href: "/member/practice", label: "Practice log", programOnly: true, handlerOnly: true },
+  { page: "training", href: "/member/training", label: "Training", programOnly: true, handlerOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];
 
@@ -99,6 +103,12 @@ export type Route =
   /** map: volunteers and their skills by area; the skill and area picked there carry over to the "find" list. */
   | ({ name: "volunteers" } & VolunteersView)
   | { name: "websiteEvents" }
+  /** Which events the member app shows, and what it says about them. */
+  | { name: "appEvents" }
+  /** Who signed up for which events, one event's list, and one person's events and staff notes. */
+  | { name: "eventSignups"; tab: "events" | "people" }
+  | { name: "eventSignupsEvent"; id: string }
+  | { name: "eventSignupsPerson"; id: string }
   | { name: "menu" }
   /** A staff member's own AI agents; connect: the outcome of a connection that was stopped. */
   | { name: "agents"; connect: string | null }
@@ -196,6 +206,10 @@ export function parse(loc: Location): Route {
     };
   }
   if (p === "/website-events") return { name: "websiteEvents" };
+  if (p === "/app-events") return { name: "appEvents" };
+  if (p === "/event-signups") return { name: "eventSignups", tab: q.get("tab") === "people" ? "people" : "events" };
+  const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
+  if (es) return es[1] ? { name: "eventSignupsPerson", id: es[2] } : { name: "eventSignupsEvent", id: es[2] };
   if (p === "/menu") return { name: "menu" };
   if (p === "/agents") return { name: "agents", connect: q.get("connect") };
   if (p === "/connect-agent") return { name: "connectAgent", request: q.get("request") ?? "" };
@@ -203,6 +217,8 @@ export function parse(loc: Location): Route {
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };
   if (p === "/member/privacy" || p === "/member/terms") return { name: "legal", doc: p === "/member/privacy" ? "member-privacy" : "member-terms" };
   if (p === "/join") return { name: "member", page: "join" };
+  // A volunteer or donor creating an account without an invitation.
+  if (p === "/signup") return { name: "member", page: "signup" };
   if (p === "/member") return { name: "member", page: "home" };
   if (p === "/member/apply") return { name: "member", page: "apply" };
   if (p === "/member/signin" || p === "/member/reset") return { name: "member", page: p === "/member/signin" ? "signin" : "reset" };
@@ -214,8 +230,8 @@ export function parse(loc: Location): Route {
   if (p === "/member/certificate") return { name: "member", page: "certificate" };
   // Not in the menu: reached straight after creating an account, and from My steps and Account.
   if (p === "/member/photo") return { name: "member", page: "photo" };
-  // Not in the menu yet: reached from Account.
-  if (p === "/member/giving") return { name: "member", page: "giving" };
+  // Not in the menu: reached from Volunteer, and from Home before an event.
+  if (p === "/member/pass") return { name: "member", page: "pass" };
   const mp = MEMBER_MENU.find((x) => x.href === p);
   if (mp) return { name: "member", page: mp.page };
   const m = /^\/person\/([A-Za-z0-9]{15,18})$/.exec(p);
