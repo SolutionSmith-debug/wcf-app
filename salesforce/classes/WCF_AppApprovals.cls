@@ -1,7 +1,8 @@
 /**
  * WCF_AppApprovals: the staff Approvals queue in the WCF web app, always as the signed-in staff user
  * ("with sharing" + USER_MODE). A request is private to the person who asked; WCF_Approvals shares it with the
- * people the Decision Authority table names, and enforces every rule whichever way a record is changed.
+ * people the Decision Authority table names (or with every admin, when the row says any admin may decide), and enforces
+ * every rule whichever way a record is changed.
  *
  *   GET  /services/apexrest/wcfapprovals/v1/queue                   the authority table, and every request this user can see
  *   POST /services/apexrest/wcfapprovals/v1/request  {type, title, reason, ...}       ask for an approval
@@ -81,9 +82,10 @@ global with sharing class WCF_AppApprovals {
     // =========================== reading ===========================
     static Map<String, Object> queue() {
         Id uid = UserInfo.getUserId();
+        WCF_Approvals.catchUp();
         Map<Id, WCF_Decision_Authority__c> auth = new Map<Id, WCF_Decision_Authority__c>();
         Map<String, WCF_Decision_Authority__c> byType = new Map<String, WCF_Decision_Authority__c>();
-        for (WCF_Decision_Authority__c a : [SELECT Id, Request_Type__c, Active__c, Approver__c, Approver__r.Name, Alternate__c, Alternate__r.Name,
+        for (WCF_Decision_Authority__c a : [SELECT Id, Request_Type__c, Active__c, Approver__c, Approver__r.Name, Alternate__c, Alternate__r.Name, Any_Admin__c,
                 Second_Review__c, Second_Approver__c, Second_Approver__r.Name, Max_Amount__c, Expires_After_Days__c, Status__c, Basis__c, Requirements__c
                 FROM WCF_Decision_Authority__c WITH USER_MODE ORDER BY LastModifiedDate DESC LIMIT 200]) {
             auth.put(a.Id, a);
@@ -96,6 +98,7 @@ global with sharing class WCF_AppApprovals {
             if (a != null) {
                 t.put('approver', a.Approver__r == null ? null : a.Approver__r.Name);
                 t.put('alternate', a.Alternate__r == null ? null : a.Alternate__r.Name);
+                t.put('anyAdmin', a.Any_Admin__c == true);
                 t.put('secondReview', a.Second_Review__c);
                 t.put('secondApprover', a.Second_Approver__r == null ? null : a.Second_Approver__r.Name);
                 t.put('maxAmount', a.Max_Amount__c);
@@ -117,7 +120,7 @@ global with sharing class WCF_AppApprovals {
 
     static Map<String, Object> one(Id rid) {
         WCF_Approval_Request__c r = Database.query(FIELDS + 'WHERE Id = :rid LIMIT 1', AccessLevel.USER_MODE);
-        List<WCF_Decision_Authority__c> a = [SELECT Id, Request_Type__c, Approver__c, Alternate__c, Second_Review__c, Second_Approver__c, Max_Amount__c,
+        List<WCF_Decision_Authority__c> a = [SELECT Id, Request_Type__c, Approver__c, Alternate__c, Any_Admin__c, Second_Review__c, Second_Approver__c, Max_Amount__c,
             Expires_After_Days__c, Active__c FROM WCF_Decision_Authority__c WHERE Id = :r.Authority__c WITH USER_MODE];
         merges = WCF_PersonMerge.forRequests(new Set<Id>{ rid });
         return shape(r, a.isEmpty() ? null : a[0], UserInfo.getUserId());
@@ -134,7 +137,7 @@ global with sharing class WCF_AppApprovals {
         if (r.Second_Approved_By__c != null) approvals.add(new Map<String, Object>{ 'part' => 'second', 'by' => r.Second_Approved_By__r.Name, 'on' => r.Second_Approved_On__c });
         String part = r.Status__c == WCF_Approvals.WAITING ? WCF_Approvals.partFor(a, r, uid) : null;
         Boolean mine = r.Requested_By__c == uid;
-        Boolean actor = mine || (a != null && WCF_Approvals.decider(a, r.Requested_By__c) == uid);
+        Boolean actor = mine || WCF_Approvals.decides(a, r.Requested_By__c, uid);
         return new Map<String, Object>{
             'id' => r.Id, 'ref' => r.Name, 'type' => WCF_Approvals.keyOf(r.Request_Type__c), 'status' => status,
             'title' => r.Title__c, 'reason' => r.Reason__c, 'before' => r.Before__c, 'after' => r.After__c, 'touches' => r.Touches__c,

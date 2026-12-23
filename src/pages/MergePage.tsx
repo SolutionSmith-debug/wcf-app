@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 import { dueDate, fullDay, shortDate } from "../lib/format";
 import { COUNT_LABEL, NO_CONTACT_LABEL, PICK_LABEL, REASON_TEXT, REFUSAL_TEXT, STATE_LABEL, WARNING_TEXT, WHY_LABEL } from "../lib/merge";
 import {
-  ASK_REASON_MAX, COUNTS, REASON_MIN, UNDO_REASON_MAX, type Compare, type MergeOne, type MergeRow, type MergeSide, type PickKey, type Side,
+  ASK_REASON_MAX, COUNTS, REASON_MIN, UNDO_REASON_MAX, type Compare, type MergeOne, type MergePair, type MergeRow, type MergeSide, type PickKey, type Side,
 } from "../lib/merge-types";
 import { mergeText } from "../lib/refusals";
 import { navigate, onLink } from "../lib/router";
@@ -41,7 +41,7 @@ export function MergePairPage({ keep, gone }: { keep: string; gone: string }) {
           {!c.refusal && (
             <>
               <WhatHappens c={c} />
-              <AskForm c={c} picks={picks} open={d.open} decider={d.decider} />
+              <AskForm c={c} picks={picks} rule={d} />
             </>
           )}
         </>
@@ -89,7 +89,7 @@ function One({ m, onDone }: { m: MergeOne; onDone: (m: MergeOne, said: string) =
   return (
     <>
       <Section id="where" title="Where it stands">
-        {m.state === "waiting" && <p>Nothing has been merged. {m.decider ? <>It is waiting for {m.decider} to decide in <a href="/approvals" onClick={onLink}>Approvals</a>.</> : <>Nobody is named to approve merges yet, so it waits until someone is.</>}</p>}
+        {m.state === "waiting" && <p>Nothing has been merged. {m.stuck ? <>Nobody else can approve merges yet, so it waits until someone can.</> : <>It is waiting for {m.anyAdmin ? "another admin" : m.decider ?? "the approver"} to decide in <a href="/approvals" onClick={onLink}>Approvals</a>.</>}</p>}
         {m.state === "board" && <p>Nothing has been merged. The approver sent this to the board, so it waits for the board&rsquo;s recorded action.</p>}
         {m.state === "expired" && <p>It was approved, but the approval ran out before the merge was done. Nothing was merged.</p>}
         {m.state === "declined" && <p>It wasn&rsquo;t approved, so nothing was merged.</p>}
@@ -340,7 +340,7 @@ function RowsTable({ rows, keepHead, goneHead, chosen }: { rows: MergeRow[]; kee
   );
 }
 
-function AskForm({ c, picks, open, decider }: { c: Compare; picks: Partial<Record<PickKey, Side>>; open: boolean; decider: string | null }) {
+function AskForm({ c, picks, rule }: { c: Compare; picks: Partial<Record<PickKey, Side>>; rule: MergePair }) {
   const id = useId();
   const [reason, setReason] = useState("");
   const { busy, err, setErr, go } = useStep();
@@ -349,13 +349,13 @@ function AskForm({ c, picks, open, decider }: { c: Compare; picks: Partial<Recor
     if (reason.trim().length < REASON_MIN) return setErr(`Say how you know they're the same person, in at least ${REASON_MIN} characters.`);
     void go(() => api.askMerge({ keep: c.keep.id, gone: c.gone.id, picks, reason: reason.trim(), seen: c.seen }), (m) => navigate(`/merge/${m.id}`));
   };
-  if (!open) return (
+  if (!rule.open) return (
     <Section id="ask" title="Ask for the merge"><p>Leadership hasn&rsquo;t turned record merges on in <a href="/approvals" onClick={onLink}>Approvals</a> yet, so this can&rsquo;t be sent.</p></Section>
   );
   return (
     <form className="panel stack" onSubmit={submit} noValidate aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`}>Ask for the merge</h2>
-      <p className="hint">{decider ? `${decider} decides.` : "Nobody is named to approve merges yet, so it will wait until someone is."} You can&rsquo;t approve your own request.</p>
+      <p className="hint">{rule.stuck ? "Nobody else can approve merges yet, so it will wait until someone can." : rule.anyAdmin ? "Any other admin can approve it." : `${rule.decider ?? "The approver"} decides.`} You can&rsquo;t approve your own request.</p>
       <div className="field">
         <label htmlFor={`${id}-r`}>How do you know they&rsquo;re the same person?</label>
         <p className="hint" id={`${id}-n`}>The approver reads this. Don&rsquo;t put health details here.</p>

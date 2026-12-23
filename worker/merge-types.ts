@@ -63,9 +63,13 @@ export interface Compare {
   seen: string;
 }
 interface MergeRule {
-  /** False until leadership names who approves merges. */
+  /** False until leadership turns merges on. */
   open: boolean;
   decider: string | null;
+  /** Any admin but the one asking may approve it. */
+  anyAdmin: boolean;
+  /** Nobody can approve it yet: no one is named, or there is no other admin. */
+  stuck: boolean;
 }
 export interface MergePair extends MergeRule { asOf: string | null; state: "new"; compare: Compare }
 export interface MergeOne extends MergeRule {

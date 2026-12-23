@@ -72,7 +72,7 @@ describe("a merge through Salesforce", () => {
       person: () => json({ asOf: "x", person: { id: KEEP, name: "Ann Example" }, more: 0, lookalikes: 3,
         matches: [{ id: GONE, name: "Anne Example", added: "2026-06-01", why: ["same_phone"], email: "b@example.org", Birthdate: "1980-01-01" }, { id: KEEP, name: "Ann Example", why: ["same_name"] }, { id: SELF, name: "X", why: ["nothing"] }],
         merges: [{ id: MERGE, ref: "MRG-0001", state: "merged", kept: true, otherName: "Anne Example", on: "2026-12-23T15:00:00.000Z" }, { id: MERGE, state: "odd" }] }),
-      pair: () => json({ asOf: "2026-12-23T15:00:00.000Z", state: "new", open: true, decider: "Pat Lead", compare: compare() }),
+      pair: () => json({ asOf: "2026-12-23T15:00:00.000Z", state: "new", open: true, decider: null, anyAdmin: true, blocked: null, approverId: STAFF, compare: compare() }),
       one: () => json(one("approved")), ask: () => json(one("waiting")), run: () => json(one("merged")),
       undo: () => json(one("undone", { undo: { on: "2026-12-23T16:00:00.000Z", by: "Kim Staff", reason: "Two people", moved: 4, remade: false, left: [{ what: "Notes", count: 1 }], kept: ["Email"], notFilled: [], errors: ["raw words"] } })),
     };
@@ -89,6 +89,7 @@ describe("a merge through Salesforce", () => {
     expect(p.lookalikes).toBe(3);
     expect(p.merges).toHaveLength(1);
     const d = await (await call(e, `${APP}/api/merge/pair/${KEEP}/${GONE}`, { cookie: ck })).json<MergePair>();
+    expect([d.open, d.decider, d.anyAdmin, d.stuck]).toEqual([true, null, true, false]);
     expect(d.compare.rows.map((r) => r.key)).toEqual(["email"]);
     expect(d.compare.why).toEqual(["same_phone"]);
     expect(d.compare.warnings).toEqual(["no_contact"]);

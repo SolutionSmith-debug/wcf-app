@@ -518,13 +518,13 @@ public without sharing class WCF_PersonMerge {
         return s == WCF_Approvals.DECLINED ? 'declined' : 'withdrawn';
     }
 
-    /** The person who asked, or the person the Decision Authority table names to decide it. */
+    /** The person who asked, or whoever may decide it: the one the Decision Authority table names, or any admin when it says so. */
     static Boolean actor(WCF_Merge__c m) {
         Id me = UserInfo.getUserId();
         if (m.Request__r == null) return false;
         if (m.Request__r.Requested_By__c == me) return true;
-        for (WCF_Decision_Authority__c a : [SELECT Approver__c, Alternate__c FROM WCF_Decision_Authority__c WHERE Id = :m.Request__r.Authority__c])
-            if (WCF_Approvals.decider(a, m.Request__r.Requested_By__c) == me) return true;
+        for (WCF_Decision_Authority__c a : [SELECT Approver__c, Alternate__c, Any_Admin__c FROM WCF_Decision_Authority__c WHERE Id = :m.Request__r.Authority__c])
+            if (WCF_Approvals.decides(a, m.Request__r.Requested_By__c, me)) return true;
         return false;
     }
     public static Boolean canMerge(WCF_Merge__c m) { return stateOf(m) == 'approved' && actor(m); }
@@ -874,6 +874,12 @@ public without sharing class WCF_PersonMerge {
     }
     /** True when this approval belongs to a merge the app carries out, so it can't be marked done by hand. */
     public static Boolean ownsRequest(Id requestId) { return [SELECT COUNT() FROM WCF_Merge__c WHERE Request__c = :requestId] > 0; }
+    /** Is one of the two records in this request the signed-in person's own? */
+    public static Boolean isAboutMe(Id requestId) {
+        for (WCF_Merge__c m : [SELECT Keep_Id__c, Gone_Id__c FROM WCF_Merge__c WHERE Request__c = :requestId])
+            if (WCF_AppSafety.isOwn((Id) m.Keep_Id__c) || WCF_AppSafety.isOwn((Id) m.Gone_Id__c)) return true;
+        return false;
+    }
 
     // ── for the approvals queue ─────────────────────────────────────────────
 
