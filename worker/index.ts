@@ -34,6 +34,8 @@ import { handlerStaff } from "./handler-staff";
 import { impact, sponsor } from "./member-donor";
 import { member } from "./member";
 import { memberEvents } from "./member-events";
+import { memberTable } from "./member-table";
+import { eventPlan } from "./event-plan";
 import { signup } from "./signup";
 import { forum } from "./forum";
 import { forumNewsHourly } from "./forum-news";
@@ -466,6 +468,8 @@ member.route("/checkin", checkin);
 member.route("/photo", photo);
 // WCF events and volunteering for every account, and whether WCF has them in a program (member-events.ts).
 member.route("/", memberEvents);
+// Their own table at an event, and the card the others at it may see (member-table.ts).
+member.route("/table", memberTable);
 // Volunteers and donors creating an account by themselves (signup.ts). Off unless SUPPORTER_SIGNUP is "1".
 member.route("/signup", signup);
 // The member community: class and graduates spaces (forum.ts). Off unless MEMBER_COMMUNITY is "1".
@@ -543,6 +547,8 @@ app.route("/api/app-events", appEvents);
 
 // Event sign-ups: who signed up for which events, and staff notes on how it went (event-signups.ts).
 app.route("/api/event-signups", eventSignups);
+// Planning one event: tables, who is in charge, contacts, guests, the door, costs and results (event-plan.ts).
+app.route("/api/event-plan", eventPlan);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);

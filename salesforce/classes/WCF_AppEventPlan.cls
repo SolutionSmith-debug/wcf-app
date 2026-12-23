@@ -27,7 +27,7 @@
 global with sharing class WCF_AppEventPlan {
     static final Integer MAX_ROWS = 1000, MAX_FILE = 4600000;
     static final Set<String> FILE_TYPES = new Set<String>{ 'pdf', 'jpg', 'png', 'heic' };
-    static final String ASKED = 'Not answered', SHARE = 'Share', NO_SHARE = 'Keep private', IN_APP = 'App', TOLD = 'Told staff', DONE = 'Completed';
+    static final String ASKED = 'Not answered', SHARE = 'Share', NO_SHARE = 'Keep private', IN_APP = 'App', BY_STAFF = 'Told staff', DONE = 'Completed';
 
     public class StopException extends Exception { public Integer status; }
     static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; return s; }
@@ -293,8 +293,8 @@ global with sharing class WCF_AppEventPlan {
         if (told && g.Sharing__c == NO_SHARE && g.Answered_In__c == IN_APP) throw fail(409, 'they_said_no');
         g.Headline__c = headline;
         g.Bio__c = bio;
-        if (told) answer(g, SHARE, photo, TOLD);
-        else if (g.Sharing__c == SHARE && (changed || g.Answered_In__c == TOLD)) {
+        if (told) answer(g, SHARE, photo, BY_STAFF);
+        else if (g.Sharing__c == SHARE && (changed || g.Answered_In__c == BY_STAFF)) {
             g.Sharing__c = ASKED;
             g.Share_Photo__c = false;
             g.Answered_On__c = null;
