@@ -187,7 +187,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   votes; no response is not consent. Only the Secretary records an outcome, after the review closes, with a verified
   meeting or written action, its record link and the current wording (Salesforce triggers enforce this).
 - Any admin approves basic things (Seth, Dec 23 2026); super admins keep only what is already theirs. `WCF_Admins` alone says who an
-  admin is, and `Any_Admin__c` on a kind of request opens it to them. Nobody approves their own request.
+  admin is, and `Any_Admin__c` on a kind of request opens it to them. Nobody approves their own request. A personal-data export is
+  never opened that way: one named person (Seth, Dec 23 2026). The full list is in `salesforce/README.md`, "Who approves what".
 - Named approvers and board members are in Salesforce only (`WCF_Decision_Authority__c`, `WCF_Board_Seat__c`), never
   in this repo. Payments are never a request type: all payments are final and never automated.
 - Directors' own sign-in stays off until `BOARD_DIRECTOR_SIGNIN` is "1" and the Secretary's access check passes per seat.

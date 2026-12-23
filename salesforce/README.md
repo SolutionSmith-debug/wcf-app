@@ -943,8 +943,9 @@ anyone editing records in Salesforce.
     second person, staff limit, how long an approval lasts, status (Recommended or Ratified). One active row per kind.
     **Names are entered in Salesforce only, never in this repo.** Leave a kind's approver empty until leadership
     names one: its requests wait "approver not named". Or tick `Any_Admin__c` on the row: then any admin decides that
-    kind and nobody has to be named (Seth, Dec 23 2026). On for record merges; each other kind is its own tick. Payments are not a kind: all payments are final and the
-    app never releases or refunds one.
+    kind and nobody has to be named (Seth, Dec 23 2026). On for every kind but a personal-data export, which Salesforce
+    refuses to open that way (`named_only`). `setup/approval-rows.apex` makes the rows. Payments are not a kind: all payments
+    are final and the app never releases or refunds one.
   - `objects/WCF_Approval_Request__c` — one exact action asked for. What was asked can't change once sent; the
     asker can't approve it; over the limit it can only go to the board ("Awaiting board" makes a draft board item).
   - `classes/WCF_Admins.cls` — the one place that says who an admin of the app is: an active user with the app sign-in, on
@@ -956,6 +957,23 @@ anyone editing records in Salesforce.
     `WCF_DecisionAuthorityTrigger`.
   - `permissionsets/WCF_App_User` now also grants the two classes, asking for approvals and reading the authority
     table. `WCF_Approvals_Admin` edits the authority table (leadership or an admin).
+- Who approves what (Seth, Dec 23 2026: "Any admin should be able to approve basic things. The only powers reserved for super
+  admin currently are what we have already described."). Nobody approves their own request.
+
+  | What | Who approves |
+  | --- | --- |
+  | Group message, program or marketing claim, K9 operating cost, record merge, system change | Any admin. Over a cost limit, if the row has one: the board |
+  | A week of Resiliency check questions | Any admin, or the Weekly checks role (Resiliency track) |
+  | Make-up recordings | Any Salesforce admin, or the Resiliency track |
+  | A service dog application's stage | Any Salesforce admin, or the canine track |
+  | A volunteer or donor account that waits | Anyone in the staff app |
+  | Personal-data export | One named person, and a second named person when it holds health details |
+  | Money figures donors read | A super admin or the Donor pages role |
+  | Staff access, the approvals table, alert and thank-you rules, community settings | Super admins, or a role only they give |
+  | Member community posts | The moderator role |
+  | High-risk follow-ups, scores | The safety roles |
+  | Board actions | The board; the Secretary records the outcome |
+  | Payments | Never approved, refunded or released in the app |
 - Board and committee review:
   - Objects: `WCF_Board_Seat__c` (the verified roster), `WCF_Board_Cycle__c` (one review, Board or Committee,
     dates in UTC, release checks, Chair sign-off, frozen packet fingerprint and PDF file id), `WCF_Board_Item__c`,
@@ -979,7 +997,7 @@ anyone editing records in Salesforce.
     board area and nothing else. Open it only when board-only permissions and licenses are verified.
 - Deploy order (LetterFix first): custom permissions, the objects and fields (with their field access), `WCF_Admins`, `WCF_Approvals`, `WCF_Board`,
   `WCF_BoardShare`, the triggers, `WCF_AppApprovals`, `WCF_AppBoard`, the tests, then the permission sets
-  (`WCF_App_User` last). Then, in Salesforce: authority rows for each kind (approvers only once named), the roster
+  (`WCF_App_User` last). Then, in Salesforce: the authority rows (`setup/approval-rows.apex`), the roster
   seats, and assign the Secretary, Chair and responder permission sets to the people in those roles.
 
 ## Sample data for the sandbox (Seth, Dec 23 2026)

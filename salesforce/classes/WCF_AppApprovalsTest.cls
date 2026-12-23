@@ -271,4 +271,30 @@ private class WCF_AppApprovalsTest {
         System.assertEquals('no_other_admin', as(u('Requester'), 'POST', 'request', merge()).get('blocked'));
         System.assertEquals(null, as(u('Second'), 'POST', 'request', merge()).get('blocked'));
     }
+
+    @IsTest
+    static void aDataExportOnlyEverHasANamedApprover() {
+        WCF_Decision_Authority__c a = [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'Personal-data export'];
+        try {
+            update new WCF_Decision_Authority__c(Id = a.Id, Any_Admin__c = true);
+            System.assert(false, 'should refuse');
+        } catch (DmlException e) { System.assert(e.getMessage().contains('named_only'), e.getMessage()); }
+        // With nobody named it waits, however many admins there are.
+        update new WCF_Decision_Authority__c(Id = a.Id, Approver__c = null);
+        Map<String, Object> r = as(u('Requester'), 'POST', 'request', new Map<String, Object>{ 'type' => 'export', 'title' => 'Counts', 'reason' => 'Report', 'purpose' => 'Report',
+            'scope' => 'Counts only', 'audience' => 'Partner', 'delivery' => 'Encrypted link', 'touches' => 3 });
+        System.assertEquals('approver_not_named', r.get('blocked'), String.valueOf(r));
+        System.assertNotEquals('Approved', as(superAdmin('pexp'), 'POST', 'decide', new Map<String, Object>{ 'id' => r.get('id'), 'decision' => 'approve' }).get('status'));
+    }
+
+    @IsTest
+    static void anAdminStillCannotGoOverTheLimit() {
+        update new WCF_Decision_Authority__c(Id = [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'K9 operating cost'].Id, Approver__c = null, Any_Admin__c = true);
+        Map<String, Object> cost = new Map<String, Object>{ 'type' => 'k9cost', 'title' => 'Vet visit', 'reason' => 'Annual check', 'amount' => 400 };
+        String id = ask('Requester', cost);
+        System.assertEquals('Approved', decide('Second', id, 'approve', null).get('status'));
+        cost.put('amount', 900);
+        id = ask('Requester', cost);
+        System.assertEquals('over_limit', decide('Second', id, 'approve', null).get('error'));
+    }
 }

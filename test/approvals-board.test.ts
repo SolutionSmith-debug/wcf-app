@@ -161,9 +161,10 @@ describe("sample data (localhost only)", () => {
     expect([asked.status, asked.mine, asked.canWithdraw]).toEqual(["Waiting", true, true]);
   });
 
-  it("approvals: any admin decides a record merge, never their own, and only the kinds opened to admins", async () => {
+  it("approvals: any admin decides the everyday kinds, never their own, and a data export waits for the person named", async () => {
     const q = await (await call(m, `${LOCAL}/api/approvals`, { cookie })).json<ApprovalQueue>();
-    expect(q.rules.filter((r) => r.anyAdmin).map((r) => [r.key, r.approver])).toEqual([["merge", null]]);
+    expect(q.rules.filter((r) => r.anyAdmin).map((r) => [r.key, r.approver])).toEqual([["message", null], ["claim", null], ["k9cost", null], ["merge", null]]);
+    expect(q.rules.find((r) => r.key === "export")?.anyAdmin).toBe(false);
     const theirs = q.requests.find((r) => r.type === "merge" && r.status === "Waiting")!;
     expect([theirs.mine, theirs.canDecide, theirs.blocked]).toEqual([false, true, null]);
     expect((await (await post(`/api/approvals/${theirs.id}/decide`, { decision: "approve" })).json<ApprovalRequest>()).status).toBe("Approved");
