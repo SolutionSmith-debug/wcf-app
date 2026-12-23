@@ -41,7 +41,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/development", label: "Development", route: "development" },
     { href: "/donor-geography", label: "Donor Geography", route: "geography" },
     { href: "/store", label: "Store orders", route: "store" },
-    { href: "/finance", label: "Finance", route: "finance" },
+    { href: "/finance", label: "Finances", route: "finance" },
   ] },
   { id: "org", label: "Organization", items: [
     { href: "/approvals", label: "Approvals", route: "approvals" },
@@ -60,7 +60,7 @@ const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) =
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
   home: "Home", work: "My work", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
-  summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", weeklyChecks: "Weekly checks", time: "My time", finance: "Finance", store: "Store orders", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
+  summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", weeklyChecks: "Weekly checks", time: "My time", finance: "Finances", store: "Store orders", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",

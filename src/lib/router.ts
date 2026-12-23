@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
+import { isPeriod } from "./finance";
 import type { SummaryDays, SummaryProgram } from "./types";
 import { WINDOWS, type WindowKey } from "./path";
 import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
@@ -77,7 +78,8 @@ export type Route =
   | { name: "boardRegister" }
   /** week: the Monday shown, YYYY-MM-DD; null = this week. */
   | { name: "time"; week: string | null }
-  | { name: "finance"; months: 6 | 12 | 18 }
+  /** Finances: money received (a period, and the source picked in the chart), or spending (how many months back). */
+  | { name: "finance"; view: "received" | "spending"; period: string; source: string | null; months: 6 | 12 | 18 }
   | { name: "store" }
   | { name: "dogReview"; id: string }
   /** The member community for staff: moderators' waiting list and spaces, super admins' settings. */
@@ -157,9 +159,12 @@ export function parse(loc: Location): Route {
     const w = q.get("week");
     return { name: "time", week: w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : null };
   }
-  if (p === "/finance") {
-    const m = q.get("months");
-    return { name: "finance", months: m === "6" ? 6 : m === "18" ? 18 : 12 };
+  if (p === "/finance" || p === "/finance/spending") {
+    const m = q.get("months"), period = q.get("period"), source = q.get("source");
+    return {
+      name: "finance", view: p === "/finance" ? "received" : "spending", months: m === "6" ? 6 : m === "18" ? 18 : 12,
+      period: isPeriod(period) ? period : "12m", source: source && /^[a-z]{1,20}$/.test(source) ? source : null,
+    };
   }
   if (p === "/store") return { name: "store" };
   if (p === "/member-community") return { name: "forum" };
