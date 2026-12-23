@@ -36,7 +36,7 @@ export function PersonPage({ id }: { id: string }) {
   return (
     <>
       <div className="page-head person-head">
-        <h1>{p.name}</h1>
+        <h1 className="as-written">{p.name}</h1>
         <p className="contact">
           {p.phone && <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>{p.phone}</a>}
           {p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}
@@ -55,7 +55,7 @@ export function PersonPage({ id }: { id: string }) {
         </section>
       )}
 
-      <a className="btn-red block sf-link" href={data.salesforceUrl} target="_blank" rel="noopener noreferrer">
+      <a className="btn-line sf-link" href={data.salesforceUrl} target="_blank" rel="noopener noreferrer">
         Open full application and documents in Salesforce
       </a>
 

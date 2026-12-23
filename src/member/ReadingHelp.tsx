@@ -5,6 +5,7 @@
 // member's own information, so those voices are never used. Without an on-device voice the button doesn't show.
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Icon } from "../components/Icon";
 
 export type TextSize = 1 | 2 | 3;
 const KEY = "wcf-text-size";
@@ -133,13 +134,15 @@ export function ReadingHelp({ page }: { page: string }) {
     <div className="reading-help" role="region" aria-label="Reading help">
       <div className="text-size" role="group" aria-labelledby="text-size-l">
         <span id="text-size-l">Text size</span>
-        {SIZES.map((s) => (
-          <button key={s.size} type="button" className={`ts ts-${s.size}`} aria-pressed={size === s.size} onClick={() => setSize(s.size)}>{s.label}</button>
-        ))}
+        <span className="ts-set">
+          {SIZES.map((s) => (
+            <button key={s.size} type="button" className={`ts ts-${s.size}`} aria-pressed={size === s.size} onClick={() => setSize(s.size)}>{s.label}</button>
+          ))}
+        </span>
       </div>
       {read.can && (
         <button type="button" className="read-btn" onClick={read.reading ? read.stop : read.start}>
-          {read.reading ? "Stop reading" : "Read this page aloud"}
+          <Icon name={read.reading ? "stop" : "speaker"} size={18} />{read.reading ? "Stop reading" : "Read this page aloud"}
         </button>
       )}
     </div>

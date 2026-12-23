@@ -57,7 +57,7 @@ export function BoardCyclePage({ id }: { id: string }) {
   return (
     <>
       <div className="page-head">
-        <h1>{cy.packetId}</h1>
+        <h1 className="no-dot">{cy.packetId}</h1>
         <p className="fresh">
           {cy.kind === "Committee" ? `${cy.committee ?? "Committee"} review` : "Board review"} · version {cy.version} · {cy.status === "Issued" ? "open for review" : cy.status.toLowerCase()}
         </p>

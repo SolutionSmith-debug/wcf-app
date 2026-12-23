@@ -152,7 +152,7 @@ export default function ScanPage({ id }: { id: string }) {
     <>
       <p className="back"><a href={`/check-in/${id}`} onClick={onLink}>Back to the list</a></p>
       <div className="page-head">
-        <h1>Scan passes{e && <><span className="sr-only">: </span><span className="scan-ev">{e.name}</span></>}</h1>
+        <h1 className="no-dot">Scan passes<span className="h-dot" aria-hidden="true">.</span>{e && <><span className="sr-only">: </span><span className="scan-ev">{e.name}</span></>}</h1>
         {e && <p className="fresh">{eventDay(e.start, e.end)} · {e.checkedIn} checked in of {e.signedUp} signed up</p>}
       </div>
       {loadErr && <p className="error" role="alert">{loadErr}</p>}

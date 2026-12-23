@@ -92,3 +92,11 @@ export function money(n: number | null): string {
   if (n === null) return "";
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
 }
+
+/**
+ * Page titles end with the brand's red period, which the stylesheet adds. A title that already ends in punctuation
+ * (a first name such as "A.J.", a question) skips it, so it never reads as two.
+ */
+export function titleClass(text: string | null | undefined): string | undefined {
+  return text && /[.!?:;,…]$/.test(text.trim()) ? "no-dot" : undefined;
+}
