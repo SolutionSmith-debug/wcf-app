@@ -6,12 +6,13 @@
 // and re-shapes each answer field by field so nothing else reaches the browser.
 
 import { isRecordId, serviceFetch } from "./member-data";
+import { shapeLesson } from "./training-lesson";
 import { mockModule, mockSign, mockSubmit, mockTraining, mockTrainingFile } from "./training-mock";
 import { SalesforceError } from "./salesforce";
 import type { Env } from "./types";
 import type {
   ChoiceKey, MemberTraining, ModuleState, QuestionType, QuizAnswers, QuizQuestion, ReviewItem, TrainingCard, TrainingFile,
-  TrainingModule, TrainingTry, TryStatus,
+  TrainingModule, TrainingPacket, TrainingTry, TryStatus,
 } from "./training-types";
 
 const BASE = "/services/apexrest/wcftraining/v1";
@@ -123,9 +124,15 @@ function shapeFiles(x: unknown): TrainingFile[] {
   });
 }
 
+function shapePacket(x: unknown): TrainingPacket | null {
+  const p = obj(x);
+  const f = int(p?.f, 0, MAX_FILE), name = str(p?.name, 120);
+  return p && f !== null && name ? { f, name, bytes: int(p.bytes, 0, 50_000_000) ?? 0 } : null;
+}
+
 export function shapeTraining(raw: Record<string, unknown>): MemberTraining {
   const handler = raw.handler === true;
-  return { handler, modules: handler ? list(raw.modules, MAX_MODULE + 1).flatMap((m) => (shapeCard(m) ? [shapeCard(m)!] : [])) : [] };
+  return { handler, packet: handler ? shapePacket(raw.packet) : null, modules: handler ? list(raw.modules, MAX_MODULE + 1).flatMap((m) => (shapeCard(m) ? [shapeCard(m)!] : [])) : [] };
 }
 
 export function shapeModule(raw: Record<string, unknown>): TrainingModule {
@@ -140,6 +147,7 @@ export function shapeModule(raw: Record<string, unknown>): TrainingModule {
   return {
     module,
     tries: list(raw.tries, 5).flatMap((t) => (shapeTry(t) ? [shapeTry(t)!] : [])),
+    lesson: module.state === "locked" ? null : shapeLesson(raw.lesson),
     files: module.state === "locked" ? [] : shapeFiles(raw.files),
     ack: module.ackNeeded && !module.ackSigned && text && version ? { text, version } : null,
     ackSignedOn: typeof raw.ackSignedOn === "string" && YMD.test(raw.ackSignedOn) ? raw.ackSignedOn : null,

@@ -2,7 +2,7 @@
  * WCF_MemberTraining: handler training for the member side of the WCF web app (members have no Salesforce login).
  *
  *   GET  /services/apexrest/wcftraining/v1/training?contact=<Contact Id>             every module and where this person stands
- *   GET  /services/apexrest/wcftraining/v1/module?contact=<Contact Id>&n=<0-19>      one module: files, the quiz (questions only,
+ *   GET  /services/apexrest/wcftraining/v1/module?contact=<Contact Id>&n=<0-19>      one module: lesson, files, the quiz (questions only,
  *                                                                                     never the answers), this person's tries
  *   GET  /services/apexrest/wcftraining/v1/file?contact=<Contact Id>&n=<0-19>&f=<0-9> one of the module's files, as the file itself
  *   POST /services/apexrest/wcftraining/v1/quiz  {"contact":"<Id>","n":0,"answers":{"1":"C","24":"written text"}}
@@ -24,6 +24,8 @@ global without sharing class WCF_MemberTraining {
     @TestVisible static final Boolean SHOW_POINTS = true;
     @TestVisible static final Boolean ANSWERS_AFTER_PASS = true;
     static final Integer MAX_FILES = 10;
+    /** The file on Module 0 whose name starts like this is offered on the Training page itself. */
+    @TestVisible static final String PACKET_TITLE = 'Full training packet';
 
     @HttpGet
     global static void doGet() {
@@ -93,7 +95,20 @@ global without sharing class WCF_MemberTraining {
             Map<Id, List<Integer>> counts = counts();
             for (WCF_Training_Module__c m : p.modules) mods.add(card(p, m, counts.get(m.Id)));
         }
-        return new Map<String, Object>{ 'contactId' => cid, 'handler' => handler, 'modules' => mods };
+        return new Map<String, Object>{ 'contactId' => cid, 'handler' => handler, 'modules' => mods, 'packet' => handler ? packet() : null };
+    }
+
+    /** Where the whole training in one PDF sits among Module 0's files. Module 0 is open to every handler. */
+    static Map<String, Object> packet() {
+        for (WCF_Training_Module__c m : WCF_Training.modules()) {
+            if (m.Number__c != 0) continue;
+            List<ContentVersion> rows = fileRows(m.Id);
+            for (Integer i = 0; i < rows.size(); i++) {
+                if (rows[i].FileType == 'PDF' && rows[i].Title.startsWithIgnoreCase(PACKET_TITLE))
+                    return new Map<String, Object>{ 'f' => i, 'name' => rows[i].Title, 'bytes' => rows[i].ContentSize };
+            }
+        }
+        return null;
     }
 
     /** Questions and points per module, for "25 questions". */
@@ -137,6 +152,8 @@ global without sharing class WCF_MemberTraining {
             tries.add(tryView(t, qs));
         }
         out.put('tries', tries);
+        // Only asked for here: the text is long, and nothing else needs it.
+        out.put('lesson', open ? [SELECT Lesson__c FROM WCF_Training_Module__c WHERE Id = :m.Id].Lesson__c : null);
         out.put('files', open ? files(m.Id) : new List<Object>());
         out.put('ackText', open && p.ackNeeded(m) ? m.Ack_Text__c : null);
         out.put('ackVersion', open && p.ackNeeded(m) ? m.Ack_Version__c : null);

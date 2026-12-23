@@ -143,6 +143,38 @@ private class WCF_MemberTrainingTest {
         get('module', new Map<String, String>{ 'contact' => a, 'n' => '9' }, 404);
     }
 
+    @IsTest static void lessonShowsOnlyOnceTheModuleIsOpen() {
+        Id a = who('TrainOne');
+        update new List<WCF_Training_Module__c>{
+            new WCF_Training_Module__c(Id = mod(0).Id, Lesson__c = '{"v":1,"steps":[{"slide":1,"title":"Safety slide"}]}'),
+            new WCF_Training_Module__c(Id = mod(1).Id, Lesson__c = '{"v":1,"steps":[{"slide":1,"title":"Later slide"}]}')
+        };
+        System.assert(((String) view(a, 0).get('lesson')).contains('Safety slide'));
+        System.assertEquals(null, view(a, 1).get('lesson'), 'locked');
+        System.assert(!JSON.serialize(overview(a)).contains('slide'), 'the list never carries the lessons');
+        passSafety(a);
+        System.assert(((String) view(a, 1).get('lesson')).contains('Later slide'));
+        get('module', new Map<String, String>{ 'contact' => who('TrainNone'), 'n' => '0' }, 404);
+    }
+
+    @IsTest static void thePacketIsOfferedOnTheList() {
+        Id a = who('TrainOne');
+        System.assertEquals(null, overview(a).get('packet'));
+        List<ContentVersion> vs = new List<ContentVersion>{
+            new ContentVersion(Title = 'A chapter', PathOnClient = 'a.pdf', VersionData = Blob.valueOf('%PDF-1.4 a')),
+            new ContentVersion(Title = 'Full training packet, all modules', PathOnClient = 'b.pdf', VersionData = Blob.valueOf('%PDF-1.4 b'))
+        };
+        insert vs;
+        List<ContentDocumentLink> links = new List<ContentDocumentLink>();
+        for (ContentVersion v : [SELECT ContentDocumentId FROM ContentVersion WHERE Id IN :vs])
+            links.add(new ContentDocumentLink(ContentDocumentId = v.ContentDocumentId, LinkedEntityId = mod(0).Id));
+        insert links;
+        Map<String, Object> p = (Map<String, Object>) overview(a).get('packet');
+        System.assertEquals(1, p.get('f'), 'its place in the file list');
+        System.assertEquals('Full training packet, all modules', p.get('name'));
+        System.assertEquals(null, overview(who('TrainNone')).get('packet'), 'handlers only');
+    }
+
     @IsTest static void quizNeverCarriesTheAnswers() {
         Map<String, Object> v = view(who('TrainOne'), 0);
         System.assertEquals(true, v.get('canTry'));

@@ -943,12 +943,21 @@ const memberSteps = (t) => [
     await t.go("/member/training/0");
     await t.page.waitForSelector(".review");
   }],
+  ["/member/training/1 (lesson, every kind of note)", async () => {
+    await t.go("/member/training/1?part=2");
+    await t.page.waitForSelector(".ls-held");
+  }],
+  ["/member/training/1 (lesson, a table)", async () => {
+    await t.page.click(".ls-nav .btn-red");
+    await t.page.waitForSelector(".ls-table");
+  }],
   ["/member/training/1 (quiz)", async () => {
     await t.go("/member/training/1");
+    await t.page.click("button:has-text('Start the quiz')");
     await t.page.waitForSelector(".quiz");
   }],
   ["/member/training/1 (unanswered)", async () => {
-    await t.page.click(".quiz ~ button[type=submit], form .btn-red");
+    await t.page.click(".quiz ~ button[type=submit]");
     await t.page.waitForSelector(".q-missing");
   }],
   ["/member/training/2 (locked)", async () => {
