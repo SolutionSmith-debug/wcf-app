@@ -86,7 +86,7 @@ global without sharing class WCF_MemberMessages {
     }
 
     /** Messages are on here: the community is open, WCF switched them on, and somebody would read a report. */
-    static Boolean isOn() { WCF_Forum.Config c = WCF_Forum.config(); return c.open && c.messages && !WCF_Forum.moderators().isEmpty(); }
+    public static Boolean isOn() { WCF_Forum.Config c = WCF_Forum.config(); return c.open && c.messages && !WCF_Forum.moderators().isEmpty(); }
     static Boolean graduate(Id cid) { return WCF_Forum.takenOut(cid) == false && WCF_MemberApi.graduate(cid) == true; }
 
     // =========================== who can write to whom ===========================
