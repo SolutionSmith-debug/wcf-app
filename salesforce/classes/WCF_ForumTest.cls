@@ -801,6 +801,22 @@ private class WCF_ForumTest {
         Test.stopTest();
     }
 
+    @IsTest static void aPhotoNoPostUsedIsClearedAway() {
+        open(false, true, 1);
+        turnOn(false, true, true, false);
+        Id di = who('ForumGrad');
+        Id used = (Id) upload(di, JPEG).get('photo'), left = (Id) upload(di, JPEG).get('photo');
+        member('post', new Map<String, Object>{ 'contact' => di, 'kind' => 'graduates', 'text' => 'My garden', 'photo' => used });
+        dueNow();
+        System.assertEquals(1, [SELECT COUNT() FROM ContentDocument WHERE Id = :left], 'its post may still be on the way');
+        Test.startTest();
+        WCF_MemberForum.SWEEP_AFTER = -1;
+        dueNow();
+        System.assertEquals(0, [SELECT COUNT() FROM ContentDocument WHERE Id = :left], 'the hourly run clears it, with no other photo added');
+        System.assertEquals(WCF_Forum.PHOTO_TITLE, [SELECT Title FROM ContentDocument WHERE Id = :used].Title, 'the one on a post stays');
+        Test.stopTest();
+    }
+
     // ── what is new, and the email about it ────────────────────────────────────
 
     static Integer newReplies(Id cid) { return (Integer) send(false, 'GET', 'new', new Map<String, String>{ 'contact' => cid }, null).get('replies'); }

@@ -140,24 +140,26 @@ public without sharing class WCF_ForumNews {
         if (since.isEmpty()) return out;
         Set<Id> people = since.keySet();
         DateTime floor = System.now().addDays(-DAYS);
-        Map<Id, WCF_Community_Conversation__c> talks = new Map<Id, WCF_Community_Conversation__c>([SELECT Id, Person_A__c, Person_B__c, Read_By_A__c, Read_By_B__c
-            FROM WCF_Community_Conversation__c WHERE (Person_A__c IN :people OR Person_B__c IN :people) AND Last_Message_On__c > :floor LIMIT 2000]);
+        // Each conversation brings its own newest message. Writing marks a conversation read, so no earlier one can be news.
+        List<WCF_Community_Conversation__c> talks = [SELECT Id, Person_A__c, Person_B__c, Read_By_A__c, Read_By_B__c,
+                (SELECT Sender__c, CreatedDate FROM Messages__r WHERE Status__c = :WCF_Forum.SHOWN AND CreatedDate > :floor ORDER BY CreatedDate DESC, Id DESC LIMIT 1)
+            FROM WCF_Community_Conversation__c WHERE (Person_A__c IN :people OR Person_B__c IN :people) AND Last_Message_On__c > :floor ORDER BY Last_Message_On__c DESC LIMIT 2000];
         if (talks.isEmpty()) return out;
         Set<Id> both = new Set<Id>();
-        for (WCF_Community_Conversation__c t : talks.values()) { both.add(t.Person_A__c); both.add(t.Person_B__c); }
+        for (WCF_Community_Conversation__c t : talks) { both.add(t.Person_A__c); both.add(t.Person_B__c); }
         both.remove(null);
         Set<Id> listed = WCF_Forum.listed('graduates', null, both);
-        Set<String> blocks = blocks(people), counted = new Set<String>();
-        for (WCF_Community_Message__c m : [SELECT Conversation__c, Sender__c, CreatedDate FROM WCF_Community_Message__c
-                WHERE Conversation__c IN :talks.keySet() AND Status__c = :WCF_Forum.SHOWN AND CreatedDate > :floor ORDER BY CreatedDate DESC LIMIT 5000]) {
-            WCF_Community_Conversation__c t = talks.get(m.Conversation__c);
+        Set<String> blocks = blocks(people);
+        for (WCF_Community_Conversation__c t : talks) {
+            if (t.Messages__r.isEmpty()) continue;
+            WCF_Community_Message__c m = t.Messages__r[0];
             Boolean fromA = m.Sender__c == t.Person_A__c;
             Id to = fromA ? t.Person_B__c : t.Person_A__c;
             DateTime read = fromA ? t.Read_By_B__c : t.Read_By_A__c;
             if (m.Sender__c == null || to == null || to == m.Sender__c || !since.containsKey(to) || (read != null && m.CreatedDate <= read)) continue;
             if (since.get(to) != null && m.CreatedDate <= since.get(to)) continue;
             if (!listed.contains(m.Sender__c) || !listed.contains(to) || blocks.contains(to + ':' + m.Sender__c)) continue;
-            if (counted.add(t.Id + ':' + to)) add(out, to);
+            add(out, to);
         }
         return out;
     }

@@ -139,6 +139,26 @@ private class WCF_MessagesTest {
         System.assert(worst <= 25, 'one request used ' + worst + ' queries');
     }
 
+    @IsTest static void aBusyConversationNeverCrowdsOutAQuietOne() {
+        ready(true);
+        turn('Ann', true); turn('Bo', true); turn('Cy', true);
+        write('Cy', 'Ann', 'A quiet hello');
+        Test.startTest();
+        Id busy = (Id) write('Ann', 'Bo', 'Hello Bo').get('talk');
+        List<WCF_Community_Message__c> many = new List<WCF_Community_Message__c>();
+        for (Integer i = 0; i < 2000; i++) many.add(new WCF_Community_Message__c(Conversation__c = busy, Sender__c = who('Ann'), Body__c = 'Again', Status__c = WCF_Forum.SHOWN));
+        insert many;
+        List<Object> talks = rows(lists('Ann'), 'talks');
+        System.assertEquals(2, talks.size());
+        for (Integer i = 0; i < 2; i++) {
+            Boolean quiet = at(talks, i).get('first') == 'Cy';
+            System.assertEquals(quiet ? 'A quiet hello' : 'Again', at(talks, i).get('last'));
+            System.assertEquals(quiet, at(talks, i).get('unread'));
+        }
+        System.assertEquals(1, unread('Ann'));
+        Test.stopTest();
+    }
+
     @IsTest static void nobodyElseGetsIntoAConversation() {
         ready(true);
         turn('Ann', true); turn('Bo', true); turn('Cy', true);
