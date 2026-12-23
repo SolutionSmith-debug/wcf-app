@@ -55,7 +55,6 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/agents", label: "AI agents", route: "agents" },
   ] },
 ];
-export const COMING = ["Community & Events"];
 /** Pages the quick search can open. */
 const PAGES = NAV.flatMap((g) => g.items);
 /** The menu for this person: on a track, only the pages it offers, and no group left empty. */
@@ -145,14 +144,6 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
               ))}
             </div>
           ))}
-          {!mine.track && (
-            <div className="side-group">
-              <div className="side-h">Coming next</div>
-              {COMING.map((c) => (
-                <span key={c} className="soon">{c}<span className="sr-only"> (not available yet)</span></span>
-              ))}
-            </div>
-          )}
         </nav>
         <main id="main" tabIndex={-1}>
           {props.children}
