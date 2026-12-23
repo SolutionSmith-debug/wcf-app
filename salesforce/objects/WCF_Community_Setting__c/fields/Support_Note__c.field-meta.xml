@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Support_Note__c</fullName>
+    <defaultValue>true</defaultValue>
+    <description>After a post that matches a watch phrase, its writer sees a short note with the crisis lines. The note never says why it is shown.</description>
+    <label>Show The Support Note</label>
+    <trackHistory>true</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

@@ -33,6 +33,8 @@ import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
 import { community } from "./community";
+import { forum } from "./forum";
+import { forumStaff } from "./forum-staff";
 import { nearby } from "./nearby";
 import { access } from "./member-access";
 import { photo } from "./photo";
@@ -445,6 +447,8 @@ member.route("/checkin", checkin);
 member.route("/photo", photo);
 // Graduates: upcoming volunteer events and offering to volunteer by skill (community.ts).
 member.route("/community", community);
+// The member community: class and graduates spaces (forum.ts). Off unless MEMBER_COMMUNITY is "1".
+member.route("/forum", forum);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
 member.route("/nearby", nearby);
 // Their own volunteer pass for event check-in (member-pass.ts).
@@ -474,6 +478,8 @@ app.route("/api/attendance", attendanceStaff);
 app.route("/api/time", timeStaff);
 // Store orders: the website shop's orders, printed and shipped (store.ts).
 app.route("/api/store", store);
+// The member community for staff: moderators' waiting list, spaces, settings (forum-staff.ts).
+app.route("/api/forum", forumStaff);
 // Alerts: each thing the daily report emails list, and the super admin settings for alerts and report emails (alerts.ts).
 app.route("/api/alerts", alerts);
 // Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).

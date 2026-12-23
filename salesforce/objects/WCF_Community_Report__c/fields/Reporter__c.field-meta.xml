@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reporter__c</fullName>
+    <description>The member who reported it. Comes from their own app session. Not shown in the app.</description>
+    <label>Reported By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>Community Reports</relationshipLabel>
+    <relationshipName>WCF_Community_Reports</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

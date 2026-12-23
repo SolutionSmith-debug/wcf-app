@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Open__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Members can open the community. It can only be switched on while at least one person holds the Community moderator role.</description>
+    <label>Open To Members</label>
+    <trackHistory>true</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

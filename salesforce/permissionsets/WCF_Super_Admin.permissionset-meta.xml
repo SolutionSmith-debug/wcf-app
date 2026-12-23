@@ -7,6 +7,10 @@
         <apexClass>WCF_AppAccess</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_AppForum</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <customPermissions>
         <enabled>true</enabled>
         <name>WCF_Super_Admin</name>

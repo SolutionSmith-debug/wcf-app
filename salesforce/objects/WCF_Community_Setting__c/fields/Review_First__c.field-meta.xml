@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Review_First__c</fullName>
+    <defaultValue>true</defaultValue>
+    <description>Every post waits until a moderator has read it. Off = posts show right away.</description>
+    <label>Read Every Post First</label>
+    <trackHistory>true</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

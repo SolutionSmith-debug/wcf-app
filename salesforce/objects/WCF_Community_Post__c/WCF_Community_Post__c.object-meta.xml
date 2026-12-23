@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One post or reply in the WCF web app's member community (Seth, Dec 20 2026: the community moves from Mighty Networks into the web app). Written by WCF_MemberForum for the signed-in member, or by WCF_AppForum for a moderator posting as WCF. Members see a post only in a space whose list they are on (their own class, or graduates), by first name and last initial. Private: only community moderators read these, in the app.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Community Post</label>
+    <nameField>
+        <displayFormat>POST-{000000}</displayFormat>
+        <label>Community Post Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Community Posts</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>
