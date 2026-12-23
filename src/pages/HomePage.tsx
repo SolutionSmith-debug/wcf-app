@@ -29,7 +29,7 @@ export function HomePage({ name, org }: { name: string; org: string }) {
       <div className="page-head">
         <h1 className={titleClass(name.split(" ")[0])}>{greeting()}, {name.split(" ")[0]}</h1>
         <p className="fresh">
-          {data ? <>Live from Salesforce ({org}), updated {timeOfDay(data.asOf)}. </> : "Loading… "}
+          {data ? <>Live from Salesforce ({org}), updated {timeOfDay(data.asOf)}. </> : err ? "" : "Loading… "}
           <button type="button" className="link-btn" onClick={load}>Refresh</button>
         </p>
       </div>
