@@ -137,7 +137,7 @@ export function EventNotesPanel({ personId }: { personId: string }) {
   return (
     <section className="panel" aria-labelledby="es-panel">
       <div className="panel-head"><h2 id="es-panel">Event notes</h2></div>
-      {types.length > 0 && <p><strong>Ask first for:</strong> {types.join(", ")}</p>}
+      {types.length > 0 && p.notes.length > 1 && <p><strong>Ask first for:</strong> {types.join(", ")}</p>}
       {p.notes.length > 0 ? <ul className="rows">{p.notes.slice(0, 3).map((n) => <NoteRow key={n.id} n={n} event={eventName(n.eventId)} />)}</ul> : <p>No notes from events yet.</p>}
       {p.agreedOn && <p>Agreed to the volunteer policies and waiver on {fullDay(p.agreedOn)}.</p>}
       <p><a href={`/event-signups/person/${p.personId}`} onClick={onLink}>{p.notes.length > 3 ? `See all ${p.notes.length} notes, or add one` : "See their events, or add a note"}</a></p>
