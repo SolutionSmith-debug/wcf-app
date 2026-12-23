@@ -104,7 +104,7 @@ function SignedIn({ page, n, event, session, onEnd, refresh }: { page: SignedInP
   const waiting = !who.me && (page === "home" || !EVERYONE.includes(page));
 
   return (
-    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} menu={page} handler={handler?.handler === true} community={session.communityOpen} program={who.me?.program === true}>
+    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page} handler={handler?.handler === true} community={session.communityOpen} program={who.me?.program === true}>
       {session.noticesChanged && <NoticesChanged refresh={refresh} />}
       <Message msg={a.msg} />
       {waiting || lost || dogDown ? (who.down || dogDown ? (

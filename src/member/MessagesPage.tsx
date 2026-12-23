@@ -193,7 +193,6 @@ function Conversation({ to, onBack, onEnd }: { to: To; onBack: () => void; onEnd
   const { busy, msg, act } = useActs(messageError, onEnd);
   const head = useRef<HTMLHeadingElement>(null);
   const load = useCallback((what: To) => {
-    setBad(null);
     memberApi.openTalk(what).then(setT).catch((e: unknown) => {
       if (e instanceof ApiError && e.status === 401) onEnd(e.code); else setBad(messageError(e));
     });
@@ -203,6 +202,15 @@ function Conversation({ to, onBack, onEnd }: { to: To; onBack: () => void; onEnd
   useEffect(() => { if (here) head.current?.focus(); }, [here]);
 
   const name = t?.person.name ?? "";
+  const reread = (x: MessageThread) => memberApi.openTalk(x.talk ? { talk: x.talk } : { person: x.person.ref });
+  /** Says so when nothing has come in, so the button never looks as if it did nothing. */
+  const check = () => act(async () => {
+    if (!t) return;
+    const theirs = (x: MessageThread) => x.messages.filter((m) => !m.mine).at(-1)?.at ?? "";
+    const now = await reread(t);
+    setT(now);
+    return theirs(now) > theirs(t) ? `${name} has written to you.` : "Nothing new yet.";
+  });
   const send = (text: string) => act(async () => {
     if (!t) return;
     const s = await memberApi.sendMessage(t.talk ? { talk: t.talk } : { person: t.person.ref }, text);
@@ -224,6 +232,8 @@ function Conversation({ to, onBack, onEnd }: { to: To; onBack: () => void; onEnd
   const remove = (ref: string) => act(async () => {
     await memberApi.removeMessage(ref);
     patch(ref, () => null);
+    // With the message that was waiting for an answer gone, they may be able to write again.
+    if (t?.state === "wait") await reread(t).then((now) => setT((x) => x && { ...x, state: now.state })).catch(() => undefined);
     return "Taken back. It no longer shows to either of you.";
   });
   const block = () => act(async () => {
@@ -244,7 +254,7 @@ function Conversation({ to, onBack, onEnd }: { to: To; onBack: () => void; onEnd
             <h2 id="with-h" ref={head} tabIndex={-1} className="as-written">{name}</h2>
           </div>
           <p className="forum-actions">
-            <button type="button" className="link-btn" disabled={busy} onClick={() => load(t.talk ? { talk: t.talk } : { person: t.person.ref })}>Check for new messages</button>
+            <button type="button" className="link-btn" disabled={busy} onClick={() => void check()}>Check for new messages</button>
             <button type="button" className="link-btn" disabled={busy} onClick={() => setAsking(true)}>Block<span className="sr-only"> {name}</span></button>
           </p>
           {asking && <Sure label={`Block ${name}`} busy={busy} yes={`Block ${name}`} onYes={() => void block()} onNo={() => setAsking(false)}>Block {name}? {BLOCK_WORDS}</Sure>}
