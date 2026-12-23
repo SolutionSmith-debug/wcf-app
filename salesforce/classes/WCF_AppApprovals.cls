@@ -108,10 +108,10 @@ global with sharing class WCF_AppApprovals {
         }
         List<Object> rows = new List<Object>();
         List<String> open = new List<String>{ WCF_Approvals.WAITING, WCF_Approvals.APPROVED, WCF_Approvals.BOARD };
-        for (WCF_Approval_Request__c r : Database.query(FIELDS + 'WHERE Status__c IN :open OR LastModifiedDate = LAST_N_DAYS:60 '
-                + 'ORDER BY Requested_On__c DESC LIMIT 300', AccessLevel.USER_MODE)) {
-            rows.add(shape(r, auth.get(r.Authority__c), uid));
-        }
+        List<WCF_Approval_Request__c> found = Database.query(FIELDS + 'WHERE Status__c IN :open OR LastModifiedDate = LAST_N_DAYS:60 '
+            + 'ORDER BY Requested_On__c DESC LIMIT 300', AccessLevel.USER_MODE);
+        merges = WCF_PersonMerge.forRequests(new Map<Id, WCF_Approval_Request__c>(found).keySet());
+        for (WCF_Approval_Request__c r : found) rows.add(shape(r, auth.get(r.Authority__c), uid));
         return new Map<String, Object>{ 'asOf' => System.now(), 'me' => uid, 'types' => types, 'requests' => rows };
     }
 
@@ -119,8 +119,12 @@ global with sharing class WCF_AppApprovals {
         WCF_Approval_Request__c r = Database.query(FIELDS + 'WHERE Id = :rid LIMIT 1', AccessLevel.USER_MODE);
         List<WCF_Decision_Authority__c> a = [SELECT Id, Request_Type__c, Approver__c, Alternate__c, Second_Review__c, Second_Approver__c, Max_Amount__c,
             Expires_After_Days__c, Active__c FROM WCF_Decision_Authority__c WHERE Id = :r.Authority__c WITH USER_MODE];
+        merges = WCF_PersonMerge.forRequests(new Set<Id>{ rid });
         return shape(r, a.isEmpty() ? null : a[0], UserInfo.getUserId());
     }
+
+    /** The merge page behind a "Record merge" request, by request: merging happens there, so it isn't marked done here. */
+    static Map<Id, Id> merges = new Map<Id, Id>();
 
     static Map<String, Object> shape(WCF_Approval_Request__c r, WCF_Decision_Authority__c a, Id uid) {
         String status = r.Status__c;
@@ -145,7 +149,7 @@ global with sharing class WCF_AppApprovals {
             'overLimit' => a != null && WCF_Approvals.overLimit(a, r),
             'part' => part, 'canDecide' => part != null,
             'canWithdraw' => mine && r.Status__c == WCF_Approvals.WAITING,
-            'canMarkDone' => actor && status == WCF_Approvals.APPROVED
+            'canMarkDone' => actor && status == WCF_Approvals.APPROVED && !merges.containsKey(r.Id), 'mergeId' => merges.get(r.Id)
         };
     }
 
