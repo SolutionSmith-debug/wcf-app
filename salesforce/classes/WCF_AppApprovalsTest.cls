@@ -198,7 +198,7 @@ private class WCF_AppApprovalsTest {
         return r;
     }
     static Map<String, Object> inQueue(User who, String id) {
-        for (Object o : (List<Object>) as(who, 'GET', 'queue', null).get('requests')) if (((Map<String, Object>) o).get('id') == id) return (Map<String, Object>) o;
+        for (Object o : (List<Object>) asUser(who, 'GET', 'queue', null).get('requests')) if (((Map<String, Object>) o).get('id') == id) return (Map<String, Object>) o;
         return null;
     }
 
