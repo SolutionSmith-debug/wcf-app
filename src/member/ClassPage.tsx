@@ -33,7 +33,7 @@ export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
       {c && c.cohort?.state !== "finished" && <ClassDatesPanel onEnd={onEnd} onMoved={r.retry} />}
       {c && !c.cohort && (
         <>
-          <p className="notice-plain">You&rsquo;re not in a class yet. A new class starts when it&rsquo;s full. Someone from WCF will reach out before it begins, and your dates will show here.</p>
+          <p className="notice-plain">You&rsquo;re not in a class yet. Once you are, your class dates will show here.</p>
           <p><a href="/member/course" onClick={onLink}>See what the course covers</a></p>
         </>
       )}
