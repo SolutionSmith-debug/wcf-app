@@ -110,18 +110,20 @@ global with sharing class WCF_AppMerge {
         if (keep == gone) throw stop(400, 'same_record');
         visible(new Set<Id>{ keep, gone });
         Map<String, Object> out = new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'state' => 'new', 'compare' => WCF_PersonMerge.compare(keep, gone, null, null) };
-        out.putAll(rule());
+        out.putAll(rule(UserInfo.getUserId()));
         return out;
     }
 
-    /** Who decides merges, from the Decision Authority table. Not open until leadership turns the row on. */
-    static Map<String, Object> rule() {
+    /** Who decides merges this person asks for, from the Decision Authority table. Not open until leadership turns the row on. */
+    static Map<String, Object> rule(Id asker) {
         String label = WCF_Approvals.TYPES.get('merge');
-        List<WCF_Decision_Authority__c> a = [SELECT Approver__c, Approver__r.Name, Alternate__r.Name FROM WCF_Decision_Authority__c
+        List<WCF_Decision_Authority__c> a = [SELECT Approver__c, Approver__r.Name, Alternate__c, Alternate__r.Name, Any_Admin__c, Second_Review__c, Second_Approver__c FROM WCF_Decision_Authority__c
             WHERE Active__c = true AND Request_Type__c = :label WITH USER_MODE LIMIT 1];
-        Boolean mine = !a.isEmpty() && a[0].Approver__c == UserInfo.getUserId();
+        Boolean mine = !a.isEmpty() && a[0].Approver__c == asker;
         return new Map<String, Object>{
             'open' => !a.isEmpty(),
+            'anyAdmin' => !a.isEmpty() && a[0].Any_Admin__c == true,
+            'blocked' => a.isEmpty() ? 'type_not_open' : WCF_Approvals.blocked(a[0], new WCF_Approval_Request__c(Requested_By__c = asker)),
             'decider' => a.isEmpty() ? null : mine ? (a[0].Alternate__r == null ? null : a[0].Alternate__r.Name) : (a[0].Approver__r == null ? null : a[0].Approver__r.Name)
         };
     }
@@ -134,7 +136,7 @@ global with sharing class WCF_AppMerge {
             'keepId' => m.Keep_Id__c, 'goneId' => state == 'merged' ? null : m.Gone_Id__c, 'askedBy' => m.CreatedBy.Name, 'askedOn' => WCF_AppApi.iso(m.CreatedDate),
             'canMerge' => WCF_PersonMerge.canMerge(m), 'canUndo' => WCF_PersonMerge.canUndo(m)
         };
-        out.putAll(rule());
+        out.putAll(rule(m.Request__r == null ? null : m.Request__r.Requested_By__c));
         // The words of the request, for the people it was shared with: the one who asked and the ones who decide.
         for (WCF_Approval_Request__c r : [SELECT Id, Name, Reason__c, Decision_Note__c, Decided_By__r.Name, Decided_On__c, Expires_On__c FROM WCF_Approval_Request__c WHERE Id = :m.Request__c WITH USER_MODE])
             out.put('request', new Map<String, Object>{ 'id' => r.Id, 'ref' => r.Name, 'reason' => r.Reason__c, 'note' => r.Decision_Note__c, 'decidedBy' => r.Decided_By__r == null ? null : r.Decided_By__r.Name,

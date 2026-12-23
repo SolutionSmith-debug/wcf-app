@@ -168,6 +168,21 @@ private class WCF_AppTodoTest {
         System.assertEquals(0, rows(listFor(approver), 'approved').size(), 'the person who asked carries it out');
     }
 
+    @IsTest static void whatAnyAdminDecidesIsOnEveryOtherAdminsList() {
+        List<String> app = new List<String>{ WCF_AppTestRoles.APP };
+        User asker = WCF_AppTestRoles.staff('todoadma', app), admin = WCF_AppTestRoles.staff('todoadmb', app), plain = WCF_AppTestRoles.account('todoadmc', WCF_AppTestRoles.minimumAccess(), app);
+        delete [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'System change'];
+        insert new WCF_Decision_Authority__c(Request_Type__c = 'System change', Active__c = true, Any_Admin__c = true, Status__c = 'Recommended');
+        WCF_Approval_Request__c r = new WCF_Approval_Request__c(Request_Type__c = 'System change', Title__c = 'A private title', Reason__c = 'A private reason',
+            Before__c = 'Before', After__c = 'After', Recovery_Path__c = 'Undo');
+        System.runAs(asker) { insert r; }
+        System.assertEquals('system', only(listFor(admin), 'approvals').get('kind'));
+        System.assertEquals(0, rows(listFor(asker), 'approvals').size(), 'nobody decides their own');
+        System.assertEquals(0, rows(listFor(plain), 'approvals').size(), 'ordinary staff decide nothing');
+        System.runAs(admin) { update new WCF_Approval_Request__c(Id = r.Id, Status__c = 'Approved'); }
+        System.assertEquals(0, rows(listFor(admin), 'approvals').size());
+    }
+
     @IsTest static void fundraisingNeedsTheDevelopmentRole() {
         Contact donor = [SELECT Id, AccountId FROM Contact WHERE LastName = 'TodoDonor'];
         Date today = WCF_AppApi.todayEt();

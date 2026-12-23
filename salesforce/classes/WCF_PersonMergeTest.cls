@@ -319,4 +319,32 @@ private class WCF_PersonMergeTest {
             System.assertEquals(false, row.get('canMarkDone'));
         }
     }
+
+    @IsTest
+    static void anyAdminCanApproveAndCarryItOut() {
+        update new WCF_Decision_Authority__c(Id = [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'Record merge'].Id, Approver__c = null, Any_Admin__c = true);
+        Id k = keep().Id, g = gone().Id;
+        System.runAs(u('Asker')) {
+            Map<String, Object> p = pair(k, g);
+            System.assertEquals(true, p.get('anyAdmin'));
+            System.assertEquals(null, p.get('blocked'));
+        }
+        Id mid = (Id) ask(k, g, null).get('id');
+        Id req = [SELECT Request__c FROM WCF_Merge__c WHERE Id = :mid].Request__c;
+        // Never about their own participant record.
+        update new Contact(Id = g, WCF_Staff_User__c = u('Decider').Id);
+        System.runAs(u('Decider')) {
+            try { update new WCF_Approval_Request__c(Id = req, Status__c = 'Approved'); System.assert(false, 'approved a merge of their own record'); }
+            catch (DmlException e) { System.assertEquals('own_record', e.getDmlMessage(0)); }
+        }
+        update new Contact(Id = g, WCF_Staff_User__c = null);
+        WCF_AppSafety.reset();
+        Test.startTest();
+        System.runAs(u('Other')) { update new WCF_Approval_Request__c(Id = req, Status__c = 'Approved'); }
+        Map<String, Object> r = post('Other', 'run', new Map<String, Object>{ 'id' => mid });
+        System.assertEquals('merged', r.get('state'), String.valueOf(r));
+        System.assertEquals(true, r.get('canUndo'));
+        System.assertEquals(0, [SELECT COUNT() FROM Contact WHERE Id = :g]);
+        Test.stopTest();
+    }
 }

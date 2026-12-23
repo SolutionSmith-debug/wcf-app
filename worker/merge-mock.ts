@@ -104,7 +104,7 @@ export function mockMergePerson(id: string): unknown {
 
 export function mockPair(keep: string, gone: string): unknown {
   if (!PEOPLE[keep] || !PEOPLE[gone] || isGone(keep) || isGone(gone)) missing();
-  return { asOf: new Date().toISOString(), state: "new", open: true, decider: LEAD, compare: compare(keep, gone, {}) };
+  return { asOf: new Date().toISOString(), state: "new", open: true, decider: null, anyAdmin: true, blocked: null, compare: compare(keep, gone, {}) };
 }
 
 function find(id: string): M {
@@ -115,7 +115,7 @@ export function mockOneMerge(id: string): unknown {
   const before = m.state === "waiting" || m.state === "approved";
   const n = Object.values(PEOPLE[m.gone].counts).reduce((a, b) => a + b, 0);
   return {
-    asOf: new Date().toISOString(), id: m.id, ref: m.ref, state: m.state, open: true, decider: LEAD, keepId: m.keep, keepName: nameOf(m.keep), goneId: m.state === "merged" ? null : m.gone, goneName: nameOf(m.gone),
+    asOf: new Date().toISOString(), id: m.id, ref: m.ref, state: m.state, open: true, decider: null, anyAdmin: true, blocked: null, keepId: m.keep, keepName: nameOf(m.keep), goneId: m.state === "merged" ? null : m.gone, goneName: nameOf(m.gone),
     askedBy: m.by, askedOn: at(m.asked), canMerge: m.state === "approved" && m.by === ME, canUndo: m.state === "merged",
     request: { id: "a0XSAMPLE0001006", ref: "APR-01006", reason: m.reason, note: null, decidedBy: m.approved === undefined ? null : LEAD, decidedOn: m.approved === undefined ? null : at(m.approved), expiresOn: m.approved === undefined ? null : day(m.approved - 7) },
     ...(before ? { compare: compare(m.keep, m.gone, m.picks, m.id), changed: false }
