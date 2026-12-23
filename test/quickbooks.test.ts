@@ -79,7 +79,11 @@ describe("the page's sums", () => {
     const d = { spent: [...year(2025, 100), ...year(2026, 150, 10), { month: "2026-11", name: "Rent", amount: 60 }], income: [], today: "2026-12-23" };
     expect(finishedThrough(d)).toBe("2026-10"); // November has under 60% of a usual month, and December isn't over
     expect(againstLastYear(d)).toEqual({ through: "2026-10", now: 1500, before: 1000 });
-    expect(finishedThrough({ ...d, spent: d.spent.map((r) => (r.month === "2026-11" ? { ...r, amount: 100 } : r)) })).toBe("2026-11");
+    // A November as big as any other counts only if December shows that the books are being kept up.
+    const kept = (december: number, today = "2026-12-23") => finishedThrough({ spent: [...year(2025, 100), ...year(2026, 150, 11), { month: "2026-12", name: "Rent", amount: december }], income: [], today });
+    expect(kept(90)).toBe("2026-11");
+    expect(kept(5)).toBe("2026-10"); // hardly anything in three weeks: entering stopped somewhere in November
+    expect(kept(90, "2026-12-08")).toBe("2026-10"); // too early in the month to tell
     expect(againstLastYear({ ...d, today: "2026-01-20" })).toBeNull();
     expect(againstLastYear({ ...d, spent: year(2026, 150, 11) })).toBeNull();
     expect(finishedThrough({ spent: [], income: [], today: "2026-12-23" })).toBeNull();

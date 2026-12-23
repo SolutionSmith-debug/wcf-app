@@ -45,18 +45,26 @@ export function bookMonths(d: Pick<Books, "spent" | "income" | "today">, period:
   return first < 0 ? [] : all.slice(first);
 }
 
+/** Under this much of a usual month, a month at the end isn't counted as finished. */
+const ENOUGH = 0.6;
+/** What the last six of these months usually had: the middle amount, so one big event doesn't set it. */
+function usual(spent: Books["spent"], months: string[]): number {
+  const six = months.slice(-6).map((m) => inMonth(spent, m)).sort((a, b) => a - b), mid = six.length / 2;
+  return (six[Math.floor(mid)] + six[Math.ceil(mid) - 1]) / 2;
+}
+
 /**
  * The last month that looks finished in the books. The current month never does. Books are often entered weeks behind, so
- * a month at the end with under 60% of what the six before it usually had isn't counted as finished either.
+ * two more things rule a month out. If this month has far less in it than its days so far should, or is too new to tell
+ * (its first ten days), then entering stopped somewhere in the month before, however big that month already looks. And a
+ * month at the end with under 60% of what the six before it usually had isn't finished either.
  */
 export function finishedThrough(d: Pick<Books, "spent" | "income" | "today">): string | null {
-  const months = bookMonths(d, String(Number(d.today.slice(0, 4)) - 1)).concat(bookMonths(d, d.today.slice(0, 4))).filter((m) => m < d.today.slice(0, 7));
-  while (months.length > 3) {
-    const before = months.slice(-7, -1).map((m) => inMonth(d.spent, m)).sort((a, b) => a - b), mid = before.length / 2;
-    const usual = (before[Math.floor(mid)] + before[Math.ceil(mid) - 1]) / 2;
-    if (inMonth(d.spent, months[months.length - 1]) >= usual * 0.6) break;
-    months.pop();
-  }
+  const [year, month, day] = d.today.split("-").map(Number), thisMonth = d.today.slice(0, 7);
+  const months = bookMonths(d, String(year - 1)).concat(bookMonths(d, String(year))).filter((m) => m < thisMonth);
+  const soFar = day / new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (months.length > 3 && (day <= 10 || inMonth(d.spent, thisMonth) < usual(d.spent, months) * ENOUGH * soFar)) months.pop();
+  while (months.length > 3 && inMonth(d.spent, months[months.length - 1]) < usual(d.spent, months.slice(0, -1)) * ENOUGH) months.pop();
   return months.at(-1) ?? null;
 }
 
