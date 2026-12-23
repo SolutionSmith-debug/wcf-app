@@ -16,8 +16,8 @@ const form = (n: number) => `FormAssembly - Stripe - Reference: Form ${n} / Conn
 
 describe("what a payment was for", () => {
   it("goes by the form it came from, whatever the description says", () => {
-    const kinds = Object.fromEntries([9, 10, 12, 17, 24, 35].map((n) => [n, sortPayment(marks({ createdBy: [form(n)], texts: ["Gala"] })).kind]));
-    expect(kinds).toEqual({ 9: "puppy", 10: "gift", 12: "dogFee", 17: "dogFee", 24: "dogFee", 35: "dogFee" });
+    const kinds = Object.fromEntries([9, 10, 12, 17, 24, 25, 35].map((n) => [n, sortPayment(marks({ createdBy: [form(n)], texts: ["Order 5"] })).kind]));
+    expect(kinds).toEqual({ 9: "puppy", 10: "gift", 12: "dogFee", 17: "dogFee", 24: "dogFee", 25: "event", 35: "dogFee" });
   });
   it("then by the app's own mark, the shop's order number, and the descriptions it knows", () => {
     expect(sortPayment(marks({ appDraft: true }))).toEqual({ kind: "dogFee" });
