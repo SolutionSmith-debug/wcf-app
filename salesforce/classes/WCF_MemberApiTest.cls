@@ -351,11 +351,12 @@ private class WCF_MemberApiTest {
         DateTime same = DateTime.newInstanceGmt(System.today().addDays(-1), Time.newInstance(12, 0, 0, 0));
         for (WCF_Outreach__c o : rows) Test.setCreatedDate(o.Id, same);
         Test.setCreatedDate(rows[0].Id, same.addSeconds(1));   // a later one still comes, whatever its Id
-        List<String> ids = new List<String>();
-        for (Object i : (List<Object>) call('interest', new Map<String, String>{ 'since' => WCF_AppApi.iso(same), 'after' => rows[2].Id }).get('items'))
-            ids.add((String) ((Map<String, Object>) i).get('outreachId'));
-        System.assertEquals(new List<String>{ rows[3].Id, rows[0].Id }, ids);
-        System.assertEquals(4, ((List<Object>) call('interest', new Map<String, String>{ 'since' => WCF_AppApi.iso(same) }).get('items')).size());
+        // The one every test here starts with was opened just now, so it comes last.
+        List<Object> rest = (List<Object>) call('interest', new Map<String, String>{ 'since' => WCF_AppApi.iso(same), 'after' => rows[2].Id }).get('items');
+        System.assertEquals(3, rest.size());
+        System.assertEquals(String.valueOf(rows[3].Id), ((Map<String, Object>) rest[0]).get('outreachId'));
+        System.assertEquals(String.valueOf(rows[0].Id), ((Map<String, Object>) rest[1]).get('outreachId'));
+        System.assertEquals(5, ((List<Object>) call('interest', new Map<String, String>{ 'since' => WCF_AppApi.iso(same) }).get('items')).size());
         for (String bad : new List<String>{ '', 'x', String.valueOf(one.Id) })
             System.assertEquals(400, call('interest', new Map<String, String>{ 'since' => WCF_AppApi.iso(same), 'after' => bad }).get('_status'), bad);
     }
