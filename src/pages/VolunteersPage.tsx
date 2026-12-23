@@ -6,6 +6,7 @@ import { addDays, dueDate, shortDate, timeOfDay, todayEt } from "../lib/format";
 import { onLink, volunteersHref, type VolunteersView } from "../lib/router";
 import type { SearchData } from "../lib/types";
 import { NOWHERE, areaName, stateOf } from "../lib/volunteer-areas";
+import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
 import { SkillsMap } from "../components/volunteers/SkillsMap";
 import { HoursForm, hoursText } from "./CheckInPage";
@@ -68,17 +69,21 @@ function Hours() {
 
       <Section id="recent-hours" title="Hours in the last 90 days" count={log.rows.length} hint="Newest first. Change hours on the event's check-in list.">
         {log.rows.length === 0 ? <p className="empty">No hours in the last 90 days.</p> : (
-          <ul className="rows">
-            {log.rows.map((r) => (
-              <li key={r.id}>
-                <PersonLink id={r.personId} name={r.name ?? "Name not shared"} />
-                <span className="row-meta">
-                  {[dueDate(r.day), r.eventId ? null : r.event, r.hours === null ? "no hours yet" : hoursText(r.hours), howText(r.method)].filter(Boolean).join(" · ")}
-                  {r.eventId && <> · <a href={`/check-in/${r.eventId}`} onClick={onLink}>{r.event ?? "Event"}</a></>}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <FirstRows rows={log.rows} what="entries">
+            {(shown) => (
+              <ul className="rows">
+                {shown.map((r) => (
+                  <li key={r.id}>
+                    <PersonLink id={r.personId} name={r.name ?? "Name not shared"} />
+                    <span className="row-meta">
+                      {[dueDate(r.day), r.eventId ? null : r.event, r.hours === null ? "no hours yet" : hoursText(r.hours), howText(r.method)].filter(Boolean).join(" · ")}
+                      {r.eventId && <> · <a href={`/check-in/${r.eventId}`} onClick={onLink}>{r.event ?? "Event"}</a></>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </FirstRows>
         )}
       </Section>
     </>
@@ -248,19 +253,23 @@ function Find({ group, skill, area }: VolunteersView) {
         {!m && !err && <p className="empty">Looking…</p>}
         {m && m.people.length === 0 && <p className="empty">{where ? "Nobody there matches yet. Try Anywhere, or fewer skills." : "Nobody has those skills on file yet."}</p>}
         {m && m.people.length > 0 && (
-          <ul className="rows">
-            {m.people.map((p) => (
-              <li key={p.id} className="match">
-                <PersonLink id={p.id} name={p.name} />
-                <span className="row-meta">
-                  {[p.skills.length ? p.skills.join(", ") : "No skills on file", p.availability.length ? `Free: ${p.availability.join(", ")}` : null,
-                    p.hours > 0 ? hoursText(p.hours) : "no hours yet", p.lastDay ? `last helped ${shortDate(p.lastDay)}` : null, p.area && p.area !== NOWHERE ? `${areaName(p.area)}${p.areaBy === "phone" ? " (from phone number)" : ""}` : null,
-                    p.status && p.status !== "Active" ? p.status : null]
-                    .filter(Boolean).join(" · ")}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <FirstRows rows={m.people} what="volunteers">
+            {(shown) => (
+              <ul className="rows">
+                {shown.map((p) => (
+                  <li key={p.id} className="match">
+                    <PersonLink id={p.id} name={p.name} />
+                    <span className="row-meta">
+                      {[p.skills.length ? p.skills.join(", ") : "No skills on file", p.availability.length ? `Free: ${p.availability.join(", ")}` : null,
+                        p.hours > 0 ? hoursText(p.hours) : "no hours yet", p.lastDay ? `last helped ${shortDate(p.lastDay)}` : null, p.area && p.area !== NOWHERE ? `${areaName(p.area)}${p.areaBy === "phone" ? " (from phone number)" : ""}` : null,
+                        p.status && p.status !== "Active" ? p.status : null]
+                        .filter(Boolean).join(" · ")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </FirstRows>
         )}
         {m?.more && <p className="hint">Showing the best {m.shown}. Pick more skills to narrow the list.</p>}
       </Section>

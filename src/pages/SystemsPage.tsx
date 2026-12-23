@@ -1,6 +1,7 @@
 import { api } from "../lib/api";
 import { ago, timeOfDay } from "../lib/format";
 import { useData } from "../lib/useData";
+import { FirstRows } from "../components/FirstRows";
 import { Section } from "../components/Section";
 import { AccessReviewPanel, HealthPanel } from "../components/Governance";
 import type { FeedState } from "../lib/types";
@@ -147,19 +148,23 @@ export function SystemsPage() {
       {d.appLog && (
         <Section id="log" title="App activity, latest 100" count={d.appLog.length} hint="Sign-ins and changes made in this app. Kept 12 months. No notes or scores are stored.">
           {d.appLog.length === 0 ? <p className="empty">Nothing yet.</p> : (
-            <table className="dtable">
-              <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Result</th></tr></thead>
-              <tbody>
-                {d.appLog.map((r, i) => (
-                  <tr key={r.at + i}>
-                    <td data-label="When">{when(r.at)}</td>
-                    <td data-label="Who">{r.actor ?? "Unknown"}</td>
-                    <td data-label="What">{actionLabel(r.action)}{r.detail && <span className="muted"> · {r.detail}</span>}</td>
-                    <td data-label="Result">{r.outcome === "ok" ? "OK" : r.outcome === "denied" ? "Refused" : "Error"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <FirstRows rows={d.appLog} what="entries">
+              {(shown) => (
+                <table className="dtable">
+                  <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Result</th></tr></thead>
+                  <tbody>
+                    {shown.map((r, i) => (
+                      <tr key={r.at + i}>
+                        <td data-label="When">{when(r.at)}</td>
+                        <td data-label="Who">{r.actor ?? "Unknown"}</td>
+                        <td data-label="What">{actionLabel(r.action)}{r.detail && <span className="muted"> · {r.detail}</span>}</td>
+                        <td data-label="Result">{r.outcome === "ok" ? "OK" : r.outcome === "denied" ? "Refused" : "Error"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </FirstRows>
           )}
         </Section>
       )}
