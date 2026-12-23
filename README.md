@@ -133,20 +133,24 @@ Only account names and monthly totals leave the Worker, never a bill, a payee or
 Intuit has no read-only permission, so the app holds this page to it: `worker/quickbooks.ts` has one function that talks to
 QuickBooks, it can only GET, and only that report and the company's name. `test/quickbooks.test.ts` checks this. The one
 thing that writes is "Stripe payments in QuickBooks" below: its own file and its own connection, to a practice company only.
-The connection's keys are in D1, encrypted with `TOKEN_ENC_KEY`.
+The connection's keys and QuickBooks' number for the company are in D1, encrypted with `TOKEN_ENC_KEY`.
 
 Setup (WCF does the steps with a key or a sign-in). Do the practice company first ("Stripe payments in QuickBooks" below, with
 the same Intuit app): before it gives out production keys, Intuit asks if connecting, disconnecting and reconnecting was
 tried on a practice company.
 1. developer.intuit.com: sign in, make a workspace, and in it an app for **QuickBooks Online (Accounting)**, not Payments.
    No listing in Intuit's app store is needed.
-2. In the app: Settings > Redirect URLs > Production = `https://<app>/auth/quickbooks`.
-3. Keys & Credentials > Production: host domain = the app's host name, without https; launch and disconnect address =
-   `https://<app>/finance/spending`; license terms = `https://<app>/terms`; privacy = `https://<app>/privacy`. Then answer
-   Intuit's questionnaire about the app. The production keys show there afterwards.
+2. Keys & Credentials > Production: host domain = the app's host name, without https; launch, disconnect and reconnect
+   address = `https://<app>/finance/spending`; license terms = `https://<app>/terms`; privacy = `https://<app>/privacy`;
+   hosting = United States with no IP address (Cloudflare has no fixed one). Press Next in each section: saving one clears
+   what was typed but not saved in the others. Then answer Intuit's questionnaire about the app.
+3. Settings > Redirect URLs > Production = `https://<app>/auth/quickbooks`. Intuit shows this, and the production keys, only
+   once the questionnaire is done.
 4. Cloudflare: `wrangler secret put QBO_CLIENT_ID` and `wrangler secret put QBO_CLIENT_SECRET`.
 5. In the app: Finances > Spending > **Connect QuickBooks**, signed in to Intuit as someone who manages WCF's company.
    The page shows the company's name; if it is the wrong one, disconnect and connect again.
+- Intuit may ask for a security scan or statement within two weeks. Its list ("Security requirements" in its docs) asks for
+  encrypted keys and company number, `no-store` on pages with QuickBooks data, and no QuickBooks data in logs or given to others.
 - When a call to Intuit fails, the Worker's error log has Intuit's own number for it (`intuit_tid`), which its support asks for.
 - This connection is only ever WCF's real company, with the app's production keys. The practice company has its own.
 - If nobody opens the page for about 100 days Intuit ends the connection. The page says so and offers to connect again.

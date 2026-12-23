@@ -548,7 +548,14 @@ app.route("/mcp", mcp);
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 
 // SPA + static assets
-app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
+app.get("*", async (c) => {
+  const res = await c.env.ASSETS.fetch(c.req.raw);
+  if (!/^\/finance(\/|$)/.test(c.req.path)) return res;
+  // Browsers keep nothing of a page that shows QuickBooks figures: Intuit's security rules ask for it.
+  const headers = new Headers(res.headers);
+  headers.set("Cache-Control", "no-store");
+  return new Response(res.body, { status: res.status, headers });
+});
 
 /** The clean-up run, the hourly watchdog, and every minute (new urgent follow-ups, new interest forms). Keep in step with wrangler.jsonc. */
 const DAILY = "0 9 * * *";
