@@ -3,7 +3,7 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEnv } from "./helpers";
-import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PW, json, outside } from "./member-helpers";
+import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PHOTO, GOOD_PW, json, outside } from "./member-helpers";
 import { checkinFake, ck, consent, resetCheckins, sections } from "./checkin-fake";
 import { createInvite } from "../worker/member-store";
 import { shapeCheckin } from "../worker/checkin-data";
@@ -21,7 +21,7 @@ function salesforce() {
 async function join(contactId: string, email: string): Promise<Browser> {
   const b = new Browser(e);
   const code = await createInvite(e, { contactId, email, source: "staff" });
-  expect((await b.post("/api/member/join", { email, code, password: GOOD_PW, accept: true })).status).toBe(200);
+  expect((await b.post("/api/member/join", { email, code, password: GOOD_PW, accept: true, photo: GOOD_PHOTO })).status).toBe(200);
   return b;
 }
 

@@ -7,7 +7,7 @@ import { forgetForm } from "../worker/application-data";
 import { settlePayments } from "../worker/application";
 import { call, makeEnv } from "./helpers";
 import { DRAFT_ID, FORM, FakeSalesforce, FakeStripe, GOOD, JPG, PDF, SF } from "./application-helpers";
-import { APP, Browser, CONTACT_A, GOOD_PW, outside } from "./member-helpers";
+import { APP, Browser, CONTACT_A, GOOD_PHOTO, GOOD_PW, outside } from "./member-helpers";
 import type { Env } from "../worker/types";
 
 const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret", STRIPE_KEY: "sk_test_unit", MEMBER_APPLY: "1" });
@@ -25,7 +25,7 @@ afterEach(() => vi.restoreAllMocks());
 async function member(over: Partial<Env> = {}): Promise<Browser> {
   const b = new Browser({ ...e, ...over });
   const code = await createInvite(e, { contactId: CONTACT_A, email: "ann@example.org", source: "staff" });
-  expect((await b.post("/api/member/join", { email: "ann@example.org", code, password: GOOD_PW, accept: true })).status).toBe(200);
+  expect((await b.post("/api/member/join", { email: "ann@example.org", code, password: GOOD_PW, accept: true, photo: GOOD_PHOTO })).status).toBe(200);
   return b;
 }
 const cookie = (b: Browser) => [...b.jar].map(([k, v]) => `${k}=${v}`).join("; ");

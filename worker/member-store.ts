@@ -323,6 +323,11 @@ export async function checkInvite(env: Env, email: string, code: string): Promis
   return row && sameHex(row.code_mac, got) ? { id: row.id, contactId: row.contact_id } : null;
 }
 
+/** Whether the person or the address this invitation is for already has an account. */
+export async function alreadyJoined(env: Env, inviteId: string): Promise<boolean> {
+  return (await env.DB.prepare("SELECT 1 FROM member_invites i JOIN members m ON m.contact_id = i.contact_id OR m.email_mac = i.email_mac WHERE i.id = ?").bind(inviteId).first()) !== null;
+}
+
 export async function keepInvite(env: Env, id: string): Promise<void> {
   await env.DB.prepare("UPDATE member_invites SET attempts = MAX(attempts - 1, 0) WHERE id = ?").bind(id).run();
 }

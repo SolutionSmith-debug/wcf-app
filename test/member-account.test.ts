@@ -1,16 +1,17 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEnv } from "./helpers";
-import { APP, BREACHED, Browser, CONTACT_A, CONTACT_B, GOOD_PW, lastCode, mails, notCode, outside, sha1 } from "./member-helpers";
+import { APP, BREACHED, Browser, CONTACT_A, CONTACT_B, GOOD_PHOTO, GOOD_PW, SF_SERVICE, lastCode, mails, notCode, outside, sha1 } from "./member-helpers";
+import { PHOTO_PATH, pf, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { createInvite } from "../worker/member-store";
 import { NOTICE_VERSION } from "../worker/types";
 import { now, prune } from "../worker/session";
 
-const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP });
+const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, ...SF_SERVICE });
 const ANN = "ann@example.org";
 
 const invite = async (contactId = CONTACT_A, email = ANN) => (await createInvite(e, { contactId, email, source: "staff" }))!;
-const joinBody = (code: string, over: Record<string, unknown> = {}) => ({ email: ANN, code, password: GOOD_PW, accept: true, ...over });
+const joinBody = (code: string, over: Record<string, unknown> = {}) => ({ email: ANN, code, password: GOOD_PW, accept: true, photo: GOOD_PHOTO, ...over });
 async function joined(contactId = CONTACT_A, email = ANN): Promise<Browser> {
   const b = new Browser(e);
   const r = await b.post("/api/member/join", joinBody(await invite(contactId, email), { email }));
@@ -85,6 +86,53 @@ describe("creating an account", () => {
     expect((await b.post("/api/member/join", joinBody(code))).status).toBe(200);
   });
 
+  it("needs a photo that can be used, and one that can't be used doesn't use the code up or reach Salesforce", async () => {
+    resetPhotos();
+    outside((u, init) => (u.pathname.startsWith(PHOTO_PATH) ? photoFake(u, init) : undefined));
+    const code = await invite();
+    const b = new Browser(e);
+    const b64 = (x: Uint8Array) => btoa(Array.from(x, (n) => String.fromCharCode(n)).join(""));
+    const tries: [string, unknown, string][] = [
+      ["none", undefined, "photo_required"], ["empty", "", "photo_required"], ["not text", { photo: true }, "photo_required"],
+      ["not base64", "%%%%", "bad_file"], ["not a jpeg", btoa("<svg onload=alert(1)>"), "bad_file"], ["cut short", b64(testJpeg(200, 200, { end: false })), "bad_file"],
+      ["tiny", b64(testJpeg(32, 200)), "bad_size"], ["a strip", b64(testJpeg(1500, 100)), "bad_size"], ["too big", "A".repeat(1_333_340), "too_big"],
+    ];
+    for (const [why, photo, error] of tries) expect(await b.post("/api/member/join", joinBody(code, { photo })), why).toEqual({ status: 400, body: { error } });
+    // A good photo with the wrong code goes nowhere either.
+    expect((await b.post("/api/member/join", joinBody(notCode(code)))).body.error).toBe("bad_invite");
+    expect(pf.calls).toEqual([]);
+    expect(await count("SELECT COUNT(*) n FROM members")).toBe(0);
+
+    // The photo is on the invitation's own Contact, with nothing hidden left in it.
+    const photo = b64(testJpeg(480, 480, { exif: "GPS 26.9342 -80.0942", after: [7, 7] }));
+    expect((await b.post("/api/member/join", joinBody(code, { photo }))).status).toBe(200);
+    expect(pf.calls.map((x) => [x.route, x.contact])).toEqual([["POST photo", CONTACT_A]]);
+    expect(pf.photos.get(CONTACT_A)!.bytes).toEqual(testJpeg(480, 480));
+  });
+
+  it("opens no account while the photo can't be saved, and the same code works once it can", async () => {
+    resetPhotos();
+    let down = true;
+    outside((u, init) => (u.pathname.startsWith(PHOTO_PATH) ? (down ? new Response("", { status: 500 }) : photoFake(u, init)) : undefined));
+    const code = await invite();
+    const b = new Browser(e);
+    // More times than a code has tries: none of them count.
+    for (let i = 0; i < 7; i++) expect(await b.post("/api/member/join", joinBody(code))).toEqual({ status: 503, body: { error: "photo_unsaved" } });
+    down = false;
+    pf.refuse = "bad_file";
+    expect(await b.post("/api/member/join", joinBody(code))).toEqual({ status: 400, body: { error: "bad_file" } });
+    pf.refuse = null;
+    pf.answerAs = CONTACT_B; // Salesforce answers for someone else
+    expect((await b.post("/api/member/join", joinBody(code))).body.error).toBe("photo_unsaved");
+    pf.answerAs = null;
+    expect(await count("SELECT COUNT(*) n FROM members")).toBe(0);
+    expect([...b.jar.keys()]).toEqual([]);
+    // Without the Salesforce connection there is nowhere to put a photo, so no account opens.
+    expect((await new Browser(makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP })).post("/api/member/join", joinBody(code))).body.error).toBe("photo_unsaved");
+    expect((await b.post("/api/member/join", joinBody(code))).status).toBe(200);
+    expect(await count("SELECT COUNT(*) n FROM members")).toBe(1);
+  });
+
   it("won't accept a password it could not check", async () => {
     outside(undefined, { breachDown: true });
     const code = await invite();
@@ -135,10 +183,12 @@ describe("creating an account", () => {
 
   it("never gives one address or one Contact two accounts", async () => {
     await joined();
+    const saved = outside(); // a second try never touches anyone's photo
     const other = await createInvite(e, { contactId: CONTACT_B, email: ANN, source: "staff" });
     expect((await new Browser(e).post("/api/member/join", joinBody(other!))).body.error).toBe("already_joined");
     const again = await createInvite(e, { contactId: CONTACT_A, email: "ann2@example.org", source: "staff" });
     expect((await new Browser(e).post("/api/member/join", joinBody(again!, { email: "ann2@example.org" }))).body.error).toBe("already_joined");
+    expect(saved.filter((s) => s.url.includes(PHOTO_PATH))).toEqual([]);
     // And two Contacts can't hold a live invitation at the same address.
     expect(await createInvite(e, { contactId: CONTACT_A, email: "two@example.org", source: "staff" })).toMatch(/^\d{6}$/);
     expect(await createInvite(e, { contactId: CONTACT_B, email: "two@example.org", source: "staff" })).toBeNull();

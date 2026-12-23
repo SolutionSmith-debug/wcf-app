@@ -35,6 +35,25 @@ async function signIn({ page, go }) {
   return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/store", "/member-community", "/website-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
+/** Choose a made-up picture, drawn in the page: a landscape, so it has to be framed square. */
+async function pickPhoto(page) {
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 640;
+    c.height = 420;
+    const x = c.getContext("2d");
+    x.fillStyle = "#456";
+    x.fillRect(0, 0, 640, 420);
+    x.fillStyle = "#ddd";
+    x.beginPath();
+    x.arc(320, 170, 90, 0, 7);
+    x.fill();
+    return c.toDataURL("image/jpeg", 0.9).split(",")[1];
+  });
+  await page.setInputFiles("input[type=file]", { name: "me.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") });
+  await page.waitForSelector(".photo-controls input[type=range]");
+}
+
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
 const memberSteps = (t) => [
   ["/approvals (ask form)", async () => {
@@ -442,31 +461,20 @@ const memberSteps = (t) => [
   ["/member/photo (framing a new photo)", async () => {
     await t.go("/member/photo");
     await t.page.waitForSelector("input[type=file]");
-    // A made-up picture, drawn in the page: a landscape, so it has to be framed square.
-    const b64 = await t.page.evaluate(() => {
-      const c = document.createElement("canvas");
-      c.width = 640;
-      c.height = 420;
-      const x = c.getContext("2d");
-      x.fillStyle = "#456";
-      x.fillRect(0, 0, 640, 420);
-      x.fillStyle = "#ddd";
-      x.beginPath();
-      x.arc(320, 170, 90, 0, 7);
-      x.fill();
-      return c.toDataURL("image/jpeg", 0.9).split(",")[1];
-    });
-    await t.page.setInputFiles("input[type=file]", { name: "me.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") });
-    await t.page.waitForSelector(".photo-controls input[type=range]");
+    await pickPhoto(t.page);
   }],
-  ["/member/photo (saved, asked to remove)", async () => {
+  ["/member/photo (saved)", async () => {
     await t.page.click('button:has-text("Save photo")');
     // Saved, or (late in a run, when the sample member has used up its changes) the slow-down message.
     await t.page.waitForSelector(':is(p:has-text("Your photo is saved."), [role=alert])');
-    if (await t.page.$('button:has-text("Remove my photo")')) {
-      await t.page.click('button:has-text("Remove my photo")');
-      await t.page.waitForSelector('button:has-text("Yes, remove my photo")');
-    }
+  }],
+  ["/join (a picture that can't be opened)", async () => {
+    await t.go("/join");
+    await t.page.setInputFiles("input[type=file]", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a photo") });
+    await t.page.waitForSelector("form .field [role=alert]");
+  }],
+  ["/join (framing the photo)", async () => {
+    await pickPhoto(t.page);
   }],
   ["/member/checkin (disclosure)", async () => {
     await t.go("/member/checkin");
