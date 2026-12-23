@@ -278,6 +278,8 @@ export interface MemberSessionInfo {
   applyOpen: boolean;
   /** The member community is in the app here (it may still be closed by WCF: the page says so). */
   communityOpen: boolean;
+  /** The Fitness page is in the app here. */
+  fitnessOpen: boolean;
 }
 /** A device on the member's Account page: a rough name only ("Safari on iPhone"). ref works only for this member. */
 export interface MemberDevice { ref: string; label: string; here: boolean; signedIn: boolean; remembered: boolean; since: string; lastActive: string }

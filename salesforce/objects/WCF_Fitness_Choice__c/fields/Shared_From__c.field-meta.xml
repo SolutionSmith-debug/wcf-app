@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Shared_From__c</fullName>
+    <description>The day they last turned it on. Staff never see a workout from before it.</description>
+    <label>Shared From</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Activity__c</fullName>
+    <description>What they did. The app offers the active values in this order, so WCF can add, rename or deactivate them here. A.J. to confirm the starting list.</description>
+    <label>Activity</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Walking</fullName>
+                <default>false</default>
+                <label>Walking</label>
+            </value>
+            <value>
+                <fullName>Running</fullName>
+                <default>false</default>
+                <label>Running</label>
+            </value>
+            <value>
+                <fullName>Rucking</fullName>
+                <default>false</default>
+                <label>Rucking</label>
+            </value>
+            <value>
+                <fullName>Biking</fullName>
+                <default>false</default>
+                <label>Biking</label>
+            </value>
+            <value>
+                <fullName>Swimming</fullName>
+                <default>false</default>
+                <label>Swimming</label>
+            </value>
+            <value>
+                <fullName>Strength</fullName>
+                <default>false</default>
+                <label>Strength</label>
+            </value>
+            <value>
+                <fullName>Stretching or yoga</fullName>
+                <default>false</default>
+                <label>Stretching or yoga</label>
+            </value>
+            <value>
+                <fullName>Sports</fullName>
+                <default>false</default>
+                <label>Sports</label>
+            </value>
+            <value>
+                <fullName>Seated or adaptive</fullName>
+                <default>false</default>
+                <label>Seated or adaptive</label>
+            </value>
+            <value>
+                <fullName>With my dog</fullName>
+                <default>false</default>
+                <label>With my dog</label>
+            </value>
+            <value>
+                <fullName>Other</fullName>
+                <default>false</default>
+                <label>Other</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

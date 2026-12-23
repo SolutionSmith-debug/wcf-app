@@ -64,6 +64,8 @@ export interface Env {
    * their objects are in that org. It still stays closed to members until a WCF super admin opens it.
    */
   MEMBER_COMMUNITY?: string;
+  /** "1" = the member's Fitness page is in the app (worker/fitness.ts). Only once WCF_MemberFitness, WCF_AppFitness and their objects are in that org. */
+  MEMBER_FITNESS?: string;
   /**
    * "1" = anyone can create a volunteer or donor account at /signup with a code emailed to them (worker/signup.ts; Seth, Dec 23
    * 2026). Only once WCF_MemberSignup and WCF_MemberEvents are in that org. While real email is on, it also needs Turnstile.
