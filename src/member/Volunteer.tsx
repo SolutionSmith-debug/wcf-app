@@ -1,13 +1,10 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { CONTACT_EMAIL } from "../legal/content";
-import { SKILL_GROUPS, skillLabel, type MemberVolunteering } from "../lib/member-events";
+import { SKILL_GROUPS, VOLUNTEER_TERMS, skillLabel, type MemberVolunteering } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
-import { EventCards, EventsState, useEvents } from "./Events";
+import { EventCards, EventsState, PoliciesCheck, useEvents } from "./Events";
 import { Check, Message, OutLink, fullDate, useAction, useMemberRead } from "./parts";
-
-/** The website's volunteer page: the same policies and waiver apply to someone who offers here. */
-const POLICIES = "https://warriorschoice.org/volunteer/";
 
 /** "3 hours", "1 hour", "2.5 hours". */
 export const hoursText = (n: number): string => `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${n === 1 ? "hour" : "hours"}`;
@@ -75,6 +72,7 @@ function Hours({ v }: { v: MemberVolunteering }) {
 function Offer({ v, onSaved }: { v: MemberVolunteering; onSaved: (v: MemberVolunteering) => void }) {
   const [picked, setPicked] = useState<Set<string>>(() => new Set(v.skills));
   const [zip, setZip] = useState("");
+  const [agree, setAgree] = useState(false);
   const [editing, setEditing] = useState(false);
   const act = useAction(memberError);
   const id = useId();
@@ -87,8 +85,9 @@ function Offer({ v, onSaved }: { v: MemberVolunteering; onSaved: (v: MemberVolun
     e.preventDefault();
     if (picked.size === 0) return act.setMsg({ ok: false, text: "Pick at least one way you'd like to help." });
     if (zip.trim() && !/^\d{5}$/.test(zip.trim())) return act.setMsg({ ok: false, text: "Type a 5-digit ZIP code, like 33458, or leave it empty." });
+    if (!v.agreedOn && !agree) return act.setMsg({ ok: false, text: "Please read WCF's volunteer policies and check the box first." });
     void act.run(async () => {
-      const s = await memberApi.offer([...picked], zip.trim() || null);
+      const s = await memberApi.offer([...picked], zip.trim() || null, !v.agreedOn);
       onSaved(s);
       setPicked(new Set(s.skills));
       setEditing(false);
@@ -121,13 +120,14 @@ function Offer({ v, onSaved }: { v: MemberVolunteering; onSaved: (v: MemberVolun
               <span className="hint" id={`${id}-zip-h`}>So WCF knows which events are near you.</span>
             </div>
           )}
-          {!v.offered && <p className="hint">By sending this, you agree to WCF&rsquo;s volunteer policies, which include a confidentiality policy and a liability waiver. <OutLink href={POLICIES}>Read them on WCF&rsquo;s website</OutLink></p>}
+          {!v.agreedOn && <div className="policies"><PoliciesCheck checked={agree} onChange={setAgree} /></div>}
           <p className="form-actions">
             <button type="submit" className="btn-red" disabled={act.busy}>{act.busy ? "Sending…" : v.offered ? "Save my skills" : "Send to WCF"}</button>
             {v.offered && <button type="button" className="link-btn" onClick={() => { setEditing(false); setPicked(new Set(v.skills)); act.setMsg(null); }}>Keep them as they were</button>}
           </p>
         </form>
       )}
+      {v.agreedOn && <p className="hint">You agreed to WCF&rsquo;s volunteer policies on {fullDate(v.agreedOn)}. <OutLink href={VOLUNTEER_TERMS.url}>Read them again</OutLink></p>}
       <Message msg={act.msg} />
     </section>
   );

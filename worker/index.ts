@@ -62,6 +62,7 @@ import { eventsStaff, volunteersStaff } from "./events-staff";
 import { memberPass } from "./member-pass";
 import { websiteEvents } from "./website-events-routes";
 import { appEvents } from "./app-events";
+import { eventSignups } from "./event-signups";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -501,6 +502,9 @@ app.route("/api/volunteers", volunteersStaff);
 app.route("/api/website-events", websiteEvents);
 // App events: which events the app shows to volunteers, donors and members (app-events.ts).
 app.route("/api/app-events", appEvents);
+
+// Event sign-ups: who signed up for which events, and staff notes on how it went (event-signups.ts).
+app.route("/api/event-signups", eventSignups);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);

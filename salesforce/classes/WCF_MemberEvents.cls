@@ -9,11 +9,11 @@
  *        This person's first name, and whether WCF has them in a program. The app shows program pages only then.
  *   GET  /services/apexrest/wcfmemberevents/v1/events?contact=<Contact Id>
  *        Upcoming events shown in the app, and whether this person is signed up for each.
- *   POST /services/apexrest/wcfmemberevents/v1/events    {"contact","event","going"}
+ *   POST /services/apexrest/wcfmemberevents/v1/events    {"contact","event","going","terms","wording":null|"..."}
  *        One tap: sign up (going true) or cancel (going false) for one of those events.
  *   GET  /services/apexrest/wcfmemberevents/v1/volunteering?contact=<Contact Id>
  *        Whether they have offered to volunteer, the skills they offered, and their own volunteer hours.
- *   POST /services/apexrest/wcfmemberevents/v1/skills    {"contact","skills":[...],"zip":"33458"|null}
+ *   POST /services/apexrest/wcfmemberevents/v1/skills    {"contact","skills":[...],"zip":"33458"|null,"terms","wording"}
  *        Offer to volunteer with these skills. zip is optional, and used only while WCF has no address for them at all.
  *
  * Events are Campaigns. An active Volunteers Campaign (the ones the website's event sign-up form, FormAssembly Form 32,
@@ -31,6 +31,12 @@
  * (GW_Volunteers__Volunteer_Skills__c, whose trigger fills the skill groups), with Interested_in_Volunteering__c ticked,
  * so staff get the same Volunteer Application follow-up and alert (WCF_Inquiry) as for the website form. Skills from
  * older forms that the app doesn't offer are kept.
+ *
+ * Volunteering means agreeing to WCF's volunteer policies and waiver, once for each version of them, and the agreement is
+ * saved on the person's record (Seth, Dec 23 2026: "Yes, we should save it to their record"): a WCF_Volunteer_Agreement__c
+ * with the date, the version and the words they agreed to. terms is the version in force (the app always sends it);
+ * wording comes only when they ticked the box. Offering to help, or signing up to help at a volunteer event, without an
+ * agreement to that version is refused with agree_first and changes nothing.
  *
  * Called only by the "WCF App Member Service" user (permission set WCF_Member_Service grants this class and no object),
  * so it runs without sharing on purpose. The app sends the Contact Id of the signed-in person's own session and checks
@@ -51,7 +57,7 @@ global without sharing class WCF_MemberEvents {
     /** Statuses WCF records after an event. The app never changes them. */
     static final Set<String> SETTLED = new Set<String>{ 'Completed', 'No-Show' };
     @TestVisible static final Integer MAX_EVENTS = 20;
-    static final Integer DETAILS_MAX = 1000, PAST_MAX = 20;
+    static final Integer DETAILS_MAX = 1000, PAST_MAX = 20, WORDING_MAX = 1000;
     static final String CAMPAIGN_FIELDS = 'SELECT Id, Name, StartDate, EndDate, Description, RecordType.DeveloperName, App_Listing__c, '
         + 'App_Title__c, App_Time__c, App_Place__c, App_Details__c, App_Link__c, App_Button__c, App_Image__c FROM Campaign WHERE '
         + 'IsActive = true AND StartDate != null AND (StartDate >= :today OR EndDate >= :today) AND ('
@@ -104,8 +110,14 @@ global without sharing class WCF_MemberEvents {
             if (body == null) { send(400, err('bad_request')); return; }
             Id cid = contactId(body.get('contact') instanceof String ? (String) body.get('contact') : null);
             if (cid == null) { send(400, err('bad_request')); return; }
-            if (r == 'events') signUp(cid, body);
-            else offer(cid, body);
+            Savepoint sp = Database.setSavepoint();
+            try {
+                if (r == 'events') signUp(cid, body);
+                else offer(cid, body);
+            } catch (Exception e) {
+                Database.rollback(sp); // never an agreement without the sign-up it came with
+                throw e;
+            }
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_MemberEvents POST ' + e.getTypeName() + ': ' + e.getMessage());
             send(500, err('server_error'));
@@ -149,14 +161,16 @@ global without sharing class WCF_MemberEvents {
             mine.put(m.CampaignId, m.Status);
         List<Object> out = new List<Object>();
         for (Campaign c : cs) out.add(eventOut(c, mine.get(c.Id)));
-        return new Map<String, Object>{ 'contactId' => cid, 'events' => out };
+        WCF_Volunteer_Agreement__c a = agreement(cid);
+        return new Map<String, Object>{ 'contactId' => cid, 'events' => out, 'agreedVersion' => a == null ? null : a.Version__c };
     }
 
     /**
      * The events shown in the app that haven't ended (Eastern time), soonest first. An event with no date (like the
-     * open-ended volunteer list) is not something to sign up for here. only = just that one, if it qualifies.
+     * open-ended volunteer list) is not something to sign up for here. only = just that one, if it qualifies. Public so
+     * that anything else offering an event to members (sponsorships) uses this same rule.
      */
-    @TestVisible static List<Campaign> upcoming(Id only) {
+    public static List<Campaign> upcoming(Id only) {
         Date today = WCF_AppApi.todayEt();
         return Database.query(CAMPAIGN_FIELDS + (only == null ? '' : 'AND Id = :only ') + 'ORDER BY StartDate ASC, Name ASC LIMIT :MAX_EVENTS');
     }
@@ -190,7 +204,8 @@ global without sharing class WCF_MemberEvents {
     static void signUp(Id cid, Map<String, Object> body) {
         Object ev = body.get('event'), g = body.get('going');
         Id eid = campaignId(ev instanceof String ? (String) ev : null);
-        if (eid == null || !(g instanceof Boolean) || body.size() != 3) { send(400, err('bad_request')); return; }
+        if (eid == null || !(g instanceof Boolean) || !termsOk(body)
+            || !new Set<String>{ 'contact', 'event', 'going', 'terms', 'wording' }.containsAll(body.keySet())) { send(400, err('bad_request')); return; }
         if (!isPerson(cid)) { send(404, err('not_found')); return; }
         List<Campaign> cs = upcoming(eid);
         if (cs.isEmpty() || !canSignUp(cs[0])) { send(409, err('closed')); return; }
@@ -198,6 +213,7 @@ global without sharing class WCF_MemberEvents {
         List<CampaignMember> ms = [SELECT Id, Status FROM CampaignMember WHERE ContactId = :cid AND CampaignId = :eid LIMIT 1];
         String status = ms.isEmpty() ? null : ms[0].Status;
         if (going && status != CONFIRMED && !SETTLED.contains(status)) {
+            if (cs[0].RecordType.DeveloperName == VOLUNTEER_RT && !agreed(cid, body, eid)) { send(409, err('agree_first')); return; }
             haveStatuses(eid);
             if (ms.isEmpty()) insert new CampaignMember(CampaignId = eid, ContactId = cid, Status = CONFIRMED);
             else update new CampaignMember(Id = ms[0].Id, Status = CONFIRMED);
@@ -227,6 +243,27 @@ global without sharing class WCF_MemberEvents {
         if (!add.isEmpty()) insert add;
     }
 
+    // =========================== the volunteer policies and waiver ===========================
+    /** The last time this person agreed, or null. */
+    static WCF_Volunteer_Agreement__c agreement(Id cid) {
+        List<WCF_Volunteer_Agreement__c> xs = [SELECT Agreed_On__c, Version__c FROM WCF_Volunteer_Agreement__c WHERE Contact__c = :cid ORDER BY Agreed_On__c DESC, Name DESC LIMIT 1];
+        return xs.isEmpty() ? null : xs[0];
+    }
+    static Boolean termsOk(Map<String, Object> body) {
+        Object v = body.get('terms'), w = body.get('wording');
+        return v instanceof String && Pattern.matches('[A-Za-z0-9.\\-]{1,20}', (String) v)
+            && (w == null || (w instanceof String && !String.isBlank((String) w) && ((String) w).length() <= WORDING_MAX));
+    }
+    /** Whether they have agreed to the version in force: before now, or with this very request, which saves it. */
+    static Boolean agreed(Id cid, Map<String, Object> body, Id event) {
+        String version = (String) body.get('terms'), words = (String) body.get('wording');
+        WCF_Volunteer_Agreement__c a = agreement(cid);
+        if (a != null && a.Version__c == version) return true;
+        if (words == null) return false;
+        insert new WCF_Volunteer_Agreement__c(Contact__c = cid, Agreed_On__c = System.now(), Version__c = version, Wording__c = words, Source__c = 'WCF app', Campaign__c = event);
+        return true;
+    }
+
     // =========================== volunteering ===========================
     static Map<String, Object> volunteering(Id cid) {
         List<Contact> cs = [SELECT Interested_in_Volunteering__c, GW_Volunteers__Volunteer_Skills__c, MailingStreet, MailingCity, MailingPostalCode FROM Contact WHERE Id = :cid];
@@ -244,7 +281,9 @@ global without sharing class WCF_MemberEvents {
             Campaign c = h.GW_Volunteers__Volunteer_Job__r == null ? null : h.GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r;
             past.add(new Map<String, Object>{ 'name' => c == null ? null : nameOf(c), 'day' => day(h.GW_Volunteers__Start_Date__c), 'hours' => h.GW_Volunteers__Hours_Worked__c });
         }
+        WCF_Volunteer_Agreement__c a = agreement(cid);
         return new Map<String, Object>{
+            'agreedVersion' => a == null ? null : a.Version__c, 'agreedOn' => a == null ? null : a.Agreed_On__c.format('yyyy-MM-dd', 'America/New_York'),
             'contactId' => cid, 'offered' => cs[0].Interested_in_Volunteering__c == true, 'skills' => offeredSkills(cs[0].GW_Volunteers__Volunteer_Skills__c),
             'hours' => total, 'hoursThisYear' => thisYear, 'past' => past, 'needZip' => noAddress(cs[0])
         };
@@ -270,7 +309,7 @@ global without sharing class WCF_MemberEvents {
      */
     static void offer(Id cid, Map<String, Object> body) {
         Object raw = body.get('skills');
-        if (!(raw instanceof List<Object>) || !new Set<String>{ 'contact', 'skills', 'zip' }.containsAll(body.keySet())) { send(400, err('bad_request')); return; }
+        if (!(raw instanceof List<Object>) || !termsOk(body) || !new Set<String>{ 'contact', 'skills', 'zip', 'terms', 'wording' }.containsAll(body.keySet())) { send(400, err('bad_request')); return; }
         Object zip = body.get('zip');
         if (zip != null && !(zip instanceof String && Pattern.matches('\\d{5}', (String) zip))) { send(400, err('bad_zip')); return; }
         Set<String> known = new Set<String>(OFFERED), picked = new Set<String>();
@@ -281,6 +320,7 @@ global without sharing class WCF_MemberEvents {
         if (picked.isEmpty()) { send(400, err('bad_request')); return; }
         List<Contact> cs = [SELECT Interested_in_Volunteering__c, GW_Volunteers__Volunteer_Skills__c, MailingStreet, MailingCity, MailingPostalCode FROM Contact WHERE Id = :cid];
         if (cs.isEmpty()) { send(404, err('not_found')); return; }
+        if (!agreed(cid, body, null)) { send(409, err('agree_first')); return; }
         List<String> value = new List<String>();
         for (String s : WCF_VolunteerSkills.skills(cs[0].GW_Volunteers__Volunteer_Skills__c)) if (!known.contains(s)) value.add(s);
         for (String s : OFFERED) if (picked.contains(s)) value.add(s);

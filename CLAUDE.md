@@ -94,6 +94,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   in the app or on `/app-events`: an invite-only event must be Private, and is never named in this repo.
 - Members see only their own sign-ups, skills and hours: never who else is going or how many. The audit log never gets the event, its text or the skills.
 - Giving happens on WCF's donation page, never in the app.
+- Volunteering needs an agreement to WCF's volunteer policies and waiver, saved on the person's record ("Yes, we should save it to their
+  record"): a `WCF_Volunteer_Agreement__c` with the day, version and words, never edited. The words and version are `VOLUNTEER_TERMS`
+  (`src/lib/member-events.ts`), never the browser's: when WCF changes the policies page, change the version and everyone is asked again.
+- Event sign-ups, staff side (`/event-signups`, `worker/event-signups.ts`, Apex `WCF_AppEventSignups`, permission set `WCF_Volunteer_Staff`):
+  who signed up for which events, and notes on how each person did and what to ask them first for (`WCF_Event_Note__c`). A Private
+  event never shows. Nobody sees or writes notes about themselves; the person never sees one in the app. A note is taken off, never
+  deleted. No email or phone in the answers, no export, never an agent tool. The audit log gets whose record, never the rating, kinds or words.
 
 ## Member community rules (Seth, Dec 20 2026: the community moves here from Mighty Networks)
 - Called "forum" in code (`worker/forum.ts`, `forum-staff.ts`, Apex `WCF_Forum`, `WCF_MemberForum`, `WCF_AppForum`); members read

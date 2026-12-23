@@ -861,6 +861,11 @@ fieldset.skills legend { font-weight: 700; padding: 0 4px; }
 .event-details { margin: 6px 0; white-space: pre-line; color: var(--soft); font-size: 15px; }
 .event-going { margin: 6px 0; font-weight: 700; color: var(--ok); }
 .event-do { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 10px 0 0; }
+.agree-first { margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; }
+.agree-first h4 { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+.agree-first h4:focus { outline: none; }
+.policies { margin: 16px 0 0; }
+.agree-first .hint, .policies .hint { margin: 4px 0 0; }
 .event-peek { list-style: none; margin: 0 0 12px; padding: 0; }
 .event-peek li { display: flex; flex-direction: column; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .event-peek .event-going { margin: 2px 0 0; }

@@ -4,6 +4,7 @@ import { addDays, ago, dueDate, shortDate, todayEt } from "../lib/format";
 import { FLAG_REASONS, type OutreachEntry, type PersonData, type StaffMember } from "../lib/types";
 import { AfterCoursePanel } from "../components/AfterCourse";
 import { AppAccount } from "../components/AppAccount";
+import { EventNotesPanel } from "../components/EventNotes";
 import { ScoresPanel } from "../components/ScoresPanel";
 import { Timeline } from "../components/Timeline";
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
@@ -87,6 +88,8 @@ export function PersonPage({ id }: { id: string }) {
       <Timeline personId={p.id} />
 
       <AfterCoursePanel personId={p.id} />
+
+      <EventNotesPanel personId={p.id} />
 
       {data.canViewScores && <ScoresPanel personId={p.id} />}
 

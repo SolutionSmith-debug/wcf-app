@@ -25,6 +25,7 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
   { href: "/donor-geography", label: "Donor Geography", route: "geography" },
   { href: "/check-in", label: "Event check-in", route: "checkin" },
   { href: "/volunteers", label: "Volunteers", route: "volunteers" },
+  { href: "/event-signups", label: "Event sign-ups", route: "eventSignups" },
   { href: "/website-events", label: "Website events", route: "websiteEvents" },
   { href: "/app-events", label: "App events", route: "appEvents" },
   { href: "/systems", label: "Systems & Governance", route: "systems" },
@@ -42,12 +43,13 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
-  websiteEvents: "Website events", appEvents: "App events", forum: "Member community",
+  websiteEvents: "Website events", appEvents: "App events", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", forum: "Member community",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
-  const page = route.name === "person" ? `person/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}` : route.name;
+  const page = route.name === "person" ? `person/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}`
+    : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? `${route.name}/${route.id}` : route.name;
   const shown = useRef(page);
 
   useEffect(() => {
@@ -64,9 +66,10 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
 
   const BOARD: Route["name"][] = ["board", "boardCycle", "boardRoster", "boardRegister"];
   // Pages that sit inside another section: the team builder in Resiliency, one event and its scanner in Event check-in,
-  // giving histories and thank-yous in Development.
+  // giving histories and thank-yous in Development, one event or person in Event sign-ups.
   const current = BOARD.includes(route.name) ? "board" : route.name === "teams" ? "resiliency" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
-    : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development" : route.name;
+    : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development"
+    : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? "eventSignups" : route.name;
   const at = (n: Route["name"]) => (current === n ? "page" : undefined);
   return (
     <div className="shell">

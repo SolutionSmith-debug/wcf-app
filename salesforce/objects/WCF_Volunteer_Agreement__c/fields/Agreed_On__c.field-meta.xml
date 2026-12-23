@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Agreed_On__c</fullName>
+    <description>When they checked the box and sent it.</description>
+    <label>Agreed On</label>
+    <required>true</required>
+    <type>DateTime</type>
+</CustomField>

@@ -36,7 +36,7 @@ export const ROLES = {
   WCF_Weekly_Checks_Staff: { title: "Weekly checks", what: "Edit and approve the questions after each Resiliency session, and see each participant's weekly check scores and answers. Course quizzes only, never assessment scores.", area: "programs", sensitive: true },
   WCF_Training_Staff: { title: "Handler training", what: "Mark handlers' written answers, open a module early, and keep the modules and questions up to date.", area: "programs" },
   WCF_Handler_Uploads: { title: "Handler uploads", what: "See what dog handlers send in (photos, videos, receipts, dog records) and mark it seen.", area: "programs" },
-  WCF_Volunteer_Staff: { title: "Event check-in and volunteers", what: "Check volunteers in and out at events, record their hours and find volunteers by skill.", area: "programs" },
+  WCF_Volunteer_Staff: { title: "Event check-in and volunteers", what: "Check volunteers in and out at events, see who signed up for what, record hours, find volunteers by skill, and read and write notes on how each person did.", area: "programs" },
   WCF_Website_Events: { title: "Website events", what: "Post, change and take down events on warriorschoice.org.", area: "programs" },
   WCF_Store_Orders: { title: "Store orders", what: "Follow website shop orders from paid to shipped and mark ornaments printed. Shows the name and city an order ships to.", area: "programs" },
   WCF_Community_Moderator: { title: "Community moderator", what: "Read members' community posts with their names, show or take down a post, and post as WCF. Members can only post while someone holds this. WCF decides who.", area: "programs", sensitive: true },

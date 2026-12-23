@@ -73,7 +73,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             gift, add, finish, skip or put back a donor&rsquo;s thank-you, change when thank-yous are made (never the donor&rsquo;s name, an
             amount or the message), make a donor&rsquo;s giving history as a PDF (which year), show or take down a post
             in the member community (and the reason you picked, never the post), post there as WCF (not your words), change
-            the community's settings (which switches are on, never the watch phrases), connect or disconnect an AI
+            the community's settings (which switches are on, never the watch phrases), add or remove a note about someone&rsquo;s
+            volunteering (whose record, never the note), connect or disconnect an AI
             agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
             never holds notes, assessment
             scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
@@ -106,6 +107,19 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             Members&rsquo; community posts show, with their names, only to staff who hold the Community moderator role. A
             moderator who is also a participant can&rsquo;t show or take down their own post. When you post there as WCF,
             members see &ldquo;Warriors Choice Foundation&rdquo;, and Salesforce keeps which staff member posted it.
+          </li>
+        </ul>
+        <h2>Event sign-ups and notes about volunteers</h2>
+        <ul>
+          <li>
+            The Event sign-ups pages show who signed up for which WCF events, who came, their hours, and when they agreed to
+            WCF&rsquo;s volunteer policies. They show only to staff with the Event check-in and volunteers role.
+          </li>
+          <li>
+            Those staff can add a note about how someone did at an event, and which kinds of event to ask them to first. Notes are
+            saved in Salesforce with who wrote them and when. A removed note leaves the app, and Salesforce keeps it, marked as
+            removed. The person can&rsquo;t see it in the app but can ask WCF what it holds about them, so keep to how the event
+            went, with no health, program or family details. You can&rsquo;t see or write notes about yourself, and AI agents get none of it.
           </li>
         </ul>
         <h2>Donors, the shop and the newsletter</h2>
@@ -456,6 +470,17 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             your record is marked as interested in volunteering. If WCF has no address for you, you can add your ZIP code, and it is
             saved there too, so staff know which events are near you. WCF staff who work with volunteers see this and may contact you. To
             stop, email <Mail />.
+          </li>
+          <li>
+            <strong>Your agreement to WCF&rsquo;s volunteer policies</strong>: the first time you offer to volunteer or sign up to help at
+            an event, you check a box to agree to the policies, which include a confidentiality policy and a liability waiver. The
+            date, the version of the policies and the words beside the box are saved to your record in Salesforce. If the
+            policies change, you&rsquo;ll be asked again.
+          </li>
+          <li>
+            <strong>Notes from events</strong>: WCF staff who run events can add notes to your record about how your volunteering went and
+            which kinds of event may suit you, so they know who to ask next time. Only staff with that role see them. To ask what
+            WCF holds about you, email <Mail />.
           </li>
           <li>
             <strong>Your volunteer hours</strong>: the Volunteer page shows the hours WCF has recorded for you in Salesforce. Only you

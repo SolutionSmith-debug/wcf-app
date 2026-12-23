@@ -524,12 +524,25 @@ Anyone can have an account, not only people in a program, and people in a progra
 - `classes/WCF_AppPromote.cls` + test — `/services/apexrest/wcfpromote/v1/*`, `with sharing`, USER_MODE, custom permission
   `WCF_Website_Events`: the App events page. Lists every active, upcoming campaign of the three record types with its number
   of sign-ups, adds one, and changes an event's dates and `App_` fields. A campaign's name and `Description` are never changed.
+  - Volunteering means agreeing to WCF's volunteer policies and waiver. The app sends `terms` (the version in force) with every
+    `POST skills` and `POST events`, and `wording` when the person ticked the box. Offering, or signing up to help at a volunteer
+    event, with no agreement to that version is refused (`409 agree_first`) and changes nothing. Coming to an event as a guest needs none.
+- `objects/WCF_Volunteer_Agreement__c` — one time a person agreed: when, which version, the words, and the event if there was one.
+  Made only by `WCF_MemberEvents`; a validation rule stops it being edited. It's under the Contact, as "Volunteer Agreements".
+- `classes/WCF_AppEventSignups.cls` + test — `/services/apexrest/wcfeventsignups/v1/*`, `with sharing`, USER_MODE, permission set
+  `WCF_Volunteer_Staff`: the Event sign-ups page. Every event of the three record types with a date from the last year on (in the app
+  or not, never a Private one) with its counts; one event's people; people by name or by what to ask them first for; one person's
+  events, agreement and notes; and adding or removing a note. "Came" = status Completed or Attended, or hours or a check-in on the
+  event's volunteer job. "Sent" (Salesforce's own first status) counts as invited, not signed up.
+- `objects/WCF_Event_Note__c` — a staff note: how it went (`Rating__c`), what to ask them first for (`Prioritize_For__c`), the words, the
+  event if there was one, and `Removed__c`. The app offers whatever values the two picklists have, so WCF can change
+  `Prioritize_For__c` in Setup. The totals count the ratings "Great job" and "Had problems" by name: keep those two.
 - `objects/Campaign/fields/App_*` — what the app shows about an event: `App_Listing__c` (Show, Featured, Hidden, Private; blank =
   a volunteer event shows, others don't), `App_Title__c`, `App_Time__c`, `App_Place__c`, `App_Details__c`, `App_Link__c`,
   `App_Button__c`, `App_Image__c`.
 - **An invite-only event: set `App_Listing__c` to Private on its campaign.** It then can't be put in the app from the App events page.
-- Deploy order: the fields, `WCF_MemberEvents` + test, `WCF_MemberSignup` + test, `WCF_AppPromote` + test, then permission sets
-  `WCF_Member_Service` and `WCF_Website_Events`, then the app, then `SUPPORTER_SIGNUP`. `WCF_MemberCommunity` + test can be deleted once
+- Deploy order: the fields, the two objects, `WCF_MemberEvents` + test, `WCF_AppEventSignups` + test (its test needs `WCF_Volunteer_Staff`), `WCF_MemberSignup` + test, `WCF_AppPromote` + test, then permission sets
+  `WCF_Member_Service`, `WCF_Website_Events` and `WCF_Volunteer_Staff`, then the app, then `SUPPORTER_SIGNUP`. `WCF_MemberCommunity` + test can be deleted once
   the app that calls `WCF_MemberEvents` is live. Before Production, check the org's flows, triggers and duplicate rules on
   Contact and Campaign Member: the service user now makes both.
 
@@ -690,7 +703,7 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   mobile) AND last name agree; an address someone else uses sends staff back to search.
 - Test: `WCF_AppEventsTest` (`ZZTEST` records, made and dropped by the test).
 - `permissionsets/WCF_Volunteer_Staff` — the class, the new fields, Volunteer Hours create/edit/delete, Volunteer
-  Job create, Contact create (walk-ins). Adding people to a campaign also needs Campaign edit (Marketing User).
+  Job create, Contact create (walk-ins); also event sign-ups and notes (`WCF_AppEventSignups`, under Volunteers and donors). Adding people to a campaign also needs Campaign edit (Marketing User).
 - Volunteer passes are made by the app (the member's Contact Id sealed with the app's key), never stored in
   Salesforce.
 Deploy: the three fields, `WCF_AppEvents`, the test, then the permission set. Needs `WCF_VolunteerSkills`,

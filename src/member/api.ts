@@ -6,7 +6,7 @@ import type { PracticeLog, PracticeSession } from "../lib/practice";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
-import type { MemberEvent, MemberEvents, MemberMe, MemberVolunteering } from "../lib/member-events";
+import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberVolunteering } from "../lib/member-events";
 import type { ForumPost, ForumPosted, MemberForum, ReportReason } from "../lib/forum";
 import type { MemberAttendance } from "../lib/attendance-types";
 import type { GivingHistory } from "../lib/giving";
@@ -54,9 +54,11 @@ export const memberApi = {
   /** First name, and whether WCF has them in a program: which pages they get. */
   me: () => send<MemberMe>("/api/member/me"),
   events: () => send<MemberEvents>("/api/member/events"),
-  signUp: (ref: string, going: boolean) => post<{ event: MemberEvent }>("/events", { event: ref, going }),
+  /** agree = they just ticked the box for the volunteer policies on this page. */
+  signUp: (ref: string, going: boolean, agree = false) => post<{ event: MemberEvent }>("/events", { event: ref, going, ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
   volunteering: () => send<MemberVolunteering>("/api/member/volunteering"),
-  offer: (skills: string[], zip: string | null) => post<MemberVolunteering>("/volunteering", zip ? { skills, zip } : { skills }),
+  offer: (skills: string[], zip: string | null, agree: boolean) =>
+    post<MemberVolunteering>("/volunteering", { skills, ...(zip ? { zip } : {}), ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
   forum: () => send<MemberForum>("/api/member/forum"),
   forumOlder: (more: string) => post<{ posts: ForumPost[]; more: string | null }>("/forum/older", { more }),
   forumPost: (space: string, text: string) => post<ForumPosted>("/forum/post", { space, text }),
@@ -198,6 +200,7 @@ export function memberError(e: unknown): string {
     case "bad_zip": return "Type a 5-digit ZIP code, like 33458 (or ZIP+4, like 33458-1234).";
     case "bad_size": return "That picture is too small, or too long and thin. Choose another photo.";
     case "rejected": return "That photo couldn't be saved. Try a different one, or email info@warriorschoice.org.";
+    case "agree_first": return "Please read WCF's volunteer policies and check the box first.";
     case "closed": return "Sign-ups for that event have closed. Reload the page to see what's open.";
     case "no_binder": return "Your binder doesn't need an address right now. If something looks wrong, email info@warriorschoice.org.";
     default: return "Something went wrong on our side. Try again in a minute.";

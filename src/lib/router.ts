@@ -78,6 +78,10 @@ export type Route =
   | { name: "websiteEvents" }
   /** Which events the member app shows, and what it says about them. */
   | { name: "appEvents" }
+  /** Who signed up for which events, one event's list, and one person's events and staff notes. */
+  | { name: "eventSignups"; tab: "events" | "people" }
+  | { name: "eventSignupsEvent"; id: string }
+  | { name: "eventSignupsPerson"; id: string }
   | { name: "menu" }
   /** A staff member's own AI agents; connect: the outcome of a connection that was stopped. */
   | { name: "agents"; connect: string | null }
@@ -154,6 +158,9 @@ export function parse(loc: Location): Route {
   if (p === "/volunteers") return { name: "volunteers", tab: q.get("tab") === "find" ? "find" : "hours" };
   if (p === "/website-events") return { name: "websiteEvents" };
   if (p === "/app-events") return { name: "appEvents" };
+  if (p === "/event-signups") return { name: "eventSignups", tab: q.get("tab") === "people" ? "people" : "events" };
+  const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
+  if (es) return es[1] ? { name: "eventSignupsPerson", id: es[2] } : { name: "eventSignupsEvent", id: es[2] };
   if (p === "/menu") return { name: "menu" };
   if (p === "/agents") return { name: "agents", connect: q.get("connect") };
   if (p === "/connect-agent") return { name: "connectAgent", request: q.get("request") ?? "" };
