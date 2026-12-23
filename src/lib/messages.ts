@@ -24,7 +24,7 @@ export const MESSAGE_TERMS = {
     "Messages are between two graduates, and only once both have turned them on.",
     "The two of you are the only people who see a message in the app, unless one of you reports it. WCF staff can't open or search conversations here.",
     `If either of you reports a message, a WCF moderator sees that message and the ${REPORT_CONTEXT} before it, with both of your names. They never see the rest.`,
-    "Messages are kept in WCF's records system. The few people who run that system for WCF could reach them there, for example if the law requires it.",
+    "Messages are kept in WCF's records system, including any you take back. The few people who run that system for WCF could reach them there, for example if the law requires it.",
     "Nobody is watching for messages, so this isn't a way to get help. In an emergency, call 911. For the Veterans Crisis Line, call 988 and press 1, or text 838255.",
     "You can take back a message you sent, block someone, or turn messages off at any time. Someone you block isn't told.",
     "Keep private details out: phone numbers, addresses, and health or legal details, yours or anyone else's.",

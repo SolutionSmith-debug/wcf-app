@@ -10,7 +10,7 @@ import { EVENT_KEY } from "./member-events";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -238,6 +238,8 @@ export function parse(loc: Location): Route {
   if (p === "/member/certificate") return { name: "member", page: "certificate" };
   // Not in the menu: reached straight after creating an account, and from My steps and Account.
   if (p === "/member/photo") return { name: "member", page: "photo" };
+  // Not in the menu: reached from Community, Graduates and My steps.
+  if (p === "/member/messages") return { name: "member", page: "messages" };
   // Not in the menu: reached from Volunteer, and from Home before an event.
   if (p === "/member/pass") return { name: "member", page: "pass" };
   const mp = MEMBER_MENU.find((x) => x.href === p);

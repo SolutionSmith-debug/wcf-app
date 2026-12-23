@@ -9,8 +9,8 @@ import { now } from "./session";
 import type { Env } from "./types";
 import type { SpaceKind } from "../src/lib/forum";
 
-/** A Salesforce record Id (the sample data uses the same shape). Never sent to the browser. */
-const RECORD_ID = /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/;
+/** A Salesforce record Id, or a sample person's. Never sent to the browser. */
+const RECORD_ID = /^(?:[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?|003SAMPLE[0-9]{7})$/;
 export const isId = (x: unknown): x is string => typeof x === "string" && RECORD_ID.test(x);
 /** Long enough to read, write and send; a stale page just reloads. */
 const REF_S = 12 * 3600;

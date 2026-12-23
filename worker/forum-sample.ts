@@ -109,6 +109,7 @@ function db(): Store {
   const welcome = add("class", null, null, "Welcome to your class space. Say hello, and tell us one thing you hope to get from the next seven weeks.", 72);
   add("class", welcome, "003SAMPLE0000011", "Hello all. Hoping to get better at slowing down before I react.", 70);
   add("class", welcome, ME, "Hi everyone. Looking forward to week two.", 60);
+  add("class", welcome, "003SAMPLE0000012", "Good to have you here, Sam.", 3);
   const walk = add("class", null, "003SAMPLE0000012", "Anyone else doing the breathing practice on a walk instead of sitting? It works better for me.", 30);
   add("class", walk, "003SAMPLE0000013", "Same here. I do it with the dog first thing.", 28);
   add("class", null, ME, "Sample post that is waiting to be read before it shows.", 2, { status: "waiting", heldFor: "review", shownOn: null });

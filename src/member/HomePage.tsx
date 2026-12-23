@@ -10,6 +10,7 @@ import { dueText, nightOf, openMakeup } from "./Attendance";
 import type { MyNight } from "../lib/attendance-types";
 import { memberApi } from "./api";
 import { CallMe } from "./CallMe";
+import { CommunityNews } from "./CommunityNews";
 import { OutLink, longDay, useMemberRead } from "./parts";
 import { JourneyBar } from "./Journey";
 import { ChecksNote } from "./knowledge/ChecksPage";
@@ -23,8 +24,9 @@ import { PhotoReminder } from "./PhotoReminder";
  * "My steps": where they are in each program, and what's coming up next.
  * reminders: a dog handler's records coming due (from the handler check the menu already makes).
  * applyOpen: the service dog application can be opened here.
+ * community: the member community is switched on here, so there may be something new in it.
  */
-export function HomePage({ onEnd, handler, reminders, applyOpen }: { onEnd: (why: string) => void; handler: boolean; reminders?: DueReminder[]; applyOpen: boolean }) {
+export function HomePage({ onEnd, handler, reminders, applyOpen, community }: { onEnd: (why: string) => void; handler: boolean; reminders?: DueReminder[]; applyOpen: boolean; community: boolean }) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
   const cert = useMemberRead(memberApi.certificate, onEnd);
@@ -37,6 +39,7 @@ export function HomePage({ onEnd, handler, reminders, applyOpen }: { onEnd: (why
       {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} makeup={openMakeup(att.data, mine.data.cohort?.state === "finished" ? [] : mine.data.cohort?.sessions ?? [])}
         rate={att.data || att.problem ? mine.data.cohort?.sessions.filter((s) => s.rating === null && askRating(s, nightOf(att.data, s))).at(-1) : undefined} />}
       <DueReminders items={reminders} link />
+      {community && <CommunityNews onEnd={onEnd} />}
       <PhotoReminder onEnd={onEnd} />
       <ChecksNote onEnd={onEnd} />
       {!data && !home.problem && <p className="empty">Loading…</p>}

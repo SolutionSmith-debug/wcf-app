@@ -3,14 +3,22 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import { etTime, timeOfDay } from "../lib/format";
 import { onLink } from "../lib/router";
 import {
-  HIDE_REASONS, PHRASES_MAX, POST_MAX, REPLY_MAX, REPORTS_TO_HIDE_MAX, cleanPhrase, reportLabel,
-  type ForumOverview, type ForumSettings, type HideReason, type StaffCursor, type StaffPost, type StaffSpace, type StaffSpaceData, type StaffThread,
+  ABOUT_MAX, GROUP_NAME_MAX, HIDE_REASONS, PHRASES_MAX, POST_MAX, REPLY_MAX, REPORTS_TO_HIDE_MAX, cleanPhrase, reportLabel, type SETTING_FLAGS,
+  type ForumOverview, type ForumSettings, type HideReason, type SpaceKey, type StaffCursor, type StaffGroup, type StaffMessage, type StaffMessageLine, type StaffPost, type StaffSpace, type StaffSpaceData,
+  type StaffThread,
 } from "../lib/forum";
-import { decidePost, forumStaffError, getForum, getForumSpace, postAsWcf, replyAsWcf, saveForumSettings, type SpaceKey } from "../lib/forum-api";
+import { REPORT_CONTEXT } from "../lib/messages";
+import {
+  decideMessage, decidePost, forumStaffError, getForum, getForumSpace, postAsWcf, replyAsWcf, saveForumSettings, saveGroup, staffPostPhotoUrl,
+} from "../lib/forum-api";
 import { PersonLink, Section } from "../components/Section";
 
 /**
- * Member community (staff): the posts waiting for a moderator, every space, and WCF's settings.
+ * Member community (staff): the posts waiting for a moderator, private messages somebody reported, every space, the
+ * topics and groups graduates choose from, and WCF's settings.
+ *
+ * A private message is here only because one of its two people reported it, with the few before it. There is no way to
+ * open or search the rest, and members are told exactly this before they write one (src/lib/messages.ts).
  *
  * Who moderates is the Community moderator role (given on Staff access), never a name in code. How a worrying post is
  * handled is a set of switches a super admin changes here. Both were still open with A.J. when this was built
@@ -50,7 +58,7 @@ export function CommunityReviewPage() {
     <div className="page-head">
       <h1>Member community</h1>
       <p className="fresh">
-        Where members in a class, and graduates, post and reply.
+        Where members in a class, and graduates, post, reply and message each other.
         {d && <> Updated {timeOfDay(d.asOf)}. <button type="button" className="link-btn" onClick={() => { setDone(null); void load(); }}>Refresh</button></>}
       </p>
     </div>
@@ -64,7 +72,9 @@ export function CommunityReviewPage() {
       {done && <p ref={doneRef} tabIndex={-1} className="notice-ok" role="status">{done}</p>}
       <Standing d={d} />
       {d.moderator && <Queue d={d} act={act} />}
-      {d.moderator && <Spaces spaces={d.spaces} act={act} />}
+      {d.moderator && (d.settings.messages || d.messages.length > 0) && <Reported messages={d.messages} act={act} />}
+      {d.moderator && <Spaces spaces={d.spaces} topics={d.groups.filter((g) => g.kind === "topic" && g.active)} act={act} />}
+      {d.moderator && <Groups groups={d.groups} act={act} />}
       {!d.moderator && (
         <p className="notice-plain">You can change the settings, but you don&rsquo;t hold the Community moderator role, so members&rsquo; posts aren&rsquo;t shown to you.</p>
       )}
@@ -78,7 +88,7 @@ export function CommunityReviewPage() {
 type Act = (work: () => Promise<string>) => Promise<string | null>;
 const yesNo = (b: boolean) => (b ? "Yes" : "No");
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const spaceName = (s: { kind: string; name?: string | null; space?: string | null }) => (s.kind === "class" ? s.name ?? s.space ?? "A class" : "Graduates");
+const spaceName = (s: { kind: string; name?: string | null; space?: string | null }) => (s.kind === "graduates" ? "Graduates" : s.name ?? s.space ?? (s.kind === "class" ? "A class" : "A group"));
 
 /** How things stand right now, in sentences. */
 function Standing({ d }: { d: ForumOverview }) {
@@ -110,7 +120,7 @@ function Standing({ d }: { d: ForumOverview }) {
 // ── one post, with what a moderator can do ───────────────────────────────────
 
 const STATUS: Record<StaffPost["status"], string> = { waiting: "Waiting", shown: "Showing", hidden: "Taken down", removed: "Taken back by its writer" };
-const HELD: Record<NonNullable<StaffPost["heldFor"]>, string> = { review: "Every post is read first", watch: "Matched a watch phrase", reported: "Reported by members" };
+const HELD: Record<NonNullable<StaffPost["heldFor"]>, string> = { review: "Every post is read first", watch: "Matched a watch phrase", reported: "Reported by members", photo: "Every photo is seen first" };
 
 function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act; context?: boolean; children?: ReactNode }) {
   const [ask, setAsk] = useState(false);
@@ -118,7 +128,8 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const id = useId();
-  const safety = p.reports.some((r) => r.reason === "safety");
+  // Once someone has decided and nothing new has come in, there is nothing left to read first.
+  const first = p.reports.some((r) => r.reason === "safety") || (p.watch && (p.status === "waiting" || p.reports.length > 0));
   const who = p.author ? p.author.name : "Warriors Choice Foundation";
   const run = async (action: "show" | "hide") => {
     setBusy(true);
@@ -136,9 +147,10 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
       <p className="forum-meta">
         <span>{p.ref}</span>
         {context && <span>{spaceName(p)}</span>}
+        {p.topic && <span>Topic: {p.topic}</span>}
         <span>{etTime(p.at)}</span>
         <span className="tag">{STATUS[p.status]}</span>
-        {(p.watch || safety) && <span className="forum-flag">Read first</span>}
+        {first && <span className="forum-flag">Read first</span>}
       </p>
       <p className="forum-by">
         <strong>{p.author ? <PersonLink id={p.author.personId} name={p.author.name} /> : who}</strong>
@@ -147,6 +159,12 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
       </p>
       {context && p.replyTo && <p className="forum-context"><span className="sr-only">In reply to: </span>{p.replyTo.text ?? "A post that is no longer showing."}</p>}
       <p className="forum-text">{p.text}</p>
+      {p.picture && (
+        <figure className="forum-figure">
+          <img className="forum-photo" src={staffPostPhotoUrl(p.id)} alt={p.alt ?? "Photo with no description"} loading="lazy" decoding="async" />
+          <figcaption className="hint">{p.alt ? <>Its writer describes it as: {p.alt}</> : "Its writer gave no description."}</figcaption>
+        </figure>
+      )}
       {(p.heldFor || p.watch || p.reports.length > 0 || p.decided) && (
         <ul className="forum-facts small">
           {p.status === "waiting" && p.heldFor && <li>Waiting because: {HELD[p.heldFor].toLowerCase()}.</li>}
@@ -172,20 +190,27 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
       )}
       {decidable && ask && (
         <form className="notice-plain" onSubmit={(e: FormEvent) => { e.preventDefault(); if (reason) void run("hide"); }}>
-          <div className="field">
-            <label htmlFor={`${id}-why`}>Why are you taking {p.ref} down?</label>
-            <select id={`${id}-why`} value={reason} onChange={(e) => setReason(e.target.value as HideReason | "")}>
-              <option value="">Choose a reason</option>
-              {HIDE_REASONS.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
-            </select>
-            <p className="hint">Staff see the reason. Its writer is told only that WCF took the post down. Taking a post down doesn&rsquo;t contact anyone: if you are worried about the person, follow WCF&rsquo;s safety steps as well.</p>
-          </div>
+          <WhyDown id={`${id}-why`} what={p.ref} kind="post" value={reason} onChange={setReason} />
           <div className="search-row">
             <button type="submit" className="btn-line" disabled={busy || !reason}>{busy ? "Saving…" : "Take it down"}</button>
             <button type="button" className="link-btn" onClick={() => { setAsk(false); setErr(null); }}>Cancel</button>
           </div>
         </form>
       )}
+    </div>
+  );
+}
+
+/** The reason for taking a post or a message down. */
+function WhyDown({ id, what, kind, value, onChange }: { id: string; what: string; kind: "post" | "message"; value: HideReason | ""; onChange: (r: HideReason | "") => void }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>Why are you taking {what} down?</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value as HideReason | "")}>
+        <option value="">Choose a reason</option>
+        {HIDE_REASONS.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
+      </select>
+      <p className="hint">Staff see the reason. Its writer is told only that WCF took the {kind} down. Taking it down doesn&rsquo;t contact anyone: if you are worried about the person, follow WCF&rsquo;s safety steps as well.</p>
     </div>
   );
 }
@@ -202,14 +227,171 @@ function Queue({ d, act }: { d: ForumOverview; act: Act }) {
   );
 }
 
+// ── private messages somebody reported ───────────────────────────────────────
+
+const nameOf = (l: StaffMessageLine) => (l.from ? <PersonLink id={l.from.personId} name={l.from.name} /> : "A member");
+
+function Reported({ messages, act }: { messages: StaffMessage[]; act: Act }) {
+  return (
+    <Section id="mc-messages" title="Reported private messages" count={messages.length}
+      hint={`Two graduates wrote these to each other, and one of them reported it. You see the reported message and up to ${REPORT_CONTEXT} before it, and nothing else they wrote: members are told this before they send one. Each time these show to you is noted in the activity log.`}>
+      {messages.length === 0 && <p className="empty">Nobody has reported a message.</p>}
+      <ol className="forum-queue">
+        {messages.map((m) => <li key={m.id}><ReportedMessage m={m} act={act} /></li>)}
+      </ol>
+    </Section>
+  );
+}
+
+function ReportedMessage({ m, act }: { m: StaffMessage; act: Act }) {
+  const [ask, setAsk] = useState(false);
+  const [reason, setReason] = useState<HideReason | "">("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const id = useId();
+  const run = async (action: "leave" | "hide") => {
+    setBusy(true);
+    setErr(null);
+    const problem = await act(async () => {
+      await decideMessage(m.id, action, action === "hide" ? (reason as HideReason) : null);
+      return action === "hide" ? `${m.ref} taken down. The person it was sent to no longer sees it.` : `${m.ref} left as it is, and its report is closed.`;
+    });
+    setBusy(false);
+    if (problem) setErr(problem);
+  };
+  return (
+    <div className="forum-post">
+      <p className="forum-meta">
+        <span>{m.ref}</span><span>{etTime(m.at)}</span>
+        {m.status !== "shown" && <span className="tag">{STATUS[m.status]}</span>}
+        {m.reports.some((r) => r.reason === "safety") && <span className="forum-flag">Read first</span>}
+      </p>
+      {m.before.length > 0 && (
+        <ol className="forum-before" aria-label="The messages before it">
+          {m.before.map((l, i) => <li key={i}><strong>{nameOf(l)}</strong> <span className="muted">{etTime(l.at)}{l.status === "removed" ? ", taken back" : l.status === "hidden" ? ", taken down" : ""}</span><p className="forum-text">{l.text}</p></li>)}
+        </ol>
+      )}
+      <p className="forum-by"><strong>{nameOf(m)}</strong><span className="muted"> wrote the reported message</span></p>
+      <p className="forum-text">{m.text}</p>
+      <ul className="forum-facts small">
+        {m.reports.map((r, i) => <li key={i}>The other person reported it: &ldquo;{reportLabel(r.reason)}&rdquo;{r.at ? `, ${etTime(r.at)}` : ""}.</li>)}
+      </ul>
+      {err && <p className="error" role="alert">{err}</p>}
+      {!ask && (
+        <div className="search-row">
+          <button type="button" className="btn-line" disabled={busy} onClick={() => void run("leave")}>Leave it as it is<span className="sr-only">: {m.ref}</span></button>
+          {m.status === "shown" && <button type="button" className="btn-line" disabled={busy} onClick={() => setAsk(true)}>Take down<span className="sr-only">: {m.ref}</span></button>}
+        </div>
+      )}
+      {ask && (
+        <form className="notice-plain" onSubmit={(e: FormEvent) => { e.preventDefault(); if (reason) void run("hide"); }}>
+          <WhyDown id={`${id}-why`} what={m.ref} kind="message" value={reason} onChange={setReason} />
+          <div className="search-row">
+            <button type="submit" className="btn-line" disabled={busy || !reason}>{busy ? "Saving…" : "Take it down"}</button>
+            <button type="button" className="link-btn" onClick={() => { setAsk(false); setErr(null); }}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+// ── topics and groups ────────────────────────────────────────────────────────
+
+const KIND: Record<StaffGroup["kind"], { one: string; many: string; about: string }> = {
+  topic: { one: "topic", many: "Topics", about: "A label graduates can put on a post in their space, so others can show just that topic." },
+  group: { one: "group", many: "Groups", about: "A space of its own that any graduate can join or leave. Only the graduates in it, and WCF staff, can read it." },
+};
+
+function Groups({ groups, act }: { groups: StaffGroup[]; act: Act }) {
+  return (
+    <Section id="mc-groups" title="Topics and groups" hint="For graduates. Closing one hides it from members and keeps everything in it, and you can open it again.">
+      {(["topic", "group"] as const).map((kind) => <GroupList key={kind} kind={kind} groups={groups.filter((g) => g.kind === kind)} act={act} />)}
+    </Section>
+  );
+}
+
+function GroupList({ kind, groups, act }: { kind: StaffGroup["kind"]; groups: StaffGroup[]; act: Act }) {
+  const [form, setForm] = useState<StaffGroup | "new" | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const words = KIND[kind];
+  const flip = async (g: StaffGroup) => {
+    setBusy(true);
+    setErr(await act(async () => {
+      await saveGroup({ ...g, active: !g.active });
+      return g.active ? `${g.name} is closed. Members no longer see it.` : `${g.name} is open again.`;
+    }));
+    setBusy(false);
+  };
+  return (
+    <div className="forum-kind">
+      <h3 className="sub-h">{words.many}</h3>
+      <p className="hint">{words.about}</p>
+      {err && <p className="error" role="alert">{err}</p>}
+      {groups.length === 0 && <p className="empty">None yet.</p>}
+      <ul className="rows act-end">
+        {groups.map((g) => (
+          <li key={g.id}>
+            <strong>{g.name}</strong>
+            {!g.active && <span className="tag">Closed</span>}
+            <span className="row-meta">{plural(g.posts, "post")}{kind === "group" && `, ${plural(g.members, "graduate")}`}</span>
+            {g.about && <p className="row-note">{g.about}</p>}
+            <button type="button" className="btn-line rec" onClick={() => setForm(form !== "new" && form?.id === g.id ? null : g)} aria-expanded={form !== "new" && form?.id === g.id}>Change<span className="sr-only"> {g.name}</span></button>
+            <button type="button" className="btn-line" disabled={busy} onClick={() => void flip(g)}>{g.active ? "Close" : "Open again"}<span className="sr-only"> {g.name}</span></button>
+            {form !== "new" && form?.id === g.id && <GroupForm kind={kind} g={g} act={act} onClose={() => setForm(null)} />}
+          </li>
+        ))}
+      </ul>
+      {form === "new" ? <GroupForm kind={kind} g={null} act={act} onClose={() => setForm(null)} /> : <p><button type="button" className="btn-line" onClick={() => setForm("new")}>Add a {words.one}</button></p>}
+    </div>
+  );
+}
+
+function GroupForm({ kind, g, act, onClose }: { kind: StaffGroup["kind"]; g: StaffGroup | null; act: Act; onClose: () => void }) {
+  const id = useId();
+  const [name, setName] = useState(g?.name ?? "");
+  const [about, setAbout] = useState(g?.about ?? "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    const problem = await act(async () => {
+      await saveGroup({ id: g?.id ?? null, kind, name: name.trim(), about: about.trim() || null, active: g?.active ?? true });
+      return g ? `${name.trim()} saved.` : `${name.trim()} added. Graduates can see it now.`;
+    });
+    setBusy(false);
+    if (problem) setErr(problem); else onClose();
+  };
+  return (
+    <form className="notice-plain row-form forum-group-form" onSubmit={(e) => void save(e)}>
+      <div className="field">
+        <label htmlFor={`${id}-n`}>Name of the {KIND[kind].one}</label>
+        <input id={`${id}-n`} type="text" required maxLength={GROUP_NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-a`}>What it&rsquo;s about (optional)</label>
+        <input id={`${id}-a`} type="text" maxLength={ABOUT_MAX} value={about} onChange={(e) => setAbout(e.target.value)} />
+      </div>
+      {err && <p className="error" role="alert">{err}</p>}
+      <div className="search-row">
+        <button type="submit" className="btn-line" disabled={busy || !name.trim()}>{busy ? "Saving…" : g ? "Save" : `Add the ${KIND[kind].one}`}</button>
+        <button type="button" className="link-btn" onClick={onClose}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
 // ── the spaces ───────────────────────────────────────────────────────────────
 
-const keyOf = (s: SpaceKey) => `${s.kind}:${s.cohortId ?? ""}`;
+const keyOf = (s: SpaceKey) => `${s.kind}:${s.cohortId ?? s.groupId ?? ""}`;
 
-function Spaces({ spaces, act }: { spaces: StaffSpace[]; act: Act }) {
+function Spaces({ spaces, topics, act }: { spaces: StaffSpace[]; topics: StaffGroup[]; act: Act }) {
   const [open, setOpen] = useState<SpaceKey | null>(null);
   return (
-    <Section id="mc-spaces" title="Spaces" count={spaces.length} hint="Each class has its own space, and graduates share one. Open a space to read everything in it, whatever its status, and to post as WCF.">
+    <Section id="mc-spaces" title="Spaces" count={spaces.length} hint="Each class has its own space, graduates share one, and each group is one. Open a space to read everything in it, whatever its status, and to post as WCF.">
       {spaces.length === 0 && <p className="empty">No spaces yet. A class gets its space when it is set up in Salesforce.</p>}
       <table className="dtable">
         <thead><tr><th scope="col">Space</th><th scope="col">Posts</th><th scope="col">Last post</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
@@ -222,7 +404,7 @@ function Spaces({ spaces, act }: { spaces: StaffSpace[]; act: Act }) {
                 <td data-label="Posts">{s.posts}</td>
                 <td data-label="Last post">{s.lastPostOn ? etTime(s.lastPostOn) : <span className="muted">None yet</span>}</td>
                 <td data-label="Open">
-                  <button type="button" className="link-btn" aria-expanded={on} onClick={() => setOpen(on ? null : { kind: s.kind, cohortId: s.cohortId })}>
+                  <button type="button" className="link-btn" aria-expanded={on} onClick={() => setOpen(on ? null : { kind: s.kind, cohortId: s.cohortId, groupId: s.groupId })}>
                     {on ? "Close" : "Open"}<span className="sr-only"> {spaceName(s)}</span>
                   </button>
                 </td>
@@ -231,12 +413,12 @@ function Spaces({ spaces, act }: { spaces: StaffSpace[]; act: Act }) {
           })}
         </tbody>
       </table>
-      {open && <SpaceView key={keyOf(open)} space={open} act={act} />}
+      {open && <SpaceView key={keyOf(open)} space={open} topics={open.kind === "graduates" ? topics : []} act={act} />}
     </Section>
   );
 }
 
-function SpaceView({ space, act }: { space: SpaceKey; act: Act }) {
+function SpaceView({ space, topics, act }: { space: SpaceKey; topics: StaffGroup[]; act: Act }) {
   const [d, setD] = useState<StaffSpaceData | null>(null);
   const [threads, setThreads] = useState<StaffThread[]>([]);
   const [more, setMore] = useState<StaffCursor | null>(null);
@@ -274,7 +456,7 @@ function SpaceView({ space, act }: { space: SpaceKey; act: Act }) {
       {d && (
         <>
           <h3 ref={headRef} tabIndex={-1}>{name}</h3>
-          <Say label={`Post to ${name} as WCF`} max={POST_MAX} button="Post as WCF" send={(text) => here(async () => { await postAsWcf(space, text); return `Posted to ${name} as Warriors Choice Foundation.`; })} />
+          <Say label={`Post to ${name} as WCF`} max={POST_MAX} button="Post as WCF" topics={topics} send={(text, topic) => here(async () => { await postAsWcf(space, text, topic); return `Posted to ${name} as Warriors Choice Foundation.`; })} />
           {threads.length === 0 && <p className="empty">Nothing has been posted here yet.</p>}
           <ol className="forum-threads">
             {threads.map((t) => (
@@ -305,9 +487,10 @@ function ReplyBox({ thread, send }: { thread: StaffThread; send: (text: string) 
 }
 
 /** A box for WCF's own words. Members see them as "Warriors Choice Foundation", never a staff name. */
-function Say({ label, max, button, send, onClose }: { label: string; max: number; button: string; send: (text: string) => Promise<string | null>; onClose?: () => void }) {
+function Say({ label, max, button, send, onClose, topics = [] }: { label: string; max: number; button: string; send: (text: string, topic: string | null) => Promise<string | null>; onClose?: () => void; topics?: StaffGroup[] }) {
   const id = useId();
   const [text, setText] = useState("");
+  const [topic, setTopic] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const left = max - text.trim().length;
@@ -316,10 +499,11 @@ function Say({ label, max, button, send, onClose }: { label: string; max: number
     if (!text.trim() || left < 0) return;
     setBusy(true);
     setErr(null);
-    const problem = await send(text);
+    const problem = await send(text, topic || null);
     setBusy(false);
     if (problem) return setErr(problem);
     setText("");
+    setTopic("");
     onClose?.();
   };
   return (
@@ -331,6 +515,15 @@ function Say({ label, max, button, send, onClose }: { label: string; max: number
           {left >= 0 ? `${left.toLocaleString("en-US")} characters left.` : `${(-left).toLocaleString("en-US")} characters too long.`} Members see &ldquo;Warriors Choice Foundation&rdquo;, not your name. It shows right away.
         </p>
       </div>
+      {topics.length > 0 && (
+        <div className="field forum-topic">
+          <label htmlFor={`${id}-t`}>Topic</label>
+          <select id={`${id}-t`} value={topic} onChange={(e) => setTopic(e.target.value)}>
+            <option value="">No topic</option>
+            {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </div>
+      )}
       {err && <p className="error" role="alert">{err}</p>}
       <div className="search-row">
         <button type="submit" className="btn-line" disabled={busy || !text.trim() || left < 0}>{busy ? "Sending…" : button}</button>
@@ -342,12 +535,16 @@ function Say({ label, max, button, send, onClose }: { label: string; max: number
 
 // ── settings ─────────────────────────────────────────────────────────────────
 
-const SWITCHES: { key: "open" | "posting" | "reviewFirst" | "holdWatched" | "supportNote"; label: string; hint: string }[] = [
+const SWITCHES: { key: (typeof SETTING_FLAGS)[number]; label: string; hint: string }[] = [
   { key: "open", label: "The community is open to members", hint: "Off: members see “The community isn’t open yet” and nothing else. It can only be on while someone holds the Community moderator role." },
   { key: "posting", label: "Members can post and reply", hint: "Off: members can read but not post. Use it when nobody can read new posts for a while." },
   { key: "reviewFirst", label: "A moderator reads every post before it shows", hint: "On: every post and reply waits on this page until a moderator shows it. Off: posts show right away, except the ones the next switch holds." },
   { key: "holdWatched", label: "Hold a post that matches a watch phrase", hint: "On: the post waits for a moderator even when other posts show right away, and comes first in the list. Off: it shows like any other post and is still marked “Read first” here." },
-  { key: "supportNote", label: "Show the support note after a post that matches a watch phrase", hint: "Its writer sees a short note with 988 press 1, text 838255 and 911, and how to ask WCF for a call. The note never says why it showed, and promises nothing." },
+  { key: "supportNote", label: "Show the support note after a post that matches a watch phrase", hint: "Its writer sees a short note with 988 press 1, text 838255 and 911, and how to ask WCF for a call. The note never says why it showed, and promises nothing. It shows after a private message the same way." },
+  { key: "messages", label: "Graduates can send each other private messages", hint: "Each graduate reads how messages work and turns them on first. No moderator sees a message unless one of the two people reports it, so watch phrases never bring one here. Off: nobody can read or write messages, and nothing is deleted." },
+  { key: "photos", label: "A post can carry a photo", hint: "Off: no new photos. The ones already posted still show." },
+  { key: "reviewPhotos", label: "A moderator sees every photo before it shows", hint: "On: a post with a photo waits on this page even when other posts show right away. No photo is checked by a computer first." },
+  { key: "emailNotices", label: "Email members when something is new for them", hint: "At most one until they have been back, between 9 AM and 8 PM Eastern. It says only that something is new in their WCF account. Each member can switch it off on their Community page." },
 ];
 
 function SettingsRead({ s }: { s: ForumSettings }) {

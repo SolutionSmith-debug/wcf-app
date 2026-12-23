@@ -8,7 +8,8 @@ import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from ".
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberVolunteering } from "../lib/member-events";
 import type { MemberImpact, MemberSponsor } from "../lib/donor-pages";
-import type { ForumPost, ForumPosted, MemberForum, ReportReason } from "../lib/forum";
+import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
+import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import type { MemberAttendance } from "../lib/attendance-types";
 import type { GivingHistory } from "../lib/giving";
 
@@ -23,6 +24,9 @@ export const eventCalendarUrl = (ref: string): string => `/api/member/events/${r
 export const MY_PHOTO_URL = "/api/member/photo";
 /** A classmate's or fellow graduate's photo, by the ref their list came with. */
 export const peerPhotoUrl = (ref: string) => `/api/member/photo/of/${encodeURIComponent(ref)}`;
+
+/** The photo on a community post, by the ref the post came with. */
+export const postPhotoUrl = (ref: string) => `/api/member/forum/photo/${encodeURIComponent(ref)}`;
 
 /** A sponsor listing's photo, by the ref its list came with. */
 export const listingPhotoUrl = (ref: string) => `/api/member/sponsor/photo/${encodeURIComponent(ref)}`;
@@ -67,10 +71,26 @@ export const memberApi = {
     post<MemberVolunteering>("/volunteering", { skills, ...(zip ? { zip } : {}), ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
   forum: () => send<MemberForum>("/api/member/forum"),
   forumOlder: (more: string) => post<{ posts: ForumPost[]; more: string | null }>("/forum/older", { more }),
-  forumPost: (space: string, text: string) => post<ForumPosted>("/forum/post", { space, text }),
+  /** One topic in the graduates' space, or a group they joined. */
+  forumOpen: (what: { topic: string } | { group: string }) => post<ForumSpace>("/forum/open", what),
+  /** photo: the JPEG as base64, and alt what its writer says is in it. */
+  forumPost: (space: string, text: string, more: { topic?: string; photo?: string; alt?: string } = {}) => post<ForumPosted>("/forum/post", { space, text, ...more }),
   forumReply: (ref: string, text: string) => post<ForumPosted>("/forum/reply", { post: ref, text }),
   forumReport: (ref: string, reason: ReportReason) => post<{ ok: true }>("/forum/report", { post: ref, reason }),
   forumRemove: (ref: string) => post<{ ok: true }>("/forum/remove", { post: ref }),
+  forumGroup: (group: string, into: boolean) => post<{ joined: boolean; members: number }>("/forum/group", { group, in: into }),
+  forumNew: () => send<ForumNew>("/api/member/forum/new"),
+  forumSeen: () => post<{ ok: true }>("/forum/seen"),
+  forumNotices: (on: boolean) => post<{ on: boolean }>("/forum/notices", { on }),
+  /** Private messages between graduates. Refs come from the member's own list, a post, or an open conversation. */
+  messages: () => send<MemberMessages>("/api/member/messages"),
+  messagesOn: () => post<{ takes: boolean }>("/messages/turn", { on: true, version: MESSAGE_TERMS.version }),
+  messagesOff: () => post<{ takes: boolean }>("/messages/turn", { on: false }),
+  openTalk: (what: { talk: string } | { person: string } | { more: string }) => post<MessageThread>("/messages/open", what),
+  sendMessage: (to: { talk: string } | { person: string }, text: string) => post<MessageSent>("/messages/send", { ...to, text }),
+  reportMessage: (message: string, reason: ReportReason) => post<{ ok: true }>("/messages/report", { message, reason }),
+  removeMessage: (message: string) => post<{ ok: true }>("/messages/remove", { message }),
+  block: (person: string, on: boolean) => post<{ ok: true }>("/messages/block", { person, on }),
   /** Donors: where WCF's money goes, and what they can sponsor. */
   impact: () => send<MemberImpact>("/api/member/impact"),
   sponsor: () => send<MemberSponsor>("/api/member/sponsor"),
