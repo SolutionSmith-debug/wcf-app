@@ -87,8 +87,8 @@ private class WCF_FormTimeTest {
         }
         update new Contact(Id = ks[0].Id, WCF_Staff_User__c = u.Id);
         WCF_AppSafety.reset();
-        System.runAs(u) System.assertEquals(0, ((List<Object>) form(read(), 'Baseline').get('quick')).size(), 'never their own');
-        System.runAs(WCF_AppTestRoles.staff('plain', new List<String>{ WCF_AppTestRoles.APP })) System.assertEquals(403, read().get('_status'));
+        System.runAs(u) { System.assertEquals(0, ((List<Object>) form(read(), 'Baseline').get('quick')).size(), 'never their own'); }
+        System.runAs(WCF_AppTestRoles.staff('plain', new List<String>{ WCF_AppTestRoles.APP })) { System.assertEquals(403, read().get('_status')); }
     }
 
     @IsTest static void eachTrackSeesItsOwnForms() {
@@ -102,7 +102,7 @@ private class WCF_FormTimeTest {
             Map<String, Object> a = read();
             System.assert(form(a, 'Baseline') == null && form(a, DOG) != null, JSON.serialize(a));
         }
-        System.runAs(WCF_AppTestRoles.onTrack('timecr', 'WCF_Community_Track')) System.assertEquals(403, read().get('_status'));
+        System.runAs(WCF_AppTestRoles.onTrack('timecr', 'WCF_Community_Track')) { System.assertEquals(403, read().get('_status')); }
         System.assertEquals(4, WCF_AppFormTime.middle(new List<Integer>{ 9, 5, 1, 3 }));
     }
 }
