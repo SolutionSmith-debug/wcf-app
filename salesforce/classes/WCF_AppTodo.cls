@@ -108,6 +108,7 @@ global with sharing class WCF_AppTodo {
     static List<Object> approvals() {
         if (!Schema.sObjectType.WCF_Approval_Request__c.isAccessible()) return null;
         Id uid = UserInfo.getUserId();
+        WCF_Approvals.catchUp();
         List<Object> rows = new List<Object>();
         List<WCF_Approval_Request__c> asked = [SELECT Id, Name, Request_Type__c, Authority__c, Clinical_Data__c, Requested_By__c, Requested_By__r.Name,
                 Requested_On__c, First_Approved_By__c, Second_Approved_By__c FROM WCF_Approval_Request__c
@@ -115,11 +116,13 @@ global with sharing class WCF_AppTodo {
         if (asked.isEmpty()) return rows;
         Set<Id> authIds = new Set<Id>();
         for (WCF_Approval_Request__c r : asked) authIds.add(r.Authority__c);
-        Map<Id, WCF_Decision_Authority__c> auth = new Map<Id, WCF_Decision_Authority__c>([SELECT Id, Approver__c, Alternate__c, Second_Review__c, Second_Approver__c
+        Map<Id, WCF_Decision_Authority__c> auth = new Map<Id, WCF_Decision_Authority__c>([SELECT Id, Approver__c, Alternate__c, Any_Admin__c, Second_Review__c, Second_Approver__c
                 FROM WCF_Decision_Authority__c WHERE Id IN :authIds WITH USER_MODE]);
         for (WCF_Approval_Request__c r : asked) {
             if (r.First_Approved_By__c == uid || r.Second_Approved_By__c == uid) continue;
-            if (WCF_Approvals.partFor(auth.get(r.Authority__c), r, uid) == null) continue;
+            String part = WCF_Approvals.partFor(auth.get(r.Authority__c), r, uid);
+            // Another admin already gave the approver's part: what is left is the second person's.
+            if (part == null || (part == 'approver' && r.First_Approved_By__c != null)) continue;
             rows.add(new Map<String, Object>{ 'id' => r.Id, 'ref' => r.Name, 'kind' => WCF_Approvals.keyOf(r.Request_Type__c),
                 'who' => r.Requested_By__r == null ? null : r.Requested_By__r.Name, 'since' => day(r.Requested_On__c) });
             if (rows.size() >= MAX_ROWS) break;

@@ -172,7 +172,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## One person, one record (Seth, Dec 23 2026)
 - Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
-  only with an approved "Record merge" request, never one's own record. A shared name alone is never enough when either record
+  only with a "Record merge" request another admin approved (any admin; Seth, Dec 23 2026), never one's own record. A shared name alone is never enough when either record
   came from the October 2026 import. The rules live in Salesforce; the Worker adds only who has an app account.
 - A copy from before every merge is kept in `WCF_Merge__c`, which nobody can read in Salesforce, and undo works from it. Any new
   kind of record that can hang on a Contact must survive a merge and an undo: `WCF_PersonMergeTest` has one of each.
@@ -185,7 +185,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not
   votes; no response is not consent. Only the Secretary records an outcome, after the review closes, with a verified
   meeting or written action, its record link and the current wording (Salesforce triggers enforce this).
-- Approvers and board members are named in Salesforce only (`WCF_Decision_Authority__c`, `WCF_Board_Seat__c`), never
+- Any admin approves basic things (Seth, Dec 23 2026); super admins keep only what is already theirs. `WCF_Admins` alone says who an
+  admin is, and `Any_Admin__c` on a kind of request opens it to them. Nobody approves their own request.
+- Named approvers and board members are in Salesforce only (`WCF_Decision_Authority__c`, `WCF_Board_Seat__c`), never
   in this repo. Payments are never a request type: all payments are final and never automated.
 - Directors' own sign-in stays off until `BOARD_DIRECTOR_SIGNIN` is "1" and the Secretary's access check passes per seat.
 - The audit log gets the operation and its code only: never request wording, notes, answers or disclosures.

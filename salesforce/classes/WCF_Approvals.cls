@@ -6,6 +6,8 @@
  *  - The person who asked can never approve, refuse or refer their own request.
  *  - The decider comes from the Decision Authority table (set by WCF leadership): the approver, or the alternate
  *    when the approver is the one asking. An empty approver means nobody is named yet and the request waits.
+ *  - A row can say any admin may decide instead (Seth, Dec 23 2026: "Any admin should be able to approve"). WCF_Admins
+ *    says who that is. Then no approver has to be named, and one admin's decision is enough.
  *  - A second qualified person approves as well when the table says so (always, or for exports with clinical data).
  *  - What was asked cannot change after it is sent, so the approver approves exactly that.
  *  - Above the table's amount limit staff cannot approve: the request is sent to the board, which makes a draft
@@ -49,7 +51,7 @@ public without sharing class WCF_Approvals {
     }
 
     static Map<Id, WCF_Decision_Authority__c> authorities(Set<Id> ids) {
-        return new Map<Id, WCF_Decision_Authority__c>([SELECT Id, Request_Type__c, Approver__c, Alternate__c, Second_Review__c, Second_Approver__c,
+        return new Map<Id, WCF_Decision_Authority__c>([SELECT Id, Request_Type__c, Approver__c, Alternate__c, Any_Admin__c, Second_Review__c, Second_Approver__c,
             Max_Amount__c, Expires_After_Days__c, Active__c FROM WCF_Decision_Authority__c WHERE Id IN :ids]);
     }
 
@@ -57,16 +59,24 @@ public without sharing class WCF_Approvals {
         return a.Second_Review__c == 'Always' || (a.Second_Review__c == 'If clinical data' && r.Clinical_Data__c == true);
     }
 
-    /** Who decides for the approver's part: the approver, or the alternate when the approver is the one asking. */
-    public static Id decider(WCF_Decision_Authority__c a, Id requester) {
+    /** Who is named for the approver's part: the approver, or the alternate when the approver is the one asking. */
+    static Id decider(WCF_Decision_Authority__c a, Id requester) {
         return a.Approver__c != null && a.Approver__c == requester ? a.Alternate__c : a.Approver__c;
+    }
+
+    /** May this person give the approver's part: the one named, or any admin when the row says so. Never the one who asked. */
+    public static Boolean decides(WCF_Decision_Authority__c a, Id requester, Id uid) {
+        if (a == null || uid == null || uid == requester) return false;
+        return decider(a, requester) == uid || (a.Any_Admin__c == true && WCF_Admins.has(uid));
     }
 
     /** Why nobody can finish this request yet, or null. */
     public static String blocked(WCF_Decision_Authority__c a, WCF_Approval_Request__c r) {
         if (a == null) return 'type_not_open';
-        if (a.Approver__c == null) return 'approver_not_named';
-        if (a.Approver__c == r.Requested_By__c && a.Alternate__c == null) return 'alternate_not_named';
+        if (decider(a, r.Requested_By__c) == null) {
+            if (a.Any_Admin__c == true) { if (!WCF_Admins.besides(r.Requested_By__c)) return 'no_other_admin'; }
+            else return a.Approver__c == null ? 'approver_not_named' : 'alternate_not_named';
+        }
         if (needsSecond(a, r) && a.Second_Approver__c == null) return 'second_not_named';
         if (needsSecond(a, r) && a.Second_Approver__c == r.Requested_By__c) return 'second_is_requester';
         return null;
@@ -79,10 +89,11 @@ public without sharing class WCF_Approvals {
     /** What part this user can take in deciding it right now: 'approver', 'second' or null. */
     public static String partFor(WCF_Decision_Authority__c a, WCF_Approval_Request__c r, Id uid) {
         if (a == null || uid == r.Requested_By__c) return null;
-        if (decider(a, r.Requested_By__c) == uid && r.First_Approved_By__c == null) return 'approver';
+        Boolean decides = decides(a, r.Requested_By__c, uid);
+        if (decides && r.First_Approved_By__c == null) return 'approver';
         if (needsSecond(a, r) && a.Second_Approver__c == uid && r.Second_Approved_By__c == null && r.First_Approved_By__c != uid) return 'second';
         // Someone who already gave their part can still refuse or refer it.
-        if (decider(a, r.Requested_By__c) == uid) return 'approver';
+        if (decides) return 'approver';
         return null;
     }
 
@@ -139,11 +150,28 @@ public without sharing class WCF_Approvals {
         for (WCF_Approval_Request__c r : rows) {
             WCF_Decision_Authority__c a = auth.get(r.Authority__c);
             if (a == null) continue;
-            for (Id u : new List<Id>{ a.Approver__c, a.Alternate__c, a.Second_Approver__c }) {
+            Set<Id> who = new Set<Id>{ a.Approver__c, a.Alternate__c, a.Second_Approver__c };
+            if (a.Any_Admin__c == true) who.addAll(WCF_Admins.all());
+            for (Id u : who) {
                 if (u != null && u != r.OwnerId) shares.add(new WCF_Approval_Request__Share(ParentId = r.Id, UserOrGroupId = u, AccessLevel = 'Edit', RowCause = 'Manual'));
             }
         }
         // A user who already has access (or is inactive) is skipped rather than failing the save.
+        if (!shares.isEmpty()) Database.insert(shares, false);
+    }
+
+    /** Someone who became an admin after a request was sent gets it the next time they look at what is waiting for them. */
+    public static void catchUp() {
+        Id me = UserInfo.getUserId();
+        if (!WCF_Admins.me()) return;
+        List<String> open = new List<String>{ WAITING, APPROVED, BOARD };
+        Map<Id, WCF_Approval_Request__c> found = new Map<Id, WCF_Approval_Request__c>([SELECT Id FROM WCF_Approval_Request__c
+            WHERE Authority__r.Any_Admin__c = true AND Status__c IN :open AND OwnerId != :me ORDER BY Requested_On__c DESC LIMIT 500]);
+        if (found.isEmpty()) return;
+        Set<Id> missing = found.keySet().clone();
+        for (WCF_Approval_Request__Share s : [SELECT ParentId FROM WCF_Approval_Request__Share WHERE ParentId IN :found.keySet() AND UserOrGroupId = :me]) missing.remove(s.ParentId);
+        List<WCF_Approval_Request__Share> shares = new List<WCF_Approval_Request__Share>();
+        for (Id r : missing) shares.add(new WCF_Approval_Request__Share(ParentId = r, UserOrGroupId = me, AccessLevel = 'Edit', RowCause = 'Manual'));
         if (!shares.isEmpty()) Database.insert(shares, false);
     }
 
@@ -177,6 +205,8 @@ public without sharing class WCF_Approvals {
             if (a == null) return 'type_not_open';
             String part = partFor(a, o, uid);
             if (part == null) return 'not_approver';
+            // Nobody decides on their own participant record, admin or not.
+            if (keyOf(o.Request_Type__c) == 'merge' && WCF_PersonMerge.isAboutMe(o.Id)) return 'own_record';
             if (r.Status__c == DECLINED || r.Status__c == BOARD) {
                 if (String.isBlank(r.Decision_Note__c)) return 'note_required';
                 if (r.Status__c == BOARD && part != 'approver') return 'not_approver';
@@ -215,7 +245,7 @@ public without sharing class WCF_Approvals {
             return null;
         }
         if (o.Status__c == APPROVED && r.Status__c == DONE) {
-            if (!requester && (a == null || decider(a, o.Requested_By__c) != uid)) return 'not_yours';
+            if (!requester && !decides(a, o.Requested_By__c, uid)) return 'not_yours';
             if (o.Expires_On__c != null && o.Expires_On__c < Date.today()) return 'expired';
             if (String.isBlank(r.Done_Evidence__c)) return 'evidence_required';
             // A merge asked for on the merge page is done by merging (WCF_PersonMerge), never by saying so.
@@ -247,12 +277,12 @@ public without sharing class WCF_Approvals {
         }
     }
 
-    /** A newly named approver, alternate or second reviewer gets the requests already waiting. */
+    /** A newly named approver, alternate or second reviewer gets the requests already waiting. So does every admin when the row is opened to them. */
     public static void authorityAfter(List<WCF_Decision_Authority__c> rows, Map<Id, WCF_Decision_Authority__c> old) {
         Set<Id> changed = new Set<Id>();
         for (WCF_Decision_Authority__c a : rows) {
             WCF_Decision_Authority__c o = old.get(a.Id);
-            if (a.Approver__c != o.Approver__c || a.Alternate__c != o.Alternate__c || a.Second_Approver__c != o.Second_Approver__c) changed.add(a.Id);
+            if (a.Approver__c != o.Approver__c || a.Alternate__c != o.Alternate__c || a.Second_Approver__c != o.Second_Approver__c || a.Any_Admin__c != o.Any_Admin__c) changed.add(a.Id);
         }
         if (changed.isEmpty()) return;
         share([SELECT Id, OwnerId, Authority__c FROM WCF_Approval_Request__c WHERE Authority__c IN :changed AND Status__c = :WAITING LIMIT 2000]);
