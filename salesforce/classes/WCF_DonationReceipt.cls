@@ -7,9 +7,11 @@
  * The record is marked Sent, with the time, before the email is handed over, so it can never go out twice. A receipt that
  * cannot be sent says why on the record and shows in the staff report. Setting Receipt Status back to Waiting sends it again.
  *
- * What it must say (IRS Publication 1771, written acknowledgment for gifts of $250 or more): the organization's name, the
- * amount, and that no goods or services were given in return. It also carries the date, EIN and Florida's registration
- * statement (CH59368). Never any card details, and never a staff name.
+ * The wording is WCF's donation receipt form from its attorney (A.J., Dec 23 2026). Left out: the lines for checks and
+ * donated property, which a website card gift never is, and the signer's name (no staff names in public emails). Change
+ * the attorney's sentences only with WCF's say. IRS Publication 1771 needs the organization's name, the amount, and that
+ * no goods or services were given in return. It also carries the date, EIN and Florida's registration statement
+ * (CH59368). Never any card details.
  */
 public without sharing class WCF_DonationReceipt {
     public static final String SUBJECT = 'Thank you for your gift to Warriors Choice Foundation';
@@ -102,12 +104,15 @@ public without sharing class WCF_DonationReceipt {
     static String day(WCF_Donation__c d) { return d.Processed_On__c.format('MMMM d, yyyy', 'America/New_York'); }
     static String greeting(WCF_Donation__c d) { return String.isBlank(d.Donor_First_Name__c) ? 'Hello,' : 'Dear ' + d.Donor_First_Name__c.trim() + ','; }
     static String thanks(WCF_Donation__c d) {
-        return 'Thank you for your generous ' + (d.Frequency__c == 'Monthly' ? 'monthly ' : '') + 'gift to Warriors Choice Foundation. Because of supporters like you, more combat veterans '
-            + 'and first responders receive the care they\u2019ve earned: service dogs, our Resiliency Program, and long-term success services.';
+        return 'On behalf of the Board of Directors for Warriors Choice Foundation, a 501(c)(3) nonprofit organization, we would like to thank you for your generous support of our organization. '
+            + 'Accordingly, we would like to acknowledge your ' + (d.Frequency__c == 'Monthly' ? 'monthly ' : '') + 'donation of ' + money(d.Amount__c) + ' on ' + day(d) + '.';
     }
-    static final String TAX = 'Warriors Choice Foundation, Inc. is a registered 501(c)(3) nonprofit organization, EIN 81-4094917. Your contribution may be tax-deductible to the extent allowed by law. '
-        + 'No goods or services were provided in exchange for this gift.';
-    static final String KEEP = 'Please keep this email as your receipt and ask your tax advisor about deductibility.';
+    static final String IMPACT = 'Because of supporters like you, more combat veterans and first responders receive the care they\u2019ve earned: service dogs, our Resiliency Program, and long-term success services.';
+    static final String NOTHING_GIVEN = 'No goods or services were provided.';
+    static final String TAX = 'Please keep this written acknowledgment of your donation for your tax records. The IRS will no longer accept your canceled check as proof of any donation of $250 or more. '
+        + 'Changes in tax law also require us to estimate the value of goods or services, if any, that have been rendered to you in return for your contribution and to remind you that your contribution '
+        + 'is deductible only to the extent that it exceeds what we have provided. For your records, our Federal Tax-Exemption number is 81-4094917.';
+    static final String CLOSING = 'Thank you for your continued support of our important work in this field!';
 
     static List<List<String>> lines(WCF_Donation__c d) {
         List<List<String>> l = new List<List<String>>();
@@ -117,6 +122,7 @@ public without sharing class WCF_DonationReceipt {
         l.add(new List<String>{ 'Date received', day(d) });
         l.add(new List<String>{ 'Type', d.Frequency__c == 'Monthly' ? 'Monthly gift' : 'One-time gift' });
         if (d.Source__c == WCF_Donations.SERVICE_DOG) l.add(new List<String>{ 'Given through', 'Service Dog Program donation form' });
+        l.add(new List<String>{ 'Provided in return', NOTHING_GIVEN });
         l.add(new List<String>{ 'Receipt number', d.Name });
         return l;
     }
@@ -126,13 +132,13 @@ public without sharing class WCF_DonationReceipt {
         String rows = '';
         for (List<String> l : lines(d)) rows += '<tr><td style="padding:6px 12px 6px 0;color:#5F6368;font-size:15px;line-height:1.5;vertical-align:top;width:38%;">' + l[0]
             + '</td><td style="padding:6px 0;color:#0D0E10;font-size:' + (l[0] == 'Amount' ? '18px' : '15px') + ';line-height:1.5;font-weight:bold;vertical-align:top;word-break:break-word;">' + e(l[1]) + '</td></tr>';
-        String body = p(e(greeting(d))) + p(e(thanks(d))) + p('Your support makes a real and lasting difference in the lives of those who served.')
+        String body = p(e(greeting(d))) + p(e(thanks(d))) + p(e(IMPACT))
             + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;"><tr><td style="background:#f7f8f9;border:1px solid #e3e5e8;border-radius:6px;padding:16px 18px;">'
             + '<h2 style="margin:0 0 8px 0;font-size:18px;line-height:1.3;color:#0D0E10;">Your donation receipt</h2>'
             + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' + rows + '</table></td></tr></table>'
-            + p(e(TAX)) + p(e(KEEP))
+            + p(e(TAX)) + p(e(CLOSING))
             + p('Questions about your donation? Just reply to this email, or write to us at <a href="mailto:' + CONTACT_ADDRESS + '" style="color:#1B1E22;text-decoration:underline;">' + CONTACT_ADDRESS + '</a>.')
-            + '<p style="color:#1B1E22;font-size:16px;line-height:1.6;margin-bottom:0;">With gratitude,<br/><strong>The Warriors Choice Foundation Team</strong></p>';
+            + '<p style="color:#1B1E22;font-size:16px;line-height:1.6;margin-bottom:0;">Very truly yours,<br/><strong>Warriors Choice Foundation</strong></p>';
         String preview = 'Your receipt for ' + money(d.Amount__c) + ', received ' + day(d) + '.';
         return WCF_EmailLayout.darkSafe('<!DOCTYPE html><html lang="en">' + WCF_EmailLayout.head().replace('</head>', '<title>' + SUBJECT + '</title></head>') + '<body style="margin:0;padding:0;background-color:#f4f5f6;">'
             + '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f4f5f6;">' + e(preview) + '</div>'
@@ -146,9 +152,9 @@ public without sharing class WCF_DonationReceipt {
     }
 
     public static String text(WCF_Donation__c d) {
-        List<String> t = new List<String>{ greeting(d), '', thanks(d), '', 'YOUR DONATION RECEIPT' };
+        List<String> t = new List<String>{ greeting(d), '', thanks(d), '', IMPACT, '', 'YOUR DONATION RECEIPT' };
         for (List<String> l : lines(d)) t.add(l[0] + ': ' + l[1]);
-        t.addAll(new List<String>{ '', TAX, '', KEEP, '', 'Questions about your donation? Just reply to this email, or write to us at ' + CONTACT_ADDRESS + '.', '', 'With gratitude,', 'The Warriors Choice Foundation Team', '',
+        t.addAll(new List<String>{ '', TAX, '', CLOSING, '', 'Questions about your donation? Just reply to this email, or write to us at ' + CONTACT_ADDRESS + '.', '', 'Very truly yours,', 'Warriors Choice Foundation', '',
             FLORIDA, '', 'Warriors Choice Foundation, Inc.', '110 Front Street, Suite 300, Jupiter, FL 33477' });
         return String.join(t, '\n');
     }

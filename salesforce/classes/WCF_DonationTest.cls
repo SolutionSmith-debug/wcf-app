@@ -391,12 +391,15 @@ private class WCF_DonationTest {
             Frequency__c = 'Monthly', Source__c = 'Service Dog Program form', Processed_On__c = DateTime.newInstanceGmt(2027, 1, 1, 3, 30, 0));
         String h = WCF_DonationReceipt.html(d);
         String t = WCF_DonationReceipt.text(d);
-        for (String s : new List<String>{ '$1,303.40', '$38.40', 'December 31, 2026', 'Monthly gift', '81-4094917', '501(c)(3)', 'No goods or services were provided in exchange for this gift.', 'CH59368', 'Service Dog Program donation form', 'communityrelations@warriorschoice.org' }) {
+        for (String s : new List<String>{ '$1,303.40', '$38.40', 'December 31, 2026', 'Monthly gift', '81-4094917', '501(c)(3)', 'No goods or services were provided.', 'On behalf of the Board of Directors', 'acknowledge your monthly donation of $1,303.40 on December 31, 2026.',
+                'deductible only to the extent that it exceeds what we have provided', 'CH59368', 'Service Dog Program donation form', 'communityrelations@warriorschoice.org' }) {
             System.assert(h.contains(s), 'html: ' + s);
             System.assert(t.contains(s), 'text: ' + s);
         }
         System.assert(h.contains('Dana &lt;b&gt;') && !h.contains('Dana <b>'), 'names are escaped');
-        System.assert(!h.toLowerCase().contains('cancel') && !t.toLowerCase().contains('cancel'), 'no cancel wording');
+        // The attorney's sentence about a "canceled check" is the only one: nothing about canceling a gift (Seth, Dec 23 2026).
+        System.assertEquals(1, h.toLowerCase().countMatches('cancel'), 'no cancel wording');
+        System.assertEquals(1, t.toLowerCase().countMatches('cancel'), 'no cancel wording');
         System.assert(!h.containsIgnoreCase('#C8102E'), 'brand red only');
         d.Donor_First_Name__c = null; d.Donor_Last_Name__c = null; d.Covered_Processing_Fee__c = 0;
         System.assert(WCF_DonationReceipt.text(d).startsWith('Hello,'));
