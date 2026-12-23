@@ -132,8 +132,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Nothing for a group under 5, nor where the rest could be worked out by subtraction. Averages are rounded in Salesforce. "Better" is
   the direction only: no clinical cut-off until a clinical reviewer signs off. Every look is logged. Never an agent tool.
 - `/drop-off` (`worker/path.ts`, Apex `WCF_AppPath`): how many people get from the interest form to the end of a class, days between,
-  follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves (someone on a track: their own program's parts). Counts and days
-  only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
+  follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves (on a track:
+  their own program's parts). Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
 
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
