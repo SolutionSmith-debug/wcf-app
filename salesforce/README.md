@@ -287,7 +287,8 @@ sends the form to the emailed receipt. Works without the web app; the app does n
   here). Uses `WCF_EmailLayout` and `WCF_Outreach`, which must be in the org.
 - `objects/WCF_Donation_Config__c` (custom setting, one org-wide row): the signing secret, Send Receipts, Send Receipts
   From, and the form numbers (blank means 10 and 9). **The secret is typed in Setup by an administrator, never kept
-  here.** While it is blank every notification is refused.
+  here.** While it is blank every notification is refused. (Visibility is Public because Production refuses a Protected
+  setting; Salesforce still shows it only to administrators and Apex.)
 - `permissionsets/WCF_Donation_Tracker` — see the tracker, correct a donor's name or email, send a receipt again. Not an
   app role. `permissionsets/WCF_Donation_Forms` — for the forms' connector user only: write a commitment (new fields
   come with no field access, even for an administrator, so the connector needs it).

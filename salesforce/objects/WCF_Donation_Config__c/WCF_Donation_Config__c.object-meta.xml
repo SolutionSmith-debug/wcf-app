@@ -4,5 +4,5 @@
     <description>Website donation tracker switches and the Stripe signing secret. Entered in Setup, Custom Settings, by an administrator. The secret never goes in a file or an email.</description>
     <enableFeeds>false</enableFeeds>
     <label>WCF Donation Config</label>
-    <visibility>Protected</visibility>
+    <visibility>Public</visibility>
 </CustomObject>
