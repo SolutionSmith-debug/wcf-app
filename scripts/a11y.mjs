@@ -68,6 +68,17 @@ const memberSteps = (t) => [
     await t.page.click(".rows .btn-line.rec");
     await t.page.waitForSelector(".detail");
   }],
+  ["/merge (ready to merge)", async () => {
+    await t.go("/merge/a0XSAMPLE0009001");
+    await t.page.click("text=Merge these two records");
+    await t.page.waitForSelector("text=Yes, merge them");
+  }],
+  ["/merge (undo form)", async () => {
+    await t.go("/merge/a0XSAMPLE0009003");
+    await t.page.click("text=Undo this merge");
+    await t.page.click("button[type=submit]");
+    await t.page.waitForSelector(".stack .error");
+  }],
   ["/board/cycle (every form open)", async () => {
     await t.go("/board");
     const reviews = await t.page.$$eval('a[href^="/board/cycle/"]', (as) => as.map((a) => a.getAttribute("href")));
