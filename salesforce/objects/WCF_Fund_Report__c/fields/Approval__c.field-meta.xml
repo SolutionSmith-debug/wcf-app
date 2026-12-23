@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Approval__c</fullName>
+    <description>Who at WCF approved these figures for donors, and when. Typed at publishing. Donors never see it.</description>
+    <label>Approved By</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <length>255</length>
+    <type>Text</type>
+</CustomField>

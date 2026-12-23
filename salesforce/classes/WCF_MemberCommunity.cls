@@ -111,8 +111,9 @@ global without sharing class WCF_MemberCommunity {
     /**
      * Active Volunteers Campaigns with a date that haven't ended (Eastern time), soonest first. An event with no date
      * (like the open-ended volunteer list) is not something to sign up for here. only = just that one, if it qualifies.
+     * WCF_DonorPages offers only these events for sponsorship.
      */
-    @TestVisible static List<Campaign> upcoming(Id only) {
+    public static List<Campaign> upcoming(Id only) {
         Id rt = rtId();
         if (rt == null) return new List<Campaign>();
         Date today = WCF_AppApi.todayEt();

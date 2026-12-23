@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>WCF_AppDonorPages</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_Donor_Pages</name>
+    </customPermissions>
+    <description>Donor pages in the WCF web app: write and publish how WCF uses its money, and open and close the dogs, events and items donors can sponsor. No access to the records outside the app. Assign with WCF App User.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Donor Pages</label>
+</PermissionSet>
