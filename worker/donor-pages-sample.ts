@@ -34,7 +34,7 @@ const sampleParts = (n: number): FundPart[] => [
 ];
 const report = (id: string, year: number, n: number, on: boolean): Report => ({
   id, period: String(year), starts: `${year}-01-01`, ends: `${year}-12-31`, source: `Sample figures for ${year}, not WCF's`, link: "https://example.org/sample-return", parts: sampleParts(n),
-  status: on ? "Published" : "Draft", approval: on ? "Sample note: approved by the sample treasurer" : null, publishedAt: on ? iso(Date.now() - 9 * DAY) : null, publishedBy: on ? "Casey Sample" : null,
+  status: on ? "Published" : "Draft", approval: on ? "Sample note: approved by the sample treasurer" : null, publishedAt: on ? iso(Date.now() - 9 * DAY) : null, publishedBy: on ? "Morgan Sample" : null,
 });
 const reports: Report[] = [report("a0RSAMPLE000003", YEAR, 1.4, false), report("a0RSAMPLE000002", YEAR - 1, 1.2, true), report("a0RSAMPLE000001", YEAR - 2, 1, true)];
 
@@ -84,21 +84,21 @@ const EVENTS: EventChoice[] = [
   { id: "701SAMPLE000001AAA", name: "Operation Resilient Pantry", start: ymd(Date.now() + 18 * DAY) },
   { id: "701SAMPLE000002AAA", name: "Meals That Matter", start: ymd(Date.now() + 46 * DAY) },
 ];
-const PLANS = "If plans change, WCF uses the gift for the other dogs in the program.";
+const PLANS = "WCF uses the gift for the other dogs in the program.";
 
 interface Listing extends ListingInput {
   id: string; code: string; status: "Draft" | "Open" | "Closed"; newsOn: string | null; online: number; supporter: number; openedAt: string | null; openedBy: string | null;
 }
 const listing = (n: number, v: Partial<Listing> & Pick<Listing, "kind" | "title">): Listing => ({
   id: `a0SSAMPLE${String(n).padStart(6, "0")}`, code: `SP-${String(n).padStart(4, "0")}`, status: "Open", story: null, purpose: null, fallback: PLANS, goal: null, other: null, ends: null, news: null,
-  newsOn: null, dog: null, event: null, online: 0, supporter: 0, openedAt: iso(Date.now() - 20 * DAY), openedBy: "Casey Sample", ...v,
+  newsOn: null, dog: null, event: null, online: 0, supporter: 0, openedAt: iso(Date.now() - 20 * DAY), openedBy: "Morgan Sample", ...v,
 });
 const listings: Listing[] = [
   listing(1, { kind: "Dog", title: "Juniper", dog: DOGS[0].id, goal: 6000, online: 2350, other: 500, supporter: 150, news: "Juniper passed her first public access practice at a hardware store this week.", newsOn: ymd(Date.now() - 4 * DAY),
     story: "Juniper is learning to work calmly around carts, crowds and loud noises. She already knows 14 commands and has never met a tennis ball she didn't like.", purpose: "Juniper's food, vet care, equipment and training" }),
   listing(2, { kind: "Dog", title: "Moss", dog: DOGS[1].id, goal: 6000, online: 400,
     story: "Moss is new to training. He spends his mornings on leash work and his afternoons asleep in the sun.", purpose: "Moss's food, vet care, equipment and training" }),
-  listing(3, { kind: "Event", title: "A holiday table for 40", event: EVENTS[1].id, goal: 1500, online: 975, fallback: "If the event can't go ahead, WCF uses the gift for its next event for veterans and first responders.",
+  listing(3, { kind: "Event", title: "Dinner for 40", event: EVENTS[1].id, goal: 1500, online: 975, fallback: "If the event can't go ahead, WCF uses the gift for its next event for veterans and first responders.",
     story: "A sit-down meal for veterans, first responders and their families. $25 covers one seat.", purpose: "Food, tables and the room for the meal" }),
   listing(4, { kind: "Item", title: "Training vests", goal: 800, online: 800, fallback: "Anything over the goal goes to other equipment for the dogs.",
     story: "Ten vests, so each dog in training has one that fits.", purpose: "Ten service-dog-in-training vests" }),

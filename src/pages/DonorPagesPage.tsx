@@ -415,7 +415,7 @@ function Photo({ l, busy, onSave, onRemove, onCancel }: { l: StaffListing; busy:
 }
 
 const FALLBACK: Record<Kind, string> = {
-  Dog: "If plans change, WCF uses the gift for the other dogs in the program.",
+  Dog: "WCF uses the gift for the other dogs in the program.",
   Event: "If the event can't go ahead, or raises more than it needs, WCF uses the gift for its other events for veterans and first responders.",
   Item: "If WCF can't buy it, or raises more than it needs, WCF uses the gift for its programs.",
 };
