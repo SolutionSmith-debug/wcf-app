@@ -118,7 +118,7 @@ export function NoteRow({ n, event, onRemove }: { n: EventNote; event: string | 
   );
 }
 
-/** On someone's page: their events and what staff noted. Nothing for staff without the role, or when there's nothing to show. */
+/** On someone's page: what staff noted from events, and the volunteer agreement. Nothing for staff without the role, or when there's nothing to show. */
 export function EventNotesPanel({ personId }: { personId: string }) {
   const [p, setP] = useState<PersonSignups | null>(null);
   const [down, setDown] = useState(false);
@@ -129,16 +129,17 @@ export function EventNotesPanel({ personId }: { personId: string }) {
     signupsApi.person(personId).then((x) => live && setP(x)).catch((e) => live && setDown(!(e instanceof ApiError && (e.status === 403 || e.status === 404 || e.status === 401))));
     return () => { live = false; };
   }, [personId]);
-  if (down) return <section className="panel" aria-labelledby="es-panel"><div className="panel-head"><h2 id="es-panel">Events and volunteering</h2></div><p className="empty">Event sign-ups can&rsquo;t be shown right now.</p></section>;
+  if (down) return <section className="panel" aria-labelledby="es-panel"><div className="panel-head"><h2 id="es-panel">Event notes</h2></div><p className="empty">Event notes can&rsquo;t be shown right now.</p></section>;
   if (!p || (p.events.length === 0 && p.notes.length === 0 && !p.agreedOn)) return null;
-  const types = priorityTypes(p), came = p.events.filter((e) => e.state === "came").length;
+  const types = priorityTypes(p);
   const eventName = (id: string | null) => p.events.find((e) => e.id === id)?.name ?? null;
+  // Their events and hours are on the timeline above, so this is only what the timeline doesn't say.
   return (
     <section className="panel" aria-labelledby="es-panel">
-      <div className="panel-head"><h2 id="es-panel">Events and volunteering</h2></div>
-      <p>{[`${plural(p.events.filter((e) => e.state !== "canceled" && e.state !== "invited").length, "event")} signed up for`, `came to ${came}`, p.hours > 0 ? `${hoursWords(p.hours)} given` : null].filter(Boolean).join(" · ")}</p>
+      <div className="panel-head"><h2 id="es-panel">Event notes</h2></div>
       {types.length > 0 && <p><strong>Ask first for:</strong> {types.join(", ")}</p>}
-      {p.notes.length > 0 && <ul className="rows">{p.notes.slice(0, 3).map((n) => <NoteRow key={n.id} n={n} event={eventName(n.eventId)} />)}</ul>}
+      {p.notes.length > 0 ? <ul className="rows">{p.notes.slice(0, 3).map((n) => <NoteRow key={n.id} n={n} event={eventName(n.eventId)} />)}</ul> : <p>No notes from events yet.</p>}
+      {p.agreedOn && <p>Agreed to the volunteer policies and waiver on {fullDay(p.agreedOn)}.</p>}
       <p><a href={`/event-signups/person/${p.personId}`} onClick={onLink}>{p.notes.length > 3 ? `See all ${p.notes.length} notes, or add one` : "See their events, or add a note"}</a></p>
     </section>
   );
