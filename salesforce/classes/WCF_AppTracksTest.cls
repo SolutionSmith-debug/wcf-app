@@ -207,12 +207,12 @@ private class WCF_AppTracksTest {
         Map<String, Set<String>> want = new Map<String, Set<String>>{
             RES => new Set<String>{ 'classes' }, DOG => new Set<String>{ 'applications' }, CR => new Set<String>() };
         for (String g : want.keySet()) System.runAs(WCF_AppTestRoles.onTrack('twin', g)) {
-            Map<String, Object> page = merge('person', new Map<String, String>{ 'id' => first });
+            Map<String, Object> page = mergePage('person', new Map<String, String>{ 'id' => first });
             Map<String, Object> m = (Map<String, Object>) ((List<Object>) page.get('matches'))[0];
             System.assertEquals(twin.Id, m.get('id'), g);
             System.assertEquals('zz.track@example.org', m.get('email'), g);
             System.assertEquals(g == RES ? 'Interested' : null, m.get('status'), g);
-            Map<String, Object> pair = (Map<String, Object>) merge('pair', new Map<String, String>{ 'keep' => first, 'gone' => twin.Id }).get('compare');
+            Map<String, Object> pair = (Map<String, Object>) mergePage('pair', new Map<String, String>{ 'keep' => first, 'gone' => twin.Id }).get('compare');
             Map<String, Object> side = (Map<String, Object>) pair.get('keep');
             System.assertEquals(g == RES ? 'Awaiting Cohort' : null, side.get('status'), g);
             Map<String, Object> counts = (Map<String, Object>) side.get('counts');
@@ -220,7 +220,7 @@ private class WCF_AppTracksTest {
             if (g == DOG) System.assertEquals(1, counts.get('applications'), 'the Resiliency program record is not counted');
         }
     }
-    static Map<String, Object> merge(String path, Map<String, String> params) {
+    static Map<String, Object> mergePage(String path, Map<String, String> params) {
         RestRequest req = new RestRequest();
         req.requestURI = '/services/apexrest/wcfmerge/v1/' + path;
         req.httpMethod = 'GET';
