@@ -157,8 +157,8 @@ Puts what comes in through Stripe into QuickBooks, sorted: gifts, puppy program 
 sales, events, training portal, and Stripe's fees. Shop orders are paid through Stripe, so the shop needs no connection of its
 own (a second one would count each order twice).
 
-**State:** built and tested with made-up payments, not yet against Stripe or Intuit's practice company. It can only write to the
-practice company. The real books need Seth's separate yes and a change to `books-post.ts`.
+**State:** running against Intuit's practice company since Dec 23 2026, with WCF's real Stripe activity: the first 48 days went in,
+and each kind's total, the payouts and the Stripe balance matched to the cent. It can only write to the practice company. The real books need Seth's separate yes and a change to `books-post.ts`.
 
 - `worker/books-sort.ts`: what each payment was for, and one day's entry. The surest mark is the form number FormAssembly puts
   on each payment. **A new paid form must be added to `FORMS` there**, or its payments wait as "not sorted yet".

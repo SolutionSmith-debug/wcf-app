@@ -16,7 +16,7 @@ const LABEL: Record<Kind, string> = {
 };
 
 /** FormAssembly stamps "Form 9 / Conn. 10 / Resp. 48" on everything its forms charge. A new paid form is added here. */
-const FORMS: Record<string, Kind> = { "9": "puppy", "10": "gift", "12": "dogFee", "17": "dogFee", "24": "dogFee", "35": "dogFee" };
+const FORMS: Record<string, Kind> = { "9": "puppy", "10": "gift", "12": "dogFee", "17": "dogFee", "24": "dogFee", "35": "dogFee", "25": "event" };
 
 /** What Stripe says about a payment: the marks WCF's own forms, shop and app leave on it, and its descriptions. */
 export interface Marks { createdBy: string[]; appDraft: boolean; texts: string[] }
