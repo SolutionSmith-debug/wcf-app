@@ -57,6 +57,7 @@ import { pruneAgents } from "./agent-store";
 import { mcp } from "./mcp";
 import { attendanceStaff } from "./attendance";
 import { store } from "./store";
+import { path } from "./path";
 import { progress } from "./progress";
 import { dogReview } from "./dog-review";
 import { alerts } from "./alerts";
@@ -487,6 +488,8 @@ app.route("/api/attendance", attendanceStaff);
 app.route("/api/time", timeStaff);
 // Participant progress: average check-in scores for everyone and by cohort (progress.ts).
 app.route("/api/progress", progress);
+// Where people drop off: counts and days from the interest form to the end of class (path.ts).
+app.route("/api/path", path);
 // One service dog application: answers, files, and the contact log for its references (dog-review.ts).
 app.route("/api/dog-review", dogReview);
 // Store orders: the website shop's orders, printed and shipped (store.ts).

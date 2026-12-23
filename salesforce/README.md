@@ -74,6 +74,15 @@ Sandbox (LetterFix) first; Production only after sign-off.
   (`address?id=`, read only). Same safety rules as `WCF_AppApi` (flags for responders only, never one's own record).
   Deploy order: after `WCF_AppSafety`, `WCF_AppViews`, `WCF_AppPostClass`, `WCF_AppEvents`, `WCF_Giving` and
   `WCF_PersonActivity`; then add `WCF_AppTools` to the WCF App User permission set.
+- `classes/WCF_AppPath.cls` + `WCF_AppPathTest.cls` — `GET /services/apexrest/wcfapp/v1/path/steps`, no parameters, for the
+  staff "Where people drop off" page (with sharing, USER_MODE, read only): how many people get from the interest form to
+  an invitation, the intake, a class and the end of it, the days between, how long until staff first reached or tried
+  each request, seats per class, check-ins answered, and the same steps for service dog applications. Counts and days
+  only: no names, Ids of people, staff names, scores or reasons, nothing worked out for fewer than 5, and the high-risk and
+  check-in follow-ups are never read. The first try comes from the `Log__c` lines of `WCF_Outreach__c`; how far a closed dog
+  application got comes from the stage-move Tasks of `WCF_AppTools` and `WCF_Program_Removal__c.Prior_Status__c`. A part the
+  signed-in person can't read comes back as `available: false`. Never reads `WCF_Seat_Offer__c`.
+  Deploy order: after `WCF_AppTools`; the class, its test, then add it to the WCF App User permission set.
 - `classes/WCF_AppAttendance.cls` + `WCF_AppAttendanceTest.cls` — `/services/apexrest/wcfapp/v1/attendance/cohort?id=`
   for staff (Resiliency page), with sharing and USER_MODE, read only: each night of one cohort from `Attendance__c`
   (present / part / missed, as `ZoomEventProcessor` filed them from Zoom), each make-up's progress (`WCF_Makeup`) and
@@ -289,8 +298,8 @@ sends the form to the emailed receipt. Works without the web app; the app does n
   `Gift_Key__c` and creates it when there is none (a donor whose card is declined sends the same response again). It
   never maps Status, Processed On or anything about the receipt. Because it runs first, a donor sees an error and is
   **not** charged when Salesforce is down or refuses the record (rehearsed on a copy of the form, Dec 23 2026). The
-  form's later Salesforce connector also needs `FA_Response_ID__c` on the Opportunity, so the hourly job can find a paid
-  gift whose Stripe notification never came.
+  form's later Salesforce connector also needs `FA_Response_ID__c` on the Opportunity, so the hourly job can find a
+  gift the form saved as paid when Stripe's notification never came.
 - **Processed:** `classes/WCF_StripeWebhook.cls` — `/services/apexrest/stripewebhook` on the WCF Engine Hooks site.
   Checks Stripe's signature, keeps a short list of facts in `objects/WCF_Stripe_Event__c` (never the whole message) and
   publishes `objects/WCF_Donation_Work__e`. Payments that did not come from the donation forms are not saved.
@@ -300,6 +309,9 @@ sends the form to the emailed receipt. Works without the web app; the app does n
 - **Receipt:** `classes/WCF_DonationReceipt.cls` — from info@, once per payment, only after the payment went through.
   Also sets the gift's NPSP acknowledgment status and date. To send one again, set Receipt Status back to Waiting.
 - `classes/WCF_DonationScheduler.cls` — hourly: retries, late gifts, "Not paid" after two hours, waiting receipts.
+  A gift the form saved as paid that Stripe never confirmed becomes **Check Stripe**: no processed date and no receipt,
+  and the staff report lists it until someone settles it. Only Stripe's signed notification makes a gift Processed,
+  because a form linked to the wrong Stripe account would also save a charge number.
 - `classes/WCF_DonationReport.cls` — the section for the community relations daily and weekly (`WCF_Inquiry`, not kept
   here). Uses `WCF_EmailLayout` and `WCF_Outreach`, which must be in the org.
 - `objects/WCF_Donation_Config__c` (custom setting, one org-wide row): the signing secret, Send Receipts, Send Receipts
@@ -696,6 +708,11 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   sign-up status, times and hours only: never an email, phone number or note. A staff member can't check themselves
   in or give themselves hours (`WCF_AppSafety.isOwn`). Walk-ins match an existing Contact only when the email (or
   mobile) AND last name agree; an address someone else uses sends staff back to search.
+- Skills map: `map` sends one row per active volunteer (skills, skill groups, rough place) with no name or Id, and
+  `volunteers?place=1` adds the rough place to each match. A rough place is a mailing ZIP code and state and a phone's
+  3-digit area code, nothing else. It is read in system mode, because `WCF_Volunteer_Staff` has no address fields, but
+  only for Contacts the staff member's own query returned. The app's server turns it into a wide area
+  (`worker/volunteer-map.ts`) and drops it.
 - Test: `WCF_AppEventsTest` (`ZZTEST` records, made and dropped by the test).
 - `permissionsets/WCF_Volunteer_Staff` — the class, the new fields, Volunteer Hours create/edit/delete, Volunteer
   Job create, Contact create (walk-ins). Adding people to a campaign also needs Campaign edit (Marketing User).

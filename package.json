@@ -16,7 +16,7 @@
     "test": "vitest run",
     "db:migrate:local": "wrangler d1 migrations apply wcf-app-db --local",
     "a11y": "node scripts/a11y.mjs",
-    "geo": "node scripts/build-geo.mjs",
+    "geo": "node scripts/build-geo.mjs && node scripts/build-volunteer-geo.mjs",
     "db:migrate:remote": "test -f wrangler.local.jsonc || (echo \"Missing wrangler.local.jsonc\" && exit 1); XDG_CONFIG_HOME=$HOME/.config/wcf-wrangler wrangler d1 migrations apply wcf-app-db --remote --config wrangler.local.jsonc"
   },
   "dependencies": {

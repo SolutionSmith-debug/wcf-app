@@ -1,0 +1,83 @@
+/* Volunteers, "Skills map". The shared chart parts are in charts.css; shades are its grays, red is only the picked area. */
+.vm-label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.vm-pick { display: grid; gap: 14px 32px; margin: 16px 0 20px; }
+.vm-exact { margin: 0; }
+.vm-exact .vm-label { margin: 0 0 6px; }
+@media (min-width: 700px) { .vm-pick { grid-template-columns: minmax(0, 400px) auto; justify-content: start; } .vm-pick > :first-child { grid-column: 1 / -1; } }
+.vm-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 20px 32px; align-items: start; }
+.vm-h3 { margin: 18px 0 4px; font-size: 16px; }
+.vm-h3:first-child { margin-top: 0; }
+
+/* The map and the grid share one scale, a step stronger than the charts' own: most areas have one or two people, and that must show. */
+.vm-scale { --g0: color-mix(in srgb, var(--ink) 3%, var(--paper)); --g1: color-mix(in srgb, var(--ink) 15%, var(--paper)); --g2: color-mix(in srgb, var(--ink) 25%, var(--paper)); --g3: color-mix(in srgb, var(--ink) 37%, var(--paper)); --g4: color-mix(in srgb, var(--ink) 64%, var(--paper)); }
+.vm-scale .meter-bar { background: var(--chip); }
+
+/* the map: numbers are page text over the picture, so they keep their size on a phone */
+.am { container-type: inline-size; }
+.am-box { position: relative; aspect-ratio: var(--ratio); }
+.am-fl .am-box { margin-right: 104px; }
+.am-us .am-box { margin-right: 24px; }
+.am svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.am-us svg { overflow: hidden; }
+.am-wait { min-height: 240px; }
+.am-area { cursor: pointer; }
+.am-area path { stroke: var(--edge); stroke-width: 1.25; stroke-linejoin: round; transition: fill .25s; }
+.am-us .am-area path { stroke-width: .75; }
+.am-area .am-lines { fill: none; stroke-width: .5; opacity: .5; }
+.am-0 path:first-child { fill: var(--g0); } .am-1 path:first-child { fill: var(--g1); } .am-2 path:first-child { fill: var(--g2); } .am-3 path:first-child { fill: var(--g3); }
+.am-4 path:first-child { fill: var(--g4); } .am-5 path:first-child { fill: var(--g5); }
+.am-picked path:first-child { fill: #DB0000; }
+.am-over { fill: none; stroke: var(--ink); stroke-width: 2.5; pointer-events: none; }
+.am-us .am-over { stroke-width: 1.75; }
+.am-lead { stroke: var(--edge); stroke-width: 1; pointer-events: none; }
+.am-n, .am-name { position: absolute; pointer-events: none; white-space: nowrap; line-height: 1.1; }
+.am-n { transform: translate(-50%, -50%); font-size: 19px; font-weight: 700; text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; }
+.am-n small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; }
+.am-n small.alone { color: var(--muted); }
+.am-us .am-n { font-size: 16px; }
+.am-n.on-am-4, .am-n.on-am-5 { color: var(--paper); }
+.am-n.on-am-picked { color: #fff; }
+.am-n.am-out { transform: translateY(-50%); font-size: 14px; }
+.am-name { transform: translate(8px, -50%); font-size: 14px; }
+.am-name.is-left { transform: translate(calc(-100% - 8px), -50%); }
+.am-name[data-none] { color: var(--muted); }
+.am-tip { left: 0; transform: translate(-50%, calc(-100% - 18px)); max-width: none; width: max-content; }
+.am-tip > span:last-child:not(.tip-main) { max-width: 220px; }
+.am-tip[data-flip] { transform: translate(-50%, 18px); }
+.am-tip[data-end] { transform: translate(-85%, calc(-100% - 18px)); }
+/* A phone: numbers only. The list under the map has the names. */
+@container (max-width: 480px) {
+  .am-fl .am-box, .am-us .am-box { margin-right: 0; }
+  .am-name, .am-n small, .am-n.am-out, .am-lead { display: none; }
+  .am-n { font-size: 16px; }
+  .am-us .am-n { font-size: 13px; }
+}
+.vm-key { margin-top: 16px; }
+.am-swatch-0 { background: var(--g0); }
+.am-swatch-picked { background: #DB0000; border-color: #DB0000; }
+/* the same numbers as a list of buttons */
+.vm-list ul { list-style: none; margin: 0; padding: 0; }
+.vm-list li + li { border-top: 1px solid var(--line); }
+.vm-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: baseline; width: 100%; min-height: 48px; padding: 8px 10px 10px 14px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.vm-row:hover, .vm-row[aria-pressed="true"] { background: var(--chip); }
+.vm-row[aria-pressed="true"]::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--bar); background: #DB0000; }
+.vm-row[aria-pressed="true"] .vm-row-name { font-weight: 700; }
+.vm-row b { font-variant-numeric: tabular-nums; }
+.vm-row .meter-bar { grid-column: 1 / -1; height: 6px; }
+.vm-more { margin: 10px 0 0; padding-left: 14px; font-size: 15px; }
+
+/* the picked area */
+.vm-area { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px 40px; align-items: start; }
+.vm-read p { margin: 0 0 12px; }
+.vm-big { font-size: 17px; line-height: 1.35; }
+.vm-big b { display: block; font-size: 56px; line-height: 1; letter-spacing: -.01em; }
+.vm-skills { margin: 14px 0 0; }
+.vm-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 0 16px; align-items: start; }
+.vm-two .meters li { grid-template-columns: 148px minmax(0, 1fr) 32px; }
+.vm-tags { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; list-style: none; }
+.vol-where { max-width: 360px; margin: 0 0 14px; }
+@media (max-width: 860px) {
+  .vm-split, .vm-area { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .am-area path { transition: none; } }
+@media (forced-colors: active) { .am-area path { stroke: CanvasText; } .am-picked path:first-child { fill: Highlight; } }
