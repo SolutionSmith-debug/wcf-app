@@ -59,6 +59,13 @@ async function pickPhoto(page) {
   await page.waitForSelector(".photo-controls input[type=range]");
 }
 
+/** Hides the menu beside the page (or shows it again). The button keeps the focus. A phone's width has no such button. */
+async function foldMenu(page, to) {
+  if (page.viewportSize().width < 1000) return;
+  await page.click(".menu-fold");
+  await page.waitForSelector(to === "hidden" ? ".menu-fold.folded:focus" : ".menu-fold:not(.folded):focus");
+}
+
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
 const memberSteps = (t) => [
   ["/approvals (ask form)", async () => {
@@ -137,6 +144,15 @@ const memberSteps = (t) => [
     await t.page.waitForSelector("dialog.find[open]");
     await t.page.keyboard.type("sample");
     await t.page.waitForSelector("dialog.find .find-group");
+  }],
+  ["/people (menu hidden, and still hidden on the next page)", async () => {
+    await t.go("/");
+    await foldMenu(t.page, "hidden");
+    await t.go("/people");
+    if (await t.page.locator("#side-list").count() && t.page.viewportSize().width >= 1000) fail("the staff menu came back by itself on the next page");
+  }],
+  ["/people (menu shown again)", async () => {
+    await foldMenu(t.page, "shown");
   }],
   ["/person (timeline, filtered)", async () => {
     await t.go("/person/003SAMPLE0000002");
@@ -894,6 +910,14 @@ const memberSteps = (t) => [
   ["/member/account (adding a passkey)", async () => {
     await t.page.click("button:has-text('Add a passkey on this device')");
     await t.page.waitForSelector("#add-key-h");
+  }],
+  ["/member/class (menu hidden)", async () => {
+    await t.go("/member/class");
+    await foldMenu(t.page, "hidden");
+    await t.page.waitForSelector(".sessions");
+  }],
+  ["/member/class (menu shown again)", async () => {
+    await foldMenu(t.page, "shown");
   }],
   ["/member/account (largest text)", async () => {
     await t.go("/member/account");
