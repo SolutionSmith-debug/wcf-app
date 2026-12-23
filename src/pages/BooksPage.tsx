@@ -105,7 +105,7 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
         {periods.map((p) => <button key={p.key} type="button" className="chip" aria-pressed={p.key === now.key} onClick={() => go({ period: p.key })}>{p.label}</button>)}
       </div>
       {!d.addsUp && <p className="notice-plain" role="status">These figures don&rsquo;t add up to QuickBooks&rsquo; own total, so part of the report wasn&rsquo;t read. Use the Profit and Loss report in QuickBooks until this is fixed.</p>}
-      {low.length > 0 && <p className="notice-plain" role="status">{low.join(" and ")} {low.length === 1 ? "looks" : "look"} low next to the months before, so {low.length === 1 ? "it" : "they"} may not be finished in QuickBooks yet. The real totals are probably higher.</p>}
+      {low.length > 0 && <p className="notice-plain" role="status">{low.join(" and ")} may not be finished in QuickBooks yet, so the real {low.length === 1 ? "total is" : "totals are"} probably higher.{against ? <> The comparison with last year stops at {monthLabel(against.through, true)}.</> : ""}</p>}
       {all.length === 0 ? <p className="empty">QuickBooks has no spending in this period.</p> : (
         <>
           <Slab label="In short" figure={money(total)} text={now.key === "12m" ? "spent in the last 12 months" : now.key === String(thisYear) ? `spent in ${thisYear} so far` : `spent in ${now.key}`}
@@ -161,7 +161,7 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
       <Section id="bk-notes" title="Reading these figures">
         <ul className="fin-notes">
           <li>These come from QuickBooks&rsquo; Profit and Loss report{d.basis === "cash" ? ", on a cash basis: money counts on the day it was paid" : d.basis === "accrual" ? ", on an accrual basis: a bill counts on its own date, paid or not" : ""}.</li>
-          <li>The newest months are often unfinished. Spending shows here once it has been entered and sorted in QuickBooks, so {monthLabel(thisMonth, true)} may look low.</li>
+          <li>The newest months are often unfinished. Spending shows here once it has been entered and sorted in QuickBooks, so {[...low, monthLabel(thisMonth, true)].join(" and ")} may look low.</li>
           <li>QuickBooks isn&rsquo;t split by program, so nothing here says what a program costs.</li>
           <li>&ldquo;Came in&rdquo; is what QuickBooks holds. <a href="/finance" onClick={onLink}>Money received</a> counts from Salesforce and the website shop, so the two can differ.</li>
           <li><a href="/finance/staff-time" onClick={onLink}>Staff time</a> isn&rsquo;t added here. QuickBooks already counts what staff are paid.</li>
