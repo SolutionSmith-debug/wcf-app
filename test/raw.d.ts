@@ -3,8 +3,8 @@ declare module "*?raw" {
   const text: string;
   export default text;
 }
-/** Vite: the files matching a pattern, by path: only the paths, or with each file's text. */
+/** Vite: the files matching a pattern, by path; with ?raw, their text. */
 interface ImportMeta {
   glob(pattern: string): Record<string, () => Promise<unknown>>;
-  glob(pattern: string, how: { query: "?raw"; import: "default"; eager: true }): Record<string, string>;
+  glob(pattern: string, opts: { query: "?raw"; import: "default"; eager: true }): Record<string, string>;
 }
