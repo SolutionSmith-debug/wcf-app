@@ -97,10 +97,10 @@ global with sharing class WCF_AppFinance {
             if (d <= lastYearSameDay) sameDay.put(source, (sameDay.containsKey(source) ? sameDay.get(source) : 0) + amount);
         }
 
-        Row row(Map<String, Row> into, Date d, String name) {
+        Row row(Map<String, Row> rows, Date d, String name) {
             String month = String.valueOf(d).left(7), key = month + '|' + name;
-            if (!into.containsKey(key)) into.put(key, new Row(month, name));
-            return into.get(key);
+            if (!rows.containsKey(key)) rows.put(key, new Row(month, name));
+            return rows.get(key);
         }
         List<Object> maps(Map<String, Row> rows) {
             List<Object> out = new List<Object>();

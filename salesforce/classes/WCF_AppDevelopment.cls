@@ -270,15 +270,15 @@ global with sharing class WCF_AppDevelopment {
                 for (String k : gaveIn.get(m)) if (monthKey(byDonor.get(k).first) == m) newHere++;
                 months.add(new Map<String, Object>{ 'month' => m, 'fresh' => newHere, 'back' => gaveIn.get(m).size() - newHere });
             }
-            List<Object> sizes = new List<Object>();
-            for (Integer s : SIZES) sizes.add(bySize.get(s).row('least', String.valueOf(s)));
+            List<Object> bands = new List<Object>(); // not "sizes": Apex would read it as SIZES
+            for (Integer s : SIZES) bands.add(bySize.get(s).row('least', String.valueOf(s)));
             amounts.sort();
             Integer n = amounts.size();
             Decimal middle = n == 0 ? 0 : (Math.mod(n, 2) == 1 ? amounts[n / 2] : (amounts[n / 2 - 1] + amounts[n / 2]) / 2);
             return new Map<String, Object>{
                 'available' => true, 'from' => ymd(fromDay), 'donors' => gave.size(), 'gifts' => n, 'amount' => total,
                 'fresh' => fresh, 'again' => again, 'typical' => middle, 'largest' => n == 0 ? 0 : amounts[n - 1],
-                'recurring' => recurring.summary(), 'months' => months, 'sizes' => sizes, 'top' => top, 'topAmount' => topAmount
+                'recurring' => recurring.summary(), 'months' => months, 'sizes' => bands, 'top' => top, 'topAmount' => topAmount
             };
         }
     }
