@@ -6,7 +6,7 @@ export const SOURCES = ["gifts", "grants", "events", "shop", "fees", "unsorted"]
 export type Source = (typeof SOURCES)[number];
 
 /** Why a record marked won brought in nothing, or money that was given back. */
-export const LEFT_OUT = ["refunded", "disputed", "not_paid", "no_amount", "goods"] as const;
+export const LEFT_OUT = ["refunded", "disputed", "unconfirmed", "not_paid", "no_amount", "goods"] as const;
 export type LeftOut = (typeof LEFT_OUT)[number];
 
 interface Row<K extends string> { month: string; name: K; amount: number; count: number }

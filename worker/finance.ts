@@ -119,7 +119,7 @@ function mockReceived(today: string): unknown {
     asOf: new Date().toISOString(), today, truncated: false, development: true, rows: out, campaigns, lastYearToDate: before,
     notCounted: [
       { month: earlier, name: "refunded", amount: 400, count: 2 }, { month: earlier, name: "no_amount", amount: 0, count: 3 },
-      { month: last, name: "not_paid", amount: 0, count: 1 }, { month: last, name: "goods", amount: 0, count: 2 },
+      { month: last, name: "unconfirmed", amount: 50, count: 1 }, { month: last, name: "not_paid", amount: 0, count: 1 }, { month: last, name: "goods", amount: 0, count: 2 },
     ],
   };
 }

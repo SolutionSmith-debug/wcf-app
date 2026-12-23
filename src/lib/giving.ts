@@ -73,8 +73,8 @@ export const NO_GOODS = "No goods or services were provided in return for these 
 
 export const ANSWERS = ["Gift", "Part gift", "Not a gift"] as const;
 export type GiftAnswer = (typeof ANSWERS)[number];
-export type GiftProblem = "no_amount" | "not_paid" | "refunded" | "disputed";
-export const PROBLEMS: readonly GiftProblem[] = ["no_amount", "not_paid", "refunded", "disputed"];
+export type GiftProblem = "no_amount" | "not_paid" | "refunded" | "disputed" | "unconfirmed";
+export const PROBLEMS: readonly GiftProblem[] = ["no_amount", "not_paid", "refunded", "disputed", "unconfirmed"];
 
 /** One payment as staff see it, with what the app takes it to be. */
 export interface GiftRecord {
