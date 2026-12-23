@@ -152,6 +152,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never an agent tool. The log gets the step and record Ids: never names, contact details, picks or reasons.
 - The person timeline shows events and volunteer hours to staff who can read them, and gifts to `WCF_Development` holders only
   (`WCF_PersonActivity`, sorted by `WCF_Giving`); nobody else is told gifts were left out.
+  A Private event and its hours are left off for everyone. Someone WCF only invited reads "Invited to", never "Signed up for".
 
 ## Approvals and board review rules
 - Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not
