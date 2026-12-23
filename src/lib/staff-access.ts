@@ -33,7 +33,7 @@ export const SUPER_ROLE = "WCF_Super_Admin";
 export const ROLES = {
   WCF_App_User: { title: "App sign-in", what: "Sign in to this app. Everyone who uses it needs this first.", area: "start" },
   WCF_Checkin_Staff: { title: "Check-ins", what: "Edit the wording members read in check-ins, and see check-ins that failed to save.", area: "programs" },
-  WCF_Weekly_Checks_Staff: { title: "Weekly checks", what: "Edit and approve the questions after each Resiliency session, and see each participant's weekly check scores and answers. Course quizzes only, never assessment scores.", area: "programs", sensitive: true },
+  WCF_Weekly_Checks_Staff: { title: "Weekly checks", what: "Edit the questions after each Resiliency session, and see each participant's weekly check scores and answers. Course quizzes only, never assessment scores. Any admin can approve a week without this.", area: "programs", sensitive: true },
   WCF_Training_Staff: { title: "Handler training", what: "Mark handlers' written answers, open a module early, and keep the modules and questions up to date.", area: "programs" },
   WCF_Handler_Uploads: { title: "Handler uploads", what: "See what dog handlers send in (photos, videos, receipts, dog records) and mark it seen.", area: "programs" },
   WCF_Volunteer_Staff: { title: "Event check-in and volunteers", what: "Check volunteers in and out at events, see who signed up for what, record hours, find volunteers by skill, and read and write notes on how each person did.", area: "programs" },

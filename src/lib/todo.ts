@@ -22,6 +22,7 @@ const AREAS = {
   followups: { track: "resiliency", label: "Follow-ups", page: "All follow-ups", href: "/work?filter=all" },
   accounts: { track: "resiliency", label: "App accounts to approve", page: "People & Intake", href: "/people#accounts" },
   recordings: { track: "resiliency", label: "Make-up recordings to approve", page: "Resiliency", href: "/resiliency" },
+  weeklyChecks: { track: "resiliency", label: "Weekly checks to approve", page: "Weekly checks", href: "/weekly-checks" },
   binders: { track: "resiliency", label: "Binders to mail", page: "Resiliency", href: "/resiliency#binders" },
   quizzes: { track: "k9", label: "Quiz answers to mark", page: "Handler training", href: "/training#to-mark" },
   dogRecords: { track: "k9", label: "Dog records due", page: "Handler uploads", href: "/service-dog/uploads#due" },

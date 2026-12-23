@@ -6,7 +6,7 @@
 //   POST /access   {note?}  record that the signed-in admin reviewed access this quarter.
 //
 // Every answer comes from the Apex class WCF_AppGovernance as the signed-in user, and Salesforce refuses anyone
-// without "View Setup and Configuration". The app's own storage numbers are added only after Salesforce has said yes.
+// without "Modify All Data". The app's own storage numbers are added only after Salesforce has said yes.
 // Nothing here gives or takes away access: changes are made in Salesforce Setup, which each row links to, or, for the
 // app's own roles, by a super admin on the Staff access page (staff-access.ts).
 

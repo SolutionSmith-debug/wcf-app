@@ -33,20 +33,16 @@ public without sharing class WCF_SampleStaff {
         WCF_SampleKit.ins(out);
     }
 
-    /** Who decides what. The first three wait for `me`, the last three for `other`. Requests are made in the app or by request(). */
-    public static void deciders(Id me, Id other) {
+    /** Who decides what: any admin, except a personal-data export, which waits until somebody is named. Requests are made in the app or by requests(). */
+    public static void deciders() {
         if ([SELECT COUNT() FROM WCF_Decision_Authority__c WHERE Active__c = true] > 0) return;
         List<WCF_Decision_Authority__c> out = new List<WCF_Decision_Authority__c>();
-        Integer i = 0;
-        for (String t : WCF_SampleKit.values(WCF_Decision_Authority__c.Request_Type__c)) {
-            Boolean mine = t == 'Group message' || t == 'Program or marketing claim' || t == 'Record merge';
-            out.add(new WCF_Decision_Authority__c(Request_Type__c = t, Approver__c = mine ? me : other, Active__c = true, Status__c = 'Recommended', Basis__c = BASIS, Second_Review__c = 'Never', Max_Amount__c = t == 'K9 operating cost' ? 1500 : null, Expires_After_Days__c = 30));
-            i++;
-        }
+        for (String t : WCF_SampleKit.values(WCF_Decision_Authority__c.Request_Type__c))
+            out.add(new WCF_Decision_Authority__c(Request_Type__c = t, Any_Admin__c = t != 'Personal-data export', Active__c = true, Status__c = 'Recommended', Basis__c = BASIS, Second_Review__c = 'Never', Max_Amount__c = t == 'K9 operating cost' ? 1500 : null, Expires_After_Days__c = 30));
         WCF_SampleKit.ins(out);
     }
 
-    /** Requests made by the signed-in user; the other person decides on them. */
+    /** Requests made by the signed-in user; another admin decides on them. */
     public static void requests() {
         if ([SELECT COUNT() FROM WCF_Approval_Request__c WHERE Title__c LIKE 'Sample:%'] > 0) return;
         WCF_SampleKit.ins(new List<WCF_Approval_Request__c>{

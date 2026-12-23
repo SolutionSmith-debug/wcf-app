@@ -22,7 +22,7 @@ Every made-up person has a Department that starts with `WCF sample data`. Everyt
 2. Pause two flows, and note the version that was active: `Assessment_Result_Trigger_AI_Interpretation` (each score would call a
    paid AI service) and `WCF_Intake_Reminders` (would try to email people who were invited).
 3. From the Developer Console's Execute Anonymous window, run the steps in `WCF_SampleData.STEPS` in order, one part at a time:
-   `WCF_SampleData.run('classPeople', 1);`. Before `hours`, `deciders` and `requests`, set `WCF_SampleData.other` to a second staff
+   `WCF_SampleData.run('classPeople', 1);`. Before `hours`, set `WCF_SampleData.other` to a second staff
    member's user Id. `WCF_SampleData.dry(step, part)` does the same and then undoes it.
 4. Turn both flows back on at the version they were on.
 5. Run the `interestCalls` parts a couple of seconds apart. The app's invitation timer reads new interest follow-ups 50 at a time by the

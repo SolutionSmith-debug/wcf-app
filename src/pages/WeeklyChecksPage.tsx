@@ -16,21 +16,26 @@ import {
 
 /**
  * Weekly checks (staff): the questions after each Resiliency session, and how participants did. Seth, Dec 23 2026:
- * "see the questions, edit them, add new ones or remove, and also see participant scores". For the Weekly checks role
- * only. These are course quizzes: assessment scores live elsewhere and stay with the score viewer.
+ * "see the questions, edit them, add new ones or remove, and also see participant scores". For the Weekly checks role.
+ * Any admin without it can read the questions and approve or hide a week, and that is all this page offers them.
+ * These are course quizzes: assessment scores live elsewhere and stay with the score viewer.
  */
 export function WeeklyChecksPage({ tab, week, cohort }: { tab: "questions" | "scores"; week: number | null; cohort: string | null }) {
+  // Known once the questions have loaded: until then, and on the Scores tab, both tabs show.
+  const [editor, setEditor] = useState(true);
   return (
     <>
       <div className="page-head">
         <h1>Weekly checks</h1>
-        <p className="fresh">The questions after each Resiliency session, and how participants did.</p>
+        <p className="fresh">The questions after each Resiliency session{editor && ", and how participants did"}.</p>
       </div>
-      <nav className="vtabs" aria-label="Weekly checks">
-        <a href="/weekly-checks" onClick={onLink} aria-current={tab === "questions" ? "page" : undefined}>Questions</a>
-        <a href="/weekly-checks?tab=scores" onClick={onLink} aria-current={tab === "scores" ? "page" : undefined}>Scores</a>
-      </nav>
-      {tab === "questions" ? <Questions picked={week} /> : <Scores cohort={cohort} />}
+      {editor && (
+        <nav className="vtabs" aria-label="Weekly checks">
+          <a href="/weekly-checks" onClick={onLink} aria-current={tab === "questions" ? "page" : undefined}>Questions</a>
+          <a href="/weekly-checks?tab=scores" onClick={onLink} aria-current={tab === "scores" ? "page" : undefined}>Scores</a>
+        </nav>
+      )}
+      {tab === "questions" ? <Questions picked={week} onRole={setEditor} /> : <Scores cohort={cohort} />}
     </>
   );
 }
@@ -38,20 +43,27 @@ export function WeeklyChecksPage({ tab, week, cohort }: { tab: "questions" | "sc
 // ── questions ────────────────────────────────────────────────────────────────
 
 function weekState(w: StaffWeek): string {
-  if (!w.shown) return "Hidden";
+  // My work counts these two kinds (WCF_AppWeeklyChecks.toApprove). "Hidden" is a week someone approved and took back.
   if (!w.approvedAt) return "To approve";
+  if (!w.shown) return "Hidden";
   return w.changed ? "Changed" : "Approved";
 }
 
-function Questions({ picked }: { picked: number | null }) {
+function Questions({ picked, onRole }: { picked: number | null; onRole: (editor: boolean) => void }) {
   const { data: d, err, reload } = useData(getQuestions, "weekly-questions", { keep: true, text: checksErrorText });
   const [saved, setSaved] = useState<Record<number, StaffWeek>>({});
+  // Opened without a week: the first one to approve, and it stays there once approved, so its message can be read.
+  const first = useRef<number | null>(null);
   // A fresh read replaces what the last change answered with.
-  useEffect(() => setSaved({}), [d]);
+  useEffect(() => {
+    setSaved({});
+    if (d) onRole(d.editor);
+  }, [d, onRole]);
   if (!d) return err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>;
   const weeks = d.weeks.map((w) => saved[w.week] ?? w);
   if (weeks.length === 0) return <p className="notice-plain">The weekly checks aren&rsquo;t loaded in this Salesforce yet.</p>;
-  const w = weeks.find((x) => x.week === picked) ?? weeks.find((x) => weekState(x) !== "Approved") ?? weeks[0];
+  first.current ??= (weeks.find((x) => ["To approve", "Changed"].includes(weekState(x))) ?? weeks[0]).week;
+  const w = weeks.find((x) => x.week === (picked ?? first.current)) ?? weeks[0];
   return (
     <>
       {err && <p className="error" role="alert">{err}</p>}
@@ -63,7 +75,7 @@ function Questions({ picked }: { picked: number | null }) {
           </button>
         ))}
       </div>
-      <Week key={w.week} w={w} onChange={(next) => setSaved((s) => ({ ...s, [next.week]: next }))} onStale={reload} />
+      <Week key={w.week} w={w} editor={d.editor} onChange={(next) => setSaved((s) => ({ ...s, [next.week]: next }))} onStale={reload} />
     </>
   );
 }
@@ -71,7 +83,7 @@ function Questions({ picked }: { picked: number | null }) {
 /** Runs one change. Gives back what went wrong, or null when it is done. id: the question it is about. */
 type Act = (work: () => Promise<{ week: StaffWeek }>, done: string, id?: string) => Promise<string | null>;
 
-function Week({ w, onChange, onStale }: { w: StaffWeek; onChange: (w: StaffWeek) => void; onStale: () => void }) {
+function Week({ w, editor, onChange, onStale }: { w: StaffWeek; editor: boolean; onChange: (w: StaffWeek) => void; onStale: () => void }) {
   const [done, setDone] = useState<string | null>(null);
   const [stopped, setStopped] = useState<{ id: string; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
@@ -103,12 +115,14 @@ function Week({ w, onChange, onStale }: { w: StaffWeek; onChange: (w: StaffWeek)
         <Standing w={w} act={act} />
       </Section>
       <Section id="wc-questions" title="Questions" count={w.questions.length}
-        hint={`${w.shown ? "Members see a change as soon as you save it." : "Members see these once you approve the week."} Anyone who already did this week stays done, and their past answers keep the words they were asked.`}>
+        hint={editor
+          ? `${w.shown ? "Members see a change as soon as you save it." : "Members see these once you approve the week."} Anyone who already did this week stays done, and their past answers keep the words they were asked.`
+          : `${w.shown ? "Members see these now." : "Members see these once you approve the week."} To have one changed, ask someone with the Weekly checks role.`}>
         {w.questions.length === 0 && <p className="empty">No questions yet.</p>}
         <ol className="wc-list">
-          {w.questions.map((q, i) => <li key={q.id}><QuestionRow q={q} place={i + 1} w={w} act={act} /></li>)}
+          {w.questions.map((q, i) => <li key={q.id}><QuestionRow q={q} place={i + 1} w={w} editor={editor} act={act} /></li>)}
         </ol>
-        {adding
+        {!editor ? null : adding
           ? <QuestionForm title={`New question for Week ${w.week}`} onCancel={() => setAdding(false)}
               onSave={async (draft) => {
                 const bad = await act(() => addQuestion(w.week, draft), `Question added to Week ${w.week}.`);
@@ -118,7 +132,7 @@ function Week({ w, onChange, onStale }: { w: StaffWeek; onChange: (w: StaffWeek)
           : full ? <p className="hint">A week can have {MAX_QUESTIONS} questions at most.</p>
           : <button type="button" className="btn-line" onClick={() => setAdding(true)}>Add a question</button>}
       </Section>
-      {w.removed.length > 0 && (
+      {editor && w.removed.length > 0 && (
         <Section id="wc-removed" title="Removed questions" count={w.removed.length} hint="Members don't see these. Nothing is deleted, so you can put one back.">
           <ul className="wc-list">
             {w.removed.map((q) => <li key={q.id}><Removed q={q} week={w.week} act={act} /></li>)}
@@ -218,7 +232,7 @@ function Changed({ q }: { q: StaffQuestion }) {
   return <p className="row-meta">Last changed{q.changedBy ? ` by ${q.changedBy}` : ""}, {etTime(q.changedAt)}</p>;
 }
 
-function QuestionRow({ q, place, w, act }: { q: StaffQuestion; place: number; w: StaffWeek; act: Act }) {
+function QuestionRow({ q, place, w, editor, act }: { q: StaffQuestion; place: number; w: StaffWeek; editor: boolean; act: Act }) {
   const [mode, setMode] = useState<"read" | "edit" | "remove">("read");
   const { busy, err, run, clear } = useRun();
   const name = `question ${place}`;
@@ -238,7 +252,7 @@ function QuestionRow({ q, place, w, act }: { q: StaffQuestion; place: number; w:
       <QuestionView q={q} />
       <Changed q={q} />
       {err && <p className="error" role="alert">{err}</p>}
-      {mode === "remove" ? (
+      {!editor ? null : mode === "remove" ? (
         <Confirm text={`Take ${name} out of Week ${w.week}? Past scores don't change, and you can put it back later.`} yes="Remove it" busy={busy}
           onNo={() => { setMode("read"); clear(); }}
           onYes={() => run(() => act(() => turnQuestion(q, "remove"), `Question ${place} removed from Week ${w.week}.`, q.id))} />

@@ -7,7 +7,8 @@
  *  - The decider comes from the Decision Authority table (set by WCF leadership): the approver, or the alternate
  *    when the approver is the one asking. An empty approver means nobody is named yet and the request waits.
  *  - A row can say any admin may decide instead (Seth, Dec 23 2026: "Any admin should be able to approve"). WCF_Admins
- *    says who that is. Then no approver has to be named, and one admin's decision is enough.
+ *    says who that is. Then no approver has to be named, and one admin's decision is enough. A personal-data export can't
+ *    be opened that way: it waits for the person named.
  *  - A second qualified person approves as well when the table says so (always, or for exports with clinical data).
  *  - What was asked cannot change after it is sent, so the approver approves exactly that.
  *  - Above the table's amount limit staff cannot approve: the request is sent to the board, which makes a draft
@@ -272,6 +273,8 @@ public without sharing class WCF_Approvals {
         for (WCF_Decision_Authority__c a : rows) {
             a.Type_Key__c = a.Active__c == true ? a.Request_Type__c : null;
             if (a.Second_Review__c == null) a.Second_Review__c = 'Never';
+            // Data that has left WCF can't be pulled back: only a person named for it decides (Seth, Dec 23 2026).
+            if (a.Any_Admin__c == true && keyOf(a.Request_Type__c) == 'export') a.addError('named_only');
             if (a.Expires_After_Days__c != null && (a.Expires_After_Days__c < 1 || a.Expires_After_Days__c > 365)) a.addError('bad_days');
             if (a.Max_Amount__c != null && a.Max_Amount__c < 0) a.addError('bad_amount');
         }

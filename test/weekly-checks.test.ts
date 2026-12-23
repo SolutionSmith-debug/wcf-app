@@ -114,7 +114,7 @@ describe("as the signed-in person", () => {
     e = makeEnv();
     await env.DB.batch(["sessions", "audit_log"].map((x) => env.DB.prepare(`DELETE FROM ${x}`)));
     answer = (p, u) => {
-      if (p === "questions") return json({ asOf: "2026-12-23T15:00:00.000Z", weeks: [sfWeek()] });
+      if (p === "questions") return json({ asOf: "2026-12-23T15:00:00.000Z", editor: true, weeks: [sfWeek()] });
       if (p === "scores") return json(sfScores(u.searchParams.get("cohort") ?? COHORT));
       if (p === "tries") return json(sfTries(u.searchParams.get("enrollment")!, Number(u.searchParams.get("week"))));
       return json({ week: sfWeek() });
@@ -140,6 +140,7 @@ describe("as the signed-in person", () => {
   it("reads questions, scores and answers as that person, and logs which record but never what it says", async () => {
     const q = await (await get("/questions")).json<StaffQuestions>();
     expect(q.weeks[0].questions).toHaveLength(2);
+    expect(q.editor).toBe(true);
     expect((await (await get("/scores")).json<StaffScores>()).picked?.id).toBe(COHORT);
     expect((await get(`/scores/${OTHER}`)).status).toBe(200);
     const t = await (await get(`/tries/${ENROLL}/1`)).json<PersonTries>();
@@ -193,6 +194,13 @@ describe("as the signed-in person", () => {
     expect((await call(e, `${APP}/api/weekly-checks/questions`)).status).toBe(401);
     expect(seen).toEqual([]);
     expect(await logs()).toEqual([]);
+  });
+
+  it("tells the page when someone is an admin without the role, who may only read and approve", async () => {
+    for (const said of [false, undefined, "true"]) {
+      answer = () => json({ asOf: null, editor: said, weeks: [sfWeek()] });
+      expect(await (await get("/questions")).json()).toMatchObject({ editor: false, weeks: [{ week: 1 }] });
+    }
   });
 
   it("passes on what Salesforce refuses: the role, their own record, and a question someone else changed", async () => {

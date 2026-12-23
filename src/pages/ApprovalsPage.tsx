@@ -321,7 +321,7 @@ function Text(p: { id: string; label: string; value: string; max: number; onChan
 
 function Rules({ d }: { d: ApprovalQueue }) {
   return (
-    <Section id="who-decides" title="Who decides what" hint="Set by WCF leadership in Salesforce. “Recommended” rows come from leadership’s Dec 21 review and stand until leadership ratifies them.">
+    <Section id="who-decides" title="Who decides what" hint="Set by WCF leadership in Salesforce. “Recommended” rows are in use and stand until leadership ratifies them.">
       <table className="dtable">
         <thead><tr><th scope="col">Request</th><th scope="col">Approver</th><th scope="col">Second person</th><th scope="col">Limit</th><th scope="col">Status</th></tr></thead>
         <tbody>

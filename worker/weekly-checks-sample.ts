@@ -27,7 +27,7 @@ function weekView(week: number) {
     removed: w.questions.filter((q) => !q.on).sort((a, b) => a.n - b.n).map(view),
   };
 }
-export const sampleQuestions = () => ({ asOf: iso(Date.now()), weeks: sampleWeeks.map((_, i) => weekView(i + 1)) });
+export const sampleQuestions = () => ({ asOf: iso(Date.now()), editor: true, weeks: sampleWeeks.map((_, i) => weekView(i + 1)) });
 
 // ── changing ─────────────────────────────────────────────────────────────────
 

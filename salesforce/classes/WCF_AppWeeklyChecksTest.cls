@@ -105,16 +105,52 @@ private class WCF_AppWeeklyChecksTest {
         return answer(200);
     }
 
-    @IsTest static void onlyTheRoleOpensAnyOfIt() {
-        User plain = WCF_AppTestRoles.staff('nochecks', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Training_Staff' });
+    @IsTest static void staffWithNeitherTheRoleNorAdminGetNothing() {
+        User plain = WCF_AppTestRoles.account('nochecks', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP, 'WCF_Training_Staff' });
         String cid = cohort();
-        // Straight past the class access a real call would also need: the class itself refuses.
         System.runAs(plain) {
             get('questions', new Map<String, String>(), 403);
             get('scores', new Map<String, String>{ 'cohort' => cid }, 403);
             refused('save', draft(1, 'No'), 403, 'forbidden');
+            refused('approve', new Map<String, Object>{ 'week' => 1, 'version' => 'x' }, 403, 'forbidden');
+            refused('hide', new Map<String, Object>{ 'week' => 1 }, 403, 'forbidden');
+            System.assertEquals(null, WCF_AppWeeklyChecks.toApprove(), 'and My work never mentions it');
         }
         System.assertEquals(2, [SELECT COUNT() FROM WCF_Quiz_Question__c WHERE Module__r.Course__c = :WCF_MemberKnowledge.COURSE]);
+    }
+
+    @IsTest static void anyAdminApprovesAWeekButSeesNoScoresAndChangesNoQuestion() {
+        User admin = WCF_AppTestRoles.staff('anyadmin', new List<String>{ WCF_AppTestRoles.APP });
+        User superAdmin = WCF_AppTestRoles.account('superonly', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP, 'WCF_Super_Admin' });
+        String cid = cohort(), pe = enrollment('StaffOne');
+        System.runAs(editor()) { System.assertEquals(true, get('questions', new Map<String, String>(), 200).get('editor')); }
+        for (User u : new List<User>{ admin, superAdmin }) System.runAs(u) {
+            System.assertEquals(false, get('questions', new Map<String, String>(), 200).get('editor'));
+            Map<String, Object> q = question(1, 0), ref = new Map<String, Object>{ 'id' => q.get('id'), 'version' => q.get('version') };
+            refused('approve', new Map<String, Object>{ 'week' => 1, 'version' => 'an older reading' }, 409, 'changed');
+            Map<String, Object> w = m(post('approve', new Map<String, Object>{ 'week' => 1, 'version' => weekNow(1).get('version') }, 200).get('week'));
+            System.assertEquals(u.FirstName + ' ' + u.LastName, w.get('approvedBy'));
+            System.assertEquals(false, m(post('hide', new Map<String, Object>{ 'week' => 1 }, 200).get('week')).get('shown'));
+
+            get('scores', new Map<String, String>{ 'cohort' => cid }, 403);
+            get('tries', new Map<String, String>{ 'enrollment' => pe, 'week' => '1' }, 403);
+            refused('save', draft(1, 'No'), 403, 'forbidden');
+            refused('save', change(q, draft(1, 'No')), 403, 'forbidden');
+            refused('remove', ref, 403, 'forbidden');
+            refused('restore', ref, 403, 'forbidden');
+        }
+    }
+
+    @IsTest static void myWorkCountsWeeksNobodyHasApprovedAsTheyRead() {
+        System.runAs(editor()) {
+            System.assertEquals(1, WCF_AppWeeklyChecks.toApprove(), 'week two has no questions yet, so nothing to approve');
+            post('approve', new Map<String, Object>{ 'week' => 1, 'version' => weekNow(1).get('version') }, 200);
+            System.assertEquals(0, WCF_AppWeeklyChecks.toApprove());
+            post('save', change(question(1, 0), draft(1, 'Reworded')), 200);
+            System.assertEquals(1, WCF_AppWeeklyChecks.toApprove(), 'changed since');
+            post('hide', new Map<String, Object>{ 'week' => 1 }, 200);
+            System.assertEquals(0, WCF_AppWeeklyChecks.toApprove(), 'hidden on purpose');
+        }
     }
 
     @IsTest static void readsAddsChangesRemovesAndPutsBack() {

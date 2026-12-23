@@ -57,7 +57,7 @@ function FeedNotice({ d }: { d: AttendanceData }) {
         <p className="notice-plain">
           The {andList(waiting.map((s) => `Week ${s.week}`))} make-up recording{waiting.length === 1 ? " is" : "s are"} waiting for approval.{" "}
           {d.recordings.canApprove ? "Watch it, then approve it below: the make-up links go out within the hour."
-            : "The Resiliency track approves them. Make-up links go out within the hour after that."}
+            : "An admin or the Resiliency track approves them. Make-up links go out within the hour after that."}
         </p>
       )}
     </>
@@ -67,7 +67,7 @@ function FeedNotice({ d }: { d: AttendanceData }) {
 const REFUSED: Record<string, string> = {
   links_sent: "The make-up links for this recording have already gone out, so this can't change now.",
   no_recording: "There is no recording on this week yet, so it can't be approved.",
-  forbidden: "Your Salesforce access doesn't include approving recordings. The Resiliency track does.",
+  forbidden: "Your Salesforce access doesn't include approving recordings. An admin or the Resiliency track can.",
 };
 
 /** Recordings waiting for a yes, and ones approved in the last hour that can still be taken back. Only for whoever may approve. */

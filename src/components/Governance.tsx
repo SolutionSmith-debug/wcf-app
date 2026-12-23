@@ -9,7 +9,7 @@ import { useData } from "../lib/useData";
 import { Section } from "./Section";
 
 // Systems & Governance panels for Salesforce admins: limits and storage meters, and the quarterly access review.
-// Salesforce answers both only for users with "View Setup and Configuration" (WCF_AppGovernance).
+// Salesforce answers both only for users with "Modify All Data" (WCF_AppGovernance).
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {

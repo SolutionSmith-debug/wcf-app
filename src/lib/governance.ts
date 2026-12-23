@@ -1,6 +1,6 @@
 // Systems & Governance for Salesforce admins (Seth, Dec 21 2026): limits and storage meters, and the quarterly
 // access review (who holds which permission set). Shared by the Worker (worker/governance.ts) and the Systems page.
-// Salesforce answers both only for users with "View Setup and Configuration" (Apex class WCF_AppGovernance).
+// Salesforce answers both only for users with "Modify All Data" (Apex class WCF_AppGovernance).
 
 import type { StorageUse } from "./handler";
 

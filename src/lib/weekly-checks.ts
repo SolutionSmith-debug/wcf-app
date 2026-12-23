@@ -39,7 +39,8 @@ export interface StaffWeek {
   questions: StaffQuestion[];
   removed: StaffQuestion[];
 }
-export interface StaffQuestions { asOf: string | null; weeks: StaffWeek[] }
+/** editor: holds the Weekly checks role. An admin without it reads the questions and approves or hides a week, nothing else. */
+export interface StaffQuestions { asOf: string | null; editor: boolean; weeks: StaffWeek[] }
 
 export interface ClassRow { id: string; name: string; status: string | null; start: string | null }
 export interface Mark { week: number; tries: number; last: CheckCount; first: CheckCount }

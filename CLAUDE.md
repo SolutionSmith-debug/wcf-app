@@ -167,8 +167,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   post, reply, report, show, hide and its picked reason: never the words, the watch phrases or who reported.
 
 ## Weekly checks, staff side (Seth, Dec 23 2026)
-- `/weekly-checks` (`worker/weekly-checks.ts`, Apex `WCF_AppWeeklyChecks`): the Weekly checks role only (`WCF_Weekly_Checks_Staff`).
-  See, edit, add and remove the Resiliency questions, approve or hide a week, and see participants' scores and answers.
+- `/weekly-checks` (`worker/weekly-checks.ts`, Apex `WCF_AppWeeklyChecks`): the Weekly checks role (`WCF_Weekly_Checks_Staff`)
+  sees, edits, adds and removes the Resiliency questions, approves or hides a week, and sees participants' scores and answers.
+  Any admin without it reads the questions and approves or hides a week, nothing else.
 - Course quizzes only: assessment scores stay with the score viewer. Nobody sees their own scores as a participant.
 - A change never touches a past try (each try keeps the questions as asked). Removed means switched off, never deleted.
 - Never an agent tool, no export. The audit log gets the class, person, question or week: never the words, answers or scores.
@@ -190,7 +191,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   votes; no response is not consent. Only the Secretary records an outcome, after the review closes, with a verified
   meeting or written action, its record link and the current wording (Salesforce triggers enforce this).
 - Any admin approves basic things (Seth, Dec 23 2026); super admins keep only what is already theirs. `WCF_Admins` alone says who an
-  admin is, and `Any_Admin__c` on a kind of request opens it to them. Nobody approves their own request.
+  admin is, and `Any_Admin__c` on a kind of request opens it to them. Nobody approves their own request. A personal-data export is
+  never opened that way: one named person (Seth, Dec 23 2026). The full list is in `salesforce/README.md`, "Who approves what".
 - Named approvers and board members are in Salesforce only (`WCF_Decision_Authority__c`, `WCF_Board_Seat__c`), never
   in this repo. Payments are never a request type: all payments are final and never automated.
 - Directors' own sign-in stays off until `BOARD_DIRECTOR_SIGNIN` is "1" and the Secretary's access check passes per seat.

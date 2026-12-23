@@ -24,11 +24,11 @@ const ymd = (t: number) => new Date(t).toISOString().slice(0, 10);
 export function resetApprovalsMock(): void {
   const now = Date.now();
   rules = [
-    { key: "message", label: "Group message", approver: ME, alternate: "Sample Coordinator", second: "Never", secondApprover: null, max: null, days: 14, status: "Recommended",
+    { key: "message", label: "Group message", approver: null, alternate: null, anyAdmin: true, second: "Never", secondApprover: null, max: null, days: 14, status: "Recommended",
       basis: "leadership review, Dec 21 2026 (sample)", requirements: "Exact wording, who gets it and how many people." },
-    { key: "claim", label: "Program or marketing claim", approver: "Sample Program Lead", alternate: null, second: "Never", secondApprover: null, max: null, days: 30, status: "Recommended",
+    { key: "claim", label: "Program or marketing claim", approver: null, alternate: null, anyAdmin: true, second: "Never", secondApprover: null, max: null, days: 30, status: "Recommended",
       basis: "leadership review, Dec 21 2026 (sample)", requirements: "The claim exactly as it will appear, and the evidence for it." },
-    { key: "k9cost", label: "K9 operating cost", approver: "Sample Program Lead", alternate: null, second: "Never", secondApprover: null, max: 500, days: 14, status: "Recommended",
+    { key: "k9cost", label: "K9 operating cost", approver: null, alternate: null, anyAdmin: true, second: "Never", secondApprover: null, max: 500, days: 14, status: "Recommended",
       basis: "leadership review, Dec 21 2026 (sample)", requirements: "Amount and what it pays for. Payments themselves stay with Finance." },
     { key: "export", label: "Personal-data export", approver: null, alternate: null, second: "If clinical data", secondApprover: null, max: null, days: 7, status: "Recommended",
       basis: "leadership review, Dec 21 2026 (sample)", requirements: "Purpose, the least data needed, who receives it and how it is sent securely." },
