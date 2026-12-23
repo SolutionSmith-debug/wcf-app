@@ -3,7 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { ApiError } from "../lib/api";
 import { onLink } from "../lib/router";
-import { CONTACT_EMAIL } from "../legal/content";
+import { CONTACT_EMAIL } from "../legal/links";
 import { memberApi } from "./api";
 import { useBotCheck } from "./botcheck";
 import { StepHeading, go } from "./forms";

@@ -9,7 +9,7 @@ import { ReadingHelp, ReadingHelpButton, useTextSize } from "../member/ReadingHe
  * Public notice pages: readable without signing in. The notices a member's pages link to (theirs, cookies and
  * accessibility) carry "Reading help" too: text size and read-aloud, the same as every member screen.
  */
-export function LegalPage({ doc, signedIn }: { doc: LegalDoc; signedIn: boolean }) {
+export default function LegalPage({ doc, signedIn }: { doc: LegalDoc; signedIn: boolean }) {
   const d = LEGAL[doc];
   const member = doc === "member-privacy" || doc === "member-terms";
   const reading = member || doc === "cookies" || doc === "accessibility";

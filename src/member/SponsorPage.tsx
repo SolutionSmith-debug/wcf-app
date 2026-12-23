@@ -1,5 +1,5 @@
 import { SponsorCard } from "../components/SponsorCard";
-import { CONTACT_EMAIL } from "../legal/content";
+import { CONTACT_EMAIL } from "../legal/links";
 import type { Kind, Sponsorship } from "../lib/donor-pages";
 import { onLink } from "../lib/router";
 import { listingPhotoUrl, memberApi } from "./api";

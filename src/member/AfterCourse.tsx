@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL } from "../legal/content";
+import { CONTACT_EMAIL } from "../legal/links";
 import { onLink } from "../lib/router";
 import type { MemberCertificate, MemberProgress } from "../lib/types";
 import { memberApi } from "./api";

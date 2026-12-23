@@ -11,6 +11,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 
 ## Shape
 - One Cloudflare Worker (`worker/`) serves the React SPA (`src/`) and same-origin `/api/*`.
+- `src/App.tsx` only signs people in and picks a side. Every staff page is a line in `src/StaffPages.tsx`, which loads for staff
+  only; the member side and the notices' text load apart too (`test/downloads.test.ts` checks it), so shared code takes WCF's name
+  and links from `src/legal/links.ts`, never `content.tsx`. A list that can grow past 25 rows uses `src/components/FirstRows.tsx`,
+  never for high-risk follow-ups or anything someone has to act on today.
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,

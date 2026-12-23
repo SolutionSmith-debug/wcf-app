@@ -1,5 +1,5 @@
 import { onLink } from "../lib/router";
-import { MEMBER_DOCS, ORG, SITE, STAFF_DOCS } from "../legal/content";
+import { MEMBER_DOCS, ORG, SITE, STAFF_DOCS } from "../legal/links";
 
 /** Business details and the four notices, on every page (signed in or not). */
 export function LegalFooter({ dark = false, member = false }: { dark?: boolean; member?: boolean }) {

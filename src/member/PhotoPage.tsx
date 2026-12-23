@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "../lib/api";
 import { onLink } from "../lib/router";
-import { CONTACT_EMAIL } from "../legal/content";
+import { CONTACT_EMAIL } from "../legal/links";
 import { MY_PHOTO_URL, memberApi } from "./api";
 import { Message, useAction, useMemberRead } from "./parts";
 import { toJpeg } from "./photo-crop";
