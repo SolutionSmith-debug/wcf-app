@@ -123,7 +123,7 @@ function Display({ d, ...route }: { d: ProgressData; group: string | null; area:
       ) : (
         <p className="notice-plain">
           {AREAS.some((a) => cell(who.id, a.key, point))
-            ? <>Fewer than {d.minGroup} people in {who.name} have done this check-in, or showing it would give away a smaller group, so there are no averages. Pick another check-in, or Everyone.</>
+            ? <>Fewer than {d.minGroup} people{isAll ? "" : ` in ${who.name}`} have done this check-in, or showing it would give away a smaller group, so there are no averages. Pick another check-in{isAll ? "" : ", or Everyone"}.</>
             : <>Nobody in {isAll ? "the program" : who.name} has done {nothing ? "a later check-in yet. The first one comes at the end of the course, and the charts start then" : "this check-in yet"}.</>}
         </p>
       )}
