@@ -7,7 +7,7 @@ import { json, outside, type Seen } from "./member-helpers";
 import { seal } from "../worker/crypto";
 import { readOutbox } from "../worker/mail";
 import { checkChange, cleanStaffAccess } from "../worker/staff-access";
-import { REFUSALS, ROLE_NAMES, cleanReason, roleInfo, whyNot, type StaffAccessData } from "../src/lib/staff-access";
+import { REFUSALS, ROLE_NAMES, TRACK_NAMES, cleanReason, formStays, roleInfo, trackInfo, whyNot, withTrack, type StaffAccessData, type TrackName } from "../src/lib/staff-access";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -25,6 +25,7 @@ const sfOverview = (roles: string[] = ["WCF_App_User"]) => ({
     { userId: BOSS, name: "Pat Boss", title: null, profile: "Standard User", active: true, lastLogin: "2026-12-22T17:00:00Z", sfAdmin: false, roles: [{ name: "WCF_App_User", via: null }, { name: "WCF_Super_Admin", via: null }] },
     { userId: LEE, name: "Lee Other", title: "Events", profile: "Standard User", active: true, lastLogin: null, sfAdmin: false, roles: roles.map((name) => ({ name, via: null })) },
   ],
+  tracks: TRACK_NAMES.map((name) => ({ name, ready: true, roles: [] })),
   changes: [{ ref: "ACH-0001", on: "2026-12-22T18:00:00Z", by: "Pat Boss", userId: LEE, person: "Lee Other", role: "WCF_Volunteer_Staff", give: true, reason: WHY, status: "Done", result: null }],
 });
 
@@ -70,6 +71,55 @@ describe("shaping and checking", () => {
     const d2 = { ...d, people: [boss, deputy, { ...lee, userId: "005WK000000TEST3AA" }] };
     expect(whyNot(d2, deputy, "WCF_Safety_Lead", true)).toBe("role_conflict");
     expect(whyNot(d2, d2.people[2], "WCF_Safety_Deputy", true)).toBe("one_person");
+  });
+
+  it("explains each track rule before asking", () => {
+    const d: StaffAccessData = cleanStaffAccess(sfOverview());
+    const [boss, other] = d.people;
+    const lee = { ...other, roles: [], trackFits: true };
+    const track: TrackName = "WCF_Resiliency_Track";
+    expect(whyNot(d, boss, track, true)).toBe("own_access");
+    expect(whyNot(d, lee, track, true)).toBeNull();   // brings app sign-in with it
+    expect(whyNot(d, other, track, true)).toBe("track_profile");
+    expect(whyNot(d, { ...lee, active: false }, track, true)).toBe("person_off");
+    expect(whyNot({ ...d, tracksNotReady: [track] }, lee, track, true)).toBe("role_missing");
+    expect(whyNot(d, lee, track, false)).toBe("no_change");
+    const onIt = { ...lee, tracks: [track], roles: trackInfo(track).roles.map((name) => ({ name, via: "WCF Resiliency Track" as string | null })) };
+    expect(whyNot(d, onIt, track, true)).toBe("no_change");
+    expect(whyNot(d, { ...onIt, trackSettled: false }, track, true)).toBeNull();   // put on in Setup: finish it here
+    expect(whyNot(d, onIt, "WCF_Canine_Track", true)).toBe("one_track");
+    expect(whyNot(d, onIt, track, false)).toBeNull();
+    expect(whyNot(d, onIt, "WCF_App_User", false)).toBe("via_track");
+    expect(whyNot(d, onIt, "WCF_Volunteer_Staff", true)).toBeNull();   // one more role on top is still possible
+    expect([withTrack(onIt, "WCF_Checkin_Staff"), withTrack(onIt, "WCF_Volunteer_Staff")]).toEqual([true, false]);
+  });
+
+  it("knows when the form is gone because someone else changed the person first", () => {
+    const [, other] = cleanStaffAccess(sfOverview()).people;
+    const track: TrackName = "WCF_Community_Track";
+    const held = trackInfo(track).roles.map((name) => ({ name, via: "WCF Community relations track" as string | null }));
+    const fits = { ...other, trackFits: true }, none = { ...fits, roles: [] }, onIt = { ...fits, tracks: [track], roles: held };
+    const both = { ...fits, roles: [...fits.roles, { name: "WCF_Weekly_Checks_Staff" as const, via: null }] };
+    // Nothing changed meanwhile: the form still shows what went wrong.
+    expect([formStays(none, none, track, true), formStays(onIt, onIt, track, false), formStays(none, none, "WCF_App_User", true)]).toEqual([true, true, true]);
+    expect([formStays(fits, fits, "WCF_Weekly_Checks_Staff", true), formStays(both, both, "WCF_Weekly_Checks_Staff", false)]).toEqual([true, true]);
+    // A role somebody else gave first stays picked, so its form stays too.
+    expect(formStays(fits, both, "WCF_Weekly_Checks_Staff", true)).toBe(true);
+    // Somebody else gave the same track, or another one, or took it away.
+    expect([formStays(none, onIt, track, true), formStays(fits, onIt, track, true), formStays(fits, onIt, "WCF_Canine_Track", true), formStays(onIt, none, track, false)]).toEqual([false, false, false, false]);
+    expect([formStays(both, fits, "WCF_Weekly_Checks_Staff", false), formStays(none, fits, "WCF_App_User", true), formStays(fits, none, "WCF_Weekly_Checks_Staff", true)]).toEqual([false, false, false]);
+    expect([formStays(fits, { ...fits, active: false }, track, true), formStays(fits, undefined, track, true)]).toEqual([false, false]);
+  });
+
+  it("reads each person's track, and nothing that isn't one", () => {
+    const raw = sfOverview();
+    Object.assign(raw.people[1], { tracks: ["WCF_Canine_Track", "WCF_Leadership_Track"], trackSettled: false, trackFits: true });
+    raw.tracks[0].ready = false;
+    const d = cleanStaffAccess(raw);
+    expect(d.people[1]).toMatchObject({ tracks: ["WCF_Canine_Track"], trackSettled: false, trackFits: true });
+    expect(d.people[0]).toMatchObject({ tracks: [], trackSettled: true, trackFits: false });
+    expect(d.tracksNotReady).toEqual([TRACK_NAMES[0]]);
+    expect(cleanStaffAccess({}).tracksNotReady).toEqual(TRACK_NAMES);   // Salesforce without the tracks: none can be given
   });
 });
 
@@ -172,6 +222,34 @@ describe("as the signed-in person", () => {
     expect(m.text).not.toContain(WHY);
   });
 
+  it("puts someone on a track in one step, and tells WCF's admin mailbox", async () => {
+    expect((await change({ role: "WCF_Resiliency_Track" })).status).toBe(200);
+    expect(JSON.parse(seen[0].body!)).toMatchObject({ userId: LEE, role: "WCF_Resiliency_Track", give: true });
+    expect((await logs())[0]).toMatchObject({ action: "access.give", outcome: "ok", detail: "Resiliency track" });
+    const [m] = await readOutbox(e);
+    expect(m.text).toContain("Pat Boss put Lee Other on the Resiliency track.");
+    expect(m.text).not.toContain(WHY);
+  });
+
+  it("passes on the track rules Salesforce refuses with", async () => {
+    for (const code of ["one_track", "track_profile", "track_changed", "via_track"]) {
+      answer.request = () => json({ error: code }, 409);
+      const r = await change({ role: "WCF_Canine_Track" });
+      expect([r.status, await r.json()]).toEqual([409, { error: code }]);
+    }
+  });
+
+  it("signs a person out when their track goes, with everything that went with it", async () => {
+    const t = Math.floor(Date.now() / 1000);
+    await env.DB.prepare("INSERT INTO sessions (id_hash, sf_user_id, sf_org_id, display_name, instance_url, access_enc, refresh_enc, created_at, last_seen_at) VALUES ('lee-1', ?, ?, 'X', ?, ?, ?, ?, ?)")
+      .bind(LEE, ORG, SF, await seal(e.TOKEN_ENC_KEY, "a"), await seal(e.TOKEN_ENC_KEY, "r"), t, t).run();
+    answer.apply = () => json({ ok: true, also: ["WCF_App_User", "WCF_Score_Viewer"] });
+    const r = await change({ role: "WCF_Community_Track", give: false });
+    expect(await r.json()).toMatchObject({ also: ["WCF_App_User", "WCF_Score_Viewer"] });
+    expect((await env.DB.prepare("SELECT COUNT(*) n FROM sessions WHERE sf_user_id = ?").bind(LEE).first<{ n: number }>())!.n).toBe(0);
+    expect((await readOutbox(e))[0].text).toContain("took Lee Other off the Community relations track. Also taken away: Score viewer.");
+  });
+
   it("signs a person out of the app and ends their agents when app sign-in is taken away", async () => {
     const key = e.TOKEN_ENC_KEY;
     const t = Math.floor(Date.now() / 1000);
@@ -215,6 +293,14 @@ describe("sample data (localhost)", () => {
     const given = await post(riley, "WCF_Development", true);
     expect(given.data!.people.find((p) => p.userId === riley)!.roles.map((h) => h.name)).toContain("WCF_Development");
     expect((await post(dana, "WCF_App_User", false)).also).toEqual(["WCF_Safety_Deputy", "WCF_Score_Viewer"]);
+    // Tracks: one step on, one step off, one at a time.
+    expect((await post(dana, "WCF_Resiliency_Track", true)).error).toBe("track_profile");
+    const on = (await post(jordan, "WCF_Community_Track", true)).data!.people.find((p) => p.userId === jordan)!;
+    expect([on.tracks, on.roles.map((h) => h.name)]).toEqual([["WCF_Community_Track"], ["WCF_App_User", "WCF_Volunteer_Staff", "WCF_Website_Events", "WCF_Store_Orders"]]);
+    expect((await post(jordan, "WCF_Resiliency_Track", true)).error).toBe("one_track");
+    expect((await post(jordan, "WCF_Store_Orders", false)).error).toBe("via_track");
+    const off = await post(jordan, "WCF_Community_Track", false);
+    expect([off.also, off.data!.people.find((p) => p.userId === jordan)!.roles]).toEqual([["WCF_App_User"], []]);
   });
 });
 
@@ -231,6 +317,7 @@ describe("kept in step with Salesforce", () => {
     const leftOff = [
       "WCF_Member_Service", "WCF_Alert_Service", // the integration user's own
       "WCF_Board_Director", // directors aren't staff, and their sign-in is off
+      "WCF_Track_Resiliency", "WCF_Track_K9", "WCF_Track_Community", // never by themselves: they come with a track
       "WCF_Donation_Tracker", "WCF_Donation_Forms", // records in Salesforce itself, nothing in the app
     ];
     const files = Object.keys(import.meta.glob("../salesforce/permissionsets/*.permissionset-meta.xml")).map((f) => /([^/]+)\.permissionset/.exec(f)![1]);

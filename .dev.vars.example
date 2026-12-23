@@ -14,6 +14,8 @@ STRIPE_KEY=
 BOOKS_STRIPE_KEY=
 # Local only: serve sample data instead of Salesforce
 DEV_MOCK=1
+# Local only, with DEV_MOCK: see the app as one track's manager (resiliency, k9 or community). Leave empty for leadership.
+DEV_MOCK_TRACK=
 # Optional: Google Chat incoming webhooks (each address is a secret). Leave empty locally.
 CHAT_URGENT_WEBHOOK=
 CHAT_SYSTEMS_WEBHOOK=

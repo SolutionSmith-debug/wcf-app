@@ -27,13 +27,16 @@ export interface AttendancePerson {
 export interface AttendanceSession {
   week: number; date: string | null; when: "past" | "today" | "upcoming" | "unscheduled"; recorded: boolean;
   present: number; partial: number; absent: number; recording: RecordingState | null;
+  /** For someone who may approve it, while the links haven't gone out: which record, and where to watch it (null: no safe address). */
+  video: { id: string; url: string | null } | null;
 }
 export interface AttendanceData {
   asOf: string;
   thresholdMinutes: number;
   cohort: { id: string; name: string; status: string };
   attendance: { available: boolean; lastZoomOn: string | null };
-  recordings: { available: boolean };
+  /** canApprove: may tick Approved on a Make-up Video in Salesforce (the Resiliency track, and leadership). */
+  recordings: { available: boolean; canApprove: boolean };
   sessions: AttendanceSession[];
   people: { available: boolean; rows: AttendancePerson[] };
   offSchedule: { date: string; present: number }[];

@@ -2,8 +2,10 @@ import "../styles/todo.css";
 import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { timeOfDay } from "../lib/format";
+import { useMyTrack } from "../lib/my-track";
 import { navigate, onLink } from "../lib/router";
 import { TODO_AREAS, TODO_TRACKS, clearAreas, todoSections, type TodoTrack } from "../lib/todo";
+import { TRACK_LABEL, workFilter } from "../lib/tracks";
 import { useTodo } from "../lib/useTodo";
 import type { WorkData, WorkFilter } from "../lib/types";
 import { TodoGroupView } from "../components/TodoList";
@@ -23,7 +25,7 @@ function TodoPage({ track }: { track: TodoTrack | null }) {
   const total = sections.reduce((n, s) => n + s.count, 0);
   const clear = d ? clearAreas(d, shop, show) : [];
   const failed = d ? [...d.failed.map((a) => TODO_AREAS[a].label), ...(shop && !shop.ok ? [TODO_AREAS.orders.label] : [])] : [];
-  // A chip for each track with something in it, whoever manages it, and always the one being looked at.
+  // A chip for each track with something in it, and always the one being looked at. With one track there is nothing to choose.
   const yours = d ? todoSections(d, shop, "yours").reduce((n, s) => n + s.count, 0) : 0;
   const chips = d ? TODO_TRACKS.map((t) => ({ ...t, count: todoSections(d, shop, t.key)[0].count })).filter((t) => t.count > 0 || t.key === track) : [];
   const name = TODO_TRACKS.find((t) => t.key === track)?.label;
@@ -37,7 +39,7 @@ function TodoPage({ track }: { track: TodoTrack | null }) {
           <button type="button" className="link-btn" onClick={reload}>Refresh</button>
         </p>
       </div>
-      {d && (
+      {d && (chips.length > 1 || track) && (
         <div className="chips" role="group" aria-label="Choose a track">
           <button type="button" className="chip" aria-pressed={track === null} onClick={() => navigate("/work")}>
             {d.tracks.length > 0 ? "Yours" : "Everything"} ({yours})
@@ -93,6 +95,7 @@ const FILTERS: { key: WorkFilter; label: string }[] = [
 
 function FollowUps({ filter }: { filter: string }) {
   const f = (FILTERS.find((x) => x.key === filter)?.key ?? "all") as WorkFilter;
+  const mine = useMyTrack();
   const [data, setData] = useState<WorkData | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -109,10 +112,10 @@ function FollowUps({ filter }: { filter: string }) {
       <p className="back"><a href="/work" onClick={onLink}>My work</a></p>
       <div className="page-head">
         <h1>Follow-ups</h1>
-        <p className="fresh">Open outreach across every track, yours and everyone else&rsquo;s, most urgent first.{data && <> Updated {timeOfDay(data.asOf)}.</>}</p>
+        <p className="fresh">{mine.track ? `Open ${TRACK_LABEL[mine.track]} follow-ups` : "Open outreach across every track"}, yours and everyone else&rsquo;s, most urgent first.{data && <> Updated {timeOfDay(data.asOf)}.</>}</p>
       </div>
       <div className="chips" role="group" aria-label="Filter follow-ups">
-        {FILTERS.map((x) => (
+        {FILTERS.filter((x) => x.key === f || workFilter(mine, x.key)).map((x) => (
           <button key={x.key} type="button" aria-pressed={x.key === f} className="chip" onClick={() => navigate(`/work?filter=${x.key}`)}>
             {x.label}
           </button>

@@ -57,8 +57,10 @@ public with sharing class WCF_AppSafety implements Callable {
     }
     public static Boolean isOwn(Id contactId) { return contactId != null && ownContacts().contains(contactId); }
 
-    /** True when a row about this person, for this reason, must be left out for the signed-in user. */
-    public static Boolean hidden(String reason, Id contactId) { return (isFlag(reason) && !canSeeFlags()) || isOwn(contactId); }
+    /** True when a row about this person, for this reason, must be left out for the signed-in user: a flag, another track's work, or themself. */
+    public static Boolean hidden(String reason, Id contactId) {
+        return (isFlag(reason) && !canSeeFlags()) || !WCF_AppTracks.works(reason) || isOwn(contactId);
+    }
 
     /** For the Home page: who the lead and deputy are, and what this user may see. Names only, no contact details. */
     public static Map<String, Object> roles() {
@@ -82,7 +84,7 @@ public with sharing class WCF_AppSafety implements Callable {
     public static Boolean isOwnFor(Id userId, Id contactId) { return contactId != null && userId != null && SYS.contactsOf(userId).contains(contactId); }
 
     /** Tests change assignments mid-transaction: forget what was looked up. */
-    @TestVisible static void reset() { perms.clear(); own.clear(); holders.clear(); selves.clear(); }
+    @TestVisible static void reset() { perms.clear(); own.clear(); holders.clear(); selves.clear(); WCF_AppTracks.reset(); WCF_AppStaff.reset(); }
 
     // ── scores, for the score viewer only ────────────────────────────────────
 
@@ -198,10 +200,8 @@ public with sharing class WCF_AppSafety implements Callable {
                         WHERE PermissionSetId IN (SELECT ParentId FROM SetupEntityAccess WHERE SetupEntityId IN :permIds) LIMIT 500])
                     users.add(a.AssigneeId);
             }
-            Set<Id> appUsers = new Set<Id>();
-            for (PermissionSetAssignment a : [SELECT AssigneeId FROM PermissionSetAssignment WHERE PermissionSet.Name = :WCF_AppStaff.APP_PERMSET
-                    AND AssigneeId IN :users]) appUsers.add(a.AssigneeId);
-            List<User> out = [SELECT Id, Name FROM User WHERE Id IN :appUsers AND IsActive = true ORDER BY Name LIMIT 500];
+            users.retainAll(WCF_AppStaff.assigned(WCF_AppStaff.APP_PERMSET));
+            List<User> out = [SELECT Id, Name FROM User WHERE Id IN :users AND IsActive = true ORDER BY Name LIMIT 500];
             WCF_AppSafety.holders.put(perm, out);
             return out;
         }

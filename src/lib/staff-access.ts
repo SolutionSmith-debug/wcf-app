@@ -62,6 +62,47 @@ export const ROLE_NAMES = Object.keys(ROLES) as RoleName[];
 export const isRole = (x: unknown): x is RoleName => typeof x === "string" && Object.hasOwn(ROLES, x);
 export const roleInfo = (r: RoleName): RoleInfo => ROLES[r];
 
+interface TrackInfo {
+  title: string;
+  /** The roles that come with it. Keep in step with the permission set groups in salesforce/permissionsetgroups. */
+  roles: readonly RoleName[];
+  opens: string;
+  closed: string;
+}
+/**
+ * The tracks (Seth, Dec 23 2026: "management for tracks" instead of named staff), by permission set group name. One
+ * is given or taken away in one step and brings app sign-in and its roles with it. Leadership holds none.
+ * Keep in step with WCF_AppAccess.TRACKS.
+ */
+export const TRACKS = {
+  WCF_Resiliency_Track: {
+    title: "Resiliency", roles: ["WCF_App_User", "WCF_Checkin_Staff", "WCF_Weekly_Checks_Staff"],
+    opens: "Resiliency classes, teams, attendance, make-up recordings (approving them too), binders, check-ins and weekly checks. Follow-ups from the interest form and members who asked for a call.",
+    closed: "Assessment scores, high-risk flags, service dog applications, gifts and spending.",
+  },
+  WCF_Canine_Track: {
+    title: "Canine operations", roles: ["WCF_App_User", "WCF_Training_Staff", "WCF_Handler_Uploads", "WCF_Service_Dog_Health"],
+    opens: "Service dog applications and stages, the health answers on them, handler training, uploads and practice logs. Follow-ups from service dog applications.",
+    closed: "Assessment scores, high-risk flags, Resiliency classes, gifts and spending.",
+  },
+  WCF_Community_Track: {
+    title: "Community relations", roles: ["WCF_App_User", "WCF_Volunteer_Staff", "WCF_Website_Events", "WCF_Store_Orders"],
+    opens: "Website and partner inquiries, volunteers, event check-in, event sign-ups and notes, events in the app and on the website, and store orders. Sign-ups that need matching to a person.",
+    closed: "Resiliency classes, service dog applications, assessment scores, high-risk flags, donors and gifts.",
+  },
+} as const satisfies Record<string, TrackInfo>;
+export type TrackName = keyof typeof TRACKS;
+export const TRACK_NAMES = Object.keys(TRACKS) as TrackName[];
+export const isTrack = (x: unknown): x is TrackName => typeof x === "string" && Object.hasOwn(TRACKS, x);
+export const trackInfo = (t: TrackName): TrackInfo => TRACKS[t];
+
+/** What one change can be about: a role, or a whole track. */
+export type AccessItem = RoleName | TrackName;
+export const isItem = (x: unknown): x is AccessItem => isRole(x) || isTrack(x);
+export const itemTitle = (x: AccessItem): string => (isTrack(x) ? `the ${TRACKS[x].title} track` : ROLES[x].title);
+/** WCF's admin mailbox hears about these. A track always counts: it opens people's records. */
+export const isSensitive = (x: AccessItem): boolean => isTrack(x) || roleInfo(x).sensitive === true;
+
 export const REASON_MIN = 10;
 export const REASON_MAX = 500;
 
@@ -80,6 +121,12 @@ export interface StaffPerson {
   /** Their Salesforce profile can change anything in Salesforce Setup, whatever roles they hold here. */
   sfAdmin: boolean;
   roles: HeldRole[];
+  /** The track they are on. The app gives one at a time; more than one can only come from Salesforce Setup. */
+  tracks: TrackName[];
+  /** False when the track was put on in Salesforce Setup without its follow-up filter: they see no follow-ups. */
+  trackSettled: boolean;
+  /** Their Salesforce profile is the narrow one a track is made for. On a wider one a track would limit nothing. */
+  trackFits: boolean;
 }
 export type ChangeStatus = "Started" | "Done" | "Refused" | "Failed";
 export interface AccessChange {
@@ -87,7 +134,7 @@ export interface AccessChange {
   on: string | null;
   by: string | null;
   person: string | null;
-  role: RoleName | null;
+  role: AccessItem | null;
   give: boolean;
   reason: string | null;
   status: ChangeStatus;
@@ -99,14 +146,16 @@ export interface StaffAccessData {
   me: string;
   /** Roles that can't be given: not set up in this Salesforce org, or changed there to carry an admin power. */
   notReady: RoleName[];
+  /** The same for tracks. */
+  tracksNotReady: TrackName[];
   people: StaffPerson[];
   /** Newest first, at most 50. */
   changes: AccessChange[];
 }
 export interface ChangeAnswer {
   ok: true;
-  /** Roles that went with app sign-in. */
-  also: RoleName[];
+  /** What went with app sign-in, or with the track. */
+  also: AccessItem[];
   /** The page as it stands now, or null when Salesforce didn't send it again. */
   data: StaffAccessData | null;
 }
@@ -116,11 +165,15 @@ export const REFUSALS = {
   own_access: "Nobody can change their own access. Ask another super admin.",
   bad_person: "That isn't a staff account, so it can't be changed here.",
   person_off: "This person's Salesforce user is switched off. Switch it on in Salesforce first.",
-  role_missing: "This role isn't set up in Salesforce yet.",
+  role_missing: "This isn't set up in Salesforce yet.",
   role_has_power: "Someone added a Salesforce admin power to this role, so it can't be given from here. Ask a Salesforce admin to take that power off it.",
   needs_app: "Give app sign-in first.",
   no_change: "That was already done. The page now shows how things stand.",
   via_group: "This role comes through a permission set group. Change it in Salesforce Setup.",
+  via_track: "This role comes with the person's track. Take the track away, or put them on another one.",
+  one_track: "A person is on one track at a time. Take their current track away first.",
+  track_profile: "A track is only for someone on the Minimum Access profile in Salesforce. Their profile opens more than a track would, so it would limit nothing.",
+  track_changed: "Someone changed this track in Salesforce Setup, so it can't be given from here. Ask a Salesforce admin to put it back.",
   one_person: "Only one person holds this role at a time. Take it away from them first.",
   role_conflict: "The same person can't hold both of these roles, because each one checks the other.",
   change_gone: "That took too long to save, so nothing was changed. Try again.",
@@ -135,11 +188,23 @@ export const holds = (p: StaffPerson, r: RoleName): boolean => p.roles.some((h) 
 /** Switched-on staff who hold a role. */
 export const holders = (d: StaffAccessData, r: RoleName): StaffPerson[] => d.people.filter((p) => p.active && holds(p, r));
 
+/** Roles that come with the track they are on, so they go with it and not one by one. */
+export const withTrack = (p: StaffPerson, r: RoleName): boolean => p.tracks.some((t) => trackInfo(t).roles.includes(r)) && p.roles.some((h) => h.name === r && h.via !== null);
+
 /** Why a change can't be made, worked out before asking. The same rules, in the same order, as WCF_AppAccess.blocked. */
-export function whyNot(d: StaffAccessData, p: StaffPerson, role: RoleName, give: boolean): Refusal | null {
+export function whyNot(d: StaffAccessData, p: StaffPerson, role: AccessItem, give: boolean): Refusal | null {
   if (p.userId === d.me) return "own_access";
+  if (isTrack(role)) {
+    const on = p.tracks.includes(role);
+    if (!give) return on ? null : "no_change";
+    if (on && p.trackSettled) return "no_change";
+    if (!p.active) return "person_off";
+    if (d.tracksNotReady.includes(role)) return "role_missing";
+    if (!p.trackFits) return "track_profile";
+    return p.tracks.some((t) => t !== role) ? "one_track" : null;
+  }
   const mine = p.roles.find((h) => h.name === role);
-  if (!give) return !mine ? "no_change" : mine.via ? "via_group" : null;
+  if (!give) return !mine ? "no_change" : !mine.via ? null : withTrack(p, role) ? "via_track" : "via_group";
   if (mine) return "no_change";
   if (!p.active) return "person_off";
   if (role !== APP_ROLE && !holds(p, APP_ROLE)) return "needs_app";
@@ -148,6 +213,18 @@ export function whyNot(d: StaffAccessData, p: StaffPerson, role: RoleName, give:
   if (info.notWith && isRole(info.notWith) && holds(p, info.notWith)) return "role_conflict";
   if (info.single && holders(d, role).length > 0) return "one_person";
   return null;
+}
+
+/**
+ * Whether the form for a change is still on the page once the person stands as `now`. Someone else may have changed
+ * them first; the form can then be gone, and what went wrong has to be said somewhere else.
+ */
+export function formStays(was: StaffPerson, now: StaffPerson | undefined, item: AccessItem, give: boolean): boolean {
+  if (!now || (was.roles.length > 0) !== (now.roles.length > 0)) return false;   // moved to the other list
+  const finishing = give && isTrack(item) && was.tracks.includes(item);
+  if (!give || finishing) return isTrack(item) ? now.tracks.includes(item) : holds(now, item) && !withTrack(now, item);
+  if (!now.active) return false;
+  return isTrack(item) ? now.trackFits && now.tracks.length === 0 : holds(now, APP_ROLE) === (item !== APP_ROLE);
 }
 
 /** One line, control characters out, trimmed. Null when too short or too long. */

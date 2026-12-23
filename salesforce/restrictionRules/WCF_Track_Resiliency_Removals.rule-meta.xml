@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RestrictionRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <active>true</active>
+    <description>The Resiliency track sees Resiliency removals only.</description>
+    <enforcementType>Restrict</enforcementType>
+    <masterLabel>WCF Track: Resiliency removals only</masterLabel>
+    <recordFilter>Is_Service_Dog__c = false</recordFilter>
+    <targetEntity>WCF_Program_Removal__c</targetEntity>
+    <userCriteria>$Permission.WCF_Track_Resiliency = true</userCriteria>
+    <version>1</version>
+</RestrictionRule>

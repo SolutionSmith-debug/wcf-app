@@ -11,4 +11,13 @@
     <description>Program Safety lead (one person). New high-risk follow-ups in the WCF web app are routed here; sees the status flag. No scores, no answers. Assign with WCF App User.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>WCF Safety Lead</label>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>WCF_Outreach__c</object>
+        <viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
 </PermissionSet>

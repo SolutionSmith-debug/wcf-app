@@ -14,9 +14,11 @@ import { TODO_AREAS, byUrgency, type TodoArea, type TodoData, type TodoItem, typ
 import { useMock } from "./data";
 import { handleSfError, isSfId, requireSession, sfAnswer, source, type C } from "./guard";
 import { staffDue } from "./handler-staff";
+import { mockMyTrack } from "./my-track";
 import { SalesforceError, apex } from "./salesforce";
 import { shopConfigured } from "./shop";
 import { openOrders } from "./store";
+import type { TrackKey } from "../src/lib/tracks";
 import type { Env, Vars, WorkItem } from "./types";
 
 type Raw = Record<string, unknown>;
@@ -38,22 +40,22 @@ const THANKS: Record<string, string> = { "Gift to mail": "Gift to mail", "Person
 
 /** What a row says: its area adds the rest. null = nothing worth showing. */
 type Said = Partial<Omit<TodoItem, "area" | "id">> & { title: string };
-interface Ctx { id: string; instanceUrl: string; ok: (x: unknown) => string | null }
+type Ok = (x: unknown) => string | null;
 
 /** The lists WCF_AppTodo answers for. */
-const SAY: Partial<Record<TodoArea, (r: Raw, c: Ctx) => Said | null>> = {
-  approvals: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: [line(r.ref, 40), line(r.who, 120) && `asked by ${line(r.who, 120)}`].filter(Boolean).join(" · "), mine: true }),
-  approved: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: `${line(r.ref, 40)} · approved: carry it out, then mark it done`, mine: true }),
-  boardActions: (r, c) => ({
-    title: [line(r.packet, 40), line(r.ref, 40)].filter(Boolean).join(", item ") || "Board action", detail: "Approved by the board, and yours to finish", mine: true, ...cycle(c.ok(r.cycleId)),
+const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
+  approvals: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: [line(r.ref, 40), line(r.who, 120) && `asked by ${line(r.who, 120)}`].filter(Boolean).join(" · ") }),
+  approved: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: `${line(r.ref, 40)} · approved: carry it out, then mark it done`}),
+  boardActions: (r, ok) => ({
+    title: [line(r.packet, 40), line(r.ref, 40)].filter(Boolean).join(", item ") || "Board action", detail: "Approved by the board, and yours to finish", ...cycle(ok(r.cycleId)),
   }),
-  boardNotes: (r, c) => ({ title: line(r.packet, 40) || "Board review", detail: `${some(count(r.n), "question", "questions")} from directors`, n: count(r.n), ...cycle(c.ok(r.id)) }),
+  boardNotes: (r, ok) => ({ title: line(r.packet, 40) || "Board review", detail: `${some(count(r.n), "question", "questions")} from directors`, n: count(r.n), ...cycle(ok(r.id)) }),
   formErrors: (r) => counted(r, "form answer that didn’t reach Salesforce", "form answers that didn’t reach Salesforce"),
   binders: (r) => ({ title: line(r.who, 160) || "Unknown person", detail: ["Certificate binder", line(r.cohort, 120)].filter(Boolean).join(" · ") }),
-  // Approving is a tick on the recording in Salesforce: the app shows where it stands, and has no button for it.
-  recordings: (r, c) => ({
-    title: [line(r.cohort, 120) || "A class", count(r.week) && `week ${count(r.week)}`].filter(Boolean).join(", "), detail: "Approve it in Salesforce, and make-up links go out",
-    href: `${c.instanceUrl}/lightning/r/Makeup_Video__c/${encodeURIComponent(c.id)}/view`,
+  // Approved on the class's own page, beside attendance (POST /api/attendance/recording).
+  recordings: (r, ok) => ({
+    title: [line(r.cohort, 120) || "A class", count(r.week) && `week ${count(r.week)}`].filter(Boolean).join(", "), detail: "Watch it, then approve it so make-up links go out",
+    ...(ok(r.cohortId) ? { href: `/resiliency?cohort=${encodeURIComponent(ok(r.cohortId)!)}` } : {}),
   }),
   quizzes: (r) => ({ title: line(r.who, 160) || "Unknown person", detail: line(r.module, 160) || null }),
   uploads: (r) => counted(r, "upload nobody has looked at", "uploads nobody has looked at"),
@@ -76,7 +78,7 @@ const counted = (r: Raw, one: string, many: string): Said | null => (count(r.n) 
 function item(area: TodoArea, id: string, said: Said, since: string | null, due: string | null, now = today()): TodoItem {
   return {
     area, id, title: said.title, detail: said.detail || null, href: said.href ?? TODO_AREAS[area].href, since, due,
-    late: said.late ?? (due !== null && due < now), n: Math.max(1, said.n ?? 1), mine: said.mine === true,
+    late: said.late ?? (due !== null && due < now), n: Math.max(1, said.n ?? 1),
   };
 }
 
@@ -84,7 +86,7 @@ const idOf = (sample: boolean) => (x: unknown): string | null =>
   typeof x === "string" && (isSfId(x) || (sample && /^[A-Za-z0-9]{3}SAMPLE[0-9]{6,7}$/.test(x))) ? x : null;
 
 /** WCF_AppTodo's answer: which areas are this person's to work in, their rows, their tracks, and what couldn't be read. */
-export function cleanTodo(x: unknown, instanceUrl: string, sample = false): Pick<TodoData, "tracks" | "areas" | "items" | "failed"> & { store: boolean } {
+export function cleanTodo(x: unknown, sample = false): Pick<TodoData, "tracks" | "areas" | "items" | "failed"> & { store: boolean } {
   const o = obj(x), areas = obj(o.areas), ok = idOf(sample), now = today();
   const known = (Object.keys(SAY) as TodoArea[]).filter((a) => Array.isArray(areas[a]));
   const tracks: TodoTrack[] = ["resiliency", "k9", "community", "fundraising"];
@@ -94,7 +96,7 @@ export function cleanTodo(x: unknown, instanceUrl: string, sample = false): Pick
     items: known.flatMap((area) => list(areas[area]).slice(0, MAX_ROWS).flatMap((r) => {
       const id = ok(r.id) ?? area;   // counted rows have no record of their own
       if (id === area && !count(r.n)) return [];
-      const said = SAY[area]!(r, { id, instanceUrl, ok });
+      const said = SAY[area]!(r, ok);
       return said ? [item(area, id, said, day(r.since), day(r.due), now)] : [];
     })),
     failed: Array.isArray(o.failed) ? (Object.keys(SAY) as TodoArea[]).filter((a) => (o.failed as unknown[]).includes(a) && !known.includes(a)) : [],
@@ -102,11 +104,13 @@ export function cleanTodo(x: unknown, instanceUrl: string, sample = false): Pick
   };
 }
 
-/** Interest forms and sign-ups whose app account waits for a person to decide (accounts.ts). Every signed-in staff member can. */
-async function accountsToCheck(env: Env): Promise<TodoItem[]> {
-  const r = await env.DB.prepare("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM member_invites WHERE status = 'review'").first<{ n: number; oldest: number | null }>();
+/** App accounts that wait for a person to decide (accounts.ts): from the interest form (Resiliency), or a volunteer's or donor's own sign-up. */
+async function accountsToCheck(env: Env, area: "accounts" | "signups"): Promise<TodoItem[]> {
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM member_invites WHERE status = 'review' AND (source = 'signup') = ?")
+    .bind(area === "signups" ? 1 : 0).first<{ n: number; oldest: number | null }>();
   if (!r?.n) return [];
-  return [item("accounts", "accounts", { title: `${some(r.n, "app account", "app accounts")} to match to a person`, n: r.n }, r.oldest ? etDay(r.oldest * 1000) : null, null)];
+  const title = `${area === "signups" ? some(r.n, "sign-up", "sign-ups") : some(r.n, "app account", "app accounts")} to match to a person`;
+  return [item(area, area, { title, n: r.n }, r.oldest ? etDay(r.oldest * 1000) : null, null)];
 }
 
 async function dogRecords(c: C): Promise<TodoItem[]> {
@@ -135,14 +139,15 @@ todo.get("/", async (c) => {
     trouble = e;
     note("followups", e);
   }
-  const [sf, dogs, accounts] = await Promise.allSettled([
-    mock ? Promise.resolve(mockTodo()) : apex<unknown>(c.env, s, "GET", "/todo/list"), dogRecords(c), accountsToCheck(c.env),
+  const [sf, dogs, accounts, signups] = await Promise.allSettled([
+    mock ? Promise.resolve(mockTodo(mockMyTrack(c.env).track)) : apex<unknown>(c.env, s, "GET", "/todo/list"), dogRecords(c),
+    accountsToCheck(c.env, "accounts"), accountsToCheck(c.env, "signups"),
   ]);
   if (sf.status === "rejected") note("list", sf.reason);
   // Nothing from Salesforce at all: say so, rather than show a list that looks short.
   if (trouble && sf.status === "rejected") return c.json({ error: safeError(trouble) }, 502);
 
-  const got = sf.status === "fulfilled" ? cleanTodo(sf.value, mock ? "https://example.my.salesforce.com" : s.instanceUrl, mock) : { tracks: [], areas: [], items: [], failed: [], store: false };
+  const got = sf.status === "fulfilled" ? cleanTodo(sf.value, mock) : { tracks: [], areas: [], items: [], failed: [], store: false };
   const out: TodoData = {
     asOf: new Date().toISOString(), tracks: got.tracks, areas: got.areas, work: [], withOthers: {}, items: got.items, failed: got.failed,
     listFailed: sf.status === "rejected", shop: got.store && (mock || shopConfigured(c.env)),
@@ -154,7 +159,9 @@ todo.get("/", async (c) => {
       else out.withOthers[w.track] = (out.withOthers[w.track] ?? 0) + 1;
     }
   } else out.failed.push("followups");
-  for (const [area, r] of [["dogRecords", dogs], ["accounts", accounts]] as const) {
+  for (const [area, r] of [["dogRecords", dogs], ["accounts", accounts], ["signups", signups]] as const) {
+    // Salesforce refuses dog records to whoever may not work in them. App accounts are the app's own, so the track decides.
+    if ((area !== "dogRecords" || mock) && got.tracks.length > 0 && !got.tracks.includes(TODO_AREAS[area].track)) continue;
     if (r.status === "fulfilled") {
       out.areas.push(area);
       out.items.push(...r.value);
@@ -196,7 +203,14 @@ todo.get("/shop", async (c) => {
 
 // ── sample data (localhost only; everyone and everything here is made up) ────
 
-function mockTodo(): unknown {
+/** On a track (DEV_MOCK_TRACK): what its permission set group opens, and the requests anyone can decide or carry out. */
+function mockTodo(track: TrackKey | null): unknown {
+  const all = mockLists();
+  if (!track) return all;
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "binders"], k9: ["quizzes", "uploads"], community: ["volunteerHours"] };
+  return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["approvals", "approved", ...open[track]].includes(a))) };
+}
+function mockLists() {
   const d = (n: number) => etDay(Date.now() + n * 86_400_000);
   return {
     tracks: [], failed: [], store: true,
@@ -213,7 +227,7 @@ function mockTodo(): unknown {
         { id: "a0XSAMPLE0000711", who: "Tom Okafor", cohort: "Sample Cohort 3", since: d(-6) },
         { id: "a0XSAMPLE0000712", who: "Alicia Moreno", cohort: "Sample Cohort 3", since: d(-2) },
       ],
-      recordings: [{ id: "a0XSAMPLE0000721", cohortId: "a0YSAMPLE000003", cohort: "Sample Cohort 4", week: 3, since: d(-1) }],
+      recordings: [{ id: "a0XSAMPLE0000721", cohortId: "a0YSAMPLE000005", cohort: "Cohort 5 (sample, in progress)", week: 3, since: d(-1) }],
       quizzes: [{ id: "a0XSAMPLE0000731", who: "Sample Handler", module: "Reading your dog", since: d(-3) }],
       uploads: [{ n: 4, since: d(-5) }],
       posts: [{ n: 2, since: d(0) }],

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { onLink, type Route } from "../lib/router";
+import { TRACK_LABEL, offered, pageLabel, type MyTrack } from "../lib/tracks";
 import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
 import { ANNOUNCER_ID } from "../lib/announce";
@@ -57,6 +58,9 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
 export const COMING = ["Community & Events"];
 /** Pages the quick search can open. */
 const PAGES = NAV.flatMap((g) => g.items);
+/** The menu for this person: on a track, only the pages it offers, and no group left empty. */
+export const menuFor = (mine: MyTrack): typeof NAV =>
+  NAV.map((g) => ({ ...g, items: g.items.filter((x) => offered(mine, x.route)).map((x) => ({ ...x, label: pageLabel(mine, x.route, x.label) })) })).filter((g) => g.items.length > 0);
 /** Pages reached from the phone's More tab: everything without a tab of its own (Alerts has the bell). */
 const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) => r !== "home" && r !== "work" && r !== "people" && r !== "alerts"));
 
@@ -100,6 +104,9 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? "eventSignups"
     : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;
   const at = (n: Route["name"]) => (current === n ? "page" : undefined);
+  // Someone on a track is offered their own track's pages (src/lib/tracks.ts). Salesforce decides what opens.
+  const mine = session.mine;
+  const groups = menuFor(mine);
 
   // The menu beside the page scrolls on its own, so bring the current page's link into view when the page changes.
   const side = useRef<HTMLElement>(null);
@@ -118,10 +125,10 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />
         </a>
         <div className="top-right">
-          <QuickFind pages={PAGES} />
+          <QuickFind pages={groups.flatMap((g) => g.items)} />
           <AlertBell route={route} />
           <span className="org" title="Which Salesforce org this app is reading">{session.org}</span>
-          <span className="who">{session.user.name}</span>
+          <span className="who">{session.user.name}{mine.track && <span className="who-track">{TRACK_LABEL[mine.track]}</span>}</span>
           <button type="button" className="link-btn" onClick={props.onSignOut}>Sign out</button>
         </div>
       </header>
@@ -130,7 +137,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
       )}
       <div className="body">
         <nav className="side" aria-label="Main" ref={side}>
-          {NAV.map((g) => (
+          {groups.map((g) => (
             <div key={g.id} className="side-group" role={g.label ? "group" : undefined} aria-labelledby={g.label ? `nav-${g.id}` : undefined}>
               {g.label && <div className="side-h" id={`nav-${g.id}`}>{g.label}</div>}
               {g.items.map((x) => (
@@ -138,12 +145,14 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
               ))}
             </div>
           ))}
-          <div className="side-group">
-            <div className="side-h">Coming next</div>
-            {COMING.map((c) => (
-              <span key={c} className="soon">{c}<span className="sr-only"> (not available yet)</span></span>
-            ))}
-          </div>
+          {!mine.track && (
+            <div className="side-group">
+              <div className="side-h">Coming next</div>
+              {COMING.map((c) => (
+                <span key={c} className="soon">{c}<span className="sr-only"> (not available yet)</span></span>
+              ))}
+            </div>
+          )}
         </nav>
         <main id="main" tabIndex={-1}>
           {props.children}

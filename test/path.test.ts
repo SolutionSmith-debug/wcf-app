@@ -7,6 +7,7 @@ import { cleanPathData } from "../worker/path";
 import { samplePath } from "../worker/path-mock";
 import { DOG_STEPS, KINDS, MIN_GROUP, PATH_LEGS, PATH_STEPS, SPEEDS, WINDOWS, biggestStop, daysText, hoursText, quarterName, type PathData, type Step } from "../src/lib/path";
 import { POINTS } from "../src/lib/progress";
+import type { TrackKey } from "../src/lib/tracks";
 import apexSource from "../salesforce/classes/WCF_AppPath.cls?raw";
 import appUser from "../salesforce/permissionsets/WCF_App_User.permissionset-meta.xml?raw";
 import agentTools from "../worker/agent-tools.ts?raw";
@@ -92,6 +93,15 @@ describe("where people drop off: re-shaping Salesforce's answer", () => {
 
 describe("where people drop off: the sample figures and the words", () => {
   const every = (d: PathData) => [...d.path!.windows, ...d.dogs!.windows];
+
+  it("show a track its own parts only, as Salesforce does", () => {
+    const parts = (track: TrackKey) => {
+      const d = cleanPathData(samplePath(track));
+      return { open: (["path", "checkIns", "seats", "dogs"] as const).filter((k) => d[k]), asked: d.followUps!.windows[0].kinds.map((k) => k.kind) };
+    };
+    expect(parts("resiliency")).toEqual({ open: ["path", "checkIns", "seats"], asked: ["New Interest", "Call Request"] });
+    expect(parts("k9")).toEqual({ open: ["dogs"], asked: ["Service Dog Application"] });
+  });
 
   it("follow the same rules as Salesforce's", () => {
     const d = cleanPathData(samplePath());

@@ -12,7 +12,7 @@ const KIND_LABEL: Record<TimelineKind, string> = {
 const FIRST_SHOWN = 15;
 const HIDDEN_LABEL: Record<string, string> = {
   interest: "the interest form", checkins: "check-ins handed in", due: "check-ins due", class: "classes", certificate: "certificates and binders",
-  dog: "service dog applications", placements: "dog matches", removals: "program removals", outreach: "follow-ups", emails: "emails and stage moves",
+  dog: "service dog applications", placements: "dog matches", removals: "program removals", outreach: "follow-ups", emails: "emails",
   events: "event sign-ups", hours: "volunteer hours", gifts: "gifts",
 };
 

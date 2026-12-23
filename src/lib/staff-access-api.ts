@@ -1,5 +1,5 @@
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import { REFUSALS, isRefusal, type ChangeAnswer, type RoleName, type StaffAccessData } from "./staff-access";
+import { REFUSALS, isRefusal, type ChangeAnswer, type AccessItem, type StaffAccessData } from "./staff-access";
 
 async function call<T>(init: RequestInit = {}): Promise<T> {
   try {
@@ -11,7 +11,7 @@ async function call<T>(init: RequestInit = {}): Promise<T> {
 }
 
 export const getStaffAccess = () => call<StaffAccessData>();
-export const changeAccess = (userId: string, role: RoleName, give: boolean, reason: string) =>
+export const changeAccess = (userId: string, role: AccessItem, give: boolean, reason: string) =>
   call<ChangeAnswer>({ method: "POST", body: JSON.stringify({ userId, role, give, reason }) });
 
 /** What went wrong, in plain words. */

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSetGroup xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Everything the Resiliency manager needs in the WCF web app, in one step: app sign-in, classes, attendance, make-up recordings, binders, check-ins and weekly checks. Given and taken away on the app&apos;s Staff access page.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Resiliency Track</label>
+    <permissionSets>WCF_App_User</permissionSets>
+    <permissionSets>WCF_Track_Resiliency</permissionSets>
+    <permissionSets>WCF_Checkin_Staff</permissionSets>
+    <permissionSets>WCF_Weekly_Checks_Staff</permissionSets>
+    <permissionSets>WCF_Google_Chat</permissionSets>
+</PermissionSetGroup>

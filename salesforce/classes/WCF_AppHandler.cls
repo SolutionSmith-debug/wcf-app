@@ -61,12 +61,8 @@ global with sharing class WCF_AppHandler {
             try { o = JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString()); } catch (Exception e) { throw fail(400, 'bad_request'); }
             Map<String, Object> b = o instanceof Map<String, Object> ? (Map<String, Object>) o : new Map<String, Object>();
             WCF_Handler_Upload__c u = one(b.get('id') instanceof String ? (String) b.get('id') : null);
-            if (!u.Seen_By_Staff__c) {
-                u.Seen_By_Staff__c = true;
-                u.Seen_On__c = System.now();
-                u.Seen_By__c = UserInfo.getUserId();
-                Database.update(u, AccessLevel.USER_MODE);
-            }
+            if (!Schema.SObjectType.WCF_Handler_Upload__c.fields.Seen_By_Staff__c.isUpdateable()) throw fail(403, 'forbidden');
+            if (!u.Seen_By_Staff__c) new Marker().seen(u.Id);
             send(200, new Map<String, Object>{ 'ok' => true });
         } catch (StopException s) {
             send(s.status, err(s.code));
@@ -77,6 +73,17 @@ global with sharing class WCF_AppHandler {
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_AppHandler ' + e.getTypeName() + ': ' + e.getMessage());
             send(500, err('server_error'));
+        }
+    }
+
+    /**
+     * An upload belongs to the handler's side (Private in Salesforce): staff with the role read them all but own none, and "Modify
+     * All" would also let them delete one. So this one mark is made here, for someone who has just been shown to see the upload
+     * and to hold the role that marks it.
+     */
+    without sharing class Marker {
+        void seen(Id uid) {
+            update new WCF_Handler_Upload__c(Id = uid, Seen_By_Staff__c = true, Seen_On__c = System.now(), Seen_By__c = UserInfo.getUserId());
         }
     }
 

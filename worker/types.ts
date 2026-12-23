@@ -18,6 +18,8 @@ export interface Env {
   TOKEN_ENC_KEY: string;
   /** "1" = serve built-in sample data (localhost only). */
   DEV_MOCK?: string;
+  /** With DEV_MOCK: see the sample app as someone on this track ("resiliency", "k9" or "community"). */
+  DEV_MOCK_TRACK?: string;
   /**
    * The website shop, through WCF's own add-on on the site (shop.ts), for Store orders and the Development page.
    * WC_URL is the site's address (a var); SHOP_ORDERS_KEY is the key WCF's admin makes there (a secret). Without both
@@ -401,6 +403,8 @@ export interface StaffMember {
   /** May take a high-risk or check-in follow-up (holds a safety role). */
   responder: boolean;
   role: "lead" | "deputy" | null;
+  /** The track they are on: they can only take that track's follow-ups. */
+  track: Track | null;
 }
 
 export interface StaffData {

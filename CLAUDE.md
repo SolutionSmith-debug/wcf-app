@@ -192,8 +192,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Nothing for a group under 5, nor where the rest could be worked out by subtraction. Averages are rounded in Salesforce. "Better" is
   the direction only: no clinical cut-off until a clinical reviewer signs off. Every look is logged. Never an agent tool.
 - `/drop-off` (`worker/path.ts`, Apex `WCF_AppPath`): how many people get from the interest form to the end of a class, days between,
-  follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves. Counts and days
-  only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
+  follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves (on a track:
+  their own program's parts). Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
 
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
@@ -226,6 +226,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_AppAccess` (Salesforce), not only in the app: listed roles only, never your own access, a reason every time, every
   change logged in `WCF_Access_Change__c`. A new app permission set goes in both role lists (a test compares them).
 - Never an agent tool, never a way to change profiles, Salesforce admin powers or users. The reason stays out of the audit log.
+- Tracks (Seth, Dec 23 2026: management by track, not by named person): Resiliency, canine operations, community relations. Each is
+  one permission set group, given or taken in one step, one per person, only on a Minimum Access profile. Leadership holds none.
+  Never put a safety, score, money, board, agent or super admin role in a track. A new staff page, follow-up reason or
+  program record says which track it belongs to: `src/lib/tracks.ts`, `WCF_AppTracks`, the `WCF_Track_*` permission sets.
+  `WCF_App_User` opens no program records.
 
 ## Rules carried from the WCF project
 - Salesforce changes go to the sandbox first, are tested end to end, and reach Production only

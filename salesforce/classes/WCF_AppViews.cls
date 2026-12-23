@@ -92,15 +92,20 @@ public with sharing class WCF_AppViews {
         // Only letters, digits, spaces, @ and . reach the search: SOSL operators and quotes become spaces.
         String safe = term.replaceAll('[^\\p{L}\\p{N}@. ]', ' ').normalizeSpace();
         if (safe.length() < 2) return null;
-        List<List<SObject>> found = [FIND :safe IN ALL FIELDS RETURNING Contact(Id, Name, Email, MailingCity, MailingState,
-            Interest_Status__c ORDER BY LastName, FirstName LIMIT 25) WITH USER_MODE];
+        // Where someone stands with the Resiliency Program is shown only to staff who may read it; search works without.
+        Boolean interest = Schema.SObjectType.Contact.fields.Interest_Status__c.isAccessible();
+        List<List<SObject>> found = interest
+            ? [FIND :safe IN ALL FIELDS RETURNING Contact(Id, Name, Email, MailingCity, MailingState,
+                Interest_Status__c ORDER BY LastName, FirstName LIMIT 25) WITH USER_MODE]
+            : [FIND :safe IN ALL FIELDS RETURNING Contact(Id, Name, Email, MailingCity, MailingState
+                ORDER BY LastName, FirstName LIMIT 25) WITH USER_MODE];
         List<Object> rows = new List<Object>();
         for (SObject s : found[0]) {
             Contact c = (Contact) s;
             rows.add(new Map<String, Object>{
                 'id' => c.Id, 'name' => c.Name, 'email' => c.Email,
                 'place' => String.join(new List<String>{ c.MailingCity, c.MailingState }, ', ').removeStart(', ').removeEnd(', '),
-                'status' => c.Interest_Status__c
+                'status' => interest ? c.Interest_Status__c : null
             });
         }
         return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'query' => term, 'people' => rows };

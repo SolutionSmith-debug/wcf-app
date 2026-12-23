@@ -11,6 +11,7 @@ const ORG = "00DWK000000TEST1AA";
 const STAFF = "005WK000000TEST1AA";
 const SF = "https://example--sandbox.sandbox.my.salesforce.com";
 const COHORT = "a1OWK0000000AAAAAA";
+const VIDEO = "a1VWK0000000AAAAAA";
 const PERSON = "003WK0000000AAAAAA";
 
 const cell = (week: number, state: string, extra: Record<string, unknown> = {}) => ({ week, state, minutes: null, makeup: null, ...extra });
@@ -24,7 +25,7 @@ function answer(over: Record<string, unknown> = {}) {
     recordings: { available: true },
     sessions: [
       { week: 1, date: "2026-12-07", when: "past", recorded: true, present: 9, partial: 1, absent: 2, recording: "sent", videoUrl: "https://x/v.mp4" },
-      { week: 2, date: "2026-12-14", when: "past", recorded: true, present: 10, partial: 0, absent: 2, recording: "waiting" },
+      { week: 2, date: "2026-12-14", when: "past", recorded: true, present: 10, partial: 0, absent: 2, recording: "waiting", video: { id: VIDEO, url: "https://x.example/watch", token: "PREVIEWTOKEN" } },
       { week: 7, date: "2027-01-18", when: "upcoming", recorded: false, present: 0, partial: 0, absent: 0, recording: "sent" },
       { week: 9, date: "2027-02-01", when: "upcoming", recorded: false, present: 0, partial: 0, absent: 0, recording: null },
     ],
@@ -73,6 +74,23 @@ describe("attendance: re-shaping Salesforce's answer", () => {
     expect(cleanAttendance("nonsense").people.rows).toEqual([]);
   });
 
+  it("tells only someone who may approve a recording where to watch it, and only as a safe link", () => {
+    const week2 = (over: Record<string, unknown>, video?: unknown) => {
+      const a = answer(over);
+      if (video !== undefined) (a.sessions[1] as Record<string, unknown>).video = video;
+      return cleanAttendance(a).sessions[1].video;
+    };
+    const may = { recordings: { available: true, canApprove: true } };
+    expect(week2({})).toBeNull();
+    expect(week2(may)).toEqual({ id: VIDEO, url: "https://x.example/watch" });
+    for (const url of ["javascript:alert(1)", "http://x.example/v", "https://user:pw@x.example/", 7]) expect(week2(may, { id: VIDEO, url })).toEqual({ id: VIDEO, url: null });
+    expect(week2(may, { id: "nope", url: "https://x.example/" })).toBeNull();
+    // Once the links are out there is nothing left to approve.
+    const sent = answer(may);
+    Object.assign(sent.sessions[1], { recording: "sent" });
+    expect(cleanAttendance(sent).sessions[1].video).toBeNull();
+  });
+
   it("sample data covers each state the page can show", () => {
     const d = mockAttendance("a0YSAMPLE000005");
     const states = new Set(d.people.rows.flatMap((p) => p.cells.map((c) => c.state)));
@@ -85,12 +103,14 @@ describe("attendance: re-shaping Salesforce's answer", () => {
 
 describe("attendance: the staff route", () => {
   const e = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG });
+  let approve: () => Response = () => json({ ok: true, approved: true });
   function salesforce() {
     return outside((u) => {
       if (u.href === "https://test.salesforce.com/services/oauth2/token")
         return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: SF, id: `https://test.salesforce.com/id/${ORG}/${STAFF}` });
       if (u.href.startsWith("https://test.salesforce.com/id/")) return json({ user_id: STAFF, organization_id: ORG, display_name: "Pat Staff", active: true });
       if (u.pathname === "/services/apexrest/wcfapp/v1/attendance/cohort") return json(answer());
+      if (u.pathname === "/services/apexrest/wcfapp/v1/attendance/recording") return approve();
       return undefined;
     });
   }
@@ -125,6 +145,33 @@ describe("attendance: the staff route", () => {
     expect((await call(e, `${APP}/api/attendance/cohort/${COHORT}`, { cookie, method: "POST", write: true, body: "{}" })).status).toBe(404);
     expect(seen.filter((s) => s.url.includes("/attendance/"))).toEqual([]);
     expect((await call(e, `${APP}/api/attendance/cohort/${COHORT}`)).status).toBe(401);
+  });
+
+  it("approves a make-up recording as the signed-in person, and says who did", async () => {
+    const seen = salesforce();
+    const cookie = await staff();
+    const post = (body: unknown, write = true) => call(e, `${APP}/api/attendance/recording`, { cookie, method: "POST", write, body: JSON.stringify(body) });
+    for (const bad of [{}, { id: VIDEO }, { id: VIDEO, approved: "yes" }, { id: "x", approved: true }, { id: VIDEO, approved: true, cohort: COHORT }])
+      expect((await post(bad)).status).toBe(400);
+    expect((await post({ id: VIDEO, approved: true }, false)).status).toBe(403);
+    expect(seen.filter((s) => s.url.includes("/recording"))).toEqual([]);
+
+    const r = await post({ id: VIDEO, approved: true });
+    expect([r.status, await r.json()]).toEqual([200, { ok: true, approved: true }]);
+    expect(JSON.parse(seen.find((s) => s.url.includes("/recording"))!.body!)).toEqual({ id: VIDEO, approved: true });
+    approve = () => json({ error: "links_sent" }, 409);
+    const late = await post({ id: VIDEO, approved: false });
+    expect([late.status, await late.json()]).toEqual([409, { error: "links_sent" }]);
+    approve = () => json({ error: "forbidden" }, 403);
+    expect((await post({ id: VIDEO, approved: true })).status).toBe(403);
+    // Salesforce saying something else happened is never reported as approved.
+    approve = () => json({ ok: true, approved: false });
+    expect((await post({ id: VIDEO, approved: true })).status).toBe(502);
+    const rows = (await env.DB.prepare("SELECT action, record_id, outcome, detail FROM audit_log WHERE action LIKE 'makeup.%' ORDER BY id").all()).results;
+    expect(rows).toEqual([
+      { action: "makeup.approve", record_id: VIDEO, outcome: "ok", detail: null }, { action: "makeup.unapprove", record_id: VIDEO, outcome: "denied", detail: "links_sent" },
+      { action: "makeup.approve", record_id: VIDEO, outcome: "denied", detail: "forbidden" }, { action: "makeup.approve", record_id: VIDEO, outcome: "error", detail: "upstream" },
+    ]);
   });
 
   it("serves sample data on localhost", async () => {
