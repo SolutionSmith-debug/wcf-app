@@ -397,7 +397,7 @@ public without sharing class WCF_SampleClasses {
 
     // =========================== staff follow-ups ===========================
 
-    /** Parts 1 to 3: the first call after each interest form, over two years. */
+    /** Parts 1 to 6: the first call after each interest form, over two years. */
     public static void interestCalls(Integer part) {
         List<WCF_Outreach__c> out = new List<WCF_Outreach__c>();
         List<Contact> people = WCF_SampleKit.who('P-').values();
