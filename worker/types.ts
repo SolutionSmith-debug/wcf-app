@@ -66,6 +66,8 @@ export interface Env {
   MEMBER_COMMUNITY?: string;
   /** "1" = the member's Fitness page is in the app (worker/fitness.ts). Only once WCF_MemberFitness, WCF_AppFitness and their objects are in that org. */
   MEMBER_FITNESS?: string;
+  /** The Contact Id of the one made-up member whose sign-in is shared, on a sandbox only (worker/shared-account.ts). A secret, not a var. */
+  SHARED_MEMBER?: string;
   /**
    * "1" = anyone can create a volunteer or donor account at /signup with a code emailed to them (worker/signup.ts; Seth, Dec 23
    * 2026). Only once WCF_MemberSignup and WCF_MemberEvents are in that org. While real email is on, it also needs Turnstile.

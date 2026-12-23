@@ -35,6 +35,7 @@ import { breachProblem, hashPassword, localProblem, verifyPassword, wastePasswor
 import { PHOTO_CHANGE_LIMIT, PhotoRefused, photoField, savePhoto } from "./photo-data";
 import { botCheck, type BotNo } from "./turnstile";
 import { audit, now } from "./session";
+import { isShared, notShared } from "./shared-account";
 import { CALL_ABOUT, CALL_WHEN, NOTICE_VERSION, type Env, type MemberVars, type Rating } from "./types";
 import { applyOpen } from "./application-data";
 import { fitnessOpen } from "./fitness-data";
@@ -132,6 +133,12 @@ member.post("/signin", requireAppWrite, async (c) => {
   if (known) {
     await createMemberSession(c, who.id, device);
     await log(c, "member.signin", who.contact_id, "ok");
+    return c.json({ next: "home" });
+  }
+  // The one made-up account people share: no code, and the browser isn't remembered.
+  if (isShared(c.env, who.contact_id)) {
+    await createMemberSession(c, who.id, null);
+    await log(c, "member.signin", who.contact_id, "ok", "shared account");
     return c.json({ next: "home" });
   }
   // Its own count: only someone with the password gets here, so strangers can't use it up.
@@ -337,6 +344,7 @@ member.get("/session", requireMember, noInput, (c) =>
     idleSeconds: MEMBER_IDLE_S, expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
     noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
     communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url),
+    sharedAccount: isShared(c.env, c.get("member").contactId),
   }));
 
 /** The terms or privacy notice changed since this member last accepted them, and they have now read the new ones. */
@@ -395,7 +403,7 @@ member.get("/call", requireMember, noInput, programOnly, (c) => read(c, "call", 
  * Opens a call request for staff (My Work, "Asked for a call"). Two fixed choices and nothing typed: this is not crisis care,
  * and a crisis must never sit in a box no one is watching. The page shows the Veterans Crisis Line beside it.
  */
-member.post("/call", requireMember, requireAppWrite, noInput, programOnly, async (c) => {
+member.post("/call", requireMember, notShared, requireAppWrite, noInput, programOnly, async (c) => {
   const b = await jsonObject(c);
   const about = oneOf(b?.about, CALL_ABOUT), when = oneOf(b?.when, CALL_WHEN);
   if (!b || !about || !when || Object.keys(b).length !== 2) return c.json({ error: "bad_request" }, 400);
@@ -656,7 +664,7 @@ member.post("/signout", requireAppWrite, async (c) => {
 });
 
 /** A lost phone: sign out every browser, remove every passkey, and ask for a code everywhere next time. */
-member.post("/signout-everywhere", requireMember, requireAppWrite, async (c) => {
+member.post("/signout-everywhere", requireMember, notShared, requireAppWrite, async (c) => {
   const m = c.get("member");
   await c.env.DB.batch(endEverywhere(c.env, m.memberId));
   await log(c, "member.signout", m.contactId, "ok", "everywhere");

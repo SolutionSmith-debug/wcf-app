@@ -41,7 +41,7 @@ function useMedia(query: string): boolean {
  * `narrow` is for the sign-in, join and new-password forms: a shorter line, so the fields aren't stretched.
  * Text size and read-aloud open from the "Reading help" button in the header, on every screen.
  */
-export function MemberFrame({ title, onSignOut, sample, menu, handler = false, community = false, fitness = false, program = true, narrow = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; fitness?: boolean; program?: boolean; narrow?: boolean; children: ReactNode }) {
+export function MemberFrame({ title, onSignOut, sample, shared = false, menu, handler = false, community = false, fitness = false, program = true, narrow = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; shared?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; fitness?: boolean; program?: boolean; narrow?: boolean; children: ReactNode }) {
   const shown = useRef(menu);
   useEffect(() => {
     // Neutral on purpose: titles end up in browser history on shared devices.
@@ -112,6 +112,7 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
         </nav>
       )}
       {sample && <div className="sample" role="region" aria-label="Sample data notice">Sample data. This person is made up.</div>}
+      {shared && <div className="sample" role="region" aria-label="Shared test account notice">Shared test account. Everyone here is made up, and other people use this sign-in too. Don&rsquo;t type anything real or private.</div>}
       <main id="main" tabIndex={-1} className={narrow ? "member-main narrow" : "member-main"}>{children}</main>
       <LegalFooter member />
     </div>

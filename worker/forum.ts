@@ -6,7 +6,7 @@
 //   GET  /             whether it's open, the member's spaces with the newest threads, and a graduate's topics and groups
 //   GET  /new          how many replies and private messages are new to them
 //   GET  /photo/:ref   the photo on a post they can see
-//   POST /open         {group: ref} or {topic: ref}   a group they joined, or one topic in the graduates' space
+//   POST /open         {group: ref}, {topic: ref} or {space: ref}   a group they joined, one topic in the graduates' space, or one of their spaces again
 //   POST /older        {more: ref}                    older threads in one of their spaces
 //   POST /post         {space: ref, text, topic?, photo?, alt?}   start a thread; photo = a JPEG as base64
 //   POST /reply        {post: ref, text}              reply under a thread
@@ -311,17 +311,17 @@ forum.get("/photo/:ref", async (c) => {
   }
 });
 
-/** {group: ref} for a group they joined, or {topic: ref} for one topic in the graduates' space. */
+/** {group: ref} for a group they joined, {topic: ref} for one topic in the graduates' space, or {space: ref from their own page} to read that one again. */
 forum.post("/open", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   const m = c.get("member");
-  if (!b || (!only(b, ["group"]) && !only(b, ["topic"]))) return c.json({ error: "bad_request" }, 400);
-  const group = Object.hasOwn(b, "group");
-  const id = await idIn(c.env, m.contactId, group ? "fgroup" : "ftopic", group ? b.group : b.topic);
-  if (!id) return c.json({ error: "not_found" }, 404);
-  const space: SpaceAt = group ? { kind: "group", id } : { kind: "graduates", id: null };
+  if (!b || (!only(b, ["group"]) && !only(b, ["topic"]) && !only(b, ["space"]))) return c.json({ error: "bad_request" }, 400);
+  const group = b.group === undefined ? null : await idIn(c.env, m.contactId, "fgroup", b.group);
+  const topic = b.topic === undefined ? null : await idIn(c.env, m.contactId, "ftopic", b.topic);
+  const space: SpaceAt | null = group ? { kind: "group", id: group } : topic ? { kind: "graduates", id: null } : await openSpaceRef(c.env, m.contactId, b.space);
+  if (!space) return c.json({ error: "not_found" }, 404);
   try {
-    return c.json(await shapeSpace(c.env, m.contactId, space, group ? null : id, await page(c.env, m.contactId, space, group ? null : id, null, mock(c))));
+    return c.json(await shapeSpace(c.env, m.contactId, space, topic, await page(c.env, m.contactId, space, topic, null, mock(c))));
   } catch (e) {
     return trouble(c, "open", e);
   }

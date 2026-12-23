@@ -280,6 +280,8 @@ export interface MemberSessionInfo {
   communityOpen: boolean;
   /** The Fitness page is in the app here. */
   fitnessOpen: boolean;
+  /** The made-up account several people use to look around (worker/shared-account.ts). */
+  sharedAccount: boolean;
 }
 /** A device on the member's Account page: a rough name only ("Safari on iPhone"). ref works only for this member. */
 export interface MemberDevice { ref: string; label: string; here: boolean; signedIn: boolean; remembered: boolean; since: string; lastActive: string }

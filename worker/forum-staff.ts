@@ -35,7 +35,7 @@ import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import {
   ABOUT_MAX, ALT_MAX, GROUP_NAME_MAX, HELD_FOR, PAGE, PHRASES_MAX, POST_MAX, REPLY_MAX, SETTING_FLAGS, cleanLine, cleanPhrase, cleanPostText, cleanSettings,
-  isHideReason, isReportReason, isSpaceKind, isStaffStatus, queueOrder,
+  isHideReason, isReportReason, isSpaceKind, isStaffStatus, messageOrder, queueOrder,
   type ForumOverview, type ForumSettings, type HideReason, type SpaceKey, type StaffCursor, type StaffGroup, type StaffMessage, type StaffMessageLine, type StaffPost,
   type StaffSpace, type StaffSpaceData, type StaffThread,
 } from "../src/lib/forum";
@@ -146,7 +146,7 @@ export function cleanOverview(x: unknown): ForumOverview {
     queue: moderator ? list(o.queue).slice(0, 400).map(cleanStaffPost).filter((p): p is StaffPost => p !== null && !p.own).sort(queueOrder) : [],
     own: moderator ? count(o.own) : 0,
     spaces: moderator ? list(o.spaces).slice(0, 200).map(cleanSpace).filter((s): s is StaffSpace => s !== null) : [],
-    messages: moderator ? list(o.messages).slice(0, 200).map(cleanStaffMessage).filter((m): m is StaffMessage => m !== null) : [],
+    messages: moderator ? list(o.messages).slice(0, 200).map(cleanStaffMessage).filter((m): m is StaffMessage => m !== null).sort(messageOrder) : [],
     groups: moderator ? cleanGroups(o.groups) : [],
   };
 }
