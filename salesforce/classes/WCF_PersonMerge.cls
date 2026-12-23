@@ -320,9 +320,8 @@ public without sharing class WCF_PersonMerge {
     }
 
     /** Things staff should know before asking. */
-    static List<String> warnings(Contact keep, Contact gone, Map<String, Object> ch, List<String> full, List<Row> rows) {
+    static List<String> warnings(Contact keep, Contact gone, Map<String, Object> ch, List<String> full) {
         List<String> out = new List<String>();
-        Integer intakes = 0;
         Set<Id> both = new Set<Id>{ keep.Id, gone.Id };
         Set<Id> withIntake = new Set<Id>();
         for (Assessment_Result__c a : [SELECT Contact__c FROM Assessment_Result__c WHERE Contact__c IN :both AND Assessment_Wave__c = 'Baseline' LIMIT 50]) withIntake.add(a.Contact__c);
@@ -361,15 +360,18 @@ public without sharing class WCF_PersonMerge {
     /** These can't be pointed at another person, so an undo makes them again on the right one and removes the moved one. */
     static final Set<String> REMAKE = new Set<String>{ 'CampaignMember.ContactId', 'Note.ParentId', 'Attachment.ParentId', 'npe4__Relationship__c.npe4__Contact__c',
         'npe5__Affiliation__c.npe5__Contact__c', 'npsp__Partial_Soft_Credit__c.npsp__Contact__c', 'GW_Volunteers__Volunteer_Recurrence_Schedule__c.GW_Volunteers__Contact__c' };
-    static final String FILES = 'ContentDocumentLink.LinkedEntityId';
+    static final String FILES_KEY = 'ContentDocumentLink.LinkedEntityId';
 
     /** Every record attached to this person, whoever is signed in. */
-    static List<Row> attached(Id cid) {
+    static List<Row> attached(Id cid) { return attached(cid, null); }
+    /** only: just these kinds (KINDS), for the counts on the compare page. Salesforce allows 300 of these lookups at once; everything takes about 70. */
+    static List<Row> attached(Id cid, Set<String> only) {
         List<Schema.ChildRelationship> rels = new List<Schema.ChildRelationship>();
         Set<String> seen = new Set<String>();
         for (Schema.ChildRelationship r : Contact.SObjectType.getDescribe().getChildRelationships()) {
             String o = String.valueOf(r.getChildSObject()), key = o + '.' + r.getField();
             if (r.getRelationshipName() == null || SKIP.contains(key) || (!o.endsWith('__c') && !STANDARD.contains(o)) || !seen.add(key)) continue;
+            if (only != null && !only.contains(key)) continue;
             rels.add(r);
         }
         List<Row> out = new List<Row>();
@@ -720,7 +722,7 @@ public without sharing class WCF_PersonMerge {
         // The ones made again first: a relationship's other half goes away with it.
         for (String key : rows.keySet()) if (REMAKE.contains(key)) remake(key, rows.get(key), keepId, back, u);
         for (String key : rows.keySet()) {
-            if (REMAKE.contains(key) || key == FILES) continue;
+            if (REMAKE.contains(key) || key == FILES_KEY) continue;
             String o = key.substringBefore('.'), f = key.substringAfter('.');
             List<Id> ids = rows.get(key);
             List<SObject> move = new List<SObject>();
@@ -809,15 +811,16 @@ public without sharing class WCF_PersonMerge {
         List<Id> files = (List<Id>) JSON.deserialize(JSON.serialize(x.get('files')), List<Id>.class);
         if (files.isEmpty()) return;
         Set<Id> there = new Set<Id>();
-        List<ContentDocumentLink> off = new List<ContentDocumentLink>(), add = new List<ContentDocumentLink>();
+        List<ContentDocumentLink> add = new List<ContentDocumentLink>();
         for (ContentDocumentLink l : [SELECT ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId = :back AND ContentDocumentId IN :files]) there.add(l.ContentDocumentId);
-        for (ContentDocumentLink l : [SELECT Id, ContentDocumentId, ShareType, Visibility FROM ContentDocumentLink WHERE LinkedEntityId = :keepId AND ContentDocumentId IN :files]) {
-            off.add(l);
-            if (!there.contains(l.ContentDocumentId)) add.add(new ContentDocumentLink(ContentDocumentId = l.ContentDocumentId, LinkedEntityId = back, ShareType = l.ShareType, Visibility = l.Visibility));
-        }
-        if (!add.isEmpty()) insert add;
+        for (ContentDocument d : [SELECT Id FROM ContentDocument WHERE Id IN :files]) if (!there.contains(d.Id)) add.add(new ContentDocumentLink(ContentDocumentId = d.Id, LinkedEntityId = back, ShareType = 'V'));
+        Integer lost = 0;
+        if (!add.isEmpty()) for (Database.SaveResult s : Database.insert(add, false)) if (!s.isSuccess()) lost++;
+        leave(u, FILES_KEY, lost);
+        if (lost > 0) return;   // never take a file off the kept record unless the other person has it
+        List<ContentDocumentLink> off = [SELECT Id FROM ContentDocumentLink WHERE LinkedEntityId = :keepId AND ContentDocumentId IN :files];
         if (!off.isEmpty()) delete off;
-        u.moved += off.size();
+        u.moved += files.size() - lost;
     }
 
     /** Every merge this person was in, on either side, newest first. */
@@ -843,7 +846,6 @@ public without sharing class WCF_PersonMerge {
     public static Map<String, Object> compare(Id keepId, Id goneId, Map<String, String> picks, Id except) {
         Map<Id, Contact> p = people(keepId, goneId, false);
         Contact keep = p.get(keepId), gone = p.get(goneId);
-        List<Row> goneRows = attached(goneId), keepRows = attached(keepId);
         List<String> full = new List<String>();
         Map<String, Object> ch = changes(keep, gone, picks, full);
         Map<String, List<String>> an = anchors(keep, gone);
@@ -853,9 +855,9 @@ public without sharing class WCF_PersonMerge {
         for (String f : ch.keySet()) if (!chosen.contains(f)) carries.add(label(f));
         if (has(STUDY) && blank(val(keep, STUDY)) && !blank(val(gone, STUDY))) carries.add(label(STUDY));
         return new Map<String, Object>{
-            'keep' => side(keep, keepRows), 'gone' => side(gone, goneRows), 'rows' => compared(keep, gone, picks), 'why' => why(keep, gone),
+            'keep' => side(keep, attached(keepId, KINDS.keySet())), 'gone' => side(gone, attached(goneId, KINDS.keySet())), 'rows' => compared(keep, gone, picks), 'why' => why(keep, gone),
             'refusal' => refusal(keep, gone, except), 'keepReasons' => an.get('keep'), 'goneReasons' => an.get('gone'),
-            'warnings' => warnings(keep, gone, ch, full, goneRows), 'carries' => carries, 'moves' => visible(goneRows), 'seen' => fingerprint(keep, gone)
+            'warnings' => warnings(keep, gone, ch, full), 'carries' => carries, 'seen' => fingerprint(keep, gone)
         };
     }
 
