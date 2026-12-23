@@ -140,7 +140,7 @@ describe("putting days into the books", () => {
         return q.includes("from JournalEntry") ? rows("journalentry", "JournalEntry") : rows("transfer", "Transfer");
       }
       const requestId = u.searchParams.get("requestid")!, how = answer(what);
-      if (how === "refuse") return json({ Fault: { Error: [{ code: "6210", Message: "closed" }] } }, 400);
+      if (how === "refuse") return new Response(JSON.stringify({ Fault: { Error: [{ code: "6210", Message: "closed" }] } }), { status: 400, headers: { intuit_tid: "1-example-tid" } });
       if (how === "never") return json({}, 503);
       if (!made.some((m) => m.requestId === requestId)) made.push({ what, body: JSON.parse(String(init?.body)) as Row, requestId });
       if (how === "lost") return json({}, 504);
@@ -232,7 +232,9 @@ describe("putting days into the books", () => {
 
   it("stops at a day QuickBooks refuses, and goes on from there with a new request once it is put right", async () => {
     answer = () => "refuse";
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await runBooks(on(), access)).toEqual({ days: [], stopped: { day: dayAgo(3), why: "QuickBooks refused it (6210)" }, unsorted: [], difference: null });
+    expect(said.mock.calls).toEqual([["books", "activity", 400, "intuit_tid 1-example-tid"]]); // Intuit's number, for its support
     answer = () => "ok";
     expect((await runBooks(on(), access)).stopped).toBeNull();
     const ids = seen.filter((s) => s.method === "POST" && s.url.includes("journalentry")).map((s) => new URL(s.url).searchParams.get("requestid"));

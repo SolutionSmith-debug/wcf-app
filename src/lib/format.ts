@@ -106,3 +106,5 @@ export function fullDay(ymd: string | null): string {
   const d = ymd ? new Date(`${ymd}T12:00:00Z`) : null;
   return !d || Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
 }
+/** "December 1, 2026", or "December 1, 2026 to December 31, 2026" for something that runs longer than a day. */
+export const fullDays = (start: string, end: string | null): string => (end && end !== start ? `${fullDay(start)} to ${fullDay(end)}` : fullDay(start));
