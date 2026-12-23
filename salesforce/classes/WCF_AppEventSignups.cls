@@ -24,8 +24,8 @@ global with sharing class WCF_AppEventSignups {
     static final Integer PAST_DAYS = 365, PEOPLE_DAYS = 730, MAX_EVENTS = 200, MAX_ON_EVENT = 1000, MAX_PEOPLE = 200, MAX_NOTES = 100, TEXT_MAX = 1000;
     /** Campaign Member statuses that mean they came. Checking someone in sets Completed (WCF_AppEvents). */
     static final Set<String> CAME = new Set<String>{ 'Completed', 'Attended' };
-    static final String CAMPAIGN = 'RecordType.DeveloperName IN :types AND StartDate != null AND (App_Listing__c = null OR App_Listing__c != :PRIVATE_EVENT) ';
-    static final String ON_CAMPAIGN = 'Campaign.RecordType.DeveloperName IN :types AND Campaign.StartDate != null '
+    static final String LISTED_EVENT = 'RecordType.DeveloperName IN :types AND StartDate != null AND (App_Listing__c = null OR App_Listing__c != :PRIVATE_EVENT) ';
+    static final String ON_LISTED_EVENT = 'Campaign.RecordType.DeveloperName IN :types AND Campaign.StartDate != null '
         + 'AND (Campaign.App_Listing__c = null OR Campaign.App_Listing__c != :PRIVATE_EVENT) ';
 
     @HttpGet
@@ -98,7 +98,7 @@ global with sharing class WCF_AppEventSignups {
     static Map<String, Object> events() {
         Set<String> types = WCF_MemberEvents.KINDS.keySet();
         Date today = WCF_AppApi.todayEt(), since = today.addDays(-PAST_DAYS);
-        List<Campaign> cs = Database.query('SELECT Id, Name, StartDate, EndDate, RecordType.DeveloperName, App_Title__c FROM Campaign WHERE ' + CAMPAIGN
+        List<Campaign> cs = Database.query('SELECT Id, Name, StartDate, EndDate, RecordType.DeveloperName, App_Title__c FROM Campaign WHERE ' + LISTED_EVENT
             + 'AND StartDate >= :since ORDER BY StartDate DESC, Name LIMIT :MAX_EVENTS', AccessLevel.USER_MODE);
         Set<Id> ids = new Map<Id, Campaign>(cs).keySet();
         Map<Id, Map<Id, Decimal>> here = hoursOn(ids, null);
@@ -133,7 +133,7 @@ global with sharing class WCF_AppEventSignups {
     static Campaign find(Id cid) {
         if (cid == null) return null;
         Set<String> types = WCF_MemberEvents.KINDS.keySet();
-        List<Campaign> cs = Database.query('SELECT Id, Name, StartDate, EndDate, RecordType.DeveloperName, App_Title__c FROM Campaign WHERE ' + CAMPAIGN
+        List<Campaign> cs = Database.query('SELECT Id, Name, StartDate, EndDate, RecordType.DeveloperName, App_Title__c FROM Campaign WHERE ' + LISTED_EVENT
             + 'AND Id = :cid LIMIT 1', AccessLevel.USER_MODE);
         return cs.isEmpty() ? null : cs[0];
     }
@@ -201,7 +201,7 @@ global with sharing class WCF_AppEventSignups {
         if (type != null) for (WCF_Event_Note__c n : [SELECT Contact__c FROM WCF_Event_Note__c WHERE Removed__c = false AND Prioritize_For__c INCLUDES (:type) WITH USER_MODE LIMIT 5000]) asked.add(n.Contact__c);
         Map<Id, Volunteer> found = new Map<Id, Volunteer>();
         List<CampaignMember> ms = Database.query('SELECT ContactId, Contact.Name, Contact.GW_Volunteers__Volunteer_Hours__c, Status, CampaignId, Campaign.Name, '
-                + 'Campaign.App_Title__c, Campaign.StartDate FROM CampaignMember WHERE ContactId != null AND ' + ON_CAMPAIGN + 'AND Campaign.StartDate >= :since '
+                + 'Campaign.App_Title__c, Campaign.StartDate FROM CampaignMember WHERE ContactId != null AND ' + ON_LISTED_EVENT + 'AND Campaign.StartDate >= :since '
                 + (named == null ? '' : 'AND Contact.Name LIKE :named ') + (type == null ? '' : 'AND ContactId IN :asked ')
                 + 'ORDER BY Campaign.StartDate DESC LIMIT 10000', AccessLevel.USER_MODE);
         Set<Id> ids = new Set<Id>();
@@ -261,7 +261,7 @@ global with sharing class WCF_AppEventSignups {
         if (cs.isEmpty()) return null;
         Set<String> types = WCF_MemberEvents.KINDS.keySet();
         List<CampaignMember> ms = Database.query('SELECT CampaignId, Status, CreatedDate, Campaign.Name, Campaign.App_Title__c, Campaign.StartDate, Campaign.EndDate, '
-            + 'Campaign.RecordType.DeveloperName FROM CampaignMember WHERE ContactId = :cid AND ' + ON_CAMPAIGN + 'ORDER BY Campaign.StartDate DESC LIMIT 200', AccessLevel.USER_MODE);
+            + 'Campaign.RecordType.DeveloperName FROM CampaignMember WHERE ContactId = :cid AND ' + ON_LISTED_EVENT + 'ORDER BY Campaign.StartDate DESC LIMIT 200', AccessLevel.USER_MODE);
         Set<Id> ids = new Set<Id>();
         for (CampaignMember m : ms) ids.add(m.CampaignId);
         Map<Id, Map<Id, Decimal>> here = hoursOn(ids, cid);

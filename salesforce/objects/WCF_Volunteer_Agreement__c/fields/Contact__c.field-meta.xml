@@ -7,7 +7,7 @@
     <relationshipLabel>Volunteer Agreements</relationshipLabel>
     <relationshipName>WCF_Volunteer_Agreements</relationshipName>
     <relationshipOrder>0</relationshipOrder>
-    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <reparentableMasterDetail>true</reparentableMasterDetail>
     <type>MasterDetail</type>
     <writeRequiresMasterRead>true</writeRequiresMasterRead>
 </CustomField>

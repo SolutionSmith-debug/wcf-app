@@ -528,7 +528,8 @@ Anyone can have an account, not only people in a program, and people in a progra
     `POST skills` and `POST events`, and `wording` when the person ticked the box. Offering, or signing up to help at a volunteer
     event, with no agreement to that version is refused (`409 agree_first`) and changes nothing. Coming to an event as a guest needs none.
 - `objects/WCF_Volunteer_Agreement__c` — one time a person agreed: when, which version, the words, and the event if there was one.
-  Made only by `WCF_MemberEvents`; a validation rule stops it being edited. It's under the Contact, as "Volunteer Agreements".
+  Made only by `WCF_MemberEvents`; a validation rule stops it being edited. It's under the Contact, as "Volunteer Agreements". Both this and
+  the event note can move to another Contact, so merging duplicates and undoing it keeps them with the right person.
 - `classes/WCF_AppEventSignups.cls` + test — `/services/apexrest/wcfeventsignups/v1/*`, `with sharing`, USER_MODE, permission set
   `WCF_Volunteer_Staff`: the Event sign-ups page. Every event of the three record types with a date from the last year on (in the app
   or not, never a Private one) with its counts; one event's people; people by name or by what to ask them first for; one person's

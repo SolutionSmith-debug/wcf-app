@@ -7,7 +7,7 @@
     <relationshipLabel>Volunteer Event Notes</relationshipLabel>
     <relationshipName>WCF_Event_Notes</relationshipName>
     <relationshipOrder>0</relationshipOrder>
-    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <reparentableMasterDetail>true</reparentableMasterDetail>
     <type>MasterDetail</type>
     <writeRequiresMasterRead>true</writeRequiresMasterRead>
 </CustomField>
