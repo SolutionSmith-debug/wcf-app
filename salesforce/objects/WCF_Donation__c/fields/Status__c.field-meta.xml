@@ -2,7 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Status__c</fullName>
     <description>Set from Stripe notifications by WCF_Donations. Only change it by hand to correct a mistake.</description>
-    <inlineHelpText>Committed: the donor sent the form. Processed: Stripe charged the card. Failed: the card was declined. Not paid: no payment two hours after the form was sent.</inlineHelpText>
+    <inlineHelpText>Committed: the donor sent the form. Processed: Stripe charged the card. Failed: the card was declined. Not paid: no payment two hours after the form was sent. Check Stripe: the form saved the gift as paid, but Stripe has not confirmed it, so look it up in Stripe.</inlineHelpText>
     <label>Status</label>
     <required>false</required>
     <trackHistory>true</trackHistory>
@@ -30,6 +30,11 @@
                 <fullName>Not paid</fullName>
                 <default>false</default>
                 <label>Not paid</label>
+            </value>
+            <value>
+                <fullName>Check Stripe</fullName>
+                <default>false</default>
+                <label>Check Stripe</label>
             </value>
             <value>
                 <fullName>Paid on another try</fullName>

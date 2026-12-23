@@ -5,14 +5,16 @@
  *   1. Committed   The form's Salesforce connector writes the record before the card is charged (Gift Key FA-<response>).
  *   2. Processed   Stripe says the money went through (WCF_StripeWebhook). Stripe's own time is the gift date.
  *                  Failed / Not paid / Paid on another try / Refunded / Disputed cover everything else that can happen.
+ *                  Check Stripe: the form saved the gift as paid, but Stripe has not said so. Never receipted.
  *   3. Receipt     WCF_DonationReceipt emails it, once, and its time is saved here and on the Salesforce gift.
  *
  * Each later charge of a monthly gift is its own record (Gift Key INV-<Stripe invoice>), so it gets its own receipt, and
  * the matching installment in Salesforce is closed as paid.
  *
  * If the form's record is missing (its connector failed), the record is made from what Stripe knows. If Stripe's
- * notification is missing, the hourly job finds the paid gift the form saved. Nothing here ever charges, refunds or
- * cancels anything: it only writes down what Stripe did.
+ * notification is missing, the hourly job marks the gift Check Stripe for a person to look at: the form's word alone is
+ * not enough, because a form linked to the wrong Stripe account would also save a gift with a charge number. Nothing here
+ * ever charges, refunds or cancels anything: it only writes down what Stripe did.
  *
  * Runs from the trigger on WCF_Donation_Work__e (its Platform Event Subscriber Configuration names the user, the same
  * one as the website forms' connector) and hourly from WCF_DonationScheduler.
@@ -27,6 +29,7 @@ public without sharing class WCF_Donations implements Callable {
     static final String REFUND = 'refund';
     static final String DISPUTE = 'dispute';
     static final String ENDED = 'ended';
+    public static final String CHECK_STRIPE = 'Check Stripe';
     /** How long a donor's own payment may take before the commitment counts as not paid. */
     static final Integer NOT_PAID_HOURS = 2;
     static final Integer LINK_DAYS = 30;
@@ -222,6 +225,8 @@ public without sharing class WCF_Donations implements Callable {
         WCF_Donation__c d = find(f);
         if (d == null) d = fresh(f);
         if (d.Processed_On__c != null) return d.Id; // paid after all: this one arrived late
+        // An earlier try that was declined says nothing about the charge the form saved.
+        if (d.Status__c == CHECK_STRIPE && d.Stripe_Payment_Intent_ID__c != f.intent) return d.Id;
         fill(d, f);
         d.Status__c = 'Failed';
         d.Failed_On__c = f.at();
@@ -452,19 +457,23 @@ public without sharing class WCF_Donations implements Callable {
         for (WCF_Donation__c d : [SELECT Id FROM WCF_Donation__c WHERE Status__c = 'Processed' AND Receipt_Status__c = 'Waiting' ORDER BY Processed_On__c LIMIT 20]) if (!tired()) WCF_DonationReceipt.send(d.Id);
     }
 
-    /** A gift the form saved with a Stripe charge number was paid, even if Stripe's notification never came. */
+    /**
+     * The form saved a gift with a Stripe charge number, and Stripe never told Salesforce about it. Only Stripe's signed
+     * notification proves the money reached WCF, so this asks for a person instead of calling it paid: no processed date, no
+     * receipt. The payment number is kept so they can look it up, and so the notification settles it if it comes after all.
+     */
     static void savedWithoutStripe(DateTime now) {
         Map<String, WCF_Donation__c> open = new Map<String, WCF_Donation__c>();
-        for (WCF_Donation__c d : [SELECT Id, FA_Response_ID__c, Amount__c FROM WCF_Donation__c WHERE Status__c IN ('Committed', 'Not paid') AND Frequency__c = 'One-time' AND FA_Response_ID__c != null
+        for (WCF_Donation__c d : [SELECT Id, FA_Response_ID__c FROM WCF_Donation__c WHERE Status__c IN ('Committed', 'Not paid') AND Frequency__c = 'One-time' AND FA_Response_ID__c != null
                                   AND Processed_On__c = null AND Committed_On__c < :now.addHours(-1) AND Committed_On__c >= :now.addDays(-LINK_DAYS) ORDER BY Committed_On__c DESC LIMIT 200]) open.put(d.FA_Response_ID__c, d);
         if (open.isEmpty()) return;
         List<WCF_Donation__c> ups = new List<WCF_Donation__c>();
-        for (Opportunity o : [SELECT Id, FA_Response_ID__c, Amount, CreatedDate, npsp__Primary_Contact__c, Stripe_Payment_Intent_ID__c, Stripe_Charge_ID__c, Stripe_Customer_ID__c FROM Opportunity
+        for (Opportunity o : [SELECT Id, FA_Response_ID__c, Stripe_Payment_Intent_ID__c, Stripe_Charge_ID__c, Stripe_Customer_ID__c FROM Opportunity
                               WHERE FA_Response_ID__c IN :open.keySet() AND Stripe_Charge_ID__c != null AND IsWon = true]) {
             WCF_Donation__c d = open.remove(o.FA_Response_ID__c);
             if (d == null) continue;
-            ups.add(new WCF_Donation__c(Id = d.Id, Status__c = 'Processed', Processed_On__c = o.CreatedDate, Amount__c = o.Amount == null ? d.Amount__c : o.Amount, Opportunity__c = o.Id, Contact__c = o.npsp__Primary_Contact__c,
-                Stripe_Payment_Intent_ID__c = o.Stripe_Payment_Intent_ID__c, Stripe_Charge_ID__c = o.Stripe_Charge_ID__c, Stripe_Customer_ID__c = o.Stripe_Customer_ID__c, Gift_Record_Note__c = null));
+            ups.add(new WCF_Donation__c(Id = d.Id, Status__c = CHECK_STRIPE,
+                Stripe_Payment_Intent_ID__c = o.Stripe_Payment_Intent_ID__c, Stripe_Charge_ID__c = o.Stripe_Charge_ID__c, Stripe_Customer_ID__c = o.Stripe_Customer_ID__c));
         }
         Database.update(ups, false);
     }
