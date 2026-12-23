@@ -55,6 +55,9 @@ export type Route =
   /** filter: the follow-ups alone (Home's tiles). Without one, everything waiting on this person, or one track of it. */
   | { name: "work"; filter: string | null; track: TodoTrack | null }
   | { name: "person"; id: string }
+  /** Two records of one person side by side (keep stays), and one merge from the request to undoing it. */
+  | { name: "mergePair"; keep: string; gone: string }
+  | { name: "merge"; id: string }
   | { name: "people" }
   | { name: "resiliency"; cohort: string | null }
   | { name: "teams"; cohort: string }
@@ -123,6 +126,8 @@ export function parse(loc: Location): Route {
   if (p === "/") return { name: "home" };
   if (p === "/work") return { name: "work", filter: q.get("filter"), track: TODO_TRACKS.find((t) => t.key === q.get("track"))?.key ?? null };
   if (p === "/people") return { name: "people" };
+  const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
+  if (mg) return mg[2] ? { name: "mergePair", keep: mg[1], gone: mg[2] } : { name: "merge", id: mg[1] };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
   const tc = q.get("cohort");
   if (p === "/resiliency/teams" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "teams", cohort: tc };
