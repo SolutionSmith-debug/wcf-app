@@ -1,6 +1,7 @@
 import "../../styles/charts.css";
 import { useState, type ReactNode } from "react";
-import { domainFor, type Place } from "./LineChart";
+import type { Place } from "./LineChart";
+import { domainFor } from "./scale";
 
 /** One part of every column. tone: 1 is the darkest gray, 4 the lightest; "open" (striped) is for what isn't settled yet. */
 export interface Part { key: string; name: string; tone: 1 | 2 | 3 | 4 | "open" }
@@ -56,7 +57,7 @@ export function StackedColumns(props: {
             </div>
           ))}
           {hover !== null && (
-            <div className="tip" style={hover >= places.length / 2 ? { right: `${(1 - hover / places.length) * 100}%` } : { left: `${((hover + 1) / places.length) * 100}%` }} aria-hidden="true">
+            <div className="lc-tip" style={hover >= places.length / 2 ? { right: `${(1 - hover / places.length) * 100}%` } : { left: `${((hover + 1) / places.length) * 100}%` }} aria-hidden="true">
               <strong>{places[hover].long}</strong>
               {props.tip ? props.tip(hover) : (
                 <>

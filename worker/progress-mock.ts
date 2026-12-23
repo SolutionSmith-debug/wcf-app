@@ -28,7 +28,7 @@ function series(seed: number): () => number {
 interface Sum { n: number; start: number; now: number; better: number }
 
 export function sampleProgress(): unknown {
-  const rnd = series(20261223);
+  const rnd = series(20261224);
   const bell = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.7;
   const sums = new Map<string, Sum>();
   const later = new Map<string, number>();
@@ -45,7 +45,7 @@ export function sampleProgress(): unknown {
       const start = fit(mean + spread * (0.6 * person * (a.higherIsBetter ? -1 : 1) + 0.6 * bell()));
       const pull = a.key === "mspss" && c.id === "a0YSAMPLE000003" ? -0.5 : c.pull;   // one figure that went the wrong way
       did.forEach((p, k) => {
-        const now = fit(start + move * pull * HOLD[p] * (dog ? 1.25 : 0.95) + Math.abs(move) * 0.9 * bell());
+        const now = fit(start + move * pull * HOLD[p] * (dog ? 1.05 : 1) + Math.abs(move) * 0.9 * bell());
         for (const g of groups) for (const at of k === did.length - 1 ? [p, "latest"] : [p]) {
           const s = sum(`${g}|${a.key}|${at}`);
           s.n++; s.start += start; s.now += now;
