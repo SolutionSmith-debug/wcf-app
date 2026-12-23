@@ -233,7 +233,7 @@ global with sharing class WCF_AppDonorPages {
             for (WCF_Sponsor_Listing__c l : ls) {
                 Map<String, Object> v = WCF_DonorPages.listingView(l, got.get(l.Name), photos.containsKey(l.Id));
                 v.putAll(new Map<String, Object>{ 'id' => l.Id, 'version' => version(l), 'status' => l.Status__c, 'stopped' => why.get(l.Id),
-                    'locked' => got.get(l.Name).any, 'other' => l.Other_Gifts__c, 'dogId' => l.Dog__c, 'dogName' => l.Dog__r?.Name,
+                    'locked' => got.get(l.Name).touched, 'other' => l.Other_Gifts__c, 'dogId' => l.Dog__c, 'dogName' => l.Dog__r?.Name,
                     'eventId' => l.Campaign__c, 'eventName' => l.Campaign__r?.Name, 'openedAt' => iso(l.Opened_At__c), 'openedBy' => l.Opened_By__r?.Name });
                 out.add(v);
             }
@@ -271,7 +271,7 @@ global with sharing class WCF_AppDonorPages {
             if (next.Kind__c == WCF_DonorPages.DOG && next.Dog__c == null) throw stop(400, 'no_dog');
             if (next.Kind__c == WCF_DonorPages.EVENT && b.get('event') != null && next.Campaign__c == null) throw stop(400, 'bad_listing');
             WCF_Sponsor_Listing__c old = b.get('id') == null ? null : takeListing(b);
-            if (old != null && WCF_DonorPages.given(new List<WCF_Sponsor_Listing__c>{ old }, null).get(old.Name).any
+            if (old != null && WCF_DonorPages.given(new List<WCF_Sponsor_Listing__c>{ old }, null).get(old.Name).touched
                 && (old.Kind__c != next.Kind__c || !same(old.Purpose__c, next.Purpose__c) || !same(old.Fallback__c, next.Fallback__c) || old.Dog__c != next.Dog__c || old.Campaign__c != next.Campaign__c))
                 throw stop(409, 'has_gifts');
             // A dog or event is checked when it is chosen; one already on the listing may since have moved on, and its news can still be written.

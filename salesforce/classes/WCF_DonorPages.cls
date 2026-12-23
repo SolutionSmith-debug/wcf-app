@@ -40,7 +40,7 @@ public without sharing class WCF_DonorPages {
         /** One donor's own gifts, as charged, refunds taken off. Only filled for the donor asked about. */
         public Decimal mine = 0;
         /** Any gift at all, refunded ones included: from then on, what donors were told can't change. */
-        public Boolean any = false;
+        public Boolean touched = false;
     }
 
     // ── where the money goes ──────────────────────────────────────────────────
@@ -55,14 +55,14 @@ public without sharing class WCF_DonorPages {
 
     /** What anyone may read of a report. The staff side adds the rest. */
     public static Map<String, Object> reportView(WCF_Fund_Report__c r) {
-        List<Object> parts = new List<Object>();
+        List<Object> groups = new List<Object>();
         for (String p : PARTS) {
             List<Object> lines = new List<Object>();
             for (WCF_Fund_Line__c l : r.Lines__r) if (l.Group__c == p) lines.add(new Map<String, Object>{ 'label' => l.Label__c, 'amount' => l.Amount__c });
-            parts.add(new Map<String, Object>{ 'part' => p, 'amount' => r.get(p + '__c'), 'text' => r.get(p + '_Text__c'), 'lines' => lines });
+            groups.add(new Map<String, Object>{ 'part' => p, 'amount' => r.get(p + '__c'), 'text' => r.get(p + '_Text__c'), 'lines' => lines });
         }
         return new Map<String, Object>{ 'period' => r.Period__c, 'starts' => day(r.Starts_On__c), 'ends' => day(r.Ends_On__c),
-            'source' => r.Source__c, 'link' => r.Source_Link__c, 'parts' => parts };
+            'source' => r.Source__c, 'link' => r.Source_Link__c, 'parts' => groups };
     }
 
     // ── sponsorships ──────────────────────────────────────────────────────────
@@ -80,7 +80,7 @@ public without sharing class WCF_DonorPages {
         for (WCF_Sponsor_Listing__c l : ls) {
             Given g = new Given();
             g.toward = zero(l.Other_Gifts__c);
-            g.any = g.toward > 0;
+            g.touched = g.toward > 0;
             out.put(l.Name, g);
         }
         if (out.isEmpty()) return out;
@@ -103,9 +103,9 @@ public without sharing class WCF_DonorPages {
     static void add(Given g, WCF_Donation__c d, Id donor) {
         if (g == null) return;
         // A form that was sent but never paid is not a gift, and nobody was promised anything for it.
-        if (d.Status__c == 'Refunded' || d.Status__c == 'Disputed') g.any = true;
+        if (d.Status__c == 'Refunded' || d.Status__c == 'Disputed') g.touched = true;
         if (!IN_HAND.contains(d.Status__c)) return;
-        g.any = true;
+        g.touched = true;
         Decimal kept = Math.max(0, zero(d.Amount__c) - zero(d.Refunded_Amount__c));
         g.toward += Math.max(0, kept - zero(d.Covered_Processing_Fee__c));
         if (donor != null && d.Contact__c == donor) g.mine += kept;
