@@ -269,11 +269,11 @@ export function mockSearch(q: string): SearchData {
   };
 }
 
-export function mockResiliency(): ResiliencyData {
+export function mockResiliency(track: TrackKey | null = null): ResiliencyData {
   const risk = (o: MockOutreach) => ({ outreachId: o.id, ref: o.ref, personId: o.personId, name: o.personName, status: o.status, openedOn: iso(o.openedDaysAgo), owner: staffName(o.assignedToId) });
-  const openRisk = store.filter((o) => OPEN(o) && o.reason === "High-Risk Result");
+  const openRisk = store.filter((o) => !track && OPEN(o) && o.reason === "High-Risk Result");
   return {
-    asOf: new Date().toISOString(), available: true, rosters: true, zoomTests: true, checkins: true, riskAvailable: true, ratingsAvailable: true,
+    asOf: new Date().toISOString(), available: true, rosters: true, zoomTests: true, checkins: true, riskAvailable: !track, ratingsAvailable: true,
     cohorts: [
       {
         id: "a0YSAMPLE000004", name: "Cohort 4 (January)", status: "Planned", type: "Veteran", start: ymd(-25), end: ymd(-75), capacity: 15, finished: false,

@@ -17,6 +17,7 @@ import { accountStatus } from "./accounts";
 import { cleanK9, cleanSearch, useMock } from "./data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
 import { mockK9, mockMoveStage, mockPerson, mockSearch } from "./mock";
+import { mockMyTrack, myTrack } from "./my-track";
 import { apex, OWN_RECORD, SalesforceError } from "./salesforce";
 import { audit, now } from "./session";
 import {
@@ -25,6 +26,7 @@ import {
 } from "./tools-types";
 import { checkAddress, UspsError, verdictFrom, type PlainAddress } from "./usps";
 import type { AccountStatus, Env, StaffSession, Vars } from "./types";
+import { mayTake, sinceLine, type TrackKey } from "../src/lib/tracks";
 
 const SF_ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
 const SAMPLE_ID = /^(003|a0[A-Z])SAMPLE[0-9]{6,7}$/;
@@ -190,14 +192,21 @@ function mockFind(q: string): FindData {
   }, "https://example.invalid");
 }
 
-function mockSince(since: number, first: boolean, capped: boolean): SinceData {
+/** Only the lines that are this track's news. On no track: all of them. */
+function forTrack(d: SinceData, track: TrackKey | null): SinceData {
+  return { ...d, items: d.items.filter((i) => sinceLine(track, i.key)), hidden: d.hidden.filter((k) => sinceLine(track, k)) };
+}
+
+function mockSince(since: number, first: boolean, capped: boolean, track: TrackKey | null): SinceData {
+  const opened = [
+    { personId: "003SAMPLE0000004", name: "Alicia Moreno", note: "New Interest" },
+    { personId: null, name: "A website or partner inquiry", note: "Website Inquiry" },
+  ].filter((r) => mayTake(track, r.note));
+  const updated = !track || track === "resiliency" ? [{ personId: "003SAMPLE0000002", name: "Dana Whitfield", note: "Contacted by Sample Coordinator" }] : [];
   return cleanSince({
     items: [
-      { key: "work", count: 2, rows: [
-        { personId: "003SAMPLE0000004", name: "Alicia Moreno", note: "New Interest" },
-        { personId: null, name: "A website or partner inquiry", note: "Website Inquiry" },
-      ] },
-      { key: "updated", count: 1, rows: [{ personId: "003SAMPLE0000002", name: "Dana Whitfield", note: "Contacted by Sample Coordinator" }] },
+      { key: "work", count: opened.length, rows: opened },
+      { key: "updated", count: updated.length, rows: updated },
       { key: "interest", count: 1 }, { key: "intake", count: 0 }, { key: "checkins", count: 1 }, { key: "apps", count: 1 },
       { key: "stages", count: 0 }, { key: "certificates", count: 0 }, { key: "binders", count: 1 }, { key: "formErrors", count: 1 },
     ],
@@ -287,10 +296,14 @@ async function sinceStart(c: C): Promise<{ since: number; first: boolean; capped
 
 tools.get("/since", async (c) => {
   const { since, first, capped } = await sinceStart(c);
-  if (useMock(c.env, c.req.url)) return c.json(mockSince(since, first, capped));
+  if (useMock(c.env, c.req.url)) {
+    const { track } = mockMyTrack(c.env);
+    return c.json(forTrack(mockSince(since, first, capped, track), track));
+  }
   try {
     const at = new Date(since * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
-    return c.json(cleanSince(await apex<unknown>(c.env, c.get("session"), "GET", "/tools/since", { at }), since, first, capped));
+    const [answer, mine] = await Promise.all([apex<unknown>(c.env, c.get("session"), "GET", "/tools/since", { at }), myTrack(c)]);
+    return c.json(forTrack(cleanSince(answer, since, first, capped), mine.track));
   } catch (e) {
     return handleSfError(c, e);
   }

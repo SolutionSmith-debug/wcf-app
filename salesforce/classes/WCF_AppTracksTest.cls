@@ -169,6 +169,37 @@ private class WCF_AppTracksTest {
         System.assertEquals(new Set<String>{ 'resiliency', 'k9' }, keys(call(WCF_AppTestRoles.runnerAsResponder(), 'GET', 'person', new Map<String, String>{ 'id' => person() }, null).get('tracks')));
     }
 
+    @IsTest static void theirAlertsAndTheirNewsAreTheirOwn() {
+        Map<String, Set<String>> want = new Map<String, Set<String>>{
+            RES => new Set<String>{ 'interest', 'call_request' }, DOG => new Set<String>{ 'dog_app' }, CR => new Set<String>{ 'inquiry', 'partner', 'volunteer' } };
+        for (String g : want.keySet()) {
+            User u = WCF_AppTestRoles.onTrack('alerts', g);
+            Set<String> kinds = new Set<String>();
+            Map<String, Integer> news = new Map<String, Integer>();
+            System.runAs(u) {
+                RestRequest req = new RestRequest();
+                req.requestURI = '/services/apexrest/wcfalerts/v1/feed';
+                RestContext.request = req;
+                RestContext.response = new RestResponse();
+                WCF_AppAlerts.doGet();
+                Map<String, Object> feed = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+                for (Object o : (List<Object>) feed.get('items')) kinds.add((String) ((Map<String, Object>) o).get('kind'));
+                for (Object o : (List<Object>) WCF_AppTools.since(System.now().addHours(-1)).get('items')) {
+                    Map<String, Object> i = (Map<String, Object>) o;
+                    news.put((String) i.get('key'), (Integer) i.get('count'));
+                }
+            }
+            // The sandbox may hold other sign-ups and events, so an event sign-up may be there too.
+            kinds.remove('event_signup');
+            System.assertEquals(want.get(g), kinds, g);
+            System.assert(news.get('work') >= (g == RES ? 2 : g == DOG ? 1 : 3), g + ' ' + news);
+            System.assertEquals(g == RES, news.containsKey('interest'), g + ' ' + news);
+            System.assertEquals(g == RES, news.containsKey('checkins'), g + ' ' + news);
+            System.assertEquals(g == DOG, news.containsKey('apps'), g + ' ' + news);
+            System.assert(!news.containsKey('formErrors'), g + ' ' + news);
+        }
+    }
+
     @IsTest static void onlyCanineOperationsReviewsAnApplication() {
         WCF_Program__c p = [SELECT Id FROM WCF_Program__c WHERE Program_Type__c = 'WCF Service Dog Program' AND Contact__c = :person()];
         WCF_Reference__c ref = new WCF_Reference__c(WCF_Program__c = p.Id, Name = 'Zz Reference');

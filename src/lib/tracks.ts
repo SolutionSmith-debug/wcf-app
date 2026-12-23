@@ -50,6 +50,12 @@ export function offered(m: MyTrack, route: string): boolean {
 /** Intake is the Resiliency track's work: to the others the page is only where they find someone. */
 export const pageLabel = (m: MyTrack, route: string, label: string): string => (route === "people" && m.track && m.track !== "resiliency" ? "People" : label);
 
+/** Whose news each "since you were last here" line is. Follow-ups are everyone's: Salesforce gives each track its own. */
+const SINCE_TRACK: Record<string, TrackKey> = {
+  interest: "resiliency", intake: "resiliency", checkins: "resiliency", certificates: "resiliency", binders: "resiliency", apps: "k9", stages: "k9",
+};
+export const sinceLine = (track: TrackKey | null, key: string): boolean => !track || key === "work" || key === "updated" || SINCE_TRACK[key] === track;
+
 /** The program a track's Summaries page opens on, the only one it can read. */
 export const TRACK_SUMMARY: Record<TrackKey, "resiliency" | "service-dog" | "community"> = { resiliency: "resiliency", k9: "service-dog", community: "community" };
 

@@ -8,6 +8,7 @@ import { cleanMyTrack, forgetMyTrack } from "../worker/my-track";
 import { MENU_ROLES, NO_TRACK, REASON_TRACK, TRACK_KEYS, mayTake, offered, workFilter, type MyTrack, type TrackKey } from "../src/lib/tracks";
 import { ROLE_NAMES, TRACKS, TRACK_NAMES } from "../src/lib/staff-access";
 import type { SessionInfo, WorkData, HomeData } from "../src/lib/types";
+import type { SinceData } from "../src/lib/tools-types";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -70,6 +71,8 @@ describe("what the app is told about the signed-in person", () => {
         if (u.pathname.endsWith("/token")) return json({ access_token: "tok", refresh_token: "ref", instance_url: SF, id: `https://test.salesforce.com/id/${ORG}/${STAFF}` });
         if (u.pathname.startsWith("/id/")) return json({ user_id: STAFF, organization_id: ORG, display_name: "Pat Staff", active: true });
         if (u.pathname === "/services/apexrest/wcfapp/v1/me") return me() as Response;
+        // Every login can count stage moves (they are Tasks), so that line does come back.
+        if (u.pathname.endsWith("/tools/since")) return json({ items: [{ key: "work", count: 3 }, { key: "updated", count: 1 }, { key: "stages", count: 4 }], hidden: ["interest", "checkins", "apps"] });
         return undefined;
       });
       asked = () => seen.filter((s) => s.url.endsWith("/me")).length;
@@ -86,6 +89,12 @@ describe("what the app is told about the signed-in person", () => {
       forgetMyTrack(STAFF);
       me = () => json({ agents: false, track: "k9", roles: [], flags: false });
       expect((await session()).mine.track).toBe("k9");
+    });
+
+    it("leaves other tracks' lines out of \"since you were last here\"", async () => {
+      const d = await (await call(e, `${APP}/api/tools/since`, { cookie })).json<SinceData>();
+      expect(d.items.map((i) => [i.key, i.count])).toEqual([["work", 3], ["updated", 1]]);
+      expect(d.hidden).toEqual([]);
     });
 
     it("never keeps anyone out when Salesforce doesn't answer", async () => {
@@ -106,6 +115,8 @@ describe("what the app is told about the signed-in person", () => {
     expect(work.items.length).toBeGreaterThan(0);
     expect(new Set(work.items.map((i) => i.reason))).toEqual(new Set(["Service Dog Application"]));
     expect((await get<HomeData>("/api/home")).tiles.map((t) => t.key)).toEqual(["mine", "overdue", "k9"]);
+    expect((await get<SinceData>("/api/tools/since")).items.map((i) => i.key)).toEqual(["work", "updated", "apps", "stages"]);
+    expect(new Set((await get<{ items: { area: string }[] }>("/api/alerts")).items.map((i) => i.area))).toEqual(new Set(["Service dog"]));
   });
 });
 
