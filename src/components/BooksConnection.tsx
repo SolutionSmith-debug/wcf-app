@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { booksErrorText } from "../lib/books-api";
+import { useCameBack } from "../lib/useCameBack";
 import { Section } from "./Section";
 
 /** What Intuit's page sent us back with. whose: the company someone should have picked there. */
@@ -17,6 +18,7 @@ export function cameBack(whose: string): { ok: boolean; text: string } | undefin
 export function Connect({ label, ask }: { label: string; ask: () => Promise<{ url: string }> }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  useCameBack(() => setBusy(false));
   const go = async () => {
     setBusy(true);
     setErr(null);

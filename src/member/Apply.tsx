@@ -4,6 +4,7 @@ import { dollars, easternToday, isQuestion, problems, questions, shows, type Ans
 import { shortDate, timeOfDay, titleClass } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
 import type { ApplicationData, ApplicationView, MemberSessionInfo } from "../lib/types";
+import { useCameBack } from "../lib/useCameBack";
 import { CONTACT_EMAIL } from "../legal/links";
 import { memberApi, memberError, problemsIn } from "./api";
 import { Field, FileField, GroupField, NoteBox, Rich } from "./fields";
@@ -355,6 +356,8 @@ function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onCh
   const total = form.fee.cents + (answers.coverFee === true ? form.fee.coverCents : 0);
   const parts = form.sections.map((s, i) => ({ n: i + 1, title: s.title, left: left.filter((p) => p.section === s.key).length, asks: s.items.some((x) => x.type === "group" || isQuestion(x)) })).filter((p) => p.asks);
 
+  // Back from Stripe's page without paying: ask how things stand, or the button to pay stays switched off.
+  useCameBack(() => { if (busy) reload(); });
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setSaid(null);

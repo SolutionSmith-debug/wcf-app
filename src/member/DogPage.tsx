@@ -187,15 +187,23 @@ function SendTraining({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => vo
   useBusy(progress !== null);
   useEffect(() => () => stop.current?.abort(), []);
 
+  // What went is taken off the list, so pressing Send again doesn't send it twice.
+  const keep = (rest: File[]) => {
+    setFiles(rest);
+    const list = new DataTransfer();
+    for (const f of rest) list.items.add(f);
+    if (input.current) input.current.files = list.files;
+  };
   const send = async (e: FormEvent) => {
     e.preventDefault();
     if (!files.length) return setMsg({ ok: false, text: "Choose at least one photo or video." });
     setMsg(null);
     const ctl = new AbortController();
     stop.current = ctl;
-    let sent = 0;
+    let sent = 0, at = "";
     try {
       for (const [i, f] of files.entries()) {
+        at = f.name;
         const type = guessType(f);
         const video = type.startsWith("video/");
         if (!video && !type.startsWith("image/")) throw new ApiError(400, "bad_file");
@@ -219,8 +227,10 @@ function SendTraining({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => vo
       if (input.current) input.current.value = "";
     } catch (err) {
       const stopped = err instanceof DOMException && err.name === "AbortError";
-      const before = sent ? `${sent} of ${files.length} sent. ` : "";
-      setMsg({ ok: stopped, text: stopped ? `${before}Stopped.` : `${before}${memberError(err)}` });
+      const before = sent ? `${sent} of ${files.length} sent. Only the rest are still chosen. ` : "";
+      const which = files.length > 1 && err instanceof ApiError && (err.code === "bad_file" || err.code === "too_big") ? `${at}: ` : "";
+      setMsg({ ok: stopped, text: stopped ? `${before}Stopped.` : `${before}${which}${memberError(err)}` });
+      if (sent) keep(files.slice(sent));
     } finally {
       setProgress(null);
       stop.current = null;
@@ -283,18 +293,20 @@ function AddReceipt({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void
     if (type !== "application/pdf" && !type.startsWith("image/")) return a.setMsg({ ok: false, text: memberError(new ApiError(400, "bad_file")) });
     setReading(true);
     try {
-      const { readReceipt } = await import("./receipt-reader");
+      // Reading it only saves typing. If the reader can't download (a weak signal, or the app was updated while this page
+      // sat open), the receipt is still added and the person types the details.
+      const read = await import("./receipt-reader").then((m) => m.readReceipt, () => async (): Promise<ReceiptGuess> => ({}));
       let g: ReceiptGuess = {};
       if (type === "application/pdf") {
         if (f.size > MAX_DOC_BYTES) throw new ApiError(413, "too_big");
         setFile({ blob: f, name: f.name });
-        g = await readReceipt({ pdf: f }, setStatus).catch(() => ({}));
+        g = await read({ pdf: f }, setStatus).catch(() => ({}));
       } else {
         const small = await shrinkPhoto(f, 2000);
         const blob = small?.blob ?? f;
         if (blob.size > MAX_DOC_BYTES) throw new ApiError(413, "too_big");
         setFile({ blob, name: small ? f.name.replace(/\.\w+$/, "") + ".jpg" : f.name });
-        if (small) g = await readReceipt({ picture: small.canvas }, setStatus).catch(() => ({}));
+        if (small) g = await read({ picture: small.canvas }, setStatus).catch(() => ({}));
       }
       setGuess(g);
       setForm((x) => ({
