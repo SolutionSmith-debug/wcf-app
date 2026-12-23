@@ -34,7 +34,7 @@ export function useEvents(onEnd: (why: string) => void) {
     setAsking(e.ref);
   };
   const keys = useMemo(() => eventKeys(events ?? []), [events]);
-  return { events, pageOf: (e: MemberEvent) => `/member/events/${keys.get(e.ref)}`, problem: r.problem, retry: r.retry, tap, busy: act.busy, msg: act.msg, asking, agree: (e: MemberEvent) => send(e, true, true), notNow: () => setAsking(null) };
+  return { events, pageOf: (e: MemberEvent) => `/member/events/${keys.get(e.ref)}`, problem: r.problem, retry: r.retry, tap, busy: act.busy, msg: act.msg, asking, agree: (e: MemberEvent) => send(e, true, true), notNow: () => setAsking(null), clear: () => act.setMsg(null) };
 }
 export type Events = ReturnType<typeof useEvents>;
 
@@ -144,6 +144,19 @@ export function EventsState({ ev, none }: { ev: Events; none: string }) {
 export function EventsPage({ show, onEnd }: { show?: string; onEnd: (why: string) => void }) {
   const ev = useEvents(onEnd);
   const all = ev.events ?? [];
+  // What was said about one event ("You're signed up for…") doesn't follow someone to the next page.
+  const [at, setAt] = useState(show);
+  if (at !== show) {
+    setAt(show);
+    ev.clear();
+  }
+  // Back from an event, its card takes the focus: the person carries on where they were in the list, not from the top.
+  const from = useRef(show);
+  useEffect(() => {
+    const was = from.current;
+    from.current = show;
+    if (was && !show) (document.querySelector<HTMLElement>(`.event-more[href="/member/events/${was}"]`) ?? document.getElementById("main"))?.focus();
+  }, [show]);
   if (show) return <EventPage path={`/member/events/${show}`} ev={ev} />;
   const groups: { id: string; title: string; hint?: string; events: MemberEvent[] }[] = [
     { id: "featured", title: "Featured", events: all.filter((e) => e.featured) },
