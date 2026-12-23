@@ -510,17 +510,30 @@ another go is allowed any time.
 - Fields: `Cohort__c.Knowledge_Checks_Required__c` (tick only for cohorts whose members use the app; classes
   run by website and email are never held up), `Program_Enrollment__c.Knowledge_Checks_Done__c`,
   `WCF_Quiz_Attempt__c.Enrollment__c`, and the "Done" value of `WCF_Quiz_Attempt__c.Status__c`.
+- A try keeps the questions as they were asked (`WCF_Quiz_Attempt__c.Questions_Asked__c`), so changing or removing a
+  question never changes a past try or its score. Tries from before Dec 23 2026 have none and show the question as it
+  reads now. The page sends back the fingerprint of the questions it showed (`WCF_MemberKnowledge.version`); when they
+  changed in between, the answer is `changed` and the member reads them again.
 - Test: `WCF_MemberKnowledgeTest`.
+- Staff side (Seth, Dec 23 2026: see, edit, add and remove questions, and see participants' scores):
+  `classes/WCF_AppWeeklyChecks.cls` — `/services/apexrest/wcfweeklychecks/v1/*` as the signed-in staff member, only with the
+  custom permission `WCF_Weekly_Checks`. Classes and enrollments are read with that person's own access; the quiz records
+  are read and written in system mode, for the Resiliency course only, so the role gets no access to the handler
+  training that shares those objects. A removed question is switched off, never deleted, and its number is never used
+  again. Ten questions a week at most, and a week members see always keeps one. Nobody gets their own scores or
+  answers as a participant. Test: `WCF_AppWeeklyChecksTest`.
+- Approving a week stamps `WCF_Training_Module__c.Approved_By__c`, `Approved_At__c` and `Approved_Version__c` and switches
+  the module on; hiding it switches the module off. "Changed since approved" = the stamped fingerprint no longer matches.
 - Certificates: the certificate sender (`WCF_CertificateSender`, kept with the post-class certificate code, not in
   this repo) skips `held()` enrollments without stamping them. A daily scheduled job, `WCF_CertificateSweep` (kept
   with it), sends the ones no longer held, for Completed cohorts with the box ticked only. It is a schedule run as a
   staff admin, not a trigger: a trigger would run as the member service user, which can't build the certificate
   (found in the sandbox test). Deploy those after this class, then schedule the sweep once.
-- `permissionsets/WCF_Weekly_Checks_Staff` — staff who tick `Knowledge_Checks_Required__c` on a cohort and read
-  `Knowledge_Checks_Done__c`. Reading the tries and answers needs `WCF_Training_Staff` (which now also reads
-  `WCF_Quiz_Attempt__c.Enrollment__c`).
-Deploy after the handler training pieces: the three fields, `WCF_MemberKnowledge`, the test, then the
-`WCF_Member_Service` and `WCF_Weekly_Checks_Staff` permission sets. The question text is WCF's course material:
+- `permissionsets/WCF_Weekly_Checks_Staff` — the "Weekly checks" role on Staff access: the staff side above, plus ticking
+  `Knowledge_Checks_Required__c` on a cohort and reading `Knowledge_Checks_Done__c`.
+Deploy after the handler training pieces: the fields, the custom permission, `WCF_MemberKnowledge`, `WCF_AppWeeklyChecks`, the
+tests, then the `WCF_Member_Service` and `WCF_Weekly_Checks_Staff` permission sets. `WCF_MemberKnowledge` goes before the app:
+an older app that sends no fingerprint still works with it, but this app needs the fingerprint it gives. The question text is WCF's course material:
 load it as records, never in this repo.
 
 ## Staff time and Spending

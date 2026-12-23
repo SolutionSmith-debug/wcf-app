@@ -121,7 +121,7 @@ function WeekPage({ week, onEnd }: { week: number; onEnd: (why: string) => void 
           )}
           {sent && !again && <Result s={sent} week={week} />}
           {showForm && (
-            <CheckForm week={week} questions={d.quiz} focus={again} onSent={(s) => { setSent(s); setAgain(false); }} />
+            <CheckForm week={week} version={d.version} questions={d.quiz} focus={again} onSent={(s) => { setSent(s); setAgain(false); }} />
           )}
           {shown && !again && (
             <>
@@ -155,7 +155,7 @@ function Result({ s, week }: { s: CheckSent; week: number }) {
 /** The shared quiz question needs a few more fields than a weekly check has. */
 const asQuiz = (q: CheckQuestion): QuizQuestion => ({ n: q.n, type: q.type, section: null, stem: q.stem, points: 1, choices: q.choices });
 
-function CheckForm({ week, questions, focus, onSent }: { week: number; questions: CheckQuestion[]; focus: boolean; onSent: (s: CheckSent) => void }) {
+function CheckForm({ week, version, questions, focus, onSent }: { week: number; version: string | null; questions: CheckQuestion[]; focus: boolean; onSent: (s: CheckSent) => void }) {
   const head = useRef<HTMLHeadingElement>(null);
   // Taking a check again replaces the answers on screen, so move to the questions.
   useEffect(() => { if (focus) head.current?.focus(); }, [focus]);
@@ -175,7 +175,7 @@ function CheckForm({ week, questions, focus, onSent }: { week: number; questions
       a.setMsg({ ok: false, text: `Answer every question before you send. ${gaps.length === 1 ? "One question still needs" : `${gaps.length} questions still need`} an answer: ${which}.` });
       return;
     }
-    void a.run(async () => onSent(await memberApi.sendCheck(week, answers)));
+    void a.run(async () => onSent(await memberApi.sendCheck(week, version, answers)));
   };
   return (
     <section className="panel" aria-labelledby="check-h">

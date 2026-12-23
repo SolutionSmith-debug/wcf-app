@@ -32,7 +32,7 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/store", "/member-community", "/website-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/store", "/member-community", "/website-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -140,6 +140,36 @@ const memberSteps = (t) => [
     await t.page.unroute("**/api/website-events/save");
     const kept = await t.page.inputValue(".ev-form input >> nth=0", { timeout: 2000 }).catch(() => "(form gone)");
     if (kept !== "Half written") fail(`website-events: the form lost what was typed after a "changed" answer: ${kept}`);
+  }],
+  ["/weekly-checks (remove confirm step, a new question with problems)", async () => {
+    await t.go("/weekly-checks?week=2");
+    await t.page.locator(".wc-list > li button", { hasText: "Remove" }).first().click();
+    await t.page.waitForSelector("text=Remove it");
+    await t.page.click("text=Add a question");
+    await t.page.click("text=Save question");
+    await t.page.waitForSelector(".wc-form [role=alert]");
+  }],
+  ["/weekly-checks (a question removed, another being edited)", async () => {
+    await t.go("/weekly-checks?week=6");
+    // The passes share one sample store: another pass may already have taken one out.
+    if (!(await t.page.locator("#wc-removed").count())) {
+      await t.page.locator(".wc-list > li button", { hasText: "Remove" }).last().click();
+      await t.page.click("text=Remove it");
+    }
+    await t.page.waitForSelector("#wc-removed");
+    await t.page.locator(".wc-list > li button", { hasText: "Edit" }).first().click();
+    await t.page.waitForSelector(".wc-form");
+  }],
+  ["/weekly-checks (hide, confirm step)", async () => {
+    await t.go("/weekly-checks?week=4");
+    await t.page.click("text=Hide from members");
+    await t.page.waitForSelector("text=Hide this week");
+  }],
+  ["/weekly-checks?tab=scores (one person's answers open)", async () => {
+    await t.go("/weekly-checks?tab=scores");
+    await t.page.click("tr:has-text('Alex Sample') .wc-score");
+    await t.page.waitForSelector(".wc-try");
+    await t.page.$$eval("details.wc-try", (ds) => ds.forEach((d) => { d.open = true; }));
   }],
   ["/website-events (take down, confirm step, staff)", async () => {
     await t.go("/website-events");
