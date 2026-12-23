@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Agreement_Cannot_Change</fullName>
+    <active>true</active>
+    <description>An agreement is a record of what someone agreed to and when, so it is never edited.</description>
+    <errorConditionFormula>NOT(ISNEW()) &amp;&amp; (ISCHANGED(Agreed_On__c) || ISCHANGED(Version__c) || ISCHANGED(Source__c))</errorConditionFormula>
+    <errorMessage>An agreement can&apos;t be changed after it is made.</errorMessage>
+</ValidationRule>

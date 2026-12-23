@@ -12,7 +12,7 @@ import { PhotoPicker, PhotoWho, photoError, type Picked } from "./PhotoPicker";
  * account has one, so it can be changed here but not removed). Someone without one, because their account is older than
  * that or WCF took theirs down, adds it here from the reminder on My steps.
  */
-export function PhotoPage({ onEnd }: { onEnd: (why: string) => void }) {
+export function PhotoPage({ onEnd, supporter }: { onEnd: (why: string) => void; supporter: boolean }) {
   const status = useMemberRead(memberApi.photoStatus, onEnd);
   /** The photo just saved, shown from this device so an older copy is never shown in its place. */
   const [saved, setSaved] = useState<string | null>(null);
@@ -33,8 +33,8 @@ export function PhotoPage({ onEnd }: { onEnd: (why: string) => void }) {
   return (
     <>
       <h1>{hasPhoto ? "Your photo" : "Add your photo"}</h1>
-      <p>A photo helps WCF staff and the people in your class know who you are.</p>
-      <PhotoWho />
+      <p>A photo helps WCF staff {supporter ? "know who you are when you come to an event" : "and the people in your class know who you are"}.</p>
+      <PhotoWho supporter={supporter} />
       <Message msg={a.msg} />
       {status.problem && saved === null && (
         <p className="error" role="alert">We can&rsquo;t check for your photo right now. <button type="button" className="link-btn" onClick={status.retry}>Try again</button></p>
@@ -50,11 +50,11 @@ export function PhotoPage({ onEnd }: { onEnd: (why: string) => void }) {
       )}
       <section className="panel" aria-labelledby="photo-pick-h">
         <div className="panel-head"><h2 id="photo-pick-h">{hasPhoto ? "Choose a new photo" : "Choose a photo"}</h2></div>
-        <PhotoPicker label="Photo" picked={picked} onPick={(p) => { a.setMsg(null); setPicked(p); }} disabled={a.busy}>
+        <PhotoPicker label="Photo" picked={picked} onPick={(p) => { a.setMsg(null); setPicked(p); }} disabled={a.busy} supporter={supporter}>
           <button type="button" className="btn-red" disabled={a.busy} onClick={save}>{a.busy ? "Saving…" : "Save photo"}</button>
         </PhotoPicker>
       </section>
-      <p className="after"><a href="/member" onClick={onLink}>Go to My steps</a></p>
+      <p className="after"><a href="/member" onClick={onLink}>{supporter ? "Go to Home" : "Go to My steps"}</a></p>
     </>
   );
 }

@@ -75,12 +75,15 @@ private class WCF_PersonMergeTest {
         Program_Enrollment__c e = new Program_Enrollment__c(Contact__c = g.Id);
         Opportunity o = new Opportunity(Name = 'ZZTEST gift', StageName = 'Closed Won', Amount = 50, CloseDate = Date.today(), AccountId = g.AccountId, npsp__Primary_Contact__c = g.Id);
         WCF_Time_Entry__c old = new WCF_Time_Entry__c(Contact__c = g.Id, Worked_On__c = Date.today().addDays(-3), Minutes__c = 20, Activity__c = 'Outreach and follow-up', Program__c = 'Resiliency');
-        insert t; insert a; insert p; insert e; insert o; insert old;
+        WCF_Volunteer_Agreement__c agreed = new WCF_Volunteer_Agreement__c(Contact__c = g.Id, Agreed_On__c = System.now(), Version__c = '2026-12-23', Wording__c = 'I agree.', Source__c = 'WCF app');
+        WCF_Event_Note__c said = new WCF_Event_Note__c(Contact__c = g.Id, Campaign__c = only.Id, Rating__c = 'Good job');
+        insert t; insert a; insert p; insert e; insert o; insert old; insert agreed; insert said;
         insert new Note(ParentId = g.Id, Title = 'Old note', Body = 'hello');
         insert new Attachment(ParentId = g.Id, Name = 'old.txt', Body = Blob.valueOf('hello'));
         insert new npe4__Relationship__c(npe4__Contact__c = g.Id, npe4__RelatedContact__c = kin.Id, npe4__Type__c = 'Friend', npe4__Status__c = 'Current');
         insert new ContentVersion(Title = 'ZZTEST file', PathOnClient = 'zz.txt', VersionData = Blob.valueOf('x'), FirstPublishLocationId = g.Id);
-        return new Map<String, Id>{ 'both' => both.Id, 'only' => only.Id, 'task' => t.Id, 'check' => a.Id, 'program' => p.Id, 'class' => e.Id, 'gift' => o.Id, 'time' => old.Id, 'kin' => kin.Id };
+        return new Map<String, Id>{ 'both' => both.Id, 'only' => only.Id, 'task' => t.Id, 'check' => a.Id, 'program' => p.Id, 'class' => e.Id, 'gift' => o.Id, 'time' => old.Id,
+            'agreed' => agreed.Id, 'said' => said.Id, 'kin' => kin.Id };
     }
     static void allOn(Map<String, Id> x, Id person, String stage) {
         System.assertEquals(person, [SELECT WhoId FROM Task WHERE Id = :x.get('task')].WhoId, stage);
@@ -88,6 +91,8 @@ private class WCF_PersonMergeTest {
         System.assertEquals(person, [SELECT Contact__c FROM WCF_Program__c WHERE Id = :x.get('program')].Contact__c, stage);
         System.assertEquals(person, [SELECT Contact__c FROM Program_Enrollment__c WHERE Id = :x.get('class')].Contact__c, stage);
         System.assertEquals(person, [SELECT Contact__c FROM WCF_Time_Entry__c WHERE Id = :x.get('time')].Contact__c, stage);
+        System.assertEquals(person, [SELECT Contact__c FROM WCF_Volunteer_Agreement__c WHERE Id = :x.get('agreed')].Contact__c, stage);
+        System.assertEquals(person, [SELECT Contact__c FROM WCF_Event_Note__c WHERE Id = :x.get('said')].Contact__c, stage);
         System.assertEquals(person, [SELECT npsp__Primary_Contact__c FROM Opportunity WHERE Id = :x.get('gift')].npsp__Primary_Contact__c, stage);
         System.assertEquals(1, [SELECT COUNT() FROM Note WHERE ParentId = :person], stage);
         System.assertEquals(1, [SELECT COUNT() FROM Attachment WHERE ParentId = :person], stage);

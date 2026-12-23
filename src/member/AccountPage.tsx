@@ -6,7 +6,8 @@ import { MY_PHOTO_URL, memberApi, memberError } from "./api";
 import { EmailField, Message, PasswordField, useAction, useMemberRead } from "./parts";
 import { makePasskey, passkeysWork } from "./passkey";
 
-export function AccountPage({ onEnd }: { onEnd: (why: string) => void }) {
+/** supporter = they aren't in a program, so there is no class to see their photo. */
+export function AccountPage({ onEnd, supporter }: { onEnd: (why: string) => void; supporter: boolean }) {
   const photo = useMemberRead(memberApi.photoStatus, onEnd);
   const [broken, setBroken] = useState(false);
   return (
@@ -19,7 +20,7 @@ export function AccountPage({ onEnd }: { onEnd: (why: string) => void }) {
         {photo.data?.photo && !broken && <img className="avatar avatar-lg" src={MY_PHOTO_URL} alt="Your photo" width="160" height="160" onError={() => setBroken(true)} />}
         {photo.data && !photo.data.photo && <p>You haven&rsquo;t added a photo yet.</p>}
         <p><a href="/member/photo" onClick={onLink}>{photo.data?.photo ? "Change your photo" : "Add your photo"}</a></p>
-        <p className="hint">The people in your class see it next to your first name and last initial and, once your class finishes, so do other graduates. WCF staff see it on your record.</p>
+        <p className="hint">{supporter ? "WCF staff see it on your record." : "The people in your class see it next to your first name and last initial and, once your class finishes, so do other graduates. WCF staff see it on your record."}</p>
       </section>
       <section className="panel" aria-labelledby="pw-h">
         <div className="panel-head"><h2 id="pw-h">Password</h2></div>

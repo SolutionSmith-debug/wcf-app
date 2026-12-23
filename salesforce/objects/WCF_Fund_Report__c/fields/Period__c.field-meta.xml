@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Period__c</fullName>
+    <description>What the period is called, as donors read it: &quot;2025&quot;, or &quot;January to June 2026&quot;.</description>
+    <label>Period</label>
+    <required>true</required>
+    <trackHistory>true</trackHistory>
+    <length>40</length>
+    <type>Text</type>
+</CustomField>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>News__c</fullName>
+    <description>An update for the people who gave: how the dog, event or project is getting on. Never anything about a participant.</description>
+    <label>Latest News</label>
+    <required>false</required>
+    <length>600</length>
+    <type>LongTextArea</type>
+    <visibleLines>4</visibleLines>
+</CustomField>

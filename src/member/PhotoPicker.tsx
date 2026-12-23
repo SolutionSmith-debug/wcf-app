@@ -17,17 +17,19 @@ export function photoError(e: unknown): string {
   return memberError(e);
 }
 
-/** Who sees the photo. Said wherever one is asked for, before it is sent. */
-export const PhotoWho = () => (
+/** Who sees the photo. Said wherever one is asked for, before it is sent. supporter = they aren't in a program, so there is no class. */
+export const PhotoWho = ({ supporter = false }: { supporter?: boolean }) => supporter ? (
+  <p className="hint">It&rsquo;s saved to your record at WCF, where staff who work with you can see it. If you join the Resiliency Program later, your class will see it too.</p>
+) : (
   <p className="hint">
     The people in your class see it next to your first name and last initial and, once your class finishes, so do
     other graduates. It&rsquo;s saved to your record at WCF, where staff who work with you can see it.
   </p>
 );
 
-/** children: what goes under the preview once there is one (a Save button). */
-export function PhotoPicker({ label, picked, onPick, disabled, required = false, children }: {
-  label: string; picked: Picked | null; onPick: (p: Picked) => void; disabled: boolean; required?: boolean; children?: ReactNode;
+/** children: what goes under the preview once there is one (a Save button). tips: for a picture that isn't of a member. */
+export function PhotoPicker({ label, picked, onPick, disabled, required = false, supporter = false, tips, children }: {
+  label: string; picked: Picked | null; onPick: (p: Picked) => void; disabled: boolean; required?: boolean; supporter?: boolean; tips?: string[]; children?: ReactNode;
 }) {
   const id = useId();
   const [problem, setProblem] = useState<string | null>(null);
@@ -59,8 +61,12 @@ export function PhotoPicker({ label, picked, onPick, disabled, required = false,
   return (
     <>
       <ul className="tips">
-        <li>Just you, with your face easy to see.</li>
-        <li>Nothing you&rsquo;d mind your classmates seeing.</li>
+        {tips ? tips.map((t) => <li key={t}>{t}</li>) : (
+          <>
+            <li>Just you, with your face easy to see.</li>
+            <li>Nothing you&rsquo;d mind {supporter ? "WCF staff" : "your classmates"} seeing.</li>
+          </>
+        )}
       </ul>
       <div className="field">
         <label htmlFor={id}>{label}</label>

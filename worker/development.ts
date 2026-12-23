@@ -463,7 +463,11 @@ function mockOverview(): unknown {
   const year = today.slice(0, 4), before = String(Number(year) - 1);
   const twelve = add(months, 141), grants = sampleGiving(today).slice(-12).filter((m) => m.grants > 0);
   const granted = grants.reduce((s, m) => s + m.grants, 0);
-  const donors = ["Sample Donor", "Jesse Example", "Example Family Foundation", "Robin Placeholder", "Riley Sample", "Morgan Example"];
+  const donors = ["Sample Donor", "Jesse Example", "Example Family Foundation", "Robin Placeholder", "Riley Sample", "Morgan Example", "Casey Placeholder", "Lee Example", "Avery Sample", "Sample Hardware Co.", "Drew Placeholder", "Quinn Example", "Jesse Example", "Hayden Sample"];
+  const recentGifts = donors.map((donor, i) => ({
+    date: addDays(today, -i * 2), donor, amount: [250, 50, 2500, 25, 100, 75, 40, 60, 500, 150, 35, 100, 50, 20][i], type: i === 2 ? "Major Gift" : i === 3 ? "Recurring gift" : "Gift",
+    campaign: i % 2 ? "Year-End Appeal" : null, recurring: i === 3, thanked: i % 3 === 0,
+  }));
   const top: [string, number, number, number][] = [
     ["Example Family Foundation", granted, grants.length, 900], ["Sample Donor", 2400, 12, 1300], ["Example Lodge 12", 1500, 1, 40], ["Morgan Example", 1150, 3, 700], ["Jesse Example", 900, 9, 500],
     ["Riley Sample", 600, 2, 210], ["Sample Hardware Co.", 500, 1, 95], ["Robin Placeholder", 300, 12, 420], ["Casey Placeholder", 250, 1, 15], ["Lee Example", 240, 4, 330],
@@ -478,17 +482,14 @@ function mockOverview(): unknown {
     gifts: {
       available: true, truncated: false,
       yearToDate: add(all.filter((m) => m.month >= year), 138), lastYearToDate: add(all.filter((m) => m.month < `${before}${today.slice(4, 7)}`), 126),
-      lastYear: add(all.filter((m) => m.month < year), 134), recent: { amount: months[11].amount, gifts: 31, donors: 27 }, recentDays: 30,
+      lastYear: add(all.filter((m) => m.month < year), 134), recent: { amount: recentGifts.reduce((s, r) => s + r.amount, 0), gifts: recentGifts.length, donors: new Set(donors).size }, recentDays: 30,
       months,
       types: [
         { type: "Gift", amount: twelve.amount - granted - 6000, gifts: twelve.gifts - grants.length - 97, donors: 101 }, { type: "Grant", amount: granted, gifts: grants.length, donors: 1 },
         { type: "Recurring gift", amount: 3500, gifts: 96, donors: 38 }, { type: "Major Gift", amount: 2500, gifts: 1, donors: 1 },
       ],
       campaigns: [{ campaign: "No campaign", amount: twelve.amount - 14020, gifts: twelve.gifts - 69, donors: 92 }, { campaign: "Year-End Appeal", amount: 10120, gifts: 48, donors: 45 }, { campaign: "Spring Golf Outing", amount: 3900, gifts: 21, donors: 19 }],
-      recentGifts: donors.map((donor, i) => ({
-        date: addDays(today, -i * 4), donor, amount: [250, 50, 2500, 25, 100, 75][i], type: i === 2 ? "Major Gift" : i === 3 ? "Recurring gift" : "Gift",
-        campaign: i % 2 ? "Year-End Appeal" : null, recurring: i === 3, thanked: i % 3 === 0,
-      })),
+      recentGifts,
       thanksWaiting: 9, thanksDays: 60, unsorted: { count: 8, amount: 5250 },
     },
     donors: {

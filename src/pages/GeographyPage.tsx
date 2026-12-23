@@ -116,7 +116,7 @@ function Geography({ d }: { d: GeographyData }) {
 
       <Section id="geo-table" title={`Every ${d.level}`} count={d.rows.length}>
         {d.rows.length === 0 ? <p className="empty">No {nouns} to show.</p> : (
-          <table className="dtable">
+          <table className="dtable brief">
             <thead>
               <tr>
                 <th scope="col">{d.level === "state" ? "State" : "County"}</th>
@@ -130,7 +130,7 @@ function Geography({ d }: { d: GeographyData }) {
                 <tr key={r.code}>
                   <th scope="row" data-label={d.level === "state" ? "State" : "County"}>{nameOf(r)}</th>
                   <td data-label={d.show === "donors" ? "Donors" : "Orders"}>{r.count === null ? `Fewer than ${COUNTY_MIN}` : count(r.count)}</td>
-                  {d.level === "state" && <td data-label={what}>{r.amount === null ? "–" : money(r.amount)}</td>}
+                  {d.level === "state" && <td data-label={what} className="amt">{r.amount === null ? "–" : money(r.amount)}</td>}
                   <td data-label="Share">{r.count === null || onMap === 0 ? "–" : `${Math.round((r.count / onMap) * 100)}%`}</td>
                 </tr>
               ))}

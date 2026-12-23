@@ -25,6 +25,7 @@ import {
   zoomTested,
 } from "./member-data";
 import { memberAttendance } from "./member-attendance";
+import { programOnly } from "./member-me";
 import { certificatePdf } from "./certificate-pdf";
 import { givingFile, memberGiving, pdfYear } from "./giving";
 import { cleanAddress, memberCertificate, memberProgress, saveBinderAddress } from "./postclass";
@@ -75,23 +76,23 @@ export function network(c: MC): string {
   return all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "").toLowerCase()).join(":");
 }
 /** One address as tried from one network. */
-const from = (c: MC, eMac: string) => `${eMac} ${network(c)}`;
+export const from = (c: MC, eMac: string) => `${eMac} ${network(c)}`;
 /** Before sending an email that anyone who knows the address could ask for. */
-const mailWait = async (c: MC, eMac: string) =>
+export const mailWait = async (c: MC, eMac: string) =>
   (await slowDown(c.env, "mail", from(c, eMac), MAIL_LIMIT)) || (await slowDown(c.env, "mail-all", eMac, MAIL_ALL_LIMIT));
 export const wait = (c: MC, seconds: number) => {
   c.header("Retry-After", String(seconds));
   return c.json({ error: "slow_down", seconds }, 429);
 };
 /** The bot check said no, or couldn't be asked. Either way nothing was looked up or sent. */
-const botNo = (c: MC, why: BotNo) => c.json({ error: why }, why === "bot_check" ? 400 : 503);
+export const botNo = (c: MC, why: BotNo) => c.json({ error: why }, why === "bot_check" ? 400 : 503);
 export const origin = (c: MC): string => (useMock(c.env, c.req.url) || !c.env.APP_ORIGIN ? new URL(c.req.url).origin : c.env.APP_ORIGIN);
-const sixDigitCode = (x: unknown): string | null => {
+export const sixDigitCode = (x: unknown): string | null => {
   const s = typeof x === "string" ? x.replace(/[\s-]/g, "") : "";
   return /^\d{6}$/.test(s) ? s : null;
 };
 /** Emails go out after the answer, so the answer takes as long whether or not there is one to send. */
-const mailLater = (c: MC, kind: MailKind, to: string, code = "") => c.executionCtx.waitUntil(sendMail(c.env, origin(c), kind, to, code));
+export const mailLater = (c: MC, kind: MailKind, to: string, code = "") => c.executionCtx.waitUntil(sendMail(c.env, origin(c), kind, to, code));
 export const log = (c: MC, action: string, contactId: string, outcome: "ok" | "denied" | "error", detail?: string) =>
   audit(c.env, { actorName: "Member", action, recordId: contactId, outcome, detail });
 
@@ -164,7 +165,8 @@ member.post("/code", requireAppWrite, async (c) => {
 /** Send the code again, to the same address, for the same browser. */
 member.post("/code/resend", requireAppWrite, async (c) => {
   const p = await pendingCode(c);
-  if (!p) return c.json({ error: "code_expired" }, 400);
+  // Signing up sends its code again from its own page (signup.ts), with its own checks.
+  if (!p || (p.purpose !== "device" && p.purpose !== "reset")) return c.json({ error: "code_expired" }, 400);
   const w = p.purpose === "device" ? await slowDown(c.env, "mail-signin", p.email_mac, MAIL_LIMIT) : await mailWait(c, p.email_mac);
   if (w) return wait(c, w);
   const email = await open(c.env.TOKEN_ENC_KEY, p.email_enc);
@@ -314,15 +316,18 @@ member.post("/join/resend", requireAppWrite, async (c) => {
 // ── sample account (localhost with sample data only) ─────────────────────────
 
 /** Signs in a made-up member so the pages can be looked at and checked for accessibility. */
-member.get("/sample", async (c) => {
+const sampleSignIn = (id: string, contactId: string, email: string) => async (c: MC) => {
   if (!useMock(c.env, c.req.url)) return c.json({ error: "not_found" }, 404);
   const t = now();
   await c.env.DB.prepare(
-    "INSERT OR IGNORE INTO members (id, contact_id, email_mac, pw_hash, adult_at, notice_version, created_at, pw_changed_at) VALUES ('sample', '003SAMPLE0000001', ?, 'none', 0, ?, ?, ?)",
-  ).bind(await emailMac(c.env, "sample.member@example.org"), NOTICE_VERSION, t, t).run();
-  await createMemberSession(c, "sample", null);
+    "INSERT OR IGNORE INTO members (id, contact_id, email_mac, pw_hash, adult_at, notice_version, created_at, pw_changed_at) VALUES (?, ?, ?, 'none', 0, ?, ?, ?)",
+  ).bind(id, contactId, await emailMac(c.env, email), NOTICE_VERSION, t, t).run();
+  await createMemberSession(c, id, null);
   return c.redirect("/member", 302);
-});
+};
+member.get("/sample", sampleSignIn("sample", "003SAMPLE0000001", "sample.member@example.org"));
+/** A volunteer or donor who isn't in a program (member-me.ts). */
+member.get("/sample/supporter", sampleSignIn("sample-supporter", "003SAMPLE0000009", "sample.supporter@example.org"));
 
 // ── signed in ────────────────────────────────────────────────────────────────
 
@@ -368,8 +373,8 @@ member.get("/attendance", requireMember, noInput, (c) => read(c, "attendance", (
 member.get("/classmates", requireMember, noInput, (c) => read(c, "classmates", (id, mock) => memberClassmates(c.env, id, mock)));
 /** Everyone else who has finished, once they have. */
 member.get("/graduates", requireMember, noInput, (c) => read(c, "graduates", (id, mock) => memberGraduates(c.env, id, mock)));
-/** The seven weeks and the workbook. The same for everyone, so Salesforce isn't even told who asked. */
-member.get("/course", requireMember, noInput, (c) => read(c, "course", (_id, mock) => memberCourse(c.env, mock)));
+/** The seven weeks and the workbook. The same for everyone in a program. */
+member.get("/course", requireMember, noInput, programOnly, (c) => read(c, "course", (_id, mock) => memberCourse(c.env, mock)));
 
 /** Their remaining class dates as a calendar file. No program name, no topics, no Zoom link: it points back to My class. */
 member.get("/class.ics", requireMember, noInput, async (c) => {
@@ -383,13 +388,13 @@ member.get("/class.ics", requireMember, noInput, async (c) => {
 });
 
 /** "Ask WCF to call me": whether a request is waiting. */
-member.get("/call", requireMember, noInput, (c) => read(c, "call", (id, mock) => memberCall(c.env, id, mock)));
+member.get("/call", requireMember, noInput, programOnly, (c) => read(c, "call", (id, mock) => memberCall(c.env, id, mock)));
 
 /**
  * Opens a call request for staff (My Work, "Asked for a call"). Two fixed choices and nothing typed: this is not crisis care,
  * and a crisis must never sit in a box no one is watching. The page shows the Veterans Crisis Line beside it.
  */
-member.post("/call", requireMember, requireAppWrite, noInput, async (c) => {
+member.post("/call", requireMember, requireAppWrite, noInput, programOnly, async (c) => {
   const b = await jsonObject(c);
   const about = oneOf(b?.about, CALL_ABOUT), when = oneOf(b?.when, CALL_WHEN);
   if (!b || !about || !when || Object.keys(b).length !== 2) return c.json({ error: "bad_request" }, 400);

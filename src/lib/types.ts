@@ -57,7 +57,8 @@ export interface AccountStatus {
   state: "none" | "invited" | "review" | "active";
   since: string | null; lastSignIn: string | null; codeExpires: string | null; reason: string | null;
 }
-export interface ReviewRow { id: string; personId: string; name: string | null; reason: string; at: string }
+/** from: an interest form, or someone signing up by themselves (then typedName is the name they gave). */
+export interface ReviewRow { id: string; personId: string; name: string | null; reason: string; at: string; from: "form" | "signup"; typedName: string | null }
 /** An account email held back while real sending is off. */
 export interface OutboxMail { id: number; at: string; to: string; subject: string; text: string }
 export interface SessionInfo {

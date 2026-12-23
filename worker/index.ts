@@ -31,8 +31,10 @@ import { governance } from "./governance";
 import { staffAccess } from "./staff-access";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
+import { impact, sponsor } from "./member-donor";
 import { member } from "./member";
-import { community } from "./community";
+import { memberEvents } from "./member-events";
+import { signup } from "./signup";
 import { forum } from "./forum";
 import { forumStaff } from "./forum-staff";
 import { nearby } from "./nearby";
@@ -50,6 +52,7 @@ import { approvals } from "./approvals";
 import { merges } from "./merge";
 import { board } from "./board";
 import { teams } from "./teams";
+import { donorPages } from "./donor-pages";
 import { development } from "./development";
 import { finance } from "./finance";
 import { booksDaily, stripeBooks } from "./books-page";
@@ -68,6 +71,8 @@ import { eventsStaff, volunteersStaff } from "./events-staff";
 import { memberPass } from "./member-pass";
 import { todo } from "./todo";
 import { websiteEvents } from "./website-events-routes";
+import { appEvents } from "./app-events";
+import { eventSignups } from "./event-signups";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -91,7 +96,7 @@ const CSP =
   "font-src 'self' https://use.typekit.net; img-src 'self' data:; manifest-src 'self'; " +
   "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
-/** Event pictures on the Website events page come from the website's own media library (WP_SITE, an https origin). */
+/** Event pictures on the events pages come from the website's own media library (WP_SITE, an https origin). */
 function withSiteImages(csp: string, site: string | undefined): string {
   if (!site) return csp;
   try {
@@ -455,14 +460,19 @@ member.route("/handler", handler);
 member.route("/checkin", checkin);
 // Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
 member.route("/photo", photo);
-// Graduates: upcoming volunteer events and offering to volunteer by skill (community.ts).
-member.route("/community", community);
+// WCF events and volunteering for every account, and whether WCF has them in a program (member-events.ts).
+member.route("/", memberEvents);
+// Volunteers and donors creating an account by themselves (signup.ts). Off unless SUPPORTER_SIGNUP is "1".
+member.route("/signup", signup);
 // The member community: class and graduates spaces (forum.ts). Off unless MEMBER_COMMUNITY is "1".
 member.route("/forum", forum);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
 member.route("/nearby", nearby);
 // Their own volunteer pass for event check-in (member-pass.ts).
 member.route("/pass", memberPass);
+// Donors: where WCF's money goes, and sponsoring a dog, an event or an item (member-donor.ts).
+member.route("/impact", impact);
+member.route("/sponsor", sponsor);
 member.route("/", access);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
@@ -475,6 +485,8 @@ app.route("/api/staff-access", staffAccess);
 app.route("/api/training", trainingStaff);
 // The Resiliency weekly checks: questions and participants' scores (Weekly checks role only).
 app.route("/api/weekly-checks", weeklyChecks);
+// What donors read: where the money goes, and what they can sponsor (Donor pages role only).
+app.route("/api/donor-pages", donorPages);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
 // Staff approvals (approvals.ts) and board and committee review, roster and governance register (board.ts).
@@ -520,6 +532,11 @@ app.route("/api/events", eventsStaff);
 app.route("/api/volunteers", volunteersStaff);
 // Website events: post, take down and archive events on warriorschoice.org (website-events-routes.ts).
 app.route("/api/website-events", websiteEvents);
+// App events: which events the app shows to volunteers, donors and members (app-events.ts).
+app.route("/api/app-events", appEvents);
+
+// Event sign-ups: who signed up for which events, and staff notes on how it went (event-signups.ts).
+app.route("/api/event-signups", eventSignups);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);

@@ -62,6 +62,18 @@ export interface Env {
    * their objects are in that org. It still stays closed to members until a WCF super admin opens it.
    */
   MEMBER_COMMUNITY?: string;
+  /**
+   * "1" = anyone can create a volunteer or donor account at /signup with a code emailed to them (worker/signup.ts; Seth, Dec 23
+   * 2026). Only once WCF_MemberSignup and WCF_MemberEvents are in that org. While real email is on, it also needs Turnstile.
+   */
+  SUPPORTER_SIGNUP?: string;
+  /**
+   * WCF's donation forms for sponsoring a dog, and for an event or item: the form's address ending in its hidden sponsor
+   * field ("https://warriorschoice.tfaforms.net/f/donate?tfa_1="). Unset = donors see how to email WCF instead of a button.
+   * Only once that form has the field and saves it to Salesforce (WCF_Donation__c.Sponsor_Code__c).
+   */
+  SPONSOR_FORM_DOG?: string;
+  SPONSOR_FORM_OTHER?: string;
   /** "send" = real email. Anything else keeps emails in the encrypted outbox. */
   MAIL_MODE?: string;
   /** Comma-separated addresses that may get real email. "*" = anyone (Production only). */
@@ -274,7 +286,8 @@ export interface AccountStatus {
 }
 /** An email held in the outbox while real sending is off. Admins only. */
 export interface OutboxMail { id: number; at: string; to: string; subject: string; text: string }
-export interface ReviewRow { id: string; personId: string; name: string | null; reason: string; at: string }
+/** from: an interest form, or someone signing up by themselves (then typedName is the name they gave). */
+export interface ReviewRow { id: string; personId: string; name: string | null; reason: string; at: string; from: "form" | "signup"; typedName: string | null }
 
 export interface StaffSession {
   /** The browser session's id hash, or a connected agent's id (agentGrant). */

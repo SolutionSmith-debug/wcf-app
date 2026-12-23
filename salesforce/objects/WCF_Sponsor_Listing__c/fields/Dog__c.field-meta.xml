@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Dog__c</fullName>
+    <description>The dog this is about (Kind = Dog). Donors see its sex, breed, age and stage of training from this record, and nothing else.</description>
+    <label>Dog</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Dog__c</referenceTo>
+    <relationshipLabel>Sponsor Listings</relationshipLabel>
+    <relationshipName>Sponsor_Listings</relationshipName>
+    <type>Lookup</type>
+</CustomField>

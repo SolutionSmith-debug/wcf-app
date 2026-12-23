@@ -3,9 +3,10 @@ import { ApiError } from "../lib/api";
 import { navigate, type MemberPage } from "../lib/router";
 import type { HandlerInfo } from "../lib/handler";
 import type { MemberSessionInfo } from "../lib/types";
+import type { MemberMe } from "../lib/member-events";
 import { memberApi, memberError } from "./api";
 import { Join, Reset, SignIn } from "./forms";
-import { MemberFrame, Message, NoticesChanged, StillThere, useAction } from "./parts";
+import { MemberFrame, Message, NoticesChanged, StillThere, useAction, useMemberRead } from "./parts";
 import { useStaySignedIn } from "./useStaySignedIn";
 import { AccountPage } from "./AccountPage";
 import { Apply } from "./Apply";
@@ -14,6 +15,7 @@ import { CertificatePage } from "./CertificatePage";
 import { ClassPage } from "./ClassPage";
 import { CoursePage } from "./CoursePage";
 import { DogPage } from "./DogPage";
+import { EventsPage } from "./Events";
 import { PracticePage } from "./PracticePage";
 import { ForumPage } from "./ForumPage";
 import { GraduatesPage } from "./GraduatesPage";
@@ -22,7 +24,12 @@ import { NearbyPage } from "./NearbyPage";
 import { PhotoPage } from "./PhotoPage";
 import { PassPage } from "./PassPage";
 import { GivingPage } from "./GivingPage";
+import { ImpactPage } from "./ImpactPage";
+import { SignUp } from "./SignUp";
+import { SponsorPage } from "./SponsorPage";
+import { SupporterHome } from "./SupporterHome";
 import { TrainingPage } from "./TrainingPage";
+import { VolunteerPage } from "./Volunteer";
 import { ChecksPage } from "./knowledge/ChecksPage";
 
 type State = { kind: "loading" } | { kind: "out"; ended: string | null } | { kind: "in"; session: MemberSessionInfo };
@@ -51,6 +58,7 @@ export default function MemberApp({ page, n }: { page: MemberPage; n?: number })
 
   // Creating an account and resetting a password work whether or not someone is signed in here.
   if (page === "join") return <Join onIn={onIn} />;
+  if (page === "signup") return <SignUp onIn={onIn} />;
   if (page === "reset") return <Reset onIn={onIn} />;
   if (state.kind === "loading") return <div className="boot" aria-busy="true" />;
   if (state.kind === "out") return <SignIn ended={state.ended} onIn={onIn} />;
@@ -64,8 +72,10 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", dog: "My dog", practice: "Practice log", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", giving: "My giving" };
-type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "giving";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", dog: "My dog", practice: "Practice log", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor" };
+type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor";
+/** Pages every account has. The rest are for people WCF has in a program. */
+const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "help", "account", "photo", "pass"];
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
 function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
@@ -80,11 +90,47 @@ function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?
     return () => { live = false; };
   }, []);
 
+  // In a program or not: which home and menu they get. Asked once per visit. Without an answer nothing about a program shows.
+  const who = useMe(onEnd);
+  const supporter = who.me?.program === false;
+  const lost = supporter && !EVERYONE.includes(page);
+  useEffect(() => { if (lost) navigate("/member"); }, [lost]);
+  // A program page asked for directly waits for the answer. The pages everyone has don't.
+  const waiting = !who.me && (page === "home" || !EVERYONE.includes(page));
+
   return (
-    <MemberFrame title={TITLES[page]} onSignOut={signOut} sample={session.sampleData} menu={page} handler={handler?.handler === true} community={session.communityOpen}>
+    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} menu={page} handler={handler?.handler === true} community={session.communityOpen} program={who.me?.program === true}>
       {session.noticesChanged && <NoticesChanged refresh={refresh} />}
       <Message msg={a.msg} />
-      {page === "home" && <HomePage onEnd={onEnd} handler={handler?.handler === true} reminders={handler?.reminders} applyOpen={session.applyOpen} />}
+      {waiting || lost ? (who.down ? (
+        <p className="error" role="alert">We can&rsquo;t show this page right now. <button type="button" className="link-btn" onClick={who.retry}>Try again</button></p>
+      ) : <p className="empty">Loading…</p>) : (
+        <Pages page={page} n={n} session={session} onEnd={onEnd} me={who.me} handler={handler} setHandler={setHandler} />
+      )}
+      {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
+    </MemberFrame>
+  );
+}
+
+/** Whether WCF has them in a program. Where Salesforce isn't connected yet, the pages show as they always have, and say so. */
+function useMe(onEnd: (why: string) => void) {
+  const r = useMemberRead(memberApi.me, onEnd);
+  const [off] = useState<MemberMe>({ firstName: null, program: true });
+  return { me: r.data ?? (r.problem === "off" ? off : null), down: r.problem === "down", retry: r.retry };
+}
+
+function Pages({ page, n, session, onEnd, me, handler, setHandler }: {
+  page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; me: MemberMe | null; handler: HandlerInfo | null; setHandler: (h: HandlerInfo) => void;
+}) {
+  const supporter = me?.program === false;
+  return (
+    <>
+      {page === "home" && (supporter ? <SupporterHome firstName={me.firstName} onEnd={onEnd} applyOpen={session.applyOpen} />
+        : <HomePage onEnd={onEnd} handler={handler?.handler === true} reminders={handler?.reminders} applyOpen={session.applyOpen} />)}
+      {page === "events" && <EventsPage onEnd={onEnd} />}
+      {page === "volunteer" && <VolunteerPage onEnd={onEnd} />}
+      {page === "impact" && <ImpactPage onEnd={onEnd} />}
+      {page === "sponsor" && <SponsorPage onEnd={onEnd} />}
       {page === "class" && <ClassPage onEnd={onEnd} />}
       {page === "checkin" && <CheckinPage onEnd={onEnd} />}
       {page === "course" && <CoursePage onEnd={onEnd} />}
@@ -95,12 +141,11 @@ function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?
       {page === "dog" && <DogPage info={handler} onEnd={onEnd} onChanged={setHandler} />}
       {page === "practice" && <PracticePage info={handler} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} onEnd={onEnd} />}
-      {page === "account" && <AccountPage onEnd={onEnd} />}
+      {page === "account" && <AccountPage onEnd={onEnd} supporter={supporter} />}
       {page === "certificate" && <CertificatePage onEnd={onEnd} />}
-      {page === "photo" && <PhotoPage onEnd={onEnd} />}
+      {page === "photo" && <PhotoPage onEnd={onEnd} supporter={supporter} />}
       {page === "pass" && <PassPage onEnd={onEnd} />}
       {page === "giving" && <GivingPage onEnd={onEnd} />}
-      {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
-    </MemberFrame>
+    </>
   );
 }

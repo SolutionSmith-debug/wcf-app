@@ -1,0 +1,75 @@
+/* Where the money goes, and sponsorships: the donor pages (/member/impact, /member/sponsor) and the staff page that keeps
+   them (/donor-pages). Red marks the biggest part of the money and the button to give; everything else is ink and gray. */
+
+/* where the money goes */
+.fund-total { margin: 12px 0 14px; }
+.fund-total b { display: block; font-size: clamp(38px, 26px + 4vw, 64px); line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.fund-total span { display: block; margin-top: 6px; font-size: 17px; color: var(--soft); }
+.fund-bar { display: flex; gap: 3px; height: 28px; }
+.fund-bar i { flex: 0 1 0; min-width: 4px; border-radius: var(--r1); }
+.is-programs { background: #DB0000; }
+.is-fundraising { background: var(--ink); }
+.is-administration { background: #8A8C8E; }
+.fund-parts { list-style: none; margin: 8px 0 0; padding: 0; }
+.fund-parts > li { padding: 18px 0; border-bottom: 1px solid var(--line); }
+.fund-parts + .hint { margin-top: 16px; }
+.fund-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; }
+.fund .fund-name { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.fund-key { flex: none; width: 14px; height: 14px; border-radius: var(--r1); }
+.fund-share { margin: 0; font-variant-numeric: tabular-nums; }
+.fund-share b { font-size: 24px; line-height: 1.2; }
+.fund-share span { margin-left: 8px; color: var(--soft); }
+.fund-text { margin: 6px 0 0; max-width: 68ch; white-space: pre-line; overflow-wrap: anywhere; }
+.fund-lines { width: 100%; margin-top: 12px; border-collapse: collapse; }
+.fund-lines th, .fund-lines td { padding: 6px 0; font-size: 15px; vertical-align: top; }
+.fund-lines th { width: 100%; padding-right: 20px; text-align: left; font-weight: 400; overflow-wrap: anywhere; }
+.fund-lines td { min-width: 5.5em; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fund-line-bar, .sp-bar { display: block; height: 6px; margin-top: 5px; border-radius: var(--r1); background: var(--line); overflow: hidden; }
+.fund-line-bar i, .sp-bar i { display: block; height: 100%; min-width: 2px; background: var(--ink); }
+
+/* sponsorships */
+.sp-group { margin: 28px 0 0; }
+.sp-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 16px; }
+.sp-list .sp-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r3); padding: 20px; }
+.sp-card { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-start; }
+.sp-card img { flex: 0 1 260px; width: 260px; max-width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: var(--r2); background: var(--chip); }
+.sp-words { flex: 1 1 280px; }
+.sp-words > :first-child { margin-top: 0; }
+.sp-words > :last-child { margin-bottom: 0; }
+.sp-title { margin: 0; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.sp-about { margin: 4px 0 0; color: var(--soft); }
+.sp-mine { margin: 8px 0 0; font-weight: 700; color: var(--ok); }
+.sp-prose { margin: 10px 0; max-width: 68ch; white-space: pre-line; overflow-wrap: anywhere; }
+.sp-news { margin: 12px 0; padding: 8px 14px; border-left: var(--bar) solid var(--ink); background: var(--chip); }
+.sp-news .sp-prose { margin: 2px 0 0; }
+.sp-label { margin: 0; font-size: 14px; font-weight: 700; }
+.sp-facts { margin: 12px 0; }
+.sp-facts > div { padding: 6px 0; }
+.sp-facts dt { font-size: 14px; font-weight: 700; }
+.sp-facts dd { margin: 0; max-width: 68ch; overflow-wrap: anywhere; }
+.sp-given { margin: 14px 0; }
+.sp-given p { margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+.sp-bar { height: 10px; margin: 0; }
+.give-links { margin: 12px 0 0; padding: 0; list-style: none; }
+.give-links a { display: inline-block; padding: 8px 0; }
+@media (max-width: 560px) { .sp-card img { flex-basis: 100%; width: 100%; } .sp-list .sp-card { padding: 16px; } }
+
+/* the staff page */
+.dp-list { list-style: none; margin: 0; padding: 0; }
+.dp-list > li { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.dp-list > li:first-child { padding-top: 4px; }
+.dp-list > li:last-child { border-bottom: 0; padding-bottom: 4px; }
+.dp-name { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.dp-amount { font-weight: 400; font-size: 16px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.dp-preview { margin: 8px 0 0; }
+.dp-preview summary::before { content: "+"; width: 1.2em; }
+.dp-preview[open] summary::before { content: "\2212"; }
+.dp-preview .panel { background: var(--paper); margin: 8px 0 12px; }
+.dp-tight { margin: 0 0 6px; }
+.dp-fields { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); align-items: start; }
+.dp-form .field textarea, .dp-form .field input, .dp-form .field select { width: 100%; }
+.dp-form .dp-money { max-width: 260px; }
+.dp-lines { list-style: none; margin: 8px 0 10px; padding: 0; }
+.dp-lines li { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto; gap: 8px; padding: 4px 0; }
+.dp-list .photo-frame { margin: 12px 0; }
+@media (max-width: 560px) { .dp-lines li { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; } .dp-lines li input:first-child { grid-column: 1 / -1; } }

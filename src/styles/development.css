@@ -14,19 +14,16 @@
 .dev-stages .stage-n { font-size: 28px; font-weight: 700; line-height: 1; }
 .dev-stages .stage-name { font-weight: 700; }
 
-/* One series of bars (components/Bars.tsx). */
-.bars { margin: 8px 0 4px; }
-.bars-plot { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; align-items: end; height: 160px; border-bottom: 1px solid var(--soft); }
-.bar-col { height: 100%; display: flex; align-items: flex-end; }
-/* Bars are ink; the highest one is red, the same one the line under the chart names. */
-.bar { width: 100%; margin: 0; background: var(--soft); border-radius: var(--r1) var(--r1) 0 0; }
-.bar.peak { background: #DB0000; }
-.bar-col:hover .bar { background: var(--ink); }
-.bar-col:hover .bar.peak { background: #8B0000; }
-.bars-axis { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; font-size: 12px; color: var(--muted); text-align: center; margin-top: 4px; }
-@media (max-width: 480px) { .bars-axis span:nth-child(even) { visibility: hidden; } }
-.bars figcaption { margin: 6px 0 0; }
-.bars-table summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+/* Lists of gifts, donors and grants. On a phone the name and the amount share the first line and the rest runs on under it. */
+@media (max-width: 640px) {
+  .dtable.brief tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 10px 0; }
+  .dtable.brief th { flex: 1 1 100%; min-width: 0; }
+  .dtable.brief tr:has(.amt) th { flex-basis: calc(100% - 7em - 14px); }
+  .dtable.brief .amt { flex: 0 0 7em; font-weight: 700; text-align: right; }
+  .dtable.brief .amt::before { content: none; }
+  .dtable.brief td:not(.amt) { order: 1; }
+}
+.dev-more { margin: 14px 0; }
 
 /* The donor map: one gray hue, light to dark (no tints of the brand red). */
 :root { --geo-1: #D6D6D6; --geo-2: #ABABAB; --geo-3: #808080; --geo-4: #555555; --geo-5: #262626; }

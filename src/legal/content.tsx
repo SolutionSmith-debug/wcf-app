@@ -27,7 +27,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
       <>
         <p>
           This notice covers the staff side of the WCF app (this website). {ORG} runs it for its own
-          staff and authorized volunteers. People in WCF's programs have
+          staff and authorized volunteers. People in WCF's programs, volunteers and donors have
           their <a href="/member/privacy">own privacy notice</a>. Neither covers warriorschoice.org or
           WCF's forms, which have their own notices.
         </p>
@@ -69,11 +69,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
             USPS (USPS's answer, not the address), try to open your own participant record, give
             or take away a colleague's role in the app, post, change, move or take
-            down a website event, add a picture to the website, mark a shop order printed or undo that, say whether a payment was a
-            gift, add, finish, skip or put back a donor&rsquo;s thank-you, change when thank-yous are made (never the donor&rsquo;s name, an
-            amount or the message), make a donor&rsquo;s giving history as a PDF (which year), show or take down a post
+            down a website event, change, publish or take down what donors read about WCF&rsquo;s money, open, change or close
+            something donors can sponsor (which one, never the words or amounts), add a picture to the website, mark a shop order
+            printed or undo that, say whether a payment was a gift, add, finish, skip or put back a donor&rsquo;s thank-you, change
+            when thank-yous are made (never the donor&rsquo;s name, an amount or the message), make a donor&rsquo;s giving history as
+            a PDF (which year), show or take down a post
             in the member community (and the reason you picked, never the post), post there as WCF (not your words), change
-            the community's settings (which switches are on, never the watch phrases), connect or disconnect an AI
+            the community's settings (which switches are on, never the watch phrases), add or remove a note about someone&rsquo;s
+            volunteering (whose record, never the note), connect or disconnect an AI
             agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
             never holds notes, assessment
             scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
@@ -113,6 +116,19 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             members see &ldquo;Warriors Choice Foundation&rdquo;, and Salesforce keeps which staff member posted it.
           </li>
         </ul>
+        <h2>Event sign-ups and notes about volunteers</h2>
+        <ul>
+          <li>
+            The Event sign-ups pages show who signed up for which WCF events, who came, their hours, and when they agreed to
+            WCF&rsquo;s volunteer policies. They show only to staff with the Event check-in and volunteers role.
+          </li>
+          <li>
+            Those staff can add a note about how someone did at an event, and which kinds of event to ask them to first. Notes are
+            saved in Salesforce with who wrote them and when. A removed note leaves the app, and Salesforce keeps it, marked as
+            removed. The person can&rsquo;t see it in the app but can ask WCF what it holds about them, so keep to how the event
+            went, with no health, program or family details. You can&rsquo;t see or write notes about yourself, and AI agents get none of it.
+          </li>
+        </ul>
         <h2>Donors, the shop and the newsletter</h2>
         <ul>
           <li>The Development pages show gifts, donors and grants from Salesforce, only to staff given the WCF Development permission set.</li>
@@ -137,6 +153,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             A buyer&rsquo;s email address, phone number, street address and payment details never come into the app, and the app
             keeps no copy of an order.
+          </li>
+          <li>
+            The Donor pages page shows staff given the WCF Donor Pages permission set the money figures and sponsorships donors
+            read: totals only, never who gave or how many did. Who approved each set of figures, and who published it, is kept
+            with the figures in Salesforce. Donors don&rsquo;t see that.
           </li>
           <li>Newsletter numbers come from Mailchimp, through WCF&rsquo;s Salesforce, as counts only. No one&rsquo;s email address comes into the app.</li>
           <li>
@@ -357,11 +378,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
       <>
         <p>
           This notice covers your WCF account on this website. {ORG} runs it for people in its
-          programs. It does not cover warriorschoice.org or WCF's forms, which have their own notices.
+          programs, volunteers, donors and anyone who comes to its events. It does not cover
+          warriorschoice.org or WCF's forms, which have their own notices. Parts about a class, a course or
+          a dog only matter to you if you're in that program.
         </p>
         <h2>The short version</h2>
         <ul>
-          <li>You see your own information. Other members see only your first name, last initial and photo: the people in your class (with your team), and, once you finish the course, other graduates.</li>
+          <li>You see your own information. Other members see only your first name, last initial and photo: the people in your class (with your team), and, once you finish the course, other graduates. If you aren&rsquo;t in a program, no other member sees anything about you.</li>
+          <li>If you create an account without an invitation, WCF adds you to its Salesforce with your name and email address, or matches you to the record it already has.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event or offer to volunteer, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name.</li>
@@ -380,6 +404,12 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
           <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you posted, replied, reported a post or took one back in the community (never the words), and when we sent you a reminder (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
+        </ul>
+        <h2>If you create an account without an invitation</h2>
+        <ul>
+          <li><strong>A code first</strong>: we email a code to the address you type, to check it&rsquo;s yours. If you don&rsquo;t finish, the address is deleted within two days and nothing goes to Salesforce.</li>
+          <li><strong>Your record</strong>: once the code is right, your name, email address and photo go to WCF&rsquo;s Salesforce. If WCF already has a record with that address and name, your account opens that record. If not, WCF makes a new one.</li>
+          <li><strong>Sometimes a person checks first</strong>, for example when more than one person shares an email address. Until they have, this website keeps the name you typed, encrypted, so WCF staff can tell who it was. Your photo isn&rsquo;t kept. WCF then emails you a code to finish.</li>
         </ul>
         <h2>If you apply for a service dog here</h2>
         <ul>
@@ -453,17 +483,42 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             website, under Zoom&rsquo;s privacy notice. WCF doesn&rsquo;t see or hear it.
           </li>
           <li>
-            <strong>WCF events</strong>: once you finish the course, you can sign up here to volunteer at upcoming WCF events. Signing
+            <strong>WCF events</strong>: you can sign up here to help at upcoming WCF events, or to come to one. Signing
             up adds you to that event&rsquo;s list in Salesforce, the same list the event sign-up form on WCF&rsquo;s website uses, and
             WCF staff who run events see it and may contact you about it. Cancelling here marks your sign-up cancelled. Other members
-            don&rsquo;t see who signed up.
+            don&rsquo;t see who signed up. An event&rsquo;s picture comes from warriorschoice.org, so that website receives your internet
+            address when the page shows one. Some events have a ticket page on another website, under its own privacy notice.
           </li>
           <li>
-            <strong>&ldquo;Give back&rdquo;</strong>: once you finish the course, you can offer to volunteer. The skills you pick are
+            <strong>Offering to volunteer</strong>: the skills you pick are
             saved to your record in Salesforce as your volunteer skills, the same as on the volunteer form on WCF&rsquo;s website, and
-            your record is marked as interested in volunteering. WCF staff who work with volunteers see this and roughly where you are
-            (a part of Florida, or a state, from your ZIP code or your phone number&rsquo;s area code), and may contact you. To
+            your record is marked as interested in volunteering. If WCF has no address for you, you can add your ZIP code, and it is
+            saved there too. WCF staff who work with volunteers see this and roughly where you are (a part of Florida, or a state,
+            from your ZIP code or your phone number&rsquo;s area code), and may contact you about events near you. To
             stop, email <Mail />.
+          </li>
+          <li>
+            <strong>Your agreement to WCF&rsquo;s volunteer policies</strong>: the first time you offer to volunteer or sign up to help at
+            an event, you check a box to agree to the policies, which include a confidentiality policy and a liability waiver. The
+            date, the version of the policies and the words beside the box are saved to your record in Salesforce. If the
+            policies change, you&rsquo;ll be asked again.
+          </li>
+          <li>
+            <strong>Notes from events</strong>: WCF staff who run events can add notes to your record about how your volunteering went and
+            which kinds of event may suit you, so they know who to ask next time. Only staff with that role see them. To ask what
+            WCF holds about you, email <Mail />.
+          </li>
+          <li>
+            <strong>Your volunteer hours</strong>: the Volunteer page shows the hours WCF has recorded for you in Salesforce. Only you
+            and WCF staff see them.
+          </li>
+          <li>
+            <strong>Donating</strong> happens on WCF&rsquo;s donation page, not here. This website never sees your card.
+          </li>
+          <li>
+            <strong>Sponsoring</strong> a dog, an event or something WCF needs happens on WCF&rsquo;s donation page too. It opens with a
+            code for the one you picked, and nothing about you goes along. What you gave is kept in WCF&rsquo;s Salesforce, and the
+            Sponsor page shows you your own gifts. Everyone else with an account sees only the total given, never who gave.
           </li>
         </ul>
         <h2>Your gifts to WCF</h2>
@@ -477,17 +532,18 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Your photo</h2>
         <p>
           Every account needs a photo of you. You add it when you create your account, and the account isn&rsquo;t
-          opened without one. If your account is older than that rule, My steps asks you for one.
+          opened without one. If your account is older than that rule, your first page asks you for one.
         </p>
         <ul>
           <li>Your phone or computer makes it square and smaller before it&rsquo;s sent, which also leaves out where it was taken. This website checks it again and removes any hidden details a picture can carry.</li>
           <li>It is saved as a file on your record in WCF&rsquo;s Salesforce, where WCF staff who have access to your record can see it. This website doesn&rsquo;t keep a copy.</li>
-          <li>Other members see it next to your first name and last initial, as described below.</li>
-          <li>You can change it from your Account page at any time. The old photo is deleted from Salesforce. To have your photo taken down, email <Mail />. WCF staff can also take down a photo that doesn&rsquo;t suit the program. Either way, My steps then asks you for a new one.</li>
+          <li>If you&rsquo;re in a program, other members see it next to your first name and last initial, as described below. If you aren&rsquo;t, only WCF staff see it.</li>
+          <li>You can change it from your Account page at any time. The old photo is deleted from Salesforce. To have your photo taken down, email <Mail />. WCF staff can also take down a photo that doesn&rsquo;t suit the program. Either way, your first page then asks you for a new one.</li>
         </ul>
         <h2>What other members see</h2>
         <p>
-          Members can't turn this off. The people in your class see your first name, the first
+          Volunteers and donors who aren't in a program don't see other members, and other members don't see
+          them. In a program, members can't turn this off. The people in your class see your first name, the first
           letter of your last name, your team and your photo, and you see theirs. Once
           your class finishes, everyone else who has finished the course sees your first name, last
           initial, photo and the month your class started, and you see theirs. No member ever sees your
@@ -559,7 +615,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Adobe Fonts</strong> serves WCF's typeface. Your browser asks Adobe for the font files, so Adobe receives your internet address and the page address. No Adobe cookies are set.</li>
           <li>
             <strong>Cloudflare Turnstile</strong>, when WCF switches it on, checks that a person and not a program is using the
-            create-account and new-password pages. Your browser loads it from Cloudflare, which receives your internet address and
+            create-account, sign-up and new-password pages. Your browser loads it from Cloudflare, which receives your internet address and
             details about your browser for that check, under Cloudflare&rsquo;s Turnstile privacy addendum. It isn&rsquo;t used for
             advertising, and it never sees your email address, code or password.
           </li>
@@ -610,9 +666,16 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Your Account page lists the devices signed in to your account. Sign out any you don&rsquo;t recognize.</li>
           <li>If you think someone else got in, change your password, which signs out every device and removes your passkeys, and email <Mail />.</li>
         </ul>
+        <h2>Events and volunteering</h2>
+        <p>
+          Signing up for an event tells WCF you plan to come. If you can't, cancel here so someone else can have the
+          spot. Events can change or be called off. When you volunteer, WCF&rsquo;s volunteer policies apply, including its
+          confidentiality policy and liability waiver. They are
+          on <a href="https://warriorschoice.org/volunteer/" target="_blank" rel="noopener">WCF&rsquo;s website<span className="sr-only"> (opens in a new tab)</span></a>.
+        </p>
         <h2>Other members</h2>
         <p>
-          You'll see the first names, last initials and photos of people in your class and, once you
+          If you're in a program, you'll see the first names, last initials and photos of people in your class and, once you
           finish, of other graduates. Keep who took part to yourself. Don't share, copy, screenshot or post
           these lists or photos, and don't use them to contact anyone who hasn't agreed to hear from you.
         </p>
@@ -633,7 +696,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>What you see here</h2>
         <p>
           Your steps come from WCF's records and can take a while to catch up. If something looks
-          wrong, email us and we'll check it. Having an account doesn't promise a place in a program.
+          wrong, email us and we'll check it. Having an account, or being invited to one, doesn't promise a place in a program.
         </p>
         <h2>Applying here</h2>
         <ul>

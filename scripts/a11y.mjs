@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 const BASE = process.env.A11Y_BASE ?? "http://localhost:5173";
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/member/signin", "/member/reset", "/join", "/member/privacy", "/member/terms"];
+const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/member/signin", "/member/reset", "/join", "/signup", "/member/privacy", "/member/terms"];
 
 const browser = await chromium.launch();
 let failures = 0;
@@ -32,7 +32,7 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?track=k9", "/work?track=leadership", "/work?filter=all", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/person/003SAMPLE0000004", "/person/003SAMPLE0000005", "/merge/003SAMPLE0000005/003SAMPLE0000031", "/merge/003SAMPLE0000031/003SAMPLE0000005", "/merge/a0XSAMPLE0009001", "/merge/a0XSAMPLE0009002", "/merge/a0XSAMPLE0009003", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/drop-off", "/drop-off?since=d90", "/progress", "/progress?cohort=a0YSAMPLE000003&area=mspss&point=d30", "/progress?cohort=a0YSAMPLE000005", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", `/finance?period=${new Date().getFullYear() - 1}&source=events`, "/finance/spending", `/finance/spending?period=${new Date().getFullYear()}&account=Insurance`, "/finance/stripe", "/finance/staff-time", "/finance/staff-time?months=18", "/store", "/member-community", "/website-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/volunteers?tab=map", "/volunteers?tab=map&where=us&area=GA", "/volunteers?tab=map&group=Tech+and+Operations&area=FL-daytona", "/volunteers?tab=find&area=FL-palm-beach&skill=Grant+Writing", "/development", "/development/grants", "/development/report?period=12m", "/development/giving", "/development/giving?year=2025", "/development/giving/003SAMPLE0000011", "/development/giving/001SAMPLE0000013", "/development/thank-yous", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?track=k9", "/work?track=leadership", "/work?filter=all", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/person/003SAMPLE0000004", "/person/003SAMPLE0000005", "/merge/003SAMPLE0000005/003SAMPLE0000031", "/merge/003SAMPLE0000031/003SAMPLE0000005", "/merge/a0XSAMPLE0009001", "/merge/a0XSAMPLE0009002", "/merge/a0XSAMPLE0009003", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/drop-off", "/drop-off?since=d90", "/progress", "/progress?cohort=a0YSAMPLE000003&area=mspss&point=d30", "/progress?cohort=a0YSAMPLE000005", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", `/finance?period=${new Date().getFullYear() - 1}&source=events`, "/finance/spending", `/finance/spending?period=${new Date().getFullYear()}&account=Insurance`, "/finance/stripe", "/finance/staff-time", "/finance/staff-time?months=18", "/store", "/member-community", "/website-events", "/app-events", "/donor-pages", "/donor-pages?tab=sponsor", "/event-signups", "/event-signups?tab=people", "/event-signups/701SAMPLE000006AAA", "/event-signups/person/003SAMPLE0000104", "/event-signups/person/003SAMPLE0000199", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/volunteers?tab=map", "/volunteers?tab=map&where=us&area=GA", "/volunteers?tab=map&group=Tech+and+Operations&area=FL-daytona", "/volunteers?tab=find&area=FL-palm-beach&skill=Grant+Writing", "/development", "/development/grants", "/development/report?period=12m", "/development/giving", "/development/giving?year=2025", "/development/giving/003SAMPLE0000011", "/development/giving/001SAMPLE0000013", "/development/thank-yous", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Choose a made-up picture, drawn in the page: a landscape, so it has to be framed square. */
@@ -178,6 +178,72 @@ const memberSteps = (t) => [
     await t.page.unroute("**/api/website-events/save");
     const kept = await t.page.inputValue(".ev-form input >> nth=0", { timeout: 2000 }).catch(() => "(form gone)");
     if (kept !== "Half written") fail(`website-events: the form lost what was typed after a "changed" answer: ${kept}`);
+  }],
+  ["/app-events (add form, nothing filled in, staff)", async () => {
+    await t.go("/app-events");
+    await t.page.click("button:has-text('Add an event')");
+    await t.page.waitForSelector(".ev-form");
+    await t.page.$eval(".ev-form", (f) => { f.noValidate = true; f.requestSubmit(); });
+    await t.page.waitForSelector(".ev-form [role=alert]");
+  }],
+  ["/app-events (editing an event with a picture and a link, staff)", async () => {
+    await t.go("/app-events");
+    await t.page.locator(".ev-row", { hasText: "Sample Benefit Dinner" }).locator("button", { hasText: "Edit" }).click();
+    await t.page.waitForSelector(".ev-form");
+  }],
+  ["/donor-pages (adding figures, nothing filled in; donors' view open)", async () => {
+    await t.go("/donor-pages");
+    await t.page.click("text=Add figures");
+    await t.page.waitForSelector(".dp-form");
+    await t.page.locator(".dp-form button", { hasText: "Add a line" }).first().click();
+    await t.page.click(".dp-form button[type=submit]");
+    await t.page.waitForSelector(".dp-form [role=alert]");
+    await t.page.locator(".dp-preview summary").first().click();
+    await t.page.waitForSelector(".dp-preview .fund-bar");
+  }],
+  ["/donor-pages (publishing a draft, no approval typed)", async () => {
+    await t.go("/donor-pages");
+    await t.page.locator(".dp-list button", { hasText: /^Publish/ }).first().click();
+    await t.page.locator("button", { hasText: "Publish to donors" }).click();
+    await t.page.waitForSelector(".dp-list [role=alert]");
+  }],
+  ["/donor-pages (adding an event to sponsor, with problems; donors' view open)", async () => {
+    await t.go("/donor-pages?tab=sponsor");
+    await t.page.click("text=Add something to sponsor");
+    await t.page.waitForSelector(".dp-form select");
+    await t.page.click(".dp-form button[type=submit]");
+    await t.page.waitForSelector(".dp-form [role=alert]");
+    await t.page.locator(".dp-preview summary").first().click();
+    await t.page.waitForSelector(".dp-preview .sp-card");
+  }],
+  ["/donor-pages (framing a photo of a dog)", async () => {
+    await t.go("/donor-pages?tab=sponsor");
+    await t.page.locator(".dp-list button", { hasText: /photo/ }).first().click();
+    await t.page.waitForSelector("input[type=file]");
+    await pickPhoto(t.page);
+  }],
+  ["/event-signups (a note, nothing filled in, staff)", async () => {
+    await t.go("/event-signups/701SAMPLE000006AAA");
+    await t.page.locator(".es-row button", { hasText: "Add a note" }).first().click();
+    await t.page.waitForSelector(".es-note-form");
+    await t.page.click(".es-note-form button[type=submit]");
+    await t.page.waitForSelector(".es-note-form [role=alert]");
+  }],
+  ["/event-signups (note saved, staff)", async () => {
+    await t.page.locator(".es-note-form label", { hasText: "Good job" }).click();
+    await t.page.locator(".es-note-form label", { hasText: "Food and meals" }).click();
+    await t.page.click(".es-note-form button[type=submit]");
+    await t.page.waitForSelector(".notice-ok");
+  }],
+  ["/event-signups (removing a note, staff)", async () => {
+    await t.go("/event-signups/person/003SAMPLE0000104");
+    await t.page.locator(".es-note button", { hasText: "Remove" }).first().click();
+    await t.page.waitForSelector(".es-note [role=group]");
+  }],
+  ["/event-signups (who to ask first, staff)", async () => {
+    await t.go("/event-signups?tab=people");
+    await t.page.locator(".chip", { hasText: "Setup and logistics" }).click();
+    await t.page.waitForSelector("#es-people");
   }],
   ["/weekly-checks (remove confirm step, a new question with problems)", async () => {
     await t.go("/weekly-checks?week=2");
@@ -381,6 +447,106 @@ const memberSteps = (t) => [
     await t.page.click("button[type=submit]");
     await t.page.waitForSelector("[role=alert]");
   }],
+  ["/signup (code, name, password and photo step)", async () => {
+    await t.go("/signup");
+    await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
+    await t.page.click("button[type=submit]");
+    await t.page.waitForSelector("input[name=given-name]");
+    await pickPhoto(t.page);
+  }],
+  ["/signup (someone at WCF has to finish it)", async () => {
+    // Answered here as the Worker answers when a person has to look first.
+    await t.page.route("**/api/member/signup/finish", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"next":"review"}' }));
+    await t.page.fill("input[name=code]", "123456");
+    await t.page.fill("input[name=given-name]", "Sam");
+    await t.page.fill("input[name=family-name]", "Sample");
+    await t.page.fill("input[name=password]", "quiet-river-lantern-42");
+    await t.page.locator("form .check", { hasText: "I agree" }).locator("input").check();
+    await t.page.click("form button[type=submit]");
+    await t.page.waitForSelector("h1:has-text('Almost there')");
+    await t.page.unroute("**/api/member/signup/finish");
+  }],
+  ["/member (a volunteer's or donor's home)", async () => {
+    await t.go("/api/member/sample/supporter");
+    await t.page.waitForSelector(".event-cards");
+    await t.page.waitForFunction(() => !document.body.textContent.includes("Loading"));
+  }],
+  ["/member/events (WCF's volunteer policies, box not checked)", async () => {
+    await t.go("/member/events");
+    await t.page.waitForSelector(".event-cards button");
+    // The first time only: the passes share one sample person, who may have agreed, or signed up for everything, already.
+    const help = t.page.locator(".event-cards button", { hasText: "Sign up to help" });
+    if (await help.count()) { await help.first().click(); await t.page.waitForSelector(".agree-first, h1 ~ .notice-ok, h1 ~ .error"); }
+    if (await t.page.locator(".agree-first").count()) {
+      await t.page.click(".agree-first button[type=submit]");
+      await t.page.waitForSelector(".agree-first .error");
+    }
+  }],
+  ["/member/events (signed up for one)", async () => {
+    await t.go("/member/events");
+    await t.page.waitForSelector(".event-cards button");
+    await t.page.locator(".event-cards button", { hasText: /Sign up to help|Cancel my sign-up/ }).first().click();
+    await t.page.waitForSelector(".agree-first, h1 ~ .notice-ok, h1 ~ .error");
+    if (await t.page.locator(".agree-first").count()) {
+      await t.page.click(".agree-first label");
+      await t.page.click(".agree-first button[type=submit]");
+    }
+    // Done, or (late in a run, when the sample person has used up its writes) the slow-down message.
+    await t.page.waitForSelector("h1 ~ .notice-ok, h1 ~ .error");
+  }],
+  ["/member/volunteer (offer with a bad ZIP code, then sent)", async () => {
+    await t.go("/member/volunteer");
+    await t.page.waitForSelector("fieldset.skills, .skill-list");
+    if (await t.page.$("fieldset.skills")) {
+      await t.page.locator("fieldset.skills label", { hasText: "Grant Writing" }).click();
+      const zip = t.page.locator("input[name=postal-code]");
+      if (await zip.count()) {
+        await zip.fill("12");
+        await t.page.click("form button[type=submit]");
+        await t.page.waitForSelector("section .error");
+        await zip.fill("33458");
+      }
+      if (await t.page.locator(".policies label").count()) await t.page.click(".policies label");
+      await t.page.click("form button[type=submit]");
+      await t.page.waitForSelector(".skill-list, section .error");
+    }
+  }],
+  ["/member/account (a volunteer or donor)", async () => {
+    await t.go("/member/account");
+    await t.page.waitForSelector("#devices-h");
+    await t.page.waitForFunction(() => !document.body.textContent.includes("Loading"));
+  }],
+  ["/member/impact (a donor, an earlier year)", async () => {
+    await t.go("/member/impact");
+    await t.page.waitForSelector(".fund-bar");
+    await t.page.locator(".chips .chip").last().click();
+  }],
+  ["/member/sponsor (a donor who has given)", async () => {
+    await t.go("/member/sponsor");
+    await t.page.waitForSelector(".sp-card .sp-mine");
+  }],
+  ["/member/events (largest text)", async () => {
+    await t.go("/member/events");
+    await t.page.waitForSelector(".event-cards");
+    await t.page.click(".rh-toggle");
+    await t.page.click(".reading-help button:has-text('Largest')");
+    await t.page.waitForSelector(".member[data-text='3'] .event-cards");
+  }],
+  ["/member/impact (largest text)", async () => {
+    await t.go("/member/impact");
+    await t.page.waitForSelector(".member[data-text='3'] .fund-bar");
+  }],
+  ["/member/sponsor (largest text)", async () => {
+    await t.go("/member/sponsor");
+    await t.page.waitForSelector(".member[data-text='3'] .sp-card");
+  }],
+  ["/member (home, largest text)", async () => {
+    await t.go("/member");
+    await t.page.waitForSelector(".member[data-text='3'] .event-cards");
+    await t.page.click(".reading-help button:has-text('Standard')");
+    await t.page.waitForSelector(".member[data-text='1']");
+    await t.page.click(".reading-help .rh-hide"); // later steps open it themselves
+  }],
   ["/member", async () => {
     await t.go("/api/member/sample");
     await t.page.waitForSelector(".steps");
@@ -507,19 +673,15 @@ const memberSteps = (t) => [
   ["/member/graduates", async () => {
     await t.go("/member/graduates");
     await t.page.waitForSelector(".names");
-    await t.page.waitForSelector(".events");
-    await t.page.waitForSelector("fieldset.skills, .skill-list");
   }],
-  ["/member/graduates (signed up for an event, skills sent)", async () => {
-    await t.go("/member/graduates");
-    await t.page.waitForSelector(".events button");
-    await t.page.click(".events li:first-child button");
-    await t.page.waitForSelector(".events ~ .notice-ok, .events ~ .error, .panel .notice-ok, .panel .error");
-    if (await t.page.$("fieldset.skills")) {
-      await t.page.locator("fieldset.skills label", { hasText: "Grant Writing" }).click();
-      await t.page.click("form button[type=submit]");
-      await t.page.waitForSelector(".skill-list, form .error, .panel .error");
-    }
+  ["/member/events (someone in a program)", async () => {
+    await t.go("/member/events");
+    await t.page.waitForSelector(".event-cards");
+  }],
+  ["/member/volunteer (hours and past shifts)", async () => {
+    await t.go("/member/volunteer");
+    await t.page.waitForSelector(".hours-list");
+    await t.page.waitForSelector("fieldset.skills, .skill-list");
   }],
   ["/member/community (how it works, report form and reply box open)", async () => {
     await t.go("/member/community");

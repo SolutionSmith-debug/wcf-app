@@ -1,0 +1,22 @@
+/* Event sign-ups (staff): who signed up for what, and notes on how it went. Rows and tables are the shared ones. */
+.rows li.es-row { align-items: center; }
+.es-row .row-meta { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.es-row .plink { overflow-wrap: anywhere; }
+.es-facts { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; }
+.es-types p { margin: 14px 0 6px; }
+.chips.wrap { flex-wrap: wrap; }
+.es-first { margin: 0 0 14px; }
+
+.es-row .es-note-form { flex: 1 1 100%; min-width: 0; }
+.es-note-form { max-width: 720px; }
+.es-note-form .field { margin: 14px 0 0; min-width: 0; }
+.es-row .es-note-form { border: 1px solid var(--line); border-radius: var(--r3); padding: 4px 14px 14px; margin: 8px 0 4px; box-sizing: border-box; }
+.es-note-form select { max-width: 100%; }
+.es-note-form fieldset.es-rating { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.es-note-form fieldset.skills { margin-top: 14px; }
+
+.rows li.es-note { display: block; }
+.es-note p { margin: 0 0 4px; }
+.es-note-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.es-note-text { white-space: pre-line; overflow-wrap: anywhere; }
+.es-note .row-actions { align-items: center; margin-top: 4px; }
