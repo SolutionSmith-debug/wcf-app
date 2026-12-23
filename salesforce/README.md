@@ -366,6 +366,13 @@ the app's Donor pages page.
   `WCF_Donation_Tracker` and (from the newest main only) `WCF_Member_Service`.
 - The app's settings `SPONSOR_FORM_DOG` and `SPONSOR_FORM_OTHER` (`wrangler.jsonc`) are the donation form's address ending in the hidden
   field, like `https://warriorschoice.tfaforms.net/f/donate?tfa_0000=`. Blank = the Sponsor page offers an email to WCF instead.
+- Turning it on, per form (rehearsed Dec 23 2026 on a copy that saves to the sandbox: a code, no code and an over-long code all went
+  through). `Sponsor_Code__c` must be in that org first, or the connector fails and stops the donor's gift.
+  1. Builder: add a Hidden Field named "Sponsorship code" and note its id.
+  2. Custom code: add `website/donation-form-sponsor-code.html` after what is there, with that id as `FIELD`. The donor then sees the code.
+  3. The donation tracker's Salesforce connector (the first one): Get New Salesforce Objects, then map Sponsor Code to the formula
+     `@LEFT(%%tfa_0000%%,20)` with that id. The cut to 20 keeps a badly pasted link from stopping a gift. Change nothing else there.
+  4. Put the address in the setting, then check one gift from the Sponsor page to Salesforce.
 
 ## Store orders (Dec 22 2026)
 Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may see them:

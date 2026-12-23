@@ -67,7 +67,14 @@ function Give({ l }: { l: Sponsorship }) {
   if (l.state === "funded") return null;   // the card says it is fully sponsored
   if (l.state === "closed") return <p className="hint">This one isn&rsquo;t open for new gifts any more.</p>;
   const again = l.mine > 0 ? "Give again" : "Sponsor";
-  if (l.give) return <p><OutLink href={l.give} className="btn-red" what={`${l.title}: opens WCF's donation form in a new tab`}>{again}{l.mine > 0 ? "" : ` ${l.title}`}</OutLink></p>;
+  if (l.give) {
+    return (
+      <>
+        <p><OutLink href={l.give} className="btn-red" what={`${l.title}: opens WCF's donation form in a new tab`}>{again}{l.mine > 0 ? "" : ` ${l.title}`}</OutLink></p>
+        <p className="hint">The donation form shows the code {l.code}, so you know your gift is for this one.</p>
+      </>
+    );
+  }
   const subject = encodeURIComponent(`I'd like to sponsor ${l.title} (${l.code})`);
   return (
     <>
