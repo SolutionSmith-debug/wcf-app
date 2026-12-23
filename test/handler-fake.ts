@@ -2,7 +2,7 @@
 // asks only for the signed-in member's own things and refuses answers about anyone else.
 import { expect } from "vitest";
 import { call } from "./helpers";
-import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PW, json, outside } from "./member-helpers";
+import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PHOTO, GOOD_PW, json, outside } from "./member-helpers";
 import { createInvite } from "../worker/member-store";
 import type { Env } from "../worker/types";
 
@@ -176,7 +176,7 @@ export function salesforce(extra: (u: URL, init?: RequestInit) => Response | Pro
 export async function member(en: Env, contactId: string, email: string): Promise<Browser> {
   const b = new Browser(en);
   const code = await createInvite(en, { contactId, email, source: "staff" });
-  expect((await b.post("/api/member/join", { email, code, password: GOOD_PW, accept: true })).status).toBe(200);
+  expect((await b.post("/api/member/join", { email, code, password: GOOD_PW, accept: true, photo: GOOD_PHOTO })).status).toBe(200);
   return b;
 }
 

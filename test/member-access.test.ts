@@ -3,7 +3,7 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEnv } from "./helpers";
-import { APP, Browser, CONTACT_A, GOOD_PW, lastCode, mails, outside } from "./member-helpers";
+import { APP, Browser, CONTACT_A, GOOD_PHOTO, GOOD_PW, SF_SERVICE, lastCode, mails, outside } from "./member-helpers";
 import { SoftPasskey, cbor } from "./passkey-fake";
 import { createInvite } from "../worker/member-store";
 import { deviceLabel } from "../worker/member-store";
@@ -17,14 +17,14 @@ const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
 const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const LINUX_FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
 
-const plain = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP });
-const guarded = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, TURNSTILE_SITE_KEY: "0x4AAAAAAAtestSiteKey", TURNSTILE_SECRET: "turnstile-secret-test" });
+const plain = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, ...SF_SERVICE });
+const guarded = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, ...SF_SERVICE, TURNSTILE_SITE_KEY: "0x4AAAAAAAtestSiteKey", TURNSTILE_SECRET: "turnstile-secret-test" });
 
 const count = async (sql: string) => (await env.DB.prepare(sql).first<{ n: number }>())!.n;
 async function joined(e: Env = plain, ua = IPHONE, email = ANN, contactId = CONTACT_A, extra: Record<string, unknown> = {}): Promise<Browser> {
   const b = new Browser(e, APP, "203.0.113.7", ua);
   const code = (await createInvite(e, { contactId, email, source: "staff" }))!;
-  const r = await b.post("/api/member/join", { email, code, password: GOOD_PW, accept: true, ...extra });
+  const r = await b.post("/api/member/join", { email, code, password: GOOD_PW, accept: true, photo: GOOD_PHOTO, ...extra });
   expect(r).toEqual({ status: 200, body: { next: "home" } });
   return b;
 }
@@ -84,7 +84,7 @@ describe("the bot check on creating an account and choosing a new password", () 
     cloudflare(seen);
     const code = (await createInvite(guarded, { contactId: CONTACT_A, email: ANN, source: "staff" }))!;
     const b = new Browser(guarded);
-    const join = (botToken?: unknown) => b.post("/api/member/join", { email: ANN, code, password: GOOD_PW, accept: true, ...(botToken === undefined ? {} : { botToken }) });
+    const join = (botToken?: unknown) => b.post("/api/member/join", { email: ANN, code, password: GOOD_PW, accept: true, photo: GOOD_PHOTO, ...(botToken === undefined ? {} : { botToken }) });
     expect(await join()).toEqual({ status: 400, body: { error: "bot_check" } });
     expect(await join("x".repeat(2049))).toEqual({ status: 400, body: { error: "bot_check" } });
     expect(seen).toHaveLength(0); // nothing to ask Cloudflare about
