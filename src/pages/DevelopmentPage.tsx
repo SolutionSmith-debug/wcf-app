@@ -1,6 +1,7 @@
 import "../styles/development.css";
-import { Bars } from "../components/Bars";
-import { GivingDisplay, Out } from "../components/Giving";
+import { AsTable } from "../components/charts/parts";
+import { StackedColumns } from "../components/charts/StackedColumns";
+import { GivingDisplay, months, Out } from "../components/Giving";
 import { Section } from "../components/Section";
 import { shortDate } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
@@ -78,14 +79,11 @@ function Signups() {
             <div><dt>Added by import</dt><dd>{count(s.added)}</dd><dd className="fact-sub">or by staff, last 12 months</dd></div>
             <div><dt>Unsubscribed</dt><dd>{count(s.unsubscribes)}</dd><dd className="fact-sub">last 12 months</dd></div>
           </dl>
-          <Bars
-            rows={s.months.map((m) => ({ key: m.month, label: monthLabel(m.month, true), short: monthLabel(m.month).slice(0, 3), value: m.signups }))}
-            measure="Signed up" format={count} summary="Newsletter sign-ups by month for the last 12 months, not counting people added by import or by staff."
-            extra={[
-              { head: "Added by import", cell: (k) => count(s.months.find((m) => m.month === k)?.added ?? 0) },
-              { head: "Unsubscribed", cell: (k) => count(s.months.find((m) => m.month === k)?.unsubscribes ?? 0) },
-            ]}
-          />
+          <StackedColumns places={months(s.months)} parts={[{ key: "signups", name: "Signed up", tone: 1 }]} value={(_, i) => s.months[i].signups} format={count}
+            summary={`Newsletter sign-ups by month for the last 12 months, ${count(s.signups)} in all, not counting people added by import or by staff.`}
+            tip={(i) => <><span className="tip-main">{count(s.months[i].signups)}</span><span>signed up, {count(s.months[i].unsubscribes)} unsubscribed</span></>} />
+          <AsTable caption="Newsletter sign-ups by month" head={["Month", "Signed up", "Added by import", "Unsubscribed"]}
+            rows={s.months.map((m) => ({ key: m.month, cells: [monthLabel(m.month, true), count(m.signups), count(m.added), count(m.unsubscribes)] })).reverse()} />
         </>
       )}
     </Section>
@@ -115,25 +113,25 @@ function ShopBody({ s }: { s: ShopData }) {
         <div><dt>Waiting to ship</dt><dd>{count(s.waitingToShip)}</dd></div>
         <div><dt>Refunded</dt><dd>{money(s.refunds.amount)}</dd><dd className="fact-sub">{plural(s.refunds.orders, "order")}, last 12 months</dd></div>
       </dl>
-      <Bars
-        rows={s.months.map((m) => ({ key: m.month, label: monthLabel(m.month, true), short: monthLabel(m.month).slice(0, 3), value: m.sales }))}
-        measure="Sales" format={money} summary="Shop sales by month for the last 12 months."
-        extra={[{ head: "Orders", cell: (k) => count(s.months.find((m) => m.month === k)?.orders ?? 0) }]}
-      />
+      <StackedColumns places={months(s.months)} parts={[{ key: "sales", name: "Sales", tone: 1 }]} value={(_, i) => s.months[i].sales} format={money}
+        summary={`Shop sales by month for the last 12 months, ${money(s.months.reduce((n, m) => n + m.sales, 0))} in all.`}
+        tip={(i) => <><span className="tip-main">{money(s.months[i].sales)}</span><span>{plural(s.months[i].orders, "order")}</span></>} />
+      <AsTable caption="Shop sales by month" head={["Month", "Sales", "Orders"]}
+        rows={s.months.map((m) => ({ key: m.month, cells: [monthLabel(m.month, true), money(m.sales), count(m.orders)] })).reverse()} />
       <div className="dev-two">
         <div>
           <h3 className="dev-h3">Best sellers, last 12 months</h3>
           {s.topProducts.length === 0 ? <p className="empty">No sales yet.</p> : (
-            <table className="dtable">
+            <table className="dtable brief">
               <thead><tr><th scope="col">Item</th><th scope="col">Sold</th><th scope="col">Sales</th></tr></thead>
-              <tbody>{s.topProducts.map((p) => <tr key={p.name}><th scope="row" data-label="Item">{p.name}</th><td data-label="Sold">{count(p.quantity)}</td><td data-label="Sales">{money(p.sales)}</td></tr>)}</tbody>
+              <tbody>{s.topProducts.map((p) => <tr key={p.name}><th scope="row" data-label="Item">{p.name}</th><td data-label="Sold">{count(p.quantity)}</td><td data-label="Sales" className="amt">{money(p.sales)}</td></tr>)}</tbody>
             </table>
           )}
         </div>
         <div>
           <h3 className="dev-h3">Latest orders</h3>
           {s.recentOrders.length === 0 ? <p className="empty">No orders yet.</p> : (
-            <table className="dtable">
+            <table className="dtable brief">
               <thead><tr><th scope="col">Order</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">State</th></tr></thead>
               <tbody>
                 {s.recentOrders.map((o) => (
@@ -141,7 +139,7 @@ function ShopBody({ s }: { s: ShopData }) {
                     <th scope="row" data-label="Order">#{o.number}</th>
                     <td data-label="Date">{shortDate(o.date)}</td>
                     <td data-label="Status">{o.status === "processing" ? <strong>To ship</strong> : o.status === "on-hold" ? "Awaiting payment" : o.status[0].toUpperCase() + o.status.slice(1)}</td>
-                    <td data-label="Total">{money(o.total)}</td>
+                    <td data-label="Total" className="amt">{money(o.total)}</td>
                     <td data-label="State">{o.state ?? <span className="muted">–</span>}</td>
                   </tr>
                 ))}
@@ -183,7 +181,7 @@ function Grants() {
       <Section id="gr-due" title="Reports and forms due" count={g.deliverables.rows.length} available={g.deliverables.available}
         hint={`Grant deliverables not yet marked done, due in the next ${g.deliverables.days} days or already late.`}>
         {g.deliverables.rows.length === 0 ? <p className="empty">Nothing due.</p> : (
-          <table className="dtable">
+          <table className="dtable brief">
             <thead><tr><th scope="col">Due</th><th scope="col">What</th><th scope="col">Grant</th><th scope="col">Funder</th></tr></thead>
             <tbody>
               {g.deliverables.rows.map((r, i) => (
@@ -200,14 +198,14 @@ function Grants() {
       </Section>
       <Section id="gr-open" title="Open asks" count={g.open.length} hint="Soonest decision first.">
         {g.open.length === 0 ? <p className="empty">No open grant asks.</p> : (
-          <table className="dtable">
+          <table className="dtable brief">
             <thead><tr><th scope="col">Grant</th><th scope="col">Stage</th><th scope="col">Asking</th><th scope="col">Decision</th><th scope="col">Next due</th><th scope="col">Owner</th></tr></thead>
             <tbody>
               {g.open.map((r, i) => (
                 <tr key={i}>
                   <th scope="row" data-label="Grant"><Out href={r.url}>{r.name}</Out>{r.funder && r.funder !== r.name && <span className="muted small"> · {r.funder}</span>}{r.renewal && <span className="muted small"> · renewal</span>}</th>
                   <td data-label="Stage">{r.stage}</td>
-                  <td data-label="Asking">{money(r.requested)}</td>
+                  <td data-label="Asking" className="amt">{money(r.requested)}</td>
                   <td data-label="Decision">{shortDate(r.decisionOn) || "–"}{r.overdue && <strong className="late"> · Date passed</strong>}</td>
                   <td data-label="Next due">{shortDate(r.nextDueOn) || "–"}</td>
                   <td data-label="Owner">{r.owner ?? "–"}</td>
@@ -220,17 +218,17 @@ function Grants() {
       <div className="dev-two">
         <Section id="gr-won" title="Awarded, last 12 months" count={g.awarded.length}>
           {g.awarded.length === 0 ? <p className="empty">None.</p> : (
-            <table className="dtable">
+            <table className="dtable brief">
               <thead><tr><th scope="col">Grant</th><th scope="col">Amount</th><th scope="col">Awarded</th></tr></thead>
-              <tbody>{g.awarded.map((r, i) => <tr key={i}><th scope="row" data-label="Grant"><Out href={r.url}>{r.name}</Out></th><td data-label="Amount">{money(r.amount)}</td><td data-label="Awarded">{shortDate(r.awardedOn)}</td></tr>)}</tbody>
+              <tbody>{g.awarded.map((r, i) => <tr key={i}><th scope="row" data-label="Grant"><Out href={r.url}>{r.name}</Out></th><td data-label="Amount" className="amt">{money(r.amount)}</td><td data-label="Awarded">{shortDate(r.awardedOn)}</td></tr>)}</tbody>
             </table>
           )}
         </Section>
         <Section id="gr-ending" title="Grant periods ending soon" count={g.ending.length} hint="Awarded grants whose period ends in the next 90 days: time to report and ask about renewal.">
           {g.ending.length === 0 ? <p className="empty">None.</p> : (
-            <table className="dtable">
+            <table className="dtable brief">
               <thead><tr><th scope="col">Grant</th><th scope="col">Amount</th><th scope="col">Ends</th></tr></thead>
-              <tbody>{g.ending.map((r, i) => <tr key={i}><th scope="row" data-label="Grant"><Out href={r.url}>{r.name}</Out></th><td data-label="Amount">{money(r.amount)}</td><td data-label="Ends">{shortDate(r.periodEndsOn)}</td></tr>)}</tbody>
+              <tbody>{g.ending.map((r, i) => <tr key={i}><th scope="row" data-label="Grant"><Out href={r.url}>{r.name}</Out></th><td data-label="Amount" className="amt">{money(r.amount)}</td><td data-label="Ends">{shortDate(r.periodEndsOn)}</td></tr>)}</tbody>
             </table>
           )}
         </Section>
