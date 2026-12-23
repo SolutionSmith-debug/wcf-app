@@ -1,7 +1,7 @@
 // The member side's one job above all others: nobody reads a record but their own.
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { call, cookieFrom, makeEnv } from "./helpers";
+import { call, cookieFrom, makeEnv, pdfWords } from "./helpers";
 import { APP, Browser, CONTACT_A, CONTACT_B, GOOD_PHOTO, GOOD_PW, json, outside } from "./member-helpers";
 import { FakeSalesforce, FakeStripe, GOOD, PDF as APP_PDF } from "./application-helpers";
 import { forgetForm } from "../worker/application-data";
@@ -171,6 +171,12 @@ const attRecord = (contactId: string, there: boolean) => ({
   ],
 });
 let attendance: Record<string, unknown> = {};
+/** Gifts as WCF_MemberGiving sends them, plus things it should never send, to prove the app drops them. */
+const givingRecord = (contactId: string, name: string, amount: number) => ({
+  contactId, name, address: [`1 ${name} St`, "Jupiter, FL 33458"], email: "leak@example.org", donors: [{ name: "Someone Else", amount: 9999 }],
+  gifts: [{ on: "2026-03-05", kind: "Gift", amount, refunded: 0, part: false, value: 0, goods: false, description: null, id: "006WK0000000LEAKAA", record: "staff leak", campaign: "leak gala" }],
+});
+let giving: Record<string, unknown> = {};
 let tokens = 0;
 function salesforce() {
   tokens = 0;
@@ -203,6 +209,11 @@ function salesforce() {
       if ((init?.method ?? "GET") !== "GET" || [...u.searchParams.keys()].join() !== "contact") return json({ error: "bad_request" }, 400);
       const a = attendance[u.searchParams.get("contact") ?? ""];
       return a === undefined ? json({ error: "not_found" }, 404) : json(a);
+    }
+    if (u.pathname === "/services/apexrest/wcfmember/v1/giving/mine") {
+      if ((init?.method ?? "GET") !== "GET" || [...u.searchParams.keys()].join() !== "contact") return json({ error: "bad_request" }, 400);
+      const a = giving[u.searchParams.get("contact") ?? ""];
+      return a ? json(a) : json({ error: "not_found" }, 404);
     }
     if (u.pathname === "/services/apexrest/wcfmember/v1/call") {
       if ((init?.method ?? "GET") === "GET") {
@@ -292,6 +303,7 @@ beforeEach(async () => {
   grads = { [CONTACT_A]: gradsRecord(CONTACT_A, true), [CONTACT_B]: gradsRecord(CONTACT_B, false) };
   certs = { [CONTACT_A]: certRecord(CONTACT_A, "Ann Example", "1 Ann St"), [CONTACT_B]: certRecord(CONTACT_B, "Bo Example", "2 Bo Rd") };
   attendance = { [CONTACT_A]: attRecord(CONTACT_A, true), [CONTACT_B]: attRecord(CONTACT_B, false) };
+  giving = { [CONTACT_A]: givingRecord(CONTACT_A, "Ann", 41), [CONTACT_B]: givingRecord(CONTACT_B, "Bo", 73) };
   progress = { [CONTACT_A]: progressRecord(CONTACT_A), [CONTACT_B]: { contactId: CONTACT_B, items: [] } };
   binderAnswerFor = null;
   interest = []; people = {}; staffItems = []; staffDue = []; staffHandlers = []; staffSessions = [];
@@ -2430,5 +2442,67 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect(r.status).toBe(429);
     expect(Number(r.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect(ff.posts).toHaveLength(12);
+  });
+});
+
+describe("my giving: a member sees their own gifts and nobody else's", () => {
+  const asked = (seen: { url: string }[]) => seen.filter((x) => x.url.includes("/wcfmember/v1/giving/")).map((x) => new URL(x.url).search);
+
+  it("each member gets their own, re-shaped, and the PDF is theirs too", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const ra = await a.go("/api/member/giving");
+    expect(ra.headers.get("cache-control")).toContain("no-store");
+    const text = await ra.text();
+    expect(JSON.parse(text)).toEqual({
+      name: "Ann", address: ["1 Ann St", "Jupiter, FL 33458"], today: todayEt(),
+      gifts: [{ on: "2026-03-05", kind: "Gift", amount: 41, refunded: 0, part: false, value: 0, goods: false, description: null }],
+    });
+    expect(text).not.toMatch(/leak|Someone|9999|006WK|Bo/i);
+    expect(await (await b.go("/api/member/giving")).json()).toMatchObject({ name: "Bo", gifts: [{ amount: 73 }] });
+    const pdf = await a.go("/api/member/giving/2026.pdf");
+    expect([pdf.status, pdf.headers.get("content-type")]).toEqual([200, "application/pdf"]);
+    expect(pdf.headers.get("cache-control")).toContain("no-store");
+    const { words } = pdfWords(new Uint8Array(await pdf.arrayBuffer()));
+    expect(words).toContain("$41.00");
+    expect(words).not.toMatch(/\$73\.00|1 Bo St|leak/);
+    expect(asked(seen)).toEqual([`?contact=${CONTACT_A}`, `?contact=${CONTACT_B}`, `?contact=${CONTACT_A}`]);
+  });
+
+  it("refuses every way of naming someone else's gifts", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const p of ["/api/member/giving", "/api/member/giving/2026.pdf"])
+      for (const k of ["contact", "contactId", "id", "donor", "year"]) expect([p, k, (await a.go(`${p}?${k}=${CONTACT_B}`)).status]).toEqual([p, k, 400]);
+    for (const p of [CONTACT_B, "mine", `${CONTACT_B}.pdf`, "2026.csv", "1999.pdf"]) expect([p, (await a.go(`/api/member/giving/${p}`)).status]).toEqual([p, 400]);
+    for (const p of [`/api/member/giving/${CONTACT_B}/2026.pdf`, `/api/member/giving/2026.pdf/${CONTACT_B}`]) expect([p, (await a.go(p)).status]).toEqual([p, 404]);
+    for (const p of ["/api/member/giving", "/api/member/giving/2026.pdf"]) expect((await a.go(p, { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
+    expect(asked(seen)).toEqual([]);
+    // A header can't name anyone either: it is still their own.
+    expect(await (await a.go("/api/member/giving", { headers: { "X-Contact-Id": CONTACT_B } })).json()).toMatchObject({ name: "Ann" });
+    // The staff pages for donors are not open to a member.
+    for (const p of [`donor/${CONTACT_B}`, `donor/${CONTACT_A}/2026.pdf`, "donors?year=2026", "thanks", "rules"]) expect([p, (await a.go(`/api/giving/${p}`)).status]).toEqual([p, 401]);
+    expect(asked(seen)).toEqual([`?contact=${CONTACT_A}`]);
+  });
+
+  it("shows nothing when Salesforce answers for someone else or not at all, and only to a signed-in member", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const wrong of [givingRecord(CONTACT_B, "Bo", 73), { name: "Bo", gifts: [] }, undefined]) {
+      giving[CONTACT_A] = wrong;
+      for (const p of ["/api/member/giving", "/api/member/giving/2026.pdf"]) {
+        const r = await a.go(p);
+        expect([p, r.status]).toEqual([p, 502]);
+        expect(await r.text()).not.toMatch(/Bo|73/);
+      }
+    }
+    giving[CONTACT_A] = givingRecord(CONTACT_A, "Ann", 41);
+    expect((await a.go("/api/member/giving/2020.pdf")).status).toBe(404); // nothing that year
+    const cookie = await staff();
+    for (const p of ["/api/member/giving", "/api/member/giving/2026.pdf"]) {
+      expect((await new Browser(e).go(p)).status).toBe(401);
+      expect((await call(e, `${APP}${p}`, { cookie })).status).toBe(401);
+      expect((await call(e, `${APP}${p}`, { cookie: cookie.replace("wcf_session", "wcf_member") })).status).toBe(401);
+    }
   });
 });

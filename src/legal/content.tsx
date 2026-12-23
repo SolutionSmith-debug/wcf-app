@@ -69,7 +69,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
             USPS (USPS's answer, not the address), try to open your own participant record, give
             or take away a colleague's role in the app, post, change, move or take
-            down a website event, add a picture to the website, mark a shop order printed or undo that, show or take down a post
+            down a website event, add a picture to the website, mark a shop order printed or undo that, say whether a payment was a
+            gift, add, finish, skip or put back a donor&rsquo;s thank-you, change when thank-yous are made (never the donor&rsquo;s name, an
+            amount or the message), make a donor&rsquo;s giving history as a PDF (which year), show or take down a post
             in the member community (and the reason you picked, never the post), post there as WCF (not your words), change
             the community's settings (which switches are on, never the watch phrases), connect or disconnect an AI
             agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
@@ -109,6 +111,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Donors, the shop and the newsletter</h2>
         <ul>
           <li>The Development pages show gifts, donors and grants from Salesforce, only to staff given the WCF Development permission set.</li>
+          <li>
+            Those staff can also open a donor&rsquo;s giving history with their mailing address, say whether a payment was a gift, and
+            work through the list of thank-yous. That is all saved in Salesforce, with who did it. Only super admins change when a
+            thank-you is made by itself. AI agents get none of it.
+          </li>
           <li>
             The Development pages also show totals from WCF&rsquo;s website shop: order number, date, status, items, total and the
             state it ships to, with no buyer&rsquo;s name.
@@ -458,6 +465,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             <strong>Donating</strong> happens on WCF&rsquo;s donation page, not here. This website never sees your card.
           </li>
         </ul>
+        <h2>Your gifts to WCF</h2>
+        <p>
+          If you have given to WCF, My giving shows your own gifts by year from WCF&rsquo;s Salesforce: the date, the kind, the amount
+          and, when there was one, the value of what you received in return. You can download a year as a PDF, which also carries
+          your name and mailing address. No other member sees them, and this website keeps no copy. In this app, only WCF staff who work with
+          donors see your gifts, so they can answer you and thank you by email, by mail or with a call. Giving, or not giving,
+          has nothing to do with your place in a program.
+        </p>
         <h2>Your photo</h2>
         <p>
           Every account needs a photo of you. You add it when you create your account, and the account isn&rsquo;t

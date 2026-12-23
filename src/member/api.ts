@@ -9,6 +9,7 @@ import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/
 import type { MemberEvent, MemberEvents, MemberMe, MemberVolunteering } from "../lib/member-events";
 import type { ForumPost, ForumPosted, MemberForum, ReportReason } from "../lib/forum";
 import type { MemberAttendance } from "../lib/attendance-types";
+import type { GivingHistory } from "../lib/giving";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -44,6 +45,7 @@ export const memberApi = {
   attendance: () => send<MemberAttendance>("/api/member/attendance"),
   classmates: () => send<MemberClassmates>("/api/member/classmates"),
   graduates: () => send<MemberGraduates>("/api/member/graduates"),
+  giving: () => send<GivingHistory>("/api/member/giving"),
   photoStatus: () => send<{ photo: boolean }>("/api/member/photo/status"),
   savePhoto: sendPhoto,
   call: () => send<MemberCall>("/api/member/call"),

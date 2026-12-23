@@ -27,6 +27,11 @@ export function AccountPage({ onEnd, supporter }: { onEnd: (why: string) => void
         <p><a href="/member/reset" onClick={onLink}>Change your password</a></p>
         <p className="hint">A new password signs you out on every other device and removes your passkeys.</p>
       </section>
+      <section className="panel" aria-labelledby="give-h">
+        <div className="panel-head"><h2 id="give-h">My giving</h2></div>
+        <p><a href="/member/giving" onClick={onLink}>See your gifts to WCF</a></p>
+        <p className="hint">Each year you gave, with a PDF for your taxes.</p>
+      </section>
       <Passkeys onEnd={onEnd} />
       <Devices onEnd={onEnd} />
       <p className="hint after">Questions, or something here looks wrong? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>

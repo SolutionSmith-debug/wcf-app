@@ -4,7 +4,7 @@ import type { SummaryDays, SummaryProgram } from "./types";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "signin" | "reset" | "join" | "signup" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "signin" | "reset" | "join" | "signup" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -22,6 +22,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "community", href: "/member/community", label: "Community", programOnly: true, communityOnly: true },
   { page: "events", href: "/member/events", label: "Events" },
   { page: "volunteer", href: "/member/volunteer", label: "Volunteer" },
+  { page: "giving", href: "/member/giving", label: "My giving" },
   { page: "help", href: "/member/help", label: "Help near you" },
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Practice log", programOnly: true, handlerOnly: true },
@@ -64,6 +65,10 @@ export type Route =
   | { name: "alerts"; area: string | null }
   | { name: "alertSettings" }
   | { name: "development"; view: "overview" | "grants" | "report"; period: OutcomesPeriod }
+  /** Giving histories of a year, one donor, and the thank-you list. */
+  | { name: "giving"; year: number | null }
+  | { name: "givingDonor"; id: string }
+  | { name: "thankYous" }
   | { name: "geography"; show: GeoShow; level: GeoLevel; months: GeoMonths }
   /** Event check-in on a staff phone: the events, one event's list, and the pass scanner (its own page load, for the camera). */
   | { name: "checkin" }
@@ -133,6 +138,10 @@ export function parse(loc: Location): Route {
     const period = OUTCOME_PERIODS.find((x) => x.key === q.get("period"))?.key ?? "ytd";
     return { name: "development", view: p === "/development" ? "overview" : p === "/development/grants" ? "grants" : "report", period };
   }
+  if (p === "/development/giving") return { name: "giving", year: /^20\d{2}$/.test(q.get("year") ?? "") ? Number(q.get("year")) : null };
+  const gd = /^\/development\/giving\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (gd) return { name: "givingDonor", id: gd[1] };
+  if (p === "/development/thank-yous") return { name: "thankYous" };
   if (p === "/donor-geography") {
     return {
       name: "geography", show: q.get("show") === "shop" ? "shop" : "donors", level: q.get("level") === "county" ? "county" : "state",

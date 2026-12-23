@@ -23,6 +23,7 @@ import { HomePage } from "./HomePage";
 import { NearbyPage } from "./NearbyPage";
 import { PhotoPage } from "./PhotoPage";
 import { PassPage } from "./PassPage";
+import { GivingPage } from "./GivingPage";
 import { SignUp } from "./SignUp";
 import { SupporterHome } from "./SupporterHome";
 import { TrainingPage } from "./TrainingPage";
@@ -69,10 +70,10 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", dog: "My dog", practice: "Practice log", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer" };
-type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", dog: "My dog", practice: "Practice log", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving" };
+type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving";
 /** Pages every account has. The rest are for people WCF has in a program. */
-const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "help", "account", "photo", "pass"];
+const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "help", "account", "photo", "pass"];
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
 function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
@@ -140,6 +141,7 @@ function Pages({ page, n, session, onEnd, me, handler, setHandler }: {
       {page === "certificate" && <CertificatePage onEnd={onEnd} />}
       {page === "photo" && <PhotoPage onEnd={onEnd} supporter={supporter} />}
       {page === "pass" && <PassPage onEnd={onEnd} />}
+      {page === "giving" && <GivingPage onEnd={onEnd} />}
     </>
   );
 }
