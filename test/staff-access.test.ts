@@ -8,7 +8,7 @@ import { seal } from "../worker/crypto";
 import { readOutbox } from "../worker/mail";
 import { checkBatch, checkChange, cleanStaffAccess } from "../worker/staff-access";
 import {
-  BATCH_MAX, REFUSALS, ROLE_NAMES, TRACK_NAMES, boxBlocked, changesOf, cleanReason, formStays, groupChanges, roleInfo, selectAll, trackInfo, whyNot, withTrack,
+  BATCH_MAX, REFUSALS, ROLE_NAMES, TRACK_NAMES, boxBlocked, changesOf, cleanReason, formStays, groupChanges, offTrack, roleInfo, selectAll, trackInfo, whyNot, withTrack,
   type BatchAnswer, type StaffAccessData, type TrackName,
 } from "../src/lib/staff-access";
 
@@ -95,6 +95,26 @@ describe("shaping and checking", () => {
     expect(whyNot(d, onIt, "WCF_App_User", false)).toBe("via_track");
     expect(whyNot(d, onIt, "WCF_Volunteer_Staff", true)).toBeNull();   // one more role on top is still possible
     expect([withTrack(onIt, "WCF_Checkin_Staff"), withTrack(onIt, "WCF_Volunteer_Staff")]).toEqual([true, false]);
+  });
+
+  it("keeps what opens a whole program apart from tracks", () => {
+    const d: StaffAccessData = cleanStaffAccess(sfOverview());
+    const lee = { ...d.people[1], trackFits: true };
+    const off = ROLE_NAMES.filter((r) => roleInfo(r).noTrack);
+    expect([...off].sort()).toEqual(["WCF_Form_Errors", "WCF_Resiliency_Zoom", "WCF_Service_Dog_Reviewer"]);
+    const track: TrackName = "WCF_Canine_Track";
+    const onIt = { ...lee, tracks: [track], roles: trackInfo(track).roles.map((name) => ({ name, via: "WCF Canine Operations Track" as string | null })) };
+    for (const r of off) {
+      expect(whyNot(d, lee, r, true)).toBeNull();
+      expect(whyNot(d, onIt, r, true)).toBe("on_track");
+      const both = { ...lee, roles: [...lee.roles, { name: r, via: null }] };
+      expect([offTrack(both), whyNot(d, both, track, true)]).toEqual([[r], "opens_more"]);
+      // Both put on in Setup: the track can still be finished, and the role taken away.
+      const mixed = { ...onIt, trackSettled: false, roles: [...onIt.roles, { name: r, via: null }] };
+      expect([whyNot(d, mixed, track, true), whyNot(d, mixed, r, false)]).toEqual([null, null]);
+    }
+    const picked = changesOf(onIt, selectAll(d, onIt, {})).map((c) => c.role);
+    expect([picked.length > 0, picked.filter((r) => off.includes(r))]).toEqual([true, []]);
   });
 
   it("knows when the form is gone because someone else changed the person first", () => {
@@ -413,10 +433,20 @@ describe("sample data (localhost)", () => {
 describe("kept in step with Salesforce", () => {
   it("has one plain title and refusal for everything the Apex class knows", async () => {
     const apex = (await import("../salesforce/classes/WCF_AppAccess.cls?raw")).default;
+    const apart = /Set<String> NO_TRACK = new Set<String>\{([^}]*)\}/.exec(apex)![1];
+    expect([...apart.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort()).toEqual(ROLE_NAMES.filter((r) => roleInfo(r).noTrack).sort());
     const block = /List<String> ROLES = new List<String>\{([\s\S]*?)\};/.exec(apex)![1].replace(/\bAPP\b/, "'WCF_App_User'").replace(/\bPERM\b/, "'WCF_Super_Admin'");
     expect([...block.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort()).toEqual([...ROLE_NAMES].sort());
     expect(new Set(ROLE_NAMES.map((r) => roleInfo(r).title)).size).toBe(ROLE_NAMES.length);
     for (const m of apex.matchAll(/(?:return|fail\(409,) '([a-z_]+)'/g)) expect(Object.keys(REFUSALS)).toContain(m[1]);
+  });
+
+  it("shows participants' scores to the score viewer and nobody else on the page", () => {
+    const files = import.meta.glob("../salesforce/permissionsets/*.permissionset-meta.xml", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    // Whose check-in it was and when isn't a score: the Resiliency track reads that much.
+    const scores = /<field>(WCF_Program__c\.((Baseline|Change|Latest)_\w+|Assessment_Count__c)|WCF_Outreach__c\.Assessment_Result__c|Assessment_Result__c\.(?!(Administration_Date|Assessment_Wave|Contact)__c)\w+)</;
+    const open = Object.keys(files).filter((path) => scores.test(files[path])).map((path) => /([^/]+)\.permissionset/.exec(path)![1]);
+    expect(open.filter((n) => (ROLE_NAMES as readonly string[]).includes(n) || n.startsWith("WCF_Track_"))).toEqual(["WCF_Score_Viewer"]);
   });
 
   it("knows every permission set in the repo: on the page, or left off for a reason", () => {

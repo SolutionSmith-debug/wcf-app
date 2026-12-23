@@ -175,13 +175,15 @@ Sandbox (LetterFix) first; Production only after sign-off.
   log. Runs as the staff member, and nobody opens their own application. `WCF_AppViews` counts contacted references for the board.
 - `objects/WCF_Reference_Contact__c` — one call, email or text with a reference. `WCF_ReferenceContactTrigger` +
   `WCF_ReferenceLog` copy the newest entry to `Contact_Status__c` and `Contact_Status_On__c` on the reference.
-  `WCF_Service_Dog_Reviewer` (in the org, not kept here) needs: read and create on this object, read and edit on
-  `Note__c`, and read on those two status fields. `WCF_App_User` needs the class.
+  `WCF_Service_Dog_Reviewer` has read and create on this object, read and edit on `Note__c`, and read on those two
+  status fields. `WCF_App_User` needs the class.
 - `objects/` — `WCF_App_Draft__c` (unsent applications), `WCF_Application_Health__c` (health and disability answers,
   apart from the application) and new fields on `WCF_Program__c` and `WCF_Reference__c`.
 - `permissionsets/WCF_Service_Dog_Health` — read the health answers. Service dog staff only.
-  The org's own `WCF_Service_Dog_Reviewer` set (not kept here) also reads them (Seth, Dec 23 2026): read on
-  `WCF_Application_Health__c` and every field this set reads. Copy that to Production with the rest.
+- `permissionsets/WCF_Service_Dog_Reviewer` — opens the Service Dog page and the application review, health answers included
+  (Seth, Dec 23 2026). For staff on no track. Kept here since Dec 23 2026: the version made by hand in the org could also read
+  participants' assessment scores on service dog records, which only the score viewer may see. This one can't, and
+  `test/staff-access.test.ts` checks it. Deploying it replaces the org's version, so compare the two first.
 - `objects/*/fieldSets/PDF_*` — which answers the staff report PDF prints. Deploying a field set replaces its list, so
   compare with the org first. Never add a health field: the PDF is emailed.
 - `layouts/` — the health record and reference pages. The program page also needs the 15 new fields (two "Service Dog
@@ -524,6 +526,10 @@ below stay in Salesforce Setup.
   - Only switched-on staff users can be given a role; never the integration users. Every role needs `WCF_App_User`
     first, and taking that away takes every other listed role with it.
   - One safety lead and one deputy at a time, never the same person. The Board Secretary and Chair are two people.
+  - Service dog applications, Class teams and Form problems (`NO_TRACK`) are for people on no track, because each opens more than
+    a track may see: they are refused to someone on a track, and a track is refused to someone who holds one. Before Dec 23 2026
+    they weren't on the page, so someone with every role still couldn't open the Service Dog page. `WCF_Resiliency_Zoom` and
+    `WCF_Form_Errors` are in the org and not kept here; an org without them shows them as not set up yet.
   - A role held through a permission set group is shown but changed in Setup.
   - `WCF_Board_Director` is left out on purpose: directors are not staff, and their sign-in stays off for now.
 - `objects/WCF_Access_Change__c` — the log: who, for whom, role, give or take away, reason, when, and how it ended
@@ -537,6 +543,8 @@ below stay in Salesforce Setup.
 - Deploy order: the object and its fields, the custom permission, `WCF_AppAccess`, `WCF_AppAccessTest`, the
   permission set, then `WCF_AppGovernance`. Assign the first super admin in Setup (with `WCF_App_User`); a second
   one is worth having, because nobody can fix their own access here.
+- The Dec 23 2026 change (three more roles): `permissionsets/WCF_Service_Dog_Reviewer`, then `WCF_AppAccess` with its test, then
+  the app. The app first would offer roles the class refuses as unknown.
 - Production: same order, after the sandbox test and Seth's go-ahead.
 
 ## Staff access by track (Seth, Dec 23 2026: "management for tracks" instead of named staff)
@@ -582,8 +590,8 @@ their profile allows, as before. Who is on which track is in Salesforce only, ne
   `WCF_Forum`, `WCF_AppAccess` and the trigger together, the tests, the safety permission sets, `WCF_App_User`. Then
   resave open follow-ups once so each gets its track, and last switch the restriction rules: old ones off, new ones on.
 - Production, one person at a time with Seth's yes for each: anyone who already has service dog access through
-  `WCF_Service_Dog_Reviewer` gets the canine track INSTEAD of it, in the same sitting as the rule switch. In LetterFix that
-  older set can also read assessment score fields on service dog records, which the track can't.
+  `WCF_Service_Dog_Reviewer` gets the canine track INSTEAD of it, in the same sitting as the rule switch. `WCF_AppAccess`
+  refuses the track until that set is taken away.
 
 ## Member community (Seth, Dec 20 2026: the community moves from Mighty Networks into the web app)
 Posts and replies between the people in a class, and between graduates. Built switched off: the app asks for none of

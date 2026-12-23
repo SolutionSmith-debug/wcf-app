@@ -312,6 +312,30 @@ private class WCF_AppAccessTest {
         System.assertEquals(new Set<String>{ APP }, roles(wide.Id));
     }
 
+    /** Roles that open a whole program are for people on no track: a track keeps to its own pages. */
+    @IsTest static void whatOpensAWholeProgramNeverGoesWithATrack() {
+        User b = boss(), s = minimal('dogs', new List<String>{ APP }), t = minimal('tracked', new List<String>());
+        String dogs = 'WCF_Service_Dog_Reviewer';
+        System.assertEquals(200, apply(b, ask(b, s.Id, dogs, true).get('changeId')).get('_status'));
+        System.assertEquals(new Set<String>{ APP, dogs }, single(s.Id));
+        refused('opens_more', ask(b, s.Id, TRACK, true));
+        // It goes with app sign-in, like every other role on the list.
+        System.assertEquals(new List<Object>{ dogs }, apply(b, ask(b, s.Id, APP, false).get('changeId')).get('also'));
+        System.assertEquals(200, apply(b, ask(b, s.Id, TRACK, true).get('changeId')).get('_status'));
+
+        apply(b, ask(b, t.Id, TRACK, true).get('changeId'));
+        for (String r : WCF_AppAccess.NO_TRACK) if (![SELECT Id FROM PermissionSet WHERE Name = :r].isEmpty()) refused('on_track', ask(b, t.Id, r, true));
+        // Both put on in Setup: the track can still be finished here, and the role taken away.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert new PermissionSetAssignment(AssigneeId = t.Id, PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = :dogs].Id);
+            update new User(Id = t.Id, WCF_Track__c = null);
+        }
+        System.assertEquals(200, apply(b, ask(b, t.Id, TRACK, true).get('changeId')).get('_status'));
+        System.assertEquals('resiliency', onUser(t.Id));
+        System.assertEquals(200, apply(b, ask(b, t.Id, dogs, false).get('changeId')).get('_status'));
+        System.assertEquals(new Set<String>(), single(t.Id));
+    }
+
     @IsTest static void aTrackSomeoneWidenedInSetupIsNotGiven() {
         User b = boss(), s = minimal('widened', new List<String>());
         Id groupId = [SELECT Id FROM PermissionSetGroup WHERE DeveloperName = :TRACK].Id;
