@@ -33,3 +33,7 @@
 .use-waiting li > div { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; }
 .use-waiting p { margin: 2px 0 0; max-width: 68ch; }
 .use-waiting a { min-height: 24px; }
+
+/* The link under a table: tall enough to tap, clear of the control above it */
+.use-change { margin-top: 12px; }
+.use-change a { display: inline-block; line-height: 24px; }

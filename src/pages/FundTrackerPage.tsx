@@ -98,7 +98,7 @@ function Sponsored({ s }: { s: StaffSponsors }) {
           {more}
           <AsTable caption="Every sponsorship donors were offered" head={["Sponsorship", "Kind", "Where it stands", "What a gift pays for", "Given", "Goal"]}
             rows={t.offered.map((l) => ({ key: l.id, cells: [l.title, l.kind, standing(l), l.purpose ?? "", money(l.raised), l.goal ? money(l.goal) : "None"] }))} />
-          <p className="hint">Totals only: this page never shows who gave. <a href={LISTINGS} onClick={onLink}>Change these on Donor pages</a></p>
+          <p className="hint use-change">Totals only: this page never shows who gave. <a href={LISTINGS} onClick={onLink}>Change these on Donor pages</a></p>
         </>
       )}
     </Section>
@@ -127,7 +127,7 @@ function Used({ reports }: { reports: StaffReport[] }) {
         <AsTable caption="Every set of figures, newest first" head={["Period", "Spent", ...PARTS.map((p) => PART_NAME[p]), "Donors see it"]}
           rows={reports.map((x) => ({ key: x.id, cells: [x.period, money(totalOf(x)), ...PARTS.map((p) => `${money(part(x, p))} (${percentOf(part(x, p), totalOf(x))})`), x.status === "Published" ? "Yes" : "No, a draft"] }))} />
       )}
-      <p className="hint"><a href={FIGURES} onClick={onLink}>Change these on Donor pages</a></p>
+      <p className="hint use-change"><a href={FIGURES} onClick={onLink}>Change these on Donor pages</a></p>
     </Section>
   );
 }
