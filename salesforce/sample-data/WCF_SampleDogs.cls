@@ -153,8 +153,8 @@ public without sharing class WCF_SampleDogs {
         for (WCF_Program__c p : ps) {
             WCF_SampleKit.Rnd r = new WCF_SampleKit.Rnd('parts' + p.Contact__r.Department);
             for (Integer i = 0; i < 3; i++) {
-                Contact like = WCF_SampleKit.person('x', 500 + n, 0);
-                refs.add(new WCF_Reference__c(WCF_Program__c = p.Id, Name = like.FirstName + ' ' + like.LastName, Phone__c = '(727) 555-01' + String.valueOf(Math.mod(n, 100)).leftPad(2, '0'),
+                Contact sameAs = WCF_SampleKit.person('x', 500 + n, 0);
+                refs.add(new WCF_Reference__c(WCF_Program__c = p.Id, Name = sameAs.FirstName + ' ' + sameAs.LastName, Phone__c = '(727) 555-01' + String.valueOf(Math.mod(n, 100)).leftPad(2, '0'),
                     Email__c = 'reference' + n + '@sample.invalid', Relationship__c = r.pick(new List<String>{ 'Friend', 'Former coworker', 'Served together', 'Neighbor' }), Years_Known__c = r.between(2, 18)));
                 n++;
             }
@@ -204,9 +204,9 @@ public without sharing class WCF_SampleDogs {
         WCF_SampleKit.ins(ds);
         List<Placement__c> ps = new List<Placement__c>();
         for (Integer i = 0; i < HANDLERS.size(); i++) {
-            Date on = i == PENDING ? null : WCF_SampleKit.TODAY.addDays(-PLACED_AGO[i]);
+            Date dated = i == PENDING ? null : WCF_SampleKit.TODAY.addDays(-PLACED_AGO[i]);
             ps.add(new Placement__c(Dog__c = ds[i].Id, Recipient__c = who.get(HANDLERS[i]).Id, Contract_Type__c = 'Service', Placement_Status__c = i == PENDING ? 'Pending' : i == ENDED ? 'Ended' : 'Active',
-                Placement_Date__c = on, Agreement_Signed_Date__c = on, Recovery_Date__c = i == ENDED ? on.addDays(200) : null, Follow_Ups_Active__c = i < PENDING, Follow_Ups_From__c = i < PENDING ? on : null));
+                Placement_Date__c = dated, Agreement_Signed_Date__c = dated, Recovery_Date__c = i == ENDED ? dated.addDays(200) : null, Follow_Ups_Active__c = i < PENDING, Follow_Ups_From__c = i < PENDING ? dated : null));
         }
         WCF_SampleKit.ins(ps);
     }

@@ -47,7 +47,7 @@ public without sharing class WCF_SampleKit {
         public Double next() { s = Math.mod(s * 48271L, 2147483647L); return s / 2147483647.0; }
         public Integer upTo(Integer n) { return Math.min(n - 1, Integer.valueOf(Math.floor(next() * n))); }
         public Integer between(Integer a, Integer b) { return a + upTo(b - a + 1); }
-        public Boolean chance(Double p) { return next() < p; }
+        public Boolean chance(Decimal p) { return next() < p.doubleValue(); }
         public String pick(List<String> xs) { return xs[upTo(xs.size())]; }
         public List<String> some(List<String> xs, Integer n) {
             List<String> left = xs.clone(), out = new List<String>();

@@ -61,8 +61,8 @@ public without sharing class WCF_SampleGiving {
         for (String line : EVENTS) {
             List<String> e = line.split('\\|', -1);
             Integer starts = Integer.valueOf(e[2]);
-            Date on = WCF_SampleKit.TODAY.addDays(starts);
-            Campaign c = new Campaign(Name = e[0], RecordTypeId = WCF_SampleKit.recordType(Campaign.SObjectType, e[1]), StartDate = on, EndDate = on.addDays(Integer.valueOf(e[3])), IsActive = true,
+            Date dated = WCF_SampleKit.TODAY.addDays(starts);
+            Campaign c = new Campaign(Name = e[0], RecordTypeId = WCF_SampleKit.recordType(Campaign.SObjectType, e[1]), StartDate = dated, EndDate = dated.addDays(Integer.valueOf(e[3])), IsActive = true,
                 Status = starts < 0 && e[1] != 'Fundraising' ? 'Completed' : 'Planned', Type = e[1] == 'Fundraising' ? 'Email' : 'Other', Description = 'Made-up event for the development website.');
             if (e[1] != 'Fundraising') {
                 c.App_Listing__c = starts > 20 && starts < 30 ? 'Featured' : 'Show';
@@ -172,15 +172,15 @@ public without sharing class WCF_SampleGiving {
         WCF_SampleKit.ins(out);
     }
 
-    static Opportunity gift(String name, Date on, Decimal amount, Contact c, Id account, String type) {
-        Opportunity o = new Opportunity(Name = name.left(120), CloseDate = on, Amount = amount, StageName = 'Closed Won', AccountId = account, RecordTypeId = WCF_SampleKit.recordType(Opportunity.SObjectType, type));
+    static Opportunity gift(String name, Date dated, Decimal amount, Contact c, Id account, String type) {
+        Opportunity o = new Opportunity(Name = name.left(120), CloseDate = dated, Amount = amount, StageName = 'Closed Won', AccountId = account, RecordTypeId = WCF_SampleKit.recordType(Opportunity.SObjectType, type));
         if (c != null) o.npsp__Primary_Contact__c = c.Id;
         Boolean thanked = Math.mod(Math.abs(name.hashCode()), 10) < 7;
         o.npsp__Acknowledgment_Status__c = thanked ? 'Acknowledged' : 'To Be Acknowledged';
-        if (thanked) o.npsp__Acknowledgment_Date__c = WCF_SampleKit.noLater(on.addDays(3));
+        if (thanked) o.npsp__Acknowledgment_Date__c = WCF_SampleKit.noLater(dated.addDays(3));
         return o;
     }
-    static String called(Contact c, String what, Date on) { return c.FirstName + ' ' + c.LastName + ' ' + what + ' ' + on.month() + '/' + on.day() + '/' + on.year(); }
+    static String called(Contact c, String what, Date dated) { return c.FirstName + ' ' + c.LastName + ' ' + what + ' ' + dated.month() + '/' + dated.day() + '/' + dated.year(); }
 
     /** Saves gifts and says how each was paid. */
     static void saveGifts(List<Opportunity> os) {
@@ -206,9 +206,9 @@ public without sharing class WCF_SampleGiving {
             Decimal usual = sizes[r.upTo(sizes.size())];
             for (Integer g = 0; g < n; g++) {
                 Integer ago = kind == 5 ? r.between(420, 690) : kind <= 2 ? g * r.between(95, 170) + r.between(2, 60) : (i < 30 ? r.between(1, 50) : r.between(1, 340));
-                Date on = WCF_SampleKit.TODAY.addDays(-Math.min(ago, 720));
+                Date dated = WCF_SampleKit.TODAY.addDays(-Math.min(ago, 720));
                 Boolean major = i == 13 || (i == 37 && g == 0);
-                Opportunity o = gift(called(c, 'Donation', on), on, major ? 5000 : usual * (g == 0 && r.chance(0.3) ? 2 : 1), c, c.AccountId, major ? 'MajorGift' : 'Donation');
+                Opportunity o = gift(called(c, 'Donation', dated), dated, major ? 5000 : usual * (g == 0 && r.chance(0.3) ? 2 : 1), c, c.AccountId, major ? 'MajorGift' : 'Donation');
                 if (ago < 22) o.CampaignId = cs.get('Sample Year-End Appeal').Id;
                 else if (ago > 130 && ago < 190) o.CampaignId = cs.get('Sample Summer Appeal').Id;
                 out.add(o);
@@ -242,8 +242,8 @@ public without sharing class WCF_SampleGiving {
         WCF_SampleKit.ins(rds);
         List<Opportunity> out = new List<Opportunity>();
         for (Integer k = 0; k < rds.size(); k++) for (Integer g = months[k]; g > stopped[k]; g--) {
-            Date on = WCF_SampleKit.TODAY.addMonths(-g).addDays(1);
-            Opportunity o = gift(called(givers[k], 'Monthly Donation', on), on, rds[k].npe03__Amount__c, givers[k], givers[k].AccountId, 'Donation');
+            Date dated = WCF_SampleKit.TODAY.addMonths(-g).addDays(1);
+            Opportunity o = gift(called(givers[k], 'Monthly Donation', dated), dated, rds[k].npe03__Amount__c, givers[k], givers[k].AccountId, 'Donation');
             o.npe03__Recurring_Donation__c = rds[k].Id;
             out.add(o);
         }
@@ -258,18 +258,18 @@ public without sharing class WCF_SampleGiving {
 
     /** Gifts from organizations, goods, event tickets that staff must sort, and dog application fees. */
     public static void otherMoney() {
-        List<Account> as = orgs();
+        List<Account> every = orgs();
         if ([SELECT COUNT() FROM Opportunity WHERE Account.Site = :WCF_SampleKit.MARK] > 0) return;
         Map<String, Account> org = new Map<String, Account>();
-        for (Account a : as) org.put(a.Name, a);
+        for (Account a : every) org.put(a.Name, a);
         Map<String, Campaign> cs = campaigns();
         List<Opportunity> out = new List<Opportunity>();
         for (Integer i = 0; i < 8; i++) {
             WCF_SampleKit.Rnd r = new WCF_SampleKit.Rnd('org' + i);
             Account a = org.get(ORGS[i]);
             for (Integer g = 0; g < r.between(1, 3); g++) {
-                Date on = WCF_SampleKit.TODAY.addDays(-r.between(5, 220) - g * 200);
-                out.add(gift(a.Name + ' Donation ' + on.year(), on, new List<Integer>{ 500, 1000, 1500, 2500, 5000 }[r.upTo(5)], null, a.Id, i == 5 ? 'MatchingGift' : 'Donation'));
+                Date dated = WCF_SampleKit.TODAY.addDays(-r.between(5, 220) - g * 200);
+                out.add(gift(a.Name + ' Donation ' + dated.year(), dated, new List<Integer>{ 500, 1000, 1500, 2500, 5000 }[r.upTo(5)], null, a.Id, i == 5 ? 'MatchingGift' : 'Donation'));
             }
             if (i == 1 || i == 4 || i == 6) {
                 Opportunity o = gift(a.Name + ' in-kind gift', WCF_SampleKit.TODAY.addDays(-30 - i * 25), 300 + i * 50, null, a.Id, 'InKindGift');
@@ -283,8 +283,8 @@ public without sharing class WCF_SampleGiving {
         for (Integer i = 0; i < 17; i++) {
             Contact c = who[i * 3 + 1];
             Campaign ev = cs.get(i < 8 ? 'Sample Fall Golf Day' : i < 12 ? 'Sample Spring Dinner' : 'Sample Winter Dinner');
-            Date on = i < 12 ? ev.StartDate.addDays(-10 - i) : WCF_SampleKit.TODAY.addDays(-2 * i + 20);
-            Opportunity o = gift(c.FirstName + ' ' + c.LastName + (i < 8 ? ' Golf Foursome' : i < 14 ? ' Dinner Tickets' : ''), on, i < 8 ? 600 : i < 14 ? 150 : 80, c, c.AccountId, 'Donation');
+            Date dated = i < 12 ? ev.StartDate.addDays(-10 - i) : WCF_SampleKit.TODAY.addDays(-2 * i + 20);
+            Opportunity o = gift(c.FirstName + ' ' + c.LastName + (i < 8 ? ' Golf Foursome' : i < 14 ? ' Dinner Tickets' : ''), dated, i < 8 ? 600 : i < 14 ? 150 : 80, c, c.AccountId, 'Donation');
             if (i < 14) o.CampaignId = ev.Id;
             if (i < 3 || i == 8) { o.Giving_History__c = 'Part gift'; o.Value_In_Return__c = i < 3 ? 320 : 65; }
             if (i == 3 || i == 9) o.Giving_History__c = 'Not a gift';
@@ -391,9 +391,9 @@ public without sharing class WCF_SampleGiving {
         if ([SELECT COUNT() FROM Lead WHERE Title = :WCF_SampleKit.MARK] > 0) return;
         List<Lead> out = new List<Lead>();
         for (Integer i = 0; i < 14; i++) {
-            Contact like = WCF_SampleKit.person('x', 460 + i, i * 2);
+            Contact sameAs = WCF_SampleKit.person('x', 460 + i, i * 2);
             Boolean partner = i >= 8;
-            out.add(new Lead(FirstName = like.FirstName, LastName = like.LastName, Company = partner ? 'Sample Partner ' + (i - 7) : 'Individual', Title = WCF_SampleKit.MARK, Phone = like.MobilePhone, City = like.MailingCity, State = like.MailingState, LeadSource = 'Web',
+            out.add(new Lead(FirstName = sameAs.FirstName, LastName = sameAs.LastName, Company = partner ? 'Sample Partner ' + (i - 7) : 'Individual', Title = WCF_SampleKit.MARK, Phone = sameAs.MobilePhone, City = sameAs.MailingCity, State = sameAs.MailingState, LeadSource = 'Web',
                 Inquiry__c = partner ? 'Made-up message: we would like seats for our crew.' : 'Made-up message: how can I help?', Seats_Interested__c = partner ? 5 + i : null, Payment_Preference__c = partner ? 'Invoice' : null));
         }
         WCF_SampleKit.ins(out);

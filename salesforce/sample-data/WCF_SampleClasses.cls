@@ -253,17 +253,17 @@ public without sharing class WCF_SampleClasses {
             i++;
             if (WCF_SampleKit.leftClass(c, i)) continue;
             for (Integer w = 0; w < WAVES.size(); w++) {
-                Date on = due(c, w);
-                if (openNow(c, i, w)) on = WCF_SampleKit.TODAY.addDays(-3);
+                Date dated = due(c, w);
+                if (openNow(c, i, w)) dated = WCF_SampleKit.TODAY.addDays(-3);
                 // Later check-ins are listed only for the two newest finished classes: those people have no email address, so none is sent.
-                if (on > WCF_SampleKit.TODAY && c < 6) continue;
-                Wave_Schedule__c x = new Wave_Schedule__c(Participant__c = p.Id, Wave__c = WAVES[w], Due_Date__c = on, Series_Anchor__c = WCF_SampleKit.classEnd(c), Source_Cohort__c = co.Id);
+                if (dated > WCF_SampleKit.TODAY && c < 6) continue;
+                Wave_Schedule__c x = new Wave_Schedule__c(Participant__c = p.Id, Wave__c = WAVES[w], Due_Date__c = dated, Series_Anchor__c = WCF_SampleKit.classEnd(c), Source_Cohort__c = co.Id);
                 Assessment_Result__c a = results.get(p.Id + WAVES[w]);
-                if (on <= WCF_SampleKit.TODAY) { x.Invited_On__c = WCF_SampleKit.at(on, 13, 0); x.Reminder_Count__c = 0; }
-                if (a != null) { x.Status__c = 'Completed'; x.Result__c = a.Id; if (a.Administration_Date__c > on.addDays(2)) x.Reminder_Count__c = 1; }
-                else if (on > WCF_SampleKit.TODAY) x.Status__c = 'Scheduled';
-                else if (on.addDays(8) > WCF_SampleKit.TODAY) x.Status__c = Math.mod(i, 2) == 0 ? 'Invited' : 'Reminded';
-                else { x.Status__c = 'Lapsed'; x.Lapsed_On__c = on.addDays(8); x.Reminder_Count__c = 2; }
+                if (dated <= WCF_SampleKit.TODAY) { x.Invited_On__c = WCF_SampleKit.at(dated, 13, 0); x.Reminder_Count__c = 0; }
+                if (a != null) { x.Status__c = 'Completed'; x.Result__c = a.Id; if (a.Administration_Date__c > dated.addDays(2)) x.Reminder_Count__c = 1; }
+                else if (dated > WCF_SampleKit.TODAY) x.Status__c = 'Scheduled';
+                else if (dated.addDays(8) > WCF_SampleKit.TODAY) x.Status__c = Math.mod(i, 2) == 0 ? 'Invited' : 'Reminded';
+                else { x.Status__c = 'Lapsed'; x.Lapsed_On__c = dated.addDays(8); x.Reminder_Count__c = 2; }
                 if (x.Status__c == 'Reminded') { x.Reminder_Count__c = 1; x.Last_Reminded_On__c = WCF_SampleKit.at(WCF_SampleKit.TODAY.addDays(-1), 13, 0); }
                 out.add(x);
             }
