@@ -11,11 +11,11 @@
 
 import { Hono } from "hono";
 import { useMock } from "./data";
-import { jsonObject, requireAppWrite, requireSession, sfAnswer, type C } from "./guard";
+import { handleSfError, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { buttonOf, details, isCampaignId, kindOf, line, list, pictureSite, pictureUrl, sampleDay, SAMPLE_SITE, ymd } from "./member-events";
 import { todayEt } from "./member-data";
 import { SalesforceError, apex } from "./salesforce";
-import { audit, clearCookie, destroyByHash } from "./session";
+import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import { addDays, isDay, plain, safeUrl } from "./website-events";
 import { wpConfig } from "./wordpress";
@@ -83,17 +83,6 @@ export function cleanAppEvent(raw: unknown, site: string | null, today: string):
   return { ok: true, value: { kind, title, date: o.date, endDate, time, place, details: details(o.details) ?? "", link, button, image, listing } };
 }
 
-async function trouble(c: C, e: unknown) {
-  if (e instanceof SalesforceError && e.code === "session_expired") {
-    await destroyByHash(c.env, c.get("session").idHash);
-    clearCookie(c, "session");
-    return c.json({ error: "session_expired" }, 401);
-  }
-  const a = sfAnswer(e);
-  console.error("app_events_failed", a.error);
-  return c.json({ error: a.error }, a.status);
-}
-
 appEvents.get("/", async (c) => {
   const site = pictureSite(c.env, mock(c));
   const out = (canManage: boolean, rows: Record<string, unknown>[]): AppEventsData => ({
@@ -106,7 +95,7 @@ appEvents.get("/", async (c) => {
   } catch (e) {
     // Staff without the permission set may not even call the class: that is a plain "no".
     if (e instanceof SalesforceError && e.code === "forbidden") return c.json(out(false, []));
-    return trouble(c, e);
+    return handleSfError(c, e);
   }
 });
 
@@ -132,7 +121,7 @@ appEvents.post("/save", requireAppWrite, async (c) => {
     return c.json({ event: saved });
   } catch (e) {
     await record(e instanceof SalesforceError && e.code === "forbidden" ? "denied" : "error", id);
-    return trouble(c, e);
+    return handleSfError(c, e);
   }
 });
 

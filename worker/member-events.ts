@@ -7,7 +7,8 @@
 //   GET  /events        upcoming events staff show in the app, and which they're signed up for
 //   POST /events        {event: ref, going: true | false}: sign up, or cancel
 //   GET  /volunteering  whether they've offered to volunteer, the skills they picked, and their own hours
-//   POST /volunteering  {skills: [...]}: offer to volunteer with these skills (the volunteer form's own list)
+//   POST /volunteering  {skills: [...], zip?}: offer to volunteer with these skills (the volunteer form's own list); a ZIP
+//                       code is kept only when WCF has no address for them
 //
 // The member side's rules hold. Whose sign-up it is comes only from the session. An event is named by a sealed ref made
 // for this member alone, never by a Salesforce id, and Salesforce checks again that it's one the app shows. Every answer
@@ -104,15 +105,18 @@ export function shapeVolunteering(raw: Record<string, unknown>): MemberVolunteer
   return {
     offered: raw.offered === true, skills: SKILLS.filter((s) => picked.includes(s)), hours: hoursOf(raw.hours), hoursThisYear: hoursOf(raw.hoursThisYear),
     past: list(raw.past).slice(0, 20).map((p) => ({ name: line(p.name, 120) || null, day: ymd(p.day), hours: hoursOf(p.hours) })).filter((p) => p.hours > 0),
+    needZip: raw.needZip === true,
   };
 }
 
-/** The member's own form fields: a list of skills from the volunteer form's list, at least one, each once. Anything else is refused. */
-export function cleanSkills(b: Record<string, unknown> | null): string[] | null {
-  if (!b || Object.keys(b).length !== 1 || !Array.isArray(b.skills)) return null;
+/** The member's own form fields: a list of skills from the volunteer form's list, at least one, each once, and a ZIP code if they gave one. Anything else is refused. */
+export function cleanOffer(b: Record<string, unknown> | null): { skills: string[]; zip: string | null } | null {
+  if (!b || Object.keys(b).some((k) => k !== "skills" && k !== "zip") || !Array.isArray(b.skills)) return null;
+  const zip = b.zip === undefined || b.zip === null ? null : b.zip;
+  if (zip !== null && (typeof zip !== "string" || !/^\d{5}$/.test(zip))) return null;
   const s = b.skills as unknown[];
   if (s.length < 1 || s.length > SKILLS.length || new Set(s).size !== s.length || !s.every((x) => typeof x === "string" && SKILLS.includes(x))) return null;
-  return SKILLS.filter((x) => s.includes(x));
+  return { skills: SKILLS.filter((x) => s.includes(x)), zip };
 }
 
 // ── Salesforce, or sample data on localhost ──────────────────────────────────
@@ -135,6 +139,7 @@ const ask = async (env: Env, path: string, contactId: string, body?: Record<stri
 // Sample events and offers for the sample people, kept until the dev server restarts. All made up.
 const sampleGoing = new Map<string, Set<string>>();
 const sampleOffers = new Map<string, string[]>();
+const sampleZips = new Set<string>();
 export const sampleDay = (n: number) => {
   const d = new Date(`${todayEt()}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -162,13 +167,14 @@ function sampleSignUp(contactId: string, id: string, going: boolean): Record<str
   sampleGoing.set(contactId, mine);
   return { contactId, event: { ...e, going } };
 }
-function sampleVolunteering(contactId: string, skills?: string[]): Record<string, unknown> {
+function sampleVolunteering(contactId: string, skills?: string[], zip?: string | null): Record<string, unknown> {
   if (skills) sampleOffers.set(contactId, skills);
+  if (zip) sampleZips.add(contactId);
   const had = sampleOffers.get(contactId);
   const past = isSampleSupporter(contactId) ? [] : [
     { name: "Sample Food Pantry", day: sampleDay(-40), hours: 3 }, { name: "Sample Beach Clean-Up", day: sampleDay(-96), hours: 2.5 },
   ];
-  return { contactId, offered: Boolean(had), skills: had ?? [], hours: past.length ? 5.5 : 0, hoursThisYear: past.length ? 5.5 : 0, past };
+  return { contactId, offered: Boolean(had), skills: had ?? [], hours: past.length ? 5.5 : 0, hoursThisYear: past.length ? 5.5 : 0, past, needZip: isSampleSupporter(contactId) && !sampleZips.has(contactId) };
 }
 
 /** Upcoming events in the app. */
@@ -190,8 +196,8 @@ export async function memberVolunteering(env: Env, contactId: string, mock: bool
   return shapeVolunteering(mock ? sampleVolunteering(contactId) : await ask(env, "/volunteering", contactId));
 }
 
-export async function offerToVolunteer(env: Env, contactId: string, skills: string[], mock: boolean): Promise<MemberVolunteering> {
-  const r = shapeVolunteering(mock ? sampleVolunteering(contactId, skills) : await ask(env, "/skills", contactId, { skills }));
+export async function offerToVolunteer(env: Env, contactId: string, { skills, zip }: { skills: string[]; zip: string | null }, mock: boolean): Promise<MemberVolunteering> {
+  const r = shapeVolunteering(mock ? sampleVolunteering(contactId, skills, zip) : await ask(env, "/skills", contactId, zip ? { skills, zip } : { skills }));
   if (!r.offered || r.skills.length !== skills.length || r.skills.some((s, i) => s !== skills[i])) throw new SalesforceError("upstream", "skills answer did not match");
   return r;
 }
@@ -258,16 +264,16 @@ memberEvents.get("/volunteering", requireMember, noInput, async (c) => {
   }
 });
 
-/** {skills: [...]} from the volunteer form's list. Saved as their volunteer skills; staff follow up as for the website form. */
+/** {skills: [...], zip?} with skills from the volunteer form's list. Saved as their volunteer skills; staff follow up as for the website form. */
 memberEvents.post("/volunteering", requireMember, requireAppWrite, noInput, async (c) => {
-  const skills = cleanSkills(await jsonObject(c));
-  if (!skills) return c.json({ error: "bad_request" }, 400);
+  const offer = cleanOffer(await jsonObject(c));
+  if (!offer) return c.json({ error: "bad_request" }, 400);
   const m = c.get("member");
   const w = await slowDown(c.env, "member-write", m.memberId, WRITE_LIMIT);
   if (w) return wait(c, w);
   try {
-    const r = await offerToVolunteer(c.env, m.contactId, skills, mock(c));
-    await log(c, "member.volunteer", m.contactId, "ok", `${skills.length} skills`); // never which
+    const r = await offerToVolunteer(c.env, m.contactId, offer, mock(c));
+    await log(c, "member.volunteer", m.contactId, "ok", `${offer.skills.length} skills`); // never which
     return c.json(r);
   } catch (e) {
     return trouble(c, "volunteer", e);

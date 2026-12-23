@@ -19,10 +19,10 @@ const ENDED: Record<string, string> = {
 };
 
 /** Submit without a page load. */
-const go = (work: () => void) => (e: FormEvent) => { e.preventDefault(); work(); };
+export const go = (work: () => void) => (e: FormEvent) => { e.preventDefault(); work(); };
 
 /** Move to the new step's heading, so the change is seen and read out. */
-function StepHeading({ children, move }: { children: string; move: boolean }) {
+export function StepHeading({ children, move }: { children: string; move: boolean }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (move) ref.current?.focus(); }, [move]);
   return <h1 ref={ref} tabIndex={-1}>{children}</h1>;
@@ -35,6 +35,12 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
   const [code, setCode] = useState("");
   const [shared, setShared] = useState(false);
   const a = useAction(memberError);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let live = true;
+    memberApi.signupOpen().then((r) => { if (live) setOpen(r.open); }).catch(() => { /* the page works without the offer */ });
+    return () => { live = false; };
+  }, []);
 
   const signIn = go(() => void a.run(async () => {
     const r = await memberApi.signIn(email, password);
@@ -87,6 +93,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
       <div className="panel">
         <h2>New here?</h2>
         <p>If WCF sent you an email with a code, <a href="/join" onClick={onLink}>create your account</a>.</p>
+        {open && <p>Want to volunteer, give, or hear about WCF events? You don&rsquo;t need a code. <a href="/signup" onClick={onLink}>Create a volunteer or donor account</a>.</p>}
       </div>
       <details className="tip">
         <summary>Put WCF on your phone&rsquo;s home screen</summary>

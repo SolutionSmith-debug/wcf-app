@@ -14,6 +14,7 @@ import { useMock } from "./data";
 import { requireAppWrite, sfAnswer } from "./guard";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff } from "./member-data";
+import { programOnly } from "./member-me";
 import { slowDown, type Limit, type MC } from "./member-store";
 import type { Env, MemberVars } from "./types";
 import { BASELINE, MAX_STEP, cleanAnswers, cleanIntake, isWave, type CheckinSave } from "../src/lib/checkin";

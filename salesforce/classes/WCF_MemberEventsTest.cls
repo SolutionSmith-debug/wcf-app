@@ -156,7 +156,7 @@ private class WCF_MemberEventsTest {
             hours(v, j, today, 3, 'Completed'), hours(v, j, today.addYears(-1), 2.5, 'Completed'), hours(v, j, today, 0, 'Confirmed'), hours(other, j, today, 8, 'Completed')
         };
         Map<String, Object> a = get('volunteering', v.Id);
-        System.assertEquals(new Set<String>{ 'contactId', 'offered', 'skills', 'hours', 'hoursThisYear', 'past', '_status' }, a.keySet());
+        System.assertEquals(new Set<String>{ 'contactId', 'offered', 'skills', 'hours', 'hoursThisYear', 'past', 'needZip', '_status' }, a.keySet());
         System.assertEquals(5.5, (Decimal) a.get('hours'));
         System.assertEquals(3, (Decimal) a.get('hoursThisYear'));
         List<Object> past = (List<Object>) a.get('past');
@@ -188,6 +188,20 @@ private class WCF_MemberEventsTest {
         for (Object bad : new List<Object>{ new List<Object>(), new List<Object>{ 'Landscaping' }, new List<Object>{ 'Other', 'Other' }, new List<Object>{ 7 }, 'Other' })
             System.assertEquals(400, post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => bad }).get('_status'), JSON.serialize(bad));
         System.assertEquals(400, post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => new List<Object>{ 'Other' }, 'notes' => 'free text' }).get('_status'));
+    }
+
+    @IsTest static void aZipCodeFillsAnEmptyAddressOnly() {
+        Contact v = who('EventsVolunteer');
+        List<Object> one = new List<Object>{ 'Other' };
+        System.assertEquals(true, get('volunteering', v.Id).get('needZip'));
+        for (Object bad : new List<Object>{ '3345', '33458-1234', 'Jupit', 33458 })
+            System.assertEquals('bad_zip', post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => one, 'zip' => bad }).get('error'), String.valueOf(bad));
+        System.assertEquals(200, post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => one, 'zip' => null }).get('_status'));
+        System.assertEquals(true, get('volunteering', v.Id).get('needZip'), 'it is optional');
+        System.assertEquals(false, post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => one, 'zip' => '33458' }).get('needZip'));
+        System.assertEquals('33458', [SELECT MailingPostalCode FROM Contact WHERE Id = :v.Id].MailingPostalCode);
+        post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => one, 'zip' => '10001' });
+        System.assertEquals('33458', [SELECT MailingPostalCode FROM Contact WHERE Id = :v.Id].MailingPostalCode, 'an address that is there is never changed');
     }
 
     @IsTest static void everyOfferedSkillIsAFormSevenSkill() {

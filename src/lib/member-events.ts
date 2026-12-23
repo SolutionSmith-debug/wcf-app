@@ -68,9 +68,12 @@ export interface MemberEvents { events: MemberEvent[] }
 /** GET /api/member/me. program = WCF has them in a program, now or before: only then do the program pages show. */
 export interface MemberMe { firstName: string | null; program: boolean }
 
-/** GET /api/member/volunteering. offered = they've said they'd like to volunteer; skills = the ones they picked; the rest is their own hours. */
+/**
+ * GET /api/member/volunteering. offered = they've said they'd like to volunteer; skills = the ones they picked; then their own
+ * hours. needZip = WCF has no address for them at all, so the form asks for a ZIP code (never required).
+ */
 export interface MemberVolunteering {
-  offered: boolean; skills: string[]; hours: number; hoursThisYear: number; past: { name: string | null; day: string | null; hours: number }[];
+  offered: boolean; skills: string[]; hours: number; hoursThisYear: number; past: { name: string | null; day: string | null; hours: number }[]; needZip: boolean;
 }
 
 // ── staff: the App events page ───────────────────────────────────────────────

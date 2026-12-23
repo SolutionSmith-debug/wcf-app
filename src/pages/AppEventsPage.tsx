@@ -1,0 +1,223 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ApiError, api, errorText } from "../lib/api";
+import { dueDate } from "../lib/format";
+import { APP_EVENT_LIMITS as MAX, EVENT_BUTTONS, type AppEvent, type AppEventInput, type EventButton, type EventKind, type Listing } from "../lib/member-events";
+import { onLink } from "../lib/router";
+import { useData } from "../lib/useData";
+import { Section } from "../components/Section";
+import { Picture } from "./WebsiteEventsPage";
+
+function problemText(e: unknown): string {
+  if (!(e instanceof ApiError)) return errorText(e);
+  const m: Record<string, string> = {
+    bad_title: `Give the event a name (up to ${MAX.title} characters).`,
+    bad_date: "Check the dates: today or later, with the last day no earlier than the first.",
+    bad_time: `The time can be up to ${MAX.time} characters, like "1 to 4 PM".`,
+    bad_place: `The place can be up to ${MAX.place} characters.`,
+    bad_details: `The details can be up to ${MAX.details} characters.`,
+    bad_link: "The link must be a full web address starting with https://.",
+    bad_button: "Choose the words on the link's button.",
+    bad_image: "Choose a picture from the website, or add a new one.",
+    not_found: "That event isn't open in Salesforce any more. The list below is up to date.",
+    forbidden: "Salesforce wouldn't let you save that. Changing events needs the WCF Website Events permission set and, for a new event, the Marketing User box on your user.",
+  };
+  return m[e.code] ?? errorText(e);
+}
+
+const KIND: Record<EventKind, string> = { volunteer: "Volunteer event", event: "Event", fundraiser: "Fundraiser" };
+const STATE: Record<Listing, string> = { Featured: "Featured", Show: "In the app", Hidden: "Not in the app" };
+
+const inputOf = (e: AppEvent): AppEventInput => ({
+  kind: e.kind, title: e.title, date: e.date, endDate: e.endDate, time: e.time, place: e.place, details: e.details, link: e.link, button: e.button, image: e.image, listing: e.listing,
+});
+
+/** App events: which WCF events the member app shows to volunteers, donors and people in a program, and what it says. */
+export function AppEventsPage() {
+  const { data: d, err, reload } = useData(() => api.appEvents(), "app-events", { keep: true });
+  const [edit, setEdit] = useState<{ event: AppEvent | null } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const said = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (msg) said.current?.focus(); }, [msg]);
+
+  const head = (
+    <div className="page-head">
+      <h1>App events</h1>
+      <p className="fresh">What volunteers, donors and program members see under Events when they sign in.</p>
+    </div>
+  );
+  if (err && !d) return <>{head}<p className="error" role="alert">{err}</p></>;
+  if (!d) return <>{head}<p className="empty">Loading…</p></>;
+  if (!d.canManage) return <>{head}<p className="notice-plain">Choosing the events in the app needs the WCF Website Events permission set in Salesforce.</p></>;
+
+  const saved = (text: string) => { setEdit(null); setMsg({ ok: true, text }); reload(); };
+  const failed = (e: unknown) => {
+    setMsg({ ok: false, text: problemText(e) });
+    if (e instanceof ApiError && e.code === "not_found") reload();
+  };
+  const shown = d.events.filter((e) => e.listing !== "Hidden"), hidden = d.events.filter((e) => e.listing === "Hidden");
+  const rows = (list: AppEvent[]) => (
+    <ul className="ev-list">
+      {list.map((e) => <Row key={e.id} e={e} onEdit={() => { setMsg(null); setEdit({ event: e }); }} onSaved={saved} onError={failed} />)}
+    </ul>
+  );
+  return (
+    <>
+      {head}
+      {msg && <p ref={said} tabIndex={-1} className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+      {edit
+        ? <EventForm key={edit.event?.id ?? "new"} e={edit.event} today={d.today} pictures={d.pictures} onCancel={() => setEdit(null)} onSaved={saved} />
+        : <button type="button" className="btn-red" onClick={() => { setMsg(null); setEdit({ event: null }); }}>Add an event</button>}
+      <Section id="ae-shown" title="In the app" count={shown.length} hint="Soonest first. Featured events come first in the app, with their picture. An event leaves by itself once its last day has passed.">
+        {shown.length === 0 ? <p className="empty">No events are in the app right now.</p> : rows(shown)}
+      </Section>
+      <Section id="ae-hidden" title="Not in the app" count={hidden.length} hint="Other upcoming events in Salesforce. Nobody outside WCF sees these here.">
+        {hidden.length === 0 ? <p className="empty">Nothing here.</p> : rows(hidden)}
+      </Section>
+      <p className="hint">
+        Events are campaigns in Salesforce, and the people who sign up are listed there. This page doesn&rsquo;t change warriorschoice.org: post there from <a href="/website-events" onClick={onLink}>Website events</a>.
+        An event marked Private in Salesforce never shows here or in the app.
+      </p>
+    </>
+  );
+}
+
+function Row({ e, onEdit, onSaved, onError }: { e: AppEvent; onEdit: () => void; onSaved: (text: string) => void; onError: (x: unknown) => void }) {
+  const [busy, setBusy] = useState(false);
+  const list = async (listing: Listing, text: string) => {
+    setBusy(true);
+    try {
+      await api.saveAppEvent(e.id, { ...inputOf(e), listing });
+      onSaved(text);
+    } catch (x) {
+      onError(x);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const name = <span className="sr-only"> {e.title}</span>;
+  return (
+    <li className="ev-row">
+      {e.image ? <img className="ev-thumb" src={e.image} alt="" loading="lazy" width="96" height="54" /> : <span className="ev-thumb" aria-hidden="true" />}
+      <div className="ev-body">
+        <p className="ev-head"><strong>{dueDate(e.date)}{e.endDate && ` to ${dueDate(e.endDate)}`}</strong> · {e.title} <span className="tag">{STATE[e.listing]}</span></p>
+        <p className="ev-meta">{[KIND[e.kind], e.time, e.place].filter(Boolean).join(" · ")}</p>
+        <p className="ev-meta">
+          {e.link && <>Button &ldquo;{e.button}&rdquo; opens a link. </>}
+          {(e.kind === "volunteer" || !e.link) && (e.signUps === null ? "Sign-ups can't be counted right now." : `${e.signUps} signed up.`)}
+          {e.name !== e.title && <> Campaign: {e.name}</>}
+        </p>
+        <div className="row-actions">
+          <button type="button" className="btn-line" disabled={busy} onClick={onEdit}>Edit{name}</button>
+          {e.listing === "Hidden" && <button type="button" className="btn-line" disabled={busy} onClick={() => void list("Show", `${e.title} is in the app now.`)}>Show in the app{name}</button>}
+          {e.listing === "Show" && <button type="button" className="btn-line" disabled={busy} onClick={() => void list("Featured", `${e.title} is featured now.`)}>Feature{name}</button>}
+          {e.listing === "Featured" && <button type="button" className="btn-line" disabled={busy} onClick={() => void list("Show", `${e.title} isn't featured any more.`)}>Stop featuring{name}</button>}
+          {e.listing !== "Hidden" && <button type="button" className="btn-line" disabled={busy} onClick={() => void list("Hidden", `${e.title} is out of the app. Sign-ups are kept in Salesforce.`)}>Take out of the app{name}</button>}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function EventForm({ e, today, pictures, onCancel, onSaved }: { e: AppEvent | null; today: string; pictures: boolean; onCancel: () => void; onSaved: (text: string) => void }) {
+  const uid = useId();
+  const f = (n: string) => `${uid}-${n}`;
+  const [v, setV] = useState<AppEventInput>(() => e ? inputOf(e) : {
+    kind: "event", title: "", date: "", endDate: null, time: "", place: "", details: "", link: "", button: null, image: "", listing: "Show",
+  });
+  const set = <K extends keyof AppEventInput>(k: K, x: AppEventInput[K]) => setV((o) => ({ ...o, [k]: x }));
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const top = useRef<HTMLHeadingElement>(null);
+  useEffect(() => top.current?.focus(), []);
+
+  const submit = async (ev: FormEvent) => {
+    ev.preventDefault();
+    setProblem(null);
+    setBusy(true);
+    try {
+      const link = v.link.trim();
+      await api.saveAppEvent(e?.id ?? null, { ...v, endDate: v.endDate || null, link, button: link ? v.button ?? "Learn more" : null });
+      onSaved(e ? "Saved." : v.listing === "Hidden" ? "Saved. It isn't in the app yet." : `${v.title.trim()} is in the app now.`);
+    } catch (x) {
+      setProblem(problemText(x));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="panel ev-form" onSubmit={(x) => void submit(x)} aria-labelledby={f("h")}>
+      <div className="panel-head"><h2 id={f("h")} ref={top} tabIndex={-1}>{e ? "Change event" : "Add an event"}</h2></div>
+      {e ? <p className="hint">A new date also changes the campaign in Salesforce. If the event is on warriorschoice.org too, change it there as well.</p>
+        : <p className="hint">This makes a campaign in Salesforce. To put an event on warriorschoice.org too, start from Website events: its sign-up campaign shows here by itself.</p>}
+      <div className="ev-fields">
+        {!e && (
+          <div className="field">
+            <label htmlFor={f("kind")}>What it is</label>
+            <select id={f("kind")} value={v.kind} onChange={(x) => set("kind", x.target.value as EventKind)}>
+              <option value="event">An event to come to</option>
+              <option value="volunteer">A volunteer event</option>
+              <option value="fundraiser">A fundraiser</option>
+            </select>
+          </div>
+        )}
+        <div className="field">
+          <label htmlFor={f("title")}>Name</label>
+          <input id={f("title")} value={v.title} maxLength={MAX.title} required onChange={(x) => set("title", x.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={f("date")}>Date</label>
+          <input id={f("date")} type="date" value={v.date} min={e ? undefined : today} required onChange={(x) => set("date", x.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={f("end")}>Last day <span className="hint-inline">(if it runs more than one day)</span></label>
+          <input id={f("end")} type="date" value={v.endDate ?? ""} min={v.date || today} onChange={(x) => set("endDate", x.target.value || null)} />
+        </div>
+        <div className="field">
+          <label htmlFor={f("time")}>Time <span className="hint-inline">(optional)</span></label>
+          <input id={f("time")} value={v.time} maxLength={MAX.time} placeholder="1 to 4 PM" onChange={(x) => set("time", x.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={f("place")}>Place <span className="hint-inline">(optional)</span></label>
+          <input id={f("place")} value={v.place} maxLength={MAX.place} onChange={(x) => set("place", x.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={f("details")}>Details <span className="hint-inline">(optional)</span></label>
+          <textarea id={f("details")} rows={4} value={v.details} maxLength={MAX.details} aria-describedby={f("details-h")} onChange={(x) => set("details", x.target.value)} />
+          <span className="hint" id={f("details-h")}>Everyone with an app account can read this. Leave out names and anything private.</span>
+        </div>
+      </div>
+
+      {pictures && <Picture value={v.image} onChange={(url) => set("image", url)} optional />}
+
+      <fieldset>
+        <legend>A link to another page <span className="hint-inline">(optional)</span></legend>
+        <div className="field">
+          <label htmlFor={f("link")}>Web address</label>
+          <input id={f("link")} type="url" inputMode="url" value={v.link} maxLength={MAX.url} placeholder="https://" aria-describedby={f("link-h")} onChange={(x) => set("link", x.target.value)} />
+          <span className="hint" id={f("link-h")}>{v.kind === "volunteer" ? "People still sign up in the app with one tap." : "With a link, people get tickets or register there. Without one, they sign up in the app with one tap."}</span>
+        </div>
+        {v.link.trim() && (
+          <div className="field">
+            <label htmlFor={f("button")}>Button words</label>
+            <select id={f("button")} value={v.button ?? "Learn more"} onChange={(x) => set("button", x.target.value as EventButton)}>
+              {EVENT_BUTTONS.map((b) => <option key={b}>{b}</option>)}
+            </select>
+          </div>
+        )}
+      </fieldset>
+
+      <fieldset>
+        <legend>In the app</legend>
+        {([["Show", "Show it"], ["Featured", "Feature it: first, with its picture"], ["Hidden", "Not yet"]] as const).map(([k, label]) => (
+          <label key={k} className="check"><input type="radio" name={f("listing")} checked={v.listing === k} onChange={() => set("listing", k)} /> {label}</label>
+        ))}
+      </fieldset>
+
+      {problem && <p className="error" role="alert">{problem}</p>}
+      <div className="row-actions">
+        <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : e ? "Save changes" : "Add event"}</button>
+        <button type="button" className="btn-line" disabled={busy} onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}

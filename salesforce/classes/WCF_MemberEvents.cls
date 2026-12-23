@@ -13,8 +13,8 @@
  *        One tap: sign up (going true) or cancel (going false) for one of those events.
  *   GET  /services/apexrest/wcfmemberevents/v1/volunteering?contact=<Contact Id>
  *        Whether they have offered to volunteer, the skills they offered, and their own volunteer hours.
- *   POST /services/apexrest/wcfmemberevents/v1/skills    {"contact","skills":[...]}
- *        Offer to volunteer with these skills.
+ *   POST /services/apexrest/wcfmemberevents/v1/skills    {"contact","skills":[...],"zip":"33458"|null}
+ *        Offer to volunteer with these skills. zip is optional, and used only while WCF has no address for them at all.
  *
  * Events are Campaigns. An active Volunteers Campaign (the ones the website's event sign-up form, FormAssembly Form 32,
  * offers) shows by itself unless App_Listing__c is Hidden or Private. A campaign of record type Event or Fundraising
@@ -229,7 +229,7 @@ global without sharing class WCF_MemberEvents {
 
     // =========================== volunteering ===========================
     static Map<String, Object> volunteering(Id cid) {
-        List<Contact> cs = [SELECT Interested_in_Volunteering__c, GW_Volunteers__Volunteer_Skills__c FROM Contact WHERE Id = :cid];
+        List<Contact> cs = [SELECT Interested_in_Volunteering__c, GW_Volunteers__Volunteer_Skills__c, MailingStreet, MailingCity, MailingPostalCode FROM Contact WHERE Id = :cid];
         if (cs.isEmpty()) return null;
         Decimal total = 0, thisYear = 0;
         Integer year = WCF_AppApi.todayEt().year();
@@ -246,9 +246,12 @@ global without sharing class WCF_MemberEvents {
         }
         return new Map<String, Object>{
             'contactId' => cid, 'offered' => cs[0].Interested_in_Volunteering__c == true, 'skills' => offeredSkills(cs[0].GW_Volunteers__Volunteer_Skills__c),
-            'hours' => total, 'hoursThisYear' => thisYear, 'past' => past
+            'hours' => total, 'hoursThisYear' => thisYear, 'past' => past, 'needZip' => noAddress(cs[0])
         };
     }
+
+    /** Nothing at all on file. The website's volunteer form never asks, and staff need to know who is near an event. */
+    static Boolean noAddress(Contact c) { return String.isBlank(c.MailingStreet) && String.isBlank(c.MailingCity) && String.isBlank(c.MailingPostalCode); }
 
     /** Their skills that the app offers, in the app's order. */
     static List<String> offeredSkills(String multi) {
@@ -262,24 +265,29 @@ global without sharing class WCF_MemberEvents {
      * Saves the skills they picked (at least one) and ticks "interested in volunteering". Their picks replace the
      * offered skills they had; any older skill the app doesn't offer stays. The Contact trigger opens the Volunteer
      * Application follow-up when the box goes from unticked to ticked; when it was ticked already, WCF_Inquiry is
-     * asked here (it opens one only if none is waiting), so staff hear about the change either way.
+     * asked here (it opens one only if none is waiting), so staff hear about the change either way. A ZIP code is
+     * saved only when WCF has no address for them: it never changes one that is there.
      */
     static void offer(Id cid, Map<String, Object> body) {
         Object raw = body.get('skills');
-        if (!(raw instanceof List<Object>) || body.size() != 2) { send(400, err('bad_request')); return; }
+        if (!(raw instanceof List<Object>) || !new Set<String>{ 'contact', 'skills', 'zip' }.containsAll(body.keySet())) { send(400, err('bad_request')); return; }
+        Object zip = body.get('zip');
+        if (zip != null && !(zip instanceof String && Pattern.matches('\\d{5}', (String) zip))) { send(400, err('bad_zip')); return; }
         Set<String> known = new Set<String>(OFFERED), picked = new Set<String>();
         for (Object o : (List<Object>) raw) {
             if (!(o instanceof String) || !known.contains((String) o) || picked.contains((String) o)) { send(400, err('bad_request')); return; }
             picked.add((String) o);
         }
         if (picked.isEmpty()) { send(400, err('bad_request')); return; }
-        List<Contact> cs = [SELECT Interested_in_Volunteering__c, GW_Volunteers__Volunteer_Skills__c FROM Contact WHERE Id = :cid];
+        List<Contact> cs = [SELECT Interested_in_Volunteering__c, GW_Volunteers__Volunteer_Skills__c, MailingStreet, MailingCity, MailingPostalCode FROM Contact WHERE Id = :cid];
         if (cs.isEmpty()) { send(404, err('not_found')); return; }
         List<String> value = new List<String>();
         for (String s : WCF_VolunteerSkills.skills(cs[0].GW_Volunteers__Volunteer_Skills__c)) if (!known.contains(s)) value.add(s);
         for (String s : OFFERED) if (picked.contains(s)) value.add(s);
         Boolean wasOn = cs[0].Interested_in_Volunteering__c == true;
-        update new Contact(Id = cid, GW_Volunteers__Volunteer_Skills__c = String.join(value, ';'), Interested_in_Volunteering__c = true);
+        Contact c = new Contact(Id = cid, GW_Volunteers__Volunteer_Skills__c = String.join(value, ';'), Interested_in_Volunteering__c = true);
+        if (zip != null && noAddress(cs[0])) c.MailingPostalCode = (String) zip;
+        update c;
         if (wasOn && !Test.isRunningTest()) System.enqueueJob(new WCF_Inquiry.Job(null, new List<Id>{ cid }));
         send(200, volunteering(cid));
     }
