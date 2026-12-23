@@ -1,4 +1,4 @@
-// Class attendance and make-ups for staff (Resiliency page). Mirrored in src/lib/attendance-types.ts.
+// Class attendance and make-ups: for staff (Resiliency page), and a member's own (My class). Mirrored in src/lib/attendance-types.ts.
 
 /** One night for one person. "no_data" = nothing at all arrived from Zoom for that night, so nobody is marked missed. */
 export const CELL_STATES = ["present", "partial", "absent", "today", "upcoming", "unscheduled", "no_data"] as const;
@@ -38,3 +38,37 @@ export interface AttendanceData {
   people: { available: boolean; rows: AttendancePerson[] };
   offSchedule: { date: string; present: number }[];
 }
+
+// ── a member's own attendance (My class) ─────────────────────────────────────
+
+/**
+ * One past session for the member who is signed in. "unrecorded" = nothing arrived for anyone in the class that
+ * night, so it is never shown as missed.
+ */
+export const MY_NIGHT_STATES = ["present", "partial", "missed", "unrecorded"] as const;
+export type MyNightState = (typeof MY_NIGHT_STATES)[number];
+
+/**
+ * A member's own make-up: done, open (the link is out and it isn't due yet), coming (the recording isn't out yet) or
+ * closed. Never why it closed: what the Week 1 rule or a staff member decided stays in Salesforce.
+ */
+export const MY_MAKEUP_STATES = ["done", "open", "coming", "closed"] as const;
+export type MyMakeupState = (typeof MY_MAKEUP_STATES)[number];
+
+export interface MyMakeup {
+  state: MyMakeupState;
+  /** When it is due, as a moment in time. Only while it is open or coming. */
+  due: string | null;
+  /** Finishing it keeps their place in the class (Week 1). Only while it is open or coming. */
+  required: boolean;
+  /** How much of the recording they have watched, 0 to 100. Only while it is open. */
+  watched: number | null;
+  /** They have watched enough for credit, so only the worksheet is left. */
+  watchedEnough: boolean;
+  /** The day they finished it. Only once done. */
+  doneOn: string | null;
+}
+/** date: the session's day, so the page can match it to the class it is showing. Never minutes. */
+export interface MyNight { week: number; date: string; state: MyNightState; makeup: MyMakeup | null }
+/** Empty until anything at all has been recorded for their class. */
+export interface MemberAttendance { nights: MyNight[] }

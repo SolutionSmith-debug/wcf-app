@@ -362,10 +362,19 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <p>
           WCF staff who have access to your record in Salesforce can also see whether you have an
           account and when you last signed in. They can't see your password. Your pages here show
-          your steps, and your class: its dates and meeting time, your own Zoom link, your team and
-          when your check-ins are due. After the course they show your certificate and, for each later
-          check-in, the areas where you have made progress since you started. They don't show staff
-          notes, assessment scores or attendance.
+          your steps, and your class: its dates and meeting time, your own Zoom link, your team, your
+          own attendance and when your check-ins are due. After the course they show your certificate
+          and, for each later check-in, the areas where you have made progress since you started. They
+          don't show staff notes or assessment scores.
+        </p>
+        <h2>Your class attendance</h2>
+        <p>
+          Zoom tells WCF when you join and leave each class session, and WCF keeps that with your place
+          in your class in Salesforce, where staff who run your class see it. My class shows you your
+          own: the sessions you were at, joined part of or missed, and where a make-up stands,
+          including how much of the recording you have watched. If nothing was recorded for a session,
+          it says so and doesn&rsquo;t count it as missed. Your pages never show anyone else&rsquo;s
+          attendance, other members never see yours, and this website keeps no copy of it.
         </p>
         <h2>Your certificate and binder address</h2>
         <p>
