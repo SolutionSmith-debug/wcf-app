@@ -1,0 +1,28 @@
+/* Giving histories and thank-yous (member and staff). Red only on the main button. */
+
+.giving-h3 { font-size: 16px; margin: 18px 0 4px; }
+.giving-table .fig { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.giving-table tfoot th, .giving-table tfoot td { font-weight: 700; color: var(--ink); font-size: 15px; text-transform: none; letter-spacing: 0; }
+.giving-total { font-size: 30px; font-weight: 700; margin: 4px 0; line-height: 1.2; }
+@media (max-width: 640px) {
+  .giving-table .fig { text-align: left; }
+  .giving-table tfoot, .giving-table tfoot tr, .giving-table tfoot td { display: block; }
+  .giving-table tfoot th { display: none; }
+}
+.gift-list { list-style: none; margin: 0; padding: 0; }
+.gift-list > li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.gift-list > li:last-child { border-bottom: 0; }
+.gift-list h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 17px; margin: 0 0 2px; }
+.gift-list .row-meta { margin: 0 0 4px; }
+.gift-list form { margin-top: 8px; }
+.gift-list .addr { font-style: normal; margin: 6px 0; }
+.giving-msg { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.giving-pick { margin: 12px 0; }
+.giving-pick label { min-width: 0; }
+.giving-table + .hint { margin-top: 8px; }
+.gift-list .inline-form input, .giving-pick input { font: inherit; min-height: 44px; padding: 6px 10px; max-width: 100%; border: 1px solid var(--muted); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.gift-list .inline-form label { min-width: 0; }
+.gift-list .inline-form .hint { flex-basis: 100%; margin: 0; }
+.inline-form input.money { width: 9em; }
+.rule-form { max-width: 640px; }
+.rule-form .btn-line { align-self: flex-start; }

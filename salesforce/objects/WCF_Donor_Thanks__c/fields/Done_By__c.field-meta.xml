@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Done_By__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>Who marked it done or skipped. Blank for an automatic email.</description>
+    <label>Done By</label>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Donor Thank-Yous</relationshipLabel>
+    <relationshipName>WCF_Donor_Thanks</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

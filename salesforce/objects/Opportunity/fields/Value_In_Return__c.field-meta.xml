@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Value_In_Return__c</fullName>
+    <description>For a part gift: what the goods or services the donor got in return were worth (a dinner ticket, say). Taken off their gift in the yearly giving history (WCF_Giving). Not NPSP's Fair Market Value, which is the value of an in-kind gift.</description>
+    <inlineHelpText>For a part gift only: a good-faith estimate of what the donor got in return.</inlineHelpText>
+    <label>Value Given In Return</label>
+    <precision>10</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>
