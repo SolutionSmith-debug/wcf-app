@@ -640,13 +640,22 @@ const memberSteps = (t) => [
     await t.go("/member/class");
     await t.page.waitForSelector(".member[data-text='3'] .sessions");
   }],
+  ["/member/privacy (largest text)", async () => {
+    await t.go("/member/privacy");
+    await t.page.waitForSelector(".legal[data-text='3'] .reading-help");
+  }],
   ["/member (largest text)", async () => {
     await t.go("/member");
     await t.page.waitForSelector(".member[data-text='3'] .steps");
     await t.page.click(".reading-help button:has-text('Standard')");
     await t.page.waitForSelector(".member[data-text='1']");
   }],
+  ["/accessibility (reading help open)", async () => {
+    await t.go("/accessibility");
+    await t.page.waitForSelector(".legal[data-text='1'] .reading-help");
+  }],
   ["/member (reading help hidden again)", async () => {
+    await t.go("/member");
     await t.page.click(".reading-help .rh-hide");
     await t.page.waitForSelector(".rh-toggle[aria-expanded='false']:focus");
   }],
