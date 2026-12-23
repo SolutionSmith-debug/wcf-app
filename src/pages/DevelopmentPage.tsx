@@ -10,14 +10,16 @@ import {
 } from "../lib/development";
 
 type View = "overview" | "grants" | "report";
-const VIEWS: { key: View; href: string; label: string }[] = [
+const VIEWS: { key: View | "giving" | "thanks"; href: string; label: string }[] = [
   { key: "overview", href: "/development", label: "Gifts and donors" },
+  { key: "giving", href: "/development/giving", label: "Giving histories" },
+  { key: "thanks", href: "/development/thank-yous", label: "Thank-yous" },
   { key: "grants", href: "/development/grants", label: "Grants" },
   { key: "report", href: "/development/report", label: "Funder report" },
 ];
 
-/** Development: gifts, donors, shop and newsletter; the grant pipeline; the funder report. WCF Development permission set only. */
-export function DevelopmentPage({ view, period }: { view: View; period: OutcomesPeriod }) {
+/** The heading and page links the Development pages share (also used by GivingPages.tsx). */
+export function DevelopmentHead({ view }: { view: View | "giving" | "thanks" }) {
   return (
     <>
       <div className="page-head no-print">
@@ -30,6 +32,15 @@ export function DevelopmentPage({ view, period }: { view: View; period: Outcomes
         ))}
         <a href="/donor-geography" onClick={onLink} className="chip chip-link">Donor map</a>
       </nav>
+    </>
+  );
+}
+
+/** Development: gifts, donors, shop and newsletter; the grant pipeline; the funder report. WCF Development permission set only. */
+export function DevelopmentPage({ view, period }: { view: View; period: OutcomesPeriod }) {
+  return (
+    <>
+      <DevelopmentHead view={view} />
       {view === "overview" && <Overview />}
       {view === "grants" && <Grants />}
       {view === "report" && <Report period={period} />}

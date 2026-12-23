@@ -139,6 +139,8 @@ public without sharing class WCF_Thanks implements Callable {
                 else if (String.isBlank(c.Email)) why = 'No email address on file.';
                 else if (c.HasOptedOutOfEmail == true) why = 'Opted out of email.';
                 if (why != null) kind = PERSONAL;
+            } else if (!d.gift.org && c != null && WCF_AppDevelopment.fromOctoberImport(c.CreatedDate, c.LeadSource)) {
+                why = 'From the October 2026 contact import. Check it is right to contact them first.';
             }
             Boolean byEmail = kind == EMAIL;   // (not "mail": Apex names ignore case, and MAIL is a constant)
             rows.add(new WCF_Donor_Thanks__c(Thanks_Key__c = d.key, Rule__c = d.rule.Id, Contact__c = d.gift.contactId, Account__c = d.gift.org ? d.gift.accountId : null,

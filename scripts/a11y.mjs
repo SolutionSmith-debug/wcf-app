@@ -32,7 +32,7 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/progress", "/progress?cohort=a0YSAMPLE000003&area=mspss&point=d30", "/progress?cohort=a0YSAMPLE000005", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", `/finance?period=${new Date().getFullYear() - 1}&source=events`, "/finance/spending", "/finance/spending?months=18", "/store", "/member-community", "/website-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/progress", "/progress?cohort=a0YSAMPLE000003&area=mspss&point=d30", "/progress?cohort=a0YSAMPLE000005", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", `/finance?period=${new Date().getFullYear() - 1}&source=events`, "/finance/spending", "/finance/spending?months=18", "/store", "/member-community", "/website-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/development/giving", "/development/giving?year=2025", "/development/giving/003SAMPLE0000011", "/development/giving/001SAMPLE0000013", "/development/thank-yous", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Choose a made-up picture, drawn in the page: a landscape, so it has to be framed square. */
@@ -231,6 +231,27 @@ const memberSteps = (t) => [
     await t.page.click(".outreach.open button[type=submit]");
     await t.page.waitForSelector(".time-ask");
   }],
+  ["/development/giving (a part gift being answered)", async () => {
+    await t.go("/development/giving/003SAMPLE0000011");
+    await t.page.waitForSelector(".gift-list");
+    const change = t.page.locator(".gift-list button", { hasText: "Change" }).first();
+    if (await change.count()) await change.click();
+    await t.page.locator(".gift-list button", { hasText: "Part gift" }).first().click();
+    await t.page.locator(".gift-list input.money").first().fill("0");
+    await t.page.locator(".gift-list form button[type=submit]").first().click();
+    await t.page.waitForSelector(".gift-list [role=alert]");
+  }],
+  ["/development/thank-yous (skip asks why, a new email rule open)", async () => {
+    await t.go("/development/thank-yous");
+    const skip = t.page.locator(".gift-list button", { hasText: "Skip" }).first();
+    await skip.click();
+    // One press only asks: it must not skip by itself.
+    await t.page.waitForSelector("text=Why skip it?");
+    if (await t.page.locator(".notice-ok").count()) fail("thank-yous: Skip skipped without asking why");
+    await t.page.click("text=Add a rule");
+    await t.page.locator(".rule-form select").nth(1).selectOption("Email");
+    await t.page.waitForSelector(".rule-form textarea");
+  }],
   ["/training (marking form, staff)", async () => {
     await t.go("/training");
     await t.page.click(".rows .btn-line.rec");
@@ -400,6 +421,10 @@ const memberSteps = (t) => [
       await ask.click();
       await t.page.waitForSelector(".callme .notice-ok, .callme .error");
     }
+  }],
+  ["/member/giving", async () => {
+    await t.go("/member/giving");
+    await t.page.waitForSelector(".giving-total");
   }],
   ["/member/course", async () => {
     await t.go("/member/course");

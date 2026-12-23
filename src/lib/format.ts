@@ -100,3 +100,9 @@ export function money(n: number | null): string {
 export function titleClass(text: string | null | undefined): string | undefined {
   return text && /[.!?:;,…]$/.test(text.trim()) ? "no-dot" : undefined;
 }
+
+/** "December 23, 2026": a calendar day, with its year always. */
+export function fullDay(ymd: string | null): string {
+  const d = ymd ? new Date(`${ymd}T12:00:00Z`) : null;
+  return !d || Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+}

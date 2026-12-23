@@ -190,7 +190,7 @@ function YearSoFar({ d, thisYear, hasLastYear, vs }: { d: Received; thisYear: nu
   return (
     <Section id="fin-year" title="The year so far" hint={hasLastYear ? `The total at the end of each month, added up from January. ${thisYear} is the line with dots.` : `The total at the end of each month, added up from January. Salesforce has nothing for ${thisYear - 1}, so there is no line to compare with yet.`}>
       {hasLastYear && (
-        <ul className="line-key" aria-hidden="true"><li><i />{thisYear}</li><li><i className="back" />{thisYear - 1}</li></ul>
+        <ul className="line-key" aria-hidden="true"><li><i />{thisYear}</li><li><i className="behind" />{thisYear - 1}</li></ul>
       )}
       <LineChart places={places} format={money} domain={domainFor([...main, ...(hasLastYear ? back : [])].filter((v): v is number => v !== null), { zero: true })}
         series={[{ key: "now", name: String(thisYear), look: "main", values: main }, ...(hasLastYear ? [{ key: "back", name: String(thisYear - 1), look: "back" as const, values: back }] : [])]}
