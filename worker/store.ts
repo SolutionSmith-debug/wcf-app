@@ -125,6 +125,21 @@ function fail(c: C, e: unknown) {
   return handleSfError(c, e);
 }
 
+/** Open orders for My work (todo.ts), with the same check first. null when the shop didn't answer. Throws Salesforce's 403 for anyone else. */
+export async function openOrders(c: C): Promise<StoreOrder[] | null> {
+  if (useMock(c.env, c.req.url)) return cleanStore(mockAnswer(), null).orders.filter((o) => o.step !== "shipped");
+  await mayUse(c);
+  if (!shopConfigured(c.env)) return null;
+  try {
+    const got = cleanStore(await shopCall(c.env, "list"), shopBase(c.env));
+    return got.available ? got.orders.filter((o) => o.step !== "shipped") : null;
+  } catch (e) {
+    if (!(e instanceof ShopError)) throw e;
+    console.error("shop_list", e.code, e.message);
+    return null;
+  }
+}
+
 store.get("/orders", async (c) => {
   if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
   if (useMock(c.env, c.req.url)) return c.json(cleanStore(mockAnswer(), null));

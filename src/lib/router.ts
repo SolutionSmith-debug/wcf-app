@@ -5,6 +5,7 @@ import { WINDOWS, type WindowKey } from "./path";
 import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
 import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
+import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
 export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "giving" | "signin" | "reset" | "join" | "apply";
@@ -46,7 +47,8 @@ export function volunteersHref(v: Partial<VolunteersView>): string {
 
 export type Route =
   | { name: "home" }
-  | { name: "work"; filter: string }
+  /** filter: the follow-ups alone (Home's tiles). Without one, everything waiting on this person, or one track of it. */
+  | { name: "work"; filter: string | null; track: TodoTrack | null }
   | { name: "person"; id: string }
   /** Two records of one person side by side (keep stays), and one merge from the request to undoing it. */
   | { name: "mergePair"; keep: string; gone: string }
@@ -110,7 +112,7 @@ export function parse(loc: Location): Route {
   const p = loc.pathname.replace(/\/+$/, "") || "/";
   const q = new URLSearchParams(loc.search);
   if (p === "/") return { name: "home" };
-  if (p === "/work") return { name: "work", filter: q.get("filter") ?? "all" };
+  if (p === "/work") return { name: "work", filter: q.get("filter"), track: TODO_TRACKS.find((t) => t.key === q.get("track"))?.key ?? null };
   if (p === "/people") return { name: "people" };
   const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
   if (mg) return mg[2] ? { name: "mergePair", keep: mg[1], gone: mg[2] } : { name: "merge", id: mg[1] };
