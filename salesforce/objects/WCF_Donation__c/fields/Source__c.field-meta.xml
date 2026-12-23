@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Source__c</fullName>
+    <description>The website form the gift came from.</description>
+    <label>Form</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>General donation form</fullName>
+                <default>false</default>
+                <label>General donation form</label>
+            </value>
+            <value>
+                <fullName>Service Dog Program form</fullName>
+                <default>false</default>
+                <label>Service Dog Program form</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
