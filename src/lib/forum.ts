@@ -11,12 +11,21 @@ export const POST_MAX = 2000;
 export const REPLY_MAX = 1000;
 /** Threads shown at a time, newest activity first. */
 export const PAGE = 20;
+/** What a writer says is in their photo, for people who can't see it. */
+export const ALT_MAX = 200;
+/** A topic's or a group's name, and the line about it. Moderators write both. */
+export const GROUP_NAME_MAX = 60;
+export const ABOUT_MAX = 200;
+/** The most topics, and the most groups, that can be open at once (WCF_Forum.GROUPS_MAX). */
+export const GROUPS_MAX = 60;
 
 /**
  * The spaces. "class" = the people in the member's own class (the same people My class lists); "graduates" = everyone
- * who has finished the course (the Graduates page's list). Nobody sees a space whose list they aren't on.
+ * who has finished the course (the Graduates page's list); "group" = the graduates who joined that group. Nobody sees a
+ * space whose list they aren't on. A topic is a label on a post in the graduates' space (Seth, Dec 23 2026: "with
+ * different topics and groups"). Moderators add, rename and close both.
  */
-export const SPACE_KINDS = ["class", "graduates"] as const;
+export const SPACE_KINDS = ["class", "graduates", "group"] as const;
 export type SpaceKind = (typeof SPACE_KINDS)[number];
 export const isSpaceKind = (x: unknown): x is SpaceKind => typeof x === "string" && (SPACE_KINDS as readonly string[]).includes(x);
 
@@ -56,6 +65,9 @@ export function cleanPostText(x: unknown, max: number): string | null {
   return t.length >= 1 && t.length <= max ? t : null;
 }
 
+/** One line of plain text: a photo's description, or a topic's or group's name and what it's about. */
+export const cleanLine = (x: unknown, max: number): string | null => (typeof x === "string" ? cleanPostText(x.replace(/\s+/g, " "), max) : null);
+
 // ── what a member sees ───────────────────────────────────────────────────────
 
 /**
@@ -83,25 +95,51 @@ export interface ForumReply {
   text: string | null;
   /** ISO time it was posted. */
   at: string;
+  /** Its writer, as a handle for "Message" and "Block". Null in a class space, and for WCF's posts and their own. */
+  person: string | null;
+  /** ISO time others could first see it, or null while it waits: what the "New" mark goes by (isFresh). */
+  shownOn: string | null;
 }
-export interface ForumPost extends ForumReply { replies: ForumReply[] }
+export interface ForumPost extends ForumReply {
+  replies: ForumReply[];
+  /** The topic it was posted under (the graduates' space only). */
+  topic: string | null;
+  /** A handle for its photo, or null; alt = what the writer says is in it. */
+  picture: string | null;
+  alt: string | null;
+}
 
 export interface ForumSpace {
   /** An opaque handle for this member only. */
   ref: string;
   kind: SpaceKind;
-  /** The class's name; null for the graduates' space. */
+  /** The class's or the group's name; null for the graduates' space. */
   name: string | null;
   posts: ForumPost[];
   /** A handle for the next page of older threads, or null when there are none. */
   more: string | null;
 }
 
+export interface ForumTopic { ref: string; name: string; about: string | null }
+/** A group graduates can join. members = how many are in it, never who. fresh = something new since they last looked (only in one they joined). */
+export interface ForumGroup { ref: string; name: string; about: string | null; joined: boolean; members: number; fresh: boolean }
+
 /**
- * GET /api/member/forum. open = WCF has opened the community; posting = new posts and replies are being taken.
- * A member in no class who hasn't finished has no spaces.
+ * GET /api/member/forum. open = WCF has opened the community; posting = new posts and replies are being taken; photos =
+ * a post can carry one; messages = graduates can send each other private messages (src/lib/messages.ts). A member in no
+ * class who hasn't finished has no spaces. topics and groups are for graduates. since = when this member last opened the
+ * Community page, or null the first time. notices = whether they get the "something new" email, or null when WCF
+ * doesn't send it.
  */
-export interface MemberForum { open: boolean; posting: boolean; spaces: ForumSpace[] }
+export interface MemberForum {
+  open: boolean; posting: boolean; photos: boolean; messages: boolean;
+  spaces: ForumSpace[]; topics: ForumTopic[]; groups: ForumGroup[]; since: string | null; notices: { on: boolean } | null;
+}
+/** Something someone else wrote that started showing after this member last looked. */
+export const isFresh = (p: ForumReply, since: string | null): boolean => !p.mine && p.shownOn !== null && since !== null && p.shownOn > since;
+
+/** GET /api/member/forum/new: replies in threads they are part of, and conversations with something unread. */
+export interface ForumNew { replies: number; messages: number }
 
 /** After a post or reply. support = show the support note (a setting WCF controls; never says why). */
 export interface ForumPosted { post: ForumPost | ForumReply; support: boolean }
@@ -112,8 +150,8 @@ export const STAFF_STATUSES = ["waiting", "shown", "hidden", "removed"] as const
 /** waiting = a moderator hasn't decided; removed = its writer took it back. */
 export type StaffPostStatus = (typeof STAFF_STATUSES)[number];
 export const isStaffStatus = (x: unknown): x is StaffPostStatus => typeof x === "string" && (STAFF_STATUSES as readonly string[]).includes(x);
-/** Why a post is waiting: every post is read first, it matched a watch phrase, or members reported it. */
-export const HELD_FOR = ["review", "watch", "reported"] as const;
+/** Why a post is waiting: every post is read first, it matched a watch phrase, members reported it, or it has a photo. */
+export const HELD_FOR = ["review", "watch", "reported", "photo"] as const;
 export type HeldFor = (typeof HELD_FOR)[number];
 
 export interface StaffPost {
@@ -121,10 +159,16 @@ export interface StaffPost {
   /** POST-000123 */
   ref: string;
   kind: SpaceKind;
-  /** The class it was posted in; null for the graduates' space. */
+  /** The class or the group it was posted in; both null for the graduates' space. */
   cohortId: string | null;
-  /** That class's name. */
+  groupId: string | null;
+  /** That class's or group's name. */
   space: string | null;
+  /** The topic it was posted under (the graduates' space only). */
+  topic: string | null;
+  /** It has a photo; alt = what its writer says is in it. */
+  picture: boolean;
+  alt: string | null;
   /** The thread it replies to, with the start of its words, or null for a post that starts a thread. */
   replyTo: { id: string; text: string | null } | null;
   /** The member who wrote it, or null for a post made as WCF. */
@@ -145,6 +189,17 @@ export interface StaffPost {
   own: boolean;
 }
 
+/** One line of a private conversation, as a moderator sees it. */
+export interface StaffMessageLine { from: { personId: string; name: string } | null; text: string; at: string; status: StaffPostStatus }
+/**
+ * A private message one of the two people reported, with the few before it. A moderator never sees the rest of the
+ * conversation, and there is no way to look one up (src/lib/messages.ts says this to members before they write).
+ */
+export interface StaffMessage extends StaffMessageLine { id: string; ref: string; reports: { reason: ReportReason; at: string | null }[]; before: StaffMessageLine[] }
+
+/** A topic or a group as a moderator manages it. members is 0 for a topic. */
+export interface StaffGroup { id: string; kind: "topic" | "group"; name: string; about: string | null; active: boolean; posts: number; members: number }
+
 export interface ForumSettings {
   /** Members can open the community. */
   open: boolean;
@@ -156,6 +211,14 @@ export interface ForumSettings {
   holdWatched: boolean;
   /** After a post that matches a watch phrase, its writer sees the support note with the crisis lines. */
   supportNote: boolean;
+  /** Graduates can send each other private messages. */
+  messages: boolean;
+  /** A post can carry a photo. */
+  photos: boolean;
+  /** A post with a photo waits until a moderator has seen it, even when others show right away. */
+  reviewPhotos: boolean;
+  /** Members who want it get an email that something new is in their account. It never says what. */
+  emailNotices: boolean;
   /** A post reported by this many different members waits until a moderator has read it. 0 = reports never hide a post. */
   reportsToHide: number;
   /** Matching ignores capitals and punctuation, and only whole words count. */
@@ -164,7 +227,8 @@ export interface ForumSettings {
 export const REPORTS_TO_HIDE_MAX = 5;
 export const PHRASES_MAX = 200;
 export const PHRASE_MAX = 80;
-export const SETTING_KEYS = ["open", "posting", "reviewFirst", "holdWatched", "supportNote", "reportsToHide", "watchPhrases"] as const;
+export const SETTING_FLAGS = ["open", "posting", "reviewFirst", "holdWatched", "supportNote", "messages", "photos", "reviewPhotos", "emailNotices"] as const;
+export const SETTING_KEYS = [...SETTING_FLAGS, "reportsToHide", "watchPhrases"] as const;
 
 /** A watch phrase as stored: lower case, letters, numbers, apostrophes and single spaces. Null when nothing is left. */
 export function cleanPhrase(x: unknown): string | null {
@@ -176,8 +240,7 @@ export function cleanPhrase(x: unknown): string | null {
 /** Settings from a form or from Salesforce, field by field. Null when anything is missing, extra or out of range. */
 export function cleanSettings(b: Record<string, unknown> | null): ForumSettings | null {
   if (!b || Object.keys(b).length !== SETTING_KEYS.length || !SETTING_KEYS.every((k) => Object.hasOwn(b, k))) return null;
-  const flags = [b.open, b.posting, b.reviewFirst, b.holdWatched, b.supportNote];
-  if (!flags.every((f) => typeof f === "boolean")) return null;
+  if (!SETTING_FLAGS.every((k) => typeof b[k] === "boolean")) return null;
   const n = b.reportsToHide;
   if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > REPORTS_TO_HIDE_MAX) return null;
   if (!Array.isArray(b.watchPhrases) || b.watchPhrases.length > PHRASES_MAX) return null;
@@ -187,14 +250,13 @@ export function cleanSettings(b: Record<string, unknown> | null): ForumSettings 
     if (!c) return null;
     if (!phrases.includes(c)) phrases.push(c);
   }
-  return {
-    open: b.open as boolean, posting: b.posting as boolean, reviewFirst: b.reviewFirst as boolean, holdWatched: b.holdWatched as boolean,
-    supportNote: b.supportNote as boolean, reportsToHide: n, watchPhrases: phrases,
-  };
+  return { ...(Object.fromEntries(SETTING_FLAGS.map((k) => [k, b[k]])) as Pick<ForumSettings, (typeof SETTING_FLAGS)[number]>), reportsToHide: n, watchPhrases: phrases };
 }
 
-/** A class or the graduates' space, for a moderator to open. */
-export interface StaffSpace { kind: SpaceKind; cohortId: string | null; name: string | null; posts: number; lastPostOn: string | null }
+/** Which space: a class by its Id, a group by its Id, or the graduates' space. */
+export interface SpaceKey { kind: SpaceKind; cohortId: string | null; groupId: string | null }
+/** A space for a moderator to open. */
+export interface StaffSpace extends SpaceKey { name: string | null; posts: number; lastPostOn: string | null }
 
 /** GET /api/forum. */
 export interface ForumOverview {
@@ -215,13 +277,17 @@ export interface ForumOverview {
   /** Posts left out of the list because the signed-in person wrote them as a participant: another moderator reads those. */
   own: number;
   spaces: StaffSpace[];
+  /** Private messages with an open report, oldest first. */
+  messages: StaffMessage[];
+  /** Every topic and group, open ones first. */
+  groups: StaffGroup[];
 }
 
 /** Where the next page of a space starts. */
 export interface StaffCursor { at: number; id: string }
 /** One space as a moderator reads it: every thread and reply, whatever its status. */
 export interface StaffThread extends StaffPost { replies: StaffPost[] }
-export interface StaffSpaceData { asOf: string; space: { kind: SpaceKind; cohortId: string | null; name: string | null }; threads: StaffThread[]; more: StaffCursor | null }
+export interface StaffSpaceData { asOf: string; space: SpaceKey & { name: string | null }; threads: StaffThread[]; more: StaffCursor | null }
 
 /** The waiting list's order: a safety report or a watch phrase first, then the oldest. */
 export function queueOrder(a: StaffPost, b: StaffPost): number {

@@ -5,8 +5,8 @@
  *   GET  /services/apexrest/wcfmembermessages/v1/list?contact=<Contact Id>
  *        Whether messages are on here, the member's own choice, their conversations, who they can write to, who they blocked.
  *   POST /services/apexrest/wcfmembermessages/v1/turn    {"contact","on","version"}      take messages, or stop
- *   POST /services/apexrest/wcfmembermessages/v1/open    {"contact","talk"|"person","before":{"at","id"}}   read one conversation
- *   POST /services/apexrest/wcfmembermessages/v1/send    {"contact","talk"|"person","text"}
+ *   POST /services/apexrest/wcfmembermessages/v1/open    {"contact","version","talk"|"person","before":{"at","id"}}   read one conversation
+ *   POST /services/apexrest/wcfmembermessages/v1/send    {"contact","version","talk"|"person","text"}
  *   POST /services/apexrest/wcfmembermessages/v1/report  {"contact","message","reason"}
  *   POST /services/apexrest/wcfmembermessages/v1/remove  {"contact","message"}           take back their own
  *   POST /services/apexrest/wcfmembermessages/v1/block   {"contact","person","on"}
@@ -14,6 +14,9 @@
  * WHO. Graduates only (the Graduates page's list), and only two who have both read how messages work and turned them on.
  * Someone who hasn't, who switched them off, who left the program or who blocked this member all read the same to them:
  * not in the list, and "not_taking" (409) on a message. Nobody is told they were blocked.
+ *
+ * THE WORDS. "version" is the version of "how messages work" the app shows today. A member who agreed to an older one
+ * reads "off" (409) until they have read the new words and turned messages on again.
  *
  * FIRST MESSAGE. Until the other person answers, only one message can be waiting for them (409 wait_reply).
  *
@@ -105,7 +108,11 @@ global without sharing class WCF_MemberMessages {
         return taking;
     }
 
-    static Boolean takes(Id cid) { WCF_Community_Member__c me = WCF_Forum.choices(cid); return me != null && me.Messages_On__c; }
+    /** This member has messages on, and agreed to the words as they are today. */
+    static Boolean takes(Id cid, Object version) {
+        WCF_Community_Member__c me = WCF_Forum.choices(cid);
+        return me != null && me.Messages_On__c && version instanceof String && me.Agreed_Version__c == (String) version;
+    }
 
     static Map<String, Object> card(Contact c, Map<Id, Id> photos) {
         Map<String, Object> out = WCF_Forum.person(c);
@@ -219,7 +226,7 @@ global without sharing class WCF_MemberMessages {
     }
 
     static Map<String, Object> open(Id cid, Map<String, Object> b) {
-        if (!takes(cid)) throw WCF_Forum.stop(409, 'off');
+        if (!takes(cid, b.get('version'))) throw WCF_Forum.stop(409, 'off');
         WCF_Community_Conversation__c c = find(cid, b);
         Id o = c == null ? WCF_Forum.contactId(b.get('person')) : other(c, cid);
         Map<String, Object> who = shownPerson(cid, o);
@@ -281,7 +288,7 @@ global without sharing class WCF_MemberMessages {
         Id o = c == null ? WCF_Forum.contactId(b.get('person')) : other(c, cid);
         Set<Id> both = new Set<Id>{ cid, o };
         List<WCF_Community_Member__c> locked = [SELECT Id FROM WCF_Community_Member__c WHERE Member__c IN :both FOR UPDATE];
-        if (locked.isEmpty() || !takes(cid)) throw WCF_Forum.stop(409, 'off');
+        if (locked.isEmpty() || !takes(cid, b.get('version'))) throw WCF_Forum.stop(409, 'off');
         if (!WCF_Forum.showing(cid, 'graduates', null, new Set<Id>{ o }).contains(o)) throw WCF_Forum.stop(404, 'not_found');
         if (c == null) c = between(cid, o);
         String st = state(cid, o, c);

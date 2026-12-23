@@ -684,6 +684,25 @@ private class WCF_ForumTest {
         System.assertEquals(404, page(ed, space.clone()).get('_status'), 'a closed group shows to nobody');
     }
 
+    @IsTest static void aGroupSaysWhenItHasSomethingNew() {
+        User mod = open(false, true, 1);
+        Id di = who('ForumGrad'), ed = who('ForumGradToo');
+        Id g = made(mod, 'group', 'Walkers');
+        for (Id cid : new List<Id>{ di, ed }) member('group', new Map<String, Object>{ 'contact' => cid, 'group' => g, 'in' => true });
+        Test.startTest();
+        member('seen', new Map<String, Object>{ 'contact' => di });
+        WCF_Community_Member__c row = [SELECT Id FROM WCF_Community_Member__c WHERE Member__c = :di];
+        row.Seen_On__c = System.now().addHours(-1);
+        update row;
+        System.assertEquals(false, at((List<Object>) feed(di).get('groups'), 0).get('fresh'));
+        member('post', new Map<String, Object>{ 'contact' => ed, 'kind' => 'group', 'group' => g, 'text' => 'Saturday walk' });
+        System.assertEquals(true, at((List<Object>) feed(di).get('groups'), 0).get('fresh'));
+        System.assertEquals(false, at((List<Object>) feed(ed).get('groups'), 0).get('fresh'), 'their own post is not news');
+        insert new WCF_Community_Block__c(Blocker__c = di, Blocked__c = ed);
+        System.assertEquals(false, at((List<Object>) feed(di).get('groups'), 0).get('fresh'), 'nor is one from someone they blocked');
+        Test.stopTest();
+    }
+
     // ── photos ─────────────────────────────────────────────────────────────────
 
     /** The first bytes of a JPEG: all this class looks at. The app takes the whole file apart before it gets here. */

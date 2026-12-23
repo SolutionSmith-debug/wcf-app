@@ -116,14 +116,16 @@ global without sharing class WCF_MemberForum {
                 for (WCF_Community_Group__c t : WCF_Forum.inUse(WCF_Forum.TOPIC)) topics.add(new Map<String, Object>{ 'id' => t.Id, 'name' => t.Name, 'about' => t.About__c });
                 List<WCF_Community_Group__c> gs = WCF_Forum.inUse(WCF_Forum.GROUP_KIND);
                 Map<Id, Integer> sizes = sizes(new Map<Id, WCF_Community_Group__c>(gs).keySet());
+                Set<Id> fresh = newIn(cid, joined);
                 for (WCF_Community_Group__c g : gs) groups.add(new Map<String, Object>{ 'id' => g.Id, 'name' => g.Name, 'about' => g.About__c,
-                    'joined' => joined.contains(g.Id), 'members' => sizes.containsKey(g.Id) ? sizes.get(g.Id) : 0 });
+                    'joined' => joined.contains(g.Id), 'members' => sizes.containsKey(g.Id) ? sizes.get(g.Id) : 0, 'fresh' => fresh.contains(g.Id) });
             }
             WCF_Community_Member__c me = WCF_Forum.choices(cid);
             since = me == null ? null : WCF_Forum.stamp(me.Seen_On__c);
             if (cfg.emailNotices) notices = new Map<String, Object>{ 'on' => me == null || me.Email_Notices__c };
         }
         return new Map<String, Object>{ 'contactId' => cid, 'open' => cfg.open, 'posting' => cfg.open && WCF_Forum.posting(), 'photos' => cfg.open && cfg.photos,
+            'messages' => WCF_MemberMessages.isOn(),
             'spaces' => spaces, 'topics' => topics, 'groups' => groups, 'since' => since, 'notices' => notices };
     }
 
@@ -141,6 +143,17 @@ global without sharing class WCF_MemberForum {
         for (AggregateResult a : [SELECT Group__c g, COUNT_DISTINCT(Member__c) n FROM WCF_Community_Membership__c WHERE Group__c IN :groupIds
                 AND (Member__r.Interest_Status__c = null OR Member__r.Interest_Status__c NOT IN :WCF_Forum.GONE) AND Member__r.npsp__Deceased__c = false GROUP BY Group__c])
             out.put((Id) a.get('g'), (Integer) a.get('n'));
+        return out;
+    }
+
+    /** The groups with something from someone else since this member last opened the Community page. */
+    static Set<Id> newIn(Id cid, Set<Id> joined) {
+        Set<Id> out = new Set<Id>(), blocked = WCF_Forum.blockedBy(cid);
+        WCF_Community_Member__c me = joined.isEmpty() ? null : WCF_Forum.choices(cid);
+        if (me == null || me.Seen_On__c == null) return out;
+        DateTime seen = me.Seen_On__c;
+        for (AggregateResult a : [SELECT Group__c g FROM WCF_Community_Post__c WHERE Group__c IN :joined AND Space__c = :WCF_Forum.GROUP_SPACE AND Status__c = :WCF_Forum.SHOWN
+                AND Shown_On__c > :seen AND (Author__c = null OR (Author__c != :cid AND Author__c NOT IN :blocked)) GROUP BY Group__c]) out.add((Id) a.get('g'));
         return out;
     }
 

@@ -15,7 +15,7 @@ import { requireAppWrite, sfAnswer } from "./guard";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff } from "./member-data";
 import { slowDown, type Limit, type MC } from "./member-store";
-import { PHOTO_CHANGE_LIMIT, PhotoRefused, checkPhoto, openPhotoRef, ownPhoto, peerPhoto, photoStatus, savePhoto } from "./photo-data";
+import { PHOTO_CHANGE_LIMIT, PhotoRefused, checkPhoto, openPhotoRef, ownPhoto, peerPhoto, photoStatus, picture, savePhoto } from "./photo-data";
 import type { Env, MemberVars } from "./types";
 import { PHOTO_MAX_BYTES } from "../src/lib/photo";
 
@@ -35,10 +35,6 @@ function trouble(c: MC, what: string, e: unknown) {
   console.error(`member_photo_${what}_failed`, a.error);
   return c.json({ error: "salesforce_unavailable" }, 502);
 }
-
-/** A picture to show in the page. Never kept by the browser (every /api/ answer is no-store). */
-const picture = (bytes: Uint8Array) =>
-  new Response(bytes, { headers: { "Content-Type": "image/jpeg", "Content-Disposition": 'inline; filename="photo.jpg"', "Content-Length": String(bytes.length) } });
 
 /** Whether they have a photo yet. My steps asks, to remind them. */
 photo.get("/status", noInput, async (c) => {

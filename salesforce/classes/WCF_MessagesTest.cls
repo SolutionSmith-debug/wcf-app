@@ -53,7 +53,11 @@ private class WCF_MessagesTest {
         return out;
     }
     static Map<String, Object> lists(String n) { return send('wcfmembermessages', 'GET', 'list', new Map<String, String>{ 'contact' => who(n) }, null); }
-    static Map<String, Object> call(String n, String path, Map<String, Object> b) { b.put('contact', who(n)); return send('wcfmembermessages', 'POST', path, null, b); }
+    static Map<String, Object> call(String n, String path, Map<String, Object> b) {
+        b.put('contact', who(n));
+        if ((path == 'open' || path == 'send') && !b.containsKey('version')) b.put('version', '2026-12-23');
+        return send('wcfmembermessages', 'POST', path, null, b);
+    }
     static Map<String, Object> turn(String n, Boolean yes) { return call(n, 'turn', new Map<String, Object>{ 'on' => yes, 'version' => '2026-12-23' }); }
     static Map<String, Object> write(String n, String to, String text) { return call(n, 'send', new Map<String, Object>{ 'person' => who(to), 'text' => text }); }
     static Map<String, Object> read(String n, String other) { return call(n, 'open', new Map<String, Object>{ 'person' => who(other) }); }
@@ -100,6 +104,9 @@ private class WCF_MessagesTest {
         Map<String, Object> a = write('Ann', 'Bo', 'Hello Bo');
         System.assertEquals('wait', a.get('state'));
         System.assertEquals('wait_reply', write('Ann', 'Bo', 'Are you there?').get('error'));
+        // The words changed since Bo agreed to them: Bo reads the new ones first.
+        System.assertEquals('off', call('Bo', 'open', new Map<String, Object>{ 'person' => who('Ann'), 'version' => '2027-01-01' }).get('error'));
+        System.assertEquals('off', call('Bo', 'send', new Map<String, Object>{ 'person' => who('Ann'), 'text' => 'Hi', 'version' => '2027-01-01' }).get('error'));
         System.assertEquals(1, unread('Bo'));
         System.assertEquals(0, unread('Ann'));
         Map<String, Object> l = at(rows(lists('Bo'), 'talks'), 0);

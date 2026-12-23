@@ -123,7 +123,7 @@
     { "binding": "MEDIA", "bucket_name": "wcf-app-handler-media" }
   ],
   // Daily prune of expired sessions, codes, OAuth states and agent connections; audit rows kept 1 year; storage count check.
-  // Hourly (minute 7): the Systems watchdog (worker/watch.ts). Every minute: new urgent follow-ups for Google Chat (does
+  // Hourly (minute 7): the Systems watchdog (worker/watch.ts) and the community email (worker/forum-news.ts). Every minute: new urgent follow-ups for Google Chat (does
   // nothing until a Chat webhook is set) and new interest forms (does nothing while INTEREST_INVITES is "0").
   "triggers": { "crons": ["0 9 * * *", "7 * * * *", "* * * * *"] }
 }

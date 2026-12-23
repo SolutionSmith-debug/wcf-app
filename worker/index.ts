@@ -36,7 +36,9 @@ import { member } from "./member";
 import { memberEvents } from "./member-events";
 import { signup } from "./signup";
 import { forum } from "./forum";
+import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
+import { messages } from "./messages";
 import { nearby } from "./nearby";
 import { access } from "./member-access";
 import { photo } from "./photo";
@@ -468,6 +470,8 @@ member.route("/", memberEvents);
 member.route("/signup", signup);
 // The member community: class and graduates spaces (forum.ts). Off unless MEMBER_COMMUNITY is "1".
 member.route("/forum", forum);
+// Private messages between two graduates (messages.ts). Off with the community, and until a super admin switches them on.
+member.route("/messages", messages);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
 member.route("/nearby", nearby);
 // Their own volunteer pass for event check-in (member-pass.ts).
@@ -557,7 +561,7 @@ app.get("*", async (c) => {
   return new Response(res.body, { status: res.status, headers });
 });
 
-/** The clean-up run, the hourly watchdog, and every minute (new urgent follow-ups, new interest forms). Keep in step with wrangler.jsonc. */
+/** The clean-up run, the hourly watchdog and community email, and every minute (new urgent follow-ups, new interest forms). Keep in step with wrangler.jsonc. */
 const DAILY = "0 9 * * *";
 const HOURLY = "7 * * * *";
 
@@ -583,6 +587,7 @@ export default {
       await step("books", () => booksDaily(env));
     } else if (ctl.cron === HOURLY) {
       await step("watch", () => runWatch(env));
+      await step("news", async () => { await forumNewsHourly(env); });
     } else {
       // Urgent follow-ups first: they matter most if the run is cut short.
       await step("urgent", () => pollUrgent(env));

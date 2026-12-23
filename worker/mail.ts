@@ -9,7 +9,7 @@ import { open, seal } from "./crypto";
 import { now } from "./session";
 import type { Env, OutboxMail } from "./types";
 
-export type MailKind = "invite" | "signup" | "exists" | "device" | "reset" | "changed" | "passkey" | "reminder";
+export type MailKind = "invite" | "signup" | "exists" | "device" | "reset" | "changed" | "passkey" | "reminder" | "news";
 
 /** A reminder email's one fact: the day something is due, and whether that day has passed. Never what it is. */
 export interface ReminderFacts { dueOn: string; past: boolean }
@@ -84,6 +84,14 @@ function copy(kind: MailKind, origin: string, code: string, facts?: ReminderFact
         after: ["If you've already taken care of it, you can ignore this email.", "Questions? Email info@warriorschoice.org."],
       };
     }
+    case "news":
+      // Someone answered or wrote to them (worker/forum-news.ts). Never says which, who, or where.
+      return {
+        subject: "Something new is in your WCF account",
+        lead: "Something new has come in to your WCF account since your last visit.",
+        steps: [`Go to ${origin}/member/signin`, "Sign in with this email address and your password", "Open My steps to see what it is"],
+        after: ["We won't send another of these until you've been back.", "Don't want them? Sign in, open Community, and switch them off there."],
+      };
   }
 }
 
