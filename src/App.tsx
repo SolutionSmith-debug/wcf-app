@@ -31,6 +31,7 @@ import { BoardRegisterPage } from "./pages/BoardRegisterPage";
 import { TimePage } from "./pages/TimePage";
 import { SpendingPage } from "./pages/SpendingPage";
 import { StorePage } from "./pages/StorePage";
+import { DogReviewPage } from "./pages/DogReviewPage";
 import { CommunityReviewPage } from "./pages/CommunityReviewPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AlertSettingsPage } from "./pages/AlertSettingsPage";
@@ -106,6 +107,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
+      {route.name === "dogReview" && <DogReviewPage key={route.id} id={route.id} />}
       {route.name === "handlerUploads" && <HandlerUploadsPage show={route.show} />}
       {route.name === "handlerPractice" && <HandlerPracticePage weeks={route.weeks} />}
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
