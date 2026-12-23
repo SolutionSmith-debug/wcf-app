@@ -526,6 +526,30 @@ const memberSteps = (t) => [
     await t.page.waitForSelector("h1:has-text('Almost there')");
     await t.page.unroute("**/api/member/signup/finish");
   }],
+  ["/events (every form on the plan open)", async () => {
+    await t.go("/events/701SAMPLE000008AAA");
+    for (const b of ["Add an emergency contact", "Add a job", "Add a contact"]) await t.page.click(`text=${b}`);
+    await t.page.waitForSelector(".ep-edit form");
+  }],
+  ["/events (a guest's card and table, staff)", async () => {
+    await t.go("/events/701SAMPLE000008AAA/tables");
+    const g = t.page.locator(".ep-guest");
+    await g.nth(0).locator("button", { hasText: "Their card" }).click();
+    await g.nth(1).locator("button", { hasText: "Move" }).click();
+    await t.page.waitForSelector(".ep-guest textarea");
+  }],
+  ["/events (a cost being added)", async () => {
+    await t.go("/events/701SAMPLE000007AAA/costs");
+    await t.page.click("text=Add a cost without a receipt");
+    await t.page.waitForSelector(".ep-edit form");
+  }],
+  ["/member/events (their table, and their card being written)", async () => {
+    await t.go("/api/member/sample");
+    await t.go("/member/events");
+    await t.page.locator("button", { hasText: /my card/ }).click();
+    await t.page.locator("form label.check").first().click();
+    await t.page.waitForSelector("form textarea");
+  }],
   ["/member (a volunteer's or donor's home)", async () => {
     await t.go("/api/member/sample/supporter");
     await t.page.waitForSelector(".event-cards");
