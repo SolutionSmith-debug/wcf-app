@@ -1,0 +1,30 @@
+/* Application review: references, their contact log, and the answers. */
+.dr-move { margin: 14px 0 0; }
+.dr-refs, .dr-files, .dr-log { list-style: none; margin: 0; padding: 0; }
+.dr-refs > li { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.dr-refs > li:first-child { padding-top: 6px; }
+.dr-refs > li:last-child { border-bottom: 0; padding-bottom: 4px; }
+.dr-refs p { margin: 4px 0; overflow-wrap: anywhere; }
+.dr-ref-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.dr-ref-head h3 { margin: 0; font-size: 18px; }
+.dr-reach { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+.dr-reach a { display: inline-block; padding: 4px 0; }
+.dr-log { margin: 10px 0 12px; border-left: 4px solid var(--line); padding-left: 12px; }
+.dr-log li { padding: 4px 0; }
+.dr-log p { white-space: pre-line; }
+.dr-files li { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.dr-files li:last-child { border-bottom: 0; }
+.dr-section { border-top: 1px solid var(--line); padding: 6px 0 10px; }
+.dr-section:first-of-type { border-top: 0; }
+.dr-section summary { gap: 8px; }
+.dr-section summary h3 { margin: 0; font-size: 17px; }
+.dr-section summary::before { content: "+"; width: 1em; font-weight: 700; }
+.dr-section[open] summary::before { content: "\2212"; }
+.dr-rows { margin: 4px 0 10px; }
+.dr-rows > div { padding: 6px 0; display: grid; gap: 2px 18px; }
+.dr-rows dt { font-size: 14px; color: var(--muted); font-weight: 700; overflow-wrap: anywhere; }
+.dr-rows dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+@media (min-width: 760px) { .dr-rows > div { grid-template-columns: minmax(200px, 2fr) 3fr; } }
+.dr-legend { font-weight: 700; margin: 0 0 6px; font-size: 14px; }
+.dr-means { font-weight: 400; }
+.field input.dr-day { max-width: 220px; }

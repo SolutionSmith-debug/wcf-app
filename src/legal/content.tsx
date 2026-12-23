@@ -63,13 +63,15 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a class's
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
             USPS (USPS's answer, not the address), try to open your own participant record, give
             or take away a colleague's role in the app, post, change, move or take
-            down a website event, add a picture to the website, mark a shop order printed or undo that, show or take down a post
+            down a website event, add a picture to the website, mark a shop order printed or undo that, say whether a payment was a
+            gift, add, finish, skip or put back a donor&rsquo;s thank-you, change when thank-yous are made (never the donor&rsquo;s name, an
+            amount or the message), make a donor&rsquo;s giving history as a PDF (which year), show or take down a post
             in the member community (and the reason you picked, never the post), post there as WCF (not your words), change
             the community's settings (which switches are on, never the watch phrases), connect or disconnect an AI
             agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
@@ -95,6 +97,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             no download. Each time they are opened, the activity log records who opened them, whose record and when.
           </li>
           <li>
+            The Participant progress page shows how scores change on average, for everyone, by class, and with or without a
+            service dog. It shows only to staff with the Participant progress role and to the person approved to view scores.
+            It never shows a name or one person&rsquo;s score, and shows nothing for a group of fewer than 5 people.
+          </li>
+          <li>
             Weekly checks are the short quizzes after each Resiliency session, not assessments. The questions, and each
             participant&rsquo;s answers and how many they got right, show only to staff with the Weekly checks role. Salesforce keeps who
             last changed a question and who approved each week.
@@ -109,6 +116,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Donors, the shop and the newsletter</h2>
         <ul>
           <li>The Development pages show gifts, donors and grants from Salesforce, only to staff given the WCF Development permission set.</li>
+          <li>
+            Those staff can also open a donor&rsquo;s giving history with their mailing address, say whether a payment was a gift, and
+            work through the list of thank-yous. That is all saved in Salesforce, with who did it. Only super admins change when a
+            thank-you is made by itself. AI agents get none of it.
+          </li>
           <li>
             The Development pages also show totals from WCF&rsquo;s website shop: order number, date, status, items, total and the
             state it ships to, with no buyer&rsquo;s name.
@@ -444,6 +456,14 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             stop, email <Mail />.
           </li>
         </ul>
+        <h2>Your gifts to WCF</h2>
+        <p>
+          If you have given to WCF, My giving shows your own gifts by year from WCF&rsquo;s Salesforce: the date, the kind, the amount
+          and, when there was one, the value of what you received in return. You can download a year as a PDF, which also carries
+          your name and mailing address. No other member sees them, and this website keeps no copy. In this app, only WCF staff who work with
+          donors see your gifts, so they can answer you and thank you by email, by mail or with a call. Giving, or not giving,
+          has nothing to do with your place in a program.
+        </p>
         <h2>Your photo</h2>
         <p>
           Every account needs a photo of you. You add it when you create your account, and the account isn&rsquo;t

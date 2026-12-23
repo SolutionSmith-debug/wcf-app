@@ -31,10 +31,13 @@ import { BoardRegisterPage } from "./pages/BoardRegisterPage";
 import { TimePage } from "./pages/TimePage";
 import { SpendingPage } from "./pages/SpendingPage";
 import { StorePage } from "./pages/StorePage";
+import { ProgressPage } from "./pages/ProgressPage";
+import { DogReviewPage } from "./pages/DogReviewPage";
 import { CommunityReviewPage } from "./pages/CommunityReviewPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AlertSettingsPage } from "./pages/AlertSettingsPage";
-import { DevelopmentPage } from "./pages/DevelopmentPage";
+import { DevelopmentHead, DevelopmentPage } from "./pages/DevelopmentPage";
+import { GivingDonorPage, GivingListPage, ThankYousPage } from "./pages/GivingPages";
 import { GeographyPage } from "./pages/GeographyPage";
 import { CheckInListPage, CheckInEventPage } from "./pages/CheckInPage";
 import { VolunteersPage } from "./pages/VolunteersPage";
@@ -104,7 +107,9 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "people" && <PeoplePage />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
+      {route.name === "progress" && <ProgressPage group={route.group} area={route.area} point={route.point} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
+      {route.name === "dogReview" && <DogReviewPage key={route.id} id={route.id} />}
       {route.name === "handlerUploads" && <HandlerUploadsPage show={route.show} />}
       {route.name === "handlerPractice" && <HandlerPracticePage weeks={route.weeks} />}
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
@@ -124,6 +129,9 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "alerts" && <AlertsPage area={route.area} />}
       {route.name === "alertSettings" && <AlertSettingsPage />}
       {route.name === "development" && <DevelopmentPage view={route.view} period={route.period} />}
+      {route.name === "giving" && <><DevelopmentHead view="giving" /><GivingListPage key={route.year} year={route.year} /></>}
+      {route.name === "givingDonor" && <><DevelopmentHead view="giving" /><GivingDonorPage key={route.id} id={route.id} /></>}
+      {route.name === "thankYous" && <><DevelopmentHead view="thanks" /><ThankYousPage /></>}
       {route.name === "geography" && <GeographyPage show={route.show} level={route.level} months={route.months} />}
       {route.name === "checkin" && <CheckInListPage />}
       {route.name === "checkinEvent" && <CheckInEventPage id={route.id} />}
