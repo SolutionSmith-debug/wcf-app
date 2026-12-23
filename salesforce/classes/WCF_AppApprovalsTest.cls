@@ -204,6 +204,8 @@ private class WCF_AppApprovalsTest {
 
     @IsTest
     static void whoCountsAsAnAdmin() {
+        // An ordinary Salesforce profile can look at Setup, and that makes nobody an admin.
+        User office = WCF_AppTestRoles.account('padmo', [SELECT Id FROM Profile WHERE Name = 'Standard User'].Id, new List<String>{ WCF_AppTestRoles.APP });
         User staff = plain('padm'), sup = superAdmin('padms'), noApp = WCF_AppTestRoles.staff('padmn', new List<String>()), onTrack = WCF_AppTestRoles.onTrack('padmt', 'WCF_Canine_Track');
         System.runAs(new User(Id = UserInfo.getUserId())) {
             insert new PermissionSetAssignment(AssigneeId = onTrack.Id, PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'WCF_Super_Admin'].Id);
@@ -213,6 +215,7 @@ private class WCF_AppApprovalsTest {
         System.assert(all.contains(u('Approver').Id), 'a Salesforce admin with the app');
         System.assert(all.contains(sup.Id), 'a super admin with no Salesforce admin power');
         System.assert(!all.contains(staff.Id), 'ordinary staff');
+        System.assert(!all.contains(office.Id), 'staff on an ordinary Salesforce profile');
         System.assert(!all.contains(noApp.Id), 'a Salesforce admin who is not in the app');
         System.assert(!all.contains(onTrack.Id), 'someone on a track, whatever else they hold');
         System.runAs(sup) { System.assertEquals(true, WCF_Admins.me()); }

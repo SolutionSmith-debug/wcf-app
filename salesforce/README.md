@@ -949,7 +949,7 @@ anyone editing records in Salesforce.
   - `objects/WCF_Approval_Request__c` — one exact action asked for. What was asked can't change once sent; the
     asker can't approve it; over the limit it can only go to the board ("Awaiting board" makes a draft board item).
   - `classes/WCF_Admins.cls` — the one place that says who an admin of the app is: an active user with the app sign-in, on
-    no track, who has "View Setup and Configuration" or holds `WCF_Super_Admin`. A request of an any-admin kind is shared with
+    no track, who has "Modify All Data" (a Salesforce administrator) or holds `WCF_Super_Admin`. A request of an any-admin kind is shared with
     every admin when it is sent; someone made an admin later gets the waiting ones when they next open Approvals or My work.
     Use this class for anything else "any admin" may do. It opens nothing kept for super admins.
   - `classes/WCF_Approvals.cls` (trigger rules), `WCF_AppApprovals.cls` (`/services/apexrest/wcfapprovals/v1/*`,

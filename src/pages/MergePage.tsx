@@ -89,7 +89,7 @@ function One({ m, onDone }: { m: MergeOne; onDone: (m: MergeOne, said: string) =
   return (
     <>
       <Section id="where" title="Where it stands">
-        {m.state === "waiting" && <p>Nothing has been merged. {m.stuck ? <>Nobody else can approve merges yet, so it waits until someone can.</> : <>It is waiting for {m.anyAdmin ? "another admin" : m.decider ?? "the approver"} to decide in <a href="/approvals" onClick={onLink}>Approvals</a>.</>}</p>}
+        {m.state === "waiting" && <p>Nothing has been merged. {m.stuck ? <>Nobody else can approve merges yet, so it waits until someone can.</> : <>It is waiting for {m.anyAdmin ? "an admin" : m.decider ?? "the approver"} to decide in <a href="/approvals" onClick={onLink}>Approvals</a>.</>}</p>}
         {m.state === "board" && <p>Nothing has been merged. The approver sent this to the board, so it waits for the board&rsquo;s recorded action.</p>}
         {m.state === "expired" && <p>It was approved, but the approval ran out before the merge was done. Nothing was merged.</p>}
         {m.state === "declined" && <p>It wasn&rsquo;t approved, so nothing was merged.</p>}
