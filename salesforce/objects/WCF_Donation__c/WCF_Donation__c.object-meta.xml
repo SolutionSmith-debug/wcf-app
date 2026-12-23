@@ -11,6 +11,7 @@
     <nameField>
         <displayFormat>DON-{00000}</displayFormat>
         <label>Receipt Number</label>
+        <startingNumber>1</startingNumber>
         <type>AutoNumber</type>
     </nameField>
     <pluralLabel>Website Donations</pluralLabel>

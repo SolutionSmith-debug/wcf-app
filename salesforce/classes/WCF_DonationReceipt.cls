@@ -121,8 +121,8 @@ public without sharing class WCF_DonationReceipt {
         return l;
     }
 
-    @TestVisible
-    static String html(WCF_Donation__c d) {
+    /** Public so an administrator can preview a receipt without sending it. */
+    public static String html(WCF_Donation__c d) {
         String rows = '';
         for (List<String> l : lines(d)) rows += '<tr><td style="padding:6px 12px 6px 0;color:#5F6368;font-size:15px;line-height:1.5;vertical-align:top;width:38%;">' + l[0]
             + '</td><td style="padding:6px 0;color:#0D0E10;font-size:' + (l[0] == 'Amount' ? '18px' : '15px') + ';line-height:1.5;font-weight:bold;vertical-align:top;word-break:break-word;">' + e(l[1]) + '</td></tr>';
@@ -145,8 +145,7 @@ public without sharing class WCF_DonationReceipt {
             + '<p style="margin:0 0 4px 0;color:#A8AEB4;font-size:12px;">110 Front Street, Suite 300, Jupiter, FL 33477</p><p style="margin:0;color:#A8AEB4;font-size:12px;">Supporting combat veterans and first responders.</p></td></tr></table></div></body></html>');
     }
 
-    @TestVisible
-    static String text(WCF_Donation__c d) {
+    public static String text(WCF_Donation__c d) {
         List<String> t = new List<String>{ greeting(d), '', thanks(d), '', 'YOUR DONATION RECEIPT' };
         for (List<String> l : lines(d)) t.add(l[0] + ': ' + l[1]);
         t.addAll(new List<String>{ '', TAX, '', KEEP, '', 'Questions about your donation? Just reply to this email, or write to us at ' + CONTACT_ADDRESS + '.', '', 'With gratitude,', 'The Warriors Choice Foundation Team', '',
