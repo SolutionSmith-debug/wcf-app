@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Exception_Reason__c</fullName>
+    <description>Why this seat was offered out of turn (someone else had waited longer). No clinical details.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Needed only when offering a seat out of turn. Keep it short and non-clinical.</inlineHelpText>
+    <label>Exception Reason</label>
+    <length>255</length>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <unique>false</unique>
+    <type>Text</type>
+</CustomField>
