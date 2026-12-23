@@ -20,7 +20,7 @@ export function Dots({ total, on }: { total: number; on: number }) {
 /** A list of bars against the whole: share is 0 to 1. peak: the one to notice, in red. */
 export function Meters({ rows }: { rows: { key: string; name: ReactNode; share: number; figure: ReactNode; note?: ReactNode; peak?: boolean }[] }) {
   return (
-    <ul className="meters">
+    <ul className="meter-list">
       {rows.map((r) => (
         <li key={r.key}>
           <span className="meter-name">{r.name}</span>
@@ -64,7 +64,7 @@ export function AsTable(props: { caption: string; head: string[]; rows: { key: s
       <summary>Show as a table</summary>
       <table className="dtable">
         <caption className="sr-only">{props.caption}</caption>
-        <thead><tr>{props.head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+        <thead><tr>{props.head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr></thead>
         <tbody>
           {props.rows.map((r) => (
             <tr key={r.key}>

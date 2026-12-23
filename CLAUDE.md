@@ -113,6 +113,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Directors' own sign-in stays off until `BOARD_DIRECTOR_SIGNIN` is "1" and the Secretary's access check passes per seat.
 - The audit log gets the operation and its code only: never request wording, notes, answers or disclosures.
 
+## Participant progress (Seth, Dec 23 2026)
+- `/progress` (`worker/progress.ts`, Apex `WCF_AppProgress`): average check-in scores for everyone, by cohort and with or without a dog.
+  `WCF_Participant_Progress` or the score viewer only. Salesforce adds the scores up; no person's score, name or Id leaves it.
+- Nothing for a group under 5, nor where the rest could be worked out by subtraction. Averages are rounded in Salesforce. "Better" is
+  the direction only: no clinical cut-off until a clinical reviewer signs off. Every look is logged. Never an agent tool.
+- Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
+
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
 - Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.
 - High-risk flags: responders only. Scores: the score viewer only, view only (totals and categories, never answers,

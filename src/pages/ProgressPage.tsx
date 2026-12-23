@@ -1,13 +1,13 @@
 import "../styles/charts.css";
 import "../styles/progress.css";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { api } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
 import { restate } from "../lib/router";
 import { useData } from "../lib/useData";
 import {
   AREAS, TIMELINE, POINTS, area as areaOf, gain, gainShare, gainText, lookup, people, point as pointOf, score, shown,
-  type AreaKey, type Group, type PointKey, type ProgressData, type Shown,
+  type Area, type AreaKey, type Group, type PointKey, type ProgressData, type Shown,
 } from "../lib/progress";
 import { Section } from "../components/Section";
 import { HeatGrid, levelFor, type HeatCell } from "../components/charts/HeatGrid";
@@ -18,6 +18,7 @@ import { Trend, areaDomain, type At } from "../components/progress/Trend";
 /** How dark a square is: the gain as a share of the whole scale, so different questionnaires can sit side by side. */
 const CUTS = [0.04, 0.08, 0.13, 0.19] as const;
 const ALL = "all";
+const span = (a: Area): string => `${score(a, a.min).replace(/\.0$/, "")} to ${score(a, a.max).replace(/\.0$/, "")}`;
 
 /**
  * Participant progress: how check-in scores change after people start (Seth, Dec 23 2026). Averages of groups of 5 or
@@ -48,10 +49,20 @@ function Display({ d, ...route }: { d: ProgressData; group: string | null; area:
   const points = TIMELINE.filter((p) => AREAS.some((a) => cell(ALL, a.key, p.key)));
   const point: PointKey = points.some((p) => p.key === route.point) ? route.point : "latest";
   const detail = useRef<HTMLDivElement>(null);
+  // On a phone the choices slide sideways: keep the picked ones in view.
+  const pick = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    for (const row of pick.current?.querySelectorAll<HTMLElement>(".chips") ?? []) {
+      const on = row.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    }
+  }, [who?.id, point]);
   if (!who) return <p className="empty">No check-ins with a score yet.</p>;
 
   const now = AREAS.flatMap((a) => { const c = cell(who.id, a.key, point); return shown(c) ? [{ a, c }] : []; });
   const most = now.reduce<{ a: (typeof AREAS)[number]; c: Shown } | null>((x, y) => (gainShare(y.a, y.c) > (x ? gainShare(x.a, x.c) : 0) ? y : x), null);
+  const least = now.reduce<(typeof now)[number] | null>((x, y) => (!x || gainShare(y.a, y.c) < gainShare(x.a, x.c) ? y : x), null);
+  const reached = Math.max(0, ...now.map((x) => x.c.n));
   const area = areaOf(route.area ?? most?.a.key ?? "pcl5");
   const go = (next: { group?: string; area?: AreaKey; point?: PointKey }) => {
     const g = next.group ?? who.id, a = next.area ?? route.area, p = next.point ?? point;
@@ -70,6 +81,8 @@ function Display({ d, ...route }: { d: ProgressData; group: string | null; area:
   const up = now.filter((x) => gain(x.a, x.c) > 0).length;
   const at = (g: string): At => (k) => cell(g, area.key, k);
   const isAll = who.id === ALL;
+  /** A class still on its first weeks: there is a start and nothing to compare it with. */
+  const nothing = !AREAS.some((a) => POINTS.some((x) => cell(who.id, a.key, x.key)));
   const withFigures = cohorts.filter((g) => points.some((x) => shown(cell(g.id, area.key, x.key))) || shown(cell(g.id, area.key, "latest")));
   const domain = areaDomain(area, [at(ALL), ...withFigures.map((g) => at(g.id))], points);
   const main = cell(who.id, area.key, point);
@@ -78,7 +91,7 @@ function Display({ d, ...route }: { d: ProgressData; group: string | null; area:
   return (
     <>
       {d.testPeople && <p className="notice-plain">This is the test sandbox, so these figures come from made-up test people.</p>}
-      <div className="prog-pick">
+      <div className="prog-pick" ref={pick}>
         <div role="group" aria-labelledby="pp-who">
           <span className="prog-label" id="pp-who">Who</span>
           <div className="chips">
@@ -94,26 +107,27 @@ function Display({ d, ...route }: { d: ProgressData; group: string | null; area:
       </div>
 
       {now.length > 0 ? (
-        <Slab label="In short" figure={<>{up} of {now.length}</>} text={<>areas better on average {when}{isAll ? "" : `, ${who.name}`}</>}
+        <Slab label="In short" figure={<>{up} of {now.length}</>} text={<>areas better on average{isAll ? "" : ` for ${who.name}`}, {when}</>}
           facts={[
-            ...(most ? [{ figure: most.a.label, text: `biggest gain: ${gainText(most.a, gain(most.a, most.c))} out of a possible ${most.a.max - most.a.min}` }] : []),
-            { figure: people(Math.max(...now.map((x) => x.c.n))), text: point === "latest" ? "have a start and a later check-in" : `have a start and this check-in` },
-            ...(who.started ? [{ figure: String(who.started), text: `did a start check-in${who.starts ? `; the class began ${shortDate(who.starts)}` : ""}` }] : []),
+            ...(most ? [{ figure: most.a.label, text: `biggest gain: ${gainText(most.a, gain(most.a, most.c))} on a scale of ${span(most.a)}` }] : []),
+            ...(least && least.a !== most?.a ? [{ figure: least.a.label, text: `${gain(least.a, least.c) > 0 ? "smallest gain: " : ""}${gainText(least.a, gain(least.a, least.c))} on a scale of ${span(least.a)}` }] : []),
+            { figure: who.started ? `${reached} of ${who.started}` : people(reached), text: `${who.started ? "people with a start check-in " : ""}have ${point === "latest" ? "a later one" : "this one"}${who.starts ? `. The class began ${shortDate(who.starts)}` : ""}` },
           ]} />
       ) : (
         <p className="notice-plain">
           {AREAS.some((a) => cell(who.id, a.key, point))
             ? <>Fewer than {d.minGroup} people in {who.name} have done this check-in, or showing it would give away a smaller group, so there are no averages. Pick another check-in, or Everyone.</>
-            : <>Nobody in {isAll ? "the program" : who.name} has done {point === "latest" ? "a later check-in yet. The first one comes at the end of the course" : "this check-in yet"}.</>}
+            : <>Nobody in {isAll ? "the program" : who.name} has done {nothing ? "a later check-in yet. The first one comes at the end of the course, and the charts start then" : "this check-in yet"}.</>}
         </p>
       )}
 
+      {!nothing && <>
       <Section id="pp-now" title="Start to now" hint={now.length > 0 ? `The hollow dot is the average when people started, the solid dot is their average ${when}. Further right is always better. Pick an area to see it in detail.` : "Pick an area to see it for everyone below."}>
         <Tracks cells={Object.fromEntries(AREAS.map((a) => [a.key, cell(who.id, a.key, point)])) as Record<AreaKey, Shown | null>} picked={area.key} onPick={pickArea} most={most?.a.key ?? null} />
       </Section>
 
       <div ref={detail} className="prog-detail">
-        <Section id="pp-area" title={`${area.label} over time`} hint={`${area.about} (${area.instrument}, ${area.min} to ${area.max}, ${area.higherIsBetter ? "higher" : "lower"} is better).`}>
+        <Section id="pp-area" title={`${area.label} over time`} hint={`${area.about} (${area.instrument}, ${span(area)}, ${area.higherIsBetter ? "higher" : "lower"} is better). Pick a check-in under the chart to compare it with the start.`}>
           <div className="prog-split">
             <div>
               <ul className="line-key" aria-hidden="true">
@@ -145,7 +159,7 @@ function Display({ d, ...route }: { d: ProgressData; group: string | null; area:
       </div>
 
       {withFigures.length > 0 && (
-        <Section id="pp-cohorts" title={`${area.label} by cohort`} hint="Each cohort in black, everyone in gray, all on the same scale. Pick a cohort to see all of its areas above.">
+        <Section id="pp-cohorts" title={`${area.label} by cohort`} hint="The strong line is the cohort, the gray one is everyone, all on the same scale. Pick a cohort to see all of its areas above.">
           <ul className="prog-small">
             {withFigures.map((g) => {
               const c = cell(g.id, area.key, point);
@@ -187,6 +201,7 @@ function Display({ d, ...route }: { d: ProgressData; group: string | null; area:
           <Meters rows={sent.map((t) => ({ key: t.point, name: pointOf(t.point).label, share: t.done / t.sent, figure: `${Math.round((t.done / t.sent) * 100)}%`, note: `${t.done} of ${t.sent}` }))} />
         </Section>
       )}
+      </>}
 
       <Section id="pp-notes" title="Reading these figures">
         <ul className="prog-notes">
