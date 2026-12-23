@@ -9,6 +9,7 @@ import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from
 import type { StaffPractice } from "./practice";
 import type { AttendanceData } from "./attendance-types";
 import type { StoreData, StoreOrder } from "./store";
+import type { TodoData, TodoShop } from "./todo";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 import type { EventInput, EventList, SiteImage, WebsiteEventsData } from "./website-events";
 
@@ -59,6 +60,9 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const api = {
   session: () => req<SessionInfo>("/api/session"),
   home: () => req<HomeData>("/api/home"),
+  /** My work: everything waiting on this person, and the website's shop orders on their own. */
+  todo: () => req<TodoData>("/api/todo"),
+  todoShop: () => req<TodoShop>("/api/todo/shop"),
   work: (f: WorkFilter) => req<WorkData>(`/api/work?filter=${encodeURIComponent(f)}`),
   person: (id: string) => req<PersonData>(`/api/person/${encodeURIComponent(id)}`),
   updateOutreach: (id: string, status: string, note: string) =>
