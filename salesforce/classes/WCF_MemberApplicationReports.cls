@@ -24,7 +24,9 @@ public with sharing class WCF_MemberApplicationReports implements Schedulable {
     }
 
     public static void start() {
+        // A test's own names, so a test never clashes with the jobs already running in the org.
+        String tag = Test.isRunningTest() ? ' (test)' : '';
         for (String m : new List<String>{ '4', '19', '34', '49' })
-            System.schedule('WCF app: application reports :' + m.leftPad(2, '0'), '0 ' + m + ' * * * ?', new WCF_MemberApplicationReports());
+            System.schedule('WCF app: application reports :' + m.leftPad(2, '0') + tag, '0 ' + m + ' * * * ?', new WCF_MemberApplicationReports());
     }
 }

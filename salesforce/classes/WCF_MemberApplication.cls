@@ -82,13 +82,13 @@ global without sharing class WCF_MemberApplication {
         'householdDisabilityDetail' => 'Household_Disability_Detail__c'
     };
     /** Without these there is no signed application, whatever the caller says. */
-    static final List<String> MUST_AGREE = new List<String>{
+    @TestVisible static final List<String> MUST_AGREE = new List<String>{
         'certify', 'ackResiliency', 'authVerify', 'mediaRelease', 'liabilityRelease', 'backgroundCheck', 'feeAck'
     };
 
     /** An answer for the caller that isn't a success, such as 409 "already". */
-    class Stop extends Exception { Integer status; }
-    static Stop stop(Integer status, String code) { Stop s = new Stop(code); s.status = status; return s; }
+    class StopException extends Exception { Integer status; }
+    static StopException stop(Integer status, String code) { StopException s = new StopException(code); s.status = status; return s; }
 
     @HttpGet global static void doGet() { run(false); }
     @HttpPost global static void doPost() { run(true); }
@@ -126,7 +126,7 @@ global without sharing class WCF_MemberApplication {
             else if (r == 'submit') submit(c, b);
             else throw stop(404, 'not_found');
             send(200, state(c));
-        } catch (Stop s) {
+        } catch (StopException s) {
             Database.rollback(sp);
             send(s.status, new Map<String, Object>{ 'error' => s.getMessage() });
         } catch (Exception e) {
@@ -145,8 +145,17 @@ global without sharing class WCF_MemberApplication {
         return rs[0].Body;
     }
 
+    /** A record Id of the given type, or null. */
+    static Id toId(String s, Schema.SObjectType t) {
+        if (String.isBlank(s) || !Pattern.matches('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?', s)) return null;
+        try {
+            Id i = Id.valueOf(s);
+            return i.getSObjectType() == t ? i : null;
+        } catch (Exception e) { return null; }
+    }
+
     static Contact who(String raw) {
-        Id cid = WCF_AppApi.toId(raw, Contact.SObjectType);
+        Id cid = toId(raw, Contact.SObjectType);
         if (cid == null) throw stop(400, 'bad_id');
         List<Contact> cs = [SELECT Id, FirstName, LastName, Email, MobilePhone, Phone, HomePhone, Branch_or_Service__c, Population__c, Participant_Type__c
             FROM Contact WHERE Id = :cid];
@@ -430,11 +439,11 @@ global without sharing class WCF_MemberApplication {
     /** Puts each answer in its field, in that field's own type and length. A question left blank changes nothing. True = something was filled in. */
     static Boolean fill(SObject o, Map<String, String> fields, Map<String, Object> a) {
         Map<String, Schema.SObjectField> all = o.getSObjectType().getDescribe().fields.getMap();
-        Boolean any = false;
+        Boolean filled = false;
         for (String key : fields.keySet()) {
             Object v = a.get(key);
             if (v == null || v == '') continue;
-            any = true;
+            filled = true;
             String f = fields.get(key);
             Schema.DescribeFieldResult d = all.get(f).getDescribe();
             Schema.DisplayType t = d.getType();
@@ -447,7 +456,7 @@ global without sharing class WCF_MemberApplication {
                 o.put(f, String.join(vs, ';'));
             } else o.put(f, ((String) v).left(d.getLength()));
         }
-        return any;
+        return filled;
     }
 
     // =========================== telling staff ===========================
