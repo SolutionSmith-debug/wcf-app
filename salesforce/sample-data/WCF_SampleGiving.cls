@@ -384,7 +384,7 @@ public without sharing class WCF_SampleGiving {
     public static void thanks() {
         if ([SELECT COUNT() FROM WCF_Donor_Thanks__c WHERE Thanks_Key__c LIKE 'sample-%'] > 0) return;
         List<WCF_Donor_Thanks__c> out = new List<WCF_Donor_Thanks__c>();
-        List<Opportunity> os = [SELECT Id, Amount, CloseDate, npsp__Primary_Contact__c, AccountId, Account.Site FROM Opportunity WHERE IsWon = true AND Name LIKE '% Donation %'
+        List<Opportunity> os = [SELECT Id, Amount, CloseDate, npsp__Primary_Contact__c, AccountId, Account.Site FROM Opportunity WHERE IsWon = true AND Amount > 0 AND Name LIKE '% Donation %'
             AND (npsp__Primary_Contact__r.Department LIKE 'WCF sample data G-%' OR Account.Site = :WCF_SampleKit.MARK) ORDER BY CloseDate DESC, Name LIMIT 16];
         for (Integer i = 0; i < os.size(); i++) {
             Boolean org = os[i].npsp__Primary_Contact__c == null;
