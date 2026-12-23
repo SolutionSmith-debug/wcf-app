@@ -183,7 +183,7 @@ private class WCF_AppApprovalsTest {
 
     // ── any admin decides (Seth, Dec 23 2026) ───────────────────────────────
 
-    static Map<String, Object> merge() {
+    static Map<String, Object> aMerge() {
         return new Map<String, Object>{ 'type' => 'merge', 'title' => 'Merge', 'reason' => 'Same person', 'before' => 'Two', 'after' => 'One', 'evidence' => 'Same email',
             'recovery' => 'Recycle bin', 'touches' => 2 };
     }
@@ -192,7 +192,7 @@ private class WCF_AppApprovalsTest {
     }
     static User plain(String tag) { return WCF_AppTestRoles.account(tag, WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP }); }
     static User superAdmin(String tag) { return WCF_AppTestRoles.account(tag, WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP, 'WCF_Super_Admin' }); }
-    static Map<String, Object> as(User who, String method, String route, Map<String, Object> body) {
+    static Map<String, Object> asUser(User who, String method, String route, Map<String, Object> body) {
         Map<String, Object> r;
         System.runAs(who) { r = call(method, route, body); }
         return r;
@@ -224,21 +224,21 @@ private class WCF_AppApprovalsTest {
         openToAdmins();
         User staff = plain('pany'), other = plain('panyo'), sup = superAdmin('panys');
         Test.startTest();
-        Map<String, Object> r = as(staff, 'POST', 'request', merge());
+        Map<String, Object> r = asUser(staff, 'POST', 'request', aMerge());
         System.assertEquals(200, r.get('_status'), String.valueOf(r));
         System.assertEquals(null, r.get('blocked'), 'nobody has to be named');
         String id = (String) r.get('id');
-        System.assertEquals('own_request', as(staff, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('error'));
+        System.assertEquals('own_request', asUser(staff, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('error'));
         System.assertEquals(null, inQueue(other, id), 'other staff never see it');
-        System.assertEquals(404, as(other, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('_status'));
+        System.assertEquals(404, asUser(other, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('_status'));
         System.assertEquals(true, inQueue(sup, id).get('canDecide'));
-        r = as(sup, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' });
+        r = asUser(sup, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' });
         System.assertEquals('Approved', r.get('status'), String.valueOf(r));
         System.assertEquals(sup.Id, [SELECT Decided_By__c FROM WCF_Approval_Request__c WHERE Id = :id].Decided_By__c);
         // An admin who asks waits for another admin.
-        r = as(sup, 'POST', 'request', merge());
+        r = asUser(sup, 'POST', 'request', aMerge());
         id = (String) r.get('id');
-        System.assertEquals('own_request', as(sup, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('error'));
+        System.assertEquals('own_request', asUser(sup, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('error'));
         System.assertEquals('Not approved', decide('Alternate', id, 'decline', 'Two different people.').get('status'));
         Test.stopTest();
     }
@@ -248,7 +248,7 @@ private class WCF_AppApprovalsTest {
         openToAdmins();
         String id = ask('Requester', message());
         System.assertEquals('not_approver', decide('Second', id, 'approve', null).get('error'), 'a group message still has its named approver');
-        for (Object o : (List<Object>) as(u('Requester'), 'GET', 'queue', null).get('types')) {
+        for (Object o : (List<Object>) asUser(u('Requester'), 'GET', 'queue', null).get('types')) {
             Map<String, Object> t = (Map<String, Object>) o;
             if (t.get('open') == true) System.assertEquals(t.get('key') == 'merge', t.get('anyAdmin'), String.valueOf(t.get('key')));
         }
@@ -257,18 +257,18 @@ private class WCF_AppApprovalsTest {
     @IsTest
     static void someoneMadeAnAdminLaterGetsWhatIsWaiting() {
         openToAdmins();
-        String id = ask('Requester', merge());
+        String id = ask('Requester', aMerge());
         User late = superAdmin('plate');
         WCF_Admins.reset();
         System.assertEquals(true, inQueue(late, id).get('canDecide'));
-        System.assertEquals('Approved', as(late, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('status'));
+        System.assertEquals('Approved', asUser(late, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('status'));
     }
 
     @IsTest
     static void saysWhenThereIsNoOtherAdmin() {
         openToAdmins();
         WCF_Admins.cache = new Set<Id>{ u('Requester').Id };
-        System.assertEquals('no_other_admin', as(u('Requester'), 'POST', 'request', merge()).get('blocked'));
-        System.assertEquals(null, as(u('Second'), 'POST', 'request', merge()).get('blocked'));
+        System.assertEquals('no_other_admin', asUser(u('Requester'), 'POST', 'request', aMerge()).get('blocked'));
+        System.assertEquals(null, asUser(u('Second'), 'POST', 'request', aMerge()).get('blocked'));
     }
 }
