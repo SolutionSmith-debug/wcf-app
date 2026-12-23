@@ -25,8 +25,11 @@ Every made-up person has a Department that starts with `WCF sample data`. Everyt
    `WCF_SampleData.run('classPeople', 1);`. Before `hours`, `deciders` and `requests`, set `WCF_SampleData.other` to a second staff
    member's user Id. `WCF_SampleData.dry(step, part)` does the same and then undoes it.
 4. Turn both flows back on at the version they were on.
-5. At least 20 minutes later run `openUrgent` (waiting keeps the made-up follow-ups out of the urgent Google Chat notices).
-6. `community` needs someone to hold the community moderator role first.
+5. Run the `interestCalls` parts a couple of seconds apart. The app's invitation timer reads new interest follow-ups 50 at a time by the
+   second they were saved, so more than 50 in one second would hold up everybody after them.
+6. At least 20 minutes after `urgent`, run `openUrgent` (waiting keeps the made-up follow-ups out of the urgent Google Chat notices).
+7. `community` needs someone to hold the community moderator role first. `board` runs as the person who will look at it, who needs
+   the board secretary, chair and responder roles.
 
 Email addresses go on last, and only to people no automation would write to.
 
@@ -35,5 +38,7 @@ Run `WCF_SampleData.remove();` until `System.debug(WCF_SampleData.left());` says
 leaves nothing pointing at a record already gone. Records other threads made by hand are never touched.
 
 ## Good to know
+- Requests waiting on the signed-in person have to come from somebody else, so "Waiting for me" on Approvals stays empty until a second
+  staff login asks for something.
 - Salesforce stamps every record with the day it was loaded, so "new this week" figures jump for a week after a load.
 - The set is deterministic: the same week gives the same people and the same numbers.

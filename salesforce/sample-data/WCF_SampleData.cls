@@ -102,7 +102,7 @@ public without sharing class WCF_SampleData {
     static final String WHO = 'Department LIKE \'WCF sample data %\'', CLS = 'Name LIKE \'Sample Class %\'', PACKET = 'Cycle__r.Name LIKE \'%-SM0_\'';
 
     /** What to take out, in an order that leaves nothing pointing at something already gone: object | which ones. */
-    static List<String> things() {
+    public static List<String> things() {
         List<String> names = new List<String>();
         for (String e : WCF_SampleGiving.EVENTS) names.add('\'' + e.substringBefore('|') + '\'');
         return new List<String>{
