@@ -78,19 +78,19 @@ private class WCF_PersonMergeTest {
         insert new ContentVersion(Title = 'ZZTEST file', PathOnClient = 'zz.txt', VersionData = Blob.valueOf('x'), FirstPublishLocationId = g.Id);
         return new Map<String, Id>{ 'both' => both.Id, 'only' => only.Id, 'task' => t.Id, 'check' => a.Id, 'program' => p.Id, 'class' => e.Id, 'gift' => o.Id, 'time' => old.Id, 'kin' => kin.Id };
     }
-    static void allOn(Map<String, Id> x, Id person, String when_) {
-        System.assertEquals(person, [SELECT WhoId FROM Task WHERE Id = :x.get('task')].WhoId, when_);
-        System.assertEquals(person, [SELECT Contact__c FROM Assessment_Result__c WHERE Id = :x.get('check')].Contact__c, when_);
-        System.assertEquals(person, [SELECT Contact__c FROM WCF_Program__c WHERE Id = :x.get('program')].Contact__c, when_);
-        System.assertEquals(person, [SELECT Contact__c FROM Program_Enrollment__c WHERE Id = :x.get('class')].Contact__c, when_);
-        System.assertEquals(person, [SELECT Contact__c FROM WCF_Time_Entry__c WHERE Id = :x.get('time')].Contact__c, when_);
-        System.assertEquals(person, [SELECT npsp__Primary_Contact__c FROM Opportunity WHERE Id = :x.get('gift')].npsp__Primary_Contact__c, when_);
-        System.assertEquals(1, [SELECT COUNT() FROM Note WHERE ParentId = :person], when_);
-        System.assertEquals(1, [SELECT COUNT() FROM Attachment WHERE ParentId = :person], when_);
-        System.assertEquals(1, [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :person], when_);
-        System.assertEquals(1, [SELECT COUNT() FROM CampaignMember WHERE ContactId = :person AND CampaignId = :x.get('only')], when_);
-        System.assertEquals(1, [SELECT COUNT() FROM CampaignMember WHERE ContactId = :person AND CampaignId = :x.get('both')], when_);
-        System.assertEquals(1, [SELECT COUNT() FROM npe4__Relationship__c WHERE npe4__Contact__c = :person AND npe4__RelatedContact__c = :x.get('kin')], when_);
+    static void allOn(Map<String, Id> x, Id person, String stage) {
+        System.assertEquals(person, [SELECT WhoId FROM Task WHERE Id = :x.get('task')].WhoId, stage);
+        System.assertEquals(person, [SELECT Contact__c FROM Assessment_Result__c WHERE Id = :x.get('check')].Contact__c, stage);
+        System.assertEquals(person, [SELECT Contact__c FROM WCF_Program__c WHERE Id = :x.get('program')].Contact__c, stage);
+        System.assertEquals(person, [SELECT Contact__c FROM Program_Enrollment__c WHERE Id = :x.get('class')].Contact__c, stage);
+        System.assertEquals(person, [SELECT Contact__c FROM WCF_Time_Entry__c WHERE Id = :x.get('time')].Contact__c, stage);
+        System.assertEquals(person, [SELECT npsp__Primary_Contact__c FROM Opportunity WHERE Id = :x.get('gift')].npsp__Primary_Contact__c, stage);
+        System.assertEquals(1, [SELECT COUNT() FROM Note WHERE ParentId = :person], stage);
+        System.assertEquals(1, [SELECT COUNT() FROM Attachment WHERE ParentId = :person], stage);
+        System.assertEquals(1, [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :person], stage);
+        System.assertEquals(1, [SELECT COUNT() FROM CampaignMember WHERE ContactId = :person AND CampaignId = :x.get('only')], stage);
+        System.assertEquals(1, [SELECT COUNT() FROM CampaignMember WHERE ContactId = :person AND CampaignId = :x.get('both')], stage);
+        System.assertEquals(1, [SELECT COUNT() FROM npe4__Relationship__c WHERE npe4__Contact__c = :person AND npe4__RelatedContact__c = :x.get('kin')], stage);
     }
 
     @IsTest
@@ -243,7 +243,7 @@ private class WCF_PersonMergeTest {
         }
         // Someone with both a course record in the app and nothing further: that Contact has to stay.
         update new Contact(Id = k, Interest_Status__c = null);
-        insert new WCF_Module_Progress__c(Contact__c = g, Module__c = 1, Key__c = g + ':1');
+        insert new WCF_Module_Progress__c(Contact__c = g, Key__c = g + ':1');
         System.runAs(u('Asker')) {
             System.assertEquals('keep_other', cmp(pair(k, g)).get('refusal'));
             System.assertEquals(null, cmp(pair(g, k)).get('refusal'));
