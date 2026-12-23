@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Campaign__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The event the note is from. Blank for a note about the person in general.</description>
+    <label>Event</label>
+    <referenceTo>Campaign</referenceTo>
+    <relationshipLabel>Volunteer Event Notes</relationshipLabel>
+    <relationshipName>WCF_Event_Notes</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

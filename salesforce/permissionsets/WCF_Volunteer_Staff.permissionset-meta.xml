@@ -4,7 +4,21 @@
         <apexClass>WCF_AppEvents</apexClass>
         <enabled>true</enabled>
     </classAccesses>
-    <description>WCF web app event check-in and volunteer hours (with WCF_App_User): check volunteers in and out, add walk-ins, record Volunteer Hours, find volunteers by skill. Updating campaign members also needs Marketing User or Campaign edit.</description>
+    <classAccesses>
+        <apexClass>WCF_AppEventSignups</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>WCF web app event check-in, event sign-ups, volunteer hours and notes on volunteers (with WCF_App_User): check volunteers in and out, add walk-ins, find volunteers by skill. Updating campaign members also needs Marketing User or Campaign edit.</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Campaign.App_Listing__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Campaign.App_Title__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
         <field>Campaign.Description</field>
@@ -110,6 +124,46 @@
         <field>GW_Volunteers__Volunteer_Job__c.GW_Volunteers__Skills_Needed__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Event_Note__c.Campaign__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Event_Note__c.Note__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Event_Note__c.Prioritize_For__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Event_Note__c.Rating__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Event_Note__c.Removed__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WCF_Volunteer_Agreement__c.Campaign__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WCF_Volunteer_Agreement__c.Source__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WCF_Volunteer_Agreement__c.Wording__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>WCF Volunteer Staff</label>
     <objectPermissions>
@@ -155,6 +209,24 @@
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
         <object>GW_Volunteers__Volunteer_Shift__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>WCF_Event_Note__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>WCF_Volunteer_Agreement__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
 </PermissionSet>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>App_Image__c</fullName>
+    <description>The event's picture in the WCF web app: a picture from the website's media library. The app shows no picture from anywhere else.</description>
+    <inlineHelpText>A picture from the website's media library. Pick it on the App events page.</inlineHelpText>
+    <label>App: Picture</label>
+    <required>false</required>
+    <type>Url</type>
+</CustomField>

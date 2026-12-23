@@ -10,7 +10,7 @@ import type { MC } from "./member-store";
 import type { Env } from "./types";
 
 export const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-export type BotAction = "join" | "reset";
+export type BotAction = "join" | "reset" | "signup";
 export type BotNo = "bot_check" | "bot_check_unavailable";
 
 /** On when the secret is set (sample data on localhost never asks). */

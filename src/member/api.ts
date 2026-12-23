@@ -6,7 +6,7 @@ import type { PracticeLog, PracticeSession } from "../lib/practice";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
-import type { MemberEvent, MemberEvents, MemberGiveBack } from "../lib/community";
+import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberVolunteering } from "../lib/member-events";
 import type { ForumPost, ForumPosted, MemberForum, ReportReason } from "../lib/forum";
 import type { MemberAttendance } from "../lib/attendance-types";
 import type { GivingHistory } from "../lib/giving";
@@ -51,10 +51,14 @@ export const memberApi = {
   call: () => send<MemberCall>("/api/member/call"),
   askCall: (about: CallAbout, when: CallWhen) => post<MemberCall & { created: boolean }>("/call", { about, when }),
   zoomTested: () => post<{ zoomTestedOn: string }>("/zoom-tested"),
-  events: () => send<MemberEvents>("/api/member/community/events"),
-  signUp: (ref: string, going: boolean) => post<{ event: MemberEvent }>("/community/events", { event: ref, going }),
-  giveBack: () => send<MemberGiveBack>("/api/member/community/giveback"),
-  offer: (skills: string[]) => post<MemberGiveBack>("/community/giveback", { skills }),
+  /** First name, and whether WCF has them in a program: which pages they get. */
+  me: () => send<MemberMe>("/api/member/me"),
+  events: () => send<MemberEvents>("/api/member/events"),
+  /** agree = they just ticked the box for the volunteer policies on this page. */
+  signUp: (ref: string, going: boolean, agree = false) => post<{ event: MemberEvent }>("/events", { event: ref, going, ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
+  volunteering: () => send<MemberVolunteering>("/api/member/volunteering"),
+  offer: (skills: string[], zip: string | null, agree: boolean) =>
+    post<MemberVolunteering>("/volunteering", { skills, ...(zip ? { zip } : {}), ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
   forum: () => send<MemberForum>("/api/member/forum"),
   forumOlder: (more: string) => post<{ posts: ForumPost[]; more: string | null }>("/forum/older", { more }),
   forumPost: (space: string, text: string) => post<ForumPosted>("/forum/post", { space, text }),
@@ -92,6 +96,10 @@ export const memberApi = {
   /** photo: the framed JPEG, as base64. */
   join: (v: { email: string; code: string; password: string; accept: boolean; shared: boolean; photo: string }, botToken?: string) => post<{ next: "home" }>("/join", { ...v, botToken }),
   resendInvite: (email: string, botToken?: string) => post<{ ok: true }>("/join/resend", { email, botToken }),
+  /** Creating a volunteer or donor account without an invitation (worker/signup.ts). */
+  signupOpen: () => send<{ open: boolean }>("/api/member/signup"),
+  signupStart: (email: string, botToken?: string) => post<{ ok: true }>("/signup/start", { email, botToken }),
+  signupFinish: (v: { code: string; first: string; last: string; password: string; accept: boolean; shared: boolean; photo: string }) => post<{ next: "home" | "review" }>("/signup/finish", v),
   botCheck: () => send<{ siteKey: string | null }>("/api/member/bot-check"),
   devices: () => send<{ devices: MemberDevice[] }>("/api/member/devices"),
   signOutDevice: (ref: string) => post<{ here: boolean; devices: MemberDevice[] }>("/devices/signout", { ref }),
@@ -192,8 +200,8 @@ export function memberError(e: unknown): string {
     case "bad_zip": return "Type a 5-digit ZIP code, like 33458 (or ZIP+4, like 33458-1234).";
     case "bad_size": return "That picture is too small, or too long and thin. Choose another photo.";
     case "rejected": return "That photo couldn't be saved. Try a different one, or email info@warriorschoice.org.";
+    case "agree_first": return "Please read WCF's volunteer policies and check the box first.";
     case "closed": return "Sign-ups for that event have closed. Reload the page to see what's open.";
-    case "not_graduate": return "This is for people who have finished the course. If you have, email info@warriorschoice.org and we'll fix your account.";
     case "no_binder": return "Your binder doesn't need an address right now. If something looks wrong, email info@warriorschoice.org.";
     default: return "Something went wrong on our side. Try again in a minute.";
   }

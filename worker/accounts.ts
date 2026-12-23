@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { useMock } from "./data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
 import { sendMail } from "./mail";
+import { open } from "./crypto";
 import { cleanEmail, createInvite, emailMac } from "./member-store";
 import { audit, now } from "./session";
 import type { AccountStatus, Env, ReviewRow, Vars } from "./types";
@@ -59,13 +60,14 @@ accounts.post("/invite/:id", requireAppWrite, async (c) => {
   }
 });
 
-/** Interest forms waiting for a person to decide. Names are read from Salesforce as this user, never stored. */
+/** Interest forms and sign-ups waiting for a person to decide. Names are read from Salesforce as this user, never stored. */
 accounts.get("/review", async (c) => {
-  const rows = await c.env.DB.prepare("SELECT id, contact_id, reason, created_at FROM member_invites WHERE status = 'review' ORDER BY created_at LIMIT 20")
-    .all<{ id: string; contact_id: string; reason: string | null; created_at: number }>();
+  const rows = await c.env.DB.prepare("SELECT id, contact_id, source, reason, created_at, typed_name_enc FROM member_invites WHERE status = 'review' ORDER BY created_at LIMIT 20")
+    .all<{ id: string; contact_id: string; source: string; reason: string | null; created_at: number; typed_name_enc: string | null }>();
   const total = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM member_invites WHERE status = 'review'").first<{ n: number }>();
   const out = await Promise.all(rows.results.map(async (r): Promise<ReviewRow> => ({
     id: r.id, personId: r.contact_id, reason: r.reason ?? "", at: iso(r.created_at)!, name: await nameOf(c, r.contact_id),
+    from: r.source === "signup" ? "signup" : "form", typedName: await typedName(c, r.typed_name_enc),
   })));
   return c.json({ count: total?.n ?? 0, rows: out });
 });
@@ -78,11 +80,21 @@ async function nameOf(c: C, contactId: string): Promise<string | null> {
   }
 }
 
+/** The name typed on the sign-up page. */
+async function typedName(c: C, sealed: string | null): Promise<string | null> {
+  if (!sealed) return null;
+  try {
+    return await open(c.env.TOKEN_ENC_KEY, sealed);
+  } catch {
+    return null; // written under an older key
+  }
+}
+
 /** "No account needed": take it off the list without emailing anyone. */
 accounts.post("/review/:id/close", requireAppWrite, async (c) => {
   const id = c.req.param("id");
   if (!/^[A-Za-z0-9_-]{43}$/.test(id)) return c.json({ error: "bad_request" }, 400);
-  const row = await c.env.DB.prepare("UPDATE member_invites SET status = 'closed', closed_at = ? WHERE id = ? AND status = 'review' RETURNING contact_id")
+  const row = await c.env.DB.prepare("UPDATE member_invites SET status = 'closed', closed_at = ?, typed_name_enc = NULL WHERE id = ? AND status = 'review' RETURNING contact_id")
     .bind(now(), id).first<{ contact_id: string }>();
   if (!row) return c.json({ error: "not_found" }, 404);
   const s = c.get("session");
