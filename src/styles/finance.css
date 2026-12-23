@@ -17,6 +17,8 @@
 .fin-left li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .fin-left li:last-child { border-bottom: 0; }
 .fin-left b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.bk-more { margin: 0; }
+.bk-more > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; }
 .fin-notes { margin: 0; padding-left: 20px; }
 .fin-notes li { margin: 4px 0; }
 @media (max-width: 900px) { .fin-split { grid-template-columns: minmax(0, 1fr); } }

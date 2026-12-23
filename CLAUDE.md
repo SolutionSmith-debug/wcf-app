@@ -15,7 +15,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
-  last-visit times ("since you were last here") and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
+  last-visit times ("since you were last here"), the QuickBooks connection's encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
@@ -47,8 +47,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   October 2026 Contact import is never used for outreach (Seth, Dec 21 2026). The funder report is counts only.
 - Finances (`worker/finance.ts`, Apex `WCF_AppFinance`; Seth, Dec 23 2026): `/finance` is money received, for the Development or
   Spending role, totals only (never a donor, a record or one payment). Only money that came in counts, sorted by `WCF_Giving`;
-  what nobody has sorted is its own striped line, never added to gifts. `/finance/spending` is staff time for the Spending
-  role. Bills and purchases are in QuickBooks and not split by program: never show spending, or a split, that no record holds.
+  what nobody has sorted is its own striped line, never added to gifts. `/finance/spending` is what QuickBooks says was
+  spent, and `/finance/staff-time` staff time, both for the Spending role and never added together (pay is in both).
+- QuickBooks (`worker/quickbooks.ts`; Seth, Dec 23 2026): read only by our own rule, because Intuit has no read-only permission. One
+  function talks to QuickBooks: GET only, the Profit and Loss report and the company's name. Account names and monthly totals leave the
+  Worker, nothing is saved, and the keys are encrypted in D1. The books aren't split by program: never show a split no record holds.
 - Giving histories and thank-yous (`worker/giving.ts`, Apex `WCF_Giving`, `WCF_AppGiving`, `WCF_MemberGiving`, `WCF_Thanks`;
   Seth, Dec 23 2026): `WCF_Giving` alone decides what a gift is. Many Salesforce "donations" are event tickets, so anything
   unsure waits for staff and is never shown to the donor, put on the yearly PDF or thanked. Development permission set only
