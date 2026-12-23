@@ -73,6 +73,15 @@ Sandbox (LetterFix) first; Production only after sign-off.
   (`address?id=`, read only). Same safety rules as `WCF_AppApi` (flags for responders only, never one's own record).
   Deploy order: after `WCF_AppSafety`, `WCF_AppViews` and `WCF_AppPostClass`; then add `WCF_AppTools` to the
   WCF App User permission set.
+- `classes/WCF_AppPath.cls` + `WCF_AppPathTest.cls` — `GET /services/apexrest/wcfapp/v1/path/steps`, no parameters, for the
+  staff "Where people drop off" page (with sharing, USER_MODE, read only): how many people get from the interest form to
+  an invitation, the intake, a class and the end of it, the days between, how long until staff first reached or tried
+  each request, seats per class, check-ins answered, and the same steps for service dog applications. Counts and days
+  only: no names, Ids of people, staff names, scores or reasons, nothing worked out for fewer than 5, and the high-risk and
+  check-in follow-ups are never read. The first try comes from the `Log__c` lines of `WCF_Outreach__c`; how far a closed dog
+  application got comes from the stage-move Tasks of `WCF_AppTools` and `WCF_Program_Removal__c.Prior_Status__c`. A part the
+  signed-in person can't read comes back as `available: false`. Never reads `WCF_Seat_Offer__c`.
+  Deploy order: after `WCF_AppTools`; the class, its test, then add it to the WCF App User permission set.
 - `classes/WCF_AppAttendance.cls` + `WCF_AppAttendanceTest.cls` — `/services/apexrest/wcfapp/v1/attendance/cohort?id=`
   for staff (Resiliency page), with sharing and USER_MODE, read only: each night of one cohort from `Attendance__c`
   (present / part / missed, as `ZoomEventProcessor` filed them from Zoom), each make-up's progress (`WCF_Makeup`) and
@@ -373,6 +382,21 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - **WCF_Store_Orders** (permission set): that custom permission and the class. Give it to staff who print or ship orders;
   they see buyers' names, cities and order notes. It reads no Salesforce records.
 - **WCF_AppStoreTest**: runs as test users with and without the permission set.
+
+## My work: everything waiting on one person (Seth, Dec 23 2026)
+- **WCF_AppTodo**: `GET /wcfapp/v1/todo/list` (a longer mapping, so it wins over `WCF_AppApi`). Approvals to decide, your
+  approved requests, board actions and questions, website form problems, binders, make-up recordings, quizzes to mark, handler
+  uploads, community posts, volunteer hours, grant reports, recurring gifts, thank-yous and payments to sort. Read only. Names,
+  kinds, dates and counts: never wording, answers, scores, notes or amounts, and never a person's own participant record.
+- Each area follows its own rule (the area's custom permission, or edit access to the field that takes a row off the list).
+  An area someone may not work in is left out; one that breaks is named in `failed` and the rest still answers.
+- Tracks: the class reads four custom permissions, `WCF_Track_Resiliency`, `WCF_Track_K9`, `WCF_Track_Community` and
+  `WCF_Track_Fundraising`. They open nothing: they only decide which track My work opens on. None has to exist yet, and
+  someone who holds none sees every area they may work in.
+- `WCF_Donor_Thanks__c` and `WCF_AppGiving` are looked up by name, so the class deploys before or without them.
+- Recordings to approve show to whoever can edit `Makeup_Video__c.Approved__c` (administrators, and the Resiliency track's
+  permission set); form problems to whoever can edit `WCF_Form_Error__c.Status__c` (permission set `WCF_Form_Errors`).
+- **WCF_AppTodoTest**. Deploy order: `WCF_AppTodo`, the test, then the class access in `permissionsets/WCF_App_User`.
 
 ## Staff members' own AI agents (MCP)
 A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as

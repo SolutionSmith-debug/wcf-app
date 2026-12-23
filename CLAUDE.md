@@ -135,6 +135,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_Participant_Progress` or the score viewer only. Salesforce adds the scores up; no person's score, name or Id leaves it.
 - Nothing for a group under 5, nor where the rest could be worked out by subtraction. Averages are rounded in Salesforce. "Better" is
   the direction only: no clinical cut-off until a clinical reviewer signs off. Every look is logged. Never an agent tool.
+- `/drop-off` (`worker/path.ts`, Apex `WCF_AppPath`): how many people get from the interest form to the end of a class, days between,
+  follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves. Counts and days
+  only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
 
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
@@ -144,6 +147,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   participant record, flags or scores.
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
   `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
+
+## My work, the staff to-do list (Seth, Dec 23 2026)
+- `/work` (`worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
+  track (Resiliency, Service dog, Community relations, Fundraising, Leadership), not by named staff. `/work?filter=…` is the
+  follow-ups alone. A new kind of work gets its area in both `todo.ts` files and `WCF_AppTodo`.
+- Each area keeps its own access rule. A list someone may not work in is left out; one that breaks is named on the page and
+  never blanks the rest. Rows link to the page where the work is done and have no buttons of their own.
+- Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.
+- Never an agent tool: agents get follow-ups only.
 
 ## Staff members' AI agents (Seth, Dec 21 2026: any agent a permitted staff member approves)
 - `/mcp` (`worker/mcp.ts`, `agent-oauth.ts`, `agent-store.ts`, `agent-tools.ts`): who may connect is the `WCF_App_Agent`

@@ -1,0 +1,277 @@
+// My work: everything waiting on one staff member, joined from Salesforce, the app's own database and the website's shop.
+// Salesforce decides who may work in what; these tests check that the Worker leaves out what it refuses, keeps the rest
+// when one list breaks, and passes on only the fields it knows.
+import { env } from "cloudflare:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { call, cookieFrom, makeEnv } from "./helpers";
+import { cleanTodo } from "../worker/todo";
+import { TODO_AREAS, clearAreas, todoSections, type TodoData, type TodoItem, type TodoShop } from "../src/lib/todo";
+
+const BASE = "https://app.warriorschoice.org";
+const LOCAL = "http://localhost:5173";
+const SHOP = "https://shop.example.org";
+const ORG = "00DWK000000TEST1AA";
+const USER = "005WK000000TODO1AA";
+const SFHOST = "https://example--sandbox.sandbox.my.salesforce.com";
+const SF = `${SFHOST}/services/apexrest/wcfapp/v1`;
+const DUE = `${SFHOST}/services/apexrest/wcfapphandler/v1/due`;
+const PERSON = "003WK000001TODOAAA";
+const id = (n: number) => `a0XWK000${String(n).padStart(3, "0")}TODOAAA`;
+const e = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG });
+const withShop = makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG, WC_URL: SHOP, SHOP_ORDERS_KEY: "wcfo_" + "a".repeat(64) });
+
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
+const etDay = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+
+const follow = (n: number, over: Record<string, unknown> = {}) => ({
+  id: id(n), ref: `OUT-${n}`, reason: "New Interest", track: "resiliency", status: "Pending Outreach", priority: 2, personId: PERSON, personName: "Ann Example",
+  openedOn: "2026-12-20T00:00:00Z", ageDays: 1, overdue: false, nextAction: "Call", assignedToId: null, mine: false, ...over,
+});
+/** WCF_AppTodo's answer for someone with several roles, plus fields it never sends: if one ever came, it must stop here. */
+const lists = (over: Record<string, unknown> = {}) => ({
+  asOf: "x", today: etDay(0), tracks: [], failed: [], store: true,
+  areas: {
+    approvals: [{ id: id(11), ref: "REQ-0007", kind: "export", who: "Kim Asker", since: etDay(-1), title: "SECRET title", reason: "SECRET reason" }],
+    binders: [{ id: id(12), personId: PERSON, who: "Ben Binder", cohort: "Cohort 9", since: etDay(-3), address: "SECRET street" }],
+    recordings: [{ id: id(13), cohort: "Cohort 9", week: 3, since: etDay(-1), url: "https://SECRET.example" }],
+    uploads: [{ n: 4, since: etDay(-5) }],
+    grants: [{ id: id(14), who: "Example Fund", what: "Interim report", kind: "Interim Report", due: etDay(-3), amount: 98765 }, { id: id(15), who: "Later Fund", what: "Final report", kind: "Final Report", due: etDay(9) }],
+    recurring: [{ id: id(16), who: "Dee Donor", kind: "failed", n: 2, amount: 98765 }],
+    thanks: [{ id: id(19), who: "Tia Donor", kind: "Gift to mail", failed: false, since: etDay(-2), reason: "SECRET 98765" }, { id: id(20), who: "Ned Donor", kind: "Email", failed: true, since: etDay(-1) }],
+    giftCheck: [{ id: "giftCheck", n: 2, year: 2026, amount: 98765 }],
+    formErrors: [],
+    madeUp: [{ id: id(17), who: "SECRET area" }],
+  },
+  ...over,
+});
+const dogs = () => ({
+  records: [{ id: id(18), handlerId: PERSON, handlerName: "Hal Handler", dogId: "a0TWK000001TODOAAA", dogName: "Rex", category: "Vaccination record", takenOn: etDay(-360), dueOn: etDay(-2), dueFor: "Rabies", createdDate: "2026-01-01T15:00:00.000Z" }],
+});
+
+type Answer = (url: URL, init?: RequestInit) => Response | Promise<Response> | null;
+function fake(answer: Answer): string[] {
+  const seen: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    seen.push(url);
+    if (url === "https://test.salesforce.com/services/oauth2/token")
+      return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: SFHOST, id: `https://test.salesforce.com/id/${ORG}/${USER}` });
+    if (url.startsWith("https://test.salesforce.com/id/")) return json({ user_id: USER, organization_id: ORG, display_name: "Sam Todo", active: true });
+    const r = await answer(new URL(url), init);
+    if (r) return r;
+    throw new Error("unexpected fetch " + url);
+  });
+  return seen;
+}
+/** Salesforce with every list answering, except the ones a test changes. */
+const org = (over: { work?: () => Response; list?: () => Response; due?: () => Response } = {}): Answer => (u) => {
+  const url = u.toString();
+  if (url === `${SF}/work?filter=all`) return over.work?.() ?? json({ asOf: "x", items: [follow(1), follow(2, { assignedToId: USER, assignedToName: "Sam Todo", mine: true, track: "k9" }), follow(3, { assignedToId: "005WK000000OTHR1AA", assignedToName: "Kim Other", personName: "Someone Elses" })] });
+  if (url === `${SF}/todo/list`) return over.list?.() ?? json(lists());
+  if (url === DUE) return over.due?.() ?? json(dogs());
+  return null;
+};
+async function signIn(en = e): Promise<string> {
+  const start = await call(en, `${BASE}/auth/login`);
+  const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+  return cookieFrom(await call(en, `${BASE}/auth/callback?code=abc&state=${encodeURIComponent(state)}`));
+}
+async function load(answer: Answer, en = e): Promise<{ status: number; d: TodoData; raw: string; seen: string[] }> {
+  const seen = fake(answer);
+  const r = await call(en, `${BASE}/api/todo`, { cookie: await signIn(en) });
+  const raw = await r.text();
+  return { status: r.status, d: JSON.parse(raw) as TodoData, raw, seen };
+}
+const of = (d: { items: TodoItem[] }, area: string) => d.items.filter((i) => i.area === area);
+
+beforeEach(async () => { await env.DB.prepare("DELETE FROM member_invites").run(); });
+afterEach(() => vi.restoreAllMocks());
+
+describe("everything waiting on one person", () => {
+  it("joins the lists, links each row to where it is done, and passes on only fields it knows", async () => {
+    const { status, d, raw } = await load(org());
+    expect(status).toBe(200);
+    expect(raw).not.toMatch(/SECRET|98765|madeUp/);
+    expect(d.failed).toEqual([]);
+    expect(of(d, "approvals")).toEqual([{
+      area: "approvals", id: id(11), title: "Personal-data export", detail: "REQ-0007 · asked by Kim Asker", href: "/approvals", since: etDay(-1), due: null, late: false, n: 1, mine: true,
+    }]);
+    expect(of(d, "binders")[0]).toMatchObject({ title: "Ben Binder", detail: "Certificate binder · Cohort 9", href: "/resiliency#binders" });
+    expect(of(d, "recordings")[0]).toMatchObject({ title: "Cohort 9, week 3", href: `${SFHOST}/lightning/r/Makeup_Video__c/${id(13)}/view` });
+    expect(of(d, "uploads")[0]).toMatchObject({ title: "4 uploads nobody has looked at", n: 4 });
+    expect(of(d, "grants").map((i) => [i.title, i.detail, i.late])).toEqual([["Example Fund", "Interim report", true], ["Later Fund", "Final report", false]]);
+    expect(of(d, "recurring")[0]).toMatchObject({ title: "Dee Donor", detail: "Payment failed 2 times" });
+    expect(of(d, "dogRecords")[0]).toMatchObject({ title: "Rex: Rabies", detail: "Handler: Hal Handler", due: etDay(-2), late: true });
+    expect(of(d, "thanks").map((i) => [i.title, i.detail, i.href])).toEqual([["Tia Donor", "Gift to mail", "/development/thank-yous"], ["Ned Donor", "The thank-you email didn’t go out", "/development/thank-yous"]]);
+    expect(of(d, "giftCheck")[0]).toMatchObject({ title: "2 payments", href: "/development/giving?year=2026", n: 2 });
+    expect(d.areas).toContain("formErrors");
+    expect(d.areas).not.toContain("quizzes");
+  });
+
+  it("shows follow-ups that are theirs or nobody's, and only counts the ones other staff are on", async () => {
+    const { d, raw } = await load(org());
+    expect(d.work.map((w) => w.ref)).toEqual(["OUT-1", "OUT-2"]);
+    expect(d.withOthers).toEqual({ resiliency: 1 });
+    expect(raw).not.toContain("Someone Elses");
+  });
+
+  it("app accounts waiting for a person come from the app's own database, as a count", async () => {
+    const at = Math.floor(Date.now() / 1000) - 3 * 86_400;
+    await env.DB.prepare("INSERT INTO member_invites (id, contact_id, email_mac, status, source, reason, created_at) VALUES ('todo-1', ?, 'mac', 'review', 'interest', 'shared_email', ?)").bind(PERSON, at).run();
+    const { d, raw } = await load(org());
+    expect(of(d, "accounts")).toEqual([expect.objectContaining({ title: "1 interest form to match to a person", n: 1, since: etDay(-3), href: "/people#accounts" })]);
+    expect(raw).not.toContain("shared_email");
+  });
+});
+
+describe("one list never costs the others", () => {
+  it("a list this person may not see is left out, not reported as broken", async () => {
+    const { d } = await load(org({ due: () => json({ error: "forbidden" }, 403) }));
+    expect(d.failed).toEqual([]);
+    expect(d.areas).not.toContain("dogRecords");
+    expect(of(d, "binders")).toHaveLength(1);
+  });
+
+  it("a list that breaks is named, and the rest still shows", async () => {
+    const { status, d } = await load(org({ due: () => json({ error: "server_error" }, 500), list: () => json(lists({ failed: ["quizzes", "nonsense"] })) }));
+    expect(status).toBe(200);
+    expect(d.failed.sort()).toEqual(["dogRecords", "quizzes"]);
+    expect(d.listFailed).toBe(false);
+    expect(d.work).toHaveLength(2);
+  });
+
+  it("without Salesforce's list, follow-ups still show, and the page is told the rest is missing", async () => {
+    const { status, d } = await load(org({ list: () => json({ error: "not_found" }, 404) }));
+    expect(status).toBe(200);
+    expect(d.listFailed).toBe(true);
+    expect(d.work).toHaveLength(2);
+    expect(of(d, "dogRecords")).toHaveLength(1);
+  });
+
+  it("without follow-ups, the other lists still show", async () => {
+    const { status, d } = await load(org({ work: () => json({ error: "server_error" }, 500) }));
+    expect(status).toBe(200);
+    expect(d.failed).toEqual(["followups"]);
+    expect(of(d, "binders")).toHaveLength(1);
+  });
+
+  it("with nothing from Salesforce it says so, rather than show a short list", async () => {
+    const down = () => json({ error: "server_error" }, 500);
+    const { status, d } = await load(org({ work: down, list: down, due: down }));
+    expect(status).toBe(502);
+    expect(d).toEqual({ error: "salesforce_unavailable" });
+  });
+
+  it("a Salesforce sign-in that ended signs the person out of the app", async () => {
+    const seen = fake((u) => (u.toString().startsWith(`${SF}/work`) ? json({}, 401) : null));
+    const ck = await signIn();
+    vi.mocked(globalThis.fetch).mockImplementation(async (input) => {
+      seen.push(String(input));
+      return String(input).includes("/oauth2/token") ? json({ error: "invalid_grant" }, 400) : json({}, 401);
+    });
+    const r = await call(e, `${BASE}/api/todo`, { cookie: ck });
+    expect(r.status).toBe(401);
+    expect(seen.some((u) => u.includes("/todo/list"))).toBe(false);
+  });
+});
+
+describe("shop orders, on their own", () => {
+  const order = (n: number, over: Record<string, unknown> = {}) => ({
+    id: n, number: String(n), status: "processing", placedAt: new Date(Date.now() - 4 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, "Z"), shippedAt: null, printedAt: null,
+    name: "SECRET Buyer", city: "SECRET City", state: "FL", shipping: "USPS", note: "SECRET note", inShipStation: false, tracking: [], items: [{ name: "Paw Ornament", options: "", qty: 2, print: true }], ...over,
+  });
+  const shopOrg = (access: Response, shop: () => Response): Answer => (u) => (u.toString() === `${SF}/store/access` ? access : u.origin === SHOP ? shop() : null);
+  const get = async (answer: Answer) => {
+    const seen = fake(answer);
+    const r = await call(withShop, `${BASE}/api/todo/shop`, { cookie: await signIn(withShop) });
+    const raw = await r.text();
+    return { status: r.status, d: JSON.parse(raw) as TodoShop, raw, seen };
+  };
+
+  it("lists orders to print or ship by number, never the buyer", async () => {
+    const { d, raw } = await get(shopOrg(json({ allowed: true }), () => json({
+      version: 1, asOf: "2026-12-22T17:00:00Z", shippedDays: 30, truncated: false,
+      orders: [order(7), order(8, { status: "on-hold" }), order(9, { status: "completed" }), order(10, { printedAt: "2026-12-22T14:00:00Z", inShipStation: true, placedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z") })],
+    })));
+    expect(d.ok).toBe(true);
+    expect(d.items.map((i) => [i.title, i.detail, i.late])).toEqual([["Order 7", "Print 2 ornaments, then ship · not in ShipStation yet", true], ["Order 10", "Ready to ship", false]]);
+    expect(raw).not.toContain("SECRET");
+  });
+
+  it("without the store role the website is never asked", async () => {
+    const { status, seen } = await get(shopOrg(json({ error: "not_allowed" }, 403), () => json({})));
+    expect(status).toBe(403);
+    expect(seen.some((u) => u.startsWith(SHOP))).toBe(false);
+  });
+
+  it("a website that doesn't answer is reported, not shown as nothing to do", async () => {
+    const { status, d } = await get(shopOrg(json({ allowed: true }), () => new Response("down", { status: 503 })));
+    expect(status).toBe(200);
+    expect(d).toEqual({ ok: false, items: [] });
+  });
+
+  it("the page asks for orders only when the person has the role and the shop is connected", async () => {
+    expect((await load(org(), withShop)).d.shop).toBe(true);
+    vi.restoreAllMocks();
+    expect((await load(org())).d.shop).toBe(false);
+    vi.restoreAllMocks();
+    expect((await load(org({ list: () => json(lists({ store: false })) }), withShop)).d.shop).toBe(false);
+  });
+});
+
+describe("who may ask", () => {
+  it("needs a staff sign-in, and takes no input", async () => {
+    fake(org());
+    for (const p of ["/api/todo", "/api/todo/shop"]) expect((await call(e, `${BASE}${p}`)).status).toBe(401);
+    const ck = await signIn();
+    for (const p of ["/api/todo?userId=005", "/api/todo/shop?x=1"]) expect((await call(e, `${BASE}${p}`, { cookie: ck })).status).toBe(400);
+  });
+
+  it("sample mode answers with made-up data only", async () => {
+    const mock = makeEnv({ DEV_MOCK: "1" });
+    const ck = cookieFrom(await call(mock, `${LOCAL}/auth/login?return=/work`));
+    const d = await (await call(mock, `${LOCAL}/api/todo`, { cookie: ck })).json<TodoData>();
+    expect(new Set(d.items.map((i) => TODO_AREAS[i.area].track))).toEqual(new Set(["resiliency", "k9", "community", "fundraising", "leadership"]));
+    expect((await (await call(mock, `${LOCAL}/api/todo/shop`, { cookie: ck })).json<TodoShop>()).items.length).toBeGreaterThan(0);
+  });
+});
+
+describe("grouping by track", () => {
+  const base = (over: Partial<TodoData> = {}): TodoData => ({
+    asOf: "x", tracks: [], areas: ["followups", "binders", "uploads", "approvals", "recordings"], work: [], withOthers: {}, failed: [], listFailed: false, shop: false,
+    items: [...cleanTodo(lists(), SFHOST).items], ...over,
+  });
+  const wi = (n: number, over: Record<string, unknown>) => follow(n, { lastUpdateOn: null, lastUpdateBy: null, assignedToName: null, followUpOn: null, ...over }) as unknown as TodoData["work"][number];
+  const shape = (d: TodoData, show: Parameters<typeof todoSections>[2] = "yours", shop: TodoShop | null = null) =>
+    todoSections(d, shop, show).filter((s) => s.count > 0).map((s) => [s.track, s.groups.map((g) => g.area)]);
+
+  it("someone who manages no track in particular gets every track they may work in", () => {
+    expect(shape(base())).toEqual([["resiliency", ["recordings", "binders"]], ["k9", ["uploads"]], ["fundraising", ["grants", "recurring", "thanks", "giftCheck"]], ["leadership", ["approvals"]]]);
+  });
+
+  it("a track's manager starts on it, plus what is theirs by name; the other tracks stay a press away", () => {
+    const d = base({ tracks: ["k9"], work: [wi(1, {}), wi(2, { track: "k9" }), wi(3, { mine: true, assignedToId: USER })], withOthers: { resiliency: 2, k9: 1 } });
+    expect(shape(d)).toEqual([["resiliency", ["followups"]], ["k9", ["followups", "uploads"]], ["leadership", ["approvals"]]]);
+    expect(todoSections(d, null, "yours").map((s) => s.withOthers)).toEqual([0, 1, 0, 0, 0]);
+    expect(todoSections(d, null, "yours")[0].groups[0].work.map((w) => w.id)).toEqual([id(3)]);
+    expect(todoSections(d, null, "resiliency")[0].groups.find((g) => g.area === "followups")!.work).toHaveLength(2);
+  });
+
+  it("shop orders sit with Community relations", () => {
+    const shop: TodoShop = { ok: true, items: [{ area: "orders", id: "7", title: "Order 7", detail: null, href: "/store", since: null, due: null, late: true, n: 1, mine: false }] };
+    expect(shape(base({ tracks: ["community"] }), "yours", shop)).toEqual([["community", ["orders"]], ["leadership", ["approvals"]]]);
+  });
+
+  it("urgent kinds come first, then late ones, and counts add up what each row stands for", () => {
+    const d = base({ work: [wi(1, { priority: 1, overdue: true })] });
+    expect(todoSections(d, null, "resiliency")[0]).toMatchObject({ count: 3, late: 1, groups: [{ area: "followups", urgent: true }, { area: "recordings" }, { area: "binders" }] });
+    expect(todoSections(d, null, "k9")[0].count).toBe(4);
+  });
+
+  it("names what was checked and is clear, never what couldn't be checked or isn't theirs", () => {
+    const d = base({ areas: ["followups", "binders", "formErrors", "quizzes"], failed: ["quizzes"] });
+    expect(clearAreas(d, null, "yours")).toEqual(["formErrors"]);
+    expect(clearAreas(d, { ok: true, items: [] }, "yours")).toEqual(["orders", "formErrors"]);
+    expect(clearAreas(d, { ok: false, items: [] }, "community")).toEqual([]);
+  });
+});

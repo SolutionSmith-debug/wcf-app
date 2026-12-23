@@ -9,6 +9,8 @@ import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from
 import type { StaffPractice } from "./practice";
 import type { AttendanceData } from "./attendance-types";
 import type { StoreData, StoreOrder } from "./store";
+import type { TodoData, TodoShop } from "./todo";
+import type { PathData } from "./path";
 import type { ProgressData } from "./progress";
 import type { DogHealth, DogReview, NewContact } from "./dog-review";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
@@ -61,6 +63,9 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const api = {
   session: () => req<SessionInfo>("/api/session"),
   home: () => req<HomeData>("/api/home"),
+  /** My work: everything waiting on this person, and the website's shop orders on their own. */
+  todo: () => req<TodoData>("/api/todo"),
+  todoShop: () => req<TodoShop>("/api/todo/shop"),
   work: (f: WorkFilter) => req<WorkData>(`/api/work?filter=${encodeURIComponent(f)}`),
   person: (id: string) => req<PersonData>(`/api/person/${encodeURIComponent(id)}`),
   updateOutreach: (id: string, status: string, note: string) =>
@@ -138,6 +143,7 @@ export const api = {
   attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
   /** Group averages only; each look is logged. */
   progress: () => req<ProgressData>("/api/progress"),
+  path: () => req<PathData>("/api/path"),
   storeOrders: () => req<StoreData>("/api/store/orders"),
   markPrinted: (id: number, printed: boolean) => req<{ order: StoreOrder }>(`/api/store/orders/${id}/printed`, { method: "POST", body: JSON.stringify({ printed }) }),
   /** Each call is written to the activity log. */

@@ -5,6 +5,7 @@ import { onLink } from "../lib/router";
 import type { HomeData } from "../lib/types";
 import { WorkList } from "../components/WorkList";
 import { SinceLastVisit } from "../components/SinceLastVisit";
+import { AlsoWaiting } from "../components/AlsoWaiting";
 
 const URGENT = new Set(["risk", "overdue"]);
 
@@ -62,10 +63,11 @@ export function HomePage({ name, org }: { name: string; org: string }) {
         </p>
       )}
       <SinceLastVisit />
+      <AlsoWaiting />
       <section className="panel" aria-labelledby="mywork">
         <div className="panel-head">
-          <h2 id="mywork">Most urgent work</h2>
-          <a href="/work" onClick={onLink} className="see-all">See all work</a>
+          <h2 id="mywork">Most urgent follow-ups</h2>
+          <a href="/work?filter=all" onClick={onLink} className="see-all">See all follow-ups</a>
         </div>
         {data && <WorkList items={data.work} empty="Nothing waiting. Every open item has been handled." />}
       </section>
