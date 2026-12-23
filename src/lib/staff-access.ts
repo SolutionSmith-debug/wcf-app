@@ -160,6 +160,23 @@ export interface ChangeAnswer {
   data: StaffAccessData | null;
 }
 
+/** One role in a batch. Never app sign-in going away, and never a track: each of those is a step of its own. */
+export interface RoleChange { role: RoleName; give: boolean }
+/** Roles in one request: each is two saves in Salesforce, so a longer list goes in parts and the page can say how far it is. */
+export const BATCH_MAX = 8;
+export interface RoleResult extends RoleChange {
+  /** Why it wasn't made: a rule's code, or what went wrong. Null when it is done. */
+  error: string | null;
+}
+export interface BatchAnswer {
+  ok: true;
+  /** One line per role asked for, in the same order. */
+  results: RoleResult[];
+  /** True when something stopped the rest (Salesforce didn't answer, or the sign-in ended): don't send the next part. */
+  stopped: boolean;
+  data: StaffAccessData | null;
+}
+
 /** Every rule Salesforce can stop a change with. */
 export const REFUSALS = {
   own_access: "Nobody can change their own access. Ask another super admin.",
@@ -213,6 +230,63 @@ export function whyNot(d: StaffAccessData, p: StaffPerson, role: AccessItem, giv
   if (info.notWith && isRole(info.notWith) && holds(p, info.notWith)) return "role_conflict";
   if (info.single && holders(d, role).length > 0) return "one_person";
   return null;
+}
+
+// ── ticking several roles at once ────────────────────────────────────────────
+
+/** What a super admin has ticked (true: give) or unticked (false: take away) and not saved yet. */
+export type Picks = Partial<Record<RoleName, boolean>>;
+
+/** The changes those ticks come to: roles going away first, then app sign-in, then the rest. Ticks that already hold are left out. */
+export function changesOf(p: StaffPerson, picks: Picks): RoleChange[] {
+  const take = ROLE_NAMES.filter((r) => r !== APP_ROLE && picks[r] === false && holds(p, r));
+  const give = ROLE_NAMES.filter((r) => r !== APP_ROLE && picks[r] === true && !holds(p, r));
+  if (!holds(p, APP_ROLE) && (give.length || picks[APP_ROLE])) give.unshift(APP_ROLE);
+  return [...take.map((role) => ({ role, give: false })), ...give.map((role) => ({ role, give: true }))];
+}
+
+/** The person as they would stand once those changes are saved, with app sign-in, which comes along with any role. */
+function afterwards(p: StaffPerson, picks: Picks): StaffPerson {
+  const cs = changesOf(p, picks);
+  const roles = p.roles.filter((h) => !cs.some((c) => c.role === h.name));
+  for (const c of cs) if (c.give) roles.push({ name: c.role, via: null });
+  if (!roles.some((h) => h.name === APP_ROLE)) roles.push({ name: APP_ROLE, via: null });
+  return { ...p, roles };
+}
+
+/** Why this role's box can't be changed right now, given what else is ticked. Null when it can. */
+export function boxBlocked(d: StaffAccessData, p: StaffPerson, picks: Picks, r: RoleName): Refusal | null {
+  if (holds(p, r)) return whyNot(d, p, r, false);
+  if (r === APP_ROLE) return whyNot(d, p, r, true);
+  const then = afterwards(p, picks);
+  return whyNot(d, { ...then, roles: then.roles.filter((h) => h.name !== r) }, r, true);
+}
+
+/**
+ * Select all: every role that can be given, on top of what is ticked. Left for a person to tick: super admin, and the
+ * roles one person can't hold together (safety lead or deputy, Board Secretary or Chair). Choosing one is a decision.
+ */
+export function selectAll(d: StaffAccessData, p: StaffPerson, picks: Picks, area?: Area): Picks {
+  const out: Picks = { ...picks };
+  const mine = ROLE_NAMES.filter((r) => !area || roleInfo(r).area === area);
+  for (const r of mine) if (out[r] === false) delete out[r];
+  for (const r of mine) {
+    if (r !== SUPER_ROLE && !roleInfo(r).notWith && !holds(p, r) && !boxBlocked(d, p, out, r)) out[r] = true;
+  }
+  return out;
+}
+
+/** The list of changes with a batch as one line: same person, same reason, one after the other within a few minutes. */
+export function groupChanges(rows: AccessChange[]): AccessChange[][] {
+  const out: AccessChange[][] = [];
+  const at = (c: AccessChange) => (c.on ? Date.parse(c.on) : NaN);
+  for (const c of rows) {
+    const g = out.at(-1), last = g?.at(-1);
+    const same = last && last.person === c.person && last.by === c.by && last.reason === c.reason && last.give === c.give
+      && last.status === c.status && last.result === c.result && Math.abs(at(last) - at(c)) <= 5 * 60_000;
+    if (g && same) g.push(c); else out.push([c]);
+  }
+  return out;
 }
 
 /**

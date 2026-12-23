@@ -59,6 +59,13 @@ async function pickPhoto(page) {
   await page.waitForSelector(".photo-controls input[type=range]");
 }
 
+/** Hides the menu beside the page (or shows it again). The button keeps the focus. A phone's width has no such button. */
+async function foldMenu(page, to) {
+  if (page.viewportSize().width < 1000) return;
+  await page.click(".menu-fold");
+  await page.waitForSelector(to === "hidden" ? ".menu-fold.folded:focus" : ".menu-fold:not(.folded):focus");
+}
+
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
 const memberSteps = (t) => [
   ["/approvals (ask form)", async () => {
@@ -137,6 +144,15 @@ const memberSteps = (t) => [
     await t.page.waitForSelector("dialog.find[open]");
     await t.page.keyboard.type("sample");
     await t.page.waitForSelector("dialog.find .find-group");
+  }],
+  ["/people (menu hidden, and still hidden on the next page)", async () => {
+    await t.go("/");
+    await foldMenu(t.page, "hidden");
+    await t.go("/people");
+    if (await t.page.locator("#side-list").count() && t.page.viewportSize().width >= 1000) fail("the staff menu came back by itself on the next page");
+  }],
+  ["/people (menu shown again)", async () => {
+    await foldMenu(t.page, "shown");
   }],
   ["/person (timeline, filtered)", async () => {
     await t.go("/person/003SAMPLE0000002");
@@ -406,23 +422,28 @@ const memberSteps = (t) => [
   ["/staff-access (giving a private role, no reason yet)", async () => {
     await t.go("/staff-access");
     await t.page.click('details.grant:has-text("Riley Sample") summary');
-    await t.page.selectOption('details.grant:has-text("Riley Sample") select', "WCF_Development");
+    await t.page.locator('details.grant:has-text("Riley Sample")').getByLabel("Development", { exact: true }).check();
     await t.page.click(".sa-form button[type=submit]");
     await t.page.waitForSelector(".sa-form [role=alert]");
   }],
   ["/staff-access (a role given, every person open)", async () => {
-    // The passes share one sample store: weekly checks may already be given, so take it away first.
+    // The passes share one sample store: whichever way weekly checks stands, change it.
     await t.go("/staff-access");
     const riley = t.page.locator('details.grant:has-text("Riley Sample")');
     await riley.locator("summary").click();
-    const give = !(await riley.locator("li", { hasText: "Weekly checks" }).count());
-    if (give) await riley.locator("select").selectOption("WCF_Weekly_Checks_Staff");
-    else await riley.locator("li", { hasText: "Weekly checks" }).locator(".btn-line").click();
+    await riley.getByLabel("Weekly checks", { exact: true }).click();
     await t.page.fill(".sa-form textarea", "Sample: helps with Resiliency classes.");
     await t.page.click(".sa-form button[type=submit]");
     // Done, or refused because another pass did the same thing first (said in the form, or at the top if the form is gone).
-    await t.page.waitForSelector(".page-head ~ .notice-ok, [role=alert]");
+    await t.page.waitForSelector(".sa-result, [role=alert]");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
+  }],
+  ["/staff-access (select all, not saved)", async () => {
+    await t.go("/staff-access");
+    const riley = t.page.locator('details.grant:has-text("Riley Sample")');
+    await riley.locator("summary").click();
+    await riley.locator("button", { hasText: "Select all" }).click();
+    await t.page.waitForSelector(".sa-form");
   }],
   ["/staff-access (choosing a track)", async () => {
     await t.go("/staff-access");
@@ -441,7 +462,7 @@ const memberSteps = (t) => [
     await t.page.fill(".sa-form textarea", "Sample: runs events and volunteers.");
     await t.page.click(".sa-form button[type=submit]");
     // Done, or refused because another pass changed Jordan first (said in the form, or at the top if the form is gone).
-    await t.page.waitForSelector(".page-head ~ .notice-ok, [role=alert]");
+    await t.page.waitForSelector(".sa-result, [role=alert]");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
   }],
   ["/resiliency (a make-up recording approved or taken back)", async () => {
@@ -908,6 +929,14 @@ const memberSteps = (t) => [
   ["/member/account (adding a passkey)", async () => {
     await t.page.click("button:has-text('Add a passkey on this device')");
     await t.page.waitForSelector("#add-key-h");
+  }],
+  ["/member/class (menu hidden)", async () => {
+    await t.go("/member/class");
+    await foldMenu(t.page, "hidden");
+    await t.page.waitForSelector(".sessions");
+  }],
+  ["/member/class (menu shown again)", async () => {
+    await foldMenu(t.page, "shown");
   }],
   ["/member/account (largest text)", async () => {
     await t.go("/member/account");

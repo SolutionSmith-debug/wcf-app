@@ -15,6 +15,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   only; the member side and the notices' text load apart too (`test/downloads.test.ts` checks it), so shared code takes WCF's name
   and links from `src/legal/links.ts`, never `content.tsx`. A list that can grow past 25 rows uses `src/components/FirstRows.tsx`,
   never for high-risk follow-ups or anything someone has to act on today.
+- Side menus (Seth, Dec 23 2026): both can be hidden with "Hide menu" (`src/lib/useMenuHidden.ts`, `MenuFold`), remembered in that browser only;
+  the cookies and member privacy notices say so. Phones keep their own menus.
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
@@ -240,6 +242,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Super admins (`WCF_Super_Admin` permission set) give and take away WCF's own app roles at `/staff-access`. The rules live in
   `WCF_AppAccess` (Salesforce), not only in the app: listed roles only, never your own access, a reason every time, every
   change logged in `WCF_Access_Change__c`. A new app permission set goes in both role lists (a test compares them).
+- Several roles can be ticked, or all selected, and saved with one reason (Seth, Dec 23 2026): each is still checked, made and logged on its own.
+  Select all never ticks super admin, safety lead or deputy, Board Secretary or Chair, or a track. App sign-in and tracks go one at a time.
 - Never an agent tool, never a way to change profiles, Salesforce admin powers or users. The reason stays out of the audit log.
 - Tracks (Seth, Dec 23 2026: management by track, not by named person): Resiliency, canine operations, community relations. Each is
   one permission set group, given or taken in one step, one per person, only on a Minimum Access profile. Leadership holds none.

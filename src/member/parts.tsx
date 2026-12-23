@@ -8,6 +8,8 @@ export { longDay } from "../lib/format";
 import { LegalFooter } from "../components/LegalFooter";
 import { ReadingHelp, ReadingHelpButton, useTextSize, type TextSize } from "./ReadingHelp";
 import { Icon } from "../components/Icon";
+import { MenuFold } from "../components/MenuFold";
+import { useMenuHidden } from "../lib/useMenuHidden";
 
 /** How much each text size enlarges the page (the same numbers as the zoom rules in app.css). */
 const ZOOM: Record<TextSize, number> = { 1: 1, 2: 1.25, 3: 1.5 };
@@ -34,6 +36,7 @@ function useMedia(query: string): boolean {
  * `program` false = a volunteer or donor who isn't in a program: the menu leaves the program pages out.
  * The menu stands beside the page when the screen has room for both at the member's text size. Otherwise it folds
  * into one bar ("Menu" and the page you are on) that stays at the top and opens the list when pressed.
+ * Beside the page, a member can hide it ("Hide menu"), and it stays hidden on every page until they show it again.
  * `narrow` is for the sign-in, join and new-password forms: a shorter line, so the fields aren't stretched.
  * Text size and read-aloud open from the "Reading help" button in the header, on every screen.
  */
@@ -51,6 +54,8 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
   }, [menu]);
   const textSize = useTextSize();
   const wide = useMedia(`(min-width: ${Math.round(WIDE_AT * ZOOM[textSize])}px)`) && menu !== undefined;
+  const fold = useMenuHidden();
+  const folded = wide && fold.hidden;
   const [open, setOpen] = useState(false);
   const nav = useRef<HTMLElement>(null);
   const listId = useId();
@@ -73,7 +78,7 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
   const labelOf = (x: (typeof MEMBER_MENU)[number]) => (x.page === "home" && !program ? "Home" : x.label);
   const now = pages.find((x) => x.page === menu), here = now ? labelOf(now) : title;
   return (
-    <div className="member" data-text={textSize} data-wide={wide ? "" : undefined}>
+    <div className="member" data-text={textSize} data-wide={wide ? "" : undefined} data-folded={folded ? "" : undefined}>
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <a href="/member" onClick={onLink} className="brand">
@@ -89,18 +94,20 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
       <ReadingHelp page={title} />
       {menu && (
         <nav ref={nav} className={open ? "member-nav open" : "member-nav"} aria-label="Your pages">
-          {!wide && (
+          {wide ? <MenuFold hidden={folded} onToggle={fold.toggle} controls={listId} /> : (
             <button type="button" className="menu-btn" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
               <Icon name="menu" />Menu
               <span className="menu-now"><span className="sr-only">, you are on </span>{here}</span>
               <Icon name="down" size={18} />
             </button>
           )}
-          <ul id={listId}>
-            {pages.map((x) => (
-              <li key={x.page}><a href={x.href} onClick={(e) => { onLink(e); setOpen(false); }} aria-current={x.page === menu ? "page" : undefined}>{labelOf(x)}</a></li>
-            ))}
-          </ul>
+          {!folded && (
+            <ul id={listId}>
+              {pages.map((x) => (
+                <li key={x.page}><a href={x.href} onClick={(e) => { onLink(e); setOpen(false); }} aria-current={x.page === menu ? "page" : undefined}>{labelOf(x)}</a></li>
+              ))}
+            </ul>
+          )}
         </nav>
       )}
       {sample && <div className="sample" role="region" aria-label="Sample data notice">Sample data. This person is made up.</div>}

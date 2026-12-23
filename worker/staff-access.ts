@@ -2,6 +2,8 @@
 //
 //   GET  /   staff, the app roles each one holds, and the last changes
 //   POST /   {userId, role, give, reason}   make one change. role: one app role, or a whole track (its group's name)
+//   POST /batch   {userId, changes: [{role, give}], reason}   several roles for one person, each checked, made and
+//                 written down on its own: one that is refused doesn't stop the others. Never a track or app sign-in going away.
 //
 // The Apex class WCF_AppAccess decides everything, as the signed-in person: only a super admin gets an answer, only the
 // app's own permission sets can be given, nobody changes their own access. It writes the change down first ("request")
@@ -20,8 +22,9 @@ import { forgetMyTrack } from "./my-track";
 import { audit, destroyByHash } from "./session";
 import type { Env, Vars } from "./types";
 import {
-  AGENT_ROLE, APP_ROLE, ROLE_NAMES, TRACK_NAMES, cleanReason, isItem, isRefusal, isRole, isSensitive, isTrack, itemTitle, trackInfo, whyNot,
-  type AccessChange, type AccessItem, type ChangeAnswer, type ChangeStatus, type HeldRole, type Refusal, type RoleName, type StaffAccessData, type StaffPerson,
+  AGENT_ROLE, APP_ROLE, BATCH_MAX, ROLE_NAMES, TRACK_NAMES, cleanReason, isItem, isRefusal, isRole, isSensitive, isTrack, itemTitle, trackInfo, whyNot,
+  type AccessChange, type AccessItem, type BatchAnswer, type ChangeAnswer, type ChangeStatus, type HeldRole, type Refusal, type RoleChange, type RoleName, type RoleResult,
+  type StaffAccessData, type StaffPerson,
   type TrackName,
 } from "../src/lib/staff-access";
 
@@ -87,6 +90,21 @@ export function checkChange(b: Record<string, unknown> | null, okUser: (id: stri
   return reason ? { userId: b.userId, role: b.role, give: b.give, reason } : "bad_reason";
 }
 
+export interface BatchInput { userId: string; changes: RoleChange[]; reason: string }
+export function checkBatch(b: Record<string, unknown> | null, okUser: (id: string) => boolean): BatchInput | "bad_request" | "bad_reason" {
+  if (!b || Object.keys(b).some((k) => !["userId", "changes", "reason"].includes(k))) return "bad_request";
+  if (typeof b.userId !== "string" || !okUser(b.userId) || !Array.isArray(b.changes) || !b.changes.length || b.changes.length > BATCH_MAX) return "bad_request";
+  const changes: RoleChange[] = [];
+  for (const x of b.changes) {
+    const o = obj(x);
+    if (Object.keys(o).some((k) => k !== "role" && k !== "give") || !isRole(o.role) || typeof o.give !== "boolean") return "bad_request";
+    if ((o.role === APP_ROLE && !o.give) || changes.some((c) => c.role === o.role)) return "bad_request";
+    changes.push({ role: o.role, give: o.give });
+  }
+  const reason = cleanReason(b.reason);
+  return reason ? { userId: b.userId, changes, reason } : "bad_reason";
+}
+
 // ── after a change ───────────────────────────────────────────────────────────
 
 /** Someone who no longer has the app is signed out of it now, not at their next click. */
@@ -103,29 +121,40 @@ async function signOutEverywhere(env: Env, sfUserId: string): Promise<void> {
   }
 }
 
+interface Made { role: AccessItem; give: boolean; also: AccessItem[] }
+
+/** What WCF's admin mailbox reads: one sentence for a track, one for the private roles given and one for those taken away. */
+function sentences(made: Made[], whom: string): string[] {
+  const out: string[] = [];
+  for (const m of made.filter((x) => isTrack(x.role))) {
+    const roles = m.also.filter(isSensitive).map(itemTitle);
+    out.push(`${m.give ? `put ${whom} on` : `took ${whom} off`} ${itemTitle(m.role)}.${roles.length ? ` Also taken away: ${roles.join(", ")}.` : ""}`);
+  }
+  for (const give of [true, false]) {
+    const roles = made.filter((m) => m.give === give && !isTrack(m.role)).flatMap((m) => [m.role, ...m.also]).filter(isSensitive).map(itemTitle);
+    if (roles.length) out.push(`${give ? "gave" : "took away"} ${roles.length === 1 ? "this role" : "these roles"} ${give ? "to" : "from"} ${whom}: ${roles.join(", ")}.`);
+  }
+  return out;
+}
+
 /** The app catches up with what Salesforce has just done. Trouble here never turns a finished change into an error. */
-async function settle(c: C, v: ChangeInput, also: AccessItem[], person: string | null): Promise<void> {
+async function settle(c: C, userId: string, made: Made[], person: string | null): Promise<void> {
   const env = c.env;
   const s = c.get("session");
   try {
-    const gone = v.give ? [] : [v.role, ...also];
-    if (gone.includes(APP_ROLE)) await signOutEverywhere(env, v.userId);
+    const gone = made.flatMap((m) => (m.give ? [] : [m.role, ...m.also]));
+    if (gone.includes(APP_ROLE)) await signOutEverywhere(env, userId);
     // Their menu follows the new track at their next click, not in a few minutes.
-    if ([v.role, ...also].some(isTrack)) forgetMyTrack(v.userId);
-    if (gone.includes(APP_ROLE) || gone.includes(AGENT_ROLE)) for (const g of await grantsOf(env, v.userId)) await endGrant(env, g.id);
+    if (made.some((m) => [m.role, ...m.also].some(isTrack))) forgetMyTrack(userId);
+    if (gone.includes(APP_ROLE) || gone.includes(AGENT_ROLE)) for (const g of await grantsOf(env, userId)) await endGrant(env, g.id);
     // WCF's admin mailbox hears about every private or powerful role, so a change nobody expected is noticed.
-    const told = [v.role, ...also].filter(isSensitive);
+    const told = sentences(made, person ?? "a staff member");
     const to = (env.STAFF_ALERT_TO ?? "").trim().toLowerCase();
     if (to && told.length) {
-      const roles = told.filter((r) => r !== v.role || !isTrack(r)).map(itemTitle);
-      const whom = person ?? "a staff member";
-      const does = isTrack(v.role)
-        ? `${v.give ? `put ${whom} on` : `took ${whom} off`} ${itemTitle(v.role)}.${roles.length ? ` Also taken away: ${roles.join(", ")}.` : ""}`
-        : `${v.give ? "gave" : "took away"} ${roles.length === 1 ? "this role" : "these roles"} ${v.give ? "to" : "from"} ${whom}: ${roles.join(", ")}.`;
       const origin = env.APP_ORIGIN ?? "";
       await deliver(env, "access", to, {
         subject: "WCF app: a staff access change",
-        lead: `${s.displayName} ${does}`,
+        lead: told.map((t) => `${s.displayName} ${t}`).join(" "),
         after: [`Why, and everyone's roles: ${origin}/staff-access`, "If you didn't expect this, check with them, and look at the list of changes on that page."],
       });
     }
@@ -216,45 +245,105 @@ staffAccess.get("/", async (c) => {
   }
 });
 
+/** The two steps in Salesforce: write it down, then make it. Gives back what else went with it. */
+async function make(c: C, v: ChangeInput): Promise<AccessItem[]> {
+  const s = c.get("session");
+  const asked = obj(await apex<unknown>(c.env, s, "POST", "/request", undefined, v, BASE));
+  if (typeof asked.changeId !== "string" || !isSfId(asked.changeId)) throw new SalesforceError("upstream", "no change id");
+  const done = obj(await apex<unknown>(c.env, s, "POST", "/apply", undefined, { changeId: asked.changeId }, BASE));
+  if (done.ok !== true) throw new SalesforceError("upstream", "not applied");
+  return list(done.also).filter(isItem);
+}
+
+const logger = (c: C, userId: string) => (role: AccessItem, give: boolean, outcome: "ok" | "denied" | "error", why?: string) => audit(c.env, {
+  sfUserId: c.get("session").sfUserId, actorName: c.get("session").displayName, action: give ? "access.give" : "access.take", recordId: userId, outcome,
+  detail: itemTitle(role).replace(/^the /, "") + (why ? ` (${why})` : ""),
+});
+/** A change that wasn't made, in the activity log. Gives back the rule that stopped it, if it was one. */
+async function logWrong(log: ReturnType<typeof logger>, role: AccessItem, give: boolean, e: unknown): Promise<Refusal | null> {
+  const no = refusal(e);
+  const denied = no !== null || (e instanceof SalesforceError && e.code === "forbidden");
+  await log(role, give, denied ? "denied" : "error", no ?? (e instanceof SalesforceError ? e.code : "error"));
+  return no;
+}
+
+const userCheck = (sample: boolean) => (id: string) => isUserId(id) || (sample && SAMPLE_USER.test(id));
+
 staffAccess.post("/", requireAppWrite, async (c) => {
   const s = c.get("session");
   const sample = useMock(c.env, c.req.url);
-  const v = checkChange(await jsonObject(c), (id) => isUserId(id) || (sample && SAMPLE_USER.test(id)));
+  const v = checkChange(await jsonObject(c), userCheck(sample));
   if (typeof v === "string") return c.json({ error: v }, 400);
-  const log = (outcome: "ok" | "denied" | "error", why?: string) => audit(c.env, {
-    sfUserId: s.sfUserId, actorName: s.displayName, action: v.give ? "access.give" : "access.take", recordId: v.userId, outcome,
-    detail: itemTitle(v.role).replace(/^the /, "") + (why ? ` (${why})` : ""),
-  });
+  const log = logger(c, v.userId);
   // Said here first so it reads the same whatever Salesforce is doing; Salesforce refuses it too.
   if (v.userId === s.sfUserId) {
-    await log("denied", "own_access");
+    await log(v.role, v.give, "denied", "own_access");
     return c.json({ error: "own_access" }, 409);
   }
 
   if (sample) {
     const r = mockChange(v, s.displayName);
     if (typeof r === "string") return c.json({ error: r }, 409);
-    await log("ok");
+    await log(v.role, v.give, "ok");
     return c.json({ ok: true, also: r, data: mockStore() } satisfies ChangeAnswer);
   }
 
   let also: AccessItem[];
   try {
-    const asked = obj(await apex<unknown>(c.env, s, "POST", "/request", undefined, v, BASE));
-    if (typeof asked.changeId !== "string" || !isSfId(asked.changeId)) throw new SalesforceError("upstream", "no change id");
-    const done = obj(await apex<unknown>(c.env, s, "POST", "/apply", undefined, { changeId: asked.changeId }, BASE));
-    if (done.ok !== true) throw new SalesforceError("upstream", "not applied");
-    also = list(done.also).filter(isItem);
+    also = await make(c, v);
   } catch (e) {
-    const no = refusal(e);
-    const denied = no !== null || (e instanceof SalesforceError && e.code === "forbidden");
-    await log(denied ? "denied" : "error", no ?? (e instanceof SalesforceError ? e.code : "error"));
+    const no = await logWrong(log, v.role, v.give, e);
     if (no) return c.json({ error: no }, no === "bad_reason" ? 400 : 409);
     return handleSfError(c, e);
   }
-  await log("ok", also.length ? `and ${also.length} more` : undefined);
+  await log(v.role, v.give, "ok", also.length ? `and ${also.length} more` : undefined);
   // The change is made. The rest is catching up.
   const data = await overview(c).catch(() => null);
-  await settle(c, v, also, data?.people.find((p) => p.userId === v.userId)?.name ?? null);
+  await settle(c, v.userId, [{ role: v.role, give: v.give, also }], data?.people.find((p) => p.userId === v.userId)?.name ?? null);
   return c.json({ ok: true, also, data } satisfies ChangeAnswer);
+});
+
+staffAccess.post("/batch", requireAppWrite, async (c) => {
+  const s = c.get("session");
+  const sample = useMock(c.env, c.req.url);
+  const v = checkBatch(await jsonObject(c), userCheck(sample));
+  if (typeof v === "string") return c.json({ error: v }, 400);
+  const log = logger(c, v.userId);
+  if (v.userId === s.sfUserId) {
+    for (const x of v.changes) await log(x.role, x.give, "denied", "own_access");
+    return c.json({ error: "own_access" }, 409);
+  }
+
+  const results: RoleResult[] = [];
+  const made: Made[] = [];
+  let stopped = false;
+  // One after the other: Salesforce locks the list of changes for each, and a later role can depend on an earlier one.
+  for (const x of v.changes) {
+    if (stopped) {
+      results.push({ ...x, error: "not_tried" });
+      continue;
+    }
+    const one: ChangeInput = { userId: v.userId, ...x, reason: v.reason };
+    if (sample) {
+      const r = mockChange(one, s.displayName);
+      if (typeof r !== "string") await log(x.role, x.give, "ok");
+      results.push({ ...x, error: typeof r === "string" ? r : null });
+      continue;
+    }
+    try {
+      made.push({ ...x, also: await make(c, one) });
+      await log(x.role, x.give, "ok");
+      results.push({ ...x, error: null });
+    } catch (e) {
+      const no = await logWrong(log, x.role, x.give, e);
+      // A rule stops this role only. Anything else would stop the next ones too.
+      if (!no && !made.length) return handleSfError(c, e);
+      if (!no) stopped = true;
+      results.push({ ...x, error: no ?? (e instanceof SalesforceError && e.code === "forbidden" ? "forbidden" : "salesforce_unavailable") });
+    }
+  }
+  if (sample) return c.json({ ok: true, results, stopped, data: mockStore() } satisfies BatchAnswer);
+  const data = await overview(c).catch(() => null);
+  if (made.length) await settle(c, v.userId, made, data?.people.find((p) => p.userId === v.userId)?.name ?? null);
+  return c.json({ ok: true, results, stopped, data } satisfies BatchAnswer);
 });
