@@ -89,7 +89,7 @@ public without sharing class WCF_SampleStaff {
         tops[10].Hidden_Reason__c = 'Does not belong in this space';
         WCF_SampleKit.ins(tops);
         List<WCF_Community_Post__c> replies = new List<WCF_Community_Post__c>();
-        List<String> said = new List<String>{ 'Same here.', 'I do, in the workbook margins.', 'That is great target hear.', 'I walk at six, happy target check in.', 'Thank you for saying that.', 'I will be there.', 'Under The course, I think.' };
+        List<String> said = new List<String>{ 'Same here.', 'I do, in the workbook margins.', 'That is great to hear.', 'I walk at six, happy to check in.', 'Thank you for saying that.', 'I will be there.', 'Under The course, I think.' };
         for (Integer i = 0; i < said.size(); i++) {
             Integer target = i + 1;
             Boolean cls = target < 5;
