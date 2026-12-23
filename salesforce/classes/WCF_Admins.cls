@@ -3,9 +3,10 @@
  * things. The only powers reserved for super admin currently are what we have already described."). The one place that
  * decides it, so every page means the same people.
  *
- * An admin: an active user with the app sign-in, on no track, who is either a Salesforce admin ("View Setup and
- * Configuration", by profile or permission set) or holds the app's Super admin role. Someone on a track is never one,
- * whatever else they hold: a track is one program's work.
+ * An admin: an active user with the app sign-in, on no track, who is either a Salesforce administrator ("Modify All
+ * Data", by profile or permission set) or holds the app's Super admin role. "View Setup" is not the sign of one: Salesforce
+ * gives it to ordinary profiles too (Standard User, Read Only). Someone on a track is never an admin, whatever else they
+ * hold: a track is one program's work.
  *
  * Being an admin gives no access by itself, and it opens nothing kept for super admins, the safety roles, the score
  * viewer or the board. Permission set assignments are setup data, read in system context; only user Ids leave this class.
@@ -34,7 +35,7 @@ public without sharing class WCF_Admins {
         app.removeAll(onTrack);
         cache = new Set<Id>();
         if (app.isEmpty()) return new Set<Id>();
-        for (PermissionSetAssignment a : [SELECT AssigneeId FROM PermissionSetAssignment WHERE AssigneeId IN :app AND PermissionSet.PermissionsViewSetup = true LIMIT 5000])
+        for (PermissionSetAssignment a : [SELECT AssigneeId FROM PermissionSetAssignment WHERE AssigneeId IN :app AND PermissionSet.PermissionsModifyAllData = true LIMIT 5000])
             cache.add(a.AssigneeId);
         Set<Id> permIds = new Map<Id, CustomPermission>([SELECT Id FROM CustomPermission WHERE DeveloperName = :SUPER_PERM AND NamespacePrefix = null]).keySet();
         for (PermissionSetAssignment a : [SELECT AssigneeId FROM PermissionSetAssignment WHERE AssigneeId IN :app
