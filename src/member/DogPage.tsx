@@ -283,18 +283,20 @@ function AddReceipt({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void
     if (type !== "application/pdf" && !type.startsWith("image/")) return a.setMsg({ ok: false, text: memberError(new ApiError(400, "bad_file")) });
     setReading(true);
     try {
-      const { readReceipt } = await import("./receipt-reader");
+      // Reading it only saves typing. If the reader can't download (a weak signal, or the app was updated while this page
+      // sat open), the receipt is still added and the person types the details.
+      const read = await import("./receipt-reader").then((m) => m.readReceipt, () => async (): Promise<ReceiptGuess> => ({}));
       let g: ReceiptGuess = {};
       if (type === "application/pdf") {
         if (f.size > MAX_DOC_BYTES) throw new ApiError(413, "too_big");
         setFile({ blob: f, name: f.name });
-        g = await readReceipt({ pdf: f }, setStatus).catch(() => ({}));
+        g = await read({ pdf: f }, setStatus).catch(() => ({}));
       } else {
         const small = await shrinkPhoto(f, 2000);
         const blob = small?.blob ?? f;
         if (blob.size > MAX_DOC_BYTES) throw new ApiError(413, "too_big");
         setFile({ blob, name: small ? f.name.replace(/\.\w+$/, "") + ".jpg" : f.name });
-        if (small) g = await readReceipt({ picture: small.canvas }, setStatus).catch(() => ({}));
+        if (small) g = await read({ picture: small.canvas }, setStatus).catch(() => ({}));
       }
       setGuess(g);
       setForm((x) => ({
