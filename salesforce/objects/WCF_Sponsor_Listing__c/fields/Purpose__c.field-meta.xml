@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Purpose__c</fullName>
+    <description>What WCF will use the money for, as donors read it before they give. Can&apos;t be changed once a gift has come in: Florida law holds WCF to what it told donors.</description>
+    <label>What a Gift Pays For</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <length>255</length>
+    <type>Text</type>
+</CustomField>

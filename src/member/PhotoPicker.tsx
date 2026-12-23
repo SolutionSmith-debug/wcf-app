@@ -27,9 +27,9 @@ export const PhotoWho = ({ supporter = false }: { supporter?: boolean }) => supp
   </p>
 );
 
-/** children: what goes under the preview once there is one (a Save button). */
-export function PhotoPicker({ label, picked, onPick, disabled, required = false, supporter = false, children }: {
-  label: string; picked: Picked | null; onPick: (p: Picked) => void; disabled: boolean; required?: boolean; supporter?: boolean; children?: ReactNode;
+/** children: what goes under the preview once there is one (a Save button). tips: for a picture that isn't of a member. */
+export function PhotoPicker({ label, picked, onPick, disabled, required = false, supporter = false, tips, children }: {
+  label: string; picked: Picked | null; onPick: (p: Picked) => void; disabled: boolean; required?: boolean; supporter?: boolean; tips?: string[]; children?: ReactNode;
 }) {
   const id = useId();
   const [problem, setProblem] = useState<string | null>(null);
@@ -61,8 +61,12 @@ export function PhotoPicker({ label, picked, onPick, disabled, required = false,
   return (
     <>
       <ul className="tips">
-        <li>Just you, with your face easy to see.</li>
-        <li>Nothing you&rsquo;d mind {supporter ? "WCF staff" : "your classmates"} seeing.</li>
+        {tips ? tips.map((t) => <li key={t}>{t}</li>) : (
+          <>
+            <li>Just you, with your face easy to see.</li>
+            <li>Nothing you&rsquo;d mind {supporter ? "WCF staff" : "your classmates"} seeing.</li>
+          </>
+        )}
       </ul>
       <div className="field">
         <label htmlFor={id}>{label}</label>

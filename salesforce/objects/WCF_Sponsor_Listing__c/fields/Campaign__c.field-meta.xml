@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Campaign__c</fullName>
+    <description>The event this is about (Kind = Event), if it has a volunteer event campaign. Its date shows to donors. Optional.</description>
+    <label>Event Campaign</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Campaign</referenceTo>
+    <relationshipLabel>Sponsor Listings</relationshipLabel>
+    <relationshipName>WCF_Sponsor_Listings</relationshipName>
+    <type>Lookup</type>
+</CustomField>

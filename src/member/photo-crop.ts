@@ -47,9 +47,9 @@ export function draw(canvas: HTMLCanvasElement, bmp: ImageBitmap, f: Framing, si
 }
 
 /** The framed square as the JPEG the app saves. */
-export async function toJpeg(bmp: ImageBitmap, f: Framing): Promise<{ blob: Blob; preview: string } | null> {
+export async function toJpeg(bmp: ImageBitmap, f: Framing, size = PHOTO_SIDE): Promise<{ blob: Blob; preview: string } | null> {
   const canvas = document.createElement("canvas");
-  if (!draw(canvas, bmp, f)) return null;
+  if (!draw(canvas, bmp, f, size)) return null;
   const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.85));
   return blob ? { blob, preview: canvas.toDataURL("image/jpeg", 0.85) } : null;
 }

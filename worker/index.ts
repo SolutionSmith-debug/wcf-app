@@ -31,6 +31,7 @@ import { governance } from "./governance";
 import { staffAccess } from "./staff-access";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
+import { impact, sponsor } from "./member-donor";
 import { member } from "./member";
 import { memberEvents } from "./member-events";
 import { signup } from "./signup";
@@ -51,6 +52,7 @@ import { approvals } from "./approvals";
 import { merges } from "./merge";
 import { board } from "./board";
 import { teams } from "./teams";
+import { donorPages } from "./donor-pages";
 import { development } from "./development";
 import { finance } from "./finance";
 import { books, quickbooksCallback } from "./quickbooks";
@@ -467,6 +469,9 @@ member.route("/forum", forum);
 member.route("/nearby", nearby);
 // Their own volunteer pass for event check-in (member-pass.ts).
 member.route("/pass", memberPass);
+// Donors: where WCF's money goes, and sponsoring a dog, an event or an item (member-donor.ts).
+member.route("/impact", impact);
+member.route("/sponsor", sponsor);
 member.route("/", access);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
@@ -479,6 +484,8 @@ app.route("/api/staff-access", staffAccess);
 app.route("/api/training", trainingStaff);
 // The Resiliency weekly checks: questions and participants' scores (Weekly checks role only).
 app.route("/api/weekly-checks", weeklyChecks);
+// What donors read: where the money goes, and what they can sponsor (Donor pages role only).
+app.route("/api/donor-pages", donorPages);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
 // Staff approvals (approvals.ts) and board and committee review, roster and governance register (board.ts).

@@ -9,7 +9,7 @@ import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type Outc
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "signin" | "reset" | "join" | "signup" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -28,6 +28,8 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "events", href: "/member/events", label: "Events" },
   { page: "volunteer", href: "/member/volunteer", label: "Volunteer" },
   { page: "giving", href: "/member/giving", label: "My giving" },
+  { page: "sponsor", href: "/member/sponsor", label: "Sponsor" },
+  { page: "impact", href: "/member/impact", label: "Where the money goes" },
   { page: "help", href: "/member/help", label: "Help near you" },
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Practice log", programOnly: true, handlerOnly: true },
@@ -105,6 +107,8 @@ export type Route =
   | { name: "websiteEvents" }
   /** Which events the member app shows, and what it says about them. */
   | { name: "appEvents" }
+  /** What donors read: where the money goes, and what they can sponsor. */
+  | { name: "donorPages"; tab: "money" | "sponsor" }
   /** Who signed up for which events, one event's list, and one person's events and staff notes. */
   | { name: "eventSignups"; tab: "events" | "people" }
   | { name: "eventSignupsEvent"; id: string }
@@ -207,6 +211,7 @@ export function parse(loc: Location): Route {
   }
   if (p === "/website-events") return { name: "websiteEvents" };
   if (p === "/app-events") return { name: "appEvents" };
+  if (p === "/donor-pages") return { name: "donorPages", tab: q.get("tab") === "sponsor" ? "sponsor" : "money" };
   if (p === "/event-signups") return { name: "eventSignups", tab: q.get("tab") === "people" ? "people" : "events" };
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
   if (es) return es[1] ? { name: "eventSignupsPerson", id: es[2] } : { name: "eventSignupsEvent", id: es[2] };
