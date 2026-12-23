@@ -30,6 +30,7 @@ export const isPart = (x: string | null): x is PartKey => PARTS.some((p) => p.ke
 const LEFT_TEXT: Record<LeftOut, (n: number, amount: number) => string> = {
   refunded: (n, a) => `${money(a)} given back on ${plural(n, "payment")}. It is already taken off the totals.`,
   disputed: (n, a) => `${plural(n, "payment")} the donor's bank is disputing, ${money(a)}. Counted again if WCF wins.`,
+  unconfirmed: (n, a) => `${plural(n, "website gift")} Stripe hasn't confirmed, ${money(a)}. Counted once it does.`,
   not_paid: (n) => `${plural(n, "record")} marked won with no payment received.`,
   no_amount: (n) => `${plural(n, "record")} marked won with no amount filled in.`,
   goods: (n) => `${plural(n, "gift")} of goods or services. WCF doesn't put a price on these.`,
@@ -160,7 +161,7 @@ function Display({ d, period, source }: { d: Received; period: Period; source: s
         <Section id="fin-left" title="Left out of the totals" hint="Records in Salesforce that brought in no money, and money given back.">
           {left.length === 0 ? <p className="empty">Nothing in this period.</p> : (
             <ul className="fin-left">
-              {LEFT_OUT.flatMap((k) => { const l = left.find((x) => x.name === k); return l ? [<li key={k}><b>{k === "refunded" || k === "disputed" ? money(l.amount) : count(l.count)}</b> <span>{LEFT_TEXT[k](l.count, l.amount)}</span></li>] : []; })}
+              {LEFT_OUT.flatMap((k) => { const l = left.find((x) => x.name === k); return l ? [<li key={k}><b>{k === "refunded" || k === "disputed" || k === "unconfirmed" ? money(l.amount) : count(l.count)}</b> <span>{LEFT_TEXT[k](l.count, l.amount)}</span></li>] : []; })}
             </ul>
           )}
         </Section>
