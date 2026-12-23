@@ -1,6 +1,9 @@
 // Larger text and read-aloud, on every member screen (Dec 22 2026: for members with a brain injury or low vision).
+// They sit behind the "Reading help" button in the header, so they are one press away on every page without
+// always taking a row at the top (Seth, Dec 23 2026). A member who leaves the row open keeps it on every page.
 //
-// Text size is kept in this browser's own storage, never sent anywhere. Read-aloud uses only a voice that runs on the
+// Text size, and whether the row is open, are kept in this browser's own storage, never sent anywhere. The cookies,
+// privacy and accessibility notices say so: keep them true. Read-aloud uses only a voice that runs on the
 // device itself: some browsers offer voices that send the words to a company's servers, and these pages hold a
 // member's own information, so those voices are never used. Without an on-device voice the button doesn't show.
 
@@ -126,12 +129,85 @@ function useReadAloud(page: string) {
   return { can: Boolean(synth && voice), reading, start, stop };
 }
 
-/** The bar under the crisis line: text size, and read this page aloud. */
+// ── showing and hiding ───────────────────────────────────────────────────────
+
+// Hidden until a member asks for it. Leaving it open is remembered in this browser, the way text size is, so
+// someone who uses it has it on every page and every visit. Hiding it clears that.
+const SHOW_KEY = "wcf-reading-help";
+function storedShowing(): boolean {
+  try {
+    return localStorage.getItem(SHOW_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+let showing: boolean | null = null;
+let moveFocus = false;
+const showListeners = new Set<() => void>();
+function readShowing(): boolean {
+  if (showing === null) showing = storedShowing();
+  return showing;
+}
+function setShowing(v: boolean): void {
+  showing = v;
+  try {
+    if (v) localStorage.setItem(SHOW_KEY, "1");
+    else localStorage.removeItem(SHOW_KEY);
+  } catch {
+    /* storage is blocked: it lasts until the page closes */
+  }
+  showListeners.forEach((f) => f());
+}
+function subscribeShowing(f: () => void) {
+  showListeners.add(f);
+  // Another tab opened or hid it.
+  const onStorage = (e: StorageEvent) => {
+    if (e.key !== null && e.key !== SHOW_KEY) return;
+    showing = storedShowing();
+    f();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => { showListeners.delete(f); window.removeEventListener("storage", onStorage); };
+}
+const useShowing = (): boolean => useSyncExternalStore(subscribeShowing, readShowing, () => false);
+
+const ROW_ID = "reading-help";
+
+/** The header button that shows or hides text size and read-aloud. */
+export function ReadingHelpButton() {
+  const open = useShowing();
+  return (
+    <button
+      type="button" className="rh-toggle" aria-expanded={open} aria-controls={open ? ROW_ID : undefined}
+      onClick={() => { moveFocus = !open; setShowing(!open); }}
+    >
+      <span className="rh-aa" aria-hidden="true">Aa</span><span className="rh-word">Reading help</span>
+    </button>
+  );
+}
+
+/** The row under the crisis line: text size, and read this page aloud. Shown from the header's "Reading help" button. */
 export function ReadingHelp({ page }: { page: string }) {
+  const open = useShowing();
+  return open ? <ReadingHelpRow page={page} /> : null;
+}
+
+function ReadingHelpRow({ page }: { page: string }) {
   const size = useTextSize();
   const read = useReadAloud(page);
+  const row = useRef<HTMLDivElement>(null);
+  // Opened from the header button: move to the row, so a keyboard or screen reader lands on what just appeared.
+  useEffect(() => {
+    if (!moveFocus) return;
+    moveFocus = false;
+    row.current?.querySelector<HTMLButtonElement>("button[aria-pressed='true']")?.focus({ preventScroll: true });
+  }, []);
+  const hide = () => {
+    setShowing(false);
+    document.querySelector<HTMLButtonElement>(".rh-toggle")?.focus({ preventScroll: true });
+  };
   return (
-    <div className="reading-help" role="region" aria-label="Reading help">
+    <div className="reading-help" role="region" aria-label="Reading help" id={ROW_ID} ref={row}>
       <div className="text-size" role="group" aria-labelledby="text-size-l">
         <span id="text-size-l">Text size</span>
         <span className="ts-set">
@@ -145,6 +221,7 @@ export function ReadingHelp({ page }: { page: string }) {
           <Icon name={read.reading ? "stop" : "speaker"} size={18} />{read.reading ? "Stop reading" : "Read this page aloud"}
         </button>
       )}
+      <button type="button" className="rh-hide" onClick={hide}>Hide<span className="sr-only"> reading help</span></button>
     </div>
   );
 }

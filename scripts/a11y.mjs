@@ -600,6 +600,9 @@ const memberSteps = (t) => [
   }],
   ["/member/account (largest text)", async () => {
     await t.go("/member/account");
+    // Text size and read-aloud open from the header's "Reading help" button, and stay open once opened.
+    await t.page.click(".rh-toggle");
+    await t.page.waitForSelector(".reading-help button[aria-pressed='true']:focus");
     await t.page.click(".reading-help button:has-text('Largest')");
     await t.page.waitForSelector(".member[data-text='3'] .devices li");
   }],
@@ -612,6 +615,10 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".member[data-text='3'] .steps");
     await t.page.click(".reading-help button:has-text('Standard')");
     await t.page.waitForSelector(".member[data-text='1']");
+  }],
+  ["/member (reading help hidden again)", async () => {
+    await t.page.click(".reading-help .rh-hide");
+    await t.page.waitForSelector(".rh-toggle[aria-expanded='false']:focus");
   }],
   ["/member (sign-out warning)", async () => {
     await t.page.clock.install();

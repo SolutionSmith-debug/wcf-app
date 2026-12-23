@@ -279,6 +279,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             uses it. It is never sent to WCF. Choosing &ldquo;Standard&rdquo; clears it.
           </li>
           <li>
+            <strong>Reading help.</strong> If a member leaves &ldquo;Reading help&rdquo; open, the browser remembers that on that device
+            so it stays open on every page. It is never sent to WCF. Hiding it clears it.
+          </li>
+          <li>
             <strong>The bot check.</strong> When WCF switches on its bot check, the create-account and new-password pages show
             Cloudflare Turnstile in a small frame from Cloudflare. That frame may keep its own strictly necessary item for the check.
             It isn&rsquo;t used for advertising. See the members&rsquo; <a href="/member/privacy">privacy notice</a>.
@@ -301,7 +305,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Buttons and form fields have clear text labels, and images have text alternatives.</li>
           <li>Text meets AA contrast in light and dark mode. Status is never shown by color alone.</li>
           <li>Pages work at 200% zoom and on phone screens.</li>
-          <li>Every member page has a text size choice (Standard, Large, Largest) and, when the phone or computer has its own voice, a &ldquo;Read this page aloud&rdquo; button that marks each part as it reads.</li>
+          <li>Every member page has a &ldquo;Reading help&rdquo; button at the top. It opens a text size choice (Standard, Large, Largest) and, when the phone or computer has its own voice, a &ldquo;Read this page aloud&rdquo; button that marks each part as it reads.</li>
           <li>Each release is checked with automated accessibility tests in light and dark mode. Keyboard use was last checked on December 20, 2026.</li>
         </ul>
         <h2>Known gaps</h2>
@@ -525,7 +529,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </ul>
         <h2>Text size and read-aloud</h2>
         <p>
-          The text size you choose is kept in your browser on that device, not sent to WCF. &ldquo;Read this page aloud&rdquo; uses
+          The text size you choose, and whether you leave &ldquo;Reading help&rdquo; open, are kept in your browser on that device,
+          not sent to WCF. &ldquo;Read this page aloud&rdquo; uses
           a voice that runs on your own phone or computer, so the words on the page aren&rsquo;t sent anywhere. If your device has no
           voice of its own, the button doesn&rsquo;t appear.
         </p>
