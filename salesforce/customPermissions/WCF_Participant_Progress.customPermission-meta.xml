@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>May see how check-in scores change on average, for everyone and by cohort, in the WCF web app. Never a person&apos;s own scores, and never a group of fewer than 5 people (Seth, Dec 23 2026).</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Participant Progress</label>
+</CustomPermission>
