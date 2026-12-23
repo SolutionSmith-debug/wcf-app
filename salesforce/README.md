@@ -66,13 +66,14 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - `classes/WCF_AppTools.cls` + `WCF_AppToolsTest.cls` — `/services/apexrest/wcfapp/v1/tools/*` for staff, with sharing
   and USER_MODE: the quick search key (`POST find`: people, cohorts, dogs), "since you were last here" (`since?at=`,
   counts and a few names; the app keeps the time), one person's timeline (`timeline?id=`: forms, check-ins handed in
-  and due, class, certificate, service dog, follow-up log lines, emails sent; never scores, answers or removal
-  reasons), service dog stage moves from the board (`GET`/`POST stage`: only into Interview or Board Review, only
+  and due, class, certificate, service dog, follow-up log lines, emails sent, and through `WCF_PersonActivity` event
+  sign-ups, volunteer hours and, for `WCF_Development` holders only, gifts as `WCF_Giving` sorts them; never scores,
+  answers or removal reasons), service dog stage moves from the board (`GET`/`POST stage`: only into Interview or Board Review, only
   from a submitted application in review, reason required and kept on a completed Task on the Contact; needs edit on
   the program's stage and create on Task) and a ready-to-mail binder's address for the app's USPS check
   (`address?id=`, read only). Same safety rules as `WCF_AppApi` (flags for responders only, never one's own record).
-  Deploy order: after `WCF_AppSafety`, `WCF_AppViews` and `WCF_AppPostClass`; then add `WCF_AppTools` to the
-  WCF App User permission set.
+  Deploy order: after `WCF_AppSafety`, `WCF_AppViews`, `WCF_AppPostClass`, `WCF_AppEvents`, `WCF_Giving` and
+  `WCF_PersonActivity`; then add `WCF_AppTools` to the WCF App User permission set.
 - `classes/WCF_AppPath.cls` + `WCF_AppPathTest.cls` — `GET /services/apexrest/wcfapp/v1/path/steps`, no parameters, for the
   staff "Where people drop off" page (with sharing, USER_MODE, read only): how many people get from the interest form to
   an invitation, the intake, a class and the end of it, the days between, how long until staff first reached or tried
@@ -815,6 +816,41 @@ Setup > External Client App Manager > New:
   refresh token valid until revoked or 12 hours; IP relaxation per WCF policy.
 - Put the consumer key/secret in Cloudflare secrets SF_CLIENT_ID / SF_CLIENT_SECRET.
   Never in this repo.
+
+## One person, one record: merging duplicates (Seth, Dec 23 2026)
+Finds records that may be the same person, asks for the merge, carries it out once someone else approved it, and undoes it.
+- `classes/WCF_PersonMerge.cls` holds the rules; `WCF_AppMerge.cls` (`/services/apexrest/wcfmerge/v1/*`, called as the
+  signed-in staff user) is the app's door to them; `WCF_PersonMergeTest.cls` merges and undoes made-up people for real.
+  Small hooks: `WCF_Approvals` (a merge the app owns can't be marked done by hand), `WCF_AppApprovals` (`mergeId`),
+  `WCF_TimeEntries` (lets a moved time entry through).
+- `objects/WCF_Merge__c`: one merge. Private, and **no permission set reads its fields**: it holds the copy from before
+  (both people's fields, the Id of every attached record). Only `WCF_PersonMerge` reads it.
+- What counts: an email, phone, birthday or address in common, or the same name. The October 2026 import (about 500,000
+  Contacts) shares names with real participants, so a name alone is never enough when either record came from it; those are
+  counted on the person page, never listed. One pair at a time: there is no list to merge from and no bulk merge.
+- Which record stays: the one further along in the program, the one with course work, a form draft or a check-in draft in
+  the app (those carry the Contact Id in a key), and the one the app account belongs to (checked in the Worker, since
+  accounts live in D1). When each record has one of these, the app refuses.
+- Approval: a "Record merge" request (`WCF_Decision_Authority__c` row, off until leadership turns it on and names the
+  approver). The asker can't approve it. The asker or the approver carries it out before it runs out. If either person's
+  name, contact details, consents or status changed since the request, it stops and has to be asked for again.
+- What the kept record gets: the picked name and contact details; anything it had empty; the stricter answer on contact
+  limits and research consent; notes added under its own. Never the interest status or volunteer interest: changing those
+  opens follow-ups and sends email.
+- What Salesforce does and doesn't do (tried in LetterFix, Dec 23 2026): the merge moves every attached record; its own
+  undelete brings back **only the person**, not what was attached. So `undo` uses the copy: it brings the person back
+  (or makes them again if the recycle bin was emptied), moves each record back if it is still on the kept record, makes
+  again the few kinds that can't be moved (notes, attachments, campaign sign-ups, relationships, affiliations), and
+  restores the kept record's fields unless someone changed them since. Anything that couldn't go back is listed on the page.
+- If the app is not available, an admin can still get a person back: Recycle Bin (15 days) for the person, then the Ids in
+  the merge's `Rows__c` for what belonged to them.
+- The copy is personal data: when WCF deletes someone's data on request, delete their `WCF_Merge__c` rows too.
+- Links already emailed to the record that went away may stop working (they were made for that Contact Id); send a new one if one is open.
+- `WCF_App_User` gains the class `WCF_AppMerge` and nothing else.
+- Deploy order (LetterFix first): `WCF_Merge__c`, then `WCF_PersonMerge`, `WCF_Approvals`, `WCF_AppApprovals`,
+  `WCF_TimeEntries`, `WCF_AppMerge` and the tests together, then the permission set.
+- **Not in Production, and no real person has been merged.** Production needs Seth's go-ahead, a named approver, and a
+  look at this list again.
 
 ## Staff approvals and board review
 From WCF's Asynchronous Board Review template and the Dec 21 2026 leadership review. Review is not authorization:

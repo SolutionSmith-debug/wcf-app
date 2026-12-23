@@ -14,6 +14,10 @@ public with sharing class WCF_AppViews {
     public static final Integer MAX_ROWS = 300;
     public static final Integer RECENT_DAYS = 14;
     public static final Set<String> CHECKIN_OPEN = new Set<String>{ 'Invited', 'Reminded', 'Lapsed' };
+    /** Enrollments that hold a seat. "Interested" only asked, and "Withdrawn" left: every page that counts a class uses these. */
+    public static final Set<String> IN_CLASS = new Set<String>{ 'Enrolled', 'Active', 'Completed' };
+    /** People no longer looking for a place: never listed as new interest or a new intake (as in the daily summary). */
+    public static final Set<String> NOT_LOOKING = new Set<String>{ 'Declined', 'Disqualified', 'Removed' };
 
     // ── People & Intake ──────────────────────────────────────────────────────
 
@@ -25,7 +29,7 @@ public with sharing class WCF_AppViews {
         try {
             List<Object> rows = new List<Object>();
             for (Contact c : [SELECT Id, Name, Interest_Status__c, Interest_Date__c FROM Contact
-                    WHERE Interest_Date__c >= :since AND Interest_Status__c != null AND Interest_Status__c != 'Declined'
+                    WHERE Interest_Date__c >= :since AND Interest_Status__c != null AND Interest_Status__c NOT IN :NOT_LOOKING
                     WITH USER_MODE ORDER BY Interest_Date__c DESC LIMIT :MAX_ROWS])
                 rows.add(personRow(c.Id, c.Name, c.Interest_Date__c, today, c.Interest_Status__c));
             out.put('newInterest', block(rows));
@@ -53,12 +57,13 @@ public with sharing class WCF_AppViews {
         } catch (Exception e) { out.put('awaitingCohort', unavailable()); }
 
         try {
-            DateTime sinceDt = DateTime.newInstance(since, Time.newInstance(0, 0, 0, 0));
+            DateTime sinceDt = WCF_AppReports.midnightEt(since);
             List<Object> rows = new List<Object>();
             for (Assessment_Result__c a : [SELECT Contact__c, Contact__r.Name, CreatedDate FROM Assessment_Result__c
                     WHERE Assessment_Wave__c = 'Baseline' AND CreatedDate >= :sinceDt AND Contact__c != null
+                    AND Contact__r.Interest_Status__c NOT IN :NOT_LOOKING
                     WITH USER_MODE ORDER BY CreatedDate DESC LIMIT :MAX_ROWS])
-                rows.add(personRow(a.Contact__c, a.Contact__r.Name, a.CreatedDate.date(), today, 'Intake completed'));
+                rows.add(personRow(a.Contact__c, a.Contact__r.Name, WCF_AppReports.dayEt(a.CreatedDate), today, 'Intake completed'));
             out.put('newIntake', block(rows));
         } catch (Exception e) { out.put('newIntake', unavailable()); }
 
@@ -139,13 +144,14 @@ public with sharing class WCF_AppViews {
         Map<Id, Map<String, Object>> rosterRow = new Map<Id, Map<String, Object>>();
         try {
             for (Program_Enrollment__c pe : [SELECT Id, Contact__c, Contact__r.Name, Status__c, Cohort__c FROM Program_Enrollment__c
-                    WHERE Cohort__c IN :cohortIds AND Status__c != 'Withdrawn' WITH USER_MODE ORDER BY Contact__r.LastName LIMIT 2000]) {
+                    WHERE Cohort__c IN :cohortIds AND Status__c IN :IN_CLASS WITH USER_MODE
+                    ORDER BY Cohort__r.Start_Date__c ASC NULLS FIRST, Contact__r.LastName LIMIT 2000]) {
                 Map<String, Object> m = byId.get(pe.Cohort__c);
                 Map<String, Object> row = new Map<String, Object>{ 'personId' => pe.Contact__c, 'name' => pe.Contact__r.Name, 'status' => pe.Status__c };
                 ((List<Object>) m.get('people')).add(row);
                 rosterRow.put(pe.Id, row);
                 m.put('enrolled', (Integer) m.get('enrolled') + 1);
-                cohortByContact.put(pe.Contact__c, pe.Cohort__c);
+                cohortByContact.put(pe.Contact__c, pe.Cohort__c);   // oldest class first, so someone in two is under the latest
             }
             out.put('rosters', true);
         } catch (Exception e) { out.put('rosters', false); }
@@ -279,8 +285,8 @@ public with sharing class WCF_AppViews {
             open.add(new Map<String, Object>{
                 'id' => p.Id, 'ref' => p.Name, 'personId' => p.Contact__c,
                 'name' => p.Contact__r == null ? 'Unknown person' : p.Contact__r.Name, 'stage' => st,
-                'submittedOn' => sub == null ? null : ymd(sub.date()),
-                'daysWaiting' => sub == null ? null : (Object) sub.date().daysBetween(today),
+                'submittedOn' => sub == null ? null : ymd(WCF_AppReports.dayEt(sub)),
+                'daysWaiting' => sub == null ? null : (Object) WCF_AppReports.dayEt(sub).daysBetween(today),
                 'feePaid' => p.Application_Fee_Paid__c != null && p.Application_Fee_Paid__c > 0, 'feeWaived' => p.Fee_Waived__c == true,
                 'outreachStatus' => o == null ? null : o.Status__c,
                 'owner' => o == null || o.Assigned_To__r == null ? null : o.Assigned_To__r.Name,

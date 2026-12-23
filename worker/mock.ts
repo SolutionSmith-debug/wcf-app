@@ -40,6 +40,10 @@ const PEOPLE: Record<string, { name: string; email: string; phone: string; city:
   "003SAMPLE0000004": { name: "Alicia Moreno", email: "alicia.moreno@example.com", phone: "(555) 010-9034", city: "Tampa", state: "FL" },
   "003SAMPLE0000005": { name: "Tom Okafor", email: "tokafor@example.com", phone: "(555) 010-5567", city: "Nashville", state: "TN" },
   "003SAMPLE0000006": { name: "Riverside VFW Post", email: "post@example.org", phone: "(555) 010-7700", city: "Murfreesboro", state: "TN" },
+  // Second records for three of the people above (worker/merge-mock.ts).
+  "003SAMPLE0000031": { name: "Thomas Okafor", email: "thomas.okafor@example.com", phone: "(555) 010-5567", city: "Nashville", state: "TN" },
+  "003SAMPLE0000032": { name: "Jordan Reyes", email: "j.reyes@example.com", phone: "(555) 010-2231", city: "Clarksville", state: "TN" },
+  "003SAMPLE0000034": { name: "Marc Bell", email: "mbell@example.com", phone: "", city: "Killeen", state: "TX" },
 };
 
 function seed(): MockOutreach[] {

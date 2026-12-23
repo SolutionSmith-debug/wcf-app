@@ -25,6 +25,7 @@ import { ConnectAgentPage } from "./pages/ConnectAgentPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
 import { WeeklyChecksPage } from "./pages/WeeklyChecksPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
+import { MergePage, MergePairPage } from "./pages/MergePage";
 import { BoardPage } from "./pages/BoardPage";
 import { BoardCyclePage } from "./pages/BoardCyclePage";
 import { BoardRosterPage } from "./pages/BoardRosterPage";
@@ -121,6 +122,8 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "staffAccess" && <StaffAccessPage />}
       {route.name === "training" && <TrainingStaffPage />}
       {route.name === "weeklyChecks" && <WeeklyChecksPage tab={route.tab} week={route.week} cohort={route.cohort} />}
+      {route.name === "mergePair" && <MergePairPage keep={route.keep} gone={route.gone} />}
+      {route.name === "merge" && <MergePage id={route.id} />}
       {route.name === "approvals" && <ApprovalsPage show={route.show} />}
       {route.name === "board" && <BoardPage />}
       {route.name === "boardCycle" && <BoardCyclePage key={route.id} id={route.id} />}

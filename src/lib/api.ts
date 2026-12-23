@@ -4,6 +4,7 @@ import type {
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffDue, StaffUploads } from "./handler";
 import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
+import type { MergeAsk, MergeOne, MergePair, MergePerson } from "./merge-types";
 import type { AccessCheck, BoardCycle, BoardOverview, BoardRoles, Register, Roster } from "./board-types";
 import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from "./tools-types";
 import type { StaffPractice } from "./practice";
@@ -125,6 +126,13 @@ export const api = {
   markBinder: (enrollmentId: string, status: "Mailed" | "Ready to Mail") =>
     req<BindersData>(`/api/after-course/binders/${encodeURIComponent(enrollmentId)}`, { method: "POST", body: JSON.stringify({ status }) }),
   afterCourse: (personId: string) => req<AfterCourseData>(`/api/after-course/person/${encodeURIComponent(personId)}`),
+  /** One person, one record: possible duplicates, two records side by side, and one merge from asking to undoing it. */
+  mergePerson: (id: string) => req<MergePerson>(`/api/merge/person/${encodeURIComponent(id)}`),
+  mergePair: (keep: string, gone: string) => req<MergePair>(`/api/merge/pair/${encodeURIComponent(keep)}/${encodeURIComponent(gone)}`),
+  merge: (id: string) => req<MergeOne>(`/api/merge/${encodeURIComponent(id)}`),
+  askMerge: (ask: MergeAsk) => req<MergeOne>("/api/merge/ask", { method: "POST", body: JSON.stringify(ask) }),
+  runMerge: (id: string) => req<MergeOne>(`/api/merge/${encodeURIComponent(id)}/run`, { method: "POST", body: "{}" }),
+  undoMerge: (id: string, reason: string) => req<MergeOne>(`/api/merge/${encodeURIComponent(id)}/undo`, { method: "POST", body: JSON.stringify({ reason }) }),
   approvals: () => req<ApprovalQueue>("/api/approvals"),
   askApproval: (ask: ApprovalAsk) => req<ApprovalRequest>("/api/approvals/request", { method: "POST", body: JSON.stringify(ask) }),
   decideApproval: (id: string, decision: "approve" | "decline" | "board", note: string | null) =>
