@@ -70,6 +70,7 @@ private class WCF_ClassRulesTest {
         insert new List<Attendance__c>{ night(bo, c, 1, true), night(bo, c, 2, true) };
         Wave_Schedule__c w = new Wave_Schedule__c(Participant__c = ava.Contact__c, Source_Cohort__c = c.Id, Wave__c = '30-Day', Status__c = 'Scheduled', Due_Date__c = today().addDays(40));
         insert w;
+        Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
         Test.startTest();
         WCF_ClassRules.dailyRun(System.now());
         System.assertEquals('Active', [SELECT Status__c FROM Program_Enrollment__c WHERE Id = :ava.Id].Status__c, 'the rule is off');
@@ -99,6 +100,7 @@ private class WCF_ClassRulesTest {
         Program_Enrollment__c there = inClass(c, 'Ava');
         insert new List<Attendance__c>{ night(there, c, 1, true), night(there, c, 2, true) };
         WCF_ClassRules.save(true, 2, false);
+        Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
         Test.startTest();
         WCF_ClassRules.dailyRun(System.now());
         Test.stopTest();

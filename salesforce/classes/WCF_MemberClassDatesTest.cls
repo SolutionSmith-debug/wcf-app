@@ -49,6 +49,7 @@ private class WCF_MemberClassDatesTest {
         Contact k = person('Bo', 'Awaiting Cohort');
         Cohort__c c = planned('ZZTEST Dates B', 30, 1);
         String start = String.valueOf(c.Start_Date__c);
+        Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
         Test.startTest();
         System.assertEquals('changed', call('answer', new Map<String, Object>{ 'start' => String.valueOf(today().addDays(31)), 'yes' => true }, k.Id).get('error'));
         Map<String, Object> a = call('answer', new Map<String, Object>{ 'start' => start, 'yes' => true }, k.Id);

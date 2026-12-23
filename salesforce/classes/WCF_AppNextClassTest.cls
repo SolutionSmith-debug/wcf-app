@@ -39,6 +39,7 @@ private class WCF_AppNextClassTest {
         List<Contact> ps = waiting(3);
         Cohort__c c = planned('ZZTEST Next A', 1);
         User u = WCF_AppTestRoles.staff('next', PERMS);
+        Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
         Test.startTest();
         System.runAs(u) {
             Map<String, Object> a = call('GET', 'list?id=' + c.Id, null);
@@ -65,6 +66,7 @@ private class WCF_AppNextClassTest {
         Cohort__c c = planned('ZZTEST Next B', 1);
         Id offer = [SELECT Id FROM WCF_Seat_Offer__c WHERE Cohort__c = :c.Id].Id;
         User u = WCF_AppTestRoles.staff('next', PERMS);
+        Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
         Test.startTest();
         System.runAs(u) {
             Map<String, Object> a = call('POST', 'confirm', new Map<String, Object>{ 'offer' => offer });
@@ -92,6 +94,7 @@ private class WCF_AppNextClassTest {
         for (Program_Enrollment__c pe : pes) Test.setCreatedDate(pe.Id, System.now().addDays(-30));
         insert new List<Attendance__c>{ new Attendance__c(Enrollment__c = pes[1].Id, Session_Date__c = d, Present__c = true), new Attendance__c(Enrollment__c = pes[1].Id, Session_Date__c = d.addDays(7), Present__c = true) };
         User u = WCF_AppTestRoles.staff('next', PERMS);
+        Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
         Test.startTest();
         System.runAs(u) {
             Map<String, Object> m = row(call('GET', 'list', null), 'missed', ps[0].Id);

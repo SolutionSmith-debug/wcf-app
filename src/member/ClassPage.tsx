@@ -6,6 +6,7 @@ import { CALENDAR_URL, memberApi } from "./api";
 import { CallMe } from "./CallMe";
 import { CertificateNote, SinceYouStarted } from "./AfterCourse";
 import { nightOf } from "./Attendance";
+import { ClassDatesPanel } from "./ClassDates";
 import { Classmates } from "./Classmates";
 import { OutLink, longDay, useMemberRead } from "./parts";
 import { SessionRow } from "./SessionRow";
@@ -35,6 +36,7 @@ export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
           <p><a href="/member/course" onClick={onLink}>See what the course covers</a></p>
         </>
       )}
+      {c && c.cohort?.state !== "finished" && <ClassDatesPanel onEnd={onEnd} onMoved={r.retry} />}
       {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} onEnd={onEnd} />}
       {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
       {c && <SinceYouStarted onEnd={onEnd} />}

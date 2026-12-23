@@ -1,0 +1,20 @@
+/* Planning classes (staff): the next class, facilitators' notes and time on forms. Rows and panels are the shared ones. */
+.rows li.nc-row { align-items: center; }
+.nc-row .row-meta { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.nc-row .plink, .nc-row > span:first-child { overflow-wrap: anywhere; }
+.nc-form { flex: 1 1 100%; min-width: 0; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r3); padding: 4px 14px 14px; margin: 8px 0 4px; }
+.nc-form .field { margin: 14px 0 0; min-width: 0; max-width: 560px; }
+.nc-form select { max-width: 100%; }
+.nc-form fieldset.field { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 20px; max-width: none; }
+.nc-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nc-rule { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; margin: 0 0 14px; }
+.nc-rule .field { margin: 0; }
+.nc-notes { flex: 1 1 100%; margin: 4px 0 0; padding: 0; list-style: none; }
+.nc-notes li { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 8px 0; }
+.nc-notes p { margin: 0 0 4px; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* My class: when they can start, and the place held for them. */
+.cd-dates { display: flex; flex-wrap: wrap; gap: 14px 20px; }
+.cd-dates .field { flex: 0 1 220px; min-width: 0; }
+.cd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; }
+.cd-starts { margin: 4px 0 14px; padding-left: 20px; }
