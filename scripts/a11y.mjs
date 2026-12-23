@@ -290,8 +290,8 @@ const memberSteps = (t) => [
     else await riley.locator("li", { hasText: "Weekly checks" }).locator(".btn-line").click();
     await t.page.fill(".sa-form textarea", "Sample: helps with Resiliency classes.");
     await t.page.click(".sa-form button[type=submit]");
-    // Done, or refused because another pass did the same thing first.
-    await t.page.waitForSelector(".page-head ~ .notice-ok, .sa-form [role=alert]");
+    // Done, or refused because another pass did the same thing first (said in the form, or at the top if the form is gone).
+    await t.page.waitForSelector(".page-head ~ .notice-ok, [role=alert]");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
   }],
   ["/member-community (taking a post down, a space open with a reply box)", async () => {
