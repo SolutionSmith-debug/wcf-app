@@ -230,7 +230,7 @@ function RateItem({ r, onChange }: { r: RateRow; onChange: () => void }) {
 
   return (
     <li>
-      <p className="sent-head"><strong>{r.name}</strong> · {r.current === null ? <span className="tag-miss">No hourly cost</span> : <>{dollars(r.current)} an hour</>}</p>
+      <p className="sent-head"><strong>{r.name}</strong> · {r.current === null ? <span className="tag tag-miss">No hourly cost</span> : <>{dollars(r.current)} an hour</>}</p>
       {r.history.length > 0 && (
         <details>
           <summary>Past and future costs ({r.history.length})</summary>
