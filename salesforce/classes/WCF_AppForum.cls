@@ -276,7 +276,7 @@ global with sharing class WCF_AppForum {
             if (gid != null) { g.Id = gid; update g; } else insert g;
         }
 
-        /** The photo on a post, for a moderator. Never on the moderator's own post: like the rest of its handling. */
+        /** The photo on a post, for a moderator. On their own post too: it is their own picture, and says nothing about its handling. */
         void photo(Id postId) {
             List<WCF_Community_Post__c> ps = postId == null ? new List<WCF_Community_Post__c>() : [SELECT Photo__c FROM WCF_Community_Post__c WHERE Id = :postId];
             try {

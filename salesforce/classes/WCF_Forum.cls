@@ -48,7 +48,8 @@ public without sharing class WCF_Forum {
     public static final Integer MAX_REPLIES = 2000;
     public static final Integer REPORTS_MAX = 5, PHRASES_MAX = 200, PHRASE_MAX = 80, GROUPS_MAX = 60;
     /** The title of a photo's File, so staff who meet one in Salesforce know what it is. */
-    public static final String PHOTO_TITLE = 'Community photo (WCF app)';
+    /** The File's title once it is on a post, and until then: a File still called the second an hour later is cleared away. */
+    public static final String PHOTO_TITLE = 'Community photo (WCF app)', LOOSE_TITLE = 'Community photo, not on a post yet (WCF app)';
 
     /** What a member can say about someone else's post (the app's value => the picklist's). */
     public static final Map<String, String> REPORT_REASONS = new Map<String, String>{
