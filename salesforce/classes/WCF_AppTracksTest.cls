@@ -169,6 +169,37 @@ private class WCF_AppTracksTest {
         System.assertEquals(new Set<String>{ 'resiliency', 'k9' }, keys(call(WCF_AppTestRoles.runnerAsResponder(), 'GET', 'person', new Map<String, String>{ 'id' => person() }, null).get('tracks')));
     }
 
+    @IsTest static void onlyCanineOperationsReviewsAnApplication() {
+        WCF_Program__c p = [SELECT Id FROM WCF_Program__c WHERE Program_Type__c = 'WCF Service Dog Program' AND Contact__c = :person()];
+        WCF_Reference__c ref = new WCF_Reference__c(WCF_Program__c = p.Id, Name = 'Zz Reference');
+        insert ref;
+        User dog = WCF_AppTestRoles.onTrack('review', DOG);
+        Map<String, Object> one = review(dog, 'GET', 'one', p.Id, null);
+        System.assertEquals(200, one.get('_status'), JSON.serialize(one));
+        for (String k : new List<String>{ 'healthAvailable', 'referencesAvailable', 'logAvailable', 'canLog' }) System.assertEquals(true, one.get(k), k);
+        System.assertEquals(200, review(dog, 'GET', 'health', p.Id, null).get('_status'));
+        Map<String, Object> entry = new Map<String, Object>{ 'referenceId' => ref.Id, 'on' => String.valueOf(WCF_AppApi.todayEt()), 'method' => 'Phone', 'outcome' => 'No answer', 'note' => 'zz' };
+        System.assertEquals(200, review(dog, 'POST', 'contact', null, entry).get('_status'));
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Reference_Contact__c WHERE WCF_Reference__c = :ref.Id]);
+        for (User u : new List<User>{ WCF_AppTestRoles.onTrack('noreview', RES), WCF_AppTestRoles.onTrack('noreview2', CR) }) {
+            System.assertEquals(403, review(u, 'GET', 'one', p.Id, null).get('_status'));
+            System.assertEquals(403, review(u, 'POST', 'contact', null, entry).get('_status'));
+        }
+    }
+    static Map<String, Object> review(User u, String method, String path, Id id, Map<String, Object> body) {
+        WCF_MemberApplication.testForm = Blob.valueOf('{"sections":[]}');
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfapp/v1/dog-review/' + path;
+        if (id != null) req.params.put('id', id);
+        if (body != null) req.requestBody = Blob.valueOf(JSON.serialize(body));
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        System.runAs(u) { if (method == 'GET') WCF_AppDogReview.doGet(); else WCF_AppDogReview.doPost(); }
+        Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        out.put('_status', RestContext.response.statusCode);
+        return out;
+    }
+
     @IsTest static void whatStaysClosedIsClosedInSalesforceItself() {
         User res = WCF_AppTestRoles.onTrack('resfls', RES), dog = WCF_AppTestRoles.onTrack('dogfls', DOG), cr = WCF_AppTestRoles.onTrack('crfls', CR);
         for (User u : new List<User>{ res, dog, cr }) {
