@@ -527,6 +527,8 @@ their profile allows, as before. Who is on which track is in Salesforce only, ne
   can't be handed to someone on another track, and `GET me` tells the app the track for its menu.
 - `classes/WCF_AppTracksTest.cls` — a made-up manager on each track, on a Minimum Access profile with nothing else: what
   opens and what is refused. `WCF_AppTestRoles.onTrack` makes one. `System.runAs` can't sign in through a browser.
+  `classes/WCF_AppTracksWorkTest.cls` presses the save buttons on each track's own pages the same way, and as the other two
+  tracks. A new button on a track's page gets a line there: a role made for an administrator can miss a field it writes.
 - Leadership and class attendance: `WCF_App_User` no longer opens `Attendance__c`, `Makeup_Video__c` or `Session_Feedback__c`.
   Give the System Administrator profile read on those fields (edit on `Approved__c` and `Approved_At__c`), on
   `WCF_Outreach__c.Track__c` and on `User.WCF_Track__c` BEFORE deploying the smaller `WCF_App_User`.
