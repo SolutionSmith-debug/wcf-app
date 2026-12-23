@@ -189,10 +189,8 @@ private class WCF_AppTracksTest {
                     news.put((String) i.get('key'), (Integer) i.get('count'));
                 }
             }
-            // The sandbox may hold other sign-ups and events, so an event sign-up may be there too.
-            kinds.remove('event_signup');
             System.assertEquals(want.get(g), kinds, g);
-            System.assert(news.get('work') >= (g == RES ? 2 : g == DOG ? 1 : 3), g + ' ' + news);
+            System.assert(news.get('work') == (g == RES ? 2 : g == DOG ? 1 : 3), g + ' ' + news);
             System.assertEquals(g == RES, news.containsKey('interest'), g + ' ' + news);
             System.assertEquals(g == RES, news.containsKey('checkins'), g + ' ' + news);
             System.assertEquals(g == DOG, news.containsKey('apps'), g + ' ' + news);
