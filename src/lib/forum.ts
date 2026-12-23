@@ -277,7 +277,7 @@ export interface ForumOverview {
   /** Posts left out of the list because the signed-in person wrote them as a participant: another moderator reads those. */
   own: number;
   spaces: StaffSpace[];
-  /** Private messages with an open report, oldest first. */
+  /** Private messages with an open report: safety reports first, then the oldest. */
   messages: StaffMessage[];
   /** Every topic and group, open ones first. */
   groups: StaffGroup[];
@@ -292,6 +292,12 @@ export interface StaffSpaceData { asOf: string; space: SpaceKey & { name: string
 /** The waiting list's order: a safety report or a watch phrase first, then the oldest. */
 export function queueOrder(a: StaffPost, b: StaffPost): number {
   const urgent = (p: StaffPost) => (p.watch || p.reports.some((r) => r.reason === "safety") ? 0 : 1);
+  return urgent(a) - urgent(b) || a.at.localeCompare(b.at);
+}
+
+/** Reported private messages, the same way: a safety report first, then the oldest. */
+export function messageOrder(a: StaffMessage, b: StaffMessage): number {
+  const urgent = (m: StaffMessage) => (m.reports.some((r) => r.reason === "safety") ? 0 : 1);
   return urgent(a) - urgent(b) || a.at.localeCompare(b.at);
 }
 

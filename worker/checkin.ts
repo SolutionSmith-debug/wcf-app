@@ -13,6 +13,7 @@ import { CheckinRefused, memberCheckin, saveCheckin } from "./checkin-data";
 import { useMock } from "./data";
 import { requireAppWrite, sfAnswer } from "./guard";
 import { log, noInput, requireMember, wait } from "./member";
+import { notShared } from "./shared-account";
 import { MemberServiceOff } from "./member-data";
 import { programOnly } from "./member-me";
 import { slowDown, type Limit, type MC } from "./member-store";
@@ -71,7 +72,7 @@ checkin.get("/", noInput, async (c) => {
 });
 
 for (const kind of ["draft", "submit"] as const) {
-  checkin.post(`/${kind}`, requireAppWrite, noInput, async (c) => {
+  checkin.post(`/${kind}`, notShared, requireAppWrite, noInput, async (c) => {
     const v = await body(c);
     if (!v) return c.json({ error: "bad_request" }, 400);
     const m = c.get("member");
