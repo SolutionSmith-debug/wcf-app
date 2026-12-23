@@ -63,7 +63,10 @@ private class WCF_AppProgressTest {
         System.assertEquals(1, cope.get('better'));
         System.assertEquals(null, cells(report).get(SPRING + '|who5|end'), 'nobody has that score');
         Map<String, Object> spring;
-        for (Object g : (List<Object>) report.get('groups')) if (((Map<String, Object>) g).get('id') == (String) SPRING) spring = (Map<String, Object>) g;
+        for (Object o : (List<Object>) report.get('groups')) {
+            Map<String, Object> g = (Map<String, Object>) o;
+            if (String.valueOf(g.get('id')) == String.valueOf(SPRING)) spring = g;
+        }
         System.assertEquals(6, spring.get('started'));
         System.assertEquals(5, spring.get('later'));
         System.assertEquals('2026-03-02', spring.get('starts'));
