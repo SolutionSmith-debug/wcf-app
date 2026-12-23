@@ -12,7 +12,9 @@
  *   POST /services/apexrest/wcfweeklychecks/v1/approve  {"week":3,"version":".."}   approved, and shown to members
  *   POST /services/apexrest/wcfweeklychecks/v1/hide     {"week":3}                  not offered; holds nobody back
  *
- * Who: only staff holding the WCF_Weekly_Checks custom permission (permission set WCF_Weekly_Checks_Staff). They get no
+ * Who: staff holding the WCF_Weekly_Checks custom permission (permission set WCF_Weekly_Checks_Staff). Any admin
+ * (WCF_Admins) may also read the questions and approve or hide a week (Seth, Dec 23 2026: "Any admin should be able to
+ * approve basic things"), and nothing else here: no changes to a question, no scores, no answers. Nobody gets
  * access to the quiz objects themselves, which also hold handler training: Records below reads and writes them in system
  * mode, only for Course "Resiliency", after that check. Classes and enrollments are read as the signed-in user, so
  * sharing still decides whose scores they can reach. Nobody sees their own scores as a participant (WCF_AppSafety).
@@ -30,6 +32,8 @@ global with sharing class WCF_AppWeeklyChecks {
     public static final Integer MAX_QUESTIONS = 10;
     static final Integer STEM_MAX = 1000, CHOICE_MAX = 255, WHY_MAX = 2000;
     static final Integer MAX_TRIES = 20, MAX_CLASSES = 50, MAX_PEOPLE = 200;
+    /** What an admin without the role may do. */
+    static final Set<String> ANY_ADMIN = new Set<String>{ 'questions', 'approve', 'hide' };
     static final List<String> LETTERS = new List<String>{ 'A', 'B', 'C', 'D' };
 
     /** A refusal with the answer to give: thrown out of any step, so nothing is saved. */
@@ -54,8 +58,8 @@ global with sharing class WCF_AppWeeklyChecks {
         RestRequest req = RestContext.request;
         Savepoint start = reading ? null : Database.setSavepoint();
         try {
-            if (!FeatureManagement.checkPermission(PERMISSION)) throw stop(403, 'forbidden');
             String r = req.requestURI.substringBefore('?').substringAfter('/wcfweeklychecks/v1/').removeEnd('/');
+            if (!editor() && !(ANY_ADMIN.contains(r) && WCF_Admins.me())) throw stop(403, 'forbidden');
             send(200, reading ? read(r, req.params) : write(r, body(req)));
         } catch (StopException e) {
             if (start != null) Database.rollback(start);
@@ -68,8 +72,24 @@ global with sharing class WCF_AppWeeklyChecks {
         }
     }
 
+    /** Holds the role: may change questions and see scores as well. */
+    static Boolean editor() { return FeatureManagement.checkPermission(PERMISSION); }
+
+    /** For My work: how many weeks have questions nobody has approved as they read now. Null when it isn't this person's to do. */
+    public static Integer toApprove() {
+        if (!editor() && !WCF_Admins.me()) return null;
+        Integer n = 0;
+        for (Object o : SYS.weeks()) {
+            Map<String, Object> w = (Map<String, Object>) o;
+            // A week that was approved and then hidden was hidden on purpose: nothing waits there.
+            Boolean waits = w.get('approvedAt') == null || (w.get('changed') == true && w.get('shown') == true);
+            if (waits && !((List<Object>) w.get('questions')).isEmpty()) n++;
+        }
+        return n;
+    }
+
     static Map<String, Object> read(String r, Map<String, String> params) {
-        if (r == 'questions') return new Map<String, Object>{ 'asOf' => WCF_MemberKnowledge.iso(System.now()), 'weeks' => SYS.weeks() };
+        if (r == 'questions') return new Map<String, Object>{ 'asOf' => WCF_MemberKnowledge.iso(System.now()), 'editor' => editor(), 'weeks' => SYS.weeks() };
         if (r == 'scores') return scores(params.get('cohort'));
         if (r == 'tries') return tries(toId(params.get('enrollment'), Program_Enrollment__c.SObjectType), params.get('week'));
         throw stop(404, 'not_found');

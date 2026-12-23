@@ -163,8 +163,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   post, reply, report, show, hide and its picked reason: never the words, the watch phrases or who reported.
 
 ## Weekly checks, staff side (Seth, Dec 23 2026)
-- `/weekly-checks` (`worker/weekly-checks.ts`, Apex `WCF_AppWeeklyChecks`): the Weekly checks role only (`WCF_Weekly_Checks_Staff`).
-  See, edit, add and remove the Resiliency questions, approve or hide a week, and see participants' scores and answers.
+- `/weekly-checks` (`worker/weekly-checks.ts`, Apex `WCF_AppWeeklyChecks`): the Weekly checks role (`WCF_Weekly_Checks_Staff`)
+  sees, edits, adds and removes the Resiliency questions, approves or hides a week, and sees participants' scores and answers.
+  Any admin without it reads the questions and approves or hides a week, nothing else.
 - Course quizzes only: assessment scores stay with the score viewer. Nobody sees their own scores as a participant.
 - A change never touches a past try (each try keeps the questions as asked). Removed means switched off, never deleted.
 - Never an agent tool, no export. The audit log gets the class, person, question or week: never the words, answers or scores.

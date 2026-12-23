@@ -34,6 +34,7 @@ const lists = (over: Record<string, unknown> = {}) => ({
     approvals: [{ id: id(11), ref: "REQ-0007", kind: "export", who: "Kim Asker", since: etDay(-1), title: "SECRET title", reason: "SECRET reason" }],
     binders: [{ id: id(12), personId: PERSON, who: "Ben Binder", cohort: "Cohort 9", since: etDay(-3), address: "SECRET street" }],
     recordings: [{ id: id(13), cohortId: id(9), cohort: "Cohort 9", week: 3, since: etDay(-1), url: "https://SECRET.example" }],
+    weeklyChecks: [{ n: 3, stem: "SECRET question" }],
     uploads: [{ n: 4, since: etDay(-5) }],
     grants: [{ id: id(14), who: "Example Fund", what: "Interim report", kind: "Interim Report", due: etDay(-3), amount: 98765 }, { id: id(15), who: "Later Fund", what: "Final report", kind: "Final Report", due: etDay(9) }],
     recurring: [{ id: id(16), who: "Dee Donor", kind: "failed", n: 2, amount: 98765 }],
@@ -98,6 +99,7 @@ describe("everything waiting on one person", () => {
     }]);
     expect(of(d, "binders")[0]).toMatchObject({ title: "Ben Binder", detail: "Certificate binder · Cohort 9", href: "/resiliency#binders" });
     expect(of(d, "recordings")[0]).toMatchObject({ title: "Cohort 9, week 3", href: `/resiliency?cohort=${id(9)}` });
+    expect(of(d, "weeklyChecks")).toEqual([expect.objectContaining({ title: "3 weeks", detail: "Read the questions, then approve them", href: "/weekly-checks", n: 3 })]);
     expect(of(d, "uploads")[0]).toMatchObject({ title: "4 uploads nobody has looked at", n: 4 });
     expect(of(d, "grants").map((i) => [i.title, i.detail, i.late])).toEqual([["Example Fund", "Interim report", true], ["Later Fund", "Final report", false]]);
     expect(of(d, "recurring")[0]).toMatchObject({ title: "Dee Donor", detail: "Payment failed 2 times" });
@@ -259,7 +261,7 @@ describe("who may ask", () => {
   });
 
   it("sample mode can show a track's own list", async () => {
-    const want = { resiliency: ["accounts", "binders", "recordings"], k9: ["dogRecords", "quizzes", "uploads"], community: ["signups", "volunteerHours"] };
+    const want = { resiliency: ["accounts", "binders", "recordings", "weeklyChecks"], k9: ["dogRecords", "quizzes", "uploads"], community: ["signups", "volunteerHours"] };
     for (const [track, own] of Object.entries(want)) {
       const mock = makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: track });
       const d = await (await call(mock, `${LOCAL}/api/todo`, { cookie: cookieFrom(await call(mock, `${LOCAL}/auth/login?return=/work`)) })).json<TodoData>();
@@ -271,7 +273,7 @@ describe("who may ask", () => {
 
 describe("grouping by track", () => {
   const base = (over: Partial<TodoData> = {}): TodoData => ({
-    asOf: "x", tracks: [], areas: ["followups", "binders", "uploads", "approvals", "recordings"], work: [], withOthers: {}, failed: [], listFailed: false, shop: false,
+    asOf: "x", tracks: [], areas: ["followups", "binders", "uploads", "approvals", "recordings", "weeklyChecks"], work: [], withOthers: {}, failed: [], listFailed: false, shop: false,
     items: [...cleanTodo(lists()).items], ...over,
   });
   const wi = (n: number, over: Record<string, unknown>) => follow(n, { lastUpdateOn: null, lastUpdateBy: null, assignedToName: null, followUpOn: null, ...over }) as unknown as TodoData["work"][number];
@@ -279,7 +281,7 @@ describe("grouping by track", () => {
     todoSections(d, shop, show).filter((s) => s.count > 0).map((s) => [s.track, s.groups.map((g) => g.area)]);
 
   it("shows everything someone may work in, by track", () => {
-    expect(shape(base())).toEqual([["resiliency", ["recordings", "binders"]], ["k9", ["uploads"]], ["fundraising", ["grants", "recurring", "thanks", "giftCheck"]], ["leadership", ["approvals"]]]);
+    expect(shape(base())).toEqual([["resiliency", ["recordings", "weeklyChecks", "binders"]], ["k9", ["uploads"]], ["fundraising", ["grants", "recurring", "thanks", "giftCheck"]], ["leadership", ["approvals"]]]);
   });
 
   it("a track's manager also sees what a role on top of the track brings, such as flagged follow-ups for a responder", () => {
@@ -296,7 +298,7 @@ describe("grouping by track", () => {
 
   it("urgent kinds come first, then late ones, and counts add up what each row stands for", () => {
     const d = base({ work: [wi(1, { priority: 1, overdue: true })] });
-    expect(todoSections(d, null, "resiliency")[0]).toMatchObject({ count: 3, late: 1, groups: [{ area: "followups", urgent: true }, { area: "recordings" }, { area: "binders" }] });
+    expect(todoSections(d, null, "resiliency")[0]).toMatchObject({ count: 6, late: 1, groups: [{ area: "followups", urgent: true }, { area: "recordings" }, { area: "weeklyChecks" }, { area: "binders" }] });
     expect(todoSections(d, null, "k9")[0].count).toBe(4);
   });
 

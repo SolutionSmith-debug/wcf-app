@@ -26,7 +26,7 @@ export const hideWeek = (w: StaffWeek) => call<WeekAnswer>(`/week/${w.week}/hide
 export function checksErrorText(e: unknown): string {
   if (e instanceof ApiError) {
     if (isRefusal(e.code)) return REFUSALS[e.code];
-    if (e.code === "forbidden") return "Weekly checks are only for staff with the Weekly checks role. A super admin can give it on Staff access.";
+    if (e.code === "forbidden") return "This part is for staff with the Weekly checks role, which a super admin gives on Staff access. Without it, an admin can read the questions and approve a week.";
     if (e.code === "bad_question") return "Something in that question can't be saved. Check each part and try again.";
     if (e.code === "salesforce_unavailable") return "Salesforce didn't answer, so this may or may not have saved. Refresh the page to see how it reads.";
   }

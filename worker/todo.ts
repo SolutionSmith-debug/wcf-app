@@ -57,6 +57,7 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
     title: [line(r.cohort, 120) || "A class", count(r.week) && `week ${count(r.week)}`].filter(Boolean).join(", "), detail: "Watch it, then approve it so make-up links go out",
     ...(ok(r.cohortId) ? { href: `/resiliency?cohort=${encodeURIComponent(ok(r.cohortId)!)}` } : {}),
   }),
+  weeklyChecks: (r) => ({ title: some(count(r.n), "week", "weeks"), detail: "Read the questions, then approve them", n: count(r.n) }),
   quizzes: (r) => ({ title: line(r.who, 160) || "Unknown person", detail: line(r.module, 160) || null }),
   uploads: (r) => counted(r, "upload nobody has looked at", "uploads nobody has looked at"),
   posts: (r) => counted(r, "post waiting for a moderator", "posts waiting for a moderator"),
@@ -207,7 +208,7 @@ todo.get("/shop", async (c) => {
 function mockTodo(track: TrackKey | null): unknown {
   const all = mockLists();
   if (!track) return all;
-  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "binders"], k9: ["quizzes", "uploads"], community: ["volunteerHours"] };
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "binders"], k9: ["quizzes", "uploads"], community: ["volunteerHours"] };
   return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["approvals", "approved", ...open[track]].includes(a))) };
 }
 function mockLists() {
@@ -228,6 +229,7 @@ function mockLists() {
         { id: "a0XSAMPLE0000712", who: "Alicia Moreno", cohort: "Sample Cohort 3", since: d(-2) },
       ],
       recordings: [{ id: "a0XSAMPLE0000721", cohortId: "a0YSAMPLE000005", cohort: "Cohort 5 (sample, in progress)", week: 3, since: d(-1) }],
+      weeklyChecks: [{ n: 2 }],
       quizzes: [{ id: "a0XSAMPLE0000731", who: "Sample Handler", module: "Reading your dog", since: d(-3) }],
       uploads: [{ n: 4, since: d(-5) }],
       posts: [{ n: 2, since: d(0) }],

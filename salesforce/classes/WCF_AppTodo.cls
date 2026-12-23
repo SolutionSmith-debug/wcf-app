@@ -25,7 +25,7 @@
 global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
-        'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'quizzes', 'uploads',
+        'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads',
         'posts', 'volunteerHours', 'grants', 'recurring', 'thanks', 'giftCheck'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
@@ -92,6 +92,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'formErrors') return formErrors();
         if (k == 'binders') return binders();
         if (k == 'recordings') return recordings();
+        if (k == 'weeklyChecks') return weeklyChecks();
         if (k == 'quizzes') return quizzes();
         if (k == 'uploads') return uploads();
         if (k == 'posts') return FeatureManagement.checkPermission(WCF_Forum.PERM) ? SYS.posts() : null;
@@ -209,6 +210,13 @@ global with sharing class WCF_AppTodo {
                 'week' => v.Week__c == null ? null : (Object) v.Week__c.intValue(), 'since' => day(v.CreatedDate) });
         }
         return rows;
+    }
+
+    /** Weeks whose check questions nobody has approved as they read now. For the Weekly checks role and any admin. */
+    static List<Object> weeklyChecks() {
+        Integer n = WCF_AppWeeklyChecks.toApprove();
+        if (n == null) return null;
+        return n == 0 ? new List<Object>() : new List<Object>{ new Map<String, Object>{ 'n' => n } };
     }
 
     // =========================== service dog ===========================

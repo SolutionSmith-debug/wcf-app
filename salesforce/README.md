@@ -787,7 +787,8 @@ another go is allowed any time.
   are read and written in system mode, for the Resiliency course only, so the role gets no access to the handler
   training that shares those objects. A removed question is switched off, never deleted, and its number is never used
   again. Ten questions a week at most, and a week members see always keeps one. Nobody gets their own scores or
-  answers as a participant. Test: `WCF_AppWeeklyChecksTest`.
+  answers as a participant. Any admin (`WCF_Admins`) without the role may read the questions and approve or hide a week,
+  and gets no scores and no other change; My work shows them the weeks waiting. Test: `WCF_AppWeeklyChecksTest`.
 - Approving a week stamps `WCF_Training_Module__c.Approved_By__c`, `Approved_At__c` and `Approved_Version__c` and switches
   the module on; hiding it switches the module off. "Changed since approved" = the stamped fingerprint no longer matches.
 - Certificates: the certificate sender (`WCF_CertificateSender`, kept with the post-class certificate code, not in

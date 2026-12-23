@@ -10,9 +10,9 @@
 //   POST /week/:week/approve         {version}   approved as read, and shown to members
 //   POST /week/:week/hide            {}
 //
-// The Apex class WCF_AppWeeklyChecks decides everything, as the signed-in person: only holders of the Weekly checks role
-// (permission set WCF_Weekly_Checks_Staff) get an answer, and never about their own record as a participant. These are
-// course quizzes; assessment scores are the score viewer's alone (/api/scores) and never pass through here.
+// The Apex class WCF_AppWeeklyChecks decides everything, as the signed-in person: holders of the Weekly checks role
+// (permission set WCF_Weekly_Checks_Staff), and never about their own record as a participant. Any admin may also read the
+// questions and approve or hide a week (Seth, Dec 23 2026), but gets no scores and changes no question. These are course quizzes; assessment scores are the score viewer's alone (/api/scores) and never pass through here.
 //
 // The activity log gets which class, person or question was opened or changed and which week: never a question's words,
 // an answer or a score. No AI agent tool reads or writes any of this, and none may be added.
@@ -81,7 +81,7 @@ export function shapeWeek(x: unknown): StaffWeek {
 
 export function shapeQuestions(x: unknown): StaffQuestions {
   const o = obj(x);
-  return { asOf: iso(o.asOf), weeks: list(o.weeks, WEEKS).map(shapeWeek).sort((a, b) => a.week - b.week) };
+  return { asOf: iso(o.asOf), editor: o.editor === true, weeks: list(o.weeks, WEEKS).map(shapeWeek).sort((a, b) => a.week - b.week) };
 }
 
 function shapeCount(x: unknown): CheckCount | null {
