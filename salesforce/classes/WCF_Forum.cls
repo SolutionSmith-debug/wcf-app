@@ -292,11 +292,11 @@ public without sharing class WCF_Forum {
     }
 
     /** Closes a post's open reports. by = the moderator whose decision closed them, or null when its writer took it back. */
-    public static void closeReports(Id postId, Id by) {
+    public static void closeReports(Id postId, Id closer) {
         List<WCF_Community_Report__c> open = [SELECT Id FROM WCF_Community_Report__c WHERE Post__c = :postId AND Status__c = :REPORT_OPEN LIMIT 200];
         for (WCF_Community_Report__c r : open) {
             r.Status__c = REPORT_CLOSED;
-            r.Closed_By__c = by;
+            r.Closed_By__c = closer;
             r.Closed_On__c = System.now();
         }
         if (!open.isEmpty()) update open;
