@@ -220,7 +220,7 @@ describe("Log in with Salesforce", () => {
     const { seen } = salesforce();
     const ck = await fullSignIn();
     const staff = await call(e, `${BASE}/api/staff`, { cookie: ck });
-    expect(await staff.json()).toEqual({ staff: [{ id: USER, name: "Pat Staff", me: true, responder: false, role: null }] });
+    expect(await staff.json()).toEqual({ staff: [{ id: USER, name: "Pat Staff", me: true, responder: false, role: null, track: null }] });
 
     const r = await call(e, `${BASE}/api/assign/a1eWK000000TEST1AA`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ userId: USER }) });
     expect(r.status).toBe(200);

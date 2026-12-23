@@ -11,10 +11,11 @@
  *   GET  /services/apexrest/wcfapp/v1/scores?id=<Contact Id>    one person's score totals: the score viewer only (WCF_AppSafety)
  *   GET  /services/apexrest/wcfapp/v1/intake | resiliency | k9 | systems   section pages (WCF_AppViews)
  *   GET  /services/apexrest/wcfapp/v1/summary?program=resiliency|service-dog|community&days=1|7   daily / weekly summaries (WCF_AppReports)
- *   GET  /services/apexrest/wcfapp/v1/me         {"agents":true|false,"track":"resiliency"|"k9"|"community"|null,"roles":[...]}:
+ *   GET  /services/apexrest/wcfapp/v1/me         {"agents":bool,"track":"resiliency"|"k9"|"community"|null,"roles":[...],"flags":bool}:
  *                                                may this staff member connect their own AI agent (custom permission
- *                                                WCF_App_Agent, from the WCF App Agent permission set), the track they
- *                                                hold (WCF_AppTracks) and which of MENU_ROLES they hold, for the menu
+ *                                                WCF_App_Agent, from the WCF App Agent permission set), and for laying
+ *                                                out their pages: the track they hold (WCF_AppTracks), which of
+ *                                                MENU_ROLES they hold, and whether they see flagged follow-ups
  *   POST /services/apexrest/wcfapp/v1/people     {"q":"<2-80 chars>"}   name / email / phone search (read-only)
  *   POST /services/apexrest/wcfapp/v1/outreach   {"id":"<WCF_Outreach__c Id>","status":"Contacted","note":"..."}
  *   POST /services/apexrest/wcfapp/v1/assign     {"id":"<WCF_Outreach__c Id>","userId":"<User Id>"|null}   (claim = own Id)
@@ -236,7 +237,8 @@ global with sharing class WCF_AppApi {
     static Map<String, Object> me() {
         List<Object> roles = new List<Object>();
         for (String p : MENU_ROLES) if (FeatureManagement.checkPermission(p)) roles.add(p);
-        return new Map<String, Object>{ 'agents' => FeatureManagement.checkPermission(PERM_AGENT), 'track' => WCF_AppTracks.mine(), 'roles' => roles };
+        return new Map<String, Object>{ 'agents' => FeatureManagement.checkPermission(PERM_AGENT), 'track' => WCF_AppTracks.mine(), 'roles' => roles,
+            'flags' => WCF_AppSafety.canSeeFlags() };
     }
 
     static List<WCF_Outreach__c> openOutreach() {

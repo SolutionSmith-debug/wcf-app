@@ -3,6 +3,7 @@ import { errorText } from "../lib/api";
 import type { SearchData } from "../lib/types";
 import { api } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
+import { useMyTrack } from "../lib/my-track";
 import { useData } from "../lib/useData";
 import type { Block, PersonRow } from "../lib/types";
 import { REVIEW_REASON } from "../components/AppAccount";
@@ -13,7 +14,10 @@ export function PeoplePage() {
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [found, setFound] = useState<{ data: SearchData | null; err: string | null }>({ data: null, err: null });
-  const intake = useData(() => api.intake(), "intake");
+  // Intake is the Resiliency track's work. Someone on another track finds people here, and nothing more.
+  const { track } = useMyTrack();
+  const intakeToo = !track || track === "resiliency";
+  const intake = useData(() => (intakeToo ? api.intake() : Promise.resolve(null)), "intake");
 
   // The search text is sent in the request body and kept only in this page: never in the address.
   const submit = (e: React.FormEvent) => {
@@ -32,8 +36,8 @@ export function PeoplePage() {
   return (
     <>
       <div className="page-head">
-        <h1>People &amp; Intake</h1>
-        <p className="fresh">From the interest form to a cohort.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+        <h1>{intakeToo ? <>People &amp; Intake</> : "People"}</h1>
+        <p className="fresh">{intakeToo ? "From the interest form to a cohort." : "Find anyone WCF has a record for."}{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
       </div>
 
       <form className="search" role="search" onSubmit={submit}>
@@ -64,9 +68,9 @@ export function PeoplePage() {
         </Section>
       )}
 
-      <AccountsToReview />
+      {intakeToo && <AccountsToReview />}
       {intake.err && <p className="error" role="alert">{intake.err}</p>}
-      {!d && !intake.err && <p className="empty">Loading…</p>}
+      {intakeToo && !d && !intake.err && <p className="empty">Loading…</p>}
       {d && (
         <>
           <PeopleList id="invited" title="Invited to intake, not done yet" b={d.invited} when="Interest form" hint="Oldest first. These people filled the interest form but haven't taken the intake check-in." />

@@ -60,6 +60,7 @@ import { alerts } from "./alerts";
 import { eventsStaff, volunteersStaff } from "./events-staff";
 import { memberPass } from "./member-pass";
 import { websiteEvents } from "./website-events-routes";
+import { mockMyTrack, myTrack } from "./my-track";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -212,11 +213,12 @@ app.post("/api/logout", requireAppWrite, async (c) => {
 
 // ── API ──────────────────────────────────────────────────────────────────────
 
-app.get("/api/session", requireSession, (c) => {
+app.get("/api/session", requireSession, async (c) => {
   const s = c.get("session");
   const mock = useMock(c.env, c.req.url);
   return c.json({
     user: { name: s.displayName },
+    mine: mock ? mockMyTrack(c.env) : await myTrack(c),
     org: mock ? "Sample data" : c.env.SF_ORG_LABEL,
     sampleData: mock,
     idleSeconds: IDLE_S,

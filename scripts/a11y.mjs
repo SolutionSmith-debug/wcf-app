@@ -307,6 +307,31 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".page-head ~ .notice-ok, .sa-form [role=alert]");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
   }],
+  ["/staff-access (choosing a track)", async () => {
+    await t.go("/staff-access");
+    const riley = t.page.locator('details.grant:has-text("Riley Sample")');
+    await riley.locator("summary").click();
+    await riley.locator(".sa-give .btn-line", { hasText: "Canine operations" }).click();
+    await t.page.waitForSelector(".sa-form");
+  }],
+  ["/staff-access (a track given or taken away)", async () => {
+    // Shared by the passes, like the role above: whichever way it stands, change it.
+    await t.go("/staff-access");
+    const jordan = t.page.locator('details.grant:has-text("Jordan Sample")');
+    await jordan.locator("summary").click();
+    if (await jordan.locator(".sa-track").count()) await jordan.locator(".sa-track .btn-line").click();
+    else await jordan.locator(".sa-give .btn-line", { hasText: "Community relations" }).click();
+    await t.page.fill(".sa-form textarea", "Sample: runs events and volunteers.");
+    await t.page.click(".sa-form button[type=submit]");
+    await t.page.waitForSelector(".page-head ~ .notice-ok, .sa-form [role=alert]");
+    await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
+  }],
+  ["/resiliency (a make-up recording approved or taken back)", async () => {
+    await t.go("/resiliency");
+    await t.page.waitForSelector(".att-approve");
+    await t.page.click(".att-approve button");
+    await t.page.waitForSelector(".att-approve .notice-ok, .att-approve .error");
+  }],
   ["/member-community (taking a post down, a space open with a reply box)", async () => {
     await t.go("/member-community");
     await t.page.waitForSelector(".forum-queue, #mc-queue .empty");

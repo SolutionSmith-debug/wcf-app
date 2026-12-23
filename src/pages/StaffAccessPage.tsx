@@ -2,13 +2,20 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import { ago, timeOfDay } from "../lib/format";
 import { onLink } from "../lib/router";
 import {
-  APP_ROLE, AREAS, REASON_MAX, REASON_MIN, REFUSALS, ROLE_NAMES, SUPER_ROLE, cleanReason, holders, holds, isRefusal, isRole, roleInfo, whyNot,
-  type AccessChange, type Area, type RoleName, type StaffAccessData, type StaffPerson,
+  APP_ROLE, AREAS, REASON_MAX, REASON_MIN, REFUSALS, ROLE_NAMES, SUPER_ROLE, TRACK_NAMES, cleanReason, holders, holds, isItem, isRefusal, isRole,
+  itemTitle, roleInfo, trackInfo, whyNot, withTrack,
+  type AccessChange, type AccessItem, type Area, type RoleName, type StaffAccessData, type StaffPerson, type TrackName,
 } from "../lib/staff-access";
 import { accessErrorText, changeAccess, getStaffAccess } from "../lib/staff-access-api";
 import { Section } from "../components/Section";
 
 const roleCount = (n: number) => `${n} ${n === 1 ? "role" : "roles"}`;
+/** "Resiliency track", "Resiliency track and 1 role", "3 roles" or "no roles". What comes with the track isn't counted twice. */
+function summaryOf(p: StaffPerson): string {
+  const own = p.roles.filter((h) => !withTrack(p, h.name)).length;
+  const parts = [...p.tracks.map((t) => `${trackInfo(t).title} track`), ...(own ? [roleCount(own)] : [])];
+  return parts.join(" and ") || "no roles";
+}
 const SENSITIVE = ROLE_NAMES.filter((r) => roleInfo(r).sensitive);
 
 /**
@@ -37,8 +44,8 @@ export function StaffAccessPage() {
     setDone(null);
     try {
       const a = await changeAccess(p.userId, role, give, reason);
-      const more = a.also.length ? ` Also taken away: ${a.also.map((r) => roleInfo(r).title).join(", ")}.` : "";
-      setDone(`${give ? "Gave" : "Took away"} ${roleInfo(role).title} ${give ? "to" : "from"} ${p.name}.${more}`);
+      const more = a.also.length ? ` Also taken away: ${a.also.map(itemTitle).join(", ")}.` : "";
+      setDone(`${give ? "Gave" : "Took away"} ${itemTitle(role)} ${give ? "to" : "from"} ${p.name}.${more}`);
       if (a.data) setD(a.data); else await load();
       return null;
     } catch (e) {
@@ -67,6 +74,28 @@ export function StaffAccessPage() {
       {err && <p className="error" role="alert">{err}</p>}
       {done && <p ref={doneRef} tabIndex={-1} className="notice-ok" role="status">{done}</p>}
 
+      <Section id="sa-tracks" title="Tracks" hint="One track per manager. A track brings app sign-in and everything that work needs, in one step. Leadership is on no track.">
+        <table className="dtable">
+          <thead><tr><th scope="col">Track</th><th scope="col">Opens</th><th scope="col">Stays closed</th><th scope="col">Who is on it</th></tr></thead>
+          <tbody>
+            {TRACK_NAMES.map((t) => {
+              const on = d.people.filter((p) => p.active && p.tracks.includes(t));
+              return (
+                <tr key={t}>
+                  <td data-label="Track"><strong>{trackInfo(t).title}</strong></td>
+                  <td data-label="Opens"><span className="details-text">{trackInfo(t).opens}</span></td>
+                  <td data-label="Stays closed"><span className="details-text">{trackInfo(t).closed}</span></td>
+                  <td data-label="Who is on it">
+                    {on.length ? on.map((p) => p.name).join(", ") : <span className="muted">{d.tracksNotReady.includes(t) ? "Not set up yet" : "Nobody"}</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p className="hint">Every track also gets Home, My work and Alerts for its own follow-ups, and can find any person and their contact details. High-risk follow-ups, scores, money and board roles are never part of a track.</p>
+      </Section>
+
       <Section id="sa-key" title="Private and powerful roles" hint="Who holds each one now. Give these to as few people as possible.">
         <table className="dtable">
           <thead><tr><th scope="col">Role</th><th scope="col">Who has it</th></tr></thead>
@@ -93,7 +122,7 @@ export function StaffAccessPage() {
         )}
       </Section>
 
-      <Section id="sa-staff" title="Staff with roles" count={inApp.length} hint="Open a person to give them a role or take one away.">
+      <Section id="sa-staff" title="Staff with roles" count={inApp.length} hint="Open a person to change their track or roles.">
         {inApp.length === 0 ? <p className="empty">Nobody yet.</p> : inApp.map((p) => <Person key={p.userId} d={d} p={p} change={change} />)}
       </Section>
 
@@ -109,14 +138,14 @@ export function StaffAccessPage() {
   );
 }
 
-type Change = (p: StaffPerson, role: RoleName, give: boolean, reason: string) => Promise<string | null>;
+type Change = (p: StaffPerson, role: AccessItem, give: boolean, reason: string) => Promise<string | null>;
 
 function Person({ d, p, change }: { d: StaffAccessData; p: StaffPerson; change: Change }) {
   const me = p.userId === d.me;
   return (
     <details className="grant">
       <summary>
-        <span>{p.name}{me && " (you)"} <span className="muted">({p.roles.length ? roleCount(p.roles.length) : "no roles"})</span></span>
+        <span>{p.name}{me && " (you)"} <span className="muted">({summaryOf(p)})</span></span>
       </summary>
       <p className="grant-meta">
         {p.title && <span className="muted small">{p.title}</span>}
@@ -125,13 +154,80 @@ function Person({ d, p, change }: { d: StaffAccessData; p: StaffPerson; change: 
         {p.sfAdmin && <span className="tag">Salesforce admin</span>}
       </p>
       {me && <p className="notice-plain">{REFUSALS.own_access}</p>}
-      {p.roles.length > 0 && (
-        <ul className="sent" aria-label={`Roles ${p.name} has`}>
-          {p.roles.map((h) => <Held key={h.name} d={d} p={p} role={h.name} via={h.via} change={change} />)}
+      {(p.tracks.length > 0 || p.roles.length > 0) && (
+        <ul className="sent" aria-label={`What ${p.name} has`}>
+          {p.tracks.map((t) => <HeldTrack key={t} d={d} p={p} track={t} change={change} />)}
+          {p.roles.filter((h) => !withTrack(p, h.name)).map((h) => <Held key={h.name} d={d} p={p} role={h.name} via={h.via} change={change} />)}
         </ul>
       )}
-      {!me && (p.active ? <Give d={d} p={p} change={change} /> : <p className="hint">{REFUSALS.person_off}</p>)}
+      {!me && (p.active ? <><GiveTrack d={d} p={p} change={change} /><Give d={d} p={p} change={change} /></> : <p className="hint">{REFUSALS.person_off}</p>)}
     </details>
+  );
+}
+
+/** The track someone is on: what it brings, and taking all of it away. */
+function HeldTrack({ d, p, track, change }: { d: StaffAccessData; p: StaffPerson; track: TrackName; change: Change }) {
+  const [open, setOpen] = useState<"take" | "again" | null>(null);
+  const info = trackInfo(track);
+  const own = p.roles.filter((h) => !h.via).map((h) => roleInfo(h.name).title);
+  const close = () => setOpen(null);
+  return (
+    <li className="sa-track">
+      <p className="sent-head"><strong>{info.title} track</strong></p>
+      <p className="sent-meta"><strong>Opens:</strong> {info.opens}</p>
+      <p className="sent-meta"><strong>Stays closed:</strong> {info.closed}</p>
+      <p className="sent-meta"><strong>Comes with it:</strong> {info.roles.map((r) => roleInfo(r).title).join(", ")}.</p>
+      {!p.trackSettled && (
+        <p className="notice-plain">This track was put on in Salesforce Setup, so its follow-up filter is missing and {p.name} sees no follow-ups. Finish it here.</p>
+      )}
+      {!open && p.userId !== d.me && (
+        <div className="row-actions">
+          {!p.trackSettled && !whyNot(d, p, track, true) && <button type="button" className="btn-line" onClick={() => setOpen("again")}>Finish the {info.title} track<span className="sr-only"> for {p.name}</span></button>}
+          <button type="button" className="btn-line" onClick={() => setOpen("take")}>Take the track away<span className="sr-only">: {info.title}, from {p.name}</span></button>
+        </div>
+      )}
+      {open === "again" && (
+        <ReasonForm label={`Finish the ${info.title} track for ${p.name}`} button="Finish the track" ask="Why?" onCancel={close} onSave={(why) => change(p, track, true, why)} />
+      )}
+      {open === "take" && (
+        <ReasonForm label={`Take the ${info.title} track away from ${p.name}`} button="Take the track away" ask="Why?" onCancel={close} onSave={(why) => change(p, track, false, why)}>
+          <p className="notice-plain">
+            {p.name} is signed out of the app and can&rsquo;t sign in again{own.length > 0 && <>. These go too: {own.join(", ")}</>}. To move them to another track, give it next. Their Salesforce user stays on: switch that off in Salesforce Setup if they have left.
+          </p>
+        </ReasonForm>
+      )}
+    </li>
+  );
+}
+
+/** Put someone on a track: one press, read what it opens, say why. Nothing here for people whose profile a track can't narrow. */
+function GiveTrack({ d, p, change }: { d: StaffAccessData; p: StaffPerson; change: Change }) {
+  const [track, setTrack] = useState<TrackName | null>(null);
+  if (p.tracks.length > 0) return null;
+  if (!p.trackFits) return <p className="hint">No track: {p.name}&rsquo;s Salesforce profile{p.profile && <> ({p.profile})</>} already opens more than a track would.</p>;
+  const info = track ? trackInfo(track) : null;
+  return (
+    <div className="sa-give">
+      <p className="sa-give-head" id={`gt-${p.userId}`}>Put on a track<span className="sr-only">: {p.name}</span></p>
+      <div className="row-actions" role="group" aria-labelledby={`gt-${p.userId}`}>
+        {TRACK_NAMES.map((t) => {
+          const no = whyNot(d, p, t, true);
+          return (
+            <button key={t} type="button" className="btn-line" aria-pressed={track === t} disabled={no !== null} onClick={() => setTrack(track === t ? null : t)}>
+              {trackInfo(t).title}{no && ` (${shortWhy[no] ?? "not available"})`}
+            </button>
+          );
+        })}
+      </div>
+      {track && info && (
+        <ReasonForm key={track} label={`Put ${p.name} on the ${info.title} track`} button="Give this track" ask="Why, and who approved it?" onCancel={() => setTrack(null)}
+          onSave={(why) => change(p, track, true, why)}>
+          <p><strong>Opens:</strong> {info.opens}</p>
+          <p><strong>Stays closed:</strong> {info.closed}</p>
+          <p className="notice-plain">WCF&rsquo;s admin mailbox is told when a track is given or taken away.</p>
+        </ReasonForm>
+      )}
+    </div>
   );
 }
 
@@ -268,7 +364,7 @@ function resultText(c: AccessChange): string | null {
   if (isRefusal(c.result)) return REFUSALS[c.result];
   if (c.result === "forbidden") return "The person who asked was no longer a super admin.";
   // "Also taken away: WCF_Score_Viewer, ..." in the names used on this page.
-  return c.result.replace(/WCF_[A-Za-z_]+/g, (n) => (isRole(n) ? roleInfo(n).title : n));
+  return c.result.replace(/WCF_[A-Za-z_]+/g, (n) => (isItem(n) ? itemTitle(n) : n));
 }
 
 function Changes({ rows }: { rows: AccessChange[] }) {
@@ -281,7 +377,7 @@ function Changes({ rows }: { rows: AccessChange[] }) {
           return (
             <tr key={c.ref}>
               <td data-label="When">{c.on ? new Date(c.on).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "–"}</td>
-              <td data-label="Change">{c.give ? "Gave" : "Took away"} <strong>{c.role ? roleInfo(c.role).title : "a role no longer listed"}</strong> {c.give ? "to" : "from"} {c.person ?? "someone"}</td>
+              <td data-label="Change">{c.give ? "Gave" : "Took away"} <strong>{c.role ? itemTitle(c.role) : "a role no longer listed"}</strong> {c.give ? "to" : "from"} {c.person ?? "someone"}</td>
               <td data-label="By">{c.by ?? "–"}</td>
               <td data-label="Reason"><span className="details-text">{c.reason ?? "–"}</span></td>
               <td data-label="Result">{STATUS[c.status]}{more && <span className="muted small gov-sub">{more}</span>}</td>

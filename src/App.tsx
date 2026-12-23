@@ -3,6 +3,7 @@ import { api, SIGNED_OUT_EVENT } from "./lib/api";
 import { navigate, useRoute, type Route } from "./lib/router";
 import { useIdleLogout } from "./lib/useIdleLogout";
 import type { SessionInfo } from "./lib/types";
+import { MyTrackContext } from "./lib/my-track";
 import { Shell } from "./components/Shell";
 import { LoginPage } from "./pages/LoginPage";
 import { HomePage } from "./pages/HomePage";
@@ -98,6 +99,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
   }
 
   return (
+    <MyTrackContext.Provider value={state.session.mine}>
     <Shell session={state.session} route={route} onSignOut={() => void signOut()}>
       {route.name === "home" && <HomePage name={state.session.user.name} org={state.session.org} />}
       {route.name === "work" && <WorkPage filter={route.filter} />}
@@ -144,5 +146,6 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
         </div>
       )}
     </Shell>
+    </MyTrackContext.Provider>
   );
 }

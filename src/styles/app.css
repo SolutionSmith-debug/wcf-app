@@ -31,6 +31,7 @@ h2 { font-size: 18px; margin: 0; font-weight: 700; text-transform: uppercase; le
 .top { background: #0D0D0D; color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px max(3vw, 14px); padding-top: max(12px, env(safe-area-inset-top)); }
 .brand img { display: block; width: clamp(200px, 26vw, 292px); height: auto; }
 .top-right { display: flex; align-items: center; gap: 14px; font-size: 14px; color: #EBEBEB; flex-wrap: wrap; justify-content: flex-end; }
+.who-track { display: block; font-size: 13px; color: #BDBEBF; }
 .org { border: 1px solid #555; border-radius: 3px; padding: 2px 8px; color: #BDBEBF; }
 .top .link-btn { color: #fff; }
 .redbar { height: 5px; background: #DB0000; }
@@ -609,6 +610,8 @@ table.scores .muted.small { display: block; font-weight: 400; }
 
 /* staff access (super admins) */
 .sa-give { margin: 12px 0 4px; }
+.sa-give-head { margin: 0 0 6px; font-weight: 700; }
+.sa-give [aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .sa-give select { min-width: 0; max-width: 100%; }
 .sa-form fieldset { margin-top: 10px; }
 .sa-form p { margin: 0; }

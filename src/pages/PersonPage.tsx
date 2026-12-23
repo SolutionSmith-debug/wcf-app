@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { addDays, ago, dueDate, shortDate, todayEt } from "../lib/format";
+import { mayTake } from "../lib/tracks";
 import { FLAG_REASONS, type OutreachEntry, type PersonData, type StaffMember } from "../lib/types";
 import { AfterCoursePanel } from "../components/AfterCourse";
 import { AppAccount } from "../components/AppAccount";
@@ -171,7 +172,7 @@ function OwnerAndDate({ o, staff, onSaved }: { o: OutreachEntry; staff: StaffMem
   const ownerName = (id: string) => staff?.find((m) => m.id === id)?.name ?? "them";
   // A high-risk or check-in follow-up goes only to someone with a safety role (Salesforce refuses anyone else too).
   const flag = FLAG_REASONS.has(o.reason);
-  const choices = (staff ?? []).filter((m) => !flag || m.responder);
+  const choices = (staff ?? []).filter((m) => (flag ? m.responder : mayTake(m.track, o.reason)));
   const roleNote = (m: StaffMember) => (m.role === "lead" ? ", safety lead" : m.role === "deputy" ? ", safety deputy" : "");
   const saveOwner = (e: React.FormEvent) => {
     e.preventDefault();

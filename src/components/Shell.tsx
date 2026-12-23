@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { onLink, type Route } from "../lib/router";
+import { TRACK_LABEL, offered, pageLabel } from "../lib/tracks";
 import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
 import { ANNOUNCER_ID } from "../lib/announce";
@@ -31,7 +32,7 @@ export const SECTIONS: { href: string; label: string; route: Route["name"] }[] =
 ];
 export const COMING = ["Community & Events"];
 /** Pages the quick search can open. */
-const PAGES = [{ href: "/", label: "Home" }, { href: "/work", label: "My work" }, { href: "/alerts", label: "Alerts" }, ...SECTIONS];
+const PAGES: typeof SECTIONS = [{ href: "/", label: "Home", route: "home" }, { href: "/work", label: "My work", route: "work" }, { href: "/alerts", label: "Alerts", route: "alerts" }, ...SECTIONS];
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
@@ -67,6 +68,10 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   const current = BOARD.includes(route.name) ? "board" : route.name === "teams" ? "resiliency" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
     : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development" : route.name;
   const at = (n: Route["name"]) => (current === n ? "page" : undefined);
+  // Someone on a track is offered their own track's pages (src/lib/tracks.ts). Salesforce decides what opens.
+  const mine = session.mine;
+  const pick = (xs: typeof SECTIONS) => xs.filter((x) => offered(mine, x.route)).map((x) => ({ ...x, label: pageLabel(mine, x.route, x.label) }));
+  const sections = pick(SECTIONS);
   return (
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
@@ -75,10 +80,10 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <img src="/brand-white.png" alt="Warriors Choice Foundation" width="292" height="38" />
         </a>
         <div className="top-right">
-          <QuickFind pages={PAGES} />
+          <QuickFind pages={pick(PAGES)} />
           <AlertBell route={route} />
           <span className="org" title="Which Salesforce org this app is reading">{session.org}</span>
-          <span className="who">{session.user.name}</span>
+          <span className="who">{session.user.name}{mine.track && <span className="who-track">{TRACK_LABEL[mine.track]}</span>}</span>
           <button type="button" className="link-btn" onClick={props.onSignOut}>Sign out</button>
         </div>
       </header>
@@ -92,12 +97,12 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <a href="/work" onClick={onLink} aria-current={at("work")}>My work</a>
           <a href="/alerts" onClick={onLink} aria-current={route.name === "alerts" || route.name === "alertSettings" ? "page" : undefined}>Alerts</a>
           <a href="/time" onClick={onLink} aria-current={at("time")}>My time</a>
-          {SECTIONS.map((x) => (
+          {sections.map((x) => (
             <a key={x.href} href={x.href} onClick={onLink} aria-current={at(x.route)}>{x.label}</a>
           ))}
           <a href="/agents" onClick={onLink} aria-current={route.name === "agents" || route.name === "connectAgent" ? "page" : undefined}>AI agents</a>
-          <div className="soon-head">Coming next</div>
-          {COMING.map((c) => (
+          {!mine.track && <div className="soon-head">Coming next</div>}
+          {!mine.track && COMING.map((c) => (
             <span key={c} className="soon">{c}<span className="sr-only"> (not available yet)</span></span>
           ))}
         </nav>

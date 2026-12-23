@@ -6,6 +6,7 @@
 // to the browser by accident.
 
 import { apex, SalesforceError } from "./salesforce";
+import { isTrackKey, type TrackKey } from "../src/lib/tracks";
 import { mockAssign, mockFollowUp, mockHome, mockIntake, mockK9, mockPerson, mockResiliency, mockScores, mockSearch, mockStaff, mockSummary, mockSystems, mockUpdateOutreach, mockWork } from "./mock";
 import type {
   Block, CheckinRow, Cohort, DogApp, Env, HomeData, IntakeData, K9Data, OutreachEntry, OutreachStatus, PersonData, PersonRow,
@@ -97,11 +98,11 @@ export function salesforceSource(env: Env, s: StaffSession): DataSource {
   };
 }
 
-export function mockSource(): DataSource {
+export function mockSource(track: TrackKey | null = null): DataSource {
   return {
-    home: async () => mockHome(),
-    work: async (f) => mockWork(f),
-    person: async (id) => mockPerson(id),
+    home: async () => mockHome(track),
+    work: async (f) => mockWork(f, track),
+    person: async (id) => mockPerson(id, track),
     updateOutreach: async (id, st, note) => mockUpdateOutreach(id, st, note),
     staff: async () => mockStaff(),
     assign: async (id, userId) => mockAssign(id, userId),
@@ -175,7 +176,7 @@ function cleanMember(x: unknown): StaffMember {
   const o = obj(x);
   return {
     id: idOrNull(o.id) ?? "", name: str(o.name, 120) || "Unknown", me: o.me === true,
-    responder: o.responder === true, role: o.role === "lead" || o.role === "deputy" ? o.role : null,
+    responder: o.responder === true, role: o.role === "lead" || o.role === "deputy" ? o.role : null, track: isTrackKey(o.track) ? o.track : null,
   };
 }
 

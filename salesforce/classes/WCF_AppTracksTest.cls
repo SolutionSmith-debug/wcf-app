@@ -209,6 +209,7 @@ private class WCF_AppTracksTest {
         Map<String, Object> m = call(WCF_AppTestRoles.onTrack('menu', CR), 'GET', 'me', null, null);
         System.assertEquals('community', m.get('track'));
         System.assertEquals(false, m.get('agents'));
+        System.assertEquals(false, m.get('flags'));
         System.assertEquals(new List<Object>{ 'WCF_Store_Orders', 'WCF_Website_Events' }, m.get('roles'));
         System.assertEquals(null, call(WCF_AppTestRoles.staff('nomenu', new List<String>{ WCF_AppTestRoles.APP }), 'GET', 'me', null, null).get('track'));
     }

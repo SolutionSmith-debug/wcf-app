@@ -1,0 +1,60 @@
+// Staff access by track (Seth, Dec 23 2026: "management for tracks" instead of named staff). Shared by the Worker and
+// the pages. Salesforce decides what a track opens (the permission set groups, WCF_AppTracks and the restriction
+// rules); everything here only lays out the app for someone on a track: their menu, their filters, their home page.
+// Leadership holds no track and sees the whole app, as before.
+
+export const TRACK_KEYS = ["resiliency", "k9", "community"] as const;
+export type TrackKey = (typeof TRACK_KEYS)[number];
+export const isTrackKey = (x: unknown): x is TrackKey => typeof x === "string" && (TRACK_KEYS as readonly string[]).includes(x);
+export const TRACK_LABEL: Record<TrackKey, string> = { resiliency: "Resiliency", k9: "Canine operations", community: "Community relations" };
+
+/** Custom permissions that open a page of their own. Keep in step with WCF_AppApi.MENU_ROLES. */
+export const MENU_ROLES = [
+  "WCF_Weekly_Checks", "WCF_Store_Orders", "WCF_Website_Events", "WCF_Community_Moderator", "WCF_Development", "WCF_Spending_Admin",
+  "WCF_Board_Secretary", "WCF_Board_Chair", "WCF_Board_Responder", "WCF_Super_Admin",
+] as const;
+export type MenuRole = (typeof MENU_ROLES)[number];
+
+/** Where the signed-in person works. track null: leadership, or Salesforce didn't say in time. flags: sees flagged follow-ups. */
+export interface MyTrack { track: TrackKey | null; roles: MenuRole[]; flags: boolean }
+export const NO_TRACK: MyTrack = { track: null, roles: [], flags: false };
+
+/** Whose work each follow-up is. Keep in step with WCF_AppTracks.REASONS. Flagged ones are no track's: see FLAG_REASONS in types.ts. */
+export const REASON_TRACK: Record<string, TrackKey> = {
+  "New Interest": "resiliency", "Call Request": "resiliency", "Service Dog Application": "k9",
+  "Website Inquiry": "community", "Volunteer Application": "community", "Partnership Inquiry": "community",
+};
+/** May someone on this track (null: on none) be handed a follow-up with this reason? Salesforce refuses the rest. */
+export const mayTake = (track: TrackKey | null, reason: string): boolean => !track || REASON_TRACK[reason] === track;
+
+/** Pages everyone has, and the ones each track adds. By route name; a page left out here is simply not offered. */
+const EVERYONE = ["home", "work", "alerts", "summary", "people", "time", "approvals", "agents"];
+const PAGES: Record<TrackKey, string[]> = {
+  resiliency: ["resiliency", "weeklyChecks"],
+  k9: ["k9", "handlerUploads", "handlerPractice", "training"],
+  community: ["checkin", "volunteers", "websiteEvents", "store"],
+};
+/** Pages that come with a role held on top of the track. */
+const BY_ROLE: Partial<Record<MenuRole, string[]>> = {
+  WCF_Weekly_Checks: ["weeklyChecks"], WCF_Store_Orders: ["store"], WCF_Website_Events: ["websiteEvents"], WCF_Community_Moderator: ["forum"],
+  WCF_Development: ["development", "geography"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess"],
+  WCF_Board_Secretary: ["board"], WCF_Board_Chair: ["board"], WCF_Board_Responder: ["board"],
+};
+
+/** Whether the menu offers a page. Opening it by its address still works: Salesforce answers, or says no. */
+export function offered(m: MyTrack, route: string): boolean {
+  if (!m.track) return true;
+  return EVERYONE.includes(route) || PAGES[m.track].includes(route) || m.roles.some((r) => BY_ROLE[r]?.includes(route));
+}
+
+/** Intake is the Resiliency track's work: to the others the page is only where they find someone. */
+export const pageLabel = (m: MyTrack, route: string, label: string): string => (route === "people" && m.track && m.track !== "resiliency" ? "People" : label);
+
+/** The program a track's Summaries page opens on, the only one it can read. */
+export const TRACK_SUMMARY: Record<TrackKey, "resiliency" | "service-dog" | "community"> = { resiliency: "resiliency", k9: "service-dog", community: "community" };
+
+/** The My work filters worth offering. A track whose follow-ups are all of one kind needs no filter for that kind. */
+export function workFilter(m: MyTrack, filter: string): boolean {
+  if (!m.track || ["all", "mine", "unassigned", "overdue"].includes(filter)) return true;
+  return filter === "risk" ? m.flags : m.track === "resiliency" && (filter === "interest" || filter === "calls");
+}

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api";
 import { timeOfDay } from "../lib/format";
+import { useMyTrack } from "../lib/my-track";
 import { navigate } from "../lib/router";
+import { TRACK_LABEL, workFilter } from "../lib/tracks";
 import type { WorkData, WorkFilter } from "../lib/types";
 import { WorkList } from "../components/WorkList";
 
@@ -19,6 +21,7 @@ const FILTERS: { key: WorkFilter; label: string }[] = [
 
 export function WorkPage({ filter }: { filter: string }) {
   const f = (FILTERS.find((x) => x.key === filter)?.key ?? "all") as WorkFilter;
+  const mine = useMyTrack();
   const [data, setData] = useState<WorkData | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -32,10 +35,10 @@ export function WorkPage({ filter }: { filter: string }) {
     <>
       <div className="page-head">
         <h1>My work</h1>
-        <p className="fresh">Open outreach across every track, most urgent first.{data && <> Updated {timeOfDay(data.asOf)}.</>}</p>
+        <p className="fresh">{mine.track ? `Open ${TRACK_LABEL[mine.track]} follow-ups` : "Open outreach across every track"}, most urgent first.{data && <> Updated {timeOfDay(data.asOf)}.</>}</p>
       </div>
       <div className="chips" role="group" aria-label="Filter work">
-        {FILTERS.map((x) => (
+        {FILTERS.filter((x) => x.key === f || workFilter(mine, x.key)).map((x) => (
           <button
             key={x.key}
             type="button"

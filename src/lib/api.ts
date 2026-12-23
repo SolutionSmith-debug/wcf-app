@@ -134,6 +134,7 @@ export const api = {
   /** One board operation (see OPS in worker/board.ts). A null clears a field. */
   boardOp: (op: string, body: Record<string, unknown>) => req<BoardAnswer>(`/api/board/${encodeURIComponent(op)}`, { method: "POST", body: JSON.stringify(body) }),
   attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
+  approveRecording: (id: string, approved: boolean) => req<{ ok: true; approved: boolean }>("/api/attendance/recording", { method: "POST", body: JSON.stringify({ id, approved }) }),
   storeOrders: () => req<StoreData>("/api/store/orders"),
   markPrinted: (id: number, printed: boolean) => req<{ order: StoreOrder }>(`/api/store/orders/${id}/printed`, { method: "POST", body: JSON.stringify({ printed }) }),
   /** Each call is written to the activity log. */

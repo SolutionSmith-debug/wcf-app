@@ -2,6 +2,7 @@
 
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
+import { isTrackKey } from "../src/lib/tracks";
 import { mockSource, salesforceSource, useMock, type DataSource } from "./data";
 import { OWN_RECORD, SalesforceError } from "./salesforce";
 import { clearCookie, destroyByHash, loadSession } from "./session";
@@ -20,7 +21,7 @@ export function validId(c: C, id: string): boolean {
 }
 
 export function source(c: C): DataSource {
-  return useMock(c.env, c.req.url) ? mockSource() : salesforceSource(c.env, c.get("session"));
+  return useMock(c.env, c.req.url) ? mockSource(isTrackKey(c.env.DEV_MOCK_TRACK) ? c.env.DEV_MOCK_TRACK : null) : salesforceSource(c.env, c.get("session"));
 }
 
 export async function handleSfError(c: C, e: unknown) {
