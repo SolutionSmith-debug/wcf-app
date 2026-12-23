@@ -124,6 +124,23 @@ const memberSteps = (t) => [
     await t.page.click("button:has-text('Choose a picture')");
     await t.page.waitForSelector(".ev-grid");
   }],
+  ["/website-events (someone else changed the lists, the form keeps what was typed)", async () => {
+    await t.go("/website-events");
+    await t.page.click("button:has-text('Add an event')");
+    await t.page.fill(".ev-form input >> nth=0", "Half written");
+    await t.page.fill(".ev-form input[type=date]", "2027-12-30");
+    await t.page.click("button:has-text('A link to another page'), label:has-text('A link to another page')");
+    // Answered here as the Worker answers when the lists moved on, so the sample lists stay as they are.
+    await t.page.route("**/api/website-events/save", (r) => r.fulfill({ status: 409, contentType: "application/json", body: '{"error":"changed"}' }));
+    const again = t.page.waitForResponse((r) => new URL(r.url()).pathname === "/api/website-events");
+    await t.page.$eval(".ev-form", (f) => { f.noValidate = true; f.requestSubmit(); });
+    await again;
+    await t.page.waitForSelector("p.error[role=alert]");
+    await t.page.waitForLoadState("networkidle");
+    await t.page.unroute("**/api/website-events/save");
+    const kept = await t.page.inputValue(".ev-form input >> nth=0", { timeout: 2000 }).catch(() => "(form gone)");
+    if (kept !== "Half written") fail(`website-events: the form lost what was typed after a "changed" answer: ${kept}`);
+  }],
   ["/website-events (take down, confirm step, staff)", async () => {
     await t.go("/website-events");
     await t.page.click("#ev-upcoming ~ * button:has-text('Take down'), .ev-row button:has-text('Take down')");
