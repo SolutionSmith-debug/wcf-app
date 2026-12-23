@@ -74,13 +74,14 @@ Sandbox (LetterFix) first; Production only after sign-off.
   Deploy order: after `WCF_AppSafety`, `WCF_AppViews` and `WCF_AppPostClass`; then add `WCF_AppTools` to the
   WCF App User permission set.
 - `classes/WCF_AppAttendance.cls` + `WCF_AppAttendanceTest.cls` — `/services/apexrest/wcfapp/v1/attendance/cohort?id=`
-  for staff (Resiliency page), with sharing and USER_MODE, read only: each night of one cohort from `Attendance__c`
+  for staff (Resiliency page), with sharing and USER_MODE: each night of one cohort from `Attendance__c`
   (present / part / missed, as `ZoomEventProcessor` filed them from Zoom), each make-up's progress (`WCF_Makeup`) and
   each week's `Makeup_Video__c` (not uploaded / waiting for approval / approved / links sent). A past night with no
   rows at all is "no data", never "missed" (a silent Zoom feed). Never reads the worksheet answers, the make-up token,
   watched segments, Zoom participant ids or `Zoom_Event__c`. Needs the org's existing Zoom/make-up objects only.
-  `WCF_App_User` gains class access and read on those `Attendance__c` and `Makeup_Video__c` fields (the System
-  Administrator profile has no read on the make-up fields, so admins need the permission set too). Before Production,
+  `POST attendance/recording {"id","approved"}` ticks or unticks Approved on a `Makeup_Video__c`, until its links are
+  out, for whoever may edit Approved there; only they are told the recording's address. `WCF_App_User` opens the class
+  and nothing it reads: the fields come with `WCF_Track_Resiliency` (see "Staff access by track"). Before Production,
   check the sharing setting of `Attendance__c` and `Makeup_Video__c`: rows the processor creates belong to the site's
   automated user, so a staff member without View All sees them only if the sharing setting allows it.
 - `classes/WCF_MemberAttendance.cls` + `WCF_MemberAttendanceTest.cls` — `/services/apexrest/wcfmember/v1/attendance/mine?contact=`
@@ -175,8 +176,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberCheckin`, `WCF_MemberCommunity`,
   `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the
   service user only.
-- `permissionsets/WCF_App_User` — Apex class access, plus read on the anonymous session ratings
-  (`Session_Feedback__c`: Cohort, Week, Overall Rating; never `Rater_Key__c`) and on `Program_Enrollment__c.Zoom_Tested_On__c`. Assign to every staff user of the app.
+- `permissionsets/WCF_App_User` — Apex class access and a person's own time log and alerts. No program records: those come
+  with a track or the person's own profile. Every staff user of the app holds it, by itself or through a track.
 
 ## Safety roles and assessment scores (A.J.'s review, Dec 21 2026)
 Roles come from permission sets, never names in code. Sandbox first; Production only with Seth's go.
@@ -184,7 +185,9 @@ Roles come from permission sets, never names in code. Sandbox first; Production 
 - `permissionsets/WCF_Safety_Lead` (lead + responder), `WCF_Safety_Deputy` (deputy + responder),
   `WCF_Safety_Responder` (staff with a response duty: the high-risk flag and status only, never scores),
   `WCF_Score_Viewer` (view scores in the app: read-only on `Assessment_Result__c` wave, date and the 16 score
-  fields; no answers, no edit, no export). Each also needs `WCF_App_User`.
+  fields; no answers, no edit, no export). Each also needs `WCF_App_User`. The first three also carry View All on
+  `WCF_Outreach__c`, which is what lets a responder who is on a track see flagged follow-ups past the track's
+  restriction rule (tested Dec 23 2026); the app then still hides the other tracks' ordinary follow-ups.
 - `objects/Contact/fields/WCF_Staff_User__c` — Lookup(User) on a participant Contact who is also staff. With the
   Contact's Email matching the User's, this is how the app knows a staff member's own record: they can't open it,
   its flags or its scores, and its high-risk outreach is never routed or assigned to them.
@@ -430,6 +433,41 @@ below stay in Salesforce Setup.
   permission set, then `WCF_AppGovernance`. Assign the first super admin in Setup (with `WCF_App_User`); a second
   one is worth having, because nobody can fix their own access here.
 - Production: same order, after the sandbox test and Seth's go-ahead.
+
+## Staff access by track (Seth, Dec 23 2026: "management for tracks" instead of named staff)
+One manager per track, and one step on the Staff access page to give or take it. Leadership holds no track and sees what
+their profile allows, as before. Who is on which track is in Salesforce only, never in this repo.
+- `permissionsetgroups/` — `WCF_Resiliency_Track`, `WCF_Canine_Track`, `WCF_Community_Track`. Each is app sign-in, the track's
+  own permission set (`permissionsets/WCF_Track_*`: the records it opens, API sign-in, its marker) and the app roles that
+  belong to it. Never a safety, score, money, board, agent or super admin role (`TRACK_PARTS` in `WCF_AppAccess`, and a test).
+  `WCF_Google_Chat` (in the org, not kept here) is part of the Resiliency group, for "Update Google Chat now".
+- `customPermissions/WCF_Track_*` — one marker per track, plus `WCF_Track_Limited`, which every track carries.
+- `restrictionRules/` — keep a track to its own records in Salesforce itself, whatever the page or report:
+  `WCF_Track_Own_Outreach` (follow-ups whose `Track__c` equals `WCF_Track__c` on the user), `WCF_Track_K9_Programs`,
+  `WCF_Track_K9_Removals` and `WCF_Track_Resiliency_Removals`. Salesforce allows two active rules an object and expects
+  one per person, so they are keyed on the markers. They replace the Dec 2026 rules keyed on the Minimum Access
+  profile (`WCF_Service_Dog_Reviewer_*`), which would have limited every new manager to service dogs.
+- `classes/WCF_AppTracks.cls` + `triggers/WCF_OutreachTrackTrigger.trigger` — which track each follow-up reason belongs to,
+  stamped on every follow-up. High-risk and check-in follow-ups are "safety": no track sees them unless the person
+  also holds a safety role. A reason not on the list is "other": leadership only, until it is added there.
+- `WCF_AppAccess` — `role` may be a track's group name. One track a person; only on a Minimum Access profile (a track adds
+  access, it can't take any away); only while the group is made of its own parts with no admin power. Giving one sets
+  `WCF_Track__c` on the user, taking it clears that and takes app sign-in too. Assign tracks there and not in Setup:
+  without the field the person sees no follow-ups, and the page offers to finish it.
+- `WCF_AppApi` — another track's pages answer 403, the person page shows only their own program's progress, a follow-up
+  can't be handed to someone on another track, and `GET me` tells the app the track for its menu.
+- `classes/WCF_AppTracksTest.cls` — a made-up manager on each track, on a Minimum Access profile with nothing else: what
+  opens and what is refused. `WCF_AppTestRoles.onTrack` makes one. `System.runAs` can't sign in through a browser.
+- Leadership and class attendance: `WCF_App_User` no longer opens `Attendance__c`, `Makeup_Video__c` or `Session_Feedback__c`.
+  Give the System Administrator profile read on those fields (edit on `Approved__c` and `Approved_At__c`), on
+  `WCF_Outreach__c.Track__c` and on `User.WCF_Track__c` BEFORE deploying the smaller `WCF_App_User`.
+- Deploy order: the two fields and the custom permissions, the admin profile's field access, `WCF_Track_*` permission sets, the
+  groups (wait for status Updated), `WCF_AppTracks`, `WCF_AppStaff`, `WCF_AppSafety`, `WCF_AppViews`, `WCF_AppApi`, `WCF_AppAttendance`,
+  `WCF_Forum`, `WCF_AppAccess` and the trigger together, the tests, the safety permission sets, `WCF_App_User`. Then
+  resave open follow-ups once so each gets its track, and last switch the restriction rules: old ones off, new ones on.
+- Production, one person at a time with Seth's yes for each: anyone who already has service dog access through
+  `WCF_Service_Dog_Reviewer` gets the canine track INSTEAD of it, in the same sitting as the rule switch. In LetterFix that
+  older set can also read assessment score fields on service dog records, which the track can't.
 
 ## Member community (Seth, Dec 20 2026: the community moves from Mighty Networks into the web app)
 Posts and replies between the people in a class, and between graduates. Built switched off: the app asks for none of

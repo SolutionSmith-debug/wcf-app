@@ -138,6 +138,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_AppAccess` (Salesforce), not only in the app: listed roles only, never your own access, a reason every time, every
   change logged in `WCF_Access_Change__c`. A new app permission set goes in both role lists (a test compares them).
 - Never an agent tool, never a way to change profiles, Salesforce admin powers or users. The reason stays out of the audit log.
+- Tracks (Seth, Dec 23 2026: management by track, not by named person): Resiliency, canine operations, community relations. Each is
+  one permission set group, given or taken in one step, one per person, only on a Minimum Access profile. Leadership holds none.
+  Never put a safety, score, money, board, agent or super admin role in a track. A new staff page, follow-up reason or
+  program record says which track it belongs to: `src/lib/tracks.ts`, `WCF_AppTracks`, the `WCF_Track_*` permission sets.
+  `WCF_App_User` opens no program records.
 
 ## Rules carried from the WCF project
 - Salesforce changes go to the sandbox first, are tested end to end, and reach Production only
