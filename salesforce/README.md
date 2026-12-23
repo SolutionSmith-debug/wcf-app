@@ -321,8 +321,8 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
   `WCF_Track_Fundraising`. They open nothing: they only decide which track My work opens on. None has to exist yet, and
   someone who holds none sees every area they may work in.
 - `WCF_Donor_Thanks__c` and `WCF_AppGiving` are looked up by name, so the class deploys before or without them.
-- Approving a recording is `Makeup_Video__c.Approved__c`; no app permission set gives edit on it yet, so only an
-  administrator gets that list.
+- Recordings to approve show to whoever can edit `Makeup_Video__c.Approved__c` (administrators, and the Resiliency track's
+  permission set); form problems to whoever can edit `WCF_Form_Error__c.Status__c` (permission set `WCF_Form_Errors`).
 - **WCF_AppTodoTest**. Deploy order: `WCF_AppTodo`, the test, then the class access in `permissionsets/WCF_App_User`.
 
 ## Staff members' own AI agents (MCP)

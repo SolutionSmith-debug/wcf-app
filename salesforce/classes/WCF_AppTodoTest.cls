@@ -2,7 +2,7 @@
 private class WCF_AppTodoTest {
     /** Everything My work can show, for someone who may work in all of it. */
     static final List<String> ALL_ROLES = new List<String>{ WCF_AppTestRoles.APP, 'WCF_Development', 'WCF_Community_Moderator', 'WCF_Board_Responder',
-        'WCF_Volunteer_Staff', 'WCF_Handler_Uploads', 'WCF_Training_Staff' };
+        'WCF_Volunteer_Staff', 'WCF_Handler_Uploads', 'WCF_Training_Staff', 'WCF_Form_Errors' };
 
     @TestSetup
     static void data() {
@@ -113,7 +113,7 @@ private class WCF_AppTodoTest {
 
     @IsTest static void aReportedPostWaitsAgain() {
         WCF_Community_Post__c shown = [SELECT Id FROM WCF_Community_Post__c WHERE Status__c = 'Shown' LIMIT 1];
-        insert new WCF_Community_Report__c(Post__c = shown.Id, Reason__c = 'Something else', Status__c = 'Open');
+        insert new WCF_Community_Report__c(Post__c = shown.Id, Reason__c = 'Other', Status__c = 'Open');
         System.assertEquals(2, only(listFor(WCF_AppTestRoles.staff('todomod', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Community_Moderator' })), 'posts').get('n'));
     }
 
@@ -187,6 +187,8 @@ private class WCF_AppTodoTest {
         System.assert(!JSON.serialize(d).contains('98765') && !JSON.serialize(d).contains('Private requirement'), 'never an amount');
         Map<String, Object> none = (Map<String, Object>) listFor(WCF_AppTestRoles.staff('todonodv', new List<String>{ WCF_AppTestRoles.APP })).get('areas');
         for (String k : new List<String>{ 'grants', 'recurring', 'thanks', 'giftCheck' }) System.assert(!none.containsKey(k), k);
+        // Board items and volunteer check-ins belong to roles this person doesn't hold: left out, not broken.
+        for (String k : new List<String>{ 'boardActions', 'boardNotes', 'volunteerHours' }) System.assert(!none.containsKey(k), k);
     }
 
     @IsTest static void volunteersWithoutHoursWaitAfterTheEvent() {
