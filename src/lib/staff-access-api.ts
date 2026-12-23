@@ -1,9 +1,9 @@
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import { REFUSALS, isRefusal, type ChangeAnswer, type AccessItem, type StaffAccessData } from "./staff-access";
+import { BATCH_MAX, REFUSALS, isRefusal, type AccessItem, type BatchAnswer, type ChangeAnswer, type RoleChange, type RoleResult, type StaffAccessData } from "./staff-access";
 
-async function call<T>(init: RequestInit = {}): Promise<T> {
+async function call<T>(init: RequestInit = {}, path = ""): Promise<T> {
   try {
-    return await send<T>("/api/staff-access", init);
+    return await send<T>(`/api/staff-access${path}`, init);
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT, { detail: e.code }));
     throw e;
@@ -13,6 +13,42 @@ async function call<T>(init: RequestInit = {}): Promise<T> {
 export const getStaffAccess = () => call<StaffAccessData>();
 export const changeAccess = (userId: string, role: AccessItem, give: boolean, reason: string) =>
   call<ChangeAnswer>({ method: "POST", body: JSON.stringify({ userId, role, give, reason }) });
+
+/**
+ * Several roles for one person with one reason, sent a few at a time so the page can say how far it is. Never throws
+ * once something was saved: what didn't go through is in the results, role by role.
+ */
+export async function changeRoles(userId: string, changes: RoleChange[], reason: string, progress: (done: number) => void): Promise<{ results: RoleResult[]; data: StaffAccessData | null }> {
+  const results: RoleResult[] = [];
+  let data: StaffAccessData | null = null;
+  for (let i = 0; i < changes.length; i += BATCH_MAX) {
+    const part = changes.slice(i, i + BATCH_MAX);
+    let stopped = false;
+    try {
+      const a = await call<BatchAnswer>({ method: "POST", body: JSON.stringify({ userId, changes: part, reason }) }, "/batch");
+      results.push(...a.results);
+      data = a.data;
+      stopped = a.stopped;
+    } catch (e) {
+      if (!results.length) throw e;
+      results.push(...part.map((c) => ({ ...c, error: e instanceof ApiError ? e.code : "error" })));
+      data = null;
+      stopped = true;
+    }
+    progress(results.length);
+    if (stopped) {
+      results.push(...changes.slice(results.length).map((c) => ({ ...c, error: "not_tried" })));
+      break;
+    }
+  }
+  return { results, data };
+}
+
+/** Why one role of several wasn't changed, in plain words. */
+export function resultErrorText(code: string): string {
+  if (code === "not_tried") return "Not tried, because of the problem before it.";
+  return accessErrorText(new ApiError(0, code));
+}
 
 /** What went wrong, in plain words. */
 export function accessErrorText(e: unknown): string {
