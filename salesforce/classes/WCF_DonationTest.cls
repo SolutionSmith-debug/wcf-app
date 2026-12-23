@@ -332,8 +332,8 @@ private class WCF_DonationTest {
         System.assertEquals('Processed', d.Status__c);
         System.assertEquals('Monthly', d.Frequency__c);
         System.assertEquals(27, d.Amount__c);
-        System.assertEquals(rd.Id, d.Recurring_Donation__c, d.Gift_Record_Note__c);
-        System.assertEquals(first.Id, d.Opportunity__c, d.Gift_Record_Note__c);
+        System.assertEquals(rd.Id, d.Recurring_Donation__c, 'note: ' + d.Gift_Record_Note__c);
+        System.assertEquals(first.Id, d.Opportunity__c, 'note: ' + d.Gift_Record_Note__c);
         first = [SELECT StageName, Stripe_Charge_ID__c, npsp__Acknowledgment_Status__c, CloseDate FROM Opportunity WHERE Id = :first.Id];
         System.assertEquals('Closed Won', first.StageName);
         System.assertEquals('ch_in_1', first.Stripe_Charge_ID__c);
@@ -354,13 +354,13 @@ private class WCF_DonationTest {
         System.assertEquals('dana.new@example.com', second.Donor_Email__c);
         System.assertEquals(2, WCF_DonationReceipt.testSent.size());
         Test.stopTest();
-        System.assertNotEquals(null, second.Opportunity__c, second.Gift_Record_Note__c);
+        System.assertNotEquals(null, second.Opportunity__c, 'note: ' + second.Gift_Record_Note__c);
         System.assertNotEquals(d.Opportunity__c, second.Opportunity__c);
         System.assertEquals(0, [SELECT Stripe_Failed_Payment_Count__c FROM npe03__Recurring_Donation__c WHERE Id = :rd.Id].Stripe_Failed_Payment_Count__c);
 
         happens(event('customer.subscription.deleted', new Map<String, Object>{ 'id' => 'sub_1', 'customer' => 'cus_m', 'metadata' => meta('10', '600', 'Recurring') }));
         rd = [SELECT npsp__Status__c, npsp__ClosedReason__c FROM npe03__Recurring_Donation__c WHERE Id = :rd.Id];
-        System.assertEquals('Closed', rd.npsp__Status__c, [SELECT Error__c FROM WCF_Stripe_Event__c ORDER BY Name DESC LIMIT 1].Error__c);
+        System.assertEquals('Closed', rd.npsp__Status__c, 'error: ' + [SELECT Error__c FROM WCF_Stripe_Event__c ORDER BY Name DESC LIMIT 1].Error__c);
         System.assertEquals('Canceled in Stripe', rd.npsp__ClosedReason__c);
     }
 
