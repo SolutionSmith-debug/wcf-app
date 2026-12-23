@@ -185,7 +185,7 @@ function SeatForm({ k, out, into, waiting, expected, full, busy, onSave, onCance
       {gap && <p className="error" role="alert">{gap}</p>}
       {out?.state === "enrolled" && <p className="hint">{out.name} already said yes and may have been told their dates. The app doesn&rsquo;t email them about this, so let them know.</p>}
       <p className="form-actions">
-        <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : out ? "Take out" : "Hold a place"}</button>
+        <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : out ? (person ? "Swap them" : "Take out") : "Hold a place"}</button>
         <button type="button" className="btn-line" onClick={onCancel}>Cancel</button>
       </p>
     </form>

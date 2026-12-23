@@ -10,7 +10,7 @@
 .nc-rule { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; margin: 0 0 14px; }
 .nc-rule .field { margin: 0; }
 .nc-notes { flex: 1 1 100%; margin: 4px 0 0; padding: 0; list-style: none; }
-.nc-notes li { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 8px 0; }
+.rows .nc-notes li { display: block; border: 0; border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 8px 0; }
 .nc-notes p { margin: 0 0 4px; white-space: pre-line; overflow-wrap: anywhere; }
 
 /* My class: when they can start, and the place held for them. */

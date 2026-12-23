@@ -526,6 +526,20 @@ const memberSteps = (t) => [
     await t.page.waitForSelector("h1:has-text('Almost there')");
     await t.page.unroute("**/api/member/signup/finish");
   }],
+  ["/member/class (a place held for someone waiting)", async () => {
+    await t.go("/api/member/sample/waiting");
+    await t.go("/member/class");
+    await t.page.waitForSelector("#dates-h");
+  }],
+  ["/member/class (picking dates, with a mistake)", async () => {
+    // The passes share one sample person: the first pass says no to the place, the next finds the dates open.
+    const no = t.page.locator("button", { hasText: "No, a later class" });
+    if (await no.count()) await no.click();
+    await t.page.click("text=Change my dates");
+    await t.page.fill("input[type=date] >> nth=1", "2020-01-01");
+    await t.page.click("text=Save my dates");
+    await t.page.waitForSelector("form .error, .panel .error");
+  }],
   ["/member (a volunteer's or donor's home)", async () => {
     await t.go("/api/member/sample/supporter");
     await t.page.waitForSelector(".event-cards");

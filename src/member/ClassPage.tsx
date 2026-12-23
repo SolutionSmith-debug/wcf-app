@@ -30,13 +30,13 @@ export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
       {r.problem === "down" && (
         <p className="error" role="alert">We can&rsquo;t show your class right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       )}
+      {c && c.cohort?.state !== "finished" && <ClassDatesPanel onEnd={onEnd} onMoved={r.retry} />}
       {c && !c.cohort && (
         <>
           <p className="notice-plain">You&rsquo;re not in a class yet. A new class starts when it&rsquo;s full. Someone from WCF will reach out before it begins, and your dates will show here.</p>
           <p><a href="/member/course" onClick={onLink}>See what the course covers</a></p>
         </>
       )}
-      {c && c.cohort?.state !== "finished" && <ClassDatesPanel onEnd={onEnd} onMoved={r.retry} />}
       {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} onEnd={onEnd} />}
       {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
       {c && <SinceYouStarted onEnd={onEnd} />}

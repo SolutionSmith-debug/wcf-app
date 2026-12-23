@@ -26,7 +26,7 @@ private class WCF_ClassRulesTest {
     @IsTest static void onlyANightReallyMissedCounts() {
         Cohort__c c = running('ZZTEST Rules A');
         Program_Enrollment__c ava = inClass(c, 'Ava'), bo = inClass(c, 'Bo'), cy = inClass(c, 'Cy');
-        Test.setCreatedDate(cy.Id, System.now().addDays(-20)); // joined after Week 2
+        Test.setCreatedDate(cy.Id, System.now().addDays(-25)); // joined after Week 2, 28 days ago
         DateTime now = System.now();
         Attendance__c madeUp = night(bo, c, 2, false), open = night(bo, c, 3, false), late = night(bo, c, 5, false), part = night(cy, c, 5, false);
         madeUp.Makeup_Due__c = now.addDays(-20); madeUp.Makeup_Completed__c = now.addDays(-21);

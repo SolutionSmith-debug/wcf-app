@@ -18,6 +18,7 @@ import { MemberServiceOff, mustBeFor, serviceFetch, todayEt } from "./member-dat
 import { line, list, sampleDay, ymd } from "./member-events";
 import { programOnly } from "./member-me";
 import { slowDown, type Limit, type MC } from "./member-store";
+import { sampleTime } from "./next-class";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
 import { DATE_STATES, datesProblem, type ClassDates } from "../src/lib/class-dates";
@@ -101,10 +102,11 @@ classDates.post("/leave", requireAppWrite, async (c) => {
 
 // ── sample data (localhost only) ─────────────────────────────────────────────
 
+const sampleStart = (days: number) => ({ start: sampleDay(days), dayTime: sampleTime(sampleDay(days)) });
 const samples = new Map<string, ClassDates>();
 /** The sample member is in a class now. The one still waiting (their Id ends in 2) has a place held for them. */
 function sampleDates(id: string): ClassDates {
-  const classes = [{ start: sampleDay(25), dayTime: "Tuesdays, 7:00 PM to 8:30 PM Eastern" }, { start: sampleDay(95), dayTime: "Thursdays, 7:00 PM to 8:30 PM Eastern" }];
+  const classes = [sampleStart(25), sampleStart(95)];
   return samples.get(id) ?? (id.endsWith("2")
     ? { state: "offered", from: sampleDay(10), to: sampleDay(60), ...classes[0], classes, rule: { misses: 2, inARow: false } }
     : { state: "running", from: null, to: null, start: null, dayTime: null, classes: [], rule: { misses: 2, inARow: false } });
@@ -114,7 +116,7 @@ function sampleStep(id: string, step: string, body: Record<string, unknown>): Cl
   if (step === "pick" ? !open : d.start !== body.start || d.state !== (step === "leave" ? "booked" : "offered")) throw new Changed();
   const next: ClassDates = step === "pick" ? { ...d, from: body.from as string | null, to: body.to as string | null }
     : step === "yes" ? { ...d, state: "booked", from: null, to: null, classes: [] }
-      : { ...d, state: "waiting", start: null, dayTime: null, classes: [{ start: sampleDay(95), dayTime: "Thursdays, 7:00 PM to 8:30 PM Eastern" }] };
+      : { ...d, state: "waiting", start: null, dayTime: null, classes: [sampleStart(95)] };
   samples.set(id, next);
   return next;
 }

@@ -150,8 +150,10 @@ nextClass.post("/rule", requireAppWrite, async (c) => {
 type SampleRow = NextPerson & { cohort: string | null };
 interface Sample { rows: SampleRow[]; missed: MissedPerson[]; rule: MissRule; next: number }
 let made: Sample | null = null;
-const NEXT = { id: "a0YSAMPLE000004", name: "Cohort 4 (January)", start: () => sampleDay(25), dayTime: "Tuesdays, 7:00 PM to 8:30 PM Eastern", capacity: 8 };
-const LATER = { id: "a0YSAMPLE000006", name: "Cohort 6 (sample)", start: () => sampleDay(95), dayTime: "Thursdays, 7:00 PM to 8:30 PM Eastern", capacity: 15 };
+/** "Tuesdays, 7:00 PM to 8:30 PM Eastern", for the weekday a sample class starts on. */
+export const sampleTime = (start: string): string => `${new Date(`${start}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long" })}s, 7:00 PM to 8:30 PM Eastern`;
+const NEXT = { id: "a0YSAMPLE000004", name: "Cohort 4 (January)", start: () => sampleDay(25), capacity: 8 };
+const LATER = { id: "a0YSAMPLE000006", name: "Cohort 6 (sample)", start: () => sampleDay(95), capacity: 15 };
 function sample(): Sample {
   if (made) return made;
   let n = 0;
@@ -170,8 +172,8 @@ function sample(): Sample {
       row("Darnell Price", "waiting", 92, [80, 140]), row("Morgan Ellis", "waiting", 55), row("Casey Lin", "waiting", 49, [0, 45]), row("Robin Fox", "waiting", 43, [60, 120]), row("Terry Vance", "waiting", 38), row("Sample Staff", "waiting", 30, null, { own: true }),
     ],
     missed: [
-      { enrollment: "a0XSAMPLE0004901", personId: "003SAMPLE0000005", name: "Tom Okafor", cohortId: "a0YSAMPLE000005", cohort: "Cohort 5 (sample, in progress)", weeks: [1, 3], open: [], atLimit: true, canMove: true, keep: false },
-      { enrollment: "a0XSAMPLE0004902", personId: "003SAMPLE0000003", name: "Marcus Bell", cohortId: "a0YSAMPLE000005", cohort: "Cohort 5 (sample, in progress)", weeks: [2], open: [3], atLimit: false, canMove: true, keep: false },
+      { enrollment: "a0XSAMPLE0004901", personId: "003SAMPLE0000421", name: "Nia Torres", cohortId: "a0YSAMPLE000007", cohort: "Cohort 7 (sample, Wednesdays)", weeks: [1, 3], open: [], atLimit: true, canMove: true, keep: false },
+      { enrollment: "a0XSAMPLE0004902", personId: "003SAMPLE0000003", name: "Marcus Bell", cohortId: "a0YSAMPLE000005", cohort: "Cohort 5 (sample, in progress)", weeks: [], open: [3], atLimit: false, canMove: true, keep: false },
     ],
   };
   return made;
@@ -185,7 +187,7 @@ function sampleBoard(id: string | null): unknown {
   const mine = s.rows.filter((p) => p.cohort === k.id), line = s.rows.filter((p) => p.state === "waiting").sort((a, b) => a.since!.localeCompare(b.since!));
   return {
     asOf: new Date().toISOString(), today: sampleDay(0), classes: [NEXT, LATER].map((c) => ({ id: c.id, name: c.name, start: c.start() })),
-    cohort: { ...k, start, offering: k === NEXT },
+    cohort: { ...k, start, dayTime: sampleTime(start), offering: k === NEXT },
     expected: [...mine.filter((p) => p.state === "enrolled").sort((a, b) => last(a).localeCompare(last(b))), ...mine.filter((p) => p.state === "held")].map(fits),
     waiting: line.map(fits), waitingTotal: line.length,
     missed: s.missed.map((m) => ({ ...m, atLimit: m.canMove && m.weeks.length >= s.rule.misses })), rule: s.rule, canSetRule: true,
