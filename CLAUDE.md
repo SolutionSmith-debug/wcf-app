@@ -94,6 +94,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A moderator never decides on a post they wrote as a participant. Agents never get community posts. The audit log gets
   post, reply, report, show, hide and its picked reason: never the words, the watch phrases or who reported.
 
+## Weekly checks, staff side (Seth, Dec 23 2026)
+- `/weekly-checks` (`worker/weekly-checks.ts`, Apex `WCF_AppWeeklyChecks`): the Weekly checks role only (`WCF_Weekly_Checks_Staff`).
+  See, edit, add and remove the Resiliency questions, approve or hide a week, and see participants' scores and answers.
+- Course quizzes only: assessment scores stay with the score viewer. Nobody sees their own scores as a participant.
+- A change never touches a past try (each try keeps the questions as asked). Removed means switched off, never deleted.
+- Never an agent tool, no export. The audit log gets the class, person, question or week: never the words, answers or scores.
+- Question text is WCF's course material: in Salesforce only, never in this repo (sample questions are invented).
+
 ## Approvals and board review rules
 - Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not
   votes; no response is not consent. Only the Secretary records an outcome, after the review closes, with a verified

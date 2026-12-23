@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Gift_Record_Note__c</fullName>
+    <description>Why the payment is not on a Salesforce gift yet. The hourly job keeps trying for 30 days.</description>
+    <label>Gift Record Note</label>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

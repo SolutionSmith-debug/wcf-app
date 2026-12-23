@@ -1,0 +1,48 @@
+/* Weekly checks (staff). Red only as the bar on the picked week and in filled buttons; the words say the same thing. */
+.wc-weeks { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin: 12px 0; }
+.wc-weeks button { display: flex; flex-direction: column; gap: 2px; min-height: 56px; padding: 8px 10px; text-align: left; border: 1px solid var(--line); border-top: 5px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); cursor: pointer; }
+.wc-weeks button span { font-size: 14px; color: var(--muted); }
+.wc-weeks button[aria-pressed="true"] { border-color: var(--ink); border-top-color: #DB0000; }
+.wc-weeks button:hover { background: var(--chip); }
+
+.wc-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.wc-list > li { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.wc-list > li:first-child { padding-top: 4px; }
+.wc-num { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.wc-text { white-space: pre-line; overflow-wrap: anywhere; }
+.wc-choices { list-style: none; margin: 10px 0; padding: 0; }
+.wc-choices li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 4px 0 4px 10px; border-left: 4px solid var(--line); overflow-wrap: anywhere; }
+.wc-choices .wc-right { border-left-color: var(--ink); font-weight: 700; }
+.wc-key { min-width: 1.4em; }
+
+.wc-form { border: 1px solid var(--line); border-left: 5px solid var(--ink); border-radius: 6px; padding: 14px; }
+.wc-form h3 { margin: 0; font-size: 18px; }
+.wc-form h3:focus, .wc-form .error:focus { outline: none; }
+.wc-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.wc-row { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+.wc-form .field .wc-pick { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 400; cursor: pointer; }
+.wc-choice { display: grid; grid-template-columns: 6.2em minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 4px 0; }
+.wc-choice input[type="text"] { min-height: 44px; }
+
+.wc-class { max-width: 420px; }
+.wc-table td, .wc-table th { vertical-align: top; }
+.dtable td .wc-score { display: inline-block; min-height: 24px; font-size: 16px; font-weight: 700; padding: 0; white-space: nowrap; }
+.wc-sub { display: block; font-size: 13px; color: var(--muted); }
+.wc-table tfoot th, .wc-table tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; }
+.wc-try { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.wc-try:last-child { border-bottom: 0; }
+.wc-try summary { flex-wrap: wrap; gap: 2px 10px; font-size: 16px; }
+.wc-try summary .row-meta { font-weight: 400; }
+.wc-try summary::before { content: "+"; width: 1em; font-weight: 800; }
+.wc-try[open] summary::before { content: "\2212"; }
+#wc-answers:focus { outline: none; }
+@media (max-width: 640px) {
+  .wc-table tfoot, .wc-table tfoot th { display: block; }
+  .wc-table tfoot tr { border-bottom: 0; border-top: 2px solid var(--ink); }
+  .wc-table tfoot th, .wc-table tfoot td { border: 0; }
+  .wc-table td.wc-own::before { content: none; }
+}
+@media (max-width: 560px) {
+  .wc-choice { grid-template-columns: minmax(0, 1fr) auto; }
+  .wc-choice input[type="text"] { grid-column: 1 / -1; grid-row: 2; }
+}

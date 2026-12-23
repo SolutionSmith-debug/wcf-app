@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Gift_Key__c</fullName>
+    <description>Keeps one record per gift: FA-(response id) for the form's own payment, INV-(Stripe invoice id) for each later monthly charge.</description>
+    <externalId>true</externalId>
+    <label>Gift Key</label>
+    <length>100</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>true</unique>
+    <caseSensitive>false</caseSensitive>
+</CustomField>

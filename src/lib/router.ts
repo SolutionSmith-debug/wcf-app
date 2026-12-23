@@ -45,6 +45,8 @@ export type Route =
   /** Super admins: who holds which of the app's roles. */
   | { name: "staffAccess" }
   | { name: "training" }
+  /** The Resiliency weekly checks: the questions of one week, or one class's scores. */
+  | { name: "weeklyChecks"; tab: "questions" | "scores"; week: number | null; cohort: string | null }
   | { name: "approvals"; show: "mine" | "all" | "waiting" }
   | { name: "board" }
   | { name: "boardCycle"; id: string }
@@ -94,6 +96,13 @@ export function parse(loc: Location): Route {
   if (p === "/systems") return { name: "systems" };
   if (p === "/staff-access") return { name: "staffAccess" };
   if (p === "/training") return { name: "training" };
+  if (p === "/weekly-checks") {
+    const w = q.get("week"), k = q.get("cohort");
+    return {
+      name: "weeklyChecks", tab: q.get("tab") === "scores" ? "scores" : "questions", week: w && /^[1-7]$/.test(w) ? Number(w) : null,
+      cohort: k && /^[A-Za-z0-9]{15,18}$/.test(k) ? k : null,
+    };
+  }
   if (p === "/approvals") {
     const show = q.get("show");
     return { name: "approvals", show: show === "mine" || show === "all" ? show : "waiting" };

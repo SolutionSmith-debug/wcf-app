@@ -29,7 +29,7 @@ import { programOnly } from "./member-me";
 import { certificatePdf } from "./certificate-pdf";
 import { cleanAddress, memberCertificate, memberProgress, saveBinderAddress } from "./postclass";
 import { MAX_MODULE, TrainingNo, cleanAnswers, cleanName, cleanVersion, memberModule, memberTraining, memberTrainingFile, signAck, submitQuiz } from "./training";
-import { CheckNo, cleanLetters, memberCheck, memberChecks, sendCheck, weekNumber } from "./knowledge";
+import { CheckNo, cleanLetters, isVersion, memberCheck, memberChecks, sendCheck, weekNumber } from "./knowledge";
 import { breachProblem, hashPassword, localProblem, verifyPassword, wastePasswordCheck } from "./password";
 import { PHOTO_CHANGE_LIMIT, PhotoRefused, photoField, savePhoto } from "./photo-data";
 import { botCheck, type BotNo } from "./turnstile";
@@ -613,11 +613,14 @@ member.post("/checks/:week", requireMember, requireAppWrite, async (c) => {
   } catch {
     parsed = null;
   }
-  const answers = cleanLetters(parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>).answers : null);
+  const sent = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+  const answers = cleanLetters(sent.answers);
   if (!answers) return c.json({ error: "bad_answer" }, 400);
+  // Without the questions it answers (a page from before staff could change them), it can't be marked fairly: load it again.
+  if (!isVersion(sent.version)) return c.json({ error: "changed" }, 409);
   const m = c.get("member");
   try {
-    const r = await sendCheck(c.env, m.contactId, w, answers, useMock(c.env, c.req.url));
+    const r = await sendCheck(c.env, m.contactId, w, sent.version, answers, useMock(c.env, c.req.url));
     await log(c, "member.check", m.contactId, "ok", `week ${w}`);
     return c.json(r);
   } catch (e) {
