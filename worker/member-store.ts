@@ -196,12 +196,12 @@ export async function uncount(env: Env, kind: string, value: string): Promise<vo
   await env.DB.prepare("UPDATE throttle SET tries = MAX(tries - 1, 0), next_at = ? WHERE key = ?").bind(now(), await limitKey(env, kind, value)).run();
 }
 
-// ── emailed codes (new device, password reset) ───────────────────────────────
+// ── emailed codes (new device, password reset, signing up) ───────────────────
 
-export type Purpose = "device" | "reset";
+export type Purpose = "device" | "reset" | "signup";
 export interface CodeRow { id_hash: string; member_id: string | null; email_mac: string; email_enc: string }
 
-/** Start a code for this browser. memberId null = the address has no account; nothing is emailed. */
+/** Start a code for this browser. memberId null = the address has no account; only signing up emails a code then. */
 export async function startCode(c: MC, purpose: Purpose, memberId: string | null, email: string): Promise<string> {
   const raw = randomToken(), hash = await sha256Hex(raw), code = sixDigits(), t = now();
   const old = await cookieHash(c, "code");
@@ -233,7 +233,8 @@ export async function checkCode(c: MC, purpose: Purpose, code: string): Promise<
   ).bind(hash, purpose, now()).first<CodeRow & { code_mac: string }>();
   if (!row) return "gone";
   const right = sameHex(row.code_mac, await mac(memberKey(c.env), "code", `${hash}\n${code}`));
-  return right && row.member_id ? row : "wrong";
+  // A code to sign up belongs to an address with no account yet. Any other needs the account it was made for.
+  return right && (row.member_id || purpose === "signup") ? row : "wrong";
 }
 
 /** Use the code up. False when another request got there first. */
@@ -246,6 +247,16 @@ export async function useCode(c: MC, row: CodeRow): Promise<boolean> {
 /** The code was right but something else on the form wasn't (say, the new password): don't charge a try. */
 export async function keepCode(env: Env, row: CodeRow): Promise<void> {
   await env.DB.prepare("UPDATE member_codes SET attempts = MAX(attempts - 1, 0) WHERE id_hash = ?").bind(row.id_hash).run();
+}
+
+/** Signing up takes a few steps in Salesforce. Take the code first, so two tries at once can't both go on. */
+export async function claimCode(env: Env, row: CodeRow): Promise<boolean> {
+  const r = await env.DB.prepare("UPDATE member_codes SET purpose = 'claimed' WHERE id_hash = ? AND purpose = 'signup'").bind(row.id_hash).run();
+  return r.meta.changes === 1;
+}
+/** It didn't work out (the photo wouldn't save, say): the same code works again. */
+export async function releaseCode(env: Env, row: CodeRow): Promise<void> {
+  await env.DB.prepare("UPDATE member_codes SET purpose = 'signup', attempts = MAX(attempts - 1, 0) WHERE id_hash = ? AND purpose = 'claimed'").bind(row.id_hash).run();
 }
 
 // ── passkey challenges ───────────────────────────────────────────────────────
@@ -280,21 +291,25 @@ export const memberCookieHash = (c: MC) => cookieHash(c, "member");
 
 // ── invitations ──────────────────────────────────────────────────────────────
 
-export interface NewInvite { contactId: string; email: string; source: "form" | "staff"; outreachId?: string }
+/** source: an interest form, a staff member, or the person signing up by themselves (worker/signup.ts). */
+export interface NewInvite { contactId: string; email: string; source: "form" | "staff" | "signup"; outreachId?: string }
 
 /** Create a live invitation and return its code. Null when the address is already spoken for by someone else. */
 export async function createInvite(env: Env, v: NewInvite): Promise<string | null> {
+  return (await newInvite(env, v))?.code ?? null;
+}
+export async function newInvite(env: Env, v: NewInvite): Promise<{ id: string; code: string } | null> {
   const id = randomToken(), code = sixDigits(), t = now();
   try {
     await env.DB.batch([
       // A newer invitation for the same person replaces the old one, and settles any review.
-      env.DB.prepare("UPDATE member_invites SET status = 'closed', closed_at = ?, code_mac = NULL WHERE contact_id = ? AND status IN ('sent', 'review')").bind(t, v.contactId),
+      env.DB.prepare("UPDATE member_invites SET status = 'closed', closed_at = ?, code_mac = NULL, typed_name_enc = NULL WHERE contact_id = ? AND status IN ('sent', 'review')").bind(t, v.contactId),
       env.DB.prepare(
         `INSERT INTO member_invites (id, contact_id, email_mac, source, outreach_id, status, code_mac, created_at, code_sent_at, code_expires_at)
          VALUES (?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?)`,
       ).bind(id, v.contactId, await emailMac(env, v.email), v.source, v.outreachId ?? null, await mac(memberKey(env), "invite", `${id}\n${code}`), t, t, t + INVITE_CODE_S),
     ]);
-    return code;
+    return { id, code };
   } catch (e) {
     if (isUnique(e)) return null;
     throw e;
@@ -326,6 +341,27 @@ export async function checkInvite(env: Env, email: string, code: string): Promis
 /** Whether the person or the address this invitation is for already has an account. */
 export async function alreadyJoined(env: Env, inviteId: string): Promise<boolean> {
   return (await env.DB.prepare("SELECT 1 FROM member_invites i JOIN members m ON m.contact_id = i.contact_id OR m.email_mac = i.email_mac WHERE i.id = ?").bind(inviteId).first()) !== null;
+}
+
+/** The live invitation for an address the person has just proved is theirs. */
+export async function liveInvite(env: Env, eMac: string): Promise<{ id: string; contactId: string } | null> {
+  const row = await env.DB.prepare("SELECT id, contact_id FROM member_invites WHERE email_mac = ? AND status = 'sent' AND created_at > ?")
+    .bind(eMac, now() - INVITE_S).first<{ id: string; contact_id: string }>();
+  return row ? { id: row.id, contactId: row.contact_id } : null;
+}
+
+/** Whether staff already have this address on "App accounts to check". */
+export async function waitsForStaff(env: Env, eMac: string): Promise<boolean> {
+  return (await env.DB.prepare("SELECT 1 FROM member_invites WHERE email_mac = ? AND status = 'review'").bind(eMac).first()) !== null;
+}
+
+/**
+ * Put someone who signed up by themselves on "App accounts to check": a person decides which record is theirs. The name
+ * they typed is kept encrypted until then, because the people who share an address have to be told apart.
+ */
+export async function askStaff(env: Env, contactId: string, eMac: string, reason: string, typedName: string): Promise<void> {
+  await env.DB.prepare("INSERT INTO member_invites (id, contact_id, email_mac, source, status, reason, created_at, typed_name_enc) VALUES (?, ?, ?, 'signup', 'review', ?, ?, ?)")
+    .bind(randomToken(), contactId, eMac, reason, now(), await seal(env.TOKEN_ENC_KEY, typedName)).run();
 }
 
 export async function keepInvite(env: Env, id: string): Promise<void> {

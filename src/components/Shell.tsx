@@ -34,6 +34,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/volunteers", label: "Volunteers", route: "volunteers" },
     { href: "/check-in", label: "Event check-in", route: "checkin" },
     { href: "/website-events", label: "Website events", route: "websiteEvents" },
+    { href: "/app-events", label: "App events", route: "appEvents" },
   ] },
   { id: "money", label: "Fundraising & finance", items: [
     { href: "/development", label: "Development", route: "development" },
@@ -63,7 +64,7 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
-  websiteEvents: "Website events", forum: "Member community",
+  websiteEvents: "Website events", appEvents: "App events", forum: "Member community",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {

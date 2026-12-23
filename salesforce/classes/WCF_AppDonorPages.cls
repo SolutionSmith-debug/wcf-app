@@ -221,7 +221,7 @@ global with sharing class WCF_AppDonorPages {
         Map<String, Object> sponsors() {
             List<Object> dogs = new List<Object>(), events = new List<Object>();
             for (Dog__c d : WCF_DonorPages.freeDogs()) dogs.add(new Map<String, Object>{ 'id' => d.Id, 'name' => d.Name, 'sex' => d.Sex__c, 'breed' => d.Breed__c, 'stage' => d.Status__c });
-            for (Campaign c : WCF_MemberCommunity.upcoming(null)) events.add(new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name, 'start' => WCF_DonorPages.day(c.StartDate) });
+            for (Campaign c : WCF_MemberEvents.upcoming(null)) events.add(new Map<String, Object>{ 'id' => c.Id, 'name' => WCF_MemberEvents.nameOf(c), 'start' => WCF_DonorPages.day(c.StartDate) });
             return new Map<String, Object>{ 'asOf' => iso(System.now()), 'listings' => listingsOut(WCF_DonorPages.listings(ALL)), 'dogs' => dogs, 'events' => events };
         }
 
@@ -276,7 +276,7 @@ global with sharing class WCF_AppDonorPages {
                 throw stop(409, 'has_gifts');
             // A dog or event is checked when it is chosen; one already on the listing may since have moved on, and its news can still be written.
             if (next.Dog__c != null && (old == null || old.Dog__c != next.Dog__c) && !new Map<Id, Dog__c>(WCF_DonorPages.freeDogs()).containsKey(next.Dog__c)) throw stop(409, 'dog_matched');
-            if (next.Campaign__c != null && (old == null || old.Campaign__c != next.Campaign__c) && WCF_MemberCommunity.upcoming(next.Campaign__c).isEmpty()) throw stop(409, 'event_off');
+            if (next.Campaign__c != null && (old == null || old.Campaign__c != next.Campaign__c) && WCF_MemberEvents.upcoming(next.Campaign__c).isEmpty()) throw stop(409, 'event_off');
             // An open listing keeps saying what a gift pays for.
             if (old != null && old.Status__c == WCF_DonorPages.OPEN && (next.Purpose__c == null || next.Fallback__c == null)) throw stop(400, 'not_ready');
             next.News_On__c = next.News__c == null ? null : (old != null && same(old.News__c, next.News__c) ? old.News_On__c : WCF_AppApi.todayEt());

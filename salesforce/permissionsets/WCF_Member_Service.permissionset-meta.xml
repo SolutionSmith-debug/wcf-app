@@ -17,7 +17,7 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>WCF_MemberCommunity</apexClass>
+        <apexClass>WCF_MemberEvents</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
@@ -42,6 +42,10 @@
     </classAccesses>
     <classAccesses>
         <apexClass>WCF_MemberPostClass</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_MemberSignup</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>

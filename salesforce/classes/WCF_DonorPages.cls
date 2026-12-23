@@ -10,7 +10,7 @@
  *  - a dog: only while it is in WCF's care and nobody is matched with it. Once it has a recipient or an open placement,
  *    a gift for that dog would be a gift for that person, which is not deductible and not something donors should be able
  *    to see. Donors are never told which of these it was.
- *  - an event: only while its campaign is one the app may show (WCF_MemberCommunity.upcoming) and hasn't ended.
+ *  - an event: only while its campaign is one the app may show (WCF_MemberEvents.upcoming) and hasn't ended.
  *  - anything: not past its last day, and not past its goal.
  *
  * What was given = website donations with the listing's code that Stripe charged, less refunds, less the processing fee
@@ -133,9 +133,9 @@ public without sharing class WCF_DonorPages {
         Set<Id> matched = matchedDogs(dogs);
         // The app's own rule for the events it may show, so one kept private there can never be offered here.
         Set<Id> showing = new Set<Id>();
-        if (!events.isEmpty()) showing.addAll(new Map<Id, Campaign>(WCF_MemberCommunity.upcoming(null)).keySet());
+        if (!events.isEmpty()) showing.addAll(new Map<Id, Campaign>(WCF_MemberEvents.upcoming(null)).keySet());
         Integer asked = 0;
-        for (Id e : events) if (!showing.contains(e) && asked++ < 20 && !WCF_MemberCommunity.upcoming(e).isEmpty()) showing.add(e);
+        for (Id e : events) if (!showing.contains(e) && asked++ < 20 && !WCF_MemberEvents.upcoming(e).isEmpty()) showing.add(e);
         Map<Id, String> out = new Map<Id, String>();
         for (WCF_Sponsor_Listing__c l : ls) {
             Given g = got.get(l.Name);

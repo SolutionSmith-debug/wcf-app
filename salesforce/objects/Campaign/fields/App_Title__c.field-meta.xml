@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>App_Title__c</fullName>
+    <description>The event's name as people see it in the WCF web app. Blank: the campaign name, without a date at its end.</description>
+    <inlineHelpText>The name people see in the app. Leave blank to use the campaign name.</inlineHelpText>
+    <label>App: Event Name</label>
+    <length>80</length>
+    <required>false</required>
+    <unique>false</unique>
+    <type>Text</type>
+</CustomField>

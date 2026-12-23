@@ -1,4 +1,4 @@
-// Cloudflare Turnstile on the create-account and new-password pages (worker/turnstile.ts checks the answer).
+// Cloudflare Turnstile on the create-account, sign-up and new-password pages (worker/turnstile.ts checks the answer).
 // Nothing loads while the check is off. When it's on, Cloudflare's script loads on these pages only, and the check
 // runs when the person presses a button: most people never see it, and someone who does gets Cloudflare's own
 // accessible prompt in the box below the form.
@@ -37,7 +37,7 @@ function loadTurnstile(): Promise<Turnstile> {
  * `box` goes on the element the check may show in (pass it as a ref). `token()` runs the check and gives the answer
  * to send with the form, or undefined when the check is off. Each answer works once, so every press runs it again.
  */
-export function useBotCheck(action: "join" | "reset") {
+export function useBotCheck(action: "join" | "reset" | "signup") {
   const [siteKey, setSiteKey] = useState<string | null | undefined>(undefined);
   // A callback ref (setNode), so the check follows the box when a page moves to its next step.
   const [node, setNode] = useState<HTMLDivElement | null>(null);

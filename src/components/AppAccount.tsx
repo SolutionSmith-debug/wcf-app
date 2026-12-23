@@ -4,13 +4,14 @@ import { ago, shortDate } from "../lib/format";
 import type { AccountStatus } from "../lib/types";
 import { PersonLink } from "./Section";
 
-/** Why an interest form was held instead of emailed. */
+/** Why an interest form was held instead of emailed, or someone signing up by themselves was asked to wait. */
 export const REVIEW_REASON: Record<string, string> = {
   no_email: "No email address on the record.",
   same_email: "Another Contact has the same email address.",
   has_records: "This Contact already has program records or assessment results. Check that it's the same person.",
   has_account: "This Contact already has an account, under a different email address.",
   email_in_use: "This email address already belongs to another person's account.",
+  other_name: "Someone signed up with this email address, but gave a different name. Check that it's the same person.",
 };
 
 /** A person's app account, with the invitation. The account opens this record and no other. */
