@@ -1,3 +1,4 @@
+import { onLink } from "../lib/router";
 import { OutLink } from "./parts";
 
 /** WCF's donation form. Payments happen there, never in this app. */
@@ -10,6 +11,10 @@ export function GivingPanel() {
       <div className="panel-head"><h2 id="giving-h">Give</h2></div>
       <p>Your gift helps fund service dogs and the Resiliency Program for veterans and first responders.</p>
       <p><OutLink href={DONATE} className="btn-line" what="opens WCF's donation page in a new tab">Donate</OutLink></p>
+      <ul className="give-links">
+        <li><a href="/member/sponsor" onClick={onLink}>Sponsor a dog, an event or something WCF needs</a></li>
+        <li><a href="/member/impact" onClick={onLink}>See where the money goes</a></li>
+      </ul>
     </section>
   );
 }

@@ -22,6 +22,7 @@ import { MenuPage } from "./pages/MenuPage";
 import { AgentsPage } from "./pages/AgentsPage";
 import { ConnectAgentPage } from "./pages/ConnectAgentPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
+import { DonorPagesPage } from "./pages/DonorPagesPage";
 import { WeeklyChecksPage } from "./pages/WeeklyChecksPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
 import { BoardPage } from "./pages/BoardPage";
@@ -112,6 +113,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "systems" && <SystemsPage />}
       {route.name === "staffAccess" && <StaffAccessPage />}
       {route.name === "training" && <TrainingStaffPage />}
+      {route.name === "donorPages" && <DonorPagesPage tab={route.tab} />}
       {route.name === "weeklyChecks" && <WeeklyChecksPage tab={route.tab} week={route.week} cohort={route.cohort} />}
       {route.name === "approvals" && <ApprovalsPage show={route.show} />}
       {route.name === "board" && <BoardPage />}

@@ -9,6 +9,7 @@ import type { Env, StaffSession } from "./types";
 export const API_VERSION = "v62.0";
 export const APEX_BASE = "/services/apexrest/wcfapp/v1";
 const TIMEOUT_MS = 15_000;
+const FILE_TIMEOUT_MS = 30_000;
 
 export class SalesforceError extends Error {
   constructor(
@@ -185,8 +186,20 @@ export async function apex<T>(
   body?: unknown,
   base: string = APEX_BASE,
 ): Promise<T> {
+  const res = await staffCall(env, s, method, base + path, query, body === undefined ? undefined : { type: "application/json", data: JSON.stringify(body) }, TIMEOUT_MS);
+  return (await res.json()) as T;
+}
+
+/** The same call where the body or the answer is a file. The caller checks the bytes. */
+export function apexFile(env: Env, s: StaffSession, method: "GET" | "POST", path: string, query: Record<string, string>, base: string, file?: Uint8Array): Promise<Response> {
+  return staffCall(env, s, method, base + path, query, file && { type: "application/octet-stream", data: file }, FILE_TIMEOUT_MS);
+}
+
+async function staffCall(
+  env: Env, s: StaffSession, method: "GET" | "POST", path: string, query: Record<string, string> | undefined, body: { type: string; data: string | Uint8Array } | undefined, timeoutMs: number,
+): Promise<Response> {
   if (!isSalesforceHost(s.instanceUrl)) throw new SalesforceError("auth", "bad instance url");
-  const u = new URL(base + path, s.instanceUrl);
+  const u = new URL(path, s.instanceUrl);
   for (const [k, v] of Object.entries(query ?? {})) u.searchParams.set(k, v);
   const go = (token: string) =>
     fetch(u.toString(), {
@@ -194,10 +207,10 @@ export async function apex<T>(
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(body ? { "Content-Type": body.type } : {}),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      body: body?.data,
+      signal: AbortSignal.timeout(timeoutMs),
     });
   let res = await go(s.accessToken);
   if (res.status === 401) {
@@ -219,5 +232,5 @@ export async function apex<T>(
     throw new SalesforceError("upstream", "salesforce 409", apexCodeIn(b), b);
   }
   if (!res.ok) throw new SalesforceError("upstream", `salesforce ${res.status}`);
-  return (await res.json()) as T;
+  return res;
 }

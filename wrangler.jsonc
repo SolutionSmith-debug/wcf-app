@@ -72,6 +72,11 @@
     // Set it only once WCF_MemberSignup and WCF_MemberEvents are in that org. While MAIL_MODE is "send" it also needs
     // Turnstile, and stays closed without it.
     "SUPPORTER_SIGNUP": "0",
+    // WCF's donation forms for a sponsorship: the form's address ending in its hidden sponsor field, for a dog and for an
+    // event or item ("https://warriorschoice.tfaforms.net/f/donate?tfa_1="). Empty = the Sponsor page says to email WCF.
+    // Set only once that form has the field and saves it to Salesforce, and Seth has approved the change to the live form.
+    "SPONSOR_FORM_DOG": "",
+    "SPONSOR_FORM_OTHER": "",
     // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
     // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
     "VA_FACILITIES_URL": "",

@@ -23,7 +23,9 @@ import { HomePage } from "./HomePage";
 import { NearbyPage } from "./NearbyPage";
 import { PhotoPage } from "./PhotoPage";
 import { PassPage } from "./PassPage";
+import { ImpactPage } from "./ImpactPage";
 import { SignUp } from "./SignUp";
+import { SponsorPage } from "./SponsorPage";
 import { SupporterHome } from "./SupporterHome";
 import { TrainingPage } from "./TrainingPage";
 import { VolunteerPage } from "./Volunteer";
@@ -69,10 +71,10 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", dog: "My dog", practice: "Practice log", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer" };
-type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", dog: "My dog", practice: "Practice log", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", impact: "Where the money goes", sponsor: "Sponsor" };
+type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "impact" | "sponsor";
 /** Pages every account has. The rest are for people WCF has in a program. */
-const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "help", "account", "photo", "pass"];
+const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "help", "account", "photo", "pass", "impact", "sponsor"];
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
 function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
@@ -126,6 +128,8 @@ function Pages({ page, n, session, onEnd, me, handler, setHandler }: {
         : <HomePage onEnd={onEnd} handler={handler?.handler === true} reminders={handler?.reminders} applyOpen={session.applyOpen} />)}
       {page === "events" && <EventsPage onEnd={onEnd} />}
       {page === "volunteer" && <VolunteerPage onEnd={onEnd} />}
+      {page === "impact" && <ImpactPage onEnd={onEnd} />}
+      {page === "sponsor" && <SponsorPage onEnd={onEnd} />}
       {page === "class" && <ClassPage onEnd={onEnd} />}
       {page === "checkin" && <CheckinPage onEnd={onEnd} />}
       {page === "course" && <CoursePage onEnd={onEnd} />}

@@ -50,6 +50,13 @@ export interface Env {
    * 2026). Only once WCF_MemberSignup and WCF_MemberEvents are in that org. While real email is on, it also needs Turnstile.
    */
   SUPPORTER_SIGNUP?: string;
+  /**
+   * WCF's donation forms for sponsoring a dog, and for an event or item: the form's address ending in its hidden sponsor
+   * field ("https://warriorschoice.tfaforms.net/f/donate?tfa_1="). Unset = donors see how to email WCF instead of a button.
+   * Only once that form has the field and saves it to Salesforce (WCF_Donation__c.Sponsor_Code__c).
+   */
+  SPONSOR_FORM_DOG?: string;
+  SPONSOR_FORM_OTHER?: string;
   /** "send" = real email. Anything else keeps emails in the encrypted outbox. */
   MAIL_MODE?: string;
   /** Comma-separated addresses that may get real email. "*" = anyone (Production only). */

@@ -4,7 +4,7 @@ import type { SummaryDays, SummaryProgram } from "./types";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "signin" | "reset" | "join" | "signup" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "signin" | "reset" | "join" | "signup" | "apply" | "impact" | "sponsor";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -73,6 +73,8 @@ export type Route =
   | { name: "websiteEvents" }
   /** Which events the member app shows, and what it says about them. */
   | { name: "appEvents" }
+  /** What donors read: where the money goes, and what they can sponsor. */
+  | { name: "donorPages"; tab: "money" | "sponsor" }
   | { name: "menu" }
   /** A staff member's own AI agents; connect: the outcome of a connection that was stopped. */
   | { name: "agents"; connect: string | null }
@@ -145,6 +147,7 @@ export function parse(loc: Location): Route {
   if (p === "/volunteers") return { name: "volunteers", tab: q.get("tab") === "find" ? "find" : "hours" };
   if (p === "/website-events") return { name: "websiteEvents" };
   if (p === "/app-events") return { name: "appEvents" };
+  if (p === "/donor-pages") return { name: "donorPages", tab: q.get("tab") === "sponsor" ? "sponsor" : "money" };
   if (p === "/menu") return { name: "menu" };
   if (p === "/agents") return { name: "agents", connect: q.get("connect") };
   if (p === "/connect-agent") return { name: "connectAgent", request: q.get("request") ?? "" };
@@ -167,6 +170,8 @@ export function parse(loc: Location): Route {
   if (p === "/member/photo") return { name: "member", page: "photo" };
   // Not in the menu: reached from Volunteer, and from Home before an event.
   if (p === "/member/pass") return { name: "member", page: "pass" };
+  // Not in the menu: reached from the Give panel on Home.
+  if (p === "/member/impact" || p === "/member/sponsor") return { name: "member", page: p === "/member/impact" ? "impact" : "sponsor" };
   const mp = MEMBER_MENU.find((x) => x.href === p);
   if (mp) return { name: "member", page: mp.page };
   const m = /^\/person\/([A-Za-z0-9]{15,18})$/.exec(p);
