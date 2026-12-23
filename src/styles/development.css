@@ -19,7 +19,7 @@
 .bars-plot { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; align-items: end; height: 160px; border-bottom: 1px solid var(--soft); }
 .bar-col { height: 100%; display: flex; align-items: flex-end; }
 /* Bars are ink; the highest one is red, the same one the line under the chart names. */
-.bar { width: 100%; background: var(--soft); border-radius: var(--r1) var(--r1) 0 0; }
+.bar { width: 100%; margin: 0; background: var(--soft); border-radius: var(--r1) var(--r1) 0 0; }
 .bar.peak { background: #DB0000; }
 .bar-col:hover .bar { background: var(--ink); }
 .bar-col:hover .bar.peak { background: #8B0000; }
