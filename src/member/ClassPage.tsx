@@ -1,4 +1,5 @@
 import { CONTACT_EMAIL } from "../legal/content";
+import { askRating } from "../lib/rating";
 import { onLink } from "../lib/router";
 import type { MemberClass } from "../lib/types";
 import { CALENDAR_URL, memberApi } from "./api";
@@ -54,11 +55,13 @@ function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | nul
   const checks = useMemberRead(memberApi.checks, onEnd).data;
   const checkOf = (week: number) => (checks?.inClass ? checks.weeks.find((w) => w.week === week) : undefined);
   // Attendance adds a line under each past session; if it can't be read, My class shows without it.
-  const att = useMemberRead(memberApi.attendance, onEnd).data;
+  const read = useMemberRead(memberApi.attendance, onEnd), att = read.data;
+  // "How was it?" waits for attendance: someone who missed a session isn't asked about it.
+  const ask = (s: Cohort["sessions"][number]) => !!(att || read.problem) && askRating(s, nightOf(att, s));
   const shown = k.sessions.some((s) => nightOf(att, s));
   const done = k.state === "finished";
   const ahead = k.sessions.some((s) => s.when !== "past");
-  const rateable = k.sessions.some((s) => s.canRate);
+  const rateable = k.sessions.some(ask);
   return (
     <>
       <p className="lede">{k.name}</p>
@@ -94,7 +97,7 @@ function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | nul
           <>
             {rateable && <p className="hint">After each session, tap how it went. Your rating doesn&rsquo;t carry your name.</p>}
             <ol className="sessions">
-              {k.sessions.map((s) => <SessionRow key={`${s.week}-${s.date}`} s={s} check={checkOf(s.week)} night={nightOf(att, s)} />)}
+              {k.sessions.map((s) => <SessionRow key={`${s.week}-${s.date}`} s={s} check={checkOf(s.week)} night={nightOf(att, s)} ask={ask(s)} />)}
             </ol>
             {shown && <p className="hint att-hint">Attendance comes from Zoom. If a session here looks wrong, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
           </>

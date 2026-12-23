@@ -5,7 +5,8 @@
  * Money received, never promised: each paid payment on a gift counts on the day it was paid. A gift with no payment
  * records counts on its close date once it is Closed Won. Pledges, unpaid installments and gifts with no amount don't
  * count. Money given back does not count either: refunds and disputes come from the website donation tracker
- * (WCF_Donation__c) where an org has it.
+ * (WCF_Donation__c) where an org has it. Nor does a website gift that only the form calls paid (the tracker's Check
+ * Stripe): it counts once Stripe says WCF has the money.
  *
  * Is it a gift? Many payments saved with the record type Donation are event tickets, golf teams and registrations
  * (checked in Production, Dec 23 2026: 87 won records, about 35 of them plainly donations). A giving history is used
@@ -31,7 +32,7 @@ public inherited sharing class WCF_Giving {
     public static final String GIFTS = 'gift', PARTS = 'part', GRANTS = 'grant', EVENTS = 'event', UNSORTED = 'unsure';
 
     /** Why a record brought in nothing. */
-    public static final String NO_AMOUNT = 'no_amount', NOT_PAID = 'not_paid', REFUNDED = 'refunded', DISPUTED = 'disputed';
+    public static final String NO_AMOUNT = 'no_amount', NOT_PAID = 'not_paid', REFUNDED = 'refunded', DISPUTED = 'disputed', UNCONFIRMED = 'unconfirmed';
 
     static final Integer MAX_RECORDS = 2000;
     static final Set<String> SURE_TYPES = new Set<String>{ 'MajorGift', 'MatchingGift', 'InKindGift', 'Grant' };
@@ -146,7 +147,7 @@ public inherited sharing class WCF_Giving {
     // ── from records to lines ───────────────────────────────────────────────
 
     static List<Line> lines(List<Opportunity> os) {
-        Map<Id, Back> backs = Test.isRunningTest() && testBack != null ? testBack : new Tracker().read(new Map<Id, Opportunity>(os).keySet());
+        Map<Id, Back> backs = Test.isRunningTest() && testBack != null ? testBack : new Tracker().read(new Map<Id, Opportunity>(os));
         List<Line> out = new List<Line>();
         for (Opportunity o : os) out.addAll(linesOf(o, backs.containsKey(o.Id) ? backs.get(o.Id) : new Back()));
         return out;
@@ -181,6 +182,7 @@ public inherited sharing class WCF_Giving {
             return new List<Line>{ only };
         }
         if (back.disputed) for (Line l : out) { l.problem = DISPUTED; }
+        else if (back.unconfirmed) for (Line l : out) { l.problem = UNCONFIRMED; }
         // Money given back comes off the latest payment first.
         Decimal owed = back.refunded;
         for (Integer i = out.size() - 1; i >= 0 && owed > 0; i--) {
@@ -262,17 +264,21 @@ public inherited sharing class WCF_Giving {
     public class Back {
         public Boolean tracked = false;
         public Boolean disputed = false;
+        /** The donation form saved it as paid, and Stripe hasn't said so. */
+        public Boolean unconfirmed = false;
         public Decimal refunded = 0;
     }
     @TestVisible static Map<Id, Back> testBack;
 
     /**
-     * Refunds and disputes for gifts the caller has already read. Without sharing and in system mode, because leaving out a
-     * refund would overstate what someone gave: it hands back three facts per gift and nothing else from the tracker.
+     * Refunds, disputes and unconfirmed payments for gifts the caller has already read. Without sharing and in system mode,
+     * because leaving out a refund would overstate what someone gave: it hands back four facts per gift and nothing else
+     * from the tracker.
      */
     without sharing class Tracker {
-        Map<Id, Back> read(Set<Id> gifts) {
+        Map<Id, Back> read(Map<Id, Opportunity> found) {
             Map<Id, Back> out = new Map<Id, Back>();
+            Set<Id> gifts = found.keySet();
             if (gifts.isEmpty() || Type.forName('WCF_Donation__c') == null) return out;
             for (SObject d : Database.queryWithBinds('SELECT Opportunity__c, Status__c, Amount__c, Refunded_Amount__c FROM WCF_Donation__c WHERE Opportunity__c IN :gifts',
                     new Map<String, Object>{ 'gifts' => gifts }, AccessLevel.SYSTEM_MODE)) {
@@ -287,7 +293,27 @@ public inherited sharing class WCF_Giving {
                     b.refunded += r != null ? r : (st == 'Refunded' && d.get('Amount__c') != null ? (Decimal) d.get('Amount__c') : 0);
                 }
             }
+            unconfirmed(found, out);
             return out;
+        }
+        /** Not linked to its gift yet (WCF_Donations links it once Stripe confirms), so it is matched on Stripe's own numbers. */
+        void unconfirmed(Map<Id, Opportunity> found, Map<Id, Back> out) {
+            Map<String, Id> byNumber = new Map<String, Id>();
+            for (Opportunity o : found.values()) {
+                if (o.Stripe_Payment_Intent_ID__c != null) byNumber.put(o.Stripe_Payment_Intent_ID__c, o.Id);
+                if (o.Stripe_Charge_ID__c != null) byNumber.put(o.Stripe_Charge_ID__c, o.Id);
+            }
+            if (byNumber.isEmpty()) return;
+            for (SObject d : Database.queryWithBinds('SELECT Stripe_Payment_Intent_ID__c, Stripe_Charge_ID__c FROM WCF_Donation__c WHERE Status__c = \'Check Stripe\' '
+                    + 'AND (Stripe_Payment_Intent_ID__c IN :numbers OR Stripe_Charge_ID__c IN :numbers)',
+                    new Map<String, Object>{ 'numbers' => byNumber.keySet() }, AccessLevel.SYSTEM_MODE)) {
+                Id g = byNumber.get((String) d.get('Stripe_Payment_Intent_ID__c'));
+                if (g == null) g = byNumber.get((String) d.get('Stripe_Charge_ID__c'));
+                if (g == null) continue;
+                if (!out.containsKey(g)) out.put(g, new Back());
+                out.get(g).tracked = true;
+                out.get(g).unconfirmed = true;
+            }
         }
     }
 

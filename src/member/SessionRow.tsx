@@ -11,10 +11,10 @@ type Session = NonNullable<MemberClass["cohort"]>["sessions"][number];
 /**
  * One session on My class: week, topic, date, and what the member can do about it (rate it once it has ended, and
  * take that week's check once it opens). check: that week's check, when the class offers one.
- * night: their own attendance for it, once it has happened and anything was recorded.
+ * night: their own attendance for it, once it has happened and anything was recorded. ask: ask how it was.
  */
-export function SessionRow({ s, check, night }: { s: Session; check?: CheckWeek; night?: MyNight }) {
-  const rate = s.canRate || s.rating !== null;
+export function SessionRow({ s, check, night, ask }: { s: Session; check?: CheckWeek; night?: MyNight; ask: boolean }) {
+  const rate = ask || s.rating !== null;
   const take = !!check && (check.open || check.done);
   const act = rate || take;
   return (

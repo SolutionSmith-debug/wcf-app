@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { shortDate, titleClass } from "../lib/format";
 import { dogJourney, resiliencyJourney, type DogStage, type ResStage, type TrainingCount } from "../lib/journey";
+import { askRating } from "../lib/rating";
 import { onLink } from "../lib/router";
 import type { DueReminder } from "../lib/handler";
 import type { MemberClass, MemberHome } from "../lib/types";
 import { binderNeeded } from "./AfterCourse";
-import { dueText, openMakeup } from "./Attendance";
+import { dueText, nightOf, openMakeup } from "./Attendance";
 import type { MyNight } from "../lib/attendance-types";
 import { memberApi } from "./api";
 import { CallMe } from "./CallMe";
@@ -31,7 +32,8 @@ export function HomePage({ onEnd, handler, reminders, applyOpen }: { onEnd: (why
   return (
     <>
       <h1 className={titleClass(data?.firstName)}>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
-      {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} makeup={openMakeup(att.data, mine.data.cohort?.state === "finished" ? [] : mine.data.cohort?.sessions ?? [])} />}
+      {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} makeup={openMakeup(att.data, mine.data.cohort?.state === "finished" ? [] : mine.data.cohort?.sessions ?? [])}
+        rate={att.data || att.problem ? mine.data.cohort?.sessions.filter((s) => s.rating === null && askRating(s, nightOf(att.data, s))).at(-1) : undefined} />}
       <DueReminders items={reminders} link />
       <PhotoReminder onEnd={onEnd} />
       <ChecksNote onEnd={onEnd} />
@@ -107,13 +109,11 @@ function PhotoReminder({ onEnd }: { onEnd: (why: string) => void }) {
  * One box: a class today, else the next class, a make-up that's open, a check-in that's open, the latest session still
  * waiting for their rating, and the binder address when WCF needs it. Nothing when there's nothing soon.
  */
-function ComingUp({ c, binder, makeup }: { c: MemberClass; binder: boolean; makeup?: MyNight }) {
+function ComingUp({ c, binder, makeup, rate }: { c: MemberClass; binder: boolean; makeup?: MyNight; rate?: NonNullable<MemberClass["cohort"]>["sessions"][number] }) {
   const k = c.cohort;
   const today = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "today" && !s.canRate) : undefined;
   const next = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "next") : undefined;
   const open = c.checkins.find((x) => x.state === "open");
-  // Asked once per session: it stays until they rate it or the week to rate it ends.
-  const [rate] = useState(() => k?.sessions.filter((s) => s.canRate && s.rating === null).at(-1));
   const zoom = needsZoomTest(c);
   const due = dueText(makeup?.makeup?.due ?? null);
   if (!today && !next && !open && !rate && !binder && !zoom && !makeup) return null;
@@ -146,20 +146,20 @@ function ComingUp({ c, binder, makeup }: { c: MemberClass; binder: boolean; make
         </p>
       )}
       {open && (
-        <p className={today || next || makeup ? "coming-also" : "coming-what"}>
+        <p className={today || next || makeup || zoom ? "coming-also" : "coming-what"}>
           Your {open.label.toLowerCase()} is open. <a href="/member/checkin" onClick={onLink}>Fill it in now</a>
         </p>
       )}
       {rate && (
-        <div className={today || next || open ? "coming-also" : undefined}>
-          <p className={today || next || open ? undefined : "coming-what"}>How was week {rate.week}{rate.title ? `, ${rate.title}` : ""}?</p>
+        <div className={today || next || makeup || zoom || open ? "coming-also" : undefined}>
+          <p className={today || next || makeup || zoom || open ? undefined : "coming-what"}>How was week {rate.week}{rate.title ? `, ${rate.title}` : ""}?</p>
           <p>One tap. Your rating doesn&rsquo;t carry your name.</p>
           <RateSession s={rate} dark />
         </div>
       )}
       {binder && (
         <>
-          <p className={today || next || open || rate ? "coming-also" : "coming-what"}>Your certificate is ready. We need your mailing address to send your printed binder.</p>
+          <p className={today || next || makeup || zoom || open || rate ? "coming-also" : "coming-what"}>Your certificate is ready. We need your mailing address to send your printed binder.</p>
           <p><a href="/member/certificate" onClick={onLink}>Confirm your address</a></p>
         </>
       )}
