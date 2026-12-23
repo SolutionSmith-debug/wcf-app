@@ -286,7 +286,8 @@ sends the form to the emailed receipt. Works without the web app; the app does n
   From, and the form numbers (blank means 10 and 9). **The secret is typed in Setup by an administrator, never kept
   here.** While it is blank every notification is refused.
 - `permissionsets/WCF_Donation_Tracker` — see the tracker, correct a donor's name or email, send a receipt again. Not an
-  app role.
+  app role. `permissionsets/WCF_Donation_Forms` — for the forms' connector user only: write a commitment (new fields
+  come with no field access, even for an administrator, so the connector needs it).
 - `classes/WCF_DonationTest.cls` — tests (made-up donors).
 - Deploy order: the objects, tab and permission set, then all the classes, the trigger and the test together.
 - **Each org, after deploying:** (1) a Platform Event Subscriber Configuration for `WCF_DonationWork`, batch size 5,

@@ -231,7 +231,7 @@ describe("kept in step with Salesforce", () => {
     const leftOff = [
       "WCF_Member_Service", "WCF_Alert_Service", // the integration user's own
       "WCF_Board_Director", // directors aren't staff, and their sign-in is off
-      "WCF_Donation_Tracker", // opens records in Salesforce itself, nothing in the app
+      "WCF_Donation_Tracker", "WCF_Donation_Forms", // records in Salesforce itself, nothing in the app
     ];
     const files = Object.keys(import.meta.glob("../salesforce/permissionsets/*.permissionset-meta.xml")).map((f) => /([^/]+)\.permissionset/.exec(f)![1]);
     expect(files.length).toBeGreaterThan(10);
