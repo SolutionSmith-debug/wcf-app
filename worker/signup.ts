@@ -161,18 +161,25 @@ interface Whose { inviteId: string; contactId: string; how: "invited" | "signed 
 
 /** The one Contact this account may open, as an invitation ready to be used. Null = a person at WCF has to look first. */
 async function whose(env: Env, email: string, eMac: string, first: string, last: string, mock: boolean): Promise<Whose | null> {
-  // WCF already invited this address (or a sign-up stopped halfway): the invitation names the Contact.
+  // WCF already invited this address (or a sign-up stopped halfway): the invitation names the Contact, and Salesforce
+  // says whether the name is theirs, so someone who shares the address doesn't open the invited person's record.
   const inv = await liveInvite(env, eMac);
-  if (inv) return (await alreadyJoined(env, inv.id)) ? null : { inviteId: inv.id, contactId: inv.contactId, how: "invited" };
-  if (await waitsForStaff(env, eMac)) return null;
+  if (inv && (await alreadyJoined(env, inv.id))) return null;
+  const waiting = await waitsForStaff(env, eMac);
+  if (!inv && waiting) return null;
 
-  const a = mock ? { result: "new", reason: null, contactId: await sampleContact(eMac) } : await place(env, email, first, last);
+  const a: Placed = mock ? { result: inv ? "matched" : "new", reason: null, contactId: inv?.contactId ?? (await sampleContact(eMac)) } : await place(env, email, first, last, inv?.contactId);
   const ask = async (reason: ReviewReason): Promise<null> => {
+    if (waiting) return null;
     await askStaff(env, a.contactId, eMac, reason, `${first} ${last}`);
     await audit(env, { actorName: "Sign-up page", action: "account.review", recordId: a.contactId, outcome: "ok", detail: reason });
     return null;
   };
   if (a.result === "review") return ask(a.reason ?? "same_email");
+  if (inv) {
+    if (a.contactId.slice(0, 15) !== inv.contactId.slice(0, 15)) throw new SalesforceError("upstream", "signup answer for another record");
+    return { inviteId: inv.id, contactId: inv.contactId, how: "invited" };
+  }
   if (await hasAccount(env, "contact_id", a.contactId)) return ask("has_account");
   const made = await newInvite(env, { contactId: a.contactId, email, source: "signup" });
   return made ? { inviteId: made.id, contactId: a.contactId, how: a.result === "new" ? "signed up, new" : "signed up, matched" } : ask("email_in_use");
@@ -180,8 +187,8 @@ async function whose(env: Env, email: string, eMac: string, first: string, last:
 
 interface Placed { result: "new" | "matched" | "review"; reason: ReviewReason | null; contactId: string }
 
-async function place(env: Env, email: string, first: string, last: string): Promise<Placed> {
-  const res = await serviceFetch(env, "/account", { base: BASE, body: { email, first, last } });
+async function place(env: Env, email: string, first: string, last: string, invited?: string): Promise<Placed> {
+  const res = await serviceFetch(env, "/account", { base: BASE, body: { email, first, last, ...(invited ? { invited } : {}) } });
   if (!res.ok) throw new SalesforceError(res.status === 403 ? "forbidden" : "upstream", `member signup ${res.status}`);
   const r = (await res.json()) as Record<string, unknown> | null;
   const result = (["new", "matched", "review"] as const).find((x) => x === r?.result);

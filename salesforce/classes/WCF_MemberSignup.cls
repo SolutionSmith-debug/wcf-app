@@ -6,6 +6,9 @@
  *        -> {"result":"new","contactId"}       no one in Salesforce had this address: a Contact was made
  *        -> {"result":"matched","contactId"}   exactly one Contact has it, with this name, and is in no program
  *        -> {"result":"review","reason","contactId"}   a person at WCF has to look first; nothing was made or changed
+ *   With "invited" (a Contact Id) as well: WCF already sent this address an invitation for that Contact, so the only
+ *   question is whether the name is theirs -> "matched", or "review" with other_name. Someone who shares the address
+ *   never opens the invited person's record by signing up as themselves.
  *
  * The app calls this only after the person typed a code emailed to that address, so the address is theirs. An address is
  * not proof of who someone is, though: people share one. So an existing Contact is used only when it is the only one
@@ -34,11 +37,14 @@ global without sharing class WCF_MemberSignup {
                 Object raw = JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
                 body = raw instanceof Map<String, Object> ? (Map<String, Object>) raw : null;
             } catch (Exception e) { body = null; }
-            if (body == null || body.size() != 3) { send(400, err('bad_request')); return; }
+            Boolean invited = body != null && body.containsKey('invited');
+            if (body == null || body.size() != (invited ? 4 : 3)) { send(400, err('bad_request')); return; }
             String email = emailOf(body.get('email')), first = nameOf(body.get('first'), FIRST_MAX), last = nameOf(body.get('last'), LAST_MAX);
             if (email == null) { send(400, err('bad_email')); return; }
             if (first == null || last == null) { send(400, err('bad_name')); return; }
-            send(200, account(email, first, last));
+            if (!invited) { send(200, account(email, first, last)); return; }
+            Map<String, Object> a = invitedAs(body.get('invited'), first, last);
+            if (a == null) send(404, err('not_found')); else send(200, a);
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_MemberSignup ' + e.getTypeName() + ': ' + e.getMessage());
             send(500, err('server_error'));
@@ -60,6 +66,17 @@ global without sharing class WCF_MemberSignup {
         if (WCF_MemberEvents.inProgram(cs[0].Id) != false) return answer('review', 'has_records', cs[0].Id);
         if (cs[0].npsp__Deceased__c || !sameName(cs[0], first, last)) return answer('review', 'other_name', cs[0].Id);
         return answer('matched', null, cs[0].Id);
+    }
+
+    /** The person WCF invited at this address: theirs when the name is. Null when there is no such Contact. */
+    static Map<String, Object> invitedAs(Object raw, String first, String last) {
+        Id contactId;
+        try { contactId = raw instanceof String ? Id.valueOf((String) raw) : null; } catch (Exception e) { return null; }
+        if (contactId == null || contactId.getSobjectType() != Contact.SObjectType) return null;
+        List<Contact> cs = [SELECT Id, FirstName, LastName, npsp__Deceased__c FROM Contact WHERE Id = :contactId];
+        if (cs.isEmpty()) return null;
+        Boolean theirs = !cs[0].npsp__Deceased__c && sameName(cs[0], first, last);
+        return theirs ? answer('matched', null, cs[0].Id) : answer('review', 'other_name', cs[0].Id);
     }
 
     static Map<String, Object> answer(String result, String reason, Id contactId) {

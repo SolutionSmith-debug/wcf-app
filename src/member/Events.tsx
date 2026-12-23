@@ -51,8 +51,9 @@ function EventCard({ e, big, busy, onTap }: { e: MemberEvent; big?: boolean; bus
   );
 }
 
-export const EventCards = ({ events, ev, big }: { events: MemberEvent[]; ev: Events; big?: boolean }) => (
-  <ul className="event-cards">{events.map((e) => <EventCard key={e.ref} e={e} big={big} busy={ev.busy} onTap={ev.tap} />)}</ul>
+/** A featured event has its picture across the page. */
+export const EventCards = ({ events, ev }: { events: MemberEvent[]; ev: Events }) => (
+  <ul className="event-cards">{events.map((e) => <EventCard key={e.ref} e={e} big={e.featured} busy={ev.busy} onTap={ev.tap} />)}</ul>
 );
 
 /** Loading, nothing on, or no answer from Salesforce. */
@@ -82,7 +83,7 @@ export function EventsPage({ onEnd }: { onEnd: (why: string) => void }) {
         <section key={g.id} className="panel" aria-labelledby={`ev-${g.id}`}>
           <div className="panel-head"><h2 id={`ev-${g.id}`}>{g.title}</h2></div>
           {g.hint && <p className="hint">{g.hint}</p>}
-          <EventCards events={g.events} ev={ev} big={g.id === "featured"} />
+          <EventCards events={g.events} ev={ev} />
         </section>
       ))}
       {ev.events && <p>Want to do more? <a href="/member/volunteer" onClick={onLink}>Offer to volunteer</a></p>}

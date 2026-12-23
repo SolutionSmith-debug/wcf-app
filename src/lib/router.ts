@@ -23,9 +23,9 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "events", href: "/member/events", label: "Events" },
   { page: "volunteer", href: "/member/volunteer", label: "Volunteer" },
   { page: "help", href: "/member/help", label: "Help near you" },
-  { page: "dog", href: "/member/dog", label: "My dog", handlerOnly: true },
-  { page: "practice", href: "/member/practice", label: "Practice log", handlerOnly: true },
-  { page: "training", href: "/member/training", label: "Training", handlerOnly: true },
+  { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
+  { page: "practice", href: "/member/practice", label: "Practice log", programOnly: true, handlerOnly: true },
+  { page: "training", href: "/member/training", label: "Training", programOnly: true, handlerOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];
 

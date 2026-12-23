@@ -483,11 +483,13 @@ Anyone can have an account, not only people in a program, and people in a progra
     daily and weekly, not sign-ups to an `Event` or `Fundraising` campaign: staff see those on the App events page.
   - `GET volunteering`: whether they offered to help, their skills, and their own completed Volunteer Hours. `POST skills`
     saves Form 7's skills (`GW_Volunteers__Volunteer_Skills__c`, so `WCF_VolunteerSkillsTrigger` sets the groups) and ticks
-    `Interested_in_Volunteering__c`, so `WCF_Inquiry` opens the usual "Volunteer Application" outreach.
+    `Interested_in_Volunteering__c`, so `WCF_Inquiry` opens the usual "Volunteer Application" outreach. A ZIP code sent with
+    them is saved as the mailing ZIP code only when the Contact has no street, city or ZIP code yet.
 - `classes/WCF_MemberSignup.cls` + test — `POST /services/apexrest/wcfmembersignup/v1/account`, for the member service user:
   which Contact a new account belongs to, once the person has typed a code emailed to them. No Contact with the address: one is
   made (Lead Source Web). Exactly one, with that name, in no program: that one. Anything else waits in the app's "App
-  accounts to review" and nothing is made or changed.
+  accounts to check" and nothing is made or changed. When WCF already invited the address, the invited Contact counts only if
+  the name typed is theirs, so someone who shares the address never opens that record.
 - `classes/WCF_AppPromote.cls` + test — `/services/apexrest/wcfpromote/v1/*`, `with sharing`, USER_MODE, custom permission
   `WCF_Website_Events`: the App events page. Lists every active, upcoming campaign of the three record types with its number
   of sign-ups, adds one, and changes an event's dates and `App_` fields. A campaign's name and `Description` are never changed.
