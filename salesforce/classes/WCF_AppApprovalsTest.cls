@@ -281,10 +281,10 @@ private class WCF_AppApprovalsTest {
         } catch (DmlException e) { System.assert(e.getMessage().contains('named_only'), e.getMessage()); }
         // With nobody named it waits, however many admins there are.
         update new WCF_Decision_Authority__c(Id = a.Id, Approver__c = null);
-        Map<String, Object> r = as(u('Requester'), 'POST', 'request', new Map<String, Object>{ 'type' => 'export', 'title' => 'Counts', 'reason' => 'Report', 'purpose' => 'Report',
+        Map<String, Object> r = asUser(u('Requester'), 'POST', 'request', new Map<String, Object>{ 'type' => 'export', 'title' => 'Counts', 'reason' => 'Report', 'purpose' => 'Report',
             'scope' => 'Counts only', 'audience' => 'Partner', 'delivery' => 'Encrypted link', 'touches' => 3 });
         System.assertEquals('approver_not_named', r.get('blocked'), String.valueOf(r));
-        System.assertNotEquals('Approved', as(superAdmin('pexp'), 'POST', 'decide', new Map<String, Object>{ 'id' => r.get('id'), 'decision' => 'approve' }).get('status'));
+        System.assertNotEquals('Approved', asUser(superAdmin('pexp'), 'POST', 'decide', new Map<String, Object>{ 'id' => r.get('id'), 'decision' => 'approve' }).get('status'));
     }
 
     @IsTest
