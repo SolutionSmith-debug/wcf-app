@@ -16,6 +16,7 @@ import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff } from "./member-data";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { PHOTO_CHANGE_LIMIT, PhotoRefused, checkPhoto, openPhotoRef, ownPhoto, peerPhoto, photoStatus, picture, savePhoto } from "./photo-data";
+import { notShared } from "./shared-account";
 import type { Env, MemberVars } from "./types";
 import { PHOTO_MAX_BYTES } from "../src/lib/photo";
 
@@ -74,7 +75,7 @@ photo.get("/of/:ref", noInput, async (c) => {
 });
 
 /** A new photo, in place of any they had. The body is the JPEG itself. */
-photo.post("/", noInput, requireAppWrite, async (c) => {
+photo.post("/", notShared, noInput, requireAppWrite, async (c) => {
   const m = c.get("member");
   if ((c.req.header("Content-Type") ?? "").split(";")[0].trim().toLowerCase() !== "image/jpeg") return c.json({ error: "bad_file" }, 400);
   const len = Number(c.req.header("Content-Length"));

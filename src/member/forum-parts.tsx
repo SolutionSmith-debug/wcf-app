@@ -98,17 +98,17 @@ export function SupportNote() {
 
 /**
  * A box to write in, with how much room is left. It empties only once what was written has been sent.
- * note: a line that stays under the box. children: what else goes with it, like a photo.
+ * note: a line that stays under the box. children: what else goes with it, like a photo. hold: it can't go just yet.
  */
-export function Write({ label, max, busy, button, onSend, onCancel, note, children }: {
-  label: string; max: number; busy: boolean; button: string; onSend: (text: string) => Promise<boolean>; onCancel?: () => void; note?: string; children?: ReactNode;
+export function Write({ label, max, busy, hold = false, button, onSend, onCancel, note, children }: {
+  label: string; max: number; busy: boolean; hold?: boolean; button: string; onSend: (text: string) => Promise<boolean>; onCancel?: () => void; note?: string; children?: ReactNode;
 }) {
   const id = useId();
   const [text, setText] = useState("");
   const left = max - text.trim().length;
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!text.trim() || left < 0) return;
+    if (hold || !text.trim() || left < 0) return;
     void onSend(text).then((ok) => {
       if (!ok) return;
       setText("");
@@ -124,7 +124,7 @@ export function Write({ label, max, busy, button, onSend, onCancel, note, childr
       </div>
       {children}
       <div className="search-row">
-        <button type="submit" className="btn-line" disabled={busy || !text.trim() || left < 0}>{busy ? "Sending…" : button}</button>
+        <button type="submit" className="btn-line" disabled={busy || hold || !text.trim() || left < 0}>{busy ? "Sending…" : button}</button>
         {onCancel && <button type="button" className="link-btn" onClick={onCancel}>Cancel</button>}
       </div>
     </form>

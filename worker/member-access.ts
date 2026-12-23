@@ -17,6 +17,7 @@ import {
 } from "./member-store";
 import { verifyPassword, wastePasswordCheck } from "./password";
 import { now } from "./session";
+import { isShared, notShared } from "./shared-account";
 import { botSiteKey } from "./turnstile";
 import { PASSKEY_ALGS, PasskeyNo, checkNewPasskey, checkPasskeySignIn, credentialIdOf, type Expect } from "./webauthn";
 import type { Env, MemberVars } from "./types";
@@ -107,10 +108,14 @@ async function deviceRows(c: MC): Promise<DeviceRow[]> {
 const shown = (rows: DeviceRow[]): DeviceItem[] => rows.map(({ kind: _k, hash: _h, ...item }) => item);
 
 /** Devices this member is signed in on, or that skip the emailed code. Never another member's. */
-access.get("/devices", requireMember, noInput, async (c) => c.json({ devices: shown(await deviceRows(c)) }));
+access.get("/devices", requireMember, noInput, async (c) => {
+  const rows = await deviceRows(c);
+  // On the shared account the other devices are other people's.
+  return c.json({ devices: shown(isShared(c.env, c.get("member").contactId) ? rows.filter((r) => r.here) : rows) });
+});
 
 /** Sign out one device: end its sign-ins, and if it was remembered, forget it so it needs an emailed code again. */
-access.post("/devices/signout", requireMember, requireAppWrite, async (c) => {
+access.post("/devices/signout", requireMember, notShared, requireAppWrite, async (c) => {
   const b = await smallJson(c, 200);
   if (!b || Object.keys(b).length !== 1 || !isRef(b.ref)) return c.json({ error: "bad_request" }, 400);
   const m = c.get("member");
@@ -156,7 +161,7 @@ access.get("/passkeys", requireMember, noInput, async (c) => c.json(await passke
  * be turned into a way back in. The address is checked against this account's own and becomes the passkey's name in
  * the member's password manager; it isn't stored here.
  */
-access.post("/passkeys/add/start", requireMember, requireAppWrite, async (c) => {
+access.post("/passkeys/add/start", requireMember, notShared, requireAppWrite, async (c) => {
   const b = await smallJson(c, 2000);
   const email = cleanEmail(b?.email), pw = b?.password;
   if (!b || !email || typeof pw !== "string" || pw.length < 1 || pw.length > 600) return c.json({ error: "bad_signin" }, 400);
@@ -200,7 +205,7 @@ access.post("/passkeys/add/start", requireMember, requireAppWrite, async (c) => 
   });
 });
 
-access.post("/passkeys/add/finish", requireMember, requireAppWrite, async (c) => {
+access.post("/passkeys/add/finish", requireMember, notShared, requireAppWrite, async (c) => {
   const b = await smallJson(c, PASSKEY_BODY_LIMIT);
   if (!b || Object.keys(b).length !== 1 || !b.credential) return c.json({ error: "bad_passkey" }, 400);
   const m = c.get("member");
@@ -236,7 +241,7 @@ access.post("/passkeys/add/finish", requireMember, requireAppWrite, async (c) =>
   return c.json(await passkeyList(c));
 });
 
-access.post("/passkeys/remove", requireMember, requireAppWrite, async (c) => {
+access.post("/passkeys/remove", requireMember, notShared, requireAppWrite, async (c) => {
   const b = await smallJson(c, 200);
   if (!b || Object.keys(b).length !== 1 || !isRef(b.ref)) return c.json({ error: "bad_request" }, 400);
   const m = c.get("member");

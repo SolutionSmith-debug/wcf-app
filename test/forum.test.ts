@@ -10,7 +10,7 @@ import { mf, resetMessages, talk } from "./messages-fake";
 import { testJpeg } from "./photo-fake";
 import { checkDecision, checkGroup, checkMessageDecision, cleanOverview, cleanStaffMessage, cleanStaffPost } from "../worker/forum-staff";
 import { resetForumSample } from "../worker/forum-sample";
-import { cleanLine, cleanPhrase, cleanPostText, cleanSettings, queueOrder, type ForumOverview, type ForumSettings, type MemberForum, type StaffGroup, type StaffPost, type StaffSpaceData } from "../src/lib/forum";
+import { cleanLine, cleanPhrase, cleanPostText, cleanSettings, messageOrder, queueOrder, type ForumOverview, type ForumSettings, type MemberForum, type StaffGroup, type StaffPost, type StaffSpaceData } from "../src/lib/forum";
 import type { MemberMessages } from "../src/lib/messages";
 import { TOOLS } from "../worker/agent-tools";
 
@@ -95,6 +95,8 @@ describe("shaping and checking", () => {
     expect(m.before.map((x) => x.text)).toEqual(["Line 4", "Line 5", "Line 6", "Line 7", "Line 8"]);
     expect(JSON.stringify(m)).not.toMatch(/leak@|BBBBBB|a2TWK|Line 10|Line 3/);
     for (const bad of [null, { ...raw, reports: [] }, { ...raw, reports: [{ reason: "made up" }] }, { ...raw, id: "x" }, { ...raw, status: "flagged" }]) expect(cleanStaffMessage(bad)).toBeNull();
+    const at = (n: number, reason: string) => cleanStaffMessage({ ...raw, at: `2026-12-23T1${n}:00:00Z`, reports: [{ reason, at: null }] })!;
+    expect([at(2, "other"), at(1, "unkind"), at(5, "safety")].sort(messageOrder).map((x) => x.reports[0].reason)).toEqual(["safety", "unkind", "other"]);
     const id = raw.id;
     expect([checkMessageDecision({ id, action: "leave" }), checkMessageDecision({ id, action: "hide", reason: "unkind" })]).toEqual([{ id, action: "leave", reason: null }, { id, action: "hide", reason: "unkind" }]);
     for (const bad of [null, { id, action: "show" }, { id, action: "hide" }, { id, action: "leave", reason: "unkind" }, { id: "x", action: "leave" }, { id, action: "leave", talk: "a2TWK00000TALK0001" }]) expect(checkMessageDecision(bad), JSON.stringify(bad)).toBeNull();
@@ -439,6 +441,12 @@ describe("sample data (localhost)", () => {
     const l = await list(), t = l.talks[0];
     expect(l).toMatchObject({ graduate: true, on: true, takes: true });
     const th = await (await go("member/messages/open", { talk: t.talk })).json<{ messages: { ref: string; mine: boolean; text: string }[] }>();
+    // Taking back the one message that was waiting for an answer lets them write again.
+    const talkTo = async (talk: string) => (await go("member/messages/open", { talk })).json<{ state: string; messages: { ref: string }[] }>();
+    const blake = l.talks[1].talk, waiting = await talkTo(blake);
+    expect(waiting).toMatchObject({ state: "wait", messages: [{}] });
+    expect((await go("member/messages/remove", { message: waiting.messages[0].ref })).status).toBe(200);
+    expect(await talkTo(blake)).toMatchObject({ state: "ok", messages: [] });
     const theirs = th.messages.find((m) => !m.mine)!;
     expect((await go("member/messages/report", { message: theirs.ref, reason: "unkind" })).status).toBe(200);
     const o = await (await go("forum", undefined, staff)).json<ForumOverview>();
