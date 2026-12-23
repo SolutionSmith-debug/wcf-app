@@ -165,10 +165,26 @@ Sandbox (LetterFix) first; Production only after sign-off.
   a member's own service dog application (draft, files, waiver code, payment, sending). Same triggers after that as
   the web form's applications.
 - `classes/WCF_MemberApplicationReports.cls` — sends the full PDF report for those applications every 15 minutes.
-  An administrator starts it once: `WCF_MemberApplicationReports.start();`
+  An administrator starts it once: `WCF_ApplicationReportSchedule.start();` That schedule class names no other class on
+  purpose: Salesforce refuses to deploy any class a scheduled job depends on.
+- `classes/WCF_AppDogReview.cls` + `WCF_AppDogReviewTest.cls` — `/wcfapp/v1/dog-review/*`, the app's application review
+  page (Seth, Dec 23 2026). `one` gives the answers without health, the references with their contact log, and the files;
+  `health` gives the health answers to people who can read those fields; `POST contact` adds one entry to a reference's
+  log. Runs as the staff member, and nobody opens their own application. `WCF_AppViews` counts contacted references for the board.
+- `objects/WCF_Reference_Contact__c` — one call, email or text with a reference. `WCF_ReferenceContactTrigger` +
+  `WCF_ReferenceLog` copy the newest entry to `Contact_Status__c` and `Contact_Status_On__c` on the reference.
+  `WCF_Service_Dog_Reviewer` (in the org, not kept here) needs: read and create on this object, read and edit on
+  `Note__c`, and read on those two status fields. `WCF_App_User` needs the class.
 - `objects/` — `WCF_App_Draft__c` (unsent applications), `WCF_Application_Health__c` (health and disability answers,
   apart from the application) and new fields on `WCF_Program__c` and `WCF_Reference__c`.
 - `permissionsets/WCF_Service_Dog_Health` — read the health answers. Service dog staff only.
+  The org's own `WCF_Service_Dog_Reviewer` set (not kept here) also reads them (Seth, Dec 23 2026): read on
+  `WCF_Application_Health__c` and every field this set reads. Copy that to Production with the rest.
+- `objects/*/fieldSets/PDF_*` — which answers the staff report PDF prints. Deploying a field set replaces its list, so
+  compare with the org first. Never add a health field: the PDF is emailed.
+- `layouts/` — the health record and reference pages. The program page also needs the 15 new fields (two "Service Dog
+  Application" sections) and the health, reference and dog lists; it isn't kept here because deploying a page layout
+  replaces the whole page. Field access still decides who sees an answer.
 - Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
   repository. `src/lib/form.ts` describes its shape. The app keeps the application closed until the Worker variable
   `MEMBER_APPLY` is "1"; set it only after all of the above is in that org.
@@ -238,7 +254,7 @@ and emails people when Team changes. Nothing touches Google unless the `WCF_Team
 - Deploy order: `WCF_AppTeams`, `WCF_AppTeamsTest`, then the `WCF_App_User` permission set.
 
 ## Development: gifts, donors, grants, funder report (Dec 22 2026)
-Sandbox first; Production only with Seth's go. Read only: nothing here changes a record or writes to Mailchimp.
+Sandbox first; Production only with Seth's go. Read only: nothing in this class changes a record or writes to Mailchimp.
 - `classes/WCF_AppDevelopment.cls` — `/services/apexrest/wcfapp/v1/development/*` (a longer mapping, so it wins
   over `WCF_AppApi`'s), `with sharing`, USER_MODE. Only staff with the `WCF_Development` custom permission get an
   answer (403 `not_allowed` otherwise). `GET overview` (NPSP gifts: won Opportunities that aren't service dog
@@ -301,6 +317,37 @@ sends the form to the emailed receipt. Works without the web app; the app does n
   version, with `payment_intent.succeeded`, `payment_intent.payment_failed`, `invoice.paid`, `invoice.payment_failed`,
   `charge.refunded`, `charge.dispute.created` and `customer.subscription.deleted`; (5) its signing secret into the
   setting; (6) receipts on, last, together with switching off Form 10's own auto-reply, so nobody gets two.
+
+## Giving histories and donor thank-yous (Seth, Dec 23 2026)
+A donor's gifts by calendar year, for the donor (My giving) and for staff, and thank-yous that are made by rules. Sandbox
+first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_AppApi` and `WCF_EmailLayout` in the org.
+- `classes/WCF_Giving.cls` — what counts as a gift, worked out in one place. Money received, never promised: each paid
+  payment on the day it was paid, less refunds and disputes from `WCF_Donation__c` where the org has it. Many records saved
+  as donations are event tickets, so it never guesses for the donor: staff's answer wins, then what is certain (WCF's own
+  donation forms, recurring, major, matching and in-kind gifts, grants, a record named "Donation" that doesn't point at an
+  event). Anything else waits for staff, and is neither shown to the donor nor thanked. An organization's gift is never
+  shown to the person who sent it.
+- New Opportunity fields: `Giving_History__c` (Gift, Part gift, Not a gift: staff's answer) and `Value_In_Return__c` (what the
+  donor got back, for a part gift). NPSP's Fair Market Value is for in-kind gifts, so it isn't used for this.
+- `classes/WCF_MemberGiving.cls` — `/wcfmember/v1/giving/mine?contact=`, as the member service user: that person's own
+  gifts, never a record Id, a campaign or a payment that waits for an answer.
+- `classes/WCF_AppGiving.cls` — `/wcfapp/v1/giving/*` for `WCF_Development` holders: donors by year, one donor, the answer
+  to "is this a gift?", the thank-you list, and the rules (changed by `WCF_Super_Admin` only). Other classes can ask it by
+  name how many payments wait for an answer (`Callable`, action `toCheck`).
+- `classes/WCF_Thanks.cls` + `WCF_ThanksScheduler.cls` — once a day, looks at new gifts against `objects/WCF_Thanks_Rule__c` and
+  makes `objects/WCF_Donor_Thanks__c`: something to mail, a call or a note, or an email from info@. A rule looks only at
+  gifts received after it was switched on, and there are no rules until a super admin adds one, so deploying sends nothing.
+  It never emails for a payment the website receipt already thanks. Donors who are deceased or do-not-contact are left out
+  altogether. Donors who opted out of email, have no address or came in with the October 2026 import, and organizations, are
+  never emailed by it: they go on the list with the reason, for a person to decide.
+  It never promises an item: a promised item lowers what the donor can deduct.
+- The tax paragraph and the Florida statement are the ones on `WCF_DonationReceipt`. They are also in the app
+  (`src/lib/giving.ts`, on the yearly PDF); a test compares all three. The tax paragraph came from WCF's attorney.
+- `classes/WCF_GivingTest.cls` — tests (made-up donors).
+- Deploy order: the two objects and the two Opportunity fields, all the classes together, then `WCF_Development` and
+  `WCF_Member_Service` (from the newest main: deploying it replaces its whole class list).
+- **Each org, after deploying:** `System.schedule('WCF Donor Thank-Yous', '0 0 10 * * ?', new WCF_ThanksScheduler());`
+  as a user who may send from info@. The rules page says so when the job hasn't run for over a day.
 
 ## Store orders (Dec 22 2026)
 Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may see them:

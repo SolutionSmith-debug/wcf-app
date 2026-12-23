@@ -11,7 +11,7 @@ import type { DataSource } from "./data";
 import { SalesforceError, OWN_RECORD } from "./salesforce";
 import {
   OUTREACH_STATUSES, SUMMARY_PROGRAMS, WORK_FILTERS,
-  type Block, type Cohort, type HomeData, type OutreachEntry, type OutreachStatus, type PersonData, type ResiliencyData, type StaffData,
+  type Block, type Cohort, type HomeData, type K9Data, type OutreachEntry, type OutreachStatus, type PersonData, type ResiliencyData, type StaffData,
   type SummaryData, type SummaryProgram, type WorkData, type WorkFilter, type WorkItem,
 } from "./types";
 import { SCOPE_READ, SCOPE_WRITE } from "./agent-store";
@@ -159,6 +159,16 @@ export function agentResiliency(r: ResiliencyData) {
     })),
   };
 }
+/** The board without how contacting references is going: application reviews stay with the people doing them. */
+export function agentK9(k: K9Data) {
+  return {
+    asOf: k.asOf, available: k.available, outreachAvailable: k.outreachAvailable, total: k.total, stages: k.stages,
+    open: k.open.map((a) => ({
+      id: a.id, ref: a.ref, personId: a.personId, name: a.name, stage: a.stage, submittedOn: a.submittedOn, daysWaiting: a.daysWaiting,
+      feePaid: a.feePaid, feeWaived: a.feeWaived, outreachStatus: a.outreachStatus, owner: a.owner,
+    })),
+  };
+}
 export function agentStaff(s: StaffData) {
   return { staff: s.staff.map((m) => ({ id: m.id, name: m.name, me: m.me })) };
 }
@@ -269,7 +279,7 @@ export async function runTool(src: DataSource, name: string, rawArgs: unknown, m
       try { return ok(agentResiliency(await src.resiliency())); } catch (e) { return sfFail(e, null); }
     }
     case "service_dog_overview": {
-      try { return ok((await src.k9()) as unknown as Record<string, unknown>); } catch (e) { return sfFail(e, null); }
+      try { return ok(agentK9(await src.k9())); } catch (e) { return sfFail(e, null); }
     }
     case "program_summary": {
       const p = a.program, d = a.days ?? 1;

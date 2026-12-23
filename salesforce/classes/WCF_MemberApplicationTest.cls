@@ -286,8 +286,8 @@ private class WCF_MemberApplicationTest {
     }
 
     @IsTest static void theReportJobRunsEveryQuarterHour() {
-        new WCF_MemberApplicationReports().execute(null);
-        WCF_MemberApplicationReports.start();
+        new WCF_ApplicationReportSchedule().execute(null);
+        WCF_ApplicationReportSchedule.start();
         System.assertEquals(4, [SELECT COUNT() FROM CronTrigger WHERE CronJobDetail.Name LIKE 'WCF app: application reports :% (test)']);
     }
 }

@@ -5,7 +5,7 @@ import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "signin" | "reset" | "join" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "giving" | "signin" | "reset" | "join" | "apply";
 
 /**
  * Signed-in member pages, in menu order. handlerOnly pages show only to dog handlers (GET /api/member/handler);
@@ -59,11 +59,16 @@ export type Route =
   | { name: "time"; week: string | null }
   | { name: "finance"; months: 6 | 12 | 18 }
   | { name: "store" }
+  | { name: "dogReview"; id: string }
   /** The member community for staff: moderators' waiting list and spaces, super admins' settings. */
   | { name: "forum" }
   | { name: "alerts"; area: string | null }
   | { name: "alertSettings" }
   | { name: "development"; view: "overview" | "grants" | "report"; period: OutcomesPeriod }
+  /** Giving histories of a year, one donor, and the thank-you list. */
+  | { name: "giving"; year: number | null }
+  | { name: "givingDonor"; id: string }
+  | { name: "thankYous" }
   | { name: "geography"; show: GeoShow; level: GeoLevel; months: GeoMonths }
   /** Event check-in on a staff phone: the events, one event's list, and the pass scanner (its own page load, for the camera). */
   | { name: "checkin" }
@@ -99,6 +104,8 @@ export function parse(loc: Location): Route {
     };
   }
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
+  const da = /^\/service-dog\/application\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (da) return { name: "dogReview", id: da[1] };
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : "new" };
   if (p === "/service-dog/practice") return { name: "handlerPractice", weeks: PRACTICE_SPANS.find((w) => String(w) === q.get("weeks")) ?? 8 };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
@@ -138,6 +145,10 @@ export function parse(loc: Location): Route {
     const period = OUTCOME_PERIODS.find((x) => x.key === q.get("period"))?.key ?? "ytd";
     return { name: "development", view: p === "/development" ? "overview" : p === "/development/grants" ? "grants" : "report", period };
   }
+  if (p === "/development/giving") return { name: "giving", year: /^20\d{2}$/.test(q.get("year") ?? "") ? Number(q.get("year")) : null };
+  const gd = /^\/development\/giving\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (gd) return { name: "givingDonor", id: gd[1] };
+  if (p === "/development/thank-yous") return { name: "thankYous" };
   if (p === "/donor-geography") {
     return {
       name: "geography", show: q.get("show") === "shop" ? "shop" : "donors", level: q.get("level") === "county" ? "county" : "state",
@@ -167,6 +178,8 @@ export function parse(loc: Location): Route {
   if (p === "/member/certificate") return { name: "member", page: "certificate" };
   // Not in the menu: reached straight after creating an account, and from My steps and Account.
   if (p === "/member/photo") return { name: "member", page: "photo" };
+  // Not in the menu yet: reached from Account.
+  if (p === "/member/giving") return { name: "member", page: "giving" };
   const mp = MEMBER_MENU.find((x) => x.href === p);
   if (mp) return { name: "member", page: mp.page };
   const m = /^\/person\/([A-Za-z0-9]{15,18})$/.exec(p);
