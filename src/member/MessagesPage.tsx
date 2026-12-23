@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../lib/api";
 import type { ReportReason } from "../lib/forum";
 import { MESSAGE_MAX, MESSAGE_TERMS, REPORT_CONTEXT, type MemberMessages, type MessageItem, type MessagePerson, type MessageTalk, type MessageThread } from "../lib/messages";
@@ -192,14 +192,24 @@ function Conversation({ to, onBack, onEnd }: { to: To; onBack: () => void; onEnd
   const [asking, setAsking] = useState(false);
   const { busy, msg, act } = useActs(messageError, onEnd);
   const head = useRef<HTMLHeadingElement>(null);
-  const load = useCallback((what: To) => {
-    memberApi.openTalk(what).then(setT).catch((e: unknown) => {
+  const newest = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    let live = true;
+    memberApi.openTalk(to).then((x) => { if (live) setT(x); }).catch((e: unknown) => {
+      if (!live) return;
       if (e instanceof ApiError && e.status === 401) onEnd(e.code); else setBad(messageError(e));
     });
-  }, [onEnd]);
-  useEffect(() => load(to), [load]); // eslint-disable-line react-hooks/exhaustive-deps -- `to` never changes here: another one is another conversation
+    return () => { live = false; };
+  }, [onEnd]); // eslint-disable-line react-hooks/exhaustive-deps -- `to` never changes here: another one is another conversation
   const here = t !== null;
-  useEffect(() => { if (here) head.current?.focus(); }, [here]);
+  // Opens where the two left off: at the newest message, beside the box to write in. With none yet, at the person's name.
+  useEffect(() => {
+    if (!here) return;
+    const last = newest.current;
+    if (!last) return head.current?.focus();
+    last.focus({ preventScroll: true });
+    if (last.getBoundingClientRect().bottom > window.innerHeight) last.scrollIntoView({ block: "center" });
+  }, [here]);
 
   const name = t?.person.name ?? "";
   const reread = (x: MessageThread) => memberApi.openTalk(x.talk ? { talk: x.talk } : { person: x.person.ref });
@@ -254,15 +264,15 @@ function Conversation({ to, onBack, onEnd }: { to: To; onBack: () => void; onEnd
             <h2 id="with-h" ref={head} tabIndex={-1} className="as-written">{name}</h2>
           </div>
           <p className="forum-actions">
-            <button type="button" className="link-btn" disabled={busy} onClick={() => void check()}>Check for new messages</button>
             <button type="button" className="link-btn" disabled={busy} onClick={() => setAsking(true)}>Block<span className="sr-only"> {name}</span></button>
           </p>
           {asking && <Sure label={`Block ${name}`} busy={busy} yes={`Block ${name}`} onYes={() => void block()} onNo={() => setAsking(false)}>Block {name}? {BLOCK_WORDS}</Sure>}
           {t.more && <p><button type="button" className="btn-line" disabled={busy} onClick={() => void earlier()}>Show earlier messages</button></p>}
           {t.messages.length === 0 && <p className="empty">No messages between you yet.</p>}
           <ol className="msg-thread" aria-label={`Messages with ${name}`}>
-            {t.messages.map((m) => <li key={m.ref} className={m.mine ? "mine" : undefined}><Bubble m={m} from={name} busy={busy} onReport={report} onRemove={remove} /></li>)}
+            {t.messages.map((m, i) => <li key={m.ref} className={m.mine ? "mine" : undefined} {...(i === t.messages.length - 1 && { ref: newest, tabIndex: -1 })}><Bubble m={m} from={name} busy={busy} onReport={report} onRemove={remove} /></li>)}
           </ol>
+          <p className="forum-actions"><button type="button" className="link-btn" disabled={busy} onClick={() => void check()}>Check for new messages</button></p>
           <Message msg={msg} />
           {support && <SupportNote />}
           {t.state === "ok" && <Write label={`Write to ${name}`} max={MESSAGE_MAX} busy={busy} button="Send" onSend={send} note={NOTE} />}

@@ -637,7 +637,8 @@ both are settings here, not code, and nothing below is a promise to anyone.
   one message waits until the other person answers. Staff can read a message only when it is reported.
 - `classes/WCF_ForumNews.cls` — what is new for a member since they last looked (`GET new`), and, for the app's hourly email,
   `GET due` (Contact Ids of members with something new and email notices on) and `POST noticed`, all on `WCF_MemberForum`'s
-  address. At most one email until the member next looks.
+  address. At most one email until the member next looks. `GET due` also deletes for good any photo a post never used
+  (a File still titled "Community photo, not on a post yet (WCF app)" half an hour after it was added).
 - `classes/WCF_AppForum.cls` — `/services/apexrest/wcfappforum/v1/*` for staff: `GET overview`, `photo`, `POST space`,
   `decide` (show, or hide with a picked reason), `message` (decide on a reported private message: the moderator gets that
   message and the few before it, nothing else), `group` (add, change or close a topic or group), `say` (post or reply as
