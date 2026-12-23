@@ -72,7 +72,7 @@ public without sharing class WCF_SampleData {
         else if (step == 'doubles') WCF_SampleGiving.doubles();
         else if (step == 'hours') WCF_SampleStaff.hours(other);
         else if (step == 'formErrors') WCF_SampleStaff.formErrors();
-        else if (step == 'deciders') WCF_SampleStaff.deciders(me, other);
+        else if (step == 'deciders') WCF_SampleStaff.deciders();
         else if (step == 'requests') WCF_SampleStaff.requests();
         else if (step == 'community') WCF_SampleStaff.community();
         else if (step == 'board') WCF_SampleStaff.board(part);
