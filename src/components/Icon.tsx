@@ -5,6 +5,7 @@ const SHAPES = {
   search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></>,
   menu: <path d="M3 6h18M3 12h18M3 18h18" />,
   down: <path d="m5 9 7 7 7-7" />,
+  left: <path d="m15 5-7 7 7 7" />,
   home: <path d="M3 11.5 12 3l9 8.5M5.5 9.5V21h13V9.5" />,
   work: <path d="M9 6h12M9 12h12M9 18h12M3 6h2M3 12h2M3 18h2" />,
   people: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20.5c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c2 .8 3 2.7 3 5.7" /></>,

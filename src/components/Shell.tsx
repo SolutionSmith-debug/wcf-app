@@ -7,6 +7,8 @@ import { ANNOUNCER_ID } from "../lib/announce";
 import { AlertBell } from "./AlertBell";
 import { QuickFind } from "./QuickFind";
 import { Icon } from "./Icon";
+import { MenuFold } from "./MenuFold";
+import { useMenuHidden } from "../lib/useMenuHidden";
 
 type NavItem = { href: string; label: string; route: Route["name"] };
 /**
@@ -107,15 +109,16 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   const mine = session.mine;
   const groups = menuFor(mine);
 
-  // The menu beside the page scrolls on its own, so bring the current page's link into view when the page changes.
-  const side = useRef<HTMLElement>(null);
+  const menu = useMenuHidden();
+  // The menu beside the page scrolls on its own, so bring the current page's link into view when the page changes or the menu comes back.
+  const side = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const nav = side.current;
     const link = nav?.querySelector<HTMLElement>('a[aria-current="page"]');
     if (!nav || !link) return;
     const top = link.offsetTop;
     if (top < nav.scrollTop + 40 || top + link.offsetHeight > nav.scrollTop + nav.clientHeight - 40) nav.scrollTop = Math.max(0, top - nav.clientHeight / 2);
-  }, [current]);
+  }, [current, menu.hidden]);
   return (
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
@@ -134,16 +137,21 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
       {session.sampleData && (
         <div className="sample" role="region" aria-label="Sample data notice">Sample data. These people are made up and nothing here is saved to Salesforce.</div>
       )}
-      <div className="body">
-        <nav className="side" aria-label="Main" ref={side}>
-          {groups.map((g) => (
-            <div key={g.id} className="side-group" role={g.label ? "group" : undefined} aria-labelledby={g.label ? `nav-${g.id}` : undefined}>
-              {g.label && <div className="side-h" id={`nav-${g.id}`}>{g.label}</div>}
-              {g.items.map((x) => (
-                <a key={x.href} href={x.href} onClick={onLink} aria-current={at(x.route)}>{x.label}</a>
+      <div className={menu.hidden ? "body menu-hidden" : "body"}>
+        <nav className="side" aria-label="Main">
+          <MenuFold hidden={menu.hidden} onToggle={menu.toggle} controls="side-list" />
+          {!menu.hidden && (
+            <div id="side-list" ref={side}>
+              {groups.map((g) => (
+                <div key={g.id} className="side-group" role={g.label ? "group" : undefined} aria-labelledby={g.label ? `nav-${g.id}` : undefined}>
+                  {g.label && <div className="side-h" id={`nav-${g.id}`}>{g.label}</div>}
+                  {g.items.map((x) => (
+                    <a key={x.href} href={x.href} onClick={onLink} aria-current={at(x.route)}>{x.label}</a>
+                  ))}
+                </div>
               ))}
             </div>
-          ))}
+          )}
         </nav>
         <main id="main" tabIndex={-1}>
           {props.children}
