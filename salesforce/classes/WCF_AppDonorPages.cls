@@ -16,7 +16,8 @@
  *   POST /services/apexrest/wcfdonorpages/v1/photo?id=<listing>         body = the JPEG; takes the place of any it had
  *   POST /services/apexrest/wcfdonorpages/v1/photo/remove?id=<listing>
  *
- * Who: only staff holding the WCF_Donor_Pages custom permission (permission set of the same name). They get no access to
+ * Who: only staff holding the custom permission WCF_Donor_Pages or WCF_Super_Admin (permission sets of the same names; super
+ * admins since Seth, Dec 23 2026, for Finances > Use of funds). They get no access to
  * the records themselves, so nothing is published except through the rules here:
  *  - A report reaches donors only when someone publishes it and writes down who approved the figures. A published report
  *    can't be edited: take it down, change it, publish it again.
@@ -28,7 +29,7 @@
  */
 @RestResource(urlMapping='/wcfdonorpages/v1/*')
 global with sharing class WCF_AppDonorPages {
-    public static final String PERMISSION = 'WCF_Donor_Pages';
+    static final List<String> ROLES = new List<String>{ 'WCF_Donor_Pages', 'WCF_Super_Admin' };
     static final Integer MAX_LINES = 12, MAX_REPORTS = 40, MAX_LISTINGS = 150;
     static final Decimal MAX_MONEY = 99999999;
 
@@ -54,7 +55,7 @@ global with sharing class WCF_AppDonorPages {
         RestRequest req = RestContext.request;
         Savepoint start = reading ? null : Database.setSavepoint();
         try {
-            if (!FeatureManagement.checkPermission(PERMISSION)) throw stop(403, 'forbidden');
+            if (!allowed()) throw stop(403, 'forbidden');
             String r = req.requestURI.substringBefore('?').substringAfter('/wcfdonorpages/v1/').removeEnd('/');
             if (r == 'photo' || r == 'photo/remove') { photo(r, req, reading); return; }
             send(200, reading ? read(r) : write(r, body(req)));
@@ -66,6 +67,11 @@ global with sharing class WCF_AppDonorPages {
             System.debug(LoggingLevel.ERROR, 'WCF_AppDonorPages ' + e.getTypeName() + ': ' + e.getMessage() + ' ' + e.getStackTraceString());
             send(500, new Map<String, Object>{ 'error' => 'server_error' });
         }
+    }
+
+    static Boolean allowed() {
+        for (String p : ROLES) if (FeatureManagement.checkPermission(p)) return true;
+        return false;
     }
 
     static Map<String, Object> read(String r) {

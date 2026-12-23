@@ -10,7 +10,7 @@ import { TOOLS } from "../worker/agent-tools";
 import { giveLink, formsReady, shapeReport } from "../worker/donor-data";
 import { cleanListing, cleanReport, shapeFunds, shapeSponsors } from "../worker/donor-pages";
 import {
-  dogLine, isLink, listingProblems, percentOf, readMoney, reportProblems, restOf, totalOf,
+  dogLine, isLink, listingProblems, percentOf, readMoney, reportProblems, restOf, sponsorTotals, standing, totalOf,
   type ListingInput, type ReportInput, type StaffFunds, type StaffListing, type StaffReport, type StaffSponsors,
 } from "../src/lib/donor-pages";
 import { roleInfo } from "../src/lib/staff-access";
@@ -99,6 +99,33 @@ describe("a listing", () => {
       expect(giveLink(makeEnv({ SPONSOR_FORM_DOG: f }), "Dog", "SP-0001"), f).toBeNull();
     }
     expect(formsReady(makeEnv({ SPONSOR_FORM_DOG: "", SPONSOR_FORM_OTHER: "" }))).toEqual({ dog: false, other: false });
+  });
+});
+
+describe("sponsorships added up for Finances", () => {
+  const l = (id: string, over: Partial<StaffListing>) => ({ ...sfListing(), id, title: id, status: "Open", raised: 0, goal: null, ...over }) as StaffListing;
+  const all = [
+    l("draft", { status: "Draft", raised: 999, goal: 1000 }),
+    l("closed", { status: "Closed", kind: "Event", raised: 500, goal: 400 }),
+    l("matched", { stopped: "dog_matched", raised: 40.1, goal: 100 }),
+    l("half", { raised: 50.2, goal: 100 }),
+    l("full", { stopped: "funded", kind: "Item", raised: 120, goal: 100 }),
+    l("no goal", { raised: 10 }),
+  ];
+
+  it("counts every gift once, and never what donors couldn't see", () => {
+    const t = sponsorTotals(all);
+    expect(t.offered.map((x) => x.id)).toEqual(["full", "half", "matched", "no goal", "closed"]);
+    expect(t.given).toBe(720.3);
+    expect(t.byKind).toEqual([{ kind: "Dog", given: 100.3 }, { kind: "Event", given: 500 }, { kind: "Item", given: 120 }]);
+    expect(sponsorTotals([])).toEqual({ offered: [], given: 0, byKind: [], open: 0, left: 0, stopped: [] });
+  });
+
+  it("says what is still to raise only for what can be sponsored today, and flags what stopped", () => {
+    const t = sponsorTotals(all);
+    expect([t.open, t.left]).toEqual([2, 49.8]);
+    expect(t.stopped.map((x) => x.id)).toEqual(["matched"]);
+    expect(all.map(standing)).toEqual(["Draft", "Closed", "Stopped", "Open to donors", "Fully sponsored", "Open to donors"]);
   });
 });
 

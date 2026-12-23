@@ -67,6 +67,21 @@ private class WCF_DonorPagesTest {
         System.assertEquals(0, [SELECT COUNT() FROM WCF_Fund_Report__c WHERE Source__c = 'Sample source for 2025']);
     }
 
+    /** Finances > Use of funds is for super admins, who approve the figures as well (Seth, Dec 23 2026). */
+    @IsTest static void superAdminsKeepThemToo() {
+        System.runAs(WCF_AppTestRoles.staff('super', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Super_Admin' })) {
+            for (String p : new List<String>{ 'funds', 'sponsors' }) System.assertEquals(200, run('GET', STAFF, p, null, null).get('_status'), p);
+            Map<String, Object> go = id(obj(post('funds/save', report()).get('report')));
+            System.assertEquals('bad_approval', post('funds/publish', go).get('error'), 'super admins write down who approved the figures too');
+            go.put('approval', 'Approved by the sample board, Dec 1 2026');
+            System.assertEquals('Published', obj(post('funds/publish', go).get('report')).get('status'));
+        }
+        // Another money role is not enough.
+        System.runAs(WCF_AppTestRoles.staff('spend', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Spending_Admin', 'WCF_Development' })) {
+            System.assertEquals(403, run('GET', STAFF, 'funds', null, null).get('_status'));
+        }
+    }
+
     @IsTest static void donorsReadOnlyWhatWasPublished() {
         Contact c = person('Reader');
         System.runAs(editor()) {

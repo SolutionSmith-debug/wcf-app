@@ -15,6 +15,7 @@ import { YearSoFar } from "../components/YearSoFar";
 import { PartMark, StackedColumns, type Part } from "../components/charts/StackedColumns";
 import { AsTable, Meters, Slab } from "../components/charts/parts";
 import { BooksView } from "./BooksPage";
+import { FundTrackerView } from "./FundTrackerPage";
 import { SpendingView } from "./SpendingPage";
 import { StripeBooksView } from "./StripeBooksPage";
 
@@ -40,12 +41,13 @@ const LEFT_TEXT: Record<LeftOut, (n: number, amount: number) => string> = {
 
 const VIEWS = {
   received: { href: "/finance", tab: "Money received", what: "Money that came in, from Salesforce and the website shop." },
+  use: { href: "/finance/use", tab: "Use of funds", what: "What donors sponsored, and how WCF used its money." },
   spending: { href: "/finance/spending", tab: "Spending", what: "What it costs to run WCF, from QuickBooks." },
   stripe: { href: "/finance/stripe", tab: "Stripe to QuickBooks", what: "Card payments sorted and added to QuickBooks." },
   time: { href: "/finance/staff-time", tab: "Staff time", what: "What the time staff log costs WCF." },
 };
 
-/** Finances: money received (Development or Spending role), spending and staff time (Spending role). Seth, Dec 23 2026. */
+/** Finances: money received (Development or Spending role), use of funds (super admins and the Donor pages role), spending and staff time (Spending role). Seth, Dec 23 2026. */
 export function FinancesPage(props: { view: keyof typeof VIEWS; period: Period; source: string | null; months: SpendingMonths }) {
   return (
     <>
@@ -57,6 +59,7 @@ export function FinancesPage(props: { view: keyof typeof VIEWS; period: Period; 
         {Object.entries(VIEWS).map(([k, v]) => <a key={k} href={v.href} onClick={onLink} className="chip chip-link" aria-current={props.view === k ? "page" : undefined}>{v.tab}</a>)}
       </nav>
       {props.view === "received" && <MoneyReceived period={props.period} source={props.source} />}
+      {props.view === "use" && <FundTrackerView />}
       {props.view === "spending" && <BooksView period={props.period} picked={props.source} />}
       {props.view === "stripe" && <StripeBooksView />}
       {props.view === "time" && <SpendingView months={props.months} />}
