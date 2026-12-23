@@ -76,7 +76,7 @@ export type Route =
   /** week: the Monday shown, YYYY-MM-DD; null = this week. */
   | { name: "time"; week: string | null }
   /** Finances: money received (a period, and the source picked in the chart), or spending (how many months back). */
-  | { name: "finance"; view: "received" | "spending"; period: string; source: string | null; months: 6 | 12 | 18 }
+  | { name: "finance"; view: "received" | "spending" | "time"; period: string; source: string | null; months: 6 | 12 | 18 }
   | { name: "store" }
   | { name: "dogReview"; id: string }
   /** The member community for staff: moderators' waiting list and spaces, super admins' settings. */
@@ -154,11 +154,12 @@ export function parse(loc: Location): Route {
     const w = q.get("week");
     return { name: "time", week: w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : null };
   }
-  if (p === "/finance" || p === "/finance/spending") {
-    const m = q.get("months"), period = q.get("period"), source = q.get("source");
+  if (p === "/finance" || p === "/finance/spending" || p === "/finance/staff-time") {
+    const m = q.get("months"), period = q.get("period");
     return {
-      name: "finance", view: p === "/finance" ? "received" : "spending", months: m === "6" ? 6 : m === "18" ? 18 : 12,
-      period: isPeriod(period) ? period : "12m", source: source && /^[a-z]{1,20}$/.test(source) ? source : null,
+      name: "finance", view: p === "/finance" ? "received" : p === "/finance/spending" ? "spending" : "time", months: m === "6" ? 6 : m === "18" ? 18 : 12,
+      // What is picked in the chart: where money came from, or an account in the books. The page checks it against its own list.
+      period: isPeriod(period) ? period : "12m", source: (q.get("source") ?? q.get("account"))?.slice(0, 100) || null,
     };
   }
   if (p === "/store") return { name: "store" };
