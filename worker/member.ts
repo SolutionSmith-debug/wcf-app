@@ -16,7 +16,7 @@ import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { sendMail, type MailKind } from "./mail";
 import {
   CODE_LIMIT, MAIL_ALL_LIMIT, MAIL_LIMIT, MEMBER_ABSOLUTE_S, MEMBER_IDLE_S, NETWORK_LIMIT, PASSWORD_ALL_LIMIT, PASSWORD_LIMIT,
-  checkCode, checkInvite, cleanEmail, clearSlowDown, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
+  alreadyJoined, checkCode, checkInvite, cleanEmail, clearSlowDown, createMemberSession, dropCookie, emailMac, endEverywhere, endMemberSession,
   keepCode, keepInvite, knownDevice, loadMember, memberKey, openAccount, pendingCode, rememberDevice, renewInvite, slowDown,
   startCode, uncount, useCode, type MC,
 } from "./member-store";
@@ -30,6 +30,7 @@ import { cleanAddress, memberCertificate, memberProgress, saveBinderAddress } fr
 import { MAX_MODULE, TrainingNo, cleanAnswers, cleanName, cleanVersion, memberModule, memberTraining, memberTrainingFile, signAck, submitQuiz } from "./training";
 import { CheckNo, cleanLetters, isVersion, memberCheck, memberChecks, sendCheck, weekNumber } from "./knowledge";
 import { breachProblem, hashPassword, localProblem, verifyPassword, wastePasswordCheck } from "./password";
+import { PHOTO_CHANGE_LIMIT, PhotoRefused, photoField, savePhoto } from "./photo-data";
 import { botCheck, type BotNo } from "./turnstile";
 import { audit, now } from "./session";
 import { CALL_ABOUT, CALL_WHEN, NOTICE_VERSION, type Env, type MemberVars, type Rating } from "./types";
@@ -230,6 +231,10 @@ member.post("/reset/finish", requireAppWrite, async (c) => {
 
 // ── creating an account from an invitation ───────────────────────────────────
 
+/**
+ * The photo is part of the form (Seth, Dec 23 2026: no account without one). It goes on the Contact before the account
+ * opens, so when Salesforce can't take it there is no account yet and the same code still works.
+ */
 member.post("/join", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   const email = cleanEmail(b?.email), code = sixDigitCode(b?.code), pw = b?.password;
@@ -243,6 +248,8 @@ member.post("/join", requireAppWrite, async (c) => {
   const eMac = await emailMac(c.env, email), net = network(c);
   const nw = await slowDown(c.env, "network", net, NETWORK_LIMIT);
   if (nw) return wait(c, nw);
+  const jpeg = photoField(b?.photo);
+  if (typeof jpeg === "string") return c.json({ error: jpeg }, 400);
   const bot = await botCheck(c, "join", b?.botToken, origin(c));
   if (bot) return botNo(c, bot);
   const w = await slowDown(c.env, "invite", from(c, eMac), CODE_LIMIT);
@@ -258,7 +265,24 @@ member.post("/join", requireAppWrite, async (c) => {
     await keepInvite(c.env, inv.id);
     return c.json({ error: breach }, 400);
   }
-  const id = await openAccount(c.env, inv.id, await hashPassword(memberKey(c.env), pw), NOTICE_VERSION);
+  if (await alreadyJoined(c.env, inv.id)) return c.json({ error: "already_joined" }, 409);
+  const hash = await hashPassword(memberKey(c.env), pw);
+  const photoWait = await slowDown(c.env, "member-photo", inv.id, PHOTO_CHANGE_LIMIT);
+  if (photoWait) {
+    await keepInvite(c.env, inv.id);
+    return wait(c, photoWait);
+  }
+  try {
+    await savePhoto(c.env, inv.contactId, jpeg, useMock(c.env, c.req.url));
+  } catch (e) {
+    await keepInvite(c.env, inv.id);
+    await log(c, "member.photo", inv.contactId, "error", "added");
+    if (e instanceof PhotoRefused) return c.json({ error: e.code === "bad_file" || e.code === "too_big" ? e.code : "rejected" }, 400);
+    console.error("member_join_photo_failed", e instanceof MemberServiceOff ? "not_connected" : sfAnswer(e).error);
+    return c.json({ error: "photo_unsaved" }, 503);
+  }
+  await log(c, "member.photo", inv.contactId, "ok", "added");
+  const id = await openAccount(c.env, inv.id, hash, NOTICE_VERSION);
   if (!id) return c.json({ error: "already_joined" }, 409);
   await clearSlowDown(c.env, "mail", from(c, eMac));
   // The code proved the address, so this browser counts as known unless it's a shared one.
