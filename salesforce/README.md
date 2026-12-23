@@ -376,7 +376,7 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
 
 ## Donor pages: where the money goes, and sponsorships (Seth, Dec 23 2026)
 Donors signed in to the member side read published money figures and can sponsor one dog, event or item. Staff keep both on
-the app's Donor pages page.
+the app's Donor pages page, and see it added up at Finances > Use of funds.
 - `objects/WCF_Fund_Report__c` + `WCF_Fund_Line__c` — one period's spending in the three groups of WCF's tax return (Programs,
   Administration, Fundraising), with a sentence and named lines for each. Draft or Published. Publishing needs a note of who
   approved the figures; a published report is taken down before it is changed, and one donors have read is never deleted.
@@ -390,14 +390,15 @@ the app's Donor pages page.
   donations with the code that were charged, less refunds and the added processing fee, plus the checks and cash staff typed in.
   `titles(codes)` turns codes into the names donors read, for a giving history.
 - `classes/WCF_AppDonorPages.cls` — `/services/apexrest/wcfdonorpages/v1/*`, as the signed-in person. Needs the custom permission
-  `WCF_Donor_Pages`. Never says who gave or how many did.
+  `WCF_Donor_Pages` or `WCF_Super_Admin` (Seth, Dec 23 2026: super admins and that role approve the figures, not any admin). Never
+  says who gave or how many did. Finances > Use of funds reads it too.
 - `classes/WCF_MemberDonorPages.cls` — `/services/apexrest/wcfmemberdonor/v1/*`, read only, for the member service user. A closed or
   stopped listing goes only to a Contact who gave to it, and never with the reason.
 - `customPermissions/WCF_Donor_Pages` + `permissionsets/WCF_Donor_Pages` — the "Donor pages" role in Staff access.
 - `classes/WCF_DonorPagesTest.cls` — tests (made-up donors, dogs and figures).
 - Deploy order: `WCF_MemberEvents` and the website donation tracker first; then the three objects, the field and the custom permission;
   then the classes and the test together with `WCF_AppAccess`; then permission sets `WCF_Donor_Pages`, `WCF_Donation_Forms`,
-  `WCF_Donation_Tracker` and (from the newest main only) `WCF_Member_Service`.
+  `WCF_Donation_Tracker`, `WCF_Super_Admin` and (from the newest main only) `WCF_Member_Service`.
 - The app's settings `SPONSOR_FORM_DOG` and `SPONSOR_FORM_OTHER` (`wrangler.jsonc`) are the donation form's address ending in the hidden
   field, like `https://warriorschoice.tfaforms.net/f/donate?tfa_0000=`. Blank = the Sponsor page offers an email to WCF instead.
 - Turning it on, per form (rehearsed Dec 23 2026 on a copy that saves to the sandbox: a code, no code and an over-long code all went
