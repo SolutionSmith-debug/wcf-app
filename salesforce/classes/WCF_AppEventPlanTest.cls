@@ -60,7 +60,7 @@ private class WCF_AppEventPlanTest {
 
     @IsTest static void onlyPlannersAndNeverAPrivateEvent() {
         Id dinner = ev('Dinner'), secret = ev('Invite only');
-        System.runAs(WCF_AppTestRoles.onTrack('noplan', 'WCF_Track_K9')) {
+        System.runAs(WCF_AppTestRoles.onTrack('noplan', 'WCF_Canine_Track')) {
             plan(dinner, 403);
             save(dinner, 'notes', new Map<String, Object>{ 'notes' => 'x' }, 403);
         }
@@ -79,7 +79,20 @@ private class WCF_AppEventPlanTest {
         System.assertEquals(0, [SELECT COUNT() FROM WCF_Event_Plan__c], 'looking, or a refusal, leaves nothing behind');
     }
 
-    @IsTest static void notesRolesAndTables() {
+    /** A shown plan with one table and these people at it, without going through the page. */
+    static Id seated(Id event, List<Id> people, Boolean shown) {
+        WCF_Event_Plan__c p = new WCF_Event_Plan__c(Campaign__c = event, Event_Key__c = String.valueOf(event), Tables_Shown__c = shown);
+        insert p;
+        WCF_Event_Table__c t = new WCF_Event_Table__c(Event_Plan__c = p.Id, Name = 'Table 1', Seats__c = 8);
+        insert t;
+        List<WCF_Event_Guest__c> gs = new List<WCF_Event_Guest__c>();
+        for (Id c : people) gs.add(new WCF_Event_Guest__c(Event_Plan__c = p.Id, Table__c = t.Id, Contact__c = c, Sharing__c = 'Not answered'));
+        insert gs;
+        return t.Id;
+    }
+    static List<Object> mates(Id contact) { return rows((Map<String, Object>) rows(mine(contact), 'tables')[0], 'people'); }
+
+    @IsTest static void notesAndRoles() {
         Id dinner = ev('Dinner'), later = ev('Later');
         System.runAs(WCF_AppTestRoles.staff('role', PLANNER)) {
             Map<String, Object> p = save(dinner, 'notes', new Map<String, Object>{ 'notes' => 'Doors at 6.\nDinner at 7.' }, 200);
@@ -88,19 +101,26 @@ private class WCF_AppEventPlanTest {
             Object r = ((Map<String, Object>) rows(p, 'roles')[0]).get('id');
             save(dinner, 'role', new Map<String, Object>{ 'kind' => 'Emergency', 'job' => 'No number' }, 400);
             save(dinner, 'role', new Map<String, Object>{ 'kind' => 'Boss', 'job' => 'x' }, 400);
+            Test.startTest();
             p = save(dinner, 'role', new Map<String, Object>{ 'id' => r, 'kind' => 'In charge', 'job' => 'Check-in table', 'name' => 'Sample Person' }, 200);
             System.assertEquals('Check-in table', ((Map<String, Object>) rows(p, 'roles')[0]).get('job'));
             save(later, 'role', new Map<String, Object>{ 'id' => r, 'kind' => 'In charge', 'job' => 'x' }, 404);
             drop(later, 'role', r, 404);
             System.assertEquals(0, rows(drop(dinner, 'role', r, 200), 'roles').size());
+        }
+    }
 
-            p = save(dinner, 'table', new Map<String, Object>{ 'name' => 'Table 1', 'seats' => 2 }, 200);
+    @IsTest static void tablesAndSeats() {
+        Id dinner = ev('Dinner');
+        System.runAs(WCF_AppTestRoles.staff('seat', PLANNER)) {
+            Map<String, Object> p = save(dinner, 'table', new Map<String, Object>{ 'name' => 'Table 1', 'seats' => 2 }, 200);
             Object t = ((Map<String, Object>) rows(p, 'tables')[0]).get('id');
             save(dinner, 'table', new Map<String, Object>{ 'name' => '', 'seats' => 2 }, 400);
             p = save(dinner, 'seat', new Map<String, Object>{ 'personId' => who('One'), 'tableId' => t, 'seat' => 1 }, 200);
             System.assertEquals(1, rows(p, 'people').size(), 'one still without a place');
             save(dinner, 'seat', new Map<String, Object>{ 'personId' => who('Two'), 'tableId' => t, 'seat' => 1 }, 409);
             save(dinner, 'seat', new Map<String, Object>{ 'personId' => who('Two'), 'tableId' => t, 'seat' => 3 }, 400);
+            Test.startTest();
             save(dinner, 'seat', new Map<String, Object>{ 'name' => 'Guest of Ava', 'tableId' => t }, 200);
             save(dinner, 'seat', new Map<String, Object>{ 'personId' => who('Two'), 'tableId' => t }, 409);
             save(dinner, 'table', new Map<String, Object>{ 'id' => t, 'name' => 'Table 1', 'seats' => 1 }, 409);
@@ -115,23 +135,19 @@ private class WCF_AppEventPlanTest {
 
     @IsTest static void aCardShowsOnlyWhenThePersonSaysSo() {
         Id dinner = ev('Dinner'), one = who('One'), two = who('Two');
-        photo(one);
         photo(two);
+        seated(dinner, new List<Id>{ one, two }, false);
         User u = WCF_AppTestRoles.staff('card', PLANNER);
-        System.runAs(u) {
-            Object t = ((Map<String, Object>) rows(save(dinner, 'table', new Map<String, Object>{ 'name' => 'Table 1' }, 200), 'tables')[0]).get('id');
-            for (Id p : new List<Id>{ one, two }) save(dinner, 'seat', new Map<String, Object>{ 'personId' => p, 'tableId' => t }, 200);
-            save(dinner, 'card', new Map<String, Object>{ 'personId' => two, 'headline' => 'Owner, Sample Knives', 'bio' => 'Makes knives.', 'told' => false, 'photo' => false }, 200);
-        }
+        System.runAs(u) { save(dinner, 'card', new Map<String, Object>{ 'personId' => two, 'headline' => 'Owner, Sample Knives', 'bio' => 'Makes knives.', 'told' => false, 'photo' => false }, 200); }
         System.assertEquals(0, rows(mine(one), 'tables').size(), 'staff have not opened it to guests');
         System.runAs(u) { save(dinner, 'shown', new Map<String, Object>{ 'shown' => true }, 200); }
         Map<String, Object> t = (Map<String, Object>) rows(mine(one), 'tables')[0];
         System.assertEquals('Table 1', t.get('table'));
         System.assertEquals('asked', t.get('sharing'));
         System.assertEquals(0, rows(t, 'people').size(), 'the other person has not said yes');
-        Map<String, Object> yes = new Map<String, Object>{ 'contact' => two, 'event' => dinner, 'headline' => 'Owner, Sample Knives', 'bio' => 'I make knives.', 'share' => true, 'photo' => true };
-        run('POST', 'wcfmembertable', 'card', null, yes, 200);
-        Map<String, Object> seen = (Map<String, Object>) rows((Map<String, Object>) rows(mine(one), 'tables')[0], 'people')[0];
+        Test.startTest();
+        run('POST', 'wcfmembertable', 'card', null, new Map<String, Object>{ 'contact' => two, 'event' => dinner, 'headline' => 'Owner, Sample Knives', 'bio' => 'I make knives.', 'share' => true, 'photo' => true }, 200);
+        Map<String, Object> seen = (Map<String, Object>) mates(one)[0];
         System.assertEquals(new Set<String>{ 'name', 'headline', 'bio', 'photo' }, seen.keySet());
         System.assertEquals('Ben Z.', seen.get('name'));
         System.assertEquals('I make knives.', seen.get('bio'));
@@ -140,12 +156,24 @@ private class WCF_AppEventPlanTest {
         System.assertEquals(String.valueOf(one), RestContext.response.headers.get('X-WCF-Contact'));
         run('GET', 'wcfmembertable', 'photo', new Map<String, String>{ 'contact' => who('Three'), 'event' => dinner, 'photo' => doc }, null, 404);
         System.assertEquals(0, rows(mine(who('Three')), 'tables').size());
-        // New words from staff wait for a new yes; a no in the app stands.
-        System.runAs(u) { System.assertEquals('Not answered', row(save(dinner, 'card', new Map<String, Object>{ 'personId' => two, 'headline' => 'Owner', 'bio' => null, 'told' => false, 'photo' => false }, 200), 'guests', 'personId', two).get('sharing')); }
-        System.assertEquals(0, rows((Map<String, Object>) rows(mine(one), 'tables')[0], 'people').size());
-        yes.put('share', false);
-        run('POST', 'wcfmembertable', 'card', null, yes, 200);
+    }
+
+    @IsTest static void newWordsNeedANewYesAndANoStands() {
+        Id dinner = ev('Dinner'), one = who('One'), two = who('Two');
+        photo(two);
+        seated(dinner, new List<Id>{ one, two }, true);
+        User u = WCF_AppTestRoles.staff('word', PLANNER);
+        Map<String, Object> card = new Map<String, Object>{ 'contact' => two, 'event' => dinner, 'headline' => 'Owner', 'bio' => 'I make knives.', 'share' => true, 'photo' => true };
+        run('POST', 'wcfmembertable', 'card', null, card, 200);
+        String doc = (String) ((Map<String, Object>) mates(one)[0]).get('photo');
+        System.assertNotEquals(null, doc);
+        System.runAs(u) { System.assertEquals('Not answered', row(save(dinner, 'card', new Map<String, Object>{ 'personId' => two, 'headline' => 'Maker', 'bio' => null, 'told' => false, 'photo' => false }, 200), 'guests', 'personId', two).get('sharing')); }
+        System.assertEquals(0, mates(one).size());
+        Test.startTest();
+        card.put('share', false);
+        run('POST', 'wcfmembertable', 'card', null, card, 200);
         System.runAs(u) { save(dinner, 'card', new Map<String, Object>{ 'personId' => two, 'headline' => 'Owner', 'bio' => null, 'told' => true, 'photo' => true }, 409); }
+        System.assertEquals(0, mates(one).size());
         run('GET', 'wcfmembertable', 'photo', new Map<String, String>{ 'contact' => one, 'event' => dinner, 'photo' => doc }, null, 404);
     }
 
@@ -159,6 +187,7 @@ private class WCF_AppEventPlanTest {
             System.assertEquals('Not answered', row(p, 'guests', 'personId', two).get('sharing'), 'a yes is for one event');
             p = save(dinner, 'card', new Map<String, Object>{ 'personId' => two, 'headline' => 'Coach', 'bio' => 'Runs a gym.', 'told' => true, 'photo' => false }, 200);
             System.assertEquals('Told staff', row(p, 'guests', 'personId', two).get('answeredIn'));
+            Test.startTest();
             p = save(dinner, 'seat', new Map<String, Object>{ 'name' => 'Guest of Ben', 'tableId' => t }, 200);
             save(dinner, 'card', new Map<String, Object>{ 'id' => row(p, 'guests', 'name', 'Guest of Ben').get('id'), 'headline' => 'x', 'told' => true, 'photo' => false }, 400);
             save(dinner, 'seat', new Map<String, Object>{ 'personId' => one, 'tableId' => t }, 200);
@@ -167,8 +196,15 @@ private class WCF_AppEventPlanTest {
         List<Object> people = rows((Map<String, Object>) rows(mine(one), 'tables')[0], 'people');
         System.assertEquals(1, people.size(), 'never a guest WCF only has a name for');
         System.assertEquals(null, ((Map<String, Object>) people[0]).get('photo'));
+    }
+
+    @IsTest static void cancelledOrPrivateIsGone() {
+        Id dinner = ev('Dinner'), one = who('One'), two = who('Two');
+        seated(dinner, new List<Id>{ one, two }, true);
+        update new WCF_Event_Guest__c(Id = [SELECT Id FROM WCF_Event_Guest__c WHERE Contact__c = :two].Id, Sharing__c = 'Share', Headline__c = 'Coach', Answered_In__c = 'App', Answered_On__c = System.now());
+        System.assertEquals(1, mates(one).size());
         update new CampaignMember(Id = [SELECT Id FROM CampaignMember WHERE CampaignId = :dinner AND ContactId = :two].Id, Status = 'Canceled');
-        System.assertEquals(0, rows((Map<String, Object>) rows(mine(one), 'tables')[0], 'people').size(), 'someone who cancelled is gone');
+        System.assertEquals(0, mates(one).size(), 'someone who cancelled is gone');
         System.assertEquals(0, rows(mine(two), 'tables').size());
         update new Campaign(Id = dinner, App_Listing__c = 'Private');
         System.assertEquals(0, rows(mine(one), 'tables').size());
@@ -180,11 +216,12 @@ private class WCF_AppEventPlanTest {
         System.runAs(WCF_AppTestRoles.staff('door', PLANNER)) {
             Map<String, Object> ph = (Map<String, Object>) run('GET', 'wcfeventplan', 'photos', new Map<String, String>{ 'event' => dinner }, null, 200);
             System.assertEquals(new List<Object>{ String.valueOf(one) }, rows(ph, 'people'));
-            System.assertEquals(JPEG, run('GET', 'wcfeventplan', 'photo', new Map<String, String>{ 'event' => dinner, 'person' => one }, null, 200));
+            System.assertEquals(EncodingUtil.base64Encode(JPEG), EncodingUtil.base64Encode((Blob) run('GET', 'wcfeventplan', 'photo', new Map<String, String>{ 'event' => dinner, 'person' => one }, null, 200)));
             run('GET', 'wcfeventplan', 'photo', new Map<String, String>{ 'event' => ev('Later'), 'person' => one }, null, 404);
             Map<String, Object> p = save(dinner, 'here', new Map<String, Object>{ 'personId' => one, 'here' => true }, 200);
             System.assertEquals(1, ((Map<String, Object>) p.get('counts')).get('came'));
             p = save(dinner, 'seat', new Map<String, Object>{ 'name' => 'Guest of Ava' }, 200);
+            Test.startTest();
             p = save(dinner, 'here', new Map<String, Object>{ 'id' => row(p, 'guests', 'name', 'Guest of Ava').get('id'), 'here' => true }, 200);
             System.assertEquals(2, ((Map<String, Object>) p.get('counts')).get('came'));
             p = save(dinner, 'here', new Map<String, Object>{ 'personId' => one, 'here' => false }, 200);
@@ -228,7 +265,7 @@ private class WCF_AppEventPlanTest {
     @IsTest static void whatCameInIsTotalsOnly() {
         Id dinner = ev('Dinner');
         Date d = WCF_AppApi.todayEt();
-        Opportunity o = new Opportunity(Name = 'ZZTEST dinner ticket', RecordTypeId = Schema.SObjectType.Opportunity.getRecordTypeInfosByDeveloperName().get('Donation').getRecordTypeId(), StageName = 'Closed Won',
+        Opportunity o = new Opportunity(Name = 'Planned dinner ticket', RecordTypeId = Schema.SObjectType.Opportunity.getRecordTypeInfosByDeveloperName().get('Donation').getRecordTypeId(), StageName = 'Closed Won',
             Amount = 300, CloseDate = d, CampaignId = dinner, npe01__Do_Not_Automatically_Create_Payment__c = true, npsp__Primary_Contact__c = who('One'));
         insert o;
         System.runAs(WCF_AppTestRoles.staff('money', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff', 'WCF_Development' })) {

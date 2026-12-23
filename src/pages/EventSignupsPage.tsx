@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Facts, NoteForm, NoteRow, STATE_WORDS, factsFrom, hoursWords } from "../components/EventNotes";
+import { EventTabs } from "../components/events/EventTabs";
 import { FirstRows } from "../components/FirstRows";
 import { Section } from "../components/Section";
 import { signupsApi, signupsErrorText } from "../lib/event-signups-api";
@@ -157,6 +158,7 @@ export function EventSignupsEventPage({ id }: { id: string }) {
         <h1 className="as-written">{e.name}</h1>
         <p className="fresh">{KIND[e.kind]} · {fullDays(e.start, e.end)}</p>
       </div>
+      <EventTabs id={e.id} kind={e.kind} at="signups" />
       <div className="ev-stats" role="group" aria-label="Sign-ups">
         <div className="ev-stat"><span className="ev-n">{n("signed_up") + n("came") + n("no_show")}</span><span className="ev-l">signed up</span></div>
         <div className="ev-stat"><span className="ev-n">{n("came")}</span><span className="ev-l">came</span></div>

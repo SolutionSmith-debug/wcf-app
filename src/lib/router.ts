@@ -10,6 +10,7 @@ import { EVENT_KEY } from "./member-events";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
+export type EventView = "plan" | "tables" | "door" | "costs";
 export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "apply";
 
 /**
@@ -114,6 +115,9 @@ export type Route =
   | { name: "eventSignups"; tab: "events" | "people" }
   | { name: "eventSignupsEvent"; id: string }
   | { name: "eventSignupsPerson"; id: string }
+  /** Planning: every event, then one event's plan, tables, door list, and costs with how it went. */
+  | { name: "events" }
+  | { name: "eventPlan"; id: string; view: EventView }
   | { name: "menu" }
   /** A staff member's own AI agents; connect: the outcome of a connection that was stopped. */
   | { name: "agents"; connect: string | null }
@@ -216,6 +220,9 @@ export function parse(loc: Location): Route {
   if (p === "/event-signups") return { name: "eventSignups", tab: q.get("tab") === "people" ? "people" : "events" };
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
   if (es) return es[1] ? { name: "eventSignupsPerson", id: es[2] } : { name: "eventSignupsEvent", id: es[2] };
+  if (p === "/events") return { name: "events" };
+  const ep = /^\/events\/([A-Za-z0-9]{15,18})(?:\/(tables|door|costs))?$/.exec(p);
+  if (ep) return { name: "eventPlan", id: ep[1], view: (ep[2] as EventView | undefined) ?? "plan" };
   if (p === "/menu") return { name: "menu" };
   if (p === "/agents") return { name: "agents", connect: q.get("connect") };
   if (p === "/connect-agent") return { name: "connectAgent", request: q.get("request") ?? "" };

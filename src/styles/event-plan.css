@@ -1,0 +1,51 @@
+/* Planning one event: contacts, tables, the door list, costs beside what came in. */
+
+.face-row { width: 56px; height: 56px; font-size: 17px; }
+.face-door { width: 160px; height: 160px; margin: 12px 0 0; }
+.rows li.vol-row.with-face { grid-template-columns: 56px minmax(0, 1fr) auto; }
+@media (max-width: 480px) {
+  .rows li.vol-row.with-face { grid-template-columns: 56px minmax(0, 1fr); }
+  .with-face .vol-acts { grid-column: 2; }
+}
+
+.ep-call { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 10px; }
+.ep-call li { border: 1px solid var(--line); border-left: 6px solid #DB0000; border-radius: var(--r3); padding: 10px 14px; overflow-wrap: anywhere; }
+.ep-call p { margin: 0; }
+.ep-tel { display: inline-flex; align-items: center; min-height: 44px; font-size: 20px; font-weight: 700; color: var(--ink); }
+.ep-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.ep-edit { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; max-width: 560px; }
+.ep-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.ep-row > div:first-child { min-width: 0; flex: 1 1 240px; overflow-wrap: anywhere; }
+.ep-row .ep-edit { flex: 1 1 100%; }
+.ep-notes { white-space: pre-line; margin: 0 0 12px; }
+
+.ep-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; align-items: start; }
+.ep-tables .panel { margin: 0; border-top: var(--bar) solid var(--ink); }
+.ep-guest { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 12px; align-items: start; }
+.ep-guest .ep-edit { grid-column: 1 / -1; }
+.ep-guest p { margin: 0; overflow-wrap: anywhere; }
+.ep-seat { font-size: 14px; color: var(--muted); }
+
+/* What it cost beside what came in */
+.ep-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; margin: 0 0 12px; }
+.ep-side { border: 1px solid var(--line); border-top: var(--bar) solid var(--ink); border-radius: var(--r3); padding: 12px 16px; }
+.ep-side p { margin: 0; }
+.ep-big { font-size: 32px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.ep-parts { margin: 8px 0 0; }
+.ep-parts > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line); }
+.ep-parts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.ep-pics { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.ep-pics img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r2); border: 1px solid var(--line); background: var(--chip); }
+.ep-pics p { margin: 4px 0 0; overflow-wrap: anywhere; font-size: 14px; }
+.ep-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 8px 32px; }
+.ep-count { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 6px 0; }
+.ep-bar { grid-column: 1 / -1; height: 8px; background: var(--chip); border-radius: 4px; overflow: hidden; }
+.ep-bar span { display: block; height: 100%; background: var(--ink); }
+
+/* A guest's own table, in the app */
+.table-mates { list-style: none; margin: 0; padding: 0; }
+.table-mates li { display: flex; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.table-mates .avatar { width: 64px; height: 64px; font-size: 18px; }
+.table-mates p { margin: 0; overflow-wrap: anywhere; }
+.table-mates div { min-width: 0; }
+.my-seat { font-size: 20px; font-weight: 700; }
