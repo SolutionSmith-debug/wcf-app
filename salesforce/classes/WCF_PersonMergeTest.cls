@@ -185,7 +185,7 @@ private class WCF_PersonMergeTest {
         System.assertEquals(null, c.Study_ID__c);
         System.assertEquals(null, c.npe01__AlternateEmail__c);
         System.assertEquals(k, [SELECT WhoId FROM Task WHERE Id = :later.Id].WhoId, 'what was added since stays');
-        System.assertEquals(1, [SELECT COUNT() FROM CampaignMember WHERE ContactId = :k]);
+        System.assertEquals('Sent', [SELECT Status FROM CampaignMember WHERE ContactId = :k].Status, 'their own sign-up, as it was');
         System.assertEquals(0, [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :k]);
         System.assertEquals('not_merged', post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' }).get('error'));
     }
