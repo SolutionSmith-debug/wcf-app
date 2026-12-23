@@ -1,0 +1,25 @@
+/* One person, one record: two records side by side, the request and the undo (src/pages/MergePage.tsx). */
+.merge-table { table-layout: fixed; }
+.merge-table th:first-child { width: 24%; }
+.merge-table tbody th, .merge-table td { overflow-wrap: anywhere; }
+.merge-table .choice { min-height: 44px; }
+.merge-table .pick-cell { padding-top: 6px; padding-bottom: 6px; }
+.merge-role { display: block; margin-bottom: 2px; }
+.merge-table thead a { font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--ink); }
+.merge-kept { font-weight: 700; }
+.merge-left { color: var(--muted); }
+.merge-used { margin-left: 8px; }
+.merge-now { margin-top: 14px; }
+.merge-now .notice-plain p { margin: 0 0 4px; }
+.plain { margin: 8px 0; padding-left: 20px; }
+.plain li { margin: 4px 0; }
+.rows li > .tags { flex-basis: 100%; margin: 2px 0; }
+@media (max-width: 640px) {
+  /* Stacked: each cell says whose it is, and the names come first. */
+  .merge-table thead { display: block; }
+  .merge-table thead tr { border-bottom: 1px solid var(--edge); }
+  .merge-table thead th { display: block; width: auto; border: 0; padding: 2px 0 6px; }
+  .merge-table thead th:first-child { display: none; }
+  .merge-table th:first-child { width: auto; }
+  .merge-table .pick-cell::before { display: block; margin-bottom: 4px; }
+}

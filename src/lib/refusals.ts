@@ -26,6 +26,7 @@ export const REFUSALS: Record<string, string> = {
   missing_fields: "Fill in every required field.",
   bad_amount: "Give an amount above zero, in dollars and cents.",
   bad_count: "Give a whole number for how many people or records it touches.",
+  merge_page: "The app carries this merge out itself. Open the merge to finish it.",
   bad_type: "Pick what kind of request this is.",
   // board review
   no_board_role: "You don't hold a board role in Salesforce. The Secretary, Chair or staff contact can see this area.",

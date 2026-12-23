@@ -70,6 +70,8 @@ export interface ApprovalRequest {
   doneBy: string | null;
   doneEvidence: string | null;
   boardItemId: string | null;
+  /** A record merge the app carries out itself (/merge/<id>), so it is never marked done by hand. */
+  mergeId: string | null;
   blocked: Blocked | null;
   overLimit: boolean;
   /** The part this user can take in deciding it now. */
