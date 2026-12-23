@@ -73,11 +73,19 @@ public without sharing class WCF_SampleGiving {
             cs.add(c);
         }
         WCF_SampleKit.ins(cs);
+        // Salesforce gives a new campaign some statuses of its own: add only the ones it lacks.
+        Set<String> has = new Set<String>();
+        Map<Id, Integer> last = new Map<Id, Integer>();
+        for (CampaignMemberStatus m : [SELECT CampaignId, Label, SortOrder FROM CampaignMemberStatus WHERE CampaignId IN :cs]) {
+            has.add(m.CampaignId + m.Label);
+            last.put(m.CampaignId, Math.max(m.SortOrder, last.containsKey(m.CampaignId) ? last.get(m.CampaignId) : 0));
+        }
+        Id helpers = WCF_SampleKit.recordType(Campaign.SObjectType, 'Volunteers_Campaign');
         List<CampaignMemberStatus> sts = new List<CampaignMemberStatus>();
         for (Campaign c : cs) {
-            Integer n = 3;
-            for (String s : c.RecordTypeId == WCF_SampleKit.recordType(Campaign.SObjectType, 'Volunteers_Campaign') ? new List<String>{ 'Invited', 'Confirmed', 'Canceled', 'Attended' } : new List<String>{ 'Invited', 'Registered', 'Canceled', 'Attended' })
-                sts.add(new CampaignMemberStatus(CampaignId = c.Id, Label = s, SortOrder = n++, HasResponded = s != 'Invited'));
+            Integer n = last.containsKey(c.Id) ? last.get(c.Id) : 0;
+            for (String s : new List<String>{ 'Invited', c.RecordTypeId == helpers ? 'Confirmed' : 'Registered', 'Canceled', 'Attended' })
+                if (!has.contains(c.Id + s)) sts.add(new CampaignMemberStatus(CampaignId = c.Id, Label = s, SortOrder = ++n, HasResponded = s != 'Invited'));
         }
         insert sts;
     }
@@ -293,7 +301,13 @@ public without sharing class WCF_SampleGiving {
         for (WCF_Program__c p : [SELECT Application_Fee_Paid__c, Application_Fee_Paid_Date__c, Contact__c, Contact__r.FirstName, Contact__r.LastName, Contact__r.AccountId FROM WCF_Program__c
                 WHERE Contact__r.Department LIKE 'WCF sample data %' AND Application_Fee_Paid__c != null])
             out.add(gift(p.Contact__r.FirstName + ' ' + p.Contact__r.LastName + ' Service Dog Application Fee', p.Application_Fee_Paid_Date__c.date(), p.Application_Fee_Paid__c, new Contact(Id = p.Contact__c), p.Contact__r.AccountId, 'Service_Dog_Application_Fee'));
+        // Two that need a person: a check promised but not in yet, and one saved without its amount.
+        Opportunity promised = gift(called(who[0], 'Donation', WCF_SampleKit.TODAY.addDays(-9)), WCF_SampleKit.TODAY.addDays(-9), 400, who[0], who[0].AccountId, 'Donation');
+        promised.npe01__Do_Not_Automatically_Create_Payment__c = true;
+        Opportunity blank = gift(called(who[2], 'Donation', WCF_SampleKit.TODAY.addDays(-16)), WCF_SampleKit.TODAY.addDays(-16), null, who[2], who[2].AccountId, 'Donation');
+        out.addAll(new List<Opportunity>{ promised, blank });
         saveGifts(out);
+        WCF_SampleKit.ins(new List<npe01__OppPayment__c>{ new npe01__OppPayment__c(npe01__Opportunity__c = promised.Id, npe01__Payment_Amount__c = 400, npe01__Scheduled_Date__c = WCF_SampleKit.TODAY.addDays(12), npe01__Paid__c = false) });
     }
 
     /** Grants at each stage, with what is due next. */
