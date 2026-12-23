@@ -155,16 +155,20 @@ global with sharing class WCF_AppTodo {
     /** Directors' questions still open, one row per review: the board responder only. How many, never who asked or what. */
     static List<Object> boardNotes() {
         if (!WCF_Board.responder()) return null;
+        List<Object> rows = new List<Object>();
         Map<Id, Map<String, Object>> byCycle = new Map<Id, Map<String, Object>>();
         for (WCF_Board_Note__c n : [SELECT Id, CreatedDate, Item__r.Cycle__c, Item__r.Cycle__r.Name, Item__r.Cycle__r.Answers_Due__c FROM WCF_Board_Note__c
                 WHERE Status__c = 'Open' AND Type__c != 'Pull from consent' AND Item__r.Cycle__c != null AND Item__r.Cycle__r.Status__c != :WCF_Board.DRAFT
                 WITH USER_MODE ORDER BY CreatedDate ASC LIMIT 1000]) {
             Id c = n.Item__r.Cycle__c;
-            if (!byCycle.containsKey(c)) byCycle.put(c, new Map<String, Object>{ 'id' => c, 'packet' => n.Item__r.Cycle__r.Name, 'n' => 0,
-                'since' => day(n.CreatedDate), 'due' => day(n.Item__r.Cycle__r.Answers_Due__c) });
+            if (!byCycle.containsKey(c)) {
+                byCycle.put(c, new Map<String, Object>{ 'id' => c, 'packet' => n.Item__r.Cycle__r.Name, 'n' => 0,
+                    'since' => day(n.CreatedDate), 'due' => day(n.Item__r.Cycle__r.Answers_Due__c) });
+                rows.add(byCycle.get(c));
+            }
             byCycle.get(c).put('n', (Integer) byCycle.get(c).get('n') + 1);
         }
-        return new List<Object>(byCycle.values());
+        return rows;
     }
 
     /** Website form answers Salesforce couldn't take, for staff who can close them. How many, never what was in them. */
@@ -238,6 +242,7 @@ global with sharing class WCF_AppTodo {
     static List<Object> volunteerHours() {
         if (!Schema.sObjectType.GW_Volunteers__Volunteer_Hours__c.fields.GW_Volunteers__Hours_Worked__c.isUpdateable()) return null;
         Date today = WCF_AppApi.todayEt(), since = today.addDays(-HOURS_BACK_DAYS);
+        List<Object> rows = new List<Object>();
         Map<Id, Map<String, Object>> byEvent = new Map<Id, Map<String, Object>>();
         for (GW_Volunteers__Volunteer_Hours__c h : [SELECT GW_Volunteers__Contact__c, GW_Volunteers__Start_Date__c, GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__c,
                 GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.Name FROM GW_Volunteers__Volunteer_Hours__c
@@ -246,11 +251,14 @@ global with sharing class WCF_AppTodo {
                 WITH USER_MODE ORDER BY GW_Volunteers__Start_Date__c ASC LIMIT 2000]) {
             if (WCF_AppSafety.isOwn(h.GW_Volunteers__Contact__c)) continue;   // nobody gives their own hours
             Id c = h.GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__c;
-            if (!byEvent.containsKey(c)) byEvent.put(c, new Map<String, Object>{ 'id' => c, 'event' => h.GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.Name,
-                'n' => 0, 'since' => ymd(h.GW_Volunteers__Start_Date__c) });
+            if (!byEvent.containsKey(c)) {
+                byEvent.put(c, new Map<String, Object>{ 'id' => c, 'event' => h.GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.Name,
+                    'n' => 0, 'since' => ymd(h.GW_Volunteers__Start_Date__c) });
+                rows.add(byEvent.get(c));
+            }
             byEvent.get(c).put('n', (Integer) byEvent.get(c).get('n') + 1);
         }
-        return new List<Object>(byEvent.values());
+        return rows;
     }
 
     // =========================== fundraising (WCF Development permission set only) ===========================
