@@ -29,10 +29,13 @@ export function StaffAccessPage() {
   const doneRef = useRef<HTMLParagraphElement>(null);
   const load = useCallback(async () => {
     try {
-      setD(await getStaffAccess());
+      const now = await getStaffAccess();
+      setD(now);
       setErr(null);
+      return now;
     } catch (e) {
       setErr(accessErrorText(e));
+      return null;
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -50,8 +53,11 @@ export function StaffAccessPage() {
       return null;
     } catch (e) {
       // Whatever happened, show how things stand now.
-      await load();
-      return accessErrorText(e);
+      const now = await load(), wrong = accessErrorText(e);
+      // Someone else made the same change first: the form is gone with it, so the reason shows at the top instead.
+      const same = now?.people.some((q) => q.userId === p.userId && holds(q, role) === give);
+      if (same && (!give || role === APP_ROLE)) setErr(wrong);
+      return wrong;
     }
   };
 

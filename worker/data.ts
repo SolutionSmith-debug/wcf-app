@@ -380,11 +380,13 @@ export function cleanResiliency(x: unknown): ResiliencyData {
 }
 
 function cleanDogApp(x: unknown): DogApp {
-  const o = obj(x);
+  const o = obj(x), refs = obj(o.references);
+  const n = (v: unknown) => Math.max(0, intOrNull(v) ?? 0);
   return {
     id: idOrNull(o.id) ?? "", ref: str(o.ref, 40), personId: idOrNull(o.personId), name: str(o.name, 160) || "Unknown person",
     stage: str(o.stage, 60), submittedOn: ymdOrNull(o.submittedOn), daysWaiting: intOrNull(o.daysWaiting),
     feePaid: o.feePaid === true, feeWaived: o.feeWaived === true, outreachStatus: strOrNull(o.outreachStatus, 40), owner: strOrNull(o.owner, 120),
+    references: refs.total === undefined ? null : { total: n(refs.total), tried: n(refs.tried), confirmed: n(refs.confirmed), concern: n(refs.concern) },
   };
 }
 

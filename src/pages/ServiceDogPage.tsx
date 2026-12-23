@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, errorText } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
-import { navigate } from "../lib/router";
+import { referenceText } from "../lib/dog-review";
+import { navigate, onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import type { DogApp, K9Data } from "../lib/types";
 import type { StageRules } from "../lib/tools-types";
@@ -71,7 +72,7 @@ export function ServiceDogPage({ stage }: { stage: string | null }) {
           <table className="dtable">
             <thead>
               <tr>
-                <th scope="col">Applicant</th><th scope="col">Stage</th><th scope="col">Submitted</th><th scope="col">Waiting</th><th scope="col">Fee</th><th scope="col">Outreach</th>
+                <th scope="col">Applicant</th><th scope="col">Stage</th><th scope="col">Submitted</th><th scope="col">Waiting</th><th scope="col">Fee</th><th scope="col">Outreach</th><th scope="col">References</th><th scope="col"><span className="sr-only">Review</span></th>
                 {anyMove && <th scope="col"><span className="sr-only">Move</span></th>}
               </tr>
             </thead>
@@ -81,7 +82,7 @@ export function ServiceDogPage({ stage }: { stage: string | null }) {
                   <AppRow a={a} outreach={d.outreachAvailable} move={anyMove ? (canMove(a) ? () => { setSaid(""); setMoving(a.id); } : null) : undefined} open={moving === a.id} />
                   {moving === a.id && rules && (
                     <tr className="move-row">
-                      <td colSpan={anyMove ? 7 : 6}>
+                      <td colSpan={anyMove ? 9 : 8}>
                         <MoveForm a={a} to={rules.to.filter((t) => t !== a.stage)}
                           onCancel={() => setMoving(null)}
                           onMoved={(next, msg) => { setMoving(null); setFresh(next); setSaid(msg); }}
@@ -109,6 +110,8 @@ function AppRow({ a, outreach, move, open }: { a: DogApp; outreach: boolean; mov
       <td data-label="Waiting">{a.daysWaiting === null ? "–" : `${a.daysWaiting} day${a.daysWaiting === 1 ? "" : "s"}`}</td>
       <td data-label="Fee">{fee}</td>
       <td data-label="Outreach">{!outreach ? "–" : a.outreachStatus ? `${a.outreachStatus}${a.owner ? ` · ${a.owner}` : ""}` : "None yet"}</td>
+      <td data-label="References">{referenceText(a.references)}{a.references !== null && a.references.concern > 0 && <> <span className="tag tag-miss">Concern</span></>}</td>
+      <td className="move-cell"><a href={`/service-dog/application/${a.id}`} onClick={onLink}>Review<span className="sr-only"> {a.name}&rsquo;s application</span></a></td>
       {move !== undefined && (
         <td className="move-cell">
           {move && !open && <button type="button" className="btn-line" onClick={move}>Move stage<span className="sr-only">: {a.name}</span></button>}
@@ -118,7 +121,7 @@ function AppRow({ a, outreach, move, open }: { a: DogApp; outreach: boolean; mov
   );
 }
 
-function MoveForm(props: { a: DogApp; to: string[]; onCancel: () => void; onMoved: (d: K9Data, msg: string) => void; onStale: (msg: string) => void }) {
+export function MoveForm(props: { a: Pick<DogApp, "id" | "name" | "stage">; to: string[]; onCancel: () => void; onMoved: (d: K9Data, msg: string) => void; onStale: (msg: string) => void }) {
   const { a, to } = props;
   const [target, setTarget] = useState(to[0] ?? "");
   const [reason, setReason] = useState("");

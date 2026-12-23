@@ -249,6 +249,25 @@ public with sharing class WCF_AppViews {
             out.put('outreachAvailable', true);
         } catch (Exception e) { out.put('outreachAvailable', false); }
 
+        // How far contacting each applicant's references has got. Left out when this user can't see it.
+        Map<Id, Map<String, Object>> refs;
+        try {
+            Map<Id, Map<String, Object>> counts = new Map<Id, Map<String, Object>>();
+            for (AggregateResult r : [SELECT WCF_Program__c pid, Contact_Status__c st, COUNT(Id) n FROM WCF_Reference__c
+                    WHERE WCF_Program__c IN :apps WITH USER_MODE GROUP BY WCF_Program__c, Contact_Status__c]) {
+                Id pid = (Id) r.get('pid');
+                String st = (String) r.get('st');
+                Integer n = (Integer) r.get('n');
+                if (!counts.containsKey(pid)) counts.put(pid, new Map<String, Object>{ 'total' => 0, 'tried' => 0, 'confirmed' => 0, 'concern' => 0 });
+                Map<String, Object> c = counts.get(pid);
+                c.put('total', (Integer) c.get('total') + n);
+                if (st != null) c.put('tried', (Integer) c.get('tried') + n);
+                if (st == 'Confirmed') c.put('confirmed', (Integer) c.get('confirmed') + n);
+                if (st == 'Concern to discuss') c.put('concern', (Integer) c.get('concern') + n);
+            }
+            refs = counts;
+        } catch (Exception e) { refs = null; }
+
         Map<String, Integer> byStage = new Map<String, Integer>();
         List<Object> open = new List<Object>();
         for (WCF_Program__c p : apps) {
@@ -264,7 +283,8 @@ public with sharing class WCF_AppViews {
                 'daysWaiting' => sub == null ? null : (Object) sub.date().daysBetween(today),
                 'feePaid' => p.Application_Fee_Paid__c != null && p.Application_Fee_Paid__c > 0, 'feeWaived' => p.Fee_Waived__c == true,
                 'outreachStatus' => o == null ? null : o.Status__c,
-                'owner' => o == null || o.Assigned_To__r == null ? null : o.Assigned_To__r.Name
+                'owner' => o == null || o.Assigned_To__r == null ? null : o.Assigned_To__r.Name,
+                'references' => refs == null ? null : refs.containsKey(p.Id) ? refs.get(p.Id) : new Map<String, Object>{ 'total' => 0, 'tried' => 0, 'confirmed' => 0, 'concern' => 0 }
             });
         }
         List<Object> stages = new List<Object>();
