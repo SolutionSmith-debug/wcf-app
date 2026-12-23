@@ -11,6 +11,8 @@
  *        Upcoming events shown in the app, and whether this person is signed up for each.
  *   POST /services/apexrest/wcfmemberevents/v1/events    {"contact","event","going","terms","wording":null|"..."}
  *        One tap: sign up (going true) or cancel (going false) for one of those events.
+ *   POST /services/apexrest/wcfmemberevents/v1/about     {"contact","event","heard":null|"...","state":null|"FL"}
+ *        After signing up, if they like: how they heard about WCF, and their state. Kept on that sign-up. Asked once.
  *   GET  /services/apexrest/wcfmemberevents/v1/volunteering?contact=<Contact Id>
  *        Whether they have offered to volunteer, the skills they offered, and their own volunteer hours.
  *   POST /services/apexrest/wcfmemberevents/v1/skills    {"contact","skills":[...],"zip":"33458"|null,"terms","wording"}
@@ -102,7 +104,7 @@ global without sharing class WCF_MemberEvents {
         RestRequest req = RestContext.request;
         try {
             String r = route(req.requestURI);
-            if ((r != 'events' && r != 'skills') || !req.params.isEmpty()) { send(404, err('not_found')); return; }
+            if ((r != 'events' && r != 'skills' && r != 'about') || !req.params.isEmpty()) { send(404, err('not_found')); return; }
             Map<String, Object> body;
             try {
                 Object raw = JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
@@ -114,6 +116,7 @@ global without sharing class WCF_MemberEvents {
             Savepoint sp = Database.setSavepoint();
             try {
                 if (r == 'events') signUp(cid, body);
+                else if (r == 'about') about(cid, body);
                 else offer(cid, body);
             } catch (Exception e) {
                 Database.rollback(sp); // never an agreement without the sign-up it came with
@@ -163,7 +166,39 @@ global without sharing class WCF_MemberEvents {
         List<Object> out = new List<Object>();
         for (Campaign c : cs) out.add(eventOut(c, mine.get(c.Id)));
         WCF_Volunteer_Agreement__c a = agreement(cid);
-        return new Map<String, Object>{ 'contactId' => cid, 'events' => out, 'agreedVersion' => a == null ? null : a.Version__c };
+        Map<String, Object> all = new Map<String, Object>{ 'contactId' => cid, 'events' => out, 'agreedVersion' => a == null ? null : a.Version__c };
+        all.putAll(stillToAsk(cid));
+        return all;
+    }
+
+    /** Which of the two questions this person has never answered. WCF may have their state from somewhere else already. */
+    static Map<String, Object> stillToAsk(Id cid) {
+        Boolean heard = false, state = String.isNotBlank([SELECT MailingState FROM Contact WHERE Id = :cid].MailingState);
+        for (CampaignMember m : [SELECT Heard_About_WCF__c, Home_State__c FROM CampaignMember WHERE ContactId = :cid AND (Heard_About_WCF__c != null OR Home_State__c != null) LIMIT 200]) {
+            if (m.Heard_About_WCF__c != null) heard = true;
+            if (m.Home_State__c != null) state = true;
+        }
+        return new Map<String, Object>{ 'askHeard' => !heard, 'askState' => !state };
+    }
+
+    /** Kept on the sign-up it came with, so it never changes what WCF already has for them. */
+    static void about(Id cid, Map<String, Object> body) {
+        Object heard = body.get('heard'), state = body.get('state');
+        Id eid = campaignId(body.get('event') instanceof String ? (String) body.get('event') : null);
+        if (eid == null || !new Set<String>{ 'contact', 'event', 'heard', 'state' }.containsAll(body.keySet()) || (heard == null && state == null)
+            || (heard != null && !(heard instanceof String && WCF_AppEventSignups.choices(CampaignMember.Heard_About_WCF__c).contains((String) heard)))
+            || (state != null && !(state instanceof String && Pattern.matches('[A-Z]{2}', (String) state)))) { send(400, err('bad_request')); return; }
+        List<CampaignMember> ms = upcoming(eid).isEmpty() ? new List<CampaignMember>()
+            : [SELECT Id, Status FROM CampaignMember WHERE ContactId = :cid AND CampaignId = :eid AND Status = :CONFIRMED LIMIT 1];
+        if (ms.isEmpty()) { send(409, err('closed')); return; }
+        Map<String, Object> ask = stillToAsk(cid);
+        CampaignMember m = new CampaignMember(Id = ms[0].Id);
+        if (heard != null && ask.get('askHeard') == true) m.Heard_About_WCF__c = (String) heard;
+        if (state != null && ask.get('askState') == true) m.Home_State__c = (String) state;
+        update m;
+        Map<String, Object> left = new Map<String, Object>{ 'contactId' => cid };
+        left.putAll(stillToAsk(cid));
+        send(200, left);
     }
 
     /**
@@ -232,7 +267,7 @@ global without sharing class WCF_MemberEvents {
      * The campaign has the two statuses a sign-up uses. A campaign made by hand has only Salesforce's own (Sent,
      * Responded), and Salesforce quietly saves an unknown status as the default one, which reports wouldn't count.
      */
-    @TestVisible static void haveStatuses(Id eid) {
+    public static void haveStatuses(Id eid) {
         Set<String> have = new Set<String>();
         Integer last = 2; // Salesforce's own two take 1 and 2, even where a query doesn't show them (tests)
         for (CampaignMemberStatus s : [SELECT Label, SortOrder FROM CampaignMemberStatus WHERE CampaignId = :eid]) {
@@ -343,8 +378,8 @@ global without sharing class WCF_MemberEvents {
     static String route(String uri) {
         return uri == null ? '' : uri.substringBefore('?').substringAfter('/wcfmemberevents/v1/').removeEnd('/').toLowerCase();
     }
-    static Id contactId(String s) { return idOf(s, Contact.SObjectType); }
-    static Id campaignId(String s) { return idOf(s, Campaign.SObjectType); }
+    public static Id contactId(String s) { return idOf(s, Contact.SObjectType); }
+    public static Id campaignId(String s) { return idOf(s, Campaign.SObjectType); }
     static Id idOf(String s, Schema.SObjectType t) {
         if (String.isBlank(s) || !Pattern.matches('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?', s)) return null;
         try {
@@ -352,9 +387,9 @@ global without sharing class WCF_MemberEvents {
             return i.getSObjectType() == t ? i : null;
         } catch (Exception e) { return null; }
     }
-    static String day(Date d) { return d == null ? null : String.valueOf(d); }
+    public static String day(Date d) { return d == null ? null : String.valueOf(d); }
     static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
-    static void send(Integer status, Object body) {
+    public static void send(Integer status, Object body) {
         RestResponse res = RestContext.response;
         if (res == null) return;
         res.statusCode = status;

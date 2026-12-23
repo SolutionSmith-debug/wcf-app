@@ -87,7 +87,7 @@ global with sharing class WCF_AppEventSignups {
 
     // =========================== by event ===========================
     /** What someone's place on an event's list means: they came, they signed up, or neither. Hours or a check-in count as coming. */
-    static String stateOf(String status, Boolean here) {
+    public static String stateOf(String status, Boolean here) {
         if (here || CAME.contains(status)) return 'came';
         if (status == WCF_MemberEvents.CANCELED) return 'canceled';
         if (status == 'No-Show') return 'no_show';
@@ -123,13 +123,13 @@ global with sharing class WCF_AppEventSignups {
         return new Map<String, Object>{ 'today' => day(today), 'events' => out };
     }
 
-    static Map<String, Object> eventOut(Campaign c) {
+    public static Map<String, Object> eventOut(Campaign c) {
         return new Map<String, Object>{ 'id' => c.Id, 'kind' => WCF_MemberEvents.KINDS.get(c.RecordType.DeveloperName), 'name' => WCF_MemberEvents.nameOf(c),
             'start' => day(c.StartDate), 'end' => c.EndDate == null || c.EndDate <= c.StartDate ? null : day(c.EndDate) };
     }
 
     /** An event these pages may show, or null. Never a private one. */
-    static Campaign find(Id cid) {
+    public static Campaign find(Id cid) {
         if (cid == null) return null;
         Set<String> types = WCF_MemberEvents.KINDS.keySet();
         List<Campaign> cs = Database.query('SELECT Id, Name, StartDate, EndDate, RecordType.DeveloperName, App_Title__c FROM Campaign WHERE ' + LISTED_EVENT
@@ -138,7 +138,7 @@ global with sharing class WCF_AppEventSignups {
     }
 
     /** campaign -> person -> hours there (0 when checked in with no hours yet). only = just that person. */
-    static Map<Id, Map<Id, Decimal>> hoursOn(Set<Id> campaigns, Id only) {
+    public static Map<Id, Map<Id, Decimal>> hoursOn(Set<Id> campaigns, Id only) {
         String q = 'SELECT GW_Volunteers__Contact__c, GW_Volunteers__Hours_Worked__c, GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__c '
             + 'FROM GW_Volunteers__Volunteer_Hours__c WHERE GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__c IN :campaigns '
             + 'AND (GW_Volunteers__Status__c = \'Completed\' OR Checked_In_At__c != null) AND GW_Volunteers__Status__c != \'Canceled\' '
@@ -357,7 +357,7 @@ global with sharing class WCF_AppEventSignups {
     }
 
     // =========================== helpers ===========================
-    static List<String> choices(Schema.SObjectField f) {
+    public static List<String> choices(Schema.SObjectField f) {
         List<String> out = new List<String>();
         for (Schema.PicklistEntry p : f.getDescribe().getPicklistValues()) if (p.isActive()) out.add(p.getValue());
         return out;
@@ -366,7 +366,7 @@ global with sharing class WCF_AppEventSignups {
     static String route(String uri) {
         return uri == null ? '' : uri.substringBefore('?').substringAfter('/wcfeventsignups/v1/').removeEnd('/').toLowerCase();
     }
-    static Id toId(Object raw, Schema.SObjectType t) {
+    public static Id toId(Object raw, Schema.SObjectType t) {
         String s = raw instanceof String ? (String) raw : null;
         if (s == null || !Pattern.matches('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?', s)) return null;
         try {
@@ -374,14 +374,14 @@ global with sharing class WCF_AppEventSignups {
             return i.getSObjectType() == t ? i : null;
         } catch (Exception e) { return null; }
     }
-    static String clean(String s, Integer max) {
+    public static String clean(String s, Integer max) {
         String t = s == null ? null : s.replaceAll('[\\u0000-\\u001F\\u007F]', ' ').trim();
         return String.isBlank(t) ? null : t.left(max);
     }
-    static String day(Date d) { return d == null ? null : String.valueOf(d); }
-    static String dayEt(DateTime t) { return t == null ? null : t.format('yyyy-MM-dd', 'America/New_York'); }
+    public static String day(Date d) { return d == null ? null : String.valueOf(d); }
+    public static String dayEt(DateTime t) { return t == null ? null : t.format('yyyy-MM-dd', 'America/New_York'); }
     static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
-    static void send(Integer status, Object body) {
+    public static void send(Integer status, Object body) {
         RestResponse res = RestContext.response;
         if (res == null) return;
         res.statusCode = status;

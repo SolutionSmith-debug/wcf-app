@@ -125,6 +125,13 @@ public inherited sharing class WCF_Giving {
         return out;
     }
 
+    /** Everything saved against one event's campaign, oldest first, with what still needs an answer. */
+    public static List<Line> ofCampaign(Id campaign, AccessLevel mode) {
+        List<Line> out = lines(read('CampaignId = :campaign', new Map<String, Object>{ 'campaign' => campaign }, mode));
+        out.sort();
+        return out;
+    }
+
     /** True when there were more records than one answer holds. */
     public static Boolean truncated = false;
 

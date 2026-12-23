@@ -78,6 +78,10 @@ private class WCF_PersonMergeTest {
         WCF_Volunteer_Agreement__c agreed = new WCF_Volunteer_Agreement__c(Contact__c = g.Id, Agreed_On__c = System.now(), Version__c = '2026-12-23', Wording__c = 'I agree.', Source__c = 'WCF app');
         WCF_Event_Note__c said = new WCF_Event_Note__c(Contact__c = g.Id, Campaign__c = only.Id, Rating__c = 'Good job');
         insert t; insert a; insert p; insert e; insert o; insert old; insert agreed; insert said;
+        WCF_Event_Plan__c plan = new WCF_Event_Plan__c(Campaign__c = only.Id);
+        insert plan;
+        WCF_Event_Guest__c seat = new WCF_Event_Guest__c(Event_Plan__c = plan.Id, Contact__c = g.Id, Sharing__c = 'Share', Bio__c = 'Hello');
+        insert seat;
         // The member community: a post, the groups they are in, their own choices, a conversation from either side, a message, and a block.
         WCF_Community_Group__c walkers = new WCF_Community_Group__c(Name = 'ZZTEST walkers', Kind__c = 'Group', Active__c = true);
         insert walkers;
@@ -92,7 +96,7 @@ private class WCF_PersonMergeTest {
         insert new npe4__Relationship__c(npe4__Contact__c = g.Id, npe4__RelatedContact__c = kin.Id, npe4__Type__c = 'Friend', npe4__Status__c = 'Current');
         insert new ContentVersion(Title = 'ZZTEST file', PathOnClient = 'zz.txt', VersionData = Blob.valueOf('x'), FirstPublishLocationId = g.Id);
         return new Map<String, Id>{ 'both' => both.Id, 'only' => only.Id, 'task' => t.Id, 'check' => a.Id, 'program' => p.Id, 'class' => e.Id, 'gift' => o.Id, 'time' => old.Id,
-            'agreed' => agreed.Id, 'said' => said.Id, 'kin' => kin.Id };
+            'agreed' => agreed.Id, 'said' => said.Id, 'seat' => seat.Id, 'kin' => kin.Id };
     }
     static void allOn(Map<String, Id> x, Id person, String stage) {
         System.assertEquals(person, [SELECT WhoId FROM Task WHERE Id = :x.get('task')].WhoId, stage);
@@ -102,6 +106,7 @@ private class WCF_PersonMergeTest {
         System.assertEquals(person, [SELECT Contact__c FROM WCF_Time_Entry__c WHERE Id = :x.get('time')].Contact__c, stage);
         System.assertEquals(person, [SELECT Contact__c FROM WCF_Volunteer_Agreement__c WHERE Id = :x.get('agreed')].Contact__c, stage);
         System.assertEquals(person, [SELECT Contact__c FROM WCF_Event_Note__c WHERE Id = :x.get('said')].Contact__c, stage);
+        System.assertEquals(person, [SELECT Contact__c FROM WCF_Event_Guest__c WHERE Id = :x.get('seat')].Contact__c, stage);
         // One query for the community's records, so the 100 a test may use go to the merge.
         Contact them = [SELECT (SELECT Id FROM WCF_Community_Posts__r), (SELECT Id FROM WCF_Community_Memberships__r), (SELECT Id FROM WCF_Community_Choices__r), (SELECT Id FROM WCF_Conversations_A__r),
             (SELECT Id FROM WCF_Conversations_B__r), (SELECT Id FROM WCF_Community_Messages__r), (SELECT Id FROM WCF_Community_Blocks__r), (SELECT Id FROM WCF_Community_Blocked__r) FROM Contact WHERE Id = :person];

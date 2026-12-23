@@ -60,6 +60,10 @@
         <apexClass>WCF_MemberTraining</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_MemberTable</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <description>For the "WCF App Member Service" integration user only. Grants the member Apex classes listed here and nothing else: no objects, no fields, no reports. Never assign it to a person.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>WCF Member Service</label>
