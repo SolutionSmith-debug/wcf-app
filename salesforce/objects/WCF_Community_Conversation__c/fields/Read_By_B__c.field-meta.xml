@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Read_By_B__c</fullName>
+    <description>When person B last opened the conversation.</description>
+    <label>Read By B</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

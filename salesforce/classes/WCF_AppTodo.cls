@@ -336,7 +336,7 @@ global with sharing class WCF_AppTodo {
     static final Records SYS = new Records();
     /** Community posts are private records: counted in system mode, only after the moderator check in rowsFor. */
     without sharing class Records {
-        /** Posts waiting to be read, and shown ones a member reported. A moderator's own posts as a participant are left out. */
+        /** Posts waiting to be read, shown ones a member reported, and reported private messages. A moderator's own, as a participant, are left out. */
         List<Object> posts() {
             Map<Id, DateTime> at = new Map<Id, DateTime>();
             for (WCF_Community_Post__c p : [SELECT Id, Author__c, CreatedDate FROM WCF_Community_Post__c WHERE Status__c = :WCF_Forum.WAITING
@@ -344,6 +344,10 @@ global with sharing class WCF_AppTodo {
             for (WCF_Community_Report__c r : [SELECT Post__c, Post__r.Author__c, CreatedDate FROM WCF_Community_Report__c
                     WHERE Status__c = :WCF_Forum.REPORT_OPEN AND Post__r.Status__c = :WCF_Forum.SHOWN ORDER BY CreatedDate ASC LIMIT 1000])
                 if (!at.containsKey(r.Post__c) && !WCF_AppSafety.isOwn(r.Post__r.Author__c)) at.put(r.Post__c, r.CreatedDate);
+            // A private message one of its two people reported. Never one this moderator is part of.
+            for (WCF_Community_Report__c r : [SELECT Message__c, Message__r.Conversation__r.Person_A__c, Message__r.Conversation__r.Person_B__c, CreatedDate FROM WCF_Community_Report__c
+                    WHERE Status__c = :WCF_Forum.REPORT_OPEN AND Message__c != null ORDER BY CreatedDate ASC LIMIT 200])
+                if (!at.containsKey(r.Message__c) && !WCF_AppSafety.isOwn(r.Message__r.Conversation__r.Person_A__c) && !WCF_AppSafety.isOwn(r.Message__r.Conversation__r.Person_B__c)) at.put(r.Message__c, r.CreatedDate);
             return tally(at.values());
         }
     }

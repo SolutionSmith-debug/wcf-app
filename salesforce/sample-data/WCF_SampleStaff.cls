@@ -223,4 +223,48 @@ public without sharing class WCF_SampleStaff {
             new WCF_Community_Report__c(Post__c = tops[10].Id, Reporter__c = a[7].Id, Reason__c = 'Unkind', Status__c = WCF_Forum.REPORT_CLOSED, Closed_By__c = UserInfo.getUserId(), Closed_On__c = System.now().addHours(-20))
         });
     }
+
+    /** Topics, groups with people in them, and a few private messages. Run after community(). */
+    public static void groups() {
+        if ([SELECT COUNT() FROM WCF_Community_Group__c WHERE Name LIKE 'Sample: %'] > 0) return;
+        List<Contact> g = WCF_SampleKit.who('R4-').values();
+        List<WCF_Community_Group__c> made = new List<WCF_Community_Group__c>{
+            new WCF_Community_Group__c(Name = 'Sample: Life after class', Kind__c = WCF_Forum.TOPIC, Active__c = true),
+            new WCF_Community_Group__c(Name = 'Sample: Work and school', Kind__c = WCF_Forum.TOPIC, Active__c = true),
+            new WCF_Community_Group__c(Name = 'Sample: Early walks', Kind__c = WCF_Forum.GROUP_KIND, Active__c = true, About__c = 'A made-up group for people who like to be out before breakfast.'),
+            new WCF_Community_Group__c(Name = 'Sample: Books and podcasts', Kind__c = WCF_Forum.GROUP_KIND, Active__c = true, About__c = 'A made-up group for what you are reading or listening to.')
+        };
+        WCF_SampleKit.ins(made);
+        List<WCF_Community_Membership__c> joined = new List<WCF_Community_Membership__c>();
+        for (Integer i = 0; i < 6; i++) joined.add(new WCF_Community_Membership__c(Group__c = made[i < 4 ? 2 : 3].Id, Member__c = g[i].Id));
+        WCF_SampleKit.ins(joined);
+        List<WCF_Community_Post__c> posts = new List<WCF_Community_Post__c>{
+            post(g[4], null, 70, 'I started a night course this month. Any tips for studying after a long day?'),
+            post(g[5], null, 30, 'What kept you going with your goals after the last class?'),
+            post(null, null, 100, 'Welcome to this made-up group. Say hello when you join.'),
+            post(g[1], null, 26, 'Down by the water at six tomorrow if anyone is up.'),
+            post(g[5], null, 50, 'Listening to a history podcast on the drive to work. Happy to share the name.')
+        };
+        posts[0].Group__c = made[1].Id;
+        posts[1].Group__c = made[0].Id;
+        for (Integer i = 2; i < 5; i++) { posts[i].Space__c = WCF_Forum.GROUP_SPACE; posts[i].Group__c = made[i == 4 ? 3 : 2].Id; }
+        WCF_SampleKit.ins(posts);
+        // Private messages between made-up people only, one of them reported so the moderator page has one to decide.
+        List<WCF_Community_Member__c> turned = new List<WCF_Community_Member__c>();
+        for (Integer i = 0; i < 6; i++) turned.add(new WCF_Community_Member__c(Member__c = g[i].Id, Messages_On__c = true, Agreed_On__c = System.now().addDays(-3), Agreed_Version__c = '2026-12-23', Seen_On__c = System.now().addDays(-1), Visited_On__c = System.now().addDays(-1)));
+        WCF_SampleKit.ins(turned);
+        List<WCF_Community_Conversation__c> talks = new List<WCF_Community_Conversation__c>{
+            new WCF_Community_Conversation__c(Person_A__c = g[0].Id, Person_B__c = g[1].Id, Last_Message_On__c = System.now()),
+            new WCF_Community_Conversation__c(Person_A__c = g[2].Id, Person_B__c = g[3].Id, Last_Message_On__c = System.now())
+        };
+        WCF_SampleKit.ins(talks);
+        List<WCF_Community_Message__c> said = new List<WCF_Community_Message__c>{
+            new WCF_Community_Message__c(Conversation__c = talks[0].Id, Sender__c = g[0].Id, Status__c = WCF_Forum.SHOWN, Body__c = 'Good to see your name in here. Are you still walking in the mornings?'),
+            new WCF_Community_Message__c(Conversation__c = talks[0].Id, Sender__c = g[1].Id, Status__c = WCF_Forum.SHOWN, Body__c = 'Most days. Join us at six if you like.'),
+            new WCF_Community_Message__c(Conversation__c = talks[1].Id, Sender__c = g[2].Id, Status__c = WCF_Forum.SHOWN, Body__c = 'Hi, do you have a minute to talk about the packing day?'),
+            new WCF_Community_Message__c(Conversation__c = talks[1].Id, Sender__c = g[3].Id, Status__c = WCF_Forum.SHOWN, Body__c = 'This made-up message was reported so the moderator page shows one.')
+        };
+        WCF_SampleKit.ins(said);
+        WCF_SampleKit.ins(new List<WCF_Community_Report__c>{ new WCF_Community_Report__c(Message__c = said[3].Id, Reporter__c = g[2].Id, Reason__c = 'Unkind', Status__c = WCF_Forum.REPORT_OPEN) });
+    }
 }

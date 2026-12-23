@@ -78,6 +78,15 @@ private class WCF_PersonMergeTest {
         WCF_Volunteer_Agreement__c agreed = new WCF_Volunteer_Agreement__c(Contact__c = g.Id, Agreed_On__c = System.now(), Version__c = '2026-12-23', Wording__c = 'I agree.', Source__c = 'WCF app');
         WCF_Event_Note__c said = new WCF_Event_Note__c(Contact__c = g.Id, Campaign__c = only.Id, Rating__c = 'Good job');
         insert t; insert a; insert p; insert e; insert o; insert old; insert agreed; insert said;
+        // The member community: a post, the groups they are in, their own choices, a conversation from either side, a message, and a block.
+        WCF_Community_Group__c walkers = new WCF_Community_Group__c(Name = 'ZZTEST walkers', Kind__c = 'Group', Active__c = true);
+        insert walkers;
+        WCF_Community_Conversation__c talk = new WCF_Community_Conversation__c(Person_A__c = g.Id, Person_B__c = kin.Id), back = new WCF_Community_Conversation__c(Person_A__c = kin.Id, Person_B__c = g.Id);
+        insert new List<WCF_Community_Conversation__c>{ talk, back };
+        insert new List<SObject>{ new WCF_Community_Post__c(Author__c = g.Id, Space__c = 'Graduates', Body__c = 'Hello', Status__c = 'Shown'),
+            new WCF_Community_Membership__c(Group__c = walkers.Id, Member__c = g.Id), new WCF_Community_Member__c(Member__c = g.Id, Messages_On__c = true),
+            new WCF_Community_Message__c(Conversation__c = talk.Id, Sender__c = g.Id, Body__c = 'Hello', Status__c = 'Shown') };
+        insert new List<WCF_Community_Block__c>{ new WCF_Community_Block__c(Blocker__c = g.Id, Blocked__c = kin.Id), new WCF_Community_Block__c(Blocker__c = kin.Id, Blocked__c = g.Id) };
         insert new Note(ParentId = g.Id, Title = 'Old note', Body = 'hello');
         insert new Attachment(ParentId = g.Id, Name = 'old.txt', Body = Blob.valueOf('hello'));
         insert new npe4__Relationship__c(npe4__Contact__c = g.Id, npe4__RelatedContact__c = kin.Id, npe4__Type__c = 'Friend', npe4__Status__c = 'Current');
@@ -93,6 +102,12 @@ private class WCF_PersonMergeTest {
         System.assertEquals(person, [SELECT Contact__c FROM WCF_Time_Entry__c WHERE Id = :x.get('time')].Contact__c, stage);
         System.assertEquals(person, [SELECT Contact__c FROM WCF_Volunteer_Agreement__c WHERE Id = :x.get('agreed')].Contact__c, stage);
         System.assertEquals(person, [SELECT Contact__c FROM WCF_Event_Note__c WHERE Id = :x.get('said')].Contact__c, stage);
+        // One query for the community's records, so the 100 a test may use go to the merge.
+        Contact them = [SELECT (SELECT Id FROM WCF_Community_Posts__r), (SELECT Id FROM WCF_Community_Memberships__r), (SELECT Id FROM WCF_Community_Choices__r), (SELECT Id FROM WCF_Conversations_A__r),
+            (SELECT Id FROM WCF_Conversations_B__r), (SELECT Id FROM WCF_Community_Messages__r), (SELECT Id FROM WCF_Community_Blocks__r), (SELECT Id FROM WCF_Community_Blocked__r) FROM Contact WHERE Id = :person];
+        for (String what : new List<String>{ 'WCF_Community_Posts__r', 'WCF_Community_Memberships__r', 'WCF_Community_Choices__r', 'WCF_Conversations_A__r',
+                'WCF_Conversations_B__r', 'WCF_Community_Messages__r', 'WCF_Community_Blocks__r', 'WCF_Community_Blocked__r' })
+            System.assertEquals(1, them.getSObjects(what) == null ? 0 : them.getSObjects(what).size(), stage + ' ' + what);
         System.assertEquals(person, [SELECT npsp__Primary_Contact__c FROM Opportunity WHERE Id = :x.get('gift')].npsp__Primary_Contact__c, stage);
         System.assertEquals(1, [SELECT COUNT() FROM Note WHERE ParentId = :person], stage);
         System.assertEquals(1, [SELECT COUNT() FROM Attachment WHERE ParentId = :person], stage);

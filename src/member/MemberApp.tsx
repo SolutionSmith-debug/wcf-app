@@ -20,6 +20,7 @@ import { PracticePage } from "./PracticePage";
 import { ForumPage } from "./ForumPage";
 import { GraduatesPage } from "./GraduatesPage";
 import { HomePage } from "./HomePage";
+import { MessagesPage } from "./MessagesPage";
 import { NearbyPage } from "./NearbyPage";
 import { PhotoPage } from "./PhotoPage";
 import { PassPage } from "./PassPage";
@@ -72,8 +73,8 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", dog: "My dog", practice: "Practice log", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor" };
-type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", messages: "Messages", dog: "My dog", practice: "Practice log", training: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor" };
+type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor";
 /** Pages every account has. The rest are for people WCF has in a program. */
 const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "help", "account", "photo", "pass"];
 
@@ -127,7 +128,7 @@ function Pages({ page, n, event, session, onEnd, me, handler, setHandler }: {
   return (
     <>
       {page === "home" && (supporter ? <SupporterHome firstName={me.firstName} onEnd={onEnd} applyOpen={session.applyOpen} />
-        : <HomePage onEnd={onEnd} handler={handler?.handler === true} reminders={handler?.reminders} applyOpen={session.applyOpen} />)}
+        : <HomePage onEnd={onEnd} handler={handler?.handler === true} reminders={handler?.reminders} applyOpen={session.applyOpen} community={session.communityOpen} />)}
       {page === "events" && <EventsPage show={event} onEnd={onEnd} />}
       {page === "volunteer" && <VolunteerPage onEnd={onEnd} />}
       {page === "impact" && <ImpactPage onEnd={onEnd} />}
@@ -136,9 +137,10 @@ function Pages({ page, n, event, session, onEnd, me, handler, setHandler }: {
       {page === "checkin" && <CheckinPage onEnd={onEnd} />}
       {page === "course" && <CoursePage onEnd={onEnd} />}
       {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
-      {page === "graduates" && <GraduatesPage onEnd={onEnd} />}
+      {page === "graduates" && <GraduatesPage onEnd={onEnd} community={session.communityOpen} />}
       {page === "help" && <NearbyPage onEnd={onEnd} />}
       {page === "community" && <ForumPage onEnd={onEnd} />}
+      {page === "messages" && <MessagesPage onEnd={onEnd} />}
       {page === "dog" && <DogPage info={handler} onEnd={onEnd} onChanged={setHandler} />}
       {page === "practice" && <PracticePage info={handler} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} onEnd={onEnd} />}

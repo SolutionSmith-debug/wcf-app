@@ -1,11 +1,16 @@
-// Sample community for localhost with DEV_MOCK=1 only. Everyone and everything here is made up.
+// Sample community and private messages for localhost with DEV_MOCK=1 only. Everyone and everything here is made up.
 //
-// It answers in the same shapes as the Apex classes WCF_MemberForum and WCF_AppForum, so the Worker's own shaping and
-// checks run on it exactly as they do on Salesforce's answers, and it follows the same rules (salesforce/classes/
-// WCF_Forum.cls): who is in which space, what waits for a moderator, what a report does. Kept until the dev server
-// restarts. The settings start OPEN here so the pages can be seen; in Salesforce they start closed.
+// It answers in the same shapes as the Apex classes WCF_MemberForum, WCF_MemberMessages and WCF_AppForum, so the
+// Worker's own shaping and checks run on it exactly as they do on Salesforce's answers, and it follows the same rules
+// (salesforce/classes/WCF_Forum.cls): who is in which space, what waits for a moderator, what a report does, who can
+// write to whom. Kept until the dev server restarts. Everything starts switched ON here so the pages can be seen; in
+// Salesforce it all starts off.
 
-import { PAGE, POST_MAX, REPLY_MAX, cleanPhrase, cleanPostText, type ForumSettings, type HeldFor, type HideReason, type ReportReason, type SpaceKind, type StaffPostStatus } from "../src/lib/forum";
+import {
+  ALT_MAX, PAGE, POST_MAX, REPLY_MAX, cleanLine, cleanPhrase, cleanPostText,
+  type ForumSettings, type HeldFor, type HideReason, type ReportReason, type SpaceKind, type StaffPostStatus,
+} from "../src/lib/forum";
+import { MESSAGE_MAX, MESSAGE_TERMS, REPORT_CONTEXT, type TalkState } from "../src/lib/messages";
 
 /** What a refusal looks like from here: the status and code Salesforce would have answered with. */
 export class SampleStop extends Error {
@@ -13,6 +18,7 @@ export class SampleStop extends Error {
     super(code);
   }
 }
+type Row = Record<string, unknown>;
 
 export const SAMPLE_CLASS = "a0CSAMPLE000001";
 const CLASS_NAME = "Sample January class";
@@ -32,41 +38,78 @@ const PEOPLE: Person[] = [
   person(13, "Drew", "Hale", SAMPLE_CLASS, false),
   person(21, "Avery", "Brook", null, true, true),
   person(22, "Blake", "Cole", null, true),
+  person(23, "Jamie", "Frost", null, true, true),
+  person(24, "Reese", "Lane", null, true),
 ];
+const AVERY = "003SAMPLE0000021", BLAKE = "003SAMPLE0000022", JAMIE = "003SAMPLE0000023", REESE = "003SAMPLE0000024";
 const who = (id: string | null): Person | undefined => PEOPLE.find((p) => p.id === id);
+const nameOf = (id: string | null) => {
+  const p = who(id);
+  return p ? { personId: p.id, name: `${p.first} ${p.last}` } : null;
+};
+const card = (p: Person): Row => ({ person: p.id, first: p.first, initial: p.last.slice(0, 1), photo: p.photo });
 
 interface Report { by: string; reason: ReportReason; at: string; open: boolean }
+interface Group { id: string; kind: "topic" | "group"; name: string; about: string | null; active: boolean; members: Set<string> }
 interface Post {
-  id: string; n: number; kind: SpaceKind; cohort: string | null; parent: string | null; author: string | null; staff: string | null;
+  id: string; n: number; kind: SpaceKind; cohort: string | null; group: string | null; parent: string | null; author: string | null; staff: string | null;
   text: string; at: string; activity: number; status: StaffPostStatus; heldFor: HeldFor | null; watch: boolean; shownOn: number | null;
-  decided: { action: "show" | "hide"; by: string; on: string; reason: HideReason | null } | null; reports: Report[];
+  decided: { action: "show" | "hide"; by: string; on: string; reason: HideReason | null } | null; reports: Report[]; photo: string | null; alt: string | null;
 }
+interface Talk { id: string; a: string; b: string; read: Record<string, number> }
+interface Message { id: string; n: number; talk: string; from: string; text: string; at: number; status: "shown" | "hidden" | "removed"; reports: Report[] }
+interface Choice { on: boolean; version: string | null; email: boolean; seen: number | null }
 
-interface Store { settings: ForumSettings; saved: boolean; changedBy: string | null; changedOn: string | null; posts: Post[]; n: number }
+interface Store {
+  settings: ForumSettings; saved: boolean; changedBy: string | null; changedOn: string | null; posts: Post[]; groups: Group[]; talks: Talk[]; messages: Message[];
+  blocks: Set<string>; choices: Map<string, Choice>; loose: Set<string>; n: number;
+}
 let store: Store | null = null;
+const next = (s: Store, prefix: string): string => `${prefix}SAMPLE${String(++s.n).padStart(6, "0")}`;
+const choice = (s: Store, id: string): Choice => {
+  let c = s.choices.get(id);
+  if (!c) s.choices.set(id, (c = { on: false, version: null, email: true, seen: null }));
+  return c;
+};
 
 function db(): Store {
   if (store) return store;
   const s: Store = {
-    settings: { open: true, posting: true, reviewFirst: true, holdWatched: true, supportNote: true, reportsToHide: 1, watchPhrases: ["sample watch phrase"] },
-    saved: true, changedBy: STAFF, changedOn: new Date(Date.now() - 3 * 86_400_000).toISOString(), posts: [], n: 0,
+    settings: {
+      open: true, posting: true, reviewFirst: true, holdWatched: true, supportNote: true, messages: true, photos: true, reviewPhotos: true, emailNotices: true,
+      reportsToHide: 1, watchPhrases: ["sample watch phrase"],
+    },
+    saved: true, changedBy: STAFF, changedOn: new Date(Date.now() - 3 * 86_400_000).toISOString(), posts: [], groups: [], talks: [], messages: [],
+    blocks: new Set(), choices: new Map(), loose: new Set(), n: 0,
   };
   store = s;
   const ago = (hours: number) => Date.now() - hours * 3_600_000;
   const add = (kind: SpaceKind, parent: Post | null, author: string | null, text: string, hours: number, over: Partial<Post> = {}): Post => {
     const t = ago(hours);
     const p: Post = {
-      id: `a0PSAMPLE${String(++s.n).padStart(6, "0")}`, n: s.n, kind, cohort: kind === "class" ? SAMPLE_CLASS : null, parent: parent?.id ?? null,
+      id: next(s, "a0P"), n: s.n, kind, cohort: kind === "class" ? SAMPLE_CLASS : null, group: parent?.group ?? null, parent: parent?.id ?? null,
       author, staff: author ? null : STAFF, text, at: new Date(t).toISOString(), activity: t, status: "shown", heldFor: null, watch: false,
-      shownOn: t, decided: null, reports: [], ...over,
+      shownOn: t, decided: null, reports: [], photo: null, alt: null, ...over,
     };
     s.posts.push(p);
     if (parent && p.status === "shown") parent.activity = Math.max(parent.activity, t);
     return p;
   };
+  const group = (kind: Group["kind"], name: string, about: string | null, members: string[] = []): string => {
+    const g: Group = { id: next(s, "a0G"), kind, name, about, active: true, members: new Set(members) };
+    s.groups.push(g);
+    return g.id;
+  };
+  const sleep = group("topic", "Sleep", "What helps, and what doesn't");
+  group("topic", "Work and school", null);
+  const family = group("topic", "Family", "Partners, kids and friends");
+  const walkers = group("group", "Morning walkers", "Out the door before the day starts, wherever you are.", [ME, AVERY, BLAKE]);
+  group("group", "Books and podcasts", "What we're reading and listening to.", [AVERY, JAMIE]);
+
   const welcome = add("class", null, null, "Welcome to your class space. Say hello, and tell us one thing you hope to get from the next seven weeks.", 72);
   add("class", welcome, "003SAMPLE0000011", "Hello all. Hoping to get better at slowing down before I react.", 70);
   add("class", welcome, ME, "Hi everyone. Looking forward to week two.", 60);
+  add("class", welcome, "003SAMPLE0000012", "Good to have you here, Sam.", 3);
   const walk = add("class", null, "003SAMPLE0000012", "Anyone else doing the breathing practice on a walk instead of sitting? It works better for me.", 30);
   add("class", walk, "003SAMPLE0000013", "Same here. I do it with the dog first thing.", 28);
   add("class", null, ME, "Sample post that is waiting to be read before it shows.", 2, { status: "waiting", heldFor: "review", shownOn: null });
@@ -75,8 +118,33 @@ function db(): Store {
   });
   add("class", null, "003SAMPLE0000013", "Sample post that matched the sample watch phrase.", 1, { status: "waiting", heldFor: "watch", watch: true, shownOn: null });
   const grads = add("graduates", null, null, "This space is for everyone who has finished the course. Share what is working for you.", 200);
-  add("graduates", grads, "003SAMPLE0000021", "Six months on and the weekly check-in with my team is still going.", 190);
-  add("graduates", null, "003SAMPLE0000022", "Thinking of helping at the next event. Has anyone done the pantry day?", 20);
+  add("graduates", grads, AVERY, "Six months on and the weekly check-in with my team is still going.", 190);
+  const pantry = add("graduates", null, BLAKE, "Thinking of helping at the next event. Has anyone done the pantry day?", 20);
+  add("graduates", pantry, JAMIE, "I did the last one. Wear shoes you can stand in.", 3);
+  add("graduates", null, JAMIE, "No phone in the bedroom for two weeks now. It has made a bigger difference than I thought it would.", 26, { group: sleep });
+  add("graduates", null, REESE, "Sample post with a photo that is waiting to be seen.", 1, { status: "waiting", heldFor: "photo", shownOn: null, group: family, photo: "069SAMPLE000901", alt: "A made-up outline of a person" });
+  const loop = add("group", null, AVERY, "Three miles before work today. Who else was out?", 8, { group: walkers, photo: "069SAMPLE000902", alt: "A made-up outline of a person" });
+  add("group", loop, BLAKE, "Two for me. Counting it.", 4);
+
+  // The sample member last looked ten hours ago, so a few things are new.
+  s.choices.set(ME, { on: true, version: MESSAGE_TERMS.version, email: true, seen: ago(10) });
+  for (const id of [AVERY, BLAKE, JAMIE]) s.choices.set(id, { on: true, version: MESSAGE_TERMS.version, email: true, seen: null });
+  const talk = (a: string, b: string, lines: [string, string, number, Partial<Message>?][], read: Record<string, number>) => {
+    const t: Talk = { id: next(s, "a0T"), a, b, read };
+    s.talks.push(t);
+    for (const [from, text, hours, over] of lines) s.messages.push({ id: next(s, "a0M"), n: s.n, talk: t.id, from, text, at: ago(hours), status: "shown", reports: [], ...over });
+  };
+  talk(AVERY, ME, [
+    [AVERY, "Good to see your name on the graduates list. How has it been going?", 50],
+    [ME, "Pretty well, thanks. Still walking most mornings.", 49],
+    [AVERY, "Same. If you're ever up this way, there's a good loop by the water.", 6],
+  ], { [ME]: ago(48), [AVERY]: ago(6) });
+  talk(ME, BLAKE, [[ME, "Hi Blake, I saw your post about the pantry day.", 18]], { [ME]: ago(18) });
+  talk(JAMIE, REESE, [
+    [JAMIE, "Sample message before the one that was reported.", 30],
+    [REESE, "Sample answer.", 29],
+    [JAMIE, "Sample message that the other person reported.", 28, { reports: [{ by: REESE, reason: "unkind", at: new Date(ago(27)).toISOString(), open: true }] }],
+  ], {});
   return s;
 }
 
@@ -91,233 +159,417 @@ const plain = (s: string): string => cleanPhrase(s) ?? "";
 const watched = (text: string, phrases: string[]): boolean => phrases.some((p) => ` ${plain(text)} `.includes(` ${p} `));
 /** Sample staff always moderate, so posting only stops when the settings say so. */
 const posting = (s: Store): boolean => s.settings.open && s.settings.posting;
+const messagesOn = (s: Store): boolean => s.settings.open && s.settings.messages;
+const graduate = (id: string): boolean => who(id)?.graduate === true;
+const blocked = (s: Store, by: string, id: string): boolean => s.blocks.has(`${by}:${id}`);
 
-function spacesFor(contactId: string): { kind: SpaceKind; cohort: string | null; name: string | null }[] {
+interface Space { kind: SpaceKind; cohort: string | null; group: string | null; name: string | null }
+function spacesFor(s: Store, contactId: string): Space[] {
   const p = who(contactId);
   if (!p) return [];
   return [
-    ...(p.classId ? [{ kind: "class" as const, cohort: p.classId, name: CLASS_NAME }] : []),
-    ...(p.graduate ? [{ kind: "graduates" as const, cohort: null, name: null }] : []),
+    ...(p.classId ? [{ kind: "class" as const, cohort: p.classId, group: null, name: CLASS_NAME }] : []),
+    ...(p.graduate ? [{ kind: "graduates" as const, cohort: null, group: null, name: null }] : []),
+    ...(p.graduate ? s.groups.filter((g) => g.kind === "group" && g.active && g.members.has(p.id)).map((g) => ({ kind: "group" as const, cohort: null, group: g.id, name: g.name })) : []),
   ];
 }
-const inSpace = (contactId: string, kind: unknown, cohort: unknown) => spacesFor(contactId).find((s) => s.kind === kind && s.cohort === (cohort ?? null));
-const listed = (kind: SpaceKind, cohort: string | null, id: string): boolean => {
-  const p = who(id);
-  return Boolean(p && (kind === "class" ? p.classId === cohort : p.graduate));
+const inSpace = (s: Store, contactId: string, kind: unknown, cohort: unknown, group: unknown): Space => {
+  const sp = spacesFor(s, contactId).find((x) => x.kind === kind && x.cohort === (cohort ?? null) && x.group === (group ?? null));
+  if (!sp) throw new SampleStop(404, "not_found");
+  return sp;
 };
+/** The space a post is in. In the graduates' space its group is only its topic. */
+const spaceOf = (p: Post): [SpaceKind, string | null, string | null] => [p.kind, p.cohort, p.kind === "group" ? p.group : null];
+const listed = (s: Store, p: Post, id: string): boolean => {
+  const w = who(id);
+  if (!w) return false;
+  return p.kind === "class" ? w.classId === p.cohort : w.graduate && (p.kind === "graduates" || Boolean(s.groups.find((g) => g.id === p.group)?.members.has(id)));
+};
+const showing = (s: Store, contactId: string, p: Post): boolean => p.author === null || p.author === contactId || (listed(s, p, p.author) && !blocked(s, contactId, p.author));
+const groupName = (s: Store, id: string | null): string | null => s.groups.find((g) => g.id === id)?.name ?? null;
 
 /** One post as this member gets it from Salesforce (before the Worker swaps ids for refs). */
-function view(p: Post, contactId: string): Record<string, unknown> {
+function view(s: Store, p: Post, contactId: string): Row {
   const mine = p.author === contactId, wcf = p.author === null;
   let state = "gone";
-  if (p.status === "shown") state = mine || wcf || listed(p.kind, p.cohort, p.author!) ? "shown" : "gone";
+  if (p.status === "shown") state = showing(s, contactId, p) ? "shown" : "gone";
   else if (mine && (p.status === "waiting" || p.status === "hidden")) state = p.status;
-  const a = who(p.author);
-  const gone = state === "gone";
+  const a = who(p.author), gone = state === "gone", other = !gone && !mine && !wcf;
   return {
     id: p.id, state, mine: mine && !gone, wcf: wcf && !gone, first: gone || wcf ? null : a?.first ?? null, initial: gone || wcf ? null : a?.last.slice(0, 1) ?? null,
-    photo: gone || mine || wcf ? null : a?.photo ?? null, text: gone ? null : p.text, at: p.at,
+    photo: other ? a?.photo ?? null : null, person: other && p.kind !== "class" ? p.author : null, topic: gone || p.kind !== "graduates" ? null : groupName(s, p.group),
+    picture: !gone && p.photo !== null, alt: gone ? null : p.alt, text: gone ? null : p.text, at: p.at, shownOn: gone || p.shownOn === null ? null : new Date(p.shownOn).toISOString(),
   };
 }
 
-function threads(s: Store, contactId: string, kind: SpaceKind, cohort: string | null, before: { at: number; id: string } | null): Record<string, unknown> {
-  let tops = s.posts.filter((p) => !p.parent && p.kind === kind && p.cohort === cohort && (p.status === "shown" || p.author === contactId || p.shownOn !== null))
-    .sort((a, b) => b.activity - a.activity || b.n - a.n);
-  if (before) {
-    const last = s.posts.find((p) => p.id === before.id);
-    tops = tops.filter((p) => p.activity < before.at || (p.activity === before.at && p.n < (last?.n ?? 0)));
-  }
-  const page = tops.slice(0, PAGE);
-  const more = tops.length > PAGE ? { at: page[page.length - 1].activity, id: page[page.length - 1].id } : null;
+type Before = { at: number; id: string } | null | undefined;
+const older = (s: Store, tops: Post[], before: Before): Post[] => {
+  if (!before) return tops;
+  const last = s.posts.find((p) => p.id === before.id);
+  return tops.filter((p) => p.activity < before.at || (p.activity === before.at && p.n < (last?.n ?? 0)));
+};
+const cut = (tops: Post[]) => {
+  const page = tops.slice(0, PAGE), last = page.at(-1);
+  return { page, more: tops.length > PAGE && last ? { at: last.activity, id: last.id } : null };
+};
+
+function threads(s: Store, contactId: string, sp: Space, topic: string | null, before: Before): Row {
+  const tops = s.posts.filter((p) => !p.parent && p.kind === sp.kind && p.cohort === sp.cohort && (sp.kind !== "group" || p.group === sp.group) && (topic === null || p.group === topic)
+    && (p.status === "shown" || p.author === contactId || p.shownOn !== null)).sort((a, b) => b.activity - a.activity || b.n - a.n);
+  const { page, more } = cut(older(s, tops, before));
   const posts = page.flatMap((t) => {
     const replies = s.posts.filter((r) => r.parent === t.id && (r.status === "shown" || r.author === contactId)).sort((a, b) => a.n - b.n)
-      .map((r) => view(r, contactId)).filter((r) => r.state !== "gone");
-    const v = view(t, contactId);
+      .map((r) => view(s, r, contactId)).filter((r) => r.state !== "gone");
+    const v = view(s, t, contactId);
     return v.state === "gone" && replies.length === 0 ? [] : [{ ...v, replies }];
   });
-  return { posts, more };
+  return { ...sp, posts, more };
 }
 
 // ── the member's side (WCF_MemberForum) ──────────────────────────────────────
 
-export function sampleFeed(contactId: string): Record<string, unknown> {
-  const s = db();
-  const spaces = s.settings.open ? spacesFor(contactId).map((sp) => ({ ...threads(s, contactId, sp.kind, sp.cohort, null), ...sp })) : [];
-  return { contactId, open: s.settings.open, posting: posting(s), spaces };
-}
-
-function mustBeOpen(s: Store): void {
-  if (!s.settings.open) throw new SampleStop(409, "closed");
-}
-
-export function samplePage(contactId: string, b: { kind: SpaceKind; cohort: string | null; before: { at: number; id: string } }): Record<string, unknown> {
-  const s = db();
-  mustBeOpen(s);
-  const sp = inSpace(contactId, b.kind, b.cohort);
-  if (!sp) throw new SampleStop(404, "not_found");
-  return { contactId, kind: sp.kind, cohort: sp.cohort, ...threads(s, contactId, sp.kind, sp.cohort, b.before) };
-}
-
-function fresh(s: Store, contactId: string, kind: SpaceKind, cohort: string | null, parent: Post | null, text: string): Record<string, unknown> {
-  const watch = watched(text, s.settings.watchPhrases);
-  const hold = watch && s.settings.holdWatched;
-  const wait = s.settings.reviewFirst || hold;
-  const t = Date.now();
-  const p: Post = {
-    id: `a0PSAMPLE${String(++s.n).padStart(6, "0")}`, n: s.n, kind, cohort, parent: parent?.id ?? null, author: contactId, staff: null, text,
-    at: new Date(t).toISOString(), activity: t, status: wait ? "waiting" : "shown", heldFor: !wait ? null : hold ? "watch" : "review", watch,
-    shownOn: wait ? null : t, decided: null, reports: [],
+function feed(s: Store, contactId: string): Row {
+  const open = s.settings.open, mine = open ? spacesFor(s, contactId) : [], grad = open && graduate(contactId), me = s.choices.get(contactId), seen = me?.seen ?? null;
+  const joined = new Set(mine.map((x) => x.group));
+  const fresh = (g: string) => seen !== null && s.posts.some((p) => p.kind === "group" && p.group === g && p.status === "shown" && (p.shownOn ?? 0) > seen && p.author !== contactId && showing(s, contactId, p));
+  const inUse = (kind: Group["kind"]) => (grad ? s.groups.filter((g) => g.kind === kind && g.active).sort((a, b) => a.name.localeCompare(b.name)) : []);
+  return {
+    contactId, open, posting: posting(s), photos: open && s.settings.photos, messages: messagesOn(s),
+    spaces: mine.filter((x) => x.kind !== "group").map((x) => threads(s, contactId, x, null, null)),
+    topics: inUse("topic").map((t) => ({ id: t.id, name: t.name, about: t.about })),
+    groups: inUse("group").map((g) => ({ id: g.id, name: g.name, about: g.about, joined: joined.has(g.id), members: g.members.size, fresh: joined.has(g.id) && fresh(g.id) })),
+    since: seen === null ? null : new Date(seen).toISOString(), notices: open && s.settings.emailNotices ? { on: me?.email ?? true } : null,
   };
-  s.posts.push(p);
-  if (parent && !wait) parent.activity = t;
-  const v = view(p, contactId);
-  return { contactId, post: parent ? v : { ...v, replies: [] }, support: watch && s.settings.supportNote, ...(parent ? { thread: parent.id } : {}) };
+}
+
+function news(s: Store, contactId: string): Row {
+  const me = s.choices.get(contactId), seen = me?.seen ?? null;
+  const replies = !s.settings.open || seen === null ? 0 : s.posts.filter((r) => r.parent && r.status === "shown" && (r.shownOn ?? 0) > seen && r.author !== contactId && showing(s, contactId, r)
+    && s.posts.some((p) => (p.id === r.parent || p.parent === r.parent) && p.author === contactId && p.status === "shown")
+    && spacesFor(s, contactId).some((x) => x.kind === r.kind && x.cohort === r.cohort && (r.kind !== "group" || x.group === r.group))).length;
+  return { contactId, replies, messages: messagesOn(s) && me?.on ? talksOf(s, contactId).filter((t) => t.unread).length : 0 };
 }
 
 /** A post that shows to this member right now, or "not found". */
-function shownTo(s: Store, contactId: string, id: string): Post {
+function shownTo(s: Store, contactId: string, id: unknown): Post {
   const p = s.posts.find((x) => x.id === id);
-  if (!p || p.status !== "shown" || !inSpace(contactId, p.kind, p.cohort)) throw new SampleStop(404, "not_found");
-  if (p.author && p.author !== contactId && !listed(p.kind, p.cohort, p.author)) throw new SampleStop(404, "not_found");
+  if (!p || p.status !== "shown") throw new SampleStop(404, "not_found");
+  inSpace(s, contactId, ...spaceOf(p));
+  if (!showing(s, contactId, p)) throw new SampleStop(404, "not_found");
   return p;
 }
 
-export function samplePost(contactId: string, b: { kind: SpaceKind; cohort: string | null; text: string }): Record<string, unknown> {
-  const s = db();
-  mustBeOpen(s);
-  const sp = inSpace(contactId, b.kind, b.cohort);
-  if (!sp) throw new SampleStop(404, "not_found");
-  if (!posting(s)) throw new SampleStop(409, "paused");
-  const text = cleanPostText(b.text, POST_MAX);
-  if (!text) throw new SampleStop(400, "bad_text");
-  return fresh(s, contactId, sp.kind, sp.cohort, null, text);
+function topicIn(s: Store, id: unknown, sp: Space): string | null {
+  if (id === undefined || id === null) return null;
+  if (sp.kind !== "graduates") throw new SampleStop(400, "bad_request");
+  if (!s.groups.some((g) => g.id === id && g.kind === "topic" && g.active)) throw new SampleStop(409, "no_topic");
+  return id as string;
 }
 
-export function sampleReply(contactId: string, b: { post: string; text: string }): Record<string, unknown> {
-  const s = db();
-  mustBeOpen(s);
-  const on = shownTo(s, contactId, b.post);
-  const thread = on.parent ? shownTo(s, contactId, on.parent) : on;
-  if (!posting(s)) throw new SampleStop(409, "paused");
-  const text = cleanPostText(b.text, REPLY_MAX);
-  if (!text) throw new SampleStop(400, "bad_text");
-  return fresh(s, contactId, thread.kind, thread.cohort, thread, text);
+function fresh(s: Store, contactId: string, sp: Space, parent: Post | null, text: string, over: Partial<Post> = {}): Row {
+  const set = s.settings;
+  const watch = watched(`${text} ${over.alt ?? ""}`, set.watchPhrases), hold = watch && set.holdWatched, photo = Boolean(over.photo) && set.reviewPhotos;
+  const wait = set.reviewFirst || hold || photo, t = Date.now();
+  const p: Post = {
+    id: next(s, "a0P"), n: s.n, kind: sp.kind, cohort: sp.cohort, group: sp.group, parent: parent?.id ?? null, author: contactId, staff: null, text,
+    at: new Date(t).toISOString(), activity: t, status: wait ? "waiting" : "shown", heldFor: !wait ? null : hold ? "watch" : over.photo ? "photo" : "review", watch,
+    shownOn: wait ? null : t, decided: null, reports: [], photo: null, alt: null, ...over,
+  };
+  s.posts.push(p);
+  if (parent && !wait) parent.activity = t;
+  const v = view(s, p, contactId);
+  return { contactId, post: parent ? v : { ...v, replies: [] }, support: watch && set.supportNote, ...(parent ? { thread: parent.id } : {}) };
 }
 
-export function sampleReport(contactId: string, b: { post: string; reason: ReportReason }): Record<string, unknown> {
+const textIn = (x: unknown, max: number): string => {
+  const t = cleanPostText(x, max);
+  if (!t) throw new SampleStop(400, "bad_text");
+  return t;
+};
+const mayPost = (s: Store) => {
+  if (!posting(s)) throw new SampleStop(409, "paused");
+};
+const alreadyBy = (reports: Report[], id: string) => reports.some((r) => r.by === id);
+const report = (by: string, reason: unknown): Report => ({ by, reason: reason as ReportReason, at: new Date().toISOString(), open: true });
+
+/** One call to the member's side: the path and body Salesforce would get. */
+export function sampleMember(path: string, contactId: string, b: Row): Row {
   const s = db();
-  mustBeOpen(s);
-  const p = shownTo(s, contactId, b.post);
-  if (p.parent) shownTo(s, contactId, p.parent);
-  if (p.author === contactId) throw new SampleStop(409, "own_post");
-  if (p.author === null) throw new SampleStop(409, "wcf_post");
-  if (!p.reports.some((r) => r.by === contactId)) {
-    p.reports.push({ by: contactId, reason: b.reason, at: new Date().toISOString(), open: true });
-    const need = s.settings.reportsToHide;
-    if (need > 0 && p.reports.filter((r) => r.open).length >= need) {
-      p.status = "waiting";
-      p.heldFor = "reported";
+  if (path === "/feed") return feed(s, contactId);
+  if (path === "/new") return news(s, contactId);
+  if (!s.settings.open) throw new SampleStop(409, "closed");
+  switch (path) {
+    case "/page": {
+      const sp = inSpace(s, contactId, b.kind, b.cohort, b.group);
+      if (b.topic && sp.kind !== "graduates") throw new SampleStop(400, "bad_request");
+      return { contactId, ...threads(s, contactId, sp, (b.topic as string | undefined) ?? null, b.before as Before) };
     }
+    case "/photo": {
+      if (!s.settings.photos) throw new SampleStop(409, "no_photos");
+      mayPost(s);
+      const id = `069SAMPLE${String(1000 + ++s.n).padStart(6, "0")}`;
+      s.loose.add(id);
+      return { contactId, photo: id };
+    }
+    case "/post": {
+      const sp = inSpace(s, contactId, b.kind, b.cohort, b.group);
+      mayPost(s);
+      const text = textIn(b.text, POST_MAX), topic = topicIn(s, b.topic, sp), photo = (b.photo as string | undefined) ?? null;
+      if (photo && !s.loose.delete(photo)) throw new SampleStop(404, "not_found");
+      return fresh(s, contactId, sp, null, text, { group: sp.group ?? topic, photo, alt: photo ? cleanLine(b.alt, ALT_MAX) : null });
+    }
+    case "/reply": {
+      const on = shownTo(s, contactId, b.post);
+      const thread = on.parent ? shownTo(s, contactId, on.parent) : on;
+      mayPost(s);
+      return fresh(s, contactId, { kind: thread.kind, cohort: thread.cohort, group: thread.kind === "group" ? thread.group : null, name: null }, thread, textIn(b.text, REPLY_MAX));
+    }
+    case "/report": {
+      const p = shownTo(s, contactId, b.post);
+      if (p.parent) shownTo(s, contactId, p.parent);
+      if (p.author === contactId) throw new SampleStop(409, "own_post");
+      if (p.author === null) throw new SampleStop(409, "wcf_post");
+      if (!alreadyBy(p.reports, contactId)) {
+        p.reports.push(report(contactId, b.reason));
+        const need = s.settings.reportsToHide;
+        if (need > 0 && p.reports.filter((r) => r.open).length >= need) {
+          p.status = "waiting";
+          p.heldFor = "reported";
+        }
+      }
+      return { contactId, ok: true };
+    }
+    case "/remove": {
+      const p = s.posts.find((x) => x.id === b.post && x.author === contactId);
+      if (!p) throw new SampleStop(404, "not_found");
+      p.status = "removed";
+      p.heldFor = null;
+      for (const r of p.reports) r.open = false;
+      return { contactId, ok: true };
+    }
+    case "/group": {
+      const g = s.groups.find((x) => x.id === b.group && x.kind === "group" && x.active);
+      if (!g || !graduate(contactId)) throw new SampleStop(404, "not_found");
+      if (b.in) g.members.add(contactId);
+      else g.members.delete(contactId);
+      return { contactId, group: g.id, joined: b.in, members: g.members.size };
+    }
+    case "/seen":
+      choice(s, contactId).seen = Date.now();
+      return { contactId, ok: true };
+    case "/notices":
+      choice(s, contactId).email = b.on === true;
+      return { contactId, on: b.on === true };
   }
-  return { contactId, ok: true };
+  throw new SampleStop(404, "not_found");
 }
 
-export function sampleRemove(contactId: string, b: { post: string }): Record<string, unknown> {
+/** The picture on a post, for a member who can see the post, or (null) for a moderator. */
+export function samplePicture(contactId: string | null, postId: string, jpeg: () => Uint8Array): Uint8Array | null {
   const s = db();
-  mustBeOpen(s);
-  const p = s.posts.find((x) => x.id === b.post && x.author === contactId);
-  if (!p) throw new SampleStop(404, "not_found");
-  p.status = "removed";
-  p.heldFor = null;
-  for (const r of p.reports) r.open = false;
-  return { contactId, ok: true };
+  const p = s.posts.find((x) => x.id === postId);
+  try {
+    return p?.photo && (contactId === null || (p.author === contactId && p.status !== "removed") || shownTo(s, contactId, postId)) ? jpeg() : null;
+  } catch {
+    return null;
+  }
+}
+
+// ── private messages (WCF_MemberMessages) ────────────────────────────────────
+
+const other = (t: Talk, id: string): string => (t.a === id ? t.b : t.a);
+const linesOf = (s: Store, t: Talk) => s.messages.filter((m) => m.talk === t.id).sort((a, b) => a.at - b.at || a.n - b.n);
+const reachable = (s: Store, me: string, id: string): boolean => id !== me && graduate(id) && s.choices.get(id)?.on === true && !blocked(s, me, id) && !blocked(s, id, me);
+const seesPerson = (s: Store, me: string, id: string): boolean => id !== me && graduate(id) && !blocked(s, me, id);
+
+function talksOf(s: Store, me: string) {
+  return s.talks.filter((t) => (t.a === me || t.b === me) && seesPerson(s, me, other(t, me))).map((t) => {
+    const all = linesOf(s, t), last = all.filter((m) => m.status === "shown").at(-1) ?? null;
+    return { t, last, at: last?.at ?? all.at(-1)?.at ?? 0, unread: all.some((m) => m.status === "shown" && m.from !== me && m.at > (t.read[me] ?? 0)) };
+  }).sort((a, b) => b.at - a.at);
+}
+function stateOf(s: Store, me: string, id: string, t: Talk | null): TalkState {
+  if (!reachable(s, me, id)) return "off";
+  const all = t ? linesOf(s, t) : [];
+  return all.length > 0 && all.every((m) => m.from === me) ? "wait" : "ok";
+}
+const seen = (m: Message, me: string): Row =>
+  ({ id: m.id, mine: m.from === me, hidden: m.status === "hidden", text: m.text, reported: alreadyBy(m.reports, me), at: new Date(m.at).toISOString() });
+
+/** One call to private messages: the path and body Salesforce would get. */
+export function sampleMessages(path: string, me: string, b: Row): Row {
+  const s = db(), mine = s.choices.get(me) ?? null, takes = mine?.on === true, current = takes && b.version === mine?.version;
+  if (path === "/list") {
+    const grad = graduate(me), on = grad && messagesOn(s), show = on && takes;
+    return {
+      contactId: me, graduate: grad, on, takes, version: mine?.version ?? null,
+      talks: show ? talksOf(s, me).map(({ t, last, at, unread }) => ({
+        ...card(who(other(t, me))!), talk: t.id, at: new Date(at).toISOString(), last: last?.text.replace(/\s+/g, " ").slice(0, 90) ?? null, mine: last?.from === me, unread,
+      })) : [],
+      people: show ? PEOPLE.filter((p) => reachable(s, me, p.id)).sort((x, y) => x.first.localeCompare(y.first)).map(card) : [],
+      blocked: grad ? PEOPLE.filter((p) => blocked(s, me, p.id)).map((p) => ({ ...card(p), photo: null })) : [],
+    };
+  }
+  if (!graduate(me)) throw new SampleStop(404, "not_found");
+  if (path === "/block" ? !s.settings.open : !messagesOn(s)) throw new SampleStop(409, "closed");
+  if (path === "/block") {
+    const p = who(b.person as string);
+    if (!p || p.id === me) throw new SampleStop(404, "not_found");
+    if (b.on) s.blocks.add(`${me}:${p.id}`);
+    else s.blocks.delete(`${me}:${p.id}`);
+    return { contactId: me, ok: true };
+  }
+  if (path === "/turn") {
+    const c = choice(s, me);
+    c.on = b.on === true;
+    if (c.on) c.version = b.version as string;
+    return { contactId: me, takes: c.on, version: c.version };
+  }
+  const found = b.talk ? s.talks.find((t) => t.id === b.talk && (t.a === me || t.b === me)) : undefined;
+  if (b.talk && !found) throw new SampleStop(404, "not_found");
+  if (path === "/open" || path === "/send") {
+    if (!current) throw new SampleStop(409, "off");
+    const id = found ? other(found, me) : (b.person as string);
+    if (!seesPerson(s, me, id)) throw new SampleStop(404, "not_found");
+    let t = found ?? s.talks.find((x) => (x.a === me && x.b === id) || (x.a === id && x.b === me)) ?? null;
+    if (path === "/open") {
+      if (t) t.read[me] = Date.now();
+      return { contactId: me, with: card(who(id)!), talk: t?.id ?? null, state: stateOf(s, me, id, t), more: null,
+        messages: t ? linesOf(s, t).filter((m) => m.status === "shown" || (m.status === "hidden" && m.from === me)).map((m) => seen(m, me)) : [] };
+    }
+    const state = stateOf(s, me, id, t);
+    if (state !== "ok") throw new SampleStop(409, state === "off" ? "not_taking" : "wait_reply");
+    const text = textIn(b.text, MESSAGE_MAX);
+    if (!t) s.talks.push((t = { id: next(s, "a0T"), a: me, b: id, read: {} }));
+    const m: Message = { id: next(s, "a0M"), n: s.n, talk: t.id, from: me, text, at: Date.now(), status: "shown", reports: [] };
+    s.messages.push(m);
+    t.read[me] = m.at;
+    return { contactId: me, talk: t.id, message: seen(m, me), state: stateOf(s, me, id, t), support: s.settings.supportNote && watched(text, s.settings.watchPhrases) };
+  }
+  const m = s.messages.find((x) => x.id === b.message && s.talks.some((t) => t.id === x.talk && (t.a === me || t.b === me)));
+  if (!m) throw new SampleStop(404, "not_found");
+  if (path === "/report") {
+    if (m.status !== "shown") throw new SampleStop(404, "not_found");
+    if (m.from === me) throw new SampleStop(409, "own_post");
+    if (!alreadyBy(m.reports, me)) m.reports.push(report(me, b.reason));
+  } else {
+    if (m.from !== me) throw new SampleStop(404, "not_found");
+    m.status = "removed";
+  }
+  return { contactId: me, ok: true };
 }
 
 // ── the staff side (WCF_AppForum). The sample staff member moderates and is a super admin. ─────────────────────────
 
-function staffView(s: Store, p: Post): Record<string, unknown> {
-  const a = who(p.author);
-  const parent = p.parent ? s.posts.find((x) => x.id === p.parent) : null;
+function staffView(s: Store, p: Post): Row {
+  const parent = p.parent ? s.posts.find((x) => x.id === p.parent) : null, author = nameOf(p.author);
   return {
-    id: p.id, ref: `POST-${String(p.n).padStart(6, "0")}`, kind: p.kind, cohort: p.cohort, space: p.cohort ? CLASS_NAME : null,
-    replyTo: p.parent, replyToText: parent ? parent.text.slice(0, 300) : null,
-    author: a ? { personId: a.id, name: `${a.first} ${a.last}` } : null, postedBy: a ? null : p.staff, text: p.text, at: p.at, status: p.status,
+    id: p.id, ref: `POST-${String(p.n).padStart(6, "0")}`, kind: p.kind, cohort: p.cohort, group: p.kind === "group" ? p.group : null,
+    space: p.cohort ? CLASS_NAME : p.kind === "group" ? groupName(s, p.group) : null, topic: p.kind === "graduates" ? groupName(s, p.group) : null,
+    picture: p.photo !== null, alt: p.alt, replyTo: p.parent, replyToText: parent ? parent.text.slice(0, 300) : null,
+    author, postedBy: author ? null : p.staff, text: p.text, at: p.at, status: p.status,
     heldFor: p.heldFor, watch: p.watch, reports: p.reports.filter((r) => r.open).map((r) => ({ reason: r.reason, at: r.at })), decided: p.decided, own: false,
   };
 }
+const staffGroups = (s: Store): Row[] => [...s.groups].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name)).map((g) => ({
+  id: g.id, kind: g.kind, name: g.name, about: g.about, active: g.active, members: g.members.size, posts: s.posts.filter((p) => !p.parent && p.group === g.id && p.status !== "removed").length,
+}));
 
-export function sampleOverview(): Record<string, unknown> {
-  const s = db();
+function reported(s: Store): Row[] {
+  const line = (m: Message): Row => ({ from: nameOf(m.from), text: m.text, at: new Date(m.at).toISOString(), status: m.status });
+  return s.messages.filter((m) => m.reports.some((r) => r.open)).sort((a, b) => a.at - b.at).map((m) => {
+    const all = linesOf(s, s.talks.find((t) => t.id === m.talk)!), at = all.indexOf(m);
+    return { ...line(m), id: m.id, ref: `MSG-${String(m.n).padStart(6, "0")}`, reports: m.reports.filter((r) => r.open).map((r) => ({ reason: r.reason, at: r.at })), before: all.slice(Math.max(0, at - REPORT_CONTEXT), at).map(line) };
+  });
+}
+
+function overview(s: Store): Row {
   const queue = s.posts.filter((p) => p.status === "waiting" || (p.status === "shown" && p.reports.some((r) => r.open)));
-  const count = (kind: SpaceKind) => s.posts.filter((p) => p.kind === kind && p.status !== "removed");
-  const last = (ps: Post[]) => (ps.length ? ps.map((p) => p.at).sort().at(-1)! : null);
+  const space = (kind: SpaceKind, cohort: string | null, group: string | null, name: string | null): Row => {
+    const ps = s.posts.filter((p) => p.kind === kind && (kind !== "group" || p.group === group) && p.status !== "removed");
+    return { kind, cohort, group, name, posts: ps.length, lastPostOn: ps.map((p) => p.at).sort().at(-1) ?? null };
+  };
   return {
     asOf: new Date().toISOString(), canSet: true, moderator: true, settings: s.settings, builtIn: !s.saved, changedBy: s.changedBy, changedOn: s.changedOn,
     moderators: [STAFF, "Dana Sample"], queue: queue.map((p) => staffView(s, p)), own: 0,
     spaces: [
-      { kind: "graduates", cohort: null, name: null, posts: count("graduates").length, lastPostOn: last(count("graduates")) },
-      { kind: "class", cohort: SAMPLE_CLASS, name: CLASS_NAME, posts: count("class").length, lastPostOn: last(count("class")) },
+      space("graduates", null, null, null), ...s.groups.filter((g) => g.kind === "group" && g.active).map((g) => space("group", null, g.id, g.name)), space("class", SAMPLE_CLASS, null, CLASS_NAME),
     ],
+    messages: reported(s), groups: staffGroups(s),
   };
 }
 
-export function sampleSpace(b: { kind: SpaceKind; cohort: string | null; before: { at: number; id: string } | null }): Record<string, unknown> {
-  const s = db();
-  if (b.kind === "class" && b.cohort !== SAMPLE_CLASS) throw new SampleStop(404, "not_found");
-  let tops = s.posts.filter((p) => !p.parent && p.kind === b.kind && p.cohort === b.cohort).sort((x, y) => y.activity - x.activity || y.n - x.n);
-  if (b.before) {
-    const { at, id } = b.before;
-    const last = s.posts.find((p) => p.id === id);
-    tops = tops.filter((p) => p.activity < at || (p.activity === at && p.n < (last?.n ?? 0)));
+/** One call to the moderators' side: the path and body Salesforce would get. by = the signed-in sample staff member. */
+export function sampleStaff(path: string, b: Row, by: string): Row {
+  const s = db(), t = Date.now();
+  const missing = (yes: boolean) => {
+    if (yes) throw new SampleStop(404, "not_found");
+  };
+  const spaceMissing = () => (b.kind === "class" && b.cohort !== SAMPLE_CLASS) || (b.kind === "group" && !s.groups.some((g) => g.id === b.group && g.kind === "group"));
+  switch (path) {
+    case "/overview": return overview(s);
+    case "/space": {
+      missing(spaceMissing());
+      const { kind } = b, cohort = (b.cohort as string | undefined) ?? null, group = (b.group as string | undefined) ?? null;
+      const tops = s.posts.filter((p) => !p.parent && p.kind === kind && p.cohort === cohort && (kind !== "group" || p.group === group)).sort((x, y) => y.activity - x.activity || y.n - x.n);
+      const { page, more } = cut(older(s, tops, b.before as Before));
+      return {
+        asOf: new Date().toISOString(), space: { kind, cohort, group, name: cohort ? CLASS_NAME : groupName(s, group) },
+        threads: page.map((p) => ({ ...staffView(s, p), replies: s.posts.filter((r) => r.parent === p.id).sort((x, y) => x.n - y.n).map((r) => staffView(s, r)) })), more,
+      };
+    }
+    case "/decide": {
+      const p = s.posts.find((x) => x.id === b.post);
+      if (!p) throw new SampleStop(404, "not_found");
+      if (p.status === "removed") throw new SampleStop(409, "gone");
+      const show = b.action === "show", first = show && p.shownOn === null;
+      p.status = show ? "shown" : "hidden";
+      p.heldFor = null;
+      p.decided = { action: show ? "show" : "hide", by, on: new Date(t).toISOString(), reason: show ? null : (b.reason as HideReason) };
+      if (first) {
+        p.shownOn = t;
+        const thread = p.parent ? s.posts.find((x) => x.id === p.parent) : p;
+        if (thread) thread.activity = t;
+      }
+      for (const r of p.reports) r.open = false;
+      return { ok: true, post: staffView(s, p) };
+    }
+    case "/message": {
+      const m = s.messages.find((x) => x.id === b.message && x.reports.some((r) => r.open));
+      if (!m) throw new SampleStop(404, "not_found");
+      if (b.action === "hide" && m.status === "shown") m.status = "hidden";
+      for (const r of m.reports) r.open = false;
+      return { ok: true };
+    }
+    case "/say": {
+      const on = b.parent ? s.posts.find((x) => x.id === b.parent) : null;
+      missing(b.parent ? !on : spaceMissing());
+      const thread = on ? (on.parent ? s.posts.find((x) => x.id === on.parent) ?? on : on) : null;
+      const topic = thread ? null : topicIn(s, b.topic, { kind: b.kind as SpaceKind, cohort: null, group: null, name: null });
+      const p: Post = {
+        id: next(s, "a0P"), n: s.n, kind: thread?.kind ?? (b.kind as SpaceKind), cohort: thread ? thread.cohort : (b.cohort as string | undefined) ?? null,
+        group: thread ? thread.group : (b.group as string | undefined) ?? topic, parent: thread?.id ?? null, author: null, staff: by, text: b.text as string,
+        at: new Date(t).toISOString(), activity: t, status: "shown", heldFor: null, watch: false, shownOn: t, decided: null, reports: [], photo: null, alt: null,
+      };
+      s.posts.push(p);
+      if (thread) thread.activity = t;
+      return { ok: true, post: staffView(s, p) };
+    }
+    case "/group": {
+      const kind = b.kind as Group["kind"], name = b.name as string, g = b.id ? s.groups.find((x) => x.id === b.id && x.kind === kind) : null;
+      missing(Boolean(b.id) && !g);
+      if (b.active && s.groups.some((x) => x !== g && x.kind === kind && x.active && x.name.toLowerCase() === name.toLowerCase())) throw new SampleStop(409, "same_name");
+      const set = { name, about: (b.about as string | null) ?? null, active: b.active === true };
+      if (g) Object.assign(g, set);
+      else s.groups.push({ id: next(s, "a0G"), kind, members: new Set(), ...set });
+      return { ok: true, groups: staffGroups(s) };
+    }
+    case "/settings":
+      s.settings = b as unknown as ForumSettings;
+      s.saved = true;
+      s.changedBy = by;
+      s.changedOn = new Date(t).toISOString();
+      return overview(s);
   }
-  const page = tops.slice(0, PAGE);
-  return {
-    asOf: new Date().toISOString(), space: { kind: b.kind, cohort: b.cohort, name: b.cohort ? CLASS_NAME : null },
-    threads: page.map((t) => ({ ...staffView(s, t), replies: s.posts.filter((r) => r.parent === t.id).sort((x, y) => x.n - y.n).map((r) => staffView(s, r)) })),
-    more: tops.length > PAGE ? { at: page[page.length - 1].activity, id: page[page.length - 1].id } : null,
-  };
-}
-
-export function sampleDecide(b: { post: string; action: "show" | "hide"; reason: HideReason | null }, by: string): Record<string, unknown> {
-  const s = db();
-  const p = s.posts.find((x) => x.id === b.post);
-  if (!p) throw new SampleStop(404, "not_found");
-  if (p.status === "removed") throw new SampleStop(409, "gone");
-  const t = Date.now();
-  const first = b.action === "show" && p.shownOn === null;
-  p.status = b.action === "show" ? "shown" : "hidden";
-  p.heldFor = null;
-  p.decided = { action: b.action, by, on: new Date(t).toISOString(), reason: b.action === "hide" ? b.reason : null };
-  if (first) {
-    p.shownOn = t;
-    const thread = p.parent ? s.posts.find((x) => x.id === p.parent) : p;
-    if (thread) thread.activity = t;
-  }
-  for (const r of p.reports) r.open = false;
-  return { ok: true, post: staffView(s, p) };
-}
-
-export function sampleSay(b: { kind: SpaceKind | null; cohort: string | null; parent: string | null; text: string }, by: string): Record<string, unknown> {
-  const s = db();
-  const on = b.parent ? s.posts.find((x) => x.id === b.parent) : null;
-  if (b.parent && !on) throw new SampleStop(404, "not_found");
-  const thread = on ? (on.parent ? s.posts.find((x) => x.id === on.parent) ?? on : on) : null;
-  if (!thread && b.kind === "class" && b.cohort !== SAMPLE_CLASS) throw new SampleStop(404, "not_found");
-  const t = Date.now();
-  const p: Post = {
-    id: `a0PSAMPLE${String(++s.n).padStart(6, "0")}`, n: s.n, kind: thread?.kind ?? b.kind!, cohort: thread ? thread.cohort : b.cohort, parent: thread?.id ?? null,
-    author: null, staff: by, text: b.text, at: new Date(t).toISOString(), activity: t, status: "shown", heldFor: null, watch: false, shownOn: t, decided: null, reports: [],
-  };
-  s.posts.push(p);
-  if (thread) thread.activity = t;
-  return { ok: true, post: staffView(s, p) };
-}
-
-export function sampleSettings(next: ForumSettings, by: string): Record<string, unknown> {
-  const s = db();
-  s.settings = next;
-  s.saved = true;
-  s.changedBy = by;
-  s.changedOn = new Date().toISOString();
-  return sampleOverview();
+  throw new SampleStop(404, "not_found");
 }

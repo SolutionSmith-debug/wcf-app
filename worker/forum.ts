@@ -1,89 +1,55 @@
 // The member community: /api/member/forum/*.
 //
-// Seth, Dec 20 2026: drop Mighty Networks; the community moves into the web app. Called "forum" in code because
-// "community" already names the graduates' events and Give back (worker/community.ts). Data from the Apex class
-// WCF_MemberForum, run by the member service user (rules in WCF_Forum):
-//   GET  /         whether it's open, whether posts are being taken, and the member's spaces with the newest threads
-//   POST /older    {more: ref}             older threads in one of their spaces
-//   POST /post     {space: ref, text}      start a thread
-//   POST /reply    {post: ref, text}       reply under a thread
-//   POST /report   {post: ref, reason}     "Report this post"
-//   POST /remove   {post: ref}             take back their own post or reply
+// Seth, Dec 20 2026: drop Mighty Networks; the community moves into the web app. Dec 23 2026: "with different topics and
+// groups", for graduates. Called "forum" in code because "community" already names the graduates' events and Give back
+// (worker/community.ts). Data from the Apex class WCF_MemberForum, run by the member service user (rules in WCF_Forum):
+//   GET  /             whether it's open, the member's spaces with the newest threads, and a graduate's topics and groups
+//   GET  /new          how many replies and private messages are new to them
+//   GET  /photo/:ref   the photo on a post they can see
+//   POST /open         {group: ref} or {topic: ref}   a group they joined, or one topic in the graduates' space
+//   POST /older        {more: ref}                    older threads in one of their spaces
+//   POST /post         {space: ref, text, topic?, photo?, alt?}   start a thread; photo = a JPEG as base64
+//   POST /reply        {post: ref, text}              reply under a thread
+//   POST /report       {post: ref, reason}            "Report this post"
+//   POST /remove       {post: ref}                    take back their own post or reply
+//   POST /group        {group: ref, in}               join or leave a group
+//   POST /seen         {}                             they have opened the Community page
+//   POST /notices      {on}                           the "something new" email, on or off
 //
 // SWITCHED OFF unless MEMBER_COMMUNITY is "1" (every route answers 503 and the menu has no Community). Even then it
 // is closed until a WCF super admin opens it on the staff Member community page, and members can post only while
-// somebody holds the Community moderator role. WCF has not yet decided who moderates or how a worrying post is
-// handled, so neither is decided here: both are settings in Salesforce (worker/forum-staff.ts).
+// somebody holds the Community moderator role. How a worrying post is handled is a setting in Salesforce
+// (worker/forum-staff.ts), and so is whether photos, private messages (worker/messages.ts) and the email are on.
 //
-// The member side's rules hold. Whose post it is comes only from the session. A space, a post and a page are named by
-// sealed refs made for this member alone, never by a Salesforce id, and Salesforce checks again that the member is in
-// that space. Every answer must name the session's own Contact, and is re-shaped field by field here. Other members
-// show by first name and last initial; WCF's own posts never name a staff member. The activity log gets "post",
-// "reply", "report" or "remove": never the words, the reason or whose post it was.
+// The member side's rules hold. Whose post it is comes only from the session. A space, a post, a group and a page are
+// named by sealed refs made for this member alone (worker/forum-refs.ts), never by a Salesforce id, and Salesforce
+// checks again that the member is in that space. Every answer must name the session's own Contact, and is re-shaped
+// field by field here. Other members show by first name and last initial; WCF's own posts never name a staff member. A
+// photo is taken apart here (worker/jpeg.ts) on the way in and on the way out. The activity log gets what was done
+// ("post", "reply", "join"): never the words, the reason, the group or whose post it was.
 
 import { Hono } from "hono";
-import { open, seal } from "./crypto";
 import { useMock } from "./data";
+import { beforeFrom, idIn, isId, moreRef, openMoreRef, openSpaceRef, refTo, spaceBody, spaceRef, type Before, type SpaceAt } from "./forum-refs";
+import { sampleMember, samplePicture, SampleStop } from "./forum-sample";
 import { communityOpen } from "./forum-switch";
-import { sampleFeed, samplePage, samplePost, sampleRemove, sampleReply, sampleReport, SampleStop } from "./forum-sample";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { log, noInput, requireMember, wait } from "./member";
-import { MemberServiceOff, memberName, mustBeFor, serviceFetch } from "./member-data";
+import { MemberServiceOff, memberName, mustBeFor, serviceCall, serviceFetch } from "./member-data";
 import { slowDown, type Limit, type MC } from "./member-store";
-import { isPhotoId, photoRef } from "./photo-data";
+import { FILE_TIMEOUT_MS, SAMPLE_JPEG, isPhotoId, photoField, photoRef, picture, pictureFrom } from "./photo-data";
 import { SalesforceError } from "./salesforce";
-import { now } from "./session";
 import type { Env, MemberVars } from "./types";
 import {
-  PAGE, POST_MAX, REPLY_MAX, cleanPostText, isReportReason, isSpaceKind,
-  type ForumPost, type ForumPosted, type ForumReply, type ForumSpace, type MemberForum, type PostState, type ReportReason, type SpaceKind,
+  ABOUT_MAX, ALT_MAX, GROUPS_MAX, GROUP_NAME_MAX, PAGE, POST_MAX, REPLY_MAX, cleanLine, cleanPostText, isReportReason, isSpaceKind,
+  type ForumGroup, type ForumNew, type ForumPost, type ForumPosted, type ForumReply, type ForumSpace, type ForumTopic, type MemberForum, type PostState, type ReportReason,
 } from "../src/lib/forum";
 
 export const FORUM_BASE = "/services/apexrest/wcfmemberforum/v1";
 
 export { communityOpen };
 
-// ── refs: a space, a post, the next page ─────────────────────────────────────
-
-/** A Salesforce record Id (the sample data uses the same shape). Never sent to the browser. */
-const RECORD_ID = /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/;
-const isId = (x: unknown): x is string => typeof x === "string" && RECORD_ID.test(x);
-/** Long enough to read, write and send; a stale page just reloads. */
-const REF_S = 12 * 3600;
 const MAX_REPLIES_SHOWN = 300;
-
-interface SpaceRef { p: "fspace"; c: string; k: SpaceKind; i: string | null; x: number }
-interface PostRef { p: "fpost"; c: string; i: string; x: number }
-interface MoreRef { p: "fmore"; c: string; k: SpaceKind; i: string | null; a: number; b: string; x: number }
-type AnyRef = SpaceRef | PostRef | MoreRef;
-
-const sealed = (env: Env, r: AnyRef): Promise<string> => seal(env.TOKEN_ENC_KEY, JSON.stringify(r));
-
-/** What a ref holds, or null when it wasn't made for this member, is of another kind, or has run out. */
-async function openRef<T extends AnyRef>(env: Env, contactId: string, ref: unknown, kind: T["p"]): Promise<T | null> {
-  if (typeof ref !== "string" || ref.length < 20 || ref.length > 600 || !/^[A-Za-z0-9_-]+$/.test(ref)) return null;
-  let r: Partial<AnyRef>;
-  try {
-    r = JSON.parse(await open(env.TOKEN_ENC_KEY, ref)) as Partial<AnyRef>;
-  } catch {
-    return null;
-  }
-  return r && r.p === kind && r.c === contactId && typeof r.x === "number" && r.x >= now() ? (r as T) : null;
-}
-const spaceOk = (r: { k?: unknown; i?: unknown }): boolean => isSpaceKind(r.k) && (r.k === "class" ? isId(r.i) : r.i === null);
-
-export async function openSpaceRef(env: Env, contactId: string, ref: unknown): Promise<{ kind: SpaceKind; cohort: string | null } | null> {
-  const r = await openRef<SpaceRef>(env, contactId, ref, "fspace");
-  return r && spaceOk(r) ? { kind: r.k, cohort: r.i } : null;
-}
-export async function openPostRef(env: Env, contactId: string, ref: unknown): Promise<string | null> {
-  const r = await openRef<PostRef>(env, contactId, ref, "fpost");
-  return r && isId(r.i) ? r.i : null;
-}
-async function openMoreRef(env: Env, contactId: string, ref: unknown): Promise<{ kind: SpaceKind; cohort: string | null; before: { at: number; id: string } } | null> {
-  const r = await openRef<MoreRef>(env, contactId, ref, "fmore");
-  return r && spaceOk(r) && isId(r.b) && Number.isSafeInteger(r.a) && r.a >= 0 ? { kind: r.k, cohort: r.i, before: { at: r.a, id: r.b } } : null;
-}
 
 // ── shaping Salesforce's answers ─────────────────────────────────────────────
 
@@ -92,11 +58,12 @@ const list = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.fi
 const line = (x: unknown, max: number): string | null =>
   (typeof x === "string" ? x.replace(/[\u0000-\u001F\u007F]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "") || null;
 const iso = (x: unknown): string | null => (typeof x === "string" && x.length <= 40 && !Number.isNaN(Date.parse(x)) ? new Date(x).toISOString() : null);
+const count = (x: unknown): number => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? Math.min(x, 1_000_000) : 0);
 const STATES: readonly PostState[] = ["shown", "waiting", "hidden", "gone"];
 
 /** A post with its Salesforce ids kept only until they're swapped for refs. */
-type RawReply = Omit<ForumReply, "ref" | "photo"> & { id: string; photoId: string | null };
-type RawPost = RawReply & { replies: RawReply[] };
+type RawReply = Omit<ForumReply, "ref" | "photo" | "person"> & { id: string; photoId: string | null; personId: string | null };
+type RawPost = RawReply & { replies: RawReply[]; topic: string | null; hasPicture: boolean; alt: string | null };
 
 /**
  * One post or reply, field by field. A post that is gone keeps nothing but its time. A waiting or hidden post that
@@ -107,69 +74,113 @@ function shapeReply(raw: Record<string, unknown>, max: number): RawReply | null 
   const state = STATES.find((s) => s === raw.state);
   const at = iso(raw.at);
   if (!isId(raw.id) || !state || !at) return null;
-  if (state === "gone") return { id: raw.id, name: null, photoId: null, wcf: false, mine: false, state, text: null, at };
+  if (state === "gone") return { id: raw.id, name: null, photoId: null, personId: null, wcf: false, mine: false, state, text: null, at, shownOn: null };
   const mine = raw.mine === true, wcf = raw.wcf === true && !mine;
   const text = cleanPostText(raw.text, max);
   const name = wcf ? null : memberName(raw);
   // Their own post shows as "You", so it needs no name.
   if (!text || (!wcf && !mine && !name) || (state !== "shown" && !mine)) return null;
-  return { id: raw.id, name, photoId: !wcf && !mine && isPhotoId(raw.photo) ? raw.photo : null, wcf, mine, state, text, at };
+  const other = !wcf && !mine;
+  return {
+    id: raw.id, name, photoId: other && isPhotoId(raw.photo) ? raw.photo : null, personId: other && isId(raw.person) ? raw.person : null, wcf, mine, state, text, at,
+    shownOn: iso(raw.shownOn),
+  };
 }
 
 function shapePost(raw: Record<string, unknown>): RawPost | null {
   const top = shapeReply(raw, POST_MAX);
   if (!top) return null;
   const replies = list(raw.replies).map((r) => shapeReply(r, REPLY_MAX)).filter((r): r is RawReply => r !== null && r.state !== "gone").slice(0, MAX_REPLIES_SHOWN);
-  return top.state === "gone" && replies.length === 0 ? null : { ...top, replies };
+  const gone = top.state === "gone", hasPicture = !gone && raw.picture === true;
+  return gone && replies.length === 0 ? null
+    : { ...top, replies, topic: gone ? null : line(raw.topic, GROUP_NAME_MAX), hasPicture, alt: hasPicture ? line(raw.alt, ALT_MAX) : null };
 }
 
-async function replyRef(env: Env, contactId: string, r: RawReply): Promise<ForumReply> {
-  const { id, photoId, ...rest } = r;
-  const x = now() + REF_S;
-  return { ref: await sealed(env, { p: "fpost", c: contactId, i: id, x }), photo: photoId ? await photoRef(env, contactId, photoId) : null, ...rest };
+async function withReplyRefs(env: Env, contactId: string, r: RawReply): Promise<ForumReply> {
+  const { id, photoId, personId, ...rest } = r;
+  return {
+    ...rest, ref: await refTo(env, contactId, "fpost", id), photo: photoId ? await photoRef(env, contactId, photoId) : null,
+    person: personId ? await refTo(env, contactId, "fperson", personId) : null,
+  };
 }
-async function postRef(env: Env, contactId: string, p: RawPost): Promise<ForumPost> {
-  const { replies, ...top } = p;
-  return { ...(await replyRef(env, contactId, top)), replies: await Promise.all(replies.map((r) => replyRef(env, contactId, r))) };
+async function withPostRefs(env: Env, contactId: string, p: RawPost): Promise<ForumPost> {
+  const { replies, topic, hasPicture, alt, ...top } = p;
+  return {
+    ...(await withReplyRefs(env, contactId, top)), topic, picture: hasPicture ? await refTo(env, contactId, "fpic", p.id) : null, alt,
+    replies: await Promise.all(replies.map((r) => withReplyRefs(env, contactId, r))),
+  };
 }
 
 /** One page of a space: its threads, and a ref for the page after it. */
-async function shapePage(env: Env, contactId: string, kind: SpaceKind, cohort: string | null, raw: Record<string, unknown>): Promise<{ posts: ForumPost[]; more: string | null }> {
+async function shapePage(env: Env, contactId: string, space: SpaceAt, topic: string | null, raw: Record<string, unknown>): Promise<{ posts: ForumPost[]; more: string | null }> {
   const posts = list(raw.posts).slice(0, PAGE).map(shapePost).filter((p): p is RawPost => p !== null);
-  const m = obj(raw.more);
-  const more = isId(m.id) && typeof m.at === "number" && Number.isSafeInteger(m.at) && m.at >= 0
-    ? await sealed(env, { p: "fmore", c: contactId, k: kind, i: cohort, a: m.at, b: m.id, x: now() + REF_S }) : null;
-  return { posts: await Promise.all(posts.map((p) => postRef(env, contactId, p))), more };
+  // "Message" and "Block" are for graduates: in a class space nobody gets a handle to anyone.
+  if (space.kind === "class") for (const p of posts) for (const x of [p, ...p.replies]) x.personId = null;
+  const next = beforeFrom(raw.more);
+  return { posts: await Promise.all(posts.map((p) => withPostRefs(env, contactId, p))), more: next && (await moreRef(env, contactId, space, topic, next)) };
+}
+
+/** Which space Salesforce says an answer is about, or null when that makes no sense. */
+function spaceIn(s: Record<string, unknown>): SpaceAt | null {
+  const cohort = s.cohort ?? null, group = s.group ?? null;
+  if (!isSpaceKind(s.kind) || (s.kind !== "class" && cohort !== null) || (s.kind !== "group" && group !== null)) return null;
+  const id = s.kind === "class" ? cohort : s.kind === "group" ? group : null;
+  return s.kind === "graduates" ? { kind: s.kind, id: null } : isId(id) ? { kind: s.kind, id } : null;
+}
+async function shapeSpace(env: Env, contactId: string, space: SpaceAt, topic: string | null, raw: Record<string, unknown>): Promise<ForumSpace> {
+  return {
+    ref: await spaceRef(env, contactId, space), kind: space.kind, name: space.kind === "graduates" ? null : line(raw.name, 120),
+    ...(await shapePage(env, contactId, space, topic, raw)),
+  };
+}
+
+async function shapeTopics(env: Env, contactId: string, raw: unknown): Promise<ForumTopic[]> {
+  const rows = list(raw).slice(0, GROUPS_MAX).flatMap((t) => {
+    const name = line(t.name, GROUP_NAME_MAX);
+    return isId(t.id) && name ? [{ id: t.id, name, about: line(t.about, ABOUT_MAX) }] : [];
+  });
+  return Promise.all(rows.map(async ({ id, ...t }) => ({ ref: await refTo(env, contactId, "ftopic", id), ...t })));
+}
+/** Groups say how many are in them, never who. */
+async function shapeGroups(env: Env, contactId: string, raw: unknown): Promise<ForumGroup[]> {
+  const rows = list(raw).slice(0, GROUPS_MAX).flatMap((g) => {
+    const name = line(g.name, GROUP_NAME_MAX), joined = g.joined === true;
+    return isId(g.id) && name ? [{ id: g.id, name, about: line(g.about, ABOUT_MAX), joined, members: count(g.members), fresh: joined && g.fresh === true }] : [];
+  });
+  return Promise.all(rows.map(async ({ id, ...g }) => ({ ref: await refTo(env, contactId, "fgroup", id), ...g })));
 }
 
 export async function shapeFeed(env: Env, contactId: string, raw: Record<string, unknown>): Promise<MemberForum> {
   const isOpen = raw.open === true;
   const spaces: ForumSpace[] = [];
   for (const s of isOpen ? list(raw.spaces).slice(0, 2) : []) {
-    const kind = isSpaceKind(s.kind) ? s.kind : null;
-    const cohort = s.cohort === null || s.cohort === undefined ? null : isId(s.cohort) ? s.cohort : undefined;
-    if (!kind || cohort === undefined || (kind === "class") !== (cohort !== null) || spaces.some((x) => x.kind === kind)) continue;
-    spaces.push({
-      ref: await sealed(env, { p: "fspace", c: contactId, k: kind, i: cohort, x: now() + REF_S }), kind,
-      name: kind === "class" ? line(s.name, 120) : null, ...(await shapePage(env, contactId, kind, cohort, s)),
-    });
+    const at = spaceIn(s);
+    // A group's posts come only when it is opened.
+    if (at && at.kind !== "group" && !spaces.some((x) => x.kind === at.kind)) spaces.push(await shapeSpace(env, contactId, at, null, s));
   }
-  return { open: isOpen, posting: isOpen && raw.posting === true, spaces };
+  // Topics, groups and messages belong to the graduates' space: without it there are none.
+  const graduate = spaces.some((s) => s.kind === "graduates");
+  const notices = isOpen && raw.notices ? { on: obj(raw.notices).on === true } : null;
+  return {
+    open: isOpen, posting: isOpen && raw.posting === true, photos: isOpen && raw.photos === true, messages: graduate && raw.messages === true, spaces,
+    topics: graduate ? await shapeTopics(env, contactId, raw.topics) : [], groups: graduate ? await shapeGroups(env, contactId, raw.groups) : [],
+    since: isOpen ? iso(raw.since) : null, notices,
+  };
 }
 
 // ── Salesforce, or sample data on localhost ──────────────────────────────────
 
-const REFUSALS = ["closed", "paused", "own_post", "wcf_post", "slow_down"] as const;
+const REFUSALS = ["closed", "paused", "own_post", "wcf_post", "slow_down", "no_topic", "no_photos"] as const;
 type Refusal = (typeof REFUSALS)[number];
 /** Salesforce said no for a reason the member can be told. */
 export class ForumRefused extends Error {
-  constructor(readonly code: Refusal | "bad_text") {
+  constructor(readonly code: Refusal | "bad_text" | "bad_file" | "too_big") {
     super(code);
   }
 }
 const refusal = (status: number, code: unknown): ForumRefused | null => {
   if (status === 409 && REFUSALS.some((r) => r === code)) return new ForumRefused(code as Refusal);
-  return status === 400 && code === "bad_text" ? new ForumRefused("bad_text") : null;
+  return status === 400 && (code === "bad_text" || code === "bad_file" || code === "too_big") ? new ForumRefused(code) : null;
 };
 
 async function answer(res: Response, contactId: string): Promise<Record<string, unknown>> {
@@ -189,12 +200,7 @@ async function ask(env: Env, mock: boolean, path: string, contactId: string, bod
     return answer(await serviceFetch(env, path, body ? { base: FORUM_BASE, body: { contact: contactId, ...body } } : { base: FORUM_BASE, query: { contact: contactId } }), contactId);
   }
   try {
-    if (path === "/feed") return sampleFeed(contactId);
-    if (path === "/page") return samplePage(contactId, body as Parameters<typeof samplePage>[1]);
-    if (path === "/post") return samplePost(contactId, body as Parameters<typeof samplePost>[1]);
-    if (path === "/reply") return sampleReply(contactId, body as Parameters<typeof sampleReply>[1]);
-    if (path === "/report") return sampleReport(contactId, body as Parameters<typeof sampleReport>[1]);
-    return sampleRemove(contactId, body as Parameters<typeof sampleRemove>[1]);
+    return sampleMember(path, contactId, body ?? {});
   } catch (e) {
     if (!(e instanceof SampleStop)) throw e;
     const no = refusal(e.status, e.code);
@@ -202,35 +208,46 @@ async function ask(env: Env, mock: boolean, path: string, contactId: string, bod
     throw new SalesforceError(e.status === 404 ? "not_found" : "bad_request", e.code);
   }
 }
+const mustBeOk = (r: Record<string, unknown>, what: string): void => {
+  if (r.ok !== true) throw new SalesforceError("upstream", what);
+};
 
 export async function memberForum(env: Env, contactId: string, mock: boolean): Promise<MemberForum> {
   return shapeFeed(env, contactId, await ask(env, mock, "/feed", contactId));
 }
 
-export async function olderThreads(env: Env, contactId: string, at: { kind: SpaceKind; cohort: string | null; before: { at: number; id: string } }, mock: boolean) {
-  const raw = await ask(env, mock, "/page", contactId, at);
-  return shapePage(env, contactId, at.kind, at.cohort, raw);
+export async function whatsNew(env: Env, contactId: string, mock: boolean): Promise<ForumNew> {
+  const r = await ask(env, mock, "/new", contactId);
+  return { replies: count(r.replies), messages: count(r.messages) };
+}
+
+async function page(env: Env, contactId: string, space: SpaceAt, topic: string | null, before: Before | null, mock: boolean): Promise<Record<string, unknown>> {
+  const raw = await ask(env, mock, "/page", contactId, { ...spaceBody(space), ...(topic ? { topic } : {}), ...(before ? { before } : {}) });
+  const got = spaceIn(raw);
+  if (!got || got.kind !== space.kind || got.id !== space.id) throw new SalesforceError("upstream", "page was for a different space");
+  return raw;
 }
 
 /** A new post or reply as its writer now sees it. Salesforce must hand back the member's own post, or nothing is shown. */
 async function posted(env: Env, contactId: string, raw: Record<string, unknown>, thread: boolean): Promise<ForumPosted> {
   const p = thread ? shapePost(obj(raw.post)) : shapeReply(obj(raw.post), REPLY_MAX);
   if (!p || !p.mine || p.state === "gone") throw new SalesforceError("upstream", "post answer did not match");
-  const post = thread ? await postRef(env, contactId, p as RawPost) : await replyRef(env, contactId, p);
+  const post = thread ? await withPostRefs(env, contactId, p as RawPost) : await withReplyRefs(env, contactId, p);
   return { post, support: raw.support === true };
 }
 
-export async function newPost(env: Env, contactId: string, space: { kind: SpaceKind; cohort: string | null }, text: string, mock: boolean): Promise<ForumPosted> {
-  return posted(env, contactId, await ask(env, mock, "/post", contactId, { ...space, text }), true);
-}
-export async function newReply(env: Env, contactId: string, postId: string, text: string, mock: boolean): Promise<ForumPosted> {
-  return posted(env, contactId, await ask(env, mock, "/reply", contactId, { post: postId, text }), false);
-}
-export async function reportPost(env: Env, contactId: string, postId: string, reason: ReportReason, mock: boolean): Promise<void> {
-  if ((await ask(env, mock, "/report", contactId, { post: postId, reason })).ok !== true) throw new SalesforceError("upstream", "report not saved");
-}
-export async function removePost(env: Env, contactId: string, postId: string, mock: boolean): Promise<void> {
-  if ((await ask(env, mock, "/remove", contactId, { post: postId })).ok !== true) throw new SalesforceError("upstream", "not removed");
+interface NewPost { space: SpaceAt; text: string; topic: string | null; jpeg: Uint8Array | null; alt: string | null }
+/** The photo goes to Salesforce first, on no record, and the post that follows takes it. One that is never taken is swept away there. */
+async function newPost(env: Env, contactId: string, v: NewPost, mock: boolean): Promise<ForumPosted> {
+  let photo: string | null = null;
+  if (v.jpeg) {
+    const r = mock ? await ask(env, mock, "/photo", contactId, { jpeg: v.jpeg })
+      : await answer(await serviceCall(env, `${FORUM_BASE}/photo`, { contact: contactId }, { type: "application/octet-stream", data: v.jpeg }, FILE_TIMEOUT_MS), contactId);
+    if (!isPhotoId(r.photo)) throw new SalesforceError("upstream", "photo not saved");
+    photo = r.photo;
+  }
+  const body = { ...spaceBody(v.space), text: v.text, ...(v.topic ? { topic: v.topic } : {}), ...(photo ? { photo, ...(v.alt ? { alt: v.alt } : {}) } : {}) };
+  return posted(env, contactId, await ask(env, mock, "/post", contactId, body), true);
 }
 
 // ── routes ───────────────────────────────────────────────────────────────────
@@ -244,14 +261,17 @@ forum.use("*", requireMember, noInput, async (c, next) => {
 /** Plenty for a conversation; a stuck button or a script can't flood a space or the moderators. Salesforce keeps a daily cap too. */
 const POST_LIMIT: Limit = { free: 12, capS: 3600 };
 const REPORT_LIMIT: Limit = { free: 10, capS: 3600 };
+const GROUP_LIMIT: Limit = { free: 60, capS: 3600 };
+/** Each photo shown is one Salesforce call. */
+const PICTURE_LIMIT: Limit = { free: 1000, capS: 600 };
 const mock = (c: MC) => useMock(c.env, c.req.url);
-/** Exactly these keys, nothing else: anything naming a record is refused. */
-const only = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> =>
-  b !== null && Object.keys(b).length === keys.length && keys.every((k) => Object.hasOwn(b, k));
+/** Exactly these keys, and maybe these others, nothing else: anything naming a record is refused. */
+const only = (b: Record<string, unknown> | null, keys: string[], maybe: string[] = []): b is Record<string, unknown> =>
+  b !== null && keys.every((k) => Object.hasOwn(b, k)) && Object.keys(b).every((k) => keys.includes(k) || maybe.includes(k));
 
 function trouble(c: MC, what: string, e: unknown) {
   if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
-  if (e instanceof ForumRefused) return e.code === "slow_down" ? wait(c, 3600) : c.json({ error: e.code }, e.code === "bad_text" ? 400 : 409);
+  if (e instanceof ForumRefused) return e.code === "slow_down" ? wait(c, 3600) : c.json({ error: e.code }, ["bad_text", "bad_file", "too_big"].includes(e.code) ? 400 : 409);
   const a = sfAnswer(e);
   if (a.status === 404) return c.json({ error: "not_found" }, 404);
   console.error(`member_forum_${what}_failed`, a.error);
@@ -266,6 +286,47 @@ forum.get("/", async (c) => {
   }
 });
 
+/** Two numbers for My steps. */
+forum.get("/new", async (c) => {
+  try {
+    return c.json(await whatsNew(c.env, c.get("member").contactId, mock(c)));
+  } catch (e) {
+    return trouble(c, "new", e);
+  }
+});
+
+/** The photo on a post, by the ref the post came with. Salesforce checks again that the post shows to this member. */
+forum.get("/photo/:ref", async (c) => {
+  const m = c.get("member");
+  const id = await idIn(c.env, m.contactId, "fpic", c.req.param("ref"));
+  if (!id) return c.json({ error: "not_found" }, 404);
+  const w = await slowDown(c.env, "member-forum-picture", m.memberId, PICTURE_LIMIT);
+  if (w) return wait(c, w);
+  try {
+    const bytes = mock(c) ? samplePicture(m.contactId, id, SAMPLE_JPEG)
+      : await pictureFrom(await serviceCall(c.env, `${FORUM_BASE}/photo`, { contact: m.contactId, post: id }, undefined, FILE_TIMEOUT_MS), m.contactId);
+    return bytes ? picture(bytes) : c.json({ error: "not_found" }, 404);
+  } catch (e) {
+    return trouble(c, "photo", e);
+  }
+});
+
+/** {group: ref} for a group they joined, or {topic: ref} for one topic in the graduates' space. */
+forum.post("/open", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  const m = c.get("member");
+  if (!b || (!only(b, ["group"]) && !only(b, ["topic"]))) return c.json({ error: "bad_request" }, 400);
+  const group = Object.hasOwn(b, "group");
+  const id = await idIn(c.env, m.contactId, group ? "fgroup" : "ftopic", group ? b.group : b.topic);
+  if (!id) return c.json({ error: "not_found" }, 404);
+  const space: SpaceAt = group ? { kind: "group", id } : { kind: "graduates", id: null };
+  try {
+    return c.json(await shapeSpace(c.env, m.contactId, space, group ? null : id, await page(c.env, m.contactId, space, group ? null : id, null, mock(c))));
+  } catch (e) {
+    return trouble(c, "open", e);
+  }
+});
+
 /** {more: ref from their own page}. */
 forum.post("/older", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
@@ -274,26 +335,30 @@ forum.post("/older", requireAppWrite, async (c) => {
   const at = await openMoreRef(c.env, m.contactId, b.more);
   if (!at) return c.json({ error: "not_found" }, 404);
   try {
-    return c.json(await olderThreads(c.env, m.contactId, at, mock(c)));
+    return c.json(await shapePage(c.env, m.contactId, at.space, at.topic, await page(c.env, m.contactId, at.space, at.topic, at.before, mock(c))));
   } catch (e) {
     return trouble(c, "older", e);
   }
 });
 
-/** {space: ref from their own page, text}. */
+/** {space: ref from their own page, text}, and with it maybe a topic's ref (graduates), a photo and what's in it. */
 forum.post("/post", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   const m = c.get("member");
-  if (!only(b, ["space", "text"])) return c.json({ error: "bad_request" }, 400);
+  if (!only(b, ["space", "text"], ["topic", "photo", "alt"]) || (b.alt !== undefined && b.photo === undefined)) return c.json({ error: "bad_request" }, 400);
   const text = cleanPostText(b.text, POST_MAX);
-  if (!text) return c.json({ error: "bad_text" }, 400);
+  const alt = b.alt === undefined ? null : cleanLine(b.alt, ALT_MAX);
+  if (!text || (b.alt !== undefined && !alt)) return c.json({ error: "bad_text" }, 400);
   const space = await openSpaceRef(c.env, m.contactId, b.space);
-  if (!space) return c.json({ error: "not_found" }, 404);
+  const topic = b.topic === undefined ? null : await idIn(c.env, m.contactId, "ftopic", b.topic);
+  if (!space || (b.topic !== undefined && (!topic || space.kind !== "graduates"))) return c.json({ error: "not_found" }, 404);
+  const jpeg = b.photo === undefined ? null : photoField(b.photo);
+  if (typeof jpeg === "string") return c.json({ error: jpeg === "photo_required" ? "no_file" : jpeg }, 400);
   const w = await slowDown(c.env, "member-forum-post", m.memberId, POST_LIMIT);
   if (w) return wait(c, w);
   try {
-    const r = await newPost(c.env, m.contactId, space, text, mock(c));
-    await log(c, "member.forum", m.contactId, "ok", "post");
+    const r = await newPost(c.env, m.contactId, { space, text, topic, jpeg, alt }, mock(c));
+    await log(c, "member.forum", m.contactId, "ok", jpeg ? "post with a photo" : "post");
     return c.json(r);
   } catch (e) {
     return trouble(c, "post", e);
@@ -307,12 +372,12 @@ forum.post("/reply", requireAppWrite, async (c) => {
   if (!only(b, ["post", "text"])) return c.json({ error: "bad_request" }, 400);
   const text = cleanPostText(b.text, REPLY_MAX);
   if (!text) return c.json({ error: "bad_text" }, 400);
-  const id = await openPostRef(c.env, m.contactId, b.post);
+  const id = await idIn(c.env, m.contactId, "fpost", b.post);
   if (!id) return c.json({ error: "not_found" }, 404);
   const w = await slowDown(c.env, "member-forum-post", m.memberId, POST_LIMIT);
   if (w) return wait(c, w);
   try {
-    const r = await newReply(c.env, m.contactId, id, text, mock(c));
+    const r = await posted(c.env, m.contactId, await ask(c.env, mock(c), "/reply", m.contactId, { post: id, text }), false);
     await log(c, "member.forum", m.contactId, "ok", "reply");
     return c.json(r);
   } catch (e) {
@@ -325,12 +390,12 @@ forum.post("/report", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   const m = c.get("member");
   if (!only(b, ["post", "reason"]) || !isReportReason(b.reason)) return c.json({ error: "bad_request" }, 400);
-  const id = await openPostRef(c.env, m.contactId, b.post);
+  const id = await idIn(c.env, m.contactId, "fpost", b.post);
   if (!id) return c.json({ error: "not_found" }, 404);
   const w = await slowDown(c.env, "member-forum-report", m.memberId, REPORT_LIMIT);
   if (w) return wait(c, w);
   try {
-    await reportPost(c.env, m.contactId, id, b.reason, mock(c));
+    mustBeOk(await ask(c.env, mock(c), "/report", m.contactId, { post: id, reason: b.reason satisfies ReportReason }), "report not saved");
     await log(c, "member.forum", m.contactId, "ok", "report"); // never the reason or whose post
     return c.json({ ok: true });
   } catch (e) {
@@ -343,13 +408,58 @@ forum.post("/remove", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   const m = c.get("member");
   if (!only(b, ["post"])) return c.json({ error: "bad_request" }, 400);
-  const id = await openPostRef(c.env, m.contactId, b.post);
+  const id = await idIn(c.env, m.contactId, "fpost", b.post);
   if (!id) return c.json({ error: "not_found" }, 404);
   try {
-    await removePost(c.env, m.contactId, id, mock(c));
+    mustBeOk(await ask(c.env, mock(c), "/remove", m.contactId, { post: id }), "not removed");
     await log(c, "member.forum", m.contactId, "ok", "remove");
     return c.json({ ok: true });
   } catch (e) {
     return trouble(c, "remove", e);
+  }
+});
+
+/** {group: ref, in: true | false}. */
+forum.post("/group", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  const m = c.get("member");
+  if (!only(b, ["group", "in"]) || typeof b.in !== "boolean") return c.json({ error: "bad_request" }, 400);
+  const id = await idIn(c.env, m.contactId, "fgroup", b.group);
+  if (!id) return c.json({ error: "not_found" }, 404);
+  const w = await slowDown(c.env, "member-forum-group", m.memberId, GROUP_LIMIT);
+  if (w) return wait(c, w);
+  try {
+    const r = await ask(c.env, mock(c), "/group", m.contactId, { group: id, in: b.in });
+    if (r.group !== id || r.joined !== b.in) throw new SalesforceError("upstream", "group answer did not match");
+    await log(c, "member.forum", m.contactId, "ok", b.in ? "join" : "leave"); // never which group
+    return c.json({ joined: b.in, members: count(r.members) });
+  } catch (e) {
+    return trouble(c, "group", e);
+  }
+});
+
+/** They have opened the Community page: what was new has been seen. Not worth a line in the activity log. */
+forum.post("/seen", requireAppWrite, async (c) => {
+  if (!only(await jsonObject(c), [])) return c.json({ error: "bad_request" }, 400);
+  try {
+    mustBeOk(await ask(c.env, mock(c), "/seen", c.get("member").contactId, {}), "not marked");
+    return c.json({ ok: true });
+  } catch (e) {
+    return trouble(c, "seen", e);
+  }
+});
+
+/** {on}: "Email me when something new is in my account". */
+forum.post("/notices", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  const m = c.get("member");
+  if (!only(b, ["on"]) || typeof b.on !== "boolean") return c.json({ error: "bad_request" }, 400);
+  try {
+    const r = await ask(c.env, mock(c), "/notices", m.contactId, { on: b.on });
+    if (r.on !== b.on) throw new SalesforceError("upstream", "notices answer did not match");
+    await log(c, "member.forum", m.contactId, "ok", b.on ? "email on" : "email off");
+    return c.json({ on: b.on });
+  } catch (e) {
+    return trouble(c, "notices", e);
   }
 });

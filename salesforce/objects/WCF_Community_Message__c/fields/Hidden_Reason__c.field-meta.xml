@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Hidden_Reason__c</fullName>
+    <description>Why a moderator took it down. For staff: the two people are not told which.</description>
+    <label>Taken Down Because</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Unkind or disrespectful</fullName>
+                <default>false</default>
+                <label>Unkind or disrespectful</label>
+            </value>
+            <value>
+                <fullName>Private details</fullName>
+                <default>false</default>
+                <label>Private details</label>
+            </value>
+            <value>
+                <fullName>Safety concern</fullName>
+                <default>false</default>
+                <label>Safety concern</label>
+            </value>
+            <value>
+                <fullName>Does not belong in this space</fullName>
+                <default>false</default>
+                <label>Does not belong in this space</label>
+            </value>
+            <value>
+                <fullName>Something else</fullName>
+                <default>false</default>
+                <label>Something else</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

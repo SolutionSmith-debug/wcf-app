@@ -4,11 +4,18 @@
  *
  * Called "forum" in code because "community" already names the graduates' events and Give back (WCF_MemberCommunity).
  *
- * SPACES. A member posts and reads in at most two places, and each is exactly a list they are already on:
+ * SPACES. A member posts and reads only where they are on the list:
  *   Class      the people in their own class: the My class page's list (WCF_MemberApi.classmates).
- *   Graduates  everyone who has finished the course: the Graduates page's list (WCF_MemberApi.graduates).
+ *   Graduates  everyone who has finished the course: the Graduates page's list (WCF_MemberApi.graduates). A post here
+ *              can carry a topic.
+ *   Group      the graduates who joined that group (WCF_Community_Membership__c), and are still graduates.
  * A post shows to a member only while both they and its writer are on that list. Someone who withdraws, is taken out
- * of the program or has died is not listed, and nothing they wrote shows to other members.
+ * of the program or has died is not listed, and nothing they wrote shows to other members. Leaving a group takes what
+ * they wrote there with them. Someone a member has blocked shows nothing to that member, and is never told.
+ *
+ * TOPICS AND GROUPS (Seth, Dec 23 2026: "with different topics and groups") are WCF_Community_Group__c records that a
+ * moderator adds, renames and closes in the app. PRIVATE MESSAGES are in WCF_MemberMessages, NEW-THINGS NOTICES in
+ * WCF_ForumNews. Messages, photos and email notices are each off until a super admin switches them on.
  *
  * WHO MODERATES is not decided here. Whoever holds the custom permission WCF_Community_Moderator (permission set of the
  * same name, given on the app's Staff access page) moderates. No names in code. While nobody holds it, members can't
@@ -28,16 +35,20 @@ public without sharing class WCF_Forum {
     public static final String SUPER_PERM = 'WCF_Super_Admin';
     public static final String KEY = 'community';
 
-    public static final String CLASS_SPACE = 'Class', GRADUATES = 'Graduates';
+    public static final String CLASS_SPACE = 'Class', GRADUATES = 'Graduates', GROUP_SPACE = 'Group';
     public static final String WAITING = 'Waiting', SHOWN = 'Shown', HIDDEN = 'Hidden', REMOVED = 'Removed';
-    public static final String HELD_REVIEW = 'Review first', HELD_WATCH = 'Watch phrase', HELD_REPORTED = 'Reported';
+    public static final String HELD_REVIEW = 'Review first', HELD_WATCH = 'Watch phrase', HELD_REPORTED = 'Reported', HELD_PHOTO = 'Photo';
     public static final String REPORT_OPEN = 'Open', REPORT_CLOSED = 'Closed';
 
-    public static final Integer POST_MAX = 2000, REPLY_MAX = 1000;
+    public static final String TOPIC = 'Topic', GROUP_KIND = 'Group';
+
+    public static final Integer POST_MAX = 2000, REPLY_MAX = 1000, ALT_MAX = 200, GROUP_NAME_MAX = 60, ABOUT_MAX = 200;
     /** Threads a page, newest activity first. The app keeps the same number (src/lib/forum.ts). */
     public static final Integer PAGE = 20;
     public static final Integer MAX_REPLIES = 2000;
-    public static final Integer REPORTS_MAX = 5, PHRASES_MAX = 200, PHRASE_MAX = 80;
+    public static final Integer REPORTS_MAX = 5, PHRASES_MAX = 200, PHRASE_MAX = 80, GROUPS_MAX = 60;
+    /** The title of a photo's File, so staff who meet one in Salesforce know what it is. */
+    public static final String PHOTO_TITLE = 'Community photo (WCF app)';
 
     /** What a member can say about someone else's post (the app's value => the picklist's). */
     public static final Map<String, String> REPORT_REASONS = new Map<String, String>{
@@ -80,6 +91,8 @@ public without sharing class WCF_Forum {
 
     public class Config {
         public Boolean open = false, posting = true, reviewFirst = true, holdWatched = true, supportNote = true;
+        /** Private messages, photos in posts and the "something new" email: off until WCF switches them on. */
+        public Boolean messages = false, photos = false, reviewPhotos = true, emailNotices = false;
         public Integer reportsToHide = 1;
         public List<String> phrases = new List<String>();
         /** False = nothing saved yet: these are the built-in settings. */
@@ -93,15 +106,16 @@ public without sharing class WCF_Forum {
     // Looked up once in a request: one member's spaces are asked for several times on the way to a reply or a report.
     static Map<Id, Boolean> outOf = new Map<Id, Boolean>();
     static Map<Id, List<Space>> spacesOf = new Map<Id, List<Space>>();
+    static Map<Id, Set<Id>> blockedOf = new Map<Id, Set<Id>>();
     /** Tests change settings, assignments and people mid-transaction: forget what was looked up. */
-    @TestVisible static void reset() { cached = null; mods = null; outOf.clear(); spacesOf.clear(); }
+    @TestVisible static void reset() { cached = null; mods = null; outOf.clear(); spacesOf.clear(); blockedOf.clear(); }
 
     /** The saved settings, or the built-in ones: closed, every post read first, the starter watch list. */
     public static Config config() {
         if (cached != null) return cached;
         Config c = new Config();
         List<WCF_Community_Setting__c> rows = [SELECT Open__c, Posting__c, Review_First__c, Hold_Watched__c, Support_Note__c,
-            Reports_To_Hide__c, Watch_Phrases__c, Changed_By__r.Name, Changed_On__c FROM WCF_Community_Setting__c WHERE Key__c = :KEY LIMIT 1];
+            Reports_To_Hide__c, Watch_Phrases__c, Messages__c, Photos__c, Review_Photos__c, Email_Notices__c, Changed_By__r.Name, Changed_On__c FROM WCF_Community_Setting__c WHERE Key__c = :KEY LIMIT 1];
         if (rows.isEmpty()) {
             c.phrases.addAll(STARTER_PHRASES);
         } else {
@@ -112,6 +126,10 @@ public without sharing class WCF_Forum {
             c.reviewFirst = r.Review_First__c == true;
             c.holdWatched = r.Hold_Watched__c == true;
             c.supportNote = r.Support_Note__c == true;
+            c.messages = r.Messages__c == true;
+            c.photos = r.Photos__c == true;
+            c.reviewPhotos = r.Review_Photos__c != false;
+            c.emailNotices = r.Email_Notices__c == true;
             Integer n = r.Reports_To_Hide__c == null ? 1 : r.Reports_To_Hide__c.intValue();
             c.reportsToHide = Math.max(0, Math.min(REPORTS_MAX, n));
             c.phrases = phrases(r.Watch_Phrases__c == null ? new List<String>() : r.Watch_Phrases__c.split('\n'));
@@ -127,6 +145,7 @@ public without sharing class WCF_Forum {
         WCF_Community_Setting__c row = new WCF_Community_Setting__c(Name = 'Community', Key__c = KEY, Open__c = c.open, Posting__c = c.posting,
             Review_First__c = c.reviewFirst, Hold_Watched__c = c.holdWatched, Support_Note__c = c.supportNote,
             Reports_To_Hide__c = c.reportsToHide, Watch_Phrases__c = String.join(c.phrases, '\n'),
+            Messages__c = c.messages, Photos__c = c.photos, Review_Photos__c = c.reviewPhotos, Email_Notices__c = c.emailNotices,
             Changed_By__c = UserInfo.getUserId(), Changed_On__c = System.now());
         upsert row Key__c;
         cached = null;
@@ -196,15 +215,29 @@ public without sharing class WCF_Forum {
     // =========================== spaces ===========================
 
     public class Space {
-        /** 'class' or 'graduates'. */
+        /** 'class', 'graduates' or 'group'. */
         public String kind;
-        public Id cohortId;
-        /** The class's name; null for graduates. */
+        /** The class (a Cohort) or the group; null for graduates. */
+        public Id key;
+        /** The class's or group's name; null for graduates. */
         public String name;
-        public Space(String kind, Id cohortId, String name) { this.kind = kind; this.cohortId = cohortId; this.name = name; }
-        public String picklist() { return kind == 'class' ? CLASS_SPACE : GRADUATES; }
+        public Space(String kind, Id key, String name) { this.kind = kind; this.key = key; this.name = name; }
+        public String picklist() { return kind == 'class' ? CLASS_SPACE : kind == 'group' ? GROUP_SPACE : GRADUATES; }
+        public Id cohortId() { return kind == 'class' ? key : null; }
+        public Id groupId() { return kind == 'group' ? key : null; }
     }
-    public static String kindOf(String picklist) { return picklist == CLASS_SPACE ? 'class' : 'graduates'; }
+    public static String kindOf(String picklist) { return picklist == CLASS_SPACE ? 'class' : picklist == GROUP_SPACE ? 'group' : 'graduates'; }
+    /** The class or group a post is in; null in the graduates' space (where Group__c is only its topic). */
+    public static Id keyOf(WCF_Community_Post__c p) { return p.Space__c == CLASS_SPACE ? p.Cohort__c : p.Space__c == GROUP_SPACE ? p.Group__c : null; }
+    /** The words a request uses for a space, checked: the kind, and the class or group Id that goes with it. */
+    public static Space asked(Map<String, Object> b) {
+        String kind = b.get('kind') instanceof String ? (String) b.get('kind') : null;
+        Object cohort = b.get('cohort'), grp = b.get('group');
+        Id key = kind == 'class' ? cohortId(cohort) : kind == 'group' ? groupId(grp) : null;
+        if (!new Set<String>{ 'class', 'graduates', 'group' }.contains(kind) || (kind == 'graduates') != (key == null)
+            || (kind != 'class' && cohort != null) || (kind != 'group' && grp != null)) throw stop(400, 'bad_request');
+        return new Space(kind, key, null);
+    }
 
     /** null = no such Contact; true = taken out of the program (they see nothing, and nothing of theirs shows). */
     public static Boolean takenOut(Id cid) {
@@ -230,7 +263,7 @@ public without sharing class WCF_Forum {
         return best;
     }
 
-    /** The spaces this member is in today: their class (if they are in one), then graduates (once they have finished). */
+    /** The spaces this member is in today: their class (if they are in one), then graduates and the groups they joined (once they have finished). */
     public static List<Space> spacesFor(Id cid) {
         if (spacesOf.containsKey(cid)) return spacesOf.get(cid);
         List<Space> out = new List<Space>();
@@ -239,28 +272,58 @@ public without sharing class WCF_Forum {
         if (gone == null || gone) return out;
         Program_Enrollment__c me = currentClass(cid);
         if (me != null && IN_CLASS.contains(me.Status__c)) out.add(new Space('class', me.Cohort__c, me.Cohort__r.Name));
-        if (WCF_MemberApi.graduate(cid) == true) out.add(new Space('graduates', null, null));
+        if (WCF_MemberApi.graduate(cid) == true) {
+            out.add(new Space('graduates', null, null));
+            Set<Id> seen = new Set<Id>();
+            for (WCF_Community_Membership__c m : [SELECT Group__c, Group__r.Name FROM WCF_Community_Membership__c
+                    WHERE Member__c = :cid AND Group__r.Active__c = true AND Group__r.Kind__c = :GROUP_KIND ORDER BY Group__r.Name LIMIT 200])
+                if (seen.add(m.Group__c)) out.add(new Space('group', m.Group__c, m.Group__r.Name));
+        }
         return out;
     }
 
-    /** The member's own space of that kind (and class), or null when they aren't in it. */
-    public static Space spaceFor(Id cid, String kind, Id cohortId) {
-        for (Space s : spacesFor(cid)) if (s.kind == kind && s.cohortId == cohortId) return s;
+    /** The member's own space of that kind (and class or group), or null when they aren't in it. */
+    public static Space spaceFor(Id cid, String kind, Id key) {
+        for (Space s : spacesFor(cid)) if (s.kind == kind && s.key == key) return s;
         return null;
     }
 
-    /** Of these writers, the ones a space's list still names: in that class, or finished, and not taken out. */
-    public static Set<Id> listed(String kind, Id cohortId, Set<Id> writers) {
+    /** Everyone this member has blocked. */
+    public static Set<Id> blockedBy(Id cid) {
+        if (!blockedOf.containsKey(cid)) {
+            Set<Id> out = new Set<Id>();
+            for (WCF_Community_Block__c x : [SELECT Blocked__c FROM WCF_Community_Block__c WHERE Blocker__c = :cid AND Blocked__c != null LIMIT 1000]) out.add(x.Blocked__c);
+            blockedOf.put(cid, out);
+        }
+        return blockedOf.get(cid);
+    }
+    @TestVisible static void forgetBlocks() { blockedOf.clear(); }
+
+    /** The writers whose posts show to this member: on the space's list, and not someone they blocked. */
+    public static Set<Id> showing(Id cid, String kind, Id key, Set<Id> writers) {
+        Set<Id> out = listed(kind, key, writers);
+        if (!out.isEmpty()) out.removeAll(blockedBy(cid));
+        return out;
+    }
+
+    /** Of these writers, the ones a space's list still names: in that class or group, or finished, and not taken out. */
+    public static Set<Id> listed(String kind, Id key, Set<Id> writers) {
         Set<Id> out = new Set<Id>();
         if (writers == null || writers.isEmpty()) return out;
         if (kind == 'class') {
             for (Program_Enrollment__c pe : [SELECT Contact__c FROM Program_Enrollment__c
-                    WHERE Cohort__c = :cohortId AND Contact__c IN :writers AND Status__c IN :IN_CLASS
+                    WHERE Cohort__c = :key AND Contact__c IN :writers AND Status__c IN :IN_CLASS
                     AND (Contact__r.Interest_Status__c = null OR Contact__r.Interest_Status__c NOT IN :GONE)
                     AND Contact__r.npsp__Deceased__c = false]) out.add(pe.Contact__c);
         } else {
+            Set<Id> here = writers;
+            if (kind == 'group') {
+                here = new Set<Id>();
+                for (WCF_Community_Membership__c m : [SELECT Member__c FROM WCF_Community_Membership__c WHERE Group__c = :key AND Member__c IN :writers]) here.add(m.Member__c);
+                if (here.isEmpty()) return out;
+            }
             for (Program_Enrollment__c pe : [SELECT Contact__c FROM Program_Enrollment__c
-                    WHERE Contact__c IN :writers AND Cohort__c != null AND Status__c IN :IN_CLASS
+                    WHERE Contact__c IN :here AND Cohort__c != null AND Status__c IN :IN_CLASS
                     AND (Status__c = 'Completed' OR Cohort__r.Status__c = 'Completed')
                     AND (Contact__r.Interest_Status__c = null OR Contact__r.Interest_Status__c NOT IN :GONE)
                     AND Contact__r.npsp__Deceased__c = false]) out.add(pe.Contact__c);
@@ -280,16 +343,45 @@ public without sharing class WCF_Forum {
 
     /**
      * A new post or reply from a member, with the status the settings give it: waiting when every post is read first,
-     * or when it matches a watch phrase and those are held; otherwise shown.
+     * when it matches a watch phrase and those are held, or when it has a photo and those are; otherwise shown.
+     * topic = the graduates' space only. photoId = its File, already checked; alt = what the writer says is in it.
      */
-    public static WCF_Community_Post__c fresh(Id author, Space s, Id parentId, String text, Config cfg) {
-        Boolean watch = watched(text, cfg.phrases);
+    public static WCF_Community_Post__c fresh(Id author, Space s, Id parentId, String text, Config cfg, Id topic, Id photoId, String alt) {
+        Boolean watch = watched(text, cfg.phrases) || (alt != null && watched(alt, cfg.phrases));
         Boolean hold = watch && cfg.holdWatched;
-        Boolean wait = cfg.reviewFirst || hold;
+        Boolean wait = cfg.reviewFirst || hold || (photoId != null && cfg.reviewPhotos);
         DateTime now = System.now();
-        return new WCF_Community_Post__c(Author__c = author, Space__c = s.picklist(), Cohort__c = s.cohortId, Parent__c = parentId,
-            Body__c = text, Status__c = wait ? WAITING : SHOWN, Held_For__c = !wait ? null : hold ? HELD_WATCH : HELD_REVIEW,
+        return new WCF_Community_Post__c(Author__c = author, Space__c = s.picklist(), Cohort__c = s.cohortId(), Group__c = s.kind == 'graduates' ? topic : s.groupId(),
+            Parent__c = parentId, Body__c = text, Photo__c = photoId, Photo_Alt__c = photoId == null ? null : alt, Status__c = wait ? WAITING : SHOWN,
+            Held_For__c = !wait ? null : hold ? HELD_WATCH : photoId != null ? HELD_PHOTO : HELD_REVIEW,
             Watch_Match__c = watch, Shown_On__c = wait ? null : now, Last_Activity__c = parentId == null ? now : null);
+    }
+
+    /** A topic that can be picked right now. */
+    public static Id topicFrom(Object raw) {
+        if (raw == null) return null;
+        Id t = groupId(raw);
+        if (t == null) throw stop(400, 'bad_request');
+        if ([SELECT COUNT() FROM WCF_Community_Group__c WHERE Id = :t AND Kind__c = :TOPIC AND Active__c = true] == 0) throw stop(409, 'no_topic');
+        return t;
+    }
+
+    /** The topics or groups in use, by name. */
+    public static List<WCF_Community_Group__c> inUse(String kind) {
+        return [SELECT Id, Name, About__c FROM WCF_Community_Group__c WHERE Kind__c = :kind AND Active__c = true ORDER BY Name LIMIT :GROUPS_MAX];
+    }
+
+    /** One member's own choices (messages, email notices, when they last looked), or null before their first visit. The one changed last counts. */
+    public static WCF_Community_Member__c choices(Id cid) {
+        List<WCF_Community_Member__c> rows = [SELECT Id, Member__c, Messages_On__c, Agreed_On__c, Agreed_Version__c, Email_Notices__c, Seen_On__c, Visited_On__c, Noticed_On__c
+            FROM WCF_Community_Member__c WHERE Member__c = :cid ORDER BY LastModifiedDate DESC, Id DESC LIMIT 1];
+        return rows.isEmpty() ? null : rows[0];
+    }
+
+    /** The same, ready to change and save: a new row for someone who has none. The email is on until they switch it off (and WCF has to have switched it on). */
+    public static WCF_Community_Member__c myChoices(Id cid) {
+        WCF_Community_Member__c c = choices(cid);
+        return c == null ? new WCF_Community_Member__c(Member__c = cid, Messages_On__c = false, Email_Notices__c = true) : c;
     }
 
     /** A thread moves to the top of its space when something under it becomes shown. */
@@ -299,7 +391,9 @@ public without sharing class WCF_Forum {
 
     /** Closes a post's open reports. closer = the moderator whose decision closed them, or null when its writer took it back. */
     public static void closeReports(Id postId, Id closer) {
-        List<WCF_Community_Report__c> open = [SELECT Id FROM WCF_Community_Report__c WHERE Post__c = :postId AND Status__c = :REPORT_OPEN LIMIT 200];
+        closeReports([SELECT Id FROM WCF_Community_Report__c WHERE Post__c = :postId AND Status__c = :REPORT_OPEN LIMIT 200], closer);
+    }
+    public static void closeReports(List<WCF_Community_Report__c> open, Id closer) {
         for (WCF_Community_Report__c r : open) {
             r.Status__c = REPORT_CLOSED;
             r.Closed_By__c = closer;
@@ -322,6 +416,7 @@ public without sharing class WCF_Forum {
     public static Id contactId(Object raw) { return idOf(raw, Contact.SObjectType); }
     public static Id postId(Object raw) { return idOf(raw, WCF_Community_Post__c.SObjectType); }
     public static Id cohortId(Object raw) { return idOf(raw, Cohort__c.SObjectType); }
+    public static Id groupId(Object raw) { return idOf(raw, WCF_Community_Group__c.SObjectType); }
 
     public static Map<String, Object> body(RestRequest req) {
         try {

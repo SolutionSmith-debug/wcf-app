@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One private message between two graduates. Never copied into an email, a log or a report, and shown to a moderator only when one of the two reports it (or the one just after it). Removed = its sender took it back.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Community Message</label>
+    <nameField>
+        <displayFormat>MSG-{000000}</displayFormat>
+        <label>Community Message Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Community Messages</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

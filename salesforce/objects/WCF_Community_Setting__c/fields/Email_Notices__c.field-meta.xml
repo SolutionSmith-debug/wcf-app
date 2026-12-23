@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Email_Notices__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Members who have not switched it off are emailed that something new is in their account: a reply or a message. The email never says which.</description>
+    <label>Email Notices</label>
+    <trackHistory>true</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

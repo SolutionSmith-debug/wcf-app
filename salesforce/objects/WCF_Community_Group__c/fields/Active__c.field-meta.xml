@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Active__c</fullName>
+    <defaultValue>true</defaultValue>
+    <description>Off = closed: a closed topic can't be picked, and a closed group doesn't show to members. What was posted is kept.</description>
+    <label>In Use</label>
+    <trackHistory>true</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

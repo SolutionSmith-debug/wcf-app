@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Space__c</fullName>
-    <description>Class = the people in one class (Cohort). Graduates = everyone who has finished the course.</description>
+    <description>Class = the people in one class (Cohort). Graduates = everyone who has finished the course. Group = the graduates who joined one group (Topic Or Group).</description>
     <label>Space</label>
     <required>false</required>
     <type>Picklist</type>
@@ -18,6 +18,11 @@
                 <fullName>Graduates</fullName>
                 <default>false</default>
                 <label>Graduates</label>
+            </value>
+            <value>
+                <fullName>Group</fullName>
+                <default>false</default>
+                <label>Group</label>
             </value>
         </valueSetDefinition>
     </valueSet>

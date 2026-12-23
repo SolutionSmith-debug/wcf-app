@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One graduate in one community group. Written by WCF_MemberForum when the member joins and deleted when they leave. Two rows for one person in one group (after a merge of records) count once.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Community Membership</label>
+    <nameField>
+        <displayFormat>CMEM-{000000}</displayFormat>
+        <label>Community Membership Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Community Memberships</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

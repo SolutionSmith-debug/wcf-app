@@ -19,7 +19,7 @@ export const PHOTO_BASE = "/services/apexrest/wcfmemberphoto/v1";
 /** Saving a photo: a few tries to get one they like, not a stream. */
 export const PHOTO_CHANGE_LIMIT: Limit = { free: 12, capS: 3600 };
 const REF_S = 12 * 3600;
-const FILE_TIMEOUT_MS = 30_000;
+export const FILE_TIMEOUT_MS = 30_000;
 /** A Salesforce File (ContentDocument) Id. The sample data uses the same shape. */
 const DOC_ID = /^069[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$/;
 export const isPhotoId = (x: unknown): x is string => typeof x === "string" && DOC_ID.test(x);
@@ -102,17 +102,17 @@ async function jsonCall(env: Env, path: string, contactId: string, body?: Uint8A
 }
 
 /**
- * A picture from Salesforce, only if Salesforce says it answered for this member, and only once it has been taken
- * apart and found to be a JPEG of a sensible size. null = no photo to show.
+ * A picture from Salesforce, only if Salesforce says it answered for `subject` (the member asking, or for staff the
+ * record they asked about), and only once it has been taken apart and found to be a JPEG of a sensible size. null = no
+ * photo to show. Also used for photos in community posts (worker/forum.ts, worker/forum-staff.ts).
  */
-async function pictureCall(env: Env, path: string, query: Record<string, string>, contactId: string): Promise<Uint8Array | null> {
-  const res = await serviceCall(env, PHOTO_BASE + path, query, undefined, FILE_TIMEOUT_MS);
+export async function pictureFrom(res: Response, subject: string): Promise<Uint8Array | null> {
   if (res.status === 404) {
     await res.body?.cancel();
     return null;
   }
   if (!res.ok) throw new SalesforceError(res.status === 403 ? "forbidden" : "upstream", `member photo ${res.status}`);
-  if (res.headers.get("X-WCF-Contact") !== contactId) {
+  if (res.headers.get("X-WCF-Contact") !== subject) {
     await res.body?.cancel();
     console.error("member_record_mismatch");
     throw new SalesforceError("upstream", "photo was for a different record");
@@ -126,6 +126,12 @@ async function pictureCall(env: Env, path: string, query: Record<string, string>
   if (bytes.length > PHOTO_MAX_BYTES) return null;
   return cleanJpeg(bytes)?.bytes ?? null;
 }
+const pictureCall = async (env: Env, path: string, query: Record<string, string>, contactId: string): Promise<Uint8Array | null> =>
+  pictureFrom(await serviceCall(env, PHOTO_BASE + path, query, undefined, FILE_TIMEOUT_MS), contactId);
+
+/** A picture to show in the page. Never kept by the browser (every /api/ answer is no-store). */
+export const picture = (bytes: Uint8Array): Response =>
+  new Response(bytes, { headers: { "Content-Type": "image/jpeg", "Content-Disposition": 'inline; filename="photo.jpg"', "Content-Length": String(bytes.length) } });
 
 /** Whether the signed-in member has a photo. */
 export async function photoStatus(env: Env, contactId: string, mock: boolean): Promise<{ photo: boolean }> {
@@ -164,7 +170,7 @@ const mockPhotos = new Map<string, Uint8Array>();
 const SAMPLE_B64 =
   "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAB4AHgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD0OiiitTMKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKZNNHbwtNM4SNBksafXFa3qrajdFI3P2aM/IMYyfU/wCen40AaN54sIkZLOBSobiSQn5h9OMfnWb/AMJDqv8Az9f+Q1/wrMoqrE3OgtfFkyYW6gWQcDch2n3OOhP5V0lrdwXkPnW8gkTOMjjB+led1d0vUZNNu1kVj5bECROu4f4+lKw7neUU2KRJokljOUdQyn1Bp1IYUUUUAFFFFABRRRQAUUUUAU9XuGtdKuJUzuC7QQcEEnGc+2c1wVd1rkTTaNcopAIXdz6KQT/KuFpoTCiiimIKKKKAO08NXDT6QqtnMLGPJOcjqP54/CtWsfwvE0ekbyRiWRmGPTgf0NbFSUFFFFABRRRQAUUUUAFFFFABXCatpr6beGP5jE3MbkfeH+I/z1ru6gvLOG+t2gnXKnoR1U+o96EJnntFbl54XvIpGNqVmj3fKC2GA988Vm/2bf8A/Plcf9+m/wAKoRVqxY2cl/dpbxA/MfmYDO0dzV+18NX9xhpFWBDg5c84PsO/scV1Gn6db6bCY4FPzHLO3LN9aVwsTwRLbwRwoSVjUKCeuAMU+iikUFFFFABRRRQAUUUUAFFFMmmjt4WmmcJGgyWNAD6yL7xJZWmVhP2mT0Q/KOn8X+GawdV1ufUWaNCY7bIxH3OO5/w6dPrWXTsK5tzeKb+QMsSRRAn5SFywH48fpVf/AISHVf8An6/8hr/hWZRTEbEXijUY1IfypTnO50wfpxitey8T2lw2y4Q2zE8Encv59v5e9chRRYLnpCsrqHRgysMgg5BFLXCabq1zpsn7tt0RbLxno3+B/wDrV2lneQ31us8DZU9Qeqn0PvU2HcnooooGFFFFABRRRQAVxWt6q2o3RSNz9mjPyDGMn1P+en41veJL77JpxhU/vLjKD2X+L/D8a42mhMKKKKYgooooAKKKKACrul6jJpt2sisfLYgSJ13D/H0qlRQB6PFIk0SSxnKOoZT6g06uf8K33mQPZOfmi+dP90nn8if19q6CpKCiiigAooooA5HxTMJNTWJXJEUYBXnAJ5/lisStPxD/AMhy4/4D/wCgisyqJCiiigAooooAKKKKACiiigDR0CYQazAWcqrkocZ5yOB+eK7iuA03/kKWn/XdP/QhXf0mNBRRRSGFFFFAHHeKIlj1feCcyxqxz68j+grHooqiWFFFFABRRRQAUUUUAFFFFAF/Q4lm1m2RiQA27j1UEj+Vd1RRSY0FFFFIZ//Z";
 let sample: Uint8Array | null = null;
-function SAMPLE_JPEG(): Uint8Array {
+export function SAMPLE_JPEG(): Uint8Array {
   if (!sample) sample = Uint8Array.from(atob(SAMPLE_B64), (ch) => ch.charCodeAt(0));
   return sample;
 }

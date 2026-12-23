@@ -1,10 +1,14 @@
 // The member community, for staff: /api/forum/*. The page is "Member community".
 //
-//   GET  /           settings, who moderates, and (moderators only) the posts waiting to be read and the spaces
-//   POST /space      {kind, cohortId, before}          moderators: read one space, every thread whatever its state
-//   POST /decide     {id, action: show | hide, reason} moderators: show a post, or take it down with a reason
-//   POST /say        {kind, cohortId, parent, text}    moderators: post or reply as WCF
-//   POST /settings   {open, posting, reviewFirst, holdWatched, supportNote, reportsToHide, watchPhrases}   super admins
+//   GET  /           settings, who moderates, and (moderators only) the posts waiting to be read, the private messages
+//                    members have reported, the spaces, and the topics and groups
+//   GET  /photo/:id  moderators: the photo on a post
+//   POST /space      {kind, cohortId, groupId, before}   moderators: read one space, every thread whatever its state
+//   POST /decide     {id, action: show | hide, reason}   moderators: show a post, or take it down with a reason
+//   POST /message    {id, action: leave | hide, reason}  moderators: a reported private message
+//   POST /say        {kind, cohortId, groupId, topic, parent, text}   moderators: post or reply as WCF
+//   POST /group      {id, kind, name, about, active}     moderators: add, change, close or reopen a topic or a group
+//   POST /settings   every setting at once (SETTING_KEYS)   super admins
 //
 // The Apex class WCF_AppForum decides everything, as the signed-in person. WHO moderates is whoever holds the
 // Community moderator role (permission set WCF_Community_Moderator, given on the Staff access page): nobody is named
@@ -12,22 +16,30 @@
 // decided either yet (A.J.'s review, Dec 21 2026). A watch phrase only puts a post in front of a moderator: nothing
 // here scores a person, opens a follow-up or tells anyone by itself.
 //
-// Salesforce never sends who reported a post, and a moderator can't decide on a post they wrote as a participant.
-// The activity log gets the action and its code (show, hide and why, post or reply, which settings are on): never a
-// post's words, a watch phrase or a member's name. No AI agent tool reads or writes any of this, and none may be added.
+// PRIVATE MESSAGES reach a moderator only when one of the two people reported one: that message and the few before it
+// (REPORT_CONTEXT). There is no route here to a conversation, and none may be added: members were told so before they
+// wrote (src/lib/messages.ts). Each look at a reported message is written to the activity log.
+//
+// Salesforce never sends who reported a post, and a moderator can't decide on a post they wrote as a participant or a
+// conversation they are part of. The activity log gets the action and its code (show, hide and why, post or reply,
+// which settings are on): never a post's or message's words, a watch phrase, a group's name or a member's name. No AI agent tool reads or writes any of this, and none may be added.
 
 import { Hono } from "hono";
 import { useMock } from "./data";
 import { communityOpen } from "./forum-switch";
-import { sampleDecide, sampleOverview, sampleSay, sampleSettings, sampleSpace, SampleStop } from "./forum-sample";
+import { samplePicture, sampleStaff, SampleStop } from "./forum-sample";
 import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
-import { OWN_RECORD, SalesforceError, apex } from "./salesforce";
+import { SAMPLE_JPEG, picture, pictureFrom } from "./photo-data";
+import { OWN_RECORD, SalesforceError, apex, apexFile } from "./salesforce";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import {
-  HELD_FOR, PAGE, PHRASES_MAX, POST_MAX, REPLY_MAX, cleanPhrase, cleanPostText, cleanSettings, isHideReason, isReportReason, isSpaceKind, isStaffStatus, queueOrder,
-  type ForumOverview, type ForumSettings, type HideReason, type SpaceKind, type StaffCursor, type StaffPost, type StaffSpace, type StaffSpaceData, type StaffThread,
+  ABOUT_MAX, ALT_MAX, GROUP_NAME_MAX, HELD_FOR, PAGE, PHRASES_MAX, POST_MAX, REPLY_MAX, SETTING_FLAGS, cleanLine, cleanPhrase, cleanPostText, cleanSettings,
+  isHideReason, isReportReason, isSpaceKind, isStaffStatus, queueOrder,
+  type ForumOverview, type ForumSettings, type HideReason, type SpaceKey, type StaffCursor, type StaffGroup, type StaffMessage, type StaffMessageLine, type StaffPost,
+  type StaffSpace, type StaffSpaceData, type StaffThread,
 } from "../src/lib/forum";
+import { MESSAGE_MAX, REPORT_CONTEXT } from "../src/lib/messages";
 
 export const forumStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
 forumStaff.use("*", requireSession, async (c, next) => {
@@ -48,27 +60,36 @@ const line = (x: unknown, max: number): string | null =>
 const iso = (x: unknown): string | null => (typeof x === "string" && x.length <= 40 && !Number.isNaN(Date.parse(x)) ? new Date(x).toISOString() : null);
 const count = (x: unknown): number => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? Math.min(x, 1_000_000) : 0);
 const isId = (x: unknown): x is string => typeof x === "string" && (isSfId(x) || isSampleId(x));
-const cohortOf = (x: unknown): string | null | undefined => (x === null || x === undefined ? null : isId(x) ? x : undefined);
+const idOrNull = (x: unknown): string | null | undefined => (x === null || x === undefined ? null : isId(x) ? x : undefined);
+/** A space named by its kind and the one Id that goes with it: a class, a group, or neither for the graduates' space. */
+function spaceKey(kind: unknown, cohort: unknown, group: unknown): SpaceKey | null {
+  const cohortId = idOrNull(cohort), groupId = idOrNull(group);
+  if (!isSpaceKind(kind) || cohortId === undefined || groupId === undefined || (kind === "class") !== (cohortId !== null) || (kind === "group") !== (groupId !== null)) return null;
+  return { kind, cohortId, groupId };
+}
+const reportsOn = (x: unknown) => list(x).map(obj).flatMap((r) => (isReportReason(r.reason) ? [{ reason: r.reason, at: iso(r.at) }] : [])).slice(0, 50);
+const personIn = (x: unknown) => {
+  const a = obj(x);
+  return isId(a.personId) ? { personId: a.personId, name: line(a.name, 120) ?? "Unnamed member" } : null;
+};
 
 export function cleanStaffPost(x: unknown): StaffPost | null {
   const o = obj(x);
-  const kind = isSpaceKind(o.kind) ? o.kind : null;
+  const space = spaceKey(o.kind, o.cohort, o.group);
   const text = cleanPostText(o.text, POST_MAX);
   const at = iso(o.at);
-  const cohortId = cohortOf(o.cohort);
-  if (!isId(o.id) || !kind || !text || !at || !isStaffStatus(o.status) || cohortId === undefined) return null;
-  const own = o.own === true;
-  const a = obj(o.author);
-  const author = isId(a.personId) ? { personId: a.personId, name: line(a.name, 120) ?? "Unnamed member" } : null;
+  if (!isId(o.id) || !space || !text || !at || !isStaffStatus(o.status)) return null;
+  const own = o.own === true, hasPicture = o.picture === true;
+  const author = personIn(o.author);
   const d = obj(o.decided);
   const action = d.action === "show" || d.action === "hide" ? d.action : null;
   return {
-    id: o.id, ref: line(o.ref, 20) ?? "", kind, cohortId, space: line(o.space, 120),
+    id: o.id, ref: line(o.ref, 20) ?? "", ...space, space: line(o.space, 120), topic: line(o.topic, GROUP_NAME_MAX), picture: hasPicture, alt: hasPicture ? line(o.alt, ALT_MAX) : null,
     replyTo: isId(o.replyTo) ? { id: o.replyTo, text: cleanPostText(o.replyToText, POST_MAX)?.slice(0, 300) ?? null } : null,
     author, postedBy: author ? null : line(o.postedBy, 120), text, at, status: o.status,
     // Nothing about how their own post was handled reaches a moderator who is also a participant.
     heldFor: own ? null : HELD_FOR.find((h) => h === o.heldFor) ?? null, watch: !own && o.watch === true,
-    reports: own ? [] : list(o.reports).map(obj).flatMap((r) => (isReportReason(r.reason) ? [{ reason: r.reason, at: iso(r.at) }] : [])).slice(0, 50),
+    reports: own ? [] : reportsOn(o.reports),
     decided: own || !action ? null : { action, by: line(d.by, 120), on: iso(d.on), reason: isHideReason(d.reason) ? d.reason : null },
     own,
   };
@@ -76,19 +97,42 @@ export function cleanStaffPost(x: unknown): StaffPost | null {
 
 function cleanSpace(x: unknown): StaffSpace | null {
   const o = obj(x);
-  const cohortId = cohortOf(o.cohort);
-  if (!isSpaceKind(o.kind) || cohortId === undefined || (o.kind === "class") !== (cohortId !== null)) return null;
-  return { kind: o.kind, cohortId, name: o.kind === "class" ? line(o.name, 120) ?? "Unnamed class" : null, posts: count(o.posts), lastPostOn: iso(o.lastPostOn) };
+  const space = spaceKey(o.kind, o.cohort, o.group);
+  if (!space) return null;
+  const name = space.kind === "graduates" ? null : line(o.name, 120) ?? (space.kind === "class" ? "Unnamed class" : "Unnamed group");
+  return { ...space, name, posts: count(o.posts), lastPostOn: iso(o.lastPostOn) };
 }
 
-/** Settings as Salesforce holds them. Anything out of shape reads as the safest setting: closed, every post read first. */
+function messageLine(x: unknown): StaffMessageLine | null {
+  const o = obj(x);
+  const text = cleanPostText(o.text, MESSAGE_MAX), at = iso(o.at);
+  return text && at && isStaffStatus(o.status) ? { from: personIn(o.from), text, at, status: o.status } : null;
+}
+/** A reported private message and the few before it. Anything more that Salesforce sent would stop here. */
+export function cleanStaffMessage(x: unknown): StaffMessage | null {
+  const o = obj(x);
+  const top = messageLine(o), reports = reportsOn(o.reports);
+  if (!isId(o.id) || !top || !reports.length) return null;
+  return { id: o.id, ref: line(o.ref, 20) ?? "", ...top, reports, before: list(o.before).slice(-REPORT_CONTEXT).map(messageLine).filter((m): m is StaffMessageLine => m !== null) };
+}
+
+function cleanGroup(x: unknown): StaffGroup | null {
+  const o = obj(x);
+  const name = line(o.name, GROUP_NAME_MAX), kind = o.kind === "topic" || o.kind === "group" ? o.kind : null;
+  return isId(o.id) && kind && name
+    ? { id: o.id, kind, name, about: line(o.about, ABOUT_MAX), active: o.active === true, posts: count(o.posts), members: kind === "group" ? count(o.members) : 0 } : null;
+}
+const cleanGroups = (x: unknown): StaffGroup[] => list(x).slice(0, 500).map(cleanGroup).filter((g): g is StaffGroup => g !== null);
+
+/** Settings as Salesforce holds them. Anything out of shape reads as the safest setting: closed, everything read first, nothing extra on. */
 function settingsFrom(x: unknown): ForumSettings {
   const o = obj(x);
   const n = typeof o.reportsToHide === "number" && Number.isInteger(o.reportsToHide) && o.reportsToHide >= 0 && o.reportsToHide <= 5 ? o.reportsToHide : 1;
   const phrases = [...new Set(list(o.watchPhrases).map(cleanPhrase).filter((p): p is string => p !== null))].slice(0, PHRASES_MAX);
   return {
     open: o.open === true, posting: o.posting !== false, reviewFirst: o.reviewFirst !== false, holdWatched: o.holdWatched !== false,
-    supportNote: o.supportNote !== false, reportsToHide: n, watchPhrases: phrases,
+    supportNote: o.supportNote !== false, messages: o.messages === true, photos: o.photos === true, reviewPhotos: o.reviewPhotos !== false, emailNotices: o.emailNotices === true,
+    reportsToHide: n, watchPhrases: phrases,
   };
 }
 
@@ -101,7 +145,9 @@ export function cleanOverview(x: unknown): ForumOverview {
     moderators: list(o.moderators).map((m) => line(m, 120)).filter((m): m is string => m !== null).slice(0, 200),
     queue: moderator ? list(o.queue).slice(0, 400).map(cleanStaffPost).filter((p): p is StaffPost => p !== null && !p.own).sort(queueOrder) : [],
     own: moderator ? count(o.own) : 0,
-    spaces: moderator ? list(o.spaces).slice(0, 100).map(cleanSpace).filter((s): s is StaffSpace => s !== null) : [],
+    spaces: moderator ? list(o.spaces).slice(0, 200).map(cleanSpace).filter((s): s is StaffSpace => s !== null) : [],
+    messages: moderator ? list(o.messages).slice(0, 200).map(cleanStaffMessage).filter((m): m is StaffMessage => m !== null) : [],
+    groups: moderator ? cleanGroups(o.groups) : [],
   };
 }
 
@@ -110,28 +156,27 @@ const cursor = (x: unknown): StaffCursor | null => {
   return isId(o.id) && typeof o.at === "number" && Number.isSafeInteger(o.at) && o.at >= 0 ? { at: o.at, id: o.id } : null;
 };
 
-export function cleanSpaceData(x: unknown, asked: { kind: SpaceKind; cohortId: string | null }): StaffSpaceData {
+const sameSpace = (a: SpaceKey, b: SpaceKey): boolean => a.kind === b.kind && a.cohortId === b.cohortId && a.groupId === b.groupId;
+
+export function cleanSpaceData(x: unknown, asked: SpaceKey): StaffSpaceData {
   const o = obj(x);
   const threads = list(o.threads).slice(0, PAGE).flatMap((t): StaffThread[] => {
     const top = cleanStaffPost(t);
     // Only posts from the space that was asked for.
-    if (!top || top.kind !== asked.kind || top.cohortId !== asked.cohortId) return [];
-    const replies = list(obj(t).replies).slice(0, 2000).map(cleanStaffPost).filter((r): r is StaffPost => r !== null && r.kind === asked.kind && r.cohortId === asked.cohortId);
+    if (!top || !sameSpace(top, asked)) return [];
+    const replies = list(obj(t).replies).slice(0, 2000).map(cleanStaffPost).filter((r): r is StaffPost => r !== null && sameSpace(r, asked));
     return [{ ...top, replies }];
   });
-  return { asOf: iso(o.asOf) ?? new Date().toISOString(), space: { ...asked, name: asked.kind === "class" ? line(obj(o.space).name, 120) : null }, threads, more: cursor(o.more) };
+  return { asOf: iso(o.asOf) ?? new Date().toISOString(), space: { ...asked, name: asked.kind === "graduates" ? null : line(obj(o.space).name, 120) }, threads, more: cursor(o.more) };
 }
 
 // ── what the page may send ───────────────────────────────────────────────────
 
 const keysIn = (b: Record<string, unknown>, allowed: string[]): boolean => Object.keys(b).every((k) => allowed.includes(k));
 
-/** A space named by the page: a class by its Id, or the graduates' space. */
-function spaceIn(b: Record<string, unknown>): { kind: SpaceKind; cohortId: string | null } | null {
-  const cohortId = cohortOf(b.cohortId);
-  if (!isSpaceKind(b.kind) || cohortId === undefined || (b.kind === "class") !== (cohortId !== null)) return null;
-  return { kind: b.kind, cohortId };
-}
+/** A space named by the page, and what Salesforce calls it. */
+const spaceIn = (b: Record<string, unknown>): SpaceKey | null => spaceKey(b.kind, b.cohortId, b.groupId);
+const spaceBody = (s: SpaceKey) => ({ kind: s.kind, ...(s.cohortId ? { cohort: s.cohortId } : {}), ...(s.groupId ? { group: s.groupId } : {}) });
 
 export interface Decision { id: string; action: "show" | "hide"; reason: HideReason | null }
 export function checkDecision(b: Record<string, unknown> | null): Decision | null {
@@ -139,10 +184,23 @@ export function checkDecision(b: Record<string, unknown> | null): Decision | nul
   if (b.action === "show") return b.reason === undefined || b.reason === null ? { id: b.id, action: "show", reason: null } : null;
   return b.action === "hide" && isHideReason(b.reason) ? { id: b.id, action: "hide", reason: b.reason } : null;
 }
+/** The same for a reported private message: leave it showing to the two of them, or take it down with a reason. */
+export function checkMessageDecision(b: Record<string, unknown> | null): { id: string; action: "leave" | "hide"; reason: HideReason | null } | null {
+  const v = checkDecision(b && b.action === "leave" ? { ...b, action: "show" } : b?.action === "show" ? null : b);
+  return v && { ...v, action: v.action === "show" ? "leave" : "hide" };
+}
+
+/** A topic or a group to add (no id) or change. Its kind never changes: Salesforce refuses that. */
+export function checkGroup(b: Record<string, unknown> | null): { id: string | null; kind: "topic" | "group"; name: string; about: string | null; active: boolean } | null {
+  if (!b || !keysIn(b, ["id", "kind", "name", "about", "active"]) || typeof b.active !== "boolean" || (b.kind !== "topic" && b.kind !== "group")) return null;
+  const id = idOrNull(b.id), name = cleanLine(b.name, GROUP_NAME_MAX);
+  const blank = b.about === null || b.about === undefined || b.about === "", about = blank ? null : cleanLine(b.about, ABOUT_MAX);
+  return id === undefined || !name || (!blank && !about) ? null : { id, kind: b.kind, name, about, active: b.active };
+}
 
 // ── Salesforce, or the sample community on localhost ─────────────────────────
 
-const REFUSALS = ["no_moderator", "gone"] as const;
+const REFUSALS = ["no_moderator", "gone", "same_name", "too_many", "no_topic"] as const;
 type Refusal = (typeof REFUSALS)[number];
 class Refused extends Error {
   constructor(readonly code: Refusal | "bad_text") {
@@ -162,14 +220,8 @@ async function ask(c: C, method: "GET" | "POST", path: string, body?: Record<str
       throw e;
     }
   }
-  const by = c.get("session").displayName;
   try {
-    if (path === "/overview") return sampleOverview();
-    const b = body ?? {};
-    if (path === "/space") return sampleSpace(b as Parameters<typeof sampleSpace>[0]);
-    if (path === "/decide") return sampleDecide(b as Parameters<typeof sampleDecide>[0], by);
-    if (path === "/say") return sampleSay(b as Parameters<typeof sampleSay>[0], by);
-    return sampleSettings(b as unknown as ForumSettings, by);
+    return sampleStaff(path, body ?? {}, c.get("session").displayName);
   } catch (e) {
     if (!(e instanceof SampleStop)) throw e;
     if (e.status === 409 && REFUSALS.some((r) => r === e.code)) throw new Refused(e.code as Refusal);
@@ -194,7 +246,23 @@ const whyOf = (e: unknown): string => (e instanceof Refused ? e.code : e instanc
 
 forumStaff.get("/", async (c) => {
   try {
-    return c.json(cleanOverview(await ask(c, "GET", "/overview")));
+    const o = cleanOverview(await ask(c, "GET", "/overview"));
+    // Somebody's private words are on this answer only when one of the two reported them. Who looked is written down.
+    if (o.messages.length) await log(c, "forum.message", "ok", null, `saw ${o.messages.length} reported`);
+    return c.json(o);
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+
+/** The photo on a post. Taken apart again before a moderator sees it. */
+forumStaff.get("/photo/:id", async (c) => {
+  const id = c.req.param("id");
+  if (!isId(id)) return c.json({ error: "bad_request" }, 400);
+  try {
+    const bytes = useMock(c.env, c.req.url) ? samplePicture(null, id, SAMPLE_JPEG)
+      : await pictureFrom(await apexFile(c.env, c.get("session"), "GET", "/photo", { post: id }, BASE), id);
+    return bytes ? picture(bytes) : c.json({ error: "not_found" }, 404);
   } catch (e) {
     return trouble(c, e);
   }
@@ -202,11 +270,11 @@ forumStaff.get("/", async (c) => {
 
 forumStaff.post("/space", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
-  const space = b && keysIn(b, ["kind", "cohortId", "before"]) ? spaceIn(b) : null;
+  const space = b && keysIn(b, ["kind", "cohortId", "groupId", "before"]) ? spaceIn(b) : null;
   const before = b?.before === undefined || b.before === null ? null : cursor(b.before);
   if (!b || !space || (b.before !== undefined && b.before !== null && !before)) return c.json({ error: "bad_request" }, 400);
   try {
-    return c.json(cleanSpaceData(await ask(c, "POST", "/space", { kind: space.kind, cohort: space.cohortId, before }), space));
+    return c.json(cleanSpaceData(await ask(c, "POST", "/space", { ...spaceBody(space), before }), space));
   } catch (e) {
     return trouble(c, e);
   }
@@ -228,17 +296,50 @@ forumStaff.post("/decide", requireAppWrite, async (c) => {
   }
 });
 
+/** A private message a member reported: leave it, or take it down. Either way the reports on it are closed. */
+forumStaff.post("/message", requireAppWrite, async (c) => {
+  const v = checkMessageDecision(await jsonObject(c));
+  if (!v) return c.json({ error: "bad_request" }, 400);
+  const what = v.action === "hide" ? `hide: ${v.reason}` : "leave";
+  try {
+    const r = obj(await ask(c, "POST", "/message", v.action === "hide" ? { message: v.id, action: v.action, reason: v.reason } : { message: v.id, action: v.action }));
+    if (r.ok !== true) throw new SalesforceError("upstream", "decision answer did not match");
+    await log(c, "forum.message", "ok", v.id, what);
+    return c.json({ ok: true });
+  } catch (e) {
+    await log(c, "forum.message", outcomeOf(e), v.id, `${what} (${whyOf(e)})`);
+    return trouble(c, e);
+  }
+});
+
+forumStaff.post("/group", requireAppWrite, async (c) => {
+  const v = checkGroup(await jsonObject(c));
+  if (!v) return c.json({ error: "bad_request" }, 400);
+  const what = `${v.id ? (v.active ? "change" : "close") : "add"} a ${v.kind}`; // never its name
+  try {
+    const r = obj(await ask(c, "POST", "/group", { ...v }));
+    if (r.ok !== true) throw new SalesforceError("upstream", "group answer did not match");
+    await log(c, "forum.group", "ok", v.id, what);
+    return c.json({ ok: true, groups: cleanGroups(r.groups) });
+  } catch (e) {
+    await log(c, "forum.group", outcomeOf(e), v.id, `${what} (${whyOf(e)})`);
+    return trouble(c, e);
+  }
+});
+
 forumStaff.post("/say", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
-  if (!b || !keysIn(b, ["kind", "cohortId", "parent", "text"])) return c.json({ error: "bad_request" }, 400);
+  if (!b || !keysIn(b, ["kind", "cohortId", "groupId", "topic", "parent", "text"])) return c.json({ error: "bad_request" }, 400);
+  const topic = idOrNull(b.topic);
   const parent = b.parent === undefined || b.parent === null ? null : isId(b.parent) ? b.parent : undefined;
   const space = parent ? null : spaceIn(b);
-  if (parent === undefined || (parent ? b.kind !== undefined || b.cohortId !== undefined : !space)) return c.json({ error: "bad_request" }, 400);
+  if (parent === undefined || topic === undefined || (parent ? ["kind", "cohortId", "groupId", "topic"].some((k) => b[k] !== undefined) : !space) || (topic && space?.kind !== "graduates"))
+    return c.json({ error: "bad_request" }, 400);
   const text = cleanPostText(b.text, parent ? REPLY_MAX : POST_MAX);
   if (!text) return c.json({ error: "bad_text" }, 400);
   const what = parent ? "reply" : "post";
   try {
-    const r = obj(await ask(c, "POST", "/say", parent ? { parent, text } : { kind: space!.kind, cohort: space!.cohortId, text }));
+    const r = obj(await ask(c, "POST", "/say", parent ? { parent, text } : { ...spaceBody(space!), ...(topic ? { topic } : {}), text }));
     const post = cleanStaffPost(r.post);
     if (r.ok !== true || !post) throw new SalesforceError("upstream", "post answer did not match");
     await log(c, "forum.say", "ok", post.id, what); // never the words
@@ -253,7 +354,7 @@ forumStaff.post("/settings", requireAppWrite, async (c) => {
   const v = cleanSettings(await jsonObject(c));
   if (!v) return c.json({ error: "bad_request" }, 400);
   // Which switches are on, and how many phrases: never the phrases themselves.
-  const on = (["open", "posting", "reviewFirst", "holdWatched", "supportNote"] as const).filter((k) => v[k]).join(", ") || "none";
+  const on = SETTING_FLAGS.filter((k) => v[k]).join(", ") || "none";
   const what = `on: ${on}; reports to hide: ${v.reportsToHide}; phrases: ${v.watchPhrases.length}`;
   try {
     const data = cleanOverview(await ask(c, "POST", "/settings", { ...v }));
