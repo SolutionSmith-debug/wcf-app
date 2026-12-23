@@ -164,14 +164,13 @@ private class WCF_AppTracksWorkTest {
         System.assertEquals(false, [SELECT IsActive FROM Campaign WHERE Id = :ev].IsActive);
     }
 
-    @IsTest static void everyTrackLogsTimeClearsAlertsAndAsksForApprovals() {
+    @IsTest static void everyTrackLogsTimeAndClearsAlerts() {
         Map<String, String> reason = new Map<String, String>{ RES => 'Call Request', DOG => 'Service Dog Application', CR => 'Website Inquiry' };
         for (String g : reason.keySet()) {
             WCF_Outreach__c o = new WCF_Outreach__c(Contact__c = who('TrackWork'), Reason__c = reason.get(g), Status__c = 'Pending Outreach', Opened_On__c = System.now());
             insert o;
             reason.put(g, o.Id);
         }
-        insert new WCF_Decision_Authority__c(Request_Type__c = 'System change', Active__c = true, Any_Admin__c = true);
         Test.startTest();
         for (String g : reason.keySet()) System.runAs(WCF_AppTestRoles.onTrack('any', g)) {
             System.assertEquals(200, send(new Press('wcfapptime', 'save', new Map<String, Object>{ 'id' => null, 'workedOn' => String.valueOf(WCF_AppApi.todayEt()), 'minutes' => 30,
@@ -187,16 +186,25 @@ private class WCF_AppTracksWorkTest {
             WCF_AppAlerts.doGet();
             String alert = (String) ((Map<String, Object>) ((List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(said())).get('items'))[0]).get('key');
             System.assertEquals(200, send(new Press('wcfalerts', 'done', new Map<String, Object>{ 'keys' => new List<Object>{ alert } })), g + ' ' + said());
+        }
+    }
+
+    /** The Approvals page opens for every track, with their own request only and nothing for them to decide. */
+    @IsTest static void everyTrackAsksForApprovalsAndDecidesNothing() {
+        insert new WCF_Decision_Authority__c(Request_Type__c = 'System change', Active__c = true, Any_Admin__c = true);
+        List<User> us = new List<User>();
+        for (String g : new List<String>{ RES, DOG, CR }) us.add(WCF_AppTestRoles.onTrack('asks', g));
+        Test.startTest();
+        for (User one : us) System.runAs(one) {
             System.assertEquals(200, send(new Press('wcfapprovals', 'request', new Map<String, Object>{ 'type' => 'system', 'title' => 'ZZTEST change', 'reason' => 'zz', 'before' => 'a', 'after' => 'b',
-                'evidence' => 'zz', 'recovery' => 'zz' })), g + ' ' + said());
-            // The Approvals page opens for them, with their own request only and nothing for them to decide.
+                'evidence' => 'zz', 'recovery' => 'zz' })), said());
             String page = read('wcfapprovals/v1/queue', null);
-            System.assert(page.startsWith('200'), g + ' ' + page);
+            System.assert(page.startsWith('200'), page);
             List<Object> asked = (List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(said())).get('requests');
-            System.assertEquals(1, asked.size(), g + ' ' + page);
+            System.assertEquals(1, asked.size(), page);
             Map<String, Object> mine = (Map<String, Object>) asked[0];
-            System.assertEquals(new List<Object>{ true, false }, new List<Object>{ mine.get('mine'), mine.get('canDecide') }, g + ' ' + page);
-            System.assertNotEquals(200, send(new Press('wcfapprovals', 'decide', new Map<String, Object>{ 'id' => mine.get('id'), 'decision' => 'approve' })), g);
+            System.assertEquals(new List<Object>{ true, false }, new List<Object>{ mine.get('mine'), mine.get('canDecide') }, page);
+            System.assertNotEquals(200, send(new Press('wcfapprovals', 'decide', new Map<String, Object>{ 'id' => mine.get('id'), 'decision' => 'approve' })));
         }
     }
 
