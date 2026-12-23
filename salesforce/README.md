@@ -169,6 +169,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - `objects/` — `WCF_App_Draft__c` (unsent applications), `WCF_Application_Health__c` (health and disability answers,
   apart from the application) and new fields on `WCF_Program__c` and `WCF_Reference__c`.
 - `permissionsets/WCF_Service_Dog_Health` — read the health answers. Service dog staff only.
+  The org's own `WCF_Service_Dog_Reviewer` set (not kept here) also reads them (Seth, Dec 23 2026): read on
+  `WCF_Application_Health__c` and every field this set reads. Copy that to Production with the rest.
 - `objects/*/fieldSets/PDF_*` — which answers the staff report PDF prints. Deploying a field set replaces its list, so
   compare with the org first. Never add a health field: the PDF is emailed.
 - `layouts/` — the health record and reference pages. The program page also needs the 15 new fields (two "Service Dog
