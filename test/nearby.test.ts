@@ -51,6 +51,11 @@ describe("VA's answer, re-shaped", () => {
     });
     expect(p).toMatchObject({ name: "A <b>Place</b>", miles: null, address: null, status: "notice" });
     expect(p.statusNote).toHaveLength(300);
+    // Every status VA's v1 schema lists: places that can't be visited are left out, the rest say what VA says.
+    const status = (code: string) => shapePlaces({ data: [{ id: "x", attributes: { name: "P", operatingStatus: { code, additionalInfo: "Note" } } }] })[0];
+    for (const code of ["CLOSED", "TEMPORARY_CLOSURE", "COMING_SOON"]) expect(status(code), code).toBeUndefined();
+    expect(["NORMAL", "LIMITED", "NOTICE", "TEMPORARY_LOCATION", "VIRTUAL_CARE", "SOMETHING_NEW"].map((c) => [status(c).status, status(c).statusNote]))
+      .toEqual([["normal", null], ["limited", "Note"], ["notice", "Note"], ["moved", "Note"], ["virtual", "Note"], ["normal", null]]);
     expect(() => shapePlaces({ data: "nope" })).toThrow();
     expect(() => shapePlaces(null)).toThrow();
     expect(shapePlaces({ data: [{}, { attributes: { name: "" } }, null] })).toEqual([]);

@@ -93,6 +93,10 @@ export function cleanVaPage(x: unknown): string | null {
   }
 }
 
+/** VA's operating status codes (VA Facilities API v1). Places that can't be visited are left out; the rest say what VA says. */
+const SHUT = new Set(["CLOSED", "TEMPORARY_CLOSURE", "COMING_SOON"]);
+const STATUS: Record<string, NearbyPlace["status"]> = { LIMITED: "limited", NOTICE: "notice", TEMPORARY_LOCATION: "moved", VIRTUAL_CARE: "virtual" };
+
 export function shapePlaces(raw: unknown): NearbyPlace[] {
   const r = obj(raw);
   if (!Array.isArray(r.data)) throw new VaError("bad_answer");
@@ -106,8 +110,8 @@ export function shapePlaces(raw: unknown): NearbyPlace[] {
     const f = obj(item), a = obj(f.attributes);
     const name = str(a.name, 120);
     if (!name || a.mobile === true) continue; // a mobile unit has no fixed place to go to
-    const code = str(obj(a.operatingStatus).code, 20).toUpperCase();
-    if (code === "CLOSED") continue;
+    const code = str(obj(a.operatingStatus).code, 30).toUpperCase();
+    if (SHUT.has(code)) continue;
     const phys = obj(obj(a.address).physical);
     const street = [str(phys.address1, 120), str(phys.address2, 120), str(phys.address3, 120)].filter(Boolean).join(", ");
     const city = str(phys.city, 60), state = /^[A-Z]{2}$/.test(str(phys.state, 2).toUpperCase()) ? str(phys.state, 2).toUpperCase() : "";
@@ -122,8 +126,8 @@ export function shapePlaces(raw: unknown): NearbyPlace[] {
         address: street && city && state ? { street, city, state, zip } : null,
         phone: cleanPhone(obj(a.phone).main),
         website: cleanVaPage(a.website),
-        status: code === "LIMITED" ? "limited" : code === "NOTICE" ? "notice" : "normal",
-        statusNote: code === "LIMITED" || code === "NOTICE" ? str(obj(a.operatingStatus).additionalInfo, 300) || null : null,
+        status: STATUS[code] ?? "normal",
+        statusNote: STATUS[code] ? str(obj(a.operatingStatus).additionalInfo, 300) || null : null,
       },
     });
   }
