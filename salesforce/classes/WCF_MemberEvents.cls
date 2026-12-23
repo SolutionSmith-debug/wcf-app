@@ -217,7 +217,7 @@ global without sharing class WCF_MemberEvents {
      */
     @TestVisible static void haveStatuses(Id eid) {
         Set<String> have = new Set<String>();
-        Integer last = 0;
+        Integer last = 2; // Salesforce's own two take 1 and 2, even where a query doesn't show them (tests)
         for (CampaignMemberStatus s : [SELECT Label, SortOrder FROM CampaignMemberStatus WHERE CampaignId = :eid]) {
             have.add(s.Label);
             if (s.SortOrder != null && s.SortOrder > last) last = s.SortOrder;
