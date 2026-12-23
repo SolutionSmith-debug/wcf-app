@@ -68,6 +68,7 @@ private class WCF_AppTracksWorkTest {
         else if (p.api == 'wcfsite') WCF_AppSiteEvents.doPost();
         else if (p.api == 'wcfapptime') WCF_AppTime.doPost();
         else if (p.api == 'wcfapprovals') WCF_AppApprovals.doPost();
+        else if (p.api == 'wcfalerts') WCF_AppAlerts.doPost();
         return RestContext.response.statusCode;
     }
     static String said() { return RestContext.response.responseBody.toString(); }
@@ -163,11 +164,28 @@ private class WCF_AppTracksWorkTest {
         System.assertEquals(false, [SELECT IsActive FROM Campaign WHERE Id = :ev].IsActive);
     }
 
-    @IsTest static void everyTrackLogsTimeAndAsksForApprovals() {
-        for (String g : new List<String>{ RES, DOG, CR }) System.runAs(WCF_AppTestRoles.onTrack('any', g)) {
+    @IsTest static void everyTrackLogsTimeClearsAlertsAndAsksForApprovals() {
+        Map<String, String> reason = new Map<String, String>{ RES => 'Call Request', DOG => 'Service Dog Application', CR => 'Website Inquiry' };
+        for (String g : reason.keySet()) {
+            WCF_Outreach__c o = new WCF_Outreach__c(Contact__c = who('TrackWork'), Reason__c = reason.get(g), Status__c = 'Pending Outreach', Opened_On__c = System.now());
+            insert o;
+            reason.put(g, o.Id);
+        }
+        Test.startTest();
+        for (String g : reason.keySet()) System.runAs(WCF_AppTestRoles.onTrack('any', g)) {
             System.assertEquals(200, send(new Press('wcfapptime', 'save', new Map<String, Object>{ 'id' => null, 'workedOn' => String.valueOf(WCF_AppApi.todayEt()), 'minutes' => 30,
                 'activity' => 'Staff training and meetings', 'program' => 'Resiliency', 'note' => 'zz' })), g + ' ' + said());
             System.assertEquals(200, send(new Press('wcfapptime', 'start', new Map<String, Object>{ 'activity' => 'Other', 'program' => 'Community', 'note' => null })), g + ' ' + said());
+            Id timer = [SELECT Id FROM WCF_Time_Entry__c WHERE OwnerId = :UserInfo.getUserId() AND Minutes__c = null].Id;
+            for (String step : new List<String>{ 'stop', 'delete' })
+                System.assertEquals(200, send(new Press('wcfapptime', step, new Map<String, Object>{ 'id' => timer })), g + ' ' + step + ' ' + said());
+            System.assertEquals(200, send(new Press('wcfapptime', 'outreach', new Map<String, Object>{ 'outreachId' => reason.get(g), 'minutes' => 10 })), g + ' ' + said());
+            RestContext.request = new RestRequest();
+            RestContext.request.requestURI = '/services/apexrest/wcfalerts/v1/feed';
+            RestContext.response = new RestResponse();
+            WCF_AppAlerts.doGet();
+            String alert = (String) ((Map<String, Object>) ((List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(said())).get('items'))[0]).get('key');
+            System.assertEquals(200, send(new Press('wcfalerts', 'done', new Map<String, Object>{ 'keys' => new List<Object>{ alert } })), g + ' ' + said());
             Integer s = send(new Press('wcfapprovals', 'request', new Map<String, Object>{ 'type' => 'system', 'title' => 'ZZTEST change', 'reason' => 'zz', 'before' => 'a', 'after' => 'b', 'evidence' => 'zz', 'recovery' => 'zz' }));
             // Nobody may be named as the approver of this kind in the org the test runs in: that is a plain answer, not a missing permission.
             System.assert(s == 200 || said().contains('type_not_open'), g + ' ' + s + ' ' + said());
