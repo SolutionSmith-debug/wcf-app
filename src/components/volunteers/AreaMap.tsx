@@ -89,11 +89,12 @@ export function AreaMap(props: Props) {
           {areas.map((a) => {
             const n = count(a.id), out = column.get(a.id);
             if (out !== undefined) return <span key={a.id} className="am-n am-out" style={at(934, out)}>{a.id} {n}</span>;
-            if (where === "us") return n > 0 && <span key={a.id} className={`am-n on-${shade(a.id)}`} style={at(...a.at)}>{n}</span>;
+            const shown = n > 0 || a.id === picked;
+            if (where === "us") return shown && <span key={a.id} className={`am-n on-${shade(a.id)}`} style={at(...a.at)}>{n}</span>;
             const inside = INSIDE.has(a.id), left = LEFT.has(a.id);
             return (
               <span key={a.id}>
-                {(n > 0 || inside) && <span className={`am-n on-${shade(a.id)}`} style={at(...a.at)}>{n > 0 && n}{inside && <small className={n > 0 ? undefined : "alone"}>{areaShort(a.id)}</small>}</span>}
+                {(shown || inside) && <span className={`am-n on-${shade(a.id)}`} style={at(...a.at)}>{shown && n}{inside && <small className={shown ? undefined : "alone"}>{areaShort(a.id)}</small>}</span>}
                 {!inside && <span className={`am-name ${left ? "is-left" : ""}`} data-none={n === 0 || undefined} style={at(left ? a.left : a.right, a.at[1])}>{areaShort(a.id)}</span>}
               </span>
             );

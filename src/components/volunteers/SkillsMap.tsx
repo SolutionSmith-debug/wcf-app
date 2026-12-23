@@ -138,7 +138,7 @@ function Display({ d, view }: { d: VolunteerMap; view: VolunteersView }) {
       <Grid d={d} where={where} group={group} skill={skill?.skill ?? null} picked={picked} cuts={cuts} sum={sum} go={go} pick={pick} />
 
       <div className="vm-two">
-        <Gaps skills={skillTotals} go={(s) => go({ skill: s, area: null })} />
+        <Gaps skills={skillTotals} />
         <Sure d={d} unknownHref={volunteersHref({ tab: "find", area: NOWHERE })} />
       </div>
     </>
@@ -220,7 +220,7 @@ function Grid({ d, where, group, skill, picked, cuts, sum, go, pick }: {
 }
 
 /** The skills nobody, or only one person, has: who to look for next. */
-function Gaps({ skills, go }: { skills: { name: string; n: number }[]; go: (skill: string) => void }) {
+function Gaps({ skills }: { skills: { name: string; n: number }[] }) {
   const none = skills.filter((s) => s.n === 0 && s.name !== "Other"), one = skills.filter((s) => s.n === 1 && s.name !== "Other");
   return (
     <Section id="vm-gaps" title="Skills to look for" hint="WCF has nobody, or only one person, to ask for these.">
@@ -229,7 +229,7 @@ function Gaps({ skills, go }: { skills: { name: string; n: number }[]; go: (skil
           <h3 className="vm-h3">Nobody yet</h3>
           {none.length ? <ul className="vm-tags">{none.map((s) => <li key={s.name}>{s.name}</li>)}</ul> : <p className="muted">Every skill has at least one person.</p>}
           <h3 className="vm-h3">Only one person</h3>
-          {one.length ? <ul className="vm-tags">{one.map((s) => <li key={s.name}><button type="button" className="link-btn" onClick={() => go(s.name)}>{s.name}</button></li>)}</ul> : <p className="muted">None: the rest have two or more.</p>}
+          {one.length ? <ul className="vm-tags">{one.map((s) => <li key={s.name}><a href={volunteersHref({ tab: "find", skill: s.name })} onClick={onLink}>{s.name}</a></li>)}</ul> : <p className="muted">None: the rest have two or more.</p>}
         </>
       )}
     </Section>
