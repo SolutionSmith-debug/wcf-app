@@ -2559,18 +2559,25 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect((one.body.posts as { text: string }[]).map((p) => p.text)).toEqual(["About work"]);
     const inside = await b.post(`${F}/open`, { group: f.groups[0].ref });
     expect([inside.body.kind, inside.body.name, (inside.body.posts as { text: string }[]).map((p) => p.text)]).toEqual(["group", "Early walks", ["On the trail"]]);
-    expect(JSON.stringify([one.body, inside.body])).not.toMatch(LEAKS);
+    // A space the page came with, read again: the same threads, without a topic.
+    const again = await b.post(`${F}/open`, { space: f.spaces[1].ref });
+    expect([again.body.kind, (again.body.posts as { text: string }[]).map((p) => p.text)]).toEqual(["graduates", ["No topic", "About work"]]);
+    expect(JSON.stringify([one.body, inside.body, again.body])).not.toMatch(LEAKS);
     // Not joined = not there, even with their own handle to it.
     expect(await b.post(`${F}/open`, { group: f.groups[1].ref })).toEqual({ status: 404, body: { error: "not_found" } });
     const asked = ff.calls.length;
     for (const forged of [f.groups[0].ref, f.topics[0].ref, walks.id, await sealFor({ p: "fgroup", c: CONTACT_B, i: walks.id }), await sealFor({ p: "ftopic", c: CONTACT_A, i: walks.id }), await sealFor({ p: "fgroup", c: CONTACT_A, i: walks.id, x: now() - 1 })]) {
       expect(await a.post(`${F}/open`, { group: forged })).toEqual({ status: 404, body: { error: "not_found" } });
+      expect(await a.post(`${F}/open`, { space: forged })).toEqual({ status: 404, body: { error: "not_found" } });
       expect(await a.post(`${F}/group`, { group: forged, in: true })).toEqual({ status: 404, body: { error: "not_found" } });
     }
-    for (const bad of [{}, { group: f.groups[0].ref, topic: f.topics[0].ref }, { group: f.groups[0].ref, contact: CONTACT_A }, { kind: "group", group: walks.id }]) expect((await b.go(`${F}/open`, { method: "POST", body: bad })).status, JSON.stringify(bad)).toBeGreaterThanOrEqual(400);
+    for (const forged of [f.spaces[0].ref, f.spaces[1].ref, CLASS_B, await sealFor({ p: "fspace", c: CONTACT_B, k: "graduates", i: null }), await sealFor({ p: "fspace", c: CONTACT_A, k: "graduates", i: null, x: now() - 1 }), await sealFor({ p: "fspace", c: CONTACT_A, k: "graduates", i: CLASS_A })])
+      expect(await a.post(`${F}/open`, { space: forged })).toEqual({ status: 404, body: { error: "not_found" } });
+    for (const bad of [{}, { group: f.groups[0].ref, topic: f.topics[0].ref }, { space: f.spaces[1].ref, topic: f.topics[0].ref }, { space: f.spaces[1].ref, contact: CONTACT_A }, { group: f.groups[0].ref, contact: CONTACT_A }, { kind: "group", group: walks.id }]) expect((await b.go(`${F}/open`, { method: "POST", body: bad })).status, JSON.stringify(bad)).toBeGreaterThanOrEqual(400);
     for (const bad of [{ group: f.groups[1].ref }, { group: f.groups[1].ref, in: "yes" }, { group: f.groups[1].ref, in: true, contact: CONTACT_C }]) expect((await b.post(`${F}/group`, bad)).status, JSON.stringify(bad)).toBe(400);
     expect(ff.calls.length).toBe(asked);
-    // A handle the app itself made still can't put someone who hasn't finished in a group.
+    // Handles the app itself made still can't show someone who hasn't finished the graduates' space or another class, or put them in a group.
+    for (const s of [{ k: "graduates", i: null }, { k: "class", i: CLASS_B }]) expect((await a.post(`${F}/open`, { space: await sealFor({ p: "fspace", c: CONTACT_A, ...s }) })).status).toBe(404);
     expect((await a.post(`${F}/group`, { group: await sealFor({ p: "fgroup", c: CONTACT_A, i: walks.id }), in: true })).status).toBe(404);
     // Joining and leaving is for the signed-in member alone, and the log never says which group.
     expect(await b.post(`${F}/group`, { group: f.groups[1].ref, in: true })).toEqual({ status: 200, body: { joined: true, members: 2 } });
