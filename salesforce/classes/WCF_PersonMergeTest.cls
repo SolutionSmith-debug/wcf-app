@@ -1,0 +1,302 @@
+/** WCF_PersonMerge and WCF_AppMerge, with made-up people and real Salesforce merges (rolled back after each test). */
+@IsTest
+private class WCF_PersonMergeTest {
+    static final Date BORN = Date.newInstance(1984, 3, 9);
+
+    @TestSetup
+    static void data() {
+        User asker = WCF_AppTestRoles.staff('Asker', new List<String>{ WCF_AppTestRoles.APP });
+        User decider = WCF_AppTestRoles.staff('Decider', new List<String>{ WCF_AppTestRoles.APP });
+        WCF_AppTestRoles.staff('Other', new List<String>{ WCF_AppTestRoles.APP });
+        delete [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'Record merge'];
+        insert new WCF_Decision_Authority__c(Request_Type__c = 'Record merge', Active__c = true, Approver__c = decider.Id, Second_Review__c = 'Never', Expires_After_Days__c = 7, Status__c = 'Recommended');
+        Contact keep = new Contact(FirstName = 'Zeke', LastName = 'ZZTEST Pair', Email = 'zeke.one@example.org', MobilePhone = '(555) 010-4411', Description = 'First note', LeadSource = 'Web',
+            Interest_Status__c = 'Declined', MailingStreet = '1 Sample Way', MailingCity = 'Jacksonville', MailingState = 'FL', MailingPostalCode = '32202');
+        Contact gone = new Contact(FirstName = 'Zeke', LastName = 'ZZTEST Pair', Email = 'zeke.two@example.org', MobilePhone = '555-010-4411', HomePhone = '555-010-7788', Birthdate = BORN,
+            Description = 'Second note', LeadSource = 'Phone Inquiry', DoNotCall = true, Study_ID__c = 'ZZTEST-1', Research_Consent__c = 'Declined',
+            MailingStreet = '22 Second St', MailingCity = 'Orlando', MailingState = 'FL', MailingPostalCode = '32801');
+        Contact kin = new Contact(FirstName = 'Kin', LastName = 'ZZTEST Kin');
+        insert new List<Contact>{ keep, gone, kin };
+    }
+
+    static User u(String n) { return [SELECT Id FROM User WHERE LastName = :('ZZTEST ' + n) LIMIT 1]; }
+    static Contact keep() { return [SELECT Id, AccountId FROM Contact WHERE LastName = 'ZZTEST Pair' AND LeadSource = 'Web' LIMIT 1]; }
+    static Contact gone() { return [SELECT Id, AccountId FROM Contact WHERE LastName = 'ZZTEST Pair' AND LeadSource = 'Phone Inquiry' LIMIT 1]; }
+
+    static Map<String, Object> call(String method, String route, Map<String, String> params, Map<String, Object> body) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfmerge/v1/' + route;
+        req.httpMethod = method;
+        if (params != null) for (String k : params.keySet()) req.addParameter(k, params.get(k));
+        if (body != null) req.requestBody = Blob.valueOf(JSON.serialize(body));
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        if (method == 'GET') WCF_AppMerge.doGet(); else WCF_AppMerge.doPost();
+        Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        m.put('_status', RestContext.response.statusCode);
+        return m;
+    }
+    static Map<String, Object> pair(Id keep, Id gone) { return call('GET', 'pair', new Map<String, String>{ 'keep' => keep, 'gone' => gone }, null); }
+    static Map<String, Object> cmp(Map<String, Object> r) { return (Map<String, Object>) r.get('compare'); }
+
+    static Map<String, Object> ask(Id keep, Id gone, Map<String, Object> picks) {
+        Map<String, Object> r;
+        System.runAs(u('Asker')) {
+            r = call('POST', 'ask', null, new Map<String, Object>{ 'keep' => keep, 'gone' => gone, 'picks' => picks, 'reason' => 'Same phone, confirmed on a call today.', 'seen' => cmp(pair(keep, gone)).get('seen') });
+        }
+        return r;
+    }
+    static Map<String, Object> approve(Id mid) {
+        Id req = [SELECT Request__c FROM WCF_Merge__c WHERE Id = :mid].Request__c;
+        System.runAs(u('Decider')) { update new WCF_Approval_Request__c(Id = req, Status__c = 'Approved'); }
+        return null;
+    }
+    static Map<String, Object> post(String who, String route, Map<String, Object> body) {
+        Map<String, Object> r;
+        System.runAs(u(who)) { r = call('POST', route, null, body); }
+        return r;
+    }
+
+    /** One of nearly everything that can hang on a person. */
+    static Map<String, Id> attach() {
+        Contact k = keep(), g = gone();
+        Contact kin = [SELECT Id FROM Contact WHERE LastName = 'ZZTEST Kin'];
+        Campaign both = new Campaign(Name = 'ZZTEST both', IsActive = true), only = new Campaign(Name = 'ZZTEST only', IsActive = true);
+        insert new List<Campaign>{ both, only };
+        insert new List<CampaignMember>{ new CampaignMember(ContactId = k.Id, CampaignId = both.Id, Status = 'Sent'),
+            new CampaignMember(ContactId = g.Id, CampaignId = both.Id, Status = 'Responded'), new CampaignMember(ContactId = g.Id, CampaignId = only.Id, Status = 'Sent') };
+        Task t = new Task(WhoId = g.Id, Subject = 'Called', Status = 'Completed');
+        Assessment_Result__c a = new Assessment_Result__c(Contact__c = g.Id, Assessment_Wave__c = '30-Day', Administration_Date__c = Date.today());
+        WCF_Program__c p = new WCF_Program__c(Contact__c = g.Id);
+        Program_Enrollment__c e = new Program_Enrollment__c(Contact__c = g.Id);
+        Opportunity o = new Opportunity(Name = 'ZZTEST gift', StageName = 'Closed Won', Amount = 50, CloseDate = Date.today(), AccountId = g.AccountId, npsp__Primary_Contact__c = g.Id);
+        WCF_Time_Entry__c old = new WCF_Time_Entry__c(Contact__c = g.Id, Worked_On__c = Date.today().addDays(-3), Minutes__c = 20, Activity__c = 'Outreach and follow-up', Program__c = 'Resiliency');
+        insert t; insert a; insert p; insert e; insert o; insert old;
+        insert new Note(ParentId = g.Id, Title = 'Old note', Body = 'hello');
+        insert new Attachment(ParentId = g.Id, Name = 'old.txt', Body = Blob.valueOf('hello'));
+        insert new npe4__Relationship__c(npe4__Contact__c = g.Id, npe4__RelatedContact__c = kin.Id, npe4__Type__c = 'Friend', npe4__Status__c = 'Current');
+        insert new ContentVersion(Title = 'ZZTEST file', PathOnClient = 'zz.txt', VersionData = Blob.valueOf('x'), FirstPublishLocationId = g.Id);
+        return new Map<String, Id>{ 'both' => both.Id, 'only' => only.Id, 'task' => t.Id, 'check' => a.Id, 'program' => p.Id, 'class' => e.Id, 'gift' => o.Id, 'time' => old.Id, 'kin' => kin.Id };
+    }
+    static void allOn(Map<String, Id> x, Id person, String when_) {
+        System.assertEquals(person, [SELECT WhoId FROM Task WHERE Id = :x.get('task')].WhoId, when_);
+        System.assertEquals(person, [SELECT Contact__c FROM Assessment_Result__c WHERE Id = :x.get('check')].Contact__c, when_);
+        System.assertEquals(person, [SELECT Contact__c FROM WCF_Program__c WHERE Id = :x.get('program')].Contact__c, when_);
+        System.assertEquals(person, [SELECT Contact__c FROM Program_Enrollment__c WHERE Id = :x.get('class')].Contact__c, when_);
+        System.assertEquals(person, [SELECT Contact__c FROM WCF_Time_Entry__c WHERE Id = :x.get('time')].Contact__c, when_);
+        System.assertEquals(person, [SELECT npsp__Primary_Contact__c FROM Opportunity WHERE Id = :x.get('gift')].npsp__Primary_Contact__c, when_);
+        System.assertEquals(1, [SELECT COUNT() FROM Note WHERE ParentId = :person], when_);
+        System.assertEquals(1, [SELECT COUNT() FROM Attachment WHERE ParentId = :person], when_);
+        System.assertEquals(1, [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :person], when_);
+        System.assertEquals(1, [SELECT COUNT() FROM CampaignMember WHERE ContactId = :person AND CampaignId = :x.get('only')], when_);
+        System.assertEquals(1, [SELECT COUNT() FROM CampaignMember WHERE ContactId = :person AND CampaignId = :x.get('both')], when_);
+        System.assertEquals(1, [SELECT COUNT() FROM npe4__Relationship__c WHERE npe4__Contact__c = :person AND npe4__RelatedContact__c = :x.get('kin')], when_);
+    }
+
+    @IsTest
+    static void nothingMergesWithoutSomeoneElsesApproval() {
+        Id k = keep().Id, g = gone().Id;
+        Map<String, Object> r = ask(k, g, new Map<String, Object>{ 'email' => 'gone' });
+        System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        System.assertEquals('waiting', r.get('state'));
+        Id mid = (Id) r.get('id');
+        WCF_Merge__c m = [SELECT Request__c, Request__r.Title__c, Request__r.Before__c, Request__r.After__c FROM WCF_Merge__c WHERE Id = :mid];
+        System.assert(m.Request__r.After__c.contains('email'), m.Request__r.After__c);
+        for (String s : new List<String>{ m.Request__r.Title__c, m.Request__r.Before__c, m.Request__r.After__c }) System.assert(!s.contains('@') && !s.contains('555'), 'no contact details on the request: ' + s);
+        System.assertEquals('not_approved', post('Asker', 'run', new Map<String, Object>{ 'id' => mid }).get('error'));
+        System.runAs(u('Asker')) {
+            try { update new WCF_Approval_Request__c(Id = m.Request__c, Status__c = 'Approved'); System.assert(false, 'approved their own request'); }
+            catch (DmlException e) { System.assertEquals('own_request', e.getDmlMessage(0)); }
+        }
+        // One request at a time about either person.
+        System.assertEquals('already_asked', ask(k, g, null).get('error'));
+        approve(mid);
+        System.assertEquals('not_yours', post('Other', 'run', new Map<String, Object>{ 'id' => mid }).get('error'));
+        // The approval can't be ticked off without the merge.
+        System.runAs(u('Asker')) {
+            try { update new WCF_Approval_Request__c(Id = m.Request__c, Status__c = 'Done', Done_Evidence__c = 'I did it in Salesforce'); System.assert(false, 'marked done by hand'); }
+            catch (DmlException e) { System.assertEquals('merge_page', e.getDmlMessage(0)); }
+        }
+        System.assertEquals(2, [SELECT COUNT() FROM Contact WHERE Id IN (:k, :g)]);
+    }
+
+    @IsTest
+    static void mergesThenPutsThePersonBack() {
+        Id k = keep().Id, g = gone().Id, home = gone().AccountId;
+        Map<String, Id> x = attach();
+        Id mid = (Id) ask(k, g, new Map<String, Object>{ 'email' => 'gone' }).get('id');
+        approve(mid);
+        Test.startTest();
+        Map<String, Object> r = post('Asker', 'run', new Map<String, Object>{ 'id' => mid });
+        System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        System.assertEquals('merged', r.get('state'));
+        System.assertEquals(0, [SELECT COUNT() FROM Contact WHERE Id = :g]);
+        allOn(x, k, 'merged');
+        Contact c = [SELECT Email, HomePhone, Birthdate, DoNotCall, Description, Study_ID__c, Research_Consent__c, Interest_Status__c, npe01__AlternateEmail__c, MailingStreet FROM Contact WHERE Id = :k];
+        System.assertEquals('zeke.two@example.org', c.Email);
+        System.assertEquals('zeke.one@example.org', c.npe01__AlternateEmail__c);
+        System.assertEquals('555-010-7788', c.HomePhone);
+        System.assertEquals(BORN, c.Birthdate);
+        System.assertEquals(true, c.DoNotCall);
+        System.assert(c.Description.startsWith('First note') && c.Description.endsWith('Second note'), c.Description);
+        System.assertEquals('ZZTEST-1', c.Study_ID__c);
+        System.assertEquals('Declined', c.Research_Consent__c);
+        System.assertEquals('Declined', c.Interest_Status__c);
+        System.assertEquals('1 Sample Way', c.MailingStreet);
+        WCF_Merge__c m = [SELECT Copy__c, Rows__c, Request__r.Status__c, Request__r.Done_Evidence__c FROM WCF_Merge__c WHERE Id = :mid];
+        System.assert(m.Copy__c.contains('zeke.one@example.org') && m.Copy__c.contains('Second note') && m.Rows__c.contains(x.get('task')), 'a copy from before');
+        System.assertEquals('Done', m.Request__r.Status__c);
+        System.assertEquals('already_done', post('Asker', 'run', new Map<String, Object>{ 'id' => mid }).get('error'));
+
+        // Life goes on, then someone notices they were two people.
+        update new Contact(Id = k, HomePhone = '555-010-9999');
+        Task later = new Task(WhoId = k, Subject = 'After the merge', Status = 'Completed');
+        insert later;
+        System.assertEquals('not_yours', post('Other', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' }).get('error'));
+        System.assertEquals('reason_required', post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'oops' }).get('error'));
+        r = post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' });
+        Test.stopTest();
+        System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        System.assertEquals('undone', r.get('state'));
+        Map<String, Object> done = (Map<String, Object>) r.get('undo');
+        System.assertEquals(0, ((List<Object>) done.get('left')).size(), 'left behind: ' + JSON.serialize(done));
+        System.assertEquals(false, done.get('remade'));
+        allOn(x, g, 'undone');
+        Contact b = [SELECT Email, HomePhone, Birthdate, DoNotCall, Description, Study_ID__c, AccountId FROM Contact WHERE Id = :g];
+        System.assertEquals('zeke.two@example.org', b.Email);
+        System.assertEquals('Second note', b.Description);
+        System.assertEquals('ZZTEST-1', b.Study_ID__c);
+        System.assertEquals(home, b.AccountId);
+        System.assertEquals(home, [SELECT AccountId FROM Opportunity WHERE Id = :x.get('gift')].AccountId);
+        System.assertEquals('Responded', [SELECT Status FROM CampaignMember WHERE ContactId = :g AND CampaignId = :x.get('both')].Status);
+        // The kept record is as it was, except what someone changed since.
+        c = [SELECT Email, HomePhone, Birthdate, DoNotCall, Description, Study_ID__c, Research_Consent__c, npe01__AlternateEmail__c FROM Contact WHERE Id = :k];
+        System.assertEquals('zeke.one@example.org', c.Email);
+        System.assertEquals('555-010-9999', c.HomePhone);
+        System.assertEquals(null, c.Birthdate);
+        System.assertEquals(false, c.DoNotCall);
+        System.assertEquals('First note', c.Description);
+        System.assertEquals(null, c.Study_ID__c);
+        System.assertEquals(null, c.npe01__AlternateEmail__c);
+        System.assertEquals(k, [SELECT WhoId FROM Task WHERE Id = :later.Id].WhoId, 'what was added since stays');
+        System.assertEquals(1, [SELECT COUNT() FROM CampaignMember WHERE ContactId = :k]);
+        System.assertEquals(0, [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :k]);
+        System.assertEquals('not_merged', post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' }).get('error'));
+    }
+
+    @IsTest
+    static void makesThePersonAgainWhenTheRecycleBinIsEmpty() {
+        Id k = keep().Id, g = gone().Id;
+        update new Contact(Id = g, Interested_in_Volunteering__c = true);
+        Map<String, Id> x = attach();
+        Id mid = (Id) ask(k, g, null).get('id');
+        approve(mid);
+        Test.startTest();
+        System.assertEquals('merged', post('Asker', 'run', new Map<String, Object>{ 'id' => mid }).get('state'));
+        Database.emptyRecycleBin(new List<Id>{ g });
+        Map<String, Object> r = post('Decider', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' });
+        Test.stopTest();
+        System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        Map<String, Object> done = (Map<String, Object>) r.get('undo');
+        System.assertEquals(true, done.get('remade'));
+        System.assertEquals(1, ((List<Object>) done.get('notFilled')).size(), 'volunteer interest is left for staff, so no follow-up opens');
+        Id again = (Id) r.get('goneId');
+        System.assertNotEquals(g, again);
+        Contact b = [SELECT FirstName, Email, Birthdate, Study_ID__c, Interested_in_Volunteering__c FROM Contact WHERE Id = :again];
+        System.assertEquals('zeke.two@example.org', b.Email);
+        System.assertEquals('ZZTEST-1', b.Study_ID__c);
+        System.assertEquals(false, b.Interested_in_Volunteering__c);
+        allOn(x, again, 'made again');
+    }
+
+    @IsTest
+    static void stopsWhenSomethingChangedOrTheApprovalRanOut() {
+        Id k = keep().Id, g = gone().Id;
+        Id mid = (Id) ask(k, g, null).get('id');
+        approve(mid);
+        update new Contact(Id = g, Email = 'someone.else@example.org');
+        Map<String, Object> r = post('Asker', 'run', new Map<String, Object>{ 'id' => mid });
+        System.assertEquals('changed_since', r.get('error'));
+        System.runAs(u('Asker')) { System.assertEquals(true, call('GET', 'one', new Map<String, String>{ 'id' => mid }, null).get('changed')); }
+        System.assertEquals(2, [SELECT COUNT() FROM Contact WHERE Id IN (:k, :g)]);
+        System.assertEquals('Approved', [SELECT Request__r.Status__c FROM WCF_Merge__c WHERE Id = :mid].Request__r.Status__c, 'a merge that stops uses up nothing');
+    }
+
+    @IsTest
+    static void refusesPairsThatShouldNotBeMerged() {
+        Id k = keep().Id, g = gone().Id, kin = [SELECT Id FROM Contact WHERE LastName = 'ZZTEST Kin'].Id;
+        System.runAs(u('Asker')) {
+            System.assertEquals(null, cmp(pair(k, g)).get('refusal'));
+            // The one further along in the program stays.
+            System.assertEquals('keep_other', cmp(pair(g, k)).get('refusal'));
+            System.assertEquals('no_match', cmp(pair(k, kin)).get('refusal'));
+            System.assertEquals('same_record', pair(k, k).get('error'));
+            System.assertEquals('bad_id', pair(k, UserInfo.getUserId()).get('error'));
+            System.assertEquals('bad_request', call('GET', 'pair', new Map<String, String>{ 'keep' => k }, null).get('error'));
+            Map<String, Object> b = new Map<String, Object>{ 'keep' => k, 'gone' => g, 'reason' => 'Same phone, confirmed on a call.', 'seen' => 'nope' };
+            System.assertEquals('changed_since', call('POST', 'ask', null, b).get('error'));
+            b.put('picks', new Map<String, Object>{ 'interest' => 'gone' });
+            System.assertEquals('bad_request', call('POST', 'ask', null, b).get('error'));
+            b.put('picks', null); b.put('reason', 'short');
+            System.assertEquals('reason_required', call('POST', 'ask', null, b).get('error'));
+            System.assertEquals(404, call('POST', 'bulk', null, b).get('_status'));
+        }
+        // Someone with both a course record in the app and nothing further: that Contact has to stay.
+        update new Contact(Id = k, Interest_Status__c = null);
+        insert new WCF_Module_Progress__c(Contact__c = g, Module__c = 1, Key__c = g + ':1');
+        System.runAs(u('Asker')) {
+            System.assertEquals('keep_other', cmp(pair(k, g)).get('refusal'));
+            System.assertEquals(null, cmp(pair(g, k)).get('refusal'));
+        }
+        update new Contact(Id = k, Interest_Status__c = 'Declined');
+        System.runAs(u('Asker')) { System.assertEquals('both_in_use', cmp(pair(k, g)).get('refusal')); }
+    }
+
+    @IsTest
+    static void nobodyMergesTheirOwnRecord() {
+        Id k = keep().Id, g = gone().Id;
+        User me = u('Asker');
+        update new Contact(Id = g, WCF_Staff_User__c = me.Id);
+        System.runAs(me) {
+            Map<String, Object> r = pair(k, g);
+            System.assertEquals(403, r.get('_status'));
+            System.assertEquals('own_record', r.get('error'));
+            System.assertEquals('own_record', call('GET', 'person', new Map<String, String>{ 'id' => g }, null).get('error'));
+        }
+    }
+
+    @IsTest
+    static void importedLookalikesAreCountedNeverListed() {
+        Id k = keep().Id, g = gone().Id;
+        Contact far = new Contact(FirstName = 'Zeke', LastName = 'ZZTEST Pair', Email = 'far@example.net');
+        insert far;
+        Test.setCreatedDate(far.Id, Datetime.newInstanceGmt(2026, 10, 24, 15, 0, 0));
+        Test.setFixedSearchResults(new List<Id>{ g });
+        System.runAs(u('Asker')) {
+            Map<String, Object> r = call('GET', 'person', new Map<String, String>{ 'id' => k }, null);
+            System.assertEquals(200, r.get('_status'), String.valueOf(r));
+            List<Object> rows = (List<Object>) r.get('matches');
+            System.assertEquals(1, rows.size());
+            System.assertEquals((String) g, ((Map<String, Object>) rows[0]).get('id'));
+            System.assertEquals(1, r.get('lookalikes'));
+            System.assertEquals('name_only', cmp(pair(k, far.Id)).get('refusal'));
+        }
+    }
+
+    @IsTest
+    static void theApprovalsPagePointsToTheMerge() {
+        Id mid = (Id) ask(keep().Id, gone().Id, null).get('id');
+        approve(mid);
+        System.runAs(u('Asker')) {
+            RestRequest req = new RestRequest();
+            req.requestURI = '/services/apexrest/wcfapprovals/v1/queue';
+            RestContext.request = req;
+            RestContext.response = new RestResponse();
+            WCF_AppApprovals.doGet();
+            Map<String, Object> q = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+            Map<String, Object> row = (Map<String, Object>) ((List<Object>) q.get('requests'))[0];
+            System.assertEquals((String) mid, row.get('mergeId'));
+            System.assertEquals(false, row.get('canMarkDone'));
+        }
+    }
+}
