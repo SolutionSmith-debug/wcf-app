@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Facts, NoteForm, NoteRow, STATE_WORDS, factsFrom, hoursWords } from "../components/EventNotes";
+import { FirstRows } from "../components/FirstRows";
 import { Section } from "../components/Section";
 import { signupsApi, signupsErrorText } from "../lib/event-signups-api";
 import { priorityTypes, type EventCounts, type PersonSignups, type SignupPerson, type SignupState, type TrackedPeople } from "../lib/event-signups";
@@ -100,17 +101,19 @@ function ByPerson() {
       {d && (
         <Section id="es-people" title={ask.type ?? "Everyone"} count={d.people.length} hint={ask.type ? "People staff said to ask first, the ones with great jobs at the top." : "People who signed up for an event in the last two years, the latest first."}>
           {d.people.length === 0 ? <p className="empty">{ask.type ? "No notes say to ask anyone first for these yet." : ask.q ? "Nobody by that name has signed up for an event." : "Nobody has signed up for an event yet."}</p> : (
-            <ul className="rows">
-              {d.people.map((p) => (
-                <li key={p.personId} className="es-row">
-                  {p.own ? <span>{p.name} <span className="muted small">(you)</span></span> : <PersonLink id={p.personId} name={p.name} />}
-                  <span className="row-meta">{[`${p.events} ${p.events === 1 ? "event" : "events"}`, p.came > 0 && `came to ${p.came}`, p.hours > 0 && `${hoursWords(p.hours)} given`, p.last && `latest: ${p.last}, ${fullDay(p.lastDay)}`].filter(Boolean).join(" · ")}</span>
-                  <Facts f={p} />
-                </li>
-              ))}
-            </ul>
+            <FirstRows key={ask.type ?? ""} rows={d.people} what="people">{(shown) => (
+              <ul className="rows">
+                {shown.map((p) => (
+                  <li key={p.personId} className="es-row">
+                    {p.own ? <span>{p.name} <span className="muted small">(you)</span></span> : <PersonLink id={p.personId} name={p.name} />}
+                    <span className="row-meta">{[`${p.events} ${p.events === 1 ? "event" : "events"}`, p.came > 0 && `came to ${p.came}`, p.hours > 0 && `${hoursWords(p.hours)} given`, p.last && `latest: ${p.last}, ${fullDay(p.lastDay)}`].filter(Boolean).join(" · ")}</span>
+                    <Facts f={p} />
+                  </li>
+                ))}
+              </ul>
+            )}</FirstRows>
           )}
-          {d.more && <p className="hint">This shows the first {d.people.length}. Search by name to find someone else.</p>}
+          {d.more && <p className="hint">Only the first {d.people.length} people are listed. Search by name to find someone else.</p>}
         </Section>
       )}
     </>
