@@ -22,7 +22,7 @@ export function Bars(props: {
       <div className="bars-plot" role="img" aria-label={props.summary} aria-describedby={`${id}-cap`}>
         {props.rows.map((r) => (
           <div key={r.key} className="bar-col" title={`${r.label}: ${props.format(r.value)}`}>
-            <div className="bar" style={{ height: max > 0 ? `${Math.max(r.value > 0 ? 2 : 0, (r.value / max) * 100)}%` : 0 }} />
+            <div className={top && r.key === top.key && r.value > 0 ? "bar peak" : "bar"} style={{ height: max > 0 ? `${Math.max(r.value > 0 ? 2 : 0, (r.value / max) * 100)}%` : 0 }} />
           </div>
         ))}
       </div>

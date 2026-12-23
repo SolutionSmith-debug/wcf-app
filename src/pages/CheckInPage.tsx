@@ -130,7 +130,7 @@ export function CheckInEventPage({ id }: { id: string }) {
     <>
       <BackLink />
       <div className="page-head">
-        <h1>{e.name}</h1>
+        <h1 className="as-written">{e.name}</h1>
         <p className="fresh">{eventDay(e.start, e.end)}{e.about && <> · {e.about}</>}</p>
       </div>
 

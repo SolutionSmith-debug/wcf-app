@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../lib/api";
 import { dollars, easternToday, isQuestion, problems, questions, shows, type Answer, type Answers, type FormDef, type Problem, type Section } from "../lib/form";
-import { shortDate, timeOfDay } from "../lib/format";
+import { shortDate, timeOfDay, titleClass } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
 import type { ApplicationData, ApplicationView, MemberSessionInfo } from "../lib/types";
 import { CONTACT_EMAIL } from "../legal/content";
@@ -68,7 +68,7 @@ export function Apply({ session, onEnd, refresh }: { session: MemberSessionInfo;
 function Heading({ children }: { children: string }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, [children]);
-  return <h1 ref={ref} tabIndex={-1}>{children}</h1>;
+  return <h1 ref={ref} tabIndex={-1} className={titleClass(children)}>{children}</h1>;
 }
 
 function Sent({ on }: { on: string | null }) {

@@ -5,15 +5,37 @@ import { memberApi, memberError } from "./api";
 import { CrisisLine } from "../components/CrisisLine";
 import { initials } from "../lib/photo";
 import { LegalFooter } from "../components/LegalFooter";
-import { ReadingHelp, useTextSize } from "./ReadingHelp";
+import { ReadingHelp, ReadingHelpButton, useTextSize, type TextSize } from "./ReadingHelp";
+import { Icon } from "../components/Icon";
+
+/** How much each text size enlarges the page (the same numbers as the zoom rules in app.css). */
+const ZOOM: Record<TextSize, number> = { 1: 1, 2: 1.25, 3: 1.5 };
+/** The menu stands beside the page from this width up, at standard text size. Larger text needs a wider screen for the same layout. */
+const WIDE_AT = 1000;
+
+function useMedia(query: string): boolean {
+  const [on, setOn] = useState(() => typeof matchMedia === "function" && matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query);
+    const read = () => setOn(m.matches);
+    read();
+    m.addEventListener("change", read);
+    return () => m.removeEventListener("change", read);
+  }, [query]);
+  return on;
+}
 
 /**
  * Every member screen. Signed-in pages pass `menu` (the page they are), which shows the member menu.
  * Links here don't reload the page, so moving between menu pages moves focus to the new page's content.
  * Pages only for someone matched with a service dog show when `handler` is true (or when that page is open).
  * The Community page shows when `community` is true: the member community is switched on here.
+ * The menu stands beside the page when the screen has room for both at the member's text size. Otherwise it folds
+ * into one bar ("Menu" and the page you are on) that stays at the top and opens the list when pressed.
+ * `narrow` is for the sign-in, join and new-password forms: a shorter line, so the fields aren't stretched.
+ * Text size and read-aloud open from the "Reading help" button in the header, on every screen.
  */
-export function MemberFrame({ title, onSignOut, sample, menu, handler = false, community = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; children: ReactNode }) {
+export function MemberFrame({ title, onSignOut, sample, menu, handler = false, community = false, narrow = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; narrow?: boolean; children: ReactNode }) {
   const shown = useRef(menu);
   useEffect(() => {
     // Neutral on purpose: titles end up in browser history on shared devices.
@@ -26,29 +48,60 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
     document.getElementById("main")?.focus({ preventScroll: true });
   }, [menu]);
   const textSize = useTextSize();
+  const wide = useMedia(`(min-width: ${Math.round(WIDE_AT * ZOOM[textSize])}px)`) && menu !== undefined;
+  const [open, setOpen] = useState(false);
+  const nav = useRef<HTMLElement>(null);
+  const listId = useId();
+  // A new page, or a screen that now has room for the whole menu, closes the folded list.
+  useEffect(() => setOpen(false), [menu, wide]);
+  // Escape, or a press anywhere else, closes it too.
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      nav.current?.querySelector<HTMLButtonElement>(".menu-btn")?.focus();
+    };
+    const press = (e: PointerEvent) => { if (!nav.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", press);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", press); };
+  }, [open]);
+  const pages = MEMBER_MENU.filter((x) => (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu));
+  const here = pages.find((x) => x.page === menu)?.label ?? title;
   return (
-    <div className="member" data-text={textSize}>
+    <div className="member" data-text={textSize} data-wide={wide ? "" : undefined}>
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <a href="/member" onClick={onLink} className="brand">
           <img src="/brand-white.png" alt="Warriors Choice Foundation home" width="292" height="38" />
         </a>
-        {onSignOut && <button type="button" className="link-btn" onClick={onSignOut}>Sign out</button>}
+        <div className="top-tools">
+          <ReadingHelpButton />
+          {onSignOut && <button type="button" className="link-btn" onClick={onSignOut}>Sign out</button>}
+        </div>
       </header>
       <div className="redbar" aria-hidden="true" />
       <CrisisLine />
       <ReadingHelp page={title} />
       {menu && (
-        <nav className="member-nav" aria-label="Your pages">
-          <ul>
-            {MEMBER_MENU.filter((x) => (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu)).map((x) => (
-              <li key={x.page}><a href={x.href} onClick={onLink} aria-current={x.page === menu ? "page" : undefined}>{x.label}</a></li>
+        <nav ref={nav} className={open ? "member-nav open" : "member-nav"} aria-label="Your pages">
+          {!wide && (
+            <button type="button" className="menu-btn" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
+              <Icon name="menu" />Menu
+              <span className="menu-now"><span className="sr-only">, you are on </span>{here}</span>
+              <Icon name="down" size={18} />
+            </button>
+          )}
+          <ul id={listId}>
+            {pages.map((x) => (
+              <li key={x.page}><a href={x.href} onClick={(e) => { onLink(e); setOpen(false); }} aria-current={x.page === menu ? "page" : undefined}>{x.label}</a></li>
             ))}
           </ul>
         </nav>
       )}
       {sample && <div className="sample" role="region" aria-label="Sample data notice">Sample data. This person is made up.</div>}
-      <main id="main" tabIndex={-1} className="member-main">{children}</main>
+      <main id="main" tabIndex={-1} className={narrow ? "member-main narrow" : "member-main"}>{children}</main>
       <LegalFooter member />
     </div>
   );

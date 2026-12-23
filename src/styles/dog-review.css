@@ -18,11 +18,11 @@
 .dr-section:first-of-type { border-top: 0; }
 .dr-section summary { gap: 8px; }
 .dr-section summary h3 { margin: 0; font-size: 17px; }
-.dr-section summary::before { content: "+"; width: 1em; font-weight: 800; }
+.dr-section summary::before { content: "+"; width: 1em; font-weight: 700; }
 .dr-section[open] summary::before { content: "\2212"; }
 .dr-rows { margin: 4px 0 10px; }
 .dr-rows > div { padding: 6px 0; display: grid; gap: 2px 18px; }
-.dr-rows dt { font-size: 14px; color: var(--muted); font-weight: 600; overflow-wrap: anywhere; }
+.dr-rows dt { font-size: 14px; color: var(--muted); font-weight: 700; overflow-wrap: anywhere; }
 .dr-rows dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 @media (min-width: 760px) { .dr-rows > div { grid-template-columns: minmax(200px, 2fr) 3fr; } }
 .dr-legend { font-weight: 700; margin: 0 0 6px; font-size: 14px; }
