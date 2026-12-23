@@ -24,17 +24,20 @@ const isMember = (route: string) => / \/api\/member(\/|$)/.test(route);
 /** A real-looking address for a route: "1" for a week or a number, a made-up record otherwise. */
 const address = (path: string) => path.replace(/:(\w+)(\{[^}]*\})?\??/g, (_m, name: string) => (/^(n|week)$/.test(name) ? "1" : "003SAMPLE0000001"));
 
-async function knock(route: string, env = makeEnv(), base = "https://app.test", cookie?: string): Promise<number> {
+/** Sent away: refused, 404 ("off", or hidden from whoever asked), or shown the sign-in page. */
+const refused = (res: Response) => [401, 403, 404].includes(res.status) || (res.status === 302 && /^\/login(\?|$)/.test(res.headers.get("location") ?? ""));
+
+async function knock(route: string, env = makeEnv(), base = "https://app.test", cookie?: string): Promise<Response> {
   const [method, path] = route.split(" ");
   const body = method === "GET" ? undefined : "{}";
-  return (await call(env, base + address(path), { method, body, write: method !== "GET", cookie })).status;
+  return call(env, base + address(path), { method, body, write: method !== "GET", cookie });
 }
-/** The routes that didn't refuse. 404 is a refusal too: "off", or hidden from whoever asked. */
+/** The routes that didn't refuse. */
 async function letIn(routes: string[], ...how: [ReturnType<typeof makeEnv>?, string?, string?]): Promise<string[]> {
   const out: string[] = [];
   for (const r of routes) {
-    const status = await knock(r, ...how);
-    if (![401, 403, 404].includes(status)) out.push(`${status} ${r}`);
+    const res = await knock(r, ...how);
+    if (!refused(res)) out.push(`${res.status} ${r}`);
   }
   return out;
 }
@@ -53,7 +56,7 @@ describe("every address in the app", () => {
     for (const r of ROUTES.filter((x) => !OPEN.has(x) && !isMember(x))) {
       const [method, path] = r.split(" ");
       const res = await m.go(address(path), method === "GET" ? {} : { method, body: {} });
-      if (![401, 403, 404].includes(res.status)) open.push(`${res.status} ${r}`);
+      if (!refused(res)) open.push(`${res.status} ${r}`);
     }
     expect(open).toEqual([]);
   });
