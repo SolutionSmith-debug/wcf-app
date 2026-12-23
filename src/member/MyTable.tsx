@@ -58,7 +58,7 @@ function CardForm({ t, busy, onSave, onCancel }: { t: MyTable; busy: boolean; on
   const [share, setShare] = useState(t.sharing === "share"), [photo, setPhoto] = useState(t.sharePhoto), id = useId();
   const send = (e: FormEvent) => { e.preventDefault(); onSave({ headline, bio, share, photo: share && photo }); };
   return (
-    <form onSubmit={send}>
+    <form className="ep-card" onSubmit={send}>
       <div className="field">
         <label htmlFor={`${id}-line`}>Who you are, in a line <span className="hint-inline">(optional)</span></label>
         <input id={`${id}-line`} value={headline} maxLength={MAX.headline} onChange={(e) => setHeadline(e.target.value)} />

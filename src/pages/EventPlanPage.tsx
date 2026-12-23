@@ -421,16 +421,16 @@ function CostsView({ t }: { t: Tools }) {
             <p>What it cost WCF</p><p className="ep-big">{money(costTotal(p))}</p>
             <dl className="ep-parts">
               {byCategory(p.costs).map(([k, n]) => <div key={k}><dt>{k}</dt><dd>{money(n)}</dd></div>)}
-              {b?.costEach != null && b.cost > 0 && <div><dt>For {each}</dt><dd>{money(b.costEach)}</dd></div>}
             </dl>
+            {b?.costEach != null && b.cost > 0 && <p className="ep-each">{money(b.costEach)} for {each}</p>}
           </div>
           {b && p.money && (
             <div className="ep-side">
               <p>What people paid</p><p className="ep-big">{money(b.came)}</p>
               <dl className="ep-parts">
                 {([["Tickets and entry", p.money.received.event], ["Gifts", p.money.received.gift], ["Gift part of a ticket", p.money.received.part], ["Grants", p.money.received.grant], ["Added by staff", b.typed]] as const).filter(([, n]) => n > 0).map(([k, n]) => <div key={k}><dt>{k}</dt><dd>{money(n)}</dd></div>)}
-                {b.paidEach != null && b.came > 0 && <div><dt>From {each}</dt><dd>{money(b.paidEach)}</dd></div>}
               </dl>
+              {b.paidEach != null && b.came > 0 && <p className="ep-each">{money(b.paidEach)} from {each}</p>}
             </div>
           )}
           {b && <div className="ep-side"><p>{b.left < 0 ? "Cost more than it brought in" : "Left over"}</p><p className="ep-big">{money(Math.abs(b.left))}</p></div>}

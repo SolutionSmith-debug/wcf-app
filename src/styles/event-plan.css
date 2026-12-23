@@ -50,3 +50,5 @@
 .table-mates p { margin: 0; overflow-wrap: anywhere; }
 .table-mates div { min-width: 0; }
 .my-seat { font-size: 20px; font-weight: 700; }
+.ep-side .ep-each { margin: 10px 0 0; font-weight: 700; }
+.ep-card .field { margin-bottom: 14px; }
