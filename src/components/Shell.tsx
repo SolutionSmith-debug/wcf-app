@@ -91,11 +91,11 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
 
   const BOARD: Route["name"][] = ["board", "boardCycle", "boardRoster", "boardRegister"];
   // Pages that sit inside another section: the team builder in Resiliency, one event and its scanner in Event check-in,
-  // one application in Service Dog, giving histories and thank-yous in Development, merging two records in People,
+  // one application in Service Dog, giving histories and thank-yous in Development, one person and merging two records in People,
   // one event or person in Event sign-ups.
   const current = BOARD.includes(route.name) ? "board" : route.name === "teams" ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
     : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development"
-    : route.name === "mergePair" || route.name === "merge" ? "people"
+    : route.name === "person" || route.name === "mergePair" || route.name === "merge" ? "people"
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? "eventSignups"
     : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;
   const at = (n: Route["name"]) => (current === n ? "page" : undefined);
