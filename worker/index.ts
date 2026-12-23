@@ -58,6 +58,7 @@ import { mcp } from "./mcp";
 import { attendanceStaff } from "./attendance";
 import { store } from "./store";
 import { progress } from "./progress";
+import { dogReview } from "./dog-review";
 import { alerts } from "./alerts";
 import { eventsStaff, volunteersStaff } from "./events-staff";
 import { memberPass } from "./member-pass";
@@ -486,6 +487,8 @@ app.route("/api/attendance", attendanceStaff);
 app.route("/api/time", timeStaff);
 // Participant progress: average check-in scores for everyone and by cohort (progress.ts).
 app.route("/api/progress", progress);
+// One service dog application: answers, files, and the contact log for its references (dog-review.ts).
+app.route("/api/dog-review", dogReview);
 // Store orders: the website shop's orders, printed and shipped (store.ts).
 app.route("/api/store", store);
 // The member community for staff: moderators' waiting list, spaces, settings (forum-staff.ts).

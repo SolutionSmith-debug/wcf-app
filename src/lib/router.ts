@@ -62,6 +62,7 @@ export type Route =
   | { name: "time"; week: string | null }
   | { name: "finance"; months: 6 | 12 | 18 }
   | { name: "store" }
+  | { name: "dogReview"; id: string }
   /** The member community for staff: moderators' waiting list and spaces, super admins' settings. */
   | { name: "forum" }
   | { name: "alerts"; area: string | null }
@@ -108,6 +109,8 @@ export function parse(loc: Location): Route {
     };
   }
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
+  const da = /^\/service-dog\/application\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (da) return { name: "dogReview", id: da[1] };
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : "new" };
   if (p === "/service-dog/practice") return { name: "handlerPractice", weeks: PRACTICE_SPANS.find((w) => String(w) === q.get("weeks")) ?? 8 };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);

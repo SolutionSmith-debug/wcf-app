@@ -307,9 +307,9 @@ export function mockResiliency(): ResiliencyData {
 /** Sample stage moves made from the Service Dog board (kept while the dev server runs). */
 const sampleStages = new Map<string, string>();
 const SAMPLE_DOG_APPS: K9Data["open"] = [
-  { id: "a0ZSAMPLE000001", ref: "PROG-00101", personId: "003SAMPLE0000003", name: "Marcus Bell", stage: "Application Submitted", submittedOn: ymd(9), daysWaiting: 9, feePaid: false, feeWaived: true, outreachStatus: "Pending Outreach", owner: "Sample Staff" },
-  { id: "a0ZSAMPLE000002", ref: "PROG-00102", personId: "003SAMPLE0000005", name: "Tom Okafor", stage: "Fee Paid", submittedOn: ymd(5), daysWaiting: 5, feePaid: true, feeWaived: false, outreachStatus: "Pending Outreach", owner: null },
-  { id: "a0ZSAMPLE000003", ref: "PROG-00103", personId: "003SAMPLE0000004", name: "Alicia Moreno", stage: "Registration Started", submittedOn: null, daysWaiting: null, feePaid: false, feeWaived: false, outreachStatus: null, owner: null },
+  { id: "a0ZSAMPLE000001", ref: "PROG-00101", personId: "003SAMPLE0000003", name: "Marcus Bell", stage: "Application Submitted", submittedOn: ymd(9), daysWaiting: 9, feePaid: false, feeWaived: true, outreachStatus: "Pending Outreach", owner: "Sample Staff", references: { total: 3, tried: 2, confirmed: 1, concern: 0 } },
+  { id: "a0ZSAMPLE000002", ref: "PROG-00102", personId: "003SAMPLE0000005", name: "Tom Okafor", stage: "Fee Paid", submittedOn: ymd(5), daysWaiting: 5, feePaid: true, feeWaived: false, outreachStatus: "Pending Outreach", owner: null, references: { total: 3, tried: 0, confirmed: 0, concern: 0 } },
+  { id: "a0ZSAMPLE000003", ref: "PROG-00103", personId: "003SAMPLE0000004", name: "Alicia Moreno", stage: "Registration Started", submittedOn: null, daysWaiting: null, feePaid: false, feeWaived: false, outreachStatus: null, owner: null, references: { total: 0, tried: 0, confirmed: 0, concern: 0 } },
 ];
 const SAMPLE_STAGE_ORDER = ["Registration Started", "Application Submitted", "Fee Paid", "Interview", "Board Review", "Approved/Placed", "Declined"];
 
