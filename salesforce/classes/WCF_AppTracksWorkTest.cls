@@ -171,6 +171,7 @@ private class WCF_AppTracksWorkTest {
             insert o;
             reason.put(g, o.Id);
         }
+        insert new WCF_Decision_Authority__c(Request_Type__c = 'System change', Active__c = true, Any_Admin__c = true);
         Test.startTest();
         for (String g : reason.keySet()) System.runAs(WCF_AppTestRoles.onTrack('any', g)) {
             System.assertEquals(200, send(new Press('wcfapptime', 'save', new Map<String, Object>{ 'id' => null, 'workedOn' => String.valueOf(WCF_AppApi.todayEt()), 'minutes' => 30,
@@ -186,9 +187,16 @@ private class WCF_AppTracksWorkTest {
             WCF_AppAlerts.doGet();
             String alert = (String) ((Map<String, Object>) ((List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(said())).get('items'))[0]).get('key');
             System.assertEquals(200, send(new Press('wcfalerts', 'done', new Map<String, Object>{ 'keys' => new List<Object>{ alert } })), g + ' ' + said());
-            Integer s = send(new Press('wcfapprovals', 'request', new Map<String, Object>{ 'type' => 'system', 'title' => 'ZZTEST change', 'reason' => 'zz', 'before' => 'a', 'after' => 'b', 'evidence' => 'zz', 'recovery' => 'zz' }));
-            // Nobody may be named as the approver of this kind in the org the test runs in: that is a plain answer, not a missing permission.
-            System.assert(s == 200 || said().contains('type_not_open'), g + ' ' + s + ' ' + said());
+            System.assertEquals(200, send(new Press('wcfapprovals', 'request', new Map<String, Object>{ 'type' => 'system', 'title' => 'ZZTEST change', 'reason' => 'zz', 'before' => 'a', 'after' => 'b',
+                'evidence' => 'zz', 'recovery' => 'zz' })), g + ' ' + said());
+            // The Approvals page opens for them, with their own request only and nothing for them to decide.
+            String page = read('wcfapprovals/v1/queue', null);
+            System.assert(page.startsWith('200'), g + ' ' + page);
+            List<Object> asked = (List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(said())).get('requests');
+            System.assertEquals(1, asked.size(), g + ' ' + page);
+            Map<String, Object> mine = (Map<String, Object>) asked[0];
+            System.assertEquals(new List<Object>{ true, false }, new List<Object>{ mine.get('mine'), mine.get('canDecide') }, g + ' ' + page);
+            System.assertNotEquals(200, send(new Press('wcfapprovals', 'decide', new Map<String, Object>{ 'id' => mine.get('id'), 'decision' => 'approve' })), g);
         }
     }
 
@@ -211,6 +219,7 @@ private class WCF_AppTracksWorkTest {
         else if (uri.startsWith('wcfevents/')) WCF_AppEvents.doGet();
         else if (uri.startsWith('wcfsite/')) WCF_AppSiteEvents.doGet();
         else if (uri.startsWith('wcfweeklychecks/')) WCF_AppWeeklyChecks.doGet();
+        else if (uri.startsWith('wcfapprovals/')) WCF_AppApprovals.doGet();
         return RestContext.response.statusCode + ' ' + said();
     }
 
