@@ -209,7 +209,7 @@ const SAMPLE_EVENTS = [
 const SAMPLE_PEOPLE = [
   { id: "003SAMPLE0000101", name: "Avery Sample", hours: 14.5, agreed: -20 }, { id: "003SAMPLE0000102", name: "Blake Example", hours: 6, agreed: -9 },
   { id: "003SAMPLE0000103", name: "Casey Testperson", hours: 0, agreed: null }, { id: "003SAMPLE0000104", name: "Devon Madeup", hours: 22, agreed: -64 },
-  { id: "003SAMPLE0000004", name: "Alicia Moreno", hours: 3, agreed: null }, { id: "003SAMPLE0000199", name: "Sample Staff", hours: 2, agreed: -30 },
+  { id: "003SAMPLE0000004", name: "Alicia Moreno", hours: 5.5, agreed: -41 }, { id: "003SAMPLE0000199", name: "Sample Staff", hours: 2, agreed: -30 },
 ];
 const OWN = "003SAMPLE0000199";
 type SampleRow = { e: string; p: string; state: SignupState; hours?: number; since: number };
@@ -228,6 +228,7 @@ const notesNow = (): SampleNote[] => (sampleNotes ??= [
   { id: "a5NSAMPLE0000001", p: "003SAMPLE0000104", e: "701SAMPLE000007AAA", rating: "Great job", types: ["Golf and sports", "Fundraisers and galas"], text: "Ran registration alone for two hours and kept the line moving. Ask first for the next one.", on: sampleDay(-57), by: "Sample Coordinator" },
   { id: "a5NSAMPLE0000002", p: "003SAMPLE0000101", e: "701SAMPLE000006AAA", rating: "Great job", types: ["Setup and logistics"], text: null, on: sampleDay(-11), by: "Sample Coordinator" },
   { id: "a5NSAMPLE0000003", p: "003SAMPLE0000103", e: "701SAMPLE000006AAA", rating: "Had problems", types: [], text: "Didn't come and didn't call. Second time.", on: sampleDay(-11), by: "Sample Trainer" },
+  { id: "a5NSAMPLE0000004", p: "003SAMPLE0000004", e: null, rating: "Good job", types: ["Food and meals"], text: "Good with families in line at the pantry.", on: sampleDay(-39), by: "Sample Coordinator" },
 ]);
 const missing = () => new SalesforceError("not_found", "not found");
 const sampleFacts = (p: string) => {
