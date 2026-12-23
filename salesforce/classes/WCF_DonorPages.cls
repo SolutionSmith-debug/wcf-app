@@ -130,7 +130,7 @@ public without sharing class WCF_DonorPages {
             if (l.Dog__c != null) dogs.add(l.Dog__c);
             if (l.Campaign__c != null) events.add(l.Campaign__c);
         }
-        Set<Id> matched = matchedDogs(dogs);
+        Set<Id> taken = matchedDogs(dogs);
         // The app's own rule for the events it may show, so one kept private there can never be offered here.
         Set<Id> showing = new Set<Id>();
         if (!events.isEmpty()) showing.addAll(new Map<Id, Campaign>(WCF_MemberEvents.upcoming(null)).keySet());
@@ -141,7 +141,7 @@ public without sharing class WCF_DonorPages {
             Given g = got.get(l.Name);
             String why;
             if (l.Kind__c == DOG && l.Dog__c == null) why = 'no_dog';
-            else if (l.Kind__c == DOG && (l.Dog__r.Recipient__c != null || matched.contains(l.Dog__c))) why = 'dog_matched';
+            else if (l.Kind__c == DOG && (l.Dog__r.Recipient__c != null || taken.contains(l.Dog__c))) why = 'dog_matched';
             else if (l.Kind__c == DOG && !IN_CARE.contains(l.Dog__r.Status__c)) why = 'dog_left';
             else if (l.Kind__c == EVENT && l.Campaign__c != null && !showing.contains(l.Campaign__c)) why = 'event_off';
             else if (l.Ends_On__c != null && l.Ends_On__c < today) why = 'ended';
@@ -168,9 +168,9 @@ public without sharing class WCF_DonorPages {
     public static List<Dog__c> freeDogs() {
         List<Dog__c> found = [SELECT Id, Name, Status__c, Sex__c, Breed__c FROM Dog__c WHERE Status__c IN :IN_CARE AND Recipient__c = null
             AND (NOT Name LIKE 'ZZTEST%') ORDER BY Name ASC LIMIT :MAX_ROWS];
-        Set<Id> matched = matchedDogs(new Map<Id, Dog__c>(found).keySet());
+        Set<Id> taken = matchedDogs(new Map<Id, Dog__c>(found).keySet());
         List<Dog__c> out = new List<Dog__c>();
-        for (Dog__c d : found) if (!matched.contains(d.Id)) out.add(d);
+        for (Dog__c d : found) if (!taken.contains(d.Id)) out.add(d);
         return out;
     }
 
