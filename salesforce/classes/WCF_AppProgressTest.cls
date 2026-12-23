@@ -62,15 +62,15 @@ private class WCF_AppProgressTest {
         System.assertEquals(0.4, (Decimal) cope.get('now'));
         System.assertEquals(1, cope.get('better'));
         System.assertEquals(null, cells(report).get(SPRING + '|who5|end'), 'nobody has that score');
-        Map<String, Object> spring;
+        Map<String, Object> found;
         for (Object o : (List<Object>) report.get('groups')) {
             Map<String, Object> g = (Map<String, Object>) o;
-            if (String.valueOf(g.get('id')) == String.valueOf(SPRING)) spring = g;
+            if (String.valueOf(g.get('id')) == String.valueOf(SPRING)) found = g;
         }
-        System.assertEquals(6, spring.get('started'));
-        System.assertEquals(5, spring.get('later'));
-        System.assertEquals('2026-03-02', spring.get('starts'));
-        System.assertEquals(true, spring.get('finished'));
+        System.assertEquals(6, found.get('started'));
+        System.assertEquals(5, found.get('later'));
+        System.assertEquals('2026-03-02', found.get('starts'));
+        System.assertEquals(true, found.get('finished'));
         System.assert(!JSON.serialize(report).contains('003000'), 'no person in the answer');
     }
 

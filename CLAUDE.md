@@ -83,7 +83,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (rough labels only, never the browser string). A new password and "sign out on every device" remove passkeys.
 - Every member screen has text size and read-aloud (`src/member/ReadingHelp.tsx`); read-aloud uses on-device voices only.
   They open from the header's "Reading help" button and are hidden until a member opens them (Seth, Dec 23 2026); an open
-  row is remembered in that browser, like the text size, and the cookies, privacy and accessibility notices say so.
+  row is remembered in that browser, like the text size, and the cookies, privacy and accessibility notices say so. The
+  notices a member's pages link to (theirs, cookies, accessibility) have the button too (`src/pages/LegalPage.tsx`).
 
 ## Member community rules (Seth, Dec 20 2026: the community moves here from Mighty Networks)
 - Called "forum" in code (`worker/forum.ts`, `forum-staff.ts`, Apex `WCF_Forum`, `WCF_MemberForum`, `WCF_AppForum`); members read
