@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import { ago, timeOfDay } from "../lib/format";
 import { onLink } from "../lib/router";
 import {
-  APP_ROLE, AREAS, REASON_MAX, REASON_MIN, REFUSALS, ROLE_NAMES, SUPER_ROLE, TRACK_NAMES, cleanReason, holders, holds, isItem, isRefusal, isRole, isTrack,
+  APP_ROLE, AREAS, REASON_MAX, REASON_MIN, REFUSALS, ROLE_NAMES, SUPER_ROLE, TRACK_NAMES, cleanReason, formStays, holders, holds, isItem, isRefusal, isRole,
   itemTitle, roleInfo, trackInfo, whyNot, withTrack,
   type AccessChange, type AccessItem, type Area, type RoleName, type StaffAccessData, type StaffPerson, type TrackName,
 } from "../lib/staff-access";
@@ -54,9 +54,8 @@ export function StaffAccessPage() {
     } catch (e) {
       // Whatever happened, show how things stand now.
       const now = await load(), wrong = accessErrorText(e);
-      // Someone else made the same change first: the form is gone with it, so the reason shows at the top instead.
-      const same = now?.people.some((q) => q.userId === p.userId && (isTrack(role) ? q.tracks.includes(role) : holds(q, role)) === give);
-      if (same && (!give || role === APP_ROLE)) setErr(wrong);
+      // Someone else changed this person first and the form went with it: the reason shows at the top instead.
+      if (now && !formStays(p, now.people.find((q) => q.userId === p.userId), role, give)) setErr(wrong);
       return wrong;
     }
   };

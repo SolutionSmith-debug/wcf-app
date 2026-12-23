@@ -7,7 +7,7 @@ import { json, outside, type Seen } from "./member-helpers";
 import { seal } from "../worker/crypto";
 import { readOutbox } from "../worker/mail";
 import { checkChange, cleanStaffAccess } from "../worker/staff-access";
-import { REFUSALS, ROLE_NAMES, TRACK_NAMES, cleanReason, roleInfo, trackInfo, whyNot, withTrack, type StaffAccessData, type TrackName } from "../src/lib/staff-access";
+import { REFUSALS, ROLE_NAMES, TRACK_NAMES, cleanReason, formStays, roleInfo, trackInfo, whyNot, withTrack, type StaffAccessData, type TrackName } from "../src/lib/staff-access";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -92,6 +92,23 @@ describe("shaping and checking", () => {
     expect(whyNot(d, onIt, "WCF_App_User", false)).toBe("via_track");
     expect(whyNot(d, onIt, "WCF_Volunteer_Staff", true)).toBeNull();   // one more role on top is still possible
     expect([withTrack(onIt, "WCF_Checkin_Staff"), withTrack(onIt, "WCF_Volunteer_Staff")]).toEqual([true, false]);
+  });
+
+  it("knows when the form is gone because someone else changed the person first", () => {
+    const [, other] = cleanStaffAccess(sfOverview()).people;
+    const track: TrackName = "WCF_Community_Track";
+    const held = trackInfo(track).roles.map((name) => ({ name, via: "WCF Community relations track" as string | null }));
+    const fits = { ...other, trackFits: true }, none = { ...fits, roles: [] }, onIt = { ...fits, tracks: [track], roles: held };
+    const both = { ...fits, roles: [...fits.roles, { name: "WCF_Weekly_Checks_Staff" as const, via: null }] };
+    // Nothing changed meanwhile: the form still shows what went wrong.
+    expect([formStays(none, none, track, true), formStays(onIt, onIt, track, false), formStays(none, none, "WCF_App_User", true)]).toEqual([true, true, true]);
+    expect([formStays(fits, fits, "WCF_Weekly_Checks_Staff", true), formStays(both, both, "WCF_Weekly_Checks_Staff", false)]).toEqual([true, true]);
+    // A role somebody else gave first stays picked, so its form stays too.
+    expect(formStays(fits, both, "WCF_Weekly_Checks_Staff", true)).toBe(true);
+    // Somebody else gave the same track, or another one, or took it away.
+    expect([formStays(none, onIt, track, true), formStays(fits, onIt, track, true), formStays(fits, onIt, "WCF_Canine_Track", true), formStays(onIt, none, track, false)]).toEqual([false, false, false, false]);
+    expect([formStays(both, fits, "WCF_Weekly_Checks_Staff", false), formStays(none, fits, "WCF_App_User", true), formStays(fits, none, "WCF_Weekly_Checks_Staff", true)]).toEqual([false, false, false]);
+    expect([formStays(fits, { ...fits, active: false }, track, true), formStays(fits, undefined, track, true)]).toEqual([false, false]);
   });
 
   it("reads each person's track, and nothing that isn't one", () => {

@@ -331,7 +331,8 @@ const memberSteps = (t) => [
     else await jordan.locator(".sa-give .btn-line", { hasText: "Community relations" }).click();
     await t.page.fill(".sa-form textarea", "Sample: runs events and volunteers.");
     await t.page.click(".sa-form button[type=submit]");
-    await t.page.waitForSelector(".page-head ~ .notice-ok, .sa-form [role=alert]");
+    // Done, or refused because another pass changed Jordan first (said in the form, or at the top if the form is gone).
+    await t.page.waitForSelector(".page-head ~ .notice-ok, [role=alert]");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
   }],
   ["/resiliency (a make-up recording approved or taken back)", async () => {

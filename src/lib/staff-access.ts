@@ -214,6 +214,18 @@ export function whyNot(d: StaffAccessData, p: StaffPerson, role: AccessItem, giv
   return null;
 }
 
+/**
+ * Whether the form for a change is still on the page once the person stands as `now`. Someone else may have changed
+ * them first; the form can then be gone, and what went wrong has to be said somewhere else.
+ */
+export function formStays(was: StaffPerson, now: StaffPerson | undefined, item: AccessItem, give: boolean): boolean {
+  if (!now || (was.roles.length > 0) !== (now.roles.length > 0)) return false;   // moved to the other list
+  const finishing = give && isTrack(item) && was.tracks.includes(item);
+  if (!give || finishing) return isTrack(item) ? now.tracks.includes(item) : holds(now, item) && !withTrack(now, item);
+  if (!now.active) return false;
+  return isTrack(item) ? now.trackFits && now.tracks.length === 0 : holds(now, APP_ROLE) === (item !== APP_ROLE);
+}
+
 /** One line, control characters out, trimmed. Null when too short or too long. */
 export function cleanReason(x: unknown): string | null {
   if (typeof x !== "string") return null;
