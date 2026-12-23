@@ -6,8 +6,11 @@ import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside, type Seen } from "./member-helpers";
 import { seal } from "../worker/crypto";
 import { readOutbox } from "../worker/mail";
-import { checkChange, cleanStaffAccess } from "../worker/staff-access";
-import { REFUSALS, ROLE_NAMES, TRACK_NAMES, cleanReason, formStays, roleInfo, trackInfo, whyNot, withTrack, type StaffAccessData, type TrackName } from "../src/lib/staff-access";
+import { checkBatch, checkChange, cleanStaffAccess } from "../worker/staff-access";
+import {
+  BATCH_MAX, REFUSALS, ROLE_NAMES, TRACK_NAMES, boxBlocked, changesOf, cleanReason, formStays, groupChanges, roleInfo, selectAll, trackInfo, whyNot, withTrack,
+  type BatchAnswer, type StaffAccessData, type TrackName,
+} from "../src/lib/staff-access";
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -123,6 +126,63 @@ describe("shaping and checking", () => {
   });
 });
 
+describe("several roles at once", () => {
+  const setUp = (roles: string[] = ["WCF_App_User"]) => {
+    const raw = sfOverview(roles);
+    raw.roles.forEach((r) => { r.ready = true; });
+    const d = cleanStaffAccess(raw);
+    return { d, lee: d.people[1] };
+  };
+
+  it("select all ticks everything that can be given, except super admin and either-or pairs", () => {
+    const { d, lee } = setUp();
+    const given = changesOf(lee, selectAll(d, lee, {})).map((c) => c.role);
+    expect(ROLE_NAMES.filter((r) => !given.includes(r)).sort())
+      .toEqual(["WCF_App_User", "WCF_Board_Chair", "WCF_Board_Secretary", "WCF_Safety_Deputy", "WCF_Safety_Lead", "WCF_Super_Admin"]);
+    // What was ticked by hand stays, and never ends up next to its opposite.
+    const mine = changesOf(lee, selectAll(d, lee, { WCF_Safety_Deputy: true, WCF_Super_Admin: true })).map((c) => c.role);
+    expect(mine).toEqual(expect.arrayContaining(["WCF_Safety_Deputy", "WCF_Super_Admin"]));
+    expect(mine).not.toContain("WCF_Safety_Lead");
+    expect(changesOf(lee, selectAll({ ...d, notReady: ["WCF_Development"] }, lee, {})).some((c) => c.role === "WCF_Development")).toBe(false);
+    expect(changesOf(lee, selectAll({ ...d, me: lee.userId }, lee, {}))).toEqual([]);
+  });
+
+  it("brings app sign-in first, takes roles away before giving, and skips what already holds", () => {
+    const { lee } = setUp(["WCF_App_User", "WCF_Safety_Deputy"]);
+    expect(changesOf({ ...lee, roles: [] }, { WCF_Development: true })).toEqual([{ role: "WCF_App_User", give: true }, { role: "WCF_Development", give: true }]);
+    expect(changesOf({ ...lee, roles: [] }, { WCF_App_User: true })).toEqual([{ role: "WCF_App_User", give: true }]);
+    expect(changesOf(lee, { WCF_Safety_Lead: true, WCF_Safety_Deputy: false, WCF_App_User: false })).toEqual([{ role: "WCF_Safety_Deputy", give: false }, { role: "WCF_Safety_Lead", give: true }]);
+    expect(changesOf(lee, { WCF_Safety_Deputy: true, WCF_Development: false })).toEqual([]);
+  });
+
+  it("opens and closes a box as the others are ticked", () => {
+    const { d, lee } = setUp(["WCF_App_User", "WCF_Safety_Deputy"]);
+    expect(boxBlocked(d, lee, {}, "WCF_Safety_Lead")).toBe("role_conflict");
+    expect(boxBlocked(d, lee, { WCF_Safety_Deputy: false }, "WCF_Safety_Lead")).toBeNull();
+    expect(boxBlocked(d, lee, { WCF_Board_Chair: true }, "WCF_Board_Secretary")).toBe("role_conflict");
+    expect(boxBlocked(d, lee, { WCF_Board_Chair: true }, "WCF_Board_Chair")).toBeNull();
+    expect(boxBlocked(d, { ...lee, roles: [] }, {}, "WCF_Development")).toBeNull();
+  });
+
+  it("takes only a short list of roles, never a track or app sign-in going away", () => {
+    const ok = (id: string) => id === LEE;
+    const one = { role: "WCF_Volunteer_Staff", give: true };
+    const good = { userId: LEE, changes: [one, { role: "WCF_App_User", give: true }], reason: ` ${WHY}` };
+    expect(checkBatch(good, ok)).toEqual({ ...good, reason: WHY });
+    const many = ROLE_NAMES.slice(0, BATCH_MAX + 1).map((role) => ({ role, give: true }));
+    for (const changes of [undefined, "x", [], many, [null], [one, one], [{ ...one, give: 1 }], [{ ...one, by: BOSS }], [{ role: "WCF_App_User", give: false }], [{ role: "WCF_Canine_Track", give: true }], [{ role: "WCF_Member_Service", give: true }]])
+      expect(checkBatch({ ...good, changes }, ok)).toBe("bad_request");
+    expect([checkBatch(null, ok), checkBatch({ ...good, userId: BOSS }, ok), checkBatch({ ...good, more: 1 }, ok)]).toEqual(["bad_request", "bad_request", "bad_request"]);
+    expect(checkBatch({ ...good, reason: "short" }, ok)).toBe("bad_reason");
+  });
+
+  it("shows a batch as one line in the list of changes", () => {
+    const [c] = cleanStaffAccess(sfOverview()).changes;
+    const rows = [c, { ...c, ref: "b", role: "WCF_Development" as const }, { ...c, ref: "c", status: "Refused" as const }, { ...c, ref: "d", on: "2026-12-21T18:00:00Z" }, { ...c, ref: "e", on: "2026-12-21T18:00:00Z", reason: "Another reason." }];
+    expect(groupChanges(rows).map((g) => g.map((x) => x.ref))).toEqual([["ACH-0001", "b"], ["c"], ["d"], ["e"]]);
+  });
+});
+
 describe("as the signed-in person", () => {
   let e: ReturnType<typeof makeEnv>;
   let cookie = "";
@@ -196,6 +256,52 @@ describe("as the signed-in person", () => {
     expect([r.status, await r.json()]).toEqual([502, { error: "salesforce_unavailable" }]);
     expect((await logs()).map((l) => l.outcome)).toEqual(["denied", "denied", "denied", "error"]);
     expect(await readOutbox(e)).toEqual([]);
+  });
+
+  const batch = (changes: unknown, over: Record<string, unknown> = {}, write = true) =>
+    call(e, `${APP}/api/staff-access/batch`, { method: "POST", write, cookie, body: JSON.stringify({ userId: LEE, changes, reason: WHY, ...over }) });
+  const three = ["WCF_Volunteer_Staff", "WCF_Score_Viewer", "WCF_Development"].map((role) => ({ role, give: true }));
+
+  it("makes several changes one by one, each written down, with one email", async () => {
+    const r = await batch([{ role: "WCF_Safety_Deputy", give: false }, ...three]);
+    expect(r.status).toBe(200);
+    const b = await r.json<BatchAnswer>();
+    expect(b.results.map((x) => x.error)).toEqual([null, null, null, null]);
+    expect([b.stopped, b.data!.people.length]).toEqual([false, 2]);
+    expect(apexCalls()).toEqual([...Array(4).fill(["request", "apply"]).flat(), "access"]);
+    expect(JSON.parse(seen[2].body!)).toEqual({ userId: LEE, role: "WCF_Volunteer_Staff", give: true, reason: WHY });
+    expect((await logs()).map((l) => [l.action, l.detail])).toEqual([["access.take", "Safety deputy"], ["access.give", "Event check-in and volunteers"], ["access.give", "Score viewer"], ["access.give", "Development"]]);
+    const mail = await readOutbox(e);
+    expect(mail.length).toBe(1);
+    expect(mail[0].text).toContain("Pat Boss gave these roles to Lee Other: Score viewer, Development. Pat Boss took away this role from Lee Other: Safety deputy.");
+    expect(mail[0].text).not.toContain(WHY);
+  });
+
+  it("carries on past a role a rule refuses, and says which", async () => {
+    let n = 0;
+    answer.request = () => (++n === 2 ? json({ error: "sf_refused" }, 409) : json({ changeId: CHANGE }));
+    const b = await (await batch(three)).json<BatchAnswer>();
+    expect([b.results.map((x) => x.error), b.stopped]).toEqual([[null, "sf_refused", null], false]);
+    expect((await logs()).map((l) => l.outcome)).toEqual(["ok", "denied", "ok"]);
+    expect((await readOutbox(e))[0].text).toContain("gave this role to Lee Other: Development.");
+  });
+
+  it("stops when Salesforce stops answering, and keeps what was made", async () => {
+    let n = 0;
+    answer.request = () => (++n === 2 ? new Response("", { status: 500 }) : json({ changeId: CHANGE }));
+    const b = await (await batch(three)).json<BatchAnswer>();
+    expect([b.results.map((x) => x.error), b.stopped]).toEqual([[null, "salesforce_unavailable", "not_tried"], true]);
+    answer.request = () => json({ error: "forbidden" }, 403);
+    expect((await batch(three)).status).toBe(403);
+  });
+
+  it("holds a batch to the same rules as one change", async () => {
+    const own = await batch(three, { userId: BOSS });
+    expect([own.status, await own.json()]).toEqual([409, { error: "own_access" }]);
+    expect((await batch(three, {}, false)).status).toBe(403);
+    expect((await batch([{ role: "WCF_App_User", give: false }])).status).toBe(400);
+    expect((await batch(three, { reason: "short" })).status).toBe(400);
+    expect(apexCalls()).toEqual([]);
   });
 
   it("refuses a super admin list to everyone else", async () => {

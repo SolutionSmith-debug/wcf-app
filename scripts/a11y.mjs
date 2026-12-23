@@ -406,23 +406,28 @@ const memberSteps = (t) => [
   ["/staff-access (giving a private role, no reason yet)", async () => {
     await t.go("/staff-access");
     await t.page.click('details.grant:has-text("Riley Sample") summary');
-    await t.page.selectOption('details.grant:has-text("Riley Sample") select', "WCF_Development");
+    await t.page.locator('details.grant:has-text("Riley Sample")').getByLabel("Development", { exact: true }).check();
     await t.page.click(".sa-form button[type=submit]");
     await t.page.waitForSelector(".sa-form [role=alert]");
   }],
   ["/staff-access (a role given, every person open)", async () => {
-    // The passes share one sample store: weekly checks may already be given, so take it away first.
+    // The passes share one sample store: whichever way weekly checks stands, change it.
     await t.go("/staff-access");
     const riley = t.page.locator('details.grant:has-text("Riley Sample")');
     await riley.locator("summary").click();
-    const give = !(await riley.locator("li", { hasText: "Weekly checks" }).count());
-    if (give) await riley.locator("select").selectOption("WCF_Weekly_Checks_Staff");
-    else await riley.locator("li", { hasText: "Weekly checks" }).locator(".btn-line").click();
+    await riley.getByLabel("Weekly checks", { exact: true }).click();
     await t.page.fill(".sa-form textarea", "Sample: helps with Resiliency classes.");
     await t.page.click(".sa-form button[type=submit]");
     // Done, or refused because another pass did the same thing first (said in the form, or at the top if the form is gone).
-    await t.page.waitForSelector(".page-head ~ .notice-ok, [role=alert]");
+    await t.page.waitForSelector(".sa-result, [role=alert]");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
+  }],
+  ["/staff-access (select all, not saved)", async () => {
+    await t.go("/staff-access");
+    const riley = t.page.locator('details.grant:has-text("Riley Sample")');
+    await riley.locator("summary").click();
+    await riley.locator("button", { hasText: "Select all" }).click();
+    await t.page.waitForSelector(".sa-form");
   }],
   ["/staff-access (choosing a track)", async () => {
     await t.go("/staff-access");
@@ -441,7 +446,7 @@ const memberSteps = (t) => [
     await t.page.fill(".sa-form textarea", "Sample: runs events and volunteers.");
     await t.page.click(".sa-form button[type=submit]");
     // Done, or refused because another pass changed Jordan first (said in the form, or at the top if the form is gone).
-    await t.page.waitForSelector(".page-head ~ .notice-ok, [role=alert]");
+    await t.page.waitForSelector(".sa-result, [role=alert]");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
   }],
   ["/resiliency (a make-up recording approved or taken back)", async () => {

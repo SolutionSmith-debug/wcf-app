@@ -820,7 +820,18 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .sa-give { margin: 12px 0 4px; }
 .sa-give-head { margin: 0 0 6px; font-weight: 700; }
 .sa-give [aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.sa-give select { min-width: 0; max-width: 100%; }
+.sa-area { border: 0; margin: 14px 0 0; padding: 0; min-width: 0; }
+.sa-area legend { font-weight: 700; padding: 0; margin: 0 0 6px; }
+.sa-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
+.sa-box { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: var(--r2); padding: 8px 10px; }
+.sa-box.changed { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.sa-box > div { min-width: 0; }
+.sa-box input { width: 24px; height: 24px; margin: 0; flex: none; }
+.sa-box label { font-weight: 700; margin-right: 8px; }
+.sa-box p { margin: 2px 0 0; }
+.sa-result:focus { outline: none; }
+.sa-result ul { margin: 4px 0 0; padding-left: 20px; }
+.sa-result .notice-plain p { margin: 0; }
 .sa-form fieldset { margin-top: 10px; }
 .sa-form p { margin: 0; }
 .sa-form .notice-plain { align-self: stretch; }
