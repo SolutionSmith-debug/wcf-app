@@ -390,8 +390,9 @@ function talksOf(s: Store, me: string) {
 }
 function stateOf(s: Store, me: string, id: string, t: Talk | null): TalkState {
   if (!reachable(s, me, id)) return "off";
-  const all = t ? linesOf(s, t) : [];
-  return all.length > 0 && all.every((m) => m.from === me) ? "wait" : "ok";
+  const all = t ? linesOf(s, t) : [], back = all.filter((m) => m.status === "removed").length;
+  // Taking back the one that was waiting lets them write another, three times (WCF_MemberMessages.UNSENT_MAX).
+  return all.every((m) => m.from === me) && (all.length > back || back >= 3) ? "wait" : "ok";
 }
 const seen = (m: Message, me: string): Row =>
   ({ id: m.id, mine: m.from === me, hidden: m.status === "hidden", text: m.text, reported: alreadyBy(m.reports, me), at: new Date(m.at).toISOString() });
