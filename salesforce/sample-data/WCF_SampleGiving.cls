@@ -340,6 +340,30 @@ public without sharing class WCF_SampleGiving {
         });
     }
 
+    /** Gifts and grants from last year, so this year has something to be compared with. Runs after gifts(). */
+    public static void lastYear() {
+        if ([SELECT COUNT() FROM Opportunity WHERE Name LIKE 'Sample Grant: Year One%'] > 0) return;
+        Map<String, Contact> who = WCF_SampleKit.who('G-');
+        List<Opportunity> out = new List<Opportunity>();
+        Date first = Date.newInstance(WCF_SampleKit.TODAY.year() - 1, 1, 1);
+        for (Integer i = 0; i < 60; i++) {
+            Integer kind = Math.mod(i, 6);
+            if (kind != 1 && kind != 2 && kind != 5 && i != 13) continue;
+            Contact c = who.get(gKey(i));
+            WCF_SampleKit.Rnd r = new WCF_SampleKit.Rnd('last year' + i);
+            for (Integer g = 0; g < r.between(1, 3); g++) {
+                Date dated = first.addDays(r.between(3, 360));
+                out.add(gift(called(c, 'Donation', dated), dated, i == 13 ? 2500 : new List<Integer>{ 50, 75, 100, 150, 250, 500 }[r.upTo(6)], c, c.AccountId, 'Donation'));
+            }
+        }
+        Map<String, Account> org = new Map<String, Account>();
+        for (Account a : orgs()) org.put(a.Name, a);
+        for (Integer i = 0; i < 5; i++) out.add(gift(ORGS[i] + ' Donation ' + first.year(), first.addDays(40 + i * 63), 1000 + i * 500, null, org.get(ORGS[i]).Id, 'Donation'));
+        out.add(gift('Sample Grant: Year One Classes', first.addDays(150), 30000, null, org.get(ORGS[10]).Id, 'Grant'));
+        out.add(gift('Sample Grant: Year One Puppies', first.addDays(262), 12000, null, org.get(ORGS[11]).Id, 'Grant'));
+        saveGifts(out);
+    }
+
     /** What the Sponsor page offers, and the donation tracker's rows for recent website gifts. */
     public static void website() {
         if ([SELECT COUNT() FROM WCF_Donation__c WHERE Gift_Key__c LIKE 'sample-%'] > 0) return;

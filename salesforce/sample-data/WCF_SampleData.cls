@@ -15,7 +15,7 @@ public without sharing class WCF_SampleData {
     public static final List<String> STEPS = new List<String>{
         'classPeople 1 8', 'pipeline 1 3', 'cohorts 1 1', 'enrollments 1 8', 'scores 1 16', 'pipelineScores 1 1', 'waves 1 7', 'attendance 1 8', 'makeups 1 1', 'ratings 4 8', 'weeklyChecks 5 8',
         'interestCalls 1 6', 'urgent 1 1', 'applicants 1 1', 'applications 1 1', 'applicationParts 1 1', 'dogs 1 1', 'behavior 1 1', 'training 1 1', 'uploads 1 1',
-        'volunteers 1 1', 'events 1 1', 'eventPeople 1 12', 'donors 1 2', 'organizations 1 1', 'gifts 1 4', 'monthly 1 2', 'otherMoney 1 1', 'grants 1 1', 'website 1 1', 'thanks 1 1', 'inquiries 1 1', 'doubles 1 1',
+        'volunteers 1 1', 'events 1 1', 'eventPeople 1 12', 'donors 1 2', 'organizations 1 1', 'gifts 1 4', 'monthly 1 2', 'otherMoney 1 1', 'grants 1 1', 'lastYear 1 1', 'website 1 1', 'thanks 1 1', 'inquiries 1 1', 'doubles 1 1',
         'hours 1 1', 'formErrors 1 1', 'deciders 1 1', 'requests 1 1', 'emails 1 6',
         // 20 minutes later, and once the roles are given:
         'openUrgent 1 1', 'community 1 1', 'board 1 3'
@@ -65,6 +65,7 @@ public without sharing class WCF_SampleData {
         else if (step == 'monthly') WCF_SampleGiving.monthly(part);
         else if (step == 'otherMoney') WCF_SampleGiving.otherMoney();
         else if (step == 'grants') WCF_SampleGiving.grants();
+        else if (step == 'lastYear') WCF_SampleGiving.lastYear();
         else if (step == 'website') WCF_SampleGiving.website();
         else if (step == 'thanks') WCF_SampleGiving.thanks();
         else if (step == 'inquiries') WCF_SampleGiving.inquiries();

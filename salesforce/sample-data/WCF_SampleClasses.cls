@@ -39,7 +39,7 @@ public without sharing class WCF_SampleClasses {
         Integer q = Math.mod(n, 14);
         if (n >= 96) return q < 6 ? 'Intake Invited' : q < 9 ? 'Assessed' : 'Awaiting Cohort';
         if (n >= 83) return q < 3 ? 'Intake Invited' : q < 5 ? 'Assessed' : q < 10 ? 'Awaiting Cohort' : q < 12 ? 'Unresponsive' : 'Declined';
-        return q < 5 ? 'Unresponsive' : q < 8 ? 'Declined' : q < 11 ? 'Intake Invited' : q == 11 ? 'Assessed' : q == 12 ? 'Disqualified' : 'Removed';
+        return q < 5 || (q >= 8 && q < 11) ? 'Unresponsive' : q < 8 ? 'Declined' : q == 11 ? 'Assessed' : q == 12 ? 'Disqualified' : 'Removed';
     }
     static Date pipelineDate(Integer n) {
         // Spread over the last two years, the newest a day or two ago.
