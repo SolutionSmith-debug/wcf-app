@@ -20,7 +20,7 @@
 .giving-pick { margin: 12px 0; }
 .giving-pick label { min-width: 0; }
 .giving-table + .hint { margin-top: 8px; }
-.gift-list .inline-form input, .giving-pick input { font: inherit; min-height: 44px; padding: 6px 10px; max-width: 100%; border: 1px solid var(--muted); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.gift-list .inline-form input, .giving-pick input { min-height: 44px; padding: 6px 10px; max-width: 100%; }
 .gift-list .inline-form label { min-width: 0; }
 .gift-list .inline-form .hint { flex-basis: 100%; margin: 0; }
 .inline-form input.money { width: 9em; }
