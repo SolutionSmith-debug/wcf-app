@@ -14,6 +14,7 @@ export function GivingPanel() {
       <ul className="give-links">
         <li><a href="/member/sponsor" onClick={onLink}>Sponsor a dog, an event or something WCF needs</a></li>
         <li><a href="/member/impact" onClick={onLink}>See where the money goes</a></li>
+        <li><a href="/member/giving" onClick={onLink}>See your gifts to WCF</a>, with a PDF of each year for your taxes</li>
       </ul>
     </section>
   );

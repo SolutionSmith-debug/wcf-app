@@ -53,6 +53,7 @@ import { board } from "./board";
 import { teams } from "./teams";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
+import { giving } from "./giving";
 import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
 import { mcp } from "./mcp";
@@ -498,6 +499,8 @@ app.route("/api/forum", forumStaff);
 app.route("/api/alerts", alerts);
 // Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).
 app.route("/api/development", development);
+// Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).
+app.route("/api/giving", giving);
 // Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
 app.route("/api/events", eventsStaff);
 app.route("/api/volunteers", volunteersStaff);

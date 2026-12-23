@@ -41,7 +41,7 @@ export const ROLES = {
   WCF_Store_Orders: { title: "Store orders", what: "Follow website shop orders from paid to shipped and mark ornaments printed. Shows the name and city an order ships to.", area: "programs" },
   WCF_Community_Moderator: { title: "Community moderator", what: "Read members' community posts with their names, show or take down a post, and post as WCF. Members can only post while someone holds this. WCF decides who.", area: "programs", sensitive: true },
   WCF_Service_Dog_Health: { title: "Service dog health answers", what: "Read the health and disability answers and family contacts on service dog applications. For the service dog team only.", area: "programs", sensitive: true },
-  WCF_Development: { title: "Development", what: "See gifts, lapsed donors, grants and the donor map. Read only.", area: "admin", sensitive: true },
+  WCF_Development: { title: "Development", what: "See gifts, donors, grants and the donor map, make giving histories, say which payments are gifts, and work through thank-yous.", area: "admin", sensitive: true },
   WCF_Donor_Pages: { title: "Donor pages", what: "Publish what donors read: where the money goes, and the dogs, events and items they can sponsor. Shows totals only, never who gave. Figures need a named approval.", area: "admin", sensitive: true },
   WCF_App_Agent: { title: "Connect an AI agent", what: "Connect their own AI agent to this app. It sees what they see, minus scores and safety follow-ups, and what it reads goes to that agent's company.", area: "admin", sensitive: true },
   WCF_Safety_Lead: { title: "Safety lead", what: "New high-risk follow-ups go to this person. Shows the flag only, never scores.", area: "safety", sensitive: true, single: true, notWith: "WCF_Safety_Deputy" },

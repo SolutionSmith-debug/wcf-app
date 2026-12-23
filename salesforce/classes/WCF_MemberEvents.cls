@@ -251,7 +251,7 @@ global without sharing class WCF_MemberEvents {
         };
     }
 
-    /** Nothing at all on file. The website's volunteer form never asks, and staff need to know who is near an event. */
+    /** Nothing at all on file. Staff need to know who is near an event, and not every way in asks for a ZIP code. */
     static Boolean noAddress(Contact c) { return String.isBlank(c.MailingStreet) && String.isBlank(c.MailingCity) && String.isBlank(c.MailingPostalCode); }
 
     /** Their skills that the app offers, in the app's order. */
