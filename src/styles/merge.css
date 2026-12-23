@@ -10,6 +10,7 @@
 .merge-left { color: var(--muted); }
 .merge-used { margin-left: 8px; }
 .merge-now { margin-top: 14px; }
+.merge-now .row-actions .btn-red { margin: 0; }
 .merge-now .notice-plain p { margin: 0 0 4px; }
 .plain { margin: 8px 0; padding-left: 20px; }
 .plain li { margin: 4px 0; }

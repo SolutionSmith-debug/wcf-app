@@ -2,11 +2,12 @@ import "../styles/merge.css";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { PersonLink, Section } from "../components/Section";
 import { api } from "../lib/api";
-import { dueDate, fullDay, shortDate, titleClass } from "../lib/format";
-import { COUNT_LABEL, NO_CONTACT_LABEL, PICK_LABEL, REASON_TEXT, REFUSAL_TEXT, STATE_LABEL, WARNING_TEXT, WHY_LABEL, mergeText } from "../lib/merge";
+import { dueDate, fullDay, shortDate } from "../lib/format";
+import { COUNT_LABEL, NO_CONTACT_LABEL, PICK_LABEL, REASON_TEXT, REFUSAL_TEXT, STATE_LABEL, WARNING_TEXT, WHY_LABEL } from "../lib/merge";
 import {
   ASK_REASON_MAX, COUNTS, REASON_MIN, UNDO_REASON_MAX, type Compare, type MergeOne, type MergeRow, type MergeSide, type PickKey, type Side,
 } from "../lib/merge-types";
+import { mergeText } from "../lib/refusals";
 import { navigate, onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 
@@ -63,10 +64,10 @@ export function MergePage({ id }: { id: string }) {
   return (
     <>
       <div className="page-head">
-        <h1 className={m ? titleClass(m.keepName) : undefined}>{m ? `Merge for ${m.keepName}` : "Record merge"}</h1>
+        <h1>Record merge</h1>
         {m && (
           <p className="fresh">
-            {m.ref && <>{m.ref} · </>}{STATE_LABEL[m.state]}{m.askedBy && <> · asked by {m.askedBy}, {shortDate(m.askedOn)}</>}{" "}
+            <strong>{m.keepName}</strong> · {m.ref && <>{m.ref} · </>}{STATE_LABEL[m.state]}{m.askedBy && <> · asked by {m.askedBy}, {shortDate(m.askedOn)}</>}{" "}
             <button type="button" className="link-btn" onClick={refresh}>Refresh</button>
           </p>
         )}

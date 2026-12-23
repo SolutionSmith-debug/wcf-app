@@ -2,7 +2,8 @@ import "../styles/merge.css";
 import { useId } from "react";
 import { api } from "../lib/api";
 import { fullDay, shortDate } from "../lib/format";
-import { STATE_LABEL, WHY_LABEL, mergeText } from "../lib/merge";
+import { STATE_LABEL, WHY_LABEL } from "../lib/merge";
+import { mergeText } from "../lib/refusals";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 

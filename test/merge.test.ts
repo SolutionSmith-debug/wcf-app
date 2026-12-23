@@ -4,8 +4,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
-import { mergeText, REFUSAL_TEXT } from "../src/lib/merge";
-import { ApiError } from "../src/lib/api";
+import { MERGE_ERRORS, REFUSAL_TEXT } from "../src/lib/merge";
 import * as clientTypes from "../src/lib/merge-types";
 import { resetApprovalsMock } from "../worker/approvals-mock";
 import { resetMergeMock } from "../worker/merge-mock";
@@ -177,8 +176,8 @@ describe("the app-account rule", () => {
 
 describe("words and shapes", () => {
   it("has plain words for every refusal, and the same lists on both sides", () => {
-    for (const r of workerTypes.REFUSALS) expect(mergeText(new ApiError(400, r))).toBe(REFUSAL_TEXT[r]);
-    expect(mergeText(new ApiError(400, "changed_since"))).toMatch(/nothing was merged/);
+    for (const r of workerTypes.REFUSALS) expect(MERGE_ERRORS[r], r).toBe(REFUSAL_TEXT[r]);
+    expect(MERGE_ERRORS.changed_since).toMatch(/nothing was merged/);
     for (const k of ["WHY", "MERGE_STATES", "PICKS", "REFUSALS", "REASONS", "WARNINGS", "COUNTS", "NO_CONTACT", "REASON_MIN", "ASK_REASON_MAX", "UNDO_REASON_MAX"] as const)
       expect(clientTypes[k], k).toEqual(workerTypes[k]);
   });

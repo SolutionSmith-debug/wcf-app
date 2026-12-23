@@ -1,8 +1,6 @@
 // Plain words for merging two records of one person (src/pages/MergePage.tsx). The codes come from WCF_PersonMerge in
 // Salesforce and from worker/merge.ts.
 
-import { ApiError } from "./api";
-import { refusalText } from "./refusals";
 import type { CountKey, MergeState, NoContact, PickKey, Reason, Refusal, Warning, Why } from "./merge-types";
 
 export const WHY_LABEL: Record<Why, string> = {
@@ -51,7 +49,8 @@ export const WARNING_TEXT: Record<Warning, string> = {
   household: "The other record shares a household with someone else. That person stays in it.",
 };
 
-const ERRORS: Record<string, string> = {
+/** What each refusal by the merge rules means (mergeText in refusals.ts). */
+export const MERGE_ERRORS: Record<string, string> = {
   ...REFUSAL_TEXT,
   not_yours: "Only the person who asked, or the person who decides merges, can do this.",
   changed_since: "Something changed on one of the two records since this was asked, so nothing was merged. Look at them again and ask again.",
@@ -68,8 +67,3 @@ const ERRORS: Record<string, string> = {
   own_record: REFUSAL_TEXT.own_record,
   salesforce_unavailable: "Salesforce didn't answer in time, and it may still be working on it. Wait a minute, then refresh this page to see where it stands before you try again.",
 };
-
-export function mergeText(e: unknown): string {
-  if (e instanceof ApiError && Object.hasOwn(ERRORS, e.code)) return ERRORS[e.code];
-  return refusalText(e);
-}

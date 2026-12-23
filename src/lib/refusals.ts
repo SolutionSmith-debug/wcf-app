@@ -2,6 +2,7 @@
 // through ("review_closed"); the approvals and board pages show refusalText(e).
 
 import { ApiError, errorText } from "./api";
+import { MERGE_ERRORS } from "./merge";
 
 export const REFUSALS: Record<string, string> = {
   // approvals
@@ -119,4 +120,9 @@ export function refusalText(e: unknown): string {
     if (t) return t;
   }
   return errorText(e);
+}
+
+/** The same for merging two records of one person, where some codes mean something narrower. */
+export function mergeText(e: unknown): string {
+  return e instanceof ApiError && Object.hasOwn(MERGE_ERRORS, e.code) ? MERGE_ERRORS[e.code] : refusalText(e);
 }
