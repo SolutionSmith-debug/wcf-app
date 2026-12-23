@@ -25,8 +25,8 @@ export const GoalBar = ({ l }: { l: Pick<ListingWords, "goal" | "raised"> }) =>
   l.goal ? <span className="sp-bar" aria-hidden="true">{l.raised > 0 && <i style={{ width: `${Math.min(100, (l.raised / l.goal) * 100)}%` }} />}</span> : null;
 
 /** How far along the goal is: a bar, and the same thing in words. */
-function Given({ l }: { l: ListingWords }) {
-  if (l.goal === null) return l.raised > 0 ? <p className="sp-given"><strong>{money(l.raised)}</strong> given so far</p> : null;
+function Given({ l, closed }: { l: ListingWords; closed: boolean }) {
+  if (l.goal === null || closed) return l.raised > 0 ? <p className="sp-given"><strong>{money(l.raised)}</strong> given{!closed && " so far"}</p> : null;
   const full = l.raised >= l.goal;
   return (
     <div className="sp-given">
@@ -41,9 +41,9 @@ function Given({ l }: { l: ListingWords }) {
  * One dog, program, event or item to sponsor. Donors read it at /member/sponsor; staff see the same card before they open it.
  * It never says who gave, how many people did, or who a dog may go to. photo: its address, if it has one.
  * media: photos and videos of what the gifts pay for.
- * mine: what this donor gave. children: the way to give.
+ * closed: no goal is shown, since nobody can give to it. mine: what this donor gave. children: the way to give.
  */
-export function SponsorCard({ l, photo, media, mine = 0, children }: { l: ListingWords; photo: string | null; media: ShownMedia[]; mine?: number; children?: ReactNode }) {
+export function SponsorCard({ l, photo, media, mine = 0, closed = false, children }: { l: ListingWords; photo: string | null; media: ShownMedia[]; mine?: number; closed?: boolean; children?: ReactNode }) {
   const [broken, setBroken] = useState(false);
   const line = about(l);
   const line1 = line ? line[0].toUpperCase() + line.slice(1) : "";
@@ -61,7 +61,7 @@ export function SponsorCard({ l, photo, media, mine = 0, children }: { l: Listin
           {l.fallback && <div><dt>If plans change</dt><dd>{l.fallback}</dd></div>}
           {l.ends && <div><dt>Open until</dt><dd>{day(l.ends)}</dd></div>}
         </dl>
-        <Given l={l} />
+        <Given l={l} closed={closed} />
         {children}
       </div>
       <SponsorGallery title={l.title} media={media} />

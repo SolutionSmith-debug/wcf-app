@@ -56,7 +56,7 @@
 .sp-card { scroll-margin-top: 84px; }
 .sp-gallery { flex: 1 1 100%; border-top: 1px solid var(--line); padding-top: 14px; }
 .sp-gallery .sp-label { margin: 0 0 10px; }
-.sp-gallery ul, .sp-manage { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); }
+.sp-gallery ul, .sp-manage { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); }
 .sp-gallery .link-btn { margin-top: 10px; }
 .sp-shot { margin: 0; }
 .sp-frame { position: relative; aspect-ratio: 4 / 3; background: var(--chip); border-radius: var(--r2); overflow: hidden; }
@@ -113,6 +113,7 @@
 /* photos and a caption for a sponsor */
 .share-cols { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); align-items: start; }
 .share-cols .field input:not([type="checkbox"]):not([type="radio"]), .share-cols .field select, .share-cols .field textarea { width: 100%; }
+.share-cols .field, .share-text { margin-bottom: 14px; }
 .share-photos { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 .share-photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r2); background: var(--chip); }
 .share-count { margin: 4px 0 0; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; }

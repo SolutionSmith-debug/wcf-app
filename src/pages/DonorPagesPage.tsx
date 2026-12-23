@@ -368,7 +368,7 @@ function Listing({ l, change, onEdit }: { l: StaffListing; change: Change; onEdi
       {l.status === "Open" && l.stopped && <p className="notice-plain">{STOPPED[l.stopped]}</p>}
       <details className="dp-preview">
         <summary>See it as donors do<span className="sr-only">: {l.title}</span></summary>
-        <div className="panel"><SponsorCard l={l} photo={l.photo ? photoUrl(l, v) : null} media={listingMedia(l)} /></div>
+        <div className="panel"><SponsorCard l={l} photo={l.photo ? photoUrl(l, v) : null} media={listingMedia(l)} closed={l.status === "Closed"} /></div>
       </details>
       {ask === "open" ? (
         <Ask text={`Donors will see ${l.title} and can sponsor it. Once someone gives, what a gift pays for and what happens if plans change can't be changed.`} yes="Open to donors" busy={change.busy} onNo={() => setAsk(null)}

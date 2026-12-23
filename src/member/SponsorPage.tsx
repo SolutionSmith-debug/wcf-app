@@ -71,7 +71,7 @@ function Group({ id, title, list }: { id: string; title: string; list: Sponsorsh
     <section className="sp-group" aria-labelledby={`sp-${id}`}>
       <h2 id={`sp-${id}`}>{title}</h2>
       <ul className="sp-list">
-        {list.map((l) => <li key={l.code}><SponsorCard l={l} photo={l.photo ? listingPhotoUrl(l.ref) : null} media={sponsorMedia(l)} mine={l.mine}><Give l={l} /></SponsorCard></li>)}
+        {list.map((l) => <li key={l.code}><SponsorCard l={l} photo={l.photo ? listingPhotoUrl(l.ref) : null} media={sponsorMedia(l)} mine={l.mine} closed={l.state === "closed"}><Give l={l} /></SponsorCard></li>)}
       </ul>
     </section>
   );
