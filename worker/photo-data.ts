@@ -6,20 +6,48 @@
 // again that the two may see each other (classmates, or both finished), so a ref passed to someone else opens nothing.
 // Every picture is taken apart again here before anyone sees it (cleanJpeg), whoever put it in Salesforce.
 
-import { open, seal } from "./crypto";
+import { b64ToBytes, open, seal } from "./crypto";
 import { cleanJpeg } from "./jpeg";
 import { MemberServiceOff, isRecordId, serviceCall } from "./member-data";
+import type { Limit } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import { now } from "./session";
 import type { Env } from "./types";
-import { PHOTO_MAX_BYTES } from "../src/lib/photo";
+import { PHOTO_MAX_BYTES, PHOTO_MAX_PX, PHOTO_MIN_PX } from "../src/lib/photo";
 
 export const PHOTO_BASE = "/services/apexrest/wcfmemberphoto/v1";
+/** Saving a photo: a few tries to get one they like, not a stream. */
+export const PHOTO_CHANGE_LIMIT: Limit = { free: 12, capS: 3600 };
 const REF_S = 12 * 3600;
 const FILE_TIMEOUT_MS = 30_000;
 /** A Salesforce File (ContentDocument) Id. The sample data uses the same shape. */
 const DOC_ID = /^069[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$/;
 export const isPhotoId = (x: unknown): x is string => typeof x === "string" && DOC_ID.test(x);
+
+// ── what a member sends ──────────────────────────────────────────────────────
+
+export type PhotoNo = "photo_required" | "no_file" | "bad_file" | "too_big" | "bad_size";
+
+/** The picture and nothing else, or why it can't be a profile photo. */
+export function checkPhoto(bytes: Uint8Array): Uint8Array | PhotoNo {
+  if (bytes.length === 0) return "no_file";
+  if (bytes.length > PHOTO_MAX_BYTES) return "too_big";
+  const clean = cleanJpeg(bytes);
+  if (!clean) return "bad_file";
+  const short = Math.min(clean.width, clean.height), long = Math.max(clean.width, clean.height);
+  return short < PHOTO_MIN_PX || long > PHOTO_MAX_PX || long > 3 * short ? "bad_size" : clean.bytes;
+}
+
+/** The photo that comes with the create-account form, as base64 in its JSON. */
+export function photoField(x: unknown): Uint8Array | PhotoNo {
+  if (typeof x !== "string" || x === "") return "photo_required";
+  if (x.length > Math.ceil(PHOTO_MAX_BYTES / 3) * 4) return "too_big";
+  try {
+    return checkPhoto(b64ToBytes(x));
+  } catch {
+    return "bad_file"; // not base64
+  }
+}
 
 // ── refs to other members' photos ────────────────────────────────────────────
 
@@ -125,16 +153,6 @@ export async function savePhoto(env: Env, contactId: string, jpeg: Uint8Array, m
   }
   const r = await jsonCall(env, "/photo", contactId, jpeg);
   if (r.photo !== true) throw new SalesforceError("upstream", "photo not saved");
-}
-
-/** Delete the member's photo from their Contact for good. */
-export async function removePhoto(env: Env, contactId: string, mock: boolean): Promise<void> {
-  if (mock) {
-    mockPhotos.delete(contactId);
-    return;
-  }
-  const r = await jsonCall(env, "/remove", contactId, new Uint8Array(0));
-  if (r.photo !== false) throw new SalesforceError("upstream", "photo not removed");
 }
 
 export { MemberServiceOff };

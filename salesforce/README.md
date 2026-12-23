@@ -124,12 +124,12 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `permissionsets/WCF_Checkin_Staff` — for staff who look after check-ins: edit the wording, see drafts that
     are waiting or failed (not the answers in them). Also needed to load the wording, since new fields come
     with no field access.
-- Members' profile photos (Seth, Dec 21 2026: asked for when a member creates their account, "Not now" allowed;
+- Members' profile photos (Seth, Dec 23 2026: no account opens without one, so the app saves the photo first;
   staff see it, and so do the people who see the member's name: classmates, and graduates once both have finished):
   - `classes/WCF_MemberPhoto.cls` + `WCF_MemberPhotoTest.cls` — `/services/apexrest/wcfmemberphoto/v1/*` for the
     member service user (`without sharing`, Contact always from the app's session): `me` (has a photo?), `photo`
-    (their own; `POST` replaces it), `remove`, and `peer` (another member's photo, only while
-    `WCF_MemberApi.canSee` says that person is on one of their lists).
+    (their own; `POST` replaces it), `remove` (not used by the app since Dec 23 2026), and `peer` (another member's
+    photo, only while `WCF_MemberApi.canSee` says that person is on one of their lists).
   - The photo is a Salesforce File titled **Profile photo (WCF app)**, a JPEG of about 50 KB, linked to the
     Contact (shows in the Contact's Files). No new object or field. Replacing or removing one deletes the old File
     for good. **Staff take a photo off the app** by deleting the File, or by removing it from the Contact

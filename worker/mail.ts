@@ -27,7 +27,7 @@ function copy(kind: MailKind, origin: string, code: string, facts?: ReminderFact
       return {
         subject: "You have something waiting from WCF",
         lead: "Create your WCF account to continue. It takes about two minutes.",
-        steps: [`Go to ${origin}/join`, "Enter this email address and the code below", "Choose a password"],
+        steps: [`Go to ${origin}/join`, "Enter this email address and the code below", "Choose a password and add a photo of yourself"],
         code,
         after: ["The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
       };

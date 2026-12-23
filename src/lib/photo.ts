@@ -1,8 +1,8 @@
 // A member's profile photo: what the browser makes and what the Worker takes. Shared by both.
 //
-// Seth, Dec 21 2026: members add a photo when they create their account ("Not now" allowed, a reminder stays on
-// My steps). Staff see it, and so does anyone who sees the member's first name and last initial: their classmates
-// and, once both have finished, other graduates.
+// Seth, Dec 23 2026: no new account without a photo. An older account without one keeps working, with a reminder on
+// My steps. Staff see it, and so does anyone who sees the member's first name and last initial: their classmates and,
+// once both have finished, other graduates (Dec 21 2026).
 
 /** The browser sends a square JPEG this many pixels on a side. */
 export const PHOTO_SIDE = 480;

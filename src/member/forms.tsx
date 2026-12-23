@@ -1,10 +1,14 @@
 // Member sign-in, password reset and creating an account.
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ApiError } from "../lib/api";
 import { onLink } from "../lib/router";
+import { CONTACT_EMAIL } from "../legal/content";
 import { memberApi, memberError } from "./api";
 import { useBotCheck } from "./botcheck";
 import { getPasskey, passkeysWork } from "./passkey";
+import { toJpeg } from "./photo-crop";
+import { PhotoPicker, PhotoWho, photoError, type Picked } from "./PhotoPicker";
 import { Check, CodeField, EmailField, MemberFrame, Message, PasswordField, SharedDevice, useAction } from "./parts";
 
 const ENDED: Record<string, string> = {
@@ -143,18 +147,33 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
 export function Join({ onIn }: { onIn: () => Promise<void> }) {
   const [v, setV] = useState({ email: "", code: "", password: "", accept: false, shared: false });
   const set = <K extends keyof typeof v>(k: K) => (x: (typeof v)[K]) => setV((o) => ({ ...o, [k]: x }));
-  const a = useAction(memberError);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const a = useAction(photoError);
   const bot = useBotCheck("join");
+
+  const create = go(() => void a.run(async () => {
+    if (!picked) throw new ApiError(0, "photo_required");
+    const out = await toJpeg(picked.bmp, picked.frame);
+    if (!out) throw new ApiError(0, "cant_draw");
+    await memberApi.join({ ...v, photo: out.preview.slice(out.preview.indexOf(",") + 1) }, await bot.token());
+    await onIn();
+  }));
 
   return (
     <MemberFrame title="Create your account">
       <h1>Create your account</h1>
-      <p>Use the email address and the 6-digit code from the email WCF sent you.</p>
-      <form className="stack" onSubmit={go(() => void a.run(async () => { await memberApi.join(v, await bot.token()); await onIn(); }))}>
+      <p>Use the email address and the 6-digit code from the email WCF sent you. You&rsquo;ll also need a photo of yourself.</p>
+      <form className="stack" onSubmit={create}>
         <Message msg={a.msg} />
         <EmailField value={v.email} onChange={set("email")} />
         <CodeField value={v.code} onChange={set("code")} />
         <PasswordField fresh value={v.password} onChange={set("password")} />
+        <section className="panel" aria-labelledby="join-photo-h">
+          <div className="panel-head"><h2 id="join-photo-h">Your photo</h2></div>
+          <p>Every account needs one, so WCF staff and the people in your class know who you are.</p>
+          <PhotoWho />
+          <PhotoPicker label="Photo of you" required picked={picked} onPick={setPicked} disabled={a.busy} />
+        </section>
         <Check checked={v.accept} onChange={set("accept")}>
           I agree to the <a href="/member/terms" target="_blank" rel="noopener">terms<span className="sr-only"> (opens in a new tab)</span></a> and
           have read the <a href="/member/privacy" target="_blank" rel="noopener">privacy notice<span className="sr-only"> (opens in a new tab)</span></a>.
@@ -167,7 +186,7 @@ export function Join({ onIn }: { onIn: () => Promise<void> }) {
         <button type="button" className="link-btn" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.resendInvite(v.email, await bot.token()); set("code")(""); }, "If WCF has an invitation for that address, a new code is on its way. Older codes no longer work.")}>Send the code again</button>
         <a href="/member/signin" onClick={onLink}>I already have an account</a>
       </p>
-      <p className="hint">The code works for 7 days. No email? Look in your spam or junk folder.</p>
+      <p className="hint">The code works for 7 days. No email? Look in your spam or junk folder. Trouble adding a photo? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </MemberFrame>
   );
 }

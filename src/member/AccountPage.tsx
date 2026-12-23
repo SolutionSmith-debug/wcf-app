@@ -18,7 +18,7 @@ export function AccountPage({ onEnd }: { onEnd: (why: string) => void }) {
         {photo.problem && <p className="empty">Your photo can&rsquo;t be checked right now.</p>}
         {photo.data?.photo && !broken && <img className="avatar avatar-lg" src={MY_PHOTO_URL} alt="Your photo" width="160" height="160" onError={() => setBroken(true)} />}
         {photo.data && !photo.data.photo && <p>You haven&rsquo;t added a photo yet.</p>}
-        <p><a href="/member/photo" onClick={onLink}>{photo.data?.photo ? "Change or remove your photo" : "Add your photo"}</a></p>
+        <p><a href="/member/photo" onClick={onLink}>{photo.data?.photo ? "Change your photo" : "Add your photo"}</a></p>
         <p className="hint">The people in your class see it next to your first name and last initial and, once your class finishes, so do other graduates. WCF staff see it on your record.</p>
       </section>
       <section className="panel" aria-labelledby="pw-h">
