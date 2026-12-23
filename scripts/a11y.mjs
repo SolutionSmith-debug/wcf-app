@@ -450,6 +450,7 @@ const memberSteps = (t) => [
   ["/member/events (largest text)", async () => {
     await t.go("/member/events");
     await t.page.waitForSelector(".event-cards");
+    await t.page.click(".rh-toggle");
     await t.page.click(".reading-help button:has-text('Largest')");
     await t.page.waitForSelector(".member[data-text='3'] .event-cards");
   }],
@@ -458,6 +459,7 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".member[data-text='3'] .event-cards");
     await t.page.click(".reading-help button:has-text('Standard')");
     await t.page.waitForSelector(".member[data-text='1']");
+    await t.page.click(".reading-help .rh-hide"); // later steps open it themselves
   }],
   ["/member", async () => {
     await t.go("/api/member/sample");
