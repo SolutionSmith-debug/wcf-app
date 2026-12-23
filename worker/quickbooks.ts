@@ -63,7 +63,7 @@ export async function connectedTo(env: Env, w: Which): Promise<{ id: string; nam
 }
 
 /** Intuit's own number for an answer, kept in the Worker's error log: Intuit's support asks for it when a call fails. */
-const tid = (res: Response): string => /^[\w-]{1,80}$/.exec(res.headers.get("intuit_tid") ?? "")?.[0] ?? "none";
+export const tid = (res: Response): string => /^[\w-]{1,80}$/.exec(res.headers.get("intuit_tid") ?? "")?.[0] ?? "none";
 
 interface Keys { access: string; refresh: string; accessFor: number }
 const basic = (env: Env, w: Which) => `Basic ${btoa(`${appKeys(env, w).id}:${appKeys(env, w).secret}`)}`;

@@ -14,7 +14,7 @@
 import { dayAfter, dayOf, etDay, KINDS, type Day, type EntryLine, type Kind, type Payout, type Unsorted } from "./books-sort";
 import { readBalance, readLines, stripeBooksReady } from "./books-stripe";
 import { randomToken } from "./crypto";
-import { booksConfigured } from "./quickbooks";
+import { booksConfigured, tid } from "./quickbooks";
 import { now } from "./session";
 import type { Env } from "./types";
 
@@ -80,6 +80,8 @@ async function books(a: Access, what: { look: string } | { make: Makes; body: Ob
     throw new PostError("down", e instanceof Error ? e.name : "no answer");
   }
   const body = obj(await res.json().catch(() => null));
+  // In the log only: the messages below can reach the page.
+  if (!res.ok || body.Fault) console.error("books", "make" in what ? what.make : "look", res.status, `intuit_tid ${tid(res)}`);
   // 400 is QuickBooks' own "no" (a closed month, an account switched off). Anything else may not have reached the books.
   if (res.status === 400) throw new PostError("refused", `QuickBooks refused it (${String(list(obj(body.Fault).Error)[0]?.code ?? "").replace(/\D/g, "").slice(0, 10) || 400})`);
   if (res.status === 401) throw new PostError("key", "QuickBooks turned the key down");
