@@ -155,7 +155,7 @@ private class WCF_AppTracksTest {
     }
     @IsTest static void theirWorkListIsTheirOwn() {
         Map<String, Set<String>> want = new Map<String, Set<String>>{
-            RES => new Set<String>{ 'binders', 'recordings' }, DOG => new Set<String>{ 'quizzes', 'uploads' }, CR => new Set<String>{ 'volunteerHours' } };
+            RES => new Set<String>{ 'binders', 'recordings', 'weeklyChecks' }, DOG => new Set<String>{ 'quizzes', 'uploads' }, CR => new Set<String>{ 'volunteerHours' } };
         Map<String, String> track = new Map<String, String>{ RES => 'resiliency', DOG => 'k9', CR => 'community' };
         for (String g : want.keySet()) {
             System.runAs(WCF_AppTestRoles.onTrack('todo', g)) {

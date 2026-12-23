@@ -1,9 +1,9 @@
 /**
  * WCF_AppGovernance: Systems & Governance extras for Salesforce admins in the WCF web app (Seth, Dec 21 2026:
  * "Salesforce API and storage meters" and a "quarterly access review: who holds which permission set").
- * Called AS THE SIGNED-IN STAFF USER. Every route answers 403 unless that user has "View Setup and Configuration"
- * through their profile or a permission set: the same line the Systems page already draws for background jobs
- * and the app's activity log (WCF_AppViews.isAdmin). Those users can already see all of this in Setup.
+ * Called AS THE SIGNED-IN STAFF USER. Every route answers 403 unless that user has "Modify All Data" through their
+ * profile or a permission set: the same line the Systems page draws for background jobs and the app's activity log
+ * (WCF_AppViews.isAdmin). "View Setup" is not enough: Salesforce gives it to office staff and read-only profiles too.
  *
  *   GET  /services/apexrest/wcfapp/v1/governance/limits
  *        Salesforce's own org limits that WCF's app, forms and automation lean on: API calls (last 24 hours), data
@@ -334,11 +334,11 @@ global with sharing class WCF_AppGovernance {
         return String.valueOf(Date.newInstance(y, n * 3, 1).addMonths(1).addDays(-1));
     }
 
-    /** Admin = "View Setup and Configuration" through a profile or permission set. Not cached: tests switch users. */
+    /** Admin = "Modify All Data" through a profile or permission set. Not cached: tests switch users. */
     @TestVisible static Boolean isAdmin() {
         try {
             return ![SELECT Id FROM PermissionSetAssignment WHERE AssigneeId = :UserInfo.getUserId()
-                AND PermissionSet.PermissionsViewSetup = true LIMIT 1].isEmpty();
+                AND PermissionSet.PermissionsModifyAllData = true LIMIT 1].isEmpty();
         } catch (Exception e) { return false; }
     }
 

@@ -18,9 +18,9 @@ private class WCF_AppGovernanceTest {
         return u;
     }
 
-    /** A user whose profile has no "View Setup and Configuration", or null when the org has no such profile. */
+    /** An office login: its profile can look at Setup, as most Salesforce profiles can, but isn't an admin. Null when the org has none. */
     static User notAdmin() {
-        List<Profile> ps = [SELECT Id FROM Profile WHERE PermissionsViewSetup = false AND UserLicense.Name = 'Salesforce' LIMIT 1];
+        List<Profile> ps = [SELECT Id FROM Profile WHERE PermissionsViewSetup = true AND PermissionsModifyAllData = false AND UserLicense.Name = 'Salesforce' LIMIT 1];
         if (ps.isEmpty()) return null;
         User u;
         System.runAs(new User(Id = UserInfo.getUserId())) {

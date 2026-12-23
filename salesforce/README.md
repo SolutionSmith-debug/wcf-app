@@ -471,8 +471,8 @@ them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_A
   incoming webhooks" (Admin console > Apps > Google Workspace > Google Chat > Chat apps).
 
 ## Systems & Governance: limits and the quarterly access review (Seth, Dec 21 2026)
-For Salesforce admins only (users with "View Setup and Configuration", the same line as background jobs and the
-activity log). Read-only towards access: nobody is given or refused anything here; changes are made in Setup.
+For Salesforce admins only (users with "Modify All Data", the same line as background jobs and the activity log; "View Setup"
+is not enough, because office staff and read-only profiles have it). Read-only towards access: nobody is given or refused anything here; changes are made in Setup.
 - `classes/WCF_AppGovernance.cls` — `/services/apexrest/wcfapp/v1/governance/*` (longer mapping, wins over
   `WCF_AppApi`'s). `GET limits`: Salesforce's own org limits as numbers only (API calls in 24 hours, data and file
   storage, background Apex runs, emails from Apex and from flows). `GET access`: every assigned permission set and

@@ -354,13 +354,13 @@ public with sharing class WCF_AppViews {
         return out;
     }
 
-    /** Admin = has "View Setup and Configuration" through a profile or permission set. */
+    /** A Salesforce admin = "Modify All Data" through a profile or permission set. Not "View Setup": office staff and read-only profiles have that too. */
     static Boolean adminCache;
     public static Boolean isAdmin() {
         if (adminCache == null) {
             try {
                 adminCache = ![SELECT Id FROM PermissionSetAssignment WHERE AssigneeId = :UserInfo.getUserId()
-                    AND PermissionSet.PermissionsViewSetup = true LIMIT 1].isEmpty();
+                    AND PermissionSet.PermissionsModifyAllData = true LIMIT 1].isEmpty();
             } catch (Exception e) { adminCache = false; }
         }
         return adminCache;
