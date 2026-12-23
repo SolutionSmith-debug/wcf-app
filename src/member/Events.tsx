@@ -1,16 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { DateTile, EventCardFace, EventPicture, EventTags, when } from "../components/events/EventFace";
+import { Icon } from "../components/Icon";
 import { ApiError } from "../lib/api";
-import { VOLUNTEER_TERMS, type MemberEvent } from "../lib/member-events";
+import { CONTACT_EMAIL } from "../legal/links";
+import { VOLUNTEER_TERMS, directionsUrl, eventKeys, type MemberEvent } from "../lib/member-events";
 import { onLink } from "../lib/router";
-import { memberApi, memberError } from "./api";
-import { Check, Message, OutLink, longDay, useAction, useMemberRead } from "./parts";
-
-/** "Saturday, January 9", or "Saturday, January 9 to Sunday, January 10", with the time when staff gave one. */
-export function when(e: MemberEvent): string {
-  if (!e.start) return "Date to be confirmed";
-  const days = e.end && e.end !== e.start ? `${longDay(e.start)} to ${longDay(e.end)}` : longDay(e.start);
-  return e.time ? `${days}, ${e.time}` : days;
-}
+import { eventCalendarUrl, memberApi, memberError } from "./api";
+import { Check, Message, OutLink, useAction, useMemberRead } from "./parts";
 
 /** The events WCF shows in the app, with one tap to sign up or cancel. Only their own sign-ups: never who else is going. */
 export function useEvents(onEnd: (why: string) => void) {
@@ -37,7 +33,8 @@ export function useEvents(onEnd: (why: string) => void) {
     act.setMsg(null);
     setAsking(e.ref);
   };
-  return { events, problem: r.problem, retry: r.retry, tap, busy: act.busy, msg: act.msg, asking, agree: (e: MemberEvent) => send(e, true, true), notNow: () => setAsking(null) };
+  const keys = useMemo(() => eventKeys(events ?? []), [events]);
+  return { events, pageOf: (e: MemberEvent) => `/member/events/${keys.get(e.ref)}`, problem: r.problem, retry: r.retry, tap, busy: act.busy, msg: act.msg, asking, agree: (e: MemberEvent) => send(e, true, true), notNow: () => setAsking(null) };
 }
 export type Events = ReturnType<typeof useEvents>;
 
@@ -74,37 +71,66 @@ function AgreeFirst({ e, busy, onAgree, onNotNow }: { e: MemberEvent; busy: bool
   );
 }
 
-function EventCard({ e, ev }: { e: MemberEvent; ev: Events }) {
-  // A picture that has been taken off the website leaves no gap here.
-  const [broken, setBroken] = useState(false);
+/**
+ * What to press for an event: sign up (or cancel), or its own ticket page, then anything else (children). main = it's the
+ * one thing to do here (the featured event, or the event's own page), so it gets the red button.
+ */
+function EventActions({ e, ev, main = false, children }: { e: MemberEvent; ev: Events; main?: boolean; children?: ReactNode }) {
+  const asking = ev.asking === e.ref && !e.going, style = main ? "btn-red" : "btn-line";
   return (
-    <li className={`event-card${e.going ? " going" : ""}${e.featured ? " big" : ""}`}>
-      {/* Empty alt: everything a person needs is in the words beside it. */}
-      {e.image && !broken && <img src={e.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} />}
-      <div className="event-words">
-        <h3 className="event-name">{e.name}</h3>
-        <p className="event-when">{when(e)}</p>
-        {e.place && <p className="event-place">{e.place}</p>}
-        {e.details && <p className="event-details">{e.details}</p>}
-        {e.going && <p className="event-going"><span aria-hidden="true">✓ </span>You&rsquo;re signed up.</p>}
-        {ev.asking === e.ref && !e.going && <AgreeFirst e={e} busy={ev.busy} onAgree={() => ev.agree(e)} onNotNow={ev.notNow} />}
-        {(e.signUp && ev.asking !== e.ref) || e.link ? <p className="event-do">
-          {e.signUp && ev.asking !== e.ref && (
-            <button type="button" className={e.going ? "link-btn" : "btn-line"} disabled={ev.busy} onClick={() => ev.tap(e, !e.going)}>
-              {e.going ? "Cancel my sign-up" : e.kind === "volunteer" ? "Sign up to help" : "Sign me up"}<span className="sr-only"> for {e.name}, {when(e)}</span>
-            </button>
-          )}
-          {e.link && <OutLink href={e.link.url} className="btn-line" what={`${e.name}, opens in a new tab`}>{e.link.button}</OutLink>}
-        </p> : null}
-      </div>
-    </li>
+    <>
+      {e.going && <p className="event-going"><span aria-hidden="true">✓ </span>You&rsquo;re signed up.</p>}
+      {asking && <AgreeFirst e={e} busy={ev.busy} onAgree={() => ev.agree(e)} onNotNow={ev.notNow} />}
+      <p className="event-do">
+        {e.signUp && !asking && (
+          <button type="button" className={e.going ? "link-btn" : style} disabled={ev.busy} onClick={() => ev.tap(e, !e.going)}>
+            {e.going ? "Cancel my sign-up" : e.kind === "volunteer" ? "Sign up to help" : "Sign me up"}<span className="sr-only"> for {e.name}, {when(e)}</span>
+          </button>
+        )}
+        {e.link && <OutLink href={e.link.url} className={e.signUp ? "btn-line" : style} what={`${e.name}, opens in a new tab`}>{e.link.button}</OutLink>}
+        {children}
+      </p>
+    </>
   );
 }
 
-/** A featured event has its picture across the page. */
+/** The whole card opens the event's page; its buttons still work on their own. */
+const More = ({ e, ev }: { e: MemberEvent; ev: Events }) => <a className="event-more" href={ev.pageOf(e)} onClick={onLink}>Details<span className="sr-only"> of {e.name}</span></a>;
+
+/** Cards with a picture, two across where there is room. A featured event is one wide card in black. */
 export const EventCards = ({ events, ev }: { events: MemberEvent[]; ev: Events }) => (
-  <ul className="event-cards">{events.map((e) => <EventCard key={e.ref} e={e} ev={ev} />)}</ul>
+  <div className="event-wrap">
+    <ul className="event-cards">
+      {events.map((e) => (
+        <li key={e.ref} className={["event-card", e.featured && "big", ev.asking === e.ref && !e.going && "asking"].filter(Boolean).join(" ")}>
+          <EventCardFace e={e}><EventActions e={e} ev={ev} main={e.featured}><More e={e} ev={ev} /></EventActions></EventCardFace>
+        </li>
+      ))}
+    </ul>
+  </div>
 );
+
+/** One line for each event, with its day as a tile: where events are only part of the page. */
+export function EventRows({ events, pageOf, children }: { events: MemberEvent[]; pageOf: (e: MemberEvent) => string; children?: (e: MemberEvent) => ReactNode }) {
+  return (
+    <ul className="event-rows">
+      {events.map((e) => (
+        <li key={e.ref}>
+          <DateTile e={e} />
+          <div className="event-words">
+            <p className="event-row-name"><a href={pageOf(e)} onClick={onLink}>{e.name}</a></p>
+            <p>{when(e)}</p>
+            {e.place && <p>{e.place}</p>}
+            {children ? children(e) : e.going && <p className="event-going"><span aria-hidden="true">✓ </span>You&rsquo;re signed up.</p>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Rows for the events someone said yes to, with the way to cancel. */
+export const MyEvents = ({ events, ev }: { events: MemberEvent[]; ev: Events }) => <EventRows events={events} pageOf={ev.pageOf}>{(e) => <EventActions e={e} ev={ev} />}</EventRows>;
 
 /** Loading, nothing on, or no answer from Salesforce. */
 export function EventsState({ ev, none }: { ev: Events; none: string }) {
@@ -114,10 +140,11 @@ export function EventsState({ ev, none }: { ev: Events; none: string }) {
   return ev.events.length === 0 ? <p className="empty">{none}</p> : null;
 }
 
-/** "Events": everything WCF is promoting, the featured ones first, then ways to help, then things to come to. */
-export function EventsPage({ onEnd }: { onEnd: (why: string) => void }) {
+/** "Events": everything WCF is promoting, the featured ones first, then ways to help, then things to come to. show = one event's own page. */
+export function EventsPage({ show, onEnd }: { show?: string; onEnd: (why: string) => void }) {
   const ev = useEvents(onEnd);
   const all = ev.events ?? [];
+  if (show) return <EventPage path={`/member/events/${show}`} ev={ev} />;
   const groups: { id: string; title: string; hint?: string; events: MemberEvent[] }[] = [
     { id: "featured", title: "Featured", events: all.filter((e) => e.featured) },
     { id: "help", title: "Volunteer with us", hint: "One tap signs you up, and you can cancel here too.", events: all.filter((e) => !e.featured && e.kind === "volunteer") },
@@ -130,8 +157,8 @@ export function EventsPage({ onEnd }: { onEnd: (why: string) => void }) {
       <Message msg={ev.msg} />
       <EventsState ev={ev} none="No events are open right now. New ones will show here." />
       {groups.filter((g) => g.events.length > 0).map((g) => (
-        <section key={g.id} className="panel" aria-labelledby={`ev-${g.id}`}>
-          <div className="panel-head"><h2 id={`ev-${g.id}`}>{g.title}</h2></div>
+        <section key={g.id} className="event-group" aria-labelledby={`ev-${g.id}`}>
+          <h2 id={`ev-${g.id}`}>{g.title}</h2>
           {g.hint && <p className="hint">{g.hint}</p>}
           <EventCards events={g.events} ev={ev} />
         </section>
@@ -141,17 +168,65 @@ export function EventsPage({ onEnd }: { onEnd: (why: string) => void }) {
   );
 }
 
+/** Everything about one event. Only what staff filled in shows: nothing here is made up to fill a gap. */
+function EventPage({ path, ev }: { path: string; ev: Events }) {
+  const e = ev.events?.find((x) => ev.pageOf(x) === path);
+  const head = useRef<HTMLHeadingElement>(null);
+  // The list and this page share a menu entry, so nothing else tells a screen reader that the page changed.
+  useEffect(() => { head.current?.focus({ preventScroll: true }); }, [path, e === undefined]);
+  const back = <p className="event-back"><a href="/member/events" onClick={onLink}><Icon name="back" size={18} />All events</a></p>;
+  if (!e) return (
+    <>
+      {back}
+      <h1 ref={head} tabIndex={-1}>Events</h1>
+      <EventsState ev={ev} none="No events are open right now. New ones will show here." />
+      {ev.events && ev.events.length > 0 && <p className="notice-plain">This event isn&rsquo;t open any more. See what else is coming up under <a href="/member/events" onClick={onLink}>All events</a>.</p>}
+    </>
+  );
+  const others = ev.events!.filter((x) => x.ref !== e.ref).slice(0, 3);
+  const facts: [string, ReactNode][] = [
+    ["When", <><span className="event-line">{when(e)}</span><a href={eventCalendarUrl(e.ref)} download="wcf-event.ics">Add to my calendar</a></>],
+    ["Where", (e.place || e.address) && <>{[e.place, e.address].filter(Boolean).map((x) => <span key={x} className="event-line">{x}</span>)}{e.address && <OutLink href={directionsUrl(e.address)} what="Google Maps, opens in a new tab">Get directions</OutLink>}</>],
+    ["Cost", e.cost], ["Who it’s for", e.who], ["What to bring or wear", e.bring], ["Good to know", e.know],
+  ];
+  return (
+    <>
+      {back}
+      <article className="event-page" aria-labelledby="event-h">
+        <EventPicture e={e} />
+        <div className="event-top">
+          <EventTags e={e} />
+          <h1 id="event-h" className="as-written" ref={head} tabIndex={-1}>{e.name}</h1>
+          <Message msg={ev.msg} />
+          <EventActions e={e} ev={ev} main />
+        </div>
+        <dl className="event-facts">
+          {facts.filter(([, x]) => x).map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}
+        </dl>
+        {e.details && <section className="event-about" aria-labelledby="about-h"><h2 id="about-h">About this event</h2><p>{e.details}</p></section>}
+        {e.kind === "volunteer" && <p>When you arrive, show your pass and staff scan it to check you in. <a href="/member/pass" onClick={onLink}>Open your volunteer pass</a></p>}
+        <p className="hint">Questions about this event? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+      </article>
+      {others.length > 0 && (
+        <section className="panel" aria-labelledby="others-h">
+          <div className="panel-head"><h2 id="others-h">Also coming up</h2></div>
+          <EventRows events={others} pageOf={ev.pageOf} />
+        </section>
+      )}
+    </>
+  );
+}
+
 /** A few of them on My steps, for people in a program: WCF's events are theirs too. Nothing when there's nothing on. */
 export function EventsPeek({ onEnd }: { onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.events, onEnd);
-  const events = [...(r.data?.events ?? [])].sort((a, b) => Number(b.featured) - Number(a.featured)).slice(0, 3);
+  const all = r.data?.events ?? [], keys = eventKeys(all);
+  const events = [...all].sort((a, b) => Number(b.featured) - Number(a.featured)).slice(0, 3);
   if (events.length === 0) return null;
   return (
     <section className="panel" aria-labelledby="peek-h">
       <div className="panel-head"><h2 id="peek-h">WCF events</h2></div>
-      <ul className="event-peek">
-        {events.map((e) => <li key={e.ref}><strong>{e.name}</strong><span>{when(e)}</span>{e.going && <span className="event-going"><span aria-hidden="true">✓ </span>You&rsquo;re signed up.</span>}</li>)}
-      </ul>
+      <EventRows events={events} pageOf={(e) => `/member/events/${keys.get(e.ref)}`} />
       <p><a href="/member/events" onClick={onLink}>See all events</a></p>
     </section>
   );

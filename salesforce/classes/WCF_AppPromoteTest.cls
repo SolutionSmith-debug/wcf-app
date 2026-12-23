@@ -31,7 +31,8 @@ private class WCF_AppPromoteTest {
     }
     static Map<String, Object> form(String kind, String title) {
         return new Map<String, Object>{ 'id' => null, 'kind' => kind, 'title' => title, 'date' => String.valueOf(WCF_AppApi.todayEt().addDays(30)), 'endDate' => null,
-            'time' => '6 to 9 PM', 'place' => 'Sample Hall, Jupiter', 'details' => 'Dinner and an auction.\nEveryone is welcome.', 'link' => 'https://example.com/tickets?a=1',
+            'time' => '6 to 9 PM', 'place' => 'Sample Hall, Jupiter', 'address' => '1 Sample Way, Jupiter, FL 33458', 'cost' => '$75 a seat', 'who' => 'Anyone 21 or older',
+            'bring' => 'Cocktail attire', 'know' => 'Park behind the hall.\nCheck in at the front.', 'details' => 'Dinner and an auction.\nEveryone is welcome.', 'link' => 'https://example.com/tickets?a=1',
             'button' => 'Get tickets', 'image' => 'https://example.com/wp-content/uploads/a.jpg', 'listing' => 'Featured' };
     }
 
@@ -57,6 +58,8 @@ private class WCF_AppPromoteTest {
             System.assertEquals(0, e.get('signUps'));
             System.assertEquals(null, e.get('endDate'), 'one day');
             System.assertEquals(1, WCF_MemberEvents.upcoming(cid).size(), 'people see it');
+            Map<String, Object> sent = form('fundraiser', '');
+            for (String k : new List<String>{ 'time', 'place', 'address', 'cost', 'who', 'bring', 'know', 'details' }) System.assertEquals(sent.get(k), e.get(k), k);
 
             Map<String, Object> f = form('volunteer', 'ZZTEST A Dinner');
             f.put('id', cid);
@@ -64,10 +67,14 @@ private class WCF_AppPromoteTest {
             f.put('link', null);
             f.put('button', null);
             f.put('time', null);
+            f.put('cost', null);
+            f.remove('address');
             e = (Map<String, Object>) call('POST', 'event', f, 200).get('event');
             System.assertEquals('fundraiser', e.get('kind'), 'the kind of an event does not change');
             System.assertEquals('ZZTEST A Dinner', e.get('title'));
             System.assertEquals(null, e.get('link'));
+            System.assertEquals(null, e.get('cost'), 'taken off');
+            System.assertEquals('1 Sample Way, Jupiter, FL 33458', e.get('address'), 'not sent, so not touched');
             System.assertEquals(c.Name, [SELECT Name FROM Campaign WHERE Id = :cid].Name, 'reports know it by its name');
             System.assertEquals(0, WCF_MemberEvents.upcoming(cid).size(), 'out of the app');
             Boolean listed = false;
@@ -109,7 +116,7 @@ private class WCF_AppPromoteTest {
     @IsTest static void refusesAnythingElse() {
         System.runAs(staff(true)) {
             Map<String, Object> bad = new Map<String, Object>{ 'kind' => 'mailing', 'title' => '', 'date' => '2020-01-01', 'endDate' => '2020-01-01', 'time' => 'x'.repeat(61),
-                'place' => 7, 'details' => 'x'.repeat(1001), 'link' => 'http://example.com', 'image' => 'javascript:alert(1)', 'button' => 'Click me', 'listing' => 'Private' };
+                'place' => 7, 'address' => 'x'.repeat(161), 'cost' => 'x'.repeat(61), 'who' => ' ', 'bring' => 'x'.repeat(256), 'know' => 'x'.repeat(501), 'details' => 'x'.repeat(1001), 'link' => 'http://example.com', 'image' => 'javascript:alert(1)', 'button' => 'Click me', 'listing' => 'Private' };
             for (String k : bad.keySet()) {
                 Map<String, Object> f = form('event', 'ZZTEST Refused');
                 f.put(k, bad.get(k));

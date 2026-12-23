@@ -1,0 +1,127 @@
+/* WCF events as people with an account see them (Seth, Dec 23 2026: "a little bit more pop"): cards, one event's page and
+   the rows with a day tile. Used by the member pages, and by the staff page's preview.
+   Red here is also the color of the day: the month on a tile, and the poster of an event with no picture. White text on it. */
+
+.event-group { margin: 28px 0 0; }
+.event-group > h2 { border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 14px; }
+.event-group > .hint { margin: -6px 0 12px; }
+
+/* The cards fit the space they get, not the screen: the same card sits in the staff form. */
+.event-wrap { container-type: inline-size; margin: 0 0 16px; }
+.event-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.event-card { position: relative; display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r3); overflow: hidden; }
+.event-card > .event-words { flex: 1; display: flex; flex-direction: column; padding: 14px 16px 16px; }
+.event-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+@container (min-width: 540px) {
+  .event-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .event-card:is(.big, .asking) { grid-column: 1 / -1; }
+  /* The last one of an odd number would leave a hole beside it: it lies down instead. */
+  .event-card:last-child:nth-child(odd of :not(.big, .asking)) { grid-column: 1 / -1; flex-direction: row; }
+  .event-card:last-child:nth-child(odd of :not(.big, .asking)) > .evt-pic { flex: 0 0 44%; aspect-ratio: auto; min-height: 240px; }
+  .event-card:last-child:nth-child(odd of :not(.big, .asking)) > .evt-poster::before { width: 92%; top: -8%; right: -22%; }
+}
+
+/* Picture, with the day on it */
+.evt-pic { position: relative; aspect-ratio: 16 / 9; background: var(--chip); overflow: hidden; }
+.evt-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .35s ease; }
+.evt-pic .evt-date { position: absolute; left: 12px; bottom: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, .45); }
+.event-card:has(.event-more:hover) .evt-pic img { transform: scale(1.04); }
+.event-card:has(.event-more:hover) { border-color: var(--edge); }
+@media (prefers-reduced-motion: reduce) { .evt-pic img { transition: none; } .event-card:has(.event-more:hover) .evt-pic img { transform: none; } }
+
+/* The day as a calendar page */
+.evt-date { flex: none; width: 60px; display: flex; flex-direction: column; text-align: center; background: #fff; color: #0D0D0D; border-radius: var(--r2); overflow: hidden; line-height: 1; border: 1px solid #0D0D0D; }
+.evt-date > :first-child { background: #DB0000; color: #fff; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; padding: 5px 0 4px; }
+.evt-date b { font-size: 27px; padding: 6px 0 2px; font-variant-numeric: tabular-nums; }
+.evt-date > :last-child { font-size: 12px; font-weight: 700; padding: 0 2px 6px; white-space: nowrap; }
+
+/* No picture: the day is the picture, over WCF's mark */
+.evt-poster { background: #0D0D0D; color: #fff; min-height: 160px; /* room for the day on the narrowest card */ }
+.evt-poster[data-kind="volunteer"] { background: #8B0000; }
+.evt-poster[data-kind="fundraiser"] { background: #DB0000; }
+.evt-poster::before { content: ""; position: absolute; right: -9%; top: -14%; width: 66%; aspect-ratio: 346 / 338; background: url("/mark-white.png") center / contain no-repeat; opacity: .13; }
+.evt-poster-day { position: absolute; left: 18px; bottom: 14px; display: flex; flex-direction: column; line-height: 1; }
+.evt-poster-day span { font-size: 15px; text-transform: uppercase; letter-spacing: .16em; }
+.evt-poster-day b { font-size: 76px; letter-spacing: -.03em; margin: 4px 0 8px -4px; font-variant-numeric: lining-nums; }
+.evt-poster-day b::after { content: "."; color: #DB0000; }
+.evt-poster[data-kind]:not([data-kind="event"]) .evt-poster-day b::after { color: #fff; }
+
+/* The words */
+.evt-tags { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin: 0 0 8px; }
+.evt-soon { font-size: 14px; font-weight: 700; color: var(--soft); }
+.event-card .event-name { margin: 0 0 8px; font-size: 21px; line-height: 1.2; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.evt-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 16px; }
+.evt-facts li { display: flex; gap: 9px; align-items: flex-start; }
+.evt-facts .icon { margin-top: 3px; color: var(--muted); }
+.event-card .event-details { margin: 10px 0 0; color: var(--soft); font-size: 15px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.event-card .event-do { margin-top: auto; padding-top: 14px; }
+.event-card .event-going { margin: 12px 0 0; }
+.event-card .event-going + .event-do { margin-top: 0; padding-top: 6px; }
+/* "Details" covers the card, so a press anywhere on it opens the event. What else can be pressed sits above it. */
+.event-more { font-weight: 700; display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
+.event-more::after { content: ""; position: absolute; inset: 0; }
+.event-card :is(button, .btn-line, .btn-red, .agree-first) { position: relative; z-index: 1; }
+
+/* The featured one: wide and black in light and dark mode, so it stands out from the rest */
+.event-card.big { background: #0D0D0D; color: #fff; border-color: #3A3A3A; }
+.event-card.big > .evt-pic { aspect-ratio: 2 / 1; }
+.event-card.big > .event-words { border-top: var(--bar) solid #DB0000; padding: 18px 20px 20px; }
+.event-card.big .event-name { font-size: clamp(24px, 6cqi, 34px); line-height: 1.08; text-transform: uppercase; letter-spacing: .02em; }
+.event-card.big .event-name::after { content: "."; content: "." / ""; color: #DB0000; }
+.event-card.big :is(.evt-soon, .event-details, .evt-facts .icon) { color: #C9CACB; }
+.event-card.big .tag { border-color: #C9CACB; }
+.event-card.big .event-going { color: #7BC98F; }
+.event-card.big :is(a:not(.btn-red, .btn-line), .link-btn) { color: #fff; }
+.event-card.big .btn-line { border-color: #fff; color: #fff; }
+.event-card.big .agree-first { background: var(--paper); color: var(--ink); }
+.event-card.big .agree-first :is(a, .link-btn) { color: var(--ink); }
+@container (min-width: 540px) {
+  .event-card.big .evt-facts { font-size: 17px; }
+  .event-card.big .evt-poster-day { left: 24px; bottom: 20px; }
+  .event-card.big .evt-poster-day b { font-size: 128px; margin-left: -7px; }
+  .event-card.big .evt-poster-day span { font-size: 18px; }
+  .event-card.big .evt-poster::before { width: 52%; top: -12%; right: -4%; }
+}
+
+/* One event's own page */
+.event-back { margin: 0 0 12px; }
+.event-back a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 700; }
+.event-page { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r3); overflow: hidden; overflow-wrap: anywhere; padding-bottom: 10px; }
+.event-page > :not(.evt-pic) { margin-left: 22px; margin-right: 22px; }
+.event-page > .evt-pic { aspect-ratio: 2 / 1; border-bottom: var(--bar) solid #DB0000; }
+.event-page > .evt-poster { border-bottom-color: #0D0D0D; }
+.event-page > .evt-poster[data-kind="event"] { border-bottom-color: #DB0000; }
+.event-page .evt-date { width: 72px; left: 22px; bottom: 18px; }
+.event-page .evt-date b { font-size: 34px; }
+.event-page .evt-poster-day { left: 22px; bottom: 18px; }
+.event-page .evt-poster-day b { font-size: clamp(76px, 20vw, 128px); }
+.event-top { padding: 18px 0 4px; }
+.event-top h1 { font-size: clamp(26px, 14px + 3vw, 38px); margin: 0 0 4px; }
+.event-top .event-do { margin-top: 14px; }
+.event-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 0 28px; margin-top: 14px; margin-bottom: 6px; }
+.event-facts > div { padding: 12px 0; border-top: 1px solid var(--line); }
+.event-facts dt { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.event-facts dd { margin: 3px 0 0; white-space: pre-line; }
+.event-line { display: block; }
+.event-line:first-child { font-weight: 700; }
+.event-about { border-top: 1px solid var(--line); padding: 16px 0 4px; }
+.event-about p { white-space: pre-line; margin: 8px 0 12px; }
+
+/* Rows with the day as a tile */
+.event-rows { list-style: none; margin: 0 0 12px; padding: 0; }
+.event-rows li { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.event-rows li:first-child { padding-top: 0; }
+.event-rows li:last-child { border-bottom: 0; padding-bottom: 0; }
+.event-rows:last-child { margin-bottom: 0; }
+.event-rows p { margin: 0; }
+.event-rows .event-row-name { font-size: 18px; font-weight: 700; line-height: 1.25; margin-bottom: 2px; }
+.event-rows .event-going { margin: 4px 0 0; }
+.event-rows .event-do { margin: 6px 0 0; }
+.event-rows .evt-date, .coming .evt-date { border-color: var(--line); }
+.coming-event { display: flex; gap: 16px; align-items: flex-start; margin: 10px 0 4px; }
+.coming-event > div { flex: 1; }
+.coming-event p:first-child { margin-top: 0; }
+
+/* The staff form's preview, at the width of the member page */
+.event-preview h3 { margin: 0 0 10px; }
+.event-preview .event-wrap { max-width: 640px; margin-bottom: 8px; }

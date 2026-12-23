@@ -4,6 +4,7 @@ import { dueDate } from "../lib/format";
 import { APP_EVENT_LIMITS as MAX, EVENT_BUTTONS, type AppEvent, type AppEventInput, type EventButton, type EventKind, type Listing } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
+import { EventCardFace } from "../components/events/EventFace";
 import { Section } from "../components/Section";
 import { Picture } from "./WebsiteEventsPage";
 
@@ -14,6 +15,11 @@ function problemText(e: unknown): string {
     bad_date: "Check the dates: today or later, with the last day no earlier than the first.",
     bad_time: `The time can be up to ${MAX.time} characters, like "1 to 4 PM".`,
     bad_place: `The place can be up to ${MAX.place} characters.`,
+    bad_address: `The street address can be up to ${MAX.address} characters.`,
+    bad_cost: `The cost can be up to ${MAX.cost} characters, like "Free" or "$75 a seat".`,
+    bad_who: `Who it's for can be up to ${MAX.who} characters.`,
+    bad_bring: `What to bring can be up to ${MAX.bring} characters.`,
+    bad_know: `Good to know can be up to ${MAX.know} characters.`,
     bad_details: `The details can be up to ${MAX.details} characters.`,
     bad_link: "The link must be a full web address starting with https://.",
     bad_button: "Choose the words on the link's button.",
@@ -28,8 +34,18 @@ const KIND: Record<EventKind, string> = { volunteer: "Volunteer event", event: "
 const STATE: Record<Listing, string> = { Featured: "Featured", Show: "In the app", Hidden: "Not in the app" };
 
 const inputOf = (e: AppEvent): AppEventInput => ({
-  kind: e.kind, title: e.title, date: e.date, endDate: e.endDate, time: e.time, place: e.place, details: e.details, link: e.link, button: e.button, image: e.image, listing: e.listing,
+  kind: e.kind, title: e.title, date: e.date, endDate: e.endDate, time: e.time, place: e.place, address: e.address, cost: e.cost, who: e.who, bring: e.bring, know: e.know,
+  details: e.details, link: e.link, button: e.button, image: e.image, listing: e.listing,
 });
+
+/** What people would look for and not find. Only a nudge: an event can go in the app with a name and a date. */
+function missing(e: AppEvent, pictures: boolean): string {
+  const gaps = [
+    pictures && !e.image && "a picture", !e.time && "the time", !e.place && "the place", e.place && !e.address && "the street address", !e.cost && e.kind !== "volunteer" && "the cost",
+    !e.who && "who it's for", !e.details && "the details",
+  ].filter((x): x is string => Boolean(x));
+  return gaps.length > 1 ? `${gaps.slice(0, -1).join(", ")} and ${gaps[gaps.length - 1]}` : gaps[0] ?? "";
+}
 
 /** App events: which WCF events the member app shows to volunteers, donors and people in a program, and what it says. */
 export function AppEventsPage() {
@@ -57,7 +73,7 @@ export function AppEventsPage() {
   const shown = d.events.filter((e) => e.listing !== "Hidden"), hidden = d.events.filter((e) => e.listing === "Hidden");
   const rows = (list: AppEvent[]) => (
     <ul className="ev-list">
-      {list.map((e) => <Row key={e.id} e={e} onEdit={() => { setMsg(null); setEdit({ event: e }); }} onSaved={saved} onError={failed} />)}
+      {list.map((e) => <Row key={e.id} e={e} gaps={e.listing === "Hidden" ? "" : missing(e, d.pictures)} onEdit={() => { setMsg(null); setEdit({ event: e }); }} onSaved={saved} onError={failed} />)}
     </ul>
   );
   return (
@@ -67,7 +83,7 @@ export function AppEventsPage() {
       {edit
         ? <EventForm key={edit.event?.id ?? "new"} e={edit.event} today={d.today} pictures={d.pictures} onCancel={() => setEdit(null)} onSaved={saved} />
         : <button type="button" className="btn-red" onClick={() => { setMsg(null); setEdit({ event: null }); }}>Add an event</button>}
-      <Section id="ae-shown" title="In the app" count={shown.length} hint="Soonest first. Featured events come first in the app, with their picture. An event leaves by itself once its last day has passed.">
+      <Section id="ae-shown" title="In the app" count={shown.length} hint="Soonest first. Featured events come first in the app, and larger. An event leaves by itself once its last day has passed.">
         {shown.length === 0 ? <p className="empty">No events are in the app right now.</p> : rows(shown)}
       </Section>
       <Section id="ae-hidden" title="Not in the app" count={hidden.length} hint="Other upcoming events in Salesforce. Nobody outside WCF sees these here.">
@@ -81,7 +97,7 @@ export function AppEventsPage() {
   );
 }
 
-function Row({ e, onEdit, onSaved, onError }: { e: AppEvent; onEdit: () => void; onSaved: (text: string) => void; onError: (x: unknown) => void }) {
+function Row({ e, gaps, onEdit, onSaved, onError }: { e: AppEvent; gaps: string; onEdit: () => void; onSaved: (text: string) => void; onError: (x: unknown) => void }) {
   const [busy, setBusy] = useState(false);
   const list = async (listing: Listing, text: string) => {
     setBusy(true);
@@ -106,6 +122,7 @@ function Row({ e, onEdit, onSaved, onError }: { e: AppEvent; onEdit: () => void;
           {(e.kind === "volunteer" || !e.link) && (e.signUps === null ? "Sign-ups can't be counted right now." : <a href={`/event-signups/${e.id}`} onClick={onLink}>{e.signUps} signed up<span className="sr-only"> for {e.title}</span></a>)}
           {e.name !== e.title && <> · Campaign: {e.name}</>}
         </p>
+        {gaps && <p className="ev-meta">Could still use {gaps}.</p>}
         <div className="row-actions">
           <button type="button" className="btn-line" disabled={busy} onClick={onEdit}>Edit{name}</button>
           {e.listing === "Hidden" && <button type="button" className="btn-line" disabled={busy} onClick={() => void list("Show", `${e.title} is in the app now.`)}>Show in the app{name}</button>}
@@ -122,7 +139,7 @@ function EventForm({ e, today, pictures, onCancel, onSaved }: { e: AppEvent | nu
   const uid = useId();
   const f = (n: string) => `${uid}-${n}`;
   const [v, setV] = useState<AppEventInput>(() => e ? inputOf(e) : {
-    kind: "event", title: "", date: "", endDate: null, time: "", place: "", details: "", link: "", button: null, image: "", listing: "Show",
+    kind: "event", title: "", date: "", endDate: null, time: "", place: "", address: "", cost: "", who: "", bring: "", know: "", details: "", link: "", button: null, image: "", listing: "Show",
   });
   const set = <K extends keyof AppEventInput>(k: K, x: AppEventInput[K]) => setV((o) => ({ ...o, [k]: x }));
   const [busy, setBusy] = useState(false);
@@ -178,7 +195,29 @@ function EventForm({ e, today, pictures, onCancel, onSaved }: { e: AppEvent | nu
         </div>
         <div className="field">
           <label htmlFor={f("place")}>Place <span className="hint-inline">(optional)</span></label>
-          <input id={f("place")} value={v.place} maxLength={MAX.place} onChange={(x) => set("place", x.target.value)} />
+          <input id={f("place")} value={v.place} maxLength={MAX.place} placeholder="Community hall, Jupiter" onChange={(x) => set("place", x.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={f("address")}>Street address <span className="hint-inline">(optional)</span></label>
+          <input id={f("address")} value={v.address} maxLength={MAX.address} autoComplete="off" aria-describedby={f("address-h")} onChange={(x) => set("address", x.target.value)} />
+          <span className="hint" id={f("address-h")}>People get a link to directions. Leave a private home&rsquo;s address out.</span>
+        </div>
+        <div className="field">
+          <label htmlFor={f("cost")}>Cost <span className="hint-inline">(optional)</span></label>
+          <input id={f("cost")} value={v.cost} maxLength={MAX.cost} placeholder="Free" onChange={(x) => set("cost", x.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={f("who")}>Who it&rsquo;s for <span className="hint-inline">(optional)</span></label>
+          <input id={f("who")} value={v.who} maxLength={MAX.who} placeholder="Veterans, first responders and families" onChange={(x) => set("who", x.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={f("bring")}>What to bring or wear <span className="hint-inline">(optional)</span></label>
+          <input id={f("bring")} value={v.bring} maxLength={MAX.bring} onChange={(x) => set("bring", x.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={f("know")}>Good to know <span className="hint-inline">(optional)</span></label>
+          <textarea id={f("know")} rows={2} value={v.know} maxLength={MAX.know} aria-describedby={f("know-h")} onChange={(x) => set("know", x.target.value)} />
+          <span className="hint" id={f("know-h")}>Parking, where to check in, children, dogs.</span>
         </div>
         <div className="field">
           <label htmlFor={f("details")}>Details <span className="hint-inline">(optional)</span></label>
@@ -208,10 +247,12 @@ function EventForm({ e, today, pictures, onCancel, onSaved }: { e: AppEvent | nu
 
       <fieldset>
         <legend>In the app</legend>
-        {([["Show", "Show it"], ["Featured", "Feature it: first, with its picture"], ["Hidden", "Not yet"]] as const).map(([k, label]) => (
+        {([["Show", "Show it"], ["Featured", "Feature it: first, and larger"], ["Hidden", "Not yet"]] as const).map(([k, label]) => (
           <label key={k} className="check"><input type="radio" name={f("listing")} checked={v.listing === k} onChange={() => set("listing", k)} /> {label}</label>
         ))}
       </fieldset>
+
+      <Preview v={v} />
 
       {problem && <p className="error" role="alert">{problem}</p>}
       <div className="row-actions">
@@ -219,5 +260,26 @@ function EventForm({ e, today, pictures, onCancel, onSaved }: { e: AppEvent | nu
         <button type="button" className="btn-line" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>
+  );
+}
+
+/** The card as people will see it. Nothing on it can be pressed here. */
+function Preview({ v }: { v: AppEventInput }) {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(v.date) ? v.date : null, words = (x: string) => x.trim() || null;
+  return (
+    <div className="event-preview">
+      <h3>How it will look</h3>
+      <div className="event-wrap">
+        <div className="event-cards">
+          <article className={v.listing === "Featured" ? "event-card big" : "event-card"} aria-label="Preview of the event's card">
+            <EventCardFace e={{
+              kind: v.kind, name: v.title.trim() || "The event's name", start: day, end: v.endDate || day, time: words(v.time), place: words(v.place), address: words(v.address),
+              cost: words(v.cost), who: words(v.who), bring: words(v.bring), know: words(v.know), details: words(v.details), image: v.image || null,
+            }} />
+          </article>
+        </div>
+      </div>
+      <p className="hint">The street address, who it&rsquo;s for, what to bring and good to know are on the event&rsquo;s own page, under Details.</p>
+    </div>
   );
 }

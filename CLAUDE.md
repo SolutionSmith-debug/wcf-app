@@ -121,6 +121,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Events in the app (`worker/member-events.ts`; staff `/app-events`, `worker/app-events.ts`, Apex `WCF_AppPromote`, permission set
   `WCF_Website_Events`) are Salesforce campaigns. `App_Listing__c` decides: Show, Featured, Hidden or Private. A Private event never appears
   in the app or on `/app-events`: an invite-only event must be Private, and is never named in this repo.
+- An event has its own page (`/member/events/<its day>`) with only what staff filled in on `/app-events`: cost, street address, who it's for,
+  what to bring, good to know. Never fill a gap with a guess. One look for all of it: `src/components/events/EventFace.tsx`, which staff
+  also see as a preview. Without a picture the day is the picture, in WCF's black or red by the kind of event (Seth, Dec 23 2026: "more pop").
 - Members see only their own sign-ups, skills and hours: never who else is going or how many. The audit log never gets the event, its text or the skills.
 - Giving happens on WCF's donation page, never in the app.
 - Volunteering needs an agreement to WCF's volunteer policies and waiver, saved on the person's record ("Yes, we should save it to their

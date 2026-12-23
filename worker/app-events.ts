@@ -12,7 +12,7 @@
 import { Hono } from "hono";
 import { useMock } from "./data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
-import { buttonOf, details, isCampaignId, kindOf, line, list, pictureSite, pictureUrl, sampleDay, SAMPLE_SITE, ymd } from "./member-events";
+import { buttonOf, details, isCampaignId, kindOf, line, list, pictureSite, pictureUrl, sampleDay, SAMPLE_FACTS, SAMPLE_SITE, ymd } from "./member-events";
 import { todayEt } from "./member-data";
 import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
@@ -35,15 +35,16 @@ function shape(x: Record<string, unknown>, site: string | null): AppEvent | null
   if (!isCampaignId(x.id) || !kind || !title || !date) return null;
   const link = typeof x.link === "string" ? safeUrl(x.link) : null;
   return {
-    id: x.id, kind, name: line(x.name, 120) || title, title, date, endDate: ymd(x.endDate), time: line(x.time, 60), place: line(x.place, 120), details: details(x.details) ?? "",
+    id: x.id, kind, name: line(x.name, 120) || title, title, date, endDate: ymd(x.endDate), time: line(x.time, MAX.time), place: line(x.place, MAX.place), address: line(x.address, MAX.address),
+    cost: line(x.cost, MAX.cost), who: line(x.who, MAX.who), bring: line(x.bring, MAX.bring), know: details(x.know, MAX.know) ?? "", details: details(x.details) ?? "",
     link: link ?? "", button: link ? buttonOf(x.button) ?? "Learn more" : null, image: pictureUrl(site, x.image) ?? "",
     listing: LISTINGS.find((l) => l === x.listing) ?? "Hidden",
     signUps: typeof x.signUps === "number" && Number.isInteger(x.signUps) && x.signUps >= 0 ? Math.min(x.signUps, 100_000) : null,
   };
 }
 
-type InputError = "bad_kind" | "bad_title" | "bad_date" | "bad_time" | "bad_place" | "bad_details" | "bad_link" | "bad_button" | "bad_image" | "bad_listing" | "bad_request";
-const FIELDS = ["kind", "title", "date", "endDate", "time", "place", "details", "link", "button", "image", "listing"];
+type InputError = "bad_kind" | "bad_title" | "bad_date" | "bad_time" | "bad_place" | "bad_address" | "bad_cost" | "bad_who" | "bad_bring" | "bad_know" | "bad_details" | "bad_link" | "bad_button" | "bad_image" | "bad_listing" | "bad_request";
+const FIELDS = ["kind", "title", "date", "endDate", "time", "place", "address", "cost", "who", "bring", "know", "details", "link", "button", "image", "listing"];
 
 /** What the form sent, checked again: Salesforce checks it once more. */
 export function cleanAppEvent(raw: unknown, site: string | null, today: string): { ok: true; value: AppEventInput } | { ok: false; error: InputError } {
@@ -59,11 +60,17 @@ export function cleanAppEvent(raw: unknown, site: string | null, today: string):
   const endDate = o.endDate === null || o.endDate === "" || o.endDate === o.date ? null : o.endDate;
   if (endDate !== null && (!isDay(endDate) || endDate < o.date || endDate > addDays(o.date, LAST_DAYS))) return no("bad_date");
   if ((endDate ?? o.date) < today) return no("bad_date");
-  const text = (x: unknown, max: number) => (x === "" || x === null ? "" : plain(x, max));
-  const time = text(o.time, MAX.time), place = text(o.place, MAX.place);
-  if (time === null) return no("bad_time");
-  if (place === null) return no("bad_place");
-  if (typeof o.details !== "string" || o.details.replace(/\r\n?/g, "\n").trim().length > MAX.details) return no("bad_details");
+  // One line each, and blank is fine.
+  const one = { time: "", place: "", address: "", cost: "", who: "", bring: "" };
+  for (const k of ["time", "place", "address", "cost", "who", "bring"] as const) {
+    const t = o[k] === "" || o[k] === null ? "" : plain(o[k], MAX[k]);
+    if (t === null) return no(`bad_${k}`);
+    one[k] = t;
+  }
+  for (const k of ["details", "know"] as const) {
+    const t = o[k];
+    if (typeof t !== "string" || t.replace(/\r\n?/g, "\n").trim().length > MAX[k]) return no(`bad_${k}`);
+  }
   let link = "";
   if (o.link !== "" && o.link !== null) {
     const u = typeof o.link === "string" && o.link.length <= MAX.url ? safeUrl(o.link) : null;
@@ -80,7 +87,7 @@ export function cleanAppEvent(raw: unknown, site: string | null, today: string):
   }
   const listing = LISTINGS.find((l) => l === o.listing);
   if (!listing) return no("bad_listing");
-  return { ok: true, value: { kind, title, date: o.date, endDate, time, place, details: details(o.details) ?? "", link, button, image, listing } };
+  return { ok: true, value: { kind, title, date: o.date, endDate, ...one, know: details(o.know, MAX.know) ?? "", details: details(o.details) ?? "", link, button, image, listing } };
 }
 
 appEvents.get("/", async (c) => {
@@ -112,7 +119,8 @@ appEvents.post("/save", requireAppWrite, async (c) => {
     const blank = (x: string | null) => x || null;
     const e = v.value;
     const raw = mock(c) ? sampleSave(id, e) : (await apex<{ event?: Record<string, unknown> }>(c.env, s, "POST", "/event", undefined, {
-      id, kind: e.kind, title: e.title, date: e.date, endDate: e.endDate, time: blank(e.time), place: blank(e.place), details: blank(e.details),
+      id, kind: e.kind, title: e.title, date: e.date, endDate: e.endDate, time: blank(e.time), place: blank(e.place), address: blank(e.address),
+      cost: blank(e.cost), who: blank(e.who), bring: blank(e.bring), know: blank(e.know), details: blank(e.details),
       link: blank(e.link), button: e.button, image: blank(e.image), listing: e.listing,
     }, BASE))?.event;
     const saved = raw ? shape(raw, site) : null;
@@ -130,7 +138,7 @@ appEvents.post("/save", requireAppWrite, async (c) => {
 let sample: Record<string, unknown>[] | null = null;
 function sampleList(): Record<string, unknown>[] {
   const none = { endDate: null, time: null, place: null, details: null, link: null, button: null, image: null };
-  sample ??= [
+  sample ??= ([
     { ...none, id: "701SAMPLE000001AAA", kind: "volunteer", name: "Sample Food Pantry - sign-up", title: "Sample Food Pantry", date: sampleDay(18), time: "1 to 4 PM", place: "Sample Community Hall, Jupiter",
       details: "Packing and handing out groceries. Wear closed shoes.\nNo experience needed.", listing: "Show", signUps: 3 },
     { ...none, id: "701SAMPLE000003AAA", kind: "event", name: "Sample Family Cookout - sign-up", title: "Sample Family Cookout", date: sampleDay(32), time: "11 AM to 2 PM", place: "Sample Park, Jupiter",
@@ -141,7 +149,7 @@ function sampleList(): Record<string, unknown>[] {
     { ...none, id: "701SAMPLE000004AAA", kind: "fundraiser", name: "Sample Benefit Dinner", title: "Sample Benefit Dinner", date: sampleDay(60), time: "6 to 9 PM", place: "Sample Ballroom, West Palm Beach",
       details: "Dinner and an auction. Every ticket helps train a service dog.", link: "https://tickets.example.org/sample-dinner", button: "Get tickets",
       image: `${SAMPLE_SITE}/wp-content/uploads/2026/01/sample-dinner.jpg`, listing: "Featured", signUps: 0 },
-  ];
+  ]).map((x) => ({ ...x, ...SAMPLE_FACTS[x.id] }));
   return [...sample].sort((a, b) => String(a.date).localeCompare(String(b.date)));
 }
 function sampleSave(id: string | null, e: AppEventInput): Record<string, unknown> {

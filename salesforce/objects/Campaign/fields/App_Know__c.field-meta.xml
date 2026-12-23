@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>App_Know__c</fullName>
+    <description>Anything else good to know before coming, as people read it in the WCF web app: parking, where to check in, children, dogs. Public wording only: no names of staff or participants.</description>
+    <inlineHelpText>Parking, where to check in, children, dogs. Public wording only.</inlineHelpText>
+    <label>App: Good to know</label>
+    <length>500</length>
+    <visibleLines>3</visibleLines>
+    <type>LongTextArea</type>
+</CustomField>

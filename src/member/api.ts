@@ -16,6 +16,8 @@ const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`
 
 /** The member's remaining class dates as a calendar file (a plain download, signed in by cookie). */
 export const CALENDAR_URL = "/api/member/class.ics";
+/** One WCF event as a calendar file. */
+export const eventCalendarUrl = (ref: string): string => `/api/member/events/${ref}/wcf-event.ics`;
 
 /** Their own profile photo, as a picture to show (signed in by cookie). */
 export const MY_PHOTO_URL = "/api/member/photo";

@@ -3,7 +3,7 @@ import { CONTACT_EMAIL } from "../legal/links";
 import { SKILL_GROUPS, VOLUNTEER_TERMS, skillLabel, type MemberVolunteering } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
-import { EventCards, EventsState, PoliciesCheck, useEvents } from "./Events";
+import { EventsState, MyEvents, PoliciesCheck, useEvents } from "./Events";
 import { Check, Message, OutLink, fullDate, useAction, useMemberRead } from "./parts";
 
 /** "3 hours", "1 hour", "2.5 hours". */
@@ -44,7 +44,7 @@ function Shifts({ onEnd }: { onEnd: (why: string) => void }) {
       {ev.events && ev.events.length > 0 && mine.length === 0 && (
         <p>You haven&rsquo;t signed up to help at an event yet. {open > 0 ? <a href="/member/events" onClick={onLink}>See what&rsquo;s coming up</a> : "New ones will show on the Events page."}</p>
       )}
-      {mine.length > 0 && <EventCards events={mine} ev={ev} />}
+      {mine.length > 0 && <MyEvents events={mine} ev={ev} />}
       <p>At the event, show your pass and staff scan it to check you in. <a href="/member/pass" onClick={onLink}>Open your volunteer pass</a></p>
     </section>
   );

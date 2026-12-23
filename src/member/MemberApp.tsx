@@ -35,7 +35,7 @@ import { ChecksPage } from "./knowledge/ChecksPage";
 type State = { kind: "loading" } | { kind: "out"; ended: string | null } | { kind: "in"; session: MemberSessionInfo };
 
 /** The member side: its own sign-in, its own pages. */
-export default function MemberApp({ page, n }: { page: MemberPage; n?: number }) {
+export default function MemberApp({ page, n, event }: { page: MemberPage; n?: number; event?: string }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   const refresh = useCallback(async () => {
@@ -64,7 +64,7 @@ export default function MemberApp({ page, n }: { page: MemberPage; n?: number })
   if (state.kind === "out") return <SignIn ended={state.ended} onIn={onIn} />;
   if (page === "signin") return <GoHome />;
   if (page === "apply") return <Apply session={state.session} onEnd={end} refresh={refresh} />;
-  return <SignedIn page={page} n={n} session={state.session} onEnd={end} refresh={refresh} />;
+  return <SignedIn page={page} n={n} event={event} session={state.session} onEnd={end} refresh={refresh} />;
 }
 
 function GoHome() {
@@ -80,7 +80,7 @@ const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "givin
 const NO_DOG: HandlerInfo = { handler: false, dogs: [] };
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
-function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
+function SignedIn({ page, n, event, session, onEnd, refresh }: { page: SignedInPage; n?: number; event?: string; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
   const a = useAction(memberError);
   const { minutesLeft, stay } = useStaySignedIn(session.idleSeconds, onEnd);
   const signOut = useCallback(() => void a.run(async () => { await memberApi.signOut(); onEnd("out"); }), [a, onEnd]);
@@ -106,7 +106,7 @@ function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?
       {waiting || lost || dogDown ? (who.down || dogDown ? (
         <p className="error" role="alert">We can&rsquo;t show this page right now. <button type="button" className="link-btn" onClick={() => { if (who.down) who.retry(); if (dogDown) dog.retry(); }}>Try again</button></p>
       ) : <p className="empty">Loading…</p>) : (
-        <Pages page={page} n={n} session={session} onEnd={onEnd} me={who.me} handler={handler} setHandler={setHandler} />
+        <Pages page={page} n={n} event={event} session={session} onEnd={onEnd} me={who.me} handler={handler} setHandler={setHandler} />
       )}
       {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
     </MemberFrame>
@@ -120,15 +120,15 @@ function useMe(onEnd: (why: string) => void) {
   return { me: r.data ?? (r.problem === "off" ? off : null), down: r.problem === "down", retry: r.retry };
 }
 
-function Pages({ page, n, session, onEnd, me, handler, setHandler }: {
-  page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; me: MemberMe | null; handler: HandlerInfo | null; setHandler: (h: HandlerInfo) => void;
+function Pages({ page, n, event, session, onEnd, me, handler, setHandler }: {
+  page: SignedInPage; n?: number; event?: string; session: MemberSessionInfo; onEnd: (why: string) => void; me: MemberMe | null; handler: HandlerInfo | null; setHandler: (h: HandlerInfo) => void;
 }) {
   const supporter = me?.program === false;
   return (
     <>
       {page === "home" && (supporter ? <SupporterHome firstName={me.firstName} onEnd={onEnd} applyOpen={session.applyOpen} />
         : <HomePage onEnd={onEnd} handler={handler?.handler === true} reminders={handler?.reminders} applyOpen={session.applyOpen} />)}
-      {page === "events" && <EventsPage onEnd={onEnd} />}
+      {page === "events" && <EventsPage show={event} onEnd={onEnd} />}
       {page === "volunteer" && <VolunteerPage onEnd={onEnd} />}
       {page === "impact" && <ImpactPage onEnd={onEnd} />}
       {page === "sponsor" && <SponsorPage onEnd={onEnd} />}
