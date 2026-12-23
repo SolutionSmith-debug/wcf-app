@@ -241,8 +241,9 @@ and emails people when Team changes. Nothing touches Google unless the `WCF_Team
 Sandbox first; Production only with Seth's go. Read only: nothing in this class changes a record or writes to Mailchimp.
 - `classes/WCF_AppDevelopment.cls` — `/services/apexrest/wcfapp/v1/development/*` (a longer mapping, so it wins
   over `WCF_AppApi`'s), `with sharing`, USER_MODE. Only staff with the `WCF_Development` custom permission get an
-  answer (403 `not_allowed` otherwise). `GET overview` (NPSP gifts: won Opportunities that aren't service dog
-  application fees or ZZTEST records; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
+  answer (403 `not_allowed` otherwise). `GET overview` (gifts received, sorted by `WCF_Giving`: totals, months, kinds,
+  campaigns and recent gifts; who gave in the last 12 months: new and returning donors, gift sizes, the ten who gave the
+  most; what nobody has sorted yet, apart from every total; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
   counts from Mailchimp's daily list totals, `/lists/{id}/activity`, through the existing `WCF_MailchimpApi` and
   `MailChimp_API` named credential; reads no member records, so never an address),
   `GET geography?months=12|24` (donors by state, and by 5-digit ZIP for the app's server to turn into counties),
@@ -260,6 +261,22 @@ Sandbox first; Production only with Seth's go. Read only: nothing in this class 
   `WCF_MailchimpApi`, `WCF_ServiceDogPipeline` and `WCF_ServiceDogReport` in the org. If the newsletter block says
   "not available" for staff but works for admins, give the permission set access to the Mailchimp credential.
 - LetterFix (Dec 22 2026): deployed by Metadata deploy, tests 11/11, class 92% covered. Production: not yet.
+- Since Dec 23 2026 this class needs `WCF_Giving` (see "Giving histories and donor thank-yous") in the org first: a gift
+  is what `WCF_Giving` says it is, on the day it was paid and less refunds, not any won Opportunity.
+
+## Finances: money received (Dec 23 2026)
+Seth, Dec 23 2026: "We should also have a data display for financials". Read only, sandbox first, Production only with Seth's go.
+- `classes/WCF_AppFinance.cls` — `/services/apexrest/wcfapp/v1/finance/received`: money received since January 1 of last
+  year, by month and by where it came from (gifts, grants, events, service dog application fees, not sorted yet), by
+  campaign, last year up to the same day, and what was left out and why (refunded, disputed, won with no payment, won
+  with no amount, goods). For holders of `WCF_Development` or `WCF_Spending_Admin`; 403 for everyone else.
+- Totals are read in system mode, because the Spending role has no access to gift records and doesn't need it. Nothing
+  else leaves the class: never a donor's name, a record Id or one payment.
+- `WCF_Giving` sorts the money. A part gift is split: what the donor got back counts with events, the rest with gifts.
+- The website shop's sales are added by the app (`worker/finance.ts`) and are not in Salesforce.
+- `classes/WCF_AppFinanceTest.cls` — both roles, refunds, the split, fees, and refusals.
+- Deploy order: `WCF_Giving` and its fields, `WCF_AppDevelopment`, `WCF_AppFinance`, then the permission sets
+  `WCF_Development` and `WCF_Spending_Admin` (each gets the class), then the tests.
 
 ## Website donations: commitment, payment, receipt (Seth, Dec 23 2026)
 One record per gift payment from FormAssembly Forms 10 (general) and 9 (Service Dog Program), from the moment the donor
@@ -651,11 +668,11 @@ sign-off. Nothing is worked out from sign-ins.
 - `WCF_App_User` now also carries `WCF_AppTime` and create, read, edit and delete on the user's own time entries.
 - Deploy order: both objects and their fields, the custom permission, `WCF_TimeEntries`, the trigger,
   `WCF_AppTime`, `WCF_AppTimeTest`, then the permission sets `WCF_App_User` and `WCF_Spending_Admin`. Then
-  assign `WCF_Spending_Admin` and enter hourly costs in the app (Finance page).
+  assign `WCF_Spending_Admin` and enter hourly costs in the app (Finances, Spending).
 - Production: same order, after the sandbox test and Seth's go-ahead. Org-wide default for both objects must be
   Private (the object files set it; check it after deploying).
-- Not here yet: other spending (bills, purchases, subscriptions). The Finance page says so until WCF says where
-  that is recorded.
+- Not here yet: other spending (bills, purchases, subscriptions). It is in QuickBooks, not in Salesforce, and not split
+  by program (Seth, Dec 23 2026). The Spending page says so until QuickBooks is connected.
 
 ## Event check-in and volunteer hours
 Staff check volunteers in at an event from a phone (tap a name, add a walk-in, or scan the volunteer pass a member
