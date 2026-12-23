@@ -91,8 +91,7 @@ global with sharing class WCF_AppEventSignups {
         if (here || CAME.contains(status)) return 'came';
         if (status == WCF_MemberEvents.CANCELED) return 'canceled';
         if (status == 'No-Show') return 'no_show';
-        // Salesforce's own first status, for someone WCF added to a campaign to invite. They haven't answered.
-        return status == 'Sent' ? 'invited' : 'signed_up';
+        return WCF_AppEvents.INVITED.contains(status) ? 'invited' : 'signed_up';
     }
 
     static Map<String, Object> events() {

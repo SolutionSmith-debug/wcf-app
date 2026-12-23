@@ -209,8 +209,12 @@ private class WCF_AppReportsTest {
         insert c;
         if ([SELECT COUNT() FROM CampaignMemberStatus WHERE CampaignId = :c.Id AND Label = 'Confirmed'] == 0)
             insert new CampaignMemberStatus(CampaignId = c.Id, Label = 'Confirmed', SortOrder = 50);
-        insert new CampaignMember(CampaignId = c.Id, ContactId = v.Id, Status = 'Confirmed');
+        Contact asked = new Contact(FirstName = 'Zz', LastName = 'ReportsAsked');
+        insert asked;
+        insert new List<CampaignMember>{ new CampaignMember(CampaignId = c.Id, ContactId = v.Id, Status = 'Confirmed'),
+            new CampaignMember(CampaignId = c.Id, ContactId = asked.Id, Status = 'Sent') };
         Map<String, Object> r = summary('community', '1');
+        System.assertEquals(null, row(r, 'signups', 'Zz ReportsAsked'), 'only invited');
         System.assertEquals('Zz Pantry Day', row(r, 'signups', 'Zz ReportsVolunteer').get('event'));
         Map<String, Object> ev = row(r, 'events', 'Zz Pantry Day');
         System.assertEquals(1, ev.get('confirmed'));

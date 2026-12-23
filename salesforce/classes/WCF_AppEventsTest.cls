@@ -94,6 +94,22 @@ private class WCF_AppEventsTest {
         }
     }
 
+    @IsTest static void invitedOrCanceledIsNotSignedUp() {
+        Id e = ev('ZZTEST Pantry Today'), cal = who('ZZTESTVolThree'), ben = who('ZZTESTVolTwo');
+        if ([SELECT COUNT() FROM CampaignMemberStatus WHERE CampaignId = :e AND Label = :WCF_AppEvents.CANCELED] == 0)
+            insert new CampaignMemberStatus(CampaignId = e, Label = WCF_AppEvents.CANCELED, SortOrder = 95, HasResponded = false);
+        insert new CampaignMember(CampaignId = e, ContactId = cal, Status = 'Sent');
+        update new CampaignMember(Id = [SELECT Id FROM CampaignMember WHERE CampaignId = :e AND ContactId = :ben].Id, Status = WCF_AppEvents.CANCELED);
+        System.runAs(staff()) {
+            for (Object o : (List<Object>) call('GET', 'events', null, null, 200).get('events'))
+                if (((Map<String, Object>) o).get('name') == 'ZZTEST Pantry Today') System.assertEquals(1, ((Map<String, Object>) o).get('signedUp'));
+            Map<String, Object> d = call('GET', 'event', new Map<String, String>{ 'id' => e }, null, 200);
+            System.assertEquals(1, ((Map<String, Object>) d.get('event')).get('signedUp'), 'the same count on both screens');
+            System.assertEquals('Sent', person(d, cal).get('signup'), 'still on the list, so they can be checked in');
+        }
+        System.assert(WCF_AppEvents.NOT_GOING.containsAll(WCF_AppEvents.INVITED));
+    }
+
     @IsTest static void checkInCheckOutAndUndo() {
         Id e = ev('ZZTEST Pantry Today'), ava = who('ZZTESTVolOne'), ben = who('ZZTESTVolTwo');
         System.runAs(staff()) {

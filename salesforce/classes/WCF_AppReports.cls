@@ -342,7 +342,7 @@ public with sharing class WCF_AppReports {
             Set<Id> withNew = new Set<Id>();
             List<Object> rows = new List<Object>();
             for (CampaignMember m : [SELECT Id, Status, CreatedDate, CampaignId, Campaign.Name, Name, Email, Phone, MobilePhone, ContactId
-                    FROM CampaignMember WHERE Campaign.RecordTypeId = :rt AND CreatedDate >= :since
+                    FROM CampaignMember WHERE Campaign.RecordTypeId = :rt AND CreatedDate >= :since AND Status NOT IN :WCF_AppEvents.INVITED
                     WITH USER_MODE ORDER BY Campaign.StartDate, CreatedDate LIMIT :MAX_ROWS]) {
                 withNew.add(m.CampaignId);
                 rows.add(new Map<String, Object>{
@@ -357,7 +357,7 @@ public with sharing class WCF_AppReports {
             Set<Id> ids = new Map<Id, Campaign>(evs).keySet();
             Map<Id, Integer> going = new Map<Id, Integer>(), total = new Map<Id, Integer>();
             for (AggregateResult ar : [SELECT CampaignId cid, Status st, COUNT(Id) n FROM CampaignMember
-                    WHERE CampaignId IN :ids WITH USER_MODE GROUP BY CampaignId, Status]) {
+                    WHERE CampaignId IN :ids AND Status NOT IN :WCF_AppEvents.NOT_GOING WITH USER_MODE GROUP BY CampaignId, Status]) {
                 Id cid = (Id) ar.get('cid');
                 Integer n = (Integer) ar.get('n');
                 total.put(cid, (total.containsKey(cid) ? total.get(cid) : 0) + n);

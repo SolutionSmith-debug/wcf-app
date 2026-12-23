@@ -130,7 +130,7 @@ function summary(e: Ev): EventSummary {
   const hs = hours.filter((h) => h.eventId === e.id);
   return {
     id: e.id, name: e.name, start: startOf(e), end: startOf(e), active: true, open: openNow(e),
-    signedUp: signups.filter((s) => s.eventId === e.id && s.status !== "Canceled").length,
+    signedUp: signups.filter((s) => s.eventId === e.id && !["Canceled", "Sent", "Prospect"].includes(s.status)).length,
     checkedIn: new Set(hs.map((h) => h.contactId)).size,
     hours: hs.reduce((n, h) => n + (h.hours ?? 0), 0),
     hoursToFill: hs.filter((h) => h.hours === null).length,

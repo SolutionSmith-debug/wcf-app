@@ -775,12 +775,12 @@ global with sharing class WCF_AppDevelopment {
                 'dogsInTrainingNow' => [SELECT COUNT() FROM Dog__c WHERE Status__c IN ('In Training', 'In Kennel') AND (NOT Name LIKE 'ZZTEST%')]
             });
 
-            // Community: event and volunteer sign-ups. Not people who canceled, or whom WCF only invited (Salesforce's own status, Sent).
+            // Community: event and volunteer sign-ups. Not people who canceled, or whom WCF only invited.
             Integer signups = 0;
             Set<Id> volunteers = new Set<Id>();
             for (CampaignMember cm : [SELECT ContactId, LeadId, FirstName, LastName FROM CampaignMember
                     WHERE Campaign.RecordType.DeveloperName IN ('Event', 'Volunteers_Campaign') AND CreatedDate >= :fromDt AND CreatedDate < :toDt
-                    AND Status NOT IN ('Canceled', 'Sent') AND (NOT Campaign.Name LIKE 'ZZTEST%') LIMIT 20000]) {
+                    AND Status NOT IN :WCF_AppEvents.NOT_GOING AND (NOT Campaign.Name LIKE 'ZZTEST%') LIMIT 20000]) {
                 if (testName(cm.FirstName) || testName(cm.LastName)) continue;
                 signups++;
                 if (cm.ContactId != null) volunteers.add(cm.ContactId);

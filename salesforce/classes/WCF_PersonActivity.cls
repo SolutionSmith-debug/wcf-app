@@ -15,8 +15,6 @@ public with sharing class WCF_PersonActivity {
     static final Set<String> EVENT_TYPES = new Set<String>{ 'Volunteers_Campaign', 'Event' };
 
     static final String PRIVATE_EVENT = 'Private';
-    /** Salesforce's own first status: WCF asked them, and they haven't answered. Not a sign-up. */
-    static final String INVITED = 'Sent';
 
     /** Which of these events are marked Private. The system looks, because most staff can't read the mark itself. */
     without sharing class Marks {
@@ -38,7 +36,7 @@ public with sharing class WCF_PersonActivity {
         for (CampaignMember m : rows) {
             if (hidden.contains(m.CampaignId)) continue;
             String name = m.Campaign == null || m.Campaign.Name == null ? 'an event' : m.Campaign.Name;
-            if (m.Status == INVITED) {
+            if (WCF_AppEvents.INVITED.contains(m.Status)) {
                 out.add(new WCF_AppTools.Entry(WCF_AppTools.atTime(m.CreatedDate), 'volunteer', 'Invited to ' + name, null, null));
                 continue;
             }

@@ -227,7 +227,7 @@ function Stat({ n, label, hours }: { n: number; label: string; hours?: boolean }
 }
 
 function statusLine(p: EventPerson): string {
-  if (!p.came) return p.signup === "Canceled" ? "Canceled their sign-up" : p.signup ? "Signed up" : "";
+  if (!p.came) return p.signup === "Canceled" ? "Canceled their sign-up" : p.signup === "Sent" || p.signup === "Prospect" ? "Invited, not signed up" : p.signup ? "Signed up" : "";
   const bits: string[] = [];
   if (p.checkedInAt) bits.push(`Checked in ${timeOfDay(p.checkedInAt)}${p.method === "Scan" ? " (pass)" : p.method === "Walk-in" ? " (walk-in)" : ""}`);
   else bits.push(p.method === "Entered" ? "Hours added afterwards" : "Came");

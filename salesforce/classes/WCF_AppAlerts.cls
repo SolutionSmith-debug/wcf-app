@@ -229,7 +229,8 @@ global with sharing class WCF_AppAlerts {
             Id rt = WCF_EventSignups.rtId();
             if (rt == null) return out;
             for (CampaignMember m : [SELECT Id, Name, ContactId, CreatedDate, Campaign.Name FROM CampaignMember
-                    WHERE Campaign.RecordTypeId = :rt AND CreatedDate >= :since WITH USER_MODE ORDER BY CreatedDate DESC LIMIT :n])
+                    WHERE Campaign.RecordTypeId = :rt AND CreatedDate >= :since AND Status NOT IN :WCF_AppEvents.INVITED
+                    WITH USER_MODE ORDER BY CreatedDate DESC LIMIT :n])
                 out.add(new Item(m.Id, m.ContactId, m.Name, m.Campaign == null ? null : m.Campaign.Name, m.CreatedDate, null,
                     m.ContactId != null ? person(m.ContactId) : COMMUNITY_LINK));
         } else if (kind == 'form_error') {
