@@ -44,6 +44,17 @@ export const skillLabel = (value: string): string => {
   return value;
 };
 
+/**
+ * What someone agrees to before they volunteer, once for each version, saved on their Salesforce record (Seth, Dec 23 2026:
+ * "Yes, we should save it to their record"). The page has the three policies; wording is the line beside the box, word for
+ * word, and is what gets saved. When WCF changes that page, change version to that day: everyone is asked again.
+ */
+export const VOLUNTEER_TERMS = {
+  version: "2026-12-23",
+  url: "https://warriorschoice.org/volunteer/",
+  wording: "I have read and agree to Warriors Choice Foundation's volunteer policies: the Volunteer Dismissal Policy, the Confidentiality Policy, and the Release and Waiver of Liability.",
+} as const;
+
 /** What a member reads about an event. Plain text, kept short. */
 export const EVENT_DETAILS_MAX = 1000;
 
@@ -62,18 +73,19 @@ export interface MemberEvent {
   link: { url: string; button: EventButton } | null; image: string | null; featured: boolean; signUp: boolean; going: boolean;
 }
 
-/** GET /api/member/events. */
-export interface MemberEvents { events: MemberEvent[] }
+/** GET /api/member/events. agreed = they've agreed to the volunteer policies in force, so signing up to help is one tap. */
+export interface MemberEvents { events: MemberEvent[]; agreed: boolean }
 
 /** GET /api/member/me. program = WCF has them in a program, now or before: only then do the program pages show. */
 export interface MemberMe { firstName: string | null; program: boolean }
 
 /**
  * GET /api/member/volunteering. offered = they've said they'd like to volunteer; skills = the ones they picked; then their own
- * hours. needZip = WCF has no address for them at all, so the form asks for a ZIP code (never required).
+ * hours. needZip = WCF has no address for them at all, so the form asks for a ZIP code (never required). agreedOn = the day
+ * they agreed to the volunteer policies in force (VOLUNTEER_TERMS), or null when they haven't.
  */
 export interface MemberVolunteering {
-  offered: boolean; skills: string[]; hours: number; hoursThisYear: number; past: { name: string | null; day: string | null; hours: number }[]; needZip: boolean;
+  offered: boolean; skills: string[]; hours: number; hoursThisYear: number; past: { name: string | null; day: string | null; hours: number }[]; needZip: boolean; agreedOn: string | null;
 }
 
 // ── staff: the App events page ───────────────────────────────────────────────

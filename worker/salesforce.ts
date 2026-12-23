@@ -185,8 +185,10 @@ export async function apex<T>(
   query?: Record<string, string>,
   body?: unknown,
   base: string = APEX_BASE,
+  /** Longer only for a step that is known to take Salesforce a while (a merge). */
+  timeoutMs: number = TIMEOUT_MS,
 ): Promise<T> {
-  const res = await staffCall(env, s, method, base + path, query, body === undefined ? undefined : { type: "application/json", data: JSON.stringify(body) }, TIMEOUT_MS);
+  const res = await staffCall(env, s, method, base + path, query, body === undefined ? undefined : { type: "application/json", data: JSON.stringify(body) }, timeoutMs);
   return (await res.json()) as T;
 }
 

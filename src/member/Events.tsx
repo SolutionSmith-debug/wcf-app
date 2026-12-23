@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
-import type { MemberEvent } from "../lib/member-events";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ApiError } from "../lib/api";
+import { VOLUNTEER_TERMS, type MemberEvent } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
-import { Message, OutLink, longDay, useAction, useMemberRead } from "./parts";
+import { Check, Message, OutLink, longDay, useAction, useMemberRead } from "./parts";
 
 /** "Saturday, January 9", or "Saturday, January 9 to Sunday, January 10", with the time when staff gave one. */
 export function when(e: MemberEvent): string {
@@ -15,21 +16,69 @@ export function when(e: MemberEvent): string {
 export function useEvents(onEnd: (why: string) => void) {
   const r = useMemberRead(memberApi.events, onEnd);
   const [events, setEvents] = useState<MemberEvent[] | null>(null);
-  useEffect(() => { if (r.data) setEvents(r.data.events); }, [r.data]);
+  const [agreed, setAgreed] = useState(false);
+  // The event whose card asks for the volunteer policies: only the first time someone signs up to help.
+  const [asking, setAsking] = useState<string | null>(null);
+  useEffect(() => { if (r.data) { setEvents(r.data.events); setAgreed(r.data.agreed); } }, [r.data]);
   const act = useAction(memberError);
-  const tap = (e: MemberEvent, going: boolean) => void act.run(async () => {
-    const { event } = await memberApi.signUp(e.ref, going);
-    setEvents((list) => list?.map((x) => (x.ref === e.ref ? event : x)) ?? null);
+  const send = (e: MemberEvent, going: boolean, agree: boolean) => void act.run(async () => {
+    try {
+      const { event } = await memberApi.signUp(e.ref, going, agree);
+      setEvents((list) => list?.map((x) => (x.ref === e.ref ? event : x)) ?? null);
+      if (agree) setAgreed(true);
+      setAsking(null);
+    } catch (x) {
+      if (x instanceof ApiError && x.code === "agree_first") { setAgreed(false); setAsking(e.ref); }
+      throw x;
+    }
   }, going ? `You're signed up for ${e.name}. If you can't make it, cancel here.` : `Your sign-up for ${e.name} is cancelled.`);
-  return { events, problem: r.problem, retry: r.retry, tap, busy: act.busy, msg: act.msg };
+  const tap = (e: MemberEvent, going: boolean) => {
+    if (!going || e.kind !== "volunteer" || agreed) return send(e, going, false);
+    act.setMsg(null);
+    setAsking(e.ref);
+  };
+  return { events, problem: r.problem, retry: r.retry, tap, busy: act.busy, msg: act.msg, asking, agree: (e: MemberEvent) => send(e, true, true), notNow: () => setAsking(null) };
 }
 export type Events = ReturnType<typeof useEvents>;
 
-function EventCard({ e, big, busy, onTap }: { e: MemberEvent; big?: boolean; busy: boolean; onTap: (e: MemberEvent, going: boolean) => void }) {
+/** The line beside the box, exactly as it's saved on their record, and the page it's about. */
+export function PoliciesCheck({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <>
+      <Check checked={checked} onChange={onChange}>{VOLUNTEER_TERMS.wording}</Check>
+      <p className="hint"><OutLink href={VOLUNTEER_TERMS.url}>Read the policies on WCF&rsquo;s website</OutLink></p>
+    </>
+  );
+}
+
+/** Before the first event they help at. After this, signing up to help is one tap. */
+function AgreeFirst({ e, busy, onAgree, onNotNow }: { e: MemberEvent; busy: boolean; onAgree: () => void; onNotNow: () => void }) {
+  const [on, setOn] = useState(false);
+  const [missed, setMissed] = useState(false);
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { head.current?.focus(); }, []);
+  const send = (ev: FormEvent) => {
+    ev.preventDefault();
+    if (on) onAgree(); else setMissed(true);
+  };
+  return (
+    <form className="agree-first" onSubmit={send} noValidate>
+      <h4 ref={head} tabIndex={-1}>Before you help at your first event</h4>
+      <PoliciesCheck checked={on} onChange={(v) => { setOn(v); setMissed(false); }} />
+      {missed && <p className="error" role="alert">Check the box to say you agree, then sign up.</p>}
+      <p className="event-do">
+        <button type="submit" className="btn-red" disabled={busy}>{busy ? "Signing up…" : "Agree and sign up"}<span className="sr-only"> for {e.name}</span></button>
+        <button type="button" className="link-btn" onClick={onNotNow}>Not now</button>
+      </p>
+    </form>
+  );
+}
+
+function EventCard({ e, ev }: { e: MemberEvent; ev: Events }) {
   // A picture that has been taken off the website leaves no gap here.
   const [broken, setBroken] = useState(false);
   return (
-    <li className={`event-card${e.going ? " going" : ""}${big ? " big" : ""}`}>
+    <li className={`event-card${e.going ? " going" : ""}${e.featured ? " big" : ""}`}>
       {/* Empty alt: everything a person needs is in the words beside it. */}
       {e.image && !broken && <img src={e.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} />}
       <div className="event-words">
@@ -38,14 +87,15 @@ function EventCard({ e, big, busy, onTap }: { e: MemberEvent; big?: boolean; bus
         {e.place && <p className="event-place">{e.place}</p>}
         {e.details && <p className="event-details">{e.details}</p>}
         {e.going && <p className="event-going"><span aria-hidden="true">✓ </span>You&rsquo;re signed up.</p>}
-        <p className="event-do">
-          {e.signUp && (
-            <button type="button" className={e.going ? "link-btn" : "btn-line"} disabled={busy} onClick={() => onTap(e, !e.going)}>
+        {ev.asking === e.ref && !e.going && <AgreeFirst e={e} busy={ev.busy} onAgree={() => ev.agree(e)} onNotNow={ev.notNow} />}
+        {(e.signUp && ev.asking !== e.ref) || e.link ? <p className="event-do">
+          {e.signUp && ev.asking !== e.ref && (
+            <button type="button" className={e.going ? "link-btn" : "btn-line"} disabled={ev.busy} onClick={() => ev.tap(e, !e.going)}>
               {e.going ? "Cancel my sign-up" : e.kind === "volunteer" ? "Sign up to help" : "Sign me up"}<span className="sr-only"> for {e.name}, {when(e)}</span>
             </button>
           )}
           {e.link && <OutLink href={e.link.url} className="btn-line" what={`${e.name}, opens in a new tab`}>{e.link.button}</OutLink>}
-        </p>
+        </p> : null}
       </div>
     </li>
   );
@@ -53,7 +103,7 @@ function EventCard({ e, big, busy, onTap }: { e: MemberEvent; big?: boolean; bus
 
 /** A featured event has its picture across the page. */
 export const EventCards = ({ events, ev }: { events: MemberEvent[]; ev: Events }) => (
-  <ul className="event-cards">{events.map((e) => <EventCard key={e.ref} e={e} big={e.featured} busy={ev.busy} onTap={ev.tap} />)}</ul>
+  <ul className="event-cards">{events.map((e) => <EventCard key={e.ref} e={e} ev={ev} />)}</ul>
 );
 
 /** Loading, nothing on, or no answer from Salesforce. */

@@ -49,22 +49,28 @@ import { markDaily, mockWatch, readWatch, runWatch } from "./watch";
 import { timeStaff } from "./time";
 import { afterCourse } from "./postclass";
 import { approvals } from "./approvals";
+import { merges } from "./merge";
 import { board } from "./board";
 import { teams } from "./teams";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
+import { finance } from "./finance";
 import { giving } from "./giving";
 import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
 import { mcp } from "./mcp";
 import { attendanceStaff } from "./attendance";
 import { store } from "./store";
+import { path } from "./path";
+import { progress } from "./progress";
 import { dogReview } from "./dog-review";
 import { alerts } from "./alerts";
 import { eventsStaff, volunteersStaff } from "./events-staff";
 import { memberPass } from "./member-pass";
+import { todo } from "./todo";
 import { websiteEvents } from "./website-events-routes";
 import { appEvents } from "./app-events";
+import { eventSignups } from "./event-signups";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -483,15 +489,23 @@ app.route("/api/donor-pages", donorPages);
 app.route("/api/after-course", afterCourse);
 // Staff approvals (approvals.ts) and board and committee review, roster and governance register (board.ts).
 app.route("/api/approvals", approvals);
+// One person, one record: possible duplicates, an approved merge, and undoing it (merge.ts).
+app.route("/api/merge", merges);
 app.route("/api/board", board);
 // Resiliency teams: build them by drag and drop; Salesforce keeps each team's Google Chat space in step (teams.ts).
 app.route("/api/teams", teams);
 // Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).
 app.route("/api/tools", tools);
+// My work: everything waiting on the signed-in staff member, by track (todo.ts).
+app.route("/api/todo", todo);
 // Class attendance and make-ups on the Resiliency page (attendance.ts).
 app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).
 app.route("/api/time", timeStaff);
+// Participant progress: average check-in scores for everyone and by cohort (progress.ts).
+app.route("/api/progress", progress);
+// Where people drop off: counts and days from the interest form to the end of class (path.ts).
+app.route("/api/path", path);
 // One service dog application: answers, files, and the contact log for its references (dog-review.ts).
 app.route("/api/dog-review", dogReview);
 // Store orders: the website shop's orders, printed and shipped (store.ts).
@@ -502,6 +516,8 @@ app.route("/api/forum", forumStaff);
 app.route("/api/alerts", alerts);
 // Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).
 app.route("/api/development", development);
+// Finances: money received, totals only (finance.ts).
+app.route("/api/finance", finance);
 // Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).
 app.route("/api/giving", giving);
 // Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
@@ -511,6 +527,9 @@ app.route("/api/volunteers", volunteersStaff);
 app.route("/api/website-events", websiteEvents);
 // App events: which events the app shows to volunteers, donors and members (app-events.ts).
 app.route("/api/app-events", appEvents);
+
+// Event sign-ups: who signed up for which events, and staff notes on how it went (event-signups.ts).
+app.route("/api/event-signups", eventSignups);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);

@@ -30,6 +30,7 @@ function useMedia(query: string): boolean {
  * Links here don't reload the page, so moving between menu pages moves focus to the new page's content.
  * Pages only for someone matched with a service dog show when `handler` is true (or when that page is open).
  * The Community page shows when `community` is true: the member community is switched on here.
+ * `program` false = a volunteer or donor who isn't in a program: the menu leaves the program pages out.
  * The menu stands beside the page when the screen has room for both at the member's text size. Otherwise it folds
  * into one bar ("Menu" and the page you are on) that stays at the top and opens the list when pressed.
  * `narrow` is for the sign-in, join and new-password forms: a shorter line, so the fields aren't stretched.
@@ -68,9 +69,9 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
     document.addEventListener("pointerdown", press);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", press); };
   }, [open]);
-  const pages = MEMBER_MENU.filter((x) => (!x.programOnly || program) && (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu))
-    .map((x) => (x.page === "home" && !program ? { ...x, label: "Home" } : x));
-  const here = pages.find((x) => x.page === menu)?.label ?? title;
+  const pages = MEMBER_MENU.filter((x) => (!x.programOnly || program) && (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu));
+  const labelOf = (x: (typeof MEMBER_MENU)[number]) => (x.page === "home" && !program ? "Home" : x.label);
+  const now = pages.find((x) => x.page === menu), here = now ? labelOf(now) : title;
   return (
     <div className="member" data-text={textSize} data-wide={wide ? "" : undefined}>
       <a className="skip" href="#main">Skip to content</a>
@@ -97,7 +98,7 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
           )}
           <ul id={listId}>
             {pages.map((x) => (
-              <li key={x.page}><a href={x.href} onClick={(e) => { onLink(e); setOpen(false); }} aria-current={x.page === menu ? "page" : undefined}>{x.label}</a></li>
+              <li key={x.page}><a href={x.href} onClick={(e) => { onLink(e); setOpen(false); }} aria-current={x.page === menu ? "page" : undefined}>{labelOf(x)}</a></li>
             ))}
           </ul>
         </nav>

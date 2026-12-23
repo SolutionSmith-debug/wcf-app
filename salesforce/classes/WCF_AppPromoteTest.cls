@@ -77,8 +77,9 @@ private class WCF_AppPromoteTest {
     }
 
     @IsTest static void volunteerEventsAreAlreadyInTheAppAndPrivateOnesNeverListed() {
-        Contact p = new Contact(FirstName = 'Pat', LastName = 'PromoteVolunteer');
-        insert p;
+        Contact p = new Contact(FirstName = 'Pat', LastName = 'PromoteVolunteer'), said = new Contact(FirstName = 'Rae', LastName = 'PromoteResponded'),
+            asked = new Contact(FirstName = 'Ira', LastName = 'PromoteInvited'), left = new Contact(FirstName = 'Cam', LastName = 'PromoteCanceled');
+        insert new List<Contact>{ p, said, asked, left };
         Id vol = Schema.SObjectType.Campaign.getRecordTypeInfosByDeveloperName().get('Volunteers_Campaign').getRecordTypeId();
         Id ev = Schema.SObjectType.Campaign.getRecordTypeInfosByDeveloperName().get('Event').getRecordTypeId();
         Date d = WCF_AppApi.todayEt().addDays(5);
@@ -87,14 +88,15 @@ private class WCF_AppPromoteTest {
         Campaign c = new Campaign(Name = 'ZZTEST Cookout', RecordTypeId = ev, IsActive = true, StartDate = d, EndDate = d);
         insert new List<Campaign>{ a, b, c };
         WCF_MemberEvents.haveStatuses(a.Id);
-        insert new CampaignMember(CampaignId = a.Id, ContactId = p.Id, Status = 'Confirmed');
+        insert new List<CampaignMember>{ new CampaignMember(CampaignId = a.Id, ContactId = p.Id, Status = 'Confirmed'), new CampaignMember(CampaignId = a.Id, ContactId = said.Id, Status = 'Responded'),
+            new CampaignMember(CampaignId = a.Id, ContactId = asked.Id, Status = 'Sent'), new CampaignMember(CampaignId = a.Id, ContactId = left.Id, Status = 'Canceled') };
         System.runAs(staff(true)) {
             Map<Id, Map<String, Object>> rows = new Map<Id, Map<String, Object>>();
             for (Object o : (List<Object>) call('GET', 'events', null, 200).get('events')) rows.put((Id) ((Map<String, Object>) o).get('id'), (Map<String, Object>) o);
             System.assertEquals('Show', rows.get(a.Id).get('listing'));
             System.assertEquals('ZZTEST Pantry', rows.get(a.Id).get('title'));
             System.assertEquals('1 to 4 PM, Sample Hall', rows.get(a.Id).get('details'));
-            System.assertEquals(1, rows.get(a.Id).get('signUps'));
+            System.assertEquals(2, rows.get(a.Id).get('signUps'), 'not the one only invited, or the one who canceled');
             System.assertEquals('Hidden', rows.get(c.Id).get('listing'));
             System.assertEquals(false, rows.containsKey(b.Id), 'a private event is not listed');
             Map<String, Object> f = form('event', 'ZZTEST Now public');

@@ -3,7 +3,8 @@
  * place of WCF_Form9Gifts, which covered one of the two donation forms and could not say whether a gift was processed.
  *
  * Two lists: gifts Stripe processed since the last report, with when each was made, processed and receipted; and what
- * needs a person (not paid, declined, receipt not sent, no Salesforce gift, refunded, disputed, monthly gift ended).
+ * needs a person (not confirmed by Stripe, not paid, declined, receipt not sent, no Salesforce gift, refunded, disputed,
+ * monthly gift ended).
  * Read-only. Never card details, and no Stripe numbers.
  */
 public without sharing class WCF_DonationReport {
@@ -15,12 +16,13 @@ public without sharing class WCF_DonationReport {
 
     public class Data {
         public List<WCF_Donation__c> gifts = new List<WCF_Donation__c>();
+        public List<WCF_Donation__c> check = new List<WCF_Donation__c>();
         public List<WCF_Donation__c> unpaid = new List<WCF_Donation__c>();
         public List<WCF_Donation__c> receipts = new List<WCF_Donation__c>();
         public List<WCF_Donation__c> unlinked = new List<WCF_Donation__c>();
         public List<WCF_Donation__c> back = new List<WCF_Donation__c>();
         public List<WCF_Stripe_Event__c> ended = new List<WCF_Stripe_Event__c>();
-        public Integer attention() { return unpaid.size() + receipts.size() + unlinked.size() + back.size() + ended.size(); }
+        public Integer attention() { return check.size() + unpaid.size() + receipts.size() + unlinked.size() + back.size() + ended.size(); }
         public Boolean isEmpty() { return gifts.isEmpty() && attention() == 0; }
     }
 
@@ -30,6 +32,8 @@ public without sharing class WCF_DonationReport {
         DateTime dayAgo = System.now().addDays(-1);
         DateTime monthAgo = System.now().addDays(-30);
         d.gifts = Database.query('SELECT ' + F + ' FROM WCF_Donation__c WHERE Processed_On__c >= :since ORDER BY Processed_On__c LIMIT 200');
+        // Listed until someone settles it, not only once.
+        d.check = Database.query('SELECT ' + F + ' FROM WCF_Donation__c WHERE Status__c = \'' + WCF_Donations.CHECK_STRIPE + '\' AND Committed_On__c >= :monthAgo ORDER BY Committed_On__c LIMIT 100');
         // A commitment counts as not paid two hours after the form, so the window ends two hours ago: none falls between two reports.
         DateTime from2 = since.addHours(-2);
         DateTime to2 = System.now().addHours(-2);
@@ -71,6 +75,14 @@ public without sharing class WCF_DonationReport {
         if (d.attention() == 0) return h;
 
         h += WCF_EmailLayout.section('Donations to follow up (' + d.attention() + ')');
+        if (!d.check.isEmpty()) {
+            List<List<String>> r = new List<List<String>>();
+            for (WCF_Donation__c g : top(d.check)) r.add(new List<String>{ who(g), gift(g), e(g.Source__c), e(at(g.Committed_On__c)), open(g.Id) });
+            h += WCF_EmailLayout.sub('Not confirmed by Stripe (' + d.check.size() + ')')
+                + WCF_EmailLayout.none('The form saved these gifts as paid, but Stripe has not told Salesforce that WCF has the money, so no receipt was sent. Someone with Stripe access should look each one up. '
+                    + 'If the payment is there, press Resend on its notification, and the receipt goes out by itself. If it is not there, the money did not reach WCF: tell the web team today, and correct the gift in Salesforce.')
+                + WCF_EmailLayout.rows(new List<String>{ 'Donor', 'Gift', 'Form', 'Committed', '' }, r) + more(d.check.size());
+        }
         if (d.unpaid.size() > BURST) {
             h += WCF_EmailLayout.sub('Did not go through (' + d.unpaid.size() + ')')
                 + WCF_EmailLayout.none(d.unpaid.size() + ' tries on the donation forms did not go through. That many at once is usually someone testing stolen card numbers, not donors. They are not listed here. '

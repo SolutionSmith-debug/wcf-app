@@ -5,11 +5,15 @@ import type {
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
 import type { StaffDue, StaffUploads } from "./handler";
 import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
+import type { MergeAsk, MergeOne, MergePair, MergePerson } from "./merge-types";
 import type { AccessCheck, BoardCycle, BoardOverview, BoardRoles, Register, Roster } from "./board-types";
 import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from "./tools-types";
 import type { StaffPractice } from "./practice";
 import type { AttendanceData } from "./attendance-types";
 import type { StoreData, StoreOrder } from "./store";
+import type { TodoData, TodoShop } from "./todo";
+import type { PathData } from "./path";
+import type { ProgressData } from "./progress";
 import type { DogHealth, DogReview, NewContact } from "./dog-review";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 import type { EventInput, EventList, SiteImage, WebsiteEventsData } from "./website-events";
@@ -61,6 +65,9 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const api = {
   session: () => req<SessionInfo>("/api/session"),
   home: () => req<HomeData>("/api/home"),
+  /** My work: everything waiting on this person, and the website's shop orders on their own. */
+  todo: () => req<TodoData>("/api/todo"),
+  todoShop: () => req<TodoShop>("/api/todo/shop"),
   work: (f: WorkFilter) => req<WorkData>(`/api/work?filter=${encodeURIComponent(f)}`),
   person: (id: string) => req<PersonData>(`/api/person/${encodeURIComponent(id)}`),
   updateOutreach: (id: string, status: string, note: string) =>
@@ -122,6 +129,13 @@ export const api = {
   markBinder: (enrollmentId: string, status: "Mailed" | "Ready to Mail") =>
     req<BindersData>(`/api/after-course/binders/${encodeURIComponent(enrollmentId)}`, { method: "POST", body: JSON.stringify({ status }) }),
   afterCourse: (personId: string) => req<AfterCourseData>(`/api/after-course/person/${encodeURIComponent(personId)}`),
+  /** One person, one record: possible duplicates, two records side by side, and one merge from asking to undoing it. */
+  mergePerson: (id: string) => req<MergePerson>(`/api/merge/person/${encodeURIComponent(id)}`),
+  mergePair: (keep: string, gone: string) => req<MergePair>(`/api/merge/pair/${encodeURIComponent(keep)}/${encodeURIComponent(gone)}`),
+  merge: (id: string) => req<MergeOne>(`/api/merge/${encodeURIComponent(id)}`),
+  askMerge: (ask: MergeAsk) => req<MergeOne>("/api/merge/ask", { method: "POST", body: JSON.stringify(ask) }),
+  runMerge: (id: string) => req<MergeOne>(`/api/merge/${encodeURIComponent(id)}/run`, { method: "POST", body: "{}" }),
+  undoMerge: (id: string, reason: string) => req<MergeOne>(`/api/merge/${encodeURIComponent(id)}/undo`, { method: "POST", body: JSON.stringify({ reason }) }),
   approvals: () => req<ApprovalQueue>("/api/approvals"),
   askApproval: (ask: ApprovalAsk) => req<ApprovalRequest>("/api/approvals/request", { method: "POST", body: JSON.stringify(ask) }),
   decideApproval: (id: string, decision: "approve" | "decline" | "board", note: string | null) =>
@@ -138,6 +152,9 @@ export const api = {
   /** One board operation (see OPS in worker/board.ts). A null clears a field. */
   boardOp: (op: string, body: Record<string, unknown>) => req<BoardAnswer>(`/api/board/${encodeURIComponent(op)}`, { method: "POST", body: JSON.stringify(body) }),
   attendance: (cohortId: string) => req<AttendanceData>(`/api/attendance/cohort/${encodeURIComponent(cohortId)}`),
+  /** Group averages only; each look is logged. */
+  progress: () => req<ProgressData>("/api/progress"),
+  path: () => req<PathData>("/api/path"),
   storeOrders: () => req<StoreData>("/api/store/orders"),
   markPrinted: (id: number, printed: boolean) => req<{ order: StoreOrder }>(`/api/store/orders/${id}/printed`, { method: "POST", body: JSON.stringify({ printed }) }),
   /** Each call is written to the activity log. */
@@ -237,6 +254,7 @@ export function errorText(e: unknown): string {
       case "request_gone": return "This connection request has ended (they last 10 minutes). Start again from your agent.";
       case "other_browser": return "This request was started in a different browser. Open the link your agent gave you in the browser you use for this app, or start again from your agent.";
       case "signin_required": return "Your Salesforce sign-in has ended. Sign out, sign in again, then try once more.";
+      case "progress_only": return "Participant progress is only for staff with the WCF Participant Progress permission set. A super admin can add it on the Staff access page.";
       case "store_only": return "Store orders are only for staff with the WCF Store Orders permission set. A Salesforce admin can add it.";
       case "shop_unavailable": return "The website shop didn't answer, so this may not have saved. Refresh to see where the order stands.";
       case "order_not_found": return "That order isn't in the shop any more. Refresh the page.";

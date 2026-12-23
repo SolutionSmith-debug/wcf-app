@@ -26,7 +26,7 @@ export interface SinceData {
   hidden: string[];
 }
 
-export const TIMELINE_KINDS = ["form", "checkin", "class", "dog", "outreach", "email", "account"] as const;
+export const TIMELINE_KINDS = ["form", "checkin", "class", "dog", "outreach", "email", "volunteer", "gift", "account"] as const;
 export type TimelineKind = (typeof TIMELINE_KINDS)[number];
 /** at: Eastern local time "YYYY-MM-DDTHH:MM", or a day "YYYY-MM-DD". */
 export interface TimelineEvent {

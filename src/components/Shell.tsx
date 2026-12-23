@@ -23,6 +23,8 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
   { id: "programs", label: "Programs", items: [
     { href: "/people", label: "People & Intake", route: "people" },
     { href: "/resiliency", label: "Resiliency", route: "resiliency" },
+    { href: "/drop-off", label: "Where people drop off", route: "dropoff" },
+    { href: "/progress", label: "Participant progress", route: "progress" },
     { href: "/weekly-checks", label: "Weekly checks", route: "weeklyChecks" },
     { href: "/service-dog", label: "Service Dog", route: "k9" },
     { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
@@ -32,16 +34,17 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
   { id: "community", label: "Community", items: [
     { href: "/member-community", label: "Member community", route: "forum" },
     { href: "/volunteers", label: "Volunteers", route: "volunteers" },
+    { href: "/event-signups", label: "Event sign-ups", route: "eventSignups" },
     { href: "/check-in", label: "Event check-in", route: "checkin" },
-    { href: "/website-events", label: "Website events", route: "websiteEvents" },
     { href: "/app-events", label: "App events", route: "appEvents" },
+    { href: "/website-events", label: "Website events", route: "websiteEvents" },
   ] },
   { id: "money", label: "Fundraising & finance", items: [
     { href: "/development", label: "Development", route: "development" },
     { href: "/donor-geography", label: "Donor Geography", route: "geography" },
     { href: "/donor-pages", label: "Donor pages", route: "donorPages" },
     { href: "/store", label: "Store orders", route: "store" },
-    { href: "/finance", label: "Finance", route: "finance" },
+    { href: "/finance", label: "Finances", route: "finance" },
   ] },
   { id: "org", label: "Organization", items: [
     { href: "/approvals", label: "Approvals", route: "approvals" },
@@ -59,18 +62,20 @@ const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) =
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
-  summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", weeklyChecks: "Weekly checks", time: "My time", finance: "Finance", store: "Store orders", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
+  home: "Home", work: "My work", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
+  summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", weeklyChecks: "Weekly checks", time: "My time", finance: "Finances", store: "Store orders", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
-  websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", forum: "Member community",
+  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", forum: "Member community",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
-  const page = route.name === "person" ? `person/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}` : route.name;
+  const page = route.name === "person" ? `person/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}`
+    : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? `${route.name}/${route.id}`
+    : route.name === "mergePair" ? `merge/${route.keep}/${route.gone}` : route.name === "merge" ? `merge/${route.id}` : route.name;
   const shown = useRef(page);
 
   useEffect(() => {
@@ -87,9 +92,12 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
 
   const BOARD: Route["name"][] = ["board", "boardCycle", "boardRoster", "boardRegister"];
   // Pages that sit inside another section: the team builder in Resiliency, one event and its scanner in Event check-in,
-  // giving histories and thank-yous in Development, one application in Service Dog.
+  // one application in Service Dog, giving histories and thank-yous in Development, merging two records in People,
+  // one event or person in Event sign-ups.
   const current = BOARD.includes(route.name) ? "board" : route.name === "teams" ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
     : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development"
+    : route.name === "mergePair" || route.name === "merge" ? "people"
+    : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? "eventSignups"
     : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;
   const at = (n: Route["name"]) => (current === n ? "page" : undefined);
 

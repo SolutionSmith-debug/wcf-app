@@ -124,7 +124,7 @@ describe("since you were last here", () => {
     const d = await r.json<{ first: boolean; capped: boolean; since: string; items: { key: string; label: string; href: string; count: number; rows: unknown[] }[]; hidden: string[] }>();
     expect(d.first).toBe(true);
     expect(d.items.map((i) => i.key)).toEqual(["work", "apps"]);
-    expect(d.items[0]).toEqual({ key: "work", label: "New follow-ups", href: "/work", count: 2, rows: [{ personId: PERSON, name: "Ann Example", note: "New Interest" }] });
+    expect(d.items[0]).toEqual({ key: "work", label: "New follow-ups", href: "/work?filter=all", count: 2, rows: [{ personId: PERSON, name: "Ann Example", note: "New Interest" }] });
     expect(d.items[1].count).toBe(0);
     expect(d.hidden).toEqual(["formErrors"]);
     const at = new URL(seen.find((s) => s.url.includes("/tools/since"))!.url).searchParams.get("at")!;
@@ -173,9 +173,11 @@ describe("one timeline per person", () => {
         { at: "2026-12-01", kind: "class", title: "Placed in Cohort 9", cohortId: "a0YWK000001TOOLAAA", PCL5_Total__c: 61 },
         { at: "yesterday", kind: "form", title: "Bad time" },
         { at: "2026-12-02", kind: "scores", title: "Not a kind" },
+        { at: "2026-12-04", kind: "gift", title: "Gave $50" },
+        { at: "2026-12-05", kind: "volunteer", title: "Volunteered 2 hours", detail: "Pantry day" },
         { at: "2026-12-03", kind: "form", title: "" },
       ],
-      hidden: ["emails", "nope"],
+      hidden: ["emails", "nope", "hours"],
     });
   };
 
@@ -191,11 +193,12 @@ describe("one timeline per person", () => {
     expect(d.person).toEqual({ id: PERSON, name: "Ann Example" });
     expect(d.current).toEqual([{ label: "Service dog", value: "Interview" }]);
     expect(d.events.map((x) => x.title)).toEqual([
-      "3-Month check-in due", "Last signed in to the WCF app", "Made an account in the WCF app", "Contacted: left a message", "Placed in Cohort 9",
+      "3-Month check-in due", "Last signed in to the WCF app", "Made an account in the WCF app", "Contacted: left a message",
+      "Volunteered 2 hours", "Gave $50", "Placed in Cohort 9",
     ]);
     expect(d.events[2].at).toBe("2026-12-21T15:30");
     expect(JSON.stringify(d)).not.toMatch(/PCL5|61|ann@example/);
-    expect(d.hidden).toEqual(["emails"]);
+    expect(d.hidden).toEqual(["emails", "hours"]);
     await env.DB.prepare("DELETE FROM members WHERE id = 'm-tl'").run();
   });
 
@@ -378,8 +381,11 @@ describe("sample data (localhost only)", () => {
     const since = await (await call(mockEnv, `${LOCAL}/api/tools/since`, { cookie: ck })).json<{ first: boolean; items: unknown[] }>();
     expect(since.first).toBe(true);
     expect(since.items.length).toBe(10);
-    const tl = await (await call(mockEnv, `${LOCAL}/api/tools/timeline/003SAMPLE0000002`, { cookie: ck })).json<{ events: { upcoming: boolean }[] }>();
+    const tl = await (await call(mockEnv, `${LOCAL}/api/tools/timeline/003SAMPLE0000002`, { cookie: ck })).json<{ events: { upcoming: boolean; title: string }[] }>();
     expect(tl.events[0].upcoming).toBe(true);
+    // A follow-up opens once: its log's own "Opened: …" line isn't a second event.
+    expect(tl.events.filter((x) => x.title.startsWith("Follow-up opened:")).length).toBeGreaterThan(0);
+    expect(tl.events.filter((x) => x.title.startsWith("Opened:"))).toEqual([]);
     const moved = await call(mockEnv, `${LOCAL}/api/tools/k9-stage/a0ZSAMPLE000002`, { cookie: ck, write: true, method: "POST", body: JSON.stringify({ stage: "Interview", reason: "Fee paid" }) });
     expect((await moved.json<{ open: { id: string; stage: string }[] }>()).open.find((a) => a.id === "a0ZSAMPLE000002")!.stage).toBe("Interview");
     const k9 = await (await call(mockEnv, `${LOCAL}/api/k9`, { cookie: ck })).json<{ stages: { stage: string; count: number }[] }>();

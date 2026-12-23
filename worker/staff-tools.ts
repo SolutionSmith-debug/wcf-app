@@ -72,8 +72,8 @@ export function cleanFind(x: unknown, instanceUrl: string): FindData {
 
 /** Labels and links are the app's own; Salesforce sends only keys, counts and a few names. */
 export const SINCE: Record<SinceKey, { label: string; href: string }> = {
-  work: { label: "New follow-ups", href: "/work" },
-  updated: { label: "Follow-ups updated by someone else", href: "/work" },
+  work: { label: "New follow-ups", href: "/work?filter=all" },
+  updated: { label: "Follow-ups updated by someone else", href: "/work?filter=all" },
   interest: { label: "New Resiliency interest forms", href: "/people" },
   intake: { label: "Intake check-ins handed in", href: "/people" },
   checkins: { label: "Later check-ins handed in", href: "/resiliency" },
@@ -102,7 +102,7 @@ export function cleanSince(x: unknown, since: number, first: boolean, capped: bo
   };
 }
 
-const TIMELINE_HIDDEN = ["interest", "checkins", "due", "class", "certificate", "dog", "placements", "removals", "outreach", "emails"];
+const TIMELINE_HIDDEN = ["interest", "checkins", "due", "class", "certificate", "dog", "placements", "removals", "outreach", "emails", "events", "hours", "gifts"];
 
 /** Newest first. A day ("2026-12-21") sorts just after that day's times, as in WCF_AppTools. */
 const newestFirst = (a: TimelineEvent, b: TimelineEvent) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
@@ -221,13 +221,30 @@ function mockTimeline(id: string): TimelineData {
     events.push({ at: new Date(Date.now() - 100 * 86_400_000).toISOString().slice(0, 10), kind: "class", title: "Placed in Cohort 3", detail: "Completed", cohortId: "a0YSAMPLE000003" });
   }
   for (const o of p.outreach) {
-    events.push({ at: eastern(o.openedOn), kind: "outreach", title: `Follow-up opened: ${o.reason}`, detail: o.ref });
+    // The log's own opening line is part of the opening, as in WCF_AppTools.
+    const first = `Opened: ${o.reason}`;
+    const why = o.log.map((l) => SAMPLE_STAMP.exec(l)?.[4] ?? "").find((x) => x.startsWith(first))?.slice(first.length).trim().replace(/^\(|\)$/g, "");
+    events.push({ at: eastern(o.openedOn), kind: "outreach", title: `Follow-up opened: ${o.reason}`, detail: why ? `${o.ref}: ${why}` : o.ref });
     for (const l of o.log) {
       const m = SAMPLE_STAMP.exec(l);
-      if (m) events.push({ at: eastern(`${m[1]}T${m[2]}:00Z`), kind: "outreach", title: m[4], detail: o.reason, by: m[3] });
+      if (m && !m[4].startsWith(first)) events.push({ at: eastern(`${m[1]}T${m[2]}:00Z`), kind: "outreach", title: m[4], detail: o.reason, by: m[3] });
     }
   }
   events.push({ at: eastern(new Date(Date.now() - 3 * 86_400_000).toISOString()), kind: "email", title: "Email sent: Your next step with Warriors Choice" });
+  // Community side: events, volunteer hours and gifts for one sample person (the sample staff member holds WCF_Development).
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+  const gives = id.endsWith("4");
+  if (gives) {
+    events.push(
+      { at: day(-12), kind: "volunteer", title: "Sample Pantry Day", detail: "Signed up", upcoming: true },
+      { at: day(1), kind: "volunteer", title: "Signed up for Sample Pantry Day" },
+      { at: day(41), kind: "volunteer", title: "Volunteered 3.5 hours", detail: "Sample Fall Pantry" },
+      { at: day(96), kind: "volunteer", title: "Volunteered 2 hours", detail: "Sample Dog Walk" },
+      { at: day(25), kind: "gift", title: "Gave $50" },
+      { at: day(60), kind: "gift", title: "Gave $100 of a $250 payment", detail: "Sample Golf Day" },
+      { at: day(75), kind: "gift", title: "Paid $40, not a gift", detail: "Sample Dinner" },
+    );
+  }
   const k9 = mockK9().open.find((a) => a.personId === id);
   return cleanTimeline({
     asOf: new Date().toISOString(), today: new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }),
@@ -235,6 +252,7 @@ function mockTimeline(id: string): TimelineData {
     current: [
       ...(k9 ? [{ label: "Service dog", value: k9.stage }] : []),
       ...(p.tracks.find((t) => t.key === "resiliency") ? [{ label: "Resiliency", value: p.tracks.find((t) => t.key === "resiliency")!.current }] : []),
+      ...(gives ? [{ label: "Volunteered", value: "5.5 hours in all" }, { label: "Given", value: "$150 in 2 gifts" }] : []),
     ],
     events, hidden: [],
   }, id);

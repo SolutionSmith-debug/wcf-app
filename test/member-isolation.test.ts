@@ -21,6 +21,7 @@ import worker from "../worker/index";
 import { toAnsi } from "../worker/certificate-pdf";
 import { readPass } from "../worker/event-pass";
 import type { Env } from "../worker/types";
+import { VOLUNTEER_TERMS } from "../src/lib/member-events";
 import type { MemberNearby } from "../src/lib/types";
 
 const ORG = "00DWK000000TEST1AA";
@@ -102,7 +103,7 @@ let people: Record<string, { name: string; email: string | null }> = {};
 /** Who has a class to stamp "Zoom tested" on (WCF_MemberApi /zoom-tested), and the day it holds. */
 let zoom: Record<string, { on: string | null }> = {};
 /** WCF_MemberEvents per Contact: in a program or not, events signed up for, volunteer skills, whether WCF has an address. */
-let part: Record<string, { program: boolean; going: Set<string>; offered: boolean; skills: string[]; needZip?: boolean }> = {};
+let part: Record<string, { program: boolean; going: Set<string>; offered: boolean; skills: string[]; needZip?: boolean; agreed?: string }> = {};
 const EVENTS = "/services/apexrest/wcfmemberevents/v1";
 /** A volunteer or donor: an account, and no program. */
 const CONTACT_S = "003WK0000000SUPPAA";
@@ -121,27 +122,35 @@ function eventsFake(u: URL, init?: RequestInit): Response {
     if (!c || [...u.searchParams.keys()].length !== 1) return json({ error: "not_found" }, 404);
     if (u.pathname.endsWith("/me")) return json({ contactId: id, firstName: "Sam", program: c.program, lastName: "Leak", donor: true });
     if (u.pathname.endsWith("/events")) {
-      return json({ contactId: id, events: [sfEvent(EV2, c.going.has(EV2)), sfEvent(EV1, c.going.has(EV1)), { ...sfEvent(EV1, false), id: "not-an-id" }, { ...sfEvent(EV_CLOSED, false), name: "" }, { ...sfEvent(EV_CLOSED, false), kind: "secret" }] });
+      return json({ contactId: id, agreedVersion: c.agreed ?? null, events: [sfEvent(EV2, c.going.has(EV2)), sfEvent(EV1, c.going.has(EV1)), { ...sfEvent(EV1, false), id: "not-an-id" }, { ...sfEvent(EV_CLOSED, false), name: "" }, { ...sfEvent(EV_CLOSED, false), kind: "secret" }] });
     }
-    return json({ contactId: id, offered: c.offered, skills: [...c.skills, "Landscaping"], hours: 12.5, hoursThisYear: 4, needZip: c.needZip === true,
+    return json({ contactId: id, offered: c.offered, skills: [...c.skills, "Landscaping"], hours: 12.5, hoursThisYear: 4, needZip: c.needZip === true, agreedVersion: c.agreed ?? null, agreedOn: c.agreed ? "2026-12-23" : null, agreementId: "a4XWK0000000LEAKAA",
       past: [{ name: "Pantry Day", day: "2026-11-02", hours: 3, supervisor: "Pat Staff" }, { name: "No hours", day: "2026-10-02", hours: 0 }], volunteerId: "a3XWK0000000LEAKAA" });
   }
   const b = JSON.parse(String(init?.body)) as Record<string, unknown>;
   const c = part[String(b.contact)];
   if (u.search || !c) return json({ error: "not_found" }, 404);
+  if (b.terms !== TERMS) return json({ error: "bad_request" }, 400);
+  /** Agreed before now, or with this request (which saves it). */
+  const agreed = () => { if (b.wording && c.agreed !== b.terms) c.agreed = String(b.terms); return c.agreed === b.terms; };
   if (u.pathname.endsWith("/events")) {
-    if (Object.keys(b).length !== 3) return json({ error: "bad_request" }, 400);
+    if (Object.keys(b).some((k) => !["contact", "event", "going", "terms", "wording"].includes(k))) return json({ error: "bad_request" }, 400);
     const ev = String(b.event);
     if (ev !== EV1 && ev !== EV2) return json({ error: "closed" }, 409);
+    if (b.going && ev === EV1 && !agreed()) return json({ error: "agree_first" }, 409);
     if (b.going) c.going.add(ev); else c.going.delete(ev);
     return json({ contactId: b.contact, event: sfEvent(ev, b.going === true) });
   }
-  if (!u.pathname.endsWith("/skills") || Object.keys(b).some((k) => !["contact", "skills", "zip"].includes(k))) return json({ error: "bad_request" }, 400);
+  if (!u.pathname.endsWith("/skills") || Object.keys(b).some((k) => !["contact", "skills", "zip", "terms", "wording"].includes(k))) return json({ error: "bad_request" }, 400);
+  if (!agreed()) return json({ error: "agree_first" }, 409);
   c.offered = true;
   c.skills = b.skills as string[];
   if (b.zip) c.needZip = false;
-  return json({ contactId: b.contact, offered: true, skills: c.skills, hours: 0, hoursThisYear: 0, past: [], needZip: c.needZip === true, volunteerId: "a3XWK0000000LEAKAA" });
+  return json({ contactId: b.contact, offered: true, skills: c.skills, hours: 0, hoursThisYear: 0, past: [], needZip: c.needZip === true, agreedVersion: c.agreed, agreedOn: "2026-12-23", volunteerId: "a3XWK0000000LEAKAA" });
 }
+/** What the app sends when someone ticks the box: the words, the page and the version, all from the Worker. */
+const TERMS = VOLUNTEER_TERMS.version;
+const WORDING = `${VOLUNTEER_TERMS.wording} (${VOLUNTEER_TERMS.url}, version ${TERMS})`;
 /** A day this many days before today, Eastern time. */
 const daysAgo = (n: number) => {
   const d = new Date(`${todayEt()}T12:00:00Z`);
@@ -1953,27 +1962,34 @@ describe("Test your Zoom, events and volunteering: the member's own, and nothing
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
     const ref = await refOf(a);
-    const r = await a.post("/api/member/events", { event: ref, going: true });
+    // The first time they help at an event, WCF's policies come first. Nothing is signed up without them.
+    expect(await a.post("/api/member/events", { event: ref, going: true })).toEqual({ status: 409, body: { error: "agree_first" } });
+    expect(part[CONTACT_A].going.size).toBe(0);
+    const r = await a.post("/api/member/events", { event: ref, going: true, agree: TERMS });
     expect(r.status).toBe(200);
     expect(r.body.event).toMatchObject({ name: "Pantry Day", going: true });
+    expect(await (await a.go("/api/member/events")).json()).toMatchObject({ agreed: true });
+    expect(await (await b.go("/api/member/events")).json(), "Bo's own agreement, not Ann's").toMatchObject({ agreed: false });
     expect(JSON.stringify(r.body)).not.toMatch(/701WK|LEAK|Bo Example/);
     expect((await a.post("/api/member/events", { event: (r.body.event as { ref: string }).ref, going: false })).body.event).toMatchObject({ going: false });
-    expect(posts(seen, `${EVENTS}/events`)).toEqual([{ contact: CONTACT_A, event: EV1, going: true }, { contact: CONTACT_A, event: EV1, going: false }]);
+    expect(posts(seen, `${EVENTS}/events`)).toEqual([{ contact: CONTACT_A, event: EV1, going: true, terms: TERMS }, { contact: CONTACT_A, event: EV1, going: true, terms: TERMS, wording: WORDING },
+      { contact: CONTACT_A, event: EV1, going: false, terms: TERMS }]);
     // Bo can't use Ann's ref, a bare Salesforce id, a ref that has run out, or one made for something else.
     expect(await b.post("/api/member/events", { event: ref, going: true })).toEqual({ status: 404, body: { error: "not_found" } });
     for (const forged of [EV1, await sealFor(CONTACT_B, EV1, now() - 1), await sealFor(CONTACT_A, EV1, now() - 1), await sealFor(CONTACT_A, EV1, now() + 600, "photo"),
       await sealFor(CONTACT_A, CONTACT_B), "x".repeat(40), ref.slice(0, -2)])
       expect((await a.go("/api/member/events", { method: "POST", body: { event: forged, going: true } })).status).toBe(404);
     for (const bad of [{ event: ref }, { going: true }, { event: ref, going: "yes" }, { event: ref, going: 1 }, { event: ref, going: true, contact: CONTACT_B },
-      { event: ref, going: true, contactId: CONTACT_B }, { event: ref, going: true, campaign: EV2 }, [], "x"])
+      { event: ref, going: true, contactId: CONTACT_B }, { event: ref, going: true, campaign: EV2 }, { event: ref, going: true, agree: true }, { event: ref, going: true, agree: "2020-01-01" },
+      { event: ref, going: true, agree: TERMS, wording: "I agree to nothing" }, [], "x"])
       expect((await a.go("/api/member/events", { method: "POST", body: bad })).status, JSON.stringify(bad)).toBe(400);
     for (const k of ["contact", "contactId", "id", "event"]) expect((await a.go(`/api/member/events?${k}=${CONTACT_B}`, { method: "POST", body: { event: ref, going: true } })).status).toBe(400);
-    expect(posts(seen, `${EVENTS}/events`)).toHaveLength(2);
+    expect(posts(seen, `${EVENTS}/events`)).toHaveLength(3);
     // Over, or no longer in the app: Salesforce says so, and it passes on as a plain reason.
     expect(await a.post("/api/member/events", { event: await sealFor(CONTACT_A, EV_CLOSED), going: true })).toEqual({ status: 409, body: { error: "closed" } });
     expect(part[CONTACT_B].going.size).toBe(0);
     const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.event' ORDER BY id").all()).results;
-    expect(log).toEqual([{ record_id: CONTACT_A, detail: "signed up" }, { record_id: CONTACT_A, detail: "cancelled" }]);
+    expect(log).toEqual([{ record_id: CONTACT_A, detail: "signed up, agreed to the volunteer policies" }, { record_id: CONTACT_A, detail: "cancelled" }]);
     expect((await new Browser(e).go("/api/member/events", { method: "POST", body: { event: ref, going: true } })).status).toBe(401);
     // An answer for someone else, or about another event, or not what was asked, is refused.
     for (const bad of [{ contactId: CONTACT_B, event: sfEvent(EV1, true) }, { event: sfEvent(EV1, true) }, { contactId: CONTACT_A, event: sfEvent(EV2, true) }, { contactId: CONTACT_A, event: sfEvent(EV1, false) }]) {
@@ -1988,22 +2004,30 @@ describe("Test your Zoom, events and volunteering: the member's own, and nothing
     const a = await join(CONTACT_A, "ann@example.org"), s = await join(CONTACT_S, "sam@example.org");
     // A skill from before (not on the form's list) isn't shown, nor a shift without hours; nothing else Salesforce sends is.
     expect(await (await a.go("/api/member/volunteering")).json()).toEqual({
-      offered: false, skills: ["Grant Writing"], hours: 12.5, hoursThisYear: 4, past: [{ name: "Pantry Day", day: "2026-11-02", hours: 3 }], needZip: false,
+      offered: false, skills: ["Grant Writing"], hours: 12.5, hoursThisYear: 4, past: [{ name: "Pantry Day", day: "2026-11-02", hours: 3 }], needZip: false, agreedOn: null,
     });
     expect(await (await s.go("/api/member/volunteering")).json()).toMatchObject({ offered: false, skills: [], needZip: true });
-    const r = await a.post("/api/member/volunteering", { skills: ["Grant Writing", "Event Planning"] });
-    expect(r).toEqual({ status: 200, body: { offered: true, skills: ["Event Planning", "Grant Writing"], hours: 0, hoursThisYear: 0, past: [], needZip: false } });
-    expect((await s.post("/api/member/volunteering", { skills: ["Marketing"], zip: "33458" })).body).toMatchObject({ offered: true, skills: ["Marketing"], needZip: false });
-    expect(posts(seen, `${EVENTS}/skills`)).toEqual([{ contact: CONTACT_A, skills: ["Event Planning", "Grant Writing"] }, { contact: CONTACT_S, skills: ["Marketing"], zip: "33458" }]);
+    expect(await a.post("/api/member/volunteering", { skills: ["Marketing"] }), "WCF's policies first").toEqual({ status: 409, body: { error: "agree_first" } });
+    expect(part[CONTACT_A].offered).toBe(false);
+    const r = await a.post("/api/member/volunteering", { skills: ["Grant Writing", "Event Planning"], agree: TERMS });
+    expect(r).toEqual({ status: 200, body: { offered: true, skills: ["Event Planning", "Grant Writing"], hours: 0, hoursThisYear: 0, past: [], needZip: false, agreedOn: "2026-12-23" } });
+    expect((await s.post("/api/member/volunteering", { skills: ["Marketing"], zip: "33458", agree: TERMS })).body).toMatchObject({ offered: true, skills: ["Marketing"], needZip: false });
+    expect(posts(seen, `${EVENTS}/skills`).slice(1)).toEqual([{ contact: CONTACT_A, skills: ["Event Planning", "Grant Writing"], terms: TERMS, wording: WORDING },
+      { contact: CONTACT_S, skills: ["Marketing"], zip: "33458", terms: TERMS, wording: WORDING }]);
+    // An agreement to an older version of the policies doesn't count: the page asks again.
+    part[CONTACT_A].agreed = "2025-01-01";
+    expect(await (await a.go("/api/member/volunteering")).json()).toMatchObject({ agreedOn: null });
+    part[CONTACT_A].agreed = TERMS;
     for (const bad of [{}, { skills: [] }, { skills: ["Landscaping"] }, { skills: ["Marketing", "Marketing"] }, { skills: "Marketing" }, { skills: [1] }, { skills: ["Marketing"], zip: "3345" },
-      { skills: ["Marketing"], zip: 33458 }, { skills: ["Marketing"], zip: "33458-1234" }, { zip: "33458" }, { skills: ["Marketing"], contact: CONTACT_B }, { skills: ["Marketing"], note: "call me" }, [], "x"])
+      { skills: ["Marketing"], zip: 33458 }, { skills: ["Marketing"], zip: "33458-1234" }, { zip: "33458" }, { skills: ["Marketing"], contact: CONTACT_B }, { skills: ["Marketing"], note: "call me" }, { skills: ["Marketing"], agree: true },
+      { skills: ["Marketing"], agree: "2020-01-01" }, { skills: ["Marketing"], wording: "x" }, [], "x"])
       expect((await a.go("/api/member/volunteering", { method: "POST", body: bad })).status, JSON.stringify(bad)).toBe(400);
     for (const k of ["contact", "contactId", "id"])
       expect((await a.go(`/api/member/volunteering?${k}=${CONTACT_B}`, { method: "POST", body: { skills: ["Marketing"] } })).status).toBe(400);
-    expect(posts(seen, `${EVENTS}/skills`)).toHaveLength(2);
+    expect(posts(seen, `${EVENTS}/skills`)).toHaveLength(3);
     expect(part[CONTACT_B]).toMatchObject({ offered: false, skills: [] });
     const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.volunteer' ORDER BY id").all()).results;
-    expect(log).toEqual([{ record_id: CONTACT_A, detail: "2 skills" }, { record_id: CONTACT_S, detail: "1 skills" }]);
+    expect(log).toEqual([{ record_id: CONTACT_A, detail: "2 skills, agreed to the volunteer policies" }, { record_id: CONTACT_S, detail: "1 skills, agreed to the volunteer policies" }]);
     // An answer for someone else, or with other skills than sent, is refused.
     for (const bad of [{ contactId: CONTACT_B, offered: true, skills: ["Marketing"] }, { contactId: CONTACT_A, offered: true, skills: ["Grant Writing"] },
       { contactId: CONTACT_A, offered: false, skills: ["Marketing"] }, { offered: true, skills: ["Marketing"] }]) {

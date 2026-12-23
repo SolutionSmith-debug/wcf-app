@@ -38,10 +38,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   each contact with its references. The reviewer role may read the health answers (Seth, Dec 23 2026); they load only when asked for and each
   look is logged. Answers, reference names, notes and outcomes never go in the audit log. Agents never get the review page or its counts.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
+- Volunteer skills map (`/volunteers?tab=map`, `worker/volunteer-map.ts`, Apex `WCF_AppEvents`): volunteers by wide area only (14 parts
+  of Florida, else the state; `src/lib/volunteer-areas.ts`). ZIP codes and phone area codes stop in the Worker. Always say when a place
+  comes from a phone number: it is a guess. Never narrower than these areas, no pins.
 - Development pages (`worker/development.ts`, Apex `WCF_AppDevelopment`): WCF Development permission set only. The
   website shop's totals come without a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into
   county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. The
   October 2026 Contact import is never used for outreach (Seth, Dec 21 2026). The funder report is counts only.
+- Finances (`worker/finance.ts`, Apex `WCF_AppFinance`; Seth, Dec 23 2026): `/finance` is money received, for the Development or
+  Spending role, totals only (never a donor, a record or one payment). Only money that came in counts, sorted by `WCF_Giving`;
+  what nobody has sorted is its own striped line, never added to gifts. `/finance/spending` is staff time for the Spending
+  role. Bills and purchases are in QuickBooks and not split by program: never show spending, or a split, that no record holds.
 - Giving histories and thank-yous (`worker/giving.ts`, Apex `WCF_Giving`, `WCF_AppGiving`, `WCF_MemberGiving`, `WCF_Thanks`;
   Seth, Dec 23 2026): `WCF_Giving` alone decides what a gift is. Many Salesforce "donations" are event tickets, so anything
   unsure waits for staff and is never shown to the donor, put on the yearly PDF or thanked. Development permission set only
@@ -100,6 +107,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   in the app or on `/app-events`: an invite-only event must be Private, and is never named in this repo.
 - Members see only their own sign-ups, skills and hours: never who else is going or how many. The audit log never gets the event, its text or the skills.
 - Giving happens on WCF's donation page, never in the app.
+- Volunteering needs an agreement to WCF's volunteer policies and waiver, saved on the person's record ("Yes, we should save it to their
+  record"): a `WCF_Volunteer_Agreement__c` with the day, version and words, never edited. The words and version are `VOLUNTEER_TERMS`
+  (`src/lib/member-events.ts`), never the browser's: when WCF changes the policies page, change the version and everyone is asked again.
+- Event sign-ups, staff side (`/event-signups`, `worker/event-signups.ts`, Apex `WCF_AppEventSignups`, permission set `WCF_Volunteer_Staff`):
+  who signed up for which events, and notes on how each person did and what to ask them first for (`WCF_Event_Note__c`). A Private
+  event never shows. Nobody sees or writes notes about themselves; the person never sees one in the app. A note is taken off, never
+  deleted. No email or phone in the answers, no export, never an agent tool. The audit log gets whose record, never the rating, kinds or words.
 
 ## Donor pages (Seth, Dec 23 2026: "where the funds go and how we use them", "sponsor specific dogs or events or things")
 - Donors: `/member/impact` and `/member/sponsor` (`worker/member-donor.ts`, Apex `WCF_MemberDonorPages`). Staff: `/donor-pages`
@@ -143,6 +157,16 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never an agent tool, no export. The audit log gets the class, person, question or week: never the words, answers or scores.
 - Question text is WCF's course material: in Salesforce only, never in this repo (sample questions are invented).
 
+## One person, one record (Seth, Dec 23 2026)
+- Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
+  only with an approved "Record merge" request, never one's own record. A shared name alone is never enough when either record
+  came from the October 2026 import. The rules live in Salesforce; the Worker adds only who has an app account.
+- A copy from before every merge is kept in `WCF_Merge__c`, which nobody can read in Salesforce, and undo works from it. Any new
+  kind of record that can hang on a Contact must survive a merge and an undo: `WCF_PersonMergeTest` has one of each.
+- Never an agent tool. The log gets the step and record Ids: never names, contact details, picks or reasons.
+- The person timeline shows events and volunteer hours to staff who can read them, and gifts to `WCF_Development` holders only
+  (`WCF_PersonActivity`, sorted by `WCF_Giving`); nobody else is told gifts were left out.
+
 ## Approvals and board review rules
 - Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not
   votes; no response is not consent. Only the Secretary records an outcome, after the review closes, with a verified
@@ -152,6 +176,16 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Directors' own sign-in stays off until `BOARD_DIRECTOR_SIGNIN` is "1" and the Secretary's access check passes per seat.
 - The audit log gets the operation and its code only: never request wording, notes, answers or disclosures.
 
+## Participant progress (Seth, Dec 23 2026)
+- `/progress` (`worker/progress.ts`, Apex `WCF_AppProgress`): average check-in scores for everyone, by cohort and with or without a dog.
+  `WCF_Participant_Progress` or the score viewer only. Salesforce adds the scores up; no person's score, name or Id leaves it.
+- Nothing for a group under 5, nor where the rest could be worked out by subtraction. Averages are rounded in Salesforce. "Better" is
+  the direction only: no clinical cut-off until a clinical reviewer signs off. Every look is logged. Never an agent tool.
+- `/drop-off` (`worker/path.ts`, Apex `WCF_AppPath`): how many people get from the interest form to the end of a class, days between,
+  follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves. Counts and days
+  only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
+- Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
+
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
 - Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.
 - High-risk flags: responders only. Scores: the score viewer only, view only (totals and categories, never answers,
@@ -159,6 +193,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   participant record, flags or scores.
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
   `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
+
+## My work, the staff to-do list (Seth, Dec 23 2026)
+- `/work` (`worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
+  track (Resiliency, Service dog, Community relations, Fundraising, Leadership), not by named staff. `/work?filter=…` is the
+  follow-ups alone. A new kind of work gets its area in both `todo.ts` files and `WCF_AppTodo`.
+- Each area keeps its own access rule. A list someone may not work in is left out; one that breaks is named on the page and
+  never blanks the rest. Rows link to the page where the work is done and have no buttons of their own.
+- Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.
+- Never an agent tool: agents get follow-ups only.
 
 ## Staff members' AI agents (Seth, Dec 21 2026: any agent a permitted staff member approves)
 - `/mcp` (`worker/mcp.ts`, `agent-oauth.ts`, `agent-store.ts`, `agent-tools.ts`): who may connect is the `WCF_App_Agent`

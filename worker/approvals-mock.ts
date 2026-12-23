@@ -8,7 +8,7 @@ interface Rule { key: ApprovalType; label: string; approver: string | null; alte
 interface Req {
   id: string; ref: string; type: ApprovalType; status: string; title: string; reason: string; ask: ApprovalAsk; by: string; on: number;
   first: { by: string; on: number } | null; second: { by: string; on: number } | null; decidedBy: string | null; decidedOn: number | null; note: string | null;
-  expires: string | null; done: { by: string; on: number; evidence: string } | null; boardItemId: string | null;
+  expires: string | null; done: { by: string; on: number; evidence: string } | null; boardItemId: string | null; mergeId?: string;
 }
 
 const DAY = 86_400_000;
@@ -50,7 +50,15 @@ export function resetApprovalsMock(): void {
     before: "Two Contacts", after: "One Contact", evidence: "Same email and phone", recovery: "Recycle bin for 15 days", touches: 2 });
   r5.status = "Done"; r5.first = { by: ME, on: now - 19 * DAY }; r5.decidedBy = ME; r5.decidedOn = now - 19 * DAY; r5.expires = ymd(now - 12 * DAY);
   r5.done = { by: "Sample Coordinator", on: now - 18 * DAY, evidence: "Merged in Salesforce" };
-  reqs = [r1, r2, r3, r4, r5];
+  // Two merges the app carries out itself (worker/merge-mock.ts).
+  const merge = { reason: "Same mobile number, confirmed on a call (sample).", before: "Two records for one person, added at different times.", evidence: "What matches: same phone, same name.",
+    recovery: "A copy of both records is saved before the merge." };
+  const r6 = mk(1006, "merge", ME, 2, { ...merge, title: "Merge two records for Jordan Reyes (sample)", after: "One record: the older one stays.", touches: 6 });
+  r6.status = "Approved"; r6.first = { by: "Sample Program Lead", on: now - DAY }; r6.decidedBy = "Sample Program Lead"; r6.decidedOn = now - DAY; r6.expires = ymd(now + 6 * DAY);
+  r6.mergeId = "a0XSAMPLE0009001";
+  const r7 = mk(1007, "merge", "Sample Coordinator", 1, { ...merge, title: "Merge two records for Marcus Bell (sample)", after: "One record: the older one stays.", touches: 3 });
+  r7.mergeId = "a0XSAMPLE0009002";
+  reqs = [r1, r2, r3, r4, r5, r6, r7];
   seq = 1010;
 }
 resetApprovalsMock();
@@ -88,9 +96,9 @@ function shape(r: Req, me: string): Record<string, unknown> {
     requestedBy: r.by, requestedOn: iso(r.on), mine,
     approvals: [r.first && { part: "approver", by: r.first.by, on: iso(r.first.on) }, r.second && { part: "second", by: r.second.by, on: iso(r.second.on) }].filter(Boolean),
     needsSecond: !!a && needsSecond(a, r), decidedBy: r.decidedBy, decidedOn: iso(r.decidedOn), note: r.note, expiresOn: r.expires,
-    doneOn: iso(r.done?.on), doneBy: r.done?.by ?? null, doneEvidence: r.done?.evidence ?? null, boardItemId: r.boardItemId,
+    doneOn: iso(r.done?.on), doneBy: r.done?.by ?? null, doneEvidence: r.done?.evidence ?? null, boardItemId: r.boardItemId, mergeId: r.mergeId ?? null,
     blocked: r.status === "Waiting" ? blocked(a, r) : null, overLimit: overLimit(a, r), part, canDecide: part !== null,
-    canWithdraw: mine && r.status === "Waiting", canMarkDone: (mine || (!!a && decider(a, r) === me)) && status === "Approved",
+    canWithdraw: mine && r.status === "Waiting", canMarkDone: !r.mergeId && (mine || (!!a && decider(a, r) === me)) && status === "Approved",
   };
 }
 
@@ -174,3 +182,16 @@ export function mockDone(me: string, rid: string, evidence: string): unknown {
   r.done = { by: me, on: Date.now(), evidence };
   return shape(r, me);
 }
+
+/** A sample merge was carried out in the app: its request is used up. */
+export function mockMergeDone(mergeId: string, by: string): void {
+  const r = reqs.find((x) => x.mergeId === mergeId);
+  if (r) { r.status = "Done"; r.done = { by, on: Date.now(), evidence: "Merged in the app." }; }
+}
+/** A merge asked for in the sample data shows up in Approvals too. */
+export function mockMergeRequest(me: string, mergeId: string, ask: ApprovalAsk): void {
+  const made = obj(mockAsk(me, ask));
+  const r = reqs.find((x) => x.id === made.id);
+  if (r) r.mergeId = mergeId;
+}
+const obj = (x: unknown) => x as { id: string };

@@ -25,13 +25,16 @@ import { TrainingStaffPage } from "./pages/TrainingStaffPage";
 import { DonorPagesPage } from "./pages/DonorPagesPage";
 import { WeeklyChecksPage } from "./pages/WeeklyChecksPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
+import { MergePage, MergePairPage } from "./pages/MergePage";
 import { BoardPage } from "./pages/BoardPage";
 import { BoardCyclePage } from "./pages/BoardCyclePage";
 import { BoardRosterPage } from "./pages/BoardRosterPage";
 import { BoardRegisterPage } from "./pages/BoardRegisterPage";
 import { TimePage } from "./pages/TimePage";
-import { SpendingPage } from "./pages/SpendingPage";
+import { FinancesPage } from "./pages/FinancesPage";
 import { StorePage } from "./pages/StorePage";
+import { DropOffPage } from "./pages/DropOffPage";
+import { ProgressPage } from "./pages/ProgressPage";
 import { DogReviewPage } from "./pages/DogReviewPage";
 import { CommunityReviewPage } from "./pages/CommunityReviewPage";
 import { AlertsPage } from "./pages/AlertsPage";
@@ -45,6 +48,7 @@ import { VolunteersPage } from "./pages/VolunteersPage";
 const ScanPage = lazy(() => import("./pages/ScanPage"));
 import { WebsiteEventsPage } from "./pages/WebsiteEventsPage";
 import { AppEventsPage } from "./pages/AppEventsPage";
+import { EventSignupsEventPage, EventSignupsPage, EventSignupsPersonPage } from "./pages/EventSignupsPage";
 
 const MemberApp = lazy(() => import("./member/MemberApp"));
 
@@ -103,11 +107,13 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
   return (
     <Shell session={state.session} route={route} onSignOut={() => void signOut()}>
       {route.name === "home" && <HomePage name={state.session.user.name} org={state.session.org} />}
-      {route.name === "work" && <WorkPage filter={route.filter} />}
+      {route.name === "work" && <WorkPage filter={route.filter} track={route.track} />}
       {route.name === "person" && <PersonPage id={route.id} />}
       {route.name === "people" && <PeoplePage />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
+      {route.name === "dropoff" && <DropOffPage since={route.since} />}
+      {route.name === "progress" && <ProgressPage group={route.group} area={route.area} point={route.point} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
       {route.name === "dogReview" && <DogReviewPage key={route.id} id={route.id} />}
       {route.name === "handlerUploads" && <HandlerUploadsPage show={route.show} />}
@@ -118,13 +124,15 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "training" && <TrainingStaffPage />}
       {route.name === "donorPages" && <DonorPagesPage tab={route.tab} />}
       {route.name === "weeklyChecks" && <WeeklyChecksPage tab={route.tab} week={route.week} cohort={route.cohort} />}
+      {route.name === "mergePair" && <MergePairPage keep={route.keep} gone={route.gone} />}
+      {route.name === "merge" && <MergePage id={route.id} />}
       {route.name === "approvals" && <ApprovalsPage show={route.show} />}
       {route.name === "board" && <BoardPage />}
       {route.name === "boardCycle" && <BoardCyclePage key={route.id} id={route.id} />}
       {route.name === "boardRoster" && <BoardRosterPage />}
       {route.name === "boardRegister" && <BoardRegisterPage />}
       {route.name === "time" && <TimePage week={route.week} />}
-      {route.name === "finance" && <SpendingPage months={route.months} />}
+      {route.name === "finance" && <FinancesPage view={route.view} period={route.period} source={route.source} months={route.months} />}
       {route.name === "store" && <StorePage />}
       {route.name === "forum" && <CommunityReviewPage />}
       {route.name === "alerts" && <AlertsPage area={route.area} />}
@@ -137,9 +145,12 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "checkin" && <CheckInListPage />}
       {route.name === "checkinEvent" && <CheckInEventPage id={route.id} />}
       {route.name === "checkinScan" && <Suspense fallback={<p className="empty">Opening the scanner…</p>}><ScanPage id={route.id} /></Suspense>}
-      {route.name === "volunteers" && <VolunteersPage tab={route.tab} />}
+      {route.name === "volunteers" && <VolunteersPage {...route} />}
       {route.name === "websiteEvents" && <WebsiteEventsPage />}
       {route.name === "appEvents" && <AppEventsPage />}
+      {route.name === "eventSignups" && <EventSignupsPage tab={route.tab} />}
+      {route.name === "eventSignupsEvent" && <EventSignupsEventPage id={route.id} />}
+      {route.name === "eventSignupsPerson" && <EventSignupsPersonPage id={route.id} />}
       {route.name === "menu" && <MenuPage />}
       {route.name === "agents" && <AgentsPage connect={route.connect} />}
       {route.name === "connectAgent" && <ConnectAgentPage request={route.request} />}

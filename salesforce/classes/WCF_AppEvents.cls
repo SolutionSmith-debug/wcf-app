@@ -12,13 +12,16 @@
  *   POST /services/apexrest/wcfevents/v1/hours    {"eventId","contactId","hours":2.5}
  *   POST /services/apexrest/wcfevents/v1/hoursall {"eventId","hours":3}        everyone checked in with no hours yet
  *   POST /services/apexrest/wcfevents/v1/walkin   {"eventId","firstName","lastName","email","phone"}
- *   GET  /services/apexrest/wcfevents/v1/volunteers?skills=a;b&groups=g&availability=x
+ *   GET  /services/apexrest/wcfevents/v1/volunteers?skills=a;b&groups=g&availability=x[&place=1]
+ *   GET  /services/apexrest/wcfevents/v1/map                           every active volunteer's skills and rough place, no names
  *   GET  /services/apexrest/wcfevents/v1/log                           hours given in the last 90 days, totals, top volunteers
  *   POST /services/apexrest/wcfevents/v1/log      {"contactId","eventId","day":"2027-03-24","hours":3}   hours added afterwards
  *
  * Check-in works from the day before an event to the day after it; later hours are added on the Volunteers page.
  * Nobody checks themselves in or adds their own hours (WCF_AppSafety.isOwn). Only names, sign-up status, times and
- * hours leave this class: no email, phone, notes or program. Contract mirrored in the app's worker/events-staff.ts.
+ * hours leave this class: no email, phone, notes or program. For the skills map a volunteer's rough place also goes to
+ * the app's server (never to a browser): a 5-digit ZIP code and state, or else a phone's 3-digit area code.
+ * Contract mirrored in the app's worker/events-staff.ts and worker/volunteer-map.ts.
  */
 @RestResource(urlMapping='/wcfevents/v1/*')
 global with sharing class WCF_AppEvents {
@@ -31,6 +34,7 @@ global with sharing class WCF_AppEvents {
     public static final Set<String> METHODS = new Set<String>{ 'Scan', 'Tap', 'Walk-in' };
     public static final String ENTERED = 'Entered';
     static final Integer PAST_DAYS = 14, AHEAD_DAYS = 60, LOG_DAYS = 90, LOG_BACK_DAYS = 365, MAX_PEOPLE = 1000;
+    static final Integer MAX_ROSTER = 2000, MAX_SHOWN = 200;
     static final Decimal MAX_SHIFT = 16, MAX_HOURS = 24;
     static final String HOUR_FIELDS = 'SELECT Id, CreatedDate, GW_Volunteers__Contact__c, GW_Volunteers__Contact__r.Name, '
         + 'GW_Volunteers__Contact__r.LastName, GW_Volunteers__Contact__r.FirstName, GW_Volunteers__Status__c, '
@@ -51,9 +55,10 @@ global with sharing class WCF_AppEvents {
                 return;
             }
             if (r == 'volunteers') {
-                send(200, volunteers(param(req, 'skills'), param(req, 'groups'), param(req, 'availability')));
+                send(200, volunteers(param(req, 'skills'), param(req, 'groups'), param(req, 'availability'), req.params.get('place') == '1'));
                 return;
             }
+            if (r == 'map') { send(200, skillMap()); return; }
             if (r == 'log') { send(200, hoursLog()); return; }
             send(404, err('not_found'));
         } catch (System.QueryException e) {
@@ -466,20 +471,28 @@ global with sharing class WCF_AppEvents {
 
     // =========================== finding volunteers by skill ===========================
 
-    static Map<String, Object> volunteers(List<String> skills, List<String> groups, List<String> avail) {
-        Set<String> wantS = new Set<String>(skills), wantG = new Set<String>(groups), wantA = new Set<String>(avail);
-        Boolean filtered = !wantS.isEmpty() || !wantG.isEmpty();
+    /** Active volunteers this user can see: skills or interests on file, marked Active, or with hours given. */
+    static List<Contact> roster() {
         String inactive = 'Inactive';
-        List<Match> found = new List<Match>();
-        Integer total = 0;
-        for (Contact c : [SELECT Id, Name, FirstName, LastName, GW_Volunteers__Volunteer_Skills__c, Volunteer_Skill_Groups__c,
+        return [SELECT Id, Name, FirstName, LastName, GW_Volunteers__Volunteer_Skills__c, Volunteer_Skill_Groups__c,
                 GW_Volunteers__Volunteer_Availability__c, GW_Volunteers__Volunteer_Status__c, GW_Volunteers__Volunteer_Hours__c,
                 GW_Volunteers__Last_Volunteer_Date__c FROM Contact
                 WHERE (GW_Volunteers__Volunteer_Skills__c != null OR Volunteer_Area_of_Interest__c != null
                     OR GW_Volunteers__Volunteer_Status__c = 'Active' OR GW_Volunteers__Volunteer_Hours__c > 0)
                 AND GW_Volunteers__Volunteer_Status__c != :inactive
-                WITH USER_MODE ORDER BY LastName, FirstName LIMIT 2000]) {
-            total++;
+                WITH USER_MODE ORDER BY LastName, FirstName LIMIT :MAX_ROSTER];
+    }
+
+    /**
+     * Volunteers with the skills or groups asked for, best match first. `place`: also say roughly where each one is, and
+     * send everyone found (the app's server turns the place into a wide area, filters by it and then cuts the list).
+     */
+    static Map<String, Object> volunteers(List<String> skills, List<String> groups, List<String> avail, Boolean place) {
+        Set<String> wantS = new Set<String>(skills), wantG = new Set<String>(groups), wantA = new Set<String>(avail);
+        Boolean filtered = !wantS.isEmpty() || !wantG.isEmpty();
+        List<Match> found = new List<Match>();
+        List<Contact> everyone = roster();
+        for (Contact c : everyone) {
             List<String> s = split(c.GW_Volunteers__Volunteer_Skills__c), g = split(c.Volunteer_Skill_Groups__c), a = split(c.GW_Volunteers__Volunteer_Availability__c);
             Integer hitS = 0, hitG = 0;
             for (String x : s) if (wantS.contains(x)) hitS++;
@@ -493,10 +506,65 @@ global with sharing class WCF_AppEvents {
             found.add(new Match(c, s, g, a, hitS, hitG));
         }
         found.sort();
+        Map<Id, Map<String, Object>> at = place ? placesOf(everyone) : null;
         List<Object> people = new List<Object>();
-        for (Integer i = 0; i < found.size() && i < 200; i++) people.add(found[i].toMap());
-        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'total' => total, 'shown' => people.size(),
+        for (Integer i = 0; i < found.size() && (place || i < MAX_SHOWN); i++) {
+            Map<String, Object> row = found[i].toMap();
+            if (place) row.put('place', at.get(found[i].c.Id));
+            people.add(row);
+        }
+        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'total' => everyone.size(), 'shown' => people.size(),
             'more' => found.size() > people.size(), 'people' => people, 'options' => options() };
+    }
+
+    /** For the skills map: one row per active volunteer, with skills and rough place only. No name and no Id. */
+    static Map<String, Object> skillMap() {
+        List<Contact> everyone = roster();
+        Map<Id, Map<String, Object>> at = placesOf(everyone);
+        List<Object> rows = new List<Object>();
+        for (Contact c : everyone) rows.add(new Map<String, Object>{
+            'skills' => split(c.GW_Volunteers__Volunteer_Skills__c), 'groups' => split(c.Volunteer_Skill_Groups__c), 'place' => at.get(c.Id)
+        });
+        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'rows' => rows, 'more' => everyone.size() >= MAX_ROSTER, 'options' => options() };
+    }
+
+    static final Set<String> US = new Set<String>{ 'US', 'USA', 'U.S.', 'U.S.A.', 'UNITED STATES', 'UNITED STATES OF AMERICA' };
+
+    /**
+     * Roughly where each of these volunteers is: {zip, state} from a mailing address, else {ac} from a phone number, else
+     * empty. Volunteer staff needn't have access to address fields for this, so they are read in system mode, but only for
+     * Contacts the user can already see ("with sharing", and `cs` came from a USER_MODE query), and they are cut down
+     * here: no street, city or phone number leaves this method.
+     */
+    static Map<Id, Map<String, Object>> placesOf(List<Contact> cs) {
+        Set<Id> ids = new Map<Id, Contact>(cs).keySet();
+        Map<Id, Map<String, Object>> out = new Map<Id, Map<String, Object>>();
+        for (Contact c : [SELECT Id, MailingState, MailingPostalCode, MailingCountry, MobilePhone, HomePhone, Phone
+                FROM Contact WHERE Id IN :ids WITH SYSTEM_MODE])
+            out.put(c.Id, placeOf(c));
+        return out;
+    }
+
+    @TestVisible static Map<String, Object> placeOf(Contact c) {
+        String country = c.MailingCountry == null ? '' : c.MailingCountry.trim().toUpperCase();
+        if (country != '' && !US.contains(country)) return new Map<String, Object>{ 'abroad' => true };
+        Map<String, Object> out = new Map<String, Object>();
+        Matcher zip = Pattern.compile('^\\s*(\\d{5})(-?\\d{4})?\\s*$').matcher(c.MailingPostalCode == null ? '' : c.MailingPostalCode);
+        if (zip.matches()) out.put('zip', zip.group(1));
+        if (String.isNotBlank(c.MailingState)) out.put('state', c.MailingState.trim().left(40));
+        for (String p : new List<String>{ c.MobilePhone, c.HomePhone, c.Phone }) {
+            String ac = areaCode(p);
+            if (ac != null) { out.put('ac', ac); break; }
+        }
+        return out;
+    }
+
+    /** The 3-digit area code of a U.S. phone number, however it is typed; null for anything else. */
+    @TestVisible static String areaCode(String phone) {
+        if (phone == null) return null;
+        String d = phone.replaceAll('[^0-9]', '');
+        if (d.length() == 11 && d.startsWith('1')) d = d.substring(1);
+        return Pattern.matches('[2-9]\\d{2}[2-9]\\d{6}', d) ? d.left(3) : null;
     }
 
     public class Match implements Comparable {

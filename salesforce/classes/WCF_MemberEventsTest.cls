@@ -40,8 +40,12 @@ private class WCF_MemberEventsTest {
     }
     static Map<String, Object> get(String path, Id cid) { return send('GET', path, new Map<String, String>{ 'contact' => cid }, null); }
     static Map<String, Object> post(String path, Map<String, Object> body) { return send('POST', path, null, body); }
+    static final String TERMS = '2026-12-23', WORDING = 'I agree to the volunteer policies. (https://example.org/policies)';
     static Map<String, Object> tap(Id cid, Id eventId, Boolean going) {
-        return post('events', new Map<String, Object>{ 'contact' => cid, 'event' => eventId, 'going' => going });
+        return post('events', new Map<String, Object>{ 'contact' => cid, 'event' => eventId, 'going' => going, 'terms' => TERMS });
+    }
+    static Map<String, Object> offer(Id cid, Object skills) {
+        return post('skills', new Map<String, Object>{ 'contact' => cid, 'skills' => skills, 'zip' => null, 'terms' => TERMS, 'wording' => WORDING });
     }
     static List<String> names(Map<String, Object> answer) {
         List<String> out = new List<String>();
@@ -128,9 +132,11 @@ private class WCF_MemberEventsTest {
         System.assertEquals('closed', tap(v.Id, past.Id, true).get('error'));
         System.assertEquals('closed', tap(v.Id, secret.Id, true).get('error'));
         System.assertEquals(400, tap(v.Id, v.Id, true).get('_status'), 'a contact is not an event');
-        System.assertEquals(400, post('events', new Map<String, Object>{ 'contact' => v.Id, 'event' => past.Id, 'going' => 'yes' }).get('_status'));
-        System.assertEquals(400, post('events', new Map<String, Object>{ 'contact' => v.Id, 'event' => past.Id, 'going' => true, 'status' => 'Completed' }).get('_status'));
-        System.assertEquals(400, post('events', new Map<String, Object>{ 'contact' => past.Id, 'event' => past.Id, 'going' => true }).get('_status'));
+        System.assertEquals(400, post('events', new Map<String, Object>{ 'contact' => v.Id, 'event' => past.Id, 'going' => 'yes', 'terms' => TERMS }).get('_status'));
+        System.assertEquals(400, post('events', new Map<String, Object>{ 'contact' => v.Id, 'event' => past.Id, 'going' => true, 'terms' => TERMS, 'status' => 'Completed' }).get('_status'));
+        System.assertEquals(400, post('events', new Map<String, Object>{ 'contact' => past.Id, 'event' => past.Id, 'going' => true, 'terms' => TERMS }).get('_status'));
+        for (Object bad : new List<Object>{ null, 7, '', 'a version that is far too long', '<b>' })
+            System.assertEquals(400, post('events', new Map<String, Object>{ 'contact' => v.Id, 'event' => past.Id, 'going' => true, 'terms' => bad }).get('_status'), 'terms: ' + bad);
         System.assertEquals(400, post('events', null).get('_status'));
         System.assertEquals(404, send('POST', 'events', new Map<String, String>{ 'contact' => v.Id }, new Map<String, Object>{ 'contact' => v.Id }).get('_status'));
         System.assertEquals(404, post('people', new Map<String, Object>{ 'contact' => v.Id }).get('_status'));
@@ -143,7 +149,7 @@ private class WCF_MemberEventsTest {
         delete gone;
         for (String p : new List<String>{ 'me', 'events', 'volunteering' }) System.assertEquals(404, get(p, gone.Id).get('_status'), p);
         System.assertEquals(404, tap(gone.Id, past.Id, true).get('_status'));
-        System.assertEquals(404, post('skills', new Map<String, Object>{ 'contact' => gone.Id, 'skills' => new List<Object>{ 'Other' } }).get('_status'));
+        System.assertEquals(404, offer(gone.Id, new List<Object>{ 'Other' }).get('_status'));
     }
 
     @IsTest static void theirOwnHoursAddUp() {
@@ -156,7 +162,7 @@ private class WCF_MemberEventsTest {
             hours(v, j, today, 3, 'Completed'), hours(v, j, today.addYears(-1), 2.5, 'Completed'), hours(v, j, today, 0, 'Confirmed'), hours(other, j, today, 8, 'Completed')
         };
         Map<String, Object> a = get('volunteering', v.Id);
-        System.assertEquals(new Set<String>{ 'contactId', 'offered', 'skills', 'hours', 'hoursThisYear', 'past', 'needZip', '_status' }, a.keySet());
+        System.assertEquals(new Set<String>{ 'contactId', 'offered', 'skills', 'hours', 'hoursThisYear', 'past', 'needZip', 'agreedVersion', 'agreedOn', '_status' }, a.keySet());
         System.assertEquals(5.5, (Decimal) a.get('hours'));
         System.assertEquals(3, (Decimal) a.get('hoursThisYear'));
         List<Object> past = (List<Object>) a.get('past');
@@ -174,7 +180,7 @@ private class WCF_MemberEventsTest {
         Map<String, Object> before = get('volunteering', v.Id);
         System.assertEquals(false, before.get('offered'));
         System.assertEquals(new List<Object>{ 'Grant Writing' }, before.get('skills'), 'only skills the app offers');
-        Map<String, Object> after = post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => new List<Object>{ 'Mentoring and Peer Support', 'Event Planning' } });
+        Map<String, Object> after = offer(v.Id, new List<Object>{ 'Mentoring and Peer Support', 'Event Planning' });
         System.assertEquals(200, after.get('_status'));
         System.assertEquals(true, after.get('offered'));
         System.assertEquals(new List<Object>{ 'Mentoring and Peer Support', 'Event Planning' }, after.get('skills'));
@@ -183,11 +189,47 @@ private class WCF_MemberEventsTest {
         System.assertEquals(new Set<String>{ 'Landscaping', 'Mentoring and Peer Support', 'Event Planning' },
             new Set<String>(c.GW_Volunteers__Volunteer_Skills__c.split(';')), 'an older skill the app does not offer stays');
         System.assert(c.Volunteer_Skill_Groups__c.contains('K9 and Peer Support'), 'the skill groups follow: ' + c.Volunteer_Skill_Groups__c);
-        System.assertEquals(new List<Object>{ 'Other' }, post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => new List<Object>{ 'Other' } }).get('skills'));
+        System.assertEquals(new List<Object>{ 'Other' }, offer(v.Id, new List<Object>{ 'Other' }).get('skills'));
 
         for (Object bad : new List<Object>{ new List<Object>(), new List<Object>{ 'Landscaping' }, new List<Object>{ 'Other', 'Other' }, new List<Object>{ 7 }, 'Other' })
-            System.assertEquals(400, post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => bad }).get('_status'), JSON.serialize(bad));
-        System.assertEquals(400, post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => new List<Object>{ 'Other' }, 'notes' => 'free text' }).get('_status'));
+            System.assertEquals(400, offer(v.Id, bad).get('_status'), JSON.serialize(bad));
+        System.assertEquals(400, post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => new List<Object>{ 'Other' }, 'terms' => TERMS, 'notes' => 'free text' }).get('_status'));
+    }
+
+    @IsTest static void volunteeringMeansAgreeingToThePoliciesOnce() {
+        Contact v = who('EventsVolunteer');
+        Date d = WCF_AppApi.todayEt().addDays(10);
+        Campaign pantry = event('Pantry Day', d), cookout = event('Cookout', d, 'Event', 'Show');
+        System.assertEquals(null, get('events', v.Id).get('agreedVersion'));
+        System.assertEquals(200, tap(v.Id, cookout.Id, true).get('_status'), 'a guest agrees to nothing');
+        Map<String, Object> no = tap(v.Id, pantry.Id, true);
+        System.assertEquals(409, no.get('_status'));
+        System.assertEquals('agree_first', no.get('error'));
+        System.assertEquals(200, tap(v.Id, pantry.Id, false).get('_status'), 'cancelling never needs it');
+        System.assertEquals('agree_first', post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => new List<Object>{ 'Other' }, 'terms' => TERMS }).get('error'));
+        System.assertEquals(0, [SELECT COUNT() FROM CampaignMember WHERE CampaignId = :pantry.Id]);
+        System.assertEquals(false, [SELECT Interested_in_Volunteering__c FROM Contact WHERE Id = :v.Id].Interested_in_Volunteering__c, 'nothing changed');
+
+        System.assertEquals(200, post('events', new Map<String, Object>{ 'contact' => v.Id, 'event' => pantry.Id, 'going' => true, 'terms' => TERMS, 'wording' => WORDING }).get('_status'));
+        WCF_Volunteer_Agreement__c a = [SELECT Id, Contact__c, Campaign__c, Agreed_On__c, Version__c, Wording__c, Source__c FROM WCF_Volunteer_Agreement__c];
+        System.assertEquals(v.Id, a.Contact__c);
+        System.assertEquals(pantry.Id, a.Campaign__c);
+        System.assertEquals(TERMS, a.Version__c);
+        System.assertEquals(WORDING, a.Wording__c);
+        System.assertEquals('WCF app', a.Source__c);
+        System.assertEquals(TERMS, get('events', v.Id).get('agreedVersion'));
+        Map<String, Object> mine = get('volunteering', v.Id);
+        System.assertEquals(TERMS, mine.get('agreedVersion'));
+        System.assertEquals(String.valueOf(WCF_AppApi.todayEt()), mine.get('agreedOn'));
+        System.assertEquals(200, offer(v.Id, new List<Object>{ 'Other' }).get('_status'));
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Volunteer_Agreement__c], 'once is enough for a version');
+        System.assertEquals('agree_first', post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => new List<Object>{ 'Other' }, 'terms' => '2027-02-01' }).get('error'),
+            'a new version is asked for again');
+        System.assertEquals(null, get('volunteering', who('EventsInClass').Id).get('agreedVersion'), 'someone else has not agreed');
+        try {
+            update new WCF_Volunteer_Agreement__c(Id = a.Id, Version__c = '2027-02-01');
+            System.assert(false, 'an agreement is never edited');
+        } catch (DmlException e) { System.assert(e.getMessage().contains('can\'t be changed'), e.getMessage()); }
     }
 
     @IsTest static void aZipCodeFillsAnEmptyAddressOnly() {
@@ -195,12 +237,12 @@ private class WCF_MemberEventsTest {
         List<Object> one = new List<Object>{ 'Other' };
         System.assertEquals(true, get('volunteering', v.Id).get('needZip'));
         for (Object bad : new List<Object>{ '3345', '33458-1234', 'Jupit', 33458 })
-            System.assertEquals('bad_zip', post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => one, 'zip' => bad }).get('error'), String.valueOf(bad));
-        System.assertEquals(200, post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => one, 'zip' => null }).get('_status'));
+            System.assertEquals('bad_zip', post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => one, 'terms' => TERMS, 'wording' => WORDING, 'zip' => bad }).get('error'), String.valueOf(bad));
+        System.assertEquals(200, post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => one, 'terms' => TERMS, 'wording' => WORDING, 'zip' => null }).get('_status'));
         System.assertEquals(true, get('volunteering', v.Id).get('needZip'), 'it is optional');
-        System.assertEquals(false, post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => one, 'zip' => '33458' }).get('needZip'));
+        System.assertEquals(false, post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => one, 'terms' => TERMS, 'zip' => '33458' }).get('needZip'));
         System.assertEquals('33458', [SELECT MailingPostalCode FROM Contact WHERE Id = :v.Id].MailingPostalCode);
-        post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => one, 'zip' => '10001' });
+        post('skills', new Map<String, Object>{ 'contact' => v.Id, 'skills' => one, 'terms' => TERMS, 'zip' => '10001' });
         System.assertEquals('33458', [SELECT MailingPostalCode FROM Contact WHERE Id = :v.Id].MailingPostalCode, 'an address that is there is never changed');
     }
 

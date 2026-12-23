@@ -314,6 +314,21 @@ describe("connecting an agent", () => {
     expect(get.status).toBe(405);
   });
 
+  it("never asks for or gets the rest of My work: thank-yous, approvals, recordings, orders", async () => {
+    const sf = salesforce();
+    const t = await keys(await connect({ write: true, scope: "dashboard.read dashboard.write offline_access" }));
+    const list = await (await rpc(t.access_token, "tools/list")).json<{ result: { tools: { name: string }[] } }>();
+    expect(list.result.tools.map((x) => x.name).join(" ")).not.toMatch(/thank|todo|gift|donor|approv|recording|order|shop|binder/i);
+    const work = await (await rpc(t.access_token, "tools/call", { name: "list_work", arguments: {} })).json<ToolResult>();
+    expect(work.result.isError).toBe(false);
+    expect(Object.keys(work.result.structuredContent!).sort()).toEqual(["asOf", "items"]);
+    expect((work.result.structuredContent as { items: { id: string }[] }).items.map((i) => i.id)).toEqual([OPEN_ITEM]);
+    expect(sf.seen.some((s) => /\/(todo|store|thanks|giving)(\/|$|\?)/.test(new URL(s.url).pathname))).toBe(false);
+    // The agent's key opens /mcp only, never the page's own address.
+    for (const p of ["/api/todo", "/api/todo/shop"])
+      expect((await call(e, `${BASE}${p}`, { headers: { authorization: `Bearer ${t.access_token}` } })).status).toBe(401);
+  });
+
   it("only a staff member Salesforce allows can connect one", async () => {
     salesforce({ agents: false });
     const c = await connect();

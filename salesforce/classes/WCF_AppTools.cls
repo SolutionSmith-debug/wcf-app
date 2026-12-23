@@ -8,7 +8,8 @@
  *   GET  /services/apexrest/wcfapp/v1/tools/since?at=<yyyy-MM-ddTHH:mm:ssZ>
  *        What changed since the user was last in the app (the app keeps that time): counts, a few names.
  *   GET  /services/apexrest/wcfapp/v1/tools/timeline?id=<Contact Id>
- *        One person's timeline: forms, check-ins handed in and due, class, service dog, follow-ups and emails sent.
+ *        One person's timeline: forms, check-ins handed in and due, class, service dog, follow-ups, emails sent, events,
+ *        volunteer hours and (WCF_Development only) gifts.
  *   GET  /services/apexrest/wcfapp/v1/tools/stage
  *        Whether this user may move service dog applicants between review stages, and from and to which.
  *   POST /services/apexrest/wcfapp/v1/tools/stage     {"id":"<WCF_Program__c Id>","stage":"Interview","reason":"..."}
@@ -326,11 +327,17 @@ global with sharing class WCF_AppTools {
             for (WCF_Outreach__c o : [SELECT Name, Reason__c, Opened_On__c, Log__c, Contact__c FROM WCF_Outreach__c
                     WHERE Contact__c = :cid WITH USER_MODE ORDER BY Opened_On__c DESC LIMIT 50]) {
                 if (WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) continue;
-                events.add(new Entry(atTime(o.Opened_On__c), 'outreach', 'Follow-up opened: ' + o.Reason__c, o.Name, null));
+                Entry opened = new Entry(atTime(o.Opened_On__c), 'outreach', 'Follow-up opened: ' + o.Reason__c, o.Name, null);
+                events.add(opened);
                 if (String.isBlank(o.Log__c)) continue;
+                String first = 'Opened: ' + o.Reason__c;
                 for (String line : o.Log__c.split('\n')) {
                     Entry ev = logEvent(line, o.Reason__c);
-                    if (ev != null) events.add(ev);
+                    if (ev == null) continue;
+                    if (ev.title.startsWith(first)) {   // the log's own opening line: one entry, not two, with why it opened
+                        String why = ev.title.removeStart(first).trim().removeStart('(').removeEnd(')');
+                        if (why != '') opened.detail = o.Name + ': ' + why;
+                    } else events.add(ev);
                 }
             }
         } catch (Exception e) { hidden.add('outreach'); }
@@ -349,6 +356,11 @@ global with sharing class WCF_AppTools {
                 }
             }
         } catch (Exception e) { hidden.add('emails'); }
+
+        // Events, volunteer hours and gifts (WCF_PersonActivity): each only for staff who can read that part.
+        try { WCF_PersonActivity.events(cid, events); } catch (Exception e) { hidden.add('events'); }
+        try { WCF_PersonActivity.hours(cid, events, current); } catch (Exception e) { hidden.add('hours'); }
+        try { WCF_PersonActivity.gifts(cid, events, current); } catch (Exception e) { hidden.add('gifts'); }
 
         List<Entry> dated = new List<Entry>();
         for (Entry ev : events) if (ev.at != null) dated.add(ev);
@@ -474,8 +486,8 @@ global with sharing class WCF_AppTools {
         if (String.isBlank(s) || !Pattern.matches('\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z', s)) return null;
         try { return (DateTime) JSON.deserialize('"' + s + '"', DateTime.class); } catch (Exception e) { return null; }
     }
-    static String atTime(DateTime t) { return t == null ? null : t.format('yyyy-MM-dd\'T\'HH:mm', 'America/New_York'); }
-    static String atDay(Date d) { return d == null ? null : String.valueOf(d); }
+    public static String atTime(DateTime t) { return t == null ? null : t.format('yyyy-MM-dd\'T\'HH:mm', 'America/New_York'); }
+    public static String atDay(Date d) { return d == null ? null : String.valueOf(d); }
     static String day(Date d) { return d == null ? null : String.valueOf(d); }
     /** A record Id of the given object, or null. (Like WCF_AppApi's, which is private to it.) */
     static Id toId(String s, Schema.SObjectType t) {

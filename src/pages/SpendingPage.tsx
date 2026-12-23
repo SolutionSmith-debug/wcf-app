@@ -10,22 +10,18 @@ import { Section } from "../components/Section";
 
 const monthName = (ym: string) => new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC", month: "short", year: "numeric" });
 
-/** Finance: what staff time costs WCF. Super admins only (Salesforce decides, through the WCF Spending Admin permission set). */
-export function SpendingPage({ months }: { months: SpendingMonths }) {
+/**
+ * Finances, Spending: what staff time costs WCF. Super admins for spending only (Salesforce decides, through the WCF
+ * Spending Admin permission set). Bills and purchases are in QuickBooks, which isn't connected: nothing stands in for them.
+ */
+export function SpendingView({ months }: { months: SpendingMonths }) {
   const { data: d, err, forbidden, reload } = useSpending(months);
   return (
     <>
-      <div className="page-head">
-        <h1>Spending</h1>
-        <p className="fresh">
-          Staff time and what it costs, from everyone&rsquo;s My time.
-          {d && <> Updated {timeOfDay(d.asOf)}. <button type="button" className="link-btn" onClick={reload}>Refresh</button></>}
-        </p>
-      </div>
       {!forbidden && (
-        <div className="chips" role="group" aria-label="How far back">
+        <div className="fin-pick chips" role="group" aria-label="How far back">
           {SPENDING_MONTHS.map((m) => (
-            <button key={m} type="button" className="chip" aria-pressed={months === m} onClick={() => navigate(`/finance?months=${m}`)}>Last {m} months</button>
+            <button key={m} type="button" className="chip" aria-pressed={months === m} onClick={() => navigate(`/finance/spending?months=${m}`)}>Last {m} months</button>
           ))}
         </div>
       )}
@@ -78,7 +74,8 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
           <div><dt>Monthly pace</dt><dd>{pace === null ? "Not yet" : dollars(pace.perMonth)}</dd></div>
         </dl>
         <p className="hint">
-          Since the start of {monthName(d.from.slice(0, 7))}.{" "}
+          Staff time and what it costs, from everyone&rsquo;s My time, since the start of {monthName(d.from.slice(0, 7))}. Updated {timeOfDay(d.asOf)}.{" "}
+          <button type="button" className="link-btn" onClick={onRates}>Refresh</button>{" "}
           {pace === null
             ? "The monthly pace shows once a whole month of time has been logged."
             : <>Monthly pace = the average of {pace.months === 1 ? "the last whole month" : `the last ${pace.months === 2 ? "two" : "three"} whole months`} of logged time. At that pace, staff time costs about {dollars(pace.perMonth * 6)} over the next 6 months, {dollars(pace.perMonth * 12)} over 12 and {dollars(pace.perMonth * 18)} over 18.</>}
@@ -89,6 +86,13 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
           </p>
         )}
       </section>
+
+      <Section id="sp-other" title="Bills and purchases">
+        <p className="empty">
+          Not connected yet. WCF&rsquo;s bills and purchases are in QuickBooks, and Salesforce holds none, so nothing on this page counts them. Staff time below is
+          what people logged, not what payroll paid.
+        </p>
+      </Section>
 
       <Section id="sp-fn" title="Where the cost goes" hint="The three groups Form 990 splits a charity's costs into. Activities fall into them on their own; the program decides for staff training and other.">
         <table className="dtable">
@@ -182,11 +186,6 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
         )}
       </Section>
 
-      <Section id="sp-other" title="Other spending">
-        <p className="empty">
-          Bills, purchases and services aren&rsquo;t connected yet. Once WCF chooses where they come from, they will show here beside staff time.
-        </p>
-      </Section>
       <p className="hint"><a href="/time" onClick={onLink}>Log your own time</a></p>
     </>
   );
@@ -231,7 +230,7 @@ function RateItem({ r, onChange }: { r: RateRow; onChange: () => void }) {
 
   return (
     <li>
-      <p className="sent-head"><strong>{r.name}</strong> · {r.current === null ? <span className="tag-miss">No hourly cost</span> : <>{dollars(r.current)} an hour</>}</p>
+      <p className="sent-head"><strong>{r.name}</strong> · {r.current === null ? <span className="tag tag-miss">No hourly cost</span> : <>{dollars(r.current)} an hour</>}</p>
       {r.history.length > 0 && (
         <details>
           <summary>Past and future costs ({r.history.length})</summary>

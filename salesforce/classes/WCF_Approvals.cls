@@ -218,6 +218,8 @@ public without sharing class WCF_Approvals {
             if (!requester && (a == null || decider(a, o.Requested_By__c) != uid)) return 'not_yours';
             if (o.Expires_On__c != null && o.Expires_On__c < Date.today()) return 'expired';
             if (String.isBlank(r.Done_Evidence__c)) return 'evidence_required';
+            // A merge asked for on the merge page is done by merging (WCF_PersonMerge), never by saying so.
+            if (!WCF_PersonMerge.moving && keyOf(o.Request_Type__c) == 'merge' && WCF_PersonMerge.ownsRequest(o.Id)) return 'merge_page';
             r.Done_On__c = System.now();
             r.Done_By__c = uid;
             return null;

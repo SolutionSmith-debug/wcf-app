@@ -63,7 +63,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a class's
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
@@ -75,7 +75,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             when thank-yous are made (never the donor&rsquo;s name, an amount or the message), make a donor&rsquo;s giving history as
             a PDF (which year), show or take down a post
             in the member community (and the reason you picked, never the post), post there as WCF (not your words), change
-            the community's settings (which switches are on, never the watch phrases), connect or disconnect an AI
+            the community's settings (which switches are on, never the watch phrases), add or remove a note about someone&rsquo;s
+            volunteering (whose record, never the note), connect or disconnect an AI
             agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
             never holds notes, assessment
             scores, minutes, money or other content of a record. Entries are deleted after 12 months. WCF's Salesforce
@@ -99,6 +100,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             no download. Each time they are opened, the activity log records who opened them, whose record and when.
           </li>
           <li>
+            The Participant progress page shows how scores change on average, for everyone, by class, and with or without a
+            service dog. It shows only to staff with the Participant progress role and to the person approved to view scores.
+            It never shows a name or one person&rsquo;s score, and shows nothing for a group of fewer than 5 people.
+          </li>
+          <li>
             Weekly checks are the short quizzes after each Resiliency session, not assessments. The questions, and each
             participant&rsquo;s answers and how many they got right, show only to staff with the Weekly checks role. Salesforce keeps who
             last changed a question and who approved each week.
@@ -108,6 +114,19 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             Members&rsquo; community posts show, with their names, only to staff who hold the Community moderator role. A
             moderator who is also a participant can&rsquo;t show or take down their own post. When you post there as WCF,
             members see &ldquo;Warriors Choice Foundation&rdquo;, and Salesforce keeps which staff member posted it.
+          </li>
+        </ul>
+        <h2>Event sign-ups and notes about volunteers</h2>
+        <ul>
+          <li>
+            The Event sign-ups pages show who signed up for which WCF events, who came, their hours, and when they agreed to
+            WCF&rsquo;s volunteer policies. They show only to staff with the Event check-in and volunteers role.
+          </li>
+          <li>
+            Those staff can add a note about how someone did at an event, and which kinds of event to ask them to first. Notes are
+            saved in Salesforce with who wrote them and when. A removed note leaves the app, and Salesforce keeps it, marked as
+            removed. The person can&rsquo;t see it in the app but can ask WCF what it holds about them, so keep to how the event
+            went, with no health, program or family details. You can&rsquo;t see or write notes about yourself, and AI agents get none of it.
           </li>
         </ul>
         <h2>Donors, the shop and the newsletter</h2>
@@ -121,6 +140,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             The Development pages also show totals from WCF&rsquo;s website shop: order number, date, status, items, total and the
             state it ships to, with no buyer&rsquo;s name.
+          </li>
+          <li>
+            The Finances page shows the money WCF received by month and where it came from (gifts, grants, events, the shop and
+            application fees), as totals, to staff with the Development or Spending role. It never shows who paid.
           </li>
           <li>
             The Store orders page shows staff given the WCF Store Orders permission set what they need to print and ship an
@@ -140,6 +163,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             The donor map shades states and counties by how many donors or orders are there. ZIP codes are used only on the app&rsquo;s
             server to find the county, and are never shown or kept. A county with fewer than 5 shows only as &ldquo;fewer than 5&rdquo;.
+          </li>
+          <li>
+            The volunteer skills map shows staff who work with volunteers how many are in each part of Florida or each state, and what
+            they can help with. The place comes from the ZIP code WCF has for a volunteer or, without one, their phone number&rsquo;s
+            area code. Both are used only on the app&rsquo;s server and are never shown there or kept.
           </li>
           <li>Contacts that came in with the October 2026 contact import are never used for outreach, and are left off the lapsed-donor list.</li>
         </ul>
@@ -465,8 +493,20 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             <strong>Offering to volunteer</strong>: the skills you pick are
             saved to your record in Salesforce as your volunteer skills, the same as on the volunteer form on WCF&rsquo;s website, and
             your record is marked as interested in volunteering. If WCF has no address for you, you can add your ZIP code, and it is
-            saved there too, so staff know which events are near you. WCF staff who work with volunteers see this and may contact you. To
+            saved there too. WCF staff who work with volunteers see this and roughly where you are (a part of Florida, or a state,
+            from your ZIP code or your phone number&rsquo;s area code), and may contact you about events near you. To
             stop, email <Mail />.
+          </li>
+          <li>
+            <strong>Your agreement to WCF&rsquo;s volunteer policies</strong>: the first time you offer to volunteer or sign up to help at
+            an event, you check a box to agree to the policies, which include a confidentiality policy and a liability waiver. The
+            date, the version of the policies and the words beside the box are saved to your record in Salesforce. If the
+            policies change, you&rsquo;ll be asked again.
+          </li>
+          <li>
+            <strong>Notes from events</strong>: WCF staff who run events can add notes to your record about how your volunteering went and
+            which kinds of event may suit you, so they know who to ask next time. Only staff with that role see them. To ask what
+            WCF holds about you, email <Mail />.
           </li>
           <li>
             <strong>Your volunteer hours</strong>: the Volunteer page shows the hours WCF has recorded for you in Salesforce. Only you
