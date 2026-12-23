@@ -18,8 +18,12 @@ global with sharing class WCF_AppApprovals {
     static final String FIELDS = 'SELECT Id, Name, OwnerId, Request_Type__c, Status__c, Authority__c, Title__c, Reason__c, Before__c, After__c, Touches__c, '
         + 'Audience__c, Purpose__c, Scope__c, Delivery__c, Clinical_Data__c, Evidence__c, Recovery_Path__c, Amount__c, Requested_By__c, Requested_By__r.Name, '
         + 'Requested_On__c, First_Approved_By__c, First_Approved_By__r.Name, First_Approved_On__c, Second_Approved_By__c, Second_Approved_By__r.Name, '
-        + 'Second_Approved_On__c, Decided_By__r.Name, Decided_On__c, Decision_Note__c, Expires_On__c, Done_On__c, Done_By__r.Name, Done_Evidence__c, '
-        + 'Board_Item__c FROM WCF_Approval_Request__c ';
+        + 'Second_Approved_On__c, Decided_By__r.Name, Decided_On__c, Decision_Note__c, Expires_On__c, Done_On__c, Done_By__r.Name, Done_Evidence__c';
+    /** The board item a request became is hidden from anyone who can't read board items, and asking for it would refuse them the whole page. */
+    static String fields() {
+        return FIELDS + (Schema.sObjectType.WCF_Approval_Request__c.fields.Board_Item__c.isAccessible() && Schema.sObjectType.WCF_Board_Item__c.isAccessible() ? ', Board_Item__c' : '')
+            + ' FROM WCF_Approval_Request__c ';
+    }
     static final List<String> ORDER = new List<String>{ 'message', 'claim', 'k9cost', 'export', 'merge', 'system' };
 
     @HttpGet
@@ -51,7 +55,7 @@ global with sharing class WCF_AppApprovals {
             if (r == 'request') { create(body); return; }
             Id rid = toId(body.get('id'));
             if (rid == null) { send(400, err('bad_id')); return; }
-            List<WCF_Approval_Request__c> found = Database.query(FIELDS + 'WHERE Id = :rid LIMIT 1', AccessLevel.USER_MODE);
+            List<WCF_Approval_Request__c> found = Database.query(fields() + 'WHERE Id = :rid LIMIT 1', AccessLevel.USER_MODE);
             if (found.isEmpty()) { send(404, err('not_found')); return; }
             WCF_Approval_Request__c row = new WCF_Approval_Request__c(Id = rid);
             if (r == 'decide') {
@@ -111,7 +115,7 @@ global with sharing class WCF_AppApprovals {
         }
         List<Object> rows = new List<Object>();
         List<String> open = new List<String>{ WCF_Approvals.WAITING, WCF_Approvals.APPROVED, WCF_Approvals.BOARD };
-        List<WCF_Approval_Request__c> found = Database.query(FIELDS + 'WHERE Status__c IN :open OR LastModifiedDate = LAST_N_DAYS:60 '
+        List<WCF_Approval_Request__c> found = Database.query(fields() + 'WHERE Status__c IN :open OR LastModifiedDate = LAST_N_DAYS:60 '
             + 'ORDER BY Requested_On__c DESC LIMIT 300', AccessLevel.USER_MODE);
         merges = WCF_PersonMerge.forRequests(new Map<Id, WCF_Approval_Request__c>(found).keySet());
         for (WCF_Approval_Request__c r : found) rows.add(shape(r, auth.get(r.Authority__c), uid));
@@ -119,7 +123,7 @@ global with sharing class WCF_AppApprovals {
     }
 
     static Map<String, Object> one(Id rid) {
-        WCF_Approval_Request__c r = Database.query(FIELDS + 'WHERE Id = :rid LIMIT 1', AccessLevel.USER_MODE);
+        WCF_Approval_Request__c r = Database.query(fields() + 'WHERE Id = :rid LIMIT 1', AccessLevel.USER_MODE);
         List<WCF_Decision_Authority__c> a = [SELECT Id, Request_Type__c, Approver__c, Alternate__c, Any_Admin__c, Second_Review__c, Second_Approver__c, Max_Amount__c,
             Expires_After_Days__c, Active__c FROM WCF_Decision_Authority__c WHERE Id = :r.Authority__c WITH USER_MODE];
         merges = WCF_PersonMerge.forRequests(new Set<Id>{ rid });
@@ -147,7 +151,7 @@ global with sharing class WCF_AppApprovals {
             'approvals' => approvals, 'needsSecond' => a != null && WCF_Approvals.needsSecond(a, r),
             'decidedBy' => r.Decided_By__r == null ? null : r.Decided_By__r.Name, 'decidedOn' => r.Decided_On__c, 'note' => r.Decision_Note__c,
             'expiresOn' => r.Expires_On__c, 'doneOn' => r.Done_On__c, 'doneBy' => r.Done_By__r == null ? null : r.Done_By__r.Name,
-            'doneEvidence' => r.Done_Evidence__c, 'boardItemId' => r.Board_Item__c,
+            'doneEvidence' => r.Done_Evidence__c, 'boardItemId' => r.isSet('Board_Item__c') ? r.Board_Item__c : null,
             'blocked' => r.Status__c == WCF_Approvals.WAITING ? (a == null ? 'type_not_open' : WCF_Approvals.blocked(a, r)) : null,
             'overLimit' => a != null && WCF_Approvals.overLimit(a, r),
             'part' => part, 'canDecide' => part != null,
