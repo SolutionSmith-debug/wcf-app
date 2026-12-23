@@ -79,6 +79,9 @@ private class WCF_MemberClassDatesTest {
             System.assertEquals('none', a.get('state'), s);
             System.assert(!JSON.serialize(a).contains(s));
         }
+    }
+
+    @IsTest static void doNotContactAndOldDates() {
         Contact quiet = person('Flo', 'Awaiting Cohort');
         update new Contact(Id = quiet.Id, npsp__Do_Not_Contact__c = true);
         System.assertEquals('none', call('mine', null, quiet.Id).get('state'));
@@ -87,16 +90,21 @@ private class WCF_MemberClassDatesTest {
         Contact old = person('Gus', 'Awaiting Cohort');
         update new Contact(Id = old.Id, Class_Start_From__c = today().addDays(-60), Class_Start_To__c = today().addDays(-1));
         System.assertEquals(null, call('mine', null, old.Id).get('to'));
-        // In a class now.
+    }
+
+    @IsTest static void someoneInAClassNow() {
         Cohort__c c = new Cohort__c(Name = 'ZZTEST Dates Now', Status__c = 'Active', Start_Date__c = today().addDays(-3), Session_1_Date__c = today().addDays(-3));
         insert c;
         Contact seated = person('Hal', 'Enrolled');
+        Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
+        Test.startTest();
         insert new Program_Enrollment__c(Contact__c = seated.Id, Cohort__c = c.Id, Status__c = 'Active');
         WCF_ClassRules.save(true, 2, false);
         Map<String, Object> a = call('mine', null, seated.Id);
         System.assertEquals('running', a.get('state'));
         System.assertEquals(null, a.get('start'));
         System.assertEquals(2, ((Map<String, Object>) a.get('rule')).get('misses'));
+        Test.stopTest();
     }
 
     @IsTest static void datesOutOfBoundsAreRefused() {
