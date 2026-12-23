@@ -35,6 +35,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `STRIPE_LIVE` is "1"). Closed unless `MEMBER_APPLY` is "1": set it only once `WCF_MemberApplication`, its objects and the
   `WCF_DogApplicationForm` static resource are in that org. Answers to the form's health part live in `WCF_Application_Health__c` and never go in emails or summaries.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
+- Volunteer skills map (`/volunteers?tab=map`, `worker/volunteer-map.ts`, Apex `WCF_AppEvents`): volunteers by wide area only (14 parts
+  of Florida, else the state; `src/lib/volunteer-areas.ts`). ZIP codes and phone area codes stop in the Worker. Always say when a place
+  comes from a phone number: it is a guess. Never narrower than these areas, no pins.
 - Development pages (`worker/development.ts`, Apex `WCF_AppDevelopment`): WCF Development permission set only. The
   website shop's totals come without a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into
   county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. The

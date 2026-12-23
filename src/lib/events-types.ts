@@ -99,6 +99,9 @@ export interface Volunteer {
   /** How many of the skills (and skill groups) asked for this person has. */
   matched: number;
   matchedGroups: number;
+  /** The wide area they are in (volunteer-areas.ts), and what that comes from. Null when Salesforce didn't say. */
+  area: string | null;
+  areaBy: "address" | "phone" | null;
 }
 
 export interface VolunteerOptions {
@@ -114,6 +117,28 @@ export interface VolunteerMatches {
   shown: number;
   more: boolean;
   people: Volunteer[];
+  options: VolunteerOptions;
+  /** Where the matches are, most first, before the area asked for is applied. Empty when Salesforce didn't say. */
+  areas: { id: string; n: number }[];
+}
+
+/** One area on the skills map: counts only, never who. */
+export interface VolunteerArea {
+  id: string;
+  people: number;
+  /** How many of them an address placed here; the rest a phone's area code did. */
+  byAddress: number;
+  groups: Record<string, number>;
+  skills: Record<string, number>;
+}
+
+export interface VolunteerMap {
+  asOf: string | null;
+  total: number;
+  /** There are more volunteers than Salesforce sends at once, so the counts are short. */
+  more: boolean;
+  /** Most people first; "none" for those with no usable address or phone number. */
+  areas: VolunteerArea[];
   options: VolunteerOptions;
 }
 
