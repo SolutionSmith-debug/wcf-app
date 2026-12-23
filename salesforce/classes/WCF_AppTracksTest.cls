@@ -18,8 +18,8 @@ private class WCF_AppTracksTest {
         insert k;
         insert new Program_Enrollment__c(Contact__c = c.Id, Cohort__c = k.Id, Status__c = 'Active');
         insert new List<WCF_Program__c>{
-            new WCF_Program__c(Contact__c = c.Id, Program_Type__c = 'Service Dog Program', Service_Dog_Stage__c = 'Application Submitted'),
-            new WCF_Program__c(Contact__c = c.Id, Program_Type__c = 'Resiliency Program')
+            new WCF_Program__c(Contact__c = c.Id, Program_Type__c = 'WCF Service Dog Program', Service_Dog_Stage__c = 'Application Submitted'),
+            new WCF_Program__c(Contact__c = c.Id, Program_Type__c = 'WCF Resiliency Program')
         };
     }
     static Id person() { return [SELECT Id FROM Contact WHERE LastName = 'TrackTest'].Id; }
