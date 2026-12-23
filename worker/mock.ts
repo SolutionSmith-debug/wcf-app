@@ -150,13 +150,15 @@ export function mockPerson(id: string, track: TrackKey | null = null): PersonDat
   if (!p) throw new SalesforceError("not_found", "not found");
   const mine = store.filter((o) => o.personId === id).filter(onTrack(track));
   const hasDog = mine.some((o) => o.track === "k9");
+  // A donor: nothing on file in a program.
+  const none = id === "003SAMPLE0000031";
   const tracks: PersonData["tracks"] = [
     {
-      key: "resiliency", label: "Resiliency Program", current: id.endsWith("2") ? "In a cohort" : "Interest form only",
+      key: "resiliency", label: "Resiliency Program", current: none ? "Not started" : id.endsWith("2") ? "In a cohort" : "Interest form only",
       steps: [
-        { label: "Interest form received", done: true, date: ymd(20), note: "" },
-        { label: "Invited to intake", done: true, date: ymd(20), note: "" },
-        { label: "Intake check-in completed", done: id.endsWith("2") || id.endsWith("1"), date: id.endsWith("1") ? ymd(2) : id.endsWith("2") ? ymd(100) : null, note: "" },
+        { label: "Interest form received", done: !none, date: none ? null : ymd(20), note: "" },
+        { label: "Invited to intake", done: !none, date: none ? null : ymd(20), note: "" },
+        { label: "Intake check-in completed", done: !none && (id.endsWith("2") || id.endsWith("1")), date: none ? null : id.endsWith("1") ? ymd(2) : id.endsWith("2") ? ymd(100) : null, note: "" },
         { label: "Placed in a cohort", done: id.endsWith("2"), date: null, note: id.endsWith("2") ? "Cohort 3" : "" },
         { label: "Course completed", done: false, date: null, note: "" },
         { label: "End-of-course check-in", done: false, date: null, note: "" },
