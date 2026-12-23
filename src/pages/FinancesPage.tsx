@@ -4,16 +4,17 @@ import "../styles/finance.css";
 import { useMemo } from "react";
 import { change, count, devErrorText, money, monthLabel, plural, receivedApi } from "../lib/development-api";
 import {
-  LEFT_OUT, SOURCES, periodMonths, running, sum, totals, type LeftOut, type Period, type Received, type Source,
+  LEFT_OUT, SOURCES, periodMonths, sum, totals, type LeftOut, type Period, type Received, type Source,
 } from "../lib/finance";
 import { onLink, restate } from "../lib/router";
 import type { SpendingMonths } from "../lib/time";
 import { useData } from "../lib/useData";
 import { NotSorted } from "../components/Giving";
 import { Section } from "../components/Section";
-import { LineChart, domainFor } from "../components/charts/LineChart";
+import { YearSoFar } from "../components/YearSoFar";
 import { PartMark, StackedColumns, type Part } from "../components/charts/StackedColumns";
 import { AsTable, Meters, Slab } from "../components/charts/parts";
+import { BooksView } from "./BooksPage";
 import { SpendingView } from "./SpendingPage";
 
 /** What the chart splits money into. The shop and application fees share a line, so there are never more than five. */
@@ -35,19 +36,26 @@ const LEFT_TEXT: Record<LeftOut, (n: number, amount: number) => string> = {
   goods: (n) => `${plural(n, "gift")} of goods or services. WCF doesn't put a price on these.`,
 };
 
-/** Finances: money received (Development or Spending role), and what it costs to run WCF (Spending role). Seth, Dec 23 2026. */
-export function FinancesPage(props: { view: "received" | "spending"; period: Period; source: string | null; months: SpendingMonths }) {
+const VIEWS = {
+  received: { href: "/finance", tab: "Money received", what: "Money that came in, from Salesforce and the website shop." },
+  spending: { href: "/finance/spending", tab: "Spending", what: "What it costs to run WCF, from QuickBooks." },
+  time: { href: "/finance/staff-time", tab: "Staff time", what: "What the time staff log costs WCF." },
+};
+
+/** Finances: money received (Development or Spending role), spending and staff time (Spending role). Seth, Dec 23 2026. */
+export function FinancesPage(props: { view: keyof typeof VIEWS; period: Period; source: string | null; months: SpendingMonths }) {
   return (
     <>
       <div className="page-head">
         <h1>Finances</h1>
-        <p className="fresh">{props.view === "received" ? "Money that came in, from Salesforce and the website shop." : "What it costs to run WCF. So far that is staff time only."}</p>
+        <p className="fresh">{VIEWS[props.view].what}</p>
       </div>
       <nav className="chips" aria-label="Finances pages">
-        <a href="/finance" onClick={onLink} className="chip chip-link" aria-current={props.view === "received" ? "page" : undefined}>Money received</a>
-        <a href="/finance/spending" onClick={onLink} className="chip chip-link" aria-current={props.view === "spending" ? "page" : undefined}>Spending</a>
+        {Object.entries(VIEWS).map(([k, v]) => <a key={k} href={v.href} onClick={onLink} className="chip chip-link" aria-current={props.view === k ? "page" : undefined}>{v.tab}</a>)}
       </nav>
-      {props.view === "received" ? <MoneyReceived period={props.period} source={props.source} /> : <SpendingView months={props.months} />}
+      {props.view === "received" && <MoneyReceived period={props.period} source={props.source} />}
+      {props.view === "spending" && <BooksView period={props.period} picked={props.source} />}
+      {props.view === "time" && <SpendingView months={props.months} />}
     </>
   );
 }
@@ -149,7 +157,7 @@ function Display({ d, period, source }: { d: Received; period: Period; source: s
           rows={[...months].reverse().map((m) => ({ key: m, cells: [monthLabel(m, true), ...parts.map((p) => money(cells(p.key, m))), <b key="t">{money(monthTotal(m))}</b>] }))} />
       </Section>
 
-      <YearSoFar d={d} thisYear={thisYear} hasLastYear={hasLastYear} vs={vs} />
+      <YearSoFar id="fin-year" rows={d.rows} today={d.today} vs={vs && `${vs} against the same day last year`} what="money received" from="Salesforce" />
 
       <div className="dev-two">
         <Section id="fin-campaigns" title="Events and campaigns" hint={`Money recorded on a campaign in Salesforce, ${now.label.toLowerCase()}. The biggest first, up to 10.`}>
@@ -178,31 +186,5 @@ function Display({ d, period, source }: { d: Received; period: Period; source: s
         </ul>
       </Section>
     </>
-  );
-}
-
-/** The running total this year, with last year behind it once there is one. Always the calendar year, whatever is picked above. */
-function YearSoFar({ d, thisYear, hasLastYear, vs }: { d: Received; thisYear: number; hasLastYear: boolean; vs: string | null }) {
-  const main = running(d.rows, d.today, thisYear), back = running(d.rows, d.today, thisYear - 1);
-  const places = Array.from({ length: 12 }, (_, i) => { const l = monthLabel(`${thisYear}-${String(i + 1).padStart(2, "0")}`, true).split(" ")[0]; return { key: String(i), long: l, short: l.slice(0, 3), tiny: l.slice(0, 1) }; });
-  const last = main.filter((v) => v !== null).length - 1;
-  const say = (v: number | null) => (v === null ? "Still to come" : money(v));
-  return (
-    <Section id="fin-year" title="The year so far" hint={hasLastYear ? `The total at the end of each month, added up from January. ${thisYear} is the line with dots.` : `The total at the end of each month, added up from January. Salesforce has nothing for ${thisYear - 1}, so there is no line to compare with yet.`}>
-      {hasLastYear && (
-        <ul className="line-key" aria-hidden="true"><li><i />{thisYear}</li><li><i className="behind" />{thisYear - 1}</li></ul>
-      )}
-      <LineChart places={places} format={money} domain={domainFor([...main, ...(hasLastYear ? back : [])].filter((v): v is number => v !== null), { zero: true })}
-        series={[{ key: "now", name: String(thisYear), look: "main", values: main }, ...(hasLastYear ? [{ key: "back", name: String(thisYear - 1), look: "back" as const, values: back }] : [])]}
-        summary={`Running total of money received in ${thisYear}: ${money(main[last] ?? 0)} by ${places[last].long}${hasLastYear && vs ? `, ${vs} against the same day last year` : ""}.`}
-        tip={(i) => (
-          <>
-            <span className="tip-main">{main[i] === null ? "Still to come" : money(main[i])}</span>
-            {hasLastYear && <span>{thisYear - 1}: {say(back[i])}</span>}
-          </>
-        )} />
-      <AsTable caption="Running total by month" head={["By the end of", String(thisYear), ...(hasLastYear ? [String(thisYear - 1)] : [])]}
-        rows={places.map((p, i) => ({ key: p.key, cells: [p.long, say(main[i]), ...(hasLastYear ? [say(back[i])] : [])] }))} />
-    </Section>
   );
 }

@@ -52,6 +52,7 @@ import { board } from "./board";
 import { teams } from "./teams";
 import { development } from "./development";
 import { finance } from "./finance";
+import { books, quickbooksCallback } from "./quickbooks";
 import { giving } from "./giving";
 import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
@@ -506,6 +507,9 @@ app.route("/api/alerts", alerts);
 app.route("/api/development", development);
 // Finances: money received, totals only (finance.ts).
 app.route("/api/finance", finance);
+// Finances: spending, read from QuickBooks (quickbooks.ts).
+app.route("/api/finance/books", books);
+app.get("/auth/quickbooks", quickbooksCallback);
 // Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).
 app.route("/api/giving", giving);
 // Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
