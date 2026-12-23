@@ -204,6 +204,8 @@ private class WCF_AppTracksTest {
         insert twin;
         Test.setFixedSearchResults(new List<Id>{ twin.Id });
         Id first = [SELECT Id FROM Contact WHERE LastName = 'TrackTest' AND Id != :twin.Id].Id;
+        Map<Id, Contact> now = new Map<Id, Contact>([SELECT Interest_Status__c FROM Contact WHERE Id IN (:first, :twin.Id) AND Interest_Status__c != null]);
+        System.assertEquals(2, now.size(), 'both have a program status to hide');
         Map<String, Set<String>> want = new Map<String, Set<String>>{
             RES => new Set<String>{ 'classes' }, DOG => new Set<String>{ 'applications' }, CR => new Set<String>() };
         for (String g : want.keySet()) System.runAs(WCF_AppTestRoles.onTrack('twin', g)) {
@@ -211,10 +213,10 @@ private class WCF_AppTracksTest {
             Map<String, Object> m = (Map<String, Object>) ((List<Object>) page.get('matches'))[0];
             System.assertEquals(twin.Id, m.get('id'), g);
             System.assertEquals('zz.track@example.org', m.get('email'), g);
-            System.assertEquals(g == RES ? 'Interested' : null, m.get('status'), g);
+            System.assertEquals(g == RES ? now.get(twin.Id).Interest_Status__c : null, m.get('status'), g);
             Map<String, Object> pair = (Map<String, Object>) mergePage('pair', new Map<String, String>{ 'keep' => first, 'gone' => twin.Id }).get('compare');
             Map<String, Object> side = (Map<String, Object>) pair.get('keep');
-            System.assertEquals(g == RES ? 'Awaiting Cohort' : null, side.get('status'), g);
+            System.assertEquals(g == RES ? now.get(first).Interest_Status__c : null, side.get('status'), g);
             Map<String, Object> counts = (Map<String, Object>) side.get('counts');
             System.assertEquals(want.get(g), counts.keySet(), g);
             if (g == DOG) System.assertEquals(1, counts.get('applications'), 'the Resiliency program record is not counted');
