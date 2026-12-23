@@ -50,7 +50,7 @@ export function hoursPdf(t: HoursCertificate): Uint8Array {
   table(p, [
     { head: "Date", x: M, width: 104 }, { head: "What", x: M + 112, width: 216 }, { head: "Where", x: M + 338, width: 108 }, { head: "Hours", x: RIGHT, figure: true, width: 50 },
   ], t.rows.map((r) => [
-    r.day ? longDate(r.day) : "Day not recorded", r.kind ? [r.kind, r.details].filter(Boolean).join(": ") : r.event ?? "Volunteer event", r.kind ? r.place ?? "" : "WCF event",
+    r.day ? longDate(r.day) : "Day not recorded", r.kind ? [r.kind, r.details].filter(Boolean).join(": ") : r.event ?? "Volunteer event", r.kind ? (r.place === "My workplace" ? "Volunteer\u2019s workplace" : r.place ?? "") : "WCF event",
     r.hours.toLocaleString("en-US", { maximumFractionDigits: 2 }),
   ]), ["Total", "", "", totalHours(t.rows).toLocaleString("en-US", { maximumFractionDigits: 2 })]);
 
