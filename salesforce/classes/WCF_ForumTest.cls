@@ -54,6 +54,9 @@ private class WCF_ForumTest {
         WCF_Forum.reset();
     }
 
+    /** The most queries any one request in this test used. */
+    static Integer worst = 0;
+
     static Map<String, Object> send(Boolean staff, String method, String path, Map<String, String> params, Map<String, Object> body) {
         RestRequest req = new RestRequest();
         req.requestURI = '/services/apexrest/' + (staff ? 'wcfappforum' : 'wcfmemberforum') + '/v1/' + path;
@@ -62,9 +65,12 @@ private class WCF_ForumTest {
         if (method == 'POST') req.requestBody = Blob.valueOf(body == null ? '' : JSON.serialize(body));
         RestContext.request = req;
         RestContext.response = new RestResponse();
+        // Each request is its own transaction in real use: nothing looked up for the last one is kept.
         WCF_Forum.reset();
+        Integer before = Limits.getQueries();
         if (staff) { if (method == 'GET') WCF_AppForum.doGet(); else WCF_AppForum.doPost(); }
         else { if (method == 'GET') WCF_MemberForum.doGet(); else WCF_MemberForum.doPost(); }
+        worst = Math.max(worst, Limits.getQueries() - before);
         Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
         out.put('_status', RestContext.response.statusCode);
         return out;
@@ -170,6 +176,7 @@ private class WCF_ForumTest {
         System.assertEquals(1, posts(feed(ann), 'class').size(), 'the writer sees their own waiting post');
         System.assertEquals(0, posts(feed(bo), 'class').size(), 'nobody else does');
 
+        Test.startTest();
         System.runAs(mod) {
             Map<String, Object> o = overview();
             System.assertEquals(200, o.get('_status'));
@@ -180,7 +187,9 @@ private class WCF_ForumTest {
             Map<String, Object> d = staff('decide', new Map<String, Object>{ 'post' => idOf(a), 'action' => 'show' });
             System.assertEquals(200, d.get('_status'));
         }
-        List<Object> seen = posts(feed(bo), 'class');
+        Map<String, Object> f = feed(bo);
+        Test.stopTest();
+        List<Object> seen = posts(f, 'class');
         System.assertEquals(1, seen.size());
         Map<String, Object> v = at(seen, 0);
         System.assertEquals('shown', v.get('state'));
@@ -188,39 +197,50 @@ private class WCF_ForumTest {
         System.assertEquals('F', v.get('initial'));
         System.assertEquals(false, v.get('mine'));
         System.assertEquals(new Set<String>{ 'id', 'state', 'mine', 'wcf', 'first', 'initial', 'photo', 'text', 'at', 'replies' }, v.keySet());
-        System.assert(!JSON.serialize(feed(bo)).contains('ForumOne'), 'never a last name');
+        System.assert(!JSON.serialize(f).contains('ForumOne'), 'never a last name');
+    }
 
-        // A reply waits too, then shows under the thread.
+    @IsTest static void aReplyWaitsTooThenShowsUnderItsThread() {
+        User mod = open(true, true, 1);
+        Id ann = who('ForumOne');
+        Id bo = who('ForumTwo');
+        Map<String, Object> a = say(ann, 'class', cohort('Forum Class A'), 'Hello class');
+        System.runAs(mod) { staff('decide', new Map<String, Object>{ 'post' => idOf(a), 'action' => 'show' }); }
+        Test.startTest();
         Map<String, Object> r = member('reply', new Map<String, Object>{ 'contact' => bo, 'post' => idOf(a), 'text' => 'Welcome' });
         System.assertEquals(200, r.get('_status'));
         System.assertEquals('waiting', stateOf(r));
         System.assertEquals(0, ((List<Object>) at(posts(feed(ann), 'class'), 0).get('replies')).size());
         System.runAs(mod) { staff('decide', new Map<String, Object>{ 'post' => idOf(r), 'action' => 'show' }); }
         System.assertEquals(1, ((List<Object>) at(posts(feed(ann), 'class'), 0).get('replies')).size());
+        Test.stopTest();
     }
 
     @IsTest static void postsShowAtOnceWhenWcfChoosesThat() {
         open(false, true, 1);
         Id ann = who('ForumOne');
         Id bo = who('ForumTwo');
-        Map<String, Object> a = say(ann, 'class', cohort('Forum Class A'), 'Showing straight away');
+        Id classA = cohort('Forum Class A');
+        Map<String, Object> a = say(ann, 'class', classA, 'Showing straight away');
         System.assertEquals('shown', stateOf(a));
         System.assertEquals(1, posts(feed(bo), 'class').size());
         Map<String, Object> r = member('reply', new Map<String, Object>{ 'contact' => bo, 'post' => idOf(a), 'text' => 'Good to see' });
         System.assertEquals('shown', stateOf(r));
+        Test.startTest();
         // A reply to a reply goes under the same thread.
         Map<String, Object> rr = member('reply', new Map<String, Object>{ 'contact' => ann, 'post' => idOf(r), 'text' => 'Thanks' });
         System.assertEquals(idOf(a), (Id) rr.get('thread'));
         System.assertEquals(2, ((List<Object>) at(posts(feed(bo), 'class'), 0).get('replies')).size());
-        Map<String, Object> bad = say(ann, 'class', cohort('Forum Class A'), '   ');
+        Map<String, Object> bad = say(ann, 'class', classA, '   ');
         System.assertEquals(400, bad.get('_status'));
         System.assertEquals('bad_text', bad.get('error'));
-        System.assertEquals(400, say(ann, 'class', cohort('Forum Class A'), 'x'.repeat(WCF_Forum.POST_MAX + 1)).get('_status'));
+        System.assertEquals(400, say(ann, 'class', classA, 'x'.repeat(WCF_Forum.POST_MAX + 1)).get('_status'));
+        Test.stopTest();
     }
 
     // ── a member reaches only their own spaces ─────────────────────────────────
 
-    @IsTest static void nobodyReachesAnotherSpace() {
+    @IsTest static void nobodyWritesInAnotherSpace() {
         open(false, true, 1);
         Id ann = who('ForumOne');
         Id cy = who('ForumOtherClass');
@@ -230,20 +250,38 @@ private class WCF_ForumTest {
         Map<String, Object> g = say(di, 'graduates', null, 'For graduates only');
         System.assertEquals(200, g.get('_status'));
 
+        Test.startTest();
         System.assertEquals(404, say(cy, 'class', classA, 'Let me in').get('_status'), 'posting into another class');
         System.assertEquals(404, say(ann, 'graduates', null, 'Not finished yet').get('_status'), 'posting to graduates before finishing');
         System.assertEquals(404, member('reply', new Map<String, Object>{ 'contact' => cy, 'post' => idOf(a), 'text' => 'Hi' }).get('_status'));
         System.assertEquals(404, member('report', new Map<String, Object>{ 'contact' => cy, 'post' => idOf(a), 'reason' => 'other' }).get('_status'));
         System.assertEquals(404, member('remove', new Map<String, Object>{ 'contact' => cy, 'post' => idOf(a) }).get('_status'), 'someone else\'s post');
         System.assertEquals(404, member('reply', new Map<String, Object>{ 'contact' => ann, 'post' => idOf(g), 'text' => 'Hi' }).get('_status'));
+        System.assertEquals(404, say(who('ForumOut'), 'class', classA, 'Still here').get('_status'), 'taken out of the program');
+        Test.stopTest();
+        System.assertEquals(2, [SELECT COUNT() FROM WCF_Community_Post__c], 'nothing was written');
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Community_Report__c]);
+    }
+
+    @IsTest static void nobodyReadsAnotherSpace() {
+        open(false, true, 1);
+        Id ann = who('ForumOne');
+        Id cy = who('ForumOtherClass');
+        Id classA = cohort('Forum Class A');
+        Map<String, Object> a = say(ann, 'class', classA, 'For class A only');
+        Map<String, Object> g = say(who('ForumGrad'), 'graduates', null, 'For graduates only');
+        System.assertEquals(200, g.get('_status'));
+
+        Test.startTest();
         System.assertEquals(404, member('page', new Map<String, Object>{ 'contact' => cy, 'kind' => 'class', 'cohort' => classA,
             'before' => new Map<String, Object>{ 'at' => System.now().getTime(), 'id' => idOf(a) } }).get('_status'));
         String seen = JSON.serialize(feed(cy));
         System.assert(!seen.contains('For class A only') && !seen.contains('For graduates only'));
         System.assert(!JSON.serialize(feed(ann)).contains('For graduates only'));
-        System.assertEquals(404, say(who('ForumOut'), 'class', classA, 'Still here').get('_status'), 'taken out of the program');
+        System.assertEquals(0, ((List<Object>) feed(who('ForumOut')).get('spaces')).size(), 'taken out of the program');
         System.assertEquals(404, feed('003000000000000AAA').get('_status'), 'no such Contact');
         System.assertEquals(400, send(false, 'GET', 'feed', new Map<String, String>{ 'contact' => ann, 'x' => '1' }, null).get('_status'));
+        Test.stopTest();
     }
 
     @IsTest static void someoneWhoLeavesStopsShowing() {
@@ -334,12 +372,11 @@ private class WCF_ForumTest {
         System.runAs(mod) { System.assertEquals(1, ((List<Object>) overview().get('queue')).size(), 'still in front of a moderator'); }
     }
 
-    @IsTest static void hidingAndTakingBack() {
+    @IsTest static void hidingNeedsAReasonAndOnlyTheWriterIsTold() {
         User mod = open(false, true, 1);
         Id ann = who('ForumOne');
         Id bo = who('ForumTwo');
-        Id classA = cohort('Forum Class A');
-        Map<String, Object> a = say(ann, 'class', classA, 'To be hidden');
+        Map<String, Object> a = say(ann, 'class', cohort('Forum Class A'), 'To be hidden');
         System.runAs(mod) {
             System.assertEquals(400, staff('decide', new Map<String, Object>{ 'post' => idOf(a), 'action' => 'hide' }).get('_status'), 'a reason every time');
             Map<String, Object> d = staff('decide', new Map<String, Object>{ 'post' => idOf(a), 'action' => 'hide', 'reason' => 'private' });
@@ -348,20 +385,30 @@ private class WCF_ForumTest {
             System.assertEquals('hidden', v.get('status'));
             System.assertEquals('private', ((Map<String, Object>) v.get('decided')).get('reason'));
         }
+        Test.startTest();
         System.assertEquals(0, posts(feed(bo), 'class').size());
-        Map<String, Object> own = at(posts(feed(ann), 'class'), 0);
-        System.assertEquals('hidden', own.get('state'), 'the writer is told, not left guessing');
-        System.assert(!JSON.serialize(feed(ann)).contains('Private details'), 'the reason is staff\'s note, not the member\'s');
+        Map<String, Object> mine = feed(ann);
+        Test.stopTest();
+        System.assertEquals('hidden', at(posts(mine, 'class'), 0).get('state'), 'the writer is told, not left guessing');
+        System.assert(!JSON.serialize(mine).contains('Private details'), 'the reason is staff\'s note, not the member\'s');
+    }
 
-        Map<String, Object> b = say(bo, 'class', classA, 'Mine to take back');
+    @IsTest static void aMemberTakesBackTheirOwnPost() {
+        User mod = open(false, true, 1);
+        Id ann = who('ForumOne');
+        Id bo = who('ForumTwo');
+        Map<String, Object> b = say(bo, 'class', cohort('Forum Class A'), 'Mine to take back');
+        System.assertEquals(1, posts(feed(ann), 'class').size());
+        Test.startTest();
         System.assertEquals(200, member('remove', new Map<String, Object>{ 'contact' => bo, 'post' => idOf(b) }).get('_status'));
         System.assertEquals('Removed', [SELECT Status__c FROM WCF_Community_Post__c WHERE Id = :idOf(b)].Status__c);
-        System.assertEquals(1, posts(feed(bo), 'class').size() + posts(feed(ann), 'class').size(), 'only the hidden one, to its writer');
+        System.assertEquals(0, posts(feed(bo), 'class').size() + posts(feed(ann), 'class').size(), 'gone for everyone, its writer included');
         System.runAs(mod) {
             Map<String, Object> gone = staff('decide', new Map<String, Object>{ 'post' => idOf(b), 'action' => 'show' });
             System.assertEquals(409, gone.get('_status'));
             System.assertEquals('gone', gone.get('error'));
         }
+        Test.stopTest();
     }
 
     // ── staff: who may do what ─────────────────────────────────────────────────
@@ -456,15 +503,17 @@ private class WCF_ForumTest {
             System.assertEquals(400, staff('say', new Map<String, Object>{ 'kind' => 'class', 'text' => 'No class named' }).get('_status'));
             System.assertEquals(200, staff('say', new Map<String, Object>{ 'kind' => 'class', 'cohort' => classA, 'text' => 'Welcome, class' }).get('_status'));
         }
-        Map<String, Object> v = at(posts(feed(di), 'graduates'), 0);
+        Map<String, Object> seen = feed(di);
+        Map<String, Object> v = at(posts(seen, 'graduates'), 0);
         System.assertEquals(true, v.get('wcf'));
         System.assertEquals(null, v.get('first'));
-        System.assert(!JSON.serialize(feed(di)).contains('ZZTEST'), 'never the staff member\'s name');
+        System.assert(!JSON.serialize(seen).contains('ZZTEST'), 'never the staff member\'s name');
         Map<String, Object> rep = member('report', new Map<String, Object>{ 'contact' => di, 'post' => wcfPost, 'reason' => 'other' });
         System.assertEquals(409, rep.get('_status'));
         System.assertEquals('wcf_post', rep.get('error'));
         Map<String, Object> r = member('reply', new Map<String, Object>{ 'contact' => ed, 'post' => wcfPost, 'text' => 'Glad to be here' });
         System.assertEquals(200, r.get('_status'));
+        Test.startTest();
         System.runAs(mod) {
             Map<String, Object> o = overview();
             List<Object> spaces = (List<Object>) o.get('spaces');
@@ -481,9 +530,11 @@ private class WCF_ForumTest {
             Map<String, Object> thanks = staff('say', new Map<String, Object>{ 'parent' => (Id) under.get('id'), 'text' => 'Thanks, Ed' });
             System.assertEquals(200, thanks.get('_status'));
             System.assertEquals(wcfPost, [SELECT Parent__c FROM WCF_Community_Post__c WHERE Id = :idOf(thanks)].Parent__c, 'a reply to a reply goes under the thread');
-            String noSuchClass = Cohort__c.SObjectType.getDescribe().getKeyPrefix() + '000000000000AAA';
+            // A well-formed Id (15 characters, so no checksum to get wrong) that names no class.
+            String noSuchClass = Cohort__c.SObjectType.getDescribe().getKeyPrefix() + '000000000000';
             System.assertEquals(404, staff('space', new Map<String, Object>{ 'kind' => 'class', 'cohort' => noSuchClass }).get('_status'));
         }
+        Test.stopTest();
     }
 
     @IsTest static void olderThreadsComeInPages() {
@@ -518,6 +569,27 @@ private class WCF_ForumTest {
         Map<String, Object> a = say(ann, 'class', classA, 'One more');
         System.assertEquals(409, a.get('_status'));
         System.assertEquals('slow_down', a.get('error'));
+    }
+
+    /** One request is one transaction with 100 queries to spend: every kind of request stays far inside that. */
+    @IsTest static void everyRequestStaysFarInsideTheQueryLimit() {
+        User mod = open(false, true, 1);
+        Id di = who('ForumGrad');
+        Id ed = who('ForumGradToo');
+        Map<String, Object> a = say(di, 'graduates', null, 'One');
+        Map<String, Object> r = member('reply', new Map<String, Object>{ 'contact' => ed, 'post' => idOf(a), 'text' => 'Two' });
+        Test.startTest();
+        member('reply', new Map<String, Object>{ 'contact' => di, 'post' => idOf(r), 'text' => 'Three' });
+        feed(di);
+        member('report', new Map<String, Object>{ 'contact' => ed, 'post' => idOf(a), 'reason' => 'other' });
+        System.runAs(mod) {
+            overview();
+            staff('space', new Map<String, Object>{ 'kind' => 'graduates' });
+            staff('decide', new Map<String, Object>{ 'post' => idOf(a), 'action' => 'hide', 'reason' => 'other' });
+        }
+        member('remove', new Map<String, Object>{ 'contact' => ed, 'post' => idOf(r) });
+        Test.stopTest();
+        System.assert(worst <= 25, 'one request used ' + worst + ' queries');
     }
 
     @IsTest static void badRequests() {

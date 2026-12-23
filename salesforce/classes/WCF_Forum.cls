@@ -90,8 +90,11 @@ public without sharing class WCF_Forum {
 
     static Config cached;
     static List<User> mods;
-    /** Tests change settings and assignments mid-transaction: forget what was looked up. */
-    @TestVisible static void reset() { cached = null; mods = null; }
+    // Looked up once in a request: one member's spaces are asked for several times on the way to a reply or a report.
+    static Map<Id, Boolean> outOf = new Map<Id, Boolean>();
+    static Map<Id, List<Space>> spacesOf = new Map<Id, List<Space>>();
+    /** Tests change settings, assignments and people mid-transaction: forget what was looked up. */
+    @TestVisible static void reset() { cached = null; mods = null; outOf.clear(); spacesOf.clear(); }
 
     /** The saved settings, or the built-in ones: closed, every post read first, the starter watch list. */
     public static Config config() {
@@ -207,8 +210,11 @@ public without sharing class WCF_Forum {
 
     /** null = no such Contact; true = taken out of the program (they see nothing, and nothing of theirs shows). */
     public static Boolean takenOut(Id cid) {
+        if (outOf.containsKey(cid)) return outOf.get(cid);
         List<Contact> cs = [SELECT Interest_Status__c FROM Contact WHERE Id = :cid];
-        return cs.isEmpty() ? null : GONE.contains(cs[0].Interest_Status__c);
+        Boolean gone = cs.isEmpty() ? null : GONE.contains(cs[0].Interest_Status__c);
+        outOf.put(cid, gone);
+        return gone;
     }
 
     /**
@@ -228,7 +234,9 @@ public without sharing class WCF_Forum {
 
     /** The spaces this member is in today: their class (if they are in one), then graduates (once they have finished). */
     public static List<Space> spacesFor(Id cid) {
+        if (spacesOf.containsKey(cid)) return spacesOf.get(cid);
         List<Space> out = new List<Space>();
+        spacesOf.put(cid, out);
         Boolean gone = takenOut(cid);
         if (gone == null || gone) return out;
         Program_Enrollment__c me = currentClass(cid);
@@ -291,7 +299,7 @@ public without sharing class WCF_Forum {
         if (threadId != null) update new WCF_Community_Post__c(Id = threadId, Last_Activity__c = System.now());
     }
 
-    /** Closes a post's open reports. by = the moderator whose decision closed them, or null when its writer took it back. */
+    /** Closes a post's open reports. closer = the moderator whose decision closed them, or null when its writer took it back. */
     public static void closeReports(Id postId, Id closer) {
         List<WCF_Community_Report__c> open = [SELECT Id FROM WCF_Community_Report__c WHERE Post__c = :postId AND Status__c = :REPORT_OPEN LIMIT 200];
         for (WCF_Community_Report__c r : open) {
