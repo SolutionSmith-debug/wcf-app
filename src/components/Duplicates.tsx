@@ -20,7 +20,7 @@ export function Duplicates({ personId }: { personId: string }) {
       <div className="panel-head"><h2 id={`${id}-h`}>Possible duplicates{d && d.matches.length > 0 && <span className="head-count"> ({d.matches.length + d.more})</span>}</h2></div>
       {err && <p className="error" role="alert">{err}</p>}
       {d && d.merges.length > 0 && (
-        <ul className="rows">
+        <ul className="rows dup-rows">
           {d.merges.map((m) => (
             <li key={m.id}>
               <span className="work-name">{open.has(m.state) ? "Merge asked for" : m.state === "merged" ? "Merged" : "Merge undone"}: {m.otherName}</span>
@@ -33,7 +33,7 @@ export function Duplicates({ personId }: { personId: string }) {
       )}
       {d && d.matches.length === 0 && <p className="empty">No other record shares this person&rsquo;s email, phone{d.lookalikes ? "" : " or name"}.</p>}
       {d && d.matches.length > 0 && (
-        <ul className="rows">
+        <ul className="rows dup-rows">
           {d.matches.map((m) => (
             <li key={m.id}>
               <span className="work-name">{m.name}</span>

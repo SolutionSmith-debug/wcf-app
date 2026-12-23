@@ -131,7 +131,7 @@ describe("sample-data mode (localhost only)", () => {
     expect(intake.invited.rows.some((r) => r.possibleDuplicate)).toBe(true);
     const search = (q: unknown, write = true) => call(mockEnv, `${LOCAL}/api/people`, { method: "POST", cookie: ck, write, body: JSON.stringify({ q }) });
     const found = await (await search("okafor")).json<{ people: { name: string }[] }>();
-    expect(found.people.map((p) => p.name)).toEqual(["Tom Okafor"]);
+    expect(found.people.map((p) => p.name)).toEqual(["Tom Okafor", "Thomas Okafor"]);
     expect((await search("okafor", false)).status).toBe(403);
     expect((await search(5)).status).toBe(400);
     expect((await call(mockEnv, `${LOCAL}/api/people?q=okafor`, { cookie: ck })).status).toBe(404); // no GET: search text never in a URL

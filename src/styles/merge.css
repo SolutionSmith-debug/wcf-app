@@ -13,7 +13,15 @@
 .merge-now .notice-plain p { margin: 0 0 4px; }
 .plain { margin: 8px 0; padding-left: 20px; }
 .plain li { margin: 4px 0; }
-.rows li > .tags { flex-basis: 100%; margin: 2px 0; }
+.dup-rows .row-meta, .dup-rows .tags { flex-basis: 100%; margin: 0; }
+.dup-rows .work-name { flex: 1 1 0; }
+@media (min-width: 641px) {
+  /* The button at the end of the row, beside everything about that record. */
+  .dup-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+  .dup-rows li > * { grid-column: 1; }
+  .dup-rows li > .status { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; }
+  .dup-rows li > .btn-line { grid-column: 3; grid-row: 1 / span 4; align-self: center; }
+}
 @media (max-width: 640px) {
   /* Stacked: each cell says whose it is, and the names come first. */
   .merge-table thead { display: block; }
