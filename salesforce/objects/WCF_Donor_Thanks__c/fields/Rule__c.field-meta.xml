@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rule__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The rule that made it. Blank when staff added it by hand.</description>
+    <label>Rule</label>
+    <referenceTo>WCF_Thanks_Rule__c</referenceTo>
+    <relationshipLabel>Donor Thank-Yous</relationshipLabel>
+    <relationshipName>Donor_Thanks</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

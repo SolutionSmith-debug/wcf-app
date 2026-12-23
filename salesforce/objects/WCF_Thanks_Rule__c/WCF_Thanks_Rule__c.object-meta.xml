@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>When WCF thanks a donor, and how: an item to mail, an automatic email, or a personal thank-you for staff to do. Made and switched on by a super admin in the WCF web app (Development, Thank-yous). A rule only looks at gifts received from the day it was switched on. Read by WCF_Thanks.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Thank-You Rule</label>
+    <nameField>
+        <label>Rule Name</label>
+        <type>Text</type>
+    </nameField>
+    <pluralLabel>Thank-You Rules</pluralLabel>
+    <sharingModel>Read</sharingModel>
+</CustomObject>

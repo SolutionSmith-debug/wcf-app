@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Giving_History__c</fullName>
+    <description>Staff's answer to "is this a gift?" for the yearly giving history (WCF_Giving). Many payments saved as Donations are event tickets and registrations, so blank means the app works it out: a gift it is sure of shows, anything else waits for staff and is not shown to the donor.</description>
+    <inlineHelpText>Gift: nothing was given in return. Part gift: they got something, so put its value in Value Given In Return. Not a gift: a ticket, registration or fee.</inlineHelpText>
+    <label>Giving History</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Gift</fullName>
+                <default>false</default>
+                <label>Gift</label>
+            </value>
+            <value>
+                <fullName>Part gift</fullName>
+                <default>false</default>
+                <label>Part gift</label>
+            </value>
+            <value>
+                <fullName>Not a gift</fullName>
+                <default>false</default>
+                <label>Not a gift</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

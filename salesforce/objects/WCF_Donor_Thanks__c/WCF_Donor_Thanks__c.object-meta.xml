@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One thank-you to one donor: an item to mail, an email that went out, or a personal thank-you. Made by WCF_Thanks from a Thank-You Rule, or added by staff in the WCF web app. The donor's address is never copied here.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Donor Thank-You</label>
+    <nameField>
+        <displayFormat>THANKS-{00000}</displayFormat>
+        <label>Thank-You Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Donor Thank-Yous</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+</CustomObject>

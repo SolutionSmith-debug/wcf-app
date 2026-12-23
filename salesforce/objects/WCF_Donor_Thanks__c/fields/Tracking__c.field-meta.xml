@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Tracking__c</fullName>
+    <description>Carrier tracking number, if there is one.</description>
+    <label>Tracking Number</label>
+    <length>60</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>
