@@ -57,6 +57,8 @@ export interface ScoresData { asOf: string; person: { id: string; name: string }
 export interface AccountStatus {
   state: "none" | "invited" | "review" | "active";
   since: string | null; lastSignIn: string | null; codeExpires: string | null; reason: string | null;
+  /** Waiting for approval: an interest form, or their own sign-up with the name they typed. */
+  from: "form" | "signup" | null; typedName: string | null;
 }
 /** from: an interest form, or someone signing up by themselves (then typedName is the name they gave). */
 export interface ReviewRow { id: string; personId: string; name: string | null; reason: string; at: string; from: "form" | "signup"; typedName: string | null }

@@ -4,8 +4,9 @@ import type { SearchData } from "../lib/types";
 import { api } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
 import { useMyTrack } from "../lib/my-track";
+import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
-import type { Block, PersonRow, ReviewRow } from "../lib/types";
+import type { Block, PersonRow } from "../lib/types";
 import { REVIEW_REASON } from "../components/AppAccount";
 import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
@@ -15,8 +16,8 @@ export function PeoplePage() {
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [found, setFound] = useState<{ data: SearchData | null; err: string | null }>({ data: null, err: null });
-  // Intake is the Resiliency track's work. Someone on another track finds people here, and the community relations track also
-  // settles the sign-ups of volunteers and donors.
+  // Intake is the Resiliency track's work. Someone on another track finds people here, and anyone can approve a volunteer's or
+  // donor's account (Seth, Dec 23 2026: "Any admin in the web app should be able to approve a donor account").
   const { track } = useMyTrack();
   const intakeToo = !track || track === "resiliency";
   const intake = useData(() => (intakeToo ? api.intake() : Promise.resolve(null)), "intake");
@@ -70,7 +71,7 @@ export function PeoplePage() {
         </Section>
       )}
 
-      {track !== "k9" && <AccountsToReview only={track && (track === "community" ? "signup" : "form")} />}
+      <AccountsToApprove signupsOnly={!intakeToo} />
       {intake.err && <p className="error" role="alert">{intake.err}</p>}
       {intakeToo && !d && !intake.err && <p className="empty">Loading…</p>}
       {d && (
@@ -85,20 +86,23 @@ export function PeoplePage() {
   );
 }
 
-/** Interest forms and sign-ups that couldn't be tied to one Contact safely, or on a track only its own kind. Hidden when there are none. */
-function AccountsToReview({ only }: { only: ReviewRow["from"] | null }) {
+/** Nothing to approve here: the account already exists, or the address is somebody else's. */
+const SETTLED = ["has_account", "email_in_use"];
+
+/** Interest forms and sign-ups that couldn't be tied to one Contact safely, or only the sign-ups. Hidden when there are none. */
+function AccountsToApprove({ signupsOnly }: { signupsOnly: boolean }) {
   const { data, reload } = useData(() => api.accountReview(), "accounts");
   const [err, setErr] = useState<string | null>(null);
-  const count = !data ? 0 : only === "signup" ? data.signups : only === "form" ? data.count - data.signups : data.count;
+  const count = !data ? 0 : signupsOnly ? data.signups : data.count;
   if (!data || count === 0) return null;
-  const rows = data.rows.filter((r) => !only || r.from === only);
+  const rows = data.rows.filter((r) => !signupsOnly || r.from === "signup");
   const close = (id: string) => {
     setErr(null);
     api.closeReview(id).then(reload).catch((e) => setErr(errorText(e)));
   };
   return (
-    <Section id="accounts" title={only === "signup" ? "Sign-ups to check" : "App accounts to check"} count={count}
-      hint="These people couldn't be matched to one record safely, so they have no account yet. Open the record, check it's the right person, and send the invitation from there.">
+    <Section id="accounts" title="Accounts to approve" count={count}
+      hint="These people couldn't be matched to one record safely, so they have no account yet. Open the record, check it's the right person, and approve the account there.">
       {err && <p className="error" role="alert">{err}</p>}
       <ul className="rows">
         {rows.map((r) => (
@@ -106,7 +110,10 @@ function AccountsToReview({ only }: { only: ReviewRow["from"] | null }) {
             <PersonLink id={r.name ? r.personId : null} name={r.name ?? "A record you can't open"} />
             <span className="row-meta">{r.from === "signup" ? "Signed up" : "Form"} {shortDate(r.at)}{r.typedName && <> as {r.typedName}</>}</span>
             <span className="row-note">{REVIEW_REASON[r.reason] ?? r.reason}</span>
-            <button type="button" className="btn-line rec" onClick={() => close(r.id)}>No account needed<span className="sr-only"> for {r.name ?? "this record"}</span></button>
+            <div className="row-actions">
+              {r.name && !SETTLED.includes(r.reason) && <a className="btn-line rec" href={`/person/${r.personId}`} onClick={onLink}>Check and approve<span className="sr-only"> {r.typedName ?? r.name}</span></a>}
+              <button type="button" className="btn-line rec" onClick={() => close(r.id)}>No account needed<span className="sr-only"> for {r.typedName ?? r.name ?? "this record"}</span></button>
+            </div>
           </li>
         ))}
       </ul>

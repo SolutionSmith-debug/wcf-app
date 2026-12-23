@@ -3,7 +3,7 @@
 // The form writes a Contact, and Salesforce opens a "New Interest" outreach record for that exact
 // Contact within a minute. Every minute this asks Salesforce for the records opened since the last
 // look and invites each person, bound to that Contact. Anything that could attach an account to the
-// wrong record waits for staff instead (People & Intake > App accounts to review).
+// wrong record waits for staff instead (People & Intake > Accounts to approve).
 
 import { MAIL_LIMIT, createInvite, cleanEmail, emailMac, slowDown } from "./member-store";
 import { isRecordId, serviceGet, serviceReady } from "./member-data";

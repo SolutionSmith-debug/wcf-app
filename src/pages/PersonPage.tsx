@@ -42,6 +42,9 @@ export function PersonPage({ id }: { id: string }) {
   // The line names the program, because staff on another track aren't told about a service dog application.
   const tracks = data.tracks.filter((t) => t.key !== "resiliency" || data.tracks.length > 1 || t.current !== NOT_STARTED || t.steps.some((s) => s.done));
   const noProgram = data.tracks.length > 0 && tracks.length === 0;
+  // An account waiting for approval comes first; otherwise the app account is the last thing on the page.
+  const account = data.account && <AppAccount personId={p.id} name={p.name} email={p.email} account={data.account} />;
+  const approve = data.account?.state === "review";
 
   return (
     <>
@@ -69,6 +72,8 @@ export function PersonPage({ id }: { id: string }) {
         {tracks.length === 0 ? "Open their record in Salesforce" : "Open full application and documents in Salesforce"}
       </a>
       {noProgram && <p>Nothing on file in the Resiliency Program.</p>}
+
+      {approve && account}
 
       {tracks.length > 0 && (
         <div className="checklists">
@@ -113,7 +118,7 @@ export function PersonPage({ id }: { id: string }) {
         ))}
       </section>
 
-      {data.account && <AppAccount personId={p.id} name={p.name} email={p.email} account={data.account} />}
+      {!approve && account}
     </>
   );
 }
