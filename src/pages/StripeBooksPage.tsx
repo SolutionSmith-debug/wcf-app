@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { plural } from "../lib/development-api";
 import { fullDay, timeOfDay } from "../lib/format";
-import { onLink } from "../lib/router";
 import type { LastRun, LeftOver, StripeBooks, Trouble } from "../lib/stripe-books";
 import { stripeBooksApi, stripeBooksErrorText } from "../lib/stripe-books-api";
 import { useData } from "../lib/useData";
+import { Connect, Connection, cameBack } from "../components/BooksConnection";
 import { Section } from "../components/Section";
 
 type On = Extract<StripeBooks, { state: "on" }>;
 
 const TROUBLE: Record<Trouble, string> = {
-  lapsed: "QuickBooks no longer accepts this app's connection, so the run didn't finish. Connect it again on the Spending page.",
+  lapsed: "QuickBooks no longer accepts this app's connection, so the run didn't finish. Disconnect it below and connect it again.",
   quickbooks: "QuickBooks didn't answer, so the run didn't finish. The next one picks up where this one left off.",
   stripe: "Stripe didn't answer properly, so the run didn't finish. The next one picks up where this one left off.",
   setup: "The accounts to use in QuickBooks aren't set up right for this app, so nothing can be added. Someone has to correct the app's settings.",
@@ -18,11 +18,14 @@ const TROUBLE: Record<Trouble, string> = {
 
 /** Finances, Stripe to QuickBooks: how far the books are and what nobody could place. Super admins for spending only. */
 export function StripeBooksView() {
+  const [said, setSaid] = useState(() => cameBack("the practice company"));
   const { data: first, err } = useData<StripeBooks>(stripeBooksApi.read, "stripe-books", { text: stripeBooksErrorText });
   const [newer, setNewer] = useState<StripeBooks | null>(null);
   const d = newer ?? first;
+  const change = (x: StripeBooks) => { setSaid(undefined); setNewer(x); };
   return (
     <>
+      {said && <p className={said.ok ? "notice-plain" : "error"} role="status">{said.text}</p>}
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
       {d?.state === "off" && (
@@ -33,10 +36,12 @@ export function StripeBooksView() {
       )}
       {d?.state === "connect" && (
         <Section id="sb-connect" title="Card payments">
-          <p>{d.lapsed ? "QuickBooks no longer accepts this app’s connection, so nothing is being added." : "QuickBooks isn’t connected yet, so nothing is being added."} <a href="/finance/spending" onClick={onLink}>Connect it on the Spending page</a>.</p>
+          <p>{d.lapsed ? "QuickBooks no longer accepts this connection, so nothing is being added." : "The practice company isn’t connected yet, so nothing is being added."} Connecting opens Intuit&rsquo;s own page. Sign in there and pick a practice company.</p>
+          <p className="hint">This connection is apart from the one on the Spending page, which only reads. It can&rsquo;t reach WCF&rsquo;s real books.</p>
+          <Connect label={d.lapsed ? "Connect the practice company again" : "Connect the practice company"} ask={stripeBooksApi.connect} />
         </Section>
       )}
-      {d?.state === "on" && <Working d={d} onChange={setNewer} />}
+      {d?.state === "on" && <Working d={d} onChange={change} />}
     </>
   );
 }
@@ -78,6 +83,9 @@ function Working({ d, onChange }: { d: On; onChange: (d: StripeBooks) => void })
           <li>The app never changes or deletes anything in QuickBooks, and it never sends a donor&rsquo;s or buyer&rsquo;s name there.</li>
         </ul>
       </Section>
+      <Connection id="sb-link" title="Practice connection" disconnect={async () => onChange(await stripeBooksApi.disconnect())} onEnded={() => undefined}>
+        <p>Connected to <b>{d.company}</b>. This is apart from the connection on the Spending page, which only reads.</p>
+      </Connection>
     </>
   );
 }

@@ -6,24 +6,17 @@ import { sum, type Period } from "../lib/finance";
 import { timeOfDay } from "../lib/format";
 import { onLink, restate } from "../lib/router";
 import { useData } from "../lib/useData";
+import { Connect, Connection, cameBack } from "../components/BooksConnection";
 import { Section } from "../components/Section";
 import { YearSoFar } from "../components/YearSoFar";
 import { LineChart, domainFor } from "../components/charts/LineChart";
 import { PartMark, StackedColumns, type Part } from "../components/charts/StackedColumns";
 import { AsTable, Slab } from "../components/charts/parts";
 
-/** What Intuit's page sent us back with. */
-const SAID: Record<string, { ok: boolean; text: string } | undefined> = {
-  connected: { ok: true, text: "QuickBooks is connected." },
-  cancelled: { ok: false, text: "QuickBooks wasn't connected: the request was turned down on Intuit's page." },
-  expired: { ok: false, text: "That took too long, so QuickBooks wasn't connected. Try again." },
-  failed: { ok: false, text: "QuickBooks wasn't connected. Try again, signed in to Intuit as someone who manages WCF's QuickBooks." },
-};
-
 /** Finances, Spending: what QuickBooks says was spent. Super admins for spending only. Totals by account, never one payment. */
 export function BooksView({ period, picked }: { period: Period; picked: string | null }) {
   const { data: a, err, reload } = useData<BooksAnswer>(booksApi.read, "books", { keep: true, text: booksErrorText });
-  const [said, setSaid] = useState(() => SAID[new URLSearchParams(location.search).get("quickbooks") ?? ""]);
+  const [said, setSaid] = useState(() => cameBack("WCF's QuickBooks"));
   const again = () => { setSaid(undefined); reload(); };
   return (
     <>
@@ -31,7 +24,7 @@ export function BooksView({ period, picked }: { period: Period; picked: string |
       {err && <p className="error" role="alert">{err}</p>}
       {!a && !err && <p className="empty">Loading…</p>}
       {a && !err && (a.state === "ok"
-        ? <><Display d={a.books} period={period} picked={picked} /><Connection company={a.books.company} asOf={a.books.asOf} onChange={again} /></>
+        ? <><Display d={a.books} period={period} picked={picked} /><Connection id="bk-link" title="QuickBooks connection" disconnect={booksApi.disconnect} onEnded={again}><p>Connected to <b>{a.books.company}</b>. Read {timeOfDay(a.books.asOf)}.</p><Rule /></Connection></>
         : <NoFigures a={a} onRetry={again} />)}
     </>
   );
@@ -41,53 +34,14 @@ function NoFigures({ a, onRetry }: { a: Exclude<BooksAnswer, { state: "ok" }>; o
   return (
     <Section id="bk-none" title="Bills and purchases">
       {a.state === "off" && <p className="empty">Not connected yet. WCF&rsquo;s spending is in QuickBooks, and this app hasn&rsquo;t been given its QuickBooks keys. Until then, no spending is shown.</p>}
-      {a.state === "ready" && <><p>WCF&rsquo;s spending is in QuickBooks, and it isn&rsquo;t connected yet. Connecting opens Intuit&rsquo;s own page. Sign in there and pick WCF&rsquo;s company.</p><Rule /><Connect label="Connect QuickBooks" /></>}
-      {a.state === "lapsed" && <><p>QuickBooks no longer accepts this app&rsquo;s connection to {a.company}, so there is nothing to show. Connect it again to bring the figures back.</p><Rule /><Connect label="Connect QuickBooks again" /></>}
+      {a.state === "ready" && <><p>WCF&rsquo;s spending is in QuickBooks, and it isn&rsquo;t connected yet. Connecting opens Intuit&rsquo;s own page. Sign in there and pick WCF&rsquo;s company.</p><Rule /><Connect label="Connect QuickBooks" ask={booksApi.connect} /></>}
+      {a.state === "lapsed" && <><p>QuickBooks no longer accepts this app&rsquo;s connection to {a.company}, so there is nothing to show. Connect it again to bring the figures back.</p><Rule /><Connect label="Connect QuickBooks again" ask={booksApi.connect} /></>}
       {a.state === "down" && <><p className="error" role="alert">QuickBooks didn&rsquo;t answer, so there is no spending to show right now.</p><div className="row-actions"><button type="button" className="btn-line" onClick={onRetry}>Try again</button></div></>}
     </Section>
   );
 }
 
-const Rule = () => <p className="hint">This page only reads the Profit and Loss report, and nothing it reads is saved. The Stripe to QuickBooks page shares the connection to add entries, for now to a practice company only.</p>;
-
-function Connect({ label }: { label: string }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const go = async () => {
-    setBusy(true);
-    setErr(null);
-    try { location.assign((await booksApi.connect()).url); } catch (e) { setErr(booksErrorText(e)); setBusy(false); }
-  };
-  return (
-    <>
-      <div className="row-actions"><button type="button" className="btn-red" disabled={busy} onClick={() => void go()}>{busy ? "Opening Intuit…" : label}</button></div>
-      {err && <p className="error" role="alert">{err}</p>}
-    </>
-  );
-}
-
-function Connection({ company, asOf, onChange }: { company: string; asOf: string; onChange: () => void }) {
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const end = async () => {
-    setBusy(true);
-    setErr(null);
-    try { await booksApi.disconnect(); onChange(); } catch (e) { setErr(booksErrorText(e)); setBusy(false); }
-  };
-  return (
-    <Section id="bk-link" title="QuickBooks connection">
-      <p>Connected to <b>{company}</b>. Read {timeOfDay(asOf)}.</p>
-      <Rule />
-      <div className="row-actions">
-        {asking
-          ? <><button type="button" className="btn-red" disabled={busy} onClick={() => void end()}>Yes, disconnect QuickBooks</button> <button type="button" className="btn-line" disabled={busy} onClick={() => setAsking(false)}>Keep it</button></>
-          : <button type="button" className="btn-line" onClick={() => setAsking(true)}>Disconnect</button>}
-      </div>
-      {err && <p className="error" role="alert">{err}</p>}
-    </Section>
-  );
-}
+const Rule = () => <p className="hint">This connection only reads the Profit and Loss report. It never changes WCF&rsquo;s books, and nothing it reads is saved.</p>;
 
 const REST = "everything else";
 /** The three biggest accounts have their own gray; the rest share the lightest. Money nobody has sorted is striped. */

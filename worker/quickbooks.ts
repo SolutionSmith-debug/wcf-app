@@ -8,7 +8,10 @@
 //
 // This file only reads, by our own rule: Intuit has no read-only permission, so read() below is its only call to QuickBooks
 // and it can only GET the two things in READS, the Profit and Loss report and the company's name. A test holds that line.
-// books-post.ts shares the connection to add Stripe entries, with its own short list of calls: practice company only.
+//
+// Two connections, each with its own keys, row and Intuit server: "books" is WCF's real company, only ever read, for the
+// Spending page; "practice" is one of Intuit's practice companies, where books-post.ts adds Stripe entries. Nothing that
+// writes asks for the "books" keys.
 //
 // Nothing QuickBooks says is saved. What leaves here is account names and monthly totals: never a bill, a payee, a donor or
 // one payment. The connection's keys are in D1, encrypted (migrations/0010). The activity log gets connect and disconnect.
@@ -28,6 +31,12 @@ const TOKEN = "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer";
 const REVOKE = "https://developer.api.intuit.com/v2/oauth2/tokens/revoke";
 const API = { production: "https://quickbooks.api.intuit.com", sandbox: "https://sandbox-quickbooks.api.intuit.com" };
 const READS = { profitAndLoss: "reports/ProfitAndLoss", company: "companyinfo" } as const;
+/** The two connections: which Intuit server, which saved row, and the page it is made on. */
+export type Which = "books" | "practice";
+const ABOUT = {
+  books: { api: API.production, table: "quickbooks_link", page: "/finance/spending" },
+  practice: { api: API.sandbox, table: "quickbooks_practice_link", page: "/finance/stripe" },
+} as const;
 const TIMEOUT_MS = 15_000;
 /** The page's figures are kept in this Worker's memory this long, so moving around the page doesn't ask again. */
 const FRESH_MS = 5 * 60_000;
@@ -39,28 +48,29 @@ export class BooksError extends Error {
   }
 }
 
-export const booksConfigured = (env: Env): boolean => Boolean(env.QBO_CLIENT_ID && env.QBO_CLIENT_SECRET);
+const appKeys = (env: Env, w: Which) => (w === "books" ? { id: env.QBO_CLIENT_ID, secret: env.QBO_CLIENT_SECRET } : { id: env.QBO_TEST_CLIENT_ID, secret: env.QBO_TEST_CLIENT_SECRET });
+export const booksConfigured = (env: Env, w: Which): boolean => Boolean(appKeys(env, w).id && appKeys(env, w).secret);
 
 // ── the connection ───────────────────────────────────────────────────────────
 
 interface Link { company_id: string; company_name: string; access_enc: string; refresh_enc: string; access_until: number; lapsed: number }
-const link = (env: Env) => env.DB.prepare("SELECT company_id, company_name, access_enc, refresh_enc, access_until, lapsed FROM quickbooks_link WHERE id = 1").first<Link>();
+const link = (env: Env, w: Which) => env.DB.prepare(`SELECT company_id, company_name, access_enc, refresh_enc, access_until, lapsed FROM ${ABOUT[w].table} WHERE id = 1`).first<Link>();
 
 /** Which company the app is connected to, for the page about Stripe entries. Never its keys. */
-export async function connectedTo(env: Env): Promise<{ id: string; name: string; lapsed: boolean } | null> {
-  const l = await link(env);
+export async function connectedTo(env: Env, w: Which): Promise<{ id: string; name: string; lapsed: boolean } | null> {
+  const l = await link(env, w);
   return l && { id: l.company_id, name: l.company_name, lapsed: l.lapsed === 1 };
 }
 
 interface Keys { access: string; refresh: string; accessFor: number }
-const basic = (env: Env) => `Basic ${btoa(`${env.QBO_CLIENT_ID}:${env.QBO_CLIENT_SECRET}`)}`;
+const basic = (env: Env, w: Which) => `Basic ${btoa(`${appKeys(env, w).id}:${appKeys(env, w).secret}`)}`;
 
 /** One call to Intuit's sign-in server. */
-async function keysFor(env: Env, form: Record<string, string>): Promise<Keys> {
+async function keysFor(env: Env, w: Which, form: Record<string, string>): Promise<Keys> {
   let res: Response;
   try {
     res = await fetch(TOKEN, {
-      method: "POST", headers: { Authorization: basic(env), Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+      method: "POST", headers: { Authorization: basic(env, w), Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams(form).toString(), redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (e) {
@@ -87,22 +97,22 @@ const RENEW_S = 20;
  * A key that works now. Intuit replaces the refresh key as it is used and the newest one must be kept, so only one request
  * at a time may swap them: the rest wait for what it saves.
  */
-export async function accessKey(env: Env, stale?: string): Promise<{ key: string; company: string }> {
+export async function accessKey(env: Env, w: Which, stale?: string): Promise<{ key: string; company: string }> {
   for (let i = 0; i < 25; i++) {
-    const l = await link(env);
+    const l = await link(env, w);
     if (!l || l.lapsed) throw new BooksError("lapsed", "not connected");
     const key = await unsealed(env, l.access_enc);
     if (l.access_until > now() + 60 && key !== stale) return { key, company: l.company_id };
-    const mine = await env.DB.prepare("UPDATE quickbooks_link SET renewing_until = ? WHERE id = 1 AND renewing_until < ? AND refresh_enc = ? RETURNING id")
+    const mine = await env.DB.prepare(`UPDATE ${ABOUT[w].table} SET renewing_until = ? WHERE id = 1 AND renewing_until < ? AND refresh_enc = ? RETURNING id`)
       .bind(now() + RENEW_S, now(), l.refresh_enc).first();
     if (mine) {
       try {
-        const k = await keysFor(env, { grant_type: "refresh_token", refresh_token: await unsealed(env, l.refresh_enc) });
-        await env.DB.prepare("UPDATE quickbooks_link SET access_enc = ?, refresh_enc = ?, access_until = ?, renewing_until = 0 WHERE id = 1 AND refresh_enc = ?")
+        const k = await keysFor(env, w, { grant_type: "refresh_token", refresh_token: await unsealed(env, l.refresh_enc) });
+        await env.DB.prepare(`UPDATE ${ABOUT[w].table} SET access_enc = ?, refresh_enc = ?, access_until = ?, renewing_until = 0 WHERE id = 1 AND refresh_enc = ?`)
           .bind(await seal(env.TOKEN_ENC_KEY, k.access), await seal(env.TOKEN_ENC_KEY, k.refresh), now() + k.accessFor, l.refresh_enc).run();
         return { key: k.access, company: l.company_id };
       } catch (e) {
-        await env.DB.prepare("UPDATE quickbooks_link SET renewing_until = 0, lapsed = ? WHERE id = 1 AND refresh_enc = ?")
+        await env.DB.prepare(`UPDATE ${ABOUT[w].table} SET renewing_until = 0, lapsed = ? WHERE id = 1 AND refresh_enc = ?`)
           .bind(e instanceof BooksError && e.code === "lapsed" ? 1 : 0, l.refresh_enc).run();
         throw e;
       }
@@ -113,8 +123,8 @@ export async function accessKey(env: Env, stale?: string): Promise<{ key: string
 }
 
 /** The only call to QuickBooks itself: always GET, and only what READS names. */
-async function read(env: Env, what: keyof typeof READS, key: string, company: string, params: Record<string, string> = {}): Promise<unknown> {
-  const u = new URL(`${API[env.QBO_ENV === "sandbox" ? "sandbox" : "production"]}/v3/company/${encodeURIComponent(company)}/${READS[what]}${what === "company" ? `/${encodeURIComponent(company)}` : ""}`);
+async function read(w: Which, what: keyof typeof READS, key: string, company: string, params: Record<string, string> = {}): Promise<unknown> {
+  const u = new URL(`${ABOUT[w].api}/v3/company/${encodeURIComponent(company)}/${READS[what]}${what === "company" ? `/${encodeURIComponent(company)}` : ""}`);
   for (const [k, v] of Object.entries({ ...params, minorversion: "75" })) u.searchParams.set(k, v);
   let res: Response;
   try {
@@ -200,9 +210,9 @@ async function readBooks(env: Env, l: Link, today: string): Promise<Books> {
   if (kept && kept.company === l.company_id && kept.today === today && kept.until > Date.now()) return kept.books;
   const from = `${Number(today.slice(0, 4)) - 1}-01-01`;
   const report = async (stale?: string): Promise<unknown> => {
-    const { key, company } = await accessKey(env, stale);
+    const { key, company } = await accessKey(env, "books", stale);
     try {
-      return await read(env, "profitAndLoss", key, company, { start_date: from, end_date: today, summarize_column_by: "Month" });
+      return await read("books", "profitAndLoss", key, company, { start_date: from, end_date: today, summarize_column_by: "Month" });
     } catch (e) {
       // A key can stop working before its hour is up. Swap it once; if that doesn't help, someone has to connect again.
       if (stale || !(e instanceof BooksError) || e.code !== "lapsed") throw e;
@@ -223,6 +233,8 @@ export async function holdsSpending(env: Env, s: StaffSession): Promise<boolean>
 }
 const log = (c: C, s: StaffSession, action: string, outcome: "ok" | "denied" | "error", detail?: string) =>
   audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action, outcome, detail });
+/** What the activity log adds: only the practice connection needs telling apart. */
+const noteOf = (w: Which) => (w === "practice" ? "practice" : undefined);
 const callbackUrl = (c: C) => new URL("/auth/quickbooks", c.req.url).toString();
 
 export const books = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -240,8 +252,8 @@ books.use("*", async (c, next) => {
 
 books.get("/", async (c) => {
   if (useMock(c.env, c.req.url)) return c.json(mockAnswer());
-  if (!booksConfigured(c.env)) return c.json({ state: "off" } satisfies BooksAnswer);
-  const l = await link(c.env);
+  if (!booksConfigured(c.env, "books")) return c.json({ state: "off" } satisfies BooksAnswer);
+  const l = await link(c.env, "books");
   if (!l) return c.json({ state: "ready" } satisfies BooksAnswer);
   try {
     if (l.lapsed) throw new BooksError("lapsed", "lapsed");
@@ -255,36 +267,44 @@ books.get("/", async (c) => {
 
 books.post("/connect", requireAppWrite, async (c) => {
   if (useMock(c.env, c.req.url)) { mockOn = true; return c.json({ url: "/finance/spending" }); }
-  if (!booksConfigured(c.env)) return c.json({ error: "not_set_up" }, 409);
-  const state = randomToken(), s = c.get("session");
-  await c.env.DB.batch([
-    c.env.DB.prepare("DELETE FROM quickbooks_states WHERE session_hash = ? OR created_at < ?").bind(s.idHash, now() - 600),
-    c.env.DB.prepare("INSERT INTO quickbooks_states (state_hash, session_hash, created_at) VALUES (?, ?, ?)").bind(await sha256Hex(state), s.idHash, now()),
-  ]);
-  const u = new URL(AUTHORIZE);
-  u.search = new URLSearchParams({ client_id: c.env.QBO_CLIENT_ID!, response_type: "code", scope: "com.intuit.quickbooks.accounting", redirect_uri: callbackUrl(c), state }).toString();
-  return c.json({ url: u.href });
+  return connect(c, "books");
 });
 
 books.post("/disconnect", requireAppWrite, async (c) => {
   if (useMock(c.env, c.req.url)) { mockOn = false; return c.json({ ok: true }); }
-  const l = await link(c.env);
-  forgetBooks();
-  if (l) {
-    // Forget the keys here first: whatever Intuit answers, this app can no longer read the books.
-    await c.env.DB.prepare("DELETE FROM quickbooks_link WHERE id = 1").run();
-    await giveBack(c.env, l.refresh_enc);
-    await log(c, c.get("session"), "quickbooks.disconnect", "ok");
-  }
+  await disconnect(c, "books");
   return c.json({ ok: true });
 });
 
+/** Intuit's own page for one of the two connections. Behind the Spending role on both pages that offer it. */
+export async function connect(c: C, w: Which): Promise<Response> {
+  if (!booksConfigured(c.env, w)) return c.json({ error: "not_set_up" }, 409);
+  const state = randomToken(), s = c.get("session");
+  await c.env.DB.batch([
+    c.env.DB.prepare("DELETE FROM quickbooks_states WHERE session_hash = ? OR created_at < ?").bind(s.idHash, now() - 600),
+    c.env.DB.prepare("INSERT INTO quickbooks_states (state_hash, session_hash, created_at, link) VALUES (?, ?, ?, ?)").bind(await sha256Hex(state), s.idHash, now(), w),
+  ]);
+  const u = new URL(AUTHORIZE);
+  u.search = new URLSearchParams({ client_id: appKeys(c.env, w).id!, response_type: "code", scope: "com.intuit.quickbooks.accounting", redirect_uri: callbackUrl(c), state }).toString();
+  return c.json({ url: u.href });
+}
+
+export async function disconnect(c: C, w: Which): Promise<void> {
+  const l = await link(c.env, w);
+  if (w === "books") forgetBooks();
+  if (!l) return;
+  // Forget the keys here first: whatever Intuit answers, this app can no longer reach the books.
+  await c.env.DB.prepare(`DELETE FROM ${ABOUT[w].table} WHERE id = 1`).run();
+  await giveBack(c.env, w, l.refresh_enc);
+  await log(c, c.get("session"), "quickbooks.disconnect", "ok", noteOf(w));
+}
+
 /** Tells Intuit the keys are finished with. If it doesn't answer, they run out on their own. */
-async function giveBack(env: Env, sealed: string): Promise<void> {
+async function giveBack(env: Env, w: Which, sealed: string): Promise<void> {
   try {
     const token = await unsealed(env, sealed);
     await fetch(REVOKE, {
-      method: "POST", headers: { Authorization: basic(env), Accept: "application/json", "Content-Type": "application/json" },
+      method: "POST", headers: { Authorization: basic(env, w), Accept: "application/json", "Content-Type": "application/json" },
       body: JSON.stringify({ token }), redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
@@ -294,35 +314,37 @@ async function giveBack(env: Env, sealed: string): Promise<void> {
 
 /** Intuit's answer. The same signed-in browser that asked, the one-time value, and the role again, before any key is kept. */
 export async function quickbooksCallback(c: C): Promise<Response> {
-  const back = (said: string) => c.redirect(`/finance/spending?quickbooks=${said}`, 302);
+  let w: Which = "books"; // until the one-time value says which was asked for
+  const back = (said: string) => c.redirect(`${ABOUT[w].page}?quickbooks=${said}`, 302);
   const signedIn = await loadSession(c);
   if (!signedIn.ok) return c.redirect("/login?error=expired", 302);
   const s = signedIn.session, q = (k: string) => c.req.query(k) ?? "";
-  if (!booksConfigured(c.env) || useMock(c.env, c.req.url)) return back("failed");
+  if (useMock(c.env, c.req.url)) return back("failed");
   const state = q("state"), code = q("code"), company = q("realmId");
   const asked = state && state.length <= 100
-    ? await c.env.DB.prepare("DELETE FROM quickbooks_states WHERE state_hash = ? RETURNING session_hash, created_at").bind(await sha256Hex(state)).first<{ session_hash: string; created_at: number }>()
+    ? await c.env.DB.prepare("DELETE FROM quickbooks_states WHERE state_hash = ? RETURNING session_hash, created_at, link").bind(await sha256Hex(state)).first<{ session_hash: string; created_at: number; link: string }>()
     : null;
+  if (asked?.link === "practice") w = "practice";
   if (!asked || asked.session_hash !== s.idHash || now() - asked.created_at > 600) return back("expired");
   if (q("error")) return back("cancelled");
-  if (!code || code.length > 2000 || !/^\d{5,25}$/.test(company)) return back("failed");
+  if (!booksConfigured(c.env, w) || !code || code.length > 2000 || !/^\d{5,25}$/.test(company)) return back("failed");
   try {
     if (!(await holdsSpending(c.env, s))) {
-      await log(c, s, "quickbooks.connect", "denied");
+      await log(c, s, "quickbooks.connect", "denied", noteOf(w));
       return back("failed");
     }
-    const k = await keysFor(c.env, { grant_type: "authorization_code", code, redirect_uri: callbackUrl(c) });
-    const name = text(obj(obj(await read(c.env, "company", k.access, company)).CompanyInfo).CompanyName, 100) || "Your QuickBooks company";
+    const k = await keysFor(c.env, w, { grant_type: "authorization_code", code, redirect_uri: callbackUrl(c) });
+    const name = text(obj(obj(await read(w, "company", k.access, company)).CompanyInfo).CompanyName, 100) || "Your QuickBooks company";
     await c.env.DB.prepare(
-      `INSERT INTO quickbooks_link (id, company_id, company_name, access_enc, refresh_enc, access_until, connected_at) VALUES (1, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO ${ABOUT[w].table} (id, company_id, company_name, access_enc, refresh_enc, access_until, connected_at) VALUES (1, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET company_id = excluded.company_id, company_name = excluded.company_name, access_enc = excluded.access_enc,
          refresh_enc = excluded.refresh_enc, access_until = excluded.access_until, connected_at = excluded.connected_at, renewing_until = 0, lapsed = 0`,
     ).bind(company, name, await seal(c.env.TOKEN_ENC_KEY, k.access), await seal(c.env.TOKEN_ENC_KEY, k.refresh), now() + k.accessFor, now()).run();
-    forgetBooks();
-    await log(c, s, "quickbooks.connect", "ok");
+    if (w === "books") forgetBooks();
+    await log(c, s, "quickbooks.connect", "ok", noteOf(w));
     return back("connected");
   } catch (e) {
-    await log(c, s, "quickbooks.connect", "error", e instanceof BooksError ? e.code : "error");
+    await log(c, s, "quickbooks.connect", "error", [noteOf(w), e instanceof BooksError ? e.code : "error"].filter(Boolean).join(" "));
     return back("failed");
   }
 }

@@ -4,6 +4,7 @@
 //   GET  /api/finance/stripe        how far the books are, the last run, and the payments nobody could place
 //   POST /api/finance/stripe/run    puts in the days that are over now, instead of waiting for tonight
 //   POST /api/finance/stripe/done   {day, payment}: someone has sorted that payment in QuickBooks, so take it off the list
+//   POST /api/finance/stripe/connect, /disconnect   the practice company's own connection (quickbooks.ts)
 //
 // It runs by itself once a day. D1 keeps days, Stripe's ids and reasons, never an amount or a name.
 
@@ -15,7 +16,7 @@ import { getState, setState } from "./chat";
 import { useMock } from "./data";
 import { todayEt } from "./development";
 import { handleSfError, jsonObject, requireAppWrite, requireSession } from "./guard";
-import { accessKey, BooksError, connectedTo, holdsSpending } from "./quickbooks";
+import { accessKey, BooksError, connect, connectedTo, disconnect, holdsSpending } from "./quickbooks";
 import { audit, now } from "./session";
 import type { Env, Vars } from "./types";
 
@@ -33,12 +34,12 @@ async function take(env: Env): Promise<boolean> {
 
 /** QuickBooks can turn a key down before its hour is up: swap it once and go on from the day it had reached. */
 async function runOnce(env: Env): Promise<Run> {
-  const a = await accessKey(env);
+  const a = await accessKey(env, "practice");
   try {
     return await runBooks(env, a);
   } catch (e) {
     if (!(e instanceof PostError) || e.code !== "key") throw e;
-    return runBooks(env, await accessKey(env, a.key));
+    return runBooks(env, await accessKey(env, "practice", a.key));
   }
 }
 
@@ -77,13 +78,13 @@ async function runNow(env: Env, company: string): Promise<LastRun | false> {
 /** The daily run. Quiet while it is off or nobody has connected QuickBooks. */
 export async function booksDaily(env: Env): Promise<void> {
   if (!booksWriteOn(env)) return;
-  const to = await connectedTo(env);
+  const to = await connectedTo(env, "practice");
   if (to && !to.lapsed) await runNow(env, to.id);
 }
 
 async function page(env: Env): Promise<StripeBooks> {
   if (!booksWriteOn(env)) return { state: "off" };
-  const to = await connectedTo(env);
+  const to = await connectedTo(env, "practice");
   if (!to || to.lapsed) return { state: "connect", lapsed: Boolean(to) };
   const [last, through, left] = await Promise.all([
     getState(env, LAST + to.id),
@@ -113,7 +114,7 @@ stripeBooks.get("/", async (c) => c.json(useMock(c.env, c.req.url) ? mockPage() 
 
 stripeBooks.post("/run", requireAppWrite, async (c) => {
   if (useMock(c.env, c.req.url)) { mockRan = new Date().toISOString(); return c.json(mockPage()); }
-  const to = booksWriteOn(c.env) ? await connectedTo(c.env) : null;
+  const to = booksWriteOn(c.env) ? await connectedTo(c.env, "practice") : null;
   if (!to || to.lapsed) return c.json({ error: "not_set_up" }, 409);
   const ran = await runNow(c.env, to.id);
   if (!ran) return c.json({ error: "busy" }, 409);
@@ -127,7 +128,7 @@ stripeBooks.post("/done", requireAppWrite, async (c) => {
   const day = b?.day, payment = b?.payment;
   if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) || typeof payment !== "string" || !/^[a-z]{2}_[A-Za-z0-9]{1,100}$/.test(payment)) return c.json({ error: "bad_request" }, 400);
   if (useMock(c.env, c.req.url)) { mockDone.add(payment); return c.json(mockPage()); }
-  const to = booksWriteOn(c.env) ? await connectedTo(c.env) : null;
+  const to = booksWriteOn(c.env) ? await connectedTo(c.env, "practice") : null;
   if (!to) return c.json({ error: "not_set_up" }, 409);
   const hit = await c.env.DB.prepare("UPDATE books_unsorted SET done_at = ? WHERE company_id = ? AND day = ? AND payment = ? AND done_at IS NULL RETURNING payment").bind(now(), to.id, day, payment).first();
   if (!hit) return c.json({ error: "not_found" }, 404);
@@ -136,11 +137,24 @@ stripeBooks.post("/done", requireAppWrite, async (c) => {
   return c.json(await page(c.env));
 });
 
+stripeBooks.post("/connect", requireAppWrite, async (c) => {
+  if (useMock(c.env, c.req.url)) { mockOn = true; return c.json({ url: "/finance/stripe" }); }
+  return booksWriteOn(c.env) ? connect(c, "practice") : c.json({ error: "not_set_up" }, 409);
+});
+
+stripeBooks.post("/disconnect", requireAppWrite, async (c) => {
+  if (useMock(c.env, c.req.url)) { mockOn = false; return c.json(mockPage()); }
+  await disconnect(c, "practice");
+  return c.json(await page(c.env));
+});
+
 // ── sample data (localhost only; every payment here is made up) ──────────────
 
+let mockOn = true;
 let mockRan: string | null = null;
 const mockDone = new Set<string>();
 function mockPage(): StripeBooks {
+  if (!mockOn) return { state: "connect", lapsed: false };
   const ago = (n: number) => new Date(Date.parse(`${todayEt()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
   const left = [
     { day: ago(9), payment: "ch_sample1", why: "A ticket and a gift in one payment" }, { day: ago(6), payment: "ch_sample2", why: "It has no description" },

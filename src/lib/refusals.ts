@@ -2,6 +2,7 @@
 // through ("review_closed"); the approvals and board pages show refusalText(e).
 
 import { ApiError, errorText } from "./api";
+import { MERGE_ERRORS } from "./merge";
 
 export const REFUSALS: Record<string, string> = {
   // approvals
@@ -26,6 +27,7 @@ export const REFUSALS: Record<string, string> = {
   missing_fields: "Fill in every required field.",
   bad_amount: "Give an amount above zero, in dollars and cents.",
   bad_count: "Give a whole number for how many people or records it touches.",
+  merge_page: "The app carries this merge out itself. Open the merge to finish it.",
   bad_type: "Pick what kind of request this is.",
   // board review
   no_board_role: "You don't hold a board role in Salesforce. The Secretary, Chair or staff contact can see this area.",
@@ -118,4 +120,9 @@ export function refusalText(e: unknown): string {
     if (t) return t;
   }
   return errorText(e);
+}
+
+/** The same for merging two records of one person, where some codes mean something narrower. */
+export function mergeText(e: unknown): string {
+  return e instanceof ApiError && Object.hasOwn(MERGE_ERRORS, e.code) ? MERGE_ERRORS[e.code] : refusalText(e);
 }

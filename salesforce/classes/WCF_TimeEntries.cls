@@ -74,6 +74,7 @@ public with sharing class WCF_TimeEntries {
     }
 
     public static void beforeSave(List<WCF_Time_Entry__c> rows, Map<Id, WCF_Time_Entry__c> old) {
+        if (WCF_PersonMerge.moving) return;   // two records of one person merged or taken apart again: only who it is about changes
         Date today = todayEt();
         Set<Id> startingFor = new Set<Id>();
         for (WCF_Time_Entry__c t : rows) {

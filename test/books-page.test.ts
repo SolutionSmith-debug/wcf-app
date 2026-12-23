@@ -18,7 +18,7 @@ const day = (days: number) => etDay(ago(days));
 
 type Env = ReturnType<typeof makeEnv>;
 const on = (over = {}) => makeEnv({
-  DEV_MOCK: "0", SF_ORG_ID: ORG, QBO_CLIENT_ID: "qb-id", QBO_CLIENT_SECRET: "qb-secret", QBO_ENV: "sandbox", BOOKS_WRITE: "practice",
+  DEV_MOCK: "0", SF_ORG_ID: ORG, QBO_CLIENT_ID: "real-id", QBO_CLIENT_SECRET: "real-secret", QBO_TEST_CLIENT_ID: "test-id", QBO_TEST_CLIENT_SECRET: "test-secret", BOOKS_WRITE: "practice",
   BOOKS_STRIPE_KEY: ["rk", "test", "unit".repeat(4)].join("_"), BOOKS_ACCOUNTS: JSON.stringify(ACCOUNTS), BOOKS_FROM: String(ago(2) - 60), ...over,
 });
 
@@ -33,6 +33,7 @@ describe("the Stripe to QuickBooks page", () => {
     if (u.href.startsWith("https://test.salesforce.com/id/")) return json({ user_id: STAFF, organization_id: ORG, display_name: "Pat Staff", active: true });
     if (u.pathname === "/services/apexrest/wcfapptime/v1/mine") return json({ spendingAdmin: spending, entries: [] });
     if (u.href === "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer") return signIn === 200 ? json({ access_token: goodKey, refresh_token: "qb-refresh-1", expires_in: 3600 }) : json({ error: "invalid_grant" }, signIn);
+    if (u.href === "https://developer.api.intuit.com/v2/oauth2/tokens/revoke") return json({});
     if (u.origin === "https://api.stripe.com") {
       if (!stripeUp) return json({}, 500);
       if (u.pathname.endsWith("/balance")) return json({ available: [{ amount: held, currency: "usd" }], pending: [] });
@@ -41,6 +42,7 @@ describe("the Stripe to QuickBooks page", () => {
     }
     if (u.origin === "https://sandbox-quickbooks.api.intuit.com") {
       if (new Headers(init?.headers).get("authorization") !== `Bearer ${goodKey}`) return json({ Fault: {} }, 401);
+      if (u.pathname.includes("/companyinfo/")) return json({ CompanyInfo: { CompanyName: "Practice Company" } });
       if (u.pathname.endsWith("/query")) {
         const type = (k: string) => (k === "fees" ? "Expense" : k === "holding" || k === "bank" ? "Bank" : "Income");
         return json({ QueryResponse: u.searchParams.get("query")!.includes("from Account") ? { Account: Object.entries(ACCOUNTS).map(([k, Id]) => ({ Id, Active: true, AccountType: type(k), CurrentBalance: k === "holding" ? inBooks / 100 : 0 })) } : {} });
@@ -53,14 +55,14 @@ describe("the Stripe to QuickBooks page", () => {
     const login = await call(e, `${APP}/auth/login`), state = new URL(login.headers.get("location")!).searchParams.get("state")!;
     return cookieFrom(await call(e, `${APP}/auth/callback?code=abc&state=${state}`));
   }
-  const connect = async (e: Env, lapsed = 0) => env.DB.prepare("INSERT INTO quickbooks_link (id, company_id, company_name, access_enc, refresh_enc, access_until, connected_at, lapsed) VALUES (1, ?, 'Practice Company', ?, ?, ?, ?, ?)")
+  const connect = async (e: Env, lapsed = 0) => env.DB.prepare("INSERT INTO quickbooks_practice_link (id, company_id, company_name, access_enc, refresh_enc, access_until, connected_at, lapsed) VALUES (1, ?, 'Practice Company', ?, ?, ?, ?, ?)")
     .bind(COMPANY, await seal(e.TOKEN_ENC_KEY, "qb-access-0"), await seal(e.TOKEN_ENC_KEY, "qb-refresh-0"), now() + 3000, now(), lapsed).run();
   const go = (e: Env, cookie: string, path = "", body?: unknown) => call(e, `${APP}/api/finance/stripe${path}`, path ? { method: "POST", cookie, write: true, ...(body ? { body: JSON.stringify(body) } : {}) } : { cookie });
   const page = async (r: Response) => { const d = await r.json<StripeBooks>(); if (d.state !== "on") throw new Error(JSON.stringify(d)); return d; };
   const writes = () => seen.filter((s) => s.method === "POST" && s.url.includes("sandbox-quickbooks"));
 
   beforeEach(async () => {
-    for (const t of ["sessions", "oauth_states", "audit_log", "quickbooks_link", "books_entries", "books_unsorted", "app_state"]) await env.DB.exec(`DELETE FROM ${t}`);
+    for (const t of ["sessions", "oauth_states", "audit_log", "quickbooks_link", "quickbooks_practice_link", "quickbooks_states", "books_entries", "books_unsorted", "app_state"]) await env.DB.exec(`DELETE FROM ${t}`);
     spending = stripeUp = true; goodKey = "qb-access-0"; signIn = 200; held = inBooks = 1700;
     seen = world();
   });
@@ -72,14 +74,14 @@ describe("the Stripe to QuickBooks page", () => {
     expect((await call(e, `${APP}/api/finance/stripe`)).status).toBe(401);
     expect((await call(e, `${APP}/api/finance/stripe/run`, { method: "POST", cookie })).status).toBe(403);
     spending = false;
-    for (const [path, body] of [[""], ["/run"], ["/done", { day: day(1), payment: "ch_b" }]] as const) expect((await go(e, cookie, path, body)).status).toBe(403);
+    for (const [path, body] of [[""], ["/run"], ["/connect"], ["/disconnect"], ["/done", { day: day(1), payment: "ch_b" }]] as const) expect((await go(e, cookie, path, body)).status).toBe(403);
     expect(writes()).toHaveLength(0);
   });
 
   it("is off, and never runs, unless it is a practice run", async () => {
-    for (const over of [{ BOOKS_WRITE: "0" }, { QBO_ENV: "" }, { BOOKS_STRIPE_KEY: undefined }]) {
+    for (const over of [{ BOOKS_WRITE: "0" }, { QBO_TEST_CLIENT_ID: "" }, { BOOKS_STRIPE_KEY: undefined }]) {
       const e = on(over), cookie = await staff(e);
-      await env.DB.exec("DELETE FROM quickbooks_link");
+      await env.DB.exec("DELETE FROM quickbooks_practice_link");
       await connect(e);
       expect(await (await go(e, cookie)).json()).toEqual({ state: "off" });
       expect((await go(e, cookie, "/run")).status).toBe(409);
@@ -97,6 +99,33 @@ describe("the Stripe to QuickBooks page", () => {
     await booksDaily(e);
     expect((await go(e, cookie, "/run")).status).toBe(409);
     expect(seen.some((s) => /stripe\.com|intuit\.com/.test(s.url))).toBe(false);
+  });
+
+  it("connects the practice company on its own keys and row, and leaves the real connection alone", async () => {
+    const e = on(), cookie = await staff(e);
+    await env.DB.prepare("INSERT INTO quickbooks_link (id, company_id, company_name, access_enc, refresh_enc, access_until, connected_at) VALUES (1, '9130000000000001', 'Real Company', ?, ?, ?, ?)")
+      .bind(await seal(e.TOKEN_ENC_KEY, "real-access"), await seal(e.TOKEN_ENC_KEY, "real-refresh"), now() + 3000, now()).run();
+    const real = () => env.DB.prepare("SELECT * FROM quickbooks_link").first();
+    const before = await real();
+    // Only the real one is connected: nothing here may use it.
+    expect(await (await go(e, cookie)).json()).toEqual({ state: "connect", lapsed: false });
+    expect((await go(e, cookie, "/run")).status).toBe(409);
+    await booksDaily(e);
+    expect(seen.some((s) => /stripe\.com|intuit\.com/.test(s.url))).toBe(false);
+
+    const u = new URL((await (await go(e, cookie, "/connect")).json<{ url: string }>()).url);
+    expect(u.searchParams.get("client_id")).toBe("test-id");
+    const back = await call(e, `${APP}/auth/quickbooks?state=${u.searchParams.get("state")}&code=c1&realmId=${COMPANY}`, { cookie });
+    expect(back.headers.get("location")).toBe("/finance/stripe?quickbooks=connected");
+    await go(e, cookie, "/run");
+    expect(writes()).toHaveLength(2);
+    const basics = seen.filter((s) => s.url.includes("tokens/bearer")).map((s) => s.auth);
+    expect(basics).toEqual([`Basic ${btoa("test-id:test-secret")}`]);
+    expect(await (await go(e, cookie, "/disconnect")).json()).toEqual({ state: "connect", lapsed: false });
+    expect(await real()).toEqual(before);
+    expect(seen.some((s) => s.url.includes("//quickbooks.api.intuit.com") || s.auth?.includes("real"))).toBe(false);
+    expect((await env.DB.prepare("SELECT action, detail FROM audit_log WHERE action LIKE 'quickbooks%' ORDER BY id").all()).results)
+      .toEqual([{ action: "quickbooks.connect", detail: "practice" }, { action: "quickbooks.disconnect", detail: "practice" }]);
   });
 
   it("runs each day by itself, and the page says how far it got and what to sort by hand", async () => {

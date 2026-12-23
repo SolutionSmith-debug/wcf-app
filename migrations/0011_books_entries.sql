@@ -21,3 +21,18 @@ CREATE TABLE books_unsorted (
   done_at      INTEGER,                   -- unix seconds: someone at WCF has dealt with it
   PRIMARY KEY (company_id, day, payment)
 );
+
+-- The practice company's own connection, apart from quickbooks_link (WCF's real company, only ever read). Same columns.
+CREATE TABLE quickbooks_practice_link (
+  id             INTEGER PRIMARY KEY CHECK (id = 1),
+  company_id     TEXT NOT NULL,
+  company_name   TEXT NOT NULL,
+  access_enc     TEXT NOT NULL,
+  refresh_enc    TEXT NOT NULL,
+  access_until   INTEGER NOT NULL,
+  renewing_until INTEGER NOT NULL DEFAULT 0,
+  lapsed         INTEGER NOT NULL DEFAULT 0,
+  connected_at   INTEGER NOT NULL
+);
+-- Which of the two someone set out to connect: "books" or "practice".
+ALTER TABLE quickbooks_states ADD COLUMN link TEXT NOT NULL DEFAULT 'books';

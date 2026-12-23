@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rows__c</fullName>
+    <description>The Id of every record attached to the merged Contact just before the merge, by kind (JSON). Needed to undo it.</description>
+    <label>Attached Records</label>
+    <length>131072</length>
+    <type>LongTextArea</type>
+    <visibleLines>5</visibleLines>
+</CustomField>

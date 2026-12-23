@@ -184,6 +184,8 @@ export async function apex<T>(
   query?: Record<string, string>,
   body?: unknown,
   base: string = APEX_BASE,
+  /** Longer only for a step that is known to take Salesforce a while (a merge). */
+  timeoutMs: number = TIMEOUT_MS,
 ): Promise<T> {
   if (!isSalesforceHost(s.instanceUrl)) throw new SalesforceError("auth", "bad instance url");
   const u = new URL(base + path, s.instanceUrl);
@@ -197,7 +199,7 @@ export async function apex<T>(
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   let res = await go(s.accessToken);
   if (res.status === 401) {

@@ -72,7 +72,7 @@ export function shapeRequest(r: Record<string, unknown>): ApprovalRequest | null
     needsSecond: r.needsSecond === true,
     decidedBy: str(r.decidedBy, 121), decidedOn: iso(r.decidedOn), note: str(r.note, ASK_LIMITS.note),
     expiresOn: ymd(r.expiresOn), doneOn: iso(r.doneOn), doneBy: str(r.doneBy, 121), doneEvidence: str(r.doneEvidence, 255),
-    boardItemId: id(r.boardItemId),
+    boardItemId: id(r.boardItemId), mergeId: id(r.mergeId),
     blocked: pick(r.blocked, BLOCKED), overLimit: r.overLimit === true,
     part, canDecide: r.canDecide === true && part !== null, canWithdraw: r.canWithdraw === true, canMarkDone: r.canMarkDone === true,
   };

@@ -63,7 +63,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The one write is the
   printed mark, the same one the shop's print-ticket email sets (Seth, Dec 22 2026). The add-on is live on the website:
   a change to that file reaches shoppers' site only when WCF pastes it into its WPCode snippet, with Seth's OK.
-- Stripe to QuickBooks (`/finance/stripe`, `worker/books-sort.ts`, `books-stripe.ts`, `books-post.ts`, `books-page.ts`; Seth, Dec 23 2026): **practice company only**. Writing to
+- Stripe to QuickBooks (`/finance/stripe`, `worker/books-sort.ts`, `books-stripe.ts`, `books-post.ts`, `books-page.ts`; Seth, Dec 23 2026): **practice company only**, on its own
+  connection and keys (`QBO_TEST_…`), never the read-only one to WCF's real company. Writing to
   WCF's real books needs Seth's separate yes. Creates one journal entry a day and one transfer a payout, never edits or deletes.
   Stripe is read with a restricted key. A payment it can't place goes to "unsorted" with a reason, never to a guess. No donor or
   buyer name goes to QuickBooks. No second connector for the shop: its orders are already in Stripe. D1 keeps ids, days and
@@ -128,6 +129,16 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A change never touches a past try (each try keeps the questions as asked). Removed means switched off, never deleted.
 - Never an agent tool, no export. The audit log gets the class, person, question or week: never the words, answers or scores.
 - Question text is WCF's course material: in Salesforce only, never in this repo (sample questions are invented).
+
+## One person, one record (Seth, Dec 23 2026)
+- Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
+  only with an approved "Record merge" request, never one's own record. A shared name alone is never enough when either record
+  came from the October 2026 import. The rules live in Salesforce; the Worker adds only who has an app account.
+- A copy from before every merge is kept in `WCF_Merge__c`, which nobody can read in Salesforce, and undo works from it. Any new
+  kind of record that can hang on a Contact must survive a merge and an undo: `WCF_PersonMergeTest` has one of each.
+- Never an agent tool. The log gets the step and record Ids: never names, contact details, picks or reasons.
+- The person timeline shows events and volunteer hours to staff who can read them, and gifts to `WCF_Development` holders only
+  (`WCF_PersonActivity`, sorted by `WCF_Giving`); nobody else is told gifts were left out.
 
 ## Approvals and board review rules
 - Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not

@@ -12,6 +12,9 @@ async function ask<T>(path: string, body?: unknown, method: "GET" | "POST" = "PO
 }
 export const stripeBooksApi = {
   read: () => ask<StripeBooks>("", undefined, "GET"),
+  /** The address of Intuit's page where the practice company is chosen. */
+  connect: () => ask<{ url: string }>("/connect"),
+  disconnect: () => ask<StripeBooks>("/disconnect"),
   run: () => ask<StripeBooks>("/run"),
   done: (x: Pick<LeftOver, "day" | "payment">) => ask<StripeBooks>("/done", { day: x.day, payment: x.payment }),
 };
