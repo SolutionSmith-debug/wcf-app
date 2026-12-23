@@ -1,11 +1,13 @@
+import { useEffect } from "react";
 import { SponsorCard } from "../components/SponsorCard";
 import { CONTACT_EMAIL } from "../legal/links";
-import type { Kind, Sponsorship } from "../lib/donor-pages";
+import { nearest, type Kind, type Sponsorship } from "../lib/donor-pages";
 import { onLink } from "../lib/router";
-import { listingPhotoUrl, memberApi } from "./api";
+import { listingPhotoUrl, memberApi, sponsorMedia } from "./api";
+import { FundList, MonthlyGifts } from "./Funds";
 import { OutLink, useMemberRead } from "./parts";
 
-const GROUPS: [Kind, string][] = [["Dog", "Dogs"], ["Event", "Events"], ["Item", "Things WCF needs"]];
+const GROUPS: [Kind, string][] = [["Dog", "Dogs"], ["Program", "Programs"], ["Event", "Events"], ["Item", "Things WCF needs"]];
 
 /**
  * "Sponsor" (Seth, Dec 23 2026: "allow donors to sponsor specific dogs or events or things"). Giving happens on WCF's
@@ -15,17 +17,30 @@ const GROUPS: [Kind, string][] = [["Dog", "Dogs"], ["Event", "Events"], ["Item",
 export function SponsorPage({ onEnd }: { onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.sponsor, onEnd);
   const all = r.data?.listings ?? [];
-  const mine = all.filter((l) => l.mine > 0), rest = all.filter((l) => l.mine === 0);
+  const mine = all.filter((l) => l.mine > 0), rest = all.filter((l) => l.mine === 0), open = nearest(all);
+  // From a link on Home to one of them: it isn't on the page until the list has loaded.
+  const loaded = r.data !== null;
+  useEffect(() => {
+    if (loaded && location.hash) document.getElementById(location.hash.slice(1))?.focus();
+  }, [loaded]);
   return (
     <>
       <h1>Sponsor</h1>
-      <p className="lede">Put your gift toward one dog, one event or one thing WCF needs, and see how it&rsquo;s going.</p>
+      <p className="lede">Put your gift toward one dog, program, event or thing WCF needs, and see what it pays for.</p>
       {!r.data && !r.problem && <p className="empty">Loading…</p>}
       {r.problem === "down" && (
         <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       )}
       {(r.problem === "off" || (r.data && all.length === 0)) && (
-        <p className="notice-plain">Nothing is open to sponsor right now. New dogs, events and needs will show here. You can still give from <a href="/member" onClick={onLink}>Home</a>.</p>
+        <p className="notice-plain">Nothing is open to sponsor right now. New dogs, programs, events and needs will show here. You can still give from <a href="/member" onClick={onLink}>Home</a>.</p>
+      )}
+      {r.data && <MonthlyGifts d={r.data} />}
+      {open.length > 1 && (
+        <section className="panel" aria-labelledby="how-h">
+          <div className="panel-head"><h2 id="how-h">How each one is doing</h2></div>
+          <p className="hint">The closest to its goal comes first.</p>
+          <FundList list={open} />
+        </section>
       )}
       {mine.length > 0 && <Group id="mine" title="Your sponsorships" list={mine} />}
       {GROUPS.map(([kind, title]) => {
@@ -56,7 +71,7 @@ function Group({ id, title, list }: { id: string; title: string; list: Sponsorsh
     <section className="sp-group" aria-labelledby={`sp-${id}`}>
       <h2 id={`sp-${id}`}>{title}</h2>
       <ul className="sp-list">
-        {list.map((l) => <li key={l.code}><SponsorCard l={l} photo={l.photo ? listingPhotoUrl(l.ref) : null} mine={l.mine}><Give l={l} /></SponsorCard></li>)}
+        {list.map((l) => <li key={l.code}><SponsorCard l={l} photo={l.photo ? listingPhotoUrl(l.ref) : null} media={sponsorMedia(l)} mine={l.mine}><Give l={l} /></SponsorCard></li>)}
       </ul>
     </section>
   );

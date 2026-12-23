@@ -33,8 +33,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           members with an app account it keeps only what signing in needs (see
           the <a href="/member/privacy">member notice</a>). Members' applications, saved drafts and
           uploads go to Salesforce too. One exception: training photos and videos that dog
-          handlers send are kept in the app's own file storage at Cloudflare, because videos are too large for
-          Salesforce. Salesforce holds a record of each one, and that record decides who can play it.
+          handlers send, and videos staff add to a sponsorship, are kept in the app's own file storage at Cloudflare, because
+          videos are too large for Salesforce. Salesforce holds a record of each one, and that record decides who can play it.
           What you can see is decided by your Salesforce user, its profile and its permission sets.
         </p>
         <h2>What this app stores about staff</h2>
@@ -159,7 +159,12 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             The Donor pages page shows staff given the WCF Donor Pages permission set the money figures and sponsorships donors
             read: totals only, never who gave or how many did. Who approved each set of figures, and who published it, is kept
-            with the figures in Salesforce. Donors don&rsquo;t see that.
+            with the figures in Salesforce. Donors don&rsquo;t see that. Photos and videos staff add to a sponsorship are shown to
+            donors. Their hidden details, such as where they were taken, are removed before they are sent.
+          </li>
+          <li>
+            The Photos for sponsors page works in your browser only. The photos, the sponsor&rsquo;s name and the caption aren&rsquo;t
+            saved or sent by the app: you share them yourself.
           </li>
           <li>Newsletter numbers come from Mailchimp, through WCF&rsquo;s Salesforce, as counts only. No one&rsquo;s email address comes into the app.</li>
           <li>
@@ -191,7 +196,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Services this app uses</h2>
         <ul>
           <li><strong>Salesforce</strong>: WCF's system of record and the sign-in provider.</li>
-          <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos.</li>
+          <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos and the videos on sponsorships.</li>
           <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): shop totals on the Development page, and orders and their printed mark on the Store orders page.</li>
           <li><strong>Mailchimp</strong> (WCF&rsquo;s newsletter): sign-up counts, read through Salesforce.</li>
           <li>
@@ -524,9 +529,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             <strong>Donating</strong> happens on WCF&rsquo;s donation page, not here. This website never sees your card.
           </li>
           <li>
-            <strong>Sponsoring</strong> a dog, an event or something WCF needs happens on WCF&rsquo;s donation page too. It opens with a
+            <strong>Sponsoring</strong> a dog, a program, an event or something WCF needs happens on WCF&rsquo;s donation page too. It opens with a
             code for the one you picked, and nothing about you goes along. What you gave is kept in WCF&rsquo;s Salesforce, and the
-            Sponsor page shows you your own gifts. Everyone else with an account sees only the total given, never who gave.
+            Sponsor page shows you your own gifts. If you give every month, Home and the Sponsor page show you how much, since when and
+            what it goes to. Everyone else with an account sees only the total given, never who gave.
           </li>
         </ul>
         <h2>Your gifts to WCF</h2>
@@ -628,7 +634,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Other services</h2>
         <ul>
           <li><strong>Salesforce</strong> holds WCF's program records.</li>
-          <li><strong>Cloudflare</strong> hosts this website and the account information above, and stores training photos and videos.</li>
+          <li><strong>Cloudflare</strong> hosts this website and the account information above, and stores training photos and videos and the videos on sponsorships.</li>
           <li><strong>USPS</strong>: before WCF mails your printed binder, staff may check your mailing address with the US Postal Service's address service. Only the address goes to USPS, never your name, and nothing USPS says is saved.</li>
           <li><strong>Stripe</strong> takes card payments for application fees, on its own page and under its own <a href="https://stripe.com/privacy" target="_blank" rel="noopener">privacy policy<span className="sr-only"> (opens in a new tab)</span></a>.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>

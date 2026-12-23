@@ -22,7 +22,7 @@
  */
 public without sharing class WCF_DonorPages {
     public static final String DRAFT = 'Draft', PUBLISHED = 'Published', OPEN = 'Open', CLOSED = 'Closed';
-    public static final String DOG = 'Dog', EVENT = 'Event', ITEM = 'Item';
+    public static final String DOG = 'Dog', PROGRAM = 'Program', EVENT = 'Event', ITEM = 'Item';
     public static final List<String> PARTS = new List<String>{ 'Programs', 'Administration', 'Fundraising' };
     /** Money that is in: charged, and at most partly given back. */
     static final Set<String> IN_HAND = new Set<String>{ 'Processed', 'Partly refunded' };
@@ -181,7 +181,59 @@ public without sharing class WCF_DonorPages {
         return out;
     }
 
-    // ── a listing's photo: one JPEG File on the record ─────────────────────────
+    // ── a donor's own monthly gifts ───────────────────────────────────────────
+
+    /** A monthly gift charged within this many days still counts as running. Longer, and a charge was missed or it stopped. */
+    static final Integer STILL_RUNNING = 45;
+
+    /** The monthly gifts this person has running, and the listing each was given for. Never anyone else's. */
+    public static List<Object> monthly(Id donor) {
+        Map<String, List<WCF_Donation__c>> bySub = new Map<String, List<WCF_Donation__c>>();
+        for (WCF_Donation__c d : [SELECT Sponsor_Code__c, Status__c, Amount__c, Refunded_Amount__c, Processed_On__c, Stripe_Subscription_ID__c, Recurring_Donation__r.npsp__Status__c
+                FROM WCF_Donation__c WHERE Contact__c = :donor AND Stripe_Subscription_ID__c != null AND Processed_On__c != null ORDER BY Processed_On__c DESC LIMIT 500]) {
+            if (!bySub.containsKey(d.Stripe_Subscription_ID__c)) bySub.put(d.Stripe_Subscription_ID__c, new List<WCF_Donation__c>());
+            bySub.get(d.Stripe_Subscription_ID__c).add(d);
+        }
+        String cutoff = day(WCF_AppApi.todayEt().addDays(-STILL_RUNNING));
+        List<Object> out = new List<Object>();
+        for (List<WCF_Donation__c> ds : bySub.values()) {
+            String code, state;
+            Decimal kept = 0;
+            WCF_Donation__c newest, oldest;
+            for (WCF_Donation__c d : ds) {
+                // The code is on the first charge only, and counts even if that charge was given back.
+                if (d.Sponsor_Code__c != null) code = d.Sponsor_Code__c.toUpperCase();
+                if (state == null) state = d.Recurring_Donation__r?.npsp__Status__c;
+                if (!IN_HAND.contains(d.Status__c)) continue;
+                if (newest == null) newest = d;
+                oldest = d;
+                kept += Math.max(0, zero(d.Amount__c) - zero(d.Refunded_Amount__c));
+            }
+            if (newest == null || (state != null && state != 'Active') || dayEt(newest.Processed_On__c) < cutoff) continue;
+            out.add(new Map<String, Object>{ 'amount' => newest.Amount__c, 'since' => dayEt(oldest.Processed_On__c), 'last' => dayEt(newest.Processed_On__c), 'given' => kept, 'code' => code });
+        }
+        return out;
+    }
+
+    // ── photos and videos of what the gifts pay for ───────────────────────────
+
+    /** The most one listing holds. Mirrored in the app's src/lib/donor-pages.ts. */
+    public static final Map<String, Integer> MEDIA_MAX = new Map<String, Integer>{ 'Photo' => 24, 'Video' => 4 };
+
+    /** Each listing's photos and videos, newest first. withPlace: also say where a video is kept, for the app's server only. */
+    public static Map<Id, List<Object>> media(Set<Id> listings, Boolean withPlace) {
+        Map<Id, List<Object>> out = new Map<Id, List<Object>>();
+        for (Id l : listings) out.put(l, new List<Object>());
+        for (WCF_Sponsor_Media__c m : [SELECT Id, Listing__c, Kind__c, Caption__c, Storage_Key__c, File_Type__c, CreatedDate FROM WCF_Sponsor_Media__c
+                WHERE Listing__c IN :listings ORDER BY CreatedDate DESC, Name DESC LIMIT 6000]) {
+            Map<String, Object> v = new Map<String, Object>{ 'id' => m.Id, 'kind' => m.Kind__c.toLowerCase(), 'caption' => m.Caption__c, 'on' => dayEt(m.CreatedDate) };
+            if (withPlace && m.Kind__c == 'Video') v.putAll(new Map<String, Object>{ 'key' => m.Storage_Key__c, 'type' => m.File_Type__c });
+            out.get(m.Listing__c).add(v);
+        }
+        return out;
+    }
+
+    // ── a picture: one JPEG File on a listing, or on a photo or video of it ─────────────────────────
 
     /** Each listing's current photo File. Listings without one are left out. */
     public static Map<Id, Id> photos(Set<Id> listings) {
@@ -224,5 +276,6 @@ public without sharing class WCF_DonorPages {
     // ── helpers ───────────────────────────────────────────────────────────────
 
     static Decimal zero(Decimal d) { return d == null ? 0 : d; }
+    static String dayEt(DateTime d) { return d.format('yyyy-MM-dd', 'America/New_York'); }
     public static String day(Date d) { return d == null ? null : String.valueOf(d); }
 }

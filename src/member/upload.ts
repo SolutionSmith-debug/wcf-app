@@ -76,13 +76,16 @@ function putPart(url: string, token: string, body: Blob, onBytes: (n: number) =>
   });
 }
 
-/** Send a photo or video in pieces. Each piece is tried up to three times; stopping throws the pieces away. */
-export async function sendMedia(file: Blob, type: string, meta: MediaMeta, onProgress: (sent: number, total: number) => void, signal: AbortSignal): Promise<HandlerUpload> {
-  const start = await answer<{ token: string; partSize: number }>(await fetch("/api/member/handler/media/start", {
+/**
+ * Send a file in pieces to `at`, which has /start, /part/:n, /finish and /abort. Each piece is tried up to three times;
+ * stopping throws the pieces away. first and last: what goes with /start and /finish. Gives back /finish's answer.
+ */
+export async function sendInPieces<T>(at: string, file: Blob, first: Record<string, unknown>, last: Record<string, unknown>, onProgress: (sent: number, total: number) => void, signal: AbortSignal): Promise<T> {
+  const start = await answer<{ token: string; partSize: number }>(await fetch(`${at}/start`, {
     method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "Content-Type": "application/json" },
-    body: JSON.stringify({ ...meta, type, size: file.size }), signal,
+    body: JSON.stringify({ ...first, size: file.size }), signal,
   }));
-  const abort = () => fetch("/api/member/handler/media/abort", {
+  const abort = () => fetch(`${at}/abort`, {
     method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ token: start.token }),
   }).catch(() => undefined);
   try {
@@ -92,7 +95,7 @@ export async function sendMedia(file: Blob, type: string, meta: MediaMeta, onPro
       const piece = file.slice(i * start.partSize, Math.min(file.size, (i + 1) * start.partSize));
       for (let tries = 1; ; tries++) {
         try {
-          const etag = await putPart(`/api/member/handler/media/part/${i + 1}`, start.token, piece, (n) => onProgress(i * start.partSize + n, file.size), signal);
+          const etag = await putPart(`${at}/part/${i + 1}`, start.token, piece, (n) => onProgress(i * start.partSize + n, file.size), signal);
           parts.push({ n: i + 1, etag });
           break;
         } catch (e) {
@@ -103,15 +106,18 @@ export async function sendMedia(file: Blob, type: string, meta: MediaMeta, onPro
       }
     }
     onProgress(file.size, file.size);
-    const done = await answer<{ upload: HandlerUpload }>(await fetch("/api/member/handler/media/finish", {
-      method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ token: start.token, parts }),
+    return await answer<T>(await fetch(`${at}/finish`, {
+      method: "POST", credentials: "same-origin", headers: { ...JSON_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ ...last, token: start.token, parts }),
     }));
-    return done.upload;
   } catch (e) {
     void abort();
     throw e;
   }
 }
+
+/** A dog handler's training photo or video. */
+export const sendMedia = async (file: Blob, type: string, meta: MediaMeta, onProgress: (sent: number, total: number) => void, signal: AbortSignal): Promise<HandlerUpload> =>
+  (await sendInPieces<{ upload: HandlerUpload }>("/api/member/handler/media", file, { ...meta, type }, {}, onProgress, signal)).upload;
 
 /** A receipt or dog record, whole, with its details. */
 export async function sendFile(fields: Record<string, string>, file: Blob, name: string): Promise<HandlerUpload> {

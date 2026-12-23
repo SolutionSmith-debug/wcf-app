@@ -110,6 +110,8 @@ export type Route =
   | { name: "appEvents" }
   /** What donors read: where the money goes, and what they can sponsor. */
   | { name: "donorPages"; tab: "money" | "sponsor" }
+  /** Photos and a caption for a sponsor to post. */
+  | { name: "sponsorShare" }
   /** Who signed up for which events, one event's list, and one person's events and staff notes. */
   | { name: "eventSignups"; tab: "events" | "people" }
   | { name: "eventSignupsEvent"; id: string }
@@ -212,6 +214,7 @@ export function parse(loc: Location): Route {
   }
   if (p === "/website-events") return { name: "websiteEvents" };
   if (p === "/app-events") return { name: "appEvents" };
+  if (p === "/sponsor-share") return { name: "sponsorShare" };
   if (p === "/donor-pages") return { name: "donorPages", tab: q.get("tab") === "sponsor" ? "sponsor" : "money" };
   if (p === "/event-signups") return { name: "eventSignups", tab: q.get("tab") === "people" ? "people" : "events" };
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);

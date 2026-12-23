@@ -22,8 +22,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
   last-visit times ("since you were last here"), the QuickBooks connection's encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
-- R2 (`MEDIA`) holds dog handlers' training photos and videos only (too big for Salesforce). Each has a
-  `WCF_Handler_Upload__c` record in Salesforce that decides who sees it; receipts and dog records are
+- R2 (`MEDIA`) holds dog handlers' training photos and videos, and the videos on sponsorships, only (too big for Salesforce). Each has a
+  `WCF_Handler_Upload__c` or `WCF_Sponsor_Media__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
   R2 must stay inside Cloudflare's free allowance (Seth, Dec 21 2026): every R2 call counts through
   `worker/storage-budget.ts`, which refuses uploads before the line and emails `STAFF_ALERT_TO`.
@@ -145,11 +145,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   split by program), never "every dollar" or "100%". Published figures are taken down before they are changed.
 - A dog can be sponsored only while nobody is matched with it: after that a gift would be for that person. Donors are told only that it
   closed, never why, and never anything about who a dog goes to. A Private event is never offered.
+- Photos and videos of what gifts pay for (A.J. and Seth, Dec 23 2026; `worker/donor-media.ts`, `WCF_Sponsor_Media__c`) sit under each
+  listing. Videos are MP4 or MOV up to 100 MB; the browser blanks where they were taken (`src/lib/mp4.ts`) and the Worker refuses one that still says.
+  Never a person WCF serves, a child, or whoever a dog may go to. A program can be sponsored too: its figure is gifts given, never what it spent.
+- A donor sees their own monthly gifts and what each goes to, on Home and Sponsor. Without a code it "goes where WCF needs it".
+- Photos for sponsors (`/sponsor-share`, `src/lib/sponsor-caption.ts`): photos and a fill-in caption for a sponsor's marketing. All in the
+  browser: nothing is saved, sent or given to an AI service. No claims about the sponsor, no guessed social media names.
 - What a gift pays for, what happens if plans change, and which dog or event it is are locked once someone gives.
 - A donor sees their own gifts and the total. Never who else gave, or how many did. Staff see totals only too.
 - Paying stays on WCF's donation form: the app adds only the listing's code (`SPONSOR_FORM_DOG`, `SPONSOR_FORM_OTHER`; blank = an email
   button instead). `WCF_Donation__c.Sponsor_Code__c` carries it back.
-- Never an agent tool. The audit log gets which report or listing and what was done: never the words or amounts.
+- Never an agent tool. The audit log gets which report, listing or photo and what was done: never the words, captions or amounts.
 
 ## Member community rules (Seth, Dec 20 2026: the community moves here from Mighty Networks)
 - Called "forum" in code (`worker/forum.ts`, `forum-staff.ts`, Apex `WCF_Forum`, `WCF_MemberForum`, `WCF_AppForum`); members read

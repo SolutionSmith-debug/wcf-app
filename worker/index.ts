@@ -54,6 +54,7 @@ import { approvals } from "./approvals";
 import { merges } from "./merge";
 import { board } from "./board";
 import { teams } from "./teams";
+import { donorMedia } from "./donor-media";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
 import { finance } from "./finance";
@@ -492,6 +493,7 @@ app.route("/api/training", trainingStaff);
 // The Resiliency weekly checks: questions and participants' scores (Weekly checks role only).
 app.route("/api/weekly-checks", weeklyChecks);
 // What donors read: where the money goes, and what they can sponsor (Donor pages role only).
+app.route("/api/donor-pages/media", donorMedia);
 app.route("/api/donor-pages", donorPages);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);

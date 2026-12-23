@@ -7,7 +7,7 @@ import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, C
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberVolunteering } from "../lib/member-events";
-import type { MemberImpact, MemberSponsor } from "../lib/donor-pages";
+import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import type { MemberAttendance } from "../lib/attendance-types";
@@ -28,6 +28,11 @@ export const peerPhotoUrl = (ref: string) => `/api/member/photo/of/${encodeURICo
 /** The photo on a community post, by the ref the post came with. */
 export const postPhotoUrl = (ref: string) => `/api/member/forum/photo/${encodeURIComponent(ref)}`;
 
+/** A sponsor listing's photos and videos, by the refs its list came with. */
+export const sponsorMedia = (l: Sponsorship): ShownMedia[] => l.media.map(({ ref, ...m }) => {
+  const url = `/api/member/sponsor/media/${encodeURIComponent(ref)}`;
+  return { ...m, key: ref, picture: `${url}/photo`, video: m.kind === "video" ? `${url}/video` : null };
+});
 /** A sponsor listing's photo, by the ref its list came with. */
 export const listingPhotoUrl = (ref: string) => `/api/member/sponsor/photo/${encodeURIComponent(ref)}`;
 
