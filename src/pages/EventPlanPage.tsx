@@ -6,7 +6,7 @@ import { api, errorText } from "../lib/api";
 import { signupsApi, signupsErrorText } from "../lib/event-signups-api";
 import type { EventCounts } from "../lib/event-signups";
 import { NEED_ROLE, planApi, planErrorText, planFileUrl } from "../lib/event-plan-api";
-import { PLAN_MAX as MAX, atTable, bottomLine, costTotal, type Counted, type EventPlan, type PlanCost, type PlanFile, type PlanGuest, type PlanPart, type PlanPerson, type PlanRole, type PlanSave, type PlanTable, type RoleKind } from "../lib/event-plan";
+import { PLAN_MAX as MAX, atTable, bottomLine, costTotal, eventOver, type Counted, type EventPlan, type PlanCost, type PlanFile, type PlanGuest, type PlanPart, type PlanPerson, type PlanRole, type PlanSave, type PlanTable, type RoleKind } from "../lib/event-plan";
 import { fullDay, fullDays, money, todayEt } from "../lib/format";
 import { MAX_DOC_BYTES } from "../lib/handler";
 import type { EventKind } from "../lib/member-events";
@@ -21,7 +21,7 @@ const KIND: Record<EventKind, string> = { volunteer: "Volunteer event", event: "
 /** Event planning: every event, the next one first. Opening one shows its plan. */
 export function EventsListPage() {
   const { data: d, err } = useData(() => signupsApi.events(), "events", { keep: true, text: signupsErrorText });
-  const next = d?.events.filter((e) => (e.end ?? e.start) >= d.today).reverse() ?? [], past = d?.events.filter((e) => (e.end ?? e.start) < d.today) ?? [];
+  const next = d?.events.filter((e) => (e.end ?? e.start) >= d.today).sort((a, b) => a.start.localeCompare(b.start)) ?? [], past = d?.events.filter((e) => (e.end ?? e.start) < d.today) ?? [];
   const rows = (l: EventCounts[]) => (
     <ul className="rows">
       {l.map((e) => (
@@ -412,7 +412,7 @@ const costFields = (categories: string[]): Field[] => [
 ];
 
 function CostsView({ t }: { t: Tools }) {
-  const { p } = t, b = bottomLine(p), over = (p.event.end ?? p.event.start) < p.today, each = p.counts.came ? "each person who came" : "each person signed up";
+  const { p } = t, b = bottomLine(p), over = eventOver(p), each = b?.byCame ? "each person who came" : "each person signed up";
   return (
     <>
       <Section id="ep-money" title={b ? "What it cost and what came in" : "What it cost"}>

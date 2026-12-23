@@ -71,7 +71,7 @@ describe("event check-in (sample data)", () => {
     expect((await get(ck, "/api/events?id=x")).status).toBe(400);
     expect((await get(ck, `/api/events/${TODAY_EV}?contact=${AVERY}`)).status).toBe(400);
     expect((await get(ck, "/api/events/not-an-id")).status).toBe(400);
-    expect((await get(ck, "/api/events/701SAMPLE0000099")).status).toBe(404);
+    expect((await get(ck, "/api/events/701SAMPLE000099AAA")).status).toBe(404);
   });
 
   it("checks in by tap, checks out with hours, changes hours, and undoes", async () => {

@@ -14,14 +14,15 @@
 .ep-tel { display: inline-flex; align-items: center; min-height: 44px; font-size: 20px; font-weight: 700; color: var(--ink); }
 .ep-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .ep-edit { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; max-width: 560px; }
-.ep-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.ep-row .row-meta { display: block; margin: 0; }
+.rows li.ep-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
 .ep-row > div:first-child { min-width: 0; flex: 1 1 240px; overflow-wrap: anywhere; }
 .ep-row .ep-edit { flex: 1 1 100%; }
 .ep-notes { white-space: pre-line; margin: 0 0 12px; }
 
 .ep-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; align-items: start; }
 .ep-tables .panel { margin: 0; border-top: var(--bar) solid var(--ink); }
-.ep-guest { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 12px; align-items: start; }
+.rows li.ep-guest { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 12px; align-items: start; }
 .ep-guest .ep-edit { grid-column: 1 / -1; }
 .ep-guest p { margin: 0; overflow-wrap: anywhere; }
 .ep-seat { font-size: 14px; color: var(--muted); }

@@ -130,6 +130,12 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             removed. The person can&rsquo;t see it in the app but can ask WCF what it holds about them, so keep to how the event
             went, with no health, program or family details. You can&rsquo;t see or write notes about yourself, and AI agents get none of it.
           </li>
+          <li>
+            The Event planning pages keep an event&rsquo;s plan in Salesforce: who does what and who to call, tables and seats, a few words
+            about each guest, costs with their receipts, and pictures. Staff with that role see all of it, with guests&rsquo; profile
+            photos. Other guests see someone&rsquo;s words or photo only after that person says yes, so tick that box only when they told
+            you. What came in shows only to staff with the Development or Spending role, as totals. AI agents get none of it.
+          </li>
         </ul>
         <h2>Donors, the shop and the newsletter</h2>
         <ul>
@@ -390,7 +396,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </p>
         <h2>The short version</h2>
         <ul>
-          <li>You see your own information. Other members see only your first name, last initial and photo: the people in your class (with your team), and, once you finish the course, other graduates. If you aren&rsquo;t in a program, no other member sees anything about you.</li>
+          <li>You see your own information. Other members see only your first name, last initial and photo: the people in your class (with your team), and, once you finish the course, other graduates. If you aren&rsquo;t in a program, no other member sees anything about you, except the people at your table at a WCF event if you choose to share your card with them.</li>
           <li>If you create an account without an invitation, WCF adds you to its Salesforce with your name and email address, or matches you to the record it already has.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event or offer to volunteer, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
@@ -409,7 +415,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), said how you heard about WCF or your state (not the answer), saved your card for an event table (not the words), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>If you create an account without an invitation</h2>
@@ -496,6 +502,15 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             WCF staff who run events see it and may contact you about it. Cancelling here marks your sign-up cancelled. Other members
             don&rsquo;t see who signed up. An event&rsquo;s picture comes from warriorschoice.org, so that website receives your internet
             address when the page shows one. Some events have a ticket page on another website, under its own privacy notice.
+            After you sign up we may ask how you heard about WCF and what state you live in. You can skip both. Your answers are
+            saved with that sign-up, and WCF counts them to see how people find us.
+          </li>
+          <li>
+            <strong>Your table at an event</strong>: for some events WCF gives each guest a table, and you can see yours here. You can write
+            a few words about yourself. They are saved in Salesforce, and WCF staff who run events can read them, see your profile
+            photo and mark that you arrived. The other people at your table see your words, first name and last initial only if you
+            say yes, and your photo only if you say yes to that too. If you tell WCF staff yes instead, they record it for you. You can
+            change your answer here at any time. WCF may also keep pictures from its events in its own records.
           </li>
           <li>
             <strong>Offering to volunteer</strong>: the skills you pick are

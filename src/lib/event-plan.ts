@@ -69,16 +69,17 @@ const cents = (n: number) => Math.round(n * 100);
 const sum = (l: { amount: number }[]) => l.reduce((a, x) => a + cents(x.amount), 0) / 100;
 export const costTotal = (p: Pick<EventPlan, "costs">): number => sum(p.costs);
 
-export interface Bottom { cost: number; payments: number; typed: number; unsorted: number; came: number; left: number; costEach: number | null; paidEach: number | null; people: number }
+export const eventOver = (p: Pick<EventPlan, "event" | "today">): boolean => (p.event.end ?? p.event.start) < p.today;
+export interface Bottom { cost: number; payments: number; typed: number; unsorted: number; came: number; left: number; costEach: number | null; paidEach: number | null; people: number; byCame: boolean }
 /**
  * What it cost beside what came in. Payments nobody has sorted yet stay out of the total. Per person: by who came once the
- * event has people marked as there, by who signed up until then.
+ * event is over and has people marked as there, by who signed up until then.
  */
 export function bottomLine(p: EventPlan): Bottom | null {
   if (!p.money) return null;
   const r = p.money.received, payments = (cents(r.event) + cents(r.gift) + cents(r.part) + cents(r.grant)) / 100, typed = sum(p.money.typed), cost = costTotal(p);
-  const came = (cents(payments) + cents(typed)) / 100, people = p.counts.came || p.counts.signedUp, each = (n: number) => (people ? cents(n / people) / 100 : null);
-  return { cost, payments, typed, unsorted: r.unsure, came, left: (cents(came) - cents(cost)) / 100, costEach: each(cost), paidEach: each(came), people };
+  const came = (cents(payments) + cents(typed)) / 100, byCame = eventOver(p) && p.counts.came > 0, people = byCame ? p.counts.came : p.counts.signedUp, each = (n: number) => (people ? cents(n / people) / 100 : null);
+  return { cost, payments, typed, unsorted: r.unsure, came, left: (cents(came) - cents(cost)) / 100, costEach: each(cost), paidEach: each(came), people, byCame };
 }
 
 /** People at one table, in seat order, those without a seat number last. */

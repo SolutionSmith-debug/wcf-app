@@ -725,6 +725,20 @@ Anyone can have an account, not only people in a program, and people in a progra
   `App_Bring__c` and `App_Know__c` (parking, children, dogs). Blank ones don't show: the app never fills a gap. These five go in
   before `WCF_MemberEvents` and `WCF_AppPromote`, which read them.
 - **An invite-only event: set `App_Listing__c` to Private on its campaign.** It then can't be put in the app from the App events page.
+- `classes/WCF_AppEventPlan.cls` + test — `/services/apexrest/wcfeventplan/v1/*`, `with sharing`, USER_MODE, permission set `WCF_Volunteer_Staff`: planning
+  one event of the three record types, never a Private one. `GET plan`, `photos`, `photo`, `file`; `POST save` (`what`: notes, shown, table, role,
+  cost, income, seat, card, here), `remove` and `file` (a receipt on a cost, or a picture). Money in needs the Development or Spending
+  role as well. Someone seated by staff joins the event's campaign. "Here" sets the campaign member to Completed, except at a
+  volunteer event, which has its own check-in with hours.
+- `objects/WCF_Event_Plan__c` (one per campaign) with `WCF_Event_Table__c`, `WCF_Event_Guest__c`, `WCF_Event_Role__c`, `WCF_Event_Cost__c` and `WCF_Event_Income__c` under
+  it. A cost or income taken off is marked `Removed__c`, never deleted. Receipts and pictures are Salesforce Files. The kinds of cost come from the
+  `Category__c` picklist, so WCF can change them in Setup.
+- `classes/WCF_MemberTable.cls` — `/services/apexrest/wcfmembertable/v1/*`, for the member service user: a guest's own table once staff show tables,
+  their card, and the cards and photos of people at that table who said yes. Checked again on every photo.
+- `CampaignMember.Heard_About_WCF__c` and `Home_State__c` — two questions the app asks once after a sign-up (`POST about` in `WCF_MemberEvents`). The website's
+  own sign-up form doesn't ask them yet. The first is a restricted picklist: its values are also `HEARD_ABOUT` in `src/lib/member-events.ts`.
+- Event planning goes in as one deployment: its objects and fields, the classes above with `WCF_Giving` and `WCF_AppEventSignups`, then the permission sets `WCF_Volunteer_Staff`,
+  `WCF_Development`, `WCF_Spending_Admin` and `WCF_Member_Service`.
 - Deploy order: the fields, the two objects, `WCF_MemberEvents` + test, `WCF_AppEventSignups` + test (its test needs `WCF_Volunteer_Staff`), `WCF_MemberSignup` + test, `WCF_AppPromote` + test, then permission sets
   `WCF_Member_Service`, `WCF_Website_Events` and `WCF_Volunteer_Staff`, then the app, then `SUPPORTER_SIGNUP`. `WCF_MemberCommunity` + test can be deleted once
   the app that calls `WCF_MemberEvents` is live. Before Production, check the org's flows, triggers and duplicate rules on
