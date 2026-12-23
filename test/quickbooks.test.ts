@@ -1,5 +1,5 @@
 // Finances, "Spending" (QuickBooks): only the Spending role, a connection only the browser that asked can finish, keys kept
-// encrypted and swapped one request at a time, nothing but GET ever sent to QuickBooks, and totals only on the way out.
+// encrypted and swapped one request at a time, nothing but GET sent to QuickBooks from here, and totals only on the way out.
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";

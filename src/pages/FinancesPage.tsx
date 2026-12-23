@@ -16,6 +16,7 @@ import { PartMark, StackedColumns, type Part } from "../components/charts/Stacke
 import { AsTable, Meters, Slab } from "../components/charts/parts";
 import { BooksView } from "./BooksPage";
 import { SpendingView } from "./SpendingPage";
+import { StripeBooksView } from "./StripeBooksPage";
 
 /** What the chart splits money into. The shop and application fees share a line, so there are never more than five. */
 type PartKey = Exclude<Source, "shop" | "fees"> | "other";
@@ -40,6 +41,7 @@ const LEFT_TEXT: Record<LeftOut, (n: number, amount: number) => string> = {
 const VIEWS = {
   received: { href: "/finance", tab: "Money received", what: "Money that came in, from Salesforce and the website shop." },
   spending: { href: "/finance/spending", tab: "Spending", what: "What it costs to run WCF, from QuickBooks." },
+  stripe: { href: "/finance/stripe", tab: "Stripe to QuickBooks", what: "Card payments sorted and added to QuickBooks." },
   time: { href: "/finance/staff-time", tab: "Staff time", what: "What the time staff log costs WCF." },
 };
 
@@ -56,6 +58,7 @@ export function FinancesPage(props: { view: keyof typeof VIEWS; period: Period; 
       </nav>
       {props.view === "received" && <MoneyReceived period={props.period} source={props.source} />}
       {props.view === "spending" && <BooksView period={props.period} picked={props.source} />}
+      {props.view === "stripe" && <StripeBooksView />}
       {props.view === "time" && <SpendingView months={props.months} />}
     </>
   );

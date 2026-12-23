@@ -55,6 +55,7 @@ import { teams } from "./teams";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
 import { finance } from "./finance";
+import { booksDaily, stripeBooks } from "./books-page";
 import { books, quickbooksCallback } from "./quickbooks";
 import { giving } from "./giving";
 import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
@@ -523,6 +524,8 @@ app.route("/api/development", development);
 app.route("/api/finance", finance);
 // Finances: spending, read from QuickBooks (quickbooks.ts).
 app.route("/api/finance/books", books);
+// Finances: Stripe payments put into QuickBooks (books-page.ts). Practice company only.
+app.route("/api/finance/stripe", stripeBooks);
 app.get("/auth/quickbooks", quickbooksCallback);
 // Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).
 app.route("/api/giving", giving);
@@ -570,6 +573,7 @@ export default {
       await step("reminders", async () => { await dueRemindersDaily(env); });
       await step("chat", () => chatDaily(env));
       await step("mark", () => markDaily(env));
+      await step("books", () => booksDaily(env));
     } else if (ctl.cron === HOURLY) {
       await step("watch", () => runWatch(env));
     } else {

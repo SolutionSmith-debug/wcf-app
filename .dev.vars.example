@@ -10,6 +10,8 @@ USPS_CLIENT_ID=
 USPS_CLIENT_SECRET=
 # Application fee: a Stripe TEST key. Leave empty to switch card payments off.
 STRIPE_KEY=
+# Stripe payments in QuickBooks: a RESTRICTED, read-only Stripe key (rk_test_...). Leave empty to keep it off.
+BOOKS_STRIPE_KEY=
 # Local only: serve sample data instead of Salesforce
 DEV_MOCK=1
 # Local only, with DEV_MOCK: see the app as one track's manager (resiliency, k9 or community). Leave empty for leadership.
@@ -21,9 +23,12 @@ CHAT_SYSTEMS_WEBHOOK=
 VA_API_KEY=
 # Optional: the website shop on Store orders and the Development page (WooCommerce > WCF App Link). Sample data needs none.
 SHOP_ORDERS_KEY=
-# Optional: WCF's Intuit app for Finances > Spending (use development keys and QBO_ENV=sandbox). Sample data needs none.
+# Optional: WCF's Intuit app. The first pair reads the real books (production keys): leave it empty locally. The second is for
+# Intuit's practice company (development keys). Sample data needs neither.
 QBO_CLIENT_ID=
 QBO_CLIENT_SECRET=
+QBO_TEST_CLIENT_ID=
+QBO_TEST_CLIENT_SECRET=
 # Website events (optional locally; sample mode uses a made-up website). Never real values here.
 # WP_USER=
 # WP_APP_PASSWORD=
