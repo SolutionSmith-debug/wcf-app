@@ -169,6 +169,11 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - `objects/` — `WCF_App_Draft__c` (unsent applications), `WCF_Application_Health__c` (health and disability answers,
   apart from the application) and new fields on `WCF_Program__c` and `WCF_Reference__c`.
 - `permissionsets/WCF_Service_Dog_Health` — read the health answers. Service dog staff only.
+- `objects/*/fieldSets/PDF_*` — which answers the staff report PDF prints. Deploying a field set replaces its list, so
+  compare with the org first. Never add a health field: the PDF is emailed.
+- `layouts/` — the health record and reference pages. The program page also needs the 15 new fields (two "Service Dog
+  Application" sections) and the health, reference and dog lists; it isn't kept here because deploying a page layout
+  replaces the whole page. Field access still decides who sees an answer.
 - Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
   repository. `src/lib/form.ts` describes its shape. The app keeps the application closed until the Worker variable
   `MEMBER_APPLY` is "1"; set it only after all of the above is in that org.
