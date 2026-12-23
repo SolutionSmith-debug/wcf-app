@@ -102,6 +102,14 @@ function PlaceList({ title, about, places, radius, what }: { title: string; abou
   );
 }
 
+const STATUS_TEXT: Record<NearbyPlace["status"], string> = {
+  normal: "",
+  limited: "VA says hours are limited right now.",
+  notice: "VA has a notice for this place.",
+  moved: "VA says this place is at a temporary location right now. Call before you go.",
+  virtual: "VA says care here is by phone or video right now. Call before you go.",
+};
+
 function Place({ p }: { p: NearbyPlace }) {
   const where = p.address ? `${p.address.street}, ${p.address.city}, ${p.address.state} ${p.address.zip}`.trim() : null;
   return (
@@ -111,7 +119,7 @@ function Place({ p }: { p: NearbyPlace }) {
         <p className="small muted">{[p.label, p.miles !== null ? `about ${p.miles} mile${p.miles === 1 ? "" : "s"} away` : null].filter(Boolean).join(" · ")}</p>
       )}
       {p.status !== "normal" && (
-        <p className="notice-plain small"><strong>{p.status === "limited" ? "VA says hours are limited right now." : "VA has a notice for this place."}</strong>{p.statusNote ? ` ${p.statusNote}` : ""}</p>
+        <p className="notice-plain small"><strong>{STATUS_TEXT[p.status]}</strong>{p.statusNote ? ` ${p.statusNote}` : ""}</p>
       )}
       {p.address && <p className="place-addr">{p.address.street}<br />{p.address.city}, {p.address.state} {p.address.zip}</p>}
       <p className="place-links">

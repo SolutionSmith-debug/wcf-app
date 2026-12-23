@@ -312,8 +312,8 @@ export interface NearbyPlace {
   phone: string | null;
   /** The place's page on va.gov. */
   website: string | null;
-  /** "limited" or "notice" when VA says something about its hours; closed places are left out. */
-  status: "normal" | "limited" | "notice";
+  /** What VA says about it right now: limited hours, a notice, a temporary location, or virtual care only. Closed places are left out. */
+  status: "normal" | "limited" | "notice" | "moved" | "virtual";
   statusNote: string | null;
 }
 export interface MemberNearby { radiusMiles: number; vetCenters: NearbyPlace[]; health: NearbyPlace[] }
