@@ -4,7 +4,9 @@ import { fullDay, timeOfDay } from "../lib/format";
 import type { LastRun, LeftOver, StripeBooks, Trouble } from "../lib/stripe-books";
 import { stripeBooksApi, stripeBooksErrorText } from "../lib/stripe-books-api";
 import { useData } from "../lib/useData";
+import { useKeepPlace } from "../lib/useKeepPlace";
 import { Connect, Connection, cameBack } from "../components/BooksConnection";
+import { FirstRows } from "../components/FirstRows";
 import { Section } from "../components/Section";
 
 type On = Extract<StripeBooks, { state: "on" }>;
@@ -50,11 +52,24 @@ function Working({ d, onChange }: { d: On; onChange: (d: StripeBooks) => void })
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [said, setSaid] = useState("");
-  const act = async (call: () => Promise<StripeBooks>, text: string) => {
-    setBusy(true);
-    setErr(null);
-    setSaid("");
-    try { onChange(await call()); setSaid(text); } catch (e) { setErr(stripeBooksErrorText(e)); }
+  // What happened with one payment is said in the list, where the person is working, not up by the run.
+  const [sorted, setSorted] = useState("");
+  const [stuck, setStuck] = useState<{ payment: string; text: string } | null>(null);
+  const { list, used } = useKeepPlace<HTMLUListElement>(d);
+  const start = () => { setBusy(true); setErr(null); setSaid(""); setSorted(""); setStuck(null); };
+  const run = async () => {
+    start();
+    try { onChange(await stripeBooksApi.run()); setSaid("Finished."); } catch (e) { setErr(stripeBooksErrorText(e)); }
+    setBusy(false);
+  };
+  const done = async (x: LeftOver, i: number) => {
+    start();
+    try {
+      const next = await stripeBooksApi.done(x);
+      used(i);
+      onChange(next);
+      setSorted(`The payment from ${fullDay(x.day)} is off the list.`);
+    } catch (e) { setStuck({ payment: x.payment, text: stripeBooksErrorText(e) }); }
     setBusy(false);
   };
   return (
@@ -64,15 +79,22 @@ function Working({ d, onChange }: { d: On; onChange: (d: StripeBooks) => void })
         <p>{d.through ? <>Card payments are in QuickBooks through <b>{fullDay(d.through)}</b>.</> : "No card payments are in QuickBooks yet."} Each day is added the morning after it ends.</p>
         {d.last && <Last run={d.last} />}
         <div className="row-actions">
-          <button type="button" className="btn-line" disabled={busy} onClick={() => void act(stripeBooksApi.run, "Finished.")}>{busy ? "Working…" : "Add finished days now"}</button>
+          <button type="button" className="btn-line" disabled={busy} onClick={() => void run()}>{busy ? "Working…" : "Add finished days now"}</button>
         </div>
         {err && <p className="error" role="alert">{err}</p>}
         <p role="status">{said}</p>
       </Section>
       <Section id="sb-left" title="Payments to sort by hand" count={d.unsorted.length}
         hint="The app couldn’t tell what these were for. Each one is in QuickBooks under the account for payments nobody has sorted. Look it up in Stripe, move it to the right account in QuickBooks, then mark it here.">
+        <div role="status">{sorted && <p className="ok">{sorted}</p>}</div>
         {d.unsorted.length === 0 ? <p className="empty">Nothing to sort.</p> : (
-          <ul className="rows">{d.unsorted.map((x) => <Left key={`${x.day} ${x.payment}`} x={x} stripe={d.stripe} busy={busy} onDone={() => void act(() => stripeBooksApi.done(x), `The payment from ${fullDay(x.day)} is off the list.`)} />)}</ul>
+          <FirstRows rows={d.unsorted} what="payments">
+            {(shown) => (
+              <ul ref={list} className="rows act-end">
+                {shown.map((x, i) => <Left key={`${x.day} ${x.payment}`} x={x} stripe={d.stripe} busy={busy} err={stuck?.payment === x.payment ? stuck.text : null} onDone={() => void done(x, i)} />)}
+              </ul>
+            )}
+          </FirstRows>
         )}
       </Section>
       <Section id="sb-notes" title="How it works">
@@ -103,13 +125,14 @@ function Last({ run }: { run: LastRun }) {
   );
 }
 
-function Left({ x, stripe, busy, onDone }: { x: LeftOver; stripe: string; busy: boolean; onDone: () => void }) {
+function Left({ x, stripe, busy, err, onDone }: { x: LeftOver; stripe: string; busy: boolean; err: string | null; onDone: () => void }) {
   const day = fullDay(x.day);
   return (
     <li>
-      <b>{day}</b> <span>{x.why}.</span>{" "}
-      <a href={`${stripe}${x.payment}`} target="_blank" rel="noopener noreferrer" aria-label={`Open in Stripe, payment from ${day}, in a new tab`}>Open in Stripe</a>{" "}
-      <button type="button" className="btn-line" disabled={busy} onClick={onDone} aria-label={`Mark as sorted, payment from ${day}`}>Mark as sorted</button>
+      <b>{day}</b> <span>{x.why}.</span>
+      <a href={`${stripe}${x.payment}`} target="_blank" rel="noopener noreferrer" aria-label={`Open in Stripe, payment from ${day}, in a new tab`}>Open in Stripe</a>
+      <button type="button" className="btn-line rec" disabled={busy} onClick={onDone} aria-label={`Mark as sorted, payment from ${day}`}>Mark as sorted</button>
+      {err && <p className="error" role="alert">{err}</p>}
     </li>
   );
 }
