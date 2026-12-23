@@ -407,8 +407,10 @@ public without sharing class WCF_PersonMerge {
         Map<String, Integer> out = new Map<String, Integer>();
         for (Row r : rows) {
             String k = KINDS.get(r.key());
-            if (k != null) out.put(k, (out.get(k) == null ? 0 : out.get(k)) + 1);
+            // Only kinds of record the signed-in person can open themselves (staff see their own track).
+            if (k != null && r.recordId.getSObjectType().getDescribe().isAccessible()) out.put(k, (out.get(k) == null ? 0 : out.get(k)) + 1);
         }
+        if (!WCF_AppDevelopment.allowed()) out.remove('gifts');
         return out;
     }
     /** How many attached records, not counting safety follow-ups (the number goes on the approval request). */
@@ -673,14 +675,14 @@ public without sharing class WCF_PersonMerge {
         Set<String> fields = new Set<String>(SYNCED);
         for (Object f : (List<Object>) result.get('fields')) fields.add((String) f);
         Contact current = fieldsOf(keepId, fields), fix = new Contact(Id = keepId);
-        Boolean any = false;
+        Boolean touched = false;
         for (String f : fields) {
             if (!has(f) || val(was, f) == val(after, f)) continue;
             if (val(current, f) != val(after, f)) { if (val(current, f) != val(was, f)) u.kept.add(f); continue; }
             fix.put(f, val(was, f));
-            any = true;
+            touched = true;
         }
-        if (any) update fix;
+        if (touched) update fix;
     }
 
     /** The other person: undeleted, or made again from the copy when Salesforce no longer has them. */
@@ -857,17 +859,20 @@ public without sharing class WCF_PersonMerge {
         List<String> no = new List<String>();
         for (String f : NO_CONTACT) if (yes(c, f)) no.add(f);
         return new Map<String, Object>{
-            'id' => c.Id, 'name' => c.Name, 'added' => dayEt(c.CreatedDate), 'source' => text(c, 'LeadSource'), 'imported' => imported(c), 'status' => text(c, STATUS),
-            'participation' => text(c, PARTICIPATION), 'consent' => val(c, 'Research_Consent_Withdrawn__c') != null ? 'Withdrawn' : text(c, 'Research_Consent__c'),
-            'volunteer' => text(c, 'GW_Volunteers__Volunteer_Status__c'), 'noContact' => no, 'counts' => kinds(rows)
+            'id' => c.Id, 'name' => c.Name, 'added' => dayEt(c.CreatedDate), 'source' => fact(c, 'LeadSource'), 'imported' => imported(c), 'status' => fact(c, STATUS),
+            'participation' => fact(c, PARTICIPATION),
+            'consent' => fact(c, 'Research_Consent_Withdrawn__c') != null ? 'Withdrawn' : fact(c, 'Research_Consent__c'),
+            'volunteer' => fact(c, 'GW_Volunteers__Volunteer_Status__c'), 'noContact' => no, 'counts' => kinds(rows)
         };
     }
+    /** A field as the signed-in person may see it: nothing when their own access leaves it out. */
+    static String fact(Contact c, String f) { return has(f) && CONTACT_FIELDS.get(f.toLowerCase()).getDescribe().isAccessible() ? text(c, f) : null; }
 
     public static List<Object> compared(Contact keep, Contact gone, Map<String, String> picks) {
         List<Object> out = new List<Object>();
         for (String k : CHOICES) {
             String a = shown(k, keep), b = shown(k, gone);
-            if (a == null && b == null) continue;
+            if ((a == null && b == null) || !CONTACT_FIELDS.get(GROUPS.get(k)[0].toLowerCase()).getDescribe().isAccessible()) continue;
             Boolean same = a == null || b == null ? false : k == 'mobile' || k == 'home' || k == 'work' ? digits(a) == digits(b) && digits(a) != null || a == b : plain(a) == plain(b);
             out.add(new Map<String, Object>{ 'key' => k, 'keep' => a, 'gone' => b, 'same' => same, 'pick' => side(k, keep, gone, picks) });
         }
