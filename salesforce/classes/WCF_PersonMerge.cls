@@ -597,14 +597,19 @@ public without sharing class WCF_PersonMerge {
     /** What Salesforce changes beside the attached records: a sign-up for an event both were on, gifts' households, shared files. */
     static Map<String, Object> extras(Contact keep, Contact gone, List<Row> rows) {
         Map<String, List<Id>> ids = byKey(rows);
-        // Both signed up for the same event: Salesforce drops the other record's sign-up.
+        // Both signed up for the same event: Salesforce keeps one of the two sign-ups, and it can be either one.
+        Id keepId = keep.Id;
         Set<Id> campaigns = new Set<Id>();
-        for (CampaignMember cm : [SELECT CampaignId FROM CampaignMember WHERE ContactId = :keep.Id LIMIT 2000]) campaigns.add(cm.CampaignId);
-        List<SObject> dropped = new List<SObject>();
+        for (CampaignMember cm : [SELECT CampaignId FROM CampaignMember WHERE ContactId = :keepId LIMIT 2000]) campaigns.add(cm.CampaignId);
+        List<SObject> dropped = new List<SObject>(), theirs = new List<SObject>();
         List<Id> mine = ids.get('CampaignMember.ContactId');
-        if (mine != null && !campaigns.isEmpty())
-            dropped = Database.query('SELECT ' + String.join(ownFields(CampaignMember.SObjectType, new List<String>{ 'Id', 'CampaignId', 'Status' }), ', ')
-                + ' FROM CampaignMember WHERE Id IN :mine AND CampaignId IN :campaigns');
+        if (mine != null && !campaigns.isEmpty()) {
+            String q = 'SELECT ' + String.join(ownFields(CampaignMember.SObjectType, new List<String>{ 'Id', 'CampaignId', 'Status' }), ', ') + ' FROM CampaignMember WHERE CampaignId IN :campaigns AND ';
+            dropped = Database.query(q + 'Id IN :mine');
+            campaigns.clear();
+            for (SObject cm : dropped) campaigns.add((Id) cm.get('CampaignId'));
+            if (!campaigns.isEmpty()) theirs = Database.query(q + 'ContactId = :keepId');
+        }
         // Gifts and recurring gifts follow the person to the other household.
         Map<Id, Id> accounts = new Map<Id, Id>();
         Id home = gone.AccountId, goneId = gone.Id;
@@ -613,8 +618,8 @@ public without sharing class WCF_PersonMerge {
         // Files only the other record had.
         Set<Id> files = new Set<Id>();
         for (ContentDocumentLink l : [SELECT ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId = :goneId LIMIT 1000]) files.add(l.ContentDocumentId);
-        if (!files.isEmpty()) for (ContentDocumentLink l : [SELECT ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId = :keep.Id AND ContentDocumentId IN :files]) files.remove(l.ContentDocumentId);
-        return new Map<String, Object>{ 'dropped' => dropped, 'accounts' => accounts, 'files' => new List<Id>(files), 'keepHome' => keep.AccountId };
+        if (!files.isEmpty()) for (ContentDocumentLink l : [SELECT ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId = :keepId AND ContentDocumentId IN :files]) files.remove(l.ContentDocumentId);
+        return new Map<String, Object>{ 'dropped' => dropped, 'theirs' => theirs, 'accounts' => accounts, 'files' => new List<Id>(files), 'keepHome' => keep.AccountId };
     }
 
     /** The given fields and every custom field that is typed in, not worked out. */
@@ -666,8 +671,10 @@ public without sharing class WCF_PersonMerge {
             restoreKept(keepId, was, after, result, u);
             Id back = bringBack(gone, u);
             Map<String, List<Id>> rows = (Map<String, List<Id>>) JSON.deserialize(m.Rows__c, Map<String, List<Id>>.class);
+            Map<String, Object> extra = (Map<String, Object>) JSON.deserializeUntyped(m.Extra__c);
+            bothSignedUp(rows, extra, keepId, back, u);
             putBack(rows, keepId, back, u);
-            putBackExtras((Map<String, Object>) JSON.deserializeUntyped(m.Extra__c), keepId, back, u);
+            putBackExtras(extra, keepId, back, u);
             result.put('undo', new Map<String, Object>{ 'moved' => u.moved, 'remade' => u.remade, 'left' => u.left, 'kept' => u.kept, 'notFilled' => u.notFilled, 'errors' => u.errors });
             update new WCF_Merge__c(Id = mid, Status__c = UNDONE, Undone_On__c = System.now(), Undone_By__c = UserInfo.getUserId(), Undo_Reason__c = reason, Gone_Id__c = back,
                 Result__c = JSON.serialize(result));
@@ -774,20 +781,58 @@ public without sharing class WCF_PersonMerge {
         }
     }
 
-    static void putBackExtras(Map<String, Object> x, Id keepId, Id back, Undone u) {
-        // The sign-ups Salesforce dropped because both records were on the event. An undelete brings them back by itself;
-        // a person made again needs them written again.
-        List<CampaignMember> again = new List<CampaignMember>();
-        Set<Id> signedUp = new Set<Id>();
-        List<Object> dropped = (List<Object>) x.get('dropped');
-        if (!dropped.isEmpty()) for (CampaignMember cm : [SELECT CampaignId FROM CampaignMember WHERE ContactId = :back LIMIT 2000]) signedUp.add(cm.CampaignId);
-        for (Object o : dropped) {
-            CampaignMember was = (CampaignMember) JSON.deserialize(JSON.serialize(o), CampaignMember.class), n = new CampaignMember(ContactId = back);
-            if (signedUp.contains(was.CampaignId)) { u.moved++; continue; }
-            for (String f : was.getPopulatedFieldsAsMap().keySet()) if (f != 'Id' && f != 'ContactId') n.put(f, was.get(f));
-            again.add(n);
+    /** Events both were signed up for: each gets their own sign-up back, whichever of the two Salesforce kept. */
+    static void bothSignedUp(Map<String, List<Id>> rows, Map<String, Object> x, Id keepId, Id back, Undone u) {
+        Map<Id, CampaignMember> dropped = signUps(x.get('dropped')), theirs = signUps(x.get('theirs'));
+        if (dropped.isEmpty()) return;
+        // These are settled here, so the rest of the sign-ups can simply move.
+        List<Id> rest = new List<Id>();
+        for (Id i : rows.get('CampaignMember.ContactId')) {
+            Boolean both = false;
+            for (CampaignMember cm : dropped.values()) if (cm.Id == i) both = true;
+            if (!both) rest.add(i);
         }
-        if (!again.isEmpty()) for (Database.SaveResult s : Database.insert(again, false)) if (s.isSuccess()) u.moved++; else u.failed('CampaignMember.ContactId', s.getErrors());
+        if (rest.isEmpty()) rows.remove('CampaignMember.ContactId'); else rows.put('CampaignMember.ContactId', rest);
+
+        Set<Id> events = dropped.keySet();
+        Map<Id, CampaignMember> held = new Map<Id, CampaignMember>();
+        Set<Id> already = new Set<Id>();
+        for (SObject r : Database.query('SELECT ContactId, ' + String.join(ownFields(CampaignMember.SObjectType, new List<String>{ 'Id', 'CampaignId', 'Status' }), ', ')
+                + ' FROM CampaignMember WHERE CampaignId IN :events AND ContactId IN (:keepId, :back)')) {
+            CampaignMember cm = (CampaignMember) r;
+            if (cm.ContactId == back) already.add(cm.CampaignId); else held.put(cm.CampaignId, cm);
+        }
+        List<CampaignMember> fix = new List<CampaignMember>(), add = new List<CampaignMember>();
+        for (Id e : events) {
+            CampaignMember gone = dropped.get(e), kept = theirs.get(e), cur = held.get(e);
+            // The kept record is holding the other person's sign-up, unchanged since: give it its own again.
+            if (kept != null && cur != null && !sameSignUp(cur, kept) && sameSignUp(cur, gone)) {
+                fix.add(copyOf(kept, new CampaignMember(Id = cur.Id)));
+            }
+            if (already.contains(e)) u.moved++; else add.add(copyOf(gone, new CampaignMember(ContactId = back, CampaignId = e)));
+        }
+        if (!fix.isEmpty()) for (Database.SaveResult s : Database.update(fix, false)) if (!s.isSuccess()) u.failed('CampaignMember.ContactId', s.getErrors());
+        if (!add.isEmpty()) for (Database.SaveResult s : Database.insert(add, false)) if (s.isSuccess()) u.moved++; else u.failed('CampaignMember.ContactId', s.getErrors());
+    }
+    static Map<Id, CampaignMember> signUps(Object saved) {
+        Map<Id, CampaignMember> out = new Map<Id, CampaignMember>();
+        for (Object o : (List<Object>) saved) {
+            CampaignMember cm = (CampaignMember) JSON.deserialize(JSON.serialize(o), CampaignMember.class);
+            out.put(cm.CampaignId, cm);
+        }
+        return out;
+    }
+    static List<String> SIGN_UP_FIELDS { get { if (SIGN_UP_FIELDS == null) SIGN_UP_FIELDS = ownFields(CampaignMember.SObjectType, new List<String>{ 'Status' }); return SIGN_UP_FIELDS; } set; }
+    static CampaignMember copyOf(CampaignMember saved, CampaignMember onto) {
+        for (String f : SIGN_UP_FIELDS) onto.put(f, saved.get(f));
+        return onto;
+    }
+    static Boolean sameSignUp(CampaignMember a, CampaignMember b) {
+        for (String f : SIGN_UP_FIELDS) if (a.get(f) != b.get(f)) return false;
+        return true;
+    }
+
+    static void putBackExtras(Map<String, Object> x, Id keepId, Id back, Undone u) {
         // Gifts and recurring gifts back to the household they were on.
         Map<String, Object> accounts = (Map<String, Object>) x.get('accounts');
         Id home = [SELECT AccountId FROM Contact WHERE Id = :keepId].AccountId, before = (Id) x.get('keepHome');
