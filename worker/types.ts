@@ -118,6 +118,7 @@ export interface Env {
 
 export { NOTICE_VERSION } from "../src/legal/version";
 import type { DogStage, FollowUp, ResStage } from "../src/lib/journey";
+import type { ReferenceCounts } from "../src/lib/dog-review";
 
 export interface MemberSession {
   idHash: string;
@@ -485,6 +486,8 @@ export interface DogApp {
   id: string; ref: string; personId: string | null; name: string; stage: string;
   submittedOn: string | null; daysWaiting: number | null; feePaid: boolean; feeWaived: boolean;
   outreachStatus: string | null; owner: string | null;
+  /** How far contacting their references has got; null when this person can't see it. */
+  references: ReferenceCounts | null;
 }
 
 export interface K9Data {
