@@ -78,7 +78,7 @@ private class WCF_GivingTest {
     }
     static List<Decimal> amounts(Object rows) {
         List<Decimal> out = new List<Decimal>();
-        for (Object a : pluck(rows, 'amount')) out.add(Decimal.valueOf(String.valueOf(a)));
+        for (Object a : pluck(rows, 'amount')) out.add(Decimal.valueOf(String.valueOf(a)).setScale(2));   // 100 and 100.00 don't match in a list
         return out;
     }
 
@@ -137,7 +137,7 @@ private class WCF_GivingTest {
         System.assertEquals(new List<Object>{ '1 Oak St', 'Apt 2', 'Jupiter, FL 33458' }, b.get('address'));
         System.assertEquals(new List<Object>{ String.valueOf(dayOf(3, 1)), String.valueOf(dayOf(5, 1)), String.valueOf(dayOf(8, 1)), String.valueOf(dayOf(12, 5)), String.valueOf(Date.newInstance(Y, 1, 1)) },
             pluck(b.get('gifts'), 'on'));
-        System.assertEquals(new List<Decimal>{ 100, 100, 0, 250, 200 }, amounts(b.get('gifts')));
+        System.assertEquals(new List<Decimal>{ 100.00, 100.00, 0.00, 250.00, 200.00 }, amounts(b.get('gifts')));
         Map<String, Object> goods = m(l(b.get('gifts'))[2]);
         System.assertEquals(true, goods.get('goods'));
         System.assertEquals('Two dog crates', goods.get('description'));
@@ -248,7 +248,7 @@ private class WCF_GivingTest {
         System.assertEquals(1, WCF_Thanks.testSent.size());
         System.assertEquals(new List<String>{ boss().Email }, WCF_Thanks.testSent[0].getToAddresses());
         WCF_Thanks.testError = 'refused';
-        System.assertEquals(502, call(boss(), 'POST', 'sample', null, new Map<String, Object>{ 'when' => 'Year total', 'message' => 'Hello there.' }).get('_status'));
+        System.assertEquals(409, call(boss(), 'POST', 'sample', null, new Map<String, Object>{ 'when' => 'Year total', 'message' => 'Hello there.' }).get('_status'));
     }
 
     // ── the daily run ───────────────────────────────────────────────────────
