@@ -144,6 +144,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
   `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
 
+## My work, the staff to-do list (Seth, Dec 23 2026)
+- `/work` (`worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
+  track (Resiliency, Service dog, Community relations, Fundraising, Leadership), not by named staff. `/work?filter=…` is the
+  follow-ups alone. A new kind of work gets its area in both `todo.ts` files and `WCF_AppTodo`.
+- Each area keeps its own access rule. A list someone may not work in is left out; one that breaks is named on the page and
+  never blanks the rest. Rows link to the page where the work is done and have no buttons of their own.
+- Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.
+- Never an agent tool: agents get follow-ups only.
+
 ## Staff members' AI agents (Seth, Dec 21 2026: any agent a permitted staff member approves)
 - `/mcp` (`worker/mcp.ts`, `agent-oauth.ts`, `agent-store.ts`, `agent-tools.ts`): who may connect is the `WCF_App_Agent`
   permission set only. An agent acts as its staff member with its own Salesforce keys, for 12 hours at most.

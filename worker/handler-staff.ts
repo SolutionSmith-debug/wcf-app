@@ -204,13 +204,16 @@ handlerStaff.get("/", async (c) => {
   }
 });
 
-/** Dog records coming due or past due, for handlers with an open placement. */
+/** Dog records coming due or past due, for handlers with an open placement. Also on My work (todo.ts). */
+export async function staffDue(c: C): Promise<StaffDue> {
+  if (useMock(c.env, c.req.url)) return cleanStaffDue(mockStaffDue(), "https://example.my.salesforce.com", etToday(), true);
+  const s = c.get("session");
+  return cleanStaffDue(await apexHandler(c.env, s, "GET", "/due"), s.instanceUrl);
+}
 handlerStaff.get("/due", async (c) => {
   if (new URL(c.req.url).search) return c.json({ error: "bad_request" }, 400);
-  if (useMock(c.env, c.req.url)) return c.json(cleanStaffDue(mockStaffDue(), "https://example.my.salesforce.com", etToday(), true));
-  const s = c.get("session");
   try {
-    return c.json(cleanStaffDue(await apexHandler(c.env, s, "GET", "/due"), s.instanceUrl));
+    return c.json(await staffDue(c));
   } catch (e) {
     return handleSfError(c, e);
   }
