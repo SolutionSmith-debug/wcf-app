@@ -60,7 +60,7 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   weeklyChecks: (r) => ({ title: some(count(r.n), "week", "weeks"), detail: "Read the questions, then approve them", n: count(r.n) }),
   quizzes: (r) => ({ title: line(r.who, 160) || "Unknown person", detail: line(r.module, 160) || null }),
   uploads: (r) => counted(r, "upload nobody has looked at", "uploads nobody has looked at"),
-  posts: (r) => counted(r, "post waiting for a moderator", "posts waiting for a moderator"),
+  posts: (r) => counted(r, "post or message waiting for a moderator", "posts or messages waiting for a moderator"),
   volunteerHours: (r) => ({
     title: line(r.event, 120) || "An event", detail: `${some(count(r.n), "volunteer", "volunteers")} checked in without hours`, n: count(r.n),
     href: `/check-in/${encodeURIComponent(line(r.id, 18))}`,

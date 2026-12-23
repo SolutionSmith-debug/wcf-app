@@ -107,6 +107,13 @@ function Standing({ d }: { d: ForumOverview }) {
           A super admin gives and takes away the role on <a href="/staff-access" onClick={onLink}>Staff access</a>.
         </li>
         {s.open && <li>{s.posting && !none ? "Members can post and reply." : "Members can read but not post."}</li>}
+        {s.open && (
+          <li>
+            Graduates {s.messages && !none ? "can send each other private messages" : "can’t send private messages"}.{" "}
+            {s.photos ? `A post can carry a photo${s.reviewPhotos || s.reviewFirst ? ", and a moderator sees it first" : ""}.` : "Posts can’t carry a photo."}{" "}
+            {s.emailNotices ? "Members get an email when something is new for them." : "Nobody is emailed when something is new."}
+          </li>
+        )}
         <li>{d.builtIn ? "Nobody has saved the settings yet, so the built-in ones apply." : `Settings last changed${d.changedBy ? ` by ${d.changedBy}` : ""}${d.changedOn ? `, ${etTime(d.changedOn)}` : ""}.`}</li>
       </ul>
       <p className="hint">
