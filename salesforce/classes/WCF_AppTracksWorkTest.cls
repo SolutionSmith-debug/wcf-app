@@ -40,6 +40,7 @@ private class WCF_AppTracksWorkTest {
         insert c;
         WCF_MemberEvents.haveStatuses(c.Id);
         insert new CampaignMember(CampaignId = c.Id, ContactId = cs[0].Id, Status = WCF_AppEvents.SIGNED);
+        insert new Task(WhoId = cs[0].Id, TaskSubtype = 'Email', Status = 'Completed', Subject = 'Email: ZZTEST your class starts Monday');
     }
     static Id who(String last) { return [SELECT Id FROM Contact WHERE LastName = :last].Id; }
 
@@ -81,6 +82,7 @@ private class WCF_AppTracksWorkTest {
             }
         }
         List<String> wrong = new List<String>();
+        Test.startTest();
         for (Press p : all) System.runAs(own) { if (send(p) != 200) wrong.add(p.path + ': ' + RestContext.response.statusCode + ' ' + said()); }
         System.assertEquals(new List<String>(), wrong, track);
     }
@@ -106,26 +108,58 @@ private class WCF_AppTracksWorkTest {
             new Press('wcfapp', 'tools/stage', new Map<String, Object>{ 'id' => prog, 'stage' => 'Interview', 'reason' => 'References are in' })
         });
         System.assertEquals('Interview', [SELECT Service_Dog_Stage__c FROM WCF_Program__c WHERE Id = :prog].Service_Dog_Stage__c);
+        WCF_Handler_Upload__c up = [SELECT Seen_By_Staff__c, Seen_By__r.LastName FROM WCF_Handler_Upload__c WHERE Handler__c = :who('TrackWork')];
+        System.assert(up.Seen_By_Staff__c && up.Seen_By__r.LastName.contains('dogwork'));
     }
 
-    @IsTest static void communityRelationsSavesItsOwnWork() {
-        User u = WCF_AppTestRoles.onTrack('crwork', CR);
-        // Making a campaign takes Salesforce's own Marketing User box as well: see the README.
-        System.runAs(new User(Id = UserInfo.getUserId())) { update new User(Id = u.Id, UserPermissionsMarketingUser = true); }
+    /** The person's timeline: canine operations reads its own stage moves. An email's subject can name another program, so no track reads those. */
+    @IsTest static void aTimelineShowsTheMovesAndNoTracksEmails() {
+        Id p = who('TrackWork'), prog = [SELECT Id FROM WCF_Program__c WHERE Contact__c = :who('TrackWork')].Id;
+        User dog = WCF_AppTestRoles.onTrack('dogline', DOG);
+        System.runAs(dog) {
+            System.assertEquals(200, send(new Press('wcfapp', 'tools/stage', new Map<String, Object>{ 'id' => prog, 'stage' => 'Interview', 'reason' => 'References are in' })), said());
+            WCF_AppSafety.reset();
+            Map<String, Object> t = WCF_AppTools.timeline(p);
+            String all = JSON.serialize(t);
+            System.assert(all.contains('References are in'), all);
+            System.assert(!all.contains('class starts Monday'), all);
+            System.assert(JSON.serialize(t.get('hidden')).contains('"emails"'));
+        }
+        for (String g : new List<String>{ RES, CR }) System.runAs(WCF_AppTestRoles.onTrack('line', g)) {
+            String all = JSON.serialize(WCF_AppTools.timeline(p));
+            System.assert(!all.contains('References are in') && !all.contains('class starts Monday'), g + ' ' + all);
+        }
+    }
+
+    @IsTest static void communityRelationsChecksPeopleIn() {
         Id ev = [SELECT Id FROM Campaign WHERE Name = 'ZZTEST Track pantry'].Id, p = who('TrackWork');
-        String today = String.valueOf(WCF_AppEvents.todayEt());
-        onlyFor(CR, u, new List<Press>{
+        onlyFor(CR, WCF_AppTestRoles.onTrack('crwork', CR), new List<Press>{
             new Press('wcfevents', 'checkin', new Map<String, Object>{ 'eventId' => ev, 'contactId' => p, 'method' => 'Tap' }),
             new Press('wcfevents', 'undo', new Map<String, Object>{ 'eventId' => ev, 'contactId' => p }),
             new Press('wcfevents', 'checkin', new Map<String, Object>{ 'eventId' => ev, 'contactId' => p, 'method' => 'Scan' }),
-            new Press('wcfevents', 'hours', new Map<String, Object>{ 'eventId' => ev, 'contactId' => p, 'hours' => 2 }),
+            new Press('wcfevents', 'hours', new Map<String, Object>{ 'eventId' => ev, 'contactId' => p, 'hours' => 2 })
+        });
+    }
+
+    @IsTest static void communityRelationsAddsPeopleAndHours() {
+        Id ev = [SELECT Id FROM Campaign WHERE Name = 'ZZTEST Track pantry'].Id;
+        onlyFor(CR, WCF_AppTestRoles.onTrack('crhours', CR), new List<Press>{
             new Press('wcfevents', 'walkin', new Map<String, Object>{ 'eventId' => ev, 'firstName' => 'Zz', 'lastName' => 'TrackNew', 'email' => 'zz.tracknew@example.org', 'phone' => null }),
             new Press('wcfevents', 'hoursall', new Map<String, Object>{ 'eventId' => ev, 'hours' => 3 }),
-            new Press('wcfevents', 'log', new Map<String, Object>{ 'eventId' => ev, 'contactId' => who('TrackWalker'), 'day' => today, 'hours' => 1 }),
-            new Press('wcfsite', 'campaign', new Map<String, Object>{ 'name' => 'ZZTEST Track next', 'startDate' => today, 'description' => 'zz', 'active' => true }),
-            new Press('wcfsite', 'campaign/active', new Map<String, Object>{ 'id' => ev, 'active' => false })
+            new Press('wcfevents', 'log', new Map<String, Object>{ 'eventId' => ev, 'contactId' => who('TrackWalker'), 'day' => String.valueOf(WCF_AppEvents.todayEt()), 'hours' => 1 })
         });
         System.assertEquals(1, [SELECT COUNT() FROM Contact WHERE Email = 'zz.tracknew@example.org']);
+    }
+
+    @IsTest static void communityRelationsOpensAndClosesSignUps() {
+        User u = WCF_AppTestRoles.onTrack('crsite', CR);
+        // Making a campaign takes Salesforce's own Marketing User box as well: see the README.
+        System.runAs(new User(Id = UserInfo.getUserId())) { update new User(Id = u.Id, UserPermissionsMarketingUser = true); }
+        Id ev = [SELECT Id FROM Campaign WHERE Name = 'ZZTEST Track pantry'].Id;
+        onlyFor(CR, u, new List<Press>{
+            new Press('wcfsite', 'campaign', new Map<String, Object>{ 'name' => 'ZZTEST Track next', 'startDate' => String.valueOf(WCF_AppEvents.todayEt()), 'description' => 'zz', 'active' => true }),
+            new Press('wcfsite', 'campaign/active', new Map<String, Object>{ 'id' => ev, 'active' => false })
+        });
         System.assertEquals(false, [SELECT IsActive FROM Campaign WHERE Id = :ev].IsActive);
     }
 

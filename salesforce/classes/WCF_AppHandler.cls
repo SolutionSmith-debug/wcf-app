@@ -62,10 +62,9 @@ global with sharing class WCF_AppHandler {
             Map<String, Object> b = o instanceof Map<String, Object> ? (Map<String, Object>) o : new Map<String, Object>();
             WCF_Handler_Upload__c u = one(b.get('id') instanceof String ? (String) b.get('id') : null);
             if (!u.Seen_By_Staff__c) {
-                u.Seen_By_Staff__c = true;
-                u.Seen_On__c = System.now();
-                u.Seen_By__c = UserInfo.getUserId();
-                Database.update(u, AccessLevel.USER_MODE);
+                // Only the fields being changed: the record as read also carries fields staff can only read, and USER_MODE refuses those.
+                Database.update(new WCF_Handler_Upload__c(Id = u.Id, Seen_By_Staff__c = true, Seen_On__c = System.now(), Seen_By__c = UserInfo.getUserId()),
+                    AccessLevel.USER_MODE);
             }
             send(200, new Map<String, Object>{ 'ok' => true });
         } catch (StopException s) {

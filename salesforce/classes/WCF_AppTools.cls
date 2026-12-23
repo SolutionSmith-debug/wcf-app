@@ -342,20 +342,23 @@ global with sharing class WCF_AppTools {
             }
         } catch (Exception e) { hidden.add('outreach'); }
 
-        // Emails sent to the person, and service dog stage moves made in the app (with the reason given).
+        // Emails sent to the person, and service dog stage moves made in the app (with the reason given). An email's subject can
+        // name another track's program, so someone on a track sees the moves alone.
+        Boolean onTrack = WCF_AppTracks.mine() != null;
+        if (onTrack) hidden.add('emails');
         try {
             for (Task t : [SELECT Subject, TaskSubtype, CreatedDate, Description, CreatedBy.Name FROM Task WHERE WhoId = :cid
                     WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 100]) {
                 String subj = t.Subject == null ? '' : t.Subject;
                 if (t.TaskSubtype == 'Email') {
-                    if (internal(subj)) continue;
+                    if (onTrack || internal(subj)) continue;
                     events.add(new Entry(atTime(t.CreatedDate), 'email', 'Email sent: ' + subj.removeStart('Email: ').left(200), null, null));
                 } else if (subj.startsWith(STAGE_TASK)) {
                     events.add(new Entry(atTime(t.CreatedDate), 'dog', subj.left(200), t.Description == null ? null : t.Description.left(500),
                         t.CreatedBy == null ? null : t.CreatedBy.Name));
                 }
             }
-        } catch (Exception e) { hidden.add('emails'); }
+        } catch (Exception e) { if (!onTrack) hidden.add('emails'); }
 
         // Events, volunteer hours and gifts (WCF_PersonActivity): each only for staff who can read that part.
         try { WCF_PersonActivity.events(cid, events); } catch (Exception e) { hidden.add('events'); }
