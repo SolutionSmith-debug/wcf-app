@@ -4,7 +4,7 @@
 import { SalesforceError } from "./salesforce";
 import { REQUIRED, type ApprovalAsk, type ApprovalType } from "./approvals-types";
 
-interface Rule { key: ApprovalType; label: string; approver: string | null; alternate: string | null; second: "Never" | "Always" | "If clinical data"; secondApprover: string | null; max: number | null; days: number; status: "Recommended" | "Ratified"; basis: string | null; requirements: string | null }
+interface Rule { key: ApprovalType; label: string; approver: string | null; alternate: string | null; anyAdmin?: boolean; second: "Never" | "Always" | "If clinical data"; secondApprover: string | null; max: number | null; days: number; status: "Recommended" | "Ratified"; basis: string | null; requirements: string | null }
 interface Req {
   id: string; ref: string; type: ApprovalType; status: string; title: string; reason: string; ask: ApprovalAsk; by: string; on: number;
   first: { by: string; on: number } | null; second: { by: string; on: number } | null; decidedBy: string | null; decidedOn: number | null; note: string | null;
@@ -13,6 +13,8 @@ interface Req {
 
 const DAY = 86_400_000;
 const ME = "Sample Staff";
+/** Who counts as an admin in the sample data (Salesforce: WCF_Admins). */
+const ADMINS = [ME, "Sample Program Lead"];
 let rules: Rule[] = [];
 let reqs: Req[] = [];
 let seq = 1010;
@@ -30,7 +32,7 @@ export function resetApprovalsMock(): void {
       basis: "leadership review, Dec 21 2026 (sample)", requirements: "Amount and what it pays for. Payments themselves stay with Finance." },
     { key: "export", label: "Personal-data export", approver: null, alternate: null, second: "If clinical data", secondApprover: null, max: null, days: 7, status: "Recommended",
       basis: "leadership review, Dec 21 2026 (sample)", requirements: "Purpose, the least data needed, who receives it and how it is sent securely." },
-    { key: "merge", label: "Record merge", approver: null, alternate: null, second: "Never", secondApprover: null, max: null, days: 7, status: "Recommended",
+    { key: "merge", label: "Record merge", approver: null, alternate: null, anyAdmin: true, second: "Never", secondApprover: null, max: null, days: 7, status: "Recommended",
       basis: "leadership review, Dec 21 2026 (sample)", requirements: "Matching evidence and how to undo it." },
   ];
   const mk = (n: number, type: ApprovalType, by: string, daysAgo: number, ask: Partial<ApprovalAsk> & { title: string; reason: string }): Req => ({
@@ -66,19 +68,22 @@ resetApprovalsMock();
 const ruleOf = (t: ApprovalType) => rules.find((r) => r.key === t) ?? null;
 const needsSecond = (a: Rule, r: Req) => a.second === "Always" || (a.second === "If clinical data" && r.ask.clinical === true);
 const decider = (a: Rule, r: Req) => (a.approver !== null && a.approver === r.by ? a.alternate : a.approver);
+const decides = (a: Rule | null, r: Req, me: string) => !!a && me !== r.by && (decider(a, r) === me || (a.anyAdmin === true && ADMINS.includes(me)));
 function blocked(a: Rule | null, r: Req): string | null {
   if (!a) return "type_not_open";
-  if (!a.approver) return "approver_not_named";
-  if (a.approver === r.by && !a.alternate) return "alternate_not_named";
+  if (!decider(a, r)) {
+    if (!a.anyAdmin) return a.approver ? "alternate_not_named" : "approver_not_named";
+    if (ADMINS.every((x) => x === r.by)) return "no_other_admin";
+  }
   if (needsSecond(a, r) && !a.secondApprover) return "second_not_named";
   if (needsSecond(a, r) && a.secondApprover === r.by) return "second_is_requester";
   return null;
 }
 function partFor(a: Rule | null, r: Req, me: string): "approver" | "second" | null {
   if (!a || me === r.by) return null;
-  if (decider(a, r) === me && !r.first) return "approver";
+  if (decides(a, r, me) && !r.first) return "approver";
   if (needsSecond(a, r) && a.secondApprover === me && !r.second && r.first?.by !== me) return "second";
-  if (decider(a, r) === me) return "approver";
+  if (decides(a, r, me)) return "approver";
   return null;
 }
 const overLimit = (a: Rule | null, r: Req) => !!a && a.max !== null && (r.ask.amount ?? 0) > a.max;
@@ -98,7 +103,7 @@ function shape(r: Req, me: string): Record<string, unknown> {
     needsSecond: !!a && needsSecond(a, r), decidedBy: r.decidedBy, decidedOn: iso(r.decidedOn), note: r.note, expiresOn: r.expires,
     doneOn: iso(r.done?.on), doneBy: r.done?.by ?? null, doneEvidence: r.done?.evidence ?? null, boardItemId: r.boardItemId, mergeId: r.mergeId ?? null,
     blocked: r.status === "Waiting" ? blocked(a, r) : null, overLimit: overLimit(a, r), part, canDecide: part !== null,
-    canWithdraw: mine && r.status === "Waiting", canMarkDone: !r.mergeId && (mine || (!!a && decider(a, r) === me)) && status === "Approved",
+    canWithdraw: mine && r.status === "Waiting", canMarkDone: !r.mergeId && (mine || decides(a, r, me)) && status === "Approved",
   };
 }
 
@@ -109,7 +114,7 @@ export function mockQueue(me: string): unknown {
     asOf: new Date().toISOString(),
     types: labels.map(([key, label]) => {
       const a = ruleOf(key);
-      return a ? { key, label, open: true, approver: a.approver, alternate: a.alternate, secondReview: a.second, secondApprover: a.secondApprover,
+      return a ? { key, label, open: true, approver: a.approver, alternate: a.alternate, anyAdmin: a.anyAdmin === true, secondReview: a.second, secondApprover: a.secondApprover,
         maxAmount: a.max, days: a.days, status: a.status, basis: a.basis, requirements: a.requirements } : { key, label, open: false };
     }),
     requests: [...reqs].sort((x, y) => y.on - x.on).map((r) => shape(r, me)),
@@ -176,7 +181,7 @@ export function mockWithdraw(me: string, rid: string): unknown {
 export function mockDone(me: string, rid: string, evidence: string): unknown {
   const r = find(rid), a = ruleOf(r.type);
   if (r.status !== "Approved") refuse("bad_change");
-  if (r.by !== me && (!a || decider(a, r) !== me)) refuse("not_yours");
+  if (r.by !== me && !decides(a, r, me)) refuse("not_yours");
   if (r.expires && r.expires < ymd(Date.now())) refuse("expired");
   r.status = "Done";
   r.done = { by: me, on: Date.now(), evidence };

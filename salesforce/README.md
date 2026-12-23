@@ -910,8 +910,9 @@ Finds records that may be the same person, asks for the merge, carries it out on
 - Which record stays: the one further along in the program, the one with course work, a form draft or a check-in draft in
   the app (those carry the Contact Id in a key), and the one the app account belongs to (checked in the Worker, since
   accounts live in D1). When each record has one of these, the app refuses.
-- Approval: a "Record merge" request (`WCF_Decision_Authority__c` row, off until leadership turns it on and names the
-  approver). The asker can't approve it. The asker or the approver carries it out before it runs out. If either person's
+- Approval: a "Record merge" request (`WCF_Decision_Authority__c` row, off until it is turned on). Any admin may decide it
+  (Seth, Dec 23 2026: "Any admin should be able to approve"; `Any_Admin__c` on the row). The asker can't approve it, and nobody
+  decides on a merge of their own participant record. The asker or an admin carries it out before it runs out. If either person's
   name, contact details, consents or status changed since the request, it stops and has to be asked for again.
 - What the kept record gets: the picked name and contact details; anything it had empty; the stricter answer on contact
   limits and research consent; notes added under its own. Never the interest status or volunteer interest: changing those
@@ -928,8 +929,8 @@ Finds records that may be the same person, asks for the merge, carries it out on
 - `WCF_App_User` gains the class `WCF_AppMerge` and nothing else.
 - Deploy order (LetterFix first): `WCF_Merge__c`, then `WCF_PersonMerge`, `WCF_Approvals`, `WCF_AppApprovals`,
   `WCF_TimeEntries`, `WCF_AppMerge` and the tests together, then the permission set.
-- **Not in Production, and no real person has been merged.** Production needs Seth's go-ahead, a named approver, and a
-  look at this list again.
+- **Not in Production, and no real person has been merged.** Production needs Seth's go-ahead, the row turned on with
+  `Any_Admin__c`, two admins in the app, and a look at this list again.
 
 ## Staff approvals and board review
 From WCF's Asynchronous Board Review template and the Dec 21 2026 leadership review. Review is not authorization:
@@ -940,10 +941,15 @@ anyone editing records in Salesforce.
     claim, service dog operating cost, personal-data export, record merge, system change): approver, alternate,
     second person, staff limit, how long an approval lasts, status (Recommended or Ratified). One active row per kind.
     **Names are entered in Salesforce only, never in this repo.** Leave a kind's approver empty until leadership
-    names one: its requests wait "approver not named". Payments are not a kind: all payments are final and the
+    names one: its requests wait "approver not named". Or tick `Any_Admin__c` on the row: then any admin decides that
+    kind and nobody has to be named (Seth, Dec 23 2026). On for record merges; each other kind is its own tick. Payments are not a kind: all payments are final and the
     app never releases or refunds one.
   - `objects/WCF_Approval_Request__c` — one exact action asked for. What was asked can't change once sent; the
     asker can't approve it; over the limit it can only go to the board ("Awaiting board" makes a draft board item).
+  - `classes/WCF_Admins.cls` — the one place that says who an admin of the app is: an active user with the app sign-in, on
+    no track, who has "Modify All Data" (a Salesforce administrator) or holds `WCF_Super_Admin`. A request of an any-admin kind is shared with
+    every admin when it is sent; someone made an admin later gets the waiting ones when they next open Approvals or My work.
+    Use this class for anything else "any admin" may do. It opens nothing kept for super admins.
   - `classes/WCF_Approvals.cls` (trigger rules), `WCF_AppApprovals.cls` (`/services/apexrest/wcfapprovals/v1/*`,
     with sharing, USER_MODE), `WCF_AppApprovalsTest.cls`; triggers `WCF_ApprovalRequestTrigger`,
     `WCF_DecisionAuthorityTrigger`.
@@ -970,7 +976,7 @@ anyone editing records in Salesforce.
   - Director sign-in is off twice: the Worker's `BOARD_DIRECTOR_SIGNIN` var (`"0"` in `wrangler.jsonc`) and, per
     seat, the Secretary's access check (`Access_Verified_On__c`), which passes only for a login that reaches the
     board area and nothing else. Open it only when board-only permissions and licenses are verified.
-- Deploy order (LetterFix first): custom permissions, the objects and fields, `WCF_Approvals`, `WCF_Board`,
+- Deploy order (LetterFix first): custom permissions, the objects and fields (with their field access), `WCF_Admins`, `WCF_Approvals`, `WCF_Board`,
   `WCF_BoardShare`, the triggers, `WCF_AppApprovals`, `WCF_AppBoard`, the tests, then the permission sets
   (`WCF_App_User` last). Then, in Salesforce: authority rows for each kind (approvers only once named), the roster
   seats, and assign the Secretary, Chair and responder permission sets to the people in those roles.

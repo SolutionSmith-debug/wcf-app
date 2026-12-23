@@ -47,7 +47,7 @@ function shapeRule(t: Record<string, unknown>): ApprovalRule | null {
   if (!key || !label) return null;
   return {
     key, label, open: t.open === true,
-    approver: str(t.approver, 121), alternate: str(t.alternate, 121),
+    approver: str(t.approver, 121), alternate: str(t.alternate, 121), anyAdmin: t.anyAdmin === true,
     secondReview: pick(t.secondReview, SECOND_REVIEW), secondApprover: str(t.secondApprover, 121),
     maxAmount: num(t.maxAmount, 0, 1e9), days: num(t.days, 1, 365),
     status: pick(t.status, ["Recommended", "Ratified"] as const), basis: str(t.basis, 255), requirements: str(t.requirements, 2000),
