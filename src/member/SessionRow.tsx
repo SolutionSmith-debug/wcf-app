@@ -1,6 +1,8 @@
+import type { MyNight } from "../lib/attendance-types";
 import type { CheckWeek } from "../lib/knowledge-types";
 import { onLink } from "../lib/router";
 import type { MemberClass } from "../lib/types";
+import { NightNote } from "./Attendance";
 import { longDay } from "./parts";
 import { RateSession } from "./RateSession";
 
@@ -9,8 +11,9 @@ type Session = NonNullable<MemberClass["cohort"]>["sessions"][number];
 /**
  * One session on My class: week, topic, date, and what the member can do about it (rate it once it has ended, and
  * take that week's check once it opens). check: that week's check, when the class offers one.
+ * night: their own attendance for it, once it has happened and anything was recorded.
  */
-export function SessionRow({ s, check }: { s: Session; check?: CheckWeek }) {
+export function SessionRow({ s, check, night }: { s: Session; check?: CheckWeek; night?: MyNight }) {
   const rate = s.canRate || s.rating !== null;
   const take = !!check && (check.open || check.done);
   const act = rate || take;
@@ -20,6 +23,7 @@ export function SessionRow({ s, check }: { s: Session; check?: CheckWeek }) {
       <span className="s-title">{s.title ?? `Session ${s.week}`}</span>
       {(s.when === "today" || s.when === "next") && <span className="tag">{s.when === "today" ? "Today" : "Next"}</span>}
       <span className="s-date">{longDay(s.date)}</span>
+      {night && <NightNote n={night} />}
       {act && (
         <div className="s-actions">
           {rate && <RateSession s={s} />}

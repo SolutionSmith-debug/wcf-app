@@ -5,6 +5,8 @@ import { onLink } from "../lib/router";
 import type { DueReminder } from "../lib/handler";
 import type { MemberClass, MemberHome } from "../lib/types";
 import { binderNeeded } from "./AfterCourse";
+import { dueText, openMakeup } from "./Attendance";
+import type { MyNight } from "../lib/attendance-types";
 import { memberApi } from "./api";
 import { CallMe } from "./CallMe";
 import { OutLink, longDay, useMemberRead } from "./parts";
@@ -23,12 +25,13 @@ export function HomePage({ onEnd, handler, reminders, applyOpen }: { onEnd: (why
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
   const cert = useMemberRead(memberApi.certificate, onEnd);
+  const att = useMemberRead(memberApi.attendance, onEnd);
   const training = useTrainingCount(handler);
   const data = home.data;
   return (
     <>
       <h1>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
-      {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} />}
+      {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} makeup={openMakeup(att.data, mine.data.cohort?.state === "finished" ? [] : mine.data.cohort?.sessions ?? [])} />}
       <DueReminders items={reminders} link />
       <PhotoReminder onEnd={onEnd} />
       <ChecksNote onEnd={onEnd} />
@@ -101,10 +104,10 @@ function PhotoReminder({ onEnd }: { onEnd: (why: string) => void }) {
 }
 
 /**
- * One box: a class today, else the next class, else a check-in that's open, the latest session still waiting for their rating,
- * and the binder address when WCF needs it. Nothing when there's nothing soon.
+ * One box: a class today, else the next class, a make-up that's open, a check-in that's open, the latest session still
+ * waiting for their rating, and the binder address when WCF needs it. Nothing when there's nothing soon.
  */
-function ComingUp({ c, binder }: { c: MemberClass; binder: boolean }) {
+function ComingUp({ c, binder, makeup }: { c: MemberClass; binder: boolean; makeup?: MyNight }) {
   const k = c.cohort;
   const today = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "today" && !s.canRate) : undefined;
   const next = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "next") : undefined;
@@ -112,7 +115,8 @@ function ComingUp({ c, binder }: { c: MemberClass; binder: boolean }) {
   // Asked once per session: it stays until they rate it or the week to rate it ends.
   const [rate] = useState(() => k?.sessions.filter((s) => s.canRate && s.rating === null).at(-1));
   const zoom = needsZoomTest(c);
-  if (!today && !next && !open && !rate && !binder && !zoom) return null;
+  const due = dueText(makeup?.makeup?.due ?? null);
+  if (!today && !next && !open && !rate && !binder && !zoom && !makeup) return null;
   return (
     <section className="coming" aria-labelledby="coming-h">
       <h2 id="coming-h">Coming up</h2>
@@ -131,13 +135,18 @@ function ComingUp({ c, binder }: { c: MemberClass; binder: boolean }) {
           <p><a href="/member/class" onClick={onLink}>See your class</a></p>
         </>
       )}
-      {zoom && (
+      {makeup && (
         <p className={today || next ? "coming-also" : "coming-what"}>
+          Your Week {makeup.week} make-up is open{due ? ` until ${due}` : ""}. Use the link WCF emailed you. <a href="/member/class" onClick={onLink}>See your class</a>
+        </p>
+      )}
+      {zoom && (
+        <p className={today || next || makeup ? "coming-also" : "coming-what"}>
           Before your first class, test Zoom on the device you&rsquo;ll use. It takes about two minutes. <a href="/member/class" onClick={onLink}>Test your Zoom</a>
         </p>
       )}
       {open && (
-        <p className={today || next ? "coming-also" : "coming-what"}>
+        <p className={today || next || makeup ? "coming-also" : "coming-what"}>
           Your {open.label.toLowerCase()} is open. <a href="/member/checkin" onClick={onLink}>Fill it in now</a>
         </p>
       )}
