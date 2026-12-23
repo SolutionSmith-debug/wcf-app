@@ -50,7 +50,7 @@ function salesforce(scoresStatus: "ok" | "forbidden" | "own" | "wrong" = "ok") {
       return json({ asOf: "x", tiles: [], work: [], safety: { lead: "Lee Lead", deputy: null, flags: true, scores: "yes", email: "leak@example.org" } });
     }
     if (url === `${SF}/staff`) {
-      return json({ staff: [{ id: USER, name: "Sam Viewer", me: true, responder: true, role: "deputy" }, { id: "005WK000000TEST3AA", name: "Kim", me: false, responder: "true", role: "boss" }] });
+      return json({ staff: [{ id: USER, name: "Sam Viewer", me: true, responder: true, role: "deputy" }, { id: "005WK000000TEST3AA", name: "Kim", me: false, responder: "true", role: "boss", track: "k9" }] });
     }
     throw new Error("unexpected fetch " + url + " " + (init?.method ?? "GET"));
   });
@@ -158,8 +158,8 @@ describe("no self-access and safety roles", () => {
     const ck = await signIn();
     const staff = await (await call(e, `${BASE}/api/staff`, { cookie: ck })).json<{ staff: unknown[] }>();
     expect(staff.staff).toEqual([
-      { id: USER, name: "Sam Viewer", me: true, responder: true, role: "deputy" },
-      { id: "005WK000000TEST3AA", name: "Kim", me: false, responder: false, role: null },
+      { id: USER, name: "Sam Viewer", me: true, responder: true, role: "deputy", track: null },
+      { id: "005WK000000TEST3AA", name: "Kim", me: false, responder: false, role: null, track: "k9" },
     ]);
   });
 });

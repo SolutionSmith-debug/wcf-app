@@ -2,6 +2,7 @@
 // Every person here is fictional. Nothing in this file is ever served from a real host.
 
 import { SalesforceError } from "./salesforce";
+import { mayTake, type TrackKey } from "../src/lib/tracks";
 import type {
   HomeData, IntakeData, K9Data, OutreachStatus, PersonData, ResiliencyData, SearchData, StaffData, SumDogApp, SumDogCheckin,
   SummaryData, SummaryDays, SummaryProgram, SumOutreach, SumPerson, SystemsData, Track, WorkData, WorkFilter, WorkItem,
@@ -105,8 +106,11 @@ function sorted(items: WorkItem[]): WorkItem[] {
   return items.sort((a, b) => a.priority - b.priority || Number(b.overdue) - Number(a.overdue) || b.ageDays - a.ageDays);
 }
 
-export function mockWork(filter: WorkFilter): WorkData {
-  const open = store.filter(OPEN).map(toItem);
+/** The sample app as someone on a track sees it (DEV_MOCK_TRACK): their own follow-ups, and no flagged ones. */
+const onTrack = (track: TrackKey | null) => (o: { reason: string }) => mayTake(track, o.reason);
+
+export function mockWork(filter: WorkFilter, track: TrackKey | null = null): WorkData {
+  const open = store.filter(OPEN).filter(onTrack(track)).map(toItem);
   const pick: Record<WorkFilter, (i: WorkItem) => boolean> = {
     all: () => true,
     mine: (i) => i.mine,
@@ -121,8 +125,8 @@ export function mockWork(filter: WorkFilter): WorkData {
   return { asOf: new Date().toISOString(), items: sorted(open.filter(pick[filter])) };
 }
 
-export function mockHome(): HomeData {
-  const open = store.filter(OPEN).map(toItem);
+export function mockHome(track: TrackKey | null = null): HomeData {
+  const open = store.filter(OPEN).filter(onTrack(track)).map(toItem);
   const c = (f: (i: WorkItem) => boolean) => open.filter(f).length;
   return {
     asOf: new Date().toISOString(),
@@ -134,17 +138,17 @@ export function mockHome(): HomeData {
       { key: "interest", label: "New Resiliency interest", count: c((i) => i.reason === "New Interest"), hint: "Interest forms waiting for a first contact", filter: "interest" },
       { key: "k9", label: "Service dog applicants waiting", count: c((i) => i.track === "k9"), hint: "Applications waiting for outreach", filter: "k9" },
       { key: "community", label: "Inquiries and volunteers", count: c((i) => i.track === "community"), hint: "Website, partner and volunteer inquiries waiting for follow-up", filter: "community" },
-    ],
+    ].filter((t) => !track || ["mine", "overdue"].includes(t.key) || (t.key === "calls" || t.key === "interest" ? "resiliency" : t.key) === track),
     work: sorted(open).slice(0, 10),
     // Sample roles: the sample staff member is the deputy and the score viewer, so every panel can be tried.
-    safety: { lead: "Sample Coordinator", deputy: "Sample Staff", flags: true, scores: true },
+    safety: track ? { lead: null, deputy: null, flags: false, scores: false } : { lead: "Sample Coordinator", deputy: "Sample Staff", flags: true, scores: true },
   };
 }
 
-export function mockPerson(id: string): PersonData {
+export function mockPerson(id: string, track: TrackKey | null = null): PersonData {
   const p = PEOPLE[id];
   if (!p) throw new SalesforceError("not_found", "not found");
-  const mine = store.filter((o) => o.personId === id);
+  const mine = store.filter((o) => o.personId === id).filter(onTrack(track));
   const hasDog = mine.some((o) => o.track === "k9");
   const tracks: PersonData["tracks"] = [
     {
@@ -179,7 +183,7 @@ export function mockPerson(id: string): PersonData {
   return {
     asOf: new Date().toISOString(),
     person: { id, name: p.name, email: p.email, phone: p.phone, city: p.city, state: p.state },
-    tracks: id === "003SAMPLE0000006" ? [] : tracks,
+    tracks: id === "003SAMPLE0000006" ? [] : tracks.filter((t) => !track || t.key === track),
     outreach: mine.map((o) => ({
       id: o.id, ref: o.ref, reason: o.reason, status: o.status, openedOn: iso(o.openedDaysAgo),
       lastUpdateOn: o.lastUpdateDaysAgo === null ? null : iso(o.lastUpdateDaysAgo), lastUpdateBy: o.lastUpdateBy,
@@ -187,7 +191,7 @@ export function mockPerson(id: string): PersonData {
       assignedToId: o.assignedToId ?? null, assignedToName: staffName(o.assignedToId), followUpOn: o.followUpOn ?? null,
     })),
     salesforceUrl: "#sample-data",
-    canViewScores: true,
+    canViewScores: track === null,
   };
 }
 
@@ -213,6 +217,7 @@ export function mockStaff(): StaffData {
       id: x.id, name: x.name, me: x.id === ME,
       responder: x.id !== "005SAMPLE000000003",
       role: x.id === "005SAMPLE000000002" ? "lead" as const : x.id === ME ? "deputy" as const : null,
+      track: x.id === "005SAMPLE000000003" ? "k9" as const : null,
     })),
   };
 }
@@ -268,11 +273,11 @@ export function mockSearch(q: string): SearchData {
   };
 }
 
-export function mockResiliency(): ResiliencyData {
+export function mockResiliency(track: TrackKey | null = null): ResiliencyData {
   const risk = (o: MockOutreach) => ({ outreachId: o.id, ref: o.ref, personId: o.personId, name: o.personName, status: o.status, openedOn: iso(o.openedDaysAgo), owner: staffName(o.assignedToId) });
-  const openRisk = store.filter((o) => OPEN(o) && o.reason === "High-Risk Result");
+  const openRisk = store.filter((o) => !track && OPEN(o) && o.reason === "High-Risk Result");
   return {
-    asOf: new Date().toISOString(), available: true, rosters: true, zoomTests: true, checkins: true, riskAvailable: true, ratingsAvailable: true,
+    asOf: new Date().toISOString(), available: true, rosters: true, zoomTests: true, checkins: true, riskAvailable: !track, ratingsAvailable: true,
     cohorts: [
       {
         id: "a0YSAMPLE000004", name: "Cohort 4 (January)", status: "Planned", type: "Veteran", start: ymd(-25), end: ymd(-75), capacity: 15, finished: false,

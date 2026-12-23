@@ -64,22 +64,26 @@ global with sharing class WCF_AppMerge {
         Contact me = visible(new Set<Id>{ cid }).get(cid);
         Map<String, Object> found = WCF_PersonMerge.matches(cid);
         Map<Id, List<String>> why = new Map<Id, List<String>>();
+        Map<Id, Contact> full = new Map<Id, Contact>();
         for (Object o : (List<Object>) found.get('rows')) {
             Map<String, Object> m = (Map<String, Object>) o;
-            why.put(((SObject) m.get('record')).Id, (List<String>) m.get('why'));
+            Contact c = (Contact) m.get('record');
+            why.put(c.Id, (List<String>) m.get('why'));
+            full.put(c.Id, c);
         }
         List<Contact> others = new List<Contact>();
         Set<Id> ids = why.keySet();
-        for (Contact c : Database.query('SELECT Id, Name, CreatedDate, LeadSource, Email, MobilePhone, HomePhone, Phone, MailingCity, MailingState, Interest_Status__c FROM Contact WHERE Id IN :ids ORDER BY CreatedDate',
+        // Where they came from and their program status are not everyone's to read (staff on a track): see fact() below.
+        for (Contact c : Database.query('SELECT Id, Name, CreatedDate, Email, MobilePhone, HomePhone, Phone, MailingCity, MailingState FROM Contact WHERE Id IN :ids ORDER BY CreatedDate',
                 AccessLevel.USER_MODE)) if (!WCF_AppSafety.isOwn(c.Id)) others.add(c);
         // The strongest matches first.
         List<Object> rows = new List<Object>();
         for (Integer n = 5; n > 0; n--) for (Contact c : others) {
             if (why.get(c.Id).size() != n || rows.size() >= MAX_MATCHES) continue;
             rows.add(new Map<String, Object>{
-                'id' => c.Id, 'name' => c.Name, 'added' => day(c.CreatedDate), 'source' => c.LeadSource, 'imported' => WCF_PersonMerge.imported(c), 'why' => why.get(c.Id),
+                'id' => c.Id, 'name' => c.Name, 'added' => day(c.CreatedDate), 'source' => WCF_PersonMerge.fact(full.get(c.Id), 'LeadSource'), 'imported' => WCF_PersonMerge.imported(full.get(c.Id)), 'why' => why.get(c.Id),
                 'email' => c.Email, 'phone' => c.MobilePhone != null ? c.MobilePhone : c.HomePhone != null ? c.HomePhone : c.Phone,
-                'city' => c.MailingCity == null ? null : c.MailingCity + (c.MailingState == null ? '' : ', ' + c.MailingState), 'status' => c.Interest_Status__c
+                'city' => c.MailingCity == null ? null : c.MailingCity + (c.MailingState == null ? '' : ', ' + c.MailingState), 'status' => WCF_PersonMerge.fact(full.get(c.Id), 'Interest_Status__c')
             });
         }
         return new Map<String, Object>{

@@ -14,6 +14,7 @@ const ACTION: Record<string, string> = {
   "progress.view": "Looked at participant progress (averages)",
   "store.printed": "Marked a store order printed", "store.unprinted": "Took back a printed mark",
   "access.review": "Marked the access review done", "access.give": "Gave a staff role", "access.take": "Took away a staff role",
+  "makeup.approve": "Approved a make-up recording", "makeup.unapprove": "Took back a make-up approval",
   "alerts.settings": "Changed alert or report settings",
   "agent.connect": "Connected an AI agent", "agent.disconnect": "Disconnected an AI agent", "agent.access": "AI agent permission check",
   "chat.notice": "Google Chat notice", "watch.alert": "Watchdog alert",

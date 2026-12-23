@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Held with every track. Turns on the restriction rule WCF Track: own follow-ups only, which hides other tracks' follow-ups. A person's track is in WCF Track on their user.</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Track: Own Follow-ups Only</label>
+</CustomPermission>

@@ -33,7 +33,7 @@ const lists = (over: Record<string, unknown> = {}) => ({
   areas: {
     approvals: [{ id: id(11), ref: "REQ-0007", kind: "export", who: "Kim Asker", since: etDay(-1), title: "SECRET title", reason: "SECRET reason" }],
     binders: [{ id: id(12), personId: PERSON, who: "Ben Binder", cohort: "Cohort 9", since: etDay(-3), address: "SECRET street" }],
-    recordings: [{ id: id(13), cohort: "Cohort 9", week: 3, since: etDay(-1), url: "https://SECRET.example" }],
+    recordings: [{ id: id(13), cohortId: id(9), cohort: "Cohort 9", week: 3, since: etDay(-1), url: "https://SECRET.example" }],
     uploads: [{ n: 4, since: etDay(-5) }],
     grants: [{ id: id(14), who: "Example Fund", what: "Interim report", kind: "Interim Report", due: etDay(-3), amount: 98765 }, { id: id(15), who: "Later Fund", what: "Final report", kind: "Final Report", due: etDay(9) }],
     recurring: [{ id: id(16), who: "Dee Donor", kind: "failed", n: 2, amount: 98765 }],
@@ -94,10 +94,10 @@ describe("everything waiting on one person", () => {
     expect(raw).not.toMatch(/SECRET|98765|madeUp/);
     expect(d.failed).toEqual([]);
     expect(of(d, "approvals")).toEqual([{
-      area: "approvals", id: id(11), title: "Personal-data export", detail: "REQ-0007 · asked by Kim Asker", href: "/approvals", since: etDay(-1), due: null, late: false, n: 1, mine: true,
+      area: "approvals", id: id(11), title: "Personal-data export", detail: "REQ-0007 · asked by Kim Asker", href: "/approvals", since: etDay(-1), due: null, late: false, n: 1,
     }]);
     expect(of(d, "binders")[0]).toMatchObject({ title: "Ben Binder", detail: "Certificate binder · Cohort 9", href: "/resiliency#binders" });
-    expect(of(d, "recordings")[0]).toMatchObject({ title: "Cohort 9, week 3", href: `${SFHOST}/lightning/r/Makeup_Video__c/${id(13)}/view` });
+    expect(of(d, "recordings")[0]).toMatchObject({ title: "Cohort 9, week 3", href: `/resiliency?cohort=${id(9)}` });
     expect(of(d, "uploads")[0]).toMatchObject({ title: "4 uploads nobody has looked at", n: 4 });
     expect(of(d, "grants").map((i) => [i.title, i.detail, i.late])).toEqual([["Example Fund", "Interim report", true], ["Later Fund", "Final report", false]]);
     expect(of(d, "recurring")[0]).toMatchObject({ title: "Dee Donor", detail: "Payment failed 2 times" });
@@ -121,6 +121,29 @@ describe("everything waiting on one person", () => {
     const { d, raw } = await load(org());
     expect(of(d, "accounts")).toEqual([expect.objectContaining({ title: "1 app account to match to a person", n: 1, since: etDay(-3), href: "/people#accounts" })]);
     expect(raw).not.toContain("shared_email");
+    // Intake is Resiliency's work: another track isn't handed it.
+    vi.restoreAllMocks();
+    expect(of((await load(org({ list: () => json(lists({ tracks: ["resiliency"] })) }))).d, "accounts")).toHaveLength(1);
+    vi.restoreAllMocks();
+    const k9 = (await load(org({ list: () => json(lists({ tracks: ["k9"] })) }))).d;
+    expect([of(k9, "accounts"), k9.areas.includes("accounts"), k9.failed]).toEqual([[], false, []]);
+  });
+
+  it("a volunteer's or donor's own sign-up is community relations' to check, apart from the interest forms", async () => {
+    const at = Math.floor(Date.now() / 1000) - 2 * 86_400;
+    const add = (n: number, source: string) => env.DB.prepare("INSERT INTO member_invites (id, contact_id, email_mac, status, source, reason, created_at) VALUES (?, ?, ?, 'review', ?, 'shared_email', ?)").bind(`todo-${n}`, PERSON, `mac${n}`, source, at).run();
+    await add(1, "form");
+    await add(2, "signup");
+    await add(3, "signup");
+    const seen = async (tracks: string[]) => {
+      vi.restoreAllMocks();
+      const { d } = await load(org({ list: () => json(lists({ tracks })) }));
+      return [...of(d, "accounts"), ...of(d, "signups")].map((i) => i.title);
+    };
+    expect(await seen([])).toEqual(["1 app account to match to a person", "2 sign-ups to match to a person"]);
+    expect(await seen(["resiliency"])).toEqual(["1 app account to match to a person"]);
+    expect(await seen(["community"])).toEqual(["2 sign-ups to match to a person"]);
+    expect(await seen(["k9"])).toEqual([]);
   });
 });
 
@@ -234,32 +257,41 @@ describe("who may ask", () => {
     expect(new Set(d.items.map((i) => TODO_AREAS[i.area].track))).toEqual(new Set(["resiliency", "k9", "community", "fundraising", "leadership"]));
     expect((await (await call(mock, `${LOCAL}/api/todo/shop`, { cookie: ck })).json<TodoShop>()).items.length).toBeGreaterThan(0);
   });
+
+  it("sample mode can show a track's own list", async () => {
+    const want = { resiliency: ["accounts", "binders", "recordings"], k9: ["dogRecords", "quizzes", "uploads"], community: ["signups", "volunteerHours"] };
+    for (const [track, own] of Object.entries(want)) {
+      const mock = makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: track });
+      const d = await (await call(mock, `${LOCAL}/api/todo`, { cookie: cookieFrom(await call(mock, `${LOCAL}/auth/login?return=/work`)) })).json<TodoData>();
+      expect(d.areas.filter((a) => a !== "followups").sort(), track).toEqual(["approvals", "approved", ...own].sort());
+      expect([d.tracks, d.work.every((w) => w.track === track), d.shop], track).toEqual([[track], true, track === "community"]);
+    }
+  });
 });
 
 describe("grouping by track", () => {
   const base = (over: Partial<TodoData> = {}): TodoData => ({
     asOf: "x", tracks: [], areas: ["followups", "binders", "uploads", "approvals", "recordings"], work: [], withOthers: {}, failed: [], listFailed: false, shop: false,
-    items: [...cleanTodo(lists(), SFHOST).items], ...over,
+    items: [...cleanTodo(lists()).items], ...over,
   });
   const wi = (n: number, over: Record<string, unknown>) => follow(n, { lastUpdateOn: null, lastUpdateBy: null, assignedToName: null, followUpOn: null, ...over }) as unknown as TodoData["work"][number];
   const shape = (d: TodoData, show: Parameters<typeof todoSections>[2] = "yours", shop: TodoShop | null = null) =>
     todoSections(d, shop, show).filter((s) => s.count > 0).map((s) => [s.track, s.groups.map((g) => g.area)]);
 
-  it("someone who manages no track in particular gets every track they may work in", () => {
+  it("shows everything someone may work in, by track", () => {
     expect(shape(base())).toEqual([["resiliency", ["recordings", "binders"]], ["k9", ["uploads"]], ["fundraising", ["grants", "recurring", "thanks", "giftCheck"]], ["leadership", ["approvals"]]]);
   });
 
-  it("a track's manager starts on it, plus what is theirs by name; the other tracks stay a press away", () => {
-    const d = base({ tracks: ["k9"], work: [wi(1, {}), wi(2, { track: "k9" }), wi(3, { mine: true, assignedToId: USER })], withOthers: { resiliency: 2, k9: 1 } });
-    expect(shape(d)).toEqual([["resiliency", ["followups"]], ["k9", ["followups", "uploads"]], ["leadership", ["approvals"]]]);
+  it("a track's manager also sees what a role on top of the track brings, such as flagged follow-ups for a responder", () => {
+    const d = base({ tracks: ["k9"], items: [], work: [wi(1, { reason: "High-Risk Result", priority: 1 }), wi(2, { track: "k9" })], withOthers: { k9: 1 } });
+    expect(shape(d)).toEqual([["resiliency", ["followups"]], ["k9", ["followups"]]]);
     expect(todoSections(d, null, "yours").map((s) => s.withOthers)).toEqual([0, 1, 0, 0, 0]);
-    expect(todoSections(d, null, "yours")[0].groups[0].work.map((w) => w.id)).toEqual([id(3)]);
-    expect(todoSections(d, null, "resiliency")[0].groups.find((g) => g.area === "followups")!.work).toHaveLength(2);
+    expect(shape(d, "k9")).toEqual([["k9", ["followups"]]]);
   });
 
   it("shop orders sit with Community relations", () => {
-    const shop: TodoShop = { ok: true, items: [{ area: "orders", id: "7", title: "Order 7", detail: null, href: "/store", since: null, due: null, late: true, n: 1, mine: false }] };
-    expect(shape(base({ tracks: ["community"] }), "yours", shop)).toEqual([["community", ["orders"]], ["leadership", ["approvals"]]]);
+    const shop: TodoShop = { ok: true, items: [{ area: "orders", id: "7", title: "Order 7", detail: null, href: "/store", since: null, due: null, late: true, n: 1 }] };
+    expect(shape(base({ items: [] }), "yours", shop)).toEqual([["community", ["orders"]]]);
   });
 
   it("urgent kinds come first, then late ones, and counts add up what each row stands for", () => {

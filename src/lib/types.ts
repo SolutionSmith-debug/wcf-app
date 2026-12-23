@@ -3,6 +3,7 @@ import type { ReferenceCounts } from "./dog-review";
 
 // Mirror of worker/types.ts data contract (kept separate: client and worker typecheck apart).
 import type { DogStage, FollowUp, ResStage } from "./journey";
+import type { MyTrack } from "./tracks";
 export type Track = "resiliency" | "k9" | "community";
 
 export interface WorkItem {
@@ -23,7 +24,7 @@ export interface OutreachEntry {
   lastUpdateOn: string | null; lastUpdateBy: string | null; log: string[]; open: boolean;
   assignedToId: string | null; assignedToName: string | null; followUpOn: string | null;
 }
-export interface StaffMember { id: string; name: string; me: boolean; responder: boolean; role: "lead" | "deputy" | null }
+export interface StaffMember { id: string; name: string; me: boolean; responder: boolean; role: "lead" | "deputy" | null; track: Track | null }
 /** Follow-ups that say something about a person's scores: only staff with a safety role see or take them. */
 export const FLAG_REASONS = new Set(["High-Risk Result", "Check-in Follow-up"]);
 export interface PersonData {
@@ -63,6 +64,8 @@ export interface ReviewRow { id: string; personId: string; name: string | null; 
 export interface OutboxMail { id: number; at: string; to: string; subject: string; text: string }
 export interface SessionInfo {
   user: { name: string };
+  /** The track they are on, for their menu and filters. */
+  mine: MyTrack;
   org: string;
   sampleData: boolean;
   idleSeconds: number;

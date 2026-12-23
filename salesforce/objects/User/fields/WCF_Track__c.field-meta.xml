@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>WCF_Track__c</fullName>
+    <description>The WCF web app track this staff user holds: resiliency, k9 or community. Set and cleared by the app's Staff access page (WCF_AppAccess), together with the track's permission set group. Restriction rules compare it, so don't type here.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Set by the WCF web app's Staff access page. Don't change it here.</inlineHelpText>
+    <label>WCF Track</label>
+    <length>40</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

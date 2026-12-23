@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RestrictionRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <active>true</active>
+    <description>The canine operations track sees service dog program records only, never a Resiliency one.</description>
+    <enforcementType>Restrict</enforcementType>
+    <masterLabel>WCF Track: service dog programs only</masterLabel>
+    <recordFilter>Is_Service_Dog_Program__c = true</recordFilter>
+    <targetEntity>WCF_Program__c</targetEntity>
+    <userCriteria>$Permission.WCF_Track_K9 = true</userCriteria>
+    <version>1</version>
+</RestrictionRule>

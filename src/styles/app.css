@@ -77,6 +77,7 @@ input[type="file"]:disabled::file-selector-button { color: var(--on-off); border
 .top-right { display: flex; align-items: center; gap: 18px; font-size: 14px; color: #BDBEBF; }
 .org { border: 1px solid #4A4A4A; border-radius: var(--r1); padding: 2px 8px; color: #BDBEBF; font-size: 13px; white-space: nowrap; }
 .who { color: #EBEBEB; white-space: nowrap; }
+.who-track { display: block; font-size: 13px; color: #BDBEBF; }
 .top .link-btn { color: #fff; white-space: nowrap; }
 .redbar { height: var(--bar); background: #DB0000; }
 .sample { background: #333; color: #fff; text-align: center; font-size: 13px; padding: 5px 12px; }
@@ -818,6 +819,8 @@ table.scores .muted.small { display: block; font-weight: 400; }
 
 /* staff access (super admins) */
 .sa-give { margin: 12px 0 4px; }
+.sa-give-head { margin: 0 0 6px; font-weight: 700; }
+.sa-give [aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .sa-give select { min-width: 0; max-width: 100%; }
 .sa-form fieldset { margin-top: 10px; }
 .sa-form p { margin: 0; }

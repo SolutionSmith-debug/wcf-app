@@ -11,8 +11,11 @@
  *   GET  /services/apexrest/wcfapp/v1/scores?id=<Contact Id>    one person's score totals: the score viewer only (WCF_AppSafety)
  *   GET  /services/apexrest/wcfapp/v1/intake | resiliency | k9 | systems   section pages (WCF_AppViews)
  *   GET  /services/apexrest/wcfapp/v1/summary?program=resiliency|service-dog|community&days=1|7   daily / weekly summaries (WCF_AppReports)
- *   GET  /services/apexrest/wcfapp/v1/me         {"agents":true|false}: may this staff member connect their own AI agent
- *                                                (custom permission WCF_App_Agent, from the WCF App Agent permission set)
+ *   GET  /services/apexrest/wcfapp/v1/me         {"agents":bool,"track":"resiliency"|"k9"|"community"|null,"roles":[...],"flags":bool}:
+ *                                                may this staff member connect their own AI agent (custom permission
+ *                                                WCF_App_Agent, from the WCF App Agent permission set), and for laying
+ *                                                out their pages: the track they hold (WCF_AppTracks), which of
+ *                                                MENU_ROLES they hold, and whether they see flagged follow-ups
  *   POST /services/apexrest/wcfapp/v1/people     {"q":"<2-80 chars>"}   name / email / phone search (read-only)
  *   POST /services/apexrest/wcfapp/v1/outreach   {"id":"<WCF_Outreach__c Id>","status":"Contacted","note":"..."}
  *   POST /services/apexrest/wcfapp/v1/assign     {"id":"<WCF_Outreach__c Id>","userId":"<User Id>"|null}   (claim = own Id)
@@ -23,12 +26,17 @@
  * security on Assigned_To__c / Follow_Up_On__c, then add a log line like setStatus does. Access to this class is granted by the WCF_App_User permission set.
  * Safety and scores (WCF_AppSafety): high-risk and check-in follow-ups are shown only to responders; nobody sees or
  * works their own record; a flagged follow-up can be handed only to a responder; scores only to the score viewer.
+ * Tracks (WCF_AppTracks): someone who holds a track gets its follow-ups and pages only, and a follow-up can't be handed
+ * to someone on another track. The person page shows a program's progress only to someone who may read that program.
  * Contract mirrored in the app's worker/types.ts.
  */
 @RestResource(urlMapping='/wcfapp/v1/*')
 global with sharing class WCF_AppApi {
     /** Custom permission: may connect a personal AI agent to the web app (checked by the app at approval and every 5 minutes). */
     public static final String PERM_AGENT = 'WCF_App_Agent';
+    /** Custom permissions that open a page of their own, so the app's menu can offer it to someone on a track. */
+    static final List<String> MENU_ROLES = new List<String>{ 'WCF_Weekly_Checks', 'WCF_Participant_Progress', 'WCF_Store_Orders', 'WCF_Website_Events', 'WCF_Community_Moderator',
+        'WCF_Development', 'WCF_Spending_Admin', 'WCF_Board_Secretary', 'WCF_Board_Chair', 'WCF_Board_Responder', 'WCF_Super_Admin' };
     public static final Set<String> COMMUNITY = new Set<String>{ 'Website Inquiry', 'Volunteer Application', 'Partnership Inquiry' };
     /** A member pressed "Ask WCF to call me" in the app (WCF_MemberApi). Not crisis care: the app shows the crisis line beside it. */
     public static final String REASON_CALL = 'Call Request';
@@ -50,6 +58,9 @@ global with sharing class WCF_AppApi {
                 send(200, new Map<String, Object>{ 'asOf' => nowIso(), 'items' => items(openOutreach(), f, 500) });
                 return;
             }
+            // Someone on a track opens their own track's pages only, whatever else their Salesforce access would show.
+            if ((route == 'intake' || route == 'resiliency') && WCF_AppTracks.closed(WCF_AppTracks.RESILIENCY)) { send(403, err('forbidden')); return; }
+            if (route == 'k9' && WCF_AppTracks.closed(WCF_AppTracks.K9)) { send(403, err('forbidden')); return; }
             if (route == 'intake') { send(200, WCF_AppViews.intake()); return; }
             if (route == 'resiliency') { send(200, WCF_AppViews.resiliency()); return; }
             if (route == 'k9') { send(200, WCF_AppViews.k9()); return; }
@@ -57,10 +68,11 @@ global with sharing class WCF_AppApi {
             if (route == 'summary') {
                 String prog = req.params.get('program'), d = req.params.get('days');
                 if (!WCF_AppReports.PROGRAMS.contains(prog) || (d != '1' && d != '7')) { send(400, err('bad_request')); return; }
+                if (WCF_AppTracks.closed(prog == 'service-dog' ? WCF_AppTracks.K9 : prog)) { send(403, err('forbidden')); return; }
                 send(200, WCF_AppReports.summary(prog, Integer.valueOf(d)));
                 return;
             }
-            if (route == 'me') { send(200, new Map<String, Object>{ 'agents' => FeatureManagement.checkPermission(PERM_AGENT) }); return; }
+            if (route == 'me') { send(200, me()); return; }
             if (route == 'staff') { send(200, new Map<String, Object>{ 'staff' => WCF_AppStaff.everyone() }); return; }
             if (route == 'scores') {
                 Id cid = toId(req.params.get('id'), Contact.SObjectType);
@@ -168,7 +180,8 @@ global with sharing class WCF_AppApi {
         if (o == null) { send(404, err('not_found')); return; }
         if (refused(o)) return;
         // A flagged follow-up goes only to someone who can see the flag, and never to the person it is about.
-        if (uid != null && ((WCF_AppSafety.isFlag(o.Reason__c) && !WCF_AppSafety.responders().contains(uid))
+        // Nor to someone on another track: Salesforce would hide it from them, and nobody would work it.
+        if (uid != null && ((WCF_AppSafety.isFlag(o.Reason__c) ? !WCF_AppSafety.responders().contains(uid) : !WCF_AppStaff.canWork(uid, o.Reason__c))
                 || WCF_AppSafety.isOwnFor(uid, o.Contact__c))) { send(400, err('bad_user')); return; }
         if (o.Assigned_To__c == uid) { send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(o) }); return; }
         String what = uid == null ? 'Unassigned' : (uid == UserInfo.getUserId() ? 'Claimed' : 'Assigned to ' + name.left(80));
@@ -220,6 +233,14 @@ global with sharing class WCF_AppApi {
 
     // ── data ──────────────────────────────────────────────────────────────────
 
+    /** What the app needs to know about the signed-in person to lay out their pages. Never what decides access. */
+    static Map<String, Object> me() {
+        List<Object> roles = new List<Object>();
+        for (String p : MENU_ROLES) if (FeatureManagement.checkPermission(p)) roles.add(p);
+        return new Map<String, Object>{ 'agents' => FeatureManagement.checkPermission(PERM_AGENT), 'track' => WCF_AppTracks.mine(), 'roles' => roles,
+            'flags' => WCF_AppSafety.canSeeFlags() };
+    }
+
     static List<WCF_Outreach__c> openOutreach() {
         return Database.query(OFIELDS + 'WHERE ' + WCF_Outreach.OPEN_WHERE + ' ORDER BY Opened_On__c ASC LIMIT 500', AccessLevel.USER_MODE);
     }
@@ -244,13 +265,15 @@ global with sharing class WCF_AppApi {
         List<Object> tiles = new List<Object>{ tile('mine', 'Assigned to me', mine, 'Open follow-ups you have claimed or been given', 'mine') };
         // Only staff with a response duty see that high-risk follow-ups exist at all.
         if (flags) tiles.add(tile('risk', 'High-risk follow-ups', risk, 'Open high-risk outreach: not yet contacted, or contacted and not closed', 'risk'));
-        tiles.addAll(new List<Object>{
-                tile('overdue', 'Overdue', overdue, 'Past its follow-up date, or not contacted yet: high-risk after 1 day, everything else after 2 days', 'overdue'),
-                tile('calls', 'Asked for a call', calls, 'Members who pressed "Ask WCF to call me" in the app', 'calls'),
-                tile('interest', 'New Resiliency interest', interest, 'Interest forms waiting for a first contact', 'interest'),
-                tile('k9', 'Service dog applicants waiting', k9, 'Applications waiting for outreach', 'k9'),
-                tile('community', 'Inquiries and volunteers', community, 'Website, partner and volunteer inquiries waiting for follow-up', 'community')
-        });
+        tiles.add(tile('overdue', 'Overdue', overdue, 'Past its follow-up date, or not contacted yet: high-risk after 1 day, everything else after 2 days', 'overdue'));
+        // Someone on a track gets their own track's tiles; a tile that is always 0 would only mislead.
+        if (!WCF_AppTracks.closed(WCF_AppTracks.RESILIENCY)) {
+            tiles.add(tile('calls', 'Asked for a call', calls, 'Members who pressed "Ask WCF to call me" in the app', 'calls'));
+            tiles.add(tile('interest', 'New Resiliency interest', interest, 'Interest forms waiting for a first contact', 'interest'));
+        }
+        if (!WCF_AppTracks.closed(WCF_AppTracks.K9)) tiles.add(tile('k9', 'Service dog applicants waiting', k9, 'Applications waiting for outreach', 'k9'));
+        if (!WCF_AppTracks.closed(WCF_AppTracks.COMMUNITY))
+            tiles.add(tile('community', 'Inquiries and volunteers', community, 'Website, partner and volunteer inquiries waiting for follow-up', 'community'));
         return new Map<String, Object>{ 'asOf' => nowIso(), 'tiles' => tiles, 'work' => top, 'safety' => WCF_AppSafety.roles() };
     }
 
@@ -366,13 +389,15 @@ global with sharing class WCF_AppApi {
         Contact c = cs[0];
         List<Object> tracks = new List<Object>();
         try {
-            Map<String, List<WCF_TrackChecklist.Step>> st = WCF_TrackChecklist.steps(cid);
-            if (st.containsKey(WCF_TrackChecklist.TRACK_DOG)) {
+            // WCF_TrackChecklist reads in system mode, so who may see each program is asked here.
+            Boolean dogOk = WCF_AppTracks.opens(WCF_AppTracks.K9), resOk = WCF_AppTracks.opens(WCF_AppTracks.RESILIENCY);
+            Map<String, List<WCF_TrackChecklist.Step>> st = dogOk || resOk ? WCF_TrackChecklist.steps(cid) : new Map<String, List<WCF_TrackChecklist.Step>>();
+            if (dogOk && st.containsKey(WCF_TrackChecklist.TRACK_DOG)) {
                 WCF_TrackChecklist.Ctx ctx = WCF_TrackChecklist.dogCtx(cid);
                 String stage = ctx.dog == null || String.isBlank(ctx.dog.Service_Dog_Stage__c) ? 'Application on file' : ctx.dog.Service_Dog_Stage__c;
                 tracks.add(trackOut('k9', 'Service Dog Program', stage, st.get(WCF_TrackChecklist.TRACK_DOG)));
             }
-            if (st.containsKey(WCF_TrackChecklist.TRACK_RES)) {
+            if (resOk && st.containsKey(WCF_TrackChecklist.TRACK_RES)) {
                 WCF_TrackChecklist.Res r = WCF_TrackChecklist.resiliency(new Set<Id>{ cid }).get(cid);
                 tracks.add(trackOut('resiliency', 'Resiliency Program', r == null ? WCF_TrackChecklist.RES_NONE : r.state(), st.get(WCF_TrackChecklist.TRACK_RES)));
             }

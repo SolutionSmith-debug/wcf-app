@@ -12,6 +12,7 @@ import {
   type AlertArea, type AlertFeed, type AlertItem, type AlertSave, type AlertSettingRow, type AlertSettings, type ChatChoice, type ChatSpace,
   type ReportSettingRow,
 } from "../src/lib/alerts";
+import { mockMyTrack } from "./my-track";
 import { mockAlertSave, mockAlertSettings, mockAlerts, mockMarkAlerts } from "./alerts-mock";
 import { useMock } from "./data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
@@ -162,7 +163,7 @@ const noQuery = (c: C) => new URL(c.req.url).search === "";
 alerts.get("/", async (c) => {
   if (!noQuery(c)) return c.json({ error: "bad_request" }, 400);
   try {
-    return c.json(shapeFeed(mock(c) ? mockAlerts() : await sf(c, "GET", "/feed")));
+    return c.json(shapeFeed(mock(c) ? mockAlerts(mockMyTrack(c.env).track) : await sf(c, "GET", "/feed")));
   } catch (e) {
     return handleSfError(c, e);
   }

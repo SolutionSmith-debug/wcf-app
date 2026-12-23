@@ -1,6 +1,7 @@
 // Made-up alerts and settings for DEV_MOCK=1 on localhost only. Every person, address and record here is fictional.
 
 import type { AlertKind, AlertSave, AlertSettingRow, ReportKey, ReportSettingRow } from "../src/lib/alerts";
+import type { TrackKey } from "../src/lib/tracks";
 
 const ymd = (daysAgo: number) => new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10);
 const at = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -21,18 +22,21 @@ const RAW: Raw[] = [
 const done = new Set<string>();
 const keyOf = (r: Raw) => `${r.kind}:${r.id}:${ymd(Math.floor(r.hoursAgo / 24))}`;
 
-export function mockAlerts() {
+const AREA: Record<TrackKey, string> = { resiliency: "Resiliency", k9: "Service dog", community: "Community" };
+
+export function mockAlerts(track: TrackKey | null = null) {
   // Sample data only: once every sample alert is done, they all come back, so there is always something to try.
   if (RAW.every((r) => done.has(keyOf(r)))) done.clear();
-  const all = RAW.map((r) => ({
+  const raw = RAW.filter((r) => !track || r.area === AREA[track]);
+  const all = raw.map((r) => ({
     key: keyOf(r), kind: r.kind, area: r.area, title: r.title, name: r.name, detail: r.detail, personId: r.person,
     link: r.link ?? (r.person ? `/person/${r.person}` : null), on: ymd(Math.floor(r.hoursAgo / 24)), at: at(r.hoursAgo),
   }));
   const open = all.filter((a) => !done.has(a.key));
   return {
     asOf: at(0), days: 14, count: open.length, done: all.length - open.length, items: open,
-    kinds: [...new Map(RAW.map((r) => [r.kind, { key: r.kind, label: r.title, area: r.area }])).values()],
-    superAdmin: true,
+    kinds: [...new Map(raw.map((r) => [r.kind, { key: r.kind, label: r.title, area: r.area }])).values()],
+    superAdmin: !track,
   };
 }
 

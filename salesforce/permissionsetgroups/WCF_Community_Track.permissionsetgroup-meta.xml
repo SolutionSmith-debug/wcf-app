@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSetGroup xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Everything community relations needs in the WCF web app, in one step: app sign-in, inquiries, volunteers, event check-in, website events and store orders. Given and taken away on the app&apos;s Staff access page.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Community Relations Track</label>
+    <permissionSets>WCF_App_User</permissionSets>
+    <permissionSets>WCF_Track_Community</permissionSets>
+    <permissionSets>WCF_Volunteer_Staff</permissionSets>
+    <permissionSets>WCF_Website_Events</permissionSets>
+    <permissionSets>WCF_Store_Orders</permissionSets>
+</PermissionSetGroup>

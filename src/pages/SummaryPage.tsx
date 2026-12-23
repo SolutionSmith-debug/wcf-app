@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { ago, shortDate, timeOfDay } from "../lib/format";
+import { useMyTrack } from "../lib/my-track";
 import { navigate, onLink } from "../lib/router";
+import { TRACK_SUMMARY } from "../lib/tracks";
 import { useData } from "../lib/useData";
 import type {
   Block, CommunitySummary, LastOutreach, ResiliencySummary, ServiceDogSummary, SumCohort, SumDogApp, SumDogCheckin, SummaryData,
@@ -19,7 +21,11 @@ const PROGRAMS: { key: SummaryProgram; label: string; page: string | null }[] = 
 const url = (p: SummaryProgram, d: SummaryDays) => `/summary/${p}${d === 7 ? "?days=7" : ""}`;
 
 /** The daily and weekly staff report emails as live pages: same lists, same order, with follow-up recorded in place. */
-export function SummaryPage({ program, days }: { program: SummaryProgram; days: SummaryDays }) {
+export function SummaryPage(props: { program: SummaryProgram; days: SummaryDays }) {
+  const { days } = props;
+  // Someone on a track has one summary: their own.
+  const { track } = useMyTrack();
+  const program = track ? TRACK_SUMMARY[track] : props.program;
   const { data, err, reload } = useData(() => api.summary(program, days), `${program}-${days}`);
   const at = PROGRAMS.find((p) => p.key === program)!;
   // While a new choice loads, never show the old lists under the new heading.
@@ -33,11 +39,11 @@ export function SummaryPage({ program, days }: { program: SummaryProgram; days: 
           <button type="button" className="link-btn" onClick={reload}>Refresh</button>
         </p>
       </div>
-      <div className="chips" role="group" aria-label="Program">
+      {!track && <div className="chips" role="group" aria-label="Program">
         {PROGRAMS.map((p) => (
           <button key={p.key} type="button" className="chip" aria-pressed={p.key === program} onClick={() => navigate(url(p.key, days))}>{p.label}</button>
         ))}
-      </div>
+      </div>}
       <div className="chips period" role="group" aria-label="Period">
         <button type="button" className="chip" aria-pressed={days === 1} onClick={() => navigate(url(program, 1))}>Since yesterday</button>
         <button type="button" className="chip" aria-pressed={days === 7} onClick={() => navigate(url(program, 7))}>Last 7 days</button>

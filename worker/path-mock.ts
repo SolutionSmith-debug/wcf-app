@@ -4,6 +4,7 @@
 
 import { DOG_LEGS, DOG_STEPS, KINDS, MIN_GROUP, PATH_LEGS, PATH_STEPS, WINDOWS, type WindowKey } from "../src/lib/path";
 import type { PointKey } from "../src/lib/progress";
+import { mayTake, type TrackKey } from "../src/lib/tracks";
 
 /** One made-up person or application: how many days ago each step was reached (the first is when they asked). */
 interface Walk { ago: (number | null)[]; step: number; stopped: boolean }
@@ -93,7 +94,8 @@ function sampleDogs(rnd: ReturnType<typeof series>): Walk[] {
   return out;
 }
 
-export function samplePath(): unknown {
+/** On a track: only the parts and the requests Salesforce lets that track read. */
+export function samplePath(track: TrackKey | null = null): unknown {
   const rnd = series(20261223);
   const people = samplePeople(rnd), dogs = sampleDogs(rnd);
 
@@ -101,7 +103,8 @@ export function samplePath(): unknown {
     const [n, hours, waiting] = REQUESTS[key];
     return Array.from({ length: n }, (_, i) => ({ kind: key, ago: i < waiting ? rnd(0, 6) : rnd(1, 300), hours: i < waiting ? null : Math.round((hours * rnd(10, 100) * rnd(20, 100)) / 3000) }));
   });
-  const kinds = (key: WindowKey) => KINDS.flatMap(({ key: kind }): unknown[] => {
+  const may = (part: "resiliency" | "k9") => track === null || track === part;
+  const kinds = (key: WindowKey) => KINDS.filter((k) => mayTake(track, k.key)).flatMap(({ key: kind }): unknown[] => {
     const mine = requests.filter((r) => r.kind === kind && r.ago <= SPAN[key]), n = mine.length;
     if (n < MIN_GROUP) return n ? [{ kind, n: null }] : [];
     const tried = mine.flatMap((r) => (r.hours === null ? [] : [r.hours])).sort((a, b) => a - b);
@@ -118,13 +121,13 @@ export function samplePath(): unknown {
 
   return {
     asOf: new Date().toISOString(), minGroup: MIN_GROUP, testPeople: false,
-    path: { available: true, windows: windows(people, PATH_STEPS, [[0, 1], [0, 2], [2, 3], [3, 4], [0, 3]].map(([from, to], i) => ({ key: PATH_LEGS[i].key, from, to })), [0, 1, 2, null, null]), quarters: quarters(people), noForm: 7 },
+    path: { available: may("resiliency"), windows: windows(people, PATH_STEPS, [[0, 1], [0, 2], [2, 3], [3, 4], [0, 3]].map(([from, to], i) => ({ key: PATH_LEGS[i].key, from, to })), [0, 1, 2, null, null]), quarters: quarters(people), noForm: 7 },
     followUps: { available: true, windows: WINDOWS.map(({ key }) => ({ window: key, kinds: kinds(key) })) },
-    checkIns: { available: true, windows: WINDOWS.map(({ key }) => ({ window: key, points: points(key) })) },
+    checkIns: { available: may("resiliency"), windows: WINDOWS.map(({ key }) => ({ window: key, points: points(key) })) },
     seats: {
-      available: true, openSeats: 6, waiting: people.filter((w) => w.step === 2 && !w.stopped).length,
+      available: may("resiliency"), openSeats: 6, waiting: people.filter((w) => w.step === 2 && !w.stopped).length,
       classes: CLASSES.map((c) => ({ name: c.name, starts: ymd(c.began), state: c.began < 0 ? "planned" : c.began < 42 ? "running" : "finished", capacity: c.seats, filled: c.placed, finished: c.began >= 42 ? c.placed : 0, left: c.left })),
     },
-    dogs: { available: true, windows: windows(dogs, DOG_STEPS, [[0, 1], [1, 4]].map(([from, to], i) => ({ key: DOG_LEGS[i].key, from, to })), [0, 1, 1, 1, null]), unknownStage: null },
+    dogs: { available: may("k9"), windows: windows(dogs, DOG_STEPS, [[0, 1], [1, 4]].map(([from, to], i) => ({ key: DOG_LEGS[i].key, from, to })), [0, 1, 1, 1, null]), unknownStage: null },
   };
 }

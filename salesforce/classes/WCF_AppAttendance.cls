@@ -6,8 +6,11 @@
  *   GET /services/apexrest/wcfapp/v1/attendance/cohort?id=<Cohort__c Id>
  *       One cohort: its seven sessions, who was at each (from Zoom), who joined only part of it, who missed it,
  *       and where each make-up stands (recording approved and link sent, how much watched, done, or past due).
+ *   POST /services/apexrest/wcfapp/v1/attendance/recording   {"id":"<Makeup_Video__c Id>","approved":true|false}
+ *       Approve that week's make-up recording, or take the approval back while no links have gone out. Only for staff
+ *       who may edit Approved on Make-up Videos (the Resiliency track). WCF_Makeup emails the links within the hour.
  *
- * Where the data comes from (nothing here writes):
+ * Where the data comes from (the approval above is the only thing written here):
  *  - Attendance__c rows are made by ZoomEventProcessor from Zoom's join/leave events (Present = at least the
  *    Zoom_Config__c threshold, 45 minutes when blank). The 10 AM ET job (WCF_ResiliencyOps.followUp) adds a row with
  *    a make-up for everyone absent or only partly there in Weeks 1 to 6, but only when Zoom sent something for that
@@ -18,10 +21,12 @@
  *    approves that week's Makeup_Video__c.
  *
  * Never read or returned: the worksheet answers (Makeup_Worksheet__c), the personal make-up link token, the watched
- * segments, Zoom participant ids, the recording's address, or anything from Zoom_Event__c (its payloads hold emails).
+ * segments, Zoom participant ids, or anything from Zoom_Event__c (its payloads hold emails). The recording's address
+ * goes only to someone who may approve it, for the recordings still waiting on them: they watch it before they approve.
  *
  * This longer URL mapping wins over WCF_AppApi's /wcfapp/v1/* (Salesforce picks the longest pattern that matches).
- * Access is granted by the WCF_App_User permission set. Contract mirrored in the app's worker/attendance.ts.
+ * WCF_App_User opens this class; the attendance and recordings themselves come with the Resiliency track
+ * (WCF_Track_Resiliency). Contract mirrored in the app's worker/attendance.ts.
  */
 @RestResource(urlMapping='/wcfapp/v1/attendance/*')
 global with sharing class WCF_AppAttendance {
@@ -48,6 +53,42 @@ global with sharing class WCF_AppAttendance {
             System.debug(LoggingLevel.ERROR, 'WCF_AppAttendance GET ' + e.getTypeName() + ': ' + e.getMessage());
             send(500, err('server_error'));
         }
+    }
+
+    @HttpPost
+    global static void doPost() {
+        RestRequest req = RestContext.request;
+        try {
+            if (route(req.requestURI) != 'recording') { send(404, err('not_found')); return; }
+            Object o;
+            try { o = JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString()); } catch (Exception e) { send(400, err('bad_request')); return; }
+            Map<String, Object> b = o instanceof Map<String, Object> ? (Map<String, Object>) o : new Map<String, Object>();
+            Id vid = b.get('id') instanceof String ? toId((String) b.get('id'), Makeup_Video__c.SObjectType) : null;
+            if (vid == null || b.size() != 2 || !(b.get('approved') instanceof Boolean)) { send(400, err('bad_request')); return; }
+            if (!mayApprove()) { send(403, err('forbidden')); return; }
+            List<Makeup_Video__c> vs = [SELECT Id, Approved__c, Links_Sent__c, Video_Url__c FROM Makeup_Video__c
+                WHERE Id = :vid AND Cohort__c != null WITH USER_MODE LIMIT 1];
+            if (vs.isEmpty()) { send(404, err('not_found')); return; }
+            if (vs[0].Links_Sent__c != null) { send(409, err('links_sent')); return; }
+            if (String.isBlank(vs[0].Video_Url__c)) { send(409, err('no_recording')); return; }
+            Boolean yes = (Boolean) b.get('approved');
+            if (vs[0].Approved__c != yes)
+                Database.update(new Makeup_Video__c(Id = vid, Approved__c = yes, Approved_At__c = yes ? System.now() : null), AccessLevel.USER_MODE);
+            send(200, new Map<String, Object>{ 'ok' => true, 'approved' => yes });
+        } catch (System.DmlException e) {
+            send(400, err('rejected'));
+        } catch (System.QueryException e) {
+            send(403, err('forbidden'));
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_AppAttendance POST ' + e.getTypeName() + ': ' + e.getMessage());
+            send(500, err('server_error'));
+        }
+    }
+
+    /** Whoever may tick Approved on a Make-up Video in Salesforce may do it here, and nobody else. */
+    static Boolean mayApprove() {
+        return Schema.SObjectType.Makeup_Video__c.isUpdateable() && Schema.SObjectType.Makeup_Video__c.fields.Approved__c.isUpdateable()
+            && Schema.SObjectType.Makeup_Video__c.fields.Approved_At__c.isUpdateable();
     }
 
     /** One merged row per person per session date (a roll-call row and a Zoom row for the same night count once). */
@@ -106,17 +147,20 @@ global with sharing class WCF_AppAttendance {
 
         // The make-up recording for each week: none yet, waiting for a staff member to approve it, approved, links sent.
         Map<Integer, String> recording = new Map<Integer, String>();
-        Boolean recordingsOk = true;
+        Map<Integer, Makeup_Video__c> toApprove = new Map<Integer, Makeup_Video__c>();
+        Boolean recordingsOk = true, canApprove = mayApprove();
         try {
-            for (Makeup_Video__c v : [SELECT Week__c, Approved__c, Links_Sent__c, Video_Url__c FROM Makeup_Video__c
+            for (Makeup_Video__c v : [SELECT Id, Week__c, Approved__c, Links_Sent__c, Video_Url__c FROM Makeup_Video__c
                     WHERE Cohort__c = :cohortId AND Week__c != null WITH USER_MODE ORDER BY CreatedDate LIMIT 50]) {
                 Integer wk = v.Week__c.intValue();
                 if (wk < 1 || wk > WEEKS) continue;
                 String st = String.isBlank(v.Video_Url__c) ? 'none' : v.Links_Sent__c != null ? 'sent' : v.Approved__c == true ? 'approved' : 'waiting';
-                if (!recording.containsKey(wk) || rank(st) > rank(recording.get(wk))) recording.put(wk, st);
+                if (recording.containsKey(wk) && rank(st) <= rank(recording.get(wk))) continue;
+                recording.put(wk, st);
+                if (canApprove && (st == 'waiting' || st == 'approved')) toApprove.put(wk, v); else toApprove.remove(wk);
             }
         } catch (Exception e) { recordingsOk = false; }
-        out.put('recordings', new Map<String, Object>{ 'available' => recordingsOk });
+        out.put('recordings', new Map<String, Object>{ 'available' => recordingsOk, 'canApprove' => canApprove && recordingsOk });
 
         // The seven sessions. "recorded" = anything at all arrived for that night.
         List<Object> sessions = new List<Object>();
@@ -169,7 +213,10 @@ global with sharing class WCF_AppAttendance {
                 'recorded' => d != null && rowsOn.containsKey(d),
                 'present' => present[i], 'partial' => partial[i], 'absent' => absent[i],
                 // Week 7 has no make-up.
-                'recording' => i + 1 < WEEKS && recordingsOk ? (recording.containsKey(i + 1) ? recording.get(i + 1) : 'none') : null
+                'recording' => i + 1 < WEEKS && recordingsOk ? (recording.containsKey(i + 1) ? recording.get(i + 1) : 'none') : null,
+                // For someone who may approve it, until the links are out: which record, and where to watch it.
+                'video' => toApprove.containsKey(i + 1)
+                    ? new Map<String, Object>{ 'id' => toApprove.get(i + 1).Id, 'url' => toApprove.get(i + 1).Video_Url__c } : null
             });
         }
         out.put('sessions', sessions);

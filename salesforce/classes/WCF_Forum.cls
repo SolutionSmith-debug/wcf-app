@@ -142,10 +142,8 @@ public without sharing class WCF_Forum {
                     WHERE PermissionSetId IN (SELECT ParentId FROM SetupEntityAccess WHERE SetupEntityId IN :permIds) LIMIT 500])
                 users.add(a.AssigneeId);
         }
-        Set<Id> appUsers = new Set<Id>();
-        for (PermissionSetAssignment a : [SELECT AssigneeId FROM PermissionSetAssignment
-                WHERE PermissionSet.Name = :WCF_AppStaff.APP_PERMSET AND AssigneeId IN :users]) appUsers.add(a.AssigneeId);
-        mods = [SELECT Id, Name FROM User WHERE Id IN :appUsers AND IsActive = true ORDER BY Name LIMIT 500];
+        users.retainAll(WCF_AppStaff.assigned(WCF_AppStaff.APP_PERMSET));
+        mods = [SELECT Id, Name FROM User WHERE Id IN :users AND IsActive = true ORDER BY Name LIMIT 500];
         return mods;
     }
 

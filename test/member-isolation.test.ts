@@ -1268,8 +1268,8 @@ describe("a new interest form", () => {
 
     people = { [CONTACT_A]: { name: "Ann Example", email: "ann@example.org" } };
     const cookie = await staff();
-    const list = await (await call(e, `${APP}/api/accounts/review`, { cookie })).json<{ count: number; rows: { id: string; personId: string; name: string | null }[] }>();
-    expect(list.count).toBe(5);
+    const list = await (await call(e, `${APP}/api/accounts/review`, { cookie })).json<{ count: number; signups: number; rows: { id: string; personId: string; name: string | null }[] }>();
+    expect([list.count, list.signups]).toEqual([5, 0]);
     expect(list.rows.find((r) => r.personId === CONTACT_A)!.name).toBe("Ann Example");
     expect(list.rows.find((r) => r.personId === CONTACT_B)!.name).toBeNull(); // not visible to this user
     // Inviting from the record settles its review; "No account needed" settles the other.

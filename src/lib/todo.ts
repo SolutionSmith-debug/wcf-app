@@ -4,8 +4,9 @@
 import type { WorkItem } from "./types";
 
 /**
- * Who manages what (Seth, Dec 23 2026: "make management for tracks"). A person who holds a track in Salesforce starts on
- * it. Leadership is held by nobody in particular: those rows go to the person they are assigned to, or by role.
+ * Whose work each kind is (Seth, Dec 23 2026: "make management for tracks"). Salesforce gives someone on a track that
+ * track's work, and whatever a role held on top of it adds (src/lib/tracks.ts). Leadership's rows go to the person they
+ * are assigned to, or by role.
  */
 export const TODO_TRACKS = [
   { key: "resiliency", label: "Resiliency" },
@@ -26,6 +27,7 @@ const AREAS = {
   dogRecords: { track: "k9", label: "Dog records due", page: "Handler uploads", href: "/service-dog/uploads#due" },
   uploads: { track: "k9", label: "Handler uploads to look at", page: "Handler uploads", href: "/service-dog/uploads#uploads" },
   posts: { track: "community", label: "Community posts to read", page: "Member community", href: "/member-community" },
+  signups: { track: "community", label: "Sign-ups to check", page: "People", href: "/people#accounts" },
   orders: { track: "community", label: "Shop orders", page: "Store orders", href: "/store" },
   volunteerHours: { track: "community", label: "Volunteer hours to add", page: "Event check-in", href: "/check-in" },
   grants: { track: "fundraising", label: "Grant reports due", page: "Grants", href: "/development/grants#gr-due" },
@@ -48,7 +50,7 @@ export interface TodoItem {
   id: string;
   title: string;
   detail: string | null;
-  /** Where it is done: a page in the app, or the record in Salesforce when there is no page for it. */
+  /** Where it is done: a page in the app. */
   href: string;
   /** YYYY-MM-DD: waiting since, and due by. */
   since: string | null;
@@ -56,12 +58,10 @@ export interface TodoItem {
   late: boolean;
   /** How many things this row stands for. */
   n: number;
-  /** Theirs by name, whichever track they manage. */
-  mine: boolean;
 }
 export interface TodoData {
   asOf: string;
-  /** Tracks this person manages. Empty: everything they may work in is theirs. */
+  /** Tracks this person manages. Empty for leadership. */
   tracks: TodoTrack[];
   /** Every area they may work in, with or without anything waiting. */
   areas: TodoArea[];
@@ -95,23 +95,21 @@ export function byUrgency(a: TodoItem, b: TodoItem): number {
   return Number(b.late) - Number(a.late) || (a.due ?? "9999").localeCompare(b.due ?? "9999") || (a.since ?? "9999").localeCompare(b.since ?? "9999") || a.title.localeCompare(b.title);
 }
 
-const isTheirs = (d: TodoData, track: TodoTrack) => d.tracks.length === 0 || d.tracks.includes(track);
-
 /**
- * What to show, by track. show "yours" = the tracks they manage plus anything assigned to them by name; a track = all of
- * that track they may work in. Kinds of work with something urgent or late come first inside a track.
+ * What to show, by track. show "yours" = everything they may work in: for someone on a track, that is their track's work
+ * and what any other role of theirs adds, such as flagged follow-ups for a safety responder. Kinds of work with something
+ * urgent or late come first inside a track.
  */
 export function todoSections(d: TodoData, shop: TodoShop | null, show: TodoTrack | "yours"): TodoSection[] {
   const items = [...d.items, ...(shop?.items ?? [])];
   return TODO_TRACKS.filter((t) => show === "yours" || t.key === show).map(({ key, label }) => {
-    const theirs = show !== "yours" || isTheirs(d, key);
-    const work = d.work.filter((w) => w.track === key && (theirs || w.mine));
+    const work = d.work.filter((w) => w.track === key);
     const groups: TodoGroup[] = work.length === 0 ? [] : [{
       area: "followups", count: work.length, late: work.filter((w) => w.overdue).length, urgent: work.some((w) => w.priority === 1), work, items: [],
     }];
     for (const area of TODO_AREA_KEYS) {
       if (TODO_AREAS[area].track !== key) continue;
-      const rows = items.filter((i) => i.area === area && (theirs || i.mine)).sort(byUrgency);
+      const rows = items.filter((i) => i.area === area).sort(byUrgency);
       if (rows.length === 0) continue;
       groups.push({ area, count: sum(rows), late: sum(rows.filter((i) => i.late)), urgent: false, work: [], items: rows });
     }
@@ -119,7 +117,7 @@ export function todoSections(d: TodoData, shop: TodoShop | null, show: TodoTrack
     groups.sort((a, b) => rank(a) - rank(b));   // sort() is stable: ties keep the order above
     return {
       track: key, label, groups, count: groups.reduce((n, g) => n + g.count, 0), late: groups.reduce((n, g) => n + g.late, 0),
-      withOthers: theirs ? d.withOthers[key] ?? 0 : 0,
+      withOthers: d.withOthers[key] ?? 0,
     };
   });
 }
@@ -130,5 +128,5 @@ export function clearAreas(d: TodoData, shop: TodoShop | null, show: TodoTrack |
   const busy = new Set<TodoArea>([...d.items, ...(shop?.items ?? [])].map((i) => i.area));
   const areas: TodoArea[] = shop?.ok ? [...d.areas, "orders"] : d.areas;
   return TODO_AREA_KEYS.filter((a) => a !== "followups" && areas.includes(a) && !busy.has(a) && !d.failed.includes(a)
-    && (show === "yours" ? isTheirs(d, TODO_AREAS[a].track) : TODO_AREAS[a].track === show));
+    && (show === "yours" || TODO_AREAS[a].track === show));
 }

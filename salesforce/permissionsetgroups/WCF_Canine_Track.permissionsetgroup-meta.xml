@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSetGroup xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Everything canine operations needs in the WCF web app, in one step: app sign-in, service dog applications with their health answers, handler training and handler uploads. Given and taken away on the app&apos;s Staff access page.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Canine Operations Track</label>
+    <permissionSets>WCF_App_User</permissionSets>
+    <permissionSets>WCF_Track_K9</permissionSets>
+    <permissionSets>WCF_Training_Staff</permissionSets>
+    <permissionSets>WCF_Handler_Uploads</permissionSets>
+    <permissionSets>WCF_Service_Dog_Health</permissionSets>
+</PermissionSetGroup>

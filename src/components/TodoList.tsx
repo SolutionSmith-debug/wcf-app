@@ -33,13 +33,10 @@ export function TodoGroupView({ group: g, first }: { group: TodoGroup; first: nu
 }
 
 function TodoRow({ item: i }: { item: TodoItem }) {
-  const outside = i.href.startsWith("https://");
   return (
     <li className="todo-row">
       <div className="work-main">
-        {outside
-          ? <a className="work-name" href={i.href} target="_blank" rel="noopener noreferrer">{i.title}<span className="sr-only"> (opens in Salesforce)</span></a>
-          : <a className="work-name" href={i.href} onClick={onLink}>{i.title}</a>}
+        <a className="work-name" href={i.href} onClick={onLink}>{i.title}</a>
         {i.detail && <span className="work-meta">{i.detail}</span>}
       </div>
       <div className="todo-when">

@@ -15,7 +15,7 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
   const head = (
     <div className="page-head">
       <h1>Resiliency</h1>
-      <p className="fresh">Cohorts, open high-risk follow-ups, attendance, check-ins and certificate binders.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+      <p className="fresh">Cohorts, {d && !d.riskAvailable ? "" : "open high-risk follow-ups, "}attendance, check-ins and certificate binders.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
   if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
@@ -39,15 +39,17 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
 
       {picked ? <CohortDetail c={picked} d={{ rosters: d.rosters, zoom: d.zoomTests, checkins: d.checkins, risk: d.riskAvailable, ratings: d.ratingsAvailable }} /> : <p className="empty">No cohorts yet.</p>}
 
-      <Section id="norisk" title="High-risk follow-ups for people not in a cohort" count={d.riskNoCohort.length} available={d.riskAvailable}>
-        <RiskList rows={d.riskNoCohort} />
-      </Section>
+      {d.riskAvailable && (
+        <Section id="norisk" title="High-risk follow-ups for people not in a cohort" count={d.riskNoCohort.length}>
+          <RiskList rows={d.riskNoCohort} />
+        </Section>
+      )}
 
       <Binders />
 
       <Section id="all" title="All cohorts" count={d.cohorts.length}>
         <table className="dtable">
-          <thead><tr><th scope="col">Cohort</th><th scope="col">Status</th><th scope="col">Dates</th><th scope="col">Seats</th><th scope="col">Open high-risk</th><th scope="col">Lapsed check-ins</th></tr></thead>
+          <thead><tr><th scope="col">Cohort</th><th scope="col">Status</th><th scope="col">Dates</th><th scope="col">Seats</th>{d.riskAvailable && <th scope="col">Open high-risk</th>}<th scope="col">Lapsed check-ins</th></tr></thead>
           <tbody>
             {d.cohorts.map((c) => (
               <tr key={c.id}>
@@ -55,7 +57,7 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
                 <td data-label="Status">{c.status}</td>
                 <td data-label="Dates">{dates(c)}</td>
                 <td data-label="Seats">{seats(c)}</td>
-                <td data-label="Open high-risk">{c.risk.length}</td>
+                {d.riskAvailable && <td data-label="Open high-risk">{c.risk.length}</td>}
                 <td data-label="Lapsed check-ins">{c.lapsed}</td>
               </tr>
             ))}
@@ -89,8 +91,9 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; zoom: boolea
         <dl className="facts">
           <div><dt>Dates</dt><dd>{dates(c)}</dd></div>
           <div><dt>Seats filled</dt><dd>{seats(c)}</dd></div>
-          <div><dt>Open high-risk</dt><dd>{c.risk.length}</dd></div>
-          <div><dt>High-risk closed</dt><dd>{c.closedRisk}</dd></div>
+          {/* Someone who can't see flags gets no number: a 0 would read as "nobody". */}
+          {d.risk && <div><dt>Open high-risk</dt><dd>{c.risk.length}</dd></div>}
+          {d.risk && <div><dt>High-risk closed</dt><dd>{c.closedRisk}</dd></div>}
           <div><dt>Check-ins outstanding</dt><dd>{c.checkins.length}{lateCheckins > 0 && ` (${lateCheckins} late)`}</dd></div>
         </dl>
       </section>
@@ -111,7 +114,7 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; zoom: boolea
         </section>
       )}
 
-      <Section id="risk" title="Open high-risk follow-ups" count={c.risk.length} available={d.risk}>
+      <Section id="risk" title="Open high-risk follow-ups" count={c.risk.length} available={d.risk} closed="These go to WCF&rsquo;s safety staff. You won&rsquo;t see them here.">
         <RiskList rows={c.risk} />
       </Section>
 

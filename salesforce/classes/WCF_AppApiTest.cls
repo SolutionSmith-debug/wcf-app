@@ -175,7 +175,7 @@ private class WCF_AppApiTest {
         Map<String, Object> yes = getAs(agent, 'me');
         System.assertEquals(200, yes.get('_status'));
         System.assertEquals(true, yes.get('agents'));
-        System.assertEquals(2, yes.size(), 'only the answer, nothing about the person');
+        System.assertEquals(new Set<String>{ 'agents', 'track', 'roles', 'flags', '_status' }, yes.keySet(), 'only the answers, nothing about the person');
     }
 
     static Map<String, Object> getAs(User u, String path) {

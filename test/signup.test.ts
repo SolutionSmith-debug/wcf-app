@@ -169,8 +169,8 @@ describe("finishing an account", () => {
     expect((await audit()).filter((a) => a.action === "account.review").map((a) => [a.record_id, a.detail])).toEqual([[CONTACT_A, "same_email"], [CONTACT_B, "has_records"], [NEW_ID, "other_name"]]);
 
     const cookie = await staff();
-    const list = await (await call(on, `${APP}/api/accounts/review`, { cookie })).json<{ count: number; rows: ReviewRow[] }>();
-    expect(list.count).toBe(3);
+    const list = await (await call(on, `${APP}/api/accounts/review`, { cookie })).json<{ count: number; signups: number; rows: ReviewRow[] }>();
+    expect([list.count, list.signups]).toEqual([3, 3]);
     expect(list.rows[0]).toMatchObject({ personId: CONTACT_A, reason: "same_email", from: "signup", typedName: "Maria O'Sample", name: "Ann Example" });
     // Settled: the typed name is erased.
     expect((await call(on, `${APP}/api/accounts/review/${list.rows[0].id}/close`, { method: "POST", write: true, cookie })).status).toBe(200);

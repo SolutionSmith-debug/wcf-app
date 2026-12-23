@@ -1,4 +1,5 @@
-import { api } from "../lib/api";
+import { useEffect, useRef, useState } from "react";
+import { ApiError, api, errorText } from "../lib/api";
 import type { AttendanceCell, AttendanceData, AttendancePerson, AttendanceSession, Makeup, RecordingState } from "../lib/attendance-types";
 import { dueDate } from "../lib/format";
 import { useData } from "../lib/useData";
@@ -9,7 +10,7 @@ import { PersonLink, Section } from "./Section";
  * who joined only part, who missed it, and where each make-up stands. Never worksheet answers or make-up links.
  */
 export function Attendance({ cohortId }: { cohortId: string }) {
-  const { data: d, err } = useData<AttendanceData>(() => api.attendance(cohortId), `attendance:${cohortId}`);
+  const { data: d, err, reload } = useData<AttendanceData>(() => api.attendance(cohortId), `attendance:${cohortId}`, { keep: true });
   const title = "Attendance and make-ups";
   if (err) return <Section id="attendance" title={title}><p className="error" role="alert">{err}</p></Section>;
   if (!d) return <Section id="attendance" title={title}><p className="empty">Loading…</p></Section>;
@@ -19,6 +20,7 @@ export function Attendance({ cohortId }: { cohortId: string }) {
   return (
     <Section id="attendance" title={title} available={d.attendance.available} hint={hint}>
       <FeedNotice d={d} />
+      <Approvals key={cohortId} d={d} reload={reload} />
       <Sessions d={d} />
       <h3 className="att-sub">Each person</h3>
       {!d.people.available ? <p className="empty">Your Salesforce access doesn&rsquo;t include this list.</p>
@@ -53,11 +55,66 @@ function FeedNotice({ d }: { d: AttendanceData }) {
       {silent.length === 0 && d.sessions.some((s) => s.when !== "upcoming" && s.when !== "unscheduled") && <p className="hint">{last}</p>}
       {waiting.length > 0 && (
         <p className="notice-plain">
-          The {andList(waiting.map((s) => `Week ${s.week}`))} make-up recording{waiting.length === 1 ? " is" : "s are"} waiting for approval.
-          Make-up links go out within the hour after someone ticks Approved on the Make-up Video in Salesforce.
+          The {andList(waiting.map((s) => `Week ${s.week}`))} make-up recording{waiting.length === 1 ? " is" : "s are"} waiting for approval.{" "}
+          {d.recordings.canApprove ? "Watch it, then approve it below: the make-up links go out within the hour."
+            : "The Resiliency track approves them. Make-up links go out within the hour after that."}
         </p>
       )}
     </>
+  );
+}
+
+const REFUSED: Record<string, string> = {
+  links_sent: "The make-up links for this recording have already gone out, so this can't change now.",
+  no_recording: "There is no recording on this week yet, so it can't be approved.",
+  forbidden: "Your Salesforce access doesn't include approving recordings. The Resiliency track does.",
+};
+
+/** Recordings waiting for a yes, and ones approved in the last hour that can still be taken back. Only for whoever may approve. */
+function Approvals({ d, reload }: { d: AttendanceData; reload: () => void }) {
+  const [busy, setBusy] = useState<number | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const said = useRef<HTMLParagraphElement>(null);
+  // The button that was pressed changes or goes, so focus moves to what happened.
+  useEffect(() => { if (msg) said.current?.focus(); }, [msg]);
+  const open = d.recordings.canApprove ? d.sessions.filter((s) => s.video !== null) : [];
+  if (open.length === 0 && !msg) return null;
+
+  async function set(s: AttendanceSession, approved: boolean) {
+    if (!s.video) return;
+    setBusy(s.week);
+    setMsg(null);
+    try {
+      await api.approveRecording(s.video.id, approved);
+      setMsg({ ok: true, text: approved ? `Week ${s.week} recording approved. Make-up links go out within the hour.` : `Week ${s.week} approval taken back. No links go out until it is approved again.` });
+    } catch (e) {
+      setMsg({ ok: false, text: (e instanceof ApiError && REFUSED[e.code]) || errorText(e) });
+    } finally {
+      setBusy(null);
+      reload();
+    }
+  }
+  return (
+    <div className="att-approve">
+      {open.length > 0 && <h3 className="att-sub">Make-up recordings to approve</h3>}
+      {msg && <p ref={said} tabIndex={-1} className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+      {open.length > 0 && (
+        <ul className="rows">
+          {open.map((s) => (
+            <li key={s.week}>
+              <strong>{weekDate(s)}</strong>
+              <span className="row-meta">{s.recording === "approved" ? "Approved. Links go out within the hour." : "Waiting for approval"}</span>
+              <span className="row-actions">
+                {s.video?.url && <a className="btn-line" href={s.video.url} target="_blank" rel="noopener noreferrer">Watch it<span className="sr-only">: Week {s.week} recording, opens in a new tab</span></a>}
+                {s.recording === "approved"
+                  ? <button type="button" className="btn-line" disabled={busy !== null} onClick={() => void set(s, false)}>Take it back<span className="sr-only">: Week {s.week} approval</span></button>
+                  : <button type="button" className="btn-red" disabled={busy !== null} onClick={() => void set(s, true)}>{busy === s.week ? "Saving…" : "Approve"}<span className="sr-only"> the Week {s.week} recording</span></button>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
