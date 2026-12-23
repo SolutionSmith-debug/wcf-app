@@ -80,6 +80,7 @@ private class WCF_MessagesTest {
         System.assertEquals(false, l.get('takes'));
         System.assertEquals('off', write('Ann', 'Bo', 'Hello').get('error'), 'they haven\'t read how it works');
         System.assertEquals(200, turn('Ann', true).get('_status'));
+        Test.startTest();
         System.assertEquals('not_taking', write('Ann', 'Bo', 'Hello').get('error'), 'Bo hasn\'t switched them on');
         System.assertEquals(0, rows(lists('Ann'), 'people').size());
         turn('Bo', true);
@@ -92,7 +93,13 @@ private class WCF_MessagesTest {
         System.assert(!JSON.serialize(l).contains('TalkBo') && !JSON.serialize(l).contains('@'), 'never a last name or an address');
         System.assertEquals(200, write('Ann', 'Bo', 'Hello').get('_status'));
         System.assertEquals(1, [SELECT COUNT() FROM WCF_Community_Member__c WHERE Member__c = :who('Ann')]);
-        // Someone still in class has none of it.
+        Test.stopTest();
+        System.assert(worst <= 25, 'one request used ' + worst + ' queries');
+    }
+
+    @IsTest static void someoneStillInClassHasNoneOfIt() {
+        ready(true);
+        turn('Ann', true);
         System.assertEquals(false, lists('Di').get('graduate'));
         System.assertEquals(404, turn('Di', true).get('_status'));
         System.assertEquals(404, write('Ann', 'Di', 'Hello').get('_status'));
@@ -104,6 +111,7 @@ private class WCF_MessagesTest {
         Map<String, Object> a = write('Ann', 'Bo', 'Hello Bo');
         System.assertEquals('wait', a.get('state'));
         System.assertEquals('wait_reply', write('Ann', 'Bo', 'Are you there?').get('error'));
+        Test.startTest();
         // The words changed since Bo agreed to them: Bo reads the new ones first.
         System.assertEquals('off', call('Bo', 'open', new Map<String, Object>{ 'person' => who('Ann'), 'version' => '2027-01-01' }).get('error'));
         System.assertEquals('off', call('Bo', 'send', new Map<String, Object>{ 'person' => who('Ann'), 'text' => 'Hi', 'version' => '2027-01-01' }).get('error'));
@@ -112,6 +120,13 @@ private class WCF_MessagesTest {
         Map<String, Object> l = at(rows(lists('Bo'), 'talks'), 0);
         System.assertEquals(true, l.get('unread'));
         System.assertEquals('Hello Bo', l.get('last'));
+        Test.stopTest();
+    }
+
+    @IsTest static void theyTalkOnceBothHaveWritten() {
+        ready(true);
+        turn('Ann', true); turn('Bo', true);
+        write('Ann', 'Bo', 'Hello Bo');
         Test.startTest();
         Map<String, Object> o = read('Bo', 'Ann');
         System.assertEquals(1, rows(o, 'messages').size());
@@ -120,17 +135,24 @@ private class WCF_MessagesTest {
         write('Bo', 'Ann', 'Hi Ann');
         System.assertEquals(200, write('Ann', 'Bo', 'Good to hear from you').get('_status'));
         System.assertEquals(1, [SELECT COUNT() FROM WCF_Community_Conversation__c], 'one conversation for the two');
+        Test.stopTest();
+        System.assert(worst <= 25, 'one request used ' + worst + ' queries');
+    }
+
+    @IsTest static void nobodyElseGetsIntoAConversation() {
+        ready(true);
+        turn('Ann', true); turn('Bo', true); turn('Cy', true);
+        Map<String, Object> a = write('Ann', 'Bo', 'Hello Bo');
+        Test.startTest();
         // The conversation can be named as well as the person; someone else's reads as not found.
         System.assertEquals(200, call('Ann', 'open', new Map<String, Object>{ 'talk' => a.get('talk') }).get('_status'));
-        turn('Cy', true);
         System.assertEquals(404, call('Cy', 'open', new Map<String, Object>{ 'talk' => a.get('talk') }).get('_status'));
         System.assertEquals(404, call('Cy', 'send', new Map<String, Object>{ 'talk' => a.get('talk'), 'text' => 'Hi' }).get('_status'));
         System.assertEquals(404, call('Cy', 'report', new Map<String, Object>{ 'message' => messageOf(a), 'reason' => 'other' }).get('_status'));
         System.assertEquals(404, call('Bo', 'remove', new Map<String, Object>{ 'message' => messageOf(a) }).get('_status'), 'only the writer takes it back');
         System.assertEquals(200, call('Ann', 'remove', new Map<String, Object>{ 'message' => messageOf(a) }).get('_status'));
+        System.assertEquals(0, rows(read('Bo', 'Ann'), 'messages').size());
         Test.stopTest();
-        System.assertEquals(2, rows(read('Bo', 'Ann'), 'messages').size());
-        System.assert(worst <= 25, 'one request used ' + worst + ' queries');
     }
 
     @IsTest static void theyAreEmailedOnceUntilTheyComeBack() {
@@ -158,7 +180,16 @@ private class WCF_MessagesTest {
         System.assertEquals(1, rows(l, 'talks').size(), 'what was said stays');
         System.assertEquals('off', read('Ann', 'Bo').get('state'));
         System.assert(!JSON.serialize(l).toLowerCase().contains('"blocked":[{'), 'never told');
-        l = lists('Bo');
+        Test.stopTest();
+    }
+
+    @IsTest static void aBlockCanBeTakenOffAgain() {
+        ready(true);
+        turn('Ann', true); turn('Bo', true);
+        Map<String, Object> a = write('Ann', 'Bo', 'Hello');
+        call('Bo', 'block', new Map<String, Object>{ 'person' => who('Ann'), 'on' => true });
+        Test.startTest();
+        Map<String, Object> l = lists('Bo');
         System.assertEquals(0, rows(l, 'talks').size());
         System.assertEquals(1, rows(l, 'blocked').size());
         System.assertEquals(0, unread('Bo'));
@@ -166,6 +197,12 @@ private class WCF_MessagesTest {
         System.assertEquals(200, call('Bo', 'block', new Map<String, Object>{ 'person' => who('Ann'), 'on' => false }).get('_status'));
         System.assertEquals(1, rows(lists('Bo'), 'talks').size());
         Test.stopTest();
+    }
+
+    @IsTest static void switchingThemOffStopsNewOnes() {
+        ready(true);
+        turn('Ann', true); turn('Bo', true);
+        write('Ann', 'Bo', 'Hello');
         turn('Bo', false);
         System.assertEquals('not_taking', write('Ann', 'Bo', 'Again').get('error'));
         System.assertEquals('off', call('Bo', 'open', new Map<String, Object>{ 'person' => who('Ann') }).get('error'));
@@ -174,12 +211,14 @@ private class WCF_MessagesTest {
     @IsTest static void aModeratorSeesOnlyWhatWasReported() {
         User mod = ready(true);
         turn('Ann', true); turn('Bo', true);
-        Id talk = (Id) write('Ann', 'Bo', 'line 0').get('talk');
+        Map<String, Object> first = write('Ann', 'Bo', 'line 0');
+        Id talk = (Id) first.get('talk');
         // Seven more, a minute apart, then the one that gets reported and one after it.
         List<WCF_Community_Message__c> ms = new List<WCF_Community_Message__c>();
         for (Integer i = 1; i < 10; i++) ms.add(new WCF_Community_Message__c(Conversation__c = talk, Sender__c = Math.mod(i, 2) == 0 ? who('Ann') : who('Bo'), Body__c = 'line ' + i, Status__c = 'Shown'));
         insert ms;
-        for (Integer i = 0; i < ms.size(); i++) Test.setCreatedDate(ms[i].Id, System.now().addMinutes(i + 1));
+        Test.setCreatedDate(messageOf(first), System.now().addMinutes(-60));
+        for (Integer i = 0; i < ms.size(); i++) Test.setCreatedDate(ms[i].Id, System.now().addMinutes(i - 59));
         System.runAs(mod) { System.assertEquals(0, rows(overview(), 'messages').size(), 'nothing reported, nothing seen'); }
         System.runAs(mod) { System.assertEquals(404, staff('message', new Map<String, Object>{ 'message' => ms[7].Id, 'action' => 'hide', 'reason' => 'unkind' }).get('_status'), 'not reported'); }
         Test.startTest();

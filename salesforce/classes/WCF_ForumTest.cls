@@ -196,7 +196,8 @@ private class WCF_ForumTest {
         System.assertEquals('Ann', v.get('first'));
         System.assertEquals('F', v.get('initial'));
         System.assertEquals(false, v.get('mine'));
-        System.assertEquals(new Set<String>{ 'id', 'state', 'mine', 'wcf', 'first', 'initial', 'photo', 'text', 'at', 'replies' }, v.keySet());
+        System.assertEquals(new Set<String>{ 'id', 'state', 'mine', 'wcf', 'first', 'initial', 'photo', 'text', 'at', 'replies', 'person', 'topic', 'picture', 'alt', 'shownOn' }, v.keySet());
+        System.assertEquals(null, v.get('person'), 'nobody writes to a classmate: only graduates have private messages');
         System.assert(!JSON.serialize(f).contains('ForumOne'), 'never a last name');
     }
 
@@ -626,19 +627,29 @@ private class WCF_ForumTest {
     @IsTest static void topicsLabelGraduatePosts() {
         User mod = open(false, true, 1);
         Id di = who('ForumGrad'), ed = who('ForumGradToo'), ann = who('ForumOne');
-        Id sleep = made(mod, 'topic', 'Sleep'), work = made(mod, 'topic', 'Work'), walkers = made(mod, 'group', 'Walkers');
+        Id sleep = made(mod, 'topic', 'Sleep'), work = made(mod, 'topic', 'Work');
         Map<String, Object> f = feed(di);
         System.assertEquals(2, n(f, 'topics'));
         System.assertEquals('Sleep', at((List<Object>) f.get('topics'), 0).get('name'));
         System.assertEquals(0, n(feed(ann), 'topics'), 'someone still in class has no topics');
         Map<String, Object> a = member('post', new Map<String, Object>{ 'contact' => di, 'kind' => 'graduates', 'topic' => sleep, 'text' => 'About sleep' });
         System.assertEquals('Sleep', ((Map<String, Object>) a.get('post')).get('topic'));
+        Test.startTest();
         say(di, 'graduates', null, 'About nothing in particular');
         System.assertEquals(2, n(page(ed, new Map<String, Object>{ 'kind' => 'graduates' }), 'posts'));
         System.assertEquals(1, n(page(ed, new Map<String, Object>{ 'kind' => 'graduates', 'topic' => sleep }), 'posts'));
         System.assertEquals(0, n(page(ed, new Map<String, Object>{ 'kind' => 'graduates', 'topic' => work }), 'posts'));
+        Test.stopTest();
+        System.assert(worst <= 25, 'one request used ' + worst + ' queries');
+    }
+
+    @IsTest static void aTopicStaysATopicAndCanBeClosed() {
+        User mod = open(false, true, 1);
+        Id di = who('ForumGrad'), ed = who('ForumGradToo'), ann = who('ForumOne');
+        Id sleep = made(mod, 'topic', 'Sleep'), work = made(mod, 'topic', 'Work'), walkers = made(mod, 'group', 'Walkers');
         System.assertEquals('no_topic', member('post', new Map<String, Object>{ 'contact' => di, 'kind' => 'graduates', 'topic' => walkers, 'text' => 'A group is not a topic' }).get('error'));
         System.assertEquals(400, member('post', new Map<String, Object>{ 'contact' => ann, 'kind' => 'class', 'cohort' => cohort('Forum Class A'), 'topic' => sleep, 'text' => 'No topics in class' }).get('_status'));
+        Test.startTest();
         System.runAs(mod) {
             System.assertEquals('same_name', staff('group', new Map<String, Object>{ 'kind' => 'topic', 'name' => 'sleep', 'about' => null, 'active' => true }).get('error'));
             System.assertEquals(404, staff('group', new Map<String, Object>{ 'id' => sleep, 'kind' => 'group', 'name' => 'Sleep', 'about' => null, 'active' => true }).get('_status'), 'a topic never becomes a group');
@@ -647,6 +658,7 @@ private class WCF_ForumTest {
         }
         System.assertEquals('no_topic', member('post', new Map<String, Object>{ 'contact' => di, 'kind' => 'graduates', 'topic' => sleep, 'text' => 'Closed topic' }).get('error'));
         System.assertEquals(1, n(page(ed, new Map<String, Object>{ 'kind' => 'graduates', 'topic' => work }), 'posts'));
+        Test.stopTest();
     }
 
     @IsTest static void aGroupShowsOnlyToTheGraduatesInIt() {
@@ -659,6 +671,7 @@ private class WCF_ForumTest {
         System.assertEquals(1, member('group', new Map<String, Object>{ 'contact' => di, 'group' => g, 'in' => true }).get('members'));
         System.assertEquals(1, member('group', new Map<String, Object>{ 'contact' => di, 'group' => g, 'in' => true }).get('members'), 'joining twice counts once');
         System.assertEquals(2, member('group', new Map<String, Object>{ 'contact' => ed, 'group' => g, 'in' => true }).get('members'));
+        Test.startTest();
         Map<String, Object> f = feed(di);
         System.assertEquals(true, at((List<Object>) f.get('groups'), 0).get('joined'));
         System.assertEquals(2, n(f, 'spaces'), 'a group\'s posts come when it is opened');
@@ -668,13 +681,27 @@ private class WCF_ForumTest {
         System.assertEquals(200, a.get('_status'), String.valueOf(a));
         System.assertEquals(1, n(page(ed, space.clone()), 'posts'));
         System.assertEquals(0, posts(feed(ed), 'graduates').size(), 'not in the graduates\' space');
-        System.assertEquals(200, member('reply', new Map<String, Object>{ 'contact' => ed, 'post' => idOf(a), 'text' => 'I am in' }).get('_status'));
         System.runAs(mod) {
             System.assertEquals(1, n(staff('space', space.clone()), 'threads'));
             Map<String, Object> o = overview();
             System.assertEquals(2, at((List<Object>) o.get('groups'), 0).get('members'));
         }
-        // Leaving takes what they wrote with them, and closes the space to them.
+        Test.stopTest();
+        System.assert(worst <= 25, 'one request used ' + worst + ' queries');
+    }
+
+    /** Leaving takes what they wrote with them, and closes the space to them. */
+    @IsTest static void leavingAGroupTakesYourPostsWithYou() {
+        User mod = open(false, true, 1);
+        Id di = who('ForumGrad'), ed = who('ForumGradToo');
+        Id g = made(mod, 'group', 'Walkers');
+        Map<String, Object> space = new Map<String, Object>{ 'kind' => 'group', 'group' => g };
+        for (Id cid : new List<Id>{ di, ed }) member('group', new Map<String, Object>{ 'contact' => cid, 'group' => g, 'in' => true });
+        Map<String, Object> mine = space.clone();
+        mine.put('contact', di); mine.put('text', 'Six in the morning?');
+        Map<String, Object> a = member('post', mine);
+        System.assertEquals(200, member('reply', new Map<String, Object>{ 'contact' => ed, 'post' => idOf(a), 'text' => 'I am in' }).get('_status'));
+        Test.startTest();
         System.assertEquals(1, member('group', new Map<String, Object>{ 'contact' => di, 'group' => g, 'in' => false }).get('members'));
         System.assertEquals(404, page(di, space.clone()).get('_status'));
         System.assertEquals(404, member('reply', new Map<String, Object>{ 'contact' => di, 'post' => idOf(a), 'text' => 'Still here?' }).get('_status'));
@@ -682,6 +709,7 @@ private class WCF_ForumTest {
         System.assertEquals('gone', left.get('state'), 'kept only because the reply under it still shows');
         System.runAs(mod) { staff('group', new Map<String, Object>{ 'id' => g, 'kind' => 'group', 'name' => 'Walkers', 'about' => null, 'active' => false }); }
         System.assertEquals(404, page(ed, space.clone()).get('_status'), 'a closed group shows to nobody');
+        Test.stopTest();
     }
 
     @IsTest static void aGroupSaysWhenItHasSomethingNew() {
@@ -755,6 +783,7 @@ private class WCF_ForumTest {
         System.assertEquals(404, member('post', asked).get('_status'), 'a photo already on a post can\'t be used again');
         System.assertEquals(200, picture(false, di, idOf(a)), 'their own, while it waits');
         System.assertEquals(404, picture(false, ed, idOf(a)), 'not showing to anyone else yet');
+        Test.startTest();
         System.runAs(mod) {
             System.assertEquals(200, picture(true, null, idOf(a)));
             staff('decide', new Map<String, Object>{ 'post' => idOf(a), 'action' => 'show' });
@@ -769,6 +798,7 @@ private class WCF_ForumTest {
         insert v;
         asked.put('photo', [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :v.Id].ContentDocumentId);
         System.assertEquals(404, member('post', asked).get('_status'));
+        Test.stopTest();
     }
 
     // ── what is new, and the email about it ────────────────────────────────────
@@ -807,12 +837,24 @@ private class WCF_ForumTest {
         lastHereYesterday(di);
         System.assertEquals(1, newReplies(di));
         System.assert(dueNow().isEmpty(), 'switched off');
-        // Blocking the writer takes their reply out of the news and off the page.
+        Test.stopTest();
+    }
+
+    /** Blocking the writer takes their reply out of the news and off the page. */
+    @IsTest static void aBlockTakesTheirWordsOffYourPage() {
+        open(false, true, 1);
+        Id di = who('ForumGrad'), ed = who('ForumGradToo');
+        member('seen', new Map<String, Object>{ 'contact' => di });
+        lastHereYesterday(di);
+        Map<String, Object> a = say(di, 'graduates', null, 'A question');
+        Map<String, Object> r = member('reply', new Map<String, Object>{ 'contact' => ed, 'post' => idOf(a), 'text' => 'An answer' });
+        System.assertEquals(1, newReplies(di));
+        Test.startTest();
         insert new WCF_Community_Block__c(Blocker__c = di, Blocked__c = ed);
         System.assertEquals(0, newReplies(di));
-        Test.stopTest();
         System.assertEquals(0, ((List<Object>) at(posts(feed(di), 'graduates'), 0).get('replies')).size());
         System.assertEquals(404, member('report', new Map<String, Object>{ 'contact' => di, 'post' => idOf(r), 'reason' => 'other' }).get('_status'));
         System.assertEquals(1, posts(feed(ed), 'graduates').size(), 'the person blocked sees no difference');
+        Test.stopTest();
     }
 }
