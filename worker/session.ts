@@ -179,6 +179,7 @@ export async function prune(env: Env): Promise<void> {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sessions WHERE last_seen_at < ? OR created_at < ?").bind(t - IDLE_S, t - ABSOLUTE_S),
     env.DB.prepare("DELETE FROM oauth_states WHERE created_at < ?").bind(t - 600),
+    env.DB.prepare("DELETE FROM quickbooks_states WHERE created_at < ?").bind(t - 600),
     env.DB.prepare("DELETE FROM audit_log WHERE at < ?").bind(t - 365 * 24 * 3600),
     env.DB.prepare("DELETE FROM staff_visits WHERE last_seen_at < ?").bind(t - 365 * 24 * 3600),
     env.DB.prepare("DELETE FROM member_sessions WHERE last_seen_at < ? OR created_at < ?").bind(t - MEMBER_IDLE_S, t - MEMBER_ABSOLUTE_S),
