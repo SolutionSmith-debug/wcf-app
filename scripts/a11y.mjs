@@ -227,12 +227,17 @@ const memberSteps = (t) => [
     await t.page.waitForSelector("text=Change this entry");
   }],
   ["/finance/spending (not connected)", async () => {
+    // The passes share one sample store, so this page alone is told QuickBooks is off.
     await t.go("/finance/spending");
     await t.page.click("[aria-labelledby=bk-link] .btn-line");
+    await t.page.route("**/api/finance/books", (r) => r.fulfill({ json: { state: "ready" } }));
+    await t.page.route("**/api/finance/books/disconnect", (r) => r.fulfill({ json: { ok: true } }));
     await t.page.click("text=Yes, disconnect QuickBooks");
     await t.page.waitForSelector("text=isn’t connected yet");
   }],
   ["/finance/spending (connected again)", async () => {
+    await t.page.unroute("**/api/finance/books");
+    await t.page.unroute("**/api/finance/books/disconnect");
     await t.page.click("text=Connect QuickBooks");
     await t.page.waitForSelector("#bk-where");
   }],
