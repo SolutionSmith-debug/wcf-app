@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
+import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
@@ -41,6 +42,8 @@ export type Route =
   | { name: "people" }
   | { name: "resiliency"; cohort: string | null }
   | { name: "teams"; cohort: string }
+  /** Group averages of the check-in scores. group: null = everyone, or a cohort. */
+  | { name: "progress"; group: string | null; area: AreaKey | null; point: PointKey }
   | { name: "k9"; stage: string | null }
   | { name: "handlerUploads"; show: "new" | "all" }
   | { name: "handlerPractice"; weeks: PracticeSpan }
@@ -103,6 +106,13 @@ export function parse(loc: Location): Route {
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
   const tc = q.get("cohort");
   if (p === "/resiliency/teams" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "teams", cohort: tc };
+  if (p === "/progress") {
+    const g = q.get("cohort");
+    return {
+      name: "progress", group: g && /^[A-Za-z0-9]{15,18}$/.test(g) ? g : null,
+      area: AREAS.find((a) => a.key === q.get("area"))?.key ?? null, point: POINTS.find((x) => x.key === q.get("point"))?.key ?? "latest",
+    };
+  }
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
   const da = /^\/service-dog\/application\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (da) return { name: "dogReview", id: da[1] };
@@ -198,6 +208,13 @@ export function navigate(to: string): void {
   history.pushState(null, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo(0, 0);
+}
+
+/** The same page showing something else (a filter): the address follows, without a new step for the Back button or a jump to the top. */
+export function restate(to: string): void {
+  if (to === location.pathname + location.search) return;
+  history.replaceState(null, "", to);
+  window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
 export function useRoute(): Route {

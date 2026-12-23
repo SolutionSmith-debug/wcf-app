@@ -63,7 +63,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a class's
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
@@ -96,6 +96,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             Assessment scores show only to the one person WCF has approved to view them: one person at a time, read only, with
             no download. Each time they are opened, the activity log records who opened them, whose record and when.
+          </li>
+          <li>
+            The Participant progress page shows how scores change on average, for everyone, by class, and with or without a
+            service dog. It shows only to staff with the Participant progress role and to the person approved to view scores.
+            It never shows a name or one person&rsquo;s score, and shows nothing for a group of fewer than 5 people.
           </li>
           <li>
             Weekly checks are the short quizzes after each Resiliency session, not assessments. The questions, and each
