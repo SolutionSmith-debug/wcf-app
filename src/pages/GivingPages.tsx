@@ -12,6 +12,7 @@ import {
 import { donorPdf, givingApi, givingErrorText } from "../lib/giving-api";
 import { navigate, onLink } from "../lib/router";
 import { useData } from "../lib/useData";
+import { useKeepPlace } from "../lib/useKeepPlace";
 
 const FIRST_YEAR = 2024;
 type Msg = { ok: boolean; text: string; undo?: () => void } | null;
@@ -40,7 +41,8 @@ export function GivingListPage({ year }: { year: number | null }) {
   const now = new Date().getFullYear();
   const y = year ?? now;
   const { data: d, err, reload } = useData(() => givingApi.donors(y), String(y), { keep: true, text: givingErrorText });
-  const [msg, setMsg] = useState<Msg>(null);
+  // The year someone answered a question in: its list stays on the page when the last one is done, to say so.
+  const [answered, setAnswered] = useState<number | null>(null);
   const [find, setFind] = useState("");
   const id = useId();
   const shown = d?.donors.filter((x) => x.name.toLowerCase().includes(find.trim().toLowerCase())) ?? [];
@@ -52,14 +54,13 @@ export function GivingListPage({ year }: { year: number | null }) {
           {Array.from({ length: Math.max(1, now - FIRST_YEAR + 1) }, (_, k) => now - k).map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </form>
-      <Result msg={msg} />
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
       {d?.truncated && <p className="notice-plain" role="status">There are more gifts than Salesforce sends at once, so this list is short.</p>}
-      {d && d.toCheck.length > 0 && (
-        <Section id="giving-check" title="Is this a gift?" count={d.toCheck.length}
+      {d && (d.toCheck.length > 0 || answered === y) && (
+        <Section key={y} id="giving-check" title="Is this a gift?" count={d.toCheck.length}
           hint="Salesforce saves event tickets and registrations as donations too. These payments could be either, so donors don’t see them and nobody is thanked for them until you say.">
-          <GiftList rows={d.toCheck} who onSaved={(text) => { setMsg({ ok: true, text }); reload(); }} />
+          <GiftList rows={d.toCheck} who onSaved={() => { setAnswered(y); reload(); }} />
         </Section>
       )}
       {d && (
@@ -108,8 +109,20 @@ const PROBLEM: Record<NonNullable<GiftRecord["problem"]>, string> = {
 const SAID: Record<GiftAnswer, string> = { Gift: "Gift", "Part gift": "Part gift", "Not a gift": "Not a gift" };
 
 /** Payments with what the app takes them to be, and the three answers. who: name the donor on each. */
-function GiftList({ rows, who, onSaved }: { rows: GiftRecord[]; who?: boolean; onSaved: (text: string) => void }) {
-  return <ul className="gift-list">{rows.map((r, i) => <GiftRow key={`${r.id}-${i}`} r={r} who={who} onSaved={onSaved} />)}</ul>;
+/** Payments to answer one after another: the answer is said here, and the next payment (or the same one, changed) takes the focus. */
+function GiftList({ rows, who, onSaved }: { rows: GiftRecord[]; who?: boolean; onSaved: () => void }) {
+  const [said, setSaid] = useState("");
+  const { list, used } = useKeepPlace<HTMLUListElement>(rows);
+  return (
+    <>
+      <div role="status">{said && <p className="ok">{said}</p>}</div>
+      {rows.length === 0 ? <p className="empty">Nothing left to answer.</p> : (
+        <FirstRows rows={rows} what="payments">
+          {(shown) => <ul ref={list} className="gift-list">{shown.map((r, i) => <GiftRow key={`${r.id}-${i}`} r={r} who={who} onSaved={(text) => { setSaid(text); used(i); onSaved(); }} />)}</ul>}
+        </FirstRows>
+      )}
+    </>
+  );
 }
 
 function GiftRow({ r, who, onSaved }: { r: GiftRecord; who?: boolean; onSaved: (text: string) => void }) {
@@ -117,8 +130,17 @@ function GiftRow({ r, who, onSaved }: { r: GiftRecord; who?: boolean; onSaved: (
   const [value, setValue] = useState(r.value > 0 ? String(r.value) : "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [change, setChange] = useState(r.asks);
+  const [changing, setChanging] = useState(false);
+  const change = changing || r.asks;
   const id = useId();
+  // The answer is in and the payment came back as it stands now: it can be changed again.
+  useEffect(() => {
+    if (!busy) return;
+    setBusy(false);
+    setPart(false);
+    setChanging(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r]);
   const label = `${r.record}, ${r.amount > 0 ? exact(r.amount) : "no amount"}, ${fullDay(r.on)}`;
   const say = async (what: GiftAnswer | "", worth?: number) => {
     setBusy(true);
@@ -151,7 +173,7 @@ function GiftRow({ r, who, onSaved }: { r: GiftRecord; who?: boolean; onSaved: (
       {r.what === "Part gift" && r.value > 0 && <p className="row-meta">They got {exact(r.value)} worth in return, so {exact(r.amount - r.value)} counts as given.</p>}
       {r.problem && <p className="row-meta">{PROBLEM[r.problem]}</p>}
       {err && <p className="error" role="alert">{err}</p>}
-      {!change && <button type="button" className="link-btn" onClick={() => setChange(true)}>Change<span className="sr-only"> what this was: {label}</span></button>}
+      {!change && <button type="button" className="link-btn" onClick={() => setChanging(true)}>Change<span className="sr-only"> what this was: {label}</span></button>}
       {change && !part && (
         <div className="row-actions" role="group" aria-label={`What was this? ${label}`}>
           {answers.map((a) => <button key={a} type="button" className="btn-line" disabled={busy} onClick={() => (a === "Part gift" ? setPart(true) : void say(a))}>{a}</button>)}
@@ -192,7 +214,7 @@ export function GivingDonorPage({ id }: { id: string }) {
           <Result msg={msg} />
           <DonorYears d={d} />
           <Section id="donor-records" title="Every payment on record" count={d.records.length} hint="Newest first. The donor sees gifts and part gifts only. &ldquo;Auto&rdquo; means the app worked it out from the record: change it if that&rsquo;s wrong.">
-            {d.records.length === 0 ? <p className="empty">Nothing on record.</p> : <GiftList rows={d.records} onSaved={saved} />}
+            {d.records.length === 0 ? <p className="empty">Nothing on record.</p> : <GiftList rows={d.records} onSaved={reload} />}
           </Section>
           <AddThanks donor={d.id} name={d.name} onAdded={saved} />
         </>
