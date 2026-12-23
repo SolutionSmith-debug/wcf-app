@@ -223,6 +223,11 @@ function mockTodo(): unknown {
         { id: "a0XSAMPLE0000742", who: "Example Family Fund", what: "Final report", kind: "Final Report", due: d(18) },
       ],
       recurring: [{ id: "a0XSAMPLE0000751", who: "Sample Donor One", kind: "failed", n: 2 }, { id: "a0XSAMPLE0000752", who: "Sample Donor Two", kind: "paused", n: 0 }],
+      thanks: [
+        { id: "a0XSAMPLE0000761", who: "Sample Donor Three", kind: "Gift to mail", failed: false, since: d(-3) },
+        { id: "a0XSAMPLE0000762", who: "Sample Donor Four", kind: "Email", failed: true, since: d(-1) },
+      ],
+      giftCheck: [{ id: "giftCheck", n: 2, year: new Date().getFullYear() }],
     },
   };
 }

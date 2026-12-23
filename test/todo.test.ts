@@ -37,6 +37,8 @@ const lists = (over: Record<string, unknown> = {}) => ({
     uploads: [{ n: 4, since: etDay(-5) }],
     grants: [{ id: id(14), who: "Example Fund", what: "Interim report", kind: "Interim Report", due: etDay(-3), amount: 98765 }, { id: id(15), who: "Later Fund", what: "Final report", kind: "Final Report", due: etDay(9) }],
     recurring: [{ id: id(16), who: "Dee Donor", kind: "failed", n: 2, amount: 98765 }],
+    thanks: [{ id: id(19), who: "Tia Donor", kind: "Gift to mail", failed: false, since: etDay(-2), reason: "SECRET 98765" }, { id: id(20), who: "Ned Donor", kind: "Email", failed: true, since: etDay(-1) }],
+    giftCheck: [{ id: "giftCheck", n: 2, year: 2026, amount: 98765 }],
     formErrors: [],
     madeUp: [{ id: id(17), who: "SECRET area" }],
   },
@@ -100,8 +102,10 @@ describe("everything waiting on one person", () => {
     expect(of(d, "grants").map((i) => [i.title, i.detail, i.late])).toEqual([["Example Fund", "Interim report", true], ["Later Fund", "Final report", false]]);
     expect(of(d, "recurring")[0]).toMatchObject({ title: "Dee Donor", detail: "Payment failed 2 times" });
     expect(of(d, "dogRecords")[0]).toMatchObject({ title: "Rex: Rabies", detail: "Handler: Hal Handler", due: etDay(-2), late: true });
+    expect(of(d, "thanks").map((i) => [i.title, i.detail, i.href])).toEqual([["Tia Donor", "Gift to mail", "/development/thank-yous"], ["Ned Donor", "The thank-you email didn’t go out", "/development/thank-yous"]]);
+    expect(of(d, "giftCheck")[0]).toMatchObject({ title: "2 payments", href: "/development/giving?year=2026", n: 2 });
     expect(d.areas).toContain("formErrors");
-    expect(d.areas).not.toContain("thanks");
+    expect(d.areas).not.toContain("quizzes");
   });
 
   it("shows follow-ups that are theirs or nobody's, and only counts the ones other staff are on", async () => {
@@ -129,9 +133,9 @@ describe("one list never costs the others", () => {
   });
 
   it("a list that breaks is named, and the rest still shows", async () => {
-    const { status, d } = await load(org({ due: () => json({ error: "server_error" }, 500), list: () => json(lists({ failed: ["thanks", "nonsense"] })) }));
+    const { status, d } = await load(org({ due: () => json({ error: "server_error" }, 500), list: () => json(lists({ failed: ["quizzes", "nonsense"] })) }));
     expect(status).toBe(200);
-    expect(d.failed.sort()).toEqual(["dogRecords", "thanks"]);
+    expect(d.failed.sort()).toEqual(["dogRecords", "quizzes"]);
     expect(d.listFailed).toBe(false);
     expect(d.work).toHaveLength(2);
   });
@@ -242,7 +246,7 @@ describe("grouping by track", () => {
     todoSections(d, shop, show).filter((s) => s.count > 0).map((s) => [s.track, s.groups.map((g) => g.area)]);
 
   it("someone who manages no track in particular gets every track they may work in", () => {
-    expect(shape(base())).toEqual([["resiliency", ["recordings", "binders"]], ["k9", ["uploads"]], ["fundraising", ["grants", "recurring"]], ["leadership", ["approvals"]]]);
+    expect(shape(base())).toEqual([["resiliency", ["recordings", "binders"]], ["k9", ["uploads"]], ["fundraising", ["grants", "recurring", "thanks", "giftCheck"]], ["leadership", ["approvals"]]]);
   });
 
   it("a track's manager starts on it, plus what is theirs by name; the other tracks stay a press away", () => {
