@@ -96,7 +96,9 @@
 
 /* bars against the whole, dots, pairs */
 .meter-list, .pair { list-style: none; margin: 0; padding: 0; }
-.meter-list li { display: grid; grid-template-columns: minmax(110px, 190px) minmax(0, 1fr) minmax(120px, auto); gap: 4px 16px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+/* The rows share one set of columns, so every bar is drawn to the same scale however long the figure beside it is. */
+.meter-list { display: grid; grid-template-columns: minmax(110px, 190px) minmax(0, 1fr) minmax(120px, auto); column-gap: 16px; }
+.meter-list li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; row-gap: 4px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .meter-list li:last-child { border-bottom: 0; }
 .meter-bar { display: block; width: 100%; height: 12px; background: var(--g1); border-radius: var(--r1); overflow: hidden; }
 .meter-bar i { display: block; height: 100%; background: var(--ink); border-radius: 0 var(--r1) var(--r1) 0; transition: width .5s cubic-bezier(.3, 0, .2, 1); }
@@ -118,7 +120,7 @@
 .pair-track i.b { background: var(--compare); }
 .pair-track i.down { background: var(--stripes); box-shadow: inset 0 0 0 1px var(--edge); }
 @media (max-width: 560px) {
-  .meter-list li { grid-template-columns: minmax(0, 1fr) auto; } .meter-list .meter-bar { grid-column: 1 / -1; grid-row: 2; }
+  .meter-list { grid-template-columns: minmax(0, 1fr) auto; } .meter-list .meter-bar { grid-column: 1 / -1; grid-row: 2; }
   .pair li { grid-template-columns: minmax(0, 1fr); } .pair-row { grid-template-columns: minmax(0, 1fr) 112px; }
 }
 

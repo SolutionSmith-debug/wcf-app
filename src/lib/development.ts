@@ -8,6 +8,9 @@
 /** Counties with fewer donors or orders than this show as "fewer than 5", never the number. */
 export const COUNTY_MIN = 5;
 
+/** What WCF_AppDevelopment calls money that isn't on a campaign. */
+export const NO_CAMPAIGN = "No campaign";
+
 export interface Money { amount: number; gifts: number; donors: number }
 
 export interface GiftRow {

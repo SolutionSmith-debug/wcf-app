@@ -1,15 +1,30 @@
 import "../styles/finance.css";
+import { useRef, useState, type ReactNode } from "react";
 import { AsTable, Dots, Meters, PairBars, Slab } from "./charts/parts";
 import { StackedColumns } from "./charts/StackedColumns";
 import { Section } from "./Section";
 import { shortDate } from "../lib/format";
 import { onLink } from "../lib/router";
 import { change, count, money, monthLabel, plural } from "../lib/development-api";
-import type { DevelopmentOverview, DonorsBlock, GiftsBlock, LapsedBlock, RecurringBlock, RecurringRow } from "../lib/development";
+import { NO_CAMPAIGN, type DevelopmentOverview, type DonorsBlock, type GiftsBlock, type LapsedBlock, type RecurringBlock, type RecurringRow } from "../lib/development";
 
 /** A name that opens its Salesforce record, or just the name when there is no link. */
 export const Out = ({ href, children }: { href: string | null; children: string }) =>
   href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens Salesforce)</span></a> : <>{children}</>;
+
+const FIRST = 8;
+/** The first rows of a long list, and the button that shows the rest. A list only a little longer is shown whole. */
+function useFirst<T>(rows: T[], what: string): { shown: T[]; more: ReactNode } {
+  const [all, setAll] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  if (rows.length <= FIRST + 2) return { shown: rows, more: null };
+  // Closing takes away the rows above the button, so bring the button back into view.
+  const flip = () => { setAll(!all); if (all) requestAnimationFrame(() => button.current?.scrollIntoView({ block: "center" })); };
+  return {
+    shown: all ? rows : rows.slice(0, FIRST),
+    more: <p className="dev-more"><button ref={button} type="button" className="btn-line" aria-expanded={all} onClick={flip}>{all ? `Show the first ${FIRST}` : `Show all ${count(rows.length)} ${what}`}</button></p>,
+  };
+}
 
 /** Money nobody has said was a gift or not. It is kept out of gift totals and shown apart, never guessed. */
 export function NotSorted(props: { amount: number; payments: number; link: boolean; boxed?: boolean; lead: string; children: string }) {
@@ -25,7 +40,7 @@ export function NotSorted(props: { amount: number; payments: number; link: boole
   );
 }
 
-const months = (rows: { month: string }[]) =>
+export const months = (rows: { month: string }[]) =>
   rows.map(({ month }) => ({ key: month, long: monthLabel(month, true), short: monthLabel(month).slice(0, 3), tiny: monthLabel(month).slice(0, 1) }));
 const pct = (n: number, of: number): string => (of > 0 ? `${Math.round((n / of) * 100)}%` : "0%");
 
@@ -101,11 +116,24 @@ function Charts({ g, p }: { g: GiftsBlock; p: DonorsBlock }) {
         <Section id="dev-types" title="By kind of gift" hint="The last 12 months.">
           <Meters rows={g.types.map((t) => ({ key: t.type, name: t.type, share: t.amount / (g.types[0].amount || 1), figure: money(t.amount), note: plural(t.gifts, "gift") }))} />
         </Section>
-        <Section id="dev-campaigns" title="By campaign" hint="The last 12 months, the eight that raised the most.">
-          <Meters rows={g.campaigns.map((t) => ({ key: t.campaign, name: t.campaign, share: t.amount / (g.campaigns[0].amount || 1), figure: money(t.amount), note: plural(t.donors, "donor") }))} />
-        </Section>
+        <Campaigns g={g} p={p} />
       </div>
     </>
+  );
+}
+
+/** Money on no campaign is said in words: as a bar it is usually so long that the campaigns can't be told apart. */
+function Campaigns({ g, p }: { g: GiftsBlock; p: DonorsBlock }) {
+  const named = g.campaigns.filter((t) => t.campaign !== NO_CAMPAIGN), none = g.campaigns.find((t) => t.campaign === NO_CAMPAIGN);
+  return (
+    <Section id="dev-campaigns" title="By campaign" hint="The last 12 months, the campaigns that raised the most.">
+      {none && none.amount > 0 && (
+        <p className="giv-read">
+          <b>{pct(none.amount, p.amount)} of the money ({money(none.amount)}) isn&rsquo;t on a campaign.</b> {named.length > 0 ? "The rest came from these." : "Gifts put on a campaign in Salesforce show here."}
+        </p>
+      )}
+      {named.length > 0 && <Meters rows={named.map((t) => ({ key: t.campaign, name: t.campaign, share: t.amount / (named[0].amount || 1), figure: money(t.amount), note: plural(t.donors, "donor") }))} />}
+    </Section>
   );
 }
 
@@ -133,6 +161,7 @@ function Sizes({ p }: { p: DonorsBlock }) {
 }
 
 function RecentGifts({ g }: { g: GiftsBlock }) {
+  const { shown, more } = useFirst(g.recentGifts, "gifts");
   return (
     <Section id="dev-recent" title={`Gifts in the last ${g.recentDays} days`} count={g.recent.gifts} hint="Newest first, up to 50. Names open in Salesforce.">
       {g.recentGifts.length === 0 ? <p className="empty">No gifts in the last {g.recentDays} days.</p> : (
@@ -141,14 +170,14 @@ function RecentGifts({ g }: { g: GiftsBlock }) {
             <b>{money(g.recent.amount)} from {plural(g.recent.donors, "donor")}.</b>{" "}
             {g.thanksWaiting === 0 ? `Every gift in the last ${g.thanksDays} days has a thank-you recorded.` : `${plural(g.thanksWaiting, "gift")} in the last ${g.thanksDays} days ${g.thanksWaiting === 1 ? "has" : "have"} no thank-you recorded.`}
           </p>
-          <table className="dtable">
+          <table className="dtable brief">
             <thead><tr><th scope="col">Date</th><th scope="col">Donor</th><th scope="col">Amount</th><th scope="col">Kind</th><th scope="col">Campaign</th><th scope="col">Thank-you</th></tr></thead>
             <tbody>
-              {g.recentGifts.map((r, i) => (
+              {shown.map((r, i) => (
                 <tr key={i}>
                   <td data-label="Date">{shortDate(r.date)}</td>
                   <th scope="row" data-label="Donor"><Out href={r.donorUrl}>{r.donor}</Out></th>
-                  <td data-label="Amount"><Out href={r.giftUrl}>{money(r.amount)}</Out></td>
+                  <td data-label="Amount" className="amt"><Out href={r.giftUrl}>{money(r.amount)}</Out></td>
                   <td data-label="Kind">{r.type}{r.recurring && r.type !== "Recurring gift" && <span className="muted small"> · recurring</span>}</td>
                   <td data-label="Campaign">{r.campaign ?? <span className="muted">None</span>}</td>
                   <td data-label="Thank-you">{r.thanked ? "Recorded" : <strong>Not yet</strong>}</td>
@@ -156,6 +185,7 @@ function RecentGifts({ g }: { g: GiftsBlock }) {
               ))}
             </tbody>
           </table>
+          {more}
         </>
       )}
       <p className="hint">
@@ -168,7 +198,7 @@ function RecentGifts({ g }: { g: GiftsBlock }) {
 
 function RecurringTable({ rows, ended }: { rows: RecurringRow[]; ended?: boolean }) {
   return (
-    <table className="dtable">
+    <table className="dtable brief">
       <thead>
         <tr><th scope="col">Donor</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">{ended ? "Ended" : "Last paid"}</th><th scope="col">{ended ? "Why" : "What to look at"}</th></tr>
       </thead>
@@ -176,7 +206,7 @@ function RecurringTable({ rows, ended }: { rows: RecurringRow[]; ended?: boolean
         {rows.map((r, i) => (
           <tr key={i}>
             <th scope="row" data-label="Donor"><Out href={r.url}>{r.donor}</Out></th>
-            <td data-label="Amount">{money(r.amount)} <span className="muted small">{r.schedule.toLowerCase()}</span></td>
+            <td data-label="Amount" className="amt">{money(r.amount)} <span className="muted small">{r.schedule.toLowerCase()}</span></td>
             <td data-label="Status">{r.status}</td>
             <td data-label={ended ? "Ended" : "Last paid"}>{shortDate(ended ? r.endedOn : r.lastPaidOn) || <span className="muted">Not recorded</span>}</td>
             <td data-label={ended ? "Why" : "What to look at"}>
@@ -210,6 +240,7 @@ function Recurring({ r }: { r: RecurringBlock }) {
 }
 
 function Lapsed({ l }: { l: LapsedBlock }) {
+  const { shown, more } = useFirst(l.rows, "donors");
   return (
     <Section id="dev-lapsed" title="Who gave again, and who stopped" available={l.available} hint="Donors from the 12 months before last, and if they gave in the last 12 months.">
       {l.priorDonors === 0 ? <p className="empty">Salesforce has no gifts from the 12 months before last, so there is no one to compare yet.</p> : (
@@ -224,10 +255,10 @@ function Lapsed({ l }: { l: LapsedBlock }) {
             </p>
           )}
           {l.rows.length === 0 ? <p className="empty">No one to show.</p> : (
-            <table className="dtable">
+            <table className="dtable brief">
               <thead><tr><th scope="col">Donor</th><th scope="col">Last gift</th><th scope="col">On</th><th scope="col">Gave that year</th></tr></thead>
               <tbody>
-                {l.rows.map((r, i) => (
+                {shown.map((r, i) => (
                   <tr key={i}>
                     <th scope="row" data-label="Donor"><Out href={r.donorUrl}>{r.donor}</Out></th>
                     <td data-label="Last gift">{money(r.lastGift)}</td>
@@ -238,6 +269,7 @@ function Lapsed({ l }: { l: LapsedBlock }) {
               </tbody>
             </table>
           )}
+          {more}
         </>
       )}
     </Section>
