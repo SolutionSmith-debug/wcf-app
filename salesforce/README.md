@@ -939,3 +939,9 @@ anyone editing records in Salesforce.
   `WCF_BoardShare`, the triggers, `WCF_AppApprovals`, `WCF_AppBoard`, the tests, then the permission sets
   (`WCF_App_User` last). Then, in Salesforce: authority rows for each kind (approvers only once named), the roster
   seats, and assign the Secretary, Chair and responder permission sets to the people in those roles.
+
+## Sample data for the sandbox (Seth, Dec 23 2026)
+
+`sample-data/` fills the LetterFix sandbox with made-up people, classes, dogs, gifts and staff work, so every page of the development
+website has something to show, and takes it all out again. How to run it, and what to pause first: `sample-data/README.md`. It is not
+part of any deploy, and it never goes to Production (the loader refuses to run outside a sandbox).
