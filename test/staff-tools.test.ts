@@ -378,8 +378,11 @@ describe("sample data (localhost only)", () => {
     const since = await (await call(mockEnv, `${LOCAL}/api/tools/since`, { cookie: ck })).json<{ first: boolean; items: unknown[] }>();
     expect(since.first).toBe(true);
     expect(since.items.length).toBe(10);
-    const tl = await (await call(mockEnv, `${LOCAL}/api/tools/timeline/003SAMPLE0000002`, { cookie: ck })).json<{ events: { upcoming: boolean }[] }>();
+    const tl = await (await call(mockEnv, `${LOCAL}/api/tools/timeline/003SAMPLE0000002`, { cookie: ck })).json<{ events: { upcoming: boolean; title: string }[] }>();
     expect(tl.events[0].upcoming).toBe(true);
+    // A follow-up opens once: its log's own "Opened: …" line isn't a second event.
+    expect(tl.events.filter((x) => x.title.startsWith("Follow-up opened:")).length).toBeGreaterThan(0);
+    expect(tl.events.filter((x) => x.title.startsWith("Opened:"))).toEqual([]);
     const moved = await call(mockEnv, `${LOCAL}/api/tools/k9-stage/a0ZSAMPLE000002`, { cookie: ck, write: true, method: "POST", body: JSON.stringify({ stage: "Interview", reason: "Fee paid" }) });
     expect((await moved.json<{ open: { id: string; stage: string }[] }>()).open.find((a) => a.id === "a0ZSAMPLE000002")!.stage).toBe("Interview");
     const k9 = await (await call(mockEnv, `${LOCAL}/api/k9`, { cookie: ck })).json<{ stages: { stage: string; count: number }[] }>();

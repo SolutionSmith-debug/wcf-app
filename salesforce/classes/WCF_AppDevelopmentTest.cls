@@ -202,6 +202,33 @@ private class WCF_AppDevelopmentTest {
         }
     }
 
+    /** A seat counts, asking about a class doesn't; signing up counts, canceling or only being invited doesn't. */
+    @IsTest static void funderReportCountsSeatsAndRealSignups() {
+        Contact ann = [SELECT Id FROM Contact WHERE LastName = 'Donor'], bea = [SELECT Id FROM Contact WHERE LastName = 'Lapsed'], cy = [SELECT Id FROM Contact WHERE LastName = 'Imported'];
+        insert new Program_Enrollment__c(Contact__c = ann.Id, Cohort__c = [SELECT Id FROM Cohort__c WHERE Name = 'Development Test Cohort'].Id, Status__c = 'Interested');
+        Id rt = Schema.SObjectType.Campaign.getRecordTypeInfosByDeveloperName().get('Volunteers_Campaign').getRecordTypeId();
+        Campaign day = new Campaign(Name = 'Dev Pantry Day', RecordTypeId = rt, IsActive = true, StartDate = TODAY, EndDate = TODAY);
+        insert day;
+        Set<String> have = new Set<String>();
+        for (CampaignMemberStatus s : [SELECT Label FROM CampaignMemberStatus WHERE CampaignId = :day.Id]) have.add(s.Label);
+        List<CampaignMemberStatus> missing = new List<CampaignMemberStatus>();
+        Integer n = 50;
+        for (String label : new List<String>{ 'Confirmed', 'Canceled' })   // every campaign starts with Sent
+            if (!have.contains(label)) missing.add(new CampaignMemberStatus(CampaignId = day.Id, Label = label, SortOrder = n++));
+        insert missing;
+        insert new List<CampaignMember>{
+            new CampaignMember(CampaignId = day.Id, ContactId = ann.Id, Status = 'Confirmed'),
+            new CampaignMember(CampaignId = day.Id, ContactId = bea.Id, Status = 'Canceled'),
+            new CampaignMember(CampaignId = day.Id, ContactId = cy.Id, Status = 'Sent')
+        };
+        System.runAs(dev()) {
+            Map<String, Object> b = call('outcomes', new Map<String, String>{ 'period' => '12m' });
+            System.assertEquals(1, m(b.get('resiliency')).get('enrolled'), 'Interested is not a seat');
+            System.assertEquals(1, m(b.get('community')).get('signups'), 'not canceled, not only invited');
+            System.assertEquals(1, m(b.get('community')).get('people'));
+        }
+    }
+
     class Mailchimp implements HttpCalloutMock {
         Integer status;
         Mailchimp(Integer status) { this.status = status; }

@@ -637,7 +637,7 @@ global with sharing class WCF_AppDevelopment {
                 AND (NOT Name LIKE 'ZZTEST%')];
             Set<Id> enrolled = new Set<Id>(), finished = new Set<Id>();
             for (Program_Enrollment__c pe : [SELECT Contact__c, Cohort__r.Start_Date__c, Cohort__r.Status__c, Cohort__r.Completion_Date__c
-                    FROM Program_Enrollment__c WHERE Contact__c != null AND Status__c != 'Withdrawn' AND (NOT Cohort__r.Name LIKE 'ZZTEST%')
+                    FROM Program_Enrollment__c WHERE Contact__c != null AND Status__c IN :WCF_AppViews.IN_CLASS AND (NOT Cohort__r.Name LIKE 'ZZTEST%')
                     AND (NOT Contact__r.Name LIKE '%ZZTEST%')
                     AND ((Cohort__r.Start_Date__c >= :fromDate AND Cohort__r.Start_Date__c <= :toDate)
                         OR (Cohort__r.Completion_Date__c >= :fromDate AND Cohort__r.Completion_Date__c <= :toDate))
@@ -675,12 +675,12 @@ global with sharing class WCF_AppDevelopment {
                 'dogsInTrainingNow' => [SELECT COUNT() FROM Dog__c WHERE Status__c IN ('In Training', 'In Kennel') AND (NOT Name LIKE 'ZZTEST%')]
             });
 
-            // Community: event and volunteer sign-ups
+            // Community: event and volunteer sign-ups. Not people who canceled, or whom WCF only invited (Salesforce's own status, Sent).
             Integer signups = 0;
             Set<Id> volunteers = new Set<Id>();
             for (CampaignMember cm : [SELECT ContactId, LeadId, FirstName, LastName FROM CampaignMember
                     WHERE Campaign.RecordType.DeveloperName IN ('Event', 'Volunteers_Campaign') AND CreatedDate >= :fromDt AND CreatedDate < :toDt
-                    AND (NOT Campaign.Name LIKE 'ZZTEST%') LIMIT 20000]) {
+                    AND Status NOT IN ('Canceled', 'Sent') AND (NOT Campaign.Name LIKE 'ZZTEST%') LIMIT 20000]) {
                 if (testName(cm.FirstName) || testName(cm.LastName)) continue;
                 signups++;
                 if (cm.ContactId != null) volunteers.add(cm.ContactId);

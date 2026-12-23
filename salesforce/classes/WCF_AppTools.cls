@@ -326,11 +326,17 @@ global with sharing class WCF_AppTools {
             for (WCF_Outreach__c o : [SELECT Name, Reason__c, Opened_On__c, Log__c, Contact__c FROM WCF_Outreach__c
                     WHERE Contact__c = :cid WITH USER_MODE ORDER BY Opened_On__c DESC LIMIT 50]) {
                 if (WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) continue;
-                events.add(new Entry(atTime(o.Opened_On__c), 'outreach', 'Follow-up opened: ' + o.Reason__c, o.Name, null));
+                Entry opened = new Entry(atTime(o.Opened_On__c), 'outreach', 'Follow-up opened: ' + o.Reason__c, o.Name, null);
+                events.add(opened);
                 if (String.isBlank(o.Log__c)) continue;
+                String first = 'Opened: ' + o.Reason__c;
                 for (String line : o.Log__c.split('\n')) {
                     Entry ev = logEvent(line, o.Reason__c);
-                    if (ev != null) events.add(ev);
+                    if (ev == null) continue;
+                    if (ev.title.startsWith(first)) {   // the log's own opening line: one entry, not two, with why it opened
+                        String why = ev.title.removeStart(first).trim().removeStart('(').removeEnd(')');
+                        if (why != '') opened.detail = o.Name + ': ' + why;
+                    } else events.add(ev);
                 }
             }
         } catch (Exception e) { hidden.add('outreach'); }
