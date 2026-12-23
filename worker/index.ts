@@ -32,7 +32,8 @@ import { staffAccess } from "./staff-access";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
 import { member } from "./member";
-import { community } from "./community";
+import { memberEvents } from "./member-events";
+import { signup } from "./signup";
 import { forum } from "./forum";
 import { forumStaff } from "./forum-staff";
 import { nearby } from "./nearby";
@@ -58,6 +59,7 @@ import { alerts } from "./alerts";
 import { eventsStaff, volunteersStaff } from "./events-staff";
 import { memberPass } from "./member-pass";
 import { websiteEvents } from "./website-events-routes";
+import { appEvents } from "./app-events";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
   ABSOLUTE_S, IDLE_S, audit, clearCookie, createSession, destroyByHash, loadSession, now, prune,
@@ -81,7 +83,7 @@ const CSP =
   "font-src 'self' https://use.typekit.net; img-src 'self' data:; manifest-src 'self'; " +
   "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
-/** Event pictures on the Website events page come from the website's own media library (WP_SITE, an https origin). */
+/** Event pictures on the events pages come from the website's own media library (WP_SITE, an https origin). */
 function withSiteImages(csp: string, site: string | undefined): string {
   if (!site) return csp;
   try {
@@ -445,8 +447,10 @@ member.route("/handler", handler);
 member.route("/checkin", checkin);
 // Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
 member.route("/photo", photo);
-// Graduates: upcoming volunteer events and offering to volunteer by skill (community.ts).
-member.route("/community", community);
+// WCF events and volunteering for every account, and whether WCF has them in a program (member-events.ts).
+member.route("/", memberEvents);
+// Volunteers and donors creating an account by themselves (signup.ts). Off unless SUPPORTER_SIGNUP is "1".
+member.route("/signup", signup);
 // The member community: class and graduates spaces (forum.ts). Off unless MEMBER_COMMUNITY is "1".
 member.route("/forum", forum);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
@@ -489,6 +493,8 @@ app.route("/api/events", eventsStaff);
 app.route("/api/volunteers", volunteersStaff);
 // Website events: post, take down and archive events on warriorschoice.org (website-events-routes.ts).
 app.route("/api/website-events", websiteEvents);
+// App events: which events the app shows to volunteers, donors and members (app-events.ts).
+app.route("/api/app-events", appEvents);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);

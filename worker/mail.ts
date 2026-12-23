@@ -9,7 +9,7 @@ import { open, seal } from "./crypto";
 import { now } from "./session";
 import type { Env, OutboxMail } from "./types";
 
-export type MailKind = "invite" | "exists" | "device" | "reset" | "changed" | "passkey" | "reminder";
+export type MailKind = "invite" | "signup" | "exists" | "device" | "reset" | "changed" | "passkey" | "reminder";
 
 /** A reminder email's one fact: the day something is due, and whether that day has passed. Never what it is. */
 export interface ReminderFacts { dueOn: string; past: boolean }
@@ -30,6 +30,13 @@ function copy(kind: MailKind, origin: string, code: string, facts?: ReminderFact
         steps: [`Go to ${origin}/join`, "Enter this email address and the code below", "Choose a password and add a photo of yourself"],
         code,
         after: ["The code works for 7 days. If it runs out, use \"Send the code again\" on that page.", ignore],
+      };
+    case "signup":
+      return {
+        subject: "Your WCF account code",
+        lead: "Type this code to finish creating your WCF account.",
+        code,
+        after: ["The code works for 15 minutes.", ignore],
       };
     case "exists":
       return {

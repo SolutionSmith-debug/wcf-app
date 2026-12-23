@@ -19,7 +19,7 @@ import type { Env, MemberVars } from "./types";
 import { BASELINE, MAX_STEP, cleanAnswers, cleanIntake, isWave, type CheckinSave } from "../src/lib/checkin";
 
 export const checkin = new Hono<{ Bindings: Env; Variables: MemberVars }>();
-checkin.use("*", requireMember);
+checkin.use("*", requireMember, noInput, programOnly);
 
 /** Saving on every page turn: plenty for several sittings, not enough to hammer Salesforce. */
 const DRAFT_LIMIT: Limit = { free: 150, capS: 300 };
