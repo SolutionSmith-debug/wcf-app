@@ -131,7 +131,7 @@ function AddHours({ log, onSaved }: { log: HoursLog; onSaved: (l: HoursLog) => v
 
   return (
     <Section id="add-hours" title="Add hours for an event" hint="For someone who helped at an event but wasn't checked in at the door.">
-      <PersonPicker who={who} onPick={setWho} />
+      <PersonPicker who={who} forWhat="to add event hours" onPick={setWho} />
       <div className="walkin-grid">
         <div className="field">
           <label htmlFor="hours-event">Event</label>

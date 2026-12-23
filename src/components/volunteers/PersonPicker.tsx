@@ -4,8 +4,8 @@ import type { SearchData } from "../../lib/types";
 
 export interface Picked { id: string; name: string }
 
-/** Find a volunteer by name, email or phone, and pick them. */
-export function PersonPicker({ who, onPick }: { who: Picked | null; onPick: (p: Picked | null) => void }) {
+/** Find a volunteer by name, email or phone, and pick them. `forWhat` tells the searches on one page apart for a screen reader. */
+export function PersonPicker({ who, forWhat, onPick }: { who: Picked | null; forWhat: string; onPick: (p: Picked | null) => void }) {
   const id = useId();
   const [text, setText] = useState("");
   const [found, setFound] = useState<{ data: SearchData | null; err: string | null }>({ data: null, err: null });
@@ -24,8 +24,8 @@ export function PersonPicker({ who, onPick }: { who: Picked | null; onPick: (p: 
   if (who) return <p className="picked">Volunteer: <strong>{who.name}</strong> <button type="button" className="link-btn" onClick={() => onPick(null)}>Change</button></p>;
   return (
     <>
-      <form className="search" role="search" aria-labelledby={`${id}-l`} onSubmit={search}>
-        <label id={`${id}-l`} htmlFor={id}>Find the volunteer</label>
+      <form className="search" role="search" aria-label={`Find the volunteer, ${forWhat}`} onSubmit={search}>
+        <label htmlFor={id}>Find the volunteer</label>
         <div className="search-row">
           <input id={id} type="search" value={text} maxLength={80} autoComplete="off" placeholder="Name, email or phone" onChange={(x) => setText(x.target.value)} />
           <button type="submit" className="btn-line">Search</button>

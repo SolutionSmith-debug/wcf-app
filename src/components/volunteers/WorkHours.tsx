@@ -161,7 +161,7 @@ function AddWork({ today, onChanged }: { today: string; onChanged: (x: HoursChan
   };
   return (
     <Section id="add-work" title="Add work outside an event" hint="Hours you enter for a volunteer yourself. They count right away.">
-      <PersonPicker who={who} onPick={setWho} />
+      <PersonPicker who={who} forWhat="to add work" onPick={setWho} />
       <form onSubmit={(e) => void save(e)} noValidate>
         <WorkFields value={v} today={today} problem={problem} onChange={(x) => { setV(x); setProblem(null); }} />
         <Tell on={tell} onChange={setTell} />
@@ -218,7 +218,7 @@ function LinkAndCertificate({ today }: { today: string }) {
   });
   return (
     <Section id="hours-link" title="Send a link or a certificate" hint="The link lets a volunteer log hours and download their certificate without an account.">
-      <PersonPicker who={who} onPick={pick} />
+      <PersonPicker who={who} forWhat="for a link or certificate" onPick={pick} />
       {who && !p && !err && <p className="empty">Loading…</p>}
       {p && (
         <>
