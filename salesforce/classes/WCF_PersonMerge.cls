@@ -407,8 +407,12 @@ public without sharing class WCF_PersonMerge {
     };
     static Map<String, Integer> kinds(List<Row> rows) {
         Map<String, Integer> out = new Map<String, Integer>();
+        Set<Id> programs = new Set<Id>();
+        for (Row r : rows) if (r.obj == 'WCF_Program__c') programs.add(r.recordId);
+        Map<Id, WCF_Program__c> dogs = new Map<Id, WCF_Program__c>([SELECT Id FROM WCF_Program__c WHERE Id IN :programs AND Program_Type__c = 'WCF Service Dog Program']);
         for (Row r : rows) {
             String k = KINDS.get(r.key());
+            if (k == 'applications' && !dogs.containsKey(r.recordId)) continue;   // the Resiliency program record isn't an application
             // Only kinds of record the signed-in person can open themselves (staff see their own track).
             if (k != null && r.recordId.getSObjectType().getDescribe().isAccessible()) out.put(k, (out.get(k) == null ? 0 : out.get(k)) + 1);
         }
@@ -912,7 +916,7 @@ public without sharing class WCF_PersonMerge {
         };
     }
     /** A field as the signed-in person may see it: nothing when their own access leaves it out. */
-    static String fact(Contact c, String f) { return has(f) && CONTACT_FIELDS.get(f.toLowerCase()).getDescribe().isAccessible() ? text(c, f) : null; }
+    public static String fact(Contact c, String f) { return has(f) && CONTACT_FIELDS.get(f.toLowerCase()).getDescribe().isAccessible() ? text(c, f) : null; }
 
     public static List<Object> compared(Contact keep, Contact gone, Map<String, String> picks) {
         List<Object> out = new List<Object>();

@@ -198,6 +198,41 @@ private class WCF_AppTracksTest {
         System.assertEquals(new Set<String>{ 'resiliency', 'k9' }, keys(call(WCF_AppTestRoles.runnerAsResponder(), 'GET', 'person', new Map<String, String>{ 'id' => person() }, null).get('tracks')));
     }
 
+    /** The person page also looks for a second record of the same person. It opens on every track, with only what that track may read. */
+    @IsTest static void aPossibleDuplicateShowsNoProgramOfAnotherTrack() {
+        Contact twin = new Contact(FirstName = 'Zz', LastName = 'TrackTest', Email = 'zz.track@example.org', LeadSource = 'Web', Interest_Status__c = 'Interested');
+        insert twin;
+        Test.setFixedSearchResults(new List<Id>{ twin.Id });
+        Id first = [SELECT Id FROM Contact WHERE LastName = 'TrackTest' AND Id != :twin.Id].Id;
+        Map<String, Set<String>> want = new Map<String, Set<String>>{
+            RES => new Set<String>{ 'classes' }, DOG => new Set<String>{ 'applications' }, CR => new Set<String>() };
+        for (String g : want.keySet()) System.runAs(WCF_AppTestRoles.onTrack('twin', g)) {
+            Map<String, Object> page = merge('person', new Map<String, String>{ 'id' => first });
+            Map<String, Object> m = (Map<String, Object>) ((List<Object>) page.get('matches'))[0];
+            System.assertEquals(twin.Id, m.get('id'), g);
+            System.assertEquals('zz.track@example.org', m.get('email'), g);
+            System.assertEquals(g == RES ? 'Interested' : null, m.get('status'), g);
+            Map<String, Object> pair = (Map<String, Object>) merge('pair', new Map<String, String>{ 'keep' => first, 'gone' => twin.Id }).get('compare');
+            Map<String, Object> side = (Map<String, Object>) pair.get('keep');
+            System.assertEquals(g == RES ? 'Awaiting Cohort' : null, side.get('status'), g);
+            Map<String, Object> counts = (Map<String, Object>) side.get('counts');
+            System.assertEquals(want.get(g), counts.keySet(), g);
+            if (g == DOG) System.assertEquals(1, counts.get('applications'), 'the Resiliency program record is not counted');
+        }
+    }
+    static Map<String, Object> merge(String path, Map<String, String> params) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfmerge/v1/' + path;
+        req.httpMethod = 'GET';
+        req.params.putAll(params);
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        WCF_AppMerge.doGet();
+        String raw = RestContext.response.responseBody.toString();
+        System.assertEquals(200, RestContext.response.statusCode, path + ': ' + raw);
+        return (Map<String, Object>) JSON.deserializeUntyped(raw);
+    }
+
     @IsTest static void theirAlertsAndTheirNewsAreTheirOwn() {
         Map<String, Set<String>> want = new Map<String, Set<String>>{
             RES => new Set<String>{ 'interest', 'call_request' }, DOG => new Set<String>{ 'dog_app' }, CR => new Set<String>{ 'inquiry', 'partner', 'volunteer' } };
