@@ -92,6 +92,20 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Members see only their own sign-ups, skills and hours: never who else is going or how many. The audit log never gets the event, its text or the skills.
 - Giving happens on WCF's donation page, never in the app.
 
+## Donor pages (Seth, Dec 23 2026: "where the funds go and how we use them", "sponsor specific dogs or events or things")
+- Donors: `/member/impact` and `/member/sponsor` (`worker/member-donor.ts`, Apex `WCF_MemberDonorPages`). Staff: `/donor-pages`
+  (`worker/donor-pages.ts`, Apex `WCF_AppDonorPages`), the Donor pages role only (`WCF_Donor_Pages`). Rules both share: `WCF_DonorPages`.
+- Money figures are typed by staff from a final source (WCF's filed Form 990) and reach donors only once published with a note of who
+  approved them. Never a sample or worked-out figure, never an amount for one program unless the accountant split it (QuickBooks isn't
+  split by program), never "every dollar" or "100%". Published figures are taken down before they are changed.
+- A dog can be sponsored only while nobody is matched with it: after that a gift would be for that person. Donors are told only that it
+  closed, never why, and never anything about who a dog goes to. A Private event is never offered.
+- What a gift pays for, what happens if plans change, and which dog or event it is are locked once someone gives.
+- A donor sees their own gifts and the total. Never who else gave, or how many did. Staff see totals only too.
+- Paying stays on WCF's donation form: the app adds only the listing's code (`SPONSOR_FORM_DOG`, `SPONSOR_FORM_OTHER`; blank = an email
+  button instead). `WCF_Donation__c.Sponsor_Code__c` carries it back.
+- Never an agent tool. The audit log gets which report or listing and what was done: never the words or amounts.
+
 ## Member community rules (Seth, Dec 20 2026: the community moves here from Mighty Networks)
 - Called "forum" in code (`worker/forum.ts`, `forum-staff.ts`, Apex `WCF_Forum`, `WCF_MemberForum`, `WCF_AppForum`); members read
   "Community", staff read "Member community". Off unless `MEMBER_COMMUNITY` is "1", and then still closed until a super

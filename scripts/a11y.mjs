@@ -32,7 +32,7 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/store", "/member-community", "/website-events", "/app-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/store", "/member-community", "/website-events", "/app-events", "/donor-pages", "/donor-pages?tab=sponsor", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Choose a made-up picture, drawn in the page: a landscape, so it has to be framed square. */
@@ -171,6 +171,37 @@ const memberSteps = (t) => [
     await t.go("/app-events");
     await t.page.locator(".ev-row", { hasText: "Sample Benefit Dinner" }).locator("button", { hasText: "Edit" }).click();
     await t.page.waitForSelector(".ev-form");
+  }],
+  ["/donor-pages (adding figures, nothing filled in; donors' view open)", async () => {
+    await t.go("/donor-pages");
+    await t.page.click("text=Add figures");
+    await t.page.waitForSelector(".dp-form");
+    await t.page.locator(".dp-form button", { hasText: "Add a line" }).first().click();
+    await t.page.click(".dp-form button[type=submit]");
+    await t.page.waitForSelector(".dp-form [role=alert]");
+    await t.page.locator(".dp-preview summary").first().click();
+    await t.page.waitForSelector(".dp-preview .fund-bar");
+  }],
+  ["/donor-pages (publishing a draft, no approval typed)", async () => {
+    await t.go("/donor-pages");
+    await t.page.locator(".dp-list button", { hasText: /^Publish/ }).first().click();
+    await t.page.locator("button", { hasText: "Publish to donors" }).click();
+    await t.page.waitForSelector(".dp-list [role=alert]");
+  }],
+  ["/donor-pages (adding an event to sponsor, with problems; donors' view open)", async () => {
+    await t.go("/donor-pages?tab=sponsor");
+    await t.page.click("text=Add something to sponsor");
+    await t.page.waitForSelector(".dp-form select");
+    await t.page.click(".dp-form button[type=submit]");
+    await t.page.waitForSelector(".dp-form [role=alert]");
+    await t.page.locator(".dp-preview summary").first().click();
+    await t.page.waitForSelector(".dp-preview .sp-card");
+  }],
+  ["/donor-pages (framing a photo of a dog)", async () => {
+    await t.go("/donor-pages?tab=sponsor");
+    await t.page.locator(".dp-list button", { hasText: /photo/ }).first().click();
+    await t.page.waitForSelector("input[type=file]");
+    await pickPhoto(t.page);
   }],
   ["/weekly-checks (remove confirm step, a new question with problems)", async () => {
     await t.go("/weekly-checks?week=2");
@@ -378,11 +409,28 @@ const memberSteps = (t) => [
     await t.page.waitForSelector("#devices-h");
     await t.page.waitForFunction(() => !document.body.textContent.includes("Loading"));
   }],
+  ["/member/impact (a donor, an earlier year)", async () => {
+    await t.go("/member/impact");
+    await t.page.waitForSelector(".fund-bar");
+    await t.page.locator(".chips .chip").last().click();
+  }],
+  ["/member/sponsor (a donor who has given)", async () => {
+    await t.go("/member/sponsor");
+    await t.page.waitForSelector(".sp-card .sp-mine");
+  }],
   ["/member/events (largest text)", async () => {
     await t.go("/member/events");
     await t.page.waitForSelector(".event-cards");
     await t.page.click(".reading-help button:has-text('Largest')");
     await t.page.waitForSelector(".member[data-text='3'] .event-cards");
+  }],
+  ["/member/impact (largest text)", async () => {
+    await t.go("/member/impact");
+    await t.page.waitForSelector(".member[data-text='3'] .fund-bar");
+  }],
+  ["/member/sponsor (largest text)", async () => {
+    await t.go("/member/sponsor");
+    await t.page.waitForSelector(".member[data-text='3'] .sp-card");
   }],
   ["/member (home, largest text)", async () => {
     await t.go("/member");

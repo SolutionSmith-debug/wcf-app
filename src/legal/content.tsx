@@ -69,7 +69,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
             USPS (USPS's answer, not the address), try to open your own participant record, give
             or take away a colleague's role in the app, post, change, move or take
-            down a website event, add a picture to the website, mark a shop order printed or undo that, show or take down a post
+            down a website event, change, publish or take down what donors read about WCF&rsquo;s money, open, change or close
+            something donors can sponsor (which one, never the words or amounts), add a picture to the website, mark a shop order printed or undo that, show or take down a post
             in the member community (and the reason you picked, never the post), post there as WCF (not your words), change
             the community's settings (which switches are on, never the watch phrases), connect or disconnect an AI
             agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
@@ -121,6 +122,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             A buyer&rsquo;s email address, phone number, street address and payment details never come into the app, and the app
             keeps no copy of an order.
+          </li>
+          <li>
+            The Donor pages page shows staff given the WCF Donor Pages permission set the money figures and sponsorships donors
+            read: totals only, never who gave or how many did. Who approved each set of figures, and who published it, is kept
+            with the figures in Salesforce. Donors don&rsquo;t see that.
           </li>
           <li>Newsletter numbers come from Mailchimp, through WCF&rsquo;s Salesforce, as counts only. No one&rsquo;s email address comes into the app.</li>
           <li>
@@ -460,6 +466,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>Donating</strong> happens on WCF&rsquo;s donation page, not here. This website never sees your card.
+          </li>
+          <li>
+            <strong>Sponsoring</strong> a dog, an event or something WCF needs happens on WCF&rsquo;s donation page too. It opens with a
+            code for the one you picked, and nothing about you goes along. What you gave is kept in WCF&rsquo;s Salesforce, and the
+            Sponsor page shows you your own gifts. Everyone else with an account sees only the total given, never who gave.
           </li>
         </ul>
         <h2>Your photo</h2>

@@ -293,6 +293,33 @@ sends the form to the emailed receipt. Works without the web app; the app does n
   `charge.refunded`, `charge.dispute.created` and `customer.subscription.deleted`; (5) its signing secret into the
   setting; (6) receipts on, last, together with switching off Form 10's own auto-reply, so nobody gets two.
 
+## Donor pages: where the money goes, and sponsorships (Seth, Dec 23 2026)
+Donors signed in to the member side read published money figures and can sponsor one dog, event or item. Staff keep both on
+the app's Donor pages page.
+- `objects/WCF_Fund_Report__c` + `WCF_Fund_Line__c` — one period's spending in the three groups of WCF's tax return (Programs,
+  Administration, Fundraising), with a sentence and named lines for each. Draft or Published. Publishing needs a note of who
+  approved the figures; a published report is taken down before it is changed, and one donors have read is never deleted.
+- `objects/WCF_Sponsor_Listing__c` — one dog, event or item. Its number (`SP-0001`) is the code a gift carries. Draft, Open or
+  Closed. Once someone has given, what the gift pays for, what happens if plans change, and which dog or event it is can't change.
+- `objects/WCF_Donation__c/fields/Sponsor_Code__c` — the listing's code on a website donation. A form's connector fills it from a
+  hidden field once WCF adds one to the donation form (`WCF_Donation_Forms` can write it). Later monthly charges of the same gift are
+  found through their Stripe subscription.
+- `classes/WCF_DonorPages.cls` — the rules both sides share. A dog can be sponsored only while it is in WCF's care and nobody is
+  matched with it (no recipient, no Pending or Active placement); an event only while `WCF_MemberEvents.upcoming` lists it. Raised =
+  donations with the code that were charged, less refunds and the added processing fee, plus the checks and cash staff typed in.
+  `titles(codes)` turns codes into the names donors read, for a giving history.
+- `classes/WCF_AppDonorPages.cls` — `/services/apexrest/wcfdonorpages/v1/*`, as the signed-in person. Needs the custom permission
+  `WCF_Donor_Pages`. Never says who gave or how many did.
+- `classes/WCF_MemberDonorPages.cls` — `/services/apexrest/wcfmemberdonor/v1/*`, read only, for the member service user. A closed or
+  stopped listing goes only to a Contact who gave to it, and never with the reason.
+- `customPermissions/WCF_Donor_Pages` + `permissionsets/WCF_Donor_Pages` — the "Donor pages" role in Staff access.
+- `classes/WCF_DonorPagesTest.cls` — tests (made-up donors, dogs and figures).
+- Deploy order: `WCF_MemberEvents` and the website donation tracker first; then the three objects, the field and the custom permission;
+  then the classes and the test together with `WCF_AppAccess`; then permission sets `WCF_Donor_Pages`, `WCF_Donation_Forms`,
+  `WCF_Donation_Tracker` and (from the newest main only) `WCF_Member_Service`.
+- The app's settings `SPONSOR_FORM_DOG` and `SPONSOR_FORM_OTHER` (`wrangler.jsonc`) are the donation form's address ending in the hidden
+  field, like `https://warriorschoice.tfaforms.net/f/donate?tfa_0000=`. Blank = the Sponsor page offers an email to WCF instead.
+
 ## Store orders (Dec 22 2026)
 Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may see them:
 - **WCF_AppStore**: `/wcfapp/v1/store/access` answers whether the signed-in person has the custom permission

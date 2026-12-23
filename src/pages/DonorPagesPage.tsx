@@ -142,9 +142,16 @@ function Funds() {
 function Report({ r, change, onEdit }: { r: StaffReport; change: Change; onEdit: () => void }) {
   const [ask, setAsk] = useState<"publish" | "takedown" | "remove" | null>(null);
   const [approval, setApproval] = useState("");
-  const id = useId();
+  const [short, setShort] = useState(false);
+  const id = useId(), box = useRef<HTMLInputElement>(null);
   const live = r.status === "Published", name = <span className="sr-only"> {r.period}</span>;
   const go = async (work: () => Promise<unknown>, done: string) => { if (!(await change.run(work, done))) setAsk(null); };
+  const publish = () => {
+    const bad = oneLine(approval).length < FUND_MAX.approvalMin;
+    setShort(bad);
+    if (bad) box.current?.focus();
+    else void go(() => publishReport(r, approval), `Donors can read the ${r.period} figures now.`);
+  };
   return (
     <>
       <h3 className="dp-name">{r.period} <span className="dp-amount">{money(totalOf(r))} spent</span></h3>
@@ -158,11 +165,11 @@ function Report({ r, change, onEdit }: { r: StaffReport; change: Change; onEdit:
         <div className="panel"><FundUse r={r} level={3} /></div>
       </details>
       {ask === "publish" ? (
-        <Ask text={`Donors will read the ${r.period} figures from now on. Look at them above first.`} yes="Publish to donors" busy={change.busy} onNo={() => setAsk(null)}
-          onYes={() => void go(() => publishReport(r, approval), `Donors can read the ${r.period} figures now.`)}>
+        <Ask text={`Donors will read the ${r.period} figures from now on. Look at them above first.`} yes="Publish to donors" busy={change.busy} onNo={() => { setAsk(null); setShort(false); }} onYes={publish}>
           <div className="field">
             <label htmlFor={id}>Who approved these figures, and when</label>
-            <input id={id} value={approval} maxLength={FUND_MAX.approval} aria-describedby={`${id}-h`} onChange={(e) => setApproval(e.target.value)} />
+            <input ref={box} id={id} value={approval} maxLength={FUND_MAX.approval} aria-invalid={short || undefined} aria-describedby={short ? `${id}-e ${id}-h` : `${id}-h`} onChange={(e) => setApproval(e.target.value)} />
+            {short && <span className="error" id={`${id}-e`} role="alert">Say who approved the figures and when, like &ldquo;Board treasurer, December 1&rdquo;.</span>}
             <span className="hint" id={`${id}-h`}>Kept in Salesforce with the figures. Donors don&rsquo;t see it.</span>
           </div>
         </Ask>
@@ -324,12 +331,12 @@ function Sponsors() {
     return bad;
   };
   const rows = (list: StaffListing[]) => <ul className="dp-list">{list.map((l) => <li key={l.id}><Listing l={l} change={change} onEdit={() => { change.clear(); setEdit(l.id); }} /></li>)}</ul>;
-  const off = [!d.forms.dog && "dogs", !d.forms.other && "events and items"].filter(Boolean).join(", or for ");
+  const off = !d.forms.dog && !d.forms.other ? "a sponsorship" : !d.forms.dog ? "a sponsorship for a dog" : !d.forms.other ? "a sponsorship for an event or an item" : null;
   return (
     <>
       {err && <p className="error" role="alert">{err}</p>}
       <Said msg={form ? null : change.msg} />
-      {off && <p className="notice-plain">WCF&rsquo;s donation form can&rsquo;t take a sponsorship for {off} yet. Until it can, donors get a button that emails WCF instead.</p>}
+      {off && <p className="notice-plain">WCF&rsquo;s donation form can&rsquo;t take {off} yet. Until it can, donors get a button that emails WCF instead.</p>}
       {form
         ? <ListingForm key={edit} l={editing} d={d} onSave={save} onCancel={() => setEdit(null)} />
         : <button type="button" className="btn-red" onClick={() => { change.clear(); setEdit(NEW); }}>Add something to sponsor</button>}
