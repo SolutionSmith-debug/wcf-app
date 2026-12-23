@@ -1,6 +1,6 @@
 // The day and time of a WCF event: what a calendar can hold of the time staff typed, how soon it is, and each event's own address.
 import { describe, expect, it } from "vitest";
-import { EVENT_KEY, eventHours, eventKeys, howSoon } from "../src/lib/member-events";
+import { EVENT_KEY, costsMoney, eventHours, eventKeys, howSoon } from "../src/lib/member-events";
 import { icsClock, icsFile, icsText } from "../worker/ics";
 
 describe("an event's hours, from what staff typed", () => {
@@ -23,6 +23,13 @@ describe("how soon", () => {
       ["2026-12-23", null, "Today"], ["2026-12-24", null, "Tomorrow"], ["2026-12-25", null, "In 2 days"], ["2027-01-05", null, "In 13 days"], ["2027-01-06", null, "In 2 weeks"], ["2027-02-20", null, "In 8 weeks"],
       ["2027-02-21", null, "In 2 months"], ["2027-06-23", null, "In 6 months"], ["2026-12-22", "2026-12-24", "On now"], ["2026-12-22", "2026-12-22", null], [null, null, null],
     ] as const) expect(howSoon(start, end, from), String(start)).toBe(say);
+  });
+});
+
+describe("whether an event costs money", () => {
+  it("only when people would have to pay to come", () => {
+    for (const t of ["$75 a seat", "$0.50", "$1,200 a table", "Free for veterans, $20 for guests", "75 dollars"]) expect(costsMoney(t), t).toBe(true);
+    for (const t of ["", null, "Free", "free!", "No charge", "No cost to you", "$0", "0", "$0.00", "Donations welcome"]) expect(costsMoney(t), String(t)).toBe(false);
   });
 });
 

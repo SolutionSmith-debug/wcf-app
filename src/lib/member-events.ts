@@ -110,6 +110,13 @@ export interface AppEventsData { canManage: boolean; events: AppEvent[]; today: 
 /** What the form sends. kind is used for a new event only. */
 export type AppEventInput = Omit<AppEvent, "id" | "name" | "signUps">;
 
+/** Whether what staff typed for the cost asks people for money: "$75 a seat" does; "Free", "No charge", "$0" and "Donations welcome" don't. */
+export function costsMoney(cost: string | null): boolean {
+  const t = (cost ?? "").trim().toLowerCase();
+  if (/\$\s*[\d,.]*[1-9]/.test(t)) return true;
+  return t !== "" && !/\b(?:free|no (?:cost|charge|fee)|donations?|none|nothing)\b|^\$?\s*0(?:\.0+)?$/.test(t);
+}
+
 // ── an event's day and time ──────────────────────────────────────────────────
 
 const at = (h: string, m: string | undefined, half: string): number => ((Number(h) % 12) + (half === "p" ? 12 : 0)) * 60 + Number(m ?? 0);

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ApiError, api, errorText } from "../lib/api";
 import { dueDate } from "../lib/format";
-import { APP_EVENT_LIMITS as MAX, EVENT_BUTTONS, type AppEvent, type AppEventInput, type EventButton, type EventKind, type Listing } from "../lib/member-events";
+import { APP_EVENT_LIMITS as MAX, EVENT_BUTTONS, costsMoney, type AppEvent, type AppEventInput, type EventButton, type EventKind, type Listing } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import { EventCardFace } from "../components/events/EventFace";
@@ -42,9 +42,16 @@ const inputOf = (e: AppEvent): AppEventInput => ({
 function missing(e: AppEvent, pictures: boolean): string {
   const gaps = [
     pictures && !e.image && "a picture", !e.time && "the time", !e.place && "the place", e.place && !e.address && "the street address", !e.cost && e.kind !== "volunteer" && "the cost",
+    costsMoney(e.cost) && !e.link && "a link where people pay",
     !e.who && "who it's for", !e.details && "the details",
   ].filter((x): x is string => Boolean(x));
   return gaps.length > 1 ? `${gaps.slice(0, -1).join(", ")} and ${gaps[gaps.length - 1]}` : gaps[0] ?? "";
+}
+
+/** Under the web address: what a link changes, and a reminder when the event costs money and nothing says where to pay. */
+function linkHint(v: AppEventInput): string {
+  if (costsMoney(v.cost) && !v.link.trim()) return "This event costs money. Add the page where people pay. Without it they sign up with one tap, and nothing shows them how to pay.";
+  return v.kind === "volunteer" ? "People still sign up in the app with one tap." : "With a link, people get tickets or register there. Without one, they sign up in the app with one tap.";
 }
 
 /** App events: which WCF events the member app shows to volunteers, donors and people in a program, and what it says. */
@@ -233,7 +240,7 @@ function EventForm({ e, today, pictures, onCancel, onSaved }: { e: AppEvent | nu
         <div className="field">
           <label htmlFor={f("link")}>Web address</label>
           <input id={f("link")} type="url" inputMode="url" value={v.link} maxLength={MAX.url} placeholder="https://" aria-describedby={f("link-h")} onChange={(x) => set("link", x.target.value)} />
-          <span className="hint" id={f("link-h")}>{v.kind === "volunteer" ? "People still sign up in the app with one tap." : "With a link, people get tickets or register there. Without one, they sign up in the app with one tap."}</span>
+          <span className="hint" id={f("link-h")}>{linkHint(v)}</span>
         </div>
         {v.link.trim() && (
           <div className="field">
