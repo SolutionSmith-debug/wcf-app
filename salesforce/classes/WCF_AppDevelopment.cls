@@ -4,7 +4,7 @@
  * everyone else gets 403 {"error":"not_allowed"}. Read only: nothing here changes a record or writes to Mailchimp.
  *
  *   GET .../wcfapp/v1/development/access              { allowed: true } (the app asks before it reads the website shop)
- *   GET .../wcfapp/v1/development/overview            gifts (NPSP), recurring donations, lapsed donors
+ *   GET .../wcfapp/v1/development/overview            gifts (NPSP), who gave them, recurring donations, lapsed donors
  *   GET .../wcfapp/v1/development/signups             newsletter sign-ups from Mailchimp, as counts (WCF_MailchimpApi)
  *   GET .../wcfapp/v1/development/geography?months=12|24   donors by state and by 5-digit ZIP, counts and totals only
  *   GET .../wcfapp/v1/development/grants              grant pipeline: open grants, awards, deliverables due
@@ -16,7 +16,9 @@
  * records: it returns whole-number counts and nothing else, never a name, an Id, a date of a person, a score or money.
  *
  * Rules (Seth, Dec 21 2026):
- *  - A gift is a won Opportunity that is not a service dog application fee and not a ZZTEST record.
+ *  - A gift is a won Opportunity that is not a service dog application fee and not a ZZTEST record. Since Dec 23 2026
+ *    WCF_Giving decides which of those are gifts (event tickets, golf teams and registrations are saved as donations too),
+ *    and only money received counts, on the day it came in, less refunds. A part gift counts for the part that was given.
  *  - Contacts from the October 2026 bulk import (created Oct 23-27 2026 with no Lead Source) are never used for
  *    marketing: the lapsed-donor list leaves them out, along with deceased and do-not-contact donors.
  *  - The donor map works from donors (people with a gift), never from all Contacts, and its finest level is a 5-digit
@@ -33,7 +35,8 @@ global with sharing class WCF_AppDevelopment {
     /** The October 2026 Contact import: Oct 23-27 2026, Eastern time. */
     public static final DateTime IMPORT_FROM = DateTime.newInstanceGmt(2026, 10, 23, 4, 0, 0);
     public static final DateTime IMPORT_TO = DateTime.newInstanceGmt(2026, 10, 28, 4, 0, 0);
-    static final Integer MAX_GIFTS = 20000;
+    /** Before WCF's first gift on record. */
+    static final Date FIRST_DAY = Date.newInstance(2000, 1, 1);
     static final Integer RECENT_DAYS = 30;
     static final Integer THANKS_DAYS = 60;
     static final Integer LIST_ROWS = 50;
@@ -81,14 +84,19 @@ global with sharing class WCF_AppDevelopment {
         Date today = WCF_AppApi.todayEt();
         Map<String, Object> out = new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'today' => ymd(today) };
         GiftSummary summary = new GiftSummary(today);
+        Donors donors = new Donors(today);
         Lapsed lapsed = new Lapsed(today);
         try {
-            Integer n = scanGifts(today.addMonths(-24).addDays(1), today, new List<GiftVisitor>{ summary, lapsed });
-            out.put('gifts', summary.result(n >= MAX_GIFTS));
+            // Every gift on record, so a donor's first gift is really their first.
+            List<WCF_Giving.Line> lines = WCF_Giving.between(FIRST_DAY, today, AccessLevel.USER_MODE);
+            scan(lines, new List<GiftVisitor>{ summary, donors, lapsed });
+            Map<String, Object> gifts = summary.result(WCF_Giving.truncated);
+            gifts.put('unsorted', unsorted(lines, donors.fromDay)); // the same 12 months as the charts
+            out.put('gifts', gifts);
+            out.put('donors', donors.result());
             out.put('lapsed', lapsed.result());
         } catch (Exception e) {
-            out.put('gifts', new Map<String, Object>{ 'available' => false });
-            out.put('lapsed', new Map<String, Object>{ 'available' => false });
+            for (String block : new List<String>{ 'gifts', 'donors', 'lapsed' }) out.put(block, new Map<String, Object>{ 'available' => false });
         }
         try {
             out.put('recurring', recurring(today));
@@ -98,40 +106,46 @@ global with sharing class WCF_AppDevelopment {
         return out;
     }
 
-    /** Something that looks at each gift once. */
-    public interface GiftVisitor { void visit(Opportunity o); }
+    /** Something that looks at each amount given once: the gift's record, and the money that came in on it. */
+    public interface GiftVisitor { void visit(Opportunity o, WCF_Giving.Line l); }
 
-    /**
-     * Reads won gifts with a close date in [fromDate, toDate], newest first, 200 at a time (so a big year doesn't fill
-     * the heap), and hands each one to every visitor. Fees and ZZTEST records left out. Returns how many it read.
-     */
-    public static Integer scanGifts(Date fromDate, Date toDate, List<GiftVisitor> visitors) {
-        Set<Id> fees = feeRecordTypes();
-        Integer n = 0;
-        for (Opportunity o : [SELECT Id, Amount, CloseDate, RecordType.Name, Campaign.Name, AccountId,
+    /** Gifts and grants received in [fromDate, toDate], newest first. Returns true when there were more than one answer holds. */
+    public static Boolean scanGifts(Date fromDate, Date toDate, List<GiftVisitor> visitors) {
+        scan(WCF_Giving.between(fromDate, toDate, AccessLevel.USER_MODE), visitors);
+        return WCF_Giving.truncated;
+    }
+
+    /** Hands each gift of money among these lines (oldest first, as WCF_Giving sorts them) to every visitor, newest first. */
+    static void scan(List<WCF_Giving.Line> lines, List<GiftVisitor> visitors) {
+        Set<Id> ids = new Set<Id>();
+        for (WCF_Giving.Line l : lines) if (l.counts() && l.giftPart() > 0) ids.add(l.giftId);
+        Map<Id, Opportunity> gifts = new Map<Id, Opportunity>([SELECT Id, RecordType.Name, Campaign.Name, AccountId,
                 Account.Name, Account.RecordType.DeveloperName, Account.BillingState, Account.BillingPostalCode, Account.BillingCountry,
                 npsp__Primary_Contact__c, npsp__Primary_Contact__r.Name, npsp__Primary_Contact__r.CreatedDate,
                 npsp__Primary_Contact__r.LeadSource, npsp__Primary_Contact__r.npsp__Deceased__c, npsp__Primary_Contact__r.npsp__Do_Not_Contact__c,
                 npsp__Primary_Contact__r.MailingState, npsp__Primary_Contact__r.MailingPostalCode, npsp__Primary_Contact__r.MailingCountry,
-                npe03__Recurring_Donation__c, npsp__Acknowledgment_Status__c, npsp__Acknowledgment_Date__c
-            FROM Opportunity
-            WHERE IsWon = true AND CloseDate >= :fromDate AND CloseDate <= :toDate AND RecordTypeId NOT IN :fees
-                AND (NOT Name LIKE '%ZZTEST%')
-            WITH USER_MODE ORDER BY CloseDate DESC, CreatedDate DESC LIMIT :MAX_GIFTS]) {
-            n++;
-            for (GiftVisitor v : visitors) v.visit(o);
+                npsp__Acknowledgment_Status__c, npsp__Acknowledgment_Date__c
+            FROM Opportunity WHERE Id IN :ids WITH USER_MODE]);
+        for (Integer i = lines.size() - 1; i >= 0; i--) {
+            WCF_Giving.Line l = lines[i];
+            if (!l.counts() || l.giftPart() <= 0 || !gifts.containsKey(l.giftId)) continue;
+            for (GiftVisitor v : visitors) v.visit(gifts.get(l.giftId), l);
         }
-        return n;
     }
 
-    static Set<Id> feeRecordTypes() {
-        Set<Id> out = new Set<Id>();
-        Map<String, Schema.RecordTypeInfo> rts = Schema.SObjectType.Opportunity.getRecordTypeInfosByDeveloperName();
-        for (String dev : NOT_GIFTS) if (rts.containsKey(dev)) out.add(rts.get(dev).getRecordTypeId());
-        return out;
+    /** Money received since a day that staff haven't said is a gift or not, so it is in none of the totals here. */
+    static Map<String, Object> unsorted(List<WCF_Giving.Line> lines, Date since) {
+        Integer n = 0;
+        Decimal amount = 0;
+        for (WCF_Giving.Line l : lines) {
+            if (l.what != WCF_Giving.CHECK || l.problem != null || l.inKind || l.amount <= 0 || l.receivedOn < since) continue;
+            n++;
+            amount += l.amount;
+        }
+        return new Map<String, Object>{ 'count' => n, 'amount' => amount };
     }
 
-    /** Totals for this year, last year, the last 30 days, the last 12 months, by type and by campaign. */
+    /** Totals for this year, last year and the last 30 days; the last 12 months by month, by type and by campaign. */
     public class GiftSummary implements GiftVisitor {
         Date today, yearStart, lastYearStart, lastYearSameDay, chartFrom, recentFrom, thanksFrom;
         Tally ytd = new Tally(), lastYtd = new Tally(), lastYear = new Tally(), recent = new Tally();
@@ -140,7 +154,7 @@ global with sharing class WCF_AppDevelopment {
         Map<String, Tally> types = new Map<String, Tally>();
         Map<String, Tally> campaigns = new Map<String, Tally>();
         List<Object> recentRows = new List<Object>();
-        Integer thanks = 0;
+        Set<Id> toThank = new Set<Id>();
 
         public GiftSummary(Date today) {
             this.today = today;
@@ -156,13 +170,13 @@ global with sharing class WCF_AppDevelopment {
             }
         }
 
-        public void visit(Opportunity o) {
-            Decimal amt = o.Amount == null ? 0 : o.Amount;
+        public void visit(Opportunity o, WCF_Giving.Line l) {
+            Decimal amt = l.giftPart();
             String donor = donorKey(o);
-            Date d = o.CloseDate;
-            String type = giftType(o);
-            if (d >= yearStart) {
-                ytd.add(amt, donor);
+            Date d = l.receivedOn;
+            String type = l.kind;
+            if (d >= yearStart) ytd.add(amt, donor);
+            if (d >= chartFrom) {
                 if (!types.containsKey(type)) types.put(type, new Tally());
                 types.get(type).add(amt, donor);
                 String c = o.Campaign == null || String.isBlank(o.Campaign.Name) ? 'No campaign' : o.Campaign.Name;
@@ -177,10 +191,10 @@ global with sharing class WCF_AppDevelopment {
                 if (recentRows.size() < LIST_ROWS) recentRows.add(new Map<String, Object>{
                     'id' => o.Id, 'date' => ymd(d), 'donor' => donorName(o), 'donorId' => donorId(o), 'amount' => amt, 'type' => type,
                     'campaign' => o.Campaign == null ? null : o.Campaign.Name,
-                    'recurring' => o.npe03__Recurring_Donation__c != null, 'thanked' => thanked(o)
+                    'recurring' => l.recurring, 'thanked' => thanked(o)
                 });
             }
-            if (d >= thanksFrom && !thanked(o) && o.npsp__Acknowledgment_Status__c != 'Do Not Acknowledge') thanks++;
+            if (d >= thanksFrom && !thanked(o) && !l.doNotThank) toThank.add(o.Id);
         }
 
         public Map<String, Object> result(Boolean truncated) {
@@ -193,17 +207,100 @@ global with sharing class WCF_AppDevelopment {
                 'yearToDate' => ytd.summary(), 'lastYearToDate' => lastYtd.summary(), 'lastYear' => lastYear.summary(),
                 'recent' => recent.summary(), 'recentDays' => RECENT_DAYS,
                 'months' => monthRows, 'types' => typeRows, 'campaigns' => campaignRows,
-                'recentGifts' => recentRows, 'thanksWaiting' => thanks, 'thanksDays' => THANKS_DAYS
+                'recentGifts' => recentRows, 'thanksWaiting' => toThank.size(), 'thanksDays' => THANKS_DAYS
             };
+        }
+    }
+
+    /** Gift sizes, by the least each band holds. */
+    static final List<Integer> SIZES = new List<Integer>{ 0, 50, 100, 250, 500, 1000, 5000 };
+    static final Integer TOP_DONORS = 10;
+
+    /** Who gave in the last 12 months: new or back again, how much at a time, and how much comes from the largest donors. */
+    public class Donors implements GiftVisitor {
+        Date fromDay;
+        List<String> monthKeys = new List<String>();
+        Map<String, Set<String>> gaveIn = new Map<String, Set<String>>();
+        Map<String, DonorRow> byDonor = new Map<String, DonorRow>();
+        Map<Integer, Tally> bySize = new Map<Integer, Tally>();
+        List<Decimal> amounts = new List<Decimal>();
+        Tally recurring = new Tally();
+
+        public Donors(Date today) {
+            fromDay = Date.newInstance(today.year(), today.month(), 1).addMonths(-11);
+            for (Date m = fromDay; m <= today; m = m.addMonths(1)) { monthKeys.add(monthKey(m)); gaveIn.put(monthKey(m), new Set<String>()); }
+            for (Integer s : SIZES) bySize.put(s, new Tally());
+        }
+
+        public void visit(Opportunity o, WCF_Giving.Line l) {
+            String k = donorKey(o);
+            if (!byDonor.containsKey(k)) byDonor.put(k, new DonorRow(o));
+            DonorRow row = byDonor.get(k);
+            row.first = l.receivedOn; // newest first, so the last one seen is the first they gave
+            if (l.receivedOn < fromDay) return;
+            Decimal amt = l.giftPart();
+            row.amount += amt;
+            row.gifts++;
+            amounts.add(amt);
+            Integer band = 0;
+            for (Integer s : SIZES) if (amt >= s) band = s;
+            bySize.get(band).add(amt, k);
+            if (l.recurring) recurring.add(amt, k);
+            gaveIn.get(monthKey(l.receivedOn)).add(k);
+        }
+
+        public Map<String, Object> result() {
+            List<DonorRow> gave = new List<DonorRow>();
+            Integer fresh = 0, again = 0;
+            Decimal total = 0;
+            for (DonorRow d : byDonor.values()) {
+                if (d.gifts == 0) continue;
+                gave.add(d);
+                total += d.amount;
+                if (d.first >= fromDay) fresh++;
+                if (d.gifts > 1) again++;
+            }
+            gave.sort();
+            List<Object> top = new List<Object>();
+            Decimal topAmount = 0;
+            for (Integer i = 0; i < gave.size() && i < TOP_DONORS; i++) { top.add(gave[i].toMap()); topAmount += gave[i].amount; }
+            List<Object> months = new List<Object>();
+            for (String m : monthKeys) {
+                Integer newHere = 0;
+                for (String k : gaveIn.get(m)) if (monthKey(byDonor.get(k).first) == m) newHere++;
+                months.add(new Map<String, Object>{ 'month' => m, 'fresh' => newHere, 'back' => gaveIn.get(m).size() - newHere });
+            }
+            List<Object> bands = new List<Object>(); // not "sizes": Apex would read it as SIZES
+            for (Integer s : SIZES) bands.add(bySize.get(s).row('least', String.valueOf(s)));
+            amounts.sort();
+            Integer n = amounts.size();
+            Decimal middle = n == 0 ? 0 : (Math.mod(n, 2) == 1 ? amounts[n / 2] : (amounts[n / 2 - 1] + amounts[n / 2]) / 2);
+            return new Map<String, Object>{
+                'available' => true, 'from' => ymd(fromDay), 'donors' => gave.size(), 'gifts' => n, 'amount' => total,
+                'fresh' => fresh, 'again' => again, 'typical' => middle, 'largest' => n == 0 ? 0 : amounts[n - 1],
+                'recurring' => recurring.summary(), 'months' => months, 'sizes' => bands, 'top' => top, 'topAmount' => topAmount
+            };
+        }
+    }
+
+    public class DonorRow implements Comparable {
+        public Opportunity o;
+        public Date first;
+        public Decimal amount = 0;
+        public Integer gifts = 0;
+        public DonorRow(Opportunity o) { this.o = o; }
+        public Integer compareTo(Object other) {
+            Decimal b = ((DonorRow) other).amount;
+            return amount == b ? 0 : (amount > b ? -1 : 1);
+        }
+        public Map<String, Object> toMap() {
+            return new Map<String, Object>{ 'donor' => donorName(o), 'donorId' => donorId(o), 'amount' => amount, 'gifts' => gifts, 'since' => ymd(first) };
         }
     }
 
     /** Thanked = NPSP's acknowledgment recorded (a date, or the status Acknowledged). */
     static Boolean thanked(Opportunity o) {
         return o.npsp__Acknowledgment_Date__c != null || o.npsp__Acknowledgment_Status__c == 'Acknowledged';
-    }
-    static String giftType(Opportunity o) {
-        return o.RecordType == null || String.isBlank(o.RecordType.Name) ? 'Donation' : o.RecordType.Name;
     }
 
     /**
@@ -212,20 +309,20 @@ global with sharing class WCF_AppDevelopment {
      * Gifts arrive newest first, so a donor whose first gift seen is more than a year old has given nothing since.
      */
     public class Lapsed implements GiftVisitor {
-        Date yearAgo;
+        Date yearAgo, twoYearsAgo;
         Set<String> recentDonors = new Set<String>(), priorDonors = new Set<String>();
         Map<String, Decimal> priorAmount = new Map<String, Decimal>();
-        Map<String, Opportunity> lastGift = new Map<String, Opportunity>();
+        Map<String, LapsedRow> lastGift = new Map<String, LapsedRow>();
 
-        public Lapsed(Date today) { yearAgo = today.addMonths(-12); }
+        public Lapsed(Date today) { yearAgo = today.addMonths(-12); twoYearsAgo = today.addMonths(-24); }
 
-        public void visit(Opportunity o) {
+        public void visit(Opportunity o, WCF_Giving.Line l) {
             String k = donorKey(o);
-            Decimal amt = o.Amount == null ? 0 : o.Amount;
-            if (o.CloseDate > yearAgo) { recentDonors.add(k); return; }
+            if (l.receivedOn > yearAgo) { recentDonors.add(k); return; }
+            if (l.receivedOn <= twoYearsAgo) return;
             priorDonors.add(k);
-            priorAmount.put(k, (priorAmount.containsKey(k) ? priorAmount.get(k) : 0) + amt);
-            if (!recentDonors.contains(k) && !lastGift.containsKey(k)) lastGift.put(k, o);
+            priorAmount.put(k, (priorAmount.containsKey(k) ? priorAmount.get(k) : 0) + l.giftPart());
+            if (!recentDonors.contains(k) && !lastGift.containsKey(k)) lastGift.put(k, new LapsedRow(o, l));
         }
 
         public Map<String, Object> result() {
@@ -234,9 +331,10 @@ global with sharing class WCF_AppDevelopment {
             for (String k : recentDonors) if (!priorDonors.contains(k)) newOrReturning++;
             List<LapsedRow> rows = new List<LapsedRow>();
             for (String k : lastGift.keySet()) {
-                Opportunity o = lastGift.get(k);
-                if (!listable(o)) { leftOff++; continue; }
-                rows.add(new LapsedRow(o, priorAmount.get(k)));
+                LapsedRow row = lastGift.get(k);
+                if (!listable(row.o)) { leftOff++; continue; }
+                row.prior = priorAmount.get(k);
+                rows.add(row);
             }
             rows.sort();
             List<Object> shown = new List<Object>();
@@ -260,16 +358,18 @@ global with sharing class WCF_AppDevelopment {
     }
 
     public class LapsedRow implements Comparable {
-        Opportunity o; Decimal prior;
-        public LapsedRow(Opportunity o, Decimal prior) { this.o = o; this.prior = prior == null ? 0 : prior; }
+        public Opportunity o;
+        public WCF_Giving.Line last;
+        public Decimal prior = 0;
+        public LapsedRow(Opportunity o, WCF_Giving.Line last) { this.o = o; this.last = last; }
         public Integer compareTo(Object other) {
             Decimal b = ((LapsedRow) other).prior;
             return prior == b ? 0 : (prior > b ? -1 : 1);
         }
         public Map<String, Object> toMap() {
             return new Map<String, Object>{
-                'donor' => donorName(o), 'donorId' => donorId(o), 'lastGiftOn' => ymd(o.CloseDate),
-                'lastGift' => o.Amount == null ? 0 : o.Amount, 'priorYear' => prior
+                'donor' => donorName(o), 'donorId' => donorId(o), 'lastGiftOn' => ymd(last.receivedOn),
+                'lastGift' => last.giftPart(), 'priorYear' => prior
             };
         }
     }
@@ -409,16 +509,16 @@ global with sharing class WCF_AppDevelopment {
     public static Map<String, Object> geography(Integer months) {
         Date today = WCF_AppApi.todayEt();
         Places places = new Places();
-        Integer n;
+        Boolean truncated;
         try {
-            n = scanGifts(today.addMonths(-months).addDays(1), today, new List<GiftVisitor>{ places });
+            truncated = scanGifts(today.addMonths(-months).addDays(1), today, new List<GiftVisitor>{ places });
         } catch (Exception e) {
             return new Map<String, Object>{ 'available' => false, 'months' => months };
         }
         Map<String, Object> out = places.result();
         out.put('asOf', WCF_AppApi.nowIso());
         out.put('months', months);
-        out.put('truncated', n >= MAX_GIFTS);
+        out.put('truncated', truncated);
         return out;
     }
 
@@ -428,9 +528,9 @@ global with sharing class WCF_AppDevelopment {
         Map<String, Decimal> given = new Map<String, Decimal>();
         Set<String> abroad = new Set<String>(), unknown = new Set<String>();
 
-        public void visit(Opportunity o) {
+        public void visit(Opportunity o, WCF_Giving.Line l) {
             String k = donorKey(o);
-            given.put(k, (given.containsKey(k) ? given.get(k) : 0) + (o.Amount == null ? 0 : o.Amount));
+            given.put(k, (given.containsKey(k) ? given.get(k) : 0) + l.giftPart());
             if (stateOf.containsKey(k) || abroad.contains(k) || unknown.contains(k)) return;
             Contact c = o.npsp__Primary_Contact__r;
             Account a = o.Account;

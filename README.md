@@ -109,14 +109,36 @@ Setup (WCF does the steps with the key):
    Settings > Variables and Secrets). Set `WC_URL`, the shop site's address, in `wrangler.local.jsonc`.
 3. To stop it, press **Switch off** on the same page.
 
+## Spending from QuickBooks
+Super admins for spending (`WCF_Spending_Admin`) see what WCF spent on **Finances > Spending**: by month and by account,
+from the Profit and Loss report in QuickBooks Online. The app reads the report when the page opens and saves none of it.
+Only account names and monthly totals leave the Worker, never a bill, a payee or one payment.
+
+Intuit has no read-only permission, so the app holds this page to it: `worker/quickbooks.ts` has one function that talks to
+QuickBooks, it can only GET, and only that report and the company's name. `test/quickbooks.test.ts` checks this. The one
+thing that writes is "Stripe payments in QuickBooks" below, in its own file and for now to a practice company only.
+The connection's keys are in D1, encrypted with `TOKEN_ENC_KEY`.
+
+Setup (WCF does the steps with a key or a sign-in):
+1. developer.intuit.com: sign in, make a workspace and an app with the **QuickBooks Online (Accounting)**
+   permission only, not Payments. No listing in Intuit's app store is needed.
+2. In the app's production settings: host domain = the app's host name; launch and disconnect address =
+   `https://<app>/finance/spending`; license terms = `https://<app>/terms`; privacy = `https://<app>/privacy`; redirect
+   address = `https://<app>/auth/quickbooks`. Then answer Intuit's questions about the app to get the production keys.
+3. Cloudflare: `wrangler secret put QBO_CLIENT_ID` and `wrangler secret put QBO_CLIENT_SECRET`.
+4. In the app: Finances > Spending > **Connect QuickBooks**, signed in to Intuit as someone who manages WCF's company.
+   The page shows the company's name; if it is the wrong one, disconnect and connect again.
+- `QBO_ENV="sandbox"` with Intuit's development keys reads a practice company instead.
+- If nobody opens the page for about 100 days Intuit ends the connection. The page says so and offers to connect again.
+
 ## Stripe payments in QuickBooks (practice only)
 
 Puts what comes in through Stripe into QuickBooks, sorted: gifts, puppy program gifts, service dog application fees, store
 sales, events, training portal, and Stripe's fees. Shop orders are paid through Stripe, so the shop needs no connection of its
 own (a second one would count each order twice).
 
-**State:** built and tested with made-up payments. Nothing runs it yet: it needs the app's QuickBooks connection, a timer and a
-page. It can only write to Intuit's practice company. The real books need Seth's separate yes and a change to `books-post.ts`.
+**State:** built and tested with made-up payments, not yet against Stripe or Intuit's practice company. It can only write to the
+practice company. The real books need Seth's separate yes and a change to `books-post.ts`.
 
 - `worker/books-sort.ts`: what each payment was for, and one day's entry. The surest mark is the form number FormAssembly puts
   on each payment. **A new paid form must be added to `FORMS` there**, or its payments wait as "not sorted yet".
@@ -124,6 +146,9 @@ page. It can only write to Intuit's practice company. The real books need Seth's
   transaction sources, Charges and Refunds, Disputes, PaymentIntents, Invoices and Subscriptions, and Payouts.
 - `worker/books-post.ts`: one journal entry for each finished day (Eastern) and one transfer for each payout, never twice, in
   order. It stops at a day it can't put in whole and says why. It never changes or deletes anything in QuickBooks.
+- `worker/books-page.ts`: runs it once a day (the 9:00 UTC job), and **Finances > Stripe to QuickBooks** for the Spending role:
+  how far the books are, why a run stopped, whether QuickBooks and Stripe agree, and the payments someone has to sort by hand.
+  It uses the connection made under "Spending from QuickBooks". D1 keeps days, Stripe's ids and reasons, never an amount or a name.
 
 How the books are set up: a bank-type account in QuickBooks stands for the money sitting in Stripe. Payments go into it on their
 own day, and a payout is a transfer out of it to the real bank account, so payouts sent by hand work. In the bank feed, match

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api";
-import { timeOfDay } from "../lib/format";
+import { timeOfDay, titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
 import type { HomeData } from "../lib/types";
 import { WorkList } from "../components/WorkList";
 import { SinceLastVisit } from "../components/SinceLastVisit";
+import { AlsoWaiting } from "../components/AlsoWaiting";
 
 const URGENT = new Set(["risk", "overdue"]);
 
@@ -26,7 +27,7 @@ export function HomePage({ name, org }: { name: string; org: string }) {
   return (
     <>
       <div className="page-head">
-        <h1>{greeting()}, {name.split(" ")[0]}</h1>
+        <h1 className={titleClass(name.split(" ")[0])}>{greeting()}, {name.split(" ")[0]}</h1>
         <p className="fresh">
           {data ? <>Live from Salesforce ({org}), updated {timeOfDay(data.asOf)}. </> : "Loading… "}
           <button type="button" className="link-btn" onClick={load}>Refresh</button>
@@ -35,7 +36,7 @@ export function HomePage({ name, org }: { name: string; org: string }) {
       {err && <p className="error" role="alert">{err}</p>}
       <section aria-labelledby="needs">
         <h2 id="needs" className="sr-only">What needs attention</h2>
-        <div className="tiles">
+        <div className="tiles lead">
           {(data?.tiles ?? Array.from({ length: 7 }, (_, k) => ({ key: `s${k}`, label: "", count: 0, hint: "", filter: "all" }))).map((t) => (
             <a
               key={t.key}
@@ -62,10 +63,11 @@ export function HomePage({ name, org }: { name: string; org: string }) {
         </p>
       )}
       <SinceLastVisit />
+      <AlsoWaiting />
       <section className="panel" aria-labelledby="mywork">
         <div className="panel-head">
-          <h2 id="mywork">Most urgent work</h2>
-          <a href="/work" onClick={onLink} className="see-all">See all work</a>
+          <h2 id="mywork">Most urgent follow-ups</h2>
+          <a href="/work?filter=all" onClick={onLink} className="see-all">See all follow-ups</a>
         </div>
         {data && <WorkList items={data.work} empty="Nothing waiting. Every open item has been handled." />}
       </section>

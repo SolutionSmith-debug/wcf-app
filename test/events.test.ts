@@ -8,7 +8,9 @@ import { resetMock } from "../worker/mock";
 import { resetEventsMock } from "../worker/events-mock";
 import { makePass, readPass } from "../worker/event-pass";
 import { seal } from "../worker/crypto";
-import type { EventDetail, EventsList, HoursLog, VolunteerMatches } from "../src/lib/events-types";
+import type { EventDetail, EventsList, HoursLog, VolunteerMap, VolunteerMatches } from "../src/lib/events-types";
+import { FLORIDA_AREAS, isAreaId } from "../src/lib/volunteer-areas";
+import { countAreas, placedIn } from "../worker/volunteer-map";
 
 const LOCAL = "http://localhost:5173";
 const KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
@@ -188,11 +190,68 @@ describe("volunteer hours and skills (sample data)", () => {
     expect(all.people.length).toBeGreaterThan(3);
     const m = await (await get(ck, `/api/volunteers?skills=${encodeURIComponent("Event Planning;Grant Writing")}`)).json<VolunteerMatches>();
     expect(m.people[0]).toMatchObject({ id: AVERY, matched: 2 });
-    expect(Object.keys(m.people[0]).sort()).toEqual(["availability", "groups", "hours", "id", "lastDay", "matched", "matchedGroups", "name", "skills", "status"]);
+    expect(Object.keys(m.people[0]).sort()).toEqual(["area", "areaBy", "availability", "groups", "hours", "id", "lastDay", "matched", "matchedGroups", "name", "skills", "status"]);
     const g = await (await get(ck, `/api/volunteers?groups=${encodeURIComponent("Events and Logistics")}&availability=Weekdays`)).json<VolunteerMatches>();
-    expect(g.people.map((p) => p.id)).toEqual([BLAKE]);
+    // The one who is free on weekdays, then people who haven't said when they are free.
+    expect(g.people[0].id).toBe(BLAKE);
+    expect(g.people.every((p) => p.groups.includes("Events and Logistics") && (p.id === BLAKE || p.availability.length === 0))).toBe(true);
     expect((await get(ck, "/api/volunteers?contact=x")).status).toBe(400);
     expect((await get(ck, `/api/volunteers?skills=${encodeURIComponent("<script>")}`)).status).toBe(400);
+  });
+
+  it("maps volunteers and their skills by area, and lists the same people for an area", async () => {
+    expect((await call(mockEnv, `${LOCAL}/api/volunteers/map`)).status).toBe(401);
+    const ck = await signIn();
+    const m = await (await get(ck, "/api/volunteers/map")).json<VolunteerMap>();
+    expect(Object.keys(m).sort()).toEqual(["areas", "asOf", "more", "options", "total"]);
+    expect(m.areas.reduce((n, a) => n + a.people, 0)).toBe(m.total);
+    for (const a of m.areas) {
+      expect(Object.keys(a).sort()).toEqual(["byAddress", "groups", "id", "people", "skills"]);
+      expect(isAreaId(a.id)).toBe(true);
+    }
+    // Each count on the map is the number of people the list shows for it.
+    const at = async (q: string) => (await get(ck, `/api/volunteers?${q}`)).json<VolunteerMatches>();
+    const pb = m.areas.find((a) => a.id === "FL-palm-beach")!;
+    const here = await at(`area=FL-palm-beach&groups=${encodeURIComponent("Events and Logistics")}`);
+    expect(here.people).toHaveLength(pb.groups["Events and Logistics"]);
+    expect(here.people.every((p) => p.area === "FL-palm-beach")).toBe(true);
+    expect(here.shown).toBe(here.people.length);
+    // The choices for "where" stay whole while one area is picked, and "FL" is all of Florida.
+    expect(here.areas.length).toBeGreaterThan(1);
+    const florida = m.areas.filter((a) => a.id.startsWith("FL-")).reduce((n, a) => n + a.people, 0);
+    expect((await at("area=FL")).people).toHaveLength(florida);
+    expect((await at("area=none")).people).toHaveLength(m.areas.find((a) => a.id === "none")!.people);
+    for (const bad of ["area=33458", "area=561", "area=FL-nowhere", "area=constructor", "area=__proto__", "area=fl", "zip=33458", "place=1"])
+      expect((await get(ck, `/api/volunteers?${bad}`)).status, bad).toBe(400);
+    expect((await get(ck, "/api/volunteers/map?area=FL")).status).toBe(400);
+  });
+});
+
+describe("where a volunteer is", () => {
+  it("goes by the address first, then the phone's area code, and says which", () => {
+    expect(placedIn({ zip: "33458", state: "GA", ac: "212" })).toEqual({ area: "FL-palm-beach", by: "address" });
+    expect(placedIn({ ac: "561" })).toEqual({ area: "FL-palm-beach", by: "phone" });
+    expect(placedIn({ zip: "35242", ac: "561" })).toEqual({ area: "AL", by: "address" });
+    expect(placedIn({ state: " alabama " })).toEqual({ area: "AL", by: "address" });
+    expect(placedIn({ state: "PR", zip: "00901" })).toEqual({ area: "PR", by: "address" });
+    // Florida by address with no usable ZIP code: a Florida number says which part, any other number doesn't.
+    expect(placedIn({ state: "FL", ac: "772" })).toEqual({ area: "FL-treasure-coast", by: "phone" });
+    expect(placedIn({ state: "Florida", zip: "00000", ac: "212" })).toEqual({ area: "FL-unknown", by: "address" });
+    expect(placedIn({ abroad: true, ac: "561" })).toEqual({ area: "abroad", by: "address" });
+    for (const nothing of [{}, { ac: "555" }, { ac: "constructor" }, { state: "constructor" }, { zip: "3345" }, { zip: 33458, ac: 561 }]) expect(placedIn(nothing)).toEqual({ area: "none", by: null });
+    for (const missing of [null, undefined, "FL", 5]) expect(placedIn(missing)).toBeNull();
+  });
+
+  it("puts every Florida county in exactly one area", () => {
+    const all = FLORIDA_AREAS.flatMap((a) => a.fips);
+    expect([all.length, new Set(all).size]).toEqual([67, 67]);
+  });
+
+  it("counts each person once per skill, whatever a skill is called", () => {
+    const row = (skills: string[]) => ({ place: { area: "GA", by: "phone" as const }, skills, groups: [] });
+    const [ga, none] = countAreas([row(["constructor", "constructor"]), row(["constructor", "Other"]), { place: null, skills: [], groups: [] }]);
+    expect([ga.id, ga.people, Object.entries(ga.skills)]).toEqual(["GA", 2, [["constructor", 2], ["Other", 1]]]);
+    expect([none.id, none.people, Object.entries(none.skills)]).toEqual(["none", 1, []]);
   });
 });
 
@@ -248,6 +307,36 @@ describe("event check-in against Salesforce", () => {
     expect(JSON.stringify(d)).not.toMatch(/leak|5550100|OwnerId|Teleport/);
     expect(d.last?.method).toBeNull();
     expect(seen).toEqual([{ path: "/checkin", body: { eventId: EV, contactId: VOL, method: "Scan" } }]);
+  });
+
+  it("turns rough places into areas and passes on no ZIP code, area code, state or name", async () => {
+    const place = { zip: "33458", state: "FL", ac: "561", street: "1 Leak Street", phone: "5615550100" };
+    const seen = salesforce((path) => json(path === "/map"
+      ? { asOf: "2026-12-23T15:00:00Z", more: false, options: { skills: [], groups: ["Other"], availability: [] },
+        rows: [{ skills: ["Event Planning"], groups: ["Events and Logistics"], place, name: "Val Leak", id: VOL }, { skills: [], groups: [], place: { ac: "205", email: "leak@example.org" } }] }
+      : { asOf: "2026-12-23T15:00:00Z", total: 2, shown: 2, more: false, options: {},
+        people: [{ id: VOL, name: "Val Example", skills: ["Event Planning"], groups: [], availability: [], status: "Active", hours: 1, lastDay: null, matched: 0, matchedGroups: 0, place, phone: "5615550100" },
+          { id: "003WK0000000VOBAAA", name: "Bo Example", skills: [], groups: [], availability: [], status: "Active", hours: 0, lastDay: null, matched: 0, matchedGroups: 0, place: { ac: "205" } }] }));
+    const ck = await staffIn();
+    const map = await (await call(sfEnv, `${BASE}/api/volunteers/map`, { cookie: ck })).text();
+    expect(JSON.parse(map).areas).toEqual([
+      { id: "AL", people: 1, byAddress: 0, groups: {}, skills: {} },
+      { id: "FL-palm-beach", people: 1, byAddress: 1, groups: { "Events and Logistics": 1 }, skills: { "Event Planning": 1 } },
+    ]);
+    const found = await (await call(sfEnv, `${BASE}/api/volunteers?area=FL-palm-beach`, { cookie: ck })).text();
+    expect(JSON.parse(found).people).toMatchObject([{ id: VOL, area: "FL-palm-beach", areaBy: "address" }]);
+    expect(JSON.parse(found)).toMatchObject({ shown: 1, more: false });
+    for (const answer of [map, found]) expect(answer).not.toMatch(/33458|561|205|leak|place"|"state"/i);
+    expect(map).not.toContain(VOL);
+    // The area itself stays here: Salesforce is asked for everyone's rough place, never for "who is in this area".
+    expect(seen.map((s) => s.path)).toEqual(["/map", "/volunteers?place=1"]);
+  });
+
+  it("works with a Salesforce that doesn't send places yet", async () => {
+    salesforce(() => json({ asOf: null, total: 1, shown: 1, more: false, options: {}, people: [{ id: VOL, name: "Val Example", skills: [] }] }));
+    const r = await (await call(sfEnv, `${BASE}/api/volunteers`, { cookie: await staffIn() })).json<VolunteerMatches>();
+    expect(r.people[0]).toMatchObject({ area: null, areaBy: null });
+    expect(r.areas).toEqual([]);
   });
 
   it("passes on Salesforce's reasons for saying no, and keeps anything else plain", async () => {

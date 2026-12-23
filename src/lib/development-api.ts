@@ -4,6 +4,7 @@ import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
 import type {
   DevelopmentOverview, GeoLevel, GeoMonths, GeoShow, GeographyData, GrantsData, OutcomesData, OutcomesPeriod, ShopData, SignupsData,
 } from "./development";
+import type { Received } from "./finance";
 
 async function get<T>(path: string): Promise<T> {
   try {
@@ -13,6 +14,9 @@ async function get<T>(path: string): Promise<T> {
     throw e;
   }
 }
+
+/** Money received, for the Finances page (worker/finance.ts). */
+export const receivedApi = () => get<Received>("/api/finance/received");
 
 export const devApi = {
   overview: () => get<DevelopmentOverview>("/api/development/overview"),
@@ -28,6 +32,8 @@ export const devApi = {
 export function devErrorText(e: unknown): string {
   if (e instanceof ApiError && e.code === "development_only")
     return "This page is for development staff. A Salesforce admin can give you the WCF Development permission set.";
+  if (e instanceof ApiError && e.code === "finance_only")
+    return "This page is for development staff and super admins for spending. A super admin can give you the Development or Spending role under Staff access.";
   return errorText(e);
 }
 

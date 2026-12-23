@@ -50,16 +50,22 @@ import { approvals } from "./approvals";
 import { board } from "./board";
 import { teams } from "./teams";
 import { development } from "./development";
+import { finance } from "./finance";
+import { booksDaily, stripeBooks } from "./books-page";
+import { books, quickbooksCallback } from "./quickbooks";
 import { giving } from "./giving";
 import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
 import { mcp } from "./mcp";
 import { attendanceStaff } from "./attendance";
 import { store } from "./store";
+import { path } from "./path";
+import { progress } from "./progress";
 import { dogReview } from "./dog-review";
 import { alerts } from "./alerts";
 import { eventsStaff, volunteersStaff } from "./events-staff";
 import { memberPass } from "./member-pass";
+import { todo } from "./todo";
 import { websiteEvents } from "./website-events-routes";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
 import {
@@ -477,10 +483,16 @@ app.route("/api/board", board);
 app.route("/api/teams", teams);
 // Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).
 app.route("/api/tools", tools);
+// My work: everything waiting on the signed-in staff member, by track (todo.ts).
+app.route("/api/todo", todo);
 // Class attendance and make-ups on the Resiliency page (attendance.ts).
 app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).
 app.route("/api/time", timeStaff);
+// Participant progress: average check-in scores for everyone and by cohort (progress.ts).
+app.route("/api/progress", progress);
+// Where people drop off: counts and days from the interest form to the end of class (path.ts).
+app.route("/api/path", path);
 // One service dog application: answers, files, and the contact log for its references (dog-review.ts).
 app.route("/api/dog-review", dogReview);
 // Store orders: the website shop's orders, printed and shipped (store.ts).
@@ -491,6 +503,13 @@ app.route("/api/forum", forumStaff);
 app.route("/api/alerts", alerts);
 // Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).
 app.route("/api/development", development);
+// Finances: money received, totals only (finance.ts).
+app.route("/api/finance", finance);
+// Finances: spending, read from QuickBooks (quickbooks.ts).
+app.route("/api/finance/books", books);
+// Finances: Stripe payments put into QuickBooks (books-page.ts). Practice company only.
+app.route("/api/finance/stripe", stripeBooks);
+app.get("/auth/quickbooks", quickbooksCallback);
 // Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).
 app.route("/api/giving", giving);
 // Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
@@ -532,6 +551,7 @@ export default {
       await step("reminders", async () => { await dueRemindersDaily(env); });
       await step("chat", () => chatDaily(env));
       await step("mark", () => markDaily(env));
+      await step("books", () => booksDaily(env));
     } else if (ctl.cron === HOURLY) {
       await step("watch", () => runWatch(env));
     } else {

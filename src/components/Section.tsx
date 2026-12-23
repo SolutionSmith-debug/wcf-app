@@ -1,9 +1,13 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { onLink } from "../lib/router";
 
 /** A titled panel with a count, and a plain "no access" message when Salesforce didn't share the data. */
 export function Section(props: { id: string; title: string; count?: number; available?: boolean; hint?: string; children: ReactNode }) {
   const { id, title, count, available = true } = props;
+  // A link can end in #<section>: My work opens a page at the list where the work is.
+  useEffect(() => {
+    if (location.hash === `#${id}`) document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [id]);
   return (
     <section className="panel" aria-labelledby={id}>
       <div className="panel-head">

@@ -25,6 +25,14 @@ export interface Env {
    */
   WC_URL?: string;
   SHOP_ORDERS_KEY?: string;
+  /**
+   * WCF's own Intuit app, for the Spending page (worker/quickbooks.ts, read only). Secrets. Without both, the page says
+   * QuickBooks isn't set up. QBO_ENV "sandbox" reads one of Intuit's practice companies instead of the real books.
+   * Stripe entries (books-post.ts) are written only then.
+   */
+  QBO_CLIENT_ID?: string;
+  QBO_CLIENT_SECRET?: string;
+  QBO_ENV?: string;
 
   // ── Member side. Without MEMBER_KEY the member routes answer "not set up yet". ──
   /** base64 32-byte key for the email, code and password hashes. Changing it ends every member account. */
@@ -38,8 +46,6 @@ export interface Env {
   STRIPE_LIVE?: string;
   /** Stripe to QuickBooks (worker/books-post.ts). Off unless "practice": there is no setting that writes to the real books. */
   BOOKS_WRITE?: string;
-  /** "sandbox" = the app's QuickBooks connection is Intuit's practice company. Stripe entries are written only then. */
-  QBO_ENV?: string;
   /** A restricted Stripe key that can only read. Secret, never committed. An ordinary secret key is refused. */
   BOOKS_STRIPE_KEY?: string;
   /** QuickBooks' id for each account, as JSON: gift, puppy, dogFee, store, event, training, unsorted, fees, holding, bank. */

@@ -1,25 +1,28 @@
-/* Development and Donor Geography pages. Brand red only as a bar or a selected chip; small text never red. */
+/* Development and Donor Geography pages. Brand red only as a bar; small text never red. The page you are on fills with ink, like every other choice. */
 
 .chip-link { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
-.chip-link[aria-current="page"] { background: #DB0000; color: #fff; border-color: #DB0000; }
+.chip-link[aria-current="page"], .chip-link[aria-current="page"]:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .dev-facts { margin: 8px 0 12px; }
 .facts dd.fact-sub { font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
-.dev-h3 { font-size: 16px; margin: 18px 0 4px; }
+.dev-h3 { font-size: 16px; margin: 20px 0 4px; }
 .dev-two { display: grid; gap: 0 16px; }
 @media (min-width: 900px) { .dev-two { grid-template-columns: 1fr 1fr; } }
 .dev-two > .panel { min-width: 0; }
 .late { font-weight: 700; }
 .dev-stages { margin-top: 12px; }
 .dev-stages li { gap: 2px; }
-.dev-stages .stage-n { font-size: 28px; font-weight: 800; line-height: 1; }
+.dev-stages .stage-n { font-size: 28px; font-weight: 700; line-height: 1; }
 .dev-stages .stage-name { font-weight: 700; }
 
 /* One series of bars (components/Bars.tsx). */
 .bars { margin: 8px 0 4px; }
 .bars-plot { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; align-items: end; height: 160px; border-bottom: 1px solid var(--soft); }
 .bar-col { height: 100%; display: flex; align-items: flex-end; }
-.bar { width: 100%; background: #DB0000; border-radius: 4px 4px 0 0; }
-.bar-col:hover .bar { background: #8B0000; }
+/* Bars are ink; the highest one is red, the same one the line under the chart names. */
+.bar { width: 100%; margin: 0; background: var(--soft); border-radius: var(--r1) var(--r1) 0 0; }
+.bar.peak { background: #DB0000; }
+.bar-col:hover .bar { background: var(--ink); }
+.bar-col:hover .bar.peak { background: #8B0000; }
 .bars-axis { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; font-size: 12px; color: var(--muted); text-align: center; margin-top: 4px; }
 @media (max-width: 480px) { .bars-axis span:nth-child(even) { visibility: hidden; } }
 .bars figcaption { margin: 6px 0 0; }
@@ -43,7 +46,7 @@
 .geo-borders path { fill: none; stroke: var(--paper); stroke-width: 1.2; pointer-events: none; }
 .geo-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 0; margin: 12px 0 4px; font-size: 14px; }
 .geo-legend li { display: flex; align-items: center; gap: 6px; }
-.swatch { display: inline-block; width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 3px; }
+.swatch { display: inline-block; width: 18px; height: 18px; border: 1px solid var(--edge); border-radius: var(--r1); }
 .swatch.geo-0 { background: var(--chip); }
 .swatch.geo-1 { background: var(--geo-1); }
 .swatch.geo-2 { background: var(--geo-2); }
@@ -52,7 +55,7 @@
 .swatch.geo-5 { background: var(--geo-5); }
 
 /* The funder report: counts only, ready to print. */
-.funder-report h2 { font-size: 24px; margin: 0; }
+.funder-report h2 { font-size: 24px; font-weight: 700; letter-spacing: .03em; margin: 0; }
 .funder-report h3 { font-size: 18px; margin: 22px 0 8px; }
 .fr-period { color: var(--muted); margin: 4px 0 0; }
 .fr-facts dd { font-size: 32px; }

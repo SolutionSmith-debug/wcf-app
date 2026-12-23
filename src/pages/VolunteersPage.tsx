@@ -3,14 +3,17 @@ import { api, errorText } from "../lib/api";
 import { eventErrorText, eventsApi } from "../lib/events-api";
 import type { HoursLog, VolunteerMatches, VolunteerOptions } from "../lib/events-types";
 import { addDays, dueDate, shortDate, timeOfDay, todayEt } from "../lib/format";
-import { onLink } from "../lib/router";
+import { onLink, volunteersHref, type VolunteersView } from "../lib/router";
 import type { SearchData } from "../lib/types";
+import { NOWHERE, areaName, stateOf } from "../lib/volunteer-areas";
 import { PersonLink, Section } from "../components/Section";
+import { SkillsMap } from "../components/volunteers/SkillsMap";
 import { HoursForm, hoursText } from "./CheckInPage";
 import "../styles/events.css";
 
-/** Volunteers: hours given (and adding hours afterwards), and finding volunteers by skill. */
-export function VolunteersPage({ tab }: { tab: "hours" | "find" }) {
+/** Volunteers: hours given (and adding hours afterwards), where people and their skills are, and finding volunteers by skill. */
+export function VolunteersPage(view: VolunteersView) {
+  const { tab } = view;
   return (
     <>
       <div className="page-head">
@@ -19,9 +22,12 @@ export function VolunteersPage({ tab }: { tab: "hours" | "find" }) {
       </div>
       <nav className="vtabs" aria-label="Volunteers">
         <a href="/volunteers" onClick={onLink} aria-current={tab === "hours" ? "page" : undefined}>Hours</a>
+        <a href="/volunteers?tab=map" onClick={onLink} aria-current={tab === "map" ? "page" : undefined}>Skills map</a>
         <a href="/volunteers?tab=find" onClick={onLink} aria-current={tab === "find" ? "page" : undefined}>Find by skill</a>
       </nav>
-      {tab === "hours" ? <Hours /> : <Find />}
+      {tab === "hours" && <Hours />}
+      {tab === "map" && <SkillsMap {...view} />}
+      {tab === "find" && <Find key={volunteersHref(view)} {...view} />}
     </>
   );
 }
@@ -174,24 +180,27 @@ function AddHours({ log, onSaved }: { log: HoursLog; onSaved: (l: HoursLog) => v
 
 const EMPTY: VolunteerOptions = { skills: [], groups: [], availability: [] };
 
-/** Find volunteers with the skills (or skill groups) asked for. Best match first; no contact details here. */
-function Find() {
-  const [groups, setGroups] = useState<string[]>([]);
-  const [skills, setSkills] = useState<string[]>([]);
+/** Find volunteers with the skills (or skill groups) asked for, starting from what was picked on the map. Best match first; no contact details here. */
+function Find({ group, skill, area }: VolunteersView) {
+  const [groups, setGroups] = useState<string[]>(group && !skill ? [group] : []);
+  const [skills, setSkills] = useState<string[]>(skill ? [skill] : []);
   const [avail, setAvail] = useState<string[]>([]);
+  const [where, setWhere] = useState(area);
+  const [areas, setAreas] = useState<VolunteerMatches["areas"] | null>(null);
   const [m, setM] = useState<VolunteerMatches | null>(null);
   const [options, setOptions] = useState<VolunteerOptions>(EMPTY);
   const [err, setErr] = useState<string | null>(null);
-  const key = [groups.join(";"), skills.join(";"), avail.join(";")].join("|");
+  const key = [groups.join(";"), skills.join(";"), avail.join(";"), where].join("|");
 
   useEffect(() => {
     let live = true;
     setErr(null);
     setM(null);
-    eventsApi.find(skills, groups, avail).then((x) => {
+    eventsApi.find(skills, groups, avail, where).then((x) => {
       if (!live) return;
       setM(x);
       setOptions(x.options);
+      setAreas(x.areas);
     }).catch((e) => live && setErr(eventErrorText(e)));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,29 +220,33 @@ function Find() {
       <div className="panel vfilter">
         <fieldset>
           <legend>Skill groups</legend>
-          <div className="chips">{chips(options.groups, groups, setGroups)}</div>
+          <div className="chips wrap">{chips(options.groups, groups, setGroups)}</div>
         </fieldset>
         <details>
           <summary>Pick exact skills{skills.length > 0 && ` (${skills.length} picked)`}</summary>
           {byGroup.map(({ g, skills: list }) => (
             <fieldset key={g || "other"}>
               <legend>{g || "Other skills"}</legend>
-              <div className="chips">{chips(list, skills, setSkills)}</div>
+              <div className="chips wrap">{chips(list, skills, setSkills)}</div>
             </fieldset>
           ))}
         </details>
         <fieldset>
           <legend>Available</legend>
-          <div className="chips">{chips(options.availability, avail, setAvail)}</div>
+          <div className="chips wrap">{chips(options.availability, avail, setAvail)}</div>
         </fieldset>
-        {(asked || avail.length > 0) && <button type="button" className="link-btn" onClick={() => { setGroups([]); setSkills([]); setAvail([]); }}>Clear all</button>}
+        <div className="field vol-where">
+          <label htmlFor="find-area">Where</label>
+          <WhereSelect areas={areas} value={where} onChange={setWhere} />
+        </div>
+        {(asked || avail.length > 0 || where) && <button type="button" className="link-btn" onClick={() => { setGroups([]); setSkills([]); setAvail([]); setWhere(null); }}>Clear all</button>}
       </div>
 
       {err && <p className="error" role="alert">{err}</p>}
-      <Section id="matches" title={asked ? "Best matches" : "All volunteers"} count={m?.shown}
+      <Section id="matches" title={where ? `${asked ? "Best matches" : "Volunteers"}: ${areaName(where)}` : asked ? "Best matches" : "All volunteers"} count={m?.shown}
         hint={asked ? "Most matching skills first, then most hours. People who didn't say when they're free are included." : "Pick a skill group or skills above to narrow this down. Most hours first."}>
         {!m && !err && <p className="empty">Looking…</p>}
-        {m && m.people.length === 0 && <p className="empty">Nobody has those skills on file yet.</p>}
+        {m && m.people.length === 0 && <p className="empty">{where ? "Nobody there matches yet. Try Anywhere, or fewer skills." : "Nobody has those skills on file yet."}</p>}
         {m && m.people.length > 0 && (
           <ul className="rows">
             {m.people.map((p) => (
@@ -241,7 +254,8 @@ function Find() {
                 <PersonLink id={p.id} name={p.name} />
                 <span className="row-meta">
                   {[p.skills.length ? p.skills.join(", ") : "No skills on file", p.availability.length ? `Free: ${p.availability.join(", ")}` : null,
-                    p.hours > 0 ? hoursText(p.hours) : "no hours yet", p.lastDay ? `last helped ${shortDate(p.lastDay)}` : null, p.status && p.status !== "Active" ? p.status : null]
+                    p.hours > 0 ? hoursText(p.hours) : "no hours yet", p.lastDay ? `last helped ${shortDate(p.lastDay)}` : null, p.area && p.area !== NOWHERE ? `${areaName(p.area)}${p.areaBy === "phone" ? " (from phone number)" : ""}` : null,
+                    p.status && p.status !== "Active" ? p.status : null]
                     .filter(Boolean).join(" · ")}
                 </span>
               </li>
@@ -251,5 +265,21 @@ function Find() {
         {m?.more && <p className="hint">Showing the best {m.shown}. Pick more skills to narrow the list.</p>}
       </Section>
     </>
+  );
+}
+
+/** Only places where someone is, with how many; Florida's areas first. */
+function WhereSelect({ areas: found, value, onChange }: { areas: { id: string; n: number }[] | null; value: string | null; onChange: (area: string | null) => void }) {
+  const areas = found ?? [];
+  const [florida, elsewhere] = [areas.filter((a) => stateOf(a.id) === "FL"), areas.filter((a) => stateOf(a.id) !== "FL")];
+  const inFlorida = florida.reduce((n, a) => n + a.n, 0);
+  const option = (a: { id: string; n: number }) => <option key={a.id} value={a.id}>{areaName(a.id)} ({a.n})</option>;
+  return (
+    <select id="find-area" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+      <option value="">Anywhere</option>
+      {value && !areas.some((a) => a.id === value) && !(value === "FL" && inFlorida > 0) && <option value={value}>{areaName(value)}{found && " (0)"}</option>}
+      {florida.length > 0 && <optgroup label="Florida"><option value="FL">All of Florida ({inFlorida})</option>{florida.map(option)}</optgroup>}
+      {elsewhere.length > 0 && <optgroup label="Elsewhere">{elsewhere.map(option)}</optgroup>}
+    </select>
   );
 }

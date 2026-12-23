@@ -232,16 +232,41 @@ private class WCF_DonationTest {
         System.assertEquals(2, WCF_DonationReceipt.testSent.size());
     }
 
-    @isTest static void aSavedGiftCountsWhenStripeNeverCalled() {
+    /** The form can be linked to the wrong Stripe account: its charge number alone never makes a gift paid or receipted. */
+    @isTest static void aSavedGiftIsNotPaidUntilStripeSaysSo() {
         config(true);
         committed('501', 'One-time', System.now().addHours(-3));
         Opportunity o = oneTimeGift(person(), 'pi_a');
         update new Opportunity(Id = o.Id, FA_Response_ID__c = '501');
         WCF_Donations.hourly();
+        WCF_Donations.hourly();
         WCF_Donation__c d = gift('FA-501');
+        System.assertEquals('Check Stripe', d.Status__c);
+        System.assertEquals(null, d.Processed_On__c);
+        System.assertEquals('Waiting', d.Receipt_Status__c);
+        System.assertEquals(0, WCF_DonationReceipt.testSent.size(), 'no receipt on the word of the form alone');
+
+        WCF_DonationReport.Data r = WCF_DonationReport.load(1);
+        System.assertEquals(1, r.check.size());
+        System.assertEquals(0, r.gifts.size() + r.unpaid.size(), 'neither a gift nor a donor to call about a failed card');
+        System.assertEquals(', 1 donation item to follow up', WCF_DonationReport.subjectPart(r));
+        String h = WCF_DonationReport.html(r, false);
+        System.assert(h.contains('Not confirmed by Stripe (1)'), h);
+        System.assert(!h.contains('the payment did not work'), h);
+        System.assertEquals(new List<String>(), WCF_EmailLayout.bareLinks(h), 'every link is a button');
+
+        // An earlier declined try that arrives late says nothing about this charge.
+        happens(event('payment_intent.payment_failed', intent('pi_z', '10', '501')));
+        System.assertEquals('Check Stripe', gift('FA-501').Status__c);
+
+        // Stripe's own word settles it.
+        happens(event('payment_intent.succeeded', intent('pi_a', '10', '501')));
+        d = gift('FA-501');
         System.assertEquals('Processed', d.Status__c);
         System.assertEquals(o.Id, d.Opportunity__c);
         System.assertEquals('Sent', d.Receipt_Status__c);
+        System.assertEquals(1, WCF_DonationReceipt.testSent.size());
+        System.assertEquals(0, WCF_DonationReport.load(1).check.size());
     }
 
     // ---------------------------------------------------------------- refunds and disputes

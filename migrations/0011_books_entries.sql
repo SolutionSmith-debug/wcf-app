@@ -11,3 +11,13 @@ CREATE TABLE books_entries (
   at           INTEGER NOT NULL,          -- unix seconds
   PRIMARY KEY (company_id, kind, ref)
 );
+
+-- Payments the app couldn't place, for a person to look at in Stripe: its id for the payment, the day and the reason.
+CREATE TABLE books_unsorted (
+  company_id   TEXT NOT NULL,
+  day          TEXT NOT NULL,
+  payment      TEXT NOT NULL,             -- Stripe's id
+  why          TEXT NOT NULL,
+  done_at      INTEGER,                   -- unix seconds: someone at WCF has dealt with it
+  PRIMARY KEY (company_id, day, payment)
+);

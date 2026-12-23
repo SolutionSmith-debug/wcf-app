@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../lib/api";
+import { titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
 import { CONTACT_EMAIL } from "../legal/content";
 import { memberApi, memberError } from "./api";
@@ -25,7 +26,7 @@ const go = (work: () => void) => (e: FormEvent) => { e.preventDefault(); work();
 function StepHeading({ children, move }: { children: string; move: boolean }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (move) ref.current?.focus(); }, [move]);
-  return <h1 ref={ref} tabIndex={-1}>{children}</h1>;
+  return <h1 ref={ref} tabIndex={-1} className={titleClass(children)}>{children}</h1>;
 }
 
 export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Promise<void> }) {
@@ -46,7 +47,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
 
   if (step === "code") {
     return (
-      <MemberFrame title="Sign in">
+      <MemberFrame title="Sign in" narrow>
         <StepHeading move>Check your email</StepHeading>
         <p>This device is new to us, so we sent a 6-digit code to <strong className="wrap">{email.trim()}</strong>. It works for 15 minutes.</p>
         <form className="stack" onSubmit={finish}>
@@ -64,7 +65,7 @@ export function SignIn({ ended, onIn }: { ended: string | null; onIn: () => Prom
     );
   }
   return (
-    <MemberFrame title="Sign in">
+    <MemberFrame title="Sign in" narrow>
       <h1>Member sign-in</h1>
       {ended && ENDED[ended] && !a.msg && <p className="notice-plain" role="status">{ENDED[ended]}</p>}
       <form className="stack" onSubmit={signIn}>
@@ -110,7 +111,7 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
 
   if (step === "email") {
     return (
-      <MemberFrame title="Choose a new password">
+      <MemberFrame title="Choose a new password" narrow>
         <h1>Choose a new password</h1>
         <p>Type your email address and we&rsquo;ll send you a 6-digit code.</p>
         <form className="stack" onSubmit={go(() => void a.run(async () => { await memberApi.reset(email, await bot.token()); setStep("code"); }))}>
@@ -124,7 +125,7 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
     );
   }
   return (
-    <MemberFrame title="Choose a new password">
+    <MemberFrame title="Choose a new password" narrow>
       <StepHeading move>Check your email</StepHeading>
       <p>If <strong className="wrap">{email.trim()}</strong> has a WCF account, a 6-digit code is on its way. It works for 15 minutes. Your new password signs you out everywhere else and removes any passkeys.</p>
       <form className="stack" onSubmit={go(() => void a.run(async () => { await memberApi.finishReset(code, password, shared); await onIn(); }))}>
@@ -160,7 +161,7 @@ export function Join({ onIn }: { onIn: () => Promise<void> }) {
   }));
 
   return (
-    <MemberFrame title="Create your account">
+    <MemberFrame title="Create your account" narrow>
       <h1>Create your account</h1>
       <p>Use the email address and the 6-digit code from the email WCF sent you. You&rsquo;ll also need a photo of yourself.</p>
       <form className="stack" onSubmit={create}>

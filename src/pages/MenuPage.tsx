@@ -1,17 +1,20 @@
 import { onLink } from "../lib/router";
-import { COMING, SECTIONS } from "../components/Shell";
+import { COMING, NAV } from "../components/Shell";
 
-/** Phone menu: every section, since the bottom bar only fits four. */
+/** Phone menu: every page, in the same groups as the menu beside the page on a computer, since the bottom bar only fits four. */
 export function MenuPage() {
   return (
     <>
       <div className="page-head"><h1>Menu</h1></div>
-      <nav className="panel menu-list" aria-label="All sections">
-        <a href="/" onClick={onLink}>Home</a>
-        <a href="/work" onClick={onLink}>My work</a>
-        <a href="/time" onClick={onLink}>My time</a>
-        {SECTIONS.map((x) => <a key={x.href} href={x.href} onClick={onLink}>{x.label}</a>)}
-        <a href="/agents" onClick={onLink}>AI agents</a>
+      <nav className="menu-groups" aria-label="All sections">
+        {NAV.map((g) => (
+          <div key={g.id} className="menu-group" role={g.label ? "group" : undefined} aria-labelledby={g.label ? `menu-${g.id}` : undefined}>
+            {g.label && <h2 id={`menu-${g.id}`}>{g.label}</h2>}
+            <div className="panel menu-list">
+              {g.items.map((x) => <a key={x.href} href={x.href} onClick={onLink}>{x.label}</a>)}
+            </div>
+          </div>
+        ))}
       </nav>
       <p className="hint">Coming next: {COMING.join(", ")}.</p>
     </>

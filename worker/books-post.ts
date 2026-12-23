@@ -2,13 +2,14 @@
 // so nothing here can reach WCF's real books whatever the settings say. Seth chose this way of tracking Stripe on Dec 23 2026,
 // practice company first: writing to the real books needs a separate yes from Seth and a change to this file.
 //
-// Off unless BOOKS_WRITE is "practice" and the app's QuickBooks connection is a practice one too (QBO_ENV "sandbox"). It can create a journal entry and a transfer, and look things up: it never changes or
-// deletes anything in QuickBooks, not even its own entries. If someone at WCF deletes or edits one, it stays that way.
+// Off unless BOOKS_WRITE is "practice" and the app's QuickBooks connection is a practice one too (QBO_ENV "sandbox"). It can
+// create a journal entry and a transfer, and look things up: it never changes or deletes anything in QuickBooks, not even
+// its own entries. If someone at WCF deletes or edits one, it stays that way.
 //
 // Never twice: each entry is claimed in D1 first and carries a request id that QuickBooks answers only once. If a send ended
 // without an answer, the next run looks for the entry in QuickBooks before sending again.
 //
-// Nothing calls this yet. It is wired to the app's QuickBooks connection, a timer and a page once that connection is in.
+// Run by worker/books-page.ts: once a day, and when someone with the Spending role asks.
 
 import { dayAfter, dayOf, etDay, KINDS, type Day, type EntryLine, type Kind, type Payout, type Unsorted } from "./books-sort";
 import { readBalance, readLines, stripeBooksReady } from "./books-stripe";
@@ -25,9 +26,9 @@ const DAYS = 31;
 /** A send with no answer is looked into after this long. */
 const STUCK_S = 5 * 60;
 
-/** refused: QuickBooks said no to this entry. down: no answer, so it isn't known whether it was made. */
+/** refused: QuickBooks said no to this entry. key: it turned the key down, so nothing was made. down: no answer, so it isn't known whether it was made. */
 export class PostError extends Error {
-  constructor(readonly code: "refused" | "down" | "busy" | "setup", message: string) {
+  constructor(readonly code: "refused" | "down" | "busy" | "setup" | "key", message: string) {
     super(message);
   }
 }
@@ -80,6 +81,7 @@ async function books(a: Access, what: { look: string } | { make: Makes; body: Ob
   const body = obj(await res.json().catch(() => null));
   // 400 is QuickBooks' own "no" (a closed month, an account switched off). Anything else may not have reached the books.
   if (res.status === 400) throw new PostError("refused", `QuickBooks refused it (${String(list(obj(body.Fault).Error)[0]?.code ?? "").replace(/\D/g, "").slice(0, 10) || 400})`);
+  if (res.status === 401) throw new PostError("key", "QuickBooks turned the key down");
   if (!res.ok || body.Fault) throw new PostError("down", `QuickBooks ${res.status}`);
   return body;
 }
@@ -131,7 +133,7 @@ async function make(env: Env, a: Access, kind: Makes, day: string, ref: string, 
     if (typeof id !== "string" || !id) throw new PostError("down", "unexpected answer");
     await done(id);
   } catch (e) {
-    if (e instanceof PostError && e.code === "refused") await env.DB.prepare("UPDATE books_entries SET state = 'refused', at = ? WHERE company_id = ? AND kind = ? AND ref = ?").bind(now(), a.company, kind, ref).run();
+    if (e instanceof PostError && (e.code === "refused" || e.code === "key")) await env.DB.prepare("UPDATE books_entries SET state = 'refused', at = ? WHERE company_id = ? AND kind = ? AND ref = ?").bind(now(), a.company, kind, ref).run();
     throw e;
   }
 }
@@ -180,11 +182,14 @@ export async function runBooks(env: Env, a: Access): Promise<Run> {
       if (d.entry.length) await make(env, a, "activity", day, day, journalEntry(day, d.entry, to));
       for (const p of d.payouts) await make(env, a, "payout", day, p.id, transfer(day, p, to));
     } catch (e) {
-      if (!(e instanceof PostError)) throw e;
+      if (!(e instanceof PostError) || e.code === "key") throw e;
       run.stopped = { day, why: e.message };
       return run;
     }
-    await env.DB.prepare("INSERT INTO books_entries (company_id, kind, ref, request_id, state, at) VALUES (?, 'day', ?, '', 'done', ?) ON CONFLICT DO NOTHING").bind(a.company, day, now()).run();
+    await env.DB.batch([
+      ...d.unsorted.map((u) => env.DB.prepare("INSERT INTO books_unsorted (company_id, day, payment, why) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(a.company, day, u.payment, u.why)),
+      env.DB.prepare("INSERT INTO books_entries (company_id, kind, ref, request_id, state, at) VALUES (?, 'day', ?, '', 'done', ?) ON CONFLICT DO NOTHING").bind(a.company, day, now()),
+    ]);
     run.days.push(day);
     run.unsorted.push(...d.unsorted.map((u) => ({ ...u, day })));
   }

@@ -15,7 +15,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations, slow-down counts, held emails (encrypted), photo and video storage counts, staff
-  last-visit times ("since you were last here") and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
+  last-visit times ("since you were last here"), the QuickBooks connection's encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
@@ -38,10 +38,20 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   each contact with its references. The reviewer role may read the health answers (Seth, Dec 23 2026); they load only when asked for and each
   look is logged. Answers, reference names, notes and outcomes never go in the audit log. Agents never get the review page or its counts.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
+- Volunteer skills map (`/volunteers?tab=map`, `worker/volunteer-map.ts`, Apex `WCF_AppEvents`): volunteers by wide area only (14 parts
+  of Florida, else the state; `src/lib/volunteer-areas.ts`). ZIP codes and phone area codes stop in the Worker. Always say when a place
+  comes from a phone number: it is a guess. Never narrower than these areas, no pins.
 - Development pages (`worker/development.ts`, Apex `WCF_AppDevelopment`): WCF Development permission set only. The
   website shop's totals come without a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into
   county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. The
   October 2026 Contact import is never used for outreach (Seth, Dec 21 2026). The funder report is counts only.
+- Finances (`worker/finance.ts`, Apex `WCF_AppFinance`; Seth, Dec 23 2026): `/finance` is money received, for the Development or
+  Spending role, totals only (never a donor, a record or one payment). Only money that came in counts, sorted by `WCF_Giving`;
+  what nobody has sorted is its own striped line, never added to gifts. `/finance/spending` is what QuickBooks says was
+  spent, and `/finance/staff-time` staff time, both for the Spending role and never added together (pay is in both).
+- QuickBooks (`worker/quickbooks.ts`; Seth, Dec 23 2026): this file is read only by our own rule, because Intuit has no read-only permission. One
+  function there talks to QuickBooks: GET only, the Profit and Loss report and the company's name. Account names and monthly totals leave the
+  Worker, nothing is saved, and the keys are encrypted in D1. The books aren't split by program: never show a split no record holds.
 - Giving histories and thank-yous (`worker/giving.ts`, Apex `WCF_Giving`, `WCF_AppGiving`, `WCF_MemberGiving`, `WCF_Thanks`;
   Seth, Dec 23 2026): `WCF_Giving` alone decides what a gift is. Many Salesforce "donations" are event tickets, so anything
   unsure waits for staff and is never shown to the donor, put on the yearly PDF or thanked. Development permission set only
@@ -53,10 +63,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The one write is the
   printed mark, the same one the shop's print-ticket email sets (Seth, Dec 22 2026). The add-on is live on the website:
   a change to that file reaches shoppers' site only when WCF pastes it into its WPCode snippet, with Seth's OK.
-- Stripe to QuickBooks (`worker/books-sort.ts`, `books-stripe.ts`, `books-post.ts`; Seth, Dec 23 2026): **practice company only**. Writing to
+- Stripe to QuickBooks (`/finance/stripe`, `worker/books-sort.ts`, `books-stripe.ts`, `books-post.ts`, `books-page.ts`; Seth, Dec 23 2026): **practice company only**. Writing to
   WCF's real books needs Seth's separate yes. Creates one journal entry a day and one transfer a payout, never edits or deletes.
   Stripe is read with a restricted key. A payment it can't place goes to "unsorted" with a reason, never to a guess. No donor or
-  buyer name goes to QuickBooks. No second connector for the shop: its orders are already in Stripe. D1 keeps ids and days, no amounts.
+  buyer name goes to QuickBooks. No second connector for the shop: its orders are already in Stripe. D1 keeps ids, days and
+  reasons, no amounts. Runs daily; the page is for the Spending role and never an agent tool.
 
 ## Member side rules
 - The Contact comes only from the signed-in session, never from the request. Member data routes
@@ -86,6 +97,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   verification required; adding one asks for the password again), a devices list with "sign out this device"
   (rough labels only, never the browser string). A new password and "sign out on every device" remove passkeys.
 - Every member screen has text size and read-aloud (`src/member/ReadingHelp.tsx`); read-aloud uses on-device voices only.
+  They open from the header's "Reading help" button and are hidden until a member opens them (Seth, Dec 23 2026); an open
+  row is remembered in that browser, like the text size, and the cookies, privacy and accessibility notices say so. The
+  notices a member's pages link to (theirs, cookies, accessibility) have the button too (`src/pages/LegalPage.tsx`).
 
 ## Member community rules (Seth, Dec 20 2026: the community moves here from Mighty Networks)
 - Called "forum" in code (`worker/forum.ts`, `forum-staff.ts`, Apex `WCF_Forum`, `WCF_MemberForum`, `WCF_AppForum`); members read
@@ -124,6 +138,16 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Directors' own sign-in stays off until `BOARD_DIRECTOR_SIGNIN` is "1" and the Secretary's access check passes per seat.
 - The audit log gets the operation and its code only: never request wording, notes, answers or disclosures.
 
+## Participant progress (Seth, Dec 23 2026)
+- `/progress` (`worker/progress.ts`, Apex `WCF_AppProgress`): average check-in scores for everyone, by cohort and with or without a dog.
+  `WCF_Participant_Progress` or the score viewer only. Salesforce adds the scores up; no person's score, name or Id leaves it.
+- Nothing for a group under 5, nor where the rest could be worked out by subtraction. Averages are rounded in Salesforce. "Better" is
+  the direction only: no clinical cut-off until a clinical reviewer signs off. Every look is logged. Never an agent tool.
+- `/drop-off` (`worker/path.ts`, Apex `WCF_AppPath`): how many people get from the interest form to the end of a class, days between,
+  follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves. Counts and days
+  only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
+- Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
+
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
 - Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.
 - High-risk flags: responders only. Scores: the score viewer only, view only (totals and categories, never answers,
@@ -131,6 +155,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   participant record, flags or scores.
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
   `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
+
+## My work, the staff to-do list (Seth, Dec 23 2026)
+- `/work` (`worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
+  track (Resiliency, Service dog, Community relations, Fundraising, Leadership), not by named staff. `/work?filter=…` is the
+  follow-ups alone. A new kind of work gets its area in both `todo.ts` files and `WCF_AppTodo`.
+- Each area keeps its own access rule. A list someone may not work in is left out; one that breaks is named on the page and
+  never blanks the rest. Rows link to the page where the work is done and have no buttons of their own.
+- Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.
+- Never an agent tool: agents get follow-ups only.
 
 ## Staff members' AI agents (Seth, Dec 21 2026: any agent a permitted staff member approves)
 - `/mcp` (`worker/mcp.ts`, `agent-oauth.ts`, `agent-store.ts`, `agent-tools.ts`): who may connect is the `WCF_App_Agent`

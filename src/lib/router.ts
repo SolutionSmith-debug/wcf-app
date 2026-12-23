@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
+import { isPeriod } from "./finance";
 import type { SummaryDays, SummaryProgram } from "./types";
+import { WINDOWS, type WindowKey } from "./path";
+import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
+import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
+import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
 export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "giving" | "signin" | "reset" | "join" | "apply";
@@ -30,13 +35,29 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; handl
 export const PRACTICE_SPANS = [4, 8, 13] as const;
 export type PracticeSpan = (typeof PRACTICE_SPANS)[number];
 
+export interface VolunteersView { tab: "hours" | "map" | "find"; where: "fl" | "us"; group: string | null; skill: string | null; area: string | null }
+
+/** The address of a Volunteers tab with these picked. */
+export function volunteersHref(v: Partial<VolunteersView>): string {
+  const q = new URLSearchParams();
+  if (v.tab && v.tab !== "hours") q.set("tab", v.tab);
+  if (v.where === "us") q.set("where", "us");
+  for (const k of ["group", "skill", "area"] as const) if (v[k]) q.set(k, v[k]);
+  return `/volunteers${q.size ? `?${q}` : ""}`;
+}
+
 export type Route =
   | { name: "home" }
-  | { name: "work"; filter: string }
+  /** filter: the follow-ups alone (Home's tiles). Without one, everything waiting on this person, or one track of it. */
+  | { name: "work"; filter: string | null; track: TodoTrack | null }
   | { name: "person"; id: string }
   | { name: "people" }
   | { name: "resiliency"; cohort: string | null }
   | { name: "teams"; cohort: string }
+  /** How many people get from each step to the next, and how long it takes. */
+  | { name: "dropoff"; since: WindowKey }
+  /** Group averages of the check-in scores. group: null = everyone, or a cohort. */
+  | { name: "progress"; group: string | null; area: AreaKey | null; point: PointKey }
   | { name: "k9"; stage: string | null }
   | { name: "handlerUploads"; show: "new" | "all" }
   | { name: "handlerPractice"; weeks: PracticeSpan }
@@ -54,7 +75,8 @@ export type Route =
   | { name: "boardRegister" }
   /** week: the Monday shown, YYYY-MM-DD; null = this week. */
   | { name: "time"; week: string | null }
-  | { name: "finance"; months: 6 | 12 | 18 }
+  /** Finances: money received (a period, and the source picked in the chart), or spending (how many months back). */
+  | { name: "finance"; view: "received" | "spending" | "stripe" | "time"; period: string; source: string | null; months: 6 | 12 | 18 }
   | { name: "store" }
   | { name: "dogReview"; id: string }
   /** The member community for staff: moderators' waiting list and spaces, super admins' settings. */
@@ -71,7 +93,8 @@ export type Route =
   | { name: "checkin" }
   | { name: "checkinEvent"; id: string }
   | { name: "checkinScan"; id: string }
-  | { name: "volunteers"; tab: "hours" | "find" }
+  /** map: volunteers and their skills by area; the skill and area picked there carry over to the "find" list. */
+  | ({ name: "volunteers" } & VolunteersView)
   | { name: "websiteEvents" }
   | { name: "menu" }
   /** A staff member's own AI agents; connect: the outcome of a connection that was stopped. */
@@ -88,11 +111,19 @@ export function parse(loc: Location): Route {
   const p = loc.pathname.replace(/\/+$/, "") || "/";
   const q = new URLSearchParams(loc.search);
   if (p === "/") return { name: "home" };
-  if (p === "/work") return { name: "work", filter: q.get("filter") ?? "all" };
+  if (p === "/work") return { name: "work", filter: q.get("filter"), track: TODO_TRACKS.find((t) => t.key === q.get("track"))?.key ?? null };
   if (p === "/people") return { name: "people" };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
   const tc = q.get("cohort");
   if (p === "/resiliency/teams" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "teams", cohort: tc };
+  if (p === "/drop-off") return { name: "dropoff", since: WINDOWS.find((w) => w.key === q.get("since"))?.key ?? "all" };
+  if (p === "/progress") {
+    const g = q.get("cohort");
+    return {
+      name: "progress", group: g && /^[A-Za-z0-9]{15,18}$/.test(g) ? g : null,
+      area: AREAS.find((a) => a.key === q.get("area"))?.key ?? null, point: POINTS.find((x) => x.key === q.get("point"))?.key ?? "latest",
+    };
+  }
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
   const da = /^\/service-dog\/application\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (da) return { name: "dogReview", id: da[1] };
@@ -123,9 +154,13 @@ export function parse(loc: Location): Route {
     const w = q.get("week");
     return { name: "time", week: w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : null };
   }
-  if (p === "/finance") {
-    const m = q.get("months");
-    return { name: "finance", months: m === "6" ? 6 : m === "18" ? 18 : 12 };
+  if (p === "/finance" || p === "/finance/spending" || p === "/finance/stripe" || p === "/finance/staff-time") {
+    const m = q.get("months"), period = q.get("period");
+    return {
+      name: "finance", view: p === "/finance" ? "received" : p === "/finance/spending" ? "spending" : p === "/finance/stripe" ? "stripe" : "time", months: m === "6" ? 6 : m === "18" ? 18 : 12,
+      // What is picked in the chart: where money came from, or an account in the books. The page checks it against its own list.
+      period: isPeriod(period) ? period : "12m", source: (q.get("source") ?? q.get("account"))?.slice(0, 100) || null,
+    };
   }
   if (p === "/store") return { name: "store" };
   if (p === "/member-community") return { name: "forum" };
@@ -148,7 +183,13 @@ export function parse(loc: Location): Route {
   if (p === "/check-in") return { name: "checkin" };
   const ci = /^\/check-in\/([A-Za-z0-9]{15,18})(\/scan)?$/.exec(p);
   if (ci) return ci[2] ? { name: "checkinScan", id: ci[1] } : { name: "checkinEvent", id: ci[1] };
-  if (p === "/volunteers") return { name: "volunteers", tab: q.get("tab") === "find" ? "find" : "hours" };
+  if (p === "/volunteers") {
+    const tab = q.get("tab"), area = q.get("area");
+    return {
+      name: "volunteers", tab: tab === "find" || tab === "map" ? tab : "hours", where: q.get("where") === "us" ? "us" : "fl",
+      group: q.get("group")?.slice(0, 80) || null, skill: q.get("skill")?.slice(0, 80) || null, area: area && isAreaId(area) ? area : null,
+    };
+  }
   if (p === "/website-events") return { name: "websiteEvents" };
   if (p === "/menu") return { name: "menu" };
   if (p === "/agents") return { name: "agents", connect: q.get("connect") };
@@ -182,6 +223,13 @@ export function navigate(to: string): void {
   history.pushState(null, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo(0, 0);
+}
+
+/** The same page showing something else (a filter): the address follows, without a new step for the Back button or a jump to the top. */
+export function restate(to: string): void {
+  if (to === location.pathname + location.search) return;
+  history.replaceState(null, "", to);
+  window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
 export function useRoute(): Route {

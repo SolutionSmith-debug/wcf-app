@@ -3,9 +3,12 @@ import { createPortal } from "react-dom";
 import { api, errorText } from "../lib/api";
 import { onLink } from "../lib/router";
 import type { FindData } from "../lib/tools-types";
+import { Icon } from "./Icon";
 
 /** "/" opens search unless this is "off" (WCAG 2.1.4: a one-key shortcut can be turned off). Ctrl+K and Cmd+K always work. */
 const SLASH_KEY = "wcf.quickfind.slash";
+/** The key name printed on the search button: Command on a Mac, Ctrl elsewhere. Both always work. */
+const KEY_LABEL = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318 K" : "Ctrl K";
 const DEBOUNCE_MS = 250;
 
 function slashAllowed(): boolean {
@@ -125,7 +128,7 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
   return (
     <>
       <button type="button" className="link-btn find-btn" onClick={show} aria-keyshortcuts={slash ? "Control+K Meta+K /" : "Control+K Meta+K"}>
-        <span className="find-word">Search</span><span className="find-keys" aria-hidden="true">Ctrl K</span>
+        <Icon name="search" size={18} /><span className="find-word">Search</span><span className="find-keys" aria-hidden="true">{KEY_LABEL}</span>
       </button>
       {/* Outside the dark header, so it takes the page's own colors. */}
       {createPortal(<dialog ref={dialog} className="find" aria-labelledby={`${ids}-h`} onClose={onClose}>

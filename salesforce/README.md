@@ -73,6 +73,15 @@ Sandbox (LetterFix) first; Production only after sign-off.
   (`address?id=`, read only). Same safety rules as `WCF_AppApi` (flags for responders only, never one's own record).
   Deploy order: after `WCF_AppSafety`, `WCF_AppViews` and `WCF_AppPostClass`; then add `WCF_AppTools` to the
   WCF App User permission set.
+- `classes/WCF_AppPath.cls` + `WCF_AppPathTest.cls` — `GET /services/apexrest/wcfapp/v1/path/steps`, no parameters, for the
+  staff "Where people drop off" page (with sharing, USER_MODE, read only): how many people get from the interest form to
+  an invitation, the intake, a class and the end of it, the days between, how long until staff first reached or tried
+  each request, seats per class, check-ins answered, and the same steps for service dog applications. Counts and days
+  only: no names, Ids of people, staff names, scores or reasons, nothing worked out for fewer than 5, and the high-risk and
+  check-in follow-ups are never read. The first try comes from the `Log__c` lines of `WCF_Outreach__c`; how far a closed dog
+  application got comes from the stage-move Tasks of `WCF_AppTools` and `WCF_Program_Removal__c.Prior_Status__c`. A part the
+  signed-in person can't read comes back as `available: false`. Never reads `WCF_Seat_Offer__c`.
+  Deploy order: after `WCF_AppTools`; the class, its test, then add it to the WCF App User permission set.
 - `classes/WCF_AppAttendance.cls` + `WCF_AppAttendanceTest.cls` — `/services/apexrest/wcfapp/v1/attendance/cohort?id=`
   for staff (Resiliency page), with sharing and USER_MODE, read only: each night of one cohort from `Attendance__c`
   (present / part / missed, as `ZoomEventProcessor` filed them from Zoom), each make-up's progress (`WCF_Makeup`) and
@@ -257,8 +266,9 @@ and emails people when Team changes. Nothing touches Google unless the `WCF_Team
 Sandbox first; Production only with Seth's go. Read only: nothing in this class changes a record or writes to Mailchimp.
 - `classes/WCF_AppDevelopment.cls` — `/services/apexrest/wcfapp/v1/development/*` (a longer mapping, so it wins
   over `WCF_AppApi`'s), `with sharing`, USER_MODE. Only staff with the `WCF_Development` custom permission get an
-  answer (403 `not_allowed` otherwise). `GET overview` (NPSP gifts: won Opportunities that aren't service dog
-  application fees or ZZTEST records; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
+  answer (403 `not_allowed` otherwise). `GET overview` (gifts received, sorted by `WCF_Giving`: totals, months, kinds,
+  campaigns and recent gifts; who gave in the last 12 months: new and returning donors, gift sizes, the ten who gave the
+  most; what nobody has sorted yet, apart from every total; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
   counts from Mailchimp's daily list totals, `/lists/{id}/activity`, through the existing `WCF_MailchimpApi` and
   `MailChimp_API` named credential; reads no member records, so never an address),
   `GET geography?months=12|24` (donors by state, and by 5-digit ZIP for the app's server to turn into counties),
@@ -276,6 +286,22 @@ Sandbox first; Production only with Seth's go. Read only: nothing in this class 
   `WCF_MailchimpApi`, `WCF_ServiceDogPipeline` and `WCF_ServiceDogReport` in the org. If the newsletter block says
   "not available" for staff but works for admins, give the permission set access to the Mailchimp credential.
 - LetterFix (Dec 22 2026): deployed by Metadata deploy, tests 11/11, class 92% covered. Production: not yet.
+- Since Dec 23 2026 this class needs `WCF_Giving` (see "Giving histories and donor thank-yous") in the org first: a gift
+  is what `WCF_Giving` says it is, on the day it was paid and less refunds, not any won Opportunity.
+
+## Finances: money received (Dec 23 2026)
+Seth, Dec 23 2026: "We should also have a data display for financials". Read only, sandbox first, Production only with Seth's go.
+- `classes/WCF_AppFinance.cls` — `/services/apexrest/wcfapp/v1/finance/received`: money received since January 1 of last
+  year, by month and by where it came from (gifts, grants, events, service dog application fees, not sorted yet), by
+  campaign, last year up to the same day, and what was left out and why (refunded, disputed, won with no payment, won
+  with no amount, goods). For holders of `WCF_Development` or `WCF_Spending_Admin`; 403 for everyone else.
+- Totals are read in system mode, because the Spending role has no access to gift records and doesn't need it. Nothing
+  else leaves the class: never a donor's name, a record Id or one payment.
+- `WCF_Giving` sorts the money. A part gift is split: what the donor got back counts with events, the rest with gifts.
+- The website shop's sales are added by the app (`worker/finance.ts`) and are not in Salesforce.
+- `classes/WCF_AppFinanceTest.cls` — both roles, refunds, the split, fees, and refusals.
+- Deploy order: `WCF_Giving` and its fields, `WCF_AppDevelopment`, `WCF_AppFinance`, then the permission sets
+  `WCF_Development` and `WCF_Spending_Admin` (each gets the class), then the tests.
 
 ## Website donations: commitment, payment, receipt (Seth, Dec 23 2026)
 One record per gift payment from FormAssembly Forms 10 (general) and 9 (Service Dog Program), from the moment the donor
@@ -288,8 +314,8 @@ sends the form to the emailed receipt. Works without the web app; the app does n
   `Gift_Key__c` and creates it when there is none (a donor whose card is declined sends the same response again). It
   never maps Status, Processed On or anything about the receipt. Because it runs first, a donor sees an error and is
   **not** charged when Salesforce is down or refuses the record (rehearsed on a copy of the form, Dec 23 2026). The
-  form's later Salesforce connector also needs `FA_Response_ID__c` on the Opportunity, so the hourly job can find a paid
-  gift whose Stripe notification never came.
+  form's later Salesforce connector also needs `FA_Response_ID__c` on the Opportunity, so the hourly job can find a
+  gift the form saved as paid when Stripe's notification never came.
 - **Processed:** `classes/WCF_StripeWebhook.cls` — `/services/apexrest/stripewebhook` on the WCF Engine Hooks site.
   Checks Stripe's signature, keeps a short list of facts in `objects/WCF_Stripe_Event__c` (never the whole message) and
   publishes `objects/WCF_Donation_Work__e`. Payments that did not come from the donation forms are not saved.
@@ -299,6 +325,9 @@ sends the form to the emailed receipt. Works without the web app; the app does n
 - **Receipt:** `classes/WCF_DonationReceipt.cls` — from info@, once per payment, only after the payment went through.
   Also sets the gift's NPSP acknowledgment status and date. To send one again, set Receipt Status back to Waiting.
 - `classes/WCF_DonationScheduler.cls` — hourly: retries, late gifts, "Not paid" after two hours, waiting receipts.
+  A gift the form saved as paid that Stripe never confirmed becomes **Check Stripe**: no processed date and no receipt,
+  and the staff report lists it until someone settles it. Only Stripe's signed notification makes a gift Processed,
+  because a form linked to the wrong Stripe account would also save a charge number.
 - `classes/WCF_DonationReport.cls` — the section for the community relations daily and weekly (`WCF_Inquiry`, not kept
   here). Uses `WCF_EmailLayout` and `WCF_Outreach`, which must be in the org.
 - `objects/WCF_Donation_Config__c` (custom setting, one org-wide row): the signing secret, Send Receipts, Send Receipts
@@ -357,6 +386,21 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
   they see buyers' names, cities and order notes. It reads no Salesforce records.
 - **WCF_AppStoreTest**: runs as test users with and without the permission set.
 
+## My work: everything waiting on one person (Seth, Dec 23 2026)
+- **WCF_AppTodo**: `GET /wcfapp/v1/todo/list` (a longer mapping, so it wins over `WCF_AppApi`). Approvals to decide, your
+  approved requests, board actions and questions, website form problems, binders, make-up recordings, quizzes to mark, handler
+  uploads, community posts, volunteer hours, grant reports, recurring gifts, thank-yous and payments to sort. Read only. Names,
+  kinds, dates and counts: never wording, answers, scores, notes or amounts, and never a person's own participant record.
+- Each area follows its own rule (the area's custom permission, or edit access to the field that takes a row off the list).
+  An area someone may not work in is left out; one that breaks is named in `failed` and the rest still answers.
+- Tracks: the class reads four custom permissions, `WCF_Track_Resiliency`, `WCF_Track_K9`, `WCF_Track_Community` and
+  `WCF_Track_Fundraising`. They open nothing: they only decide which track My work opens on. None has to exist yet, and
+  someone who holds none sees every area they may work in.
+- `WCF_Donor_Thanks__c` and `WCF_AppGiving` are looked up by name, so the class deploys before or without them.
+- Recordings to approve show to whoever can edit `Makeup_Video__c.Approved__c` (administrators, and the Resiliency track's
+  permission set); form problems to whoever can edit `WCF_Form_Error__c.Status__c` (permission set `WCF_Form_Errors`).
+- **WCF_AppTodoTest**. Deploy order: `WCF_AppTodo`, the test, then the class access in `permissionsets/WCF_App_User`.
+
 ## Staff members' own AI agents (MCP)
 A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as
 them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_App_Agent` (assign with `WCF_App_User`).
@@ -414,6 +458,22 @@ activity log). Read-only towards access: nobody is given or refused anything her
 - Deploy order: the object and its fields, `WCF_AppGovernance`, the test, then `WCF_App_User` (class access).
 - The app adds its own storage beside Salesforce's numbers (dog handlers' photos and videos in R2, and the D1
   database size), only after Salesforce has answered for an admin.
+
+## Participant progress: average check-in scores (Seth, Dec 23 2026)
+The app's Participant progress page: how scores change after people start, for everyone, by cohort, and with or without a
+placed service dog, at each check-in point.
+- `classes/WCF_AppProgress.cls` — `GET /wcfapp/v1/progress/averages`, no parameters. Reads scores in system mode, adds them
+  up and answers with group averages only: never a name, an Id of a person or one person's score. 403 without the permission.
+- **Who:** `customPermissions/WCF_Participant_Progress` + `permissionsets/WCF_Participant_Progress` (custom permission and the
+  class, no score fields), or the score viewer. On the Staff access page as "Participant progress". Assign with `WCF_App_User`.
+- **Small groups:** nothing for fewer than 5 people. When the people left out add up to fewer than 5, the smallest cohort
+  still shown is left out with them, so nobody can be found by subtraction. With/without a dog only when both reach 5.
+- **Method:** a person's first Baseline against their newest result at each later wave; the same people in both averages;
+  their cohort is the last one that had begun by their latest check-in; everyone counts (as on the website's results page).
+  ZZTEST people are left out, except in a sandbox, where the answer says so and the page shows a notice.
+- `classes/WCF_AppProgressTest.cls` — the sums and the small-group rules on made-up rows in memory, then access and real rows.
+- Deploy order: the custom permission, `WCF_AppProgress`, the permission set, `WCF_AppProgressTest`, then the changed
+  `WCF_AppAccess` (its role list) with `WCF_AppAccessTest`.
 
 ## Staff access: a super admin gives and takes away app roles (Seth, Dec 22 2026)
 The app's Staff access page. A super admin gives or takes away WCF's own app roles for other staff, with a reason.
@@ -651,11 +711,12 @@ sign-off. Nothing is worked out from sign-ins.
 - `WCF_App_User` now also carries `WCF_AppTime` and create, read, edit and delete on the user's own time entries.
 - Deploy order: both objects and their fields, the custom permission, `WCF_TimeEntries`, the trigger,
   `WCF_AppTime`, `WCF_AppTimeTest`, then the permission sets `WCF_App_User` and `WCF_Spending_Admin`. Then
-  assign `WCF_Spending_Admin` and enter hourly costs in the app (Finance page).
+  assign `WCF_Spending_Admin` and enter hourly costs in the app (Finances, Staff time).
 - Production: same order, after the sandbox test and Seth's go-ahead. Org-wide default for both objects must be
   Private (the object files set it; check it after deploying).
-- Not here yet: other spending (bills, purchases, subscriptions). The Finance page says so until WCF says where
-  that is recorded.
+- Other spending (bills, purchases, subscriptions) is in QuickBooks, not in Salesforce, and not split by program (Seth,
+  Dec 23 2026). The app reads it from QuickBooks for the Spending page (`worker/quickbooks.ts`) and saves none of it in
+  Salesforce. `WCF_AppTime`'s `mine` answer (`spendingAdmin`) is what lets someone see that page.
 
 ## Event check-in and volunteer hours
 Staff check volunteers in at an event from a phone (tap a name, add a walk-in, or scan the volunteer pass a member
@@ -679,6 +740,11 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   sign-up status, times and hours only: never an email, phone number or note. A staff member can't check themselves
   in or give themselves hours (`WCF_AppSafety.isOwn`). Walk-ins match an existing Contact only when the email (or
   mobile) AND last name agree; an address someone else uses sends staff back to search.
+- Skills map: `map` sends one row per active volunteer (skills, skill groups, rough place) with no name or Id, and
+  `volunteers?place=1` adds the rough place to each match. A rough place is a mailing ZIP code and state and a phone's
+  3-digit area code, nothing else. It is read in system mode, because `WCF_Volunteer_Staff` has no address fields, but
+  only for Contacts the staff member's own query returned. The app's server turns it into a wide area
+  (`worker/volunteer-map.ts`) and drops it.
 - Test: `WCF_AppEventsTest` (`ZZTEST` records, made and dropped by the test).
 - `permissionsets/WCF_Volunteer_Staff` — the class, the new fields, Volunteer Hours create/edit/delete, Volunteer
   Job create, Contact create (walk-ins). Adding people to a campaign also needs Campaign edit (Marketing User).
