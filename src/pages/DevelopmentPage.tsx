@@ -1,11 +1,12 @@
 import "../styles/development.css";
 import { Bars } from "../components/Bars";
+import { GivingDisplay, Out } from "../components/Giving";
 import { Section } from "../components/Section";
 import { shortDate } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
-import { change, count, devApi, money, monthLabel, plural, useDev } from "../lib/development-api";
+import { count, devApi, money, monthLabel, plural, useDev } from "../lib/development-api";
 import {
-  OUTCOME_PERIODS, type DevelopmentOverview, type GrantsData, type OutcomesData, type OutcomesPeriod, type RecurringRow, type ShopData, type SignupsData,
+  OUTCOME_PERIODS, type GrantsData, type OutcomesData, type OutcomesPeriod, type ShopData, type SignupsData,
 } from "../lib/development";
 
 type View = "overview" | "grants" | "report";
@@ -44,167 +45,10 @@ function Overview() {
     <>
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
-      {d && <Gifts d={d} />}
-      {d && <Recurring d={d} />}
-      {d && <Lapsed d={d} />}
+      {d && <GivingDisplay d={d} />}
       {!err && <Signups />}
       {!err && <Shop />}
     </>
-  );
-}
-
-const Out = ({ href, children }: { href: string | null; children: string }) =>
-  href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens Salesforce)</span></a> : <>{children}</>;
-
-function Gifts({ d }: { d: DevelopmentOverview }) {
-  const g = d.gifts;
-  const vsLast = change(g.yearToDate.amount, g.lastYearToDate.amount);
-  return (
-    <>
-      <Section id="dev-gifts" title="Gifts" available={g.available}>
-        {g.truncated && <p className="notice-plain" role="status">There are more gifts than Salesforce sends at once, so these totals are short.</p>}
-        <dl className="facts dev-facts">
-          <div><dt>This year so far</dt><dd>{money(g.yearToDate.amount)}</dd><dd className="fact-sub">{plural(g.yearToDate.gifts, "gift")} from {plural(g.yearToDate.donors, "donor")}</dd></div>
-          <div><dt>Same time last year</dt><dd>{money(g.lastYearToDate.amount)}</dd><dd className="fact-sub">{vsLast ? `${vsLast} this year` : "Nothing to compare"}</dd></div>
-          <div><dt>Last {g.recentDays} days</dt><dd>{money(g.recent.amount)}</dd><dd className="fact-sub">{plural(g.recent.gifts, "gift")}</dd></div>
-          <div><dt>Thank-you not recorded</dt><dd>{count(g.thanksWaiting)}</dd><dd className="fact-sub">gifts in the last {g.thanksDays} days</dd></div>
-        </dl>
-        <p className="hint">A gift is a won donation, major gift, grant, in-kind or matching gift in Salesforce. Service dog application fees and test records aren&rsquo;t counted. Last year in all: {money(g.lastYear.amount)}.</p>
-      </Section>
-      {g.available && (
-        <Section id="dev-months" title="Given by month" hint="The last 12 months. The current month is so far.">
-          <Bars
-            rows={g.months.map((m) => ({ key: m.month, label: monthLabel(m.month, true), short: monthLabel(m.month).slice(0, 3), value: m.amount }))}
-            measure="Given" format={money}
-            summary={`Gifts by month for the last 12 months. ${g.months.length ? `This month so far: ${money(g.months[g.months.length - 1].amount)}.` : ""}`}
-            extra={[
-              { head: "Gifts", cell: (k) => count(g.months.find((m) => m.month === k)?.gifts ?? 0) },
-              { head: "Donors", cell: (k) => count(g.months.find((m) => m.month === k)?.donors ?? 0) },
-            ]}
-          />
-        </Section>
-      )}
-      {g.available && (
-        <div className="dev-two">
-          <Section id="dev-types" title="This year by kind of gift" count={g.types.length}>
-            {g.types.length === 0 ? <p className="empty">No gifts yet this year.</p> : (
-              <table className="dtable">
-                <thead><tr><th scope="col">Kind</th><th scope="col">Given</th><th scope="col">Gifts</th></tr></thead>
-                <tbody>{g.types.map((t) => <tr key={t.type}><th scope="row" data-label="Kind">{t.type}</th><td data-label="Given">{money(t.amount)}</td><td data-label="Gifts">{count(t.gifts)}</td></tr>)}</tbody>
-              </table>
-            )}
-          </Section>
-          <Section id="dev-campaigns" title="This year by campaign" count={g.campaigns.length} hint="The eight campaigns that raised the most.">
-            {g.campaigns.length === 0 ? <p className="empty">No gifts yet this year.</p> : (
-              <table className="dtable">
-                <thead><tr><th scope="col">Campaign</th><th scope="col">Given</th><th scope="col">Donors</th></tr></thead>
-                <tbody>{g.campaigns.map((t) => <tr key={t.campaign}><th scope="row" data-label="Campaign">{t.campaign}</th><td data-label="Given">{money(t.amount)}</td><td data-label="Donors">{count(t.donors)}</td></tr>)}</tbody>
-              </table>
-            )}
-          </Section>
-        </div>
-      )}
-      {g.available && (
-        <Section id="dev-recent" title={`Gifts in the last ${g.recentDays} days`} count={g.recentGifts.length} hint="Newest first, up to 50. Names open in Salesforce.">
-          {g.recentGifts.length === 0 ? <p className="empty">No gifts in the last {g.recentDays} days.</p> : (
-            <table className="dtable">
-              <thead><tr><th scope="col">Date</th><th scope="col">Donor</th><th scope="col">Amount</th><th scope="col">Kind</th><th scope="col">Campaign</th><th scope="col">Thank-you</th></tr></thead>
-              <tbody>
-                {g.recentGifts.map((r, i) => (
-                  <tr key={i}>
-                    <td data-label="Date">{shortDate(r.date)}</td>
-                    <th scope="row" data-label="Donor"><Out href={r.donorUrl}>{r.donor}</Out></th>
-                    <td data-label="Amount"><Out href={r.giftUrl}>{money(r.amount)}</Out></td>
-                    <td data-label="Kind">{r.type}{r.recurring && <span className="muted small"> · recurring</span>}</td>
-                    <td data-label="Campaign">{r.campaign ?? <span className="muted">None</span>}</td>
-                    <td data-label="Thank-you">{r.thanked ? "Recorded" : <strong>Not yet</strong>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Section>
-      )}
-    </>
-  );
-}
-
-function RecurringTable({ rows, ended }: { rows: RecurringRow[]; ended?: boolean }) {
-  return (
-    <table className="dtable">
-      <thead>
-        <tr><th scope="col">Donor</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">{ended ? "Ended" : "Last paid"}</th><th scope="col">{ended ? "Why" : "What to look at"}</th></tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={i}>
-            <th scope="row" data-label="Donor"><Out href={r.url}>{r.donor}</Out></th>
-            <td data-label="Amount">{money(r.amount)} <span className="muted small">{r.schedule.toLowerCase()}</span></td>
-            <td data-label="Status">{r.status}</td>
-            <td data-label={ended ? "Ended" : "Last paid"}>{shortDate(ended ? r.endedOn : r.lastPaidOn) || <span className="muted">Not recorded</span>}</td>
-            <td data-label={ended ? "Why" : "What to look at"}>
-              {ended ? (r.reason ?? <span className="muted">No reason recorded</span>)
-                : r.failedPayments > 0 ? `${plural(r.failedPayments, "failed payment")} in Stripe`
-                : r.status === "Paused" ? "Paused" : "No payment lately"}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function Recurring({ d }: { d: DevelopmentOverview }) {
-  const r = d.recurring;
-  return (
-    <Section id="dev-recurring" title="Monthly and other recurring gifts" available={r.available}>
-      <dl className="facts dev-facts">
-        <div><dt>Active</dt><dd>{count(r.active)}</dd></div>
-        <div><dt>Worth a month</dt><dd>{money(r.monthlyValue)}</dd></div>
-        <div><dt>New this month</dt><dd>{count(r.newThisMonth)}</dd></div>
-        <div><dt>Need a look</dt><dd>{count(r.attention.length)}</dd></div>
-      </dl>
-      <h3 className="dev-h3">Need a look</h3>
-      <p className="hint">Lapsed or paused, or a card that failed in Stripe.</p>
-      {r.attention.length === 0 ? <p className="empty">None right now.</p> : <RecurringTable rows={r.attention} />}
-      <h3 className="dev-h3">Ended in the last {r.endedDays} days</h3>
-      {r.ended.length === 0 ? <p className="empty">None.</p> : <RecurringTable rows={r.ended} ended />}
-    </Section>
-  );
-}
-
-function Lapsed({ d }: { d: DevelopmentOverview }) {
-  const l = d.lapsed;
-  const kept = l.priorDonors > 0 ? Math.round((l.retained / l.priorDonors) * 100) : null;
-  return (
-    <Section id="dev-lapsed" title="Donors who stopped giving" available={l.available}
-      hint="Gave in the 12 months before last and nothing in the last 12 months. Biggest givers first, up to 50.">
-      <dl className="facts dev-facts">
-        <div><dt>Stopped giving</dt><dd>{count(l.count)}</dd></div>
-        <div><dt>Gave again this year</dt><dd>{kept === null ? "–" : `${kept}%`}</dd><dd className="fact-sub">{count(l.retained)} of {count(l.priorDonors)} donors</dd></div>
-        <div><dt>New or back</dt><dd>{count(l.newOrReturning)}</dd><dd className="fact-sub">gave this year, not last</dd></div>
-      </dl>
-      {l.leftOff > 0 && (
-        <p className="notice-plain">
-          {plural(l.leftOff, "donor")} left off this list: people who came in with the October 2026 contact import (never used for outreach), people marked deceased, and people marked do not contact.
-        </p>
-      )}
-      {l.rows.length === 0 ? <p className="empty">No one to show.</p> : (
-        <table className="dtable">
-          <thead><tr><th scope="col">Donor</th><th scope="col">Last gift</th><th scope="col">On</th><th scope="col">Gave that year</th></tr></thead>
-          <tbody>
-            {l.rows.map((r, i) => (
-              <tr key={i}>
-                <th scope="row" data-label="Donor"><Out href={r.donorUrl}>{r.donor}</Out></th>
-                <td data-label="Last gift">{money(r.lastGift)}</td>
-                <td data-label="On">{shortDate(r.lastGiftOn)}</td>
-                <td data-label="Gave that year">{money(r.priorYear)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Section>
   );
 }
 

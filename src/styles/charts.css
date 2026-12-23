@@ -116,3 +116,33 @@
 .bars-table summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
 @media (prefers-reduced-motion: reduce) { .lc-wipe { animation: none; } .meter-bar i, .pair-track i { transition: none; } }
 @media (forced-colors: active) { .meter-bar i, .dots i.on, .pair-track i { background: CanvasText; } .meter-bar { border: 1px solid CanvasText; } }
+
+/* columns split into parts (StackedColumns.tsx) */
+.sc { container-type: inline-size; --axis: 58px; }
+.sc-frame { display: grid; grid-template-columns: var(--axis) minmax(0, 1fr); height: 280px; padding-top: 10px; }
+.sc-ticks { position: relative; }
+.sc-ticks span { position: absolute; right: 10px; transform: translateY(50%); font-size: 13px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sc-plot { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); touch-action: pan-y; border-bottom: 1px solid var(--soft); }
+.sc-grid { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+.sc-col { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 100%; padding: 0 12%; }
+.sc-col[data-on] { background: linear-gradient(var(--chip), var(--chip)); }
+/* The gap between two parts is the page showing through, so the smallest part keeps a sliver of its own. */
+.sc-stack { position: relative; display: flex; flex-direction: column-reverse; gap: 2px; width: 100%; max-width: 44px; overflow: hidden; border-radius: var(--r2) var(--r2) 0 0; transition: height .5s cubic-bezier(.3, 0, .2, 1); }
+.sc-stack > i { flex: 1 1 0; min-height: 2px; background: var(--g5); }
+.sc-stack > .p-1, .part.p-1 { background: var(--ink); }
+.sc-stack > .p-2, .part.p-2 { background: var(--g4); }
+.sc-stack > .p-3, .part.p-3 { background: var(--compare); }
+.sc-stack > .p-4, .part.p-4 { background: var(--g2); box-shadow: inset 0 0 0 1px var(--edge); }
+.sc-stack > .p-open, .part.p-open { background: var(--stripes), var(--paper); box-shadow: inset 0 0 0 1px var(--edge); }
+.sc-stack > .p-picked, .part.p-picked { background: #DB0000; }
+.sc-stack > .p-faded { background: var(--g2); }
+.part { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: var(--r1); }
+.sc-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 14px; color: var(--soft); }
+.sc-key li, .tip-part { display: inline-flex; align-items: center; gap: 8px; }
+.tip-part b { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; }
+.sc-axis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-left: var(--axis); padding-top: 6px; font-size: 13px; color: var(--muted); text-align: center; white-space: nowrap; }
+.sc-axis i { font-style: normal; }
+.sc-axis .tight { display: none; }
+@container (max-width: 620px) { .sc-axis .wide { display: none; } .sc-axis .tight { display: inline; } .sc-frame { height: 232px; } }
+@media (prefers-reduced-motion: reduce) { .sc-stack { transition: none; } }
+@media (forced-colors: active) { .sc-stack > i, .part { forced-color-adjust: none; } }
