@@ -24,6 +24,7 @@ import {
   MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, rateSession,
   zoomTested,
 } from "./member-data";
+import { memberAttendance } from "./member-attendance";
 import { certificatePdf } from "./certificate-pdf";
 import { cleanAddress, memberCertificate, memberProgress, saveBinderAddress } from "./postclass";
 import { MAX_MODULE, TrainingNo, cleanAnswers, cleanName, cleanVersion, memberModule, memberTraining, memberTrainingFile, signAck, submitQuiz } from "./training";
@@ -334,6 +335,8 @@ const oneOf = <T extends string>(x: unknown, list: readonly T[]): T | null => (t
 member.get("/home", requireMember, noInput, (c) => read(c, "home", (id, mock) => memberHome(c.env, id, mock)));
 /** Their own class: dates, meeting time, their Zoom link, their team, their check-ins. */
 member.get("/class", requireMember, noInput, (c) => read(c, "class", (id, mock) => memberClass(c.env, id, mock)));
+/** Their own attendance: the sessions they were at, joined part of or missed, and where a make-up stands. Never anyone else's. */
+member.get("/attendance", requireMember, noInput, (c) => read(c, "attendance", (id, mock) => memberAttendance(c.env, id, mock)));
 /** The rest of their own class, by first name and last initial. */
 member.get("/classmates", requireMember, noInput, (c) => read(c, "classmates", (id, mock) => memberClassmates(c.env, id, mock)));
 /** Everyone else who has finished, once they have. */

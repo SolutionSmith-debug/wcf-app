@@ -133,8 +133,8 @@ export type SessionWhen = "past" | "today" | "next" | "later";
 export type CheckinState = "done" | "open" | "later" | "closed";
 
 /**
- * The member's own class. Never the facilitator (a staff name), attendance, or anyone else's link. Classmates come
- * separately (MemberClassmates), by name only.
+ * The member's own class. Never the facilitator (a staff name) or anyone else's link. Classmates come separately
+ * (MemberClassmates), by name only; their own attendance comes separately too (MemberAttendance, attendance-types.ts).
  * cohort is null when they aren't in a class yet (or were withdrawn: that reads like a decline, so it isn't shown).
  */
 export interface MemberClass {

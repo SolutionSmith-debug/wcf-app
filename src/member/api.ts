@@ -7,6 +7,7 @@ import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, C
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
 import type { MemberEvent, MemberEvents, MemberGiveBack } from "../lib/community";
+import type { MemberAttendance } from "../lib/attendance-types";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -39,6 +40,7 @@ export const memberApi = {
   home: () => send<MemberHome>("/api/member/home"),
   myClass: () => send<MemberClass>("/api/member/class"),
   course: () => send<MemberCourse>("/api/member/course"),
+  attendance: () => send<MemberAttendance>("/api/member/attendance"),
   classmates: () => send<MemberClassmates>("/api/member/classmates"),
   graduates: () => send<MemberGraduates>("/api/member/graduates"),
   photoStatus: () => send<{ photo: boolean }>("/api/member/photo/status"),

@@ -132,6 +132,36 @@ function communityFake(u: URL, init?: RequestInit): Response {
   c.skills = b.skills as string[];
   return json({ contactId: b.contact, graduate: true, offered: true, skills: c.skills, volunteerId: "a3XWK0000000LEAKAA" });
 }
+/** A day this many days before today, Eastern time. */
+const daysAgo = (n: number) => {
+  const d = new Date(`${todayEt()}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+};
+const IN_SIX_DAYS = new Date(Date.now() + 6 * 86_400_000).toISOString().replace(/\.\d+Z$/, "Z");
+/**
+ * Attendance as WCF_MemberAttendance sends it, plus things it should never send (minutes, the make-up link and
+ * worksheet, what staff decided, the rest of the class), to prove the app drops them. `there` = at Week 1.
+ */
+const attRecord = (contactId: string, there: boolean) => ({
+  contactId, inClass: true, cohortId: "a1OWK0000000LEAKAA", thresholdMinutes: 45, roster: [{ name: "Bo Example", present: true }],
+  sessions: [
+    { week: 1, date: daysAgo(21), state: there ? "present" : "absent", minutes: 88, joinedAt: "2026-12-01T19:00:00Z", enrollmentId: "a1PWK0000000LEAKAA",
+      makeup: { state: "done", completedOn: daysAgo(15), due: IN_SIX_DAYS, required: true, watched: 95, needed: 90, token: "abcdefabcdefabcdefabcdefabcdef12", worksheet: "MY PRIVATE ANSWER" } },
+    { week: 2, date: daysAgo(14), state: "partial", minutes: 20,
+      makeup: { state: "open", due: IN_SIX_DAYS, required: true, watched: 91.4, needed: 90, completedOn: daysAgo(1), link: "https://example.org/makeup?t=LEAK", outcome: "Kept: Keep In Cohort" } },
+    { week: 3, date: daysAgo(7), state: "no_data", makeup: { state: "open", due: IN_SIX_DAYS } },
+    { week: 4, date: daysAgo(0), state: "today", makeup: null },
+    { week: 4, date: daysAgo(-7), state: "absent" },
+    { week: 5, date: daysAgo(-7), state: "present" },
+    { week: 2, date: daysAgo(14), state: "absent" },
+    { week: 8, date: daysAgo(30), state: "present" },
+    { week: 6, date: "last Monday", state: "present" },
+    { week: 7, date: daysAgo(1), state: "moved" },
+    "x", null,
+  ],
+});
+let attendance: Record<string, unknown> = {};
 let tokens = 0;
 function salesforce() {
   tokens = 0;
@@ -159,6 +189,11 @@ function salesforce() {
     if (u.pathname === "/services/apexrest/wcfmember/v1/postclass/binder-address" && init?.method === "POST") {
       const b = JSON.parse(String(init.body)) as Record<string, string>;
       return json(certRecord(binderAnswerFor ?? b.contact, "Saved Person", b.street, "ready"));
+    }
+    if (u.pathname === "/services/apexrest/wcfmember/v1/attendance/mine") {
+      if ((init?.method ?? "GET") !== "GET" || [...u.searchParams.keys()].join() !== "contact") return json({ error: "bad_request" }, 400);
+      const a = attendance[u.searchParams.get("contact") ?? ""];
+      return a === undefined ? json({ error: "not_found" }, 404) : json(a);
     }
     if (u.pathname === "/services/apexrest/wcfmember/v1/call") {
       if ((init?.method ?? "GET") === "GET") {
@@ -243,6 +278,7 @@ beforeEach(async () => {
   mates = { [CONTACT_A]: matesRecord(CONTACT_A), [CONTACT_B]: matesRecord(CONTACT_B) };
   grads = { [CONTACT_A]: gradsRecord(CONTACT_A, true), [CONTACT_B]: gradsRecord(CONTACT_B, false) };
   certs = { [CONTACT_A]: certRecord(CONTACT_A, "Ann Example", "1 Ann St"), [CONTACT_B]: certRecord(CONTACT_B, "Bo Example", "2 Bo Rd") };
+  attendance = { [CONTACT_A]: attRecord(CONTACT_A, true), [CONTACT_B]: attRecord(CONTACT_B, false) };
   progress = { [CONTACT_A]: progressRecord(CONTACT_A), [CONTACT_B]: { contactId: CONTACT_B, items: [] } };
   binderAnswerFor = null;
   interest = []; people = {}; staffItems = []; staffDue = []; staffHandlers = []; staffSessions = [];
@@ -605,6 +641,87 @@ describe("a member sees their own record and nothing else", () => {
     const off = { ...e, SF_MEMBER_CLIENT_SECRET: undefined };
     const r = await call(off, `${APP}/api/member/home`, { cookie: `__Host-wcf_member=${a.jar.get("__Host-wcf_member")}` });
     expect([r.status, await r.json()]).toEqual([503, { error: "not_connected" }]);
+  });
+});
+
+describe("class attendance: a member sees their own nights and nothing else", () => {
+  const asked = (seen: { url: string }[]) => seen.filter((x) => x.url.includes("/wcfmember/v1/attendance/")).map((x) => new URL(x.url));
+
+  it("each member gets their own, re-shaped, asked for with the session's Contact", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const ra = await a.go("/api/member/attendance");
+    const raw = await ra.text();
+    expect(ra.status).toBe(200);
+    expect(JSON.parse(raw)).toEqual({ nights: [
+      // There: a make-up beside it is dropped.
+      { week: 1, date: daysAgo(21), state: "present", makeup: null },
+      // Open: its due time, how much is watched, and that finishing it keeps their place. Never a finished-on day, a link or what staff decided.
+      { week: 2, date: daysAgo(14), state: "partial", makeup: { state: "open", due: IN_SIX_DAYS, required: true, watched: 91, watchedEnough: true, doneOn: null } },
+      // Nothing recorded for anyone: said so, never "missed", and no make-up.
+      { week: 3, date: daysAgo(7), state: "unrecorded", makeup: null },
+    ] });
+    // Tonight, a session still to come, a second row for a week, a week that isn't one, a date that isn't one and a state the app doesn't know: all dropped.
+    expect(raw).not.toMatch(/minutes|88|joinedAt|LEAK|token|abcdef|worksheet|PRIVATE|Kept|outcome|link|Bo Example|roster|threshold|cohortId|enrollment|003WK|moved|today/);
+    const rb = await (await b.go("/api/member/attendance")).json<{ nights: Record<string, unknown>[] }>();
+    expect(rb.nights[0]).toEqual({ week: 1, date: daysAgo(21), state: "missed", makeup: { state: "done", due: null, required: false, watched: null, watchedEnough: false, doneOn: daysAgo(15) } });
+    expect(asked(seen).map((u) => [u.pathname, u.search])).toEqual([
+      ["/services/apexrest/wcfmember/v1/attendance/mine", `?contact=${CONTACT_A}`], ["/services/apexrest/wcfmember/v1/attendance/mine", `?contact=${CONTACT_B}`],
+    ]);
+    // Reading it leaves nothing in the activity log.
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE '%attend%'").first<{ n: number }>())!.n).toBe(0);
+  });
+
+  it("a class with no record on any night shows nothing at all, and neither does having no class", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    attendance[CONTACT_A] = { contactId: CONTACT_A, inClass: true, sessions: [1, 2, 3].map((week) => ({ week, date: daysAgo(30 - 7 * week), state: "no_data", makeup: null })) };
+    expect(await (await a.go("/api/member/attendance")).json()).toEqual({ nights: [] });
+    attendance[CONTACT_A] = { contactId: CONTACT_A, inClass: false, sessions: [{ week: 1, date: daysAgo(21), state: "absent" }] };
+    expect(await (await a.go("/api/member/attendance")).json()).toEqual({ nights: [] });
+  });
+
+  it("refuses every way of naming someone else's attendance", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const k of ["contact", "contactId", "contact_id", "id", "Contact", "contact%5B%5D", "cohort", "enrollment", "week"])
+      expect((await a.go(`/api/member/attendance?${k}=${CONTACT_B}`)).status, k).toBe(400);
+    for (const p of [`/api/member/attendance/${CONTACT_B}`, "/api/member/attendance/mine", "/api/member/attendance/cohort", `/api/member/attendance/cohort/${CONTACT_B}`,
+      `/api/member/attendance/../attendance/${CONTACT_B}`]) {
+      expect([401, 404], p).toContain((await a.go(p)).status);
+    }
+    expect((await a.go("/api/member/attendance", { method: "POST", body: { contactId: CONTACT_B } })).status).toBe(404);
+    expect(asked(seen)).toEqual([]);
+    // Headers and extra cookies change nothing: still the session's own Contact.
+    a.jar.set("contact", CONTACT_B);
+    const mine = await (await a.go("/api/member/attendance", { headers: { "X-Contact-Id": CONTACT_B } })).json<{ nights: { state: string }[] }>();
+    expect(mine.nights[0].state).toBe("present");
+    expect(seen.some((x) => x.url.includes(CONTACT_B))).toBe(false);
+  });
+
+  it("shows nothing when Salesforce answers for a different or unnamed record, or isn't there", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    for (const bad of [attRecord(CONTACT_B, false), { ...attRecord(CONTACT_A, true), contactId: undefined }, { ...attRecord(CONTACT_A, true), contactId: CONTACT_A.slice(0, 15) }, [], "x", null]) {
+      attendance[CONTACT_A] = bad;
+      const r = await a.go("/api/member/attendance");
+      expect(r.status).toBe(502);
+      expect(await r.json()).toEqual({ error: "salesforce_unavailable" });
+    }
+    delete attendance[CONTACT_A];
+    expect((await a.go("/api/member/attendance")).status).toBe(502);
+    const off = { ...e, SF_MEMBER_CLIENT_SECRET: undefined };
+    const r = await call(off, `${APP}/api/member/attendance`, { cookie: `__Host-wcf_member=${a.jar.get("__Host-wcf_member")}` });
+    expect([r.status, await r.json()]).toEqual([503, { error: "not_connected" }]);
+  });
+
+  it("needs a member's sign-in: none, or a staff one, opens nothing", async () => {
+    const seen = salesforce();
+    expect((await new Browser(e).go("/api/member/attendance")).status).toBe(401);
+    const cookie = await staff();
+    expect((await call(e, `${APP}/api/member/attendance`, { cookie })).status).toBe(401);
+    expect((await call(e, `${APP}/api/member/attendance`, { cookie: cookie.replace("wcf_session", "wcf_member") })).status).toBe(401);
+    expect(asked(seen)).toEqual([]);
   });
 });
 

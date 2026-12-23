@@ -4,6 +4,7 @@ import type { MemberClass } from "../lib/types";
 import { CALENDAR_URL, memberApi } from "./api";
 import { CallMe } from "./CallMe";
 import { CertificateNote, SinceYouStarted } from "./AfterCourse";
+import { nightOf } from "./Attendance";
 import { Classmates } from "./Classmates";
 import { OutLink, longDay, useMemberRead } from "./parts";
 import { SessionRow } from "./SessionRow";
@@ -12,8 +13,9 @@ import { ZoomTest } from "./ZoomTest";
 type Cohort = NonNullable<MemberClass["cohort"]>;
 
 /**
- * "My class": their own dates, meeting time, Zoom link, team, classmates (first name and last initial) and check-ins.
- * Never the facilitator (a staff name) or attendance (Seth, Dec 21 2026: not until Zoom attendance works again).
+ * "My class": their own dates, meeting time, Zoom link, team, classmates (first name and last initial), check-ins, and
+ * their own attendance and make-ups under each session that has happened (held until Zoom attendance worked again,
+ * which it has since Dec 22 2026). A night with no record is never shown as missed. Never the facilitator (a staff name).
  */
 export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.myClass, onEnd);
@@ -51,6 +53,9 @@ function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | nul
   // Weekly checks only add a link per session; if they can't be read, My class shows without them.
   const checks = useMemberRead(memberApi.checks, onEnd).data;
   const checkOf = (week: number) => (checks?.inClass ? checks.weeks.find((w) => w.week === week) : undefined);
+  // Attendance adds a line under each past session; if it can't be read, My class shows without it.
+  const att = useMemberRead(memberApi.attendance, onEnd).data;
+  const shown = k.sessions.some((s) => nightOf(att, s));
   const done = k.state === "finished";
   const ahead = k.sessions.some((s) => s.when !== "past");
   const rateable = k.sessions.some((s) => s.canRate);
@@ -89,8 +94,9 @@ function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | nul
           <>
             {rateable && <p className="hint">After each session, tap how it went. Your rating doesn&rsquo;t carry your name.</p>}
             <ol className="sessions">
-              {k.sessions.map((s) => <SessionRow key={`${s.week}-${s.date}`} s={s} check={checkOf(s.week)} />)}
+              {k.sessions.map((s) => <SessionRow key={`${s.week}-${s.date}`} s={s} check={checkOf(s.week)} night={nightOf(att, s)} />)}
             </ol>
+            {shown && <p className="hint att-hint">Attendance comes from Zoom. If a session here looks wrong, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
           </>
         )}
         {!done && ahead && k.time && (

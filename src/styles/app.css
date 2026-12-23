@@ -262,7 +262,7 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height
   .member:is([data-text="2"], [data-text="3"]) .panel-head { flex-wrap: wrap; }
   .member:is([data-text="2"], [data-text="3"]) .sessions li { grid-template-columns: minmax(0, 1fr) auto; }
   .member:is([data-text="2"], [data-text="3"]) .weeks li { grid-template-columns: minmax(0, 1fr); }
-  .member:is([data-text="2"], [data-text="3"]) :is(.s-week, .s-date) { grid-column: 1 / -1; }
+  .member:is([data-text="2"], [data-text="3"]) :is(.s-week, .s-date, .s-att) { grid-column: 1 / -1; }
   .member:is([data-text="2"], [data-text="3"]) .mod { grid-template-columns: 26px minmax(0, 1fr); }
   .member:is([data-text="2"], [data-text="3"]) .mod-mark { grid-row: span 4; }
   .member:is([data-text="2"], [data-text="3"]) :is(.mod-num, .mod-title, .mod-state, .mod-meta) { grid-column: 2; }
@@ -332,6 +332,12 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
 .s-date { grid-column: 2 / -1; font-size: 15px; color: var(--soft); }
 .sessions li.s-past .s-title, .sessions li.s-past .s-date { color: var(--muted); }
 .sessions li.s-today, .sessions li.s-next { border-left: 5px solid #DB0000; padding-left: 10px; }
+/* A member's own attendance under a past session. Words in ordinary ink: no colour carries the meaning, and never red. */
+.s-att { grid-column: 2 / -1; margin-top: 4px; font-size: 15px; }
+.s-att p { margin: 0 0 2px; }
+.att-state { font-weight: 700; }
+.att-unrecorded .att-state { font-weight: 400; color: var(--muted); }
+.att-hint { margin: 10px 0 0; }
 .weeks li { grid-template-columns: 5.2em minmax(0, 1fr); }
 .plain-list { margin: 0; padding-left: 20px; }
 .plain-list li { margin: 8px 0; }

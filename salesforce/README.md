@@ -83,6 +83,15 @@ Sandbox (LetterFix) first; Production only after sign-off.
   Administrator profile has no read on the make-up fields, so admins need the permission set too). Before Production,
   check the sharing setting of `Attendance__c` and `Makeup_Video__c`: rows the processor creates belong to the site's
   automated user, so a staff member without View All sees them only if the sharing setting allows it.
+- `classes/WCF_MemberAttendance.cls` + `WCF_MemberAttendanceTest.cls` — `/services/apexrest/wcfmember/v1/attendance/mine?contact=`
+  (a longer mapping, so it wins over `WCF_MemberApi`'s) for the member service user, read only: one member's own
+  nights in the class My class shows (there / joined part / missed / nothing recorded) and, for Weeks 1 to 6, where
+  their make-up stands (done / open / coming / closed). The same "no rows for anyone that night is no data, never
+  missed" rule as `WCF_AppAttendance`; tonight's session is left out until they are marked present. Runs without
+  sharing, like `WCF_MemberApi`. Never minutes, join or leave times, the worksheet, the make-up token, the outcome
+  wording, or anyone else's rows: the one thing read about the rest of the class is which nights have any row.
+  Needs the org's existing Zoom/make-up objects and `WCF_Makeup` only. Deploy the class and its test, then add the
+  class to `WCF_Member_Service`.
 - Resiliency check-ins in the app (the intake and every follow-up), writing the same Assessment Result as the
   website Forms 13 and 33:
   - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:
@@ -163,7 +172,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
   repository. `src/lib/form.ts` describes its shape. The app keeps the application closed until the Worker variable
   `MEMBER_APPLY` is "1"; set it only after all of the above is in that org.
-- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberCheckin`, `WCF_MemberCommunity`,
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberCheckin`, `WCF_MemberCommunity`,
   `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberTraining`, `WCF_MemberPostClass`) and nothing else. For the
   service user only.
 - `permissionsets/WCF_App_User` — Apex class access, plus read on the anonymous session ratings
