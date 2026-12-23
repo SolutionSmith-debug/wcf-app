@@ -5,7 +5,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { cleanTodo } from "../worker/todo";
-import { TODO_AREAS, clearAreas, todoSections, type TodoData, type TodoItem, type TodoShop } from "../src/lib/todo";
+import { TODO_AREAS, clearAreas, firstRows, todoSections, type TodoData, type TodoItem, type TodoShop } from "../src/lib/todo";
 
 const BASE = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -300,6 +300,16 @@ describe("grouping by track", () => {
     const d = base({ work: [wi(1, { priority: 1, overdue: true })] });
     expect(todoSections(d, null, "resiliency")[0]).toMatchObject({ count: 6, late: 1, groups: [{ area: "followups", urgent: true }, { area: "recordings" }, { area: "weeklyChecks" }, { area: "binders" }] });
     expect(todoSections(d, null, "k9")[0].count).toBe(4);
+  });
+
+  it("shortens a long list, but never leaves out an urgent follow-up", () => {
+    const work = [...Array(7).keys()].map((n) => wi(n, { priority: 1 })).concat([...Array(10).keys()].map((n) => wi(n + 7, { priority: 2 })));
+    expect(firstRows({ work, items: [] }, 5).work).toEqual(work.slice(0, 7));
+    expect(firstRows({ work: work.slice(5), items: [] }, 5).work).toEqual(work.slice(5, 10));
+    expect(firstRows({ work: work.slice(7, 13), items: [] }, 5).work).toHaveLength(6);   // one more is shown, not hidden behind a button
+    const items = base().items;
+    expect(items.length).toBeGreaterThan(6);
+    expect(firstRows({ work: [], items }, 5).items).toEqual(items.slice(0, 5));
   });
 
   it("names what was checked and is clear, never what couldn't be checked or isn't theirs", () => {

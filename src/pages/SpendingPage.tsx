@@ -6,6 +6,7 @@ import {
   FUNCTIONS, FUNCTION_HINT, MAX_HOURLY, PROGRAM_LABEL, SPENDING_MONTHS, addDays, dollars, hours, monthlyPace, shares, shownMonths, total,
   type Fn, type RateRow, type Spending, type SpendingMonths,
 } from "../lib/time";
+import { FirstRows } from "../components/FirstRows";
 import { Section } from "../components/Section";
 
 const monthName = (ym: string) => new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC", month: "short", year: "numeric" });
@@ -135,20 +136,22 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
 
       <Section id="sp-act" title="By activity and program" count={d.groups.length}>
         {d.groups.length === 0 ? <p className="empty">No time logged in this period.</p> : (
-          <table className="dtable">
-            <thead><tr><th scope="col">Activity</th><th scope="col">Program</th><th scope="col">Group</th><th scope="col">Hours</th><th scope="col">Cost</th></tr></thead>
-            <tbody>
-              {[...d.groups].sort((a, b) => b.cost - a.cost || b.minutes - a.minutes).map((g) => (
-                <tr key={`${g.activity}|${g.program}`}>
-                  <th scope="row" data-label="Activity">{g.activity}</th>
-                  <td data-label="Program">{PROGRAM_LABEL[g.program]}</td>
-                  <td data-label="Group">{g.fn}</td>
-                  <td data-label="Hours">{hours(g.minutes)}</td>
-                  <td data-label="Cost">{dollars(g.cost)}{g.uncostedMinutes > 0 && <span className="muted small"> + {hours(g.uncostedMinutes)} h with no cost</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <FirstRows rows={[...d.groups].sort((a, b) => b.cost - a.cost || b.minutes - a.minutes)} what="rows">{(shown) => (
+            <table className="dtable">
+              <thead><tr><th scope="col">Activity</th><th scope="col">Program</th><th scope="col">Group</th><th scope="col">Hours</th><th scope="col">Cost</th></tr></thead>
+              <tbody>
+                {shown.map((g) => (
+                  <tr key={`${g.activity}|${g.program}`}>
+                    <th scope="row" data-label="Activity">{g.activity}</th>
+                    <td data-label="Program">{PROGRAM_LABEL[g.program]}</td>
+                    <td data-label="Group">{g.fn}</td>
+                    <td data-label="Hours">{hours(g.minutes)}</td>
+                    <td data-label="Cost">{dollars(g.cost)}{g.uncostedMinutes > 0 && <span className="muted small"> + {hours(g.uncostedMinutes)} h with no cost</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}</FirstRows>
         )}
       </Section>
 

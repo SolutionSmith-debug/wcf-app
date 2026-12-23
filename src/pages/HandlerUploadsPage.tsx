@@ -4,13 +4,16 @@ import { ago, shortDate } from "../lib/format";
 import { money, type StaffDue, type StaffUpload, type StorageUse } from "../lib/handler";
 import { navigate } from "../lib/router";
 import { useData } from "../lib/useData";
+import { useKeepPlace } from "../lib/useKeepPlace";
+import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
 
 const KIND: Record<StaffUpload["kind"], string> = { photo: "Training photo", video: "Training video", receipt: "Receipt", document: "Dog record" };
 
 /** Service Dog: what handlers sent from the app. Photos and videos play here; receipts and records open in Salesforce. */
 export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
-  const { data: d, err, reload } = useData(() => api.handlerUploads(show), `handler-${show}`);
+  const { data: d, err, reload } = useData(() => api.handlerUploads(show), `handler-${show}`, { keep: true });
+  const { list, used } = useKeepPlace<HTMLUListElement>(d);
   const head = (
     <div className="page-head">
       <h1>Handler uploads</h1>
@@ -44,9 +47,9 @@ export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
           <Section id="uploads" title={show === "new" ? "Not seen yet" : "Recent uploads"} count={d.items.length}
             hint="Marking something seen stops the handler from taking it back.">
             {d.items.length === 0 ? <p className="empty">{show === "new" ? "Nothing new." : "Nothing yet."}</p> : (
-              <ul className="sent">
-                {d.items.map((u) => <Item key={u.id} u={u} onSeen={reload} />)}
-              </ul>
+              <FirstRows key={show} rows={d.items} what="uploads">
+                {(shown) => <ul ref={list} className="sent">{shown.map((u, i) => <Item key={u.id} u={u} onSeen={() => { used(i); reload(); }} />)}</ul>}
+              </FirstRows>
             )}
           </Section>
           {d.storage && <Storage u={d.storage} />}

@@ -122,6 +122,14 @@ export function todoSections(d: TodoData, shop: TodoShop | null, show: TodoTrack
     };
   });
 }
+/**
+ * The rows to draw before "Show all" is pressed: the first few, and every urgent follow-up (a high-risk result, someone who asked
+ * for a call) however many there are. A list only one longer is drawn whole.
+ */
+export function firstRows(g: Pick<TodoGroup, "work" | "items">, first: number): Pick<TodoGroup, "work" | "items"> {
+  if (g.work.length + g.items.length <= first * 1.25) return { work: g.work, items: g.items };
+  return { work: g.work.filter((w, i) => i < first || w.priority === 1), items: g.items.slice(0, first) };
+}
 const sum = (rows: TodoItem[]) => rows.reduce((n, i) => n + i.n, 0);
 
 /** Areas with nothing waiting, for the "nothing waiting in" line: only ones that were checked. */

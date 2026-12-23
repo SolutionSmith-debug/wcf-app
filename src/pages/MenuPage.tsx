@@ -1,6 +1,6 @@
 import { onLink } from "../lib/router";
 import { useMyTrack } from "../lib/my-track";
-import { COMING, menuFor } from "../components/Shell";
+import { menuFor } from "../components/Shell";
 
 /** Phone menu: every page, in the same groups as the menu beside the page on a computer, since the bottom bar only fits four. */
 export function MenuPage() {
@@ -18,7 +18,6 @@ export function MenuPage() {
           </div>
         ))}
       </nav>
-      {!mine.track && <p className="hint">Coming next: {COMING.join(", ")}.</p>}
     </>
   );
 }
