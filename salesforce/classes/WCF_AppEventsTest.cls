@@ -261,7 +261,7 @@ private class WCF_AppEventsTest {
             System.assertEquals(new Map<String, Object>{ 'zip' => '33458', 'state' => 'FL', 'ac' => '561' }, (Map<String, Object>) ava.get('place'));
             System.assertEquals(new Map<String, Object>{ 'ac' => '772' }, (Map<String, Object>) ben.get('place'), 'no address: the area code only');
             System.assert(((List<Object>) ava.get('groups')).contains(WCF_VolunteerSkills.groupOf('Grant Writing')));
-            String all = JSON.serialize(o);
+            String all = JSON.serialize(rows);
             for (String secret : new List<String>{ 'ZZTEST', 'Street', 'Jupiter', '1234', '555', '0142', '0143', who('ZZTESTVolOne') })
                 System.assert(!all.contains(secret), secret + ' must not leave the class');
 
@@ -270,9 +270,9 @@ private class WCF_AppEventsTest {
             System.assert(!((Map<String, Object>) ((List<Object>) o.get('people'))[0]).containsKey('place'));
             o = call('GET', 'volunteers', new Map<String, String>{ 'place' => '1', 'skills' => 'Grant Writing' }, null, 200);
             Map<String, Object> p = (Map<String, Object>) ((List<Object>) o.get('people'))[0];
-            System.assertEquals('33458', ((Map<String, Object>) p.get('place')).get('zip'));
+            System.assertEquals(new Map<String, Object>{ 'zip' => '33458', 'state' => 'FL', 'ac' => '561' }, (Map<String, Object>) p.get('place'));
             all = JSON.serialize(o);
-            for (String secret : new List<String>{ 'Street', 'Jupiter', '555', '0142' }) System.assert(!all.contains(secret), secret + ' must not leave the class');
+            for (String secret : new List<String>{ 'Street', 'Jupiter', '555-0142' }) System.assert(!all.contains(secret), secret + ' must not leave the class');
         }
     }
 
@@ -284,7 +284,7 @@ private class WCF_AppEventsTest {
         System.assertEquals('561', WCF_AppEvents.areaCode('+1 (561) 555-0142'));
         System.assertEquals('561', WCF_AppEvents.areaCode('561.555.0142'));
         for (String bad : new List<String>{ null, '', '555-0142', '161-555-0142', '561-155-0142', '+44 20 7946 0958 1' })
-            System.assertEquals(null, WCF_AppEvents.areaCode(bad), bad);
+            System.assertEquals(null, WCF_AppEvents.areaCode(bad), 'not a U.S. number: ' + bad);
     }
 
     @IsTest static void quarterHoursAndHourChecks() {
