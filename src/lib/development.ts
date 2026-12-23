@@ -19,6 +19,24 @@ export interface GiftsBlock {
   yearToDate: Money; lastYearToDate: Money; lastYear: Money; recent: Money; recentDays: number;
   months: (Money & { month: string })[]; types: (Money & { type: string })[]; campaigns: (Money & { campaign: string })[];
   recentGifts: GiftRow[]; thanksWaiting: number; thanksDays: number;
+  /** Payments in the last 12 months nobody has said are gifts or not. They are in none of these totals. */
+  unsorted: { count: number; amount: number };
+}
+/** Who gave in the last 12 months. */
+export interface DonorsBlock {
+  available: boolean;
+  donors: number; gifts: number; amount: number;
+  /** Donors whose first gift ever came in these 12 months; donors who gave more than once in them. */
+  fresh: number; again: number;
+  /** The middle gift, and the largest one. */
+  typical: number; largest: number;
+  recurring: Money;
+  months: { month: string; fresh: number; back: number }[];
+  /** Gifts by size: least is the smallest amount in the band. */
+  sizes: { least: number; amount: number; gifts: number }[];
+  /** The ten donors who gave the most, and what they gave together. */
+  top: { donor: string; donorUrl: string | null; amount: number; gifts: number; since: string | null }[];
+  topAmount: number;
 }
 export interface LapsedRow { donor: string; donorUrl: string | null; lastGiftOn: string | null; lastGift: number; priorYear: number }
 export interface LapsedBlock {
@@ -38,7 +56,7 @@ export interface RecurringBlock {
   available: boolean; active: number; monthlyValue: number; newThisMonth: number;
   attention: RecurringRow[]; ended: RecurringRow[]; endedDays: number;
 }
-export interface DevelopmentOverview { asOf: string; today: string | null; gifts: GiftsBlock; lapsed: LapsedBlock; recurring: RecurringBlock }
+export interface DevelopmentOverview { asOf: string; today: string | null; gifts: GiftsBlock; donors: DonorsBlock; lapsed: LapsedBlock; recurring: RecurringBlock }
 
 export interface SignupsData {
   available: boolean; asOf: string;

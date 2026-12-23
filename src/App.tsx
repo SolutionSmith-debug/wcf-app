@@ -29,7 +29,7 @@ import { BoardCyclePage } from "./pages/BoardCyclePage";
 import { BoardRosterPage } from "./pages/BoardRosterPage";
 import { BoardRegisterPage } from "./pages/BoardRegisterPage";
 import { TimePage } from "./pages/TimePage";
-import { SpendingPage } from "./pages/SpendingPage";
+import { FinancesPage } from "./pages/FinancesPage";
 import { StorePage } from "./pages/StorePage";
 import { DropOffPage } from "./pages/DropOffPage";
 import { ProgressPage } from "./pages/ProgressPage";
@@ -105,7 +105,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
   return (
     <Shell session={state.session} route={route} onSignOut={() => void signOut()}>
       {route.name === "home" && <HomePage name={state.session.user.name} org={state.session.org} />}
-      {route.name === "work" && <WorkPage filter={route.filter} />}
+      {route.name === "work" && <WorkPage filter={route.filter} track={route.track} />}
       {route.name === "person" && <PersonPage id={route.id} />}
       {route.name === "people" && <PeoplePage />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
@@ -127,7 +127,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "boardRoster" && <BoardRosterPage />}
       {route.name === "boardRegister" && <BoardRegisterPage />}
       {route.name === "time" && <TimePage week={route.week} />}
-      {route.name === "finance" && <SpendingPage months={route.months} />}
+      {route.name === "finance" && <FinancesPage view={route.view} period={route.period} source={route.source} months={route.months} />}
       {route.name === "store" && <StorePage />}
       {route.name === "forum" && <CommunityReviewPage />}
       {route.name === "alerts" && <AlertsPage area={route.area} />}
