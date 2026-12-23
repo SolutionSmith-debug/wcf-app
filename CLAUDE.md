@@ -54,6 +54,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   printed mark, the same one the shop's print-ticket email sets (Seth, Dec 22 2026). The add-on is live on the website:
   a change to that file reaches shoppers' site only when WCF pastes it into its WPCode snippet, with Seth's OK.
 
+- Stripe to QuickBooks (`worker/books-sort.ts`, `books-stripe.ts`, `books-post.ts`; Seth, Dec 23 2026): **practice company only**. Writing to
+  WCF's real books needs Seth's separate yes. Creates one journal entry a day and one transfer a payout, never edits or deletes.
+  Stripe is read with a restricted key. A payment it can't place goes to "unsorted" with a reason, never to a guess. No donor or
+  buyer name goes to QuickBooks. No second connector for the shop: its orders are already in Stripe. D1 keeps ids and days, no amounts.
+
 ## Member side rules
 - The Contact comes only from the signed-in session, never from the request. Member data routes
   take no input, write routes take only their own form fields (anything naming a record is refused),

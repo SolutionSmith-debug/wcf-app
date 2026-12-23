@@ -24,6 +24,7 @@
   //                                    WooCommerce key.
   //   TURNSTILE_SECRET                 Cloudflare Turnstile secret (bot check on join and new password).
   //                                    Its site key goes in wrangler.local.jsonc vars as TURNSTILE_SITE_KEY.
+  //   BOOKS_STRIPE_KEY                 a restricted Stripe key that can only read, for Stripe payments in QuickBooks
   //   WP_USER, WP_APP_PASSWORD         the website's own WordPress user for the app (Editor role) and its
   //                                    application password. Set by WCF, never by anyone else.
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -76,6 +77,11 @@
     // "1" = staff whose Salesforce user has the WCF App Agent permission set may connect their own AI agent (MCP,
     // /mcp). Any other value switches it off at once, connections already made included.
     "AGENTS": "1",
+    // Stripe payments in QuickBooks (README): "practice" writes to Intuit's practice company. Anything else = off. There is
+    // no setting for the real books. BOOKS_ACCOUNTS and BOOKS_FROM go in wrangler.local.jsonc.
+    "BOOKS_WRITE": "0",
+    "BOOKS_ACCOUNTS": "",
+    "BOOKS_FROM": "",
     // Website events (README "Website events"). The website's address and the ids of its three event
     // blocks (upcoming, past, taken down), set in wrangler.local.jsonc. Empty = the page says "not set up".
     "WP_SITE": "",

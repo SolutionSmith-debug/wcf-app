@@ -109,6 +109,34 @@ Setup (WCF does the steps with the key):
    Settings > Variables and Secrets). Set `WC_URL`, the shop site's address, in `wrangler.local.jsonc`.
 3. To stop it, press **Switch off** on the same page.
 
+## Stripe payments in QuickBooks (practice only)
+
+Puts what comes in through Stripe into QuickBooks, sorted: gifts, puppy program gifts, service dog application fees, store
+sales, events, training portal, and Stripe's fees. Shop orders are paid through Stripe, so the shop needs no connection of its
+own (a second one would count each order twice).
+
+**State:** built and tested with made-up payments. Nothing runs it yet: it needs the app's QuickBooks connection, a timer and a
+page. It can only write to Intuit's practice company. The real books need Seth's separate yes and a change to `books-post.ts`.
+
+- `worker/books-sort.ts`: what each payment was for, and one day's entry. The surest mark is the form number FormAssembly puts
+  on each payment. **A new paid form must be added to `FORMS` there**, or its payments wait as "not sorted yet".
+- `worker/books-stripe.ts`: reads Stripe. It takes a restricted key only (`rk_...`) with read access to Balance, Balance
+  transaction sources, Charges and Refunds, Disputes, PaymentIntents, Invoices and Subscriptions, and Payouts.
+- `worker/books-post.ts`: one journal entry for each finished day (Eastern) and one transfer for each payout, never twice, in
+  order. It stops at a day it can't put in whole and says why. It never changes or deletes anything in QuickBooks.
+
+How the books are set up: a bank-type account in QuickBooks stands for the money sitting in Stripe. Payments go into it on their
+own day, and a payout is a transfer out of it to the real bank account, so payouts sent by hand work. In the bank feed, match
+each Stripe deposit to its transfer instead of adding it as new income. After each run the app compares that account with
+Stripe's own balance.
+
+| Setting | What |
+| --- | --- |
+| `BOOKS_WRITE` (var) | `practice`, or anything else for off |
+| `BOOKS_STRIPE_KEY` (secret) | the restricted, read-only Stripe key |
+| `BOOKS_ACCOUNTS` (var, in `wrangler.local.jsonc`) | JSON of QuickBooks account ids: `gift`, `puppy`, `dogFee`, `store`, `event`, `training`, `unsorted`, `fees`, `holding`, `bank` |
+| `BOOKS_FROM` (var) | unix seconds to start from: just after a payout that emptied the Stripe balance |
+
 ## Website events
 Staff with the Salesforce permission set `WCF_Website_Events` post, edit, take down and archive the
 events on warriorschoice.org from **Website events**. The lists stay WordPress content: the app reads
