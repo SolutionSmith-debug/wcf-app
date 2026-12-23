@@ -208,6 +208,16 @@ private class WCF_MessagesTest {
         System.assertEquals('off', call('Bo', 'open', new Map<String, Object>{ 'person' => who('Ann') }).get('error'));
     }
 
+    @IsTest static void aModeratorSeesNothingUntilItIsReported() {
+        User mod = ready(true);
+        turn('Ann', true); turn('Bo', true);
+        Id message = messageOf(write('Ann', 'Bo', 'Hello'));
+        System.runAs(mod) {
+            System.assertEquals(0, rows(overview(), 'messages').size(), 'nothing reported, nothing seen');
+            System.assertEquals(404, staff('message', new Map<String, Object>{ 'message' => message, 'action' => 'hide', 'reason' => 'unkind' }).get('_status'), 'not reported');
+        }
+    }
+
     @IsTest static void aModeratorSeesOnlyWhatWasReported() {
         User mod = ready(true);
         turn('Ann', true); turn('Bo', true);
@@ -219,8 +229,6 @@ private class WCF_MessagesTest {
         insert ms;
         Test.setCreatedDate(messageOf(first), System.now().addMinutes(-60));
         for (Integer i = 0; i < ms.size(); i++) Test.setCreatedDate(ms[i].Id, System.now().addMinutes(i - 59));
-        System.runAs(mod) { System.assertEquals(0, rows(overview(), 'messages').size(), 'nothing reported, nothing seen'); }
-        System.runAs(mod) { System.assertEquals(404, staff('message', new Map<String, Object>{ 'message' => ms[7].Id, 'action' => 'hide', 'reason' => 'unkind' }).get('_status'), 'not reported'); }
         Test.startTest();
         System.assertEquals('own_post', call('Ann', 'report', new Map<String, Object>{ 'message' => ms[7].Id, 'reason' => 'unkind' }).get('error'));
         System.assertEquals(200, call('Bo', 'report', new Map<String, Object>{ 'message' => ms[7].Id, 'reason' => 'unkind' }).get('_status'));
