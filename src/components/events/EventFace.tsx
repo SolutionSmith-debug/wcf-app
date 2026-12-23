@@ -1,5 +1,5 @@
 import "../../styles/event-cards.css";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { longDay, todayEt } from "../../lib/format";
 import { howSoon, type EventKind, type MemberEvent } from "../../lib/member-events";
 import { Icon } from "../Icon";
@@ -42,11 +42,11 @@ export function DateTile({ e }: { e: Pick<EventWords, "start" | "end"> }) {
  * the picture: a WCF poster, its color by the kind of event. Empty alt: everything a person needs is in the words.
  */
 export function EventPicture({ e }: { e: EventWords }) {
-  const [broken, setBroken] = useState(false);
-  useEffect(() => setBroken(false), [e.image]);
-  if (e.image && !broken) return (
+  // The address of the picture that failed, not just "failed": staff may be trying another one.
+  const [broken, setBroken] = useState<string | null>(null);
+  if (e.image && e.image !== broken) return (
     <div className="evt-pic">
-      <img src={e.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+      <img src={e.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(e.image)} />
       <DateTile e={e} />
     </div>
   );

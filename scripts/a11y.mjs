@@ -547,10 +547,17 @@ const memberSteps = (t) => [
     await t.page.waitForSelector("h1 ~ .notice-ok, h1 ~ .error");
   }],
   ["/member/events (one event's own page)", async () => {
-    await t.go("/member/events");
+    // Straight from the sign-up above, so its message is still on the page.
+    if (!t.page.url().endsWith("/member/events")) await t.go("/member/events");
     await t.page.waitForSelector(".event-cards .event-more");
     await t.page.locator(".event-cards .event-more").last().click();
     await t.page.waitForSelector(".event-page .event-facts");
+    if (await t.page.locator(".event-page :is(.notice-ok, .error)").count()) fail("what was said about one event followed to another event's page");
+  }],
+  ["/member/events (back from an event)", async () => {
+    await t.page.click(".event-back a");
+    // Its card has the focus, so nobody using a keyboard starts again from the top.
+    await t.page.waitForSelector(".event-more:focus");
   }],
   ["/member/events (an event that isn't open any more)", async () => {
     await t.go("/member/events/2026-01-01");
