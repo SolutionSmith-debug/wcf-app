@@ -26,9 +26,11 @@ import type { MemberNearby } from "../src/lib/types";
 const ORG = "00DWK000000TEST1AA";
 const STAFF = "005WK000000TEST1AA";
 const SF = "https://example--sandbox.sandbox.my.salesforce.com";
+/** The website: event pictures may come from its media library only. */
+const SITE = "https://site.example.org";
 const e = makeEnv({
   DEV_MOCK: "0", APP_ORIGIN: APP, SF_ORG_ID: ORG, INTEREST_INVITES: "1",
-  SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret",
+  SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret", WP_SITE: SITE,
 });
 
 const record = (contactId: string, firstName: string) => ({
@@ -99,29 +101,34 @@ let rated: Record<string, unknown>[] = [];
 let people: Record<string, { name: string; email: string | null }> = {};
 /** Who has a class to stamp "Zoom tested" on (WCF_MemberApi /zoom-tested), and the day it holds. */
 let zoom: Record<string, { on: string | null }> = {};
-/** WCF_MemberCommunity per Contact: finished the course, events signed up for, volunteer skills. */
-let community: Record<string, { graduate: boolean; going: Set<string>; offered: boolean; skills: string[] }> = {};
-const COMMUNITY = "/services/apexrest/wcfmembercommunity/v1";
+/** WCF_MemberEvents per Contact: in a program or not, events signed up for, volunteer skills, whether WCF has an address. */
+let part: Record<string, { program: boolean; going: Set<string>; offered: boolean; skills: string[]; needZip?: boolean }> = {};
+const EVENTS = "/services/apexrest/wcfmemberevents/v1";
+/** A volunteer or donor: an account, and no program. */
+const CONTACT_S = "003WK0000000SUPPAA";
 const EV1 = "701WK00000EVENT1AA", EV2 = "701WK00000EVENT2AA", EV_CLOSED = "701WK00000EVENT3AA";
-/** Events as Salesforce sends them, with things it should never send (who else is going, member ids), and two it can't. */
+/** Events as Salesforce sends them, with things it should never send (who else is going, member ids), and a picture and a link it can't use. */
 const sfEvent = (id: string, going: boolean) => ({
-  id, name: id === EV1 ? "Pantry Day" : "Meals That Matter", start: "2027-01-09", end: id === EV1 ? "2027-01-09" : "2027-01-10",
-  details: id === EV1 ? "1 to 4 PM.\r\nSample Hall\u0007" : null, going, status: going ? "Confirmed" : null,
-  attendees: ["Bo Example"], campaignMemberId: "00vWK0000000LEAKAA",
+  id, name: id === EV1 ? "Pantry Day" : "Benefit Dinner", kind: id === EV1 ? "volunteer" : "fundraiser", start: "2027-01-09", end: id === EV1 ? "2027-01-09" : "2027-01-10",
+  time: id === EV1 ? "1 to 4 PM" : null, place: id === EV1 ? "Sample Hall" : null, details: id === EV1 ? "Wear closed shoes.\r\nNo experience needed.\u0007" : null,
+  link: id === EV1 ? "javascript:alert(1)" : "https://tickets.example.org/dinner", button: id === EV1 ? null : "Get tickets",
+  image: id === EV1 ? "https://evil.example/wp-content/uploads/x.jpg" : `${SITE}/wp-content/uploads/2027/01/dinner.jpg`, featured: id === EV2, signUp: true, going, status: going ? "Confirmed" : null,
+  attendees: ["Bo Example"], campaignMemberId: "00vWK0000000LEAKAA", listing: "Show",
 });
-function communityFake(u: URL, init?: RequestInit): Response {
+function eventsFake(u: URL, init?: RequestInit): Response {
   if ((init?.method ?? "GET") === "GET") {
-    const id = u.searchParams.get("contact") ?? "", c = community[id];
+    const id = u.searchParams.get("contact") ?? "", c = part[id];
     if (!c || [...u.searchParams.keys()].length !== 1) return json({ error: "not_found" }, 404);
+    if (u.pathname.endsWith("/me")) return json({ contactId: id, firstName: "Sam", program: c.program, lastName: "Leak", donor: true });
     if (u.pathname.endsWith("/events")) {
-      return json({ contactId: id, graduate: c.graduate, events: [sfEvent(EV1, c.going.has(EV1)), sfEvent(EV2, c.going.has(EV2)), { id: "not-an-id", name: "x" }, { id: EV_CLOSED, name: "" }] });
+      return json({ contactId: id, events: [sfEvent(EV2, c.going.has(EV2)), sfEvent(EV1, c.going.has(EV1)), { ...sfEvent(EV1, false), id: "not-an-id" }, { ...sfEvent(EV_CLOSED, false), name: "" }, { ...sfEvent(EV_CLOSED, false), kind: "secret" }] });
     }
-    return json({ contactId: id, graduate: c.graduate, offered: c.offered, skills: [...c.skills, "Landscaping"], hours: 12 });
+    return json({ contactId: id, offered: c.offered, skills: [...c.skills, "Landscaping"], hours: 12.5, hoursThisYear: 4, needZip: c.needZip === true,
+      past: [{ name: "Pantry Day", day: "2026-11-02", hours: 3, supervisor: "Pat Staff" }, { name: "No hours", day: "2026-10-02", hours: 0 }], volunteerId: "a3XWK0000000LEAKAA" });
   }
   const b = JSON.parse(String(init?.body)) as Record<string, unknown>;
-  const c = community[String(b.contact)];
+  const c = part[String(b.contact)];
   if (u.search || !c) return json({ error: "not_found" }, 404);
-  if (!c.graduate) return json({ error: "not_graduate" }, 409);
   if (u.pathname.endsWith("/events")) {
     if (Object.keys(b).length !== 3) return json({ error: "bad_request" }, 400);
     const ev = String(b.event);
@@ -129,10 +136,11 @@ function communityFake(u: URL, init?: RequestInit): Response {
     if (b.going) c.going.add(ev); else c.going.delete(ev);
     return json({ contactId: b.contact, event: sfEvent(ev, b.going === true) });
   }
-  if (Object.keys(b).length !== 2) return json({ error: "bad_request" }, 400);
+  if (!u.pathname.endsWith("/skills") || Object.keys(b).some((k) => !["contact", "skills", "zip"].includes(k))) return json({ error: "bad_request" }, 400);
   c.offered = true;
   c.skills = b.skills as string[];
-  return json({ contactId: b.contact, graduate: true, offered: true, skills: c.skills, volunteerId: "a3XWK0000000LEAKAA" });
+  if (b.zip) c.needZip = false;
+  return json({ contactId: b.contact, offered: true, skills: c.skills, hours: 0, hoursThisYear: 0, past: [], needZip: c.needZip === true, volunteerId: "a3XWK0000000LEAKAA" });
 }
 /** A day this many days before today, Eastern time. */
 const daysAgo = (n: number) => {
@@ -223,7 +231,7 @@ function salesforce() {
       z.on ??= "2026-12-22";
       return json({ contactId: b.contact, zoomTestedOn: z.on, enrollmentId: "a1PWK0000000LEAKAA" });
     }
-    if (u.pathname.startsWith(COMMUNITY)) return communityFake(u, init);
+    if (u.pathname.startsWith(`${EVENTS}/`)) return eventsFake(u, init);
     if (u.pathname === "/services/apexrest/wcfmember/v1/course") {
       return u.search ? json({ error: "bad_request" }, 400) : json(classRecord(CONTACT_A, "x").course);
     }
@@ -299,9 +307,10 @@ beforeEach(async () => {
   calls = { [CONTACT_A]: { waiting: false, askedOn: null }, [CONTACT_B]: { waiting: false, askedOn: null } };
   rated = [];
   zoom = { [CONTACT_A]: { on: null } };
-  community = {
-    [CONTACT_A]: { graduate: true, going: new Set(), offered: false, skills: ["Grant Writing"] },
-    [CONTACT_B]: { graduate: false, going: new Set(), offered: false, skills: [] },
+  part = {
+    [CONTACT_A]: { program: true, going: new Set(), offered: false, skills: ["Grant Writing"] },
+    [CONTACT_B]: { program: true, going: new Set(), offered: false, skills: [] },
+    [CONTACT_S]: { program: false, going: new Set(), offered: false, skills: [], needZip: true },
   };
 });
 afterEach(() => vi.restoreAllMocks());
@@ -378,12 +387,12 @@ describe("a member sees their own record and nothing else", () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     for (const k of ["contact", "contactId", "contact_id", "id", "Contact", "contact%5B%5D"]) {
-      for (const p of ["home", "session", "class", "course", "classmates", "graduates", "call", "class.ics", "checkin", "photo", "photo/status"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
+      for (const p of ["home", "session", "class", "course", "classmates", "graduates", "call", "class.ics", "checkin", "photo", "photo/status", "me", "events", "volunteering"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
     }
     for (const p of [`/api/member/home/${CONTACT_B}`, `/api/member/${CONTACT_B}`, `/api/member/person/${CONTACT_B}`, `/api/member/home/../person/${CONTACT_B}`,
       `/api/member/class/${CONTACT_B}`, `/api/member/course/${CONTACT_B}`, `/api/member/classmates/${CONTACT_B}`, `/api/member/graduates/${CONTACT_B}`,
       `/api/member/call/${CONTACT_B}`, `/api/member/rate/${CONTACT_B}`, `/api/member/class.ics/${CONTACT_B}`, `/api/member/checkin/${CONTACT_B}`,
-      `/api/member/checkin/form/${CONTACT_B}`, `/api/member/checkin/draft/${CONTACT_B}`,
+      `/api/member/checkin/form/${CONTACT_B}`, `/api/member/checkin/draft/${CONTACT_B}`, `/api/member/me/${CONTACT_B}`, `/api/member/events/${CONTACT_B}`, `/api/member/volunteering/${CONTACT_B}`,
       `/api/member/photo/${CONTACT_B}`, `/api/member/photo/status/${CONTACT_B}`, `/api/member/photo/of/${CONTACT_B}`, `/api/member/photo/of/${photoDoc(1)}`]) {
       expect([401, 404], p).toContain((await a.go(p)).status);
     }
@@ -1873,8 +1882,8 @@ describe("a dog handler's uploads are theirs alone", () => {
   });
 });
 
-describe("Test your Zoom, events and give back: the member's own, and nothing about anyone else", () => {
-  const refOf = async (b: Browser, i = 0) => (await (await b.go("/api/member/community/events")).json<{ events: { ref: string }[] }>()).events[i].ref;
+describe("Test your Zoom, events and volunteering: the member's own, and nothing about anyone else", () => {
+  const refOf = async (b: Browser, i = 1) => (await (await b.go("/api/member/events")).json<{ events: { ref: string }[] }>()).events[i].ref;
   const sealFor = (contactId: string, id: string, x = now() + 600, p = "event") => seal(e.TOKEN_ENC_KEY, JSON.stringify({ p, c: contactId, i: id, x }));
   const posts = (seen: { url: string; method: string; body: string | null }[], path: string) =>
     seen.filter((s) => s.method === "POST" && new URL(s.url).pathname === path).map((s) => JSON.parse(s.body!) as Record<string, unknown>);
@@ -1905,25 +1914,26 @@ describe("Test your Zoom, events and give back: the member's own, and nothing ab
     }
   });
 
-  it("a graduate sees upcoming events, re-shaped, with refs made for them alone and nothing about who else is going", async () => {
+  it("everyone with an account sees upcoming events, re-shaped, with refs made for them alone and nothing about who else is going", async () => {
     const seen = salesforce();
-    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
-    community[CONTACT_A].going.add(EV2);
-    const raw = await (await a.go("/api/member/community/events")).text();
-    const ev = JSON.parse(raw) as { graduate: boolean; events: Record<string, unknown>[] };
-    expect(ev.graduate).toBe(true);
-    expect(ev.events.map((x) => Object.keys(x).sort())).toEqual([["details", "end", "going", "name", "ref", "start"], ["details", "end", "going", "name", "ref", "start"]]);
+    const a = await join(CONTACT_A, "ann@example.org"), s = await join(CONTACT_S, "sam@example.org");
+    part[CONTACT_A].going.add(EV2);
+    const raw = await (await a.go("/api/member/events")).text();
+    const ev = JSON.parse(raw) as { events: Record<string, unknown>[] };
     expect(ev.events.map(({ ref: _r, ...x }) => x)).toEqual([
-      { name: "Pantry Day", start: "2027-01-09", end: "2027-01-09", details: "1 to 4 PM.\nSample Hall", going: false },
-      { name: "Meals That Matter", start: "2027-01-09", end: "2027-01-10", details: null, going: true },
+      { kind: "fundraiser", name: "Benefit Dinner", start: "2027-01-09", end: "2027-01-10", time: null, place: null, details: null,
+        link: { url: "https://tickets.example.org/dinner", button: "Get tickets" }, image: `${SITE}/wp-content/uploads/2027/01/dinner.jpg`, featured: true, signUp: true, going: true },
+      { kind: "volunteer", name: "Pantry Day", start: "2027-01-09", end: "2027-01-09", time: "1 to 4 PM", place: "Sample Hall", details: "Wear closed shoes.\nNo experience needed.",
+        link: null, image: null, featured: false, signUp: true, going: false },
     ]);
-    expect(raw).not.toMatch(/701WK|Bo Example|LEAK|attendees|Confirmed|00v/);
-    // Not finished: no events, even if Salesforce sent some.
-    expect(await (await b.go("/api/member/community/events")).json()).toEqual({ graduate: false, events: [] });
-    expect(seen.filter((s) => s.url.includes("/wcfmembercommunity/v1/events?")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
+    expect(raw).not.toMatch(/701WK|Bo Example|LEAK|attendees|Confirmed|00v|javascript|evil|listing/);
+    // The same events for a volunteer who is in no program, with their own sign-ups.
+    const mine = await (await s.go("/api/member/events")).json<{ events: { name: string; going: boolean }[] }>();
+    expect(mine.events.map((x) => [x.name, x.going])).toEqual([["Benefit Dinner", false], ["Pantry Day", false]]);
+    expect(seen.filter((x) => x.url.includes(`${EVENTS}/events?`)).map((x) => new URL(x.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_S]);
     // Refs are new each time and say nothing readable.
     const again = await refOf(a);
-    expect(again).not.toBe(ev.events[0].ref);
+    expect(again).not.toBe(ev.events[1].ref);
     expect(again).toMatch(/^[A-Za-z0-9_-]+$/);
   });
 
@@ -1931,81 +1941,95 @@ describe("Test your Zoom, events and give back: the member's own, and nothing ab
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
     const ref = await refOf(a);
-    const r = await a.post("/api/member/community/events", { event: ref, going: true });
+    const r = await a.post("/api/member/events", { event: ref, going: true });
     expect(r.status).toBe(200);
     expect(r.body.event).toMatchObject({ name: "Pantry Day", going: true });
     expect(JSON.stringify(r.body)).not.toMatch(/701WK|LEAK|Bo Example/);
-    expect((await a.post("/api/member/community/events", { event: (r.body.event as { ref: string }).ref, going: false })).body.event).toMatchObject({ going: false });
-    expect(posts(seen, `${COMMUNITY}/events`)).toEqual([{ contact: CONTACT_A, event: EV1, going: true }, { contact: CONTACT_A, event: EV1, going: false }]);
+    expect((await a.post("/api/member/events", { event: (r.body.event as { ref: string }).ref, going: false })).body.event).toMatchObject({ going: false });
+    expect(posts(seen, `${EVENTS}/events`)).toEqual([{ contact: CONTACT_A, event: EV1, going: true }, { contact: CONTACT_A, event: EV1, going: false }]);
     // Bo can't use Ann's ref, a bare Salesforce id, a ref that has run out, or one made for something else.
-    expect(await b.post("/api/member/community/events", { event: ref, going: true })).toEqual({ status: 404, body: { error: "not_found" } });
+    expect(await b.post("/api/member/events", { event: ref, going: true })).toEqual({ status: 404, body: { error: "not_found" } });
     for (const forged of [EV1, await sealFor(CONTACT_B, EV1, now() - 1), await sealFor(CONTACT_A, EV1, now() - 1), await sealFor(CONTACT_A, EV1, now() + 600, "photo"),
       await sealFor(CONTACT_A, CONTACT_B), "x".repeat(40), ref.slice(0, -2)])
-      expect((await a.go("/api/member/community/events", { method: "POST", body: { event: forged, going: true } })).status).toBe(404);
+      expect((await a.go("/api/member/events", { method: "POST", body: { event: forged, going: true } })).status).toBe(404);
     for (const bad of [{ event: ref }, { going: true }, { event: ref, going: "yes" }, { event: ref, going: 1 }, { event: ref, going: true, contact: CONTACT_B },
       { event: ref, going: true, contactId: CONTACT_B }, { event: ref, going: true, campaign: EV2 }, [], "x"])
-      expect((await a.go("/api/member/community/events", { method: "POST", body: bad })).status, JSON.stringify(bad)).toBe(400);
-    for (const k of ["contact", "contactId", "id", "event"]) expect((await a.go(`/api/member/community/events?${k}=${CONTACT_B}`, { method: "POST", body: { event: ref, going: true } })).status).toBe(400);
-    expect(posts(seen, `${COMMUNITY}/events`)).toHaveLength(2);
-    // Salesforce's own refusals pass on as plain reasons.
-    expect(await a.post("/api/member/community/events", { event: await sealFor(CONTACT_A, EV_CLOSED), going: true })).toEqual({ status: 409, body: { error: "closed" } });
-    expect(await b.post("/api/member/community/events", { event: await sealFor(CONTACT_B, EV1), going: true })).toEqual({ status: 409, body: { error: "not_graduate" } });
-    expect(community[CONTACT_B].going.size).toBe(0);
+      expect((await a.go("/api/member/events", { method: "POST", body: bad })).status, JSON.stringify(bad)).toBe(400);
+    for (const k of ["contact", "contactId", "id", "event"]) expect((await a.go(`/api/member/events?${k}=${CONTACT_B}`, { method: "POST", body: { event: ref, going: true } })).status).toBe(400);
+    expect(posts(seen, `${EVENTS}/events`)).toHaveLength(2);
+    // Over, or no longer in the app: Salesforce says so, and it passes on as a plain reason.
+    expect(await a.post("/api/member/events", { event: await sealFor(CONTACT_A, EV_CLOSED), going: true })).toEqual({ status: 409, body: { error: "closed" } });
+    expect(part[CONTACT_B].going.size).toBe(0);
     const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.event' ORDER BY id").all()).results;
     expect(log).toEqual([{ record_id: CONTACT_A, detail: "signed up" }, { record_id: CONTACT_A, detail: "cancelled" }]);
-    expect((await new Browser(e).go("/api/member/community/events", { method: "POST", body: { event: ref, going: true } })).status).toBe(401);
+    expect((await new Browser(e).go("/api/member/events", { method: "POST", body: { event: ref, going: true } })).status).toBe(401);
     // An answer for someone else, or about another event, or not what was asked, is refused.
     for (const bad of [{ contactId: CONTACT_B, event: sfEvent(EV1, true) }, { event: sfEvent(EV1, true) }, { contactId: CONTACT_A, event: sfEvent(EV2, true) }, { contactId: CONTACT_A, event: sfEvent(EV1, false) }]) {
       vi.restoreAllMocks();
       outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : json(bad)));
-      expect((await a.go("/api/member/community/events", { method: "POST", body: { event: ref, going: true } })).status, JSON.stringify(bad)).toBe(502);
+      expect((await a.go("/api/member/events", { method: "POST", body: { event: ref, going: true } })).status, JSON.stringify(bad)).toBe(502);
     }
   });
 
-  it("give back saves only skills from the volunteer form's list, for the session's own Contact", async () => {
+  it("volunteering shows their own hours, and saves only skills from the volunteer form's list and a ZIP code", async () => {
     const seen = salesforce();
-    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
-    // A skill from before (not on the form's list) isn't shown; nothing else Salesforce sends is.
-    expect(await (await a.go("/api/member/community/giveback")).json()).toEqual({ graduate: true, offered: false, skills: ["Grant Writing"] });
-    expect(await (await b.go("/api/member/community/giveback")).json()).toEqual({ graduate: false, offered: false, skills: [] });
-    const r = await a.post("/api/member/community/giveback", { skills: ["Grant Writing", "Event Planning"] });
-    expect(r).toEqual({ status: 200, body: { graduate: true, offered: true, skills: ["Event Planning", "Grant Writing"] } });
-    expect(posts(seen, `${COMMUNITY}/giveback`)).toEqual([{ contact: CONTACT_A, skills: ["Event Planning", "Grant Writing"] }]);
-    for (const bad of [{}, { skills: [] }, { skills: ["Landscaping"] }, { skills: ["Marketing", "Marketing"] }, { skills: "Marketing" }, { skills: [1] },
-      { skills: ["Marketing"], contact: CONTACT_B }, { skills: ["Marketing"], note: "call me" }, [], "x"])
-      expect((await a.go("/api/member/community/giveback", { method: "POST", body: bad })).status, JSON.stringify(bad)).toBe(400);
-    for (const k of ["contact", "contactId", "id"]) {
-      expect((await a.go(`/api/member/community/giveback?${k}=${CONTACT_B}`, { method: "POST", body: { skills: ["Marketing"] } })).status).toBe(400);
-      for (const p of ["events", "giveback"]) expect((await a.go(`/api/member/community/${p}?${k}=${CONTACT_B}`)).status, p).toBe(400);
-    }
-    expect(posts(seen, `${COMMUNITY}/giveback`)).toHaveLength(1);
-    expect(await b.post("/api/member/community/giveback", { skills: ["Marketing"] })).toEqual({ status: 409, body: { error: "not_graduate" } });
-    expect(community[CONTACT_B]).toMatchObject({ offered: false, skills: [] });
-    const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.giveback'").all()).results;
-    expect(log).toEqual([{ record_id: CONTACT_A, detail: "2 skills" }]);
-    for (const p of [`/api/member/community/giveback/${CONTACT_B}`, `/api/member/community/events/${CONTACT_B}`, `/api/member/community/${CONTACT_B}`])
-      expect([401, 404], p).toContain((await a.go(p)).status);
+    const a = await join(CONTACT_A, "ann@example.org"), s = await join(CONTACT_S, "sam@example.org");
+    // A skill from before (not on the form's list) isn't shown, nor a shift without hours; nothing else Salesforce sends is.
+    expect(await (await a.go("/api/member/volunteering")).json()).toEqual({
+      offered: false, skills: ["Grant Writing"], hours: 12.5, hoursThisYear: 4, past: [{ name: "Pantry Day", day: "2026-11-02", hours: 3 }], needZip: false,
+    });
+    expect(await (await s.go("/api/member/volunteering")).json()).toMatchObject({ offered: false, skills: [], needZip: true });
+    const r = await a.post("/api/member/volunteering", { skills: ["Grant Writing", "Event Planning"] });
+    expect(r).toEqual({ status: 200, body: { offered: true, skills: ["Event Planning", "Grant Writing"], hours: 0, hoursThisYear: 0, past: [], needZip: false } });
+    expect((await s.post("/api/member/volunteering", { skills: ["Marketing"], zip: "33458" })).body).toMatchObject({ offered: true, skills: ["Marketing"], needZip: false });
+    expect(posts(seen, `${EVENTS}/skills`)).toEqual([{ contact: CONTACT_A, skills: ["Event Planning", "Grant Writing"] }, { contact: CONTACT_S, skills: ["Marketing"], zip: "33458" }]);
+    for (const bad of [{}, { skills: [] }, { skills: ["Landscaping"] }, { skills: ["Marketing", "Marketing"] }, { skills: "Marketing" }, { skills: [1] }, { skills: ["Marketing"], zip: "3345" },
+      { skills: ["Marketing"], zip: 33458 }, { skills: ["Marketing"], zip: "33458-1234" }, { zip: "33458" }, { skills: ["Marketing"], contact: CONTACT_B }, { skills: ["Marketing"], note: "call me" }, [], "x"])
+      expect((await a.go("/api/member/volunteering", { method: "POST", body: bad })).status, JSON.stringify(bad)).toBe(400);
+    for (const k of ["contact", "contactId", "id"])
+      expect((await a.go(`/api/member/volunteering?${k}=${CONTACT_B}`, { method: "POST", body: { skills: ["Marketing"] } })).status).toBe(400);
+    expect(posts(seen, `${EVENTS}/skills`)).toHaveLength(2);
+    expect(part[CONTACT_B]).toMatchObject({ offered: false, skills: [] });
+    const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.volunteer' ORDER BY id").all()).results;
+    expect(log).toEqual([{ record_id: CONTACT_A, detail: "2 skills" }, { record_id: CONTACT_S, detail: "1 skills" }]);
     // An answer for someone else, or with other skills than sent, is refused.
-    for (const bad of [{ contactId: CONTACT_B, graduate: true, offered: true, skills: ["Marketing"] }, { contactId: CONTACT_A, graduate: true, offered: true, skills: ["Grant Writing"] },
-      { contactId: CONTACT_A, graduate: true, offered: false, skills: ["Marketing"] }, { graduate: true, offered: true, skills: ["Marketing"] }]) {
+    for (const bad of [{ contactId: CONTACT_B, offered: true, skills: ["Marketing"] }, { contactId: CONTACT_A, offered: true, skills: ["Grant Writing"] },
+      { contactId: CONTACT_A, offered: false, skills: ["Marketing"] }, { offered: true, skills: ["Marketing"] }]) {
       vi.restoreAllMocks();
       outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : json(bad)));
-      expect((await a.go("/api/member/community/giveback", { method: "POST", body: { skills: ["Marketing"] } })).status, JSON.stringify(bad)).toBe(502);
+      expect((await a.go("/api/member/volunteering", { method: "POST", body: { skills: ["Marketing"] } })).status, JSON.stringify(bad)).toBe(502);
     }
     vi.restoreAllMocks();
-    outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : json({ contactId: CONTACT_B, graduate: true, offered: true, skills: ["Marketing"] })));
-    expect((await a.go("/api/member/community/giveback")).status).toBe(502);
-    expect((await a.go("/api/member/community/events")).status).toBe(502);
+    outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : json({ contactId: CONTACT_B, program: true, offered: true, skills: ["Marketing"], events: [] })));
+    for (const p of ["me", "events", "volunteering"]) expect((await a.go(`/api/member/${p}`)).status, p).toBe(502);
+  });
+
+  it("a volunteer or donor learns only that they're in no program, and nothing program-only opens for them", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), s = await join(CONTACT_S, "sam@example.org");
+    expect(await (await s.go("/api/member/me")).json()).toEqual({ firstName: "Sam", program: false });
+    expect(await (await a.go("/api/member/me")).json()).toEqual({ firstName: "Sam", program: true });
+    for (const p of ["course", "call", "checkin"]) expect(await (await s.go(`/api/member/${p}`)).json(), p).toEqual({ error: "not_in_program" });
+    for (const [p, body] of [["call", { about: "class", when: "any" }], ["checkin/draft", { wave: "Baseline", step: 1, answers: {} }], ["checkin/submit", { wave: "Baseline", step: 1, answers: {} }]] as const)
+      expect(await s.post(`/api/member/${p}`, body), p).toEqual({ status: 404, body: { error: "not_in_program" } });
+    // Salesforce was never asked for the course, a call or a check-in for them.
+    expect(seen.some((x) => /\/(course|call)$|\/(call|checkin)/.test(new URL(x.url).pathname) && (x.url.includes(CONTACT_S) || x.body?.includes(CONTACT_S)))).toBe(false);
+    expect(seen.some((x) => new URL(x.url).pathname.endsWith("/course"))).toBe(false);
+    expect(ck.saves).toEqual([]);
+    // While Salesforce can't say, nothing opens either.
+    vi.restoreAllMocks();
+    outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : u.pathname === `${EVENTS}/me` ? json({ contactId: CONTACT_A }) : json({ weeks: [] })));
+    for (const p of ["me", "course", "call", "checkin"]) expect((await a.go(`/api/member/${p}`)).status, p).toBe(502);
   });
 
   it("needs a member sign-in: signed out or with a staff cookie, nothing opens", async () => {
     const seen = salesforce();
     const cookie = await staff();
-    for (const [method, p] of [["GET", "community/events"], ["POST", "community/events"], ["GET", "community/giveback"], ["POST", "community/giveback"], ["POST", "zoom-tested"]]) {
+    for (const [method, p] of [["GET", "me"], ["GET", "events"], ["POST", "events"], ["GET", "volunteering"], ["POST", "volunteering"], ["POST", "zoom-tested"]]) {
       expect((await new Browser(e).go(`/api/member/${p}`, method === "POST" ? { method, body: {} } : {})).status, p).toBe(401);
       expect((await call(e, `${APP}/api/member/${p}`, { method, cookie, write: method === "POST", body: method === "POST" ? "{}" : undefined })).status, p).toBe(401);
     }
-    expect(seen.some((s) => s.url.includes("wcfmembercommunity") || s.url.includes("zoom-tested"))).toBe(false);
+    expect(seen.some((s) => s.url.includes("wcfmemberevents") || s.url.includes("zoom-tested"))).toBe(false);
   });
 });
 

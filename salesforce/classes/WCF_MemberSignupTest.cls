@@ -80,6 +80,24 @@ private class WCF_MemberSignupTest {
         System.assertEquals(2, [SELECT COUNT() FROM Contact WHERE Email = 'zz.donor@example.com'], 'nothing was made');
     }
 
+    @IsTest static void anInvitationOpensOnlyForTheInvitedName() {
+        Contact c = person('Robert', 'SignupInvited', 'zz.shared@example.com');
+        update new Contact(Id = c.Id, Interest_Date__c = Date.today()); // in a program: WCF's invitation is what counts here
+        Map<String, Object> body = new Map<String, Object>{ 'email' => 'zz.shared@example.com', 'first' => 'Rob', 'last' => 'SignupInvited', 'invited' => c.Id };
+        System.assertEquals('matched', send('account', body).get('result'));
+        System.assertEquals(c.Id, send('account', body).get('contactId'));
+        body.put('first', 'Maria');
+        Map<String, Object> a = send('account', body);
+        System.assertEquals('review', a.get('result'), 'someone who shares the address');
+        System.assertEquals('other_name', a.get('reason'));
+        System.assertEquals(c.Id, a.get('contactId'));
+        System.assertEquals(1, [SELECT COUNT() FROM Contact WHERE Email = 'zz.shared@example.com'], 'nothing was made');
+        for (Object bad : new List<Object>{ null, 'x', 7, UserInfo.getUserId() }) {
+            body.put('invited', bad);
+            System.assertEquals(404, send('account', body).get('_status'), 'refused: ' + bad);
+        }
+    }
+
     @IsTest static void aDeceasedPersonIsNeverMatched() {
         Contact c = person('Ann', 'SignupGone', 'zz.gone@example.com');
         update new Contact(Id = c.Id, npsp__Deceased__c = true);
