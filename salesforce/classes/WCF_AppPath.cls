@@ -129,7 +129,7 @@ global with sharing class WCF_AppPath {
         @TestVisible Counts(Boolean tests, Date today) { this.tests = tests; this.today = today; }
 
         /** Everything the page needs, each part on its own, as the signed-in user. */
-        Counts read() {
+        @TestVisible Counts read() {
             try {
                 contactRows = [SELECT Id, Name, Interest_Date__c, Interest_Status__c, Participation_Status__c FROM Contact
                     WHERE Interest_Date__c != null OR Interest_Status__c != null WITH USER_MODE LIMIT 10000];

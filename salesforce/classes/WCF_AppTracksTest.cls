@@ -159,13 +159,13 @@ private class WCF_AppTracksTest {
         Map<String, String> track = new Map<String, String>{ RES => 'resiliency', DOG => 'k9', CR => 'community' };
         for (String g : want.keySet()) {
             System.runAs(WCF_AppTestRoles.onTrack('todo', g)) {
-                Map<String, Object> list = WCF_AppTodo.everything();
-                Set<String> areas = ((Map<String, Object>) list.get('areas')).keySet().clone();
+                Map<String, Object> waiting = WCF_AppTodo.everything();
+                Set<String> areas = ((Map<String, Object>) waiting.get('areas')).keySet().clone();
                 areas.removeAll(new Set<String>{ 'approvals', 'approved' });   // everyone with the staff app
                 System.assertEquals(want.get(g), areas, g);
-                System.assertEquals(new List<String>{ track.get(g) }, (List<String>) list.get('tracks'), g);
-                System.assertEquals(new List<String>(), (List<String>) list.get('failed'), g);
-                System.assertEquals(g == CR, list.get('store'), g);
+                System.assertEquals(new List<String>{ track.get(g) }, (List<String>) waiting.get('tracks'), g);
+                System.assertEquals(new List<String>(), (List<String>) waiting.get('failed'), g);
+                System.assertEquals(g == CR, waiting.get('store'), g);
             }
         }
     }
