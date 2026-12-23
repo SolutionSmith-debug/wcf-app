@@ -37,7 +37,7 @@ const PAGES: Record<TrackKey, string[]> = {
 /** Pages that come with a role held on top of the track. */
 const BY_ROLE: Partial<Record<MenuRole, string[]>> = {
   WCF_Weekly_Checks: ["weeklyChecks"], WCF_Participant_Progress: ["progress"], WCF_Store_Orders: ["store"], WCF_Website_Events: ["websiteEvents"], WCF_Community_Moderator: ["forum"],
-  WCF_Development: ["development", "geography"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess"],
+  WCF_Development: ["development", "geography", "finance"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess"],
   WCF_Board_Secretary: ["board"], WCF_Board_Chair: ["board"], WCF_Board_Responder: ["board"],
 };
 

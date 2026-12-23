@@ -32,7 +32,7 @@ describe("what the menu offers", () => {
       for (const page of ["development", "geography", "finance", "board", "systems", "staffAccess", "forum"]) expect([t, page, offered(on(t), page)]).toEqual([t, page, false]);
     }
     // A role held on top of the track brings its page.
-    expect(offered(on("community", { roles: ["WCF_Development"] }), "development")).toBe(true);
+    for (const page of ["development", "geography", "finance"]) expect(offered(on("community", { roles: ["WCF_Development"] }), page)).toBe(true);
     expect(offered(on("k9", { roles: ["WCF_Community_Moderator"] }), "forum")).toBe(true);
   });
 
