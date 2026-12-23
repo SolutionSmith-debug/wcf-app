@@ -94,7 +94,7 @@ private class WCF_MemberSignupTest {
         System.assertEquals(1, [SELECT COUNT() FROM Contact WHERE Email = 'zz.shared@example.com'], 'nothing was made');
         for (Object bad : new List<Object>{ null, 'x', 7, UserInfo.getUserId() }) {
             body.put('invited', bad);
-            System.assertEquals(404, send('account', body).get('_status'), String.valueOf(bad));
+            System.assertEquals(404, send('account', body).get('_status'), 'refused: ' + bad);
         }
     }
 

@@ -319,6 +319,13 @@ const memberSteps = (t) => [
     await t.page.click("button[type=submit]");
     await t.page.waitForSelector("input[name=code]");
   }],
+  ["/member/signin (wrong password)", async () => {
+    await t.go("/member/signin");
+    await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
+    await t.page.fill("input[name=password]", "not a real password");
+    await t.page.click("button[type=submit]");
+    await t.page.waitForSelector("[role=alert]");
+  }],
   ["/signup (code, name, password and photo step)", async () => {
     await t.go("/signup");
     await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
@@ -382,13 +389,6 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".member[data-text='3'] .event-cards");
     await t.page.click(".reading-help button:has-text('Standard')");
     await t.page.waitForSelector(".member[data-text='1']");
-  }],
-  ["/member/signin (wrong password)", async () => {
-    await t.go("/member/signin");
-    await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
-    await t.page.fill("input[name=password]", "not a real password");
-    await t.page.click("button[type=submit]");
-    await t.page.waitForSelector("[role=alert]");
   }],
   ["/member", async () => {
     await t.go("/api/member/sample");
