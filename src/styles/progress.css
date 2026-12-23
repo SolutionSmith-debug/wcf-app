@@ -1,0 +1,60 @@
+/* Participant progress. The chart parts themselves are in charts.css. */
+.prog-label { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.prog-pick { display: grid; gap: 14px; margin: 4px 0 20px; }
+.prog-pick .prog-label { display: block; }
+
+.prog-test { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.prog-test p { margin: 0; }
+
+/* start to now: worst possible on the left, best possible on the right */
+.tracks { --name: 224px; --gain: 168px; }
+.tracks ul { list-style: none; margin: 0; padding: 0; }
+.tracks li + li { border-top: 1px solid var(--line); }
+.tk-head { display: flex; justify-content: space-between; margin: 0 calc(var(--gain) + 28px) 2px calc(var(--name) + 28px); font-size: 13px; color: var(--muted); }
+.tk { position: relative; display: grid; grid-template-columns: var(--name) minmax(0, 1fr) var(--gain); gap: 0 14px; align-items: center; width: 100%; min-height: 58px; padding: 8px 14px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.tk:hover { background: var(--chip); }
+.tk[aria-pressed="true"] { background: var(--chip); }
+.tk[aria-pressed="true"]::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: var(--bar); background: #DB0000; }
+.tk-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; line-height: 1.25; }
+.tk-most { padding: 2px 6px; border-radius: var(--r1); background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.tk-line { position: relative; height: 24px; margin: 0 8px; background:
+  linear-gradient(var(--edge), var(--edge)) left / 1px 10px no-repeat, linear-gradient(var(--line), var(--line)) center / 1px 10px no-repeat, linear-gradient(var(--edge), var(--edge)) right / 1px 10px no-repeat,
+  linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+.tk-line i { position: absolute; top: 50%; transition: left .5s cubic-bezier(.3, 0, .2, 1), width .5s cubic-bezier(.3, 0, .2, 1); }
+.tk-line .move { height: 6px; margin-top: -3px; background: var(--ink); }
+.tk-line .move.down { background: repeating-linear-gradient(90deg, var(--ink) 0 3px, transparent 3px 6px); }
+.tk-line .from, .tk-line .to { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; }
+.tk-line .from { background: var(--paper); border: 2px solid var(--ink); }
+.tk-line .to { width: 18px; height: 18px; margin: -9px 0 0 -9px; background: var(--ink); border: 2px solid var(--paper); }
+.tk[aria-pressed="true"] .tk-line .move:not(.down), .tk[aria-pressed="true"] .tk-line .to { background: #DB0000; }
+.tk-gain { display: flex; flex-direction: column; line-height: 1.3; }
+.tk-was { font-size: 14px; color: var(--muted); }
+@media (max-width: 760px) {
+  .tk-head { margin: 0 14px 2px; }
+  .tk { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 6px 12px 14px; }
+  .tk-line { grid-column: 1 / -1; grid-row: 2; margin: 0 10px; }
+  .tk-gain { text-align: right; }
+}
+
+/* one area over time: the chart, and what the picked check-in says */
+.prog-split { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 12px 32px; align-items: start; }
+.prog-read { border-left: 1px solid var(--line); padding-left: 24px; }
+.prog-read p { margin: 0 0 10px; }
+.prog-read .dots { margin: 16px 0 8px; }
+.prog-big { font-size: 17px; line-height: 1.3; }
+.prog-big b { display: block; font-size: 56px; line-height: 1; letter-spacing: -.01em; }
+.prog-ns { margin: 0 0 8px; }
+@media (max-width: 900px) { .prog-split { grid-template-columns: minmax(0, 1fr); } .prog-read { border-left: 0; border-top: 1px solid var(--line); padding: 16px 0 0; } }
+
+/* one small chart per cohort */
+.prog-small { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 20px 28px; }
+.prog-small li { border-top: var(--bar) solid var(--line); padding-top: 10px; }
+.prog-small li[data-picked] { border-top-color: #DB0000; }
+.prog-small h3 { margin: 0; font-size: 16px; }
+.prog-small h3 button { min-height: 32px; padding: 0; border: 0; background: none; color: var(--ink); font-weight: 700; text-align: left; text-decoration: underline; text-decoration-color: var(--edge); text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer; }
+.prog-small h3 button:hover { text-decoration-color: #DB0000; text-decoration-thickness: 2px; }
+.prog-small-n { margin: 0 0 4px; font-size: 14px; }
+.prog-notes { margin: 0; padding-left: 20px; }
+.prog-notes li { margin: 4px 0; }
+@media (prefers-reduced-motion: reduce) { .tk-line i { transition: none; } }
+@media (forced-colors: active) { .tk-line .move, .tk-line .to { background: CanvasText !important; } }

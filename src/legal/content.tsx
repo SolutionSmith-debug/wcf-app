@@ -63,7 +63,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a class's
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
@@ -95,6 +95,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             Assessment scores show only to the one person WCF has approved to view them: one person at a time, read only, with
             no download. Each time they are opened, the activity log records who opened them, whose record and when.
+          </li>
+          <li>
+            The Participant progress page shows how scores change on average, for everyone, by class, and with or without a
+            service dog. It shows only to staff with the Participant progress role and to the person approved to view scores.
+            It never shows a name or one person&rsquo;s score, and shows nothing for a group of fewer than 5 people.
           </li>
           <li>
             Weekly checks are the short quizzes after each Resiliency session, not assessments. The questions, and each
@@ -133,6 +138,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             The donor map shades states and counties by how many donors or orders are there. ZIP codes are used only on the app&rsquo;s
             server to find the county, and are never shown or kept. A county with fewer than 5 shows only as &ldquo;fewer than 5&rdquo;.
+          </li>
+          <li>
+            The volunteer skills map shows staff who work with volunteers how many are in each part of Florida or each state, and what
+            they can help with. The place comes from the ZIP code WCF has for a volunteer or, without one, their phone number&rsquo;s
+            area code. Both are used only on the app&rsquo;s server and are never shown there or kept.
           </li>
           <li>Contacts that came in with the October 2026 contact import are never used for outreach, and are left off the lapsed-donor list.</li>
         </ul>
@@ -293,6 +303,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             uses it. It is never sent to WCF. Choosing &ldquo;Standard&rdquo; clears it.
           </li>
           <li>
+            <strong>Reading help.</strong> If a member leaves &ldquo;Reading help&rdquo; open, the browser remembers that on that device
+            so it stays open on every page. It is never sent to WCF. Hiding it clears it.
+          </li>
+          <li>
             <strong>The bot check.</strong> When WCF switches on its bot check, the create-account and new-password pages show
             Cloudflare Turnstile in a small frame from Cloudflare. That frame may keep its own strictly necessary item for the check.
             It isn&rsquo;t used for advertising. See the members&rsquo; <a href="/member/privacy">privacy notice</a>.
@@ -315,7 +329,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Buttons and form fields have clear text labels, and images have text alternatives.</li>
           <li>Text meets AA contrast in light and dark mode. Status is never shown by color alone.</li>
           <li>Pages work at 200% zoom and on phone screens.</li>
-          <li>Every member page has a text size choice (Standard, Large, Largest) and, when the phone or computer has its own voice, a &ldquo;Read this page aloud&rdquo; button that marks each part as it reads.</li>
+          <li>Every member page has a &ldquo;Reading help&rdquo; button at the top. It opens a text size choice (Standard, Large, Largest) and, when the phone or computer has its own voice, a &ldquo;Read this page aloud&rdquo; button that marks each part as it reads.</li>
           <li>Each release is checked with automated accessibility tests in light and dark mode. Keyboard use was last checked on December 20, 2026.</li>
         </ul>
         <h2>Known gaps</h2>
@@ -443,7 +457,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             <strong>&ldquo;Give back&rdquo;</strong>: once you finish the course, you can offer to volunteer. The skills you pick are
             saved to your record in Salesforce as your volunteer skills, the same as on the volunteer form on WCF&rsquo;s website, and
-            your record is marked as interested in volunteering. WCF staff who work with volunteers see this and may contact you. To
+            your record is marked as interested in volunteering. WCF staff who work with volunteers see this and roughly where you are
+            (a part of Florida, or a state, from your ZIP code or your phone number&rsquo;s area code), and may contact you. To
             stop, email <Mail />.
           </li>
         </ul>
@@ -547,7 +562,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </ul>
         <h2>Text size and read-aloud</h2>
         <p>
-          The text size you choose is kept in your browser on that device, not sent to WCF. &ldquo;Read this page aloud&rdquo; uses
+          The text size you choose, and whether you leave &ldquo;Reading help&rdquo; open, are kept in your browser on that device,
+          not sent to WCF. &ldquo;Read this page aloud&rdquo; uses
           a voice that runs on your own phone or computer, so the words on the page aren&rsquo;t sent anywhere. If your device has no
           voice of its own, the button doesn&rsquo;t appear.
         </p>

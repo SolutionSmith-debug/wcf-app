@@ -418,6 +418,22 @@ activity log). Read-only towards access: nobody is given or refused anything her
 - The app adds its own storage beside Salesforce's numbers (dog handlers' photos and videos in R2, and the D1
   database size), only after Salesforce has answered for an admin.
 
+## Participant progress: average check-in scores (Seth, Dec 23 2026)
+The app's Participant progress page: how scores change after people start, for everyone, by cohort, and with or without a
+placed service dog, at each check-in point.
+- `classes/WCF_AppProgress.cls` — `GET /wcfapp/v1/progress/averages`, no parameters. Reads scores in system mode, adds them
+  up and answers with group averages only: never a name, an Id of a person or one person's score. 403 without the permission.
+- **Who:** `customPermissions/WCF_Participant_Progress` + `permissionsets/WCF_Participant_Progress` (custom permission and the
+  class, no score fields), or the score viewer. On the Staff access page as "Participant progress". Assign with `WCF_App_User`.
+- **Small groups:** nothing for fewer than 5 people. When the people left out add up to fewer than 5, the smallest cohort
+  still shown is left out with them, so nobody can be found by subtraction. With/without a dog only when both reach 5.
+- **Method:** a person's first Baseline against their newest result at each later wave; the same people in both averages;
+  their cohort is the last one that had begun by their latest check-in; everyone counts (as on the website's results page).
+  ZZTEST people are left out, except in a sandbox, where the answer says so and the page shows a notice.
+- `classes/WCF_AppProgressTest.cls` — the sums and the small-group rules on made-up rows in memory, then access and real rows.
+- Deploy order: the custom permission, `WCF_AppProgress`, the permission set, `WCF_AppProgressTest`, then the changed
+  `WCF_AppAccess` (its role list) with `WCF_AppAccessTest`.
+
 ## Staff access: a super admin gives and takes away app roles (Seth, Dec 22 2026)
 The app's Staff access page. A super admin gives or takes away WCF's own app roles for other staff, with a reason.
 It is not a general permission manager: profiles, Salesforce admin powers, new users and anything not on the list
@@ -717,6 +733,11 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   sign-up status, times and hours only: never an email, phone number or note. A staff member can't check themselves
   in or give themselves hours (`WCF_AppSafety.isOwn`). Walk-ins match an existing Contact only when the email (or
   mobile) AND last name agree; an address someone else uses sends staff back to search.
+- Skills map: `map` sends one row per active volunteer (skills, skill groups, rough place) with no name or Id, and
+  `volunteers?place=1` adds the rough place to each match. A rough place is a mailing ZIP code and state and a phone's
+  3-digit area code, nothing else. It is read in system mode, because `WCF_Volunteer_Staff` has no address fields, but
+  only for Contacts the staff member's own query returned. The app's server turns it into a wide area
+  (`worker/volunteer-map.ts`) and drops it.
 - Test: `WCF_AppEventsTest` (`ZZTEST` records, made and dropped by the test).
 - `permissionsets/WCF_Volunteer_Staff` — the class, the new fields, Volunteer Hours create/edit/delete, Volunteer
   Job create, Contact create (walk-ins). Adding people to a campaign also needs Campaign edit (Marketing User).

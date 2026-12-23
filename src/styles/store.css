@@ -1,9 +1,9 @@
 /* Store orders. Red only as the bar over a finished step and in filled tags; the words say the same thing. */
 .store-bar .stage-name { font-weight: 700; padding: 4px 0; }
-.store-msg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-weight: 600; }
+.store-msg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-weight: 700; }
 .store-msg:focus { outline: none; }
 .store-msg:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
-.store-qty { font-size: 22px; font-weight: 800; line-height: 1.1; }
+.store-qty { font-size: 22px; font-weight: 700; line-height: 1.1; }
 .dtable .store-qty { white-space: nowrap; }
 .store-orders, .store-items, .store-track { list-style: none; margin: 0; padding: 0; }
 .store-orders > li { padding: 16px 0; border-bottom: 1px solid var(--line); }
@@ -14,9 +14,9 @@
 .store-items { margin: 8px 0; }
 .store-items li { padding: 2px 0; overflow-wrap: anywhere; }
 .store-items .tag { margin-left: 8px; }
-.store-note { background: var(--chip); border-left: 4px solid var(--ink); padding: 8px 10px; }
+.store-note { background: var(--chip); border-left: var(--bar) solid var(--ink); padding: 8px 10px; }
 .store-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 10px 0 8px; max-width: 620px; }
-.store-track li { border-top: 6px solid var(--line); padding-top: 6px; display: flex; flex-direction: column; font-size: 15px; }
+.store-track li { border-top: var(--bar) solid var(--line); padding-top: 6px; display: flex; flex-direction: column; font-size: 15px; }
 .store-track li.done { border-top-color: #DB0000; }
 .store-track li:not(.done) .store-step { color: var(--muted); }
 .store-track li.done .store-step { font-weight: 700; }
