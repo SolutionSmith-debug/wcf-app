@@ -2,12 +2,16 @@
  * WCF_AppForum: the staff side of the member community in the WCF web app (rules in WCF_Forum).
  *
  *   GET  /services/apexrest/wcfappforum/v1/overview
- *        Settings, who moderates, and (moderators only) the posts waiting to be read and the list of spaces.
- *   POST /services/apexrest/wcfappforum/v1/space     {"kind","cohort","before":{"at","id"}}   moderators: read one space
+ *        Settings, who moderates, and (moderators only) the posts waiting to be read, the private messages members have
+ *        reported, the spaces, and the topics and groups.
+ *   GET  /services/apexrest/wcfappforum/v1/photo?post=<Post Id>                               moderators: a post's photo
+ *   POST /services/apexrest/wcfappforum/v1/space     {"kind","cohort"|"group","before":{"at","id"}}  moderators: read one space
  *   POST /services/apexrest/wcfappforum/v1/decide    {"post","action":"show"|"hide","reason"} moderators
- *   POST /services/apexrest/wcfappforum/v1/say       {"kind","cohort","parent","text"}        moderators: post as WCF
- *   POST /services/apexrest/wcfappforum/v1/settings  {"open","posting","reviewFirst","holdWatched","supportNote",
- *                                                     "reportsToHide","watchPhrases"}         super admins
+ *   POST /services/apexrest/wcfappforum/v1/message   {"message","action":"leave"|"hide","reason"}    moderators: a reported message
+ *   POST /services/apexrest/wcfappforum/v1/say       {"kind","cohort"|"group","topic","parent","text"}  moderators: post as WCF
+ *   POST /services/apexrest/wcfappforum/v1/group     {"id","kind":"topic"|"group","name","about","active"} moderators: add or change one
+ *   POST /services/apexrest/wcfappforum/v1/settings  {"open","posting","reviewFirst","holdWatched","supportNote","messages",
+ *                                                     "photos","reviewPhotos","emailNotices","reportsToHide","watchPhrases"}  super admins
  *
  * WHO. Moderators hold the custom permission WCF_Community_Moderator; settings are changed only by a super admin
  * (WCF_Super_Admin). Neither role gives the other. Everyone else gets 403. Nobody is named in code.
@@ -15,6 +19,10 @@
  * A moderator never decides on a post they wrote themself as a participant (403 own_record), and their own posts are
  * left out of the waiting list, counted only. Who reported a post is never sent. A watch-phrase match is a prompt to
  * read the post closely: this class opens no follow-up and scores nothing.
+ *
+ * PRIVATE MESSAGES reach a moderator only when one of the two people reported one: that message and the CONTEXT ones
+ * before it, never the rest of the conversation, and never one the moderator is part of. There is no way here to look
+ * a conversation up. The two people are told all of this before they can write.
  *
  * The community can be opened only while at least one active app user moderates it (409 no_moderator).
  *
@@ -26,6 +34,8 @@ global with sharing class WCF_AppForum {
     static final Integer QUEUE_MAX = 200;
     static final Integer EXCERPT = 300;
     static final Integer SPACES_MAX = 60;
+    /** How many messages before a reported one a moderator sees. Members are told "the few before it" (src/lib/messages.ts says the number). */
+    @TestVisible static final Integer CONTEXT = 5;
 
     @TestVisible static Boolean isMod() { return FeatureManagement.checkPermission(WCF_Forum.PERM); }
     @TestVisible static Boolean isSuper() { return FeatureManagement.checkPermission(WCF_Forum.SUPER_PERM); }
@@ -35,8 +45,16 @@ global with sharing class WCF_AppForum {
         RestRequest req = RestContext.request;
         try {
             if (!isMod() && !isSuper()) { WCF_Forum.send(403, WCF_Forum.err('not_allowed')); return; }
-            if (route(req.requestURI) != 'overview' || !req.params.isEmpty()) { WCF_Forum.send(404, WCF_Forum.err('not_found')); return; }
+            String r = route(req.requestURI);
+            if (r == 'photo' && req.params.size() == 1) {
+                if (!isMod()) { WCF_Forum.send(403, WCF_Forum.err('not_allowed')); return; }
+                SYS.photo(WCF_Forum.postId(req.params.get('post')));
+                return;
+            }
+            if (r != 'overview' || !req.params.isEmpty()) { WCF_Forum.send(404, WCF_Forum.err('not_found')); return; }
             WCF_Forum.send(200, overview());
+        } catch (WCF_Forum.StopException s) {
+            WCF_Forum.send(s.status, WCF_Forum.err(s.code));
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_AppForum GET ' + e.getTypeName() + ': ' + e.getMessage());
             WCF_Forum.send(500, WCF_Forum.err('server_error'));
@@ -52,14 +70,14 @@ global with sharing class WCF_AppForum {
             Boolean sup = isSuper();
             if (!mod && !sup) { WCF_Forum.send(403, WCF_Forum.err('not_allowed')); return; }
             String r = route(req.requestURI);
-            if (!new Set<String>{ 'space', 'decide', 'say', 'settings' }.contains(r) || !req.params.isEmpty()) {
+            if (!new Set<String>{ 'space', 'decide', 'message', 'say', 'group', 'settings' }.contains(r) || !req.params.isEmpty()) {
                 WCF_Forum.send(404, WCF_Forum.err('not_found')); return;
             }
             if (r == 'settings' ? !sup : !mod) { WCF_Forum.send(403, WCF_Forum.err('not_allowed')); return; }
             Map<String, Object> b = WCF_Forum.body(req);
             if (b == null) { WCF_Forum.send(400, WCF_Forum.err('bad_request')); return; }
             sp = Database.setSavepoint();
-            WCF_Forum.send(200, r == 'space' ? space(b) : r == 'decide' ? decide(b) : r == 'say' ? say(b) : settings(b));
+            WCF_Forum.send(200, r == 'space' ? space(b) : r == 'decide' ? decide(b) : r == 'message' ? message(b) : r == 'say' ? say(b) : r == 'group' ? topicOrGroup(b) : settings(b));
         } catch (WCF_Forum.StopException s) {
             if (sp != null) Database.rollback(sp);
             WCF_Forum.send(s.status, WCF_Forum.err(s.code));
@@ -87,27 +105,34 @@ global with sharing class WCF_AppForum {
             'asOf' => WCF_Forum.stamp(System.now()), 'canSet' => isSuper(), 'moderator' => mod,
             'settings' => new Map<String, Object>{
                 'open' => cfg.open, 'posting' => cfg.posting, 'reviewFirst' => cfg.reviewFirst, 'holdWatched' => cfg.holdWatched,
-                'supportNote' => cfg.supportNote, 'reportsToHide' => cfg.reportsToHide, 'watchPhrases' => cfg.phrases
+                'supportNote' => cfg.supportNote, 'messages' => cfg.messages, 'photos' => cfg.photos, 'reviewPhotos' => cfg.reviewPhotos, 'emailNotices' => cfg.emailNotices, 'reportsToHide' => cfg.reportsToHide, 'watchPhrases' => cfg.phrases
             },
             'builtIn' => !cfg.saved, 'changedBy' => cfg.changedBy, 'changedOn' => WCF_Forum.stamp(cfg.changedOn),
-            'moderators' => names, 'queue' => new List<Object>(), 'own' => 0, 'spaces' => new List<Object>()
+            'moderators' => names, 'queue' => new List<Object>(), 'own' => 0, 'spaces' => new List<Object>(),
+            'messages' => new List<Object>(), 'groups' => new List<Object>()
         };
         if (mod) {
             SYS.queue(out);
             out.put('spaces', SYS.spaces());
+            SYS.reportedMessages(out);
+            out.put('groups', SYS.groups());
         }
         return out;
     }
 
     /** A super admin saves all the settings at once. Opening needs somebody to moderate. */
     static Map<String, Object> settings(Map<String, Object> b) {
-        only(b, new Set<String>{ 'open', 'posting', 'reviewFirst', 'holdWatched', 'supportNote', 'reportsToHide', 'watchPhrases' });
+        only(b, new Set<String>{ 'open', 'posting', 'reviewFirst', 'holdWatched', 'supportNote', 'messages', 'photos', 'reviewPhotos', 'emailNotices', 'reportsToHide', 'watchPhrases' });
         WCF_Forum.Config c = new WCF_Forum.Config();
         c.open = flag(b, 'open');
         c.posting = flag(b, 'posting');
         c.reviewFirst = flag(b, 'reviewFirst');
         c.holdWatched = flag(b, 'holdWatched');
         c.supportNote = flag(b, 'supportNote');
+        c.messages = flag(b, 'messages');
+        c.photos = flag(b, 'photos');
+        c.reviewPhotos = flag(b, 'reviewPhotos');
+        c.emailNotices = flag(b, 'emailNotices');
         Object n = b.get('reportsToHide');
         if (!(n instanceof Integer) || (Integer) n < 0 || (Integer) n > WCF_Forum.REPORTS_MAX) throw WCF_Forum.stop(400, 'bad_request');
         c.reportsToHide = (Integer) n;
@@ -132,18 +157,16 @@ global with sharing class WCF_AppForum {
     // =========================== moderating ===========================
 
     static WCF_Forum.Space spaceOf(Map<String, Object> b) {
-        String kind = b.get('kind') instanceof String ? (String) b.get('kind') : null;
-        Object rawCohort = b.get('cohort');
-        Id cohort = rawCohort == null ? null : WCF_Forum.cohortId(rawCohort);
-        if (kind != 'class' && kind != 'graduates') throw WCF_Forum.stop(400, 'bad_request');
-        if ((kind == 'class') != (cohort != null) || (rawCohort != null && cohort == null)) throw WCF_Forum.stop(400, 'bad_request');
-        String name = kind == 'class' ? SYS.cohortName(cohort) : null;
-        if (kind == 'class' && name == null) throw WCF_Forum.stop(404, 'not_found');
-        return new WCF_Forum.Space(kind, cohort, name);
+        WCF_Forum.Space s = WCF_Forum.asked(b);
+        if (s.kind != 'graduates') {
+            s.name = s.kind == 'class' ? SYS.cohortName(s.key) : SYS.groupName(s.key);
+            if (s.name == null) throw WCF_Forum.stop(404, 'not_found');
+        }
+        return s;
     }
 
     static Map<String, Object> space(Map<String, Object> b) {
-        only(b, new Set<String>{ 'kind', 'cohort', 'before' });
+        only(b, new Set<String>{ 'kind', 'cohort', 'group', 'before' });
         WCF_Forum.Space s = spaceOf(b);
         Object raw = b.get('before');
         DateTime beforeAt;
@@ -157,7 +180,7 @@ global with sharing class WCF_AppForum {
         }
         Map<String, Object> out = SYS.threads(s, beforeAt, beforeId);
         out.put('asOf', WCF_Forum.stamp(System.now()));
-        out.put('space', new Map<String, Object>{ 'kind' => s.kind, 'cohort' => s.cohortId, 'name' => s.name });
+        out.put('space', new Map<String, Object>{ 'kind' => s.kind, 'cohort' => s.cohortId(), 'group' => s.groupId(), 'name' => s.name });
         return out;
     }
 
@@ -172,23 +195,48 @@ global with sharing class WCF_AppForum {
         return new Map<String, Object>{ 'ok' => true, 'post' => SYS.decide(postId, action == 'show', reason) };
     }
 
+    /** A message a member reported: leave it, or take it down. The reports on it are closed either way. */
+    static Map<String, Object> message(Map<String, Object> b) {
+        only(b, new Set<String>{ 'message', 'action', 'reason' });
+        Id mid = WCF_Forum.idOf(b.get('message'), WCF_Community_Message__c.SObjectType);
+        String action = b.get('action') instanceof String ? (String) b.get('action') : null;
+        if (mid == null || (action != 'leave' && action != 'hide')) throw WCF_Forum.stop(400, 'bad_request');
+        Object raw = b.get('reason');
+        String reason = raw instanceof String ? WCF_Forum.HIDE_REASONS.get((String) raw) : null;
+        if (action == 'hide' ? reason == null : raw != null) throw WCF_Forum.stop(400, 'bad_request');
+        SYS.decideMessage(mid, action == 'hide', reason);
+        return new Map<String, Object>{ 'ok' => true };
+    }
+
+    /** Adds a topic or a group, or renames, reworks, closes or reopens one. Its kind never changes. Nothing is deleted. */
+    static Map<String, Object> topicOrGroup(Map<String, Object> b) {
+        only(b, new Set<String>{ 'id', 'kind', 'name', 'about', 'active' });
+        Id gid = b.get('id') == null ? null : WCF_Forum.groupId(b.get('id'));
+        String kind = b.get('kind') == 'topic' ? WCF_Forum.TOPIC : b.get('kind') == 'group' ? WCF_Forum.GROUP_KIND : null;
+        String name = WCF_Forum.clean(b.get('name'), WCF_Forum.GROUP_NAME_MAX), about = b.get('about') == null ? null : WCF_Forum.clean(b.get('about'), WCF_Forum.ABOUT_MAX);
+        if ((b.get('id') != null && gid == null) || kind == null || name == null || (b.get('about') != null && about == null)) throw WCF_Forum.stop(400, 'bad_request');
+        SYS.saveGroup(gid, kind, name.normalizeSpace(), about == null ? null : about.normalizeSpace(), flag(b, 'active'));
+        return new Map<String, Object>{ 'ok' => true, 'groups' => SYS.groups() };
+    }
+
     static Map<String, Object> say(Map<String, Object> b) {
-        only(b, new Set<String>{ 'kind', 'cohort', 'parent', 'text' });
+        only(b, new Set<String>{ 'kind', 'cohort', 'group', 'topic', 'parent', 'text' });
         Object rawParent = b.get('parent');
         Id parent = rawParent == null ? null : WCF_Forum.postId(rawParent);
         if (rawParent != null && parent == null) throw WCF_Forum.stop(400, 'bad_request');
         WCF_Forum.Space s = parent == null ? spaceOf(b) : null;
-        if (parent != null && (b.get('kind') != null || b.get('cohort') != null)) throw WCF_Forum.stop(400, 'bad_request');
+        if (parent != null && (b.get('kind') != null || b.get('cohort') != null || b.get('group') != null || b.get('topic') != null)) throw WCF_Forum.stop(400, 'bad_request');
         String text = WCF_Forum.clean(b.get('text'), parent == null ? WCF_Forum.POST_MAX : WCF_Forum.REPLY_MAX);
         if (text == null) throw WCF_Forum.stop(400, 'bad_text');
-        return new Map<String, Object>{ 'ok' => true, 'post' => SYS.say(s, parent, text) };
+        if (b.get('topic') != null && s.kind != 'graduates') throw WCF_Forum.stop(400, 'bad_request');
+        return new Map<String, Object>{ 'ok' => true, 'post' => SYS.say(s, WCF_Forum.topicFrom(b.get('topic')), parent, text) };
     }
 
     @TestVisible static final Records SYS = new Records();
 
     /** Posts and reports, read and written in system mode. Every caller above has checked the signed-in user's role first. */
     @TestVisible without sharing class Records {
-        final String FIELDS = 'Id, Name, Parent__c, Parent__r.Body__c, Author__c, Author__r.Name, Staff_Author__r.Name, Space__c, Cohort__c, Cohort__r.Name, '
+        final String FIELDS = 'Id, Name, Parent__c, Parent__r.Body__c, Author__c, Author__r.Name, Staff_Author__r.Name, Space__c, Cohort__c, Cohort__r.Name, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, '
             + 'Body__c, Status__c, Held_For__c, Watch_Match__c, CreatedDate, Last_Activity__c, Decision__c, Decided_By__r.Name, Decided_On__c, Hidden_Reason__c';
 
         void save(WCF_Forum.Config c) { WCF_Forum.save(c); }
@@ -196,6 +244,95 @@ global with sharing class WCF_AppForum {
         String cohortName(Id cohort) {
             List<Cohort__c> cs = [SELECT Name FROM Cohort__c WHERE Id = :cohort];
             return cs.isEmpty() ? null : cs[0].Name;
+        }
+
+        String groupName(Id g) {
+            List<WCF_Community_Group__c> gs = [SELECT Name FROM WCF_Community_Group__c WHERE Id = :g AND Kind__c = :WCF_Forum.GROUP_KIND];
+            return gs.isEmpty() ? null : gs[0].Name;
+        }
+
+        /** Every topic and group, closed ones last, with how many posts carry it and how many people are in it. */
+        List<Object> groups() {
+            Map<Id, Integer> posts = new Map<Id, Integer>(), people = new Map<Id, Integer>();
+            for (AggregateResult a : [SELECT Group__c g, COUNT(Id) n FROM WCF_Community_Post__c WHERE Group__c != null AND Parent__c = null
+                    AND Status__c != :WCF_Forum.REMOVED GROUP BY Group__c LIMIT 1000]) posts.put((Id) a.get('g'), (Integer) a.get('n'));
+            for (AggregateResult a : [SELECT Group__c g, COUNT_DISTINCT(Member__c) n FROM WCF_Community_Membership__c WHERE Group__c != null GROUP BY Group__c LIMIT 1000])
+                people.put((Id) a.get('g'), (Integer) a.get('n'));
+            List<Object> out = new List<Object>();
+            for (WCF_Community_Group__c g : [SELECT Id, Name, Kind__c, About__c, Active__c FROM WCF_Community_Group__c ORDER BY Active__c DESC, Name LIMIT 500]) {
+                out.add(new Map<String, Object>{ 'id' => g.Id, 'kind' => g.Kind__c == WCF_Forum.GROUP_KIND ? 'group' : 'topic', 'name' => g.Name, 'about' => g.About__c,
+                    'active' => g.Active__c, 'posts' => posts.containsKey(g.Id) ? posts.get(g.Id) : 0, 'members' => people.containsKey(g.Id) ? people.get(g.Id) : 0 });
+            }
+            return out;
+        }
+
+        void saveGroup(Id gid, String kind, String name, String about, Boolean active) {
+            if (gid != null && [SELECT COUNT() FROM WCF_Community_Group__c WHERE Id = :gid AND Kind__c = :kind] == 0) throw WCF_Forum.stop(404, 'not_found');
+            if (active) {
+                if ([SELECT COUNT() FROM WCF_Community_Group__c WHERE Kind__c = :kind AND Active__c = true AND Name = :name AND Id != :gid] > 0) throw WCF_Forum.stop(409, 'same_name');
+                if ([SELECT COUNT() FROM WCF_Community_Group__c WHERE Kind__c = :kind AND Active__c = true AND Id != :gid] >= WCF_Forum.GROUPS_MAX) throw WCF_Forum.stop(409, 'too_many');
+            }
+            WCF_Community_Group__c g = new WCF_Community_Group__c(Name = name, Kind__c = kind, About__c = about, Active__c = active);
+            if (gid != null) { g.Id = gid; update g; } else insert g;
+        }
+
+        /** The photo on a post, for a moderator. Never on the moderator's own post: like the rest of its handling. */
+        void photo(Id postId) {
+            List<WCF_Community_Post__c> ps = postId == null ? new List<WCF_Community_Post__c>() : [SELECT Photo__c FROM WCF_Community_Post__c WHERE Id = :postId];
+            try {
+                WCF_MemberPhoto.sendPicture(postId, ps.isEmpty() ? null : WCF_Forum.idOf(ps[0].Photo__c, ContentDocument.SObjectType));
+            } catch (WCF_MemberPhoto.StopException none) {
+                throw WCF_Forum.stop(404, 'not_found');
+            }
+        }
+
+        /**
+         * Private messages with an open report: each with the CONTEXT before it, oldest first, and full names, so a
+         * moderator can act. One the moderator is part of is counted with their own posts and left out.
+         */
+        void reportedMessages(Map<String, Object> out) {
+            Map<Id, List<Object>> reps = new Map<Id, List<Object>>();
+            for (WCF_Community_Report__c r : [SELECT Message__c, Reason__c, CreatedDate FROM WCF_Community_Report__c
+                    WHERE Message__c != null AND Status__c = :WCF_Forum.REPORT_OPEN ORDER BY CreatedDate ASC LIMIT 200]) {
+                if (!reps.containsKey(r.Message__c)) reps.put(r.Message__c, new List<Object>());
+                reps.get(r.Message__c).add(new Map<String, Object>{ 'reason' => key(WCF_Forum.REPORT_REASONS, r.Reason__c), 'at' => WCF_Forum.stamp(r.CreatedDate) });
+            }
+            List<Object> rows = new List<Object>();
+            Integer own = 0;
+            if (!reps.isEmpty()) {
+                for (WCF_Community_Message__c m : [SELECT Id, Name, Conversation__c, Conversation__r.Person_A__c, Conversation__r.Person_B__c, Conversation__r.Person_A__r.Name,
+                        Conversation__r.Person_B__r.Name, Sender__c, Body__c, Status__c, CreatedDate FROM WCF_Community_Message__c WHERE Id IN :reps.keySet() ORDER BY CreatedDate ASC LIMIT 30]) {
+                    if (WCF_AppSafety.isOwn(m.Conversation__r.Person_A__c) || WCF_AppSafety.isOwn(m.Conversation__r.Person_B__c)) { own++; continue; }
+                    List<WCF_Community_Message__c> near = [SELECT Id, Sender__c, Body__c, Status__c, CreatedDate FROM WCF_Community_Message__c
+                        WHERE Conversation__c = :m.Conversation__c AND Id != :m.Id AND CreatedDate <= :m.CreatedDate ORDER BY CreatedDate DESC, Id DESC LIMIT :CONTEXT];
+                    List<Object> before = new List<Object>();
+                    for (Integer i = near.size() - 1; i >= 0; i--) before.add(line(near[i], m));
+                    Map<String, Object> v = line(m, m);
+                    v.putAll(new Map<String, Object>{ 'id' => m.Id, 'ref' => m.Name, 'reports' => reps.get(m.Id), 'before' => before });
+                    rows.add(v);
+                }
+            }
+            out.put('messages', rows);
+            out.put('own', (Integer) out.get('own') + own);
+        }
+        Map<String, Object> line(WCF_Community_Message__c x, WCF_Community_Message__c m) {
+            Boolean a = x.Sender__c == m.Conversation__r.Person_A__c;
+            return new Map<String, Object>{ 'from' => x.Sender__c == null ? null : new Map<String, Object>{ 'personId' => x.Sender__c,
+                'name' => a ? m.Conversation__r.Person_A__r.Name : m.Conversation__r.Person_B__r.Name }, 'text' => x.Body__c, 'at' => WCF_Forum.stamp(x.CreatedDate),
+                'status' => x.Status__c == null ? null : x.Status__c.toLowerCase() };
+        }
+
+        void decideMessage(Id mid, Boolean hide, String reason) {
+            List<WCF_Community_Message__c> ms = [SELECT Id, Status__c, Conversation__r.Person_A__c, Conversation__r.Person_B__c FROM WCF_Community_Message__c WHERE Id = :mid];
+            // Only a message somebody has reported and nobody has settled: there is no other way to one.
+            if (ms.isEmpty() || [SELECT COUNT() FROM WCF_Community_Report__c WHERE Message__c = :mid AND Status__c = :WCF_Forum.REPORT_OPEN] == 0) throw WCF_Forum.stop(404, 'not_found');
+            WCF_Community_Message__c m = ms[0];
+            if (WCF_AppSafety.isOwn(m.Conversation__r.Person_A__c) || WCF_AppSafety.isOwn(m.Conversation__r.Person_B__c)) throw WCF_Forum.stop(403, 'own_record');
+            WCF_Community_Message__c u = new WCF_Community_Message__c(Id = mid, Decided_By__c = UserInfo.getUserId(), Decided_On__c = System.now());
+            // One its sender already took back stays taken back.
+            if (hide && m.Status__c == WCF_Forum.SHOWN) { u.Status__c = WCF_Forum.HIDDEN; u.Hidden_Reason__c = reason; }
+            update u;
+            WCF_Forum.closeReports([SELECT Id FROM WCF_Community_Report__c WHERE Message__c = :mid AND Status__c = :WCF_Forum.REPORT_OPEN LIMIT 200], UserInfo.getUserId());
         }
 
         /** Open reports on these posts, oldest first: the reason and the time, never who. */
@@ -241,20 +378,25 @@ global with sharing class WCF_AppForum {
             Map<Id, DateTime> latest = new Map<Id, DateTime>();
             Integer grads = 0;
             DateTime gradsLatest;
-            for (AggregateResult a : [SELECT Space__c s, Cohort__c c, COUNT(Id) n, MAX(CreatedDate) t FROM WCF_Community_Post__c
-                    WHERE Status__c != :WCF_Forum.REMOVED GROUP BY Space__c, Cohort__c LIMIT 500]) {
-                if ((String) a.get('s') == WCF_Forum.GRADUATES) { grads += (Integer) a.get('n'); gradsLatest = (DateTime) a.get('t'); continue; }
-                Id c = (Id) a.get('c');
+            for (AggregateResult a : [SELECT Space__c s, Cohort__c c, Group__c g, COUNT(Id) n, MAX(CreatedDate) t FROM WCF_Community_Post__c
+                    WHERE Status__c != :WCF_Forum.REMOVED GROUP BY Space__c, Cohort__c, Group__c LIMIT 1000]) {
+                DateTime t = (DateTime) a.get('t');
+                // In the graduates' space the group is only a post's topic.
+                if ((String) a.get('s') == WCF_Forum.GRADUATES) { grads += (Integer) a.get('n'); if (gradsLatest == null || t > gradsLatest) gradsLatest = t; continue; }
+                Id c = (Id) a.get((String) a.get('s') == WCF_Forum.GROUP_SPACE ? 'g' : 'c');
                 if (c == null) continue;
                 counts.put(c, (Integer) a.get('n'));
                 latest.put(c, (DateTime) a.get('t'));
             }
             List<Object> out = new List<Object>();
-            out.add(new Map<String, Object>{ 'kind' => 'graduates', 'cohort' => null, 'name' => null, 'posts' => grads, 'lastPostOn' => WCF_Forum.stamp(gradsLatest) });
+            out.add(new Map<String, Object>{ 'kind' => 'graduates', 'cohort' => null, 'group' => null, 'name' => null, 'posts' => grads, 'lastPostOn' => WCF_Forum.stamp(gradsLatest) });
             Set<Id> withPosts = counts.keySet();
+            for (WCF_Community_Group__c g : [SELECT Id, Name FROM WCF_Community_Group__c WHERE Kind__c = :WCF_Forum.GROUP_KIND AND (Active__c = true OR Id IN :withPosts) ORDER BY Name LIMIT :SPACES_MAX])
+                out.add(new Map<String, Object>{ 'kind' => 'group', 'cohort' => null, 'group' => g.Id, 'name' => g.Name,
+                    'posts' => counts.containsKey(g.Id) ? counts.get(g.Id) : 0, 'lastPostOn' => WCF_Forum.stamp(latest.get(g.Id)) });
             for (Cohort__c c : [SELECT Id, Name FROM Cohort__c WHERE Id IN :withPosts OR (Status__c != 'Completed' AND Status__c != 'Cancelled')
                     ORDER BY Start_Date__c DESC NULLS LAST, Name ASC LIMIT :SPACES_MAX]) {
-                out.add(new Map<String, Object>{ 'kind' => 'class', 'cohort' => c.Id, 'name' => c.Name,
+                out.add(new Map<String, Object>{ 'kind' => 'class', 'cohort' => c.Id, 'group' => null, 'name' => c.Name,
                     'posts' => counts.containsKey(c.Id) ? counts.get(c.Id) : 0, 'lastPostOn' => WCF_Forum.stamp(latest.get(c.Id)) });
             }
             return out;
@@ -263,9 +405,9 @@ global with sharing class WCF_AppForum {
         /** One page of a space as staff see it: every thread and reply, whatever its state, newest activity first. */
         Map<String, Object> threads(WCF_Forum.Space s, DateTime beforeAt, Id beforeId) {
             String pick = s.picklist();
-            Id cohort = s.cohortId;
+            Id cohort = s.cohortId(), grp = s.groupId();
             Integer take = WCF_Forum.PAGE + 1;
-            String q = 'SELECT ' + FIELDS + ' FROM WCF_Community_Post__c WHERE Parent__c = null AND Space__c = :pick AND Cohort__c = :cohort';
+            String q = 'SELECT ' + FIELDS + ' FROM WCF_Community_Post__c WHERE Parent__c = null AND Space__c = :pick AND Cohort__c = :cohort' + (grp == null ? '' : ' AND Group__c = :grp');
             if (beforeId != null) q += ' AND (Last_Activity__c < :beforeAt OR (Last_Activity__c = :beforeAt AND Id < :beforeId))';
             List<WCF_Community_Post__c> tops = Database.query(q + ' ORDER BY Last_Activity__c DESC NULLS LAST, Id DESC LIMIT :take');
             Map<String, Object> more = null;
@@ -324,22 +466,24 @@ global with sharing class WCF_AppForum {
         }
 
         /** WCF's own words in a space, shown at once. Members see "WCF", never the staff member's name. */
-        Map<String, Object> say(WCF_Forum.Space s, Id parent, String text) {
+        Map<String, Object> say(WCF_Forum.Space s, Id topic, Id parent, String text) {
             Id threadId;
             String pick;
-            Id cohort;
+            Id cohort, grp;
             if (parent != null) {
-                List<WCF_Community_Post__c> ps = [SELECT Id, Parent__c, Space__c, Cohort__c FROM WCF_Community_Post__c WHERE Id = :parent];
+                List<WCF_Community_Post__c> ps = [SELECT Id, Parent__c, Space__c, Cohort__c, Group__c FROM WCF_Community_Post__c WHERE Id = :parent];
                 if (ps.isEmpty()) throw WCF_Forum.stop(404, 'not_found');
                 threadId = ps[0].Parent__c == null ? ps[0].Id : ps[0].Parent__c;
                 pick = ps[0].Space__c;
                 cohort = ps[0].Cohort__c;
+                if (pick == WCF_Forum.GROUP_SPACE) grp = ps[0].Group__c;
             } else {
                 pick = s.picklist();
-                cohort = s.cohortId;
+                cohort = s.cohortId();
+                grp = s.kind == 'graduates' ? topic : s.groupId();
             }
             DateTime now = System.now();
-            WCF_Community_Post__c p = new WCF_Community_Post__c(Staff_Author__c = UserInfo.getUserId(), Space__c = pick, Cohort__c = cohort,
+            WCF_Community_Post__c p = new WCF_Community_Post__c(Staff_Author__c = UserInfo.getUserId(), Space__c = pick, Cohort__c = cohort, Group__c = grp,
                 Parent__c = threadId, Body__c = text, Status__c = WCF_Forum.SHOWN, Shown_On__c = now, Last_Activity__c = threadId == null ? now : null);
             insert p;
             if (threadId != null) WCF_Forum.touch(threadId);
@@ -361,12 +505,14 @@ global with sharing class WCF_AppForum {
             };
             return new Map<String, Object>{
                 'id' => p.Id, 'ref' => p.Name, 'kind' => WCF_Forum.kindOf(p.Space__c), 'cohort' => p.Cohort__c,
-                'space' => p.Cohort__r == null ? null : p.Cohort__r.Name, 'replyTo' => p.Parent__c, 'replyToText' => thread,
+                'group' => p.Space__c == WCF_Forum.GROUP_SPACE ? p.Group__c : null, 'topic' => p.Space__c == WCF_Forum.GRADUATES && p.Group__r != null ? p.Group__r.Name : null,
+                'space' => p.Space__c == WCF_Forum.GROUP_SPACE ? (p.Group__r == null ? null : p.Group__r.Name) : p.Cohort__r == null ? null : p.Cohort__r.Name,
+                'picture' => p.Photo__c != null, 'alt' => p.Photo_Alt__c, 'replyTo' => p.Parent__c, 'replyToText' => thread,
                 'author' => p.Author__c == null ? null : new Map<String, Object>{ 'personId' => p.Author__c, 'name' => p.Author__r.Name },
                 'postedBy' => p.Author__c != null || p.Staff_Author__r == null ? null : p.Staff_Author__r.Name,
                 'text' => p.Body__c, 'at' => WCF_Forum.stamp(p.CreatedDate), 'status' => p.Status__c == null ? null : p.Status__c.toLowerCase(),
                 'heldFor' => own ? null : p.Held_For__c == WCF_Forum.HELD_WATCH ? 'watch' : p.Held_For__c == WCF_Forum.HELD_REPORTED ? 'reported'
-                    : p.Held_For__c == WCF_Forum.HELD_REVIEW ? 'review' : null,
+                    : p.Held_For__c == WCF_Forum.HELD_PHOTO ? 'photo' : p.Held_For__c == WCF_Forum.HELD_REVIEW ? 'review' : null,
                 'watch' => !own && p.Watch_Match__c == true, 'reports' => own || reps == null ? new List<Object>() : reps,
                 'decided' => decided, 'own' => own
             };

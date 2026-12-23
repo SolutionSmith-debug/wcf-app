@@ -26,7 +26,7 @@
 @RestResource(urlMapping='/wcfmemberphoto/v1/*')
 global without sharing class WCF_MemberPhoto {
     public static final String TITLE = 'Profile photo (WCF app)';
-    @TestVisible static final Integer MAX_BYTES = 1000000;
+    public static final Integer MAX_BYTES = 1000000;
     static final Set<String> JPEG = new Set<String>{ 'JPG', 'JPEG' };
 
     public class StopException extends Exception { public Integer status; public String code; }
@@ -136,8 +136,8 @@ global without sharing class WCF_MemberPhoto {
         Database.emptyRecycleBin(docs);
     }
 
-    /** The picture itself, for `viewer` (the signed-in member), if it is a JPEG the app can show. */
-    static void sendPicture(Id viewer, Id docId) {
+    /** The picture itself, for `viewer` (the signed-in member), if it is a JPEG the app can show. WCF_MemberForum sends a post's photo with it too. */
+    public static void sendPicture(Id viewer, Id docId) {
         if (docId == null) throw fail(404, 'not_found');
         List<ContentVersion> vs = [SELECT Id, ContentSize, FileType FROM ContentVersion WHERE ContentDocumentId = :docId AND IsLatest = true LIMIT 1];
         if (vs.isEmpty() || vs[0].ContentSize == null || vs[0].ContentSize > MAX_BYTES || !JPEG.contains(vs[0].FileType)) throw fail(404, 'not_found');

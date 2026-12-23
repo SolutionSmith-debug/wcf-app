@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Visited_On__c</fullName>
+    <description>When they last opened the Community or the Messages page. At most one email goes out until the next visit.</description>
+    <label>Last Visit</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Person_B__c</fullName>
+    <description>The other one.</description>
+    <label>Person B</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>Community Conversations (B)</relationshipLabel>
+    <relationshipName>WCF_Conversations_B</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

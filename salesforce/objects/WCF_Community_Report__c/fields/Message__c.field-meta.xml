@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Message__c</fullName>
+    <description>The private message reported, when the report is about one. Empty for a report of a post.</description>
+    <label>Message</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Community_Message__c</referenceTo>
+    <relationshipLabel>Reports</relationshipLabel>
+    <relationshipName>Reports</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

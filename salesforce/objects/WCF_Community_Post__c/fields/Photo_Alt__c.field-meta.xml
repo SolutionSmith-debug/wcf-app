@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Photo_Alt__c</fullName>
+    <description>What the writer said is in the photo, for people who can't see it.</description>
+    <label>Photo Description</label>
+    <length>200</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

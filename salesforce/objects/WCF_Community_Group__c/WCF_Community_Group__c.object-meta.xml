@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A topic or a group in the graduates' part of the member community. A topic is a label on a post in the graduates' space. A group is its own space that a graduate joins and leaves. Added, renamed and closed by a community moderator in the app. Never named after a person or a health matter that would say something about everyone in it.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Community Group</label>
+    <nameField>
+        <label>Name</label>
+        <trackHistory>true</trackHistory>
+        <type>Text</type>
+    </nameField>
+    <pluralLabel>Community Groups</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

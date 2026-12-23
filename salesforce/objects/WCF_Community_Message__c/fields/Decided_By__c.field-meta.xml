@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Decided_By__c</fullName>
+    <description>The moderator who read it after a report.</description>
+    <label>Decided By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Community Messages Decided</relationshipLabel>
+    <relationshipName>WCF_Messages_Decided</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

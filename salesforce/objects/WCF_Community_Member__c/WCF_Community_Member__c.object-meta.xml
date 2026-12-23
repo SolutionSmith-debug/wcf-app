@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One member's own community choices: whether other graduates can message them (and when they agreed to how messages work), whether WCF may email them that something is new, and when they last looked. Written by the app for the signed-in member. If a merge leaves two for one person, the one changed last counts.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Community Member</label>
+    <nameField>
+        <displayFormat>CM-{000000}</displayFormat>
+        <label>Community Member Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Community Members</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

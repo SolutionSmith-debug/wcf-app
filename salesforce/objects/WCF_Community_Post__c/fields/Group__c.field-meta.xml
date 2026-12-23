@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Group__c</fullName>
+    <description>In the graduates' space: the topic picked for a post, if any. In a group's space: the group.</description>
+    <label>Topic Or Group</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Community_Group__c</referenceTo>
+    <relationshipLabel>Posts</relationshipLabel>
+    <relationshipName>Posts</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

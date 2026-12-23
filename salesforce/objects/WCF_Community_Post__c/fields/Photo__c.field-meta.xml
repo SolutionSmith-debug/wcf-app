@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Photo__c</fullName>
+    <description>The Salesforce File Id (069...) of the photo on this post. The File is linked to this record.</description>
+    <label>Photo File</label>
+    <length>18</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>
