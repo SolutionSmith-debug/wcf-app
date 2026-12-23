@@ -240,7 +240,7 @@ public without sharing class WCF_PersonMerge {
 
     /** An open request about either record. */
     static Id openMerge(Set<Id> ids, Id except) {
-        for (WCF_Merge__c m : [SELECT Id, Request__r.Status__c, Request__r.Expires_On__c FROM WCF_Merge__c
+        for (WCF_Merge__c m : [SELECT Id, Status__c, Request__r.Status__c, Request__r.Expires_On__c FROM WCF_Merge__c
                 WHERE Status__c = :ASKED AND Id != :except AND (Keep_Id__c IN :ids OR Gone_Id__c IN :ids) ORDER BY CreatedDate DESC LIMIT 50])
             if (new Set<String>{ 'waiting', 'approved', 'board' }.contains(stateOf(m))) return m.Id;
         return null;
@@ -416,7 +416,10 @@ public without sharing class WCF_PersonMerge {
     /** How many attached records, not counting safety follow-ups (the number goes on the approval request). */
     static Integer visible(List<Row> rows) {
         Set<Id> all = new Set<Id>(), outreach = new Set<Id>();
-        for (Row r : rows) { all.add(r.recordId); if (r.obj == 'WCF_Outreach__c') outreach.add(r.recordId); }
+        for (Row r : rows) {
+            if (r.obj != 'Account') all.add(r.recordId);   // the household stays where it is
+            if (r.obj == 'WCF_Outreach__c') outreach.add(r.recordId);
+        }
         if (outreach.isEmpty()) return all.size();
         Set<String> flags = WCF_AppSafety.FLAG_REASONS;
         return all.size() - [SELECT COUNT() FROM WCF_Outreach__c WHERE Id IN :outreach AND Reason__c IN :flags];
@@ -847,7 +850,8 @@ public without sharing class WCF_PersonMerge {
         List<String> carries = new List<String>();
         Set<String> chosen = new Set<String>();
         for (String k : CHOICES) chosen.addAll(GROUPS.get(k));
-        for (String f : ch.keySet()) if (!chosen.contains(f)) carries.add(CONTACT_FIELDS.get(f.toLowerCase()).getDescribe().getLabel());
+        for (String f : ch.keySet()) if (!chosen.contains(f)) carries.add(label(f));
+        if (has(STUDY) && blank(val(keep, STUDY)) && !blank(val(gone, STUDY))) carries.add(label(STUDY));
         return new Map<String, Object>{
             'keep' => side(keep, keepRows), 'gone' => side(gone, goneRows), 'rows' => compared(keep, gone, picks), 'why' => why(keep, gone),
             'refusal' => refusal(keep, gone, except), 'keepReasons' => an.get('keep'), 'goneReasons' => an.get('gone'),
