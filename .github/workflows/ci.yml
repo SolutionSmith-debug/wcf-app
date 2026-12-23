@@ -1,5 +1,6 @@
 name: ci
 
+# A pull request is checked once, joined with main. A push to any other branch gets the secret scan only.
 on:
   push:
   pull_request:
@@ -14,6 +15,7 @@ permissions:
 
 jobs:
   app:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -29,8 +31,13 @@ jobs:
       - name: Build
         run: npm run build
 
-  # WCAG 2.2 AA check (axe-core) on every page, light + dark, in sample-data mode.
+  # WCAG 2.2 AA check (axe-core) on every page, light and dark side by side, in sample-data mode.
   accessibility:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        color: [light, dark]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -44,6 +51,8 @@ jobs:
         run: printf 'DEV_MOCK=1\nSF_CLIENT_ID=ci\nSF_CLIENT_SECRET=ci\nTOKEN_ENC_KEY=%s\nMEMBER_KEY=%s\n' "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" > .dev.vars
       - run: npm run db:migrate:local
       - name: Start the app and run the check
+        env:
+          A11Y_COLOR: ${{ matrix.color }}
         run: |
           npx vite dev --port 5173 --strictPort > /tmp/vite.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:5173/login > /dev/null && break; sleep 1; done
