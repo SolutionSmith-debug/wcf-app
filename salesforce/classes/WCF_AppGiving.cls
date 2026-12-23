@@ -30,7 +30,7 @@ global with sharing class WCF_AppGiving implements Callable {
     static final Decimal MAX_MONEY = 1000000;
     static final Set<String> SKIP_REASONS = new Set<String>{ 'Already thanked', 'No address', 'Donor asked us not to', 'Not a gift', 'Other' };
 
-    class Refused extends Exception {}
+    class RefusedException extends Exception {}
 
     @HttpGet
     global static void doGet() {
@@ -85,7 +85,7 @@ global with sharing class WCF_AppGiving implements Callable {
                 return;
             }
             send(404, err('not_found'));
-        } catch (Refused e) {
+        } catch (RefusedException e) {
             send(400, err(e.getMessage()));
         } catch (System.DmlException e) {
             System.debug(LoggingLevel.ERROR, 'WCF_AppGiving save ' + e.getMessage());
@@ -371,7 +371,7 @@ global with sharing class WCF_AppGiving implements Callable {
 
     // ── input ───────────────────────────────────────────────────────────────
 
-    static Refused refuse(String code) { Refused r = new Refused(); r.setMessage(code); return r; }
+    static RefusedException refuse(String code) { RefusedException r = new RefusedException(); r.setMessage(code); return r; }
     static void only(Map<String, Object> b, Set<String> keys) { if (!keys.containsAll(b.keySet())) throw refuse('bad_request'); }
     /** One line of text; blank when it is missing. Refused when it is too long or not text. */
     static String str(Map<String, Object> b, String key, Integer max) {
