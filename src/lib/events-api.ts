@@ -1,6 +1,6 @@
 // Event check-in and volunteer hours: the staff pages' calls. Same sign-in and error handling as src/lib/api.ts.
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import type { EventDetail, EventsList, HoursLog, VolunteerMatches } from "./events-types";
+import type { EventDetail, EventsList, HoursLog, VolunteerMap, VolunteerMatches } from "./events-types";
 
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
@@ -28,11 +28,13 @@ export const eventsApi = {
   walkIn: (id: string, w: WalkIn) => post<EventDetail>(`${ev(id)}/walkin`, { ...w, email: w.email.trim() || null, phone: w.phone.trim() || null }),
   hoursLog: () => req<HoursLog>("/api/volunteers/hours"),
   addHours: (contactId: string, eventId: string, day: string, hours: number) => post<HoursLog>("/api/volunteers/hours", { contactId, eventId, day, hours }),
-  find: (skills: string[], groups: string[], availability: string[]) => {
+  map: () => req<VolunteerMap>("/api/volunteers/map"),
+  find: (skills: string[], groups: string[], availability: string[], area: string | null = null) => {
     const q = new URLSearchParams();
     if (skills.length) q.set("skills", skills.join(";"));
     if (groups.length) q.set("groups", groups.join(";"));
     if (availability.length) q.set("availability", availability.join(";"));
+    if (area) q.set("area", area);
     const s = q.toString();
     return req<VolunteerMatches>(`/api/volunteers${s ? `?${s}` : ""}`);
   },
