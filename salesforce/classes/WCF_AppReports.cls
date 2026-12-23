@@ -51,8 +51,10 @@ public with sharing class WCF_AppReports {
         if (cohortsOk) {
             for (Object x : (List<Object>) page.get('cohorts')) {
                 Map<String, Object> c = (Map<String, Object>) x;
-                for (Object p : (List<Object>) c.get('people'))
-                    cohortOf.put((String) ((Map<String, Object>) p).get('personId'), (String) c.get('name'));
+                for (Object p : (List<Object>) c.get('people')) {   // newest class first: someone in two is under the latest, as on the Resiliency page
+                    String pid = (String) ((Map<String, Object>) p).get('personId');
+                    if (!cohortOf.containsKey(pid)) cohortOf.put(pid, (String) c.get('name'));
+                }
                 Boolean finished = c.get('finished') == true;
                 if (finished && past.size() >= PAST_COHORTS) continue;
                 Map<String, Object> m = new Map<String, Object>{
@@ -106,17 +108,18 @@ public with sharing class WCF_AppReports {
         List<Contact> fresh, invited, awaiting;
         List<Assessment_Result__c> intakes;
         Set<Id> dup = new Set<Id>();
+        Set<String> notLooking = WCF_AppViews.NOT_LOOKING;
         try {
             fresh = [SELECT Id, Name, Email, MobilePhone, Phone, HomePhone, Interest_Status__c, Interest_Date__c FROM Contact
                 WHERE Interest_Date__c >= :sinceDay AND Interest_Status__c != null
-                AND Interest_Status__c NOT IN ('Declined', 'Disqualified', 'Removed')
+                AND Interest_Status__c NOT IN :notLooking
                 WITH USER_MODE ORDER BY Interest_Date__c DESC LIMIT :MAX_ROWS];
         } catch (Exception e) { fresh = null; }
         try {
             intakes = [SELECT Contact__c, Contact__r.Name, Contact__r.Email, Contact__r.MobilePhone, Contact__r.Phone,
                     Contact__r.HomePhone, Contact__r.Interest_Status__c, CreatedDate FROM Assessment_Result__c
                 WHERE Assessment_Wave__c = 'Baseline' AND CreatedDate >= :since AND Contact__c != null
-                AND Contact__r.Interest_Status__c NOT IN ('Declined', 'Disqualified', 'Removed')
+                AND Contact__r.Interest_Status__c NOT IN :notLooking
                 WITH USER_MODE ORDER BY CreatedDate DESC LIMIT :MAX_ROWS];
         } catch (Exception e) { intakes = null; }
         try {
@@ -526,9 +529,10 @@ public with sharing class WCF_AppReports {
         return new Map<String, Object>{ 'available' => false, 'count' => 0, 'rows' => new List<Object>() };
     }
     static String ymd(Date d) { return d == null ? null : String.valueOf(d); }
-    static Date dayEt(DateTime t) { return t == null ? null : Date.valueOf(t.format('yyyy-MM-dd', TZ)); }
+    /** The Eastern day of a moment, whatever the user's own time zone is. */
+    public static Date dayEt(DateTime t) { return t == null ? null : Date.valueOf(t.format('yyyy-MM-dd', TZ)); }
     /** Midnight Eastern at the start of that day, whatever the user's own time zone is. */
-    @TestVisible static DateTime midnightEt(Date d) {
+    public static DateTime midnightEt(Date d) {
         DateTime g = DateTime.newInstanceGmt(d, Time.newInstance(0, 0, 0, 0));
         return g.addSeconds(-TimeZone.getTimeZone(TZ).getOffset(g) / 1000);
     }

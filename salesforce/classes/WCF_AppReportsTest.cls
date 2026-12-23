@@ -116,6 +116,18 @@ private class WCF_AppReportsTest {
         for (String k : new List<String>{ 'awaiting', 'newIntake', 'past', 'changes', 'formErrors' }) rows(r, k);
     }
 
+    /** Someone in two classes is under the latest, the same one the Resiliency page puts them under. */
+    @IsTest static void highRiskShowsTheLatestClass() {
+        Date today = WCF_AppApi.todayEt();
+        Cohort__c old = new Cohort__c(Name = 'Reports Earlier Cohort', Status__c = 'Completed', Start_Date__c = today.addDays(-200));
+        insert old;
+        insert new Program_Enrollment__c(Contact__c = [SELECT Id FROM Contact WHERE LastName = 'ReportsMember'].Id, Cohort__c = old.Id, Status__c = 'Completed');
+        Map<String, Object> r = summary('resiliency', '1');
+        System.assertEquals('Reports Test Cohort', row(r, 'risk', 'Zz ReportsMember').get('label'));
+        System.assertEquals(1, row(r, 'current', 'Reports Test Cohort').get('openRisk'));
+        System.assertEquals(0, row(r, 'past', 'Reports Earlier Cohort').get('openRisk'));
+    }
+
     @IsTest static void resiliencyWeeklyMovesTheLine() {
         Map<String, Object> r = summary('resiliency', '7');
         System.assertNotEquals(null, row(r, 'updated', 'Zz ReportsMember'));
