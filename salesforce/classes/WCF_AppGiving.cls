@@ -18,9 +18,13 @@
  * a gift?" (two fields), and a thank-you rule. What a gift is, and what counts, is decided in WCF_Giving.
  *
  * This longer URL mapping wins over WCF_AppApi's /wcfapp/v1/*. Contract mirrored in the app's worker/giving.ts.
+ *
+ * Other classes ask how many payments wait for an answer through Callable, by name, so they compile without this one:
+ *   ((Callable) Type.forName('WCF_AppGiving').newInstance()).call('toCheck', null)
+ *   { count, year }: this year's and last year's together, and the year to open; null when the user doesn't hold the role.
  */
 @RestResource(urlMapping='/wcfapp/v1/giving/*')
-global with sharing class WCF_AppGiving {
+global with sharing class WCF_AppGiving implements Callable {
     static final Integer SETTLED_DAYS = 30;
     static final Integer MAX_ROWS = 500;
     static final Decimal MAX_MONEY = 1000000;
@@ -94,6 +98,17 @@ global with sharing class WCF_AppGiving {
             System.debug(LoggingLevel.ERROR, 'WCF_AppGiving POST ' + e.getTypeName() + ': ' + e.getMessage());
             send(500, err('server_error'));
         }
+    }
+
+    public Object call(String action, Map<String, Object> args) {
+        if (action != 'toCheck' || !WCF_AppDevelopment.allowed()) return null;
+        Integer n = 0, year = WCF_AppApi.todayEt().year(), first = null;
+        for (WCF_Giving.Line l : WCF_Giving.between(Date.newInstance(year - 1, 1, 1), Date.newInstance(year, 12, 31), AccessLevel.USER_MODE)) {
+            if (!asks(l)) continue;
+            n++;
+            if (first == null) first = l.year();   // oldest first
+        }
+        return new Map<String, Object>{ 'count' => n, 'year' => first == null ? year : first };
     }
 
     static Boolean superAdmin() { return FeatureManagement.checkPermission('WCF_Super_Admin'); }

@@ -187,6 +187,7 @@ private class WCF_GivingTest {
         Test.startTest();
         Map<String, Object> d = call(dev(), 'GET', 'donor', new Map<String, String>{ 'id' => who('Giver').Id }, null);
         System.assertEquals(0, l(d.get('gifts')).size(), 'waits for staff');
+        System.assertEquals(new Map<String, Object>{ 'count' => 1, 'year' => Y - 1 }, toCheck(dev()));
         System.assertEquals(true, m(l(d.get('records'))[0]).get('asks'));
         System.assertEquals('bad_value', call(dev(), 'POST', 'answer', null, new Map<String, Object>{ 'id' => o.Id, 'what' => 'Part gift' }).get('error'));
         System.assertEquals('bad_value', call(dev(), 'POST', 'answer', null, new Map<String, Object>{ 'id' => o.Id, 'what' => 'Gift', 'value' => 5 }).get('error'));
@@ -194,6 +195,7 @@ private class WCF_GivingTest {
         System.assertEquals(400, call(dev(), 'POST', 'answer', null, new Map<String, Object>{ 'id' => o.Id, 'what' => 'Gift', 'Amount' => 9 }).get('_status'));
         System.assertEquals(400, call(dev(), 'POST', 'answer', null, new Map<String, Object>{ 'id' => who('Giver').Id, 'what' => 'Gift' }).get('_status'));
         System.assertEquals(200, call(dev(), 'POST', 'answer', null, new Map<String, Object>{ 'id' => o.Id, 'what' => 'Part gift', 'value' => 120.5 }).get('_status'));
+        System.assertEquals(new Map<String, Object>{ 'count' => 0, 'year' => Y }, toCheck(dev()));
         Map<String, Object> line = m(l(call(dev(), 'GET', 'donor', new Map<String, String>{ 'id' => who('Giver').Id }, null).get('gifts'))[0]);
         System.assertEquals(true, line.get('part'));
         System.assertEquals(120.5, (Decimal) Decimal.valueOf(String.valueOf(line.get('value'))));
@@ -202,8 +204,15 @@ private class WCF_GivingTest {
         Test.stopTest();
     }
 
+    static Object toCheck(User u) {
+        Object out;
+        System.runAs(u) { out = ((Callable) Type.forName('WCF_AppGiving').newInstance()).call('toCheck', null); }
+        return out;
+    }
+
     @IsTest static void onlyDevelopmentStaffAndOnlySuperAdminsForRules() {
         User plain = WCF_AppTestRoles.staff('plain', new List<String>{ 'WCF_App_User' });
+        System.assertEquals(null, toCheck(plain));
         for (String p : new List<String>{ 'donors', 'donor', 'thanks', 'rules' }) System.assertEquals(403, call(plain, 'GET', p, null, null).get('_status'), p);
         for (String p : new List<String>{ 'answer', 'thanks', 'add', 'rule', 'sample' }) System.assertEquals('not_allowed', call(plain, 'POST', p, null, new Map<String, Object>()).get('error'), p);
         for (String p : new List<String>{ 'rule', 'sample' }) System.assertEquals('super_admin_only', call(dev(), 'POST', p, null, new Map<String, Object>()).get('error'), p);
@@ -307,7 +316,7 @@ private class WCF_GivingTest {
         insert new List<WCF_Thanks_Rule__c>{ rule('Gift to mail', 'Year total', 100, 'Sticker'), rule('Gift to mail', 'Year total', 1000, 'Challenge coin'), rule('Personal thank-you', 'One gift', 500, null) };
         Opportunity company = gift('Giver', 'Helping Company Donation', 600, TODAY);
         company.AccountId = [SELECT Id FROM Account WHERE Name = 'Helping Company'].Id;
-        List<Opportunity> os = new List<Opportunity>{ gift('Giver', 'Ann Donation 1', 60, TODAY), gift('Giver', 'Ann Donation 2', 60, TODAY), gift('Other', 'Bea Donation', 40, TODAY), company };
+        List<Opportunity> os = new List<Opportunity>{ gift('Giver', 'Ann Donation 1', 60, TODAY), gift('Giver', 'Ann Donation 2', 60, TODAY), gift('Other', 'Bea Donation', 40, TODAY), gift('Imported', 'Gus Donation', 150, TODAY), company };
         insert os;
         Test.startTest();
         (new WCF_ThanksScheduler()).execute(null);
@@ -315,14 +324,15 @@ private class WCF_GivingTest {
         List<String> items = new List<String>();
         for (WCF_Donor_Thanks__c t : ts) items.add(t.Contact__r.LastName + '/' + (t.Account__r == null ? 'self' : t.Account__r.Name) + '/' + (t.Item__c == null ? t.Kind__c : t.Item__c));
         items.sort();
-        System.assertEquals(new List<String>{ 'Giver/Helping Company/Personal thank-you', 'Giver/Helping Company/Sticker', 'Giver/self/Sticker' }, items);
+        System.assertEquals(new List<String>{ 'Giver/Helping Company/Personal thank-you', 'Giver/Helping Company/Sticker', 'Giver/self/Sticker', 'Imported/self/Sticker' }, items);
+        for (WCF_Donor_Thanks__c t : ts) System.assertEquals(t.Contact__r.LastName == 'Imported', t.Problem__c != null, 'staff are told to check first');
 
         // Later that year Ann passes the higher amount: the coin goes out too, and the sticker doesn't go twice.
         insert gift('Giver', 'Ann Donation 3', 950, TODAY);
         WCF_Thanks.run();
         Test.stopTest();
         Integer coins = 0, stickers = 0;
-        for (WCF_Donor_Thanks__c t : made()) if (t.Account__r == null) { if (t.Item__c == 'Challenge coin') coins++; if (t.Item__c == 'Sticker') stickers++; }
+        for (WCF_Donor_Thanks__c t : made()) if (t.Account__r == null && t.Contact__r.LastName == 'Giver') { if (t.Item__c == 'Challenge coin') coins++; if (t.Item__c == 'Sticker') stickers++; }
         System.assertEquals(1, coins);
         System.assertEquals(1, stickers);
     }
