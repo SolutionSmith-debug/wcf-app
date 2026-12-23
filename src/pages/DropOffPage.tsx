@@ -205,7 +205,7 @@ function Speeds({ kinds }: { kinds: Speed[] }) {
       <StackBars legend={SPEEDS.map((s, i) => ({ tone: SPEED_TONES[i], label: s }))}
         rows={kinds.map((k) => ({
           key: k.kind, name: label(k), of: k.n ?? 1, parts: k.buckets.map((n, i) => ({ key: SPEEDS[i], n, tone: SPEED_TONES[i], label: SPEEDS[i] })),
-          figure: k.n === null ? <span className="muted">Under 5 requests</span> : k.halfHours === null ? <><b>Not yet half</b> <span className="muted">of {k.n}</span></> : <><b>{hoursText(k.halfHours)}</b> <span className="muted">for half of {k.n}</span></>,
+          figure: k.n === null ? <span className="muted">Under 5 requests</span> : k.halfHours === null ? <><b>Under half</b> <span className="muted">of {k.n} so far</span></> : <><b>{hoursText(k.halfHours)}</b> <span className="muted">for half of {k.n}</span></>,
           note: k.n !== null && (
             <>
               <span><b>{pct(k.buckets[0], k.n)}</b> within a day</span>

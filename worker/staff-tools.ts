@@ -221,10 +221,13 @@ function mockTimeline(id: string): TimelineData {
     events.push({ at: new Date(Date.now() - 100 * 86_400_000).toISOString().slice(0, 10), kind: "class", title: "Placed in Cohort 3", detail: "Completed", cohortId: "a0YSAMPLE000003" });
   }
   for (const o of p.outreach) {
-    events.push({ at: eastern(o.openedOn), kind: "outreach", title: `Follow-up opened: ${o.reason}`, detail: o.ref });
+    // The log's own opening line is part of the opening, as in WCF_AppTools.
+    const first = `Opened: ${o.reason}`;
+    const why = o.log.map((l) => SAMPLE_STAMP.exec(l)?.[4] ?? "").find((x) => x.startsWith(first))?.slice(first.length).trim().replace(/^\(|\)$/g, "");
+    events.push({ at: eastern(o.openedOn), kind: "outreach", title: `Follow-up opened: ${o.reason}`, detail: why ? `${o.ref}: ${why}` : o.ref });
     for (const l of o.log) {
       const m = SAMPLE_STAMP.exec(l);
-      if (m) events.push({ at: eastern(`${m[1]}T${m[2]}:00Z`), kind: "outreach", title: m[4], detail: o.reason, by: m[3] });
+      if (m && !m[4].startsWith(first)) events.push({ at: eastern(`${m[1]}T${m[2]}:00Z`), kind: "outreach", title: m[4], detail: o.reason, by: m[3] });
     }
   }
   events.push({ at: eastern(new Date(Date.now() - 3 * 86_400_000).toISOString()), kind: "email", title: "Email sent: Your next step with Warriors Choice" });
