@@ -217,22 +217,23 @@ public without sharing class WCF_PersonMerge {
 
     // ── may these two be merged, and which one stays ────────────────────────
 
-    /** Why this Contact has to be the one that stays, or null. */
-    static String anchored(Id cid) {
+    /** Which of these two have records that name them in a key of their own (the app's course, drafts and check-ins). */
+    static Set<Id> keyed(Set<Id> ids) {
+        Set<Id> out = new Set<Id>();
         for (String o : KEYED) {
             if (!Schema.getGlobalDescribe().containsKey(o.toLowerCase())) continue;
-            if (Database.countQuery('SELECT COUNT() FROM ' + o + ' WHERE Contact__c = :cid') > 0) return 'app_records';
+            for (AggregateResult r : Database.query('SELECT Contact__c c FROM ' + o + ' WHERE Contact__c IN :ids GROUP BY Contact__c')) out.add((Id) r.get('c'));
         }
-        return null;
+        return out;
     }
     static Integer rank(SObject c) { Integer r = RANK.get(text(c, STATUS)); return r == null ? 0 : r; }
 
     /** The reasons a record has to stay. When both have one, these two can't be merged in the app. */
     static Map<String, List<String>> anchors(Contact keep, Contact gone) {
         Map<String, List<String>> out = new Map<String, List<String>>{ 'keep' => new List<String>(), 'gone' => new List<String>() };
-        String k = anchored(keep.Id), g = anchored(gone.Id);
-        if (k != null) out.get('keep').add(k);
-        if (g != null) out.get('gone').add(g);
+        Set<Id> inApp = keyed(new Set<Id>{ keep.Id, gone.Id });
+        if (inApp.contains(keep.Id)) out.get('keep').add('app_records');
+        if (inApp.contains(gone.Id)) out.get('gone').add('app_records');
         if (rank(keep) > rank(gone)) out.get('keep').add('further_along');
         if (rank(gone) > rank(keep)) out.get('gone').add('further_along');
         return out;
@@ -246,7 +247,7 @@ public without sharing class WCF_PersonMerge {
         return null;
     }
 
-    static String refusal(Contact keep, Contact gone, Id except) {
+    static String refusal(Contact keep, Contact gone, Id except, Map<String, List<String>> an) {
         if (keep.Id == gone.Id) return 'same_record';
         if (WCF_AppSafety.isOwn(keep.Id) || WCF_AppSafety.isOwn(gone.Id)) return 'own_record';
         if (openMerge(new Set<Id>{ keep.Id, gone.Id }, except) != null) return 'already_asked';
@@ -255,7 +256,6 @@ public without sharing class WCF_PersonMerge {
         if (nameOnly(w) && (imported(keep) || imported(gone))) return 'name_only';
         Object a = val(keep, 'WCF_Staff_User__c'), b = val(gone, 'WCF_Staff_User__c');
         if (a != null && b != null && a != b) return 'two_staff';
-        Map<String, List<String>> an = anchors(keep, gone);
         if (!an.get('gone').isEmpty()) return an.get('keep').isEmpty() ? 'keep_other' : 'both_in_use';
         return null;
     }
@@ -465,7 +465,7 @@ public without sharing class WCF_PersonMerge {
     public static Id ask(Id keepId, Id goneId, Map<String, String> picks, String reason, String seen) {
         Map<Id, Contact> p = people(keepId, goneId, false);
         Contact keep = p.get(keepId), gone = p.get(goneId);
-        String no = refusal(keep, gone, null);
+        String no = refusal(keep, gone, null, anchors(keep, gone));
         if (no != null) throw stop(no);
         if (seen != fingerprint(keep, gone)) throw stop('changed_since');
         List<String> matched = new List<String>();
@@ -541,7 +541,7 @@ public without sharing class WCF_PersonMerge {
         Map<Id, Contact> p = people(keepId, goneId, true);
         Contact keep = p.get(keepId), gone = p.get(goneId);
         if (fingerprint(keep, gone) != m.Seen__c) throw stop('changed_since');
-        String no = refusal(keep, gone, mid);
+        String no = refusal(keep, gone, mid, anchors(keep, gone));
         if (no != null) throw stop(no);
 
         // The copy from before.
@@ -639,6 +639,12 @@ public without sharing class WCF_PersonMerge {
         public List<String> kept = new List<String>();
         /** Fields left empty on a remade record, because filling them would invite the person or open a follow-up. */
         public List<String> notFilled = new List<String>();
+        /** Salesforce's own words for what it refused, kept with the merge for whoever looks into it. */
+        public List<String> errors = new List<String>();
+        public void failed(String key, List<Database.Error> es) {
+            left.put(key, (left.containsKey(key) ? left.get(key) : 0) + 1);
+            if (errors.size() < 10) errors.add(key + ': ' + (es.isEmpty() ? '' : es[0].getMessage().left(200)));
+        }
     }
 
     public static void undo(Id mid, String reason) {
@@ -662,7 +668,7 @@ public without sharing class WCF_PersonMerge {
             Map<String, List<Id>> rows = (Map<String, List<Id>>) JSON.deserialize(m.Rows__c, Map<String, List<Id>>.class);
             putBack(rows, keepId, back, u);
             putBackExtras((Map<String, Object>) JSON.deserializeUntyped(m.Extra__c), keepId, back, u);
-            result.put('undo', new Map<String, Object>{ 'moved' => u.moved, 'remade' => u.remade, 'left' => u.left, 'kept' => u.kept, 'notFilled' => u.notFilled });
+            result.put('undo', new Map<String, Object>{ 'moved' => u.moved, 'remade' => u.remade, 'left' => u.left, 'kept' => u.kept, 'notFilled' => u.notFilled, 'errors' => u.errors });
             update new WCF_Merge__c(Id = mid, Status__c = UNDONE, Undone_On__c = System.now(), Undone_By__c = UserInfo.getUserId(), Undo_Reason__c = reason, Gone_Id__c = back,
                 Result__c = JSON.serialize(result));
         } finally {
@@ -716,8 +722,6 @@ public without sharing class WCF_PersonMerge {
         return s.getId();
     }
 
-    static void leave(Undone u, String key, Integer n) { if (n > 0) u.left.put(key, (u.left.containsKey(key) ? u.left.get(key) : 0) + n); }
-
     static void putBack(Map<String, List<Id>> rows, Id keepId, Id back, Undone u) {
         // The ones made again first: a relationship's other half goes away with it.
         for (String key : rows.keySet()) if (REMAKE.contains(key)) remake(key, rows.get(key), keepId, back, u);
@@ -732,12 +736,7 @@ public without sharing class WCF_PersonMerge {
                 move.add(r);
             }
             if (move.isEmpty()) continue;
-            Integer failed = 0;
-            for (Database.SaveResult s : Database.update(move, false)) {
-                if (s.isSuccess()) u.moved++;
-                else { failed++; System.debug(LoggingLevel.ERROR, 'WCF_PersonMerge ' + key + ': ' + s.getErrors()); }
-            }
-            leave(u, key, failed);
+            for (Database.SaveResult s : Database.update(move, false)) if (s.isSuccess()) u.moved++; else u.failed(key, s.getErrors());
         }
     }
 
@@ -751,14 +750,14 @@ public without sharing class WCF_PersonMerge {
         if (o == 'Attachment') start.addAll(new List<String>{ 'Name', 'ContentType', 'Description', 'IsPrivate', 'BodyLength' });
         List<SObject> found = Database.query('SELECT ' + String.join(ownFields(t, start), ', ') + ' FROM ' + o + ' WHERE Id IN :ids AND ' + f + ' = :keepId');
         List<SObject> add = new List<SObject>(), old = new List<SObject>();
-        Integer failed = 0, bytes = 0;
+        Integer bytes = 0;
         for (SObject r : found) {
             SObject n = t.newSObject();
             for (String x : r.getPopulatedFieldsAsMap().keySet()) if (x != 'Id' && x != 'BodyLength' && x != 'npe4__ReciprocalRelationship__c') n.put(x, r.get(x));
             n.put(f, back);
             if (o == 'Attachment') {
                 bytes += (Integer) r.get('BodyLength');
-                if (bytes > 2000000) { failed++; continue; }   // too big to copy in one go: it stays on the kept record
+                if (bytes > 2000000) { u.failed(key, new List<Database.Error>()); continue; }   // too big to copy in one go: it stays on the kept record
                 Id aid = r.Id;
                 n.put('Body', [SELECT Body FROM Attachment WHERE Id = :aid].Body);
             }
@@ -769,12 +768,10 @@ public without sharing class WCF_PersonMerge {
             List<Database.SaveResult> res = Database.insert(add, false);
             List<SObject> remove = new List<SObject>();
             for (Integer i = 0; i < res.size(); i++) {
-                if (res[i].isSuccess()) { u.moved++; remove.add(old[i]); }
-                else { failed++; System.debug(LoggingLevel.ERROR, 'WCF_PersonMerge ' + key + ': ' + res[i].getErrors()); }
+                if (res[i].isSuccess()) { u.moved++; remove.add(old[i]); } else u.failed(key, res[i].getErrors());
             }
             Database.delete(remove, false);
         }
-        leave(u, key, failed);
     }
 
     static void putBackExtras(Map<String, Object> x, Id keepId, Id back, Undone u) {
@@ -785,11 +782,7 @@ public without sharing class WCF_PersonMerge {
             for (String f : was.getPopulatedFieldsAsMap().keySet()) if (f != 'Id' && f != 'ContactId') n.put(f, was.get(f));
             again.add(n);
         }
-        if (!again.isEmpty()) {
-            Integer failed = 0;
-            for (Database.SaveResult s : Database.insert(again, false)) if (s.isSuccess()) u.moved++; else failed++;
-            leave(u, 'CampaignMember.ContactId', failed);
-        }
+        if (!again.isEmpty()) for (Database.SaveResult s : Database.insert(again, false)) if (s.isSuccess()) u.moved++; else u.failed('CampaignMember.ContactId', s.getErrors());
         // Gifts and recurring gifts back to the household they were on.
         Map<String, Object> accounts = (Map<String, Object>) x.get('accounts');
         Id home = [SELECT AccountId FROM Contact WHERE Id = :keepId].AccountId, before = (Id) x.get('keepHome');
@@ -804,9 +797,7 @@ public without sharing class WCF_PersonMerge {
             Id was = (Id) accounts.get(d.Id);
             if (was != null && d.npe03__Organization__c != was) move.add(new npe03__Recurring_Donation__c(Id = d.Id, npe03__Organization__c = was));
         }
-        Integer stuck = 0;
-        if (!move.isEmpty()) for (Database.SaveResult s : Database.update(move, false)) if (!s.isSuccess()) stuck++;
-        leave(u, 'Opportunity.AccountId', stuck);
+        if (!move.isEmpty()) for (Database.SaveResult s : Database.update(move, false)) if (!s.isSuccess()) u.failed('Opportunity.AccountId', s.getErrors());
         // Files only the other record had: back on that person, off the kept one.
         List<Id> files = (List<Id>) JSON.deserialize(JSON.serialize(x.get('files')), List<Id>.class);
         if (files.isEmpty()) return;
@@ -815,8 +806,7 @@ public without sharing class WCF_PersonMerge {
         for (ContentDocumentLink l : [SELECT ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId = :back AND ContentDocumentId IN :files]) there.add(l.ContentDocumentId);
         for (ContentDocument d : [SELECT Id FROM ContentDocument WHERE Id IN :files]) if (!there.contains(d.Id)) add.add(new ContentDocumentLink(ContentDocumentId = d.Id, LinkedEntityId = back, ShareType = 'V'));
         Integer lost = 0;
-        if (!add.isEmpty()) for (Database.SaveResult s : Database.insert(add, false)) if (!s.isSuccess()) lost++;
-        leave(u, FILES_KEY, lost);
+        if (!add.isEmpty()) for (Database.SaveResult s : Database.insert(add, false)) if (!s.isSuccess()) { lost++; u.failed(FILES_KEY, s.getErrors()); }
         if (lost > 0) return;   // never take a file off the kept record unless the other person has it
         List<ContentDocumentLink> off = [SELECT Id FROM ContentDocumentLink WHERE LinkedEntityId = :keepId AND ContentDocumentId IN :files];
         if (!off.isEmpty()) delete off;
@@ -856,7 +846,7 @@ public without sharing class WCF_PersonMerge {
         if (has(STUDY) && blank(val(keep, STUDY)) && !blank(val(gone, STUDY))) carries.add(label(STUDY));
         return new Map<String, Object>{
             'keep' => side(keep, attached(keepId, KINDS.keySet())), 'gone' => side(gone, attached(goneId, KINDS.keySet())), 'rows' => compared(keep, gone, picks), 'why' => why(keep, gone),
-            'refusal' => refusal(keep, gone, except), 'keepReasons' => an.get('keep'), 'goneReasons' => an.get('gone'),
+            'refusal' => refusal(keep, gone, except, an), 'keepReasons' => an.get('keep'), 'goneReasons' => an.get('gone'),
             'warnings' => warnings(keep, gone, ch, full), 'carries' => carries, 'seen' => fingerprint(keep, gone)
         };
     }

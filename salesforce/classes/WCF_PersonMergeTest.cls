@@ -19,7 +19,11 @@ private class WCF_PersonMergeTest {
         insert new List<Contact>{ keep, gone, kin };
     }
 
-    static User u(String n) { return [SELECT Id FROM User WHERE LastName = :('ZZTEST ' + n) LIMIT 1]; }
+    static Map<String, User> users;
+    static User u(String n) {
+        if (users == null) { users = new Map<String, User>(); for (User x : [SELECT Id, LastName FROM User WHERE LastName IN ('ZZTEST Asker', 'ZZTEST Decider', 'ZZTEST Other')]) users.put(x.LastName.removeStart('ZZTEST '), x); }
+        return users.get(n);
+    }
     static Contact keep() { return [SELECT Id, AccountId FROM Contact WHERE LastName = 'ZZTEST Pair' AND LeadSource = 'Web' LIMIT 1]; }
     static Contact gone() { return [SELECT Id, AccountId FROM Contact WHERE LastName = 'ZZTEST Pair' AND LeadSource = 'Phone Inquiry' LIMIT 1]; }
 
@@ -109,9 +113,10 @@ private class WCF_PersonMergeTest {
             try { update new WCF_Approval_Request__c(Id = m.Request__c, Status__c = 'Approved'); System.assert(false, 'approved their own request'); }
             catch (DmlException e) { System.assertEquals('own_request', e.getDmlMessage(0)); }
         }
+        approve(mid);
+        Test.startTest();
         // One request at a time about either person.
         System.assertEquals('already_asked', ask(k, g, null).get('error'));
-        approve(mid);
         System.assertEquals('not_yours', post('Other', 'run', new Map<String, Object>{ 'id' => mid }).get('error'));
         // The approval can't be ticked off without the merge.
         System.runAs(u('Asker')) {
@@ -160,7 +165,7 @@ private class WCF_PersonMergeTest {
         System.assertEquals(200, r.get('_status'), String.valueOf(r));
         System.assertEquals('undone', r.get('state'));
         Map<String, Object> done = (Map<String, Object>) r.get('undo');
-        System.assertEquals(0, ((List<Object>) done.get('left')).size(), 'left behind: ' + JSON.serialize(done));
+        System.assertEquals(0, ((List<Object>) done.get('left')).size(), 'left behind: ' + [SELECT Result__c FROM WCF_Merge__c WHERE Id = :mid].Result__c.right(900));
         System.assertEquals(false, done.get('remade'));
         allOn(x, g, 'undone');
         Contact b = [SELECT Email, HomePhone, Birthdate, DoNotCall, Description, Study_ID__c, AccountId FROM Contact WHERE Id = :g];
@@ -216,6 +221,7 @@ private class WCF_PersonMergeTest {
         Id mid = (Id) ask(k, g, null).get('id');
         approve(mid);
         update new Contact(Id = g, Email = 'someone.else@example.org');
+        Test.startTest();
         Map<String, Object> r = post('Asker', 'run', new Map<String, Object>{ 'id' => mid });
         System.assertEquals('changed_since', r.get('error'));
         System.runAs(u('Asker')) { System.assertEquals(true, call('GET', 'one', new Map<String, String>{ 'id' => mid }, null).get('changed')); }
@@ -226,6 +232,8 @@ private class WCF_PersonMergeTest {
     @IsTest
     static void refusesPairsThatShouldNotBeMerged() {
         Id k = keep().Id, g = gone().Id, kin = [SELECT Id FROM Contact WHERE LastName = 'ZZTEST Kin'].Id;
+        u('Asker');
+        Test.startTest();
         System.runAs(u('Asker')) {
             System.assertEquals(null, cmp(pair(k, g)).get('refusal'));
             // The one further along in the program stays.
@@ -242,9 +250,15 @@ private class WCF_PersonMergeTest {
             System.assertEquals('reason_required', call('POST', 'ask', null, b).get('error'));
             System.assertEquals(404, call('POST', 'bulk', null, b).get('_status'));
         }
-        // Someone with both a course record in the app and nothing further: that Contact has to stay.
+    }
+
+    @IsTest
+    static void theOneTheAppKnowsStays() {
+        Id k = keep().Id, g = gone().Id;
+        // Someone in the app: that Contact has to stay.
         update new Contact(Id = k, Interest_Status__c = null);
         insert new WCF_Module_Progress__c(Contact__c = g, Key__c = g + ':1');
+        Test.startTest();
         System.runAs(u('Asker')) {
             System.assertEquals('keep_other', cmp(pair(k, g)).get('refusal'));
             System.assertEquals(null, cmp(pair(g, k)).get('refusal'));
