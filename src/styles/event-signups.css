@@ -10,7 +10,7 @@
 .es-row .es-note-form { flex: 1 1 100%; min-width: 0; }
 .es-note-form { max-width: 720px; }
 .es-note-form .field { margin: 14px 0 0; min-width: 0; }
-.es-row .es-note-form { border: 1px solid var(--line); border-radius: 6px; padding: 4px 14px 14px; margin: 8px 0 4px; box-sizing: border-box; }
+.es-row .es-note-form { border: 1px solid var(--line); border-radius: var(--r3); padding: 4px 14px 14px; margin: 8px 0 4px; box-sizing: border-box; }
 .es-note-form select { max-width: 100%; }
 .es-note-form fieldset.es-rating { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 .es-note-form fieldset.skills { margin-top: 14px; }

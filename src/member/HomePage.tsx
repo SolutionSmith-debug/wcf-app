@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { shortDate } from "../lib/format";
+import { shortDate, titleClass } from "../lib/format";
 import { dogJourney, resiliencyJourney, type DogStage, type ResStage, type TrainingCount } from "../lib/journey";
 import { onLink } from "../lib/router";
 import type { DueReminder } from "../lib/handler";
@@ -32,7 +32,7 @@ export function HomePage({ onEnd, handler, reminders, applyOpen }: { onEnd: (why
   const data = home.data;
   return (
     <>
-      <h1>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
+      <h1 className={titleClass(data?.firstName)}>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
       {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} makeup={openMakeup(att.data, mine.data.cohort?.state === "finished" ? [] : mine.data.cohort?.sessions ?? [])} />}
       <DueReminders items={reminders} link />
       <PhotoReminder onEnd={onEnd} />

@@ -127,6 +127,14 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".timeline .tl-row");
     await t.page.click(".timeline .chip:has-text('Follow-ups')");
   }],
+  ["/service-dog/application (contact form and health answers open)", async () => {
+    await t.go("/service-dog/application/a0ZSAMPLE000001");
+    await t.page.click(".dr-refs .btn-line");
+    await t.page.click('.dr-refs button[type="submit"]');
+    await t.page.waitForSelector(".dr-refs .error");
+    await t.page.click("text=Show health answers");
+    await t.page.waitForSelector("#health ~ *, [aria-labelledby=health] .dr-section");
+  }],
   ["/service-dog (move stage form)", async () => {
     await t.go("/service-dog");
     await t.page.click("button:has-text('Move stage')");
@@ -338,8 +346,8 @@ const memberSteps = (t) => [
     else await riley.locator("li", { hasText: "Weekly checks" }).locator(".btn-line").click();
     await t.page.fill(".sa-form textarea", "Sample: helps with Resiliency classes.");
     await t.page.click(".sa-form button[type=submit]");
-    // Done, or refused because another pass did the same thing first.
-    await t.page.waitForSelector(".page-head ~ .notice-ok, .sa-form [role=alert]");
+    // Done, or refused because another pass did the same thing first (said in the form, or at the top if the form is gone).
+    await t.page.waitForSelector(".page-head ~ .notice-ok, [role=alert]");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
   }],
   ["/member-community (taking a post down, a space open with a reply box)", async () => {
@@ -767,6 +775,9 @@ const memberSteps = (t) => [
   }],
   ["/member/account (largest text)", async () => {
     await t.go("/member/account");
+    // Text size and read-aloud open from the header's "Reading help" button, and stay open once opened.
+    await t.page.click(".rh-toggle");
+    await t.page.waitForSelector(".reading-help button[aria-pressed='true']:focus");
     await t.page.click(".reading-help button:has-text('Largest')");
     await t.page.waitForSelector(".member[data-text='3'] .devices li");
   }],
@@ -774,11 +785,24 @@ const memberSteps = (t) => [
     await t.go("/member/class");
     await t.page.waitForSelector(".member[data-text='3'] .sessions");
   }],
+  ["/member/privacy (largest text)", async () => {
+    await t.go("/member/privacy");
+    await t.page.waitForSelector(".legal[data-text='3'] .reading-help");
+  }],
   ["/member (largest text)", async () => {
     await t.go("/member");
     await t.page.waitForSelector(".member[data-text='3'] .steps");
     await t.page.click(".reading-help button:has-text('Standard')");
     await t.page.waitForSelector(".member[data-text='1']");
+  }],
+  ["/accessibility (reading help open)", async () => {
+    await t.go("/accessibility");
+    await t.page.waitForSelector(".legal[data-text='1'] .reading-help");
+  }],
+  ["/member (reading help hidden again)", async () => {
+    await t.go("/member");
+    await t.page.click(".reading-help .rh-hide");
+    await t.page.waitForSelector(".rh-toggle[aria-expanded='false']:focus");
   }],
   ["/member (sign-out warning)", async () => {
     await t.page.clock.install();

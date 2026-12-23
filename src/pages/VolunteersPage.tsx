@@ -211,20 +211,20 @@ function Find() {
       <div className="panel vfilter">
         <fieldset>
           <legend>Skill groups</legend>
-          <div className="chips">{chips(options.groups, groups, setGroups)}</div>
+          <div className="chips wrap">{chips(options.groups, groups, setGroups)}</div>
         </fieldset>
         <details>
           <summary>Pick exact skills{skills.length > 0 && ` (${skills.length} picked)`}</summary>
           {byGroup.map(({ g, skills: list }) => (
             <fieldset key={g || "other"}>
               <legend>{g || "Other skills"}</legend>
-              <div className="chips">{chips(list, skills, setSkills)}</div>
+              <div className="chips wrap">{chips(list, skills, setSkills)}</div>
             </fieldset>
           ))}
         </details>
         <fieldset>
           <legend>Available</legend>
-          <div className="chips">{chips(options.availability, avail, setAvail)}</div>
+          <div className="chips wrap">{chips(options.availability, avail, setAvail)}</div>
         </fieldset>
         {(asked || avail.length > 0) && <button type="button" className="link-btn" onClick={() => { setGroups([]); setSkills([]); setAvail([]); }}>Clear all</button>}
       </div>

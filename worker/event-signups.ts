@@ -203,7 +203,7 @@ const RATINGS = ["Great job", "Good job", "Had problems"];
 const TYPES = ["Food and meals", "Fundraisers and galas", "Golf and sports", "Service dog events", "Community outreach", "Setup and logistics"];
 const SAMPLE_EVENTS = [
   { id: "701SAMPLE000004AAA", kind: "fundraiser", name: "Sample Benefit Dinner", days: 60 }, { id: "701SAMPLE000002AAA", kind: "volunteer", name: "Sample Holiday Meals", days: 46 },
-  { id: "701SAMPLE000003AAA", kind: "event", name: "Sample Family Cookout", days: 32 }, { id: "701SAMPLE000001AAA", kind: "volunteer", name: "Sample Food Pantry", days: 18 },
+  { id: "701SAMPLE000005AAA", kind: "event", name: "Sample Partner Breakfast", days: 39 }, { id: "701SAMPLE000003AAA", kind: "event", name: "Sample Family Cookout", days: 32 }, { id: "701SAMPLE000001AAA", kind: "volunteer", name: "Sample Food Pantry", days: 18 },
   { id: "701SAMPLE000006AAA", kind: "volunteer", name: "Sample Park Cleanup", days: -12 }, { id: "701SAMPLE000007AAA", kind: "event", name: "Sample Golf Morning", days: -58 },
 ];
 const SAMPLE_PEOPLE = [

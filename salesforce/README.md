@@ -155,10 +155,26 @@ Sandbox (LetterFix) first; Production only after sign-off.
   a member's own service dog application (draft, files, waiver code, payment, sending). Same triggers after that as
   the web form's applications.
 - `classes/WCF_MemberApplicationReports.cls` — sends the full PDF report for those applications every 15 minutes.
-  An administrator starts it once: `WCF_MemberApplicationReports.start();`
+  An administrator starts it once: `WCF_ApplicationReportSchedule.start();` That schedule class names no other class on
+  purpose: Salesforce refuses to deploy any class a scheduled job depends on.
+- `classes/WCF_AppDogReview.cls` + `WCF_AppDogReviewTest.cls` — `/wcfapp/v1/dog-review/*`, the app's application review
+  page (Seth, Dec 23 2026). `one` gives the answers without health, the references with their contact log, and the files;
+  `health` gives the health answers to people who can read those fields; `POST contact` adds one entry to a reference's
+  log. Runs as the staff member, and nobody opens their own application. `WCF_AppViews` counts contacted references for the board.
+- `objects/WCF_Reference_Contact__c` — one call, email or text with a reference. `WCF_ReferenceContactTrigger` +
+  `WCF_ReferenceLog` copy the newest entry to `Contact_Status__c` and `Contact_Status_On__c` on the reference.
+  `WCF_Service_Dog_Reviewer` (in the org, not kept here) needs: read and create on this object, read and edit on
+  `Note__c`, and read on those two status fields. `WCF_App_User` needs the class.
 - `objects/` — `WCF_App_Draft__c` (unsent applications), `WCF_Application_Health__c` (health and disability answers,
   apart from the application) and new fields on `WCF_Program__c` and `WCF_Reference__c`.
 - `permissionsets/WCF_Service_Dog_Health` — read the health answers. Service dog staff only.
+  The org's own `WCF_Service_Dog_Reviewer` set (not kept here) also reads them (Seth, Dec 23 2026): read on
+  `WCF_Application_Health__c` and every field this set reads. Copy that to Production with the rest.
+- `objects/*/fieldSets/PDF_*` — which answers the staff report PDF prints. Deploying a field set replaces its list, so
+  compare with the org first. Never add a health field: the PDF is emailed.
+- `layouts/` — the health record and reference pages. The program page also needs the 15 new fields (two "Service Dog
+  Application" sections) and the health, reference and dog lists; it isn't kept here because deploying a page layout
+  replaces the whole page. Field access still decides who sees an answer.
 - Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
   repository. `src/lib/form.ts` describes its shape. The app keeps the application closed until the Worker variable
   `MEMBER_APPLY` is "1"; set it only after all of the above is in that org.

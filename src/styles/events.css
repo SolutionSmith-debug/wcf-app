@@ -1,8 +1,8 @@
 /* Event check-in, the pass scanner and the Volunteers page. Phone first: big targets, one column. */
 
 .ev-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0 16px; }
-.ev-stat { background: var(--paper); border: 1px solid var(--line); border-top: 6px solid var(--ink); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; }
-.ev-n { font-size: 32px; font-weight: 800; line-height: 1.1; }
+.ev-stat { background: var(--paper); border: 1px solid var(--line); border-top: var(--bar) solid var(--ink); border-radius: var(--r3); padding: 10px 12px; display: flex; flex-direction: column; }
+.ev-n { font-size: 32px; font-weight: 700; line-height: 1.1; }
 .ev-l { font-size: 14px; color: var(--muted); }
 
 .scan-cta { margin: 0 0 12px; }
@@ -26,35 +26,35 @@
 .hours-form input { max-width: 9em; }
 
 .walkin-form { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
-.walkin-form h3 { font-size: 16px; margin: 0 0 4px; text-transform: uppercase; letter-spacing: .03em; }
+.walkin-form h3 { font-size: 13px; margin: 0 0 4px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .walkin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 10px 0 14px; }
-.walkin-grid select { font: inherit; }
 .find-row input { flex: 1 1 auto; }
 
 /* Scanner */
 .scan-ev { display: block; font-size: 18px; text-transform: none; letter-spacing: 0; font-weight: 700; margin-top: 4px; }
 .scan-box { margin: 12px 0; }
-.scan-video { display: block; width: 100%; max-width: 520px; aspect-ratio: 1 / 1; object-fit: cover; background: #0D0D0D; border-radius: 8px; border: 4px solid var(--ink); }
+.scan-video { display: block; width: 100%; max-width: 520px; aspect-ratio: 1 / 1; object-fit: cover; background: #0D0D0D; border-radius: var(--r3); border: 4px solid var(--ink); }
 .scan-video[hidden] { display: none; }
 .scan-said { margin: 12px 0; min-height: 64px; }
 .scan-said p { margin: 0; }
-.scan-said.is-ok p { font-size: 22px; font-weight: 800; border-left: 8px solid var(--ok); padding: 10px 14px; background: var(--paper); }
-.scan-said.is-no p { font-size: 18px; font-weight: 700; border-left: 8px solid #DB0000; padding: 10px 14px; background: var(--paper); }
+.scan-said.is-ok p { font-size: 22px; font-weight: 700; border-left: 6px solid var(--ok); padding: 10px 14px; background: var(--paper); }
+.scan-said.is-no p { font-size: 18px; font-weight: 700; border-left: 6px solid #DB0000; padding: 10px 14px; background: var(--paper); }
 
 /* Volunteers page */
 .vtabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
-.vtabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font-weight: 700; text-decoration: none; }
-.vtabs a[aria-current="page"] { background: #DB0000; border-color: #DB0000; color: #fff; }
+.vtabs a { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 14px; border: 1px solid var(--edge); border-radius: var(--r2); background: var(--paper); color: var(--ink); font-size: 15px; text-decoration: none; }
+.vtabs a:hover { background: var(--chip); }
+.vtabs a[aria-current="page"], .vtabs a[aria-current="page"]:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .vfilter fieldset { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
 .vfilter legend { font-weight: 700; margin-bottom: 6px; padding: 0; }
 .vfilter details { margin: 0 0 14px; }
-.vfilter summary::before { content: "+"; display: inline-block; width: 1.2em; font-weight: 800; }
+.vfilter summary::before { content: "+"; display: inline-block; width: 1.2em; font-weight: 700; }
 .vfilter details[open] summary::before { content: "\2212"; }
 .vfilter details fieldset { margin-top: 10px; }
-.vfilter details legend { font-weight: 600; font-size: 14px; color: var(--muted); }
+.vfilter details legend { font-weight: 700; font-size: 14px; color: var(--muted); }
 .top-list { padding-left: 0; }
 .picked { margin: 0 0 12px; }
 
 /* A member's volunteer pass: always black on white with a quiet zone, so it scans in dark mode too. */
-.pass-box { background: #FFFFFF; border: 1px solid var(--line); border-radius: 8px; padding: 8px; max-width: 340px; margin: 16px 0; }
+.pass-box { background: #FFFFFF; border: 1px solid var(--line); border-radius: var(--r3); padding: 8px; max-width: 340px; margin: 16px 0; }
 .pass-qr { display: block; width: 100%; height: auto; }

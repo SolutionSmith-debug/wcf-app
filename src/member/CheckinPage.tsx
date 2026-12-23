@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { CONTACT_EMAIL } from "../legal/content";
 import { ApiError } from "../lib/api";
+import { titleClass } from "../lib/format";
 import {
   TOTAL_QUESTIONS, answered, blanks, emptyAnswers, emptyIntake, intakeMissing, phoneOk,
   type Answers, type CheckinSection, type Intake, type MemberCheckin, type ScaleKey,
@@ -185,7 +186,7 @@ function CheckinForm({ c, onEnd, onDone, onGone }: { c: Open; onEnd: (why: strin
   const isLast = page.kind === "review";
   return (
     <div className="checkin">
-      <h1>{c.label}</h1>
+      <h1 className={titleClass(c.label)}>{c.label}</h1>
       <p className="ck-progress">Part {step + 1} of {pages.length}</p>
       <div className="ck-bar" aria-hidden="true"><span style={{ width: `${Math.round(((step + 1) / pages.length) * 100)}%` }} /></div>
       <Message msg={msg} />

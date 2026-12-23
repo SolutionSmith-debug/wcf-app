@@ -132,9 +132,9 @@ function sampleList(): Record<string, unknown>[] {
   const none = { endDate: null, time: null, place: null, details: null, link: null, button: null, image: null };
   sample ??= [
     { ...none, id: "701SAMPLE000001AAA", kind: "volunteer", name: "Sample Food Pantry - sign-up", title: "Sample Food Pantry", date: sampleDay(18), time: "1 to 4 PM", place: "Sample Community Hall, Jupiter",
-      details: "Packing and handing out groceries. Wear closed shoes.\nNo experience needed.", listing: "Show", signUps: 7 },
+      details: "Packing and handing out groceries. Wear closed shoes.\nNo experience needed.", listing: "Show", signUps: 3 },
     { ...none, id: "701SAMPLE000003AAA", kind: "event", name: "Sample Family Cookout - sign-up", title: "Sample Family Cookout", date: sampleDay(32), time: "11 AM to 2 PM", place: "Sample Park, Jupiter",
-      details: "Bring the kids and a chair. Food and drinks are on us.", listing: "Show", signUps: 12 },
+      details: "Bring the kids and a chair. Food and drinks are on us.", listing: "Show", signUps: 1 },
     { ...none, id: "701SAMPLE000005AAA", kind: "event", name: "Sample Partner Breakfast", title: "Sample Partner Breakfast", date: sampleDay(39), listing: "Hidden", signUps: 0 },
     { ...none, id: "701SAMPLE000002AAA", kind: "volunteer", name: "Sample Holiday Meals - sign-up", title: "Sample Holiday Meals", date: sampleDay(46), time: "Noon to 4 PM", place: "Sample Park, Jupiter",
       details: "Serving a holiday meal.", listing: "Show", signUps: 0 },

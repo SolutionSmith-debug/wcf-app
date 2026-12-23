@@ -39,7 +39,7 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
 
   if (open === false) {
     return (
-      <MemberFrame title="Create an account">
+      <MemberFrame title="Create an account" narrow>
         <h1>Create an account</h1>
         <p className="notice-plain">New volunteer and donor accounts aren&rsquo;t open yet. If WCF sent you an email with a code, <a href="/join" onClick={onLink}>create your account</a>.</p>
         <p className="after"><a href="/member/signin" onClick={onLink}>Back to sign-in</a></p>
@@ -49,7 +49,7 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
 
   if (step === "review") {
     return (
-      <MemberFrame title="Create an account">
+      <MemberFrame title="Create an account" narrow>
         <StepHeading move>Almost there</StepHeading>
         <p className="notice-plain">Thank you. Someone at WCF needs to finish setting up your account. When it&rsquo;s ready, WCF will email you a code to open it.</p>
         <p className="hint">Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
@@ -60,7 +60,7 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
 
   if (step === "email") {
     return (
-      <MemberFrame title="Create an account">
+      <MemberFrame title="Create an account" narrow>
         <h1>Create an account</h1>
         <p>For volunteers, donors and anyone who&rsquo;d like to come to a WCF event. Sign up for events with one tap, offer to help, and see the hours you&rsquo;ve given.</p>
         <form className="stack" onSubmit={go(() => void a.run(async () => { await memberApi.signupStart(email, await bot.token()); setStep("you"); }))}>
@@ -88,7 +88,7 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
     setStep("review");
   }));
   return (
-    <MemberFrame title="Create an account">
+    <MemberFrame title="Create an account" narrow>
       <StepHeading move>Check your email</StepHeading>
       <p>We sent an email to <strong className="wrap">{email.trim()}</strong>. Type the 6-digit code from it here. It works for 15 minutes.</p>
       <form className="stack" onSubmit={create}>

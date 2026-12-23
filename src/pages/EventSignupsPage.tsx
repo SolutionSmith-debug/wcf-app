@@ -160,6 +160,7 @@ export function EventSignupsEventPage({ id }: { id: string }) {
         <div className="ev-stat"><span className="ev-n">{n("canceled")}</span><span className="ev-l">canceled</span></div>
       </div>
       {e.kind === "volunteer" && <p><a href={`/check-in/${e.id}`} onClick={onLink}>Open this event&rsquo;s check-in list</a> to check people in or change hours.</p>}
+      {!over && <p><a href="/event-signups?tab=people" onClick={onLink}>Find people to ask first</a>, by what staff noted they&rsquo;re good for.</p>}
       <Said text={msg} />
       {people.length === 0 && <p className="empty">Nobody has signed up yet.</p>}
       {GROUPS.filter((g) => n(g.state) > 0).map((g) => (

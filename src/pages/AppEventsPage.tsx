@@ -74,7 +74,7 @@ export function AppEventsPage() {
         {hidden.length === 0 ? <p className="empty">Nothing here.</p> : rows(hidden)}
       </Section>
       <p className="hint">
-        Events are campaigns in Salesforce, and the people who sign up are listed there. This page doesn&rsquo;t change warriorschoice.org: post there from <a href="/website-events" onClick={onLink}>Website events</a>.
+        Events are campaigns in Salesforce. See who signed up under <a href="/event-signups" onClick={onLink}>Event sign-ups</a>. This page doesn&rsquo;t change warriorschoice.org: post there from <a href="/website-events" onClick={onLink}>Website events</a>.
         An event marked Private in Salesforce never shows here or in the app.
       </p>
     </>
@@ -104,7 +104,7 @@ function Row({ e, onEdit, onSaved, onError }: { e: AppEvent; onEdit: () => void;
         <p className="ev-meta">
           {e.link && <>Button &ldquo;{e.button}&rdquo; opens a link. </>}
           {(e.kind === "volunteer" || !e.link) && (e.signUps === null ? "Sign-ups can't be counted right now." : <a href={`/event-signups/${e.id}`} onClick={onLink}>{e.signUps} signed up<span className="sr-only"> for {e.title}</span></a>)}
-          {e.name !== e.title && <> Campaign: {e.name}</>}
+          {e.name !== e.title && <> · Campaign: {e.name}</>}
         </p>
         <div className="row-actions">
           <button type="button" className="btn-line" disabled={busy} onClick={onEdit}>Edit{name}</button>

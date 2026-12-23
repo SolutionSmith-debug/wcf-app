@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Contact_Status_On__c</fullName>
+    <label>Contact Status On</label>
+    <description>The day of the newest Contact Log entry.</description>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

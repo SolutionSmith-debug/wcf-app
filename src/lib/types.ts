@@ -1,4 +1,5 @@
 import type { Answers, FormDef } from "./form";
+import type { ReferenceCounts } from "./dog-review";
 
 // Mirror of worker/types.ts data contract (kept separate: client and worker typecheck apart).
 import type { DogStage, FollowUp, ResStage } from "./journey";
@@ -140,6 +141,8 @@ export interface DogApp {
   id: string; ref: string; personId: string | null; name: string; stage: string;
   submittedOn: string | null; daysWaiting: number | null; feePaid: boolean; feeWaived: boolean;
   outreachStatus: string | null; owner: string | null;
+  /** How far contacting their references has got; null when this person can't see it. */
+  references: ReferenceCounts | null;
 }
 
 export interface K9Data {
