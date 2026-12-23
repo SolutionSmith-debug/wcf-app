@@ -15,6 +15,7 @@ import {
 import { POINTS } from "../src/lib/progress";
 import { useMock } from "./data";
 import { handleSfError, requireSession } from "./guard";
+import { mockMyTrack, myTrack } from "./my-track";
 import { samplePath } from "./path-mock";
 import { SalesforceError, apex } from "./salesforce";
 import type { Env, Vars } from "./types";
@@ -113,9 +114,10 @@ path.use("*", requireSession);
 path.get("/", async (c) => {
   if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
   try {
-    const d = cleanPathData(useMock(c.env, c.req.url) ? samplePath() : await apex<unknown>(c.env, c.get("session"), "GET", "/path/steps"));
+    const mock = useMock(c.env, c.req.url);
+    const d = cleanPathData(mock ? samplePath(mockMyTrack(c.env).track) : await apex<unknown>(c.env, c.get("session"), "GET", "/path/steps"));
     // A sandbox has too few test people to fill the page, so it also gets the made-up figures to show it with.
-    if (d.testPeople) d.sample = cleanPathData(samplePath());
+    if (d.testPeople) d.sample = cleanPathData(samplePath((await myTrack(c)).track));
     return c.json(d);
   } catch (e) {
     return handleSfError(c, e);

@@ -140,6 +140,19 @@ private class WCF_AppTracksTest {
         System.assertEquals(new Set<String>(), shut(call(dog, 'GET', 'summary', new Map<String, String>{ 'program' => 'service-dog', 'days' => '7' }, null)));
         System.assertEquals(new Set<String>(), shut(call(cr, 'GET', 'summary', new Map<String, String>{ 'program' => 'community', 'days' => '7' }, null)));
     }
+    @IsTest static void whereTheyDropOffIsTheirOwnProgram() {
+        // What each track's part of that page is worked out from. Not being able to read Leads must not close the follow-ups.
+        Map<String, Set<String>> needs = new Map<String, Set<String>>{
+            RES => new Set<String>{ 'path', 'invited', 'seats', 'followUps', 'checkIns' }, DOG => new Set<String>{ 'followUps', 'dogs', 'moves', 'removals', 'placements' } };
+        Map<String, Set<String>> closed = new Map<String, Set<String>>{ RES => new Set<String>{ 'dogs' }, DOG => new Set<String>{ 'path', 'seats', 'checkIns' } };
+        for (String g : needs.keySet()) {
+            System.runAs(WCF_AppTestRoles.onTrack('path', g)) {
+                Set<String> hidden = new WCF_AppPath.Counts(false, Date.today()).read().hidden;
+                for (String p : needs.get(g)) System.assert(!hidden.contains(p), g + ' reads ' + p + ', but these are closed: ' + hidden);
+                System.assert(hidden.containsAll(closed.get(g)), g + ': ' + hidden);
+            }
+        }
+    }
     static Set<String> shut(Map<String, Object> page) {
         System.assertEquals(200, page.get('_status'), JSON.serialize(page));
         Set<String> out = new Set<String>();

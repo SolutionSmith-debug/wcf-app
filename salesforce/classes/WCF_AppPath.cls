@@ -108,7 +108,7 @@ global with sharing class WCF_AppPath {
         Boolean tests;
         Date today;
         /** The parts the signed-in user can't read. */
-        Set<String> hidden = new Set<String>();
+        @TestVisible Set<String> hidden = new Set<String>();
         // What is read, so a test can hand in made-up rows instead.
         @TestVisible List<Contact> contactRows = new List<Contact>();
         @TestVisible List<Contact> invitedRows = new List<Contact>();
@@ -121,6 +121,8 @@ global with sharing class WCF_AppPath {
         @TestVisible List<WCF_Program_Removal__c> removalRows = new List<WCF_Program_Removal__c>();
         @TestVisible List<Placement__c> placementRows = new List<Placement__c>();
         List<Reply> replies = new List<Reply>();
+        /** Requests that came from a ZZTEST Lead. */
+        @TestVisible Set<Id> testRequests = new Set<Id>();
         /** Contact to the day the invitation went out: it is sent when their New Interest follow-up opens. */
         Map<Id, Date> interestOpened = new Map<Id, Date>();
 
@@ -144,8 +146,15 @@ global with sharing class WCF_AppPath {
                 enrollmentRows = [SELECT Contact__c, Contact__r.Name, Cohort__c, Status__c, Completion_Date__c FROM Program_Enrollment__c
                     WHERE Cohort__c != null AND Contact__c != null WITH USER_MODE LIMIT 10000];
             } catch (Exception e) { hide('seats', e); hide('path', e); }
+            // Only to leave test people out. Website and partner inquiries belong to a Lead, which most tracks can't read.
+            if (!tests) {
+                try {
+                    for (WCF_Outreach__c o : [SELECT Id, Lead__r.Name FROM WCF_Outreach__c WHERE Reason__c IN :KINDS AND Lead__c != null WITH USER_MODE LIMIT 5000])
+                        if (skip(o.Lead__r?.Name)) testRequests.add(o.Id);
+                } catch (Exception e) { hide('leads', e); }
+            }
             try {
-                for (WCF_Outreach__c o : [SELECT Reason__c, Status__c, Opened_On__c, Last_Update_On__c, Log__c, Contact__c, Contact__r.Name, Lead__r.Name
+                for (WCF_Outreach__c o : [SELECT Id, Reason__c, Status__c, Opened_On__c, Last_Update_On__c, Log__c, Contact__c, Contact__r.Name
                         FROM WCF_Outreach__c WHERE Reason__c IN :KINDS AND Opened_On__c != null WITH USER_MODE LIMIT 5000]) addRequest(o);
             } catch (Exception e) { hide('followUps', e); }
             try {
@@ -325,7 +334,7 @@ global with sharing class WCF_AppPath {
         // ── how fast staff get back to people ────────────────────────────────
 
         @TestVisible void addRequest(WCF_Outreach__c o) {
-            if (!KINDS.contains(o.Reason__c) || o.Opened_On__c == null || skip(o.Contact__r?.Name) || skip(o.Lead__r?.Name)) return;
+            if (!KINDS.contains(o.Reason__c) || o.Opened_On__c == null || skip(o.Contact__r?.Name) || testRequests.contains(o.Id)) return;
             if (o.Reason__c == NEW_INTEREST && o.Contact__c != null) {
                 Date d = dayEt(o.Opened_On__c);
                 if (!interestOpened.containsKey(o.Contact__c) || d < interestOpened.get(o.Contact__c)) interestOpened.put(o.Contact__c, d);

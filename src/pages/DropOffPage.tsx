@@ -3,9 +3,11 @@ import "../styles/drop-off.css";
 import { useState } from "react";
 import { api } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
+import { useMyTrack } from "../lib/my-track";
 import { onLink, restate } from "../lib/router";
 import { useData } from "../lib/useData";
 import { point as pointOf } from "../lib/progress";
+import { offered } from "../lib/tracks";
 import {
   DOG_LEGS, DOG_STEPS, KINDS, PATH_LEGS, PATH_STEPS, SPEEDS, WINDOWS, biggestStop, daysText, hoursText, pct, quarterName,
   type CheckIn, type ClassSeats, type Leg, type PathData, type PathWindow, type Speed, type Step, type StepInfo, type WindowKey,
@@ -19,17 +21,18 @@ import { StackBars, type Tone } from "../components/charts/StackBars";
 /**
  * Where people drop off (Seth, Dec 23 2026): how many people get from the interest form to the end of a class, how long
  * each step takes, how fast staff get back to people, later check-ins, service dog applications and class seats. Counts
- * only, for anyone with the staff app. One row of time spans at the top drives everything down to the class seats.
+ * only, for anyone with the staff app; someone on a track gets their own program's parts. One row of time spans at the top drives everything down to the class seats.
  */
 export function DropOffPage({ since }: { since: WindowKey }) {
   const { data, err } = useData<PathData>(() => api.path(), "path", { keep: true });
   const [sample, setSample] = useState(false);
+  const dogs = useMyTrack().track === "k9";
   const d = sample ? data?.sample : data;
   return (
     <>
       <div className="page-head">
         <h1>Where people drop off</h1>
-        <p className="fresh">From the interest form to the end of a class, and how long each step takes. Counts only, never names.{data && <> Updated {timeOfDay(data.asOf)}.</>}</p>
+        <p className="fresh">{dogs ? "From starting a service dog application to placement" : "From the interest form to the end of a class"}, and how long each step takes. Counts only, never names.{data && <> Updated {timeOfDay(data.asOf)}.</>}</p>
       </div>
       {err && <p className="error" role="alert">{err}</p>}
       {!data && !err && <p className="empty">Loading…</p>}
@@ -45,6 +48,9 @@ export function DropOffPage({ since }: { since: WindowKey }) {
 }
 
 function Display({ d, since }: { d: PathData; since: WindowKey }) {
+  const mine = useMyTrack();
+  // On a track, the parts that belong to another one are left out instead of each saying there is no access.
+  const show = (part: unknown) => !mine.track || !!part;
   const span = WINDOWS.find((w) => w.key === since)!;
   const people = d.path?.windows.find((w) => w.window === since);
   const requests = d.followUps?.windows.find((w) => w.window === since)?.kinds ?? [];
@@ -64,11 +70,11 @@ function Display({ d, since }: { d: PathData; since: WindowKey }) {
 
       {!!people?.steps.length && <Headline w={people} speed={requests.find((k) => k.kind === "New Interest")} />}
 
-      <Section id="do-path" title="From the form to the end of class" available={!!d.path} hint="Each bar is everyone who got that far: those who went on to the next step, those still on the way, and those who stopped there.">
+      {show(d.path) && <Section id="do-path" title="From the form to the end of class" available={!!d.path} hint="Each bar is everyone who got that far: those who went on to the next step, those still on the way, and those who stopped there.">
         {people?.steps.length ? <Steps steps={people.steps} info={PATH_STEPS} unit="people" caption="How many people got to each step" />
           : <p className="empty">{people?.total === 0 ? `Nobody sent an interest form ${span.during}.` : few("people sent an interest form")}</p>}
         {d.path && d.path.noForm !== 0 && <p className="muted small">{d.path.noForm ?? "A few"} more people did an intake or were in a class with no interest form on file, so they aren&rsquo;t counted here.</p>}
-      </Section>
+      </Section>}
 
       {!!people?.legs.length && (
         <Section id="do-days" title="How long each step takes" hint="The dot is the middle person: half were faster, half slower. The bar is where the middle half of people fall. Only people who took the step.">
@@ -76,18 +82,18 @@ function Display({ d, since }: { d: PathData; since: WindowKey }) {
         </Section>
       )}
 
-      <Section id="do-checkins" title="After class: the check-ins" available={!!d.checkIns} hint="Check-ins answered, out of those sent. Someone who finished lately hasn't been sent the later ones yet.">
+      {show(d.checkIns) && <Section id="do-checkins" title="After class: the check-ins" available={!!d.checkIns} hint="Check-ins answered, out of those sent. Someone who finished lately hasn't been sent the later ones yet.">
         {checkIns.length ? (
           <CheckIns rows={checkIns} />
         ) : <p className="empty">No check-ins sent {span.during}.</p>}
-        <p className="small"><a href="/progress" onClick={onLink}>How scores change after people start</a></p>
-      </Section>
+        {offered(mine, "progress") && <p className="small"><a href="/progress" onClick={onLink}>How scores change after people start</a></p>}
+      </Section>}
 
-      <Section id="do-speed" title="How fast we get back to people" available={!!d.followUps} hint="From the request coming in to the first time staff reached the person or tried to. High-risk and check-in follow-ups are not on this page.">
+      {show(d.followUps) && <Section id="do-speed" title="How fast we get back to people" available={!!d.followUps} hint="From the request coming in to the first time staff reached the person or tried to. High-risk and check-in follow-ups are not on this page.">
         {requests.length ? <Speeds kinds={requests} /> : <p className="empty">No requests came in {span.during}.</p>}
-      </Section>
+      </Section>}
 
-      <Section id="do-dogs" title="Service dog applications" available={!!d.dogs} hint="The same picture for applications started in this time.">
+      {show(d.dogs) && <Section id="do-dogs" title="Service dog applications" available={!!d.dogs} hint={d.path ? "The same picture for applications started in this time." : "Applications started in this time. Each bar is every one that got that far: those that went on to the next step, those still on the way, and those that stopped there."}>
         {dogs?.steps.length ? (
           <>
             <Steps steps={dogs.steps} info={DOG_STEPS} unit="applications" caption="How many service dog applications got to each step" waitedSince="since sending it in" />
@@ -96,15 +102,15 @@ function Display({ d, since }: { d: PathData; since: WindowKey }) {
           </>
         ) : <p className="empty">{dogs?.total === 0 ? `No applications started ${span.during}.` : few("applications started")}</p>}
         {d.dogs && d.dogs.unknownStage !== 0 && <p className="muted small">{d.dogs.unknownStage ?? "A few"} closed applications have no record of how far they got, so they count as far as being sent in.</p>}
-      </Section>
+      </Section>}
 
-      <Seats seats={d.seats} minGroup={d.minGroup} />
+      {show(d.seats) && <Seats seats={d.seats} minGroup={d.minGroup} />}
       {d.path && <Quarters quarters={d.path.quarters} />}
 
       <Section id="do-notes" title="Reading these figures">
         <ul className="drop-notes">
           <li>Getting to a later step counts as having passed the earlier ones, even when one of them isn&rsquo;t on file.</li>
-          <li>&ldquo;Stopped&rdquo; means declined, removed, withdrawn, or no reply to the invitation for 30 days. Someone who comes back counts as on the way again.</li>
+          <li>&ldquo;Stopped&rdquo; means {d.path ? "declined, removed, withdrawn, or no reply to the invitation for 30 days" : "declined, removed or withdrawn"}. Someone who comes back counts as on the way again.</li>
           <li>Days come only from dates in Salesforce. The page leaves a step out for anyone whose dates are missing or out of order.</li>
           <li>Nothing is worked out for a group of fewer than {d.minGroup}. Small groups move a lot when one person does.</li>
         </ul>
