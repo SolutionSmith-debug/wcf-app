@@ -147,7 +147,8 @@ public without sharing class WCF_SampleClasses {
     static final List<Double> BETTER = new List<Double>{ 0.74, 0.71, 0.68, 0.66, 0.64, 0.62, 0.63, 0.61 };
     static final Set<Integer> COPE_GOOD = new Set<Integer>{ 2, 7, 14, 25, 12, 17, 20, 24, 18, 28, 22, 27, 5, 15, 10, 23 };
 
-    static List<Integer> items(WCF_SampleKit.Rnd r, String scale, Double level) {
+    static List<Integer> items(WCF_SampleKit.Rnd r, String scale, Decimal share) {
+        Double level = share.doubleValue();
         WCF_CheckinScoring.Scale s = WCF_CheckinScoring.scale(scale);
         List<Integer> out = new List<Integer>();
         for (Integer n = 1; n <= s.items; n++) {
