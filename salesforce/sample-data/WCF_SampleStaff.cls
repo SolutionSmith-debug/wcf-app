@@ -56,6 +56,130 @@ public without sharing class WCF_SampleStaff {
         });
     }
 
+    // =========================== board review ===========================
+
+    /** Made-up seats carry "(sample)" in their name and made-up packets end in SM01, SM02, SM03. */
+    static final List<String> SEATS = new List<String>{ 'Chair', 'Treasurer', 'Secretary', 'None', 'None' };
+
+    static Map<String, Object> post(String op, Map<String, Object> body) {
+        RestContext.request = new RestRequest();
+        RestContext.request.requestURI = '/services/apexrest/wcfboard/v1/' + op;
+        RestContext.request.httpMethod = 'POST';
+        RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
+        RestContext.response = new RestResponse();
+        WCF_AppBoard.doPost();
+        Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        if (m.get('error') != null) throw new WCF_SampleKit.SampleException(op + ': ' + m.get('error'));
+        return m;
+    }
+
+    static WCF_Board_Item__c item(String topic, String lane, String section, String outcome) {
+        return new WCF_Board_Item__c(Topic__c = topic, Lane__c = lane, Section__c = section, Authority__c = 'Board', Sponsor__c = 'Sample sponsor', Requested_Outcome__c = outcome,
+            Impact__c = lane == 'Decision' ? 'Made-up impact: no change to this year\'s budget.' : null, Recommendation__c = lane == 'Decision' ? 'Made-up recommendation for sample data.' : null);
+    }
+
+    /** One review packet. days: opens, questions due, answers due, closes, counted from today. Wording is added to consent and decision items. */
+    static WCF_Board_Cycle__c packet(String name, List<Integer> days, List<WCF_Board_Item__c> items) {
+        WCF_Board_Cycle__c c = new WCF_Board_Cycle__c(Name = name, Kind__c = 'Board', Chair_Summary__c = 'A made-up packet, so the page has something to show.', Responder__c = UserInfo.getUserId(),
+            Opens_At__c = System.now().addDays(days[0]), Questions_Due__c = System.now().addDays(days[1]), Answers_Due__c = System.now().addDays(days[2]), Closes_At__c = System.now().addDays(days[3]));
+        insert c;
+        Integer n = 1;
+        for (WCF_Board_Item__c i : items) { i.Cycle__c = c.Id; i.Order__c = n++; }
+        insert items;
+        List<WCF_Board_Revision__c> words = new List<WCF_Board_Revision__c>();
+        for (WCF_Board_Item__c i : items) if (i.Lane__c == 'Decision' || i.Lane__c == 'Proposed consent') words.add(new WCF_Board_Revision__c(Item__c = i.Id, Resolution_Text__c = 'RESOLVED (made-up wording for sample data): ' + i.Requested_Outcome__c));
+        insert words;
+        return c;
+    }
+
+    static void issue(Id cid) {
+        update new WCF_Board_Cycle__c(Id = cid, Dates_Confirmed_On__c = System.now(), Check_Version__c = true, Check_Title__c = true, Check_Permissions__c = true, Check_Links__c = true, Check_Legible__c = true);
+        update new WCF_Board_Cycle__c(Id = cid, Chair_Release_OK__c = true);
+        Blob pdf = Blob.toPdf('Sample board packet. Everything in it is made up.');
+        Map<String, Object> revs = new Map<String, Object>();
+        for (WCF_Board_Item__c i : [SELECT Id, Current_Revision__c FROM WCF_Board_Item__c WHERE Cycle__c = :cid]) revs.put(i.Id, i.Current_Revision__c.intValue());
+        post('issue', new Map<String, Object>{ 'id' => cid, 'pdf' => EncodingUtil.base64Encode(pdf), 'fingerprint' => EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', pdf)), 'revisions' => revs });
+    }
+
+    static List<WCF_Board_Seat__c> seats() { return [SELECT Id FROM WCF_Board_Seat__c WHERE Name LIKE '%(sample)' ORDER BY Name]; }
+
+    /** Part 1: the roster and a finished review. Part 2: a review open now, with notes. Part 3: a draft and the document register. Needs the Secretary, Chair and responder roles. */
+    public static void board(Integer part) {
+        String year = String.valueOf(WCF_SampleKit.TODAY.year());
+        if (part == 1) {
+            if (!seats().isEmpty()) return;
+            List<WCF_Board_Seat__c> ss = new List<WCF_Board_Seat__c>();
+            for (Integer i = 0; i < SEATS.size(); i++) {
+                Contact c = WCF_SampleKit.person('x', 520 + i * 3, 0);
+                ss.add(new WCF_Board_Seat__c(Name = c.FirstName + ' ' + c.LastName + ' (sample)', Seat_Type__c = i == 4 ? 'Non-voting trustee' : 'Director', Office__c = SEATS[i], Active__c = true,
+                    Term_Start__c = WCF_SampleKit.TODAY.addDays(-300 - i * 40), Term_End__c = WCF_SampleKit.TODAY.addDays(430 - i * 40), Verified_Basis__c = 'Made-up roster for sample data', Committees__c = i == 1 ? 'Finance' : null));
+            }
+            insert ss;
+            List<WCF_Board_Item__c> items = new List<WCF_Board_Item__c>{
+                item('Sample: minutes of the last meeting', 'Proposed consent', 'Proposed consent', 'The minutes are approved as presented.'),
+                item('Sample: open a second training day', 'Decision', 'New business', 'A second weekly training day is opened.'),
+                item('Sample: change the logo', 'Decision', 'New business', 'The logo is changed.'),
+                item('Sample: buy a second van', 'Decision', 'Old business', 'A second van is bought.'),
+                item('Sample: program report', 'Information', 'Reports', 'For information.')
+            };
+            WCF_Board_Cycle__c c = packet(year + '-Q4-SM01', new List<Integer>{ -9, -6, -5, 1 }, items);
+            issue(c.Id);
+            post('close', new Map<String, Object>{ 'id' => c.Id });
+            List<String> ends = new List<String>{ 'Approved', 'Approved', 'Not approved', 'Deferred', 'Information only' };
+            for (Integer i = 0; i < items.size(); i++) {
+                Map<String, Object> b = new Map<String, Object>{ 'itemId' => items[i].Id, 'disposition' => ends[i] };
+                if (i < 3) b.putAll(new Map<String, Object>{ 'actionPath' => 'Formal meeting', 'verifiedBy' => 'Sample Secretary', 'verifiedOn' => String.valueOf(Date.today()), 'basis' => 'Made-up minutes',
+                    'recordUrl' => 'https://example.org/sample/minutes', 'meetingSummary' => 'Made-up meeting summary.', 'revision' => 1 });
+                if (i < 2) b.putAll(new Map<String, Object>{ 'ownerId' => UserInfo.getUserId(), 'dueOn' => String.valueOf(Date.today().addDays(i == 0 ? 10 : 45)) });
+                if (i == 3) b.put('carryForwardOn', String.valueOf(Date.today().addDays(60)));
+                post('closeout', b);
+            }
+        } else if (part == 2) {
+            String name = year + '-Q4-SM02';
+            if ([SELECT COUNT() FROM WCF_Board_Cycle__c WHERE Name = :name] > 0) return;
+            List<WCF_Board_Item__c> items = new List<WCF_Board_Item__c>{
+                item('Sample: minutes of the committee', 'Proposed consent', 'Proposed consent', 'The committee minutes are accepted.'),
+                item('Sample: adopt a travel policy', 'Decision', 'New business', 'The travel policy is adopted.'),
+                item('Sample: renew the training space', 'Decision', 'Old business', 'The lease on the training space is renewed for one year.'),
+                item('Sample: ideas for the spring event', 'Discussion', 'New business', 'Share ideas.'),
+                item('Sample: numbers for the quarter', 'Information', 'Reports', 'For information.')
+            };
+            WCF_Board_Cycle__c c = packet(name, new List<Integer>{ -2, 4, 6, 9 }, items);
+            issue(c.Id);
+            List<WCF_Board_Seat__c> ss = seats();
+            insert new List<WCF_Board_Note__c>{
+                new WCF_Board_Note__c(Item__c = items[1].Id, Seat__c = ss[1].Id, Type__c = 'Question', Body__c = 'Made-up question: does this cover volunteers too?'),
+                new WCF_Board_Note__c(Item__c = items[1].Id, Seat__c = ss[3].Id, Type__c = 'Proposed amendment', Body__c = 'Made-up amendment: add a daily limit for meals.'),
+                new WCF_Board_Note__c(Item__c = items[2].Id, Seat__c = ss[2].Id, Type__c = 'Clarification', Body__c = 'Made-up clarification: the current lease ends in the spring.')
+            };
+            insert new WCF_Board_Disclosure__c(Item__c = items[2].Id, Seat__c = ss[0].Id);
+            post('answer', new Map<String, Object>{ 'itemId' => items[1].Id, 'text' => 'Made-up answer: yes, volunteers are covered.' });
+        } else {
+            String name = String.valueOf(WCF_SampleKit.TODAY.addDays(40).year()) + '-Q1-SM03';
+            if ([SELECT COUNT() FROM WCF_Board_Cycle__c WHERE Name = :name] > 0) return;
+            packet(name, new List<Integer>{ 20, 26, 28, 32 }, new List<WCF_Board_Item__c>{
+                item('Sample: approve the yearly calendar', 'Proposed consent', 'Proposed consent', 'The yearly calendar is approved.'),
+                item('Sample: name a volunteer lead', 'Decision', 'New business', 'A volunteer lead is named.')
+            });
+            WCF_Board_Item__c adopted = [SELECT Id FROM WCF_Board_Item__c WHERE Topic__c = 'Sample: open a second training day' LIMIT 1];
+            List<WCF_Governance_Doc__c> docs = new List<WCF_Governance_Doc__c>{
+                new WCF_Governance_Doc__c(Code__c = 'D91', Name = 'Sample: yearly service agreement', Kind__c = 'Director form', Applies_To__c = 'All seats', Status__c = 'Approved'),
+                new WCF_Governance_Doc__c(Code__c = 'D92', Name = 'Sample: conflict statement', Kind__c = 'Director form', Applies_To__c = 'Voting directors', Status__c = 'Counsel'),
+                new WCF_Governance_Doc__c(Code__c = 'S91', Name = 'Sample: event pledge', Kind__c = 'Supplementary form', Applies_To__c = 'Event fundraising', Status__c = 'Draft'),
+                new WCF_Governance_Doc__c(Code__c = 'P-901', Name = 'Sample: travel policy', Kind__c = 'Policy', Applies_To__c = 'Not signed by seats', Status__c = 'Verify')
+            };
+            for (WCF_Governance_Doc__c d : docs) { d.Area__c = 'Governance'; d.Frequency__c = 'Yearly'; d.Revision__c = '1'; d.Owner_Role__c = 'Secretary'; d.Next_Review_On__c = WCF_SampleKit.TODAY.addDays(90); }
+            docs[0].Adopted_By_Item__c = adopted.Id;
+            docs[0].Adopted_On__c = WCF_SampleKit.TODAY;
+            docs[0].Effective_On__c = WCF_SampleKit.TODAY;
+            insert docs;
+            List<Id> ids = new List<Id>(new Map<Id, WCF_Board_Seat__c>(seats()).keySet());
+            post('doc-issue', new Map<String, Object>{ 'docId' => docs[0].Id, 'seatIds' => ids });
+            List<WCF_Governance_Execution__c> xs = [SELECT Id FROM WCF_Governance_Execution__c WHERE Document__c = :docs[0].Id ORDER BY Id];
+            for (Integer i = 0; i < 2; i++) post('execution', new Map<String, Object>{ 'id' => xs[i].Id, 'receivedOn' => String.valueOf(Date.today()), 'reviewed' => true, 'signature' => 'Signed', 'signedOn' => String.valueOf(Date.today()) });
+        }
+    }
+
     // =========================== member community ===========================
 
     static WCF_Community_Post__c post(Contact who, Cohort__c co, Integer hoursAgo, String words) {
