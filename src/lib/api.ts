@@ -9,6 +9,7 @@ import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from
 import type { StaffPractice } from "./practice";
 import type { AttendanceData } from "./attendance-types";
 import type { StoreData, StoreOrder } from "./store";
+import type { PathData } from "./path";
 import type { ProgressData } from "./progress";
 import type { DogHealth, DogReview, NewContact } from "./dog-review";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
@@ -139,6 +140,7 @@ export const api = {
   approveRecording: (id: string, approved: boolean) => req<{ ok: true; approved: boolean }>("/api/attendance/recording", { method: "POST", body: JSON.stringify({ id, approved }) }),
   /** Group averages only; each look is logged. */
   progress: () => req<ProgressData>("/api/progress"),
+  path: () => req<PathData>("/api/path"),
   storeOrders: () => req<StoreData>("/api/store/orders"),
   markPrinted: (id: number, printed: boolean) => req<{ order: StoreOrder }>(`/api/store/orders/${id}/printed`, { method: "POST", body: JSON.stringify({ printed }) }),
   /** Each call is written to the activity log. */
