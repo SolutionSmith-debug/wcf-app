@@ -121,7 +121,7 @@ describe("everything waiting on one person", () => {
     const at = Math.floor(Date.now() / 1000) - 3 * 86_400;
     await env.DB.prepare("INSERT INTO member_invites (id, contact_id, email_mac, status, source, reason, created_at) VALUES ('todo-1', ?, 'mac', 'review', 'interest', 'shared_email', ?)").bind(PERSON, at).run();
     const { d, raw } = await load(org());
-    expect(of(d, "accounts")).toEqual([expect.objectContaining({ title: "1 app account to match to a person", n: 1, since: etDay(-3), href: "/people#accounts" })]);
+    expect(of(d, "accounts")).toEqual([expect.objectContaining({ title: "1 app account to approve", n: 1, since: etDay(-3), href: "/people#accounts" })]);
     expect(raw).not.toContain("shared_email");
     // Intake is Resiliency's work: another track isn't handed it.
     vi.restoreAllMocks();
@@ -131,7 +131,7 @@ describe("everything waiting on one person", () => {
     expect([of(k9, "accounts"), k9.areas.includes("accounts"), k9.failed]).toEqual([[], false, []]);
   });
 
-  it("a volunteer's or donor's own sign-up is community relations' to check, apart from the interest forms", async () => {
+  it("anyone can approve a volunteer's or donor's own sign-up, whatever their track; interest forms stay with Resiliency", async () => {
     const at = Math.floor(Date.now() / 1000) - 2 * 86_400;
     const add = (n: number, source: string) => env.DB.prepare("INSERT INTO member_invites (id, contact_id, email_mac, status, source, reason, created_at) VALUES (?, ?, ?, 'review', ?, 'shared_email', ?)").bind(`todo-${n}`, PERSON, `mac${n}`, source, at).run();
     await add(1, "form");
@@ -142,10 +142,11 @@ describe("everything waiting on one person", () => {
       const { d } = await load(org({ list: () => json(lists({ tracks })) }));
       return [...of(d, "accounts"), ...of(d, "signups")].map((i) => i.title);
     };
-    expect(await seen([])).toEqual(["1 app account to match to a person", "2 sign-ups to match to a person"]);
-    expect(await seen(["resiliency"])).toEqual(["1 app account to match to a person"]);
-    expect(await seen(["community"])).toEqual(["2 sign-ups to match to a person"]);
-    expect(await seen(["k9"])).toEqual([]);
+    const all = ["1 app account to approve", "2 volunteer or donor accounts to approve"];
+    expect(await seen([])).toEqual(all);
+    expect(await seen(["resiliency"])).toEqual(all);
+    expect(await seen(["community"])).toEqual([all[1]]);
+    expect(await seen(["k9"])).toEqual([all[1]]);
   });
 });
 
@@ -261,7 +262,7 @@ describe("who may ask", () => {
   });
 
   it("sample mode can show a track's own list", async () => {
-    const want = { resiliency: ["accounts", "binders", "recordings", "weeklyChecks"], k9: ["dogRecords", "quizzes", "uploads"], community: ["signups", "volunteerHours"] };
+    const want = { resiliency: ["accounts", "binders", "recordings", "signups", "weeklyChecks"], k9: ["dogRecords", "quizzes", "signups", "uploads"], community: ["signups", "volunteerHours"] };
     for (const [track, own] of Object.entries(want)) {
       const mock = makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: track });
       const d = await (await call(mock, `${LOCAL}/api/todo`, { cookie: cookieFrom(await call(mock, `${LOCAL}/auth/login?return=/work`)) })).json<TodoData>();

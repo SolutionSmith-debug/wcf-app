@@ -1,6 +1,6 @@
 // My work: everything waiting on the signed-in staff member (Seth, Dec 23 2026), grouped by track on the page.
 //
-//   GET /api/todo        follow-ups, the lists in Salesforce, dog records due and app accounts to check
+//   GET /api/todo        follow-ups, the lists in Salesforce, dog records due and app accounts to approve
 //   GET /api/todo/shop   the website shop's orders to print or ship, on their own so a slow website never holds up the rest
 //
 // Every list keeps its own rule for who gets it: Salesforce calls run AS THE SIGNED-IN STAFF USER, a list they may not work
@@ -105,12 +105,12 @@ export function cleanTodo(x: unknown, sample = false): Pick<TodoData, "tracks" |
   };
 }
 
-/** App accounts that wait for a person to decide (accounts.ts): from the interest form (Resiliency), or a volunteer's or donor's own sign-up. */
+/** App accounts that wait for approval (accounts.ts): from the interest form (Resiliency), or a volunteer's or donor's own sign-up (any staff member). */
 async function accountsToCheck(env: Env, area: "accounts" | "signups"): Promise<TodoItem[]> {
   const r = await env.DB.prepare("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM member_invites WHERE status = 'review' AND (source = 'signup') = ?")
     .bind(area === "signups" ? 1 : 0).first<{ n: number; oldest: number | null }>();
   if (!r?.n) return [];
-  const title = `${area === "signups" ? some(r.n, "sign-up", "sign-ups") : some(r.n, "app account", "app accounts")} to match to a person`;
+  const title = `${area === "signups" ? some(r.n, "volunteer or donor account", "volunteer or donor accounts") : some(r.n, "app account", "app accounts")} to approve`;
   return [item(area, area, { title, n: r.n }, r.oldest ? etDay(r.oldest * 1000) : null, null)];
 }
 
@@ -161,8 +161,9 @@ todo.get("/", async (c) => {
     }
   } else out.failed.push("followups");
   for (const [area, r] of [["dogRecords", dogs], ["accounts", accounts], ["signups", signups]] as const) {
-    // Salesforce refuses dog records to whoever may not work in them. App accounts are the app's own, so the track decides.
-    if ((area !== "dogRecords" || mock) && got.tracks.length > 0 && !got.tracks.includes(TODO_AREAS[area].track)) continue;
+    // Salesforce refuses dog records to whoever may not work in them. App accounts are the app's own: an interest form's go by
+    // track, and anyone can approve a volunteer's or donor's.
+    if (area !== "signups" && (area !== "dogRecords" || mock) && got.tracks.length > 0 && !got.tracks.includes(TODO_AREAS[area].track)) continue;
     if (r.status === "fulfilled") {
       out.areas.push(area);
       out.items.push(...r.value);

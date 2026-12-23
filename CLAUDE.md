@@ -114,7 +114,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_MemberSignup`). Off unless `SUPPORTER_SIGNUP` is "1"; with real email on it also needs Turnstile. Every address gets the same answer.
 - The code proves an address, not a person: people share one. An account opens a new Contact, or the only Contact with that address and
   name that is in no program. An invited address opens the invited Contact only if the name typed is theirs. Anything else waits under
-  People & Intake > App accounts to check, and the page says only that WCF will finish it.
+  People & Intake > Accounts to approve, and the page says only that WCF will finish it. "Any admin in the web app should be able to
+  approve a donor account" (Seth, Dec 23 2026): every staff member sees these and can approve one, whatever their track.
 - "In a program" is decided by `WCF_MemberEvents.inProgram` (`/api/member/me`). Supporters never see or reach program, class, dog or health
   content: a page is `programOnly` in `MEMBER_MENU`, and a route that would answer someone with no records takes the `programOnly` middleware.
 - Events in the app (`worker/member-events.ts`; staff `/app-events`, `worker/app-events.ts`, Apex `WCF_AppPromote`, permission set

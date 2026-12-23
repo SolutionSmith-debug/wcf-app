@@ -63,7 +63,7 @@ must be on Workers Paid.
 
 Volunteers and donors can create an account without an invitation at `/signup`: an emailed code first, then name, password
 and photo. Off unless `SUPPORTER_SIGNUP="1"`; it also needs the member Salesforce connection and, once `MAIL_MODE="send"`, the
-bot check. Someone the app can't place safely waits under People & Intake > App accounts to check.
+bot check. Someone the app can't place safely waits under People & Intake > Accounts to approve, for any staff member.
 
 Bot check (Cloudflare Turnstile, free) on creating an account and choosing a new password. Off until
 both are set: create a Turnstile widget for the app's own host name (Managed mode) in the WCF Cloudflare
