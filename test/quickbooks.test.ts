@@ -100,7 +100,7 @@ describe("the connection", () => {
     if (u.href === "https://developer.api.intuit.com/v2/oauth2/tokens/revoke") return json({});
     if (u.origin === QB) {
       const works = new Headers(init?.headers).get("authorization") === `Bearer qb-access-${n}`;
-      if (!works || books !== 200) return json({ Fault: {} }, works ? books : 401);
+      if (!works || books !== 200) return new Response('{"Fault":{}}', { status: works ? books : 401, headers: { intuit_tid: "1-example-tid" } });
       if (u.pathname.includes("/companyinfo/")) return json({ CompanyInfo: { CompanyName: "Example Foundation", Email: { Address: "books@example.org" }, CompanyAddr: { Line1: "1 Example St" } } });
       return json(report());
     }
@@ -246,6 +246,17 @@ describe("the connection", () => {
     signIn = 200;
     await finish(e, cookie, (await ask(e, cookie)).searchParams.get("state")!);
     expect((await read(e, cookie)).state).toBe("ok");
+  });
+
+  it("keeps Intuit's number for a failed call in the error log, and never a key", async () => {
+    world();
+    const { e, cookie } = await connected(), said = vi.spyOn(console, "error").mockImplementation(() => {});
+    books = 503;
+    await read(e, cookie);
+    expect(said.mock.calls).toEqual([["quickbooks", "down", "books 503, intuit_tid 1-example-tid"]]);
+    signIn = 400;
+    expect(await finish(e, cookie, (await ask(e, cookie)).searchParams.get("state")!)).toBe("/finance/spending?quickbooks=failed");
+    expect(said.mock.calls[1]).toEqual(["quickbooks", "connect", "lapsed", "sign-in 400, intuit_tid none"]);
   });
 
   it("disconnects: the keys go back to Intuit and are forgotten here", async () => {
