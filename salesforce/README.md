@@ -30,7 +30,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
     for the member service user (`without sharing`, Contact always from the app's session). A handler is
     the Recipient on a Pending or Active Placement that has a dog.
   - `classes/WCF_AppHandler.cls` + `WCF_AppHandlerTest.cls` — `/services/apexrest/wcfapphandler/v1/*` for the
-    staff "Handler uploads" page (`with sharing`, USER_MODE).
+    staff "Handler uploads" page (`with sharing`, USER_MODE; only the "seen" mark is made past sharing, because uploads
+    are Private and staff own none).
   - `permissionsets/WCF_Handler_Uploads` — read the uploads and mark them seen. Assign to staff who work with
     handlers (with `WCF_App_User`).
   - Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_AppHandler`, the tests, then the

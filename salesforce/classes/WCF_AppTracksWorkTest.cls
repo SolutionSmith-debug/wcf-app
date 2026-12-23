@@ -68,6 +68,7 @@ private class WCF_AppTracksWorkTest {
         else if (p.api == 'wcfsite') WCF_AppSiteEvents.doPost();
         else if (p.api == 'wcfapptime') WCF_AppTime.doPost();
         else if (p.api == 'wcfapprovals') WCF_AppApprovals.doPost();
+        else if (p.api == 'wcfalerts') WCF_AppAlerts.doPost();
         return RestContext.response.statusCode;
     }
     static String said() { return RestContext.response.responseBody.toString(); }
@@ -163,14 +164,107 @@ private class WCF_AppTracksWorkTest {
         System.assertEquals(false, [SELECT IsActive FROM Campaign WHERE Id = :ev].IsActive);
     }
 
-    @IsTest static void everyTrackLogsTimeAndAsksForApprovals() {
-        for (String g : new List<String>{ RES, DOG, CR }) System.runAs(WCF_AppTestRoles.onTrack('any', g)) {
+    @IsTest static void everyTrackLogsTimeClearsAlertsAndAsksForApprovals() {
+        Map<String, String> reason = new Map<String, String>{ RES => 'Call Request', DOG => 'Service Dog Application', CR => 'Website Inquiry' };
+        for (String g : reason.keySet()) {
+            WCF_Outreach__c o = new WCF_Outreach__c(Contact__c = who('TrackWork'), Reason__c = reason.get(g), Status__c = 'Pending Outreach', Opened_On__c = System.now());
+            insert o;
+            reason.put(g, o.Id);
+        }
+        Test.startTest();
+        for (String g : reason.keySet()) System.runAs(WCF_AppTestRoles.onTrack('any', g)) {
             System.assertEquals(200, send(new Press('wcfapptime', 'save', new Map<String, Object>{ 'id' => null, 'workedOn' => String.valueOf(WCF_AppApi.todayEt()), 'minutes' => 30,
                 'activity' => 'Staff training and meetings', 'program' => 'Resiliency', 'note' => 'zz' })), g + ' ' + said());
             System.assertEquals(200, send(new Press('wcfapptime', 'start', new Map<String, Object>{ 'activity' => 'Other', 'program' => 'Community', 'note' => null })), g + ' ' + said());
+            Id timer = [SELECT Id FROM WCF_Time_Entry__c WHERE OwnerId = :UserInfo.getUserId() AND Minutes__c = null].Id;
+            for (String step : new List<String>{ 'stop', 'delete' })
+                System.assertEquals(200, send(new Press('wcfapptime', step, new Map<String, Object>{ 'id' => timer })), g + ' ' + step + ' ' + said());
+            System.assertEquals(200, send(new Press('wcfapptime', 'outreach', new Map<String, Object>{ 'outreachId' => reason.get(g), 'minutes' => 10 })), g + ' ' + said());
+            RestContext.request = new RestRequest();
+            RestContext.request.requestURI = '/services/apexrest/wcfalerts/v1/feed';
+            RestContext.response = new RestResponse();
+            WCF_AppAlerts.doGet();
+            String alert = (String) ((Map<String, Object>) ((List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(said())).get('items'))[0]).get('key');
+            System.assertEquals(200, send(new Press('wcfalerts', 'done', new Map<String, Object>{ 'keys' => new List<Object>{ alert } })), g + ' ' + said());
             Integer s = send(new Press('wcfapprovals', 'request', new Map<String, Object>{ 'type' => 'system', 'title' => 'ZZTEST change', 'reason' => 'zz', 'before' => 'a', 'after' => 'b', 'evidence' => 'zz', 'recovery' => 'zz' }));
             // Nobody may be named as the approver of this kind in the org the test runs in: that is a plain answer, not a missing permission.
             System.assert(s == 200 || said().contains('type_not_open'), g + ' ' + s + ' ' + said());
         }
+    }
+
+    // ── The lists on those pages ────────────────────────────────────────────
+
+    /** What an endpoint answers this person: its status, then its words. */
+    static String read(String uri, Map<String, String> params) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/' + uri;
+        req.httpMethod = 'GET';
+        if (params != null) req.params.putAll(params);
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        if (uri.startsWith('wcfapp/v1/attendance/')) WCF_AppAttendance.doGet();
+        else if (uri.startsWith('wcfapp/v1/postclass/')) WCF_AppPostClass.doGet();
+        else if (uri.startsWith('wcfapp/v1/teams/')) WCF_AppTeams.doGet();
+        else if (uri.startsWith('wcfapp/v1/store/')) WCF_AppStore.doGet();
+        else if (uri.startsWith('wcfapp/v1/tools/')) WCF_AppTools.doGet();
+        else if (uri.startsWith('wcftrain/')) WCF_AppTraining.doGet();
+        else if (uri.startsWith('wcfapphandler/')) WCF_AppHandler.doGet();
+        else if (uri.startsWith('wcfevents/')) WCF_AppEvents.doGet();
+        else if (uri.startsWith('wcfsite/')) WCF_AppSiteEvents.doGet();
+        else if (uri.startsWith('wcfweeklychecks/')) WCF_AppWeeklyChecks.doGet();
+        return RestContext.response.statusCode + ' ' + said();
+    }
+
+    /** Each address opens for its own track with the made-up records in it, and tells the other two tracks nothing. */
+    static void opensOnlyFor(String track, Map<String, Map<String, String>> addresses, Map<String, String> shows) {
+        for (String g : new List<String>{ RES, DOG, CR }) if (g != track) {
+            User u = WCF_AppTestRoles.onTrack('reads', g);
+            for (String a : addresses.keySet()) System.runAs(u) {
+                String got = read(a, addresses.get(a));
+                System.assert(!got.startsWith('200') || (!got.contains('TrackW') && !got.contains('Track pantry') && !got.contains('"allowed":true')), g + ' must not read ' + a + ': ' + got);
+            }
+        }
+        User own = WCF_AppTestRoles.onTrack('reader', track);
+        List<String> wrong = new List<String>();
+        Test.startTest();
+        for (String a : addresses.keySet()) System.runAs(own) {
+            String got = read(a, addresses.get(a));
+            if (!got.startsWith('200') || !got.contains(shows.get(a)) || got.contains('"available":false')) wrong.add(a + ': ' + got.left(400));
+        }
+        System.assertEquals(new List<String>(), wrong, track);
+    }
+
+    @IsTest static void resiliencyReadsItsOwnLists() {
+        Id now = [SELECT Id FROM Cohort__c WHERE Name = 'Track Work Now'].Id;
+        opensOnlyFor(RES, new Map<String, Map<String, String>>{
+            'wcfapp/v1/attendance/cohort' => new Map<String, String>{ 'id' => now }, 'wcfapp/v1/postclass/binders' => null, 'wcfapp/v1/teams/' + now => null,
+            'wcfapp/v1/tools/address' => new Map<String, String>{ 'id' => [SELECT Id FROM Program_Enrollment__c WHERE Cohort__r.Name = 'Track Work Over'].Id },
+            'wcfweeklychecks/v1/questions' => null, 'wcfweeklychecks/v1/scores' => new Map<String, String>{ 'cohort' => now }
+        }, new Map<String, String>{
+            'wcfapp/v1/attendance/cohort' => 'TrackWork', 'wcfapp/v1/postclass/binders' => 'TrackWalker', 'wcfapp/v1/teams/' + now => 'TrackWork',
+            'wcfapp/v1/tools/address' => '{', 'wcfweeklychecks/v1/questions' => '{', 'wcfweeklychecks/v1/scores' => 'TrackWork'
+        });
+    }
+
+    @IsTest static void canineOperationsReadsItsOwnLists() {
+        Map<String, String> tryIt = new Map<String, String>{ 'id' => [SELECT Id FROM WCF_Quiz_Attempt__c WHERE Contact__c = :who('TrackWork')].Id };
+        opensOnlyFor(DOG, new Map<String, Map<String, String>>{
+            'wcftrain/v1/overview' => null, 'wcftrain/v1/try' => tryIt, 'wcfapphandler/v1/uploads' => new Map<String, String>{ 'show' => 'new' },
+            'wcfapphandler/v1/due' => null, 'wcfapphandler/v1/practice' => new Map<String, String>{ 'weeks' => '8' }
+        }, new Map<String, String>{
+            'wcftrain/v1/overview' => 'TrackWork', 'wcftrain/v1/try' => 'TrackWork', 'wcfapphandler/v1/uploads' => 'TrackWork', 'wcfapphandler/v1/due' => '{',
+            'wcfapphandler/v1/practice' => 'TrackWork'
+        });
+    }
+
+    @IsTest static void communityRelationsReadsItsOwnLists() {
+        Map<String, String> ev = new Map<String, String>{ 'id' => [SELECT Id FROM Campaign WHERE Name = 'ZZTEST Track pantry'].Id };
+        opensOnlyFor(CR, new Map<String, Map<String, String>>{
+            'wcfevents/v1/events' => null, 'wcfevents/v1/event' => ev, 'wcfevents/v1/log' => null, 'wcfevents/v1/map' => null,
+            'wcfsite/v1/overview' => null, 'wcfsite/v1/campaign' => ev, 'wcfapp/v1/store/access' => null
+        }, new Map<String, String>{
+            'wcfevents/v1/events' => 'Track pantry', 'wcfevents/v1/event' => 'TrackWork', 'wcfevents/v1/log' => '{', 'wcfevents/v1/map' => '{',
+            'wcfsite/v1/overview' => 'Track pantry', 'wcfsite/v1/campaign' => 'Track pantry', 'wcfapp/v1/store/access' => 'true'
+        });
     }
 }
