@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RestrictionRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <active>true</active>
+    <description>Staff on a track see only follow-ups whose Track matches WCF Track on their user. High-risk and check-in follow-ups (safety) match no track, so only someone who also holds a safety role sees them.</description>
+    <enforcementType>Restrict</enforcementType>
+    <masterLabel>WCF Track: own follow-ups only</masterLabel>
+    <recordFilter>Track__c = $User.WCF_Track__c</recordFilter>
+    <targetEntity>WCF_Outreach__c</targetEntity>
+    <userCriteria>$Permission.WCF_Track_Limited = true</userCriteria>
+    <version>1</version>
+</RestrictionRule>

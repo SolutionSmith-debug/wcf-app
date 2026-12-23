@@ -219,4 +219,107 @@ private class WCF_AppAccessTest {
         System.assertEquals('Started', c.get('status'));
         System.assertEquals(WHY, c.get('reason'));
     }
+
+    // ── tracks ───────────────────────────────────────────────────────────────
+
+    static final String TRACK = 'WCF_Resiliency_Track';
+    /** A made-up person on the profile every manager on a track has, with these permission sets. */
+    static User minimal(String tag, List<String> permSets) { return WCF_AppTestRoles.account(tag, WCF_AppTestRoles.minimumAccess(), permSets); }
+    static Set<String> tracks(Id userId) {
+        Set<String> out = new Set<String>();
+        for (PermissionSetAssignment a : [SELECT PermissionSetGroup.DeveloperName FROM PermissionSetAssignment WHERE AssigneeId = :userId AND PermissionSetGroupId != null])
+            out.add(a.PermissionSetGroup.DeveloperName);
+        return out;
+    }
+    /** Roles held by themselves, not through a track. */
+    static Set<String> single(Id userId) {
+        Set<String> out = new Set<String>();
+        for (PermissionSetAssignment a : [SELECT PermissionSet.Name FROM PermissionSetAssignment
+                WHERE AssigneeId = :userId AND PermissionSetGroupId = null AND PermissionSet.IsOwnedByProfile = false]) out.add(a.PermissionSet.Name);
+        return out;
+    }
+    static String onUser(Id userId) { return [SELECT WCF_Track__c FROM User WHERE Id = :userId].WCF_Track__c; }
+
+    @IsTest static void aTrackIsGivenAndTakenAwayInOneStep() {
+        User b = boss(), s = minimal('manager', new List<String>());
+        Test.startTest();
+        // No app sign-in first: the track brings it.
+        Map<String, Object> done = apply(b, ask(b, s.Id, TRACK, true).get('changeId'));
+        System.assertEquals(200, done.get('_status'), JSON.serialize(done));
+        System.assertEquals(new Set<String>{ TRACK }, tracks(s.Id));
+        System.assertEquals(new Set<String>(), single(s.Id));
+        System.assertEquals('resiliency', onUser(s.Id));
+        refused('no_change', ask(b, s.Id, TRACK, true));
+        refused('one_track', ask(b, s.Id, 'WCF_Canine_Track', true));
+        // What comes with a track goes with the track, not one by one.
+        refused('via_track', ask(b, s.Id, 'WCF_Weekly_Checks_Staff', false));
+        refused('via_track', ask(b, s.Id, APP, false));
+        refused('no_change', ask(b, s.Id, 'WCF_Checkin_Staff', true));
+        // One more role on top of the track.
+        System.assertEquals(200, apply(b, ask(b, s.Id, 'WCF_Volunteer_Staff', true).get('changeId')).get('_status'));
+
+        done = apply(b, ask(b, s.Id, TRACK, false).get('changeId'));
+        System.assertEquals(200, done.get('_status'), JSON.serialize(done));
+        System.assertEquals(new List<Object>{ APP, 'WCF_Volunteer_Staff' }, done.get('also'), 'app sign-in went with it, so the extra role did too');
+        Test.stopTest();
+        System.assertEquals(new Set<String>(), tracks(s.Id));
+        System.assertEquals(new Set<String>(), single(s.Id));
+        System.assertEquals(null, onUser(s.Id));
+    }
+
+    @IsTest static void givingATrackFoldsInTheRolesItIncludes() {
+        User b = boss(), s = minimal('fold', new List<String>{ APP, 'WCF_Training_Staff', 'WCF_Volunteer_Staff' });
+        System.assertEquals(200, apply(b, ask(b, s.Id, 'WCF_Canine_Track', true).get('changeId')).get('_status'));
+        System.assertEquals(new Set<String>{ 'WCF_Volunteer_Staff' }, single(s.Id), 'only what the canine track does not have');
+        Map<String, Object> row, d = call(b, 'GET', 'access', null);
+        for (Object o : (List<Object>) d.get('people')) if ((Id) (String) ((Map<String, Object>) o).get('userId') == s.Id) row = (Map<String, Object>) o;
+        System.assertEquals(new List<Object>{ 'WCF_Canine_Track' }, row.get('tracks'));
+        System.assertEquals(true, row.get('trackSettled'));
+        System.assertEquals(true, row.get('trackFits'));
+        System.assertEquals(3, ((List<Object>) d.get('tracks')).size());
+        for (Object o : (List<Object>) d.get('tracks')) {
+            Map<String, Object> t = (Map<String, Object>) o;
+            System.assertEquals(true, t.get('ready'), JSON.serialize(t));
+            System.assert(((List<Object>) t.get('roles')).contains(APP));
+        }
+        // The value on the user is lost (someone cleared it in Setup): the page says so, and giving the track again mends it.
+        System.runAs(new User(Id = UserInfo.getUserId())) { update new User(Id = s.Id, WCF_Track__c = null); }
+        System.assertEquals(200, apply(b, ask(b, s.Id, 'WCF_Canine_Track', true).get('changeId')).get('_status'));
+        System.assertEquals('k9', onUser(s.Id));
+        System.assertEquals(new Set<String>{ 'WCF_Canine_Track' }, tracks(s.Id));
+    }
+
+    @IsTest static void takingAppSignInTakesATrackToo() {
+        User b = boss(), s = minimal('leaver', new List<String>());
+        apply(b, ask(b, s.Id, TRACK, true).get('changeId'));
+        // App sign-in given again by hand in Setup, next to the track.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert new PermissionSetAssignment(AssigneeId = s.Id, PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = :APP].Id);
+        }
+        Map<String, Object> done = apply(b, ask(b, s.Id, APP, false).get('changeId'));
+        System.assertEquals(200, done.get('_status'), JSON.serialize(done));
+        System.assertEquals(new List<Object>{ TRACK }, done.get('also'));
+        System.assertEquals(new Set<String>(), tracks(s.Id));
+        System.assertEquals(null, onUser(s.Id));
+    }
+
+    @IsTest static void aTrackIsOnlyForAMinimumAccessProfileAndNeverForOneself() {
+        User b = boss(), wide = person('wide', new List<String>{ APP }, false);
+        refused('track_profile', ask(b, wide.Id, TRACK, true));
+        refused('own_access', ask(b, b.Id, TRACK, true));
+        System.assertEquals('bad_role', ask(b, wide.Id, 'wcf_resiliency_track', true).get('error'), 'the exact name');
+        System.assertEquals('bad_role', ask(b, wide.Id, 'ScaleCenterUsers', true).get('error'), 'another group in this org');
+        System.assertEquals(new Set<String>{ APP }, roles(wide.Id));
+    }
+
+    @IsTest static void aTrackSomeoneWidenedInSetupIsNotGiven() {
+        User b = boss(), s = minimal('widened', new List<String>());
+        Id groupId = [SELECT Id FROM PermissionSetGroup WHERE DeveloperName = :TRACK].Id;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert new PermissionSetGroupComponent(PermissionSetGroupId = groupId, PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'WCF_Score_Viewer'].Id);
+        }
+        Test.calculatePermissionSetGroup(groupId);
+        refused('track_changed', ask(b, s.Id, TRACK, true));
+        System.assertEquals(new Set<String>(), tracks(s.Id));
+    }
 }

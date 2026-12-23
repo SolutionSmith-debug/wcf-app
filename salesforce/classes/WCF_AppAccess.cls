@@ -23,6 +23,17 @@
  *  - Safety lead, safety deputy: one person each, and never the same person. Board Secretary and Chair: never the same.
  *  - Every role needs the app itself (WCF_App_User). Taking the app away takes every role on the list with it.
  *
+ * Tracks (Seth, Dec 23 2026: "management for tracks" instead of named staff). A track is a permission set group in
+ * TRACKS: app sign-in, the track's own permission set and the roles that belong to it, given and taken away in one step
+ * by the same two calls ("role" is then the group's name). Its rules:
+ *
+ *  - One track per person. The restriction rules that keep each track to its own follow-ups compare one value,
+ *    WCF_Track__c on the user, which is set and cleared here with the group.
+ *  - Only for someone on a Minimum Access profile. A track adds access and can't take any away, so on a wider profile
+ *    it would limit nothing.
+ *  - The group must be made of TRACK_PARTS only, with no admin power in it. If someone changed it in Setup, it is refused.
+ *  - Roles the track already includes are folded into it, so taking the track away takes all of it, app sign-in included.
+ *
  * Permission set assignments and the log are read and written in system mode, after the super admin check: that is what
  * lets a super admin who isn't a Salesforce admin do this and nothing more. Contract mirrored in the app's worker/staff-access.ts.
  */
@@ -47,6 +58,17 @@ global with sharing class WCF_AppAccess {
         'WCF_Board_Secretary', 'WCF_Board_Chair', 'WCF_Board_Responder',
         PERM
     };
+    /** The tracks: permission set group, and what WCF_Track__c on the user becomes. */
+    public static final Map<String, String> TRACKS = new Map<String, String>{
+        'WCF_Resiliency_Track' => WCF_AppTracks.RESILIENCY, 'WCF_Canine_Track' => WCF_AppTracks.K9, 'WCF_Community_Track' => WCF_AppTracks.COMMUNITY
+    };
+    /** The only permission sets a track may be made of. Never add a safety, score, money, board or super admin role. */
+    static final Set<String> TRACK_PARTS = new Set<String>{
+        APP, 'WCF_Track_Resiliency', 'WCF_Track_K9', 'WCF_Track_Community',
+        'WCF_Checkin_Staff', 'WCF_Weekly_Checks_Staff', 'WCF_Google_Chat', 'WCF_Training_Staff', 'WCF_Handler_Uploads', 'WCF_Service_Dog_Health',
+        'WCF_Volunteer_Staff', 'WCF_Website_Events', 'WCF_Store_Orders'
+    };
+    static final String TRACK_PROFILE = 'Minimum Access';
     /** Held by one person at a time. */
     public static final Set<String> ONE_PERSON = new Set<String>{ 'WCF_Safety_Lead', 'WCF_Safety_Deputy' };
     /** Never both held by the same person: each one is the check on the other. */
@@ -117,7 +139,7 @@ global with sharing class WCF_AppAccess {
         try { userId = Id.valueOf((String) u); } catch (Exception e) { throw fail(400, 'bad_request'); }
         if (userId.getSobjectType() != User.SObjectType) throw fail(400, 'bad_request');
         // Contains, not equals: the exact API name on the list, letter for letter.
-        if (!new Set<String>(ROLES).contains((String) r)) throw fail(400, 'bad_role');
+        if (!new Set<String>(ROLES).contains((String) r) && !TRACKS.containsKey((String) r)) throw fail(400, 'bad_role');
         String reason = ((String) w).trim();
         if (reason.length() < REASON_MIN || reason.length() > REASON_MAX) throw fail(400, 'bad_reason');
         String no = SYS.blocked(userId, (String) r, (Boolean) g);
@@ -171,9 +193,18 @@ global with sharing class WCF_AppAccess {
             PermissionSet p = sets.get(r);
             listed.add(new Map<String, Object>{ 'name' => r, 'ready' => p != null && !strong.contains(p.Id) });
         }
+        List<Object> bundles = new List<Object>();
+        Map<String, PermissionSetGroup> groups = SYS.groups();
+        for (String t : TRACKS.keySet()) {
+            PermissionSetGroup g = groups.get(t);
+            List<String> parts = new List<String>();
+            if (g != null) for (String p : SYS.parts(g.Id).keySet()) if (sets.containsKey(p)) parts.add(p);
+            parts.sort();
+            bundles.add(new Map<String, Object>{ 'name' => t, 'ready' => g != null && SYS.sound(g), 'roles' => parts });
+        }
         return new Map<String, Object>{
             'asOf' => SYS.stamp(System.now()), 'me' => UserInfo.getUserId(),
-            'roles' => listed, 'people' => SYS.people(sets), 'changes' => SYS.changes()
+            'roles' => listed, 'tracks' => bundles, 'people' => SYS.people(sets), 'changes' => SYS.changes()
         };
     }
 
@@ -192,6 +223,43 @@ global with sharing class WCF_AppAccess {
                 out.put(p.Name, p);
             return out;
         }
+
+        /** The tracks' permission set groups this org has, by name. */
+        Map<String, PermissionSetGroup> groups() {
+            Map<String, PermissionSetGroup> out = new Map<String, PermissionSetGroup>();
+            for (PermissionSetGroup g : [SELECT Id, DeveloperName, MasterLabel, Status FROM PermissionSetGroup WHERE DeveloperName IN :TRACKS.keySet() AND NamespacePrefix = null])
+                out.put(g.DeveloperName, g);
+            return out;
+        }
+
+        /** The permission sets a group is made of, by name. */
+        Map<String, PermissionSet> parts(Id groupId) {
+            Map<String, PermissionSet> out = new Map<String, PermissionSet>();
+            for (PermissionSet p : [SELECT Id, Name FROM PermissionSet WHERE Id IN (SELECT PermissionSetId FROM PermissionSetGroupComponent WHERE PermissionSetGroupId = :groupId)])
+                out.put(p.Name, p);
+            return out;
+        }
+
+        /** A track is given only while it is what it should be: ready in Salesforce, made of TRACK_PARTS, its own marker in it, no admin power. */
+        Boolean sound(PermissionSetGroup g) {
+            Map<String, PermissionSet> have = parts(g.Id);
+            return g.Status == 'Updated' && TRACK_PARTS.containsAll(have.keySet()) && have.containsKey(APP)
+                && have.containsKey(WCF_AppTracks.PERMS.get(TRACKS.get(g.DeveloperName))) && powerful(have.values()).isEmpty();
+        }
+
+        /** Who holds which tracks: user Id, then the groups' names. */
+        Map<Id, Set<String>> onTracks() {
+            Map<Id, Set<String>> out = new Map<Id, Set<String>>();
+            for (PermissionSetAssignment a : [SELECT AssigneeId, PermissionSetGroup.DeveloperName FROM PermissionSetAssignment
+                    WHERE PermissionSetGroup.DeveloperName IN :TRACKS.keySet() LIMIT 5000]) {
+                if (!out.containsKey(a.AssigneeId)) out.put(a.AssigneeId, new Set<String>());
+                out.get(a.AssigneeId).add(a.PermissionSetGroup.DeveloperName);
+            }
+            return out;
+        }
+        Set<String> tracksOf(Id userId) { Map<Id, Set<String>> all = onTracks(); return all.containsKey(userId) ? all.get(userId) : new Set<String>(); }
+        /** The group and the value on the user agree. Without that, the restriction rule shows the person nothing. */
+        Boolean settled(Set<String> held, String onUser) { return held.size() == 1 && TRACKS.get(new List<String>(held)[0]) == onUser; }
 
         /** Which of these permission sets carry a Salesforce admin power. */
         Set<Id> powerful(List<PermissionSet> which) {
@@ -240,19 +308,23 @@ global with sharing class WCF_AppAccess {
 
         List<Object> people(Map<String, PermissionSet> sets) {
             Map<Id, Map<String, String>> all = held(sets);
+            Map<Id, Set<String>> byTrack = onTracks();
             Set<Id> holders = all.keySet(), robots = services();
             List<Object> out = new List<Object>();
-            for (User u : [SELECT Id, Name, Title, IsActive, LastLoginDate, UserType, Profile.Name, Profile.UserLicense.Name, Profile.PermissionsModifyAllData
+            for (User u : [SELECT Id, Name, Title, IsActive, LastLoginDate, UserType, WCF_Track__c, Profile.Name, Profile.UserLicense.Name, Profile.PermissionsModifyAllData
                     FROM User WHERE UserType = 'Standard' AND (IsActive = true OR Id IN :holders) ORDER BY Name LIMIT :USER_CAP]) {
                 if (!ordinary(u, robots)) continue;
                 Map<String, String> mine = all.containsKey(u.Id) ? all.get(u.Id) : new Map<String, String>();
                 List<Object> rs = new List<Object>();
                 for (String r : ROLES) if (mine.containsKey(r))
                     rs.add(new Map<String, Object>{ 'name' => r, 'via' => mine.get(r) == 'direct' ? null : mine.get(r) });
+                Set<String> ts = byTrack.containsKey(u.Id) ? byTrack.get(u.Id) : new Set<String>();
                 out.add(new Map<String, Object>{
                     'userId' => u.Id, 'name' => u.Name, 'title' => u.Title, 'profile' => u.Profile == null ? null : u.Profile.Name,
                     'active' => u.IsActive == true, 'lastLogin' => stamp(u.LastLoginDate),
-                    'sfAdmin' => u.Profile != null && u.Profile.PermissionsModifyAllData == true, 'roles' => rs
+                    'sfAdmin' => u.Profile != null && u.Profile.PermissionsModifyAllData == true, 'roles' => rs,
+                    'tracks' => new List<String>(ts), 'trackSettled' => ts.isEmpty() || settled(ts, u.WCF_Track__c),
+                    'trackFits' => u.Profile != null && u.Profile.Name.startsWith(TRACK_PROFILE)
                 });
             }
             return out;
@@ -273,14 +345,15 @@ global with sharing class WCF_AppAccess {
         /** Why this change can't be made, as a short code, or null when it can. */
         String blocked(Id userId, String role, Boolean give) {
             if (userId == UserInfo.getUserId()) return 'own_access';
-            List<User> us = [SELECT Id, IsActive, UserType, Profile.UserLicense.Name FROM User WHERE Id = :userId LIMIT 1];
+            List<User> us = [SELECT Id, IsActive, UserType, WCF_Track__c, Profile.Name, Profile.UserLicense.Name FROM User WHERE Id = :userId LIMIT 1];
             if (us.isEmpty() || !ordinary(us[0], services())) return 'bad_person';
+            if (TRACKS.containsKey(role)) return trackBlocked(us[0], role, give);
             Map<String, PermissionSet> have = sets();
             PermissionSet p = have.get(role);
             if (p == null) return 'role_missing';
             Map<Id, Map<String, String>> all = held(have);
             Map<String, String> mine = all.containsKey(userId) ? all.get(userId) : new Map<String, String>();
-            if (!give) return !mine.containsKey(role) ? 'no_change' : mine.get(role) != 'direct' ? 'via_group' : null;
+            if (!give) return !mine.containsKey(role) ? 'no_change' : mine.get(role) == 'direct' ? null : throughTrack(userId, role) ? 'via_track' : 'via_group';
 
             if (mine.containsKey(role)) return 'no_change';
             if (us[0].IsActive != true) return 'person_off';
@@ -293,6 +366,24 @@ global with sharing class WCF_AppAccess {
                 if (![SELECT Id FROM User WHERE Id IN :others AND IsActive = true LIMIT 1].isEmpty()) return 'one_person';
             }
             return null;
+        }
+
+        /** The same for a track. */
+        String trackBlocked(User u, String track, Boolean give) {
+            Set<String> mine = tracksOf(u.Id);
+            if (!give) return mine.contains(track) ? null : 'no_change';
+            if (mine.contains(track) && settled(mine, u.WCF_Track__c)) return 'no_change';
+            if (u.IsActive != true) return 'person_off';
+            PermissionSetGroup g = groups().get(track);
+            if (g == null) return 'role_missing';
+            if (!sound(g)) return 'track_changed';
+            if (!u.Profile.Name.startsWith(TRACK_PROFILE)) return 'track_profile';
+            for (String t : mine) if (t != track) return 'one_track';
+            return null;
+        }
+        Boolean throughTrack(Id userId, String role) {
+            for (String t : tracksOf(userId)) if (parts(groups().get(t).Id).containsKey(role)) return true;
+            return false;
         }
 
         /** Asked again from the assignments themselves, once the lock is held: the permission check may be from before it. */
@@ -320,13 +411,48 @@ global with sharing class WCF_AppAccess {
         }
 
         List<String> give(Id userId, String role) {
-            insert new PermissionSetAssignment(AssigneeId = userId, PermissionSetId = sets().get(role).Id);
+            if (!TRACKS.containsKey(role)) {
+                insert new PermissionSetAssignment(AssigneeId = userId, PermissionSetId = sets().get(role).Id);
+                return new List<String>();
+            }
+            Id groupId = groups().get(role).Id;
+            Set<String> inIt = parts(groupId).keySet();
+            if (!tracksOf(userId).contains(role)) insert new PermissionSetAssignment(AssigneeId = userId, PermissionSetGroupId = groupId);
+            onUser(userId, TRACKS.get(role));
+            // What they held by itself and now have through the track. They keep it: only the second copy goes.
+            delete [SELECT Id FROM PermissionSetAssignment WHERE AssigneeId = :userId AND PermissionSetGroupId = null
+                AND PermissionSet.Name IN :inIt AND PermissionSet.NamespacePrefix = null];
             return new List<String>();
         }
 
-        /** Takes a role away; taking the app away takes every other role on the list too. Gives back those others' names. */
+        /** What the restriction rules compare a follow-up's Track with. */
+        void onUser(Id userId, String track) { Database.update(new User(Id = userId, WCF_Track__c = track), AccessLevel.SYSTEM_MODE); }
+
+        /**
+         * Takes a role or a track away. Without app sign-in no other role is any use, so when it goes (by itself, or
+         * with the track it came through) every other role on the list goes too. Gives back those others' names.
+         */
         List<String> take(Id userId, String role) {
             List<String> also = new List<String>();
+            Set<String> groupNames = role == APP ? TRACKS.keySet() : new Set<String>{ role };
+            List<PermissionSetAssignment> bundles = [SELECT Id, PermissionSetGroup.DeveloperName FROM PermissionSetAssignment
+                WHERE AssigneeId = :userId AND PermissionSetGroup.DeveloperName IN :groupNames AND PermissionSetGroup.NamespacePrefix = null];
+            if (!bundles.isEmpty()) {
+                for (PermissionSetAssignment a : bundles) if (a.PermissionSetGroup.DeveloperName != role) also.add(a.PermissionSetGroup.DeveloperName);
+                delete bundles;
+                Set<String> left = tracksOf(userId);
+                onUser(userId, left.size() == 1 ? TRACKS.get(new List<String>(left)[0]) : null);
+            }
+            if (TRACKS.containsKey(role)) {
+                Map<String, String> still = held(sets()).get(userId);
+                if (still != null && still.containsKey(APP)) return also;
+                also.add(APP);
+            }
+            return takeSets(userId, TRACKS.containsKey(role) ? APP : role, also);
+        }
+
+        /** Deletes the role's own assignment, and every other listed one when the role is the app. */
+        List<String> takeSets(Id userId, String role, List<String> also) {
             Set<String> names = role == APP ? new Set<String>(ROLES) : new Set<String>{ role };
             List<PermissionSetAssignment> rows = [SELECT Id, PermissionSet.Name FROM PermissionSetAssignment WHERE AssigneeId = :userId
                 AND PermissionSetGroupId = null AND PermissionSet.Name IN :names AND PermissionSet.NamespacePrefix = null];

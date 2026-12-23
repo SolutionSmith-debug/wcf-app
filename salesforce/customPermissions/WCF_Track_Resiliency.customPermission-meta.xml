@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Marks the Resiliency track in the WCF web app: classes, teams, attendance, make-up recordings and binders. Comes only from the WCF Resiliency Track permission set group.</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Track: Resiliency</label>
+</CustomPermission>

@@ -10,7 +10,25 @@ public class WCF_AppTestRoles {
 
     static Boolean clean = false;
 
-    public static User staff(String tag, List<String> permSets) {
+    public static User staff(String tag, List<String> permSets) { return account(tag, UserInfo.getProfileId(), permSets); }
+
+    /** A made-up manager on a track, as WCF_AppAccess leaves one: Minimum Access profile, the track's group, the track on their user. */
+    public static User onTrack(String tag, String groupName) {
+        User u = account(tag, minimumAccess(), new List<String>());
+        PermissionSetGroup g = [SELECT Id, Status FROM PermissionSetGroup WHERE DeveloperName = :groupName];
+        if (g.Status != 'Updated') Test.calculatePermissionSetGroup(g.Id);
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetGroupId = g.Id);
+            update new User(Id = u.Id, WCF_Track__c = WCF_AppAccess.TRACKS.get(groupName));
+        }
+        WCF_AppSafety.reset();
+        return u;
+    }
+
+    /** The Salesforce profile every manager on a track has: nothing beyond what permission sets add. */
+    public static Id minimumAccess() { return [SELECT Id FROM Profile WHERE Name = 'Minimum Access - Salesforce'].Id; }
+
+    public static User account(String tag, Id profileId, List<String> permSets) {
         User u;
         System.runAs(new User(Id = UserInfo.getUserId())) {
             // Start from a known state: real holders of the safety roles in this org are taken off for the test (rolled back after).
@@ -20,7 +38,7 @@ public class WCF_AppTestRoles {
                 clean = true;
             }
             String uniq = tag + String.valueOf(Crypto.getRandomInteger()).replace('-', '');
-            u = new User(ProfileId = UserInfo.getProfileId(), FirstName = 'Zz', LastName = 'ZZTEST ' + tag, Alias = ('zz' + tag).left(8),
+            u = new User(ProfileId = profileId, FirstName = 'Zz', LastName = 'ZZTEST ' + tag, Alias = ('zz' + tag).left(8),
                 Email = 'zztest.' + tag.toLowerCase() + '@example.org', Username = 'zztest.' + uniq.toLowerCase() + '@example.org',
                 EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US', TimeZoneSidKey = 'America/New_York');
             insert u;

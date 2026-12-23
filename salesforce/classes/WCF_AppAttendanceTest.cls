@@ -3,9 +3,9 @@ private class WCF_AppAttendanceTest {
     static final String SECRET = 'MY PRIVATE WORKSHEET ANSWER';
     static final String TOKEN = 'abcdefabcdefabcdefabcdefabcdef12';
 
-    // Runs as a staff member with only the app's permission set, as the page does.
+    // Runs as a staff member with app sign-in and the Resiliency track's own permission set, which carries attendance.
     static User staffUser;
-    static User staff() { if (staffUser == null) staffUser = WCF_AppTestRoles.staff('att', new List<String>{ WCF_AppTestRoles.APP }); return staffUser; }
+    static User staff() { if (staffUser == null) staffUser = WCF_AppTestRoles.staff('att', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Track_Resiliency' }); return staffUser; }
 
     static Contact who(String last) { return [SELECT Id FROM Contact WHERE LastName = :last LIMIT 1]; }
     static Id enrollmentOf(String last) { return [SELECT Id FROM Program_Enrollment__c WHERE Contact__r.LastName = :last LIMIT 1].Id; }
@@ -155,7 +155,8 @@ private class WCF_AppAttendanceTest {
         String raw = (String) forCohort('Attendance Test Cohort').get('_raw');
         System.assert(!raw.contains(SECRET), 'worksheet answers never leave Salesforce');
         System.assert(!raw.contains(TOKEN), 'the personal make-up link never leaves Salesforce');
-        System.assert(!raw.contains('example.org'), 'nor the recording address');
+        System.assert(!raw.contains('week1.mp4'), 'nor the address of a recording whose links are out');
+        System.assert(raw.contains('week2.mp4'), 'only the one still waiting on this person, who may approve it');
         System.assert(!raw.containsIgnoreCase('outcome'), 'outcome wording is mapped to a fixed state');
     }
 
@@ -181,6 +182,49 @@ private class WCF_AppAttendanceTest {
         insert gone;
         delete gone;
         System.assertEquals(404, call('cohort', new Map<String, String>{ 'id' => gone.Id }).get('_status'));
+    }
+
+    static Map<String, Object> post(User u, Object body) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfapp/v1/attendance/recording';
+        req.httpMethod = 'POST';
+        req.requestBody = Blob.valueOf(JSON.serialize(body));
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        System.runAs(u) { WCF_AppAttendance.doPost(); }
+        Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        out.put('_status', RestContext.response.statusCode);
+        return out;
+    }
+    static Makeup_Video__c video(String name) { return [SELECT Id, Approved__c, Approved_At__c FROM Makeup_Video__c WHERE Name = :name]; }
+
+    @IsTest static void theResiliencyTrackApprovesARecording() {
+        User u = WCF_AppTestRoles.onTrack('resmgr', 'WCF_Resiliency_Track');
+        Id week2 = video('Week 2').Id;
+        System.assertEquals(200, post(u, new Map<String, Object>{ 'id' => week2, 'approved' => true }).get('_status'));
+        System.assert(video('Week 2').Approved__c && video('Week 2').Approved_At__c != null);
+        System.assertEquals(200, post(u, new Map<String, Object>{ 'id' => week2, 'approved' => false }).get('_status'), 'taken back before any link went out');
+        System.assert(!video('Week 2').Approved__c);
+        // Week 1's links are out: too late to take back.
+        System.assertEquals('links_sent', post(u, new Map<String, Object>{ 'id' => video('Week 1').Id, 'approved' => false }).get('error'));
+        for (Object bad : new List<Object>{ new Map<String, Object>{ 'id' => week2 }, new Map<String, Object>{ 'id' => week2, 'approved' => 'true' },
+                new Map<String, Object>{ 'id' => who('AttAlways').Id, 'approved' => true }, new Map<String, Object>{ 'id' => week2, 'approved' => true, 'url' => 'x' }, 'x' })
+            System.assertEquals(400, post(u, bad).get('_status'), JSON.serialize(bad));
+    }
+
+    @IsTest static void appSignInAloneOpensNeitherAttendanceNorRecordings() {
+        User plain = WCF_AppTestRoles.account('onlyapp', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP });
+        User k9 = WCF_AppTestRoles.onTrack('k9mgr', 'WCF_Canine_Track'), people = WCF_AppTestRoles.onTrack('crmgr', 'WCF_Community_Track');
+        for (User u : new List<User>{ plain, k9, people }) {
+            staffUser = u;
+            System.assertEquals(403, call('cohort', new Map<String, String>{ 'id' => [SELECT Id FROM Cohort__c WHERE Name = 'Attendance Test Cohort'].Id }).get('_status'));
+            System.assertEquals(403, post(u, new Map<String, Object>{ 'id' => video('Week 2').Id, 'approved' => true }).get('_status'));
+            System.runAs(u) {
+                System.assert(!Schema.SObjectType.Attendance__c.isAccessible(), 'who came to class');
+                System.assert(!Schema.SObjectType.Makeup_Video__c.isAccessible(), 'class recordings');
+            }
+        }
+        System.assert(!video('Week 2').Approved__c);
     }
 
     @IsTest static void makeUpStates() {

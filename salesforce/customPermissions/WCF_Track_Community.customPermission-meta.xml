@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Marks the community relations track in the WCF web app: inquiries, volunteers, partners and events. Comes only from the WCF Community Relations Track permission set group.</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Track: Community Relations</label>
+</CustomPermission>
