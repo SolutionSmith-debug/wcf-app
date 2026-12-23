@@ -270,7 +270,10 @@ sends the form to the emailed receipt. Works without the web app; the app does n
   the form's own payment, `INV-<Stripe invoice id>` for each later monthly charge.
 - **Committed:** a Salesforce connector on each form, before the Stripe one, *updates* `WCF_Donation__c` by
   `Gift_Key__c` and creates it when there is none (a donor whose card is declined sends the same response again). It
-  never maps Status, Processed On or anything about the receipt.
+  never maps Status, Processed On or anything about the receipt. Because it runs first, a donor sees an error and is
+  **not** charged when Salesforce is down or refuses the record (rehearsed on a copy of the form, Dec 23 2026). The
+  form's later Salesforce connector also needs `FA_Response_ID__c` on the Opportunity, so the hourly job can find a paid
+  gift whose Stripe notification never came.
 - **Processed:** `classes/WCF_StripeWebhook.cls` — `/services/apexrest/stripewebhook` on the WCF Engine Hooks site.
   Checks Stripe's signature, keeps a short list of facts in `objects/WCF_Stripe_Event__c` (never the whole message) and
   publishes `objects/WCF_Donation_Work__e`. Payments that did not come from the donation forms are not saved.
