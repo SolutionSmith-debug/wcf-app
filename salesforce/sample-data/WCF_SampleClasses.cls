@@ -13,6 +13,8 @@ public without sharing class WCF_SampleClasses {
         c.Research_Consent__c = 'Consented';
         c.Research_Consent_Date__c = interest;
         c.Interest_Date__c = interest;
+        // The app emails an account invitation to anyone new who filled in the interest form. This note tells it these people did not.
+        c.Interest_Notes__c = WCF_Outreach.BRIDGE_NOTE + ' (sample data)';
     }
 
     // =========================== people ===========================
@@ -398,8 +400,8 @@ public without sharing class WCF_SampleClasses {
     /** Parts 1 to 3: the first call after each interest form, over two years. */
     public static void interestCalls(Integer part) {
         List<WCF_Outreach__c> out = new List<WCF_Outreach__c>();
-        List<Contact> people = part == 3 ? WCF_SampleKit.who('P-').values() : new List<Contact>();
-        if (part < 3) for (Integer c = part == 1 ? 1 : 5; c <= (part == 1 ? 4 : 8); c++) people.addAll(WCF_SampleKit.who('R' + c + '-').values());
+        List<Contact> people = WCF_SampleKit.who('P-').values();
+        for (Integer c = 1; c <= 8; c++) people.addAll(WCF_SampleKit.who('R' + c + '-').values());
         Set<Id> there = new Set<Id>();
         for (WCF_Outreach__c o : [SELECT Contact__c FROM WCF_Outreach__c WHERE Contact__c IN :people AND Reason__c = 'New Interest']) there.add(o.Contact__c);
         for (Contact p : people) {
@@ -413,6 +415,8 @@ public without sharing class WCF_SampleClasses {
             WCF_Outreach__c o = WCF_SampleKit.followUp('New Interest', status, WCF_SampleKit.at(p.Interest_Date__c, 10, r.upTo(59)), hours, 'Filled in the interest form.');
             o.Contact__c = p.Id;
             out.add(o);
+            // The app reads these 50 at a time by the second they were saved, so no second may hold more than that.
+            if (out.size() == 40) break;
         }
         WCF_SampleKit.ins(out);
     }
