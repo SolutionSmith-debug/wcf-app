@@ -2,10 +2,12 @@
 // Behaves like WCF_AppEvents closely enough to click through every screen; nothing is saved anywhere.
 
 import { mockSearch } from "./mock";
-import type { CheckInMethod, EventDetail, EventPerson, EventsList, EventSummary, HoursLog, VolunteerMatches, VolunteerOptions } from "../src/lib/events-types";
+import type { CheckInMethod, EventDetail, EventPerson, EventsList, EventSummary, HoursLog, VolunteerOptions } from "../src/lib/events-types";
 
 type Ev = { id: string; name: string; offset: number | null; about: string; skills: string[]; shiftHours: number | null };
-type Person = { id: string; first: string; last: string; skills: string[]; availability: string[]; status: string | null; hours: number; lastDay: string | null };
+/** Roughly where, as Salesforce sends it to the Worker: worker/volunteer-map.ts turns it into an area. */
+type Place = { zip?: string; state?: string; ac?: string; abroad?: boolean };
+type Person = { id: string; first: string; last: string; skills: string[]; availability: string[]; status: string | null; hours: number; lastDay: string | null; place?: Place };
 type Signup = { eventId: string; contactId: string; status: string };
 type Hours = { id: string; eventId: string; contactId: string; day: string; hours: number | null; inAt: string | null; outAt: string | null; method: CheckInMethod; createdAt: number };
 
@@ -28,12 +30,45 @@ const GROUPS = ["K9 and Peer Support", "Events and Logistics", "Fundraising and 
 const AVAILABILITY = ["Weekdays", "Weekends", "Morning", "Afternoon", "Evening"];
 
 const PEOPLE: Person[] = [
-  { id: "003SAMPLE0000101", first: "Avery", last: "Sample", skills: ["Event Planning", "Grant Writing"], availability: ["Weekends"], status: "Active", hours: 14.5, lastDay: null },
-  { id: "003SAMPLE0000102", first: "Blake", last: "Example", skills: ["Event Support and Logistics", "Driving and Transport"], availability: ["Weekdays", "Morning"], status: "Active", hours: 6, lastDay: null },
-  { id: "003SAMPLE0000103", first: "Casey", last: "Testperson", skills: ["Social Media and Outreach"], availability: ["Evening"], status: "New Sign Up", hours: 0, lastDay: null },
-  { id: "003SAMPLE0000104", first: "Devon", last: "Madeup", skills: ["K9 Training & Support", "Mentoring and Peer Support"], availability: ["Weekends", "Afternoon"], status: "Active", hours: 22, lastDay: null },
-  { id: "003SAMPLE0000105", first: "Emery", last: "Fictional", skills: ["Technology and Websites", "Admin and Data Entry"], availability: [], status: null, hours: 3, lastDay: null },
+  { id: "003SAMPLE0000101", first: "Avery", last: "Sample", skills: ["Event Planning", "Grant Writing"], availability: ["Weekends"], status: "Active", hours: 14.5, lastDay: null, place: { zip: "33458", state: "FL", ac: "561" } },
+  { id: "003SAMPLE0000102", first: "Blake", last: "Example", skills: ["Event Support and Logistics", "Driving and Transport"], availability: ["Weekdays", "Morning"], status: "Active", hours: 6, lastDay: null, place: { ac: "561" } },
+  { id: "003SAMPLE0000103", first: "Casey", last: "Testperson", skills: ["Social Media and Outreach"], availability: ["Evening"], status: "New Sign Up", hours: 0, lastDay: null, place: { ac: "954" } },
+  { id: "003SAMPLE0000104", first: "Devon", last: "Madeup", skills: ["K9 Training & Support", "Mentoring and Peer Support"], availability: ["Weekends", "Afternoon"], status: "Active", hours: 22, lastDay: null, place: { ac: "772" } },
+  { id: "003SAMPLE0000105", first: "Emery", last: "Fictional", skills: ["Technology and Websites", "Admin and Data Entry"], availability: [], status: null, hours: 3, lastDay: null, place: { state: "Georgia" } },
   { id: "003SAMPLE0000106", first: "Finley", last: "Placeholder", skills: [], availability: ["Weekdays"], status: "Active", hours: 0, lastDay: null },
+  ...([
+    ["Gray", { ac: "561" }, ["Event Support and Logistics"]],
+    ["Harper", { ac: "561" }, ["Event Support and Logistics", "Social Media and Outreach"]],
+    ["Indigo", { ac: "728" }, ["Admin and Data Entry"]],
+    ["Jules", { zip: "33401", state: "FL" }, ["Licensed Professional Services"]],
+    ["Kai", { ac: "561" }, ["K9 Training & Support", "Event Support and Logistics"]],
+    ["Lane", { ac: "561" }, ["Other"]],
+    ["Marlow", { ac: "561" }, ["Driving and Transport", "Technology and Websites"]],
+    ["Noel", { ac: "954" }, ["Event Support and Logistics", "Mentoring and Peer Support"]],
+    ["Oakley", { ac: "754" }, ["Graphic Design, Photo, and Video"]],
+    ["Parker", { ac: "954" }, ["Technology and Websites"]],
+    ["Quinn", { ac: "305" }, ["Event Planning", "Social Media and Outreach"]],
+    ["Reese", { ac: "786" }, ["Licensed Professional Services"]],
+    ["Sage", { ac: "772" }, ["Event Support and Logistics"]],
+    ["Tatum", { zip: "34994", state: "FL" }, ["Admin and Data Entry", "Other"]],
+    ["Umber", { ac: "407" }, ["K9 Training & Support"]],
+    ["Vale", { ac: "813" }, ["Mentoring and Peer Support", "Event Support and Logistics"]],
+    ["Wren", { ac: "727" }, ["Technology and Websites"]],
+    ["Xen", { ac: "904" }, ["Licensed Professional Services", "Event Support and Logistics"]],
+    ["Yael", { ac: "850" }, ["K9 Training & Support"]],
+    ["Zion", { state: "FL" }, ["Other"]],
+    ["Arden", { ac: "703" }, ["Technology and Websites", "Admin and Data Entry"]],
+    ["Briar", { ac: "757" }, ["K9 Training & Support"]],
+    ["Cedar", { zip: "30301", state: "GA" }, ["Social Media and Outreach"]],
+    ["Dale", { ac: "914" }, ["Licensed Professional Services"]],
+    ["Ellis", { ac: "210" }, ["Event Support and Logistics"]],
+    ["Fern", { ac: "619" }, ["Graphic Design, Photo, and Video"]],
+    ["Glen", {}, ["Other"]],
+    ["Hollis", { ac: "973" }, ["Event Support and Logistics"]],
+    ["Ivory", { ac: "617" }, ["Admin and Data Entry"]],
+  ] as [string, Place, string[]][]).map(([first, place, skills], i): Person => ({
+    id: `003SAMPLE${String(107 + i).padStart(7, "0")}`, first, last: ["Sample", "Example", "Testperson", "Madeup", "Fictional"][i % 5], skills, availability: [], status: "Active", hours: 0, lastDay: null, place,
+  })),
 ];
 
 let signups: Signup[] = [];
@@ -228,17 +263,27 @@ export function mockOptions(): VolunteerOptions {
   return { skills: Object.entries(SKILL_GROUPS).map(([skill, group]) => ({ skill, group })), groups: GROUPS, availability: AVAILABILITY };
 }
 
-export function mockVolunteers(skills: string[], groups: string[], availability: string[]): VolunteerMatches {
+const isVolunteer = (p: Person) => p.status !== "Inactive" && (p.skills.length > 0 || p.status === "Active" || p.hours > 0);
+const groupsOf = (p: Person) => GROUPS.filter((x) => p.skills.some((s) => SKILL_GROUPS[s] === x));
+
+/** As Salesforce answers: rough places included, no names. The route turns places into areas. */
+export function mockMap() {
+  const all = everyone().filter(isVolunteer);
+  return { asOf: new Date().toISOString(), rows: all.map((p) => ({ skills: p.skills, groups: groupsOf(p), place: p.place ?? {} })), more: false, options: mockOptions() };
+}
+
+/** As Salesforce answers, everyone found and their rough places; the route turns places into areas and cuts the list. */
+export function mockVolunteers(skills: string[], groups: string[], availability: string[]) {
   const wantS = new Set(skills), wantG = new Set(groups), wantA = new Set(availability);
   const filtered = wantS.size > 0 || wantG.size > 0;
-  const found = everyone().filter((p) => p.status !== "Inactive" && (p.skills.length > 0 || p.status === "Active" || p.hours > 0)).flatMap((p) => {
-    const g = GROUPS.filter((x) => p.skills.some((s) => SKILL_GROUPS[s] === x));
+  const found = everyone().filter(isVolunteer).flatMap((p) => {
+    const g = groupsOf(p);
     const hitS = p.skills.filter((s) => wantS.has(s)).length, hitG = g.filter((x) => wantG.has(x)).length;
     if (filtered && hitS + hitG === 0) return [];
     if (wantA.size > 0 && p.availability.length > 0 && !p.availability.some((a) => wantA.has(a))) return [];
     const total = p.hours + hours.filter((h) => h.contactId === p.id).reduce((n, h) => n + (h.hours ?? 0), 0);
     return [{ id: p.id, name: nameOf(p), skills: p.skills, groups: g, availability: p.availability, status: p.status, hours: total,
-      lastDay: hours.filter((h) => h.contactId === p.id).map((h) => h.day).sort().pop() ?? p.lastDay, matched: hitS, matchedGroups: hitG }];
+      lastDay: hours.filter((h) => h.contactId === p.id).map((h) => h.day).sort().pop() ?? p.lastDay, matched: hitS, matchedGroups: hitG, place: p.place ?? {} }];
   }).sort((a, b) => b.matched - a.matched || b.matchedGroups - a.matchedGroups || b.hours - a.hours || a.name.localeCompare(b.name));
   return { asOf: new Date().toISOString(), total: everyone().length, shown: found.length, more: false, people: found, options: mockOptions() };
 }

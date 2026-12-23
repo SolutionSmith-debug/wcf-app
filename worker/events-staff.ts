@@ -6,18 +6,22 @@
 //
 // Every answer from Salesforce is re-shaped field by field: names, sign-up status, times and hours only. No email or
 // phone number ever comes back, and a walk-in's email or phone goes only to Salesforce, never to the activity log.
+// For the skills map Salesforce also says roughly where a volunteer is; volunteer-map.ts turns that into a wide area
+// here, and the ZIP code or area code goes no further.
 
 import { Hono } from "hono";
 import { useMock } from "./data";
 import { readPass } from "./event-pass";
 import {
-  mockAddHours, mockEvent, mockEventWrite, mockEvents, mockHoursAll, mockLog, mockVolunteers, mockWalkIn, type MockAnswer,
+  mockAddHours, mockEvent, mockEventWrite, mockEvents, mockHoursAll, mockLog, mockMap, mockVolunteers, mockWalkIn, type MockAnswer,
 } from "./events-mock";
-import { CHECKIN_METHODS, type CheckInMethod, type EventDetail, type EventInfo, type EventPerson, type EventsList, type EventSummary, type HoursLog, type VolunteerMatches } from "../src/lib/events-types";
+import { CHECKIN_METHODS, type CheckInMethod, type EventDetail, type EventInfo, type EventPerson, type EventsList, type EventSummary, type HoursLog, type VolunteerMap, type VolunteerMatches, type VolunteerOptions } from "../src/lib/events-types";
+import { inArea, isAreaId } from "../src/lib/volunteer-areas";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
+import { countAreas, placedIn } from "./volunteer-map";
 
 const BASE = "/services/apexrest/wcfevents/v1";
 
@@ -146,22 +150,45 @@ export function shapeLog(raw: unknown): HoursLog {
   };
 }
 
-export function shapeVolunteers(raw: unknown): VolunteerMatches {
-  const o = obj(raw) ?? {};
-  const opts = obj(o.options) ?? {};
+/** Volunteers Salesforce sends at once, and how many of the matches go on the page. */
+const ROSTER = 2000, SHOWN = 200;
+
+function shapeOptions(x: unknown): VolunteerOptions {
+  const o = obj(x) ?? {};
   return {
-    asOf: iso(o.asOf), total: int(o.total), shown: int(o.shown), more: o.more === true,
-    people: list(o.people, 200).flatMap((p) => {
-      const id = sid(p.id), name = str(p.name, 121);
-      return id && name ? [{
-        id, name, skills: strs(p.skills, 40), groups: strs(p.groups, 10), availability: strs(p.availability, 10), status: str(p.status, 40),
-        hours: num(p.hours) ?? 0, lastDay: ymd(p.lastDay), matched: int(p.matched), matchedGroups: int(p.matchedGroups),
-      }] : [];
-    }),
-    options: {
-      skills: list(opts.skills, 100).flatMap((s) => (str(s.skill, 80) ? [{ skill: str(s.skill, 80)!, group: str(s.group, 80) }] : [])),
-      groups: strs(opts.groups, 20), availability: strs(opts.availability, 20),
-    },
+    skills: list(o.skills, 100).flatMap((s) => (str(s.skill, 80) ? [{ skill: str(s.skill, 80)!, group: str(s.group, 80) }] : [])),
+    groups: strs(o.groups, 20), availability: strs(o.availability, 20),
+  };
+}
+
+/** `area`: only the matches in that area. Everyone's rough place becomes an area here, and only the area goes on. */
+export function shapeVolunteers(raw: unknown, area: string | null = null): VolunteerMatches {
+  const o = obj(raw) ?? {};
+  const found = list(o.people, ROSTER).flatMap((p) => {
+    const id = sid(p.id), name = str(p.name, 121), at = placedIn(p.place);
+    return id && name ? [{
+      id, name, skills: strs(p.skills, 40), groups: strs(p.groups, 10), availability: strs(p.availability, 10), status: str(p.status, 40),
+      hours: num(p.hours) ?? 0, lastDay: ymd(p.lastDay), matched: int(p.matched), matchedGroups: int(p.matchedGroups),
+      area: at?.area ?? null, areaBy: at?.by ?? null,
+    }] : [];
+  });
+  const at = new Map<string, number>();
+  for (const p of found) if (p.area) at.set(p.area, (at.get(p.area) ?? 0) + 1);
+  const here = area ? found.filter((p) => p.area !== null && inArea(p.area, area)) : found;
+  const people = here.slice(0, SHOWN);
+  return {
+    asOf: iso(o.asOf), total: int(o.total), shown: people.length, more: o.more === true || here.length > people.length, people,
+    options: shapeOptions(o.options), areas: [...at].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n || a.id.localeCompare(b.id)),
+  };
+}
+
+/** The skills map: how many volunteers, and how many with each skill, in each area. Nothing about any one of them. */
+export function shapeMap(raw: unknown): VolunteerMap {
+  const o = obj(raw) ?? {};
+  const rows = list(o.rows, ROSTER);
+  return {
+    asOf: iso(o.asOf), total: rows.length, more: o.more === true, options: shapeOptions(o.options),
+    areas: countAreas(rows.map((r) => ({ place: placedIn(r.place), skills: strs(r.skills, 40), groups: strs(r.groups, 10) }))),
   };
 }
 
@@ -313,19 +340,30 @@ eventsStaff.post("/:id/walkin", requireAppWrite, async (c) => {
 export const volunteersStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
 volunteersStaff.use("*", requireSession);
 
-/** Volunteers who have the skills (or skill groups) asked for, best match first. No contact details. */
+/** The skills map: volunteers and their skills by area. Counts only. */
+volunteersStaff.get("/map", async (c) => {
+  if (!noQuery(c)) return c.json({ error: "bad_request" }, 400);
+  try {
+    return c.json(shapeMap(mock(c) ? mockMap() : await sf(c, "GET", "/map")));
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+/** Volunteers who have the skills (or skill groups) asked for, best match first, in one area if asked. No contact details. */
 volunteersStaff.get("/", async (c) => {
   const u = new URL(c.req.url);
-  for (const k of u.searchParams.keys()) if (!["skills", "groups", "availability"].includes(k)) return c.json({ error: "bad_request" }, 400);
+  for (const k of u.searchParams.keys()) if (!["skills", "groups", "availability", "area"].includes(k)) return c.json({ error: "bad_request" }, 400);
   const skills = choices(c.req.query("skills")), groups = choices(c.req.query("groups")), availability = choices(c.req.query("availability"));
-  if (!skills || !groups || !availability) return c.json({ error: "bad_request" }, 400);
+  const area = c.req.query("area") || null;
+  if (!skills || !groups || !availability || (area !== null && !isAreaId(area))) return c.json({ error: "bad_request" }, 400);
   try {
-    if (mock(c)) return c.json(shapeVolunteers(mockVolunteers(skills, groups, availability)));
-    const q: Record<string, string> = {};
+    if (mock(c)) return c.json(shapeVolunteers(mockVolunteers(skills, groups, availability), area));
+    const q: Record<string, string> = { place: "1" };
     if (skills.length) q.skills = skills.join(";");
     if (groups.length) q.groups = groups.join(";");
     if (availability.length) q.availability = availability.join(";");
-    return c.json(shapeVolunteers(await sf(c, "GET", "/volunteers", q)));
+    return c.json(shapeVolunteers(await sf(c, "GET", "/volunteers", q), area));
   } catch (e) {
     return handleSfError(c, e);
   }

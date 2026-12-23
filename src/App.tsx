@@ -138,7 +138,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "checkin" && <CheckInListPage />}
       {route.name === "checkinEvent" && <CheckInEventPage id={route.id} />}
       {route.name === "checkinScan" && <Suspense fallback={<p className="empty">Opening the scanner…</p>}><ScanPage id={route.id} /></Suspense>}
-      {route.name === "volunteers" && <VolunteersPage tab={route.tab} />}
+      {route.name === "volunteers" && <VolunteersPage {...route} />}
       {route.name === "websiteEvents" && <WebsiteEventsPage />}
       {route.name === "appEvents" && <AppEventsPage />}
       {route.name === "eventSignups" && <EventSignupsPage tab={route.tab} />}

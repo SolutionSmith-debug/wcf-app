@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
 import type { SummaryDays, SummaryProgram } from "./types";
 import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
+import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
@@ -34,6 +35,17 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
 /** Weeks a trainer can look back on the practice page. */
 export const PRACTICE_SPANS = [4, 8, 13] as const;
 export type PracticeSpan = (typeof PRACTICE_SPANS)[number];
+
+export interface VolunteersView { tab: "hours" | "map" | "find"; where: "fl" | "us"; group: string | null; skill: string | null; area: string | null }
+
+/** The address of a Volunteers tab with these picked. */
+export function volunteersHref(v: Partial<VolunteersView>): string {
+  const q = new URLSearchParams();
+  if (v.tab && v.tab !== "hours") q.set("tab", v.tab);
+  if (v.where === "us") q.set("where", "us");
+  for (const k of ["group", "skill", "area"] as const) if (v[k]) q.set(k, v[k]);
+  return `/volunteers${q.size ? `?${q}` : ""}`;
+}
 
 export type Route =
   | { name: "home" }
@@ -78,7 +90,8 @@ export type Route =
   | { name: "checkin" }
   | { name: "checkinEvent"; id: string }
   | { name: "checkinScan"; id: string }
-  | { name: "volunteers"; tab: "hours" | "find" }
+  /** map: volunteers and their skills by area; the skill and area picked there carry over to the "find" list. */
+  | ({ name: "volunteers" } & VolunteersView)
   | { name: "websiteEvents" }
   /** Which events the member app shows, and what it says about them. */
   | { name: "appEvents" }
@@ -168,7 +181,13 @@ export function parse(loc: Location): Route {
   if (p === "/check-in") return { name: "checkin" };
   const ci = /^\/check-in\/([A-Za-z0-9]{15,18})(\/scan)?$/.exec(p);
   if (ci) return ci[2] ? { name: "checkinScan", id: ci[1] } : { name: "checkinEvent", id: ci[1] };
-  if (p === "/volunteers") return { name: "volunteers", tab: q.get("tab") === "find" ? "find" : "hours" };
+  if (p === "/volunteers") {
+    const tab = q.get("tab"), area = q.get("area");
+    return {
+      name: "volunteers", tab: tab === "find" || tab === "map" ? tab : "hours", where: q.get("where") === "us" ? "us" : "fl",
+      group: q.get("group")?.slice(0, 80) || null, skill: q.get("skill")?.slice(0, 80) || null, area: area && isAreaId(area) ? area : null,
+    };
+  }
   if (p === "/website-events") return { name: "websiteEvents" };
   if (p === "/app-events") return { name: "appEvents" };
   if (p === "/event-signups") return { name: "eventSignups", tab: q.get("tab") === "people" ? "people" : "events" };
