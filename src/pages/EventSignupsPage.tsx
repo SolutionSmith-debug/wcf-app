@@ -3,7 +3,7 @@ import { Facts, NoteForm, NoteRow, STATE_WORDS, factsFrom, hoursWords } from "..
 import { Section } from "../components/Section";
 import { signupsApi, signupsErrorText } from "../lib/event-signups-api";
 import { priorityTypes, type EventCounts, type PersonSignups, type SignupPerson, type SignupState, type TrackedPeople } from "../lib/event-signups";
-import { fullDay } from "../lib/format";
+import { fullDay, fullDays } from "../lib/format";
 import type { EventKind } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
@@ -57,7 +57,7 @@ function EventTable({ events, past }: { events: EventCounts[]; past?: boolean })
         {events.map((e) => (
           <tr key={e.id}>
             <th scope="row" data-label="Event"><a href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a><span className="muted small"> · {KIND[e.kind]}</span></th>
-            <td data-label="Date">{fullDay(e.start)}</td>
+            <td data-label="Date">{fullDays(e.start, e.end)}</td>
             <td data-label="Signed up">{e.signedUp}</td>
             {past && <><td data-label="Came">{e.came}{e.noShow > 0 && <span className="muted small"> · {e.noShow} didn&rsquo;t</span>}</td><td data-label="Hours">{e.hours || "None"}</td></>}
             <td data-label="Canceled">{e.canceled}</td>
@@ -141,6 +141,7 @@ export function EventSignupsEventPage({ id }: { id: string }) {
   useEffect(() => { if (d) setPeople(d.people); }, [d]);
   if (!d) return <Waiting err={err} />;
   const e = d.event, over = (e.end ?? e.start) < d.today, n = (s: SignupState) => people.filter((p) => p.state === s).length;
+  const going = people.filter((p) => p.state !== "canceled" && p.state !== "invited"), agreed = going.filter((p) => p.agreedOn).length;
   const saved = (name: string) => (p: PersonSignups) => {
     setPeople((l) => l.map((x) => (x.personId === p.personId ? { ...x, ...factsFrom(p) } : x)));
     setOpen(null);
@@ -151,7 +152,7 @@ export function EventSignupsEventPage({ id }: { id: string }) {
       <p className="back"><a href="/event-signups" onClick={onLink}>All events</a></p>
       <div className="page-head">
         <h1 className="as-written">{e.name}</h1>
-        <p className="fresh">{KIND[e.kind]} · {fullDay(e.start)}{e.end && ` to ${fullDay(e.end)}`}</p>
+        <p className="fresh">{KIND[e.kind]} · {fullDays(e.start, e.end)}</p>
       </div>
       <div className="ev-stats" role="group" aria-label="Sign-ups">
         <div className="ev-stat"><span className="ev-n">{n("signed_up") + n("came") + n("no_show")}</span><span className="ev-l">signed up</span></div>
@@ -161,6 +162,10 @@ export function EventSignupsEventPage({ id }: { id: string }) {
       </div>
       {e.kind === "volunteer" && <p><a href={`/check-in/${e.id}`} onClick={onLink}>Open this event&rsquo;s check-in list</a> to check people in or change hours.</p>}
       {!over && <p><a href="/event-signups?tab=people" onClick={onLink}>Find people to ask first</a>, by what staff noted they&rsquo;re good for.</p>}
+      {e.kind === "volunteer" && going.length > 0 && (
+        <p>{agreed === 0 ? "None" : agreed} of the {going.length} {d.more ? "shown" : "who signed up"} {agreed === 1 ? "has" : "have"} agreed to WCF&rsquo;s volunteer policies and waiver in the app{agreed > 0 && ", with the date by their name"}.
+          {agreed < going.length && " The website’s form asks people to agree too, but doesn’t save it on their record."}</p>
+      )}
       <Said text={msg} />
       {people.length === 0 && <p className="empty">Nobody has signed up yet.</p>}
       {GROUPS.filter((g) => n(g.state) > 0).map((g) => (
@@ -169,8 +174,8 @@ export function EventSignupsEventPage({ id }: { id: string }) {
             {people.filter((p) => p.state === g.state).map((p) => (
               <li key={p.personId} className="es-row">
                 {p.own ? <span>{p.name} <span className="muted small">(you)</span></span> : <PersonLink id={p.personId} name={p.name} />}
-                <span className="row-meta">{[g.state !== "invited" && p.since && `on the list since ${fullDay(p.since)}`, p.hours !== null && p.hours > 0 && hoursWords(p.hours),
-                  e.kind === "volunteer" && (p.agreedOn ? `agreed to the policies ${fullDay(p.agreedOn)}` : "no volunteer agreement saved")].filter(Boolean).join(" · ")}</span>
+                <Meta parts={[g.state === "signed_up" && p.since && `on the list since ${fullDay(p.since)}`, p.hours !== null && p.hours > 0 && hoursWords(p.hours),
+                  e.kind === "volunteer" && p.agreedOn && `agreed to the volunteer policies ${fullDay(p.agreedOn)}`]} />
                 <Facts f={p} />
                 {!p.own && open !== p.personId && <button type="button" className="btn-line es-add" onClick={() => { setOpen(p.personId); setMsg(null); }}>Add a note<span className="sr-only"> about {p.name}</span></button>}
                 {open === p.personId && <NoteForm personId={p.personId} name={p.name} eventId={e.id} ratings={d.ratings} types={d.types} onSaved={saved(p.name)} onCancel={() => setOpen(null)} />}
@@ -180,12 +185,15 @@ export function EventSignupsEventPage({ id }: { id: string }) {
         </Section>
       ))}
       {d.more && <p className="notice-plain">This list is long, so only the first {people.length} people show. See the campaign in Salesforce for everyone.</p>}
-      {e.kind === "volunteer" && people.some((p) => !p.agreedOn) && (
-        <p className="hint">&ldquo;No volunteer agreement saved&rdquo; means they haven&rsquo;t checked the box for WCF&rsquo;s volunteer policies and waiver in the app. People who used the website&rsquo;s form agreed there, but that form doesn&rsquo;t save it on their record.</p>
-      )}
     </>
   );
 }
+
+/** The small print after a name. Nothing at all when there is none. */
+const Meta = ({ parts }: { parts: (string | false | null)[] }) => {
+  const t = parts.filter(Boolean).join(" · ");
+  return t ? <span className="row-meta">{t}</span> : null;
+};
 
 /** What was just done. It takes the focus, because the button that was pressed is gone. */
 function Said({ text }: { text: string | null }) {

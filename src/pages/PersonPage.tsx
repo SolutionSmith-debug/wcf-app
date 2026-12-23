@@ -11,6 +11,9 @@ import { ScoresPanel } from "../components/ScoresPanel";
 import { Timeline } from "../components/Timeline";
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 
+/** What Salesforce calls the Resiliency Program for someone with nothing on file in it (WCF_TrackChecklist.RES_NONE). */
+const NOT_STARTED = "Not started";
+
 export function PersonPage({ id }: { id: string }) {
   const [data, setData] = useState<PersonData | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -35,6 +38,10 @@ export function PersonPage({ id }: { id: string }) {
   if (!data) return <p className="empty">Loading…</p>;
   const p = data.person;
   const place = [p.city, p.state].filter(Boolean).join(", ");
+  // Volunteers and donors have records too: with nothing on file in a program they get one line, not an empty checklist.
+  // The line names the program, because staff on another track aren't told about a service dog application.
+  const tracks = data.tracks.filter((t) => t.key !== "resiliency" || data.tracks.length > 1 || t.current !== NOT_STARTED || t.steps.some((s) => s.done));
+  const noProgram = data.tracks.length > 0 && tracks.length === 0;
 
   return (
     <>
@@ -47,9 +54,9 @@ export function PersonPage({ id }: { id: string }) {
         </p>
       </div>
 
-      {data.tracks.length > 0 && (
+      {tracks.length > 0 && (
         <section className="track-banner" aria-label="Program track">
-          {data.tracks.map((t) => (
+          {tracks.map((t) => (
             <div key={t.key} className="track-pill">
               <span className="track-name">{t.label}</span>
               <span className="track-stage">{t.current}</span>
@@ -59,12 +66,13 @@ export function PersonPage({ id }: { id: string }) {
       )}
 
       <a className="btn-line sf-link" href={data.salesforceUrl} target="_blank" rel="noopener noreferrer">
-        Open full application and documents in Salesforce
+        {tracks.length === 0 ? "Open their record in Salesforce" : "Open full application and documents in Salesforce"}
       </a>
+      {noProgram && <p>Nothing on file in the Resiliency Program.</p>}
 
-      {data.tracks.length > 0 && (
+      {tracks.length > 0 && (
         <div className="checklists">
-          {data.tracks.map((t) => {
+          {tracks.map((t) => {
             const done = t.steps.filter((s) => s.done).length;
             return (
               <section key={t.key} className="panel" aria-labelledby={`ck-${t.key}`}>

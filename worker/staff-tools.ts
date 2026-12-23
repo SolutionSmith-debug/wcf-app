@@ -260,7 +260,7 @@ function mockTimeline(id: string): TimelineData {
     person: { id, name: p.person.name },
     current: [
       ...(k9 ? [{ label: "Service dog", value: k9.stage }] : []),
-      ...(p.tracks.find((t) => t.key === "resiliency") ? [{ label: "Resiliency", value: p.tracks.find((t) => t.key === "resiliency")!.current }] : []),
+      ...(p.tracks.find((t) => t.key === "resiliency" && t.current !== "Not started") ? [{ label: "Resiliency", value: p.tracks.find((t) => t.key === "resiliency")!.current }] : []),
       ...(gives ? [{ label: "Volunteered", value: "5.5 hours in all" }, { label: "Given", value: "$150 in 2 gifts" }] : []),
     ],
     events, hidden: [],
