@@ -93,12 +93,12 @@ global with sharing class WCF_AppPromote {
         return cs.isEmpty() ? null : cs[0];
     }
 
-    /** Confirmed sign-ups per event, from every way in. null = this user can't read them. */
+    /** Sign-ups per event, from every way in. Not people who canceled, or whom WCF only invited (Salesforce's own status, Sent). null = this user can't read them. */
     static Map<Id, Integer> signUps(Set<Id> ids) {
         Map<Id, Integer> out = new Map<Id, Integer>();
         try {
             for (AggregateResult r : [SELECT CampaignId c, COUNT(Id) n FROM CampaignMember WHERE CampaignId IN :ids
-                    AND Status = :WCF_MemberEvents.CONFIRMED WITH USER_MODE GROUP BY CampaignId]) out.put((Id) r.get('c'), (Integer) r.get('n'));
+                    AND ContactId != null AND Status NOT IN ('Sent', :WCF_MemberEvents.CANCELED) WITH USER_MODE GROUP BY CampaignId]) out.put((Id) r.get('c'), (Integer) r.get('n'));
         } catch (System.QueryException e) { return null; }
         return out;
     }
