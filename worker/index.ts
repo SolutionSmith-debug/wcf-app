@@ -50,6 +50,7 @@ import { approvals } from "./approvals";
 import { board } from "./board";
 import { teams } from "./teams";
 import { development } from "./development";
+import { finance } from "./finance";
 import { giving } from "./giving";
 import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
@@ -62,6 +63,7 @@ import { dogReview } from "./dog-review";
 import { alerts } from "./alerts";
 import { eventsStaff, volunteersStaff } from "./events-staff";
 import { memberPass } from "./member-pass";
+import { todo } from "./todo";
 import { websiteEvents } from "./website-events-routes";
 import { mockMyTrack, myTrack } from "./my-track";
 import { open, pkceChallenge, randomToken, seal, sha256Hex } from "./crypto";
@@ -481,6 +483,8 @@ app.route("/api/board", board);
 app.route("/api/teams", teams);
 // Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).
 app.route("/api/tools", tools);
+// My work: everything waiting on the signed-in staff member, by track (todo.ts).
+app.route("/api/todo", todo);
 // Class attendance and make-ups on the Resiliency page (attendance.ts).
 app.route("/api/attendance", attendanceStaff);
 // Staff time: My time for everyone, Spending for super admins (time.ts).
@@ -499,6 +503,8 @@ app.route("/api/forum", forumStaff);
 app.route("/api/alerts", alerts);
 // Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).
 app.route("/api/development", development);
+// Finances: money received, totals only (finance.ts).
+app.route("/api/finance", finance);
 // Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).
 app.route("/api/giving", giving);
 // Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).

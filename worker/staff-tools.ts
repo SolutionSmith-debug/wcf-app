@@ -74,8 +74,8 @@ export function cleanFind(x: unknown, instanceUrl: string): FindData {
 
 /** Labels and links are the app's own; Salesforce sends only keys, counts and a few names. */
 export const SINCE: Record<SinceKey, { label: string; href: string }> = {
-  work: { label: "New follow-ups", href: "/work" },
-  updated: { label: "Follow-ups updated by someone else", href: "/work" },
+  work: { label: "New follow-ups", href: "/work?filter=all" },
+  updated: { label: "Follow-ups updated by someone else", href: "/work?filter=all" },
   interest: { label: "New Resiliency interest forms", href: "/people" },
   intake: { label: "Intake check-ins handed in", href: "/people" },
   checkins: { label: "Later check-ins handed in", href: "/resiliency" },

@@ -1,0 +1,244 @@
+// My work: everything waiting on the signed-in staff member (Seth, Dec 23 2026), grouped by track on the page.
+//
+//   GET /api/todo        follow-ups, the lists in Salesforce, dog records due and app accounts to check
+//   GET /api/todo/shop   the website shop's orders to print or ship, on their own so a slow website never holds up the rest
+//
+// Every list keeps its own rule for who gets it: Salesforce calls run AS THE SIGNED-IN STAFF USER, a list they may not work
+// in is left out (not an error), and one that breaks is named in "failed" while the rest still shows. High-risk follow-ups
+// reach responders only (WCF_AppSafety). Answers are re-shaped field by field, and labels and links are the app's own.
+// Never a score, a note, a request's or board item's wording, a post's words or an amount. Read only: nothing is logged.
+// Staff members' AI agents never get this list: worker/agent-tools.ts reads follow-ups only.
+
+import { Hono } from "hono";
+import { TODO_AREAS, byUrgency, type TodoArea, type TodoData, type TodoItem, type TodoShop, type TodoTrack } from "../src/lib/todo";
+import { useMock } from "./data";
+import { handleSfError, isSfId, requireSession, sfAnswer, source, type C } from "./guard";
+import { staffDue } from "./handler-staff";
+import { mockMyTrack } from "./my-track";
+import { SalesforceError, apex } from "./salesforce";
+import { shopConfigured } from "./shop";
+import { openOrders } from "./store";
+import type { TrackKey } from "../src/lib/tracks";
+import type { Env, Vars, WorkItem } from "./types";
+
+type Raw = Record<string, unknown>;
+const obj = (x: unknown): Raw => (x && typeof x === "object" && !Array.isArray(x) ? (x as Raw) : {});
+const list = (x: unknown): Raw[] => (Array.isArray(x) ? x.filter((i) => i && typeof i === "object" && !Array.isArray(i)) : []);
+const line = (x: unknown, max: number): string => (typeof x === "string" ? x.replace(/[\u0000-\u001F\u007F]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
+const day = (x: unknown): string | null => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
+const count = (x: unknown): number => (typeof x === "number" && Number.isInteger(x) && x > 0 ? Math.min(x, 100_000) : 0);
+const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const etDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const today = () => etDay(Date.now());
+
+const MAX_ROWS = 200;
+const REQUEST: Record<string, string> = {
+  message: "Group message", claim: "Program or marketing claim", k9cost: "Service dog operating cost", export: "Personal-data export",
+  merge: "Record merge", system: "System change",
+};
+const THANKS: Record<string, string> = { "Gift to mail": "Gift to mail", "Personal thank-you": "Personal thank-you", Email: "Thank-you email" };
+
+/** What a row says: its area adds the rest. null = nothing worth showing. */
+type Said = Partial<Omit<TodoItem, "area" | "id">> & { title: string };
+type Ok = (x: unknown) => string | null;
+
+/** The lists WCF_AppTodo answers for. */
+const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
+  approvals: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: [line(r.ref, 40), line(r.who, 120) && `asked by ${line(r.who, 120)}`].filter(Boolean).join(" · ") }),
+  approved: (r) => ({ title: REQUEST[line(r.kind, 20)] ?? "Request", detail: `${line(r.ref, 40)} · approved: carry it out, then mark it done`}),
+  boardActions: (r, ok) => ({
+    title: [line(r.packet, 40), line(r.ref, 40)].filter(Boolean).join(", item ") || "Board action", detail: "Approved by the board, and yours to finish", ...cycle(ok(r.cycleId)),
+  }),
+  boardNotes: (r, ok) => ({ title: line(r.packet, 40) || "Board review", detail: `${some(count(r.n), "question", "questions")} from directors`, n: count(r.n), ...cycle(ok(r.id)) }),
+  formErrors: (r) => counted(r, "form answer that didn’t reach Salesforce", "form answers that didn’t reach Salesforce"),
+  binders: (r) => ({ title: line(r.who, 160) || "Unknown person", detail: ["Certificate binder", line(r.cohort, 120)].filter(Boolean).join(" · ") }),
+  // Approved on the class's own page, beside attendance (POST /api/attendance/recording).
+  recordings: (r, ok) => ({
+    title: [line(r.cohort, 120) || "A class", count(r.week) && `week ${count(r.week)}`].filter(Boolean).join(", "), detail: "Watch it, then approve it so make-up links go out",
+    ...(ok(r.cohortId) ? { href: `/resiliency?cohort=${encodeURIComponent(ok(r.cohortId)!)}` } : {}),
+  }),
+  quizzes: (r) => ({ title: line(r.who, 160) || "Unknown person", detail: line(r.module, 160) || null }),
+  uploads: (r) => counted(r, "upload nobody has looked at", "uploads nobody has looked at"),
+  posts: (r) => counted(r, "post waiting for a moderator", "posts waiting for a moderator"),
+  volunteerHours: (r) => ({
+    title: line(r.event, 120) || "An event", detail: `${some(count(r.n), "volunteer", "volunteers")} checked in without hours`, n: count(r.n),
+    href: `/check-in/${encodeURIComponent(line(r.id, 18))}`,
+  }),
+  grants: (r) => ({ title: line(r.who, 160) || "A grant", detail: [line(r.what, 120), line(r.kind, 60)].filter((x, i, a) => x && (i === 0 || x.toLowerCase() !== a[0].toLowerCase())).join(" · ") || null }),
+  recurring: (r) => ({ title: line(r.who, 160) || "Unknown donor", detail: r.kind === "failed" ? `Payment failed ${count(r.n) < 2 ? "once" : `${count(r.n)} times`}` : r.kind === "paused" ? "Paused" : "Lapsed" }),
+  thanks: (r) => ({ title: line(r.who, 160) || "Unknown donor", detail: r.failed === true ? "The thank-you email didn’t go out" : THANKS[line(r.kind, 40)] ?? "Thank-you" }),
+  giftCheck: (r) => ({
+    title: some(count(r.n), "payment", "payments"), detail: "Say whether each one was a gift", n: count(r.n),
+    href: `/development/giving${count(r.year) >= 2000 && count(r.year) < 2100 ? `?year=${count(r.year)}` : ""}`,
+  }),
+};
+const cycle = (id: string | null) => (id ? { href: `/board/cycle/${id}` } : {});
+const counted = (r: Raw, one: string, many: string): Said | null => (count(r.n) ? { title: some(count(r.n), one, many), n: count(r.n) } : null);
+
+function item(area: TodoArea, id: string, said: Said, since: string | null, due: string | null, now = today()): TodoItem {
+  return {
+    area, id, title: said.title, detail: said.detail || null, href: said.href ?? TODO_AREAS[area].href, since, due,
+    late: said.late ?? (due !== null && due < now), n: Math.max(1, said.n ?? 1),
+  };
+}
+
+const idOf = (sample: boolean) => (x: unknown): string | null =>
+  typeof x === "string" && (isSfId(x) || (sample && /^[A-Za-z0-9]{3}SAMPLE[0-9]{6,7}$/.test(x))) ? x : null;
+
+/** WCF_AppTodo's answer: which areas are this person's to work in, their rows, their tracks, and what couldn't be read. */
+export function cleanTodo(x: unknown, sample = false): Pick<TodoData, "tracks" | "areas" | "items" | "failed"> & { store: boolean } {
+  const o = obj(x), areas = obj(o.areas), ok = idOf(sample), now = today();
+  const known = (Object.keys(SAY) as TodoArea[]).filter((a) => Array.isArray(areas[a]));
+  const tracks: TodoTrack[] = ["resiliency", "k9", "community", "fundraising"];
+  return {
+    tracks: Array.isArray(o.tracks) ? tracks.filter((t) => (o.tracks as unknown[]).includes(t)) : [],
+    areas: known,
+    items: known.flatMap((area) => list(areas[area]).slice(0, MAX_ROWS).flatMap((r) => {
+      const id = ok(r.id) ?? area;   // counted rows have no record of their own
+      if (id === area && !count(r.n)) return [];
+      const said = SAY[area]!(r, ok);
+      return said ? [item(area, id, said, day(r.since), day(r.due), now)] : [];
+    })),
+    failed: Array.isArray(o.failed) ? (Object.keys(SAY) as TodoArea[]).filter((a) => (o.failed as unknown[]).includes(a) && !known.includes(a)) : [],
+    store: o.store === true,
+  };
+}
+
+/** Interest forms whose app account waits for a person to decide (accounts.ts): leadership and the Resiliency track. */
+async function accountsToCheck(env: Env): Promise<TodoItem[]> {
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM member_invites WHERE status = 'review'").first<{ n: number; oldest: number | null }>();
+  if (!r?.n) return [];
+  return [item("accounts", "accounts", { title: `${some(r.n, "interest form", "interest forms")} to match to a person`, n: r.n }, r.oldest ? etDay(r.oldest * 1000) : null, null)];
+}
+
+async function dogRecords(c: C): Promise<TodoItem[]> {
+  return (await staffDue(c)).items.slice(0, MAX_ROWS).map((d) =>
+    item("dogRecords", `${d.handlerId}:${d.what}:${d.dueOn}`, { title: `${d.dogName}: ${d.what}`, detail: `Handler: ${d.handlerName}` }, null, d.dueOn));
+}
+
+// ── routes ───────────────────────────────────────────────────────────────────
+
+export const todo = new Hono<{ Bindings: Env; Variables: Vars }>();
+todo.use("*", requireSession);
+
+const refused = (e: unknown) => e instanceof SalesforceError && e.code === "forbidden";
+/** Why a list is missing, for the log. Anything that isn't Salesforce trouble is a fault here, and still only costs its own list. */
+const note = (what: string, e: unknown) => console.error("todo", what, e instanceof SalesforceError ? e.code : e instanceof Error ? e.name : "error");
+
+todo.get("/", async (c) => {
+  if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
+  const mock = useMock(c.env, c.req.url), s = c.get("session");
+  // Follow-ups first and alone: if the Salesforce sign-in needs renewing, that happens once, before the rest go out together.
+  let work: WorkItem[] | null = null, trouble: unknown = null;
+  try {
+    work = (await source(c).work("all")).items;
+  } catch (e) {
+    if (e instanceof SalesforceError && e.code === "auth") return handleSfError(c, e);
+    trouble = e;
+    note("followups", e);
+  }
+  const [sf, dogs, accounts] = await Promise.allSettled([
+    mock ? Promise.resolve(mockTodo(mockMyTrack(c.env).track)) : apex<unknown>(c.env, s, "GET", "/todo/list"), dogRecords(c), accountsToCheck(c.env),
+  ]);
+  if (sf.status === "rejected") note("list", sf.reason);
+  // Nothing from Salesforce at all: say so, rather than show a list that looks short.
+  if (trouble && sf.status === "rejected") return c.json({ error: safeError(trouble) }, 502);
+
+  const got = sf.status === "fulfilled" ? cleanTodo(sf.value, mock) : { tracks: [], areas: [], items: [], failed: [], store: false };
+  const out: TodoData = {
+    asOf: new Date().toISOString(), tracks: got.tracks, areas: got.areas, work: [], withOthers: {}, items: got.items, failed: got.failed,
+    listFailed: sf.status === "rejected", shop: got.store && (mock || shopConfigured(c.env)),
+  };
+  if (work) {
+    out.areas.push("followups");
+    for (const w of work) {
+      if (w.mine || w.assignedToId === null) out.work.push(w);
+      else out.withOthers[w.track] = (out.withOthers[w.track] ?? 0) + 1;
+    }
+  } else out.failed.push("followups");
+  for (const [area, r] of [["dogRecords", dogs], ["accounts", accounts]] as const) {
+    // Salesforce refuses dog records to whoever may not work in them. App accounts are the app's own, and Intake is Resiliency's work.
+    if ((area === "accounts" || mock) && got.tracks.length > 0 && !got.tracks.includes(TODO_AREAS[area].track)) continue;
+    if (r.status === "fulfilled") {
+      out.areas.push(area);
+      out.items.push(...r.value);
+    } else if (!refused(r.reason)) {
+      note(area, r.reason);
+      out.failed.push(area);
+    }
+  }
+  out.items.sort(byUrgency);
+  return c.json(out);
+});
+
+function safeError(e: unknown): string {
+  try {
+    return sfAnswer(e).error;
+  } catch {
+    return "salesforce_unavailable";
+  }
+}
+
+todo.get("/shop", async (c) => {
+  if (c.req.url.includes("?")) return c.json({ error: "bad_request" }, 400);
+  let orders;
+  try {
+    orders = await openOrders(c);
+  } catch (e) {
+    if (refused(e)) return c.json({ error: "store_only" }, 403);
+    return handleSfError(c, e);
+  }
+  const out: TodoShop = {
+    ok: orders !== null,
+    items: (orders ?? []).filter((o) => o.step === "print" || o.step === "ship").map((o) => item("orders", String(o.id), {
+      title: `Order ${o.number}`, late: o.late,
+      detail: [o.step === "print" ? `Print ${some(o.toPrint, "ornament", "ornaments")}, then ship` : "Ready to ship", o.missing && "not in ShipStation yet"].filter(Boolean).join(" · "),
+    }, o.placedAt ? etDay(Date.parse(o.placedAt)) : null, null)).sort(byUrgency),
+  };
+  return c.json(out);
+});
+
+// ── sample data (localhost only; everyone and everything here is made up) ────
+
+/** On a track (DEV_MOCK_TRACK): what its permission set group opens, and the requests anyone can decide or carry out. */
+function mockTodo(track: TrackKey | null): unknown {
+  const all = mockLists();
+  if (!track) return all;
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "binders"], k9: ["quizzes", "uploads"], community: ["volunteerHours"] };
+  return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["approvals", "approved", ...open[track]].includes(a))) };
+}
+function mockLists() {
+  const d = (n: number) => etDay(Date.now() + n * 86_400_000);
+  return {
+    tracks: [], failed: [], store: true,
+    areas: {
+      approvals: [
+        { id: "a0XSAMPLE0000701", ref: "REQ-0007", kind: "message", who: "Sample Coordinator", since: d(-1) },
+        { id: "a0XSAMPLE0000702", ref: "REQ-0005", kind: "k9cost", who: "Sample Trainer", since: d(-4) },
+      ],
+      approved: [{ id: "a0XSAMPLE0000703", ref: "REQ-0003", kind: "export", since: d(-2), due: d(5) }],
+      boardActions: [{ id: "a0XSAMPLE0000704", packet: "2026-Q4-BR02", ref: "D-3", cycleId: null, since: d(-20), due: d(-2) }],
+      boardNotes: [{ id: "a0XSAMPLE0000705", packet: "2027-Q1-BR01", n: 2, since: d(-1), due: d(3) }],
+      formErrors: [],
+      binders: [
+        { id: "a0XSAMPLE0000711", who: "Tom Okafor", cohort: "Sample Cohort 3", since: d(-6) },
+        { id: "a0XSAMPLE0000712", who: "Alicia Moreno", cohort: "Sample Cohort 3", since: d(-2) },
+      ],
+      recordings: [{ id: "a0XSAMPLE0000721", cohortId: "a0YSAMPLE000005", cohort: "Cohort 5 (sample, in progress)", week: 3, since: d(-1) }],
+      quizzes: [{ id: "a0XSAMPLE0000731", who: "Sample Handler", module: "Reading your dog", since: d(-3) }],
+      uploads: [{ n: 4, since: d(-5) }],
+      posts: [{ n: 2, since: d(0) }],
+      volunteerHours: [{ id: "701SAMPLE0000003", event: "Sample pantry day", n: 3, since: d(-4) }],
+      grants: [
+        { id: "a0XSAMPLE0000741", who: "Sample Community Foundation", what: "Interim report", kind: "Interim Report", due: d(-3) },
+        { id: "a0XSAMPLE0000742", who: "Example Family Fund", what: "Final report", kind: "Final Report", due: d(18) },
+      ],
+      recurring: [{ id: "a0XSAMPLE0000751", who: "Sample Donor One", kind: "failed", n: 2 }, { id: "a0XSAMPLE0000752", who: "Sample Donor Two", kind: "paused", n: 0 }],
+      thanks: [
+        { id: "a0XSAMPLE0000761", who: "Sample Donor Three", kind: "Gift to mail", failed: false, since: d(-3) },
+        { id: "a0XSAMPLE0000762", who: "Sample Donor Four", kind: "Email", failed: true, since: d(-1) },
+      ],
+      giftCheck: [{ id: "giftCheck", n: 2, year: new Date().getFullYear() }],
+    },
+  };
+}

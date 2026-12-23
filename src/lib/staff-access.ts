@@ -48,7 +48,7 @@ export const ROLES = {
   WCF_Safety_Deputy: { title: "Safety deputy", what: "Gets high-risk follow-ups when there is no lead, and any not contacted within 24 hours. Shows the flag only, never scores.", area: "safety", sensitive: true, single: true, notWith: "WCF_Safety_Lead" },
   WCF_Safety_Responder: { title: "Safety responder", what: "See and work high-risk follow-ups. Shows the flag only, never scores. Not for K9, marketing, finance or board accounts.", area: "safety", sensitive: true },
   WCF_Score_Viewer: { title: "Score viewer", what: "See assessment score totals, one person at a time. Every look is logged. WCF approved this for one person: anyone else needs a written need and their own approval.", area: "safety", sensitive: true },
-  WCF_Spending_Admin: { title: "Spending", what: "See everyone's logged time, and see and set what each person's hour costs. That shows pay, so keep it to very few people.", area: "admin", sensitive: true },
+  WCF_Spending_Admin: { title: "Spending", what: "See the money WCF received (totals only) and everyone's logged time, and see and set what each person's hour costs. That shows pay, so keep it to very few people.", area: "admin", sensitive: true },
   WCF_Alerts_Admin: { title: "Alerts and reports settings", what: "Choose which alerts staff get and who receives the report emails.", area: "admin", sensitive: true },
   WCF_Approvals_Admin: { title: "Approvals table", what: "Keep the table of who approves each kind of staff request. Set by WCF leadership.", area: "admin", sensitive: true },
   WCF_Board_Secretary: { title: "Board Secretary", what: "Keep the roster and register, issue and close board reviews, and record outcomes.", area: "board", sensitive: true, notWith: "WCF_Board_Chair" },
