@@ -139,7 +139,10 @@ global without sharing class WCF_MemberMessages {
         }
         if (!live || !taking) return out;
 
-        List<WCF_Community_Conversation__c> cs = [SELECT Id, Person_A__c, Person_B__c, Read_By_A__c, Read_By_B__c, Last_Message_On__c FROM WCF_Community_Conversation__c
+        // Each conversation brings its own newest message, so a busy one never crowds out a quiet one.
+        List<WCF_Community_Conversation__c> cs = [SELECT Id, Person_A__c, Person_B__c, Read_By_A__c, Read_By_B__c, Last_Message_On__c,
+                (SELECT Id, Sender__c, Body__c, CreatedDate FROM Messages__r WHERE Status__c = :WCF_Forum.SHOWN ORDER BY CreatedDate DESC, Id DESC LIMIT 1)
+            FROM WCF_Community_Conversation__c
             WHERE (Person_A__c = :cid OR Person_B__c = :cid) AND Last_Message_On__c != null ORDER BY Last_Message_On__c DESC LIMIT 200];
         Set<Id> others = new Set<Id>();
         for (WCF_Community_Conversation__c c : cs) others.add(other(c, cid));
@@ -153,27 +156,18 @@ global without sharing class WCF_MemberMessages {
         named.addAll(listed);
         Map<Id, Contact> names = new Map<Id, Contact>([SELECT Id, FirstName, LastName FROM Contact WHERE Id IN :named]);
         Map<Id, Id> photos = WCF_MemberPhoto.photosFor(named);
-        Set<Id> talkIds = new Set<Id>();
-        for (WCF_Community_Conversation__c c : cs) if (listed.contains(other(c, cid))) talkIds.add(c.Id);
-        Map<Id, WCF_Community_Message__c> last = new Map<Id, WCF_Community_Message__c>();
-        Set<Id> unread = new Set<Id>();
-        Map<Id, WCF_Community_Conversation__c> byId = new Map<Id, WCF_Community_Conversation__c>(cs);
-        for (WCF_Community_Message__c m : [SELECT Id, Conversation__c, Sender__c, Body__c, CreatedDate FROM WCF_Community_Message__c
-                WHERE Conversation__c IN :talkIds AND Status__c = :WCF_Forum.SHOWN ORDER BY CreatedDate DESC, Id DESC LIMIT 2000]) {
-            if (!last.containsKey(m.Conversation__c)) last.put(m.Conversation__c, m);
-            DateTime read = readBy(byId.get(m.Conversation__c), cid);
-            if (m.Sender__c != cid && (read == null || m.CreatedDate > read)) unread.add(m.Conversation__c);
-        }
         for (WCF_Community_Conversation__c c : cs) {
             Id o = other(c, cid);
-            Map<String, Object> who = o == null || !talkIds.contains(c.Id) || !names.containsKey(o) ? null : card(names.get(o), photos);
+            Map<String, Object> who = o == null || !listed.contains(o) || !names.containsKey(o) ? null : card(names.get(o), photos);
             if (who == null) continue;
-            WCF_Community_Message__c m = last.get(c.Id);
+            WCF_Community_Message__c m = c.Messages__r.isEmpty() ? null : c.Messages__r[0];
+            DateTime read = readBy(c, cid);
             who.put('talk', c.Id);
             who.put('at', WCF_Forum.stamp(m == null ? c.Last_Message_On__c : m.CreatedDate));
             who.put('last', m == null ? null : m.Body__c.normalizeSpace().abbreviate(90));
             who.put('mine', m != null && m.Sender__c == cid);
-            who.put('unread', unread.contains(c.Id));
+            // Writing marks a conversation read, so only its newest message can be one they haven't opened.
+            who.put('unread', m != null && m.Sender__c != cid && (read == null || m.CreatedDate > read));
             talks.add(who);
         }
         List<Contact> ordered = [SELECT Id, FirstName, LastName FROM Contact WHERE Id IN :can ORDER BY FirstName, LastName];
