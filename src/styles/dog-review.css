@@ -1,5 +1,7 @@
 /* Application review: references, their contact log, and the answers. */
 .dr-move { margin: 14px 0 0; }
+/* The form that takes the button's place starts with its heading, so it needs more room under the facts. */
+.facts ~ .move-form { margin-top: 22px; }
 .dr-refs, .dr-files, .dr-log { list-style: none; margin: 0; padding: 0; }
 .dr-refs > li { padding: 16px 0; border-bottom: 1px solid var(--line); }
 .dr-refs > li:first-child { padding-top: 6px; }
