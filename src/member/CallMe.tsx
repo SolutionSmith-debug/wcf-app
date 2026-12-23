@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { CONTACT_EMAIL } from "../legal/content";
+import { CONTACT_EMAIL } from "../legal/links";
 import type { CallAbout, CallWhen, MemberCall } from "../lib/types";
 import { memberApi, memberError } from "./api";
 import { Message, longDay, useAction, useMemberRead } from "./parts";

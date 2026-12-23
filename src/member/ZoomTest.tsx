@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ApiError } from "../lib/api";
-import { CONTACT_EMAIL } from "../legal/content";
+import { CONTACT_EMAIL } from "../legal/links";
 import type { MemberClass } from "../lib/types";
 import { memberApi, memberError } from "./api";
 import { Message, OutLink, longDay, useAction } from "./parts";

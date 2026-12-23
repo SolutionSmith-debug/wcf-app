@@ -23,7 +23,6 @@
   .dtable.brief .amt::before { content: none; }
   .dtable.brief td:not(.amt) { order: 1; }
 }
-.dev-more { margin: 14px 0; }
 
 /* The donor map: one gray hue, light to dark (no tints of the brand red). */
 :root { --geo-1: #D6D6D6; --geo-2: #ABABAB; --geo-3: #808080; --geo-4: #555555; --geo-5: #262626; }

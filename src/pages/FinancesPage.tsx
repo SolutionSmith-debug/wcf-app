@@ -183,7 +183,7 @@ function Display({ d, period, source }: { d: Received; period: Period; source: s
           <li>Only money that came in counts, on the day it was paid. Pledges and unpaid installments don&rsquo;t.</li>
           <li>Amounts are before card processing fees, so WCF&rsquo;s bank deposits are a little lower.</li>
           <li>Refunds count once they are recorded in Salesforce. A refund made only in Stripe isn&rsquo;t taken off yet.</li>
-          <li>Likely event money, such as golf teams and tickets, counts as Events until staff say it was a gift.</li>
+          <li>Likely event money, such as golf teams and tickets, counts as Events until staff say it was a gift. The Development page leaves it out until then, so more waits to be sorted there.</li>
           {parts.some((p) => p.key === "other") && <li>Shop and fees is {of(["shop"]).amount > 0 && <>{money(of(["shop"]).amount)} of website shop orders, with shipping</>}{of(["shop"]).amount > 0 && of(["fees"]).amount > 0 && " and "}{of(["fees"]).amount > 0 && <>{money(of(["fees"]).amount)} of service dog application fees</>}.</li>}
           {d.shop === "off" && <li>The website shop isn&rsquo;t connected, so its sales aren&rsquo;t here.</li>}
           <li>This is for watching how the year is going. WCF&rsquo;s books in QuickBooks are the record for taxes and audits.</li>

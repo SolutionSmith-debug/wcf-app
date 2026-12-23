@@ -1,7 +1,7 @@
 import "../styles/finance.css";
-import { useRef, useState, type ReactNode } from "react";
 import { AsTable, Dots, Meters, PairBars, Slab } from "./charts/parts";
 import { StackedColumns } from "./charts/StackedColumns";
+import { useFirst } from "./FirstRows";
 import { Section } from "./Section";
 import { shortDate } from "../lib/format";
 import { onLink } from "../lib/router";
@@ -13,18 +13,6 @@ export const Out = ({ href, children }: { href: string | null; children: string 
   href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}<span className="sr-only"> (opens Salesforce)</span></a> : <>{children}</>;
 
 const FIRST = 8;
-/** The first rows of a long list, and the button that shows the rest. A list only a little longer is shown whole. */
-function useFirst<T>(rows: T[], what: string): { shown: T[]; more: ReactNode } {
-  const [all, setAll] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  if (rows.length <= FIRST + 2) return { shown: rows, more: null };
-  // Closing takes away the rows above the button, so bring the button back into view.
-  const flip = () => { setAll(!all); if (all) requestAnimationFrame(() => button.current?.scrollIntoView({ block: "center" })); };
-  return {
-    shown: all ? rows : rows.slice(0, FIRST),
-    more: <p className="dev-more"><button ref={button} type="button" className="btn-line" aria-expanded={all} onClick={flip}>{all ? `Show the first ${FIRST}` : `Show all ${count(rows.length)} ${what}`}</button></p>,
-  };
-}
 
 /** Money nobody has said was a gift or not. It is kept out of gift totals and shown apart, never guessed. */
 export function NotSorted(props: { amount: number; payments: number; link: boolean; boxed?: boolean; lead: string; children: string }) {
@@ -161,7 +149,7 @@ function Sizes({ p }: { p: DonorsBlock }) {
 }
 
 function RecentGifts({ g }: { g: GiftsBlock }) {
-  const { shown, more } = useFirst(g.recentGifts, "gifts");
+  const { shown, more } = useFirst(g.recentGifts, "gifts", FIRST);
   return (
     <Section id="dev-recent" title={`Gifts in the last ${g.recentDays} days`} count={g.recent.gifts} hint="Newest first, up to 50. Names open in Salesforce.">
       {g.recentGifts.length === 0 ? <p className="empty">No gifts in the last {g.recentDays} days.</p> : (
@@ -240,7 +228,7 @@ function Recurring({ r }: { r: RecurringBlock }) {
 }
 
 function Lapsed({ l }: { l: LapsedBlock }) {
-  const { shown, more } = useFirst(l.rows, "donors");
+  const { shown, more } = useFirst(l.rows, "donors", FIRST);
   return (
     <Section id="dev-lapsed" title="Who gave again, and who stopped" available={l.available} hint="Donors from the 12 months before last, and if they gave in the last 12 months.">
       {l.priorDonors === 0 ? <p className="empty">Salesforce has no gifts from the 12 months before last, so there is no one to compare yet.</p> : (

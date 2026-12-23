@@ -342,6 +342,25 @@ private class WCF_MemberApiTest {
         System.assertEquals('no_class', post('zoom-tested', new Map<String, Object>{ 'contact' => one.Id }).get('error'), 'not once the class is over');
     }
 
+    @IsTest static void interestFormsCarryOnAfterTheLastOneRead() {
+        // An import can open more than a page in one second.
+        Contact one = who('MemberApiOne');
+        List<WCF_Outreach__c> rows = new List<WCF_Outreach__c>();
+        for (Integer i = 0; i < 4; i++) rows.add(new WCF_Outreach__c(Contact__c = one.Id, Reason__c = 'New Interest', Status__c = 'Pending Outreach', Opened_On__c = System.now()));
+        insert rows;
+        DateTime same = DateTime.newInstanceGmt(System.today().addDays(-1), Time.newInstance(12, 0, 0, 0));
+        for (WCF_Outreach__c o : rows) Test.setCreatedDate(o.Id, same);
+        Test.setCreatedDate(rows[0].Id, same.addSeconds(1));   // a later one still comes, whatever its Id
+        // The one every test here starts with was opened just now, so it comes last.
+        List<Object> rest = (List<Object>) call('interest', new Map<String, String>{ 'since' => WCF_AppApi.iso(same), 'after' => rows[2].Id }).get('items');
+        System.assertEquals(3, rest.size());
+        System.assertEquals(String.valueOf(rows[3].Id), ((Map<String, Object>) rest[0]).get('outreachId'));
+        System.assertEquals(String.valueOf(rows[0].Id), ((Map<String, Object>) rest[1]).get('outreachId'));
+        System.assertEquals(5, ((List<Object>) call('interest', new Map<String, String>{ 'since' => WCF_AppApi.iso(same) }).get('items')).size());
+        for (String bad : new List<String>{ '', 'x', String.valueOf(one.Id) })
+            System.assertEquals(400, call('interest', new Map<String, String>{ 'since' => WCF_AppApi.iso(same), 'after' => bad }).get('_status'), bad);
+    }
+
     @IsTest static void interestFormsWithTheExactContact() {
         String since = WCF_AppApi.iso(System.now().addMinutes(-10));
         Contact one = who('MemberApiOne'), two = who('MemberApiTwo');

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../lib/api";
 import { POST_MAX, REPLY_MAX, REPORT_REASONS, type ForumPost, type ForumPosted, type ForumReply, type ForumSpace, type ReportReason } from "../lib/forum";
-import { CONTACT_EMAIL } from "../legal/content";
+import { CONTACT_EMAIL } from "../legal/links";
 import { onLink } from "../lib/router";
 import { MY_PHOTO_URL, memberApi, memberError, peerPhotoUrl } from "./api";
 import { Avatar, Message, useAction, useMemberRead } from "./parts";

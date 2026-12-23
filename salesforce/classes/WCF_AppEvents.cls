@@ -30,6 +30,13 @@ global with sharing class WCF_AppEvents {
     public static final String DONE = 'Completed';
     public static final String SIGNED = 'Confirmed';
     public static final String CANCELED = 'Canceled';
+    /**
+     * WCF put them on the event's list and they haven't answered: Sent is Salesforce's own first status, Prospect the one
+     * Volunteers for Salesforce gives. The website form and the app both save a sign-up as Confirmed.
+     */
+    public static final Set<String> INVITED = new Set<String>{ 'Sent', 'Prospect' };
+    /** Never counted as a sign-up, on any page. */
+    public static final Set<String> NOT_GOING = new Set<String>{ 'Sent', 'Prospect', CANCELED };
     public static final String DEFAULT_JOB = 'Event volunteers';
     public static final Set<String> METHODS = new Set<String>{ 'Scan', 'Tap', 'Walk-in' };
     public static final String ENTERED = 'Entered';
@@ -149,7 +156,7 @@ global with sharing class WCF_AppEvents {
             Set<Id> ids = new Map<Id, Campaign>(cs).keySet();
             Map<Id, Integer> signed = new Map<Id, Integer>();
             for (CampaignMember m : [SELECT CampaignId FROM CampaignMember WHERE CampaignId IN :ids AND ContactId != null
-                    AND Status != :CANCELED WITH USER_MODE LIMIT 10000])
+                    AND Status NOT IN :NOT_GOING WITH USER_MODE LIMIT 10000])
                 signed.put(m.CampaignId, (signed.containsKey(m.CampaignId) ? signed.get(m.CampaignId) : 0) + 1);
             Map<Id, Set<Id>> came = new Map<Id, Set<Id>>();
             Map<Id, Decimal> given = new Map<Id, Decimal>();
@@ -197,9 +204,12 @@ global with sharing class WCF_AppEvents {
         Date d0 = todayEt();
         Map<Id, CampaignMember> members = new Map<Id, CampaignMember>();
         Map<Id, String> names = new Map<Id, String>(), sortKey = new Map<Id, String>();
+        Integer signed = 0;
+        // Everyone on the event's list, so someone who was only invited can still be checked in at the door.
         for (CampaignMember m : [SELECT Id, ContactId, Contact.Name, Contact.FirstName, Contact.LastName, Status FROM CampaignMember
                 WHERE CampaignId = :c.Id AND ContactId != null WITH USER_MODE ORDER BY Contact.LastName, Contact.FirstName LIMIT :MAX_PEOPLE]) {
             members.put(m.ContactId, m);
+            if (!NOT_GOING.contains(m.Status)) signed++;
             names.put(m.ContactId, m.Contact.Name);
             sortKey.put(m.ContactId, (nz(m.Contact.LastName) + ' ' + nz(m.Contact.FirstName)).toLowerCase());
         }
@@ -241,7 +251,7 @@ global with sharing class WCF_AppEvents {
             'open' => openNow(c, d0), 'about' => c.Description == null ? null : c.Description.left(500),
             'skills' => job == null ? new List<String>() : split(job.GW_Volunteers__Skills_Needed__c),
             'shiftHours' => shift == null ? null : shift.GW_Volunteers__Duration__c,
-            'signedUp' => members.size(), 'checkedIn' => came, 'hours' => given, 'hoursToFill' => toFill
+            'signedUp' => signed, 'checkedIn' => came, 'hours' => given, 'hoursToFill' => toFill
         };
         return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'today' => ymd(d0), 'event' => ev, 'people' => people, 'last' => lastRow };
     }

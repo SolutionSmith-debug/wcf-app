@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { CONTACT_EMAIL } from "../legal/content";
+import { CONTACT_EMAIL } from "../legal/links";
 import { ApiError } from "../lib/api";
 import { NOTE_MAX, type HandlerDog, type HandlerInfo } from "../lib/handler";
 import {

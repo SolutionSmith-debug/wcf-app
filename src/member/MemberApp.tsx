@@ -77,18 +77,19 @@ type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "gradua
 /** Pages every account has. The rest are for people WCF has in a program. */
 const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "help", "account", "photo", "pass"];
 
+const NO_DOG: HandlerInfo = { handler: false, dogs: [] };
+
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
 function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?: number; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
   const a = useAction(memberError);
   const { minutesLeft, stay } = useStaySignedIn(session.idleSeconds, onEnd);
   const signOut = useCallback(() => void a.run(async () => { await memberApi.signOut(); onEnd("out"); }), [a, onEnd]);
-  // Dog handlers get more pages. Asked once per visit; any trouble just leaves those pages out of the menu.
-  const [handler, setHandler] = useState<HandlerInfo | null>(null);
-  useEffect(() => {
-    let live = true;
-    memberApi.handler().then((h) => { if (live) setHandler(h); }).catch(() => { if (live) setHandler({ handler: false, dogs: [] }); });
-    return () => { live = false; };
-  }, []);
+  // Dog handlers get more pages. Asked once per visit. Any trouble leaves those pages out of the menu, and one opened
+  // directly says to try again: never that their dog isn't placed with them, which nobody checked.
+  const dog = useMemberRead(memberApi.handler, onEnd);
+  const [changed, setHandler] = useState<HandlerInfo | null>(null);
+  const handler = changed ?? dog.data ?? (dog.problem === "off" ? NO_DOG : null);
+  const dogDown = !handler && dog.problem === "down" && (page === "dog" || page === "practice");
 
   // In a program or not: which home and menu they get. Asked once per visit. Without an answer nothing about a program shows.
   const who = useMe(onEnd);
@@ -102,8 +103,8 @@ function SignedIn({ page, n, session, onEnd, refresh }: { page: SignedInPage; n?
     <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} menu={page} handler={handler?.handler === true} community={session.communityOpen} program={who.me?.program === true}>
       {session.noticesChanged && <NoticesChanged refresh={refresh} />}
       <Message msg={a.msg} />
-      {waiting || lost ? (who.down ? (
-        <p className="error" role="alert">We can&rsquo;t show this page right now. <button type="button" className="link-btn" onClick={who.retry}>Try again</button></p>
+      {waiting || lost || dogDown ? (who.down || dogDown ? (
+        <p className="error" role="alert">We can&rsquo;t show this page right now. <button type="button" className="link-btn" onClick={() => { if (who.down) who.retry(); if (dogDown) dog.retry(); }}>Try again</button></p>
       ) : <p className="empty">Loading…</p>) : (
         <Pages page={page} n={n} session={session} onEnd={onEnd} me={who.me} handler={handler} setHandler={setHandler} />
       )}

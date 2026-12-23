@@ -1,0 +1,114 @@
+import { Suspense, lazy } from "react";
+import { navigate, type Route } from "./lib/router";
+import type { SessionInfo } from "./lib/types";
+import { Shell } from "./components/Shell";
+import { HomePage } from "./pages/HomePage";
+import { WorkPage } from "./pages/WorkPage";
+import { PersonPage } from "./pages/PersonPage";
+import { PeoplePage } from "./pages/PeoplePage";
+import { ResiliencyPage } from "./pages/ResiliencyPage";
+import { TeamsPage } from "./pages/TeamsPage";
+import { ServiceDogPage } from "./pages/ServiceDogPage";
+import { HandlerPracticePage } from "./pages/HandlerPracticePage";
+import { HandlerUploadsPage } from "./pages/HandlerUploadsPage";
+import { SummaryPage } from "./pages/SummaryPage";
+import { SystemsPage } from "./pages/SystemsPage";
+import { StaffAccessPage } from "./pages/StaffAccessPage";
+import { MenuPage } from "./pages/MenuPage";
+import { AgentsPage } from "./pages/AgentsPage";
+import { ConnectAgentPage } from "./pages/ConnectAgentPage";
+import { TrainingStaffPage } from "./pages/TrainingStaffPage";
+import { DonorPagesPage } from "./pages/DonorPagesPage";
+import { WeeklyChecksPage } from "./pages/WeeklyChecksPage";
+import { ApprovalsPage } from "./pages/ApprovalsPage";
+import { MergePage, MergePairPage } from "./pages/MergePage";
+import { BoardPage } from "./pages/BoardPage";
+import { BoardCyclePage } from "./pages/BoardCyclePage";
+import { BoardRosterPage } from "./pages/BoardRosterPage";
+import { BoardRegisterPage } from "./pages/BoardRegisterPage";
+import { TimePage } from "./pages/TimePage";
+import { FinancesPage } from "./pages/FinancesPage";
+import { StorePage } from "./pages/StorePage";
+import { DropOffPage } from "./pages/DropOffPage";
+import { ProgressPage } from "./pages/ProgressPage";
+import { DogReviewPage } from "./pages/DogReviewPage";
+import { CommunityReviewPage } from "./pages/CommunityReviewPage";
+import { AlertsPage } from "./pages/AlertsPage";
+import { AlertSettingsPage } from "./pages/AlertSettingsPage";
+import { DevelopmentHead, DevelopmentPage } from "./pages/DevelopmentPage";
+import { GivingDonorPage, GivingListPage, ThankYousPage } from "./pages/GivingPages";
+import { GeographyPage } from "./pages/GeographyPage";
+import { CheckInListPage, CheckInEventPage } from "./pages/CheckInPage";
+import { VolunteersPage } from "./pages/VolunteersPage";
+import { WebsiteEventsPage } from "./pages/WebsiteEventsPage";
+import { AppEventsPage } from "./pages/AppEventsPage";
+import { EventSignupsEventPage, EventSignupsPage, EventSignupsPersonPage } from "./pages/EventSignupsPage";
+
+const ScanPage = lazy(() => import("./pages/ScanPage"));
+
+/**
+ * Every signed-in staff page, in the staff frame. App.tsx loads this file only for staff, so a member's phone never
+ * downloads it. A new staff page gets its import and its line here.
+ */
+export default function StaffPages({ session, route, onSignOut }: {
+  session: SessionInfo; route: Exclude<Route, { name: "member" | "legal" | "login" }>; onSignOut: () => void;
+}) {
+  return (
+    <Shell session={session} route={route} onSignOut={onSignOut}>
+      {route.name === "home" && <HomePage name={session.user.name} org={session.org} />}
+      {route.name === "work" && <WorkPage filter={route.filter} track={route.track} />}
+      {route.name === "person" && <PersonPage id={route.id} />}
+      {route.name === "people" && <PeoplePage />}
+      {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
+      {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
+      {route.name === "dropoff" && <DropOffPage since={route.since} />}
+      {route.name === "progress" && <ProgressPage group={route.group} area={route.area} point={route.point} />}
+      {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
+      {route.name === "dogReview" && <DogReviewPage key={route.id} id={route.id} />}
+      {route.name === "handlerUploads" && <HandlerUploadsPage show={route.show} />}
+      {route.name === "handlerPractice" && <HandlerPracticePage weeks={route.weeks} />}
+      {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
+      {route.name === "systems" && <SystemsPage />}
+      {route.name === "staffAccess" && <StaffAccessPage />}
+      {route.name === "training" && <TrainingStaffPage />}
+      {route.name === "donorPages" && <DonorPagesPage tab={route.tab} />}
+      {route.name === "weeklyChecks" && <WeeklyChecksPage tab={route.tab} week={route.week} cohort={route.cohort} />}
+      {route.name === "mergePair" && <MergePairPage keep={route.keep} gone={route.gone} />}
+      {route.name === "merge" && <MergePage id={route.id} />}
+      {route.name === "approvals" && <ApprovalsPage show={route.show} />}
+      {route.name === "board" && <BoardPage />}
+      {route.name === "boardCycle" && <BoardCyclePage key={route.id} id={route.id} />}
+      {route.name === "boardRoster" && <BoardRosterPage />}
+      {route.name === "boardRegister" && <BoardRegisterPage />}
+      {route.name === "time" && <TimePage week={route.week} />}
+      {route.name === "finance" && <FinancesPage view={route.view} period={route.period} source={route.source} months={route.months} />}
+      {route.name === "store" && <StorePage />}
+      {route.name === "forum" && <CommunityReviewPage />}
+      {route.name === "alerts" && <AlertsPage area={route.area} />}
+      {route.name === "alertSettings" && <AlertSettingsPage />}
+      {route.name === "development" && <DevelopmentPage view={route.view} period={route.period} />}
+      {route.name === "giving" && <><DevelopmentHead view="giving" /><GivingListPage key={route.year} year={route.year} /></>}
+      {route.name === "givingDonor" && <><DevelopmentHead view="giving" /><GivingDonorPage key={route.id} id={route.id} /></>}
+      {route.name === "thankYous" && <><DevelopmentHead view="thanks" /><ThankYousPage /></>}
+      {route.name === "geography" && <GeographyPage show={route.show} level={route.level} months={route.months} />}
+      {route.name === "checkin" && <CheckInListPage />}
+      {route.name === "checkinEvent" && <CheckInEventPage id={route.id} />}
+      {route.name === "checkinScan" && <Suspense fallback={<p className="empty">Opening the scanner…</p>}><ScanPage id={route.id} /></Suspense>}
+      {route.name === "volunteers" && <VolunteersPage {...route} />}
+      {route.name === "websiteEvents" && <WebsiteEventsPage />}
+      {route.name === "appEvents" && <AppEventsPage />}
+      {route.name === "eventSignups" && <EventSignupsPage tab={route.tab} />}
+      {route.name === "eventSignupsEvent" && <EventSignupsEventPage id={route.id} />}
+      {route.name === "eventSignupsPerson" && <EventSignupsPersonPage id={route.id} />}
+      {route.name === "menu" && <MenuPage />}
+      {route.name === "agents" && <AgentsPage connect={route.connect} />}
+      {route.name === "connectAgent" && <ConnectAgentPage request={route.request} />}
+      {route.name === "notfound" && (
+        <div className="panel">
+          <h1>Page not found</h1>
+          <p><a href="/" onClick={(e) => { e.preventDefault(); navigate("/"); }}>Go to Home</a></p>
+        </div>
+      )}
+    </Shell>
+  );
+}

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CONTACT_EMAIL, ORG } from "./links";
 import { NOTICE_DATE } from "./version";
 
 /* Plain-language notices for the WCF web app. Staff and members each have their own privacy notice
@@ -9,14 +10,8 @@ import { NOTICE_DATE } from "./version";
    Statements here were written for WCF's review; they are not legal advice. */
 
 export const UPDATED = new Date(`${NOTICE_DATE}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
-export const ORG = "Warriors Choice Foundation®";
-export const CONTACT_EMAIL = "info@warriorschoice.org";
-export const SITE = "https://warriorschoice.org";
 
 export type LegalDoc = "privacy" | "terms" | "cookies" | "accessibility" | "member-privacy" | "member-terms";
-const SHARED = [{ href: "/cookies", label: "Cookies" }, { href: "/accessibility", label: "Accessibility" }];
-export const STAFF_DOCS = [{ href: "/privacy", label: "Privacy" }, { href: "/terms", label: "Terms of use" }, ...SHARED];
-export const MEMBER_DOCS = [{ href: "/member/privacy", label: "Privacy" }, { href: "/member/terms", label: "Terms" }, ...SHARED];
 
 const Mail = () => <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
 

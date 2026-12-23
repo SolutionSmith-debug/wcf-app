@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../lib/api";
 import { titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
-import { CONTACT_EMAIL } from "../legal/content";
+import { CONTACT_EMAIL } from "../legal/links";
 import { memberApi, memberError } from "./api";
 import { useBotCheck } from "./botcheck";
 import { getPasskey, passkeysWork } from "./passkey";

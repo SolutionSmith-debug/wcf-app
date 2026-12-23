@@ -15,6 +15,8 @@ import type { Env } from "./types";
 const CURSOR = "interest_cursor";
 /** When this was switched on. Nobody who filled the form before then is emailed. */
 const START = "interest_start";
+/** While a rush is read page by page: the last record read, which the next page starts after. */
+const AFTER = "interest_after";
 /** Look back a little each time: a record can become visible just after a newer one. Repeats are skipped. */
 const OVERLAP_S = 600;
 /** WCF_MemberApi's page size. */
@@ -38,13 +40,14 @@ function clean(x: unknown): Row | null {
 export async function pollInterest(env: Env): Promise<void> {
   if (env.INTEREST_INVITES !== "1") {
     // Switched off: forget the place, so switching on later doesn't email everyone in between.
-    await env.DB.prepare("DELETE FROM app_state WHERE key IN (?, ?)").bind(CURSOR, START).run();
+    await env.DB.prepare("DELETE FROM app_state WHERE key IN (?, ?, ?)").bind(CURSOR, START, AFTER).run();
     return;
   }
   if (!env.MEMBER_KEY || !env.APP_ORIGIN || !serviceReady(env)) return;
   const t = now();
-  const saved = await env.DB.prepare("SELECT key, value FROM app_state WHERE key IN (?, ?)").bind(CURSOR, START).all<{ key: string; value: string }>();
+  const saved = await env.DB.prepare("SELECT key, value FROM app_state WHERE key IN (?, ?, ?)").bind(CURSOR, START, AFTER).all<{ key: string; value: string }>();
   const at = (k: string) => Number(saved.results.find((r) => r.key === k)?.value ?? 0);
+  const after = saved.results.find((r) => r.key === AFTER)?.value ?? null;
   if (!at(CURSOR) || !at(START)) {
     await env.DB.prepare("INSERT OR REPLACE INTO app_state (key, value, updated_at) VALUES (?1, ?3, ?4), (?2, ?3, ?4)").bind(CURSOR, START, String(t), t).run();
     return;
@@ -52,15 +55,15 @@ export async function pollInterest(env: Env): Promise<void> {
 
   let answer: unknown;
   try {
-    const since = Math.max(at(START), at(CURSOR) - OVERLAP_S);
-    answer = await serviceGet(env, "/interest", { since: new Date(since * 1000).toISOString() });
+    const since = after ? at(CURSOR) : Math.max(at(START), at(CURSOR) - OVERLAP_S);
+    answer = await serviceGet(env, "/interest", { since: new Date(since * 1000).toISOString(), ...(after ? { after } : {}) });
   } catch (e) {
     console.error("interest_poll_failed", e instanceof Error ? e.message : "unknown");
     return; // the place hasn't moved, so the next run picks up the same records
   }
   const items = (answer as { items?: unknown } | null)?.items;
   const rows = Array.isArray(items) ? items : [];
-  let last = at(CURSOR), stopped = false;
+  let last = at(CURSOR), read = after, stopped = false;
   for (const x of rows) {
     const r = clean(x);
     if (!r) { console.error("interest_row_skipped"); continue; }
@@ -71,11 +74,17 @@ export async function pollInterest(env: Env): Promise<void> {
       stopped = true;
       break; // try this one again next time
     }
-    last = Math.max(last, Math.floor(Date.parse(r.openedOn) / 1000));
+    last = Math.floor(Date.parse(r.openedOn) / 1000);
+    read = r.outreachId;
   }
-  // A full page means more are waiting: skip the look-back once, or a rush of forms would repeat the same page forever.
-  if (rows.length >= PAGE && !stopped) last += OVERLAP_S;
-  await env.DB.prepare("UPDATE app_state SET value = ?, updated_at = ? WHERE key = ?").bind(String(last), t, CURSOR).run();
+  // A full page means more are waiting: the next look starts right after the last record read, with no look-back. The time
+  // alone won't do: an import can open more than a page in one second, and the same page would come back forever.
+  const more = (stopped ? after !== null : rows.length >= PAGE) && read !== null;
+  await env.DB.batch([
+    env.DB.prepare("UPDATE app_state SET value = ?, updated_at = ? WHERE key = ?").bind(String(more ? last : Math.max(last, at(CURSOR))), t, CURSOR),
+    more ? env.DB.prepare("INSERT OR REPLACE INTO app_state (key, value, updated_at) VALUES (?, ?, ?)").bind(AFTER, read, t)
+      : env.DB.prepare("DELETE FROM app_state WHERE key = ?").bind(AFTER),
+  ]);
 }
 
 async function handle(env: Env, r: Row): Promise<void> {

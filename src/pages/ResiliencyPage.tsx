@@ -5,6 +5,7 @@ import { useData } from "../lib/useData";
 import type { Cohort, RiskRow } from "../lib/types";
 import { Binders } from "../components/AfterCourse";
 import { Attendance } from "../components/Attendance";
+import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
 
 /** Resiliency: every cohort with seats, open high-risk follow-ups, attendance and make-ups, and outstanding check-ins. No scores. */
@@ -121,15 +122,19 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; zoom: boolea
 
       <Section id="checkins" title="Check-ins not done yet" count={c.checkins.length} available={d.checkins} hint="Invited, reminded or lapsed. Late ones first.">
         {c.checkins.length === 0 ? <p className="empty">Every check-in is done.</p> : (
-          <ul className="rows">
-            {[...c.checkins].sort((a, b) => Number(b.overdue) - Number(a.overdue)).map((k, i) => (
-              <li key={k.personId + k.wave + i}>
-                <PersonLink id={k.personId || null} name={k.name} />
-                <span className="row-meta">{k.wave} check-in · {k.status}{k.due && <> · due {shortDate(k.due)}</>}</span>
-                {k.overdue && <span className="tag-overdue">Late</span>}
-              </li>
-            ))}
-          </ul>
+          <FirstRows rows={[...c.checkins].sort((a, b) => Number(b.overdue) - Number(a.overdue))} what="check-ins">
+            {(shown) => (
+              <ul className="rows">
+                {shown.map((k, i) => (
+                  <li key={k.personId + k.wave + i}>
+                    <PersonLink id={k.personId || null} name={k.name} />
+                    <span className="row-meta">{k.wave} check-in · {k.status}{k.due && <> · due {shortDate(k.due)}</>}</span>
+                    {k.overdue && <span className="tag-overdue">Late</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </FirstRows>
         )}
       </Section>
 

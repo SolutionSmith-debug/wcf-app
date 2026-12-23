@@ -17,8 +17,12 @@ private class WCF_AppToolsTest {
         insert c;
         insert new Program_Enrollment__c(Contact__c = ann.Id, Cohort__c = c.Id, Status__c = 'Completed',
             Certificate_Sent_On__c = System.now().addDays(-2), Binder_Status__c = 'Ready to Mail');
-        insert new Wave_Schedule__c(Participant__c = ann.Id, Source_Cohort__c = c.Id, Wave__c = '3-Month', Status__c = 'Scheduled',
-            Due_Date__c = today.addDays(10));
+        insert new List<Wave_Schedule__c>{
+            new Wave_Schedule__c(Participant__c = ann.Id, Source_Cohort__c = c.Id, Wave__c = '3-Month', Status__c = 'Scheduled', Due_Date__c = today.addDays(10)),
+            new Wave_Schedule__c(Participant__c = ann.Id, Source_Cohort__c = c.Id, Wave__c = '30-Day', Status__c = 'Completed', Due_Date__c = today.addDays(2)),
+            new Wave_Schedule__c(Participant__c = ann.Id, Source_Cohort__c = c.Id, Wave__c = 'Course Completion', Status__c = 'Completed', Due_Date__c = today.addDays(-5)),
+            new Wave_Schedule__c(Participant__c = ann.Id, Source_Cohort__c = c.Id, Wave__c = '6-Month', Status__c = 'Removed', Due_Date__c = today.addDays(90))
+        };
         insert new Assessment_Result__c(Contact__c = ann.Id, Assessment_Wave__c = '30-Day', Administration_Date__c = today.addDays(-1), PCL5_Total__c = 61);
         insert new List<WCF_Program__c>{
             new WCF_Program__c(Contact__c = dan.Id, Program_Type__c = WCF_ServiceDogPipeline.DOG_TYPE,
@@ -124,6 +128,9 @@ private class WCF_AppToolsTest {
         Map<String, Object> due = eventTitled(t, '3-Month check-in due');
         System.assertEquals(true, due.get('upcoming'));
         System.assertEquals('Scheduled', due.get('detail'));
+        System.assertEquals(null, eventTitled(t, '30-Day check-in due'), 'handed in already says so');
+        System.assertEquals(null, eventTitled(t, '6-Month check-in due'), 'called off before it came up');
+        System.assertEquals('Completed', eventTitled(t, 'Course Completion check-in due').get('detail'), 'done, with no answers on file');
         System.assertNotEquals(null, eventTitled(t, 'Placed in Tools Test Cohort').get('cohortId'));
         System.assertNotEquals(null, eventTitled(t, 'Certificate sent'));
         System.assertNotEquals(null, eventTitled(t, 'Follow-up opened: High-Risk Result'), 'a responder sees the flag');

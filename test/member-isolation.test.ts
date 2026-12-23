@@ -96,6 +96,14 @@ let mates: Record<string, unknown> = {};
 let grads: Record<string, unknown> = {};
 let answers: Record<string, unknown> = {};
 let interest: unknown[] = [];
+/** On: answer as Salesforce does, 50 at a time, oldest first, from a time and after a record. */
+let interestPaged = false;
+const interestPage = (u: URL) => {
+  const since = Date.parse(u.searchParams.get("since")!), after = u.searchParams.get("after") ?? "";
+  return (interest as { outreachId: string; openedOn: string }[])
+    .filter((x) => Date.parse(x.openedOn) > since || (Date.parse(x.openedOn) === since && x.outreachId > after))
+    .sort((a, b) => Date.parse(a.openedOn) - Date.parse(b.openedOn) || (a.outreachId < b.outreachId ? -1 : 1)).slice(0, 50);
+};
 /** What WCF_MemberApi /call holds per Contact, and the ratings /rate was sent. */
 let calls: Record<string, { waiting: boolean; askedOn: string | null }> = {};
 let rated: Record<string, unknown>[] = [];
@@ -255,7 +263,7 @@ function salesforce() {
     if (u.pathname === "/services/apexrest/wcfmember/v1/course") {
       return u.search ? json({ error: "bad_request" }, 400) : json(classRecord(CONTACT_A, "x").course);
     }
-    if (u.pathname === "/services/apexrest/wcfmember/v1/interest") return json({ items: interest });
+    if (u.pathname === "/services/apexrest/wcfmember/v1/interest") return json({ items: interestPaged ? interestPage(u) : interest });
     if (u.pathname.startsWith("/services/apexrest/wcftraining/v1/") || u.pathname.startsWith("/services/apexrest/wcftrain/v1/")) return trainingAnswer(u, init);
     if (u.pathname.startsWith("/services/apexrest/wcfknowledge/v1/")) return checksAnswer(u, init);
     if (u.href === "https://test.salesforce.com/services/oauth2/token")
@@ -318,7 +326,7 @@ beforeEach(async () => {
   giving = { [CONTACT_A]: givingRecord(CONTACT_A, "Ann", 41), [CONTACT_B]: givingRecord(CONTACT_B, "Bo", 73) };
   progress = { [CONTACT_A]: progressRecord(CONTACT_A), [CONTACT_B]: { contactId: CONTACT_B, items: [] } };
   binderAnswerFor = null;
-  interest = []; people = {}; staffItems = []; staffDue = []; staffHandlers = []; staffSessions = [];
+  interest = []; interestPaged = false; people = {}; staffItems = []; staffDue = []; staffHandlers = []; staffSessions = [];
   resetFake();
   resetCheckins();
   resetPhotos();
@@ -1228,6 +1236,24 @@ describe("a new interest form", () => {
     const code = /Your code: (\d{6})/.exec(sent[0].text)![1];
     expect((await b.post("/api/member/join", { email: "ann@example.org", code, password: GOOD_PW, accept: true, photo: GOOD_PHOTO })).status).toBe(200);
     expect(await (await b.go("/api/member/home")).json()).toMatchObject({ firstName: "Ann" });
+  });
+
+  it("invites everyone when an import opens more than a page in the same second", async () => {
+    salesforce();
+    interestPaged = true;
+    await poll();
+    const at = `${new Date(Date.now() + 5000).toISOString().slice(0, 19)}Z`, later = `${new Date(Date.now() + 9000).toISOString().slice(0, 19)}Z`;
+    const one = (i: number, openedOn: string) => ({ outreachId: `a0XWK0000000${String(i).padStart(6, "0")}`, contactId: `003WK0000001${String(i).padStart(6, "0")}`, email: `p${i}@example.org`, openedOn, fromForm: true, sameEmail: 1, hasRecords: false });
+    // The newest has the lowest Id: the order is by time first.
+    interest = [one(0, later), ...Array.from({ length: 110 }, (_, i) => one(i + 1, at))];
+    for (let i = 0; i < 3; i++) await poll();
+    const sent = async () => (await invites()).filter((i) => i.status === "sent").map((i) => i.contact_id);
+    expect(new Set(await sent()).size).toBe(111);
+    // The look-back reads them again, page by page, and nobody is emailed twice. Someone new still gets through.
+    interest.push(one(500, `${new Date(Date.now() + 20_000).toISOString().slice(0, 19)}Z`));
+    for (let i = 0; i < 6; i++) await poll();
+    expect(await sent()).toHaveLength(112);
+    expect((await env.DB.prepare("SELECT COUNT(*) n FROM audit_log WHERE action = 'account.invite'").first<{ n: number }>())!.n).toBe(112);
   });
 
   it("holds anything that could attach the wrong record for staff, and emails no one", async () => {

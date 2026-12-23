@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { GivingYearView } from "../components/GivingYearView";
+import { FirstRows } from "../components/FirstRows";
 import { Section } from "../components/Section";
 import { money, plural } from "../lib/development-api";
 import { fullDay, shortDate, timeOfDay } from "../lib/format";
@@ -71,21 +72,25 @@ export function GivingListPage({ year }: { year: number | null }) {
               </div>
               <p className="sr-only" role="status">{find.trim() ? `${plural(shown.length, "donor")} found` : ""}</p>
               {shown.length === 0 ? <p className="empty">No donor by that name in {d.year}.</p> : (
-                <table className="dtable giving-table">
-                  <thead><tr><th scope="col">Donor</th><th scope="col">Gifts</th><th scope="col" className="fig">Given</th><th scope="col">Giving history</th></tr></thead>
-                  <tbody>
-                    {shown.map((x) => (
-                      <tr key={x.id}>
-                        <th scope="row" data-label="Donor"><DonorLink id={x.id} name={x.name} />{x.org && <span className="muted small"> · organization</span>}</th>
-                        <td data-label="Gifts">{x.gifts}{x.waiting > 0 && <span className="muted small"> · {x.waiting} to check</span>}</td>
-                        <td data-label="Given" className="fig">{money(x.total)}</td>
-                        <td data-label="Giving history">{x.gifts > 0
-                          ? <a href={donorPdf(x.id, d.year)} download={historyFile(d.year)}>Download<span className="sr-only"> {d.year} for {x.name} (PDF)</span></a>
-                          : <span className="muted">Nothing yet</span>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <FirstRows rows={shown} what="donors">
+                  {(some) => (
+                    <table className="dtable giving-table">
+                      <thead><tr><th scope="col">Donor</th><th scope="col">Gifts</th><th scope="col" className="fig">Given</th><th scope="col">Giving history</th></tr></thead>
+                      <tbody>
+                        {some.map((x) => (
+                          <tr key={x.id}>
+                            <th scope="row" data-label="Donor"><DonorLink id={x.id} name={x.name} />{x.org && <span className="muted small"> · organization</span>}</th>
+                            <td data-label="Gifts">{x.gifts}{x.waiting > 0 && <span className="muted small"> · {x.waiting} to check</span>}</td>
+                            <td data-label="Given" className="fig">{money(x.total)}</td>
+                            <td data-label="Giving history">{x.gifts > 0
+                              ? <a href={donorPdf(x.id, d.year)} download={historyFile(d.year)}>Download<span className="sr-only"> {d.year} for {x.name} (PDF)</span></a>
+                              : <span className="muted">Nothing yet</span>}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </FirstRows>
               )}
             </>
           )}

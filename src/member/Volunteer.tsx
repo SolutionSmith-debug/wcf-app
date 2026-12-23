@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { CONTACT_EMAIL } from "../legal/content";
+import { CONTACT_EMAIL } from "../legal/links";
 import { SKILL_GROUPS, VOLUNTEER_TERMS, skillLabel, type MemberVolunteering } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";

@@ -10,6 +10,7 @@ import type {
   SummaryDays, SummaryProgram, SumOutreach, SumPerson,
 } from "../lib/types";
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
+import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
 
 const PROGRAMS: { key: SummaryProgram; label: string; page: string | null }[] = [
@@ -93,7 +94,7 @@ function Resiliency({ d }: { d: ResiliencySummary }) {
         <PersonRows rows={d.newInterest.rows} empty={`No interest forms ${when(d)}.`} verb="Form received" />
       </Section>
       <Section id="newintake" title={`Intakes completed ${when(d)}`} count={d.newIntake.count} available={d.newIntake.available}>
-        <PersonRows rows={d.newIntake.rows} empty={`No intakes completed ${when(d)}.`} verb="Completed" outreach={false} />
+        <PersonRows rows={d.newIntake.rows} empty={`No intakes completed ${when(d)}.`} verb="Intake done" outreach={false} />
       </Section>
       <Section id="invited" title="Waiting on their intake" count={d.invited.count} available={d.invited.available} hint="Invited, intake not done. Reminder emails stop after 10 days, so those people need a call.">
         <PersonRows rows={d.invited.rows} empty="Nobody is waiting on an intake." verb="Interest" />
@@ -109,17 +110,21 @@ function Resiliency({ d }: { d: ResiliencySummary }) {
         hint={d.newlyLapsed ? `${d.newlyLapsed} lapsed ${when(d)}.` : undefined}
       >
         {d.checkins.rows.length === 0 ? <p className="empty">No check-ins are outstanding.</p> : (
-          <Table head={["Person", "Cohort", "Check-in", "Status", "Due"]}>
-            {d.checkins.rows.map((k, i) => (
-              <tr key={i}>
-                <td data-label="Person"><PersonLink id={k.personId} name={k.name} /></td>
-                <td data-label="Cohort">{k.cohort}</td>
-                <td data-label="Check-in">{k.wave}</td>
-                <td data-label="Status">{k.status}{k.overdue && <> <span className="tag-overdue">Late</span></>}</td>
-                <td data-label="Due">{shortDate(k.due) || "Not set"}</td>
-              </tr>
-            ))}
-          </Table>
+          <FirstRows rows={lateFirst(d.checkins.rows)} what="check-ins">
+            {(shown) => (
+              <Table head={["Person", "Cohort", "Check-in", "Status", "Due"]}>
+                {shown.map((k, i) => (
+                  <tr key={i}>
+                    <td data-label="Person"><PersonLink id={k.personId} name={k.name} /></td>
+                    <td data-label="Cohort">{k.cohort}</td>
+                    <td data-label="Check-in">{k.wave}</td>
+                    <td data-label="Status">{k.status}{k.overdue && <> <span className="tag-overdue">Late</span></>}</td>
+                    <td data-label="Due">{shortDate(k.due) || "Not set"}</td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </FirstRows>
         )}
       </Section>
       <Section id="past" title="Finished cohorts, most recent first" count={d.past.count} available={d.past.available}>
@@ -280,11 +285,15 @@ function Community({ d }: { d: CommunitySummary }) {
       </Section>
       <Section id="signups" title={`Event sign-ups ${when(d)}`} count={d.signups.count} available={d.signups.available}>
         {d.signups.rows.length === 0 ? <p className="empty">No new event sign-ups.</p> : (
-          <ul className="rows">
-            {d.signups.rows.map((s) => (
-              <li key={s.id}><PersonLink id={s.personId} name={s.name} /><span>{s.event}</span><span className="tag">{s.status}</span><Reach phone={s.phone} email={s.email} /><span className="row-meta">Signed up {shortDate(s.on)}</span></li>
-            ))}
-          </ul>
+          <FirstRows rows={d.signups.rows} what="sign-ups">
+            {(shown) => (
+              <ul className="rows">
+                {shown.map((s) => (
+                  <li key={s.id}><PersonLink id={s.personId} name={s.name} /><span>{s.event}</span><span className="tag">{s.status}</span><Reach phone={s.phone} email={s.email} /><span className="row-meta">Signed up {shortDate(s.on)}</span></li>
+                ))}
+              </ul>
+            )}
+          </FirstRows>
         )}
       </Section>
       <Section id="events" title="Volunteer events" count={d.events.count} available={d.events.available}>
@@ -321,6 +330,8 @@ function Community({ d }: { d: CommunitySummary }) {
 
 const join = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(" · ");
 const dayCount = (n: number | null) => (n === null ? "" : n <= 0 ? "today" : `${n} day${n === 1 ? "" : "s"}`);
+/** Late ones first, so they aren't the ones behind "Show all". */
+const lateFirst = <T extends { overdue: boolean }>(rows: T[]): T[] => [...rows].sort((a, b) => Number(b.overdue) - Number(a.overdue));
 /** "Contacted by Pat, Dec 9, 2026". */
 function lastOutreach(o: LastOutreach): string {
   if (!o.outreachStatus) return "";
@@ -367,17 +378,21 @@ function Reach({ phone, email }: { phone: string | null; email: string | null })
 function PersonRows({ rows, empty, verb, outreach = true }: { rows: SumPerson[]; empty: string; verb: string; outreach?: boolean }) {
   if (rows.length === 0) return <p className="empty">{empty}</p>;
   return (
-    <ul className="rows">
-      {rows.map((r, i) => (
-        <li key={`${r.personId}-${i}`}>
-          <PersonLink id={r.personId} name={r.name} />
-          {r.possibleDuplicate && <span className="tag">Possible duplicate</span>}
-          {r.remindersDone && <span className="tag">Reminders finished</span>}
-          <Reach phone={r.phone} email={r.email} />
-          <span className="row-meta">{join(r.label, r.on && `${verb} ${shortDate(r.on)} (${dayCount(r.days)})`, outreach && (lastOutreach(r) || "No outreach yet"))}</span>
-        </li>
-      ))}
-    </ul>
+    <FirstRows rows={rows} what="people">
+      {(shown) => (
+        <ul className="rows">
+          {shown.map((r, i) => (
+            <li key={`${r.personId}-${i}`}>
+              <PersonLink id={r.personId} name={r.name} />
+              {r.possibleDuplicate && <span className="tag">Possible duplicate</span>}
+              {r.remindersDone && <span className="tag">Reminders finished</span>}
+              <Reach phone={r.phone} email={r.email} />
+              <span className="row-meta">{join(r.label, r.on && `${verb} ${shortDate(r.on)} (${dayCount(r.days)})`, outreach && (lastOutreach(r) || "No outreach yet"))}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </FirstRows>
   );
 }
 
@@ -425,15 +440,19 @@ function Who({ o }: { o: SumOutreach }) {
 function LogRows({ rows, empty, received = false }: { rows: SumOutreach[]; empty: string; received?: boolean }) {
   if (rows.length === 0) return <p className="empty">{empty}</p>;
   return (
-    <ul className="rows">
-      {rows.map((o) => (
-        <li key={o.outreachId}>
-          <Who o={o} />
-          <span className="tag">{o.reason}</span>
-          <span className="row-meta">{join(received && `Received ${ago(o.on && `${o.on}T12:00:00`) || "recently"}`, lastOutreach(o))}</span>
-        </li>
-      ))}
-    </ul>
+    <FirstRows rows={rows} what="entries">
+      {(shown) => (
+        <ul className="rows">
+          {shown.map((o) => (
+            <li key={o.outreachId}>
+              <Who o={o} />
+              <span className="tag">{o.reason}</span>
+              <span className="row-meta">{join(received && `Received ${ago(o.on && `${o.on}T12:00:00`) || "recently"}`, lastOutreach(o))}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </FirstRows>
   );
 }
 

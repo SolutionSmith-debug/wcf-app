@@ -7,6 +7,7 @@ import { useMyTrack } from "../lib/my-track";
 import { useData } from "../lib/useData";
 import type { Block, PersonRow, ReviewRow } from "../lib/types";
 import { REVIEW_REASON } from "../components/AppAccount";
+import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
 
 /** People & Intake: find anyone, and see where new people are between the interest form and a cohort. */
@@ -118,17 +119,21 @@ function PeopleList({ id, title, b, when, hint }: { id: string; title: string; b
   return (
     <Section id={id} title={title} count={b.count} available={b.available} hint={hint}>
       {b.rows.length === 0 ? <p className="empty">No one right now.</p> : (
-        <ul className="rows">
-          {b.rows.map((r) => (
-            <li key={r.personId + r.date}>
-              <PersonLink id={r.personId || null} name={r.name} />
-              <span className="row-meta">
-                {when} {shortDate(r.date)}{r.days !== null && r.days > 0 && <> · {r.days} day{r.days === 1 ? "" : "s"} ago</>}
-              </span>
-              {r.possibleDuplicate && <span className="tag">Possible duplicate: same name did the intake on another record</span>}
-            </li>
-          ))}
-        </ul>
+        <FirstRows rows={b.rows} what="people">
+          {(shown) => (
+            <ul className="rows">
+              {shown.map((r) => (
+                <li key={r.personId + r.date}>
+                  <PersonLink id={r.personId || null} name={r.name} />
+                  <span className="row-meta">
+                    {when} {shortDate(r.date)}{r.days !== null && r.days > 0 && <> · {r.days} day{r.days === 1 ? "" : "s"} ago</>}
+                  </span>
+                  {r.possibleDuplicate && <span className="tag">Possible duplicate: same name did the intake on another record</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </FirstRows>
       )}
     </Section>
   );

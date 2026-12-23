@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { CONTACT_EMAIL } from "../legal/content";
+import { CONTACT_EMAIL } from "../legal/links";
 import { onLink } from "../lib/router";
 import type { MemberDevice, MemberPasskeys } from "../lib/types";
 import { MY_PHOTO_URL, memberApi, memberError } from "./api";

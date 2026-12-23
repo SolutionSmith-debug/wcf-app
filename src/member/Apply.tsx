@@ -4,7 +4,7 @@ import { dollars, easternToday, isQuestion, problems, questions, shows, type Ans
 import { shortDate, timeOfDay, titleClass } from "../lib/format";
 import { navigate, onLink } from "../lib/router";
 import type { ApplicationData, ApplicationView, MemberSessionInfo } from "../lib/types";
-import { CONTACT_EMAIL } from "../legal/content";
+import { CONTACT_EMAIL } from "../legal/links";
 import { memberApi, memberError, problemsIn } from "./api";
 import { Field, FileField, GroupField, NoteBox, Rich } from "./fields";
 import { MemberFrame, NoticesChanged, StillThere } from "./parts";

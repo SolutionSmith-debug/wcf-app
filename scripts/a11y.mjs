@@ -2,12 +2,15 @@
 // against the running dev server in sample-data mode. Also checks there is no sideways
 // scrolling at 320 px (reflow). Exits 1 on any violation.
 // Usage: npm run dev (with DEV_MOCK=1 in .dev.vars), then: npm run a11y
+// A11Y_COLOR=light (or dark) checks one of the two, which is how CI splits the work.
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const BASE = process.env.A11Y_BASE ?? "http://localhost:5173";
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+const COLORS = ["light", "dark"].filter((c) => !process.env.A11Y_COLOR || c === process.env.A11Y_COLOR);
+if (!COLORS.length) throw new Error("A11Y_COLOR is light or dark");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/member/signin", "/member/reset", "/join", "/signup", "/member/privacy", "/member/terms"];
 
@@ -959,11 +962,11 @@ async function reflowCheck(colorScheme) {
   await t.ctx.close();
 }
 
-// Four independent passes, each in its own browser context, run side by side.
+// Independent passes, each in its own browser context, run side by side: two for each color scheme.
 try {
-  await Promise.all(["light", "dark"].flatMap((c) => [axeCheck(c), reflowCheck(c)]));
+  await Promise.all(COLORS.flatMap((c) => [axeCheck(c), reflowCheck(c)]));
 } finally {
   await browser.close();
 }
 if (failures) { console.error(`${failures} accessibility problem(s)`); process.exit(1); }
-console.log("Accessibility check passed: 0 axe violations, no sideways scrolling at 320px (light and dark).");
+console.log(`Accessibility check passed: 0 axe violations, no sideways scrolling at 320px (${COLORS.join(" and ")}).`);

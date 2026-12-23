@@ -26,7 +26,7 @@ export function LoginPage({ reason, returnTo }: { reason: string | null; returnT
         <a className="btn-red block" href={href}>Log in with Salesforce</a>
         <p className="fine">Trouble signing in? Ask a WCF Salesforce admin to check that your user is active and has the WCF App permission set.</p>
         <p className="fine">For authorized WCF staff and volunteers. Signing in means you agree to the <a href="/terms">terms of use</a>. See how the app handles data in the <a href="/privacy">privacy notice</a>.</p>
-        <p className="fine">In a WCF program? Go to <a href="/member/signin">member sign-in</a>.</p>
+        <p className="fine">In a WCF program, or a volunteer or donor with an account? Go to <a href="/member/signin">member sign-in</a>.</p>
         <LegalFooter dark />
       </div>
     </main>

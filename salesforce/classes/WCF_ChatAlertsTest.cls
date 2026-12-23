@@ -80,6 +80,25 @@ private class WCF_ChatAlertsTest {
         System.assertEquals(0, ((List<Object>) later.get('items')).size());
     }
 
+    /** An import can open more follow-ups in one second than fit a page: the next page starts after the last one read. */
+    @IsTest
+    static void carriesOnAfterTheLastOneRead() {
+        Contact p = person('ChatAlertPerson');
+        List<WCF_Outreach__c> rows = new List<WCF_Outreach__c>();
+        for (Integer i = 0; i < 4; i++) rows.add(outreach(p.Id, WCF_AppApi.REASON_CALL, WCF_Outreach.PENDING, null));
+        insert rows;
+        DateTime same = DateTime.newInstanceGmt(System.today().addDays(-1), Time.newInstance(12, 0, 0, 0));
+        for (WCF_Outreach__c o : rows) Test.setCreatedDate(o.Id, same);
+        Test.setCreatedDate(rows[0].Id, same.addSeconds(1));   // a later one still comes, whatever its Id
+        Map<String, String> q = new Map<String, String>{ 'since' => WCF_AppApi.iso(same), 'after' => rows[2].Id };
+        List<String> keys = new List<String>();
+        for (Object o : (List<Object>) call('urgent', q).get('items')) keys.add((String) ((Map<String, Object>) o).get('key'));
+        System.assertEquals(new List<String>{ rows[3].Id, rows[0].Id }, keys);
+        System.assertEquals(4, ((List<Object>) call('urgent', new Map<String, String>{ 'since' => WCF_AppApi.iso(same) }).get('items')).size());
+        for (String bad : new List<String>{ '', 'x', String.valueOf(p.Id) })
+            System.assertEquals('bad_after', call('urgent', new Map<String, String>{ 'since' => WCF_AppApi.iso(same), 'after' => bad }).get('error'), bad);
+    }
+
     @IsTest
     static void refusesABadTimeAndUnknownPaths() {
         System.assertEquals(400, call('urgent', null).get('_status'));
