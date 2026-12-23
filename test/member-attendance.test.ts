@@ -7,6 +7,7 @@ import { Browser, outside } from "./member-helpers";
 import { sampleAttendance, shapeAttendance } from "../worker/member-attendance";
 import { mockMemberClass } from "../worker/mock";
 import { shapeClass, todayEt } from "../worker/member-data";
+import { askRating } from "../src/lib/rating";
 import type { MemberAttendance } from "../worker/attendance-types";
 
 const ME = "003WK0000000AAAAAA";
@@ -15,6 +16,21 @@ const DUE = "2027-01-20T00:00:00Z";
 const raw = (sessions: unknown, over: Record<string, unknown> = {}) => ({ contactId: ME, inClass: true, sessions, ...over });
 const night = (week: number, date: string, state: unknown, makeup: unknown = null) => ({ week, date, state, makeup });
 const one = (makeup: unknown, state = "absent", week = 2) => shapeAttendance(raw([night(1, "2027-01-05", "present"), night(week, "2027-01-12", state, makeup)]), TODAY).nights[1];
+
+describe("asking how a session was", () => {
+  it("doesn't ask someone who missed it, until their make-up is done", () => {
+    const over = { canRate: true };
+    expect(askRating(over, one(null, "absent"))).toBe(false);
+    expect(askRating(over, one({ state: "open", due: DUE }))).toBe(false);
+    expect(askRating(over, one({ state: "done", completedOn: "2027-01-14" }))).toBe(true);
+    expect(askRating(over, one(null, "present"))).toBe(true);
+    expect(askRating(over, one(null, "partial"))).toBe(true);
+    // No record for the night, or attendance couldn't be read: ask as before.
+    expect(askRating(over, one(null, "no_data"))).toBe(true);
+    expect(askRating(over)).toBe(true);
+    expect(askRating({ canRate: false }, one(null, "present"))).toBe(false);
+  });
+});
 
 describe("a member's nights, re-shaped", () => {
   it("puts Salesforce's four states in the member's words, in week order", () => {

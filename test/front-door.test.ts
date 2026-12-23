@@ -1,0 +1,89 @@
+// The whole app's front door, checked in one place so a new route or Salesforce class can't be left open by accident:
+// every address refuses a stranger, a member's sign-in opens nothing for staff (or the other way round), and every
+// Salesforce class the app calls is given to the right role.
+import { describe, expect, it } from "vitest";
+import { app } from "../worker/index";
+import { call, cookieFrom, makeEnv } from "./helpers";
+import { Browser } from "./member-helpers";
+
+const LOCAL = "http://localhost:5173";
+
+/** The only addresses that answer someone who isn't signed in: signing in itself, for staff, members and agents. */
+const OPEN = new Set([
+  "GET /auth/login", "GET /auth/callback", "POST /api/logout",
+  "POST /api/member/signin", "POST /api/member/code", "POST /api/member/code/resend", "POST /api/member/reset", "POST /api/member/reset/finish",
+  "POST /api/member/join", "POST /api/member/join/resend", "POST /api/member/signout", "GET /api/member/bot-check",
+  "POST /api/member/passkey/start", "POST /api/member/passkey/finish",
+  "GET /api/member/signup", "POST /api/member/signup/start", "POST /api/member/signup/finish",
+  "GET /.well-known/oauth-protected-resource", "GET /.well-known/oauth-protected-resource/mcp", "GET /.well-known/oauth-authorization-server",
+  "POST /oauth/register", "GET /oauth/authorize", "POST /oauth/token", "POST /oauth/revoke",
+]);
+
+const ROUTES = [...new Set(app.routes.filter((r) => r.method !== "ALL" && !r.path.includes("*")).map((r) => `${r.method} ${r.path}`))];
+const isMember = (route: string) => / \/api\/member(\/|$)/.test(route);
+/** A real-looking address for a route: "1" for a week or a number, a made-up record otherwise. */
+const address = (path: string) => path.replace(/:(\w+)(\{[^}]*\})?\??/g, (_m, name: string) => (/^(n|week)$/.test(name) ? "1" : "003SAMPLE0000001"));
+
+async function knock(route: string, env = makeEnv(), base = "https://app.test", cookie?: string): Promise<number> {
+  const [method, path] = route.split(" ");
+  const body = method === "GET" ? undefined : "{}";
+  return (await call(env, base + address(path), { method, body, write: method !== "GET", cookie })).status;
+}
+/** The routes that didn't refuse. 404 is a refusal too: "off", or hidden from whoever asked. */
+async function letIn(routes: string[], ...how: [ReturnType<typeof makeEnv>?, string?, string?]): Promise<string[]> {
+  const out: string[] = [];
+  for (const r of routes) {
+    const status = await knock(r, ...how);
+    if (![401, 403, 404].includes(status)) out.push(`${status} ${r}`);
+  }
+  return out;
+}
+
+describe("every address in the app", () => {
+  it("refuses a stranger, except to sign in", async () => {
+    expect(ROUTES.length).toBeGreaterThan(200);
+    expect(await letIn(ROUTES.filter((r) => !OPEN.has(r)))).toEqual([]);
+  });
+
+  it("opens nothing for staff to a signed-in member", async () => {
+    const env = makeEnv({ DEV_MOCK: "1" }), m = new Browser(env, LOCAL);
+    expect((await m.go("/api/member/sample")).status).toBe(302);
+    expect((await m.go("/api/member/session")).status).toBe(200);
+    const open: string[] = [];
+    for (const r of ROUTES.filter((x) => !OPEN.has(x) && !isMember(x))) {
+      const [method, path] = r.split(" ");
+      const res = await m.go(address(path), method === "GET" ? {} : { method, body: {} });
+      if (![401, 403, 404].includes(res.status)) open.push(`${res.status} ${r}`);
+    }
+    expect(open).toEqual([]);
+  });
+
+  it("opens nothing for members to signed-in staff", async () => {
+    const env = makeEnv({ DEV_MOCK: "1" });
+    const cookie = cookieFrom(await call(env, `${LOCAL}/auth/login?return=/`));
+    expect((await call(env, `${LOCAL}/api/session`, { cookie })).status).toBe(200);
+    // The sample sign-ins are for this computer only.
+    expect(await letIn(ROUTES.filter((x) => !OPEN.has(x) && isMember(x) && !x.includes("/sample")), env, LOCAL, cookie)).toEqual([]);
+  });
+});
+
+describe("every Salesforce class the app calls", () => {
+  const classes = import.meta.glob("../salesforce/classes/*.cls", { query: "?raw", import: "default", eager: true });
+  const sets = import.meta.glob("../salesforce/permissionsets/*.permissionset-meta.xml", { query: "?raw", import: "default", eager: true });
+  const name = (file: string) => /([^/]+?)\.(cls|permissionset-meta\.xml)$/.exec(file)![1];
+  const rest = Object.entries(classes).filter(([, src]) => src.includes("@RestResource")).map(([file, src]) => ({ cls: name(file), shares: !/global without sharing class/.test(src) }));
+  const givenBy = (cls: string) => Object.entries(sets)
+    .filter(([, xml]) => new RegExp(`<apexClass>${cls}</apexClass>\\s*<enabled>true</enabled>`).test(xml)).map(([file]) => name(file)).sort();
+
+  it("is given to at least one role", () => {
+    expect(rest.length).toBeGreaterThan(25);
+    // Stripe calls its class itself, through the public site.
+    expect(rest.filter((c) => c.cls !== "WCF_StripeWebhook" && givenBy(c.cls).length === 0).map((c) => c.cls)).toEqual([]);
+  });
+
+  it("belongs to the app's own service sign-in alone when it reads past sharing rules", () => {
+    for (const c of rest.filter((x) => !x.shares && x.cls !== "WCF_StripeWebhook")) {
+      expect([c.cls, givenBy(c.cls)]).toEqual([c.cls, [c.cls === "WCF_ChatAlerts" ? "WCF_Alert_Service" : "WCF_Member_Service"]]);
+    }
+  });
+});

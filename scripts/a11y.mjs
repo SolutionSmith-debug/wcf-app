@@ -413,10 +413,13 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".notice-ok, .panel .error");
   }],
   ["/member/class (rated, call form error)", async () => {
+    // The sample member missed last week's session, so nobody asks how it was. Without attendance, the question shows.
+    await t.page.route("**/api/member/attendance", (r) => r.fulfill({ json: { nights: [] } }));
     await t.go("/member/class");
-    await t.page.waitForSelector(".sessions");
-    const rate = await t.page.$(".sessions .rate-btn");
-    if (rate) { await rate.click(); await t.page.waitForSelector(".rate .notice-ok, .rate .error"); }
+    await t.page.waitForSelector(".sessions .rate-btn");
+    await t.page.click(".sessions .rate-btn");
+    await t.page.waitForSelector(".rate .notice-ok, .rate .error");
+    await t.page.unroute("**/api/member/attendance");
     const ask = t.page.locator(".callme button[type=submit]");
     if (await ask.count()) { await ask.click(); await t.page.waitForSelector("#about-err"); }
   }],
