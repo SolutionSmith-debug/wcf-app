@@ -2074,6 +2074,18 @@ describe("Help near you: VA places near a ZIP code, and the ZIP kept nowhere", (
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE '%nearby%'").first<{ n: number }>())!.n).toBe(0);
   });
 
+  it("shows an empty list, not an error, where VA has no Vet Center in range", async () => {
+    outside((u) => {
+      if (u.hostname !== "api.va.gov") return undefined;
+      const links = { self: "https://api.va.gov/x" }, meta = { pagination: { currentPage: 1, perPage: 10, totalPages: 0, totalEntries: 0 } };
+      return json(u.searchParams.get("type") === "health" ? { data: [vaFacility("vha_001", "Only Clinic")], links, meta } : { links, meta });
+    });
+    const a = await joinWith(ve, CONTACT_A, "ann@example.org");
+    const r = await a.post("/api/member/nearby", { zip: "59301" });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ radiusMiles: 100, vetCenters: [], health: [{ name: "Only Clinic" }] });
+  });
+
   it("refuses every way of naming someone else's record, or anything but a ZIP", async () => {
     vaOnly();
     const a = await joinWith(ve, CONTACT_A, "ann@example.org");
