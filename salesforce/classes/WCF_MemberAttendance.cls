@@ -31,7 +31,7 @@ global without sharing class WCF_MemberAttendance {
     public static final Integer WEEKS = 7;
     static final String TZ = 'America/New_York';
     /** Enrollment states the make-up page still opens for (WCF_MakeupEndpoint.state). */
-    static final Set<String> SEATED = new Set<String>{ 'Enrolled', 'Active' };
+    static final Set<String> SEATED_STATUSES = new Set<String>{ 'Enrolled', 'Active' };
 
     @HttpGet
     global static void doGet() {
@@ -85,7 +85,7 @@ global without sharing class WCF_MemberAttendance {
         for (AggregateResult r : [SELECT Session_Date__c d FROM Attendance__c WHERE Enrollment__r.Cohort__c = :pe.Cohort__c
                 AND Session_Date__c != null AND Session_Date__c IN :dates GROUP BY Session_Date__c]) recorded.add((Date) r.get('d'));
 
-        Boolean seated = SEATED.contains(pe.Status__c);
+        Boolean seated = SEATED_STATUSES.contains(pe.Status__c);
         for (Integer i = 0; i < WEEKS; i++) {
             Date d = dates[i];
             if (d == null || d > today) continue;
