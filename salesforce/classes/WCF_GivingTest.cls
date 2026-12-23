@@ -179,6 +179,25 @@ private class WCF_GivingTest {
         System.assertEquals(3, WCF_Giving.donorLines(WCF_Giving.ofDonor(who('Giver').Id, AccessLevel.SYSTEM_MODE)).size(), 'reads the real tracker where there is one');
     }
 
+    /** The donation form saved it as paid and Stripe hasn't said so (the tracker's Check Stripe): not money in hand yet. */
+    @IsTest static void waitsForStripeToConfirm() {
+        Opportunity sure = gift('Giver', 'Ann Donation A', 100, dayOf(3, 1)), form = gift('Giver', 'Ann Donation B', 50, dayOf(3, 2));
+        sure.Stripe_Payment_Intent_ID__c = 'pi_sure'; sure.Stripe_Charge_ID__c = 'ch_sure';
+        form.Stripe_Payment_Intent_ID__c = 'pi_form'; form.Stripe_Charge_ID__c = 'ch_form';
+        insert new List<Opportunity>{ sure, form };
+        WCF_Donation__c d = new WCF_Donation__c(Gift_Key__c = 'FA-901', Committed_On__c = System.now().addHours(-3), Amount__c = 50, Status__c = 'Check Stripe',
+            Receipt_Status__c = 'Waiting', Stripe_Payment_Intent_ID__c = 'pi_form', Stripe_Charge_ID__c = 'ch_form');
+        insert d;
+        List<WCF_Giving.Line> ls = WCF_Giving.ofDonor(who('Giver').Id, AccessLevel.SYSTEM_MODE);
+        System.assertEquals(new List<String>{ null, 'unconfirmed' }, new List<String>{ ls[0].problem, ls[1].problem });
+        System.assertEquals(false, ls[1].counts());
+        System.assertEquals(1, WCF_Giving.donorLines(ls).size(), 'never on the donor\'s history or yearly PDF');
+
+        // Stripe's word settles it.
+        update new WCF_Donation__c(Id = d.Id, Status__c = 'Processed', Processed_On__c = System.now(), Opportunity__c = form.Id);
+        System.assertEquals(2, WCF_Giving.donorLines(WCF_Giving.ofDonor(who('Giver').Id, AccessLevel.SYSTEM_MODE)).size());
+    }
+
     // ── staff ───────────────────────────────────────────────────────────────
 
     @IsTest static void staffSayWhatAPaymentWas() {

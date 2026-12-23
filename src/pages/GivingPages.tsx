@@ -98,6 +98,7 @@ export function GivingListPage({ year }: { year: number | null }) {
 const PROBLEM: Record<NonNullable<GiftRecord["problem"]>, string> = {
   no_amount: "No amount in Salesforce. Add it there, and it counts from the next time this page loads.",
   not_paid: "Not paid, so it doesn’t count.", refunded: "Given back, so it doesn’t count.", disputed: "Disputed with the card company, so it doesn’t count.",
+  unconfirmed: "The donation form saved it as paid, but Stripe hasn’t confirmed it, so it doesn’t count yet.",
 };
 const SAID: Record<GiftAnswer, string> = { Gift: "Gift", "Part gift": "Part gift", "Not a gift": "Not a gift" };
 

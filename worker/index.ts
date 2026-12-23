@@ -564,3 +564,6 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env>;
+
+/** For the test that knocks on every address (test/front-door.test.ts). */
+export { app };
