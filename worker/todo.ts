@@ -104,11 +104,13 @@ export function cleanTodo(x: unknown, sample = false): Pick<TodoData, "tracks" |
   };
 }
 
-/** Interest forms and sign-ups whose app account waits for a person to decide (accounts.ts). Every signed-in staff member can. */
-async function accountsToCheck(env: Env): Promise<TodoItem[]> {
-  const r = await env.DB.prepare("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM member_invites WHERE status = 'review'").first<{ n: number; oldest: number | null }>();
+/** App accounts that wait for a person to decide (accounts.ts): from the interest form (Resiliency), or a volunteer's or donor's own sign-up. */
+async function accountsToCheck(env: Env, area: "accounts" | "signups"): Promise<TodoItem[]> {
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n, MIN(created_at) AS oldest FROM member_invites WHERE status = 'review' AND (source = 'signup') = ?")
+    .bind(area === "signups" ? 1 : 0).first<{ n: number; oldest: number | null }>();
   if (!r?.n) return [];
-  return [item("accounts", "accounts", { title: `${some(r.n, "app account", "app accounts")} to match to a person`, n: r.n }, r.oldest ? etDay(r.oldest * 1000) : null, null)];
+  const title = `${area === "signups" ? some(r.n, "sign-up", "sign-ups") : some(r.n, "app account", "app accounts")} to match to a person`;
+  return [item(area, area, { title, n: r.n }, r.oldest ? etDay(r.oldest * 1000) : null, null)];
 }
 
 async function dogRecords(c: C): Promise<TodoItem[]> {
@@ -137,8 +139,9 @@ todo.get("/", async (c) => {
     trouble = e;
     note("followups", e);
   }
-  const [sf, dogs, accounts] = await Promise.allSettled([
-    mock ? Promise.resolve(mockTodo(mockMyTrack(c.env).track)) : apex<unknown>(c.env, s, "GET", "/todo/list"), dogRecords(c), accountsToCheck(c.env),
+  const [sf, dogs, accounts, signups] = await Promise.allSettled([
+    mock ? Promise.resolve(mockTodo(mockMyTrack(c.env).track)) : apex<unknown>(c.env, s, "GET", "/todo/list"), dogRecords(c),
+    accountsToCheck(c.env, "accounts"), accountsToCheck(c.env, "signups"),
   ]);
   if (sf.status === "rejected") note("list", sf.reason);
   // Nothing from Salesforce at all: say so, rather than show a list that looks short.
@@ -156,9 +159,9 @@ todo.get("/", async (c) => {
       else out.withOthers[w.track] = (out.withOthers[w.track] ?? 0) + 1;
     }
   } else out.failed.push("followups");
-  for (const [area, r] of [["dogRecords", dogs], ["accounts", accounts]] as const) {
-    // Salesforce refuses dog records to whoever may not work in them. App accounts are the app's own, and Intake is Resiliency's work.
-    if ((area === "accounts" || mock) && got.tracks.length > 0 && !got.tracks.includes(TODO_AREAS[area].track)) continue;
+  for (const [area, r] of [["dogRecords", dogs], ["accounts", accounts], ["signups", signups]] as const) {
+    // Salesforce refuses dog records to whoever may not work in them. App accounts are the app's own, so the track decides.
+    if ((area !== "dogRecords" || mock) && got.tracks.length > 0 && !got.tracks.includes(TODO_AREAS[area].track)) continue;
     if (r.status === "fulfilled") {
       out.areas.push(area);
       out.items.push(...r.value);

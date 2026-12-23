@@ -60,16 +60,22 @@ accounts.post("/invite/:id", requireAppWrite, async (c) => {
   }
 });
 
-/** Interest forms and sign-ups waiting for a person to decide. Names are read from Salesforce as this user, never stored. */
+/**
+ * Interest forms and sign-ups waiting for a person to decide: the oldest 20 of each, since two tracks work them (forms:
+ * Resiliency, sign-ups: community relations). Names are read from Salesforce as this user, never stored.
+ */
 accounts.get("/review", async (c) => {
-  const rows = await c.env.DB.prepare("SELECT id, contact_id, source, reason, created_at, typed_name_enc FROM member_invites WHERE status = 'review' ORDER BY created_at LIMIT 20")
+  const rows = await c.env.DB.prepare(`SELECT id, contact_id, source, reason, created_at, typed_name_enc FROM (
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY source = 'signup' ORDER BY created_at) AS place FROM member_invites WHERE status = 'review'
+    ) WHERE place <= 20 ORDER BY created_at`)
     .all<{ id: string; contact_id: string; source: string; reason: string | null; created_at: number; typed_name_enc: string | null }>();
-  const total = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM member_invites WHERE status = 'review'").first<{ n: number }>();
+  const total = await c.env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(source = 'signup'), 0) AS signups FROM member_invites WHERE status = 'review'")
+    .first<{ n: number; signups: number }>();
   const out = await Promise.all(rows.results.map(async (r): Promise<ReviewRow> => ({
     id: r.id, personId: r.contact_id, reason: r.reason ?? "", at: iso(r.created_at)!, name: await nameOf(c, r.contact_id),
     from: r.source === "signup" ? "signup" : "form", typedName: await typedName(c, r.typed_name_enc),
   })));
-  return c.json({ count: total?.n ?? 0, rows: out });
+  return c.json({ count: total?.n ?? 0, signups: total?.signups ?? 0, rows: out });
 });
 
 async function nameOf(c: C, contactId: string): Promise<string | null> {

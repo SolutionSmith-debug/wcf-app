@@ -530,6 +530,8 @@ their profile allows, as before. Who is on which track is in Salesforce only, ne
 - Leadership and class attendance: `WCF_App_User` no longer opens `Attendance__c`, `Makeup_Video__c` or `Session_Feedback__c`.
   Give the System Administrator profile read on those fields (edit on `Approved__c` and `Approved_At__c`), on
   `WCF_Outreach__c.Track__c` and on `User.WCF_Track__c` BEFORE deploying the smaller `WCF_App_User`.
+- Community relations also needs Salesforce's own Marketing User box on their user (Setup, not the Staff access page) before they
+  can put a new event in the app: Salesforce makes no campaign without it. Everything else on that track works without.
 - Deploy order: the two fields and the custom permissions, the admin profile's field access, `WCF_Track_*` permission sets, the
   groups (wait for status Updated), `WCF_AppTracks`, `WCF_AppStaff`, `WCF_AppSafety`, `WCF_AppViews`, `WCF_AppApi`, `WCF_AppAttendance`,
   `WCF_Forum`, `WCF_AppAccess` and the trigger together, the tests, the safety permission sets, `WCF_App_User`. Then

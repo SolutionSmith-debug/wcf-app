@@ -27,6 +27,7 @@ const AREAS = {
   dogRecords: { track: "k9", label: "Dog records due", page: "Handler uploads", href: "/service-dog/uploads#due" },
   uploads: { track: "k9", label: "Handler uploads to look at", page: "Handler uploads", href: "/service-dog/uploads#uploads" },
   posts: { track: "community", label: "Community posts to read", page: "Member community", href: "/member-community" },
+  signups: { track: "community", label: "Sign-ups to check", page: "People", href: "/people#accounts" },
   orders: { track: "community", label: "Shop orders", page: "Store orders", href: "/store" },
   volunteerHours: { track: "community", label: "Volunteer hours to add", page: "Event check-in", href: "/check-in" },
   grants: { track: "fundraising", label: "Grant reports due", page: "Grants", href: "/development/grants#gr-due" },

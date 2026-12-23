@@ -169,6 +169,48 @@ private class WCF_AppTracksTest {
             }
         }
     }
+    /** Community relations puts an event in the app, sees who signed up and keeps notes. The other tracks get none of it. */
+    @IsTest static void onlyCommunityRelationsRunsTheEvents() {
+        User u = WCF_AppTestRoles.onTrack('events', CR);
+        // Making a campaign takes Salesforce's own Marketing User box as well: see the README.
+        System.runAs(new User(Id = UserInfo.getUserId())) { update new User(Id = u.Id, UserPermissionsMarketingUser = true); }
+        Id who = person(), made;
+        String day = String.valueOf(WCF_AppApi.todayEt().addDays(20));
+        Map<String, Object> form = new Map<String, Object>{ 'id' => null, 'kind' => 'event', 'title' => 'ZZTEST Track cookout', 'date' => day, 'endDate' => null,
+            'time' => null, 'place' => null, 'details' => null, 'link' => null, 'button' => null, 'image' => null, 'listing' => 'Show' };
+        System.runAs(u) { made = (Id) ((Map<String, Object>) events('promote', 'POST', 'event', null, form, 200).get('event')).get('id'); }
+        WCF_MemberEvents.haveStatuses(made);
+        insert new CampaignMember(CampaignId = made, ContactId = who, Status = WCF_MemberEvents.CONFIRMED);
+        Map<String, String> one = new Map<String, String>{ 'id' => who }, it = new Map<String, String>{ 'id' => made };
+        Map<String, Object> note = new Map<String, Object>{ 'contactId' => who, 'eventId' => made, 'rating' => null, 'types' => null, 'text' => 'Ran the grill.' };
+        System.runAs(u) {
+            System.assert(JSON.serialize(events('eventsignups', 'GET', 'events', null, null, 200)).contains('ZZTEST Track cookout'));
+            System.assert(JSON.serialize(events('eventsignups', 'GET', 'event', it, null, 200)).contains('TrackTest'));
+            System.assert(JSON.serialize(events('eventsignups', 'POST', 'note', null, note, 200)).contains('Ran the grill.'));
+            System.assert(JSON.serialize(events('eventsignups', 'GET', 'person', one, null, 200)).contains('Ran the grill.'));
+        }
+        for (String g : new List<String>{ RES, DOG }) System.runAs(WCF_AppTestRoles.onTrack('noevents', g)) {
+            events('eventsignups', 'GET', 'events', null, null, 403);
+            events('eventsignups', 'GET', 'person', one, null, 403);
+            events('promote', 'POST', 'event', null, form, 403);
+        }
+    }
+    static Map<String, Object> events(String api, String method, String path, Map<String, String> params, Object body, Integer expect) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcf' + api + '/v1/' + path;
+        req.httpMethod = method;
+        if (params != null) req.params.putAll(params);
+        if (body != null) req.requestBody = Blob.valueOf(JSON.serialize(body));
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        if (api == 'promote') { if (method == 'GET') WCF_AppPromote.doGet(); else WCF_AppPromote.doPost(); }
+        else if (method == 'GET') WCF_AppEventSignups.doGet();
+        else WCF_AppEventSignups.doPost();
+        String raw = RestContext.response.responseBody.toString();
+        System.assertEquals(expect, RestContext.response.statusCode, api + ' ' + path + ': ' + raw);
+        return (Map<String, Object>) JSON.deserializeUntyped(raw);
+    }
+
     static Set<String> shut(Map<String, Object> page) {
         System.assertEquals(200, page.get('_status'), JSON.serialize(page));
         Set<String> out = new Set<String>();

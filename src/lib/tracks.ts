@@ -32,11 +32,11 @@ const EVERYONE = ["home", "work", "alerts", "summary", "people", "time", "approv
 const PAGES: Record<TrackKey, string[]> = {
   resiliency: ["resiliency", "dropoff", "weeklyChecks"],
   k9: ["k9", "dropoff", "handlerUploads", "handlerPractice", "training"],
-  community: ["checkin", "volunteers", "websiteEvents", "store"],
+  community: ["checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store"],
 };
 /** Pages that come with a role held on top of the track. */
 const BY_ROLE: Partial<Record<MenuRole, string[]>> = {
-  WCF_Weekly_Checks: ["weeklyChecks"], WCF_Participant_Progress: ["progress"], WCF_Store_Orders: ["store"], WCF_Website_Events: ["websiteEvents"], WCF_Community_Moderator: ["forum"],
+  WCF_Weekly_Checks: ["weeklyChecks"], WCF_Participant_Progress: ["progress"], WCF_Store_Orders: ["store"], WCF_Website_Events: ["websiteEvents", "appEvents"], WCF_Community_Moderator: ["forum"],
   WCF_Development: ["development", "geography", "finance"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess"],
   WCF_Board_Secretary: ["board"], WCF_Board_Chair: ["board"], WCF_Board_Responder: ["board"],
 };

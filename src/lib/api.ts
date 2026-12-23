@@ -89,7 +89,7 @@ export const api = {
   systems: () => req<SystemsData>("/api/systems"),
   invite: (personId: string, confirm: boolean) =>
     req<{ account: AccountStatus; held: boolean }>(`/api/accounts/invite/${encodeURIComponent(personId)}`, { method: "POST", body: JSON.stringify({ confirm }) }),
-  accountReview: () => req<{ count: number; rows: ReviewRow[] }>("/api/accounts/review"),
+  accountReview: () => req<{ count: number; signups: number; rows: ReviewRow[] }>("/api/accounts/review"),
   closeReview: (id: string) => req<{ ok: true }>(`/api/accounts/review/${encodeURIComponent(id)}/close`, { method: "POST" }),
   logout: () => req<{ ok: true }>("/api/logout", { method: "POST" }),
   websiteEvents: () => req<WebsiteEventsData>("/api/website-events"),

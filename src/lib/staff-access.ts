@@ -86,7 +86,7 @@ export const TRACKS = {
   },
   WCF_Community_Track: {
     title: "Community relations", roles: ["WCF_App_User", "WCF_Volunteer_Staff", "WCF_Website_Events", "WCF_Store_Orders"],
-    opens: "Website and partner inquiries, volunteers, event check-in, website events and store orders.",
+    opens: "Website and partner inquiries, volunteers, event check-in, event sign-ups and notes, events in the app and on the website, and store orders. Sign-ups that need matching to a person.",
     closed: "Resiliency classes, service dog applications, assessment scores, high-risk flags, donors and gifts.",
   },
 } as const satisfies Record<string, TrackInfo>;
