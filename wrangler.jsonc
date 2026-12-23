@@ -64,6 +64,10 @@
     // "1" = board directors may use the board area with their own sign-in. Stays "0" until board-only access and
     // licenses are verified (leadership review, Dec 21 2026); the Secretary still checks each director's access in the app.
     "BOARD_DIRECTOR_SIGNIN": "0",
+    // "1" = the member community (Community page, staff Member community page) asks Salesforce. Set it only once
+    // WCF_Forum, WCF_MemberForum, WCF_AppForum and their objects are in that org. Even then members see nothing until a
+    // WCF super admin opens the community in its settings, and nobody can post while no one holds the moderator role.
+    "MEMBER_COMMUNITY": "0",
     // "Help near you": VA's facility directory. Empty = production (https://api.va.gov/services/va_facilities/v1).
     // A sandbox key needs "https://sandbox-api.va.gov/services/va_facilities/v1".
     "VA_FACILITIES_URL": "",
