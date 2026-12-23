@@ -143,6 +143,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             The donor map shades states and counties by how many donors or orders are there. ZIP codes are used only on the app&rsquo;s
             server to find the county, and are never shown or kept. A county with fewer than 5 shows only as &ldquo;fewer than 5&rdquo;.
           </li>
+          <li>
+            The volunteer skills map shows staff who work with volunteers how many are in each part of Florida or each state, and what
+            they can help with. The place comes from the ZIP code WCF has for a volunteer or, without one, their phone number&rsquo;s
+            area code. Both are used only on the app&rsquo;s server and are never shown there or kept.
+          </li>
           <li>Contacts that came in with the October 2026 contact import are never used for outreach, and are left off the lapsed-donor list.</li>
         </ul>
         <h2>AI agents</h2>
@@ -456,7 +461,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             <strong>&ldquo;Give back&rdquo;</strong>: once you finish the course, you can offer to volunteer. The skills you pick are
             saved to your record in Salesforce as your volunteer skills, the same as on the volunteer form on WCF&rsquo;s website, and
-            your record is marked as interested in volunteering. WCF staff who work with volunteers see this and may contact you. To
+            your record is marked as interested in volunteering. WCF staff who work with volunteers see this and roughly where you are
+            (a part of Florida, or a state, from your ZIP code or your phone number&rsquo;s area code), and may contact you. To
             stop, email <Mail />.
           </li>
         </ul>

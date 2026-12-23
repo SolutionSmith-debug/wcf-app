@@ -10,6 +10,7 @@ import type { StaffPractice } from "./practice";
 import type { AttendanceData } from "./attendance-types";
 import type { StoreData, StoreOrder } from "./store";
 import type { ProgressData } from "./progress";
+import type { DogHealth, DogReview, NewContact } from "./dog-review";
 import type { MyTime, Spending, SpendingMonths, TimeEntry } from "./time";
 import type { EventInput, EventList, SiteImage, WebsiteEventsData } from "./website-events";
 
@@ -149,6 +150,11 @@ export const api = {
   stageRules: () => req<StageRules>("/api/tools/k9-stage"),
   moveStage: (programId: string, stage: string, reason: string) =>
     req<K9Data>(`/api/tools/k9-stage/${encodeURIComponent(programId)}`, { method: "POST", body: JSON.stringify({ stage, reason }) }),
+  dogReview: (programId: string) => req<DogReview>(`/api/dog-review/${encodeURIComponent(programId)}`),
+  /** Each opening is written to the activity log. */
+  dogHealth: (programId: string) => req<DogHealth>(`/api/dog-review/${encodeURIComponent(programId)}/health`),
+  logReferenceContact: (referenceId: string, e: NewContact) =>
+    req<DogReview>(`/api/dog-review/references/${encodeURIComponent(referenceId)}/contacts`, { method: "POST", body: JSON.stringify(e) }),
   /** Each check is written to the activity log (the verdict only, never the address). */
   checkAddress: (enrollmentId: string) => req<AddressCheck>(`/api/tools/address-check/${encodeURIComponent(enrollmentId)}`, { method: "POST" }),
   agents: () => req<AgentsData>("/api/agents"),
@@ -218,6 +224,9 @@ export function errorText(e: unknown): string {
       case "chat_off": return "The Google Chat step is switched off in Salesforce, so nothing was sent to Google.";
       case "busy": return "Salesforce is busy. Try again in a minute.";
       case "bad_points": return "Points must be a whole number from 0 to what the question is worth.";
+      case "bad_contact_day": return "Pick a day from the past year, up to today.";
+      case "note_needed": return "Write what the concern is.";
+      case "no_health_access": return "Your Salesforce access doesn't include the health answers on applications.";
       case "bad_reason": return "Write a reason of 3 to 500 characters.";
       case "usps_not_set_up": return "The USPS address check isn't set up yet (WCF adds its free USPS key).";
       case "usps_busy": return "USPS has had a lot of checks this hour. Try again later.";

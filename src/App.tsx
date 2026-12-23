@@ -32,6 +32,7 @@ import { TimePage } from "./pages/TimePage";
 import { FinancesPage } from "./pages/FinancesPage";
 import { StorePage } from "./pages/StorePage";
 import { ProgressPage } from "./pages/ProgressPage";
+import { DogReviewPage } from "./pages/DogReviewPage";
 import { CommunityReviewPage } from "./pages/CommunityReviewPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AlertSettingsPage } from "./pages/AlertSettingsPage";
@@ -108,6 +109,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
       {route.name === "progress" && <ProgressPage group={route.group} area={route.area} point={route.point} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
+      {route.name === "dogReview" && <DogReviewPage key={route.id} id={route.id} />}
       {route.name === "handlerUploads" && <HandlerUploadsPage show={route.show} />}
       {route.name === "handlerPractice" && <HandlerPracticePage weeks={route.weeks} />}
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
@@ -134,7 +136,7 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "checkin" && <CheckInListPage />}
       {route.name === "checkinEvent" && <CheckInEventPage id={route.id} />}
       {route.name === "checkinScan" && <Suspense fallback={<p className="empty">Opening the scanner…</p>}><ScanPage id={route.id} /></Suspense>}
-      {route.name === "volunteers" && <VolunteersPage tab={route.tab} />}
+      {route.name === "volunteers" && <VolunteersPage {...route} />}
       {route.name === "websiteEvents" && <WebsiteEventsPage />}
       {route.name === "menu" && <MenuPage />}
       {route.name === "agents" && <AgentsPage connect={route.connect} />}

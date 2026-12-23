@@ -5,10 +5,10 @@
  * app's own Salesforce user may open nothing, so it can't draw that PDF. This job runs every 15 minutes as whoever
  * scheduled it (an administrator) and hands each new application to the same report service. Staff already got the
  * short notice from WCF_MemberApplication when it arrived.
- * Start once, as an administrator: WCF_MemberApplicationReports.start();
+ * Start once, as an administrator: WCF_ApplicationReportSchedule.start(); (that class says why it is separate)
  */
-public with sharing class WCF_MemberApplicationReports implements Schedulable {
-    public void execute(SchedulableContext sc) { run(); }
+public with sharing class WCF_MemberApplicationReports implements Callable {
+    public Object call(String action, Map<String, Object> args) { return run(); }
 
     /** Tries for a few hours, then stops: the notice already went out, and the record has everything. */
     public static List<Id> run() {
@@ -21,12 +21,5 @@ public with sharing class WCF_MemberApplicationReports implements Schedulable {
             if (!Test.isRunningTest()) System.enqueueJob(new WCF_ServiceDogApplicationReportService.ReportJob(new Set<Id>{ d.Program__c }));
         }
         return sent;
-    }
-
-    public static void start() {
-        // A test's own names, so a test never clashes with the jobs already running in the org.
-        String tag = Test.isRunningTest() ? ' (test)' : '';
-        for (String m : new List<String>{ '4', '19', '34', '49' })
-            System.schedule('WCF app: application reports :' + m.leftPad(2, '0') + tag, '0 ' + m + ' * * * ?', new WCF_MemberApplicationReports());
     }
 }

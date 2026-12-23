@@ -32,7 +32,7 @@ global without sharing class WCF_MemberApplication {
     static final Set<String> TYPES = new Set<String>{ 'pdf', 'jpg', 'png', 'doc', 'docx' };
 
     // Which answer goes to which field. An answer that isn't listed here is not saved anywhere.
-    static final Map<String, String> CONTACT_FIELDS = new Map<String, String>{
+    public static final Map<String, String> CONTACT_FIELDS = new Map<String, String>{
         'firstName' => 'FirstName', 'lastName' => 'LastName', 'phone' => 'MobilePhone', 'street' => 'MailingStreet', 'city' => 'MailingCity',
         'state' => 'MailingState', 'zip' => 'MailingPostalCode', 'dob' => 'Birthdate', 'sex' => 'Gender__c',
         'emergencyName' => 'Emergency_Contact_Name__c', 'emergencyRelationship' => 'Emergency_Contact_Relationship__c',
@@ -42,7 +42,7 @@ global without sharing class WCF_MemberApplication {
         'height' => 'Height__c', 'weight' => 'Weight_lbs__c', 'fitnessTracker' => 'Fitness_Tracker__c',
         'separationDate' => 'Separation_or_ETS_Date__c'
     };
-    static final Map<String, String> PROGRAM_FIELDS = new Map<String, String>{
+    public static final Map<String, String> PROGRAM_FIELDS = new Map<String, String>{
         'referral' => 'Referral_Source__c', 'dogType' => 'Service_Dog_Type_Sought__c', 'conditions' => 'Conditions__c',
         'conditionsOther' => 'Conditions_Other__c', 'tasks' => 'Tasks_Hoped_For__c', 'tasksOther' => 'Tasks_Other__c',
         'providerCare' => 'Under_Provider_Care__c', 'ownedDogs' => 'Prior_Dog_Owner__c', 'ownedDogsDetail' => 'Prior_Dog_Detail__c',
@@ -69,7 +69,7 @@ global without sharing class WCF_MemberApplication {
         'relativeEmail' => 'Closest_Relative_Email__c', 'relativeAddress' => 'Closest_Relative_Address__c'
     };
     /** Health answers go to their own object, which only the service dog team can open. Nothing here may be copied to WCF_Program__c. */
-    static final Map<String, String> HEALTH_FIELDS = new Map<String, String>{
+    public static final Map<String, String> HEALTH_FIELDS = new Map<String, String>{
         'disabilityDetail' => 'Disability_Detail__c', 'disabilitySince' => 'Disability_Since__c', 'disabilityProgress' => 'Disability_Progress__c',
         'medicalReason' => 'Medical_Separation_Reason__c', 'otherDiagnoses' => 'Other_Diagnoses__c', 'otherDiagnosesDetail' => 'Other_Diagnoses_Detail__c',
         'diagnosisProvider' => 'Diagnosis_Provider__c', 'ownAllergies' => 'Own_Allergies__c', 'assistiveTech' => 'Assistive_Technology__c',
@@ -138,7 +138,7 @@ global without sharing class WCF_MemberApplication {
 
     // =========================== reading ===========================
     @TestVisible static Blob testForm;
-    static Blob formBody() {
+    public static Blob formBody() {
         if (testForm != null) return testForm;
         List<StaticResource> rs = [SELECT Body FROM StaticResource WHERE Name = :FORM AND NamespacePrefix = null LIMIT 1];
         if (rs.isEmpty()) throw stop(404, 'no_form');
