@@ -53,7 +53,7 @@
 .line-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 6px; padding: 0; list-style: none; font-size: 14px; color: var(--soft); }
 .line-key li { display: inline-flex; align-items: center; gap: 8px; }
 .line-key i { width: 22px; height: 0; border-top: 3px solid var(--ink); }
-.line-key .back { border-top-color: var(--compare); }
+.line-key .behind { border-top-color: var(--compare); }
 .line-key .dashed { border-top: 2px dotted var(--edge); }
 
 /* one person's scores, for the score viewer (ScoresPanel) */

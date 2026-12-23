@@ -82,6 +82,8 @@ progress.get("/", async (c) => {
   const log = (outcome: "ok" | "denied" | "error") => audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "progress.view", outcome });
   try {
     const d = cleanProgress(useMock(c.env, c.req.url) ? sampleProgress() : await apex<unknown>(c.env, s, "GET", "/progress/averages"));
+    // A sandbox has too few test people to fill the page, so it also gets the made-up figures to show it with.
+    if (d.testPeople) d.sample = cleanProgress(sampleProgress());
     await log("ok");
     return c.json(d);
   } catch (e) {

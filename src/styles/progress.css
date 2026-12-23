@@ -3,6 +3,9 @@
 .prog-pick { display: grid; gap: 14px; margin: 4px 0 20px; }
 .prog-pick .prog-label { display: block; }
 
+.prog-test { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.prog-test p { margin: 0; }
+
 /* start to now: worst possible on the left, best possible on the right */
 .tracks { --name: 224px; --gain: 168px; }
 .tracks ul { list-style: none; margin: 0; padding: 0; }

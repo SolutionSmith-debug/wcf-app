@@ -50,13 +50,13 @@ export function AlertSettingsPage() {
       </div>
 
       <Section id="set-alerts" title="Alerts in the app" hint="Each alert is one thing the daily report emails list. Everyone with access means every staff member whose Salesforce access lets them read it.">
-        <ul className="rows">
+        <ul className="rows act-end">
           {d.alerts.map((a) => <AlertRow key={a.key} row={a} staff={d.staff} onSave={save} />)}
         </ul>
       </Section>
 
       <Section id="set-reports" title="Report emails" hint="Emails go only to people in the staff address book they already use. Send times are shown for reference; changing them isn't in the app yet.">
-        <ul className="rows">
+        <ul className="rows act-end">
           {d.reports.map((r) => <ReportCard key={r.key} row={r} book={d.addressBook} onSave={save} />)}
         </ul>
       </Section>

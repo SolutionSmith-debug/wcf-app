@@ -53,7 +53,7 @@ export function LineChart(props: {
   onPick?: (i: number) => void;
   /** Places that can't be picked. */
   off?: (i: number) => boolean;
-  /** Said for screen readers before a place's name on its button, e.g. "Compare the start with". */
+  /** Said for screen readers after a place's name on its button, e.g. "compare the start with this". */
   pickLabel?: string;
   /** The first dot hollow: where something started. */
   openFirst?: boolean;
@@ -145,10 +145,11 @@ export function LineChart(props: {
       {!small && (
         <div className="lc-axis" style={{ marginLeft: pad.l, marginRight: pad.r }} aria-hidden={onPick ? undefined : true}>
           {places.map((p, i) => {
-            const words = <><i className="wide">{p.short}</i><i className="tight" aria-hidden="true">{p.tiny ?? p.short}</i></>;
+            // The name a screen reader says starts with the words on the screen, so voice control finds the button by them.
+            const words = <><i className="wide">{p.short}</i><i className="tight">{p.tiny ?? p.short}</i></>;
             const style = { left: `${(i / last) * 100}%` };
             return can(i)
-              ? <button key={p.key} type="button" style={style} aria-pressed={i === picked} aria-label={`${props.pickLabel ? `${props.pickLabel}: ` : ""}${p.long}`} onClick={() => onPick!(i)}>{words}</button>
+              ? <button key={p.key} type="button" style={style} aria-pressed={i === picked} onClick={() => onPick!(i)}>{words}{props.pickLabel && <span className="sr-only">, {p.long}, {props.pickLabel}</span>}</button>
               : <span key={p.key} style={style}>{words}</span>;
           })}
         </div>

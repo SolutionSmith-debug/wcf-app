@@ -83,6 +83,8 @@ export interface ProgressData {
   groups: Group[];
   cells: Cell[];
   turnout: Turnout[];
+  /** A sandbox only: made-up figures, so the page can be seen full. Never sent where real people are counted. */
+  sample?: ProgressData;
 }
 export type Shown = Extract<Cell, { few: false }>;
 

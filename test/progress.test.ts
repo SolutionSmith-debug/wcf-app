@@ -155,6 +155,14 @@ describe("participant progress: route", () => {
     expect(await lastLog()).toEqual({ action: "progress.view", outcome: "ok", record_id: null, detail: null });
   });
 
+  it("adds made-up figures in a sandbox only", async () => {
+    await world();
+    const get = async () => (await (await call(E(), `${APP}/api/progress`, { cookie })).json()) as { testPeople: boolean; sample?: { cells: Cell[] } };
+    expect(await get()).not.toHaveProperty("sample");
+    reply = () => json(answer({ testPeople: true }));
+    expect((await get()).sample!.cells.length).toBeGreaterThan(100);
+  });
+
   it("turns away staff Salesforce doesn't let in", async () => {
     await world();
     reply = () => json({ error: "not_allowed" }, 403);

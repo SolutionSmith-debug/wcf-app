@@ -1,6 +1,6 @@
 import "../styles/charts.css";
 import "../styles/progress.css";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
 import { restate } from "../lib/router";
@@ -27,6 +27,8 @@ const span = (a: Area): string => `${score(a, a.min).replace(/\.0$/, "")} to ${s
  */
 export function ProgressPage(props: { group: string | null; area: AreaKey | null; point: PointKey }) {
   const { data, err } = useData<ProgressData>(() => api.progress(), "progress", { keep: true });
+  const [sample, setSample] = useState(false);
+  const d = sample ? data?.sample : data;
   return (
     <>
       <div className="page-head">
@@ -35,7 +37,13 @@ export function ProgressPage(props: { group: string | null; area: AreaKey | null
       </div>
       {err && <p className="error" role="alert">{err}</p>}
       {!data && !err && <p className="empty">Loading…</p>}
-      {data && !err && <Display d={data} {...props} />}
+      {data?.testPeople && (
+        <div className="notice-plain prog-test">
+          <p>{sample ? "These figures are made up, to show what the page looks like with a few classes on it." : "This is the test sandbox. Only made-up test people are counted here."}</p>
+          {data.sample && <button type="button" className="btn-line" onClick={() => { setSample(!sample); restate("/progress"); }}>{sample ? "Back to the sandbox's own figures" : "Show it with sample figures"}</button>}
+        </div>
+      )}
+      {d && !err && <Display key={sample ? "sample" : "own"} d={d} {...props} />}
     </>
   );
 }
@@ -90,7 +98,6 @@ function Display({ d, ...route }: { d: ProgressData; group: string | null; area:
 
   return (
     <>
-      {d.testPeople && <p className="notice-plain">This is the test sandbox, so these figures come from made-up test people.</p>}
       <div className="prog-pick" ref={pick}>
         <div role="group" aria-labelledby="pp-who">
           <span className="prog-label" id="pp-who">Who</span>
@@ -132,7 +139,7 @@ function Display({ d, ...route }: { d: ProgressData; group: string | null; area:
             <div>
               <ul className="line-key" aria-hidden="true">
                 <li><i />{who.name}</li>
-                {!isAll && <li><i className="back" />Everyone</li>}
+                {!isAll && <li><i className="behind" />Everyone</li>}
                 <li><i className="dashed" />Where the same people started</li>
               </ul>
               <Trend area={area} name={who.name} at={at(who.id)} behind={isAll ? undefined : { name: "Everyone", at: at(ALL) }} points={points} domain={domain} picked={point}

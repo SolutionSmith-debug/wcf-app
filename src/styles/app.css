@@ -161,6 +161,22 @@ section.notice-plain > p { margin: 0 0 12px; }
   .tiles.lead:has(> :nth-child(5):last-child) > :nth-child(-n+3) { grid-column: span 4; }
   .tiles.lead:has(> :nth-child(5):last-child) > :nth-child(n+4) { grid-column: span 6; }
 }
+/* Summaries: four, five or six number tiles fill their rows evenly instead of leaving one behind. */
+@media (min-width: 900px) {
+  .tiles:not(.lead):has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tiles:not(.lead):has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tiles:not(.lead):has(> :nth-child(5):last-child) > .tile { grid-column: span 2; }
+  .tiles:not(.lead):has(> :nth-child(5):last-child) > :nth-child(n+4) { grid-column: span 3; }
+  .tiles:not(.lead):has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1200px) {
+  .tiles:not(.lead):has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tiles:not(.lead):has(> :nth-child(5):last-child) > .tile { grid-column: auto; }
+  .tiles:not(.lead):has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1400px) {
+  .tiles:not(.lead):has(> :nth-child(6):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
 @media (max-width: 560px) {
   .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
   .tiles > :nth-child(odd):last-child { grid-column: 1 / -1; }
@@ -240,7 +256,12 @@ section.notice-plain > p { margin: 0 0 12px; }
 .outreach:first-of-type { border-top: 0; }
 .outreach header { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
 .outreach .small { margin: 4px 0; }
-details summary { cursor: pointer; font-size: 14px; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+/* Anything that opens and closes says so: a plus before the words, a minus once it is open. */
+details > summary { cursor: pointer; font-size: 14px; font-weight: 700; min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: "+"; display: inline-flex; justify-content: center; width: .9em; font-size: 1.2em; line-height: 1; font-weight: 700; flex: none; }
+details[open] > summary::before { content: "\2212"; }
+:is(.member, .legal) details > summary { font-size: 16px; min-height: 44px; }
 .log { margin: 6px 0; padding-left: 18px; font-size: 14px; color: var(--soft); }
 .log li { margin: 2px 0; overflow-wrap: anywhere; }
 /* A boxed group of fields: one frame everywhere. */
@@ -349,6 +370,11 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 700; min-height
 .tile.compact { min-height: 0; }
 .rows .btn-line.rec { min-height: 40px; padding: 6px 12px; font-size: 14px; }
 .row-form { flex-basis: 100%; }
+/* A settings row: on a wide screen its Change button sits at the end of the row's first line, not under the text. */
+@media (min-width: 761px) {
+  .rows.act-end > li > :is(.row-note, .row-form, p) { order: 1; }
+  .rows.act-end > li > .rec { margin-left: auto; }
+}
 .details-text { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .panel h2[id] { scroll-margin-top: 16px; }
 
@@ -577,6 +603,7 @@ html:has(.member[data-wide]) { scroll-padding-top: 0; }
 .mc-done { background: #DB0000; border-color: #DB0000; color: #fff; }
 .mc-waiting { border: 2px solid var(--ink); font-weight: 700; }
 .mc-locked { color: var(--muted); }
+.dtable td[data-label="Done"] { white-space: nowrap; }
 .mark-form { margin: 8px 0 0; display: flex; flex-direction: column; gap: 10px; }
 .mark-form .btn-red { align-self: flex-start; }
 .written { margin: 0; }
@@ -648,8 +675,11 @@ html:has(.member[data-wide]) { scroll-padding-top: 0; }
 input.short { max-width: 8em; }
 .skills { border: 0; padding: 0; margin: 0; min-width: 0; }
 .skills legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
-.skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-.skill-grid .choice { align-items: center; }
+.skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.skill-grid .choice { align-items: center; font-weight: 400; }
+/* The practice log's checklist is a .field as well: it keeps this grid, not the boxed "Give back" group further down. */
+fieldset.field.skills { display: block; border: 0; border-radius: 0; padding: 0; margin: 0; }
+fieldset.field.skills legend { padding: 0; }
 .wbar { display: block; height: 10px; min-width: 60px; background: var(--chip); border: 1px solid var(--line); }
 .wbar span { display: block; height: 100%; background: #DB0000; }
 .sent-head .tag { margin-left: 8px; white-space: nowrap; }
@@ -777,9 +807,7 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .grant-group h3 { margin: 20px 0 6px; }
 .grant { border: 1px solid var(--line); border-radius: var(--r3); padding: 6px 12px; margin: 8px 0; }
 .grant[open] { padding-bottom: 10px; }
-.grant summary { font-size: 16px; gap: 8px; }
-.grant summary::before { content: "+"; display: inline-flex; justify-content: center; width: 1.2em; font-weight: 700; flex: none; }
-.grant[open] summary::before { content: "\2212"; }
+.grant > summary { font-size: 16px; gap: 8px; }
 .grant-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 4px 0 8px; }
 .grant .tag-miss { display: inline-block; margin: 0 4px 4px 0; }
 .gov-form fieldset { margin: 18px 0 0; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
