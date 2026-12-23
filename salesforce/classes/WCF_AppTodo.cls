@@ -240,8 +240,8 @@ global with sharing class WCF_AppTodo {
 
     /** Events that are over, with volunteers checked in and no hours given. One row per event. */
     static List<Object> volunteerHours() {
-        Map<String, SObjectField> f = Schema.sObjectType.GW_Volunteers__Volunteer_Hours__c.fields.getMap();
-        if (!f.get('GW_Volunteers__Hours_Worked__c').getDescribe().isUpdateable() || !f.get('Checked_In_At__c').getDescribe().isAccessible()) return null;
+        if (!Schema.sObjectType.GW_Volunteers__Volunteer_Hours__c.fields.GW_Volunteers__Hours_Worked__c.isUpdateable()
+            || !Schema.sObjectType.GW_Volunteers__Volunteer_Hours__c.fields.Checked_In_At__c.isAccessible()) return null;   // WCF_Volunteer_Staff
         Date today = WCF_AppApi.todayEt(), since = today.addDays(-HOURS_BACK_DAYS);
         List<Object> rows = new List<Object>();
         Map<Id, Map<String, Object>> byEvent = new Map<Id, Map<String, Object>>();
