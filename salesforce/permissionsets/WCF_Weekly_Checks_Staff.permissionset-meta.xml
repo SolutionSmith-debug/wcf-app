@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>Resiliency staff: turn on weekly knowledge checks for a class (tick Knowledge Checks Required on the cohort) and see how many weekly checks each member has done. Reading the answers themselves needs WCF Training Staff.</description>
+    <classAccesses>
+        <apexClass>WCF_AppWeeklyChecks</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_Weekly_Checks</name>
+    </customPermissions>
+    <description>Resiliency weekly checks in the WCF web app: edit and approve the questions, see participants&apos; weekly check scores and answers, and turn the checks on for a class (Knowledge Checks Required on the cohort). Assign with WCF App User.</description>
     <fieldPermissions>
         <editable>true</editable>
         <field>Cohort__c.Knowledge_Checks_Required__c</field>

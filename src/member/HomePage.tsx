@@ -90,14 +90,14 @@ function useTrainingCount(handler: boolean): TrainingCount | null {
   return count;
 }
 
-/** Until they add a profile photo (they may have chosen "Not now" when they made their account). Nothing if it can't be checked. */
+/** For a member with no photo: their account is older than the rule that every account has one, or WCF took theirs down. Nothing if it can't be checked. */
 function PhotoReminder({ onEnd }: { onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.photoStatus, onEnd);
   if (!r.data || r.data.photo) return null;
   return (
     <section className="panel" aria-labelledby="photo-h">
       <div className="panel-head"><h2 id="photo-h">Add your photo</h2></div>
-      <p>A photo helps WCF staff and the people in your class know who you are.</p>
+      <p>Every account now needs a photo, so WCF staff and the people in your class know who you are. Please add yours.</p>
       <p><a href="/member/photo" onClick={onLink} className="btn-line">Add your photo</a></p>
     </section>
   );

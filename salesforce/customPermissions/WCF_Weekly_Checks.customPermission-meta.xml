@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>May see, edit, add, remove and approve the Resiliency weekly check questions in the WCF web app, and see participants&apos; weekly check scores and answers (Seth, Dec 23 2026).</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Weekly Checks</label>
+</CustomPermission>

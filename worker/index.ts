@@ -41,6 +41,7 @@ import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { dueRemindersDaily } from "./reminders";
 import { trainingStaff } from "./training-staff";
+import { weeklyChecks } from "./weekly-checks";
 import { tools } from "./staff-tools";
 import { markDaily, mockWatch, readWatch, runWatch } from "./watch";
 import { timeStaff } from "./time";
@@ -464,6 +465,8 @@ app.route("/api/governance", governance);
 app.route("/api/staff-access", staffAccess);
 // Handler training: what trainers mark, and where each handler stands.
 app.route("/api/training", trainingStaff);
+// The Resiliency weekly checks: questions and participants' scores (Weekly checks role only).
+app.route("/api/weekly-checks", weeklyChecks);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
 // Staff approvals (approvals.ts) and board and committee review, roster and governance register (board.ts).

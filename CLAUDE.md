@@ -62,8 +62,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Attendance on My class (`worker/member-attendance.ts`, Apex `WCF_MemberAttendance`): a member's own nights only, and where a
   make-up stands. A night with no record for anyone in the class says "not recorded", never "missed". Never minutes, the
   make-up link, worksheet answers or why a make-up closed.
-- Profile photos (Seth, Dec 21 2026): asked for right after a member creates their account ("Not now" allowed,
-  a reminder stays on My steps). A Salesforce File on the Contact (`WCF_MemberPhoto`), not R2. Whoever sees a
+- Profile photos (Seth, Dec 23 2026): required to create an account. The photo is part of the create-account form and is
+  saved before the account opens. Members change it but don't remove it; staff take one down in Salesforce. A member
+  without one (an older account, or taken down) is never locked out: a reminder stays on My steps. A Salesforce File on the Contact (`WCF_MemberPhoto`), not R2. Whoever sees a
   member's name sees their photo; another member's photo is reached only by a sealed ref made for the viewer, and
   Salesforce re-checks `WCF_MemberApi.canSee`. Every JPEG is taken apart again in the Worker (`worker/jpeg.ts`).
 - A web page in a browser only: not installable, no push.
@@ -72,6 +73,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   verification required; adding one asks for the password again), a devices list with "sign out this device"
   (rough labels only, never the browser string). A new password and "sign out on every device" remove passkeys.
 - Every member screen has text size and read-aloud (`src/member/ReadingHelp.tsx`); read-aloud uses on-device voices only.
+  They open from the header's "Reading help" button and are hidden until a member opens them (Seth, Dec 23 2026); an open
+  row is remembered in that browser, like the text size, and the cookies, privacy and accessibility notices say so.
 
 ## Member community rules (Seth, Dec 20 2026: the community moves here from Mighty Networks)
 - Called "forum" in code (`worker/forum.ts`, `forum-staff.ts`, Apex `WCF_Forum`, `WCF_MemberForum`, `WCF_AppForum`); members read
@@ -92,6 +95,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Choice Foundation", never a staff name.
 - A moderator never decides on a post they wrote as a participant. Agents never get community posts. The audit log gets
   post, reply, report, show, hide and its picked reason: never the words, the watch phrases or who reported.
+
+## Weekly checks, staff side (Seth, Dec 23 2026)
+- `/weekly-checks` (`worker/weekly-checks.ts`, Apex `WCF_AppWeeklyChecks`): the Weekly checks role only (`WCF_Weekly_Checks_Staff`).
+  See, edit, add and remove the Resiliency questions, approve or hide a week, and see participants' scores and answers.
+- Course quizzes only: assessment scores stay with the score viewer. Nobody sees their own scores as a participant.
+- A change never touches a past try (each try keeps the questions as asked). Removed means switched off, never deleted.
+- Never an agent tool, no export. The audit log gets the class, person, question or week: never the words, answers or scores.
+- Question text is WCF's course material: in Salesforce only, never in this repo (sample questions are invented).
 
 ## Approvals and board review rules
 - Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not

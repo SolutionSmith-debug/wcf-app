@@ -5,7 +5,7 @@ import { memberApi, memberError } from "./api";
 import { CrisisLine } from "../components/CrisisLine";
 import { initials } from "../lib/photo";
 import { LegalFooter } from "../components/LegalFooter";
-import { ReadingHelp, useTextSize, type TextSize } from "./ReadingHelp";
+import { ReadingHelp, ReadingHelpButton, useTextSize, type TextSize } from "./ReadingHelp";
 import { Icon } from "../components/Icon";
 
 /** How much each text size enlarges the page (the same numbers as the zoom rules in app.css). */
@@ -33,6 +33,7 @@ function useMedia(query: string): boolean {
  * The menu stands beside the page when the screen has room for both at the member's text size. Otherwise it folds
  * into one bar ("Menu" and the page you are on) that stays at the top and opens the list when pressed.
  * `narrow` is for the sign-in, join and new-password forms: a shorter line, so the fields aren't stretched.
+ * Text size and read-aloud open from the "Reading help" button in the header, on every screen.
  */
 export function MemberFrame({ title, onSignOut, sample, menu, handler = false, community = false, narrow = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; narrow?: boolean; children: ReactNode }) {
   const shown = useRef(menu);
@@ -75,7 +76,10 @@ export function MemberFrame({ title, onSignOut, sample, menu, handler = false, c
         <a href="/member" onClick={onLink} className="brand">
           <img src="/brand-white.png" alt="Warriors Choice Foundation home" width="292" height="38" />
         </a>
-        {onSignOut && <button type="button" className="link-btn" onClick={onSignOut}>Sign out</button>}
+        <div className="top-tools">
+          <ReadingHelpButton />
+          {onSignOut && <button type="button" className="link-btn" onClick={onSignOut}>Sign out</button>}
+        </div>
       </header>
       <div className="redbar" aria-hidden="true" />
       <CrisisLine />

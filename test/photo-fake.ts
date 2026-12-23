@@ -1,5 +1,6 @@
 // What WCF_MemberPhoto in Salesforce would answer, for the app's tests, and small made-up JPEGs to send it.
-import { json } from "./member-helpers";
+
+const json = (o: unknown, status = 200) => Response.json(o, { status });
 
 const seg = (m: number, body: number[]) => [0xff, m, (body.length + 2) >> 8, (body.length + 2) & 0xff, ...body];
 const text = (s: string) => [...new TextEncoder().encode(s)];
@@ -71,9 +72,6 @@ export async function photoFake(u: URL, init?: RequestInit): Promise<Response> {
       if (pf.refuse) return json({ error: pf.refuse }, 400);
       pf.photos.set(contact, { doc: photoDoc(++pf.n), bytes: body });
       return json({ contactId: who, photo: true, documentId: "069WK0000000LEAKAA" });
-    case "POST remove":
-      pf.photos.delete(contact);
-      return json({ contactId: who, photo: false });
   }
   return json({ error: "not_found" }, 404);
 }

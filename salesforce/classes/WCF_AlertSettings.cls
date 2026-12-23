@@ -111,7 +111,7 @@ public without sharing class WCF_AlertSettings implements Callable {
     static final List<List<String>> CR_SECTIONS = new List<List<String>>{
         new List<String>{ 'received', 'New arrivals' }, new List<String>{ 'waiting', 'Waiting for follow-up' },
         new List<String>{ 'updated', 'Updated (counts)' }, new List<String>{ 'contacted', 'Contacted, follow-up still open' },
-        new List<String>{ 'gifts', 'Form 9 donations' }, new List<String>{ 'events', 'Event sign-ups' } };
+        new List<String>{ 'gifts', 'Website donations' }, new List<String>{ 'events', 'Event sign-ups' } };
 
     static List<Report> reportCache;
     /** Read from the email classes themselves, so the built-in recipients are always the ones they really use. */

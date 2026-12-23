@@ -112,7 +112,7 @@ export function shapeCheck(raw: Record<string, unknown>): MemberCheck {
   if (qs.some((q) => q === null)) throw new SalesforceError("upstream", "a question could not be shown");
   const last = raw.last == null ? null : shapeTry(raw.last);
   if (raw.last != null && !last) throw new SalesforceError("upstream", "a try could not be shown");
-  return { week: { ...week, last: last ? { at: last.at, right: last.right, total: last.total } : week.last }, required: raw.required === true, quiz: week.open ? (qs as CheckQuestion[]) : [], last };
+  return { week: { ...week, last: last ? { at: last.at, right: last.right, total: last.total } : week.last }, required: raw.required === true, quiz: week.open ? (qs as CheckQuestion[]) : [], version: week.open && isVersion(raw.version) ? raw.version : null, last };
 }
 
 // ── checking what a member sends ─────────────────────────────────────────────
@@ -132,6 +132,9 @@ export function cleanLetters(x: unknown): CheckAnswers | null {
   }
   return out;
 }
+
+/** Which questions a page is showing (WCF_MemberKnowledge.version). */
+export const isVersion = (x: unknown): x is string => typeof x === "string" && /^[0-9a-f]{16}$/.test(x);
 
 export const weekNumber = (s: string | undefined): number | null => (s && /^[1-7]$/.test(s) ? Number(s) : null);
 
@@ -175,18 +178,18 @@ export async function memberCheck(env: Env, contactId: string, week: number, moc
   return shapeCheck(await own(await call(env, "/check", { query: { contact: contactId, week: String(week) } }), contactId));
 }
 
-/** Send a finished check. Salesforce marks it; any score counts as done. */
-export async function sendCheck(env: Env, contactId: string, week: number, answers: CheckAnswers, mock: boolean): Promise<CheckSent> {
+/** Send a finished check, naming the questions it answers. Salesforce marks it; any score counts as done. */
+export async function sendCheck(env: Env, contactId: string, week: number, version: string, answers: CheckAnswers, mock: boolean): Promise<CheckSent> {
   let raw: Record<string, unknown>;
   if (mock) {
-    const r = mockSendCheck(contactId, week, answers);
+    const r = mockSendCheck(contactId, week, version, answers);
     if (typeof r === "string") {
       if (r === "not_found") throw new SalesforceError("not_found", "not found");
       throw new CheckNo(r, r === "not_open" || r === "changed" ? 409 : 400);
     }
     raw = r;
   } else {
-    const res = await call(env, "/check", { method: "POST", body: { contact: contactId, week, answers } });
+    const res = await call(env, "/check", { method: "POST", body: { contact: contactId, week, version, answers } });
     if (!res.ok) {
       const code = (await body(res)).error;
       if (res.status === 409 && (code === "not_open" || code === "changed")) throw new CheckNo(code, 409);

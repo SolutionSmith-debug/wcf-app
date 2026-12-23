@@ -63,7 +63,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
-            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, move a service
+            create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open a class's
+            weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
+            never the words, answers or scores), move a service
             dog applicant to another stage (not the reason you give, which goes to Salesforce), check a binder address with
             USPS (USPS's answer, not the address), try to open your own participant record, give
             or take away a colleague's role in the app, post, change, move or take
@@ -91,6 +93,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>
             Assessment scores show only to the one person WCF has approved to view them: one person at a time, read only, with
             no download. Each time they are opened, the activity log records who opened them, whose record and when.
+          </li>
+          <li>
+            Weekly checks are the short quizzes after each Resiliency session, not assessments. The questions, and each
+            participant&rsquo;s answers and how many they got right, show only to staff with the Weekly checks role. Salesforce keeps who
+            last changed a question and who approved each week.
           </li>
           <li>No one can open their own participant record, flags or scores through a staff account.</li>
           <li>
@@ -279,6 +286,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             uses it. It is never sent to WCF. Choosing &ldquo;Standard&rdquo; clears it.
           </li>
           <li>
+            <strong>Reading help.</strong> If a member leaves &ldquo;Reading help&rdquo; open, the browser remembers that on that device
+            so it stays open on every page. It is never sent to WCF. Hiding it clears it.
+          </li>
+          <li>
             <strong>The bot check.</strong> When WCF switches on its bot check, the create-account and new-password pages show
             Cloudflare Turnstile in a small frame from Cloudflare. That frame may keep its own strictly necessary item for the check.
             It isn&rsquo;t used for advertising. See the members&rsquo; <a href="/member/privacy">privacy notice</a>.
@@ -301,7 +312,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Buttons and form fields have clear text labels, and images have text alternatives.</li>
           <li>Text meets AA contrast in light and dark mode. Status is never shown by color alone.</li>
           <li>Pages work at 200% zoom and on phone screens.</li>
-          <li>Every member page has a text size choice (Standard, Large, Largest) and, when the phone or computer has its own voice, a &ldquo;Read this page aloud&rdquo; button that marks each part as it reads.</li>
+          <li>Every member page has a &ldquo;Reading help&rdquo; button at the top. It opens a text size choice (Standard, Large, Largest) and, when the phone or computer has its own voice, a &ldquo;Read this page aloud&rdquo; button that marks each part as it reads.</li>
           <li>Each release is checked with automated accessibility tests in light and dark mode. Keyboard use was last checked on December 20, 2026.</li>
         </ul>
         <h2>Known gaps</h2>
@@ -329,7 +340,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </p>
         <h2>The short version</h2>
         <ul>
-          <li>You see your own information. Other members see only your first name and last initial, and your photo if you add one: the people in your class (with your team), and, once you finish the course, other graduates.</li>
+          <li>You see your own information. Other members see only your first name, last initial and photo: the people in your class (with your team), and, once you finish the course, other graduates.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event or offer to volunteer, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name.</li>
@@ -346,7 +357,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or removed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you posted, replied, reported a post or took one back in the community (never the words), and when we sent you a reminder (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you posted, replied, reported a post or took one back in the community (never the words), and when we sent you a reminder (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>If you apply for a service dog here</h2>
@@ -411,8 +422,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             program see your answers and results and may reach out to you about them. This app keeps none of your answers itself.
           </li>
           <li>
-            <strong>Weekly checks</strong>: your answers and how many you got right are saved to your record in Salesforce, where
-            WCF staff who have access to your record can see them. If your class asks for every weekly check, your certificate waits
+            <strong>Weekly checks</strong>: your answers and how many you got right are saved to your record in Salesforce, with
+            the questions as you were asked them. WCF staff who run the weekly checks can see them. If your class asks for every weekly check, your certificate waits
             until they are all done.
           </li>
           <li>
@@ -435,19 +446,19 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </ul>
         <h2>Your photo</h2>
         <p>
-          When you create your account we ask for a photo of yourself. You can choose &ldquo;Not now&rdquo; and add
-          one later, or never. If you add one:
+          Every account needs a photo of you. You add it when you create your account, and the account isn&rsquo;t
+          opened without one. If your account is older than that rule, My steps asks you for one.
         </p>
         <ul>
           <li>Your phone or computer makes it square and smaller before it&rsquo;s sent, which also leaves out where it was taken. This website checks it again and removes any hidden details a picture can carry.</li>
           <li>It is saved as a file on your record in WCF&rsquo;s Salesforce, where WCF staff who have access to your record can see it. This website doesn&rsquo;t keep a copy.</li>
           <li>Other members see it next to your first name and last initial, as described below.</li>
-          <li>You can change it or remove it on your Account page at any time. Removing it deletes it from Salesforce. WCF staff can also remove a photo that doesn&rsquo;t suit the program.</li>
+          <li>You can change it from your Account page at any time. The old photo is deleted from Salesforce. To have your photo taken down, email <Mail />. WCF staff can also take down a photo that doesn&rsquo;t suit the program. Either way, My steps then asks you for a new one.</li>
         </ul>
         <h2>What other members see</h2>
         <p>
           Members can't turn this off. The people in your class see your first name, the first
-          letter of your last name, your team and your photo if you added one, and you see theirs. Once
+          letter of your last name, your team and your photo, and you see theirs. Once
           your class finishes, everyone else who has finished the course sees your first name, last
           initial, photo and the month your class started, and you see theirs. No member ever sees your
           full last name, email address, phone number, where you live, your answers or your scores. If
@@ -525,7 +536,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </ul>
         <h2>Text size and read-aloud</h2>
         <p>
-          The text size you choose is kept in your browser on that device, not sent to WCF. &ldquo;Read this page aloud&rdquo; uses
+          The text size you choose, and whether you leave &ldquo;Reading help&rdquo; open, are kept in your browser on that device,
+          not sent to WCF. &ldquo;Read this page aloud&rdquo; uses
           a voice that runs on your own phone or computer, so the words on the page aren&rsquo;t sent anywhere. If your device has no
           voice of its own, the button doesn&rsquo;t appear.
         </p>

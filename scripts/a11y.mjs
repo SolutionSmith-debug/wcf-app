@@ -32,7 +32,26 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/store", "/member-community", "/website-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", "/finance?months=18", "/store", "/member-community", "/website-events", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/development", "/development/grants", "/development/report?period=12m", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+}
+
+/** Choose a made-up picture, drawn in the page: a landscape, so it has to be framed square. */
+async function pickPhoto(page) {
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 640;
+    c.height = 420;
+    const x = c.getContext("2d");
+    x.fillStyle = "#456";
+    x.fillRect(0, 0, 640, 420);
+    x.fillStyle = "#ddd";
+    x.beginPath();
+    x.arc(320, 170, 90, 0, 7);
+    x.fill();
+    return c.toDataURL("image/jpeg", 0.9).split(",")[1];
+  });
+  await page.setInputFiles("input[type=file]", { name: "me.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") });
+  await page.waitForSelector(".photo-controls input[type=range]");
 }
 
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
@@ -140,6 +159,36 @@ const memberSteps = (t) => [
     await t.page.unroute("**/api/website-events/save");
     const kept = await t.page.inputValue(".ev-form input >> nth=0", { timeout: 2000 }).catch(() => "(form gone)");
     if (kept !== "Half written") fail(`website-events: the form lost what was typed after a "changed" answer: ${kept}`);
+  }],
+  ["/weekly-checks (remove confirm step, a new question with problems)", async () => {
+    await t.go("/weekly-checks?week=2");
+    await t.page.locator(".wc-list > li button", { hasText: "Remove" }).first().click();
+    await t.page.waitForSelector("text=Remove it");
+    await t.page.click("text=Add a question");
+    await t.page.click("text=Save question");
+    await t.page.waitForSelector(".wc-form [role=alert]");
+  }],
+  ["/weekly-checks (a question removed, another being edited)", async () => {
+    await t.go("/weekly-checks?week=6");
+    // The passes share one sample store: another pass may already have taken one out.
+    if (!(await t.page.locator("#wc-removed").count())) {
+      await t.page.locator(".wc-list > li button", { hasText: "Remove" }).last().click();
+      await t.page.click("text=Remove it");
+    }
+    await t.page.waitForSelector("#wc-removed");
+    await t.page.locator(".wc-list > li button", { hasText: "Edit" }).first().click();
+    await t.page.waitForSelector(".wc-form");
+  }],
+  ["/weekly-checks (hide, confirm step)", async () => {
+    await t.go("/weekly-checks?week=4");
+    await t.page.click("text=Hide from members");
+    await t.page.waitForSelector("text=Hide this week");
+  }],
+  ["/weekly-checks?tab=scores (one person's answers open)", async () => {
+    await t.go("/weekly-checks?tab=scores");
+    await t.page.click("tr:has-text('Alex Sample') .wc-score");
+    await t.page.waitForSelector(".wc-try");
+    await t.page.$$eval("details.wc-try", (ds) => ds.forEach((d) => { d.open = true; }));
   }],
   ["/website-events (take down, confirm step, staff)", async () => {
     await t.go("/website-events");
@@ -442,31 +491,20 @@ const memberSteps = (t) => [
   ["/member/photo (framing a new photo)", async () => {
     await t.go("/member/photo");
     await t.page.waitForSelector("input[type=file]");
-    // A made-up picture, drawn in the page: a landscape, so it has to be framed square.
-    const b64 = await t.page.evaluate(() => {
-      const c = document.createElement("canvas");
-      c.width = 640;
-      c.height = 420;
-      const x = c.getContext("2d");
-      x.fillStyle = "#456";
-      x.fillRect(0, 0, 640, 420);
-      x.fillStyle = "#ddd";
-      x.beginPath();
-      x.arc(320, 170, 90, 0, 7);
-      x.fill();
-      return c.toDataURL("image/jpeg", 0.9).split(",")[1];
-    });
-    await t.page.setInputFiles("input[type=file]", { name: "me.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") });
-    await t.page.waitForSelector(".photo-controls input[type=range]");
+    await pickPhoto(t.page);
   }],
-  ["/member/photo (saved, asked to remove)", async () => {
+  ["/member/photo (saved)", async () => {
     await t.page.click('button:has-text("Save photo")');
     // Saved, or (late in a run, when the sample member has used up its changes) the slow-down message.
     await t.page.waitForSelector(':is(p:has-text("Your photo is saved."), [role=alert])');
-    if (await t.page.$('button:has-text("Remove my photo")')) {
-      await t.page.click('button:has-text("Remove my photo")');
-      await t.page.waitForSelector('button:has-text("Yes, remove my photo")');
-    }
+  }],
+  ["/join (a picture that can't be opened)", async () => {
+    await t.go("/join");
+    await t.page.setInputFiles("input[type=file]", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a photo") });
+    await t.page.waitForSelector("form .field [role=alert]");
+  }],
+  ["/join (framing the photo)", async () => {
+    await pickPhoto(t.page);
   }],
   ["/member/checkin (disclosure)", async () => {
     await t.go("/member/checkin");
@@ -592,6 +630,9 @@ const memberSteps = (t) => [
   }],
   ["/member/account (largest text)", async () => {
     await t.go("/member/account");
+    // Text size and read-aloud open from the header's "Reading help" button, and stay open once opened.
+    await t.page.click(".rh-toggle");
+    await t.page.waitForSelector(".reading-help button[aria-pressed='true']:focus");
     await t.page.click(".reading-help button:has-text('Largest')");
     await t.page.waitForSelector(".member[data-text='3'] .devices li");
   }],
@@ -604,6 +645,10 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".member[data-text='3'] .steps");
     await t.page.click(".reading-help button:has-text('Standard')");
     await t.page.waitForSelector(".member[data-text='1']");
+  }],
+  ["/member (reading help hidden again)", async () => {
+    await t.page.click(".reading-help .rh-hide");
+    await t.page.waitForSelector(".rh-toggle[aria-expanded='false']:focus");
   }],
   ["/member (sign-out warning)", async () => {
     await t.page.clock.install();

@@ -46,7 +46,6 @@ export const memberApi = {
   graduates: () => send<MemberGraduates>("/api/member/graduates"),
   photoStatus: () => send<{ photo: boolean }>("/api/member/photo/status"),
   savePhoto: sendPhoto,
-  removePhoto: () => post<{ photo: false }>("/photo/remove"),
   call: () => send<MemberCall>("/api/member/call"),
   askCall: (about: CallAbout, when: CallWhen) => post<MemberCall & { created: boolean }>("/call", { about, when }),
   zoomTested: () => post<{ zoomTestedOn: string }>("/zoom-tested"),
@@ -71,7 +70,7 @@ export const memberApi = {
   signAck: (n: number, name: string, version: string) => post<{ signedOn: string | null }>(`/training/${n}/ack`, { name, version }),
   checks: () => send<MemberChecks>("/api/member/checks"),
   check: (week: number) => send<MemberCheck>(`/api/member/checks/${week}`),
-  sendCheck: (week: number, answers: CheckAnswers) => post<CheckSent>(`/checks/${week}`, { answers }),
+  sendCheck: (week: number, version: string | null, answers: CheckAnswers) => post<CheckSent>(`/checks/${week}`, { version, answers }),
   handler: () => send<HandlerInfo>("/api/member/handler"),
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
@@ -88,7 +87,8 @@ export const memberApi = {
   /** botToken: the Turnstile answer, when the bot check is on (src/member/botcheck.ts). */
   reset: (email: string, botToken?: string) => post<{ ok: true }>("/reset", { email, botToken }),
   finishReset: (code: string, password: string, shared: boolean) => post<{ next: "home" }>("/reset/finish", { code, password, shared }),
-  join: (v: { email: string; code: string; password: string; accept: boolean; shared: boolean }, botToken?: string) => post<{ next: "home" }>("/join", { ...v, botToken }),
+  /** photo: the framed JPEG, as base64. */
+  join: (v: { email: string; code: string; password: string; accept: boolean; shared: boolean; photo: string }, botToken?: string) => post<{ next: "home" }>("/join", { ...v, botToken }),
   resendInvite: (email: string, botToken?: string) => post<{ ok: true }>("/join/resend", { email, botToken }),
   botCheck: () => send<{ siteKey: string | null }>("/api/member/bot-check"),
   devices: () => send<{ devices: MemberDevice[] }>("/api/member/devices"),
@@ -137,6 +137,8 @@ export function memberError(e: unknown): string {
     case "password_weak": return "That password is easy to guess. Use a few words that don't include your email address or WCF's name.";
     case "password_breached": return "That password has shown up in a data leak on another website, so it isn't safe to use. Choose a different one.";
     case "password_check_unavailable": return "We couldn't check that password just now. Wait a minute and try again.";
+    case "photo_required": return "Add a photo of yourself to create your account.";
+    case "photo_unsaved": return "We couldn't save your photo just now, so your account isn't open yet. Your code still works. Try again in a few minutes.";
     case "accept_required": return "Check the box to agree to the terms before you continue.";
     case "bot_check": return "We couldn't confirm a person is using this page. Reload the page and try again.";
     case "bot_check_unavailable": return "We can't finish the security check right now. Wait a minute and try again.";
