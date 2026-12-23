@@ -38,6 +38,8 @@ export interface MemberCheck {
   week: CheckWeek;
   required: boolean;
   quiz: CheckQuestion[];
+  /** Names the questions as they read here, sent back with the answers. Null while the week isn't open. */
+  version: string | null;
   last: CheckTry | null;
 }
 
