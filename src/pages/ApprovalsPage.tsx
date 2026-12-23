@@ -16,6 +16,7 @@ const BLOCKED_LABEL: Record<Blocked, string> = {
   type_not_open: "This kind of request isn't turned on yet.",
   approver_not_named: "Waiting: nobody is named to approve this kind of request yet.",
   alternate_not_named: "Waiting: the approver asked for this, and no alternate is named yet.",
+  no_other_admin: "Waiting: the one asking is the only admin in the app, so another admin is needed.",
   second_not_named: "Waiting: it needs a second approver, and none is named yet.",
   second_is_requester: "Waiting: the second approver is the one asking, so someone else must be named.",
 };
@@ -36,7 +37,7 @@ const ASK_FIELDS: Record<ApprovalType, Partial<Record<AskField, string>>> = {
 
 const LONG: AskField[] = ["before", "after"];
 
-/** Staff approvals: ask a named person to approve one exact action before anyone takes it. */
+/** Staff approvals: ask someone who may decide to approve one exact action before anyone takes it. */
 export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
   const { data: d, err, reload } = useData(() => api.approvals(), "approvals", { keep: true });
   const [asking, setAsking] = useState(false);
@@ -46,7 +47,7 @@ export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
   const head = (
     <div className="page-head">
       <h1>Approvals</h1>
-      <p className="fresh">Ask the person named for a decision to approve one exact action before anyone takes it. Nobody approves their own request.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+      <p className="fresh">Ask for one exact action to be approved before anyone takes it. The table below says who decides. Nobody approves their own request.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
   if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
@@ -264,7 +265,7 @@ function AskForm({ rules, onSent }: { rules: ApprovalRule[]; onSent: (text: stri
     setMsg(null);
     try {
       const r = await api.askApproval(ask);
-      onSent(r.blocked ? `Sent. ${BLOCKED_LABEL[r.blocked]}` : r.overLimit ? "Sent. It's over the staff limit, so it can only go to the board." : "Sent. The approver sees it now under Waiting for me.");
+      onSent(r.blocked ? `Sent. ${BLOCKED_LABEL[r.blocked]}` : r.overLimit ? "Sent. It's over the staff limit, so it can only go to the board." : "Sent. Whoever can approve it sees it now under Waiting for me.");
     } catch (z) {
       setMsg({ ok: false, text: refusalText(z) });
     } finally {
@@ -283,7 +284,7 @@ function AskForm({ rules, onSent }: { rules: ApprovalRule[]; onSent: (text: stri
           {rules.map((r) => <option key={r.key} value={r.key} disabled={!r.open}>{r.label}{r.open ? "" : " (not turned on yet)"}</option>)}
         </select>
       </div>
-      {rule && <p className="small">{rule.approver ? <>Decided by {rule.approver}{rule.alternate ? <>, or {rule.alternate} when {rule.approver} is the one asking</> : null}.</> : "Nobody is named to approve this yet, so it will wait until someone is."}{rule.maxAmount !== null && <> Staff can approve up to {money(rule.maxAmount)}; above that it goes to the board.</>}{rule.requirements && <> {rule.requirements}</>}</p>}
+      {rule && <p className="small">{rule.anyAdmin ? "Any admin can approve this, except the one who asks." : rule.approver ? <>Decided by {rule.approver}{rule.alternate ? <>, or {rule.alternate} when {rule.approver} is the one asking</> : null}.</> : "Nobody is named to approve this yet, so it will wait until someone is."}{rule.maxAmount !== null && <> Staff can approve up to {money(rule.maxAmount)}; above that it goes to the board.</>}{rule.requirements && <> {rule.requirements}</>}</p>}
       {type === "merge" && <p className="notice-plain">Two records of one person? Start from their page instead: open <a href="/people" onClick={onLink}>the person</a> and press Compare under Possible duplicates. The app then does the merge once it&rsquo;s approved, and can undo it.</p>}
       {type && (
         <>
@@ -327,7 +328,7 @@ function Rules({ d }: { d: ApprovalQueue }) {
           {d.rules.map((r) => (
             <tr key={r.key}>
               <td data-label="Request">{r.label}{r.days ? <span className="row-meta"> (approval lasts {r.days} days)</span> : null}</td>
-              <td data-label="Approver">{r.approver ?? "Not named yet"}{r.alternate ? <span className="row-meta"> (alternate: {r.alternate})</span> : null}</td>
+              <td data-label="Approver">{r.anyAdmin ? "Any admin" : <>{r.approver ?? "Not named yet"}{r.alternate ? <span className="row-meta"> (alternate: {r.alternate})</span> : null}</>}</td>
               <td data-label="Second person">{r.secondReview === "Always" ? r.secondApprover ?? "Always (not named yet)" : r.secondReview === "If clinical data" ? `If clinical data: ${r.secondApprover ?? "not named yet"}` : "No"}</td>
               <td data-label="Limit">{r.maxAmount !== null ? `Up to ${money(r.maxAmount)}` : ""}</td>
               <td data-label="Status">{!r.open ? "Not turned on" : r.status ?? ""}</td>
@@ -335,6 +336,7 @@ function Rules({ d }: { d: ApprovalQueue }) {
           ))}
         </tbody>
       </table>
+      {d.rules.some((r) => r.anyAdmin) && <p className="small">An admin is anyone in this app who is a Salesforce admin or a super admin, and isn&rsquo;t on a track.</p>}
       <p className="notice small">Payments aren&rsquo;t approved here. All payments are final: the app never releases, refunds or automates a payment, and Finance review stays separate.</p>
     </Section>
   );

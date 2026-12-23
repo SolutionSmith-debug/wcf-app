@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Any_Admin__c</fullName>
+    <label>Any admin may decide</label>
+    <description>Any admin of the WCF app decides this kind of request, so the approver can be left empty. Never on their own request. Who counts as an admin: the Apex class WCF_Admins.</description>
+    <inlineHelpText>On: any admin of the WCF app can approve this kind of request, never their own. The approver can stay empty.</inlineHelpText>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

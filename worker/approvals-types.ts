@@ -1,7 +1,7 @@
 // Staff approvals: the shapes the Worker sends the app. Mirror: src/lib/approvals-types.ts (client and worker typecheck apart).
 //
-// A request asks one named person (from the Decision Authority table WCF leadership sets in Salesforce) to approve
-// one exact action before anyone takes it. The person who asks can never approve it. Payments are not a request
+// A request asks the person named (in the Decision Authority table WCF leadership sets in Salesforce), or any admin
+// when that table says so, to approve one exact action before anyone takes it. The person who asks can never approve it. Payments are not a request
 // type: all payments are final and the app never releases or refunds one.
 
 export const APPROVAL_TYPES = ["message", "claim", "k9cost", "export", "merge", "system"] as const;
@@ -12,7 +12,7 @@ export const APPROVAL_STATUSES = ["Waiting", "Approved", "Not approved", "Awaiti
 export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
 
 /** Why nobody can finish a request yet. */
-export const BLOCKED = ["type_not_open", "approver_not_named", "alternate_not_named", "second_not_named", "second_is_requester"] as const;
+export const BLOCKED = ["type_not_open", "approver_not_named", "alternate_not_named", "no_other_admin", "second_not_named", "second_is_requester"] as const;
 export type Blocked = (typeof BLOCKED)[number];
 
 export const SECOND_REVIEW = ["Never", "Always", "If clinical data"] as const;
@@ -26,6 +26,8 @@ export interface ApprovalRule {
   approver: string | null;
   /** Decides when the approver is the one asking. */
   alternate: string | null;
+  /** Any admin may decide, so nobody has to be named (Seth, Dec 23 2026). Never the one asking. */
+  anyAdmin: boolean;
   secondReview: (typeof SECOND_REVIEW)[number] | null;
   secondApprover: string | null;
   /** Above this, staff cannot approve: it goes to the board. */

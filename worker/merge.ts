@@ -110,11 +110,15 @@ async function shapeCompare(env: Env, x: unknown): Promise<Compare> {
   };
 }
 
+const shapeRule = (o: Record<string, unknown>) => ({
+  open: o.open === true, decider: str(o.decider, 121), anyAdmin: o.anyAdmin === true, stuck: o.blocked !== null && o.blocked !== undefined,
+});
+
 async function shapePair(env: Env, raw: unknown, keep: string, gone: string): Promise<MergePair> {
   const o = obj(raw) ?? {};
   const compare = await shapeCompare(env, o.compare);
   if (compare.keep.id !== keep || compare.gone.id !== gone) return wrong("the right people");
-  return { asOf: iso(o.asOf), state: "new", open: o.open === true, decider: str(o.decider, 121), compare };
+  return { asOf: iso(o.asOf), state: "new", ...shapeRule(o), compare };
 }
 
 export async function shapeOne(env: Env, raw: unknown): Promise<MergeOne> {
@@ -123,7 +127,7 @@ export async function shapeOne(env: Env, raw: unknown): Promise<MergeOne> {
   if (!mid || !state || state === "new" || !keepId) return wrong("a merge");
   const compare = obj(o.compare) ? await shapeCompare(env, o.compare) : null;
   return {
-    asOf: iso(o.asOf), id: mid, ref: str(o.ref, 20), state, open: o.open === true, decider: str(o.decider, 121),
+    asOf: iso(o.asOf), id: mid, ref: str(o.ref, 20), state, ...shapeRule(o),
     keepId, keepName: str(o.keepName, 160) ?? "Unknown person", goneId: state === "merged" ? null : id(o.goneId), goneName: str(o.goneName, 160) ?? "Unknown person",
     askedBy: str(o.askedBy, 121), askedOn: iso(o.askedOn), canMerge: o.canMerge === true && state === "approved", canUndo: o.canUndo === true && state === "merged",
     request: r && id(r.id) ? {

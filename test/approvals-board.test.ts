@@ -43,12 +43,12 @@ describe("approval requests: what the app accepts", () => {
   it("reshapes Salesforce's answer field by field", () => {
     const q = shapeQueue({
       asOf: "2026-12-21T15:00:00.000+0000", me: STAFF,
-      types: [{ key: "message", label: "Group message", open: true, approver: "Pat", maxAmount: null, days: 14, status: "Recommended", extra: "x" }, { key: "payment", label: "Payment" }],
+      types: [{ key: "message", label: "Group message", open: true, approver: "Pat", maxAmount: null, days: 14, status: "Recommended", extra: "x" }, { key: "merge", label: "Record merge", open: true, approver: null, anyAdmin: true }, { key: "payment", label: "Payment" }],
       requests: [{ id: REQ, type: "message", status: "Waiting", title: "T", mine: true, part: "approver", canDecide: true, secret: "leak",
         approvals: [{ part: "approver", by: "Pat", on: "2026-12-21T15:00:00.000Z" }, { part: "nobody" }] }, { id: "bad", type: "message", status: "Waiting", title: "T" }],
     });
     expect(q.asOf).toBe("2026-12-21T15:00:00.000Z");
-    expect(q.rules.map((r) => r.key)).toEqual(["message"]);
+    expect(q.rules.map((r) => [r.key, r.anyAdmin])).toEqual([["message", false], ["merge", true]]);
     expect(q.requests).toHaveLength(1);
     expect(q.requests[0].approvals).toEqual([{ part: "approver", by: "Pat", on: "2026-12-21T15:00:00.000Z" }]);
     expect(JSON.stringify(q)).not.toMatch(/leak|extra|005WK/);
@@ -145,7 +145,7 @@ describe("sample data (localhost only)", () => {
     const q = await (await call(m, `${LOCAL}/api/approvals`, { cookie })).json<ApprovalQueue>();
     expect(q.rules.find((r) => r.key === "export")?.approver).toBeNull();
     expect(q.rules.find((r) => r.key === "system")?.open).toBe(false);
-    const theirs = q.requests.find((r) => r.canDecide)!;
+    const theirs = q.requests.find((r) => r.canDecide && r.type === "message")!;
     const mine = q.requests.find((r) => r.mine && r.status === "Waiting")!;
     expect(mine.blocked).toBe("approver_not_named");
     expect(await (await post(`/api/approvals/${mine.id}/decide`, { decision: "approve" })).json()).toEqual({ error: "own_request" });
@@ -159,6 +159,17 @@ describe("sample data (localhost only)", () => {
     expect((await (await post(`/api/approvals/${approved.id}/done`, { evidence: "Published on the website" })).json<ApprovalRequest>()).status).toBe("Done");
     const asked = await (await post("/api/approvals/request", { type: "message", title: "T", reason: "R", after: "Words", audience: "All", touches: 3 })).json<ApprovalRequest>();
     expect([asked.status, asked.mine, asked.canWithdraw]).toEqual(["Waiting", true, true]);
+  });
+
+  it("approvals: any admin decides a record merge, never their own, and only the kinds opened to admins", async () => {
+    const q = await (await call(m, `${LOCAL}/api/approvals`, { cookie })).json<ApprovalQueue>();
+    expect(q.rules.filter((r) => r.anyAdmin).map((r) => [r.key, r.approver])).toEqual([["merge", null]]);
+    const theirs = q.requests.find((r) => r.type === "merge" && r.status === "Waiting")!;
+    expect([theirs.mine, theirs.canDecide, theirs.blocked]).toEqual([false, true, null]);
+    expect((await (await post(`/api/approvals/${theirs.id}/decide`, { decision: "approve" })).json<ApprovalRequest>()).status).toBe("Approved");
+    const asked = await (await post("/api/approvals/request", { type: "merge", title: "T", reason: "R", before: "Two", after: "One", evidence: "Same phone", recovery: "Undo", touches: 2 })).json<ApprovalRequest>();
+    expect([asked.canDecide, asked.blocked]).toEqual([false, null]);
+    expect(await (await post(`/api/approvals/${asked.id}/decide`, { decision: "approve" })).json()).toEqual({ error: "own_request" });
   });
 
   it("board: a draft is issued only when ready, and the packet handed out is the frozen one", async () => {

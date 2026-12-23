@@ -84,7 +84,7 @@ public with sharing class WCF_AppSafety implements Callable {
     public static Boolean isOwnFor(Id userId, Id contactId) { return contactId != null && userId != null && SYS.contactsOf(userId).contains(contactId); }
 
     /** Tests change assignments mid-transaction: forget what was looked up. */
-    @TestVisible static void reset() { perms.clear(); own.clear(); holders.clear(); selves.clear(); WCF_AppTracks.reset(); WCF_AppStaff.reset(); }
+    @TestVisible static void reset() { perms.clear(); own.clear(); holders.clear(); selves.clear(); WCF_AppTracks.reset(); WCF_AppStaff.reset(); WCF_Admins.reset(); }
 
     // ── scores, for the score viewer only ────────────────────────────────────
 

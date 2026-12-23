@@ -180,4 +180,98 @@ private class WCF_AppApprovalsTest {
             System.assert(false, 'should refuse');
         } catch (DmlException e) { System.assertEquals(StatusCode.DUPLICATE_VALUE, e.getDmlType(0)); }
     }
+
+    // ── any admin decides (Seth, Dec 23 2026) ───────────────────────────────
+
+    static Map<String, Object> aMerge() {
+        return new Map<String, Object>{ 'type' => 'merge', 'title' => 'Merge', 'reason' => 'Same person', 'before' => 'Two', 'after' => 'One', 'evidence' => 'Same email',
+            'recovery' => 'Recycle bin', 'touches' => 2 };
+    }
+    static void openToAdmins() {
+        update new WCF_Decision_Authority__c(Id = [SELECT Id FROM WCF_Decision_Authority__c WHERE Request_Type__c = 'Record merge'].Id, Any_Admin__c = true);
+    }
+    static User plain(String tag) { return WCF_AppTestRoles.account(tag, WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP }); }
+    static User superAdmin(String tag) { return WCF_AppTestRoles.account(tag, WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP, 'WCF_Super_Admin' }); }
+    static Map<String, Object> asUser(User who, String method, String route, Map<String, Object> body) {
+        Map<String, Object> r;
+        System.runAs(who) { r = call(method, route, body); }
+        return r;
+    }
+    static Map<String, Object> inQueue(User who, String id) {
+        for (Object o : (List<Object>) asUser(who, 'GET', 'queue', null).get('requests')) if (((Map<String, Object>) o).get('id') == id) return (Map<String, Object>) o;
+        return null;
+    }
+
+    @IsTest
+    static void whoCountsAsAnAdmin() {
+        // An ordinary Salesforce profile can look at Setup, and that makes nobody an admin.
+        User office = WCF_AppTestRoles.account('padmo', [SELECT Id FROM Profile WHERE Name = 'Standard User'].Id, new List<String>{ WCF_AppTestRoles.APP });
+        User staff = plain('padm'), sup = superAdmin('padms'), noApp = WCF_AppTestRoles.staff('padmn', new List<String>()), onTrack = WCF_AppTestRoles.onTrack('padmt', 'WCF_Canine_Track');
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert new PermissionSetAssignment(AssigneeId = onTrack.Id, PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'WCF_Super_Admin'].Id);
+        }
+        WCF_Admins.reset();
+        Set<Id> all = WCF_Admins.all();
+        System.assert(all.contains(u('Approver').Id), 'a Salesforce admin with the app');
+        System.assert(all.contains(sup.Id), 'a super admin with no Salesforce admin power');
+        System.assert(!all.contains(staff.Id), 'ordinary staff');
+        System.assert(!all.contains(office.Id), 'staff on an ordinary Salesforce profile');
+        System.assert(!all.contains(noApp.Id), 'a Salesforce admin who is not in the app');
+        System.assert(!all.contains(onTrack.Id), 'someone on a track, whatever else they hold');
+        System.runAs(sup) { System.assertEquals(true, WCF_Admins.me()); }
+        System.runAs(staff) { System.assertEquals(false, WCF_Admins.me()); }
+    }
+
+    @IsTest
+    static void anyAdminDecidesButNeverTheirOwn() {
+        openToAdmins();
+        User staff = plain('pany'), other = plain('panyo'), sup = superAdmin('panys');
+        Test.startTest();
+        Map<String, Object> r = asUser(staff, 'POST', 'request', aMerge());
+        System.assertEquals(200, r.get('_status'), String.valueOf(r));
+        System.assertEquals(null, r.get('blocked'), 'nobody has to be named');
+        String id = (String) r.get('id');
+        System.assertEquals('own_request', asUser(staff, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('error'));
+        System.assertEquals(null, inQueue(other, id), 'other staff never see it');
+        System.assertEquals(404, asUser(other, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('_status'));
+        System.assertEquals(true, inQueue(sup, id).get('canDecide'));
+        r = asUser(sup, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' });
+        System.assertEquals('Approved', r.get('status'), String.valueOf(r));
+        System.assertEquals(sup.Id, [SELECT Decided_By__c FROM WCF_Approval_Request__c WHERE Id = :id].Decided_By__c);
+        // An admin who asks waits for another admin.
+        r = asUser(sup, 'POST', 'request', aMerge());
+        id = (String) r.get('id');
+        System.assertEquals('own_request', asUser(sup, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('error'));
+        System.assertEquals('Not approved', decide('Alternate', id, 'decline', 'Two different people.').get('status'));
+        Test.stopTest();
+    }
+
+    @IsTest
+    static void onlyTheKindsOpenedToAdmins() {
+        openToAdmins();
+        String id = ask('Requester', message());
+        System.assertEquals('not_approver', decide('Second', id, 'approve', null).get('error'), 'a group message still has its named approver');
+        for (Object o : (List<Object>) asUser(u('Requester'), 'GET', 'queue', null).get('types')) {
+            Map<String, Object> t = (Map<String, Object>) o;
+            if (t.get('open') == true) System.assertEquals(t.get('key') == 'merge', t.get('anyAdmin'), String.valueOf(t.get('key')));
+        }
+    }
+
+    @IsTest
+    static void someoneMadeAnAdminLaterGetsWhatIsWaiting() {
+        openToAdmins();
+        String id = ask('Requester', aMerge());
+        User late = superAdmin('plate');
+        WCF_Admins.reset();
+        System.assertEquals(true, inQueue(late, id).get('canDecide'));
+        System.assertEquals('Approved', asUser(late, 'POST', 'decide', new Map<String, Object>{ 'id' => id, 'decision' => 'approve' }).get('status'));
+    }
+
+    @IsTest
+    static void saysWhenThereIsNoOtherAdmin() {
+        openToAdmins();
+        WCF_Admins.cache = new Set<Id>{ u('Requester').Id };
+        System.assertEquals('no_other_admin', asUser(u('Requester'), 'POST', 'request', aMerge()).get('blocked'));
+        System.assertEquals(null, asUser(u('Second'), 'POST', 'request', aMerge()).get('blocked'));
+    }
 }
