@@ -95,6 +95,35 @@ private class WCF_AppViewsTest {
         System.assert(!body.containsIgnoreCase('score') && !body.containsIgnoreCase('Log__c'), body);
     }
 
+    /** Asking about a class isn't a seat in it, and someone in two classes belongs to the latest one. */
+    @IsTest static void onlySeatsCountAndTheLatestClassWins() {
+        Date today = WCF_AppApi.todayEt();
+        Id member = [SELECT Id FROM Contact WHERE LastName = 'ViewsMember'].Id, asked = [SELECT Id FROM Contact WHERE LastName = 'ViewsDog'].Id;
+        Id current = [SELECT Id FROM Cohort__c WHERE Name = 'Views Test Cohort'].Id;
+        Cohort__c old = new Cohort__c(Name = 'Views Earlier Cohort', Status__c = 'Completed', Start_Date__c = today.addDays(-200));
+        insert old;
+        insert new List<Program_Enrollment__c>{
+            new Program_Enrollment__c(Contact__c = member, Cohort__c = old.Id, Status__c = 'Completed'),
+            new Program_Enrollment__c(Contact__c = asked, Cohort__c = current, Status__c = 'Interested')
+        };
+        Map<String, Map<String, Object>> byName = new Map<String, Map<String, Object>>();
+        for (Object o : (List<Object>) call('resiliency', null).get('cohorts')) byName.put((String) ((Map<String, Object>) o).get('name'), (Map<String, Object>) o);
+        Map<String, Object> now = byName.get('Views Test Cohort'), before = byName.get('Views Earlier Cohort');
+        System.assertEquals(1, now.get('enrolled'), 'Interested is not a seat');
+        System.assertEquals(1, ((List<Object>) now.get('people')).size());
+        System.assertEquals(1, before.get('enrolled'));
+        System.assertEquals(1, ((List<Object>) now.get('risk')).size(), 'under the latest class');
+        System.assertEquals(0, ((List<Object>) before.get('risk')).size());
+    }
+
+    /** People & Intake leaves out the same people the daily summary does. */
+    @IsTest static void peopleTakenOutAreNotNewInterest() {
+        Contact c = [SELECT Id FROM Contact WHERE LastName = 'ViewsInvited'];
+        c.Interest_Status__c = 'Removed';
+        update c;
+        for (Object o : rows(call('intake', null), 'newInterest')) System.assertNotEquals('Zz ViewsInvited', ((Map<String, Object>) o).get('name'));
+    }
+
     @IsTest static void serviceDogStages() {
         Map<String, Object> r = call('k9', null);
         System.assertEquals(200, r.get('_status'));

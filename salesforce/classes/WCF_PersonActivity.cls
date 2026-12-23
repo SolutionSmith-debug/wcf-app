@@ -15,6 +15,8 @@ public with sharing class WCF_PersonActivity {
     static final Set<String> EVENT_TYPES = new Set<String>{ 'Volunteers_Campaign', 'Event' };
 
     static final String PRIVATE_EVENT = 'Private';
+    /** Salesforce's own first status: WCF asked them, and they haven't answered. Not a sign-up. */
+    static final String INVITED = 'Sent';
 
     /** Which of these events are marked Private. The system looks, because most staff can't read the mark itself. */
     without sharing class Marks {
@@ -25,7 +27,7 @@ public with sharing class WCF_PersonActivity {
         }
     }
 
-    /** Events they signed up for: the day they signed up, and the event itself while it is still to come. */
+    /** Events they signed up for: the day they signed up, and the event itself while it is still to come. And the ones WCF invited them to. */
     public static void events(Id cid, List<WCF_AppTools.Entry> out) {
         Date today = WCF_AppApi.todayEt();
         List<CampaignMember> rows = [SELECT CreatedDate, Status, CampaignId, Campaign.Name, Campaign.StartDate FROM CampaignMember
@@ -36,6 +38,10 @@ public with sharing class WCF_PersonActivity {
         for (CampaignMember m : rows) {
             if (hidden.contains(m.CampaignId)) continue;
             String name = m.Campaign == null || m.Campaign.Name == null ? 'an event' : m.Campaign.Name;
+            if (m.Status == INVITED) {
+                out.add(new WCF_AppTools.Entry(WCF_AppTools.atTime(m.CreatedDate), 'volunteer', 'Invited to ' + name, null, null));
+                continue;
+            }
             Boolean canceled = m.Status == WCF_AppEvents.CANCELED;
             out.add(new WCF_AppTools.Entry(WCF_AppTools.atTime(m.CreatedDate), 'volunteer', 'Signed up for ' + name, canceled ? 'Canceled' : null, null));
             if (canceled || m.Campaign == null || m.Campaign.StartDate == null || m.Campaign.StartDate < today) continue;

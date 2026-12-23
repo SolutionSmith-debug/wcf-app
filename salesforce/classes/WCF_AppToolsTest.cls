@@ -34,7 +34,8 @@ private class WCF_AppToolsTest {
             new WCF_Outreach__c(Contact__c = ann.Id, Reason__c = 'High-Risk Result', Status__c = 'Pending Outreach', Opened_On__c = System.now().addHours(-1)),
             new WCF_Outreach__c(Contact__c = dan.Id, Reason__c = 'Service Dog Application', Status__c = 'Contacted', Opened_On__c = System.now().addDays(-3),
                 Last_Update_On__c = System.now().addHours(-2), Last_Update_By__c = 'Kim Other',
-                Log__c = '2026-12-19 9:05 AM EST | Kim Other | Contacted: left a message')
+                Log__c = '2026-12-18 9:00 AM EST | System | Opened: Service Dog Application (Fee paid online)\n'
+                    + '2026-12-19 9:05 AM EST | Kim Other | Contacted: left a message')
         };
         insert new List<Task>{
             new Task(WhoId = dan.Id, Subject = 'Email: We received your service dog application', TaskSubtype = 'Email', Status = 'Completed'),
@@ -148,6 +149,9 @@ private class WCF_AppToolsTest {
         Map<String, Object> logLine = eventTitled(t, 'Contacted: left a message');
         System.assertEquals('Kim Other', logLine.get('by'));
         System.assertEquals('2026-12-19T09:05', logLine.get('at'));
+        // Opening is one line, with why, though the log says it too.
+        System.assert(((String) eventTitled(t, 'Follow-up opened: Service Dog Application').get('detail')).endsWith(': Fee paid online'));
+        System.assertEquals(null, eventTitled(t, 'Opened: Service Dog Application (Fee paid online)'));
         System.assertNotEquals(null, eventTitled(t, 'Matched with ZZTEST Toolsdog'));
         System.assertNotEquals(null, eventTitled(t, 'Service dog application submitted'));
         Map<String, Object> fact = (Map<String, Object>) ((List<Object>) t.get('current'))[0];
@@ -161,9 +165,10 @@ private class WCF_AppToolsTest {
         Campaign soon = new Campaign(Name = 'ZZTEST Pantry', RecordTypeId = rt, StartDate = today.addDays(9), EndDate = today.addDays(9), IsActive = true);
         Campaign mailing = new Campaign(Name = 'ZZTEST Newsletter', IsActive = true);
         Campaign invited = new Campaign(Name = 'ZZTEST Quiet evening', RecordTypeId = rt, StartDate = today.addDays(12), EndDate = today.addDays(12), IsActive = true, App_Listing__c = 'Private');
-        insert new List<Campaign>{ soon, mailing, invited };
-        insert new List<CampaignMember>{ new CampaignMember(CampaignId = soon.Id, ContactId = cid), new CampaignMember(CampaignId = mailing.Id, ContactId = cid),
-            new CampaignMember(CampaignId = invited.Id, ContactId = cid) };
+        Campaign asked = new Campaign(Name = 'ZZTEST Cleanup', RecordTypeId = rt, StartDate = today.addDays(15), EndDate = today.addDays(15), IsActive = true);
+        insert new List<Campaign>{ soon, mailing, invited, asked };
+        insert new List<CampaignMember>{ new CampaignMember(CampaignId = soon.Id, ContactId = cid, Status = 'Responded'), new CampaignMember(CampaignId = mailing.Id, ContactId = cid),
+            new CampaignMember(CampaignId = invited.Id, ContactId = cid, Status = 'Responded'), new CampaignMember(CampaignId = asked.Id, ContactId = cid, Status = 'Sent') };
         GW_Volunteers__Volunteer_Job__c job = new GW_Volunteers__Volunteer_Job__c(Name = 'Setup', GW_Volunteers__Campaign__c = soon.Id);
         GW_Volunteers__Volunteer_Job__c quiet = new GW_Volunteers__Volunteer_Job__c(Name = 'ZZTEST Quiet setup', GW_Volunteers__Campaign__c = invited.Id);
         insert new List<GW_Volunteers__Volunteer_Job__c>{ job, quiet };
@@ -194,6 +199,9 @@ private class WCF_AppToolsTest {
         System.assertNotEquals(null, eventTitled(t, 'Paid $400, not sorted yet'), JSON.serialize(t));
         System.assert(JSON.serialize(t.get('current')).contains('$1,250 in 1 gift'), JSON.serialize(t.get('current')));
         System.assert(!JSON.serialize(t).contains('Newsletter'), 'mailing lists are not events');
+        // Being invited is not signing up.
+        System.assertNotEquals(null, eventTitled(t, 'Invited to ZZTEST Cleanup'), JSON.serialize(t));
+        System.assertEquals(null, eventTitled(t, 'ZZTEST Cleanup'), 'not something they said yes to');
         // An event marked Private is not on the timeline at all, for staff who can read the mark and staff who can't.
         System.assert(!JSON.serialize(t).contains('Quiet') && !JSON.serialize(t).contains('4 hours'), JSON.serialize(t));
         System.assert(JSON.serialize(t.get('current')).contains('2.5 hours in all'), JSON.serialize(t.get('current')));
