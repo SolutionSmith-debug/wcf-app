@@ -28,6 +28,8 @@ const BASE = "/services/apexrest/wcfchatalerts/v1";
 const DEFAULT_SPACE: Record<AlertKind, ChatSpace> = { high_risk: "urgent", call_request: "urgent", system_watch: "systems" };
 
 const CURSOR = "chat_cursor";
+/** While a rush is read page by page: the last item read, which the next page starts after. */
+const AFTER = "chat_after";
 /** Last look that finished: Salesforce answered and every notice due was posted. */
 export const CHAT_OK = "chat_ok";
 /** Last notice posted. */
@@ -170,11 +172,11 @@ const iso = (s: number) => new Date(s * 1000).toISOString().replace(/\.\d{3}Z$/,
 export async function pollUrgent(env: Env): Promise<void> {
   if (!chatOn(env) || !serviceReady(env)) {
     // Switched off: forget the place, so switching on later doesn't announce everything in between.
-    await dropState(env, CURSOR);
+    await dropState(env, CURSOR, AFTER);
     return;
   }
   const t = now();
-  const cursor = await getState(env, CURSOR);
+  const cursor = await getState(env, CURSOR), after = (await getState(env, AFTER))?.value ?? null;
   if (!cursor) {
     await setState(env, CURSOR, String(t), t);
     await setState(env, CHAT_OK, String(t), t);
@@ -183,7 +185,7 @@ export async function pollUrgent(env: Env): Promise<void> {
 
   let answer: unknown;
   try {
-    answer = await alertsGet(env, "/urgent", { since: iso(Math.max(0, Number(cursor.value) - OVERLAP_S)) });
+    answer = await alertsGet(env, "/urgent", { since: iso(Math.max(0, Number(cursor.value) - (after ? 0 : OVERLAP_S))), ...(after ? { after } : {}) });
   } catch (e) {
     console.error("chat_poll_failed", e instanceof Error ? e.message : "unknown");
     return; // the place hasn't moved, so the next run asks again
@@ -191,11 +193,12 @@ export async function pollUrgent(env: Env): Promise<void> {
   const raw = (answer as { items?: unknown } | null)?.items;
   const rows = Array.isArray(raw) ? raw : [];
   const items: (UrgentItem & { mac: string })[] = [];
-  let last = Number(cursor.value);
+  let last = Number(cursor.value), read = after;
   for (const x of rows) {
     const r = cleanItem(x);
     if (!r) { console.error("chat_row_skipped"); continue; }
-    last = Math.max(last, Math.floor(Date.parse(r.openedOn) / 1000));
+    last = Math.floor(Date.parse(r.openedOn) / 1000);
+    read = r.key;
     const m = await mac(env.TOKEN_ENC_KEY, "chat-alert", r.key);
     if (await env.DB.prepare("SELECT 1 FROM chat_seen WHERE key_mac = ?").bind(m).first()) continue;
     items.push({ ...r, mac: m });
@@ -233,10 +236,12 @@ export async function pollUrgent(env: Env): Promise<void> {
     return; // try again next minute; what did get through is remembered
   }
   if (failing) await dropState(env, CHAT_FAILING);
-  // A full page means more are waiting: carry on from the newest one read (the look-back is skipped once, or a rush would
-  // repeat the same page forever). Otherwise everything up to now has been seen; the look-back covers late saves.
-  const next = rows.length >= PAGE ? last + OVERLAP_S : Math.max(last, t);
-  await setState(env, CURSOR, String(Math.max(next, Number(cursor.value))), t);
+  // A full page means more are waiting: the next look starts right after the last one read, with no look-back. The time
+  // alone won't do: an import can open more than a page in one second, and the same page would come back forever.
+  // Otherwise everything up to now has been seen; the look-back covers late saves.
+  const more = rows.length >= PAGE && read !== null;
+  await setState(env, CURSOR, String(more ? last : Math.max(last, t, Number(cursor.value))), t);
+  await (more ? setState(env, AFTER, read!, t) : dropState(env, AFTER));
   await setState(env, CHAT_OK, String(t), t);
 }
 

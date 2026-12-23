@@ -11,6 +11,7 @@
  *                                                                    first name, last initial, the month their class began
  *                                                                    and the Id of their profile photo
  *   GET /services/apexrest/wcfmember/v1/interest?since=<ISO time>    new Resiliency interest forms, to send account invitations
+ *                                       &after=<outreach Id>          (the next page: what follows that record, opened at that time)
  *   GET /services/apexrest/wcfmember/v1/call?contact=<Contact Id>    whether that person has asked for a call that is still waiting
  *   POST /services/apexrest/wcfmember/v1/call  {"contact","about","when"}   "Ask WCF to call me": opens a Call Request outreach
  *   POST /services/apexrest/wcfmember/v1/rate  {"contact","rater","week","rating"}   one-tap session rating (Session_Feedback__c)
@@ -42,8 +43,10 @@
  */
 @RestResource(urlMapping='/wcfmember/v1/*')
 global without sharing class WCF_MemberApi {
-    /** One page of interest forms. The app asks again from the last one when a page is full. */
+    /** One page of interest forms. When a page is full, the app asks for what follows its last record. */
     @TestVisible static final Integer PAGE = 50;
+    /** Comes before every record's Id. */
+    static final Id FIRST = '000000000000000AAA';
 
     @HttpGet
     global static void doGet() {
@@ -91,7 +94,9 @@ global without sharing class WCF_MemberApi {
             if (r == 'interest') {
                 DateTime since = toTime(req.params.get('since'));
                 if (since == null) { send(400, err('bad_time')); return; }
-                send(200, new Map<String, Object>{ 'items' => interest(since) });
+                Id after = req.params.containsKey('after') ? toId(req.params.get('after'), WCF_Outreach__c.SObjectType) : FIRST;
+                if (after == null) { send(400, err('bad_id')); return; }
+                send(200, new Map<String, Object>{ 'items' => interest(since, after) });
                 return;
             }
             send(404, err('not_found'));
@@ -534,15 +539,17 @@ global without sharing class WCF_MemberApi {
 
     // =========================== new interest forms ===========================
     /**
-     * New Interest records opened since a time, oldest first, each with the exact Contact the form wrote.
+     * New Interest records opened since a time, oldest first, each with the exact Contact the form wrote. after: leave
+     * out that second's records up to and including this one, because an import can open more than a page in one second.
      * fromForm = false for people added by the service dog bridge, who did not fill the interest form.
      * sameEmail = Contacts with that address, this one included. hasRecords = the person was already in a program or
      * has assessment results. The app sends either kind to staff instead of emailing, so an account is never tied to
      * the wrong person's history.
      */
-    static List<Object> interest(DateTime since) {
+    static List<Object> interest(DateTime since, Id after) {
         List<WCF_Outreach__c> outs = [SELECT Id, CreatedDate, Contact__c, Contact__r.Email, Contact__r.Interest_Notes__c
-            FROM WCF_Outreach__c WHERE Reason__c = :WCF_Outreach.REASON_INTEREST AND Contact__c != null AND CreatedDate >= :since
+            FROM WCF_Outreach__c WHERE Reason__c = :WCF_Outreach.REASON_INTEREST AND Contact__c != null
+            AND (CreatedDate > :since OR (CreatedDate = :since AND Id > :after))
             ORDER BY CreatedDate ASC, Id ASC LIMIT :PAGE];
         Set<Id> cids = new Set<Id>();
         Set<String> emails = new Set<String>();
@@ -576,11 +583,12 @@ global without sharing class WCF_MemberApi {
     }
 
     // =========================== helpers ===========================
-    static Id contactId(String s) {
+    static Id contactId(String s) { return toId(s, Contact.SObjectType); }
+    static Id toId(String s, Schema.SObjectType t) {
         if (String.isBlank(s) || !Pattern.matches('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?', s)) return null;
         try {
             Id i = Id.valueOf(s);
-            return i.getSObjectType() == Contact.SObjectType ? i : null;
+            return i.getSObjectType() == t ? i : null;
         } catch (Exception e) { return null; }
     }
     static DateTime toTime(String s) {

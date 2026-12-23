@@ -29,12 +29,20 @@ let feeds: Record<string, unknown> = {};
 let chatStatus = 200;
 let sfStatus = 200;
 let posted: Posted[] = [];
+/** On: answer as Salesforce does, 50 at a time, oldest first, from a time and after a record. */
+let paged = false;
+type Opened = { key: string; openedOn: string };
+const onePage = (all: Opened[], u: URL) => {
+  const since = Date.parse(u.searchParams.get("since")!), after = u.searchParams.get("after") ?? "";
+  return all.filter((x) => Date.parse(x.openedOn) > since || (Date.parse(x.openedOn) === since && x.key > after))
+    .sort((a, b) => Date.parse(a.openedOn) - Date.parse(b.openedOn) || (a.key < b.key ? -1 : 1)).slice(0, 50);
+};
 
 function fakes() {
   posted = [];
   return outside((u, init) => {
     if (u.href === `${SF}/services/oauth2/token`) return json({ access_token: "svc-1", instance_url: SF });
-    if (u.origin === SF && u.pathname === "/services/apexrest/wcfchatalerts/v1/urgent") return sfStatus === 200 ? json({ asOf: "x", items }) : json({ error: "x" }, sfStatus);
+    if (u.origin === SF && u.pathname === "/services/apexrest/wcfchatalerts/v1/urgent") return sfStatus === 200 ? json({ asOf: "x", items: paged ? onePage(items as Opened[], u) : items }) : json({ error: "x" }, sfStatus);
     if (u.origin === SF && u.pathname === "/services/apexrest/wcfchatalerts/v1/feeds") return sfStatus === 200 ? json(feeds) : json({ error: "x" }, sfStatus);
     if (u.hostname === "chat.googleapis.com") {
       posted.push({ space: u.pathname.split("/")[3], text: (JSON.parse(String(init?.body)) as { text: string }).text });
@@ -58,6 +66,7 @@ beforeEach(async () => {
   feeds = {};
   chatStatus = 200;
   sfStatus = 200;
+  paged = false;
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -111,6 +120,23 @@ describe("urgent follow-ups to the safety space, every minute", () => {
     await pollUrgent(makeEnv({ ...e, SF_MEMBER_URL: undefined }));
     expect(await getState(e, "chat_cursor")).toBeNull();
     expect(seenCalls).toEqual([]);
+  });
+
+  it("announces everyone when more than a page is opened in the same second", async () => {
+    fakes();
+    paged = true;
+    await startAt(60);
+    const at = `${new Date(Date.now() - 30_000).toISOString().slice(0, 19)}Z`;
+    items = Array.from({ length: 120 }, (_, i) => item(`a2XWK0000000${String(i).padStart(6, "0")}`, "high_risk", 0, { openedOn: at }));
+    items.push(item(CALL_1, "call_request", 0, { openedOn: `${new Date(Date.now() - 10_000).toISOString().slice(0, 19)}Z` }));
+    for (let i = 0; i < 3; i++) await pollUrgent(e);
+    expect(posted.map((p) => /\*(\d+) new/.exec(p.text)![1])).toEqual(["50", "50", "20"]);
+    expect(posted[2].text).toContain("1 new call request");
+    expect(await seen()).toBe(121);
+    // The look-back reads them again, page by page, and says nothing twice.
+    for (let i = 0; i < 3; i++) await pollUrgent(e);
+    expect(posted).toHaveLength(3);
+    expect(await getState(e, "chat_after")).toBeNull();
   });
 
   it("starts from now on its first run, so switching on doesn't announce old items", async () => {

@@ -1,9 +1,10 @@
 /**
  * WCF_ChatAlerts: what the WCF web app needs for its Google Chat notices and its hourly Systems watchdog.
  *
- *   GET /services/apexrest/wcfchatalerts/v1/urgent?since=<ISO time>
+ *   GET /services/apexrest/wcfchatalerts/v1/urgent?since=<ISO time>[&after=<key>]
  *       Open High-Risk Result and Call Request follow-ups opened since then (at most 8 days back), oldest first, 50 a page:
  *       { items: [{ key, kind: high_risk | call_request, openedOn, routed: lead | deputy | null, space: urgent | systems | null }] }
+ *       after: the next page, what follows the last item of a full one (its key, and its openedOn as since).
  *   GET /services/apexrest/wcfchatalerts/v1/feeds
  *       Whether each feed into Salesforce still arrives: { feeds: [{ key, state, last, date, count, names }], jobs, space }
  *       state: ok; quiet (something expected didn't come); problem (failed, stuck or late); idle (nothing was expected);
@@ -27,8 +28,10 @@ global without sharing class WCF_ChatAlerts {
     public static final String URGENT = 'urgent';
     public static final String SYSTEMS = 'systems';
 
-    /** One page of new follow-ups. The app asks again from the last one when a page is full. */
+    /** One page of new follow-ups. When a page is full, the app asks for what follows its last one. */
     @TestVisible static final Integer PAGE = 50;
+    /** Comes before every record's Id. */
+    static final Id FIRST = '000000000000000AAA';
     static final Integer MAX_BACK_DAYS = 8;
     static final String TZ = 'America/New_York';
 
@@ -56,7 +59,9 @@ global without sharing class WCF_ChatAlerts {
             if (r == 'urgent') {
                 DateTime since = toTime(req.params.get('since'));
                 if (since == null) { send(400, err('bad_since')); return; }
-                send(200, new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'items' => urgent(since, System.now()) });
+                Id after = req.params.containsKey('after') ? outreachId(req.params.get('after')) : FIRST;
+                if (after == null) { send(400, err('bad_after')); return; }
+                send(200, new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'items' => urgent(since, after, System.now()) });
                 return;
             }
             if (r == 'feeds') { send(200, feeds(System.now())); return; }
@@ -69,8 +74,11 @@ global without sharing class WCF_ChatAlerts {
 
     // =========================== urgent follow-ups ===========================
 
-    /** Open high-risk and call-request follow-ups opened since a time. Kind, time, safety role and space only. */
-    @TestVisible static List<Object> urgent(DateTime since, DateTime now) {
+    /**
+     * Open high-risk and call-request follow-ups opened since a time. Kind, time, safety role and space only. after: leave
+     * out that second's follow-ups up to and including this one, because an import can open more than a page in one second.
+     */
+    @TestVisible static List<Object> urgent(DateTime since, Id after, DateTime now) {
         DateTime floor = now.addDays(-MAX_BACK_DAYS);
         if (since < floor) since = floor;
         String risk = WCF_Outreach.REASON_RISK, pending = WCF_Outreach.PENDING;
@@ -78,7 +86,8 @@ global without sharing class WCF_ChatAlerts {
         Map<String, String> spaces = new Map<String, String>{ KIND_RISK => chatSpace(KIND_RISK), KIND_CALL => chatSpace(KIND_CALL) };
         List<Object> items = new List<Object>();
         for (WCF_Outreach__c o : [SELECT Id, Reason__c, CreatedDate, Assigned_To__c FROM WCF_Outreach__c
-                WHERE Reason__c IN :reasons AND Status__c = :pending AND CreatedDate >= :since
+                WHERE Reason__c IN :reasons AND Status__c = :pending
+                AND (CreatedDate > :since OR (CreatedDate = :since AND Id > :after))
                 ORDER BY CreatedDate ASC, Id ASC LIMIT :PAGE]) {
             String kind = o.Reason__c == risk ? KIND_RISK : KIND_CALL;
             items.add(new Map<String, Object>{
@@ -278,6 +287,13 @@ global without sharing class WCF_ChatAlerts {
         DateTime utcMidnight = DateTime.newInstanceGmt(d, Time.newInstance(0, 0, 0, 0));
         Integer offsetMs = TimeZone.getTimeZone(TZ).getOffset(utcMidnight);
         return utcMidnight.addSeconds(-offsetMs / 1000);
+    }
+    static Id outreachId(String s) {
+        if (String.isBlank(s) || !Pattern.matches('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?', s)) return null;
+        try {
+            Id i = Id.valueOf(s);
+            return i.getSObjectType() == WCF_Outreach__c.SObjectType ? i : null;
+        } catch (Exception e) { return null; }
     }
     static DateTime toTime(String s) {
         if (String.isBlank(s) || !Pattern.matches('\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z', s)) return null;
