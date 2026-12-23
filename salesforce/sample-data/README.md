@@ -10,7 +10,7 @@ which can never receive mail. **Never deploy this folder to Production.** The lo
 | `WCF_SampleClasses` | people on the way to a class, eight classes, check-ins, attendance, ratings, weekly checks, follow-ups |
 | `WCF_SampleDogs` | service dog applications, litters, dogs, placements, handler training and uploads |
 | `WCF_SampleGiving` | volunteers, events, donors, gifts, grants, website donations, thank-yous, inquiries, look-alike pairs |
-| `WCF_SampleStaff` | staff time, form errors, approval requests, community posts |
+| `WCF_SampleStaff` | staff time, form errors, approval requests, community posts, groups and private messages |
 | `WCF_SampleData` | runs the steps, counts what is there, takes it out |
 
 ## The mark
@@ -28,7 +28,8 @@ Every made-up person has a Department that starts with `WCF sample data`. Everyt
 5. Run the `interestCalls` parts a couple of seconds apart. The app's invitation timer reads new interest follow-ups 50 at a time by the
    second they were saved, so more than 50 in one second would hold up everybody after them.
 6. At least 20 minutes after `urgent`, run `openUrgent` (waiting keeps the made-up follow-ups out of the urgent Google Chat notices).
-7. `community` needs someone to hold the community moderator role first. `board` runs as the person who will look at it, who needs
+7. `community` and `communityGroups` need someone to hold the community moderator role first. Topics and groups are named
+   "Sample: ..."; members see them once a super admin has opened the community, and messages once that switch is on too. `board` runs as the person who will look at it, who needs
    the board secretary, chair and responder roles.
 
 Email addresses go on last, and only to people no automation would write to.

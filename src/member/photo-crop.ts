@@ -1,7 +1,7 @@
 // Making a photo ready on the member's own device. For a profile photo: open the picture, let them frame a square, and
 // redraw it as a small JPEG. For a photo on a community post: the whole picture, made smaller. Redrawing keeps only the picture, so the camera's hidden details (like where it was taken) stay behind.
 
-import { PHOTO_MAX_BYTES, PHOTO_MIN_PX, PHOTO_SIDE } from "../lib/photo";
+import { PHOTO_MAX_BYTES, PHOTO_MIN_PX, PHOTO_SIDE, fitted } from "../lib/photo";
 
 /** How the square sits on the picture: zoom 1 = as big as fits; x and y from 0 (left, top) to 1 (right, bottom). */
 export interface Framing { zoom: number; x: number; y: number }
@@ -58,12 +58,6 @@ export async function toJpeg(bmp: ImageBitmap, f: Framing, size = PHOTO_SIDE): P
 const WHOLE: readonly (readonly [number, number])[] = [[1600, 0.85], [1600, 0.7], [1200, 0.7], [900, 0.6]];
 /** Longer and thinner than this isn't taken (worker/photo-data.ts). */
 const MAX_RATIO = 3;
-
-/** The size a picture is drawn at: its longest side at most `longest`, never bigger than it was. */
-export function fitted(w: number, h: number, longest: number): { w: number; h: number } {
-  const by = Math.min(1, longest / Math.max(w, h));
-  return { w: Math.max(1, Math.round(w * by)), h: Math.max(1, Math.round(h * by)) };
-}
 
 /** A whole picture as a JPEG to send with a post, or why it can't be. base64 is what is sent; preview is what is shown. */
 export async function wholeJpeg(f: File): Promise<{ base64: string; preview: string } | "cant_open" | "too_small" | "too_thin" | "too_big"> {

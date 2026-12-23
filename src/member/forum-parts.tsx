@@ -170,7 +170,7 @@ export function Sure({ label, busy, yes, no = "Cancel", onYes, onNo, children }:
   );
 }
 
-export const BLOCK_WORDS = "They won't be able to message you, you won't see their posts, and they aren't told. You can undo it under Private messages.";
+export const BLOCK_WORDS = "They won't be able to message you, and you won't see their posts. They can still see yours, and they aren't told. You can undo it under Private messages.";
 
 /**
  * "Message" on a post opens Private messages at that person. Who it is stays in this page's memory for the one move:

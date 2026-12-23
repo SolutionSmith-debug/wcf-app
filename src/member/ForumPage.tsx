@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../lib/api";
 import {
-  ALT_MAX, POST_MAX, REPLY_MAX, isFresh, type ForumGroup, type ForumPost, type ForumPosted, type ForumReply, type ForumSpace, type ForumTopic, type MemberForum, type ReportReason,
+  ALT_MAX, POST_MAX, REPLY_MAX, isFresh, takenBack, type ForumGroup, type ForumPost, type ForumPosted, type ForumReply, type ForumSpace, type ForumTopic, type MemberForum, type ReportReason,
 } from "../lib/forum";
 import { CONTACT_EMAIL } from "../legal/links";
 import { onLink } from "../lib/router";
@@ -301,15 +301,6 @@ function Space({ space, d, since, myPhoto, topic, group, onEnd, reload, pickTopi
       )}
     </section>
   );
-}
-
-/** The page's own copy once they take something back: a thread with others' replies keeps its place, with nothing in it. */
-export function takenBack(posts: ForumPost[], ref: string): ForumPost[] {
-  return posts.flatMap((p) => {
-    if (p.ref !== ref) return [{ ...p, replies: p.replies.filter((x) => x.ref !== ref) }];
-    const replies = p.replies.filter((x) => x.state === "shown");
-    return replies.length ? [{ ...p, replies, state: "gone" as const, text: null, name: null, photo: null, mine: false, topic: null, picture: null, alt: null, shownOn: null }] : [];
-  });
 }
 
 /** What goes with a new post. */

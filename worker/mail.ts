@@ -85,7 +85,7 @@ function copy(kind: MailKind, origin: string, code: string, facts?: ReminderFact
       };
     }
     case "news":
-      // Someone answered or wrote to them (worker/forum-news.ts). Never says which, who, or where.
+      // Someone answered or wrote to them (worker/forum-news.ts). Never says which, or who.
       return {
         subject: "Something new is in your WCF account",
         lead: "Something new has come in to your WCF account since your last visit.",

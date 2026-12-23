@@ -294,3 +294,12 @@ export function queueOrder(a: StaffPost, b: StaffPost): number {
   const urgent = (p: StaffPost) => (p.watch || p.reports.some((r) => r.reason === "safety") ? 0 : 1);
   return urgent(a) - urgent(b) || a.at.localeCompare(b.at);
 }
+
+/** The member's page once they take something back: a thread with others' replies keeps its place, with nothing in it. */
+export function takenBack(posts: ForumPost[], ref: string): ForumPost[] {
+  return posts.flatMap((p) => {
+    if (p.ref !== ref) return [{ ...p, replies: p.replies.filter((x) => x.ref !== ref) }];
+    const replies = p.replies.filter((x) => x.state === "shown");
+    return replies.length ? [{ ...p, replies, state: "gone" as const, text: null, name: null, photo: null, mine: false, topic: null, picture: null, alt: null, shownOn: null }] : [];
+  });
+}

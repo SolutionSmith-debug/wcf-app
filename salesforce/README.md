@@ -598,31 +598,49 @@ both are settings here, not code, and nothing below is a promise to anyone.
 - `objects/WCF_Community_Setting__c` — one row (Key `community`): open, posting, read every post first, hold a post
   that matches a watch phrase, show the support note, how many reports make a showing post wait again (0 to 5), and
   the watch phrases. With no row the built-in settings apply: closed, every post read first.
+- Topics, groups, photos and private messages (Seth, Dec 23 2026). All of it is off in the built-in settings: a super
+  admin switches photos, private messages and the notice emails on, and moderators add the topics and groups.
+  - `objects/WCF_Community_Group__c` — a topic (a label on posts in the Graduates space) or a group (a space graduates
+    join and leave). Closed, never deleted. `WCF_Community_Membership__c` — who has joined which group.
+  - `objects/WCF_Community_Member__c` — one row per member: private messages on, the version of the message rules they
+    agreed to and when, email notices on, and when they last looked, read and were emailed.
+  - `objects/WCF_Community_Conversation__c`, `WCF_Community_Message__c` — private messages between two graduates.
+    `WCF_Community_Block__c` — who blocked whom. Nobody is told they were blocked.
+  - A post gains its topic or group, and one photo (a Salesforce File on the post) with its description. A report
+    points at a post or a message. Every one of these is Private sharing, with no field access for anyone.
 - `classes/WCF_Forum.cls` — the rules both sides share: the settings, who is in a space (the same lists as
   `WCF_MemberApi`'s classmates and graduates; a test fails if they drift apart), cleaning a post's text, and watch
   phrases. A watch phrase match only puts the post in front of a moderator (and comes first in their list). It never
   creates an outreach, a flag or any record about the person: a trained person reading the post decides what happens.
 - `classes/WCF_MemberForum.cls` — `/services/apexrest/wcfmemberforum/v1/*` for the member service user (`without
-  sharing`; the Contact always comes from the app's session): `GET feed`, `POST page`, `post`, `reply`, `report`,
-  `remove`. A member reaches only their own class's space and, once finished, the graduates' space. Others appear as
+  sharing`; the Contact always comes from the app's session): `GET feed`, `new`, `photo`, `POST page`, `post`,
+  `photo`, `reply`, `report`, `remove`, `group` (join or leave), `seen`, `notices`. A member reaches only their own class's space and, once finished, the graduates' space. Others appear as
   first name and last initial. Nobody can post while the community is closed, posting is paused, or nobody holds the
   moderator role. 40 posts a day at most per member.
-- `classes/WCF_AppForum.cls` — `/services/apexrest/wcfappforum/v1/*` for staff: `GET overview`, `POST space`,
-  `decide` (show, or hide with a picked reason), `say` (post or reply as WCF), `settings`. Moderators (custom
+- `classes/WCF_MemberMessages.cls` — `/services/apexrest/wcfmembermessages/v1/*` for the same service user: the lists, `turn`
+  (on or off), `open`, `send`, `report`, `remove`, `block`. Graduates only, both people must have turned messages on, and
+  one message waits until the other person answers. Staff can read a message only when it is reported.
+- `classes/WCF_ForumNews.cls` — what is new for a member since they last looked (`GET new`), and, for the app's hourly email,
+  `GET due` (Contact Ids of members with something new and email notices on) and `POST noticed`, all on `WCF_MemberForum`'s
+  address. At most one email until the member next looks.
+- `classes/WCF_AppForum.cls` — `/services/apexrest/wcfappforum/v1/*` for staff: `GET overview`, `photo`, `POST space`,
+  `decide` (show, or hide with a picked reason), `message` (decide on a reported private message: the moderator gets that
+  message and the few before it, nothing else), `group` (add, change or close a topic or group), `say` (post or reply as
+  WCF), `settings`. Moderators (custom
   permission `WCF_Community_Moderator`) read and decide; super admins (`WCF_Super_Admin`) change the settings; neither
   role gives the other. A moderator can't decide on a post they wrote as a participant (`WCF_AppSafety.isOwn`).
   The community can't be opened while nobody holds the moderator role.
 - `customPermissions/WCF_Community_Moderator` + `permissionsets/WCF_Community_Moderator` — who moderates. Given on the
   app's Staff access page (it is in `WCF_AppAccess.ROLES`), never named in this repo.
-- `permissionsets/WCF_Member_Service` gains `WCF_MemberForum`; `WCF_Super_Admin` gains `WCF_AppForum`.
-- `classes/WCF_ForumTest.cls` — tests, with made-up people.
-- Deploy order: the three objects and their fields, the custom permission, `WCF_Forum`, `WCF_MemberForum`,
-  `WCF_AppForum`, `WCF_ForumTest`, the changed `WCF_AppAccess`, then the three permission sets. Only then set the app's
+- `permissionsets/WCF_Member_Service` gains `WCF_MemberForum` and `WCF_MemberMessages`; `WCF_Super_Admin` gains `WCF_AppForum`.
+- `classes/WCF_ForumTest.cls`, `WCF_MessagesTest.cls` — tests, with made-up people.
+- Deploy order: the nine objects and their fields, the custom permission, `WCF_Forum`, `WCF_MemberForum`,
+  `WCF_MemberMessages`, `WCF_ForumNews`, `WCF_AppForum`, `WCF_AppTodo`, `WCF_MemberPhoto`, the tests, the changed `WCF_AppAccess`, then the three permission sets. Only then set the app's
   `MEMBER_COMMUNITY` var to "1".
 - Before members are moved over (A.J., Dec 21 2026): a transition date, named moderators with their hours, and a test
   of member reporting and of handing an urgent post to the safety lead. None of that is decided here.
 - Not built yet: a Google Chat notice when a post is held or reported, and a moderator's "hand to the safety
-  responders" step. Both wait for A.J.'s answers.
+  responders" step, and pausing one person's posting or messages. All wait for A.J.'s answers.
 - Production: same order, after the sandbox test and Seth's go-ahead.
 
 ## Alerts and report settings (Seth, Dec 21 2026)

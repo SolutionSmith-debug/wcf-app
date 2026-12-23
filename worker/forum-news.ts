@@ -1,8 +1,8 @@
 // "Something new in your WCF account": the optional community email, sent by the hourly run.
 //
 // It goes to a graduate or a class member when somebody has answered them in the community, or written to them
-// privately, since their last visit. The email never says which, who wrote, or that there is a community: only that
-// something is new and how to sign in. At most one goes out until the person has been back, only between 9 AM and
+// privately, since their last visit. The email never says which, who wrote or what: only that something is new, how to
+// sign in, and that the Community page has the switch for it. At most one goes out until the person has been back, only between 9 AM and
 // 8 PM Eastern, and never to someone who switched it off on the Community page.
 //
 // OFF until a WCF super admin switches it on in the community's settings (Salesforce then lists nobody), and off with

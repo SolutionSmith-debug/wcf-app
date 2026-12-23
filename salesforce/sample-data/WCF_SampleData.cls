@@ -18,7 +18,7 @@ public without sharing class WCF_SampleData {
         'volunteers 1 1', 'events 1 1', 'eventPeople 1 12', 'donors 1 2', 'organizations 1 1', 'gifts 1 4', 'monthly 1 2', 'otherMoney 1 1', 'grants 1 1', 'lastYear 1 1', 'website 1 1', 'thanks 1 1', 'inquiries 1 1', 'doubles 1 1',
         'hours 1 1', 'formErrors 1 1', 'deciders 1 1', 'requests 1 1', 'emails 1 6',
         // 20 minutes later, and once the roles are given:
-        'openUrgent 1 1', 'community 1 1', 'board 1 3'
+        'openUrgent 1 1', 'community 1 1', 'communityGroups 1 1', 'board 1 3'
     };
 
     static void sandboxOnly() {
@@ -75,6 +75,7 @@ public without sharing class WCF_SampleData {
         else if (step == 'deciders') WCF_SampleStaff.deciders();
         else if (step == 'requests') WCF_SampleStaff.requests();
         else if (step == 'community') WCF_SampleStaff.community();
+        else if (step == 'communityGroups') WCF_SampleStaff.groups();
         else if (step == 'board') WCF_SampleStaff.board(part);
         else if (step == 'emails') emails(part);
         else throw new WCF_SampleKit.SampleException('No step called ' + step);
@@ -99,14 +100,17 @@ public without sharing class WCF_SampleData {
 
     // =========================== taking it out again ===========================
 
-    static final String WHO = 'Department LIKE \'WCF sample data %\'', CLS = 'Name LIKE \'Sample Class %\'', PACKET = 'Cycle__r.Name LIKE \'%-SM0_\'';
+    static final String WHO = 'Department LIKE \'WCF sample data %\'', CLS = 'Name LIKE \'Sample Class %\'', PACKET = 'Cycle__r.Name LIKE \'%-SM0_\'', GRP = 'Name LIKE \'Sample: %\'';
 
     /** What to take out, in an order that leaves nothing pointing at something already gone: object | which ones. */
     public static List<String> things() {
         List<String> names = new List<String>();
         for (String e : WCF_SampleGiving.EVENTS) names.add('\'' + e.substringBefore('|') + '\'');
         return new List<String>{
-            'WCF_Community_Report__c|Post__r.Author__r.' + WHO, 'WCF_Community_Post__c|Parent__c != null AND (Author__r.' + WHO + ' OR Cohort__r.' + CLS + ')', 'WCF_Community_Post__c|Author__r.' + WHO + ' OR Cohort__r.' + CLS,
+            'WCF_Community_Report__c|Post__r.Author__r.' + WHO + ' OR Message__r.Sender__r.' + WHO, 'WCF_Community_Post__c|Parent__c != null AND (Author__r.' + WHO + ' OR Cohort__r.' + CLS + ' OR Group__r.' + GRP + ')',
+            'WCF_Community_Post__c|Author__r.' + WHO + ' OR Cohort__r.' + CLS + ' OR Group__r.' + GRP, 'WCF_Community_Message__c|Sender__r.' + WHO + ' OR Conversation__r.Person_A__r.' + WHO + ' OR Conversation__r.Person_B__r.' + WHO,
+            'WCF_Community_Conversation__c|Person_A__r.' + WHO + ' OR Person_B__r.' + WHO, 'WCF_Community_Block__c|Blocker__r.' + WHO + ' OR Blocked__r.' + WHO, 'WCF_Community_Member__c|Member__r.' + WHO,
+            'WCF_Community_Membership__c|Member__r.' + WHO + ' OR Group__r.' + GRP, 'WCF_Community_Group__c|' + GRP,
             'WCF_Governance_Execution__c|Document__r.Name LIKE \'Sample: %\'', 'WCF_Governance_Doc__c|Name LIKE \'Sample: %\'', 'WCF_Board_Note__c|Item__r.' + PACKET, 'WCF_Board_Disclosure__c|Item__r.' + PACKET,
             'WCF_Board_Recipient__c|' + PACKET, 'WCF_Board_Revision__c|Item__r.' + PACKET, 'WCF_Board_Item__c|' + PACKET + ' OR From_Request__r.Title__c LIKE \'Sample:%\'', 'WCF_Board_Cycle__c|Name LIKE \'%-SM0_\'',
             'WCF_Board_Seat__c|Name LIKE \'%(sample)\'', 'WCF_Approval_Request__c|Title__c LIKE \'Sample:%\'', 'WCF_Decision_Authority__c|Basis__c = \'Sample data\'', 'WCF_Time_Entry__c|Note__c = \'Sample data\'', 'WCF_Staff_Cost_Rate__c|Hourly_Cost__c IN (38.43, 41.17)',

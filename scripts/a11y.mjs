@@ -486,6 +486,14 @@ const memberSteps = (t) => [
     await t.page.locator(".forum-space .forum-write button[type=submit]").first().click();
     await t.page.waitForSelector(".page-head ~ .notice-ok, .forum-space [role=alert]");
   }],
+  ["/member-community (a reported private message, adding a topic, changing a group)", async () => {
+    await t.go("/member-community");
+    await t.page.waitForSelector(".forum-before");
+    await t.page.locator(".forum-post:has(.forum-before) button", { hasText: "Take down" }).first().click();
+    await t.page.locator("button", { hasText: "Add a topic" }).click();
+    await t.page.locator(".forum-kind", { hasText: "Groups" }).locator("button", { hasText: "Change" }).first().click();
+    await t.page.waitForFunction(() => document.querySelectorAll(".forum-group-form").length === 2);
+  }],
   ["/member/reset (code step)", async () => {
     await t.go("/member/reset");
     await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
@@ -778,6 +786,54 @@ const memberSteps = (t) => [
     if (await back.count()) { await back.click(); await t.page.waitForSelector(".forum-entry [role=group]"); }
     const grads = t.page.locator(".chip", { hasText: "Graduates" });
     if (await grads.count()) await grads.click();
+  }],
+  ["/member/community (one topic, writing a post with a photo, about to block someone)", async () => {
+    await t.go("/member/community");
+    await t.page.locator(".chip", { hasText: "Graduates" }).click();
+    await t.page.selectOption(".forum-topic select", "Sleep");
+    await t.page.waitForSelector(".forum-entry");
+    await t.page.click(".forum-more summary");
+    const b64 = await t.page.evaluate(() => {
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 420;
+      c.getContext("2d").fillRect(80, 60, 300, 200);
+      return c.toDataURL("image/jpeg", 0.8).split(",")[1];
+    });
+    await t.page.setInputFiles(".forum-write input[type=file]", { name: "walk.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") });
+    await t.page.waitForSelector(".forum-write .forum-photo");
+    await t.page.locator(".forum-entry button", { hasText: "Block" }).first().click();
+    await t.page.waitForSelector(".forum-entry [role=group]");
+  }],
+  ["/member/community (the groups)", async () => {
+    await t.go("/member/community");
+    await t.page.locator(".chip", { hasText: "Groups" }).click();
+    await t.page.waitForSelector(".forum-groups");
+  }],
+  ["/member/community (one group, with a photo, about to leave)", async () => {
+    await t.page.locator(".forum-groups button", { hasText: "Open" }).first().click();
+    await t.page.waitForSelector(".forum-threads .forum-photo");
+    await t.page.click("text=Leave this group");
+    await t.page.waitForSelector("section [role=group]");
+  }],
+  ["/member/messages (conversations, people to write to, how it works)", async () => {
+    await t.go("/member/messages");
+    await t.page.waitForSelector(".msg-list");
+    await t.page.click(".msg-how summary");
+  }],
+  ["/member/messages (one conversation, reporting a message)", async () => {
+    await t.page.locator(".msg-list button").last().click();
+    await t.page.waitForSelector(".msg-thread .msg");
+    const report = t.page.locator(".msg-thread button", { hasText: "Report" }).first();
+    if (await report.count()) { await report.click(); await t.page.waitForSelector(".msg-thread fieldset"); }
+  }],
+  ["/member/messages (what someone reads before turning them on)", async () => {
+    // Answered here, not saved: the passes share one sample member.
+    const off = { graduate: true, on: true, takes: false, again: false, talks: [], people: [], blocked: [{ ref: "x", name: "Reese E.", photo: null }] };
+    await t.page.route("**/api/member/messages", (r) => r.fulfill({ json: off }));
+    await t.go("/member/messages");
+    await t.page.waitForSelector(".forum-terms");
+    await t.page.unroute("**/api/member/messages");
   }],
   ["/member/help", async () => {
     await t.go("/member/help");

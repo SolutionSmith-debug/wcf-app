@@ -183,7 +183,7 @@ function Choices({ d, onChanged, onEnd }: { d: MemberMessages; onChanged: () => 
 
 // ── one conversation ─────────────────────────────────────────────────────────
 
-const NOTE = `Private between the two of you. WCF sees a message only if one of you reports it: a moderator then sees that message and the ${REPORT_CONTEXT} before it.`;
+const NOTE = `Private between the two of you. In the app, WCF sees a message only if one of you reports it: a moderator then sees that message and the ${REPORT_CONTEXT} before it.`;
 
 function Conversation({ to, onBack, onEnd }: { to: To; onBack: () => void; onEnd: (why: string) => void }) {
   const [t, setT] = useState<MessageThread | null>(null);

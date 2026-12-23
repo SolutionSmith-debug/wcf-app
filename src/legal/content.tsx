@@ -69,7 +69,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             printed or undo that, say whether a payment was a gift, add, finish, skip or put back a donor&rsquo;s thank-you, change
             when thank-yous are made (never the donor&rsquo;s name, an amount or the message), make a donor&rsquo;s giving history as
             a PDF (which year), show or take down a post
-            in the member community (and the reason you picked, never the post), post there as WCF (not your words), change
+            in the member community (and the reason you picked, never the post), see, leave or take down a private message a
+            member reported (never the message or who wrote it), post there as WCF (not your words), add, change or close a
+            topic or group (never its name), change
             the community's settings (which switches are on, never the watch phrases), add or remove a note about someone&rsquo;s
             volunteering (whose record, never the note), connect or disconnect an AI
             agent, or an agent you connected does something as you, with the record's ID and whether it worked. The log
@@ -109,6 +111,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             Members&rsquo; community posts show, with their names, only to staff who hold the Community moderator role. A
             moderator who is also a participant can&rsquo;t show or take down their own post. When you post there as WCF,
             members see &ldquo;Warriors Choice Foundation&rdquo;, and Salesforce keeps which staff member posted it.
+          </li>
+          <li>
+            Private messages between two graduates never show to staff in this app, unless one of the two reports a
+            message. Community moderators then see that message and up to 5 before it, with both names, and nothing else
+            of the conversation. Each time reported messages show to a moderator, that is logged.
           </li>
         </ul>
         <h2>Event sign-ups and notes about volunteers</h2>
@@ -171,7 +178,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           Staff whom WCF permits in Salesforce may connect their own AI agent (such as an AI assistant) to this app. They
           approve each connection here, and WCF doesn't limit it to one company. The agent works as that staff member and
           sees only what they can see, but never assessment scores, high-risk or check-in follow-ups, safety roles, the
-          Systems page, member accounts or members&rsquo; community posts. It can record outreach, assign work or set follow-up dates only if the staff
+          Systems page, member accounts, or members&rsquo; community posts or private messages. It can record outreach, assign work or set follow-up dates only if the staff
           member allows that when connecting it. What an agent reads leaves WCF and goes to the company that runs the
           agent, under that company's terms.
         </p>
@@ -388,6 +395,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event or offer to volunteer, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name.</li>
+          <li>If you finish the course and turn on private messages, only you and the person you write to see them in the app, unless one of you reports a message to WCF.</li>
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts, dog records and your practice log in Salesforce, training photos and videos in this website's storage.</li>
           <li>If you help at a WCF event, staff can scan your volunteer pass to check you in. That records in WCF's Salesforce that you came and your volunteer hours. The pass is a code made by this website: it shows no name, email address or ID.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
@@ -401,7 +409,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you posted, replied, reported a post or took one back in the community (never the words), and when we sent you a reminder (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>If you create an account without an invitation</h2>
@@ -554,10 +562,12 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>The community</h2>
         <p>
           When WCF has opened it, the Community page has a space for your class and, once you finish the course, a
-          space for graduates. Posting is your choice. If you post or reply:
+          space for graduates, with topics to post under and groups you can join. Posting is your choice. If you post or reply:
         </p>
         <ul>
-          <li><strong>Who sees it</strong>: the people in that space, beside your first name, last initial and photo. No one outside the space sees it, and no member sees more about you than that.</li>
+          <li><strong>Who sees it</strong>: the people in that space, beside your first name, last initial and photo. No one outside the space sees it, and no member sees more about you than that. What you write in a group shows to the graduates in that group, and any graduate can join one.</li>
+          <li><strong>Groups</strong>: members see how many graduates are in a group, never a list of who. WCF&rsquo;s Salesforce keeps which groups you joined. If you leave one, your posts there stop showing to the others.</li>
+          <li><strong>Photos</strong>: when WCF allows them, you can add a photo to a post. Your device makes it smaller first, which leaves out where it was taken, and this website takes out any other hidden details before saving it. It shows to the same people as the post, it may wait until WCF staff have seen it, and it is kept as a file in WCF&rsquo;s Salesforce. No outside service looks at it.</li>
           <li><strong>WCF staff</strong> who look after the community can read every post, with your full name, including one that isn&rsquo;t showing to members. WCF&rsquo;s Salesforce administrators can also see posts in Salesforce.</li>
           <li><strong>Where it is kept</strong>: in WCF&rsquo;s Salesforce, with your record. This website doesn&rsquo;t keep a copy.</li>
           <li><strong>Waiting and taking down</strong>: a post may wait until WCF staff have read it before others see it, and WCF may take a post down. You&rsquo;re shown when your own post is waiting or was taken down.</li>
@@ -565,7 +575,22 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Taking a post back</strong>: you can take back anything you wrote. It stops showing to members. WCF keeps it in its records.</li>
           <li><strong>Reporting</strong>: if you report someone&rsquo;s post, WCF staff see the reason you chose and when. Your report is saved with your record in Salesforce so the same post can&rsquo;t be reported twice by one person. The person who wrote the post isn&rsquo;t told who reported it.</li>
           <li><strong>If you leave</strong>: if you leave a class, or WCF takes you out of a program, your posts in that space stop showing to other members.</li>
+          <li><strong>When you last looked</strong>: WCF&rsquo;s Salesforce keeps when you last opened the Community page, so new replies can be marked as new.</li>
           <li><strong>AI agents</strong> used by WCF staff (see below) never get community posts.</li>
+        </ul>
+        <h2>Private messages</h2>
+        <p>
+          When WCF has switched them on, people who have finished the course can write to each other, one to one. Nobody
+          can write to you unless you turn messages on, and you read how they work first. If you do:
+        </p>
+        <ul>
+          <li><strong>Who sees a message</strong>: you and the person you wrote to. WCF staff can&rsquo;t open or search conversations in this app.</li>
+          <li><strong>If one of you reports a message</strong>: WCF&rsquo;s community moderators see that message and up to 5 messages before it, with both of your full names, the reason chosen and when. They don&rsquo;t see the rest of the conversation. The other person isn&rsquo;t told who reported it. WCF may take the message down.</li>
+          <li><strong>Where they are kept</strong>: in WCF&rsquo;s Salesforce, with your record and the other person&rsquo;s. This website doesn&rsquo;t keep a copy. WCF&rsquo;s Salesforce administrators run that system, so they could reach messages there, for example if the law requires it.</li>
+          <li><strong>The list of words and phrases</strong>: a message is checked against the same list as posts, for one reason only: to show you, the writer, a short note with the crisis lines. A match isn&rsquo;t saved, and it isn&rsquo;t shown or sent to anyone.</li>
+          <li><strong>Who can find you</strong>: once you turn messages on, other graduates who have them on see your first name, last initial and photo in the list of people they can write to. WCF&rsquo;s Salesforce keeps that you turned them on, when, and which words you agreed to.</li>
+          <li><strong>Taking back, blocking and turning off</strong>: you can take back a message you sent, and it stops showing to both of you, though WCF keeps it in its records. If you block someone, they can&rsquo;t write to you and you don&rsquo;t see their posts. They can still see yours. They aren&rsquo;t told, and WCF&rsquo;s Salesforce keeps the block. You can turn messages off at any time.</li>
+          <li><strong>AI agents</strong> used by WCF staff never get private messages.</li>
         </ul>
         <p>
           When you send an application, WCF's service dog staff get an email with a copy of it and your
@@ -590,7 +615,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <p>
           We email you about your account: an invitation, a code, or a notice that your password
           changed or a passkey was added. If you care for a WCF dog and give a dog record a next due date, we also email a reminder
-          that something in your account is due, without saying what. These emails don't name a program, your
+          that something in your account is due, without saying what. If you use the community, WCF may email you that something
+          new is in your account when someone answers you or sends you a message: at most one until you&rsquo;ve been back, and you
+          can switch it off on the Community page. These emails don't name a program, your
           dog or your records, in case someone else sees your phone. If you send
           an application, WCF's Salesforce emails you that it arrived and about your next steps, and
           those emails do name the program. Account email
@@ -632,7 +659,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           WCF staff may use an AI agent (such as an AI assistant) to help with their work. A staff member&rsquo;s agent works as
           them on the staff side of this website and can read what they can see about you there, such as your program steps,
           your class and notes about WCF&rsquo;s calls with you. What it reads goes to the company that runs the agent. It never
-          gets your assessment scores, your safety follow-ups or what you post in the community, and each time it opens your record that is logged. This website
+          gets your assessment scores, your safety follow-ups, what you post in the community or your private messages, and each time it opens your record that is logged. This website
           itself doesn&rsquo;t send your records to AI services.
         </p>
         <p>Cookies are listed in the <a href="/cookies">cookie notice</a>.</p>
@@ -679,15 +706,17 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           finish, of other graduates. Keep who took part to yourself. Don't share, copy, screenshot or post
           these lists or photos, and don't use them to contact anyone who hasn't agreed to hear from you.
         </p>
-        <h2>The community</h2>
+        <h2>The community and private messages</h2>
         <p>
           When WCF has opened it, the Community page is a place to talk with the people in your class and, once you
-          finish, with other graduates. No one reads posts as they arrive, and no one watches the community day and
+          finish, with other graduates. Graduates may also be able to send each other private messages. No one reads posts or
+          messages as they arrive, and no one watches the community day and
           night, so it is never the way to get help in an emergency: use the crisis lines above.
         </p>
         <ul>
           <li>What&rsquo;s said there stays there. Don&rsquo;t copy, screenshot or share what someone else wrote, or who wrote it.</li>
-          <li>Be respectful, even when you disagree. No threats, harassment, selling or advertising.</li>
+          <li>Be respectful, even when you disagree. No threats, harassment, selling or advertising. This goes for private messages too, and if someone stops answering or asks you to stop, stop.</li>
+          <li>Only post a photo you took or may share, and only with the OK of anyone in it.</li>
           <li>Keep private details out: phone numbers, addresses, and health or legal details, yours or anyone else&rsquo;s.</li>
           <li>What members post is their own view. It isn&rsquo;t advice from WCF, and it isn&rsquo;t medical advice.</li>
           <li>WCF staff can read every post. WCF may hold a post until staff have read it, take a post down, or pause posting for everyone.</li>

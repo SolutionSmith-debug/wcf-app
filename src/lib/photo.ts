@@ -19,3 +19,9 @@ export function initials(name: string): string {
   const last = parts.length > 1 ? parts[parts.length - 1][0] : "";
   return (first + last).toUpperCase();
 }
+
+/** The size a picture is drawn at: its longest side at most `longest`, never bigger than it was. */
+export function fitted(w: number, h: number, longest: number): { w: number; h: number } {
+  const by = Math.min(1, longest / Math.max(w, h));
+  return { w: Math.max(1, Math.round(w * by)), h: Math.max(1, Math.round(h * by)) };
+}
