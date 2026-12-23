@@ -1,0 +1,27 @@
+/* Finances: money received. Gray by where it came from; red only for the line that is picked. */
+.fin-pick { margin: 12px 0 0; }
+.fin-split { display: grid; grid-template-columns: minmax(260px, 5fr) minmax(0, 9fr); gap: 16px 36px; align-items: start; }
+.fin-parts { list-style: none; margin: 0; padding: 0; }
+.fin-parts li { border-bottom: 1px solid var(--line); }
+.fin-parts button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 44px; gap: 10px; align-items: center; width: 100%; min-height: 48px; padding: 8px 6px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.fin-parts button:hover { background: var(--chip); }
+.fin-parts button[aria-pressed="true"] { background: var(--chip); box-shadow: inset var(--bar) 0 0 #DB0000; padding-left: 14px; }
+.fin-name { text-decoration: underline; text-decoration-color: var(--edge); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.fin-parts button[aria-pressed="true"] .fin-name { font-weight: 700; text-decoration: none; }
+.fin-parts b { font-size: 18px; }
+.fin-share { font-size: 14px; color: var(--muted); text-align: right; }
+.fin-read { margin: 0 0 4px; min-height: 24px; }
+.fin-wait { display: flex; gap: 12px; align-items: baseline; margin: 16px 0 0; }
+.fin-wait .part { position: relative; top: 2px; }
+.fin-left { list-style: none; margin: 0; padding: 0; }
+.fin-left li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.fin-left li:last-child { border-bottom: 0; }
+.fin-left b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.bk-more { margin: 0; }
+.bk-more > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.fin-notes { margin: 0; padding-left: 20px; }
+.fin-notes li { margin: 4px 0; }
+@media (max-width: 900px) { .fin-split { grid-template-columns: minmax(0, 1fr); } }
+
+/* Gifts and donors: the one sentence a chart is there to say */
+.giv-read { margin: 4px 0 12px; }

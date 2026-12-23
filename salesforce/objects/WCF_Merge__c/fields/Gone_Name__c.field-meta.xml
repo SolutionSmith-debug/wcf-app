@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Gone_Name__c</fullName>
+    <description>The name on the other record when the merge was asked for.</description>
+    <label>Merged Name</label>
+    <length>121</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

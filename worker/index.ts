@@ -47,9 +47,12 @@ import { markDaily, mockWatch, readWatch, runWatch } from "./watch";
 import { timeStaff } from "./time";
 import { afterCourse } from "./postclass";
 import { approvals } from "./approvals";
+import { merges } from "./merge";
 import { board } from "./board";
 import { teams } from "./teams";
 import { development } from "./development";
+import { finance } from "./finance";
+import { books, quickbooksCallback } from "./quickbooks";
 import { giving } from "./giving";
 import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
@@ -475,6 +478,8 @@ app.route("/api/weekly-checks", weeklyChecks);
 app.route("/api/after-course", afterCourse);
 // Staff approvals (approvals.ts) and board and committee review, roster and governance register (board.ts).
 app.route("/api/approvals", approvals);
+// One person, one record: possible duplicates, an approved merge, and undoing it (merge.ts).
+app.route("/api/merge", merges);
 app.route("/api/board", board);
 // Resiliency teams: build them by drag and drop; Salesforce keeps each team's Google Chat space in step (teams.ts).
 app.route("/api/teams", teams);
@@ -500,6 +505,11 @@ app.route("/api/forum", forumStaff);
 app.route("/api/alerts", alerts);
 // Development: gifts, donors, shop, newsletter, donor map, grants, funder report (development.ts).
 app.route("/api/development", development);
+// Finances: money received, totals only (finance.ts).
+app.route("/api/finance", finance);
+// Finances: spending, read from QuickBooks (quickbooks.ts).
+app.route("/api/finance/books", books);
+app.get("/auth/quickbooks", quickbooksCallback);
 // Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).
 app.route("/api/giving", giving);
 // Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
@@ -552,3 +562,6 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env>;
+
+/** For the test that knocks on every address (test/front-door.test.ts). */
+export { app };

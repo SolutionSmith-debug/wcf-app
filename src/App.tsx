@@ -24,12 +24,13 @@ import { ConnectAgentPage } from "./pages/ConnectAgentPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
 import { WeeklyChecksPage } from "./pages/WeeklyChecksPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
+import { MergePage, MergePairPage } from "./pages/MergePage";
 import { BoardPage } from "./pages/BoardPage";
 import { BoardCyclePage } from "./pages/BoardCyclePage";
 import { BoardRosterPage } from "./pages/BoardRosterPage";
 import { BoardRegisterPage } from "./pages/BoardRegisterPage";
 import { TimePage } from "./pages/TimePage";
-import { SpendingPage } from "./pages/SpendingPage";
+import { FinancesPage } from "./pages/FinancesPage";
 import { StorePage } from "./pages/StorePage";
 import { DropOffPage } from "./pages/DropOffPage";
 import { ProgressPage } from "./pages/ProgressPage";
@@ -119,13 +120,15 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
       {route.name === "staffAccess" && <StaffAccessPage />}
       {route.name === "training" && <TrainingStaffPage />}
       {route.name === "weeklyChecks" && <WeeklyChecksPage tab={route.tab} week={route.week} cohort={route.cohort} />}
+      {route.name === "mergePair" && <MergePairPage keep={route.keep} gone={route.gone} />}
+      {route.name === "merge" && <MergePage id={route.id} />}
       {route.name === "approvals" && <ApprovalsPage show={route.show} />}
       {route.name === "board" && <BoardPage />}
       {route.name === "boardCycle" && <BoardCyclePage key={route.id} id={route.id} />}
       {route.name === "boardRoster" && <BoardRosterPage />}
       {route.name === "boardRegister" && <BoardRegisterPage />}
       {route.name === "time" && <TimePage week={route.week} />}
-      {route.name === "finance" && <SpendingPage months={route.months} />}
+      {route.name === "finance" && <FinancesPage view={route.view} period={route.period} source={route.source} months={route.months} />}
       {route.name === "store" && <StorePage />}
       {route.name === "forum" && <CommunityReviewPage />}
       {route.name === "alerts" && <AlertsPage area={route.area} />}

@@ -26,12 +26,14 @@ private class WCF_AppDevelopmentTest {
         insert fund;
 
         List<Opportunity> opps = new List<Opportunity>{
-            gift('Ann recent', donation, byId.get(cs[0].Id), 100, TODAY.addDays(-3)),
-            gift('Ann last year', donation, byId.get(cs[0].Id), 50, TODAY.addDays(-400)),
-            gift('Bea old', donation, byId.get(cs[1].Id), 500, TODAY.addMonths(-18)),
-            gift('Cy old', donation, byId.get(cs[2].Id), 900, TODAY.addMonths(-15)),
-            gift('Dot old', donation, byId.get(cs[3].Id), 200, TODAY.addMonths(-16)),
-            gift('ZZTEST gift', donation, byId.get(cs[0].Id), 1000, TODAY.addDays(-2)),
+            gift('Ann Donor Donation recent', donation, byId.get(cs[0].Id), 100, TODAY.addDays(-3)),
+            gift('Ann Donor Donation last year', donation, byId.get(cs[0].Id), 50, TODAY.addDays(-400)),
+            gift('Bea Lapsed Donation', donation, byId.get(cs[1].Id), 500, TODAY.addMonths(-18)),
+            gift('Cy Imported Donation', donation, byId.get(cs[2].Id), 900, TODAY.addMonths(-15)),
+            gift('Dot Gone Donation', donation, byId.get(cs[3].Id), 200, TODAY.addMonths(-16)),
+            gift('ZZTEST Donation', donation, byId.get(cs[0].Id), 1000, TODAY.addDays(-2)),
+            gift('Ann Donor Golf Foursome', donation, byId.get(cs[0].Id), 600, TODAY.addDays(-4)),
+            gift('Ann Donor', donation, byId.get(cs[0].Id), 75, TODAY.addDays(-5)),
             new Opportunity(Name = 'Dev Grant Ask', RecordTypeId = grant, AccountId = fund.Id, StageName = 'Application Submitted',
                 CloseDate = TODAY.addDays(40), npsp__Requested_Amount__c = 25000),
             new Opportunity(Name = 'Dev Grant Won', RecordTypeId = grant, AccountId = fund.Id, StageName = 'Closed Won', Amount = 10000,
@@ -40,7 +42,7 @@ private class WCF_AppDevelopmentTest {
         if (rts.containsKey('Service_Dog_Application_Fee'))
             opps.add(gift('Fee', rts.get('Service_Dog_Application_Fee').getRecordTypeId(), byId.get(cs[0].Id), 35, TODAY.addDays(-1)));
         insert opps;
-        insert new npsp__Grant_Deadline__c(Name = 'Interim report', npsp__Opportunity__c = opps[6].Id, npsp__Type__c = 'Interim Report',
+        insert new npsp__Grant_Deadline__c(Name = 'Interim report', npsp__Opportunity__c = opps[8].Id, npsp__Type__c = 'Interim Report',
             npsp__Grant_Deadline_Due_Date__c = TODAY.addDays(10), npsp__Grant_Deliverable_Requirements__c = 'Private requirement text');
 
         insert new List<npe03__Recurring_Donation__c>{
@@ -123,12 +125,39 @@ private class WCF_AppDevelopmentTest {
             Map<String, Object> g = m(b.get('gifts'));
             System.assertEquals(true, g.get('available'));
             Map<String, Object> recent = m(g.get('recent'));
-            System.assertEquals(1, recent.get('gifts'), 'only Ann\'s gift in the last 30 days: no fee, no ZZTEST');
+            System.assertEquals(1, recent.get('gifts'), 'only Ann\'s donation in the last 30 days: no fee, no golf, nothing unsorted, no ZZTEST');
             System.assertEquals(100, ((Decimal) recent.get('amount')).intValue());
             System.assertEquals(new List<Object>{ 'Ann Donor' }, pluck(g.get('recentGifts'), 'donor'));
             System.assertEquals(12, l(g.get('months')).size());
             System.assert((Integer) g.get('thanksWaiting') >= 1);
+            Map<String, Object> waiting = m(g.get('unsorted'));
+            System.assertEquals(2, waiting.get('count'), 'the golf team and the record that doesn\'t say wait for staff');
+            System.assertEquals(675, ((Decimal) waiting.get('amount')).intValue());
             System.assert(!JSON.serialize(b).contains('ZZTEST'));
+        }
+    }
+
+    @IsTest static void showsWhoGaveInTheLast12Months() {
+        System.runAs(dev()) {
+            Map<String, Object> d = m(call('overview', null).get('donors'));
+            System.assertEquals(true, d.get('available'));
+            System.assertEquals(2, d.get('donors'), 'Ann, and Helping Fund for its grant');
+            System.assertEquals(2, d.get('gifts'));
+            System.assertEquals(10100, ((Decimal) d.get('amount')).intValue());
+            System.assertEquals(1, d.get('fresh'), 'Ann gave more than a year ago, so only the fund is new');
+            System.assertEquals(0, d.get('again'));
+            System.assertEquals(5050, ((Decimal) d.get('typical')).intValue(), 'the middle of two gifts');
+            System.assertEquals(new List<Object>{ 'Helping Fund', 'Ann Donor' }, pluck(d.get('top'), 'donor'), 'largest first');
+            System.assertEquals(12, l(d.get('months')).size());
+            Integer newHere = 0, back = 0;
+            for (Object x : l(d.get('months'))) { newHere += (Integer) m(x).get('fresh'); back += (Integer) m(x).get('back'); }
+            System.assertEquals(1, newHere);
+            System.assertEquals(1, back);
+            Map<Object, Object> sizes = new Map<Object, Object>();
+            for (Object x : l(d.get('sizes'))) sizes.put(m(x).get('least'), m(x).get('gifts'));
+            System.assertEquals(1, sizes.get('100'));
+            System.assertEquals(1, sizes.get('5000'));
+            System.assertEquals(0, sizes.get('0'));
         }
     }
 
@@ -199,6 +228,33 @@ private class WCF_AppDevelopmentTest {
             String text = JSON.serialize(b);
             for (String name : new List<String>{ 'Pat', 'Quinn', 'Served', 'Later' }) System.assert(!text.contains(name), name);
             System.assertEquals(200, call('outcomes', new Map<String, String>{ 'period' => 'all' }).get('_status'));
+        }
+    }
+
+    /** A seat counts, asking about a class doesn't; signing up counts, canceling or only being invited doesn't. */
+    @IsTest static void funderReportCountsSeatsAndRealSignups() {
+        Contact ann = [SELECT Id FROM Contact WHERE LastName = 'Donor'], bea = [SELECT Id FROM Contact WHERE LastName = 'Lapsed'], cy = [SELECT Id FROM Contact WHERE LastName = 'Imported'];
+        insert new Program_Enrollment__c(Contact__c = ann.Id, Cohort__c = [SELECT Id FROM Cohort__c WHERE Name = 'Development Test Cohort'].Id, Status__c = 'Interested');
+        Id rt = Schema.SObjectType.Campaign.getRecordTypeInfosByDeveloperName().get('Volunteers_Campaign').getRecordTypeId();
+        Campaign day = new Campaign(Name = 'Dev Pantry Day', RecordTypeId = rt, IsActive = true, StartDate = TODAY, EndDate = TODAY);
+        insert day;
+        Set<String> have = new Set<String>();
+        for (CampaignMemberStatus s : [SELECT Label FROM CampaignMemberStatus WHERE CampaignId = :day.Id]) have.add(s.Label);
+        List<CampaignMemberStatus> missing = new List<CampaignMemberStatus>();
+        Integer n = 50;
+        for (String label : new List<String>{ 'Confirmed', 'Canceled' })   // every campaign starts with Sent
+            if (!have.contains(label)) missing.add(new CampaignMemberStatus(CampaignId = day.Id, Label = label, SortOrder = n++));
+        insert missing;
+        insert new List<CampaignMember>{
+            new CampaignMember(CampaignId = day.Id, ContactId = ann.Id, Status = 'Confirmed'),
+            new CampaignMember(CampaignId = day.Id, ContactId = bea.Id, Status = 'Canceled'),
+            new CampaignMember(CampaignId = day.Id, ContactId = cy.Id, Status = 'Sent')
+        };
+        System.runAs(dev()) {
+            Map<String, Object> b = call('outcomes', new Map<String, String>{ 'period' => '12m' });
+            System.assertEquals(1, m(b.get('resiliency')).get('enrolled'), 'Interested is not a seat');
+            System.assertEquals(1, m(b.get('community')).get('signups'), 'not canceled, not only invited');
+            System.assertEquals(1, m(b.get('community')).get('people'));
         }
     }
 

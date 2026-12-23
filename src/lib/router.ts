@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { LegalDoc } from "../legal/content";
+import { isPeriod } from "./finance";
 import type { SummaryDays, SummaryProgram } from "./types";
 import { WINDOWS, type WindowKey } from "./path";
 import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
@@ -50,6 +51,9 @@ export type Route =
   /** filter: the follow-ups alone (Home's tiles). Without one, everything waiting on this person, or one track of it. */
   | { name: "work"; filter: string | null; track: TodoTrack | null }
   | { name: "person"; id: string }
+  /** Two records of one person side by side (keep stays), and one merge from the request to undoing it. */
+  | { name: "mergePair"; keep: string; gone: string }
+  | { name: "merge"; id: string }
   | { name: "people" }
   | { name: "resiliency"; cohort: string | null }
   | { name: "teams"; cohort: string }
@@ -74,7 +78,8 @@ export type Route =
   | { name: "boardRegister" }
   /** week: the Monday shown, YYYY-MM-DD; null = this week. */
   | { name: "time"; week: string | null }
-  | { name: "finance"; months: 6 | 12 | 18 }
+  /** Finances: money received (a period, and the source picked in the chart), or spending (how many months back). */
+  | { name: "finance"; view: "received" | "spending" | "time"; period: string; source: string | null; months: 6 | 12 | 18 }
   | { name: "store" }
   | { name: "dogReview"; id: string }
   /** The member community for staff: moderators' waiting list and spaces, super admins' settings. */
@@ -111,6 +116,8 @@ export function parse(loc: Location): Route {
   if (p === "/") return { name: "home" };
   if (p === "/work") return { name: "work", filter: q.get("filter"), track: TODO_TRACKS.find((t) => t.key === q.get("track"))?.key ?? null };
   if (p === "/people") return { name: "people" };
+  const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
+  if (mg) return mg[2] ? { name: "mergePair", keep: mg[1], gone: mg[2] } : { name: "merge", id: mg[1] };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
   const tc = q.get("cohort");
   if (p === "/resiliency/teams" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "teams", cohort: tc };
@@ -152,9 +159,13 @@ export function parse(loc: Location): Route {
     const w = q.get("week");
     return { name: "time", week: w && /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : null };
   }
-  if (p === "/finance") {
-    const m = q.get("months");
-    return { name: "finance", months: m === "6" ? 6 : m === "18" ? 18 : 12 };
+  if (p === "/finance" || p === "/finance/spending" || p === "/finance/staff-time") {
+    const m = q.get("months"), period = q.get("period");
+    return {
+      name: "finance", view: p === "/finance" ? "received" : p === "/finance/spending" ? "spending" : "time", months: m === "6" ? 6 : m === "18" ? 18 : 12,
+      // What is picked in the chart: where money came from, or an account in the books. The page checks it against its own list.
+      period: isPeriod(period) ? period : "12m", source: (q.get("source") ?? q.get("account"))?.slice(0, 100) || null,
+    };
   }
   if (p === "/store") return { name: "store" };
   if (p === "/member-community") return { name: "forum" };

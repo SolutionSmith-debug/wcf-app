@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { refusalText } from "../lib/refusals";
 import { ago, dueDate, money, shortDate, timeOfDay } from "../lib/format";
-import { navigate } from "../lib/router";
+import { navigate, onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import { ASK_LIMITS, REQUIRED, type ApprovalAsk, type ApprovalQueue, type ApprovalRequest, type ApprovalRule, type ApprovalType, type Blocked } from "../lib/approvals-types";
 import { Section } from "../components/Section";
@@ -124,6 +124,7 @@ function RequestDetail({ r, onChanged }: { r: ApprovalRequest; onChanged: (text:
       {r.overLimit && <p className="notice">This is over the amount staff can approve, so it can only go to the board.</p>}
       {r.status === "Awaiting board" && <p className="small">The board&rsquo;s Secretary has it as a draft decision item. It moves once the board&rsquo;s formal action is recorded.</p>}
       {r.canDecide && <DecideForm r={r} onChanged={onChanged} />}
+      {r.mergeId && <div className="row-actions"><a className="btn-line" href={`/merge/${r.mergeId}`} onClick={onLink}>{r.status === "Approved" ? "Open the merge to carry it out" : "See the two records side by side"}</a></div>}
       {r.canMarkDone && <DoneForm id={r.id} onChanged={onChanged} />}
       {r.canWithdraw && <WithdrawButton id={r.id} onChanged={onChanged} />}
     </div>
@@ -283,6 +284,7 @@ function AskForm({ rules, onSent }: { rules: ApprovalRule[]; onSent: (text: stri
         </select>
       </div>
       {rule && <p className="small">{rule.approver ? <>Decided by {rule.approver}{rule.alternate ? <>, or {rule.alternate} when {rule.approver} is the one asking</> : null}.</> : "Nobody is named to approve this yet, so it will wait until someone is."}{rule.maxAmount !== null && <> Staff can approve up to {money(rule.maxAmount)}; above that it goes to the board.</>}{rule.requirements && <> {rule.requirements}</>}</p>}
+      {type === "merge" && <p className="notice-plain">Two records of one person? Start from their page instead: open <a href="/people" onClick={onLink}>the person</a> and press Compare under Possible duplicates. The app then does the merge once it&rsquo;s approved, and can undo it.</p>}
       {type && (
         <>
           <Text id={`${id}-title`} label="Short title" value={v("title")} max={ASK_LIMITS.title} onChange={(x) => set("title", x)} required />

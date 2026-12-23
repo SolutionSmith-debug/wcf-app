@@ -2,7 +2,7 @@
 // funder outcome report. Staff only, and only those Salesforce gives the WCF Development permission set: every route
 // asks Salesforce (WCF_AppDevelopment) as the signed-in user first, and Salesforce answers 403 to anyone else.
 //
-//   GET /api/development/overview      gifts this year and last, by month, type and campaign; recent gifts; recurring; lapsed
+//   GET /api/development/overview      gifts this year and last, by month, type and campaign; who gave; recent gifts; recurring; lapsed
 //   GET /api/development/signups       newsletter sign-ups by month (counts from Mailchimp, through Salesforce)
 //   GET /api/development/shop          the website shop's totals (WCF's add-on on the site, shop.ts)
 //   GET /api/development/geography?show=donors|shop&level=state|county&months=12|24
@@ -17,7 +17,7 @@
 import { Hono } from "hono";
 import {
   COUNTY_MIN, STATES, type DevelopmentOverview, type GeoLevel, type GeoMonths, type GeoRow, type GeoShow, type GeographyData,
-  type GiftsBlock, type GrantsData, type LapsedBlock, type Money, type OutcomesData, type OutcomesPeriod, type RecurringBlock,
+  type DonorsBlock, type GiftsBlock, type GrantsData, type LapsedBlock, type Money, type OutcomesData, type OutcomesPeriod, type RecurringBlock,
   type RecurringRow, type ShopData, type SignupsData,
 } from "../src/lib/development";
 import { useMock } from "./data";
@@ -95,6 +95,30 @@ function cleanGifts(x: unknown, sf: string): GiftsBlock {
       recurring: r.recurring === true, thanked: r.thanked === true,
     })).slice(0, 50) : [],
     thanksWaiting: ok ? int(g.thanksWaiting) : 0, thanksDays: int(g.thanksDays) || 60,
+    unsorted: ok ? { count: int(obj(g.unsorted).count), amount: num(obj(g.unsorted).amount) } : { count: 0, amount: 0 },
+  };
+}
+
+const SIZES = [0, 50, 100, 250, 500, 1000, 5000];
+function cleanDonors(x: unknown, sf: string): DonorsBlock {
+  const d = obj(x);
+  const ok = d.available === true;
+  return {
+    available: ok, donors: ok ? int(d.donors) : 0, gifts: ok ? int(d.gifts) : 0, amount: ok ? num(d.amount) : 0,
+    fresh: ok ? int(d.fresh) : 0, again: ok ? int(d.again) : 0, typical: ok ? num(d.typical) : 0, largest: ok ? num(d.largest) : 0,
+    recurring: ok ? cleanMoney(d.recurring) : noMoney,
+    months: ok ? list(d.months).flatMap((r) => {
+      const month = monthKey(r.month);
+      return month ? [{ month, fresh: int(r.fresh), back: int(r.back) }] : [];
+    }).sort((a, b) => a.month.localeCompare(b.month)).slice(-12) : [],
+    sizes: ok ? SIZES.map((least) => {
+      const r = list(d.sizes).find((s) => s.least === String(least)) ?? {};
+      return { least, amount: num(r.amount), gifts: int(r.gifts) };
+    }) : [],
+    top: ok ? list(d.top).map((r) => ({
+      donor: line(r.donor, 160) || "Unknown donor", donorUrl: link(sf, r.donorId), amount: num(r.amount), gifts: int(r.gifts), since: ymd(r.since),
+    })).slice(0, 10) : [],
+    topAmount: ok ? num(d.topAmount) : 0,
   };
 }
 
@@ -132,7 +156,7 @@ export function cleanOverview(x: unknown, instanceUrl: string): DevelopmentOverv
   const o = obj(x);
   return {
     asOf: line(o.asOf, 40), today: ymd(o.today),
-    gifts: cleanGifts(o.gifts, instanceUrl), lapsed: cleanLapsed(o.lapsed, instanceUrl), recurring: cleanRecurring(o.recurring, instanceUrl),
+    gifts: cleanGifts(o.gifts, instanceUrl), donors: cleanDonors(o.donors, instanceUrl), lapsed: cleanLapsed(o.lapsed, instanceUrl), recurring: cleanRecurring(o.recurring, instanceUrl),
   };
 }
 
@@ -420,27 +444,60 @@ development.get("/outcomes", async (c) => {
 
 // ── sample data (localhost only; every name and number here is made up) ────
 
+/** Made-up gifts and grants by month since January last year, the same ones the Finances page shows. */
+export function sampleGiving(today: string): { month: string; gifts: number; count: number; grants: number }[] {
+  return monthsTo(today, 12 + Number(today.slice(5, 7))).map((month, i) => {
+    const m = Number(month.slice(5, 7)), thisYear = month.slice(0, 4) === today.slice(0, 4);
+    return {
+      month, count: 14 + ((i * 5) % 11), grants: m === 5 ? 7500 : m === 9 && thisYear ? 10000 : 0,
+      gifts: Math.round((1700 + ((i * 737) % 1300) + (m === 12 ? 4200 : m === 11 ? 2300 : 0)) * (thisYear ? 1.25 : 1)),
+    };
+  });
+}
+
 function mockOverview(): unknown {
   const today = todayEt();
-  const months = monthsTo(today, 12).map((month, i) => ({ month, amount: 1800 + ((i * 737) % 2600), gifts: 14 + ((i * 5) % 11), donors: 11 + ((i * 3) % 9) }));
+  const all = sampleGiving(today).map((m, i) => ({ month: m.month, amount: m.gifts + m.grants, gifts: m.count + (m.grants > 0 ? 1 : 0), donors: 11 + ((i * 3) % 4) }));
+  const months = all.slice(-12);
+  const add = (rows: typeof all, donors: number) => ({ amount: rows.reduce((s, m) => s + m.amount, 0), gifts: rows.reduce((s, m) => s + m.gifts, 0), donors });
+  const year = today.slice(0, 4), before = String(Number(year) - 1);
+  const twelve = add(months, 141), grants = sampleGiving(today).slice(-12).filter((m) => m.grants > 0);
+  const granted = grants.reduce((s, m) => s + m.grants, 0);
   const donors = ["Sample Donor", "Jesse Example", "Example Family Foundation", "Robin Placeholder", "Riley Sample", "Morgan Example"];
+  const top: [string, number, number, number][] = [
+    ["Example Family Foundation", granted, grants.length, 900], ["Sample Donor", 2400, 12, 1300], ["Example Lodge 12", 1500, 1, 40], ["Morgan Example", 1150, 3, 700], ["Jesse Example", 900, 9, 500],
+    ["Riley Sample", 600, 2, 210], ["Sample Hardware Co.", 500, 1, 95], ["Robin Placeholder", 300, 12, 420], ["Casey Placeholder", 250, 1, 15], ["Lee Example", 240, 4, 330],
+  ];
+  // How many gifts of each size, and about how much each was. The $1,000 band takes what is left of the total.
+  const bands = [[0, twelve.gifts - 150 - grants.length, 24], [50, 48, 58], [100, 56, 118], [250, 24, 270], [500, 14, 560], [1000, 8, 0]].map(([least, gifts, each]) => ({ least, gifts, amount: gifts * each }));
+  bands[5].amount = twelve.amount - granted - bands.reduce((s, x) => s + x.amount, 0);
+  const sizes = [...bands, { least: 5000, gifts: grants.length, amount: granted }].map((s) => ({ ...s, least: String(s.least) }));
+  const fresh = months.map((_, i) => 2 + ((i * 5) % 4));
   return {
     asOf: new Date().toISOString(), today,
     gifts: {
       available: true, truncated: false,
-      yearToDate: { amount: 28450, gifts: 212, donors: 141 }, lastYearToDate: { amount: 24120, gifts: 188, donors: 130 },
-      lastYear: { amount: 25300, gifts: 197, donors: 134 }, recent: { amount: 4210, gifts: 31, donors: 27 }, recentDays: 30,
+      yearToDate: add(all.filter((m) => m.month >= year), 138), lastYearToDate: add(all.filter((m) => m.month < `${before}${today.slice(4, 7)}`), 126),
+      lastYear: add(all.filter((m) => m.month < year), 134), recent: { amount: months[11].amount, gifts: 31, donors: 27 }, recentDays: 30,
       months,
-      types: [{ type: "Donation", amount: 19800, gifts: 190, donors: 128 }, { type: "Grant", amount: 7500, gifts: 2, donors: 2 }, { type: "Major Gift", amount: 1150, gifts: 1, donors: 1 }],
-      campaigns: [{ campaign: "Year-End Appeal", amount: 6120, gifts: 48, donors: 45 }, { campaign: "No campaign", amount: 15200, gifts: 140, donors: 92 }, { campaign: "Golf Outing", amount: 3900, gifts: 21, donors: 19 }],
+      types: [
+        { type: "Gift", amount: twelve.amount - granted - 6000, gifts: twelve.gifts - grants.length - 97, donors: 101 }, { type: "Grant", amount: granted, gifts: grants.length, donors: 1 },
+        { type: "Recurring gift", amount: 3500, gifts: 96, donors: 38 }, { type: "Major Gift", amount: 2500, gifts: 1, donors: 1 },
+      ],
+      campaigns: [{ campaign: "No campaign", amount: twelve.amount - 14020, gifts: twelve.gifts - 69, donors: 92 }, { campaign: "Year-End Appeal", amount: 10120, gifts: 48, donors: 45 }, { campaign: "Spring Golf Outing", amount: 3900, gifts: 21, donors: 19 }],
       recentGifts: donors.map((donor, i) => ({
-        date: addDays(today, -i * 4), donor, amount: [250, 50, 2500, 25, 100, 75][i], type: i === 2 ? "Grant" : "Donation",
+        date: addDays(today, -i * 4), donor, amount: [250, 50, 2500, 25, 100, 75][i], type: i === 2 ? "Major Gift" : i === 3 ? "Recurring gift" : "Gift",
         campaign: i % 2 ? "Year-End Appeal" : null, recurring: i === 3, thanked: i % 3 === 0,
       })),
-      thanksWaiting: 9, thanksDays: 60,
+      thanksWaiting: 9, thanksDays: 60, unsorted: { count: 8, amount: 5250 },
+    },
+    donors: {
+      available: true, ...twelve, fresh: fresh.reduce((s, n) => s + n, 0), again: 46, typical: 50, largest: Math.max(...grants.map((m) => m.grants)), recurring: { amount: 3500, gifts: 96, donors: 38 },
+      months: months.map((m, i) => ({ month: m.month, fresh: fresh[i], back: m.donors - fresh[i] })),
+      sizes, top: top.map(([donor, amount, gifts, days]) => ({ donor, amount, gifts, since: addDays(today, -days) })), topAmount: top.reduce((s, t) => s + t[1], 0),
     },
     lapsed: {
-      available: true, count: 23, leftOff: 4, priorDonors: 150, retained: 92, newOrReturning: 49,
+      available: true, count: 34, leftOff: 4, priorDonors: 126, retained: 92, newOrReturning: 49,
       rows: [
         { donor: "Avery Example", lastGiftOn: addDays(today, -420), lastGift: 500, priorYear: 1200 },
         { donor: "Example Lodge 101", lastGiftOn: addDays(today, -500), lastGift: 750, priorYear: 750 },
@@ -467,7 +524,7 @@ function mockSignups(): unknown {
 }
 
 const SAMPLE_PLACES: [string, string][] = [["FL", "33458"], ["FL", "33477"], ["FL", "34994"], ["GA", "30303"], ["NY", "10001"], ["TX", "78701"], ["FL", "33410"], ["NC", "27601"]];
-function mockOrders(today: string): WooOrder[] {
+export function mockOrders(today: string): WooOrder[] {
   const products = [{ name: "Holiday Ornament", price: 25 }, { name: "WCF Challenge Coin", price: 15 }, { name: "WCF T-Shirt", price: 30 }];
   return Array.from({ length: 48 }, (_, i) => {
     const p = products[i % 3], quantity = 1 + (i % 2), [state, zip] = SAMPLE_PLACES[i % SAMPLE_PLACES.length];

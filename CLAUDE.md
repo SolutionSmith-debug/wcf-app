@@ -15,7 +15,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations, slow-down counts, held emails (encrypted), photo and video storage counts, staff
-  last-visit times ("since you were last here") and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
+  last-visit times ("since you were last here"), the QuickBooks connection's encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
@@ -45,6 +45,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   website shop's totals come without a buyer's name, contact details or street address. The donor map gets ZIP codes from Salesforce and turns them into
   county counts in the Worker: no ZIP code reaches the browser, counties under 5 say "fewer than 5", no pins. The
   October 2026 Contact import is never used for outreach (Seth, Dec 21 2026). The funder report is counts only.
+- Finances (`worker/finance.ts`, Apex `WCF_AppFinance`; Seth, Dec 23 2026): `/finance` is money received, for the Development or
+  Spending role, totals only (never a donor, a record or one payment). Only money that came in counts, sorted by `WCF_Giving`;
+  what nobody has sorted is its own striped line, never added to gifts. `/finance/spending` is what QuickBooks says was
+  spent, and `/finance/staff-time` staff time, both for the Spending role and never added together (pay is in both).
+- QuickBooks (`worker/quickbooks.ts`; Seth, Dec 23 2026): read only by our own rule, because Intuit has no read-only permission. One
+  function talks to QuickBooks: GET only, the Profit and Loss report and the company's name. Account names and monthly totals leave the
+  Worker, nothing is saved, and the keys are encrypted in D1. The books aren't split by program: never show a split no record holds.
 - Giving histories and thank-yous (`worker/giving.ts`, Apex `WCF_Giving`, `WCF_AppGiving`, `WCF_MemberGiving`, `WCF_Thanks`;
   Seth, Dec 23 2026): `WCF_Giving` alone decides what a gift is. Many Salesforce "donations" are event tickets, so anything
   unsure waits for staff and is never shown to the donor, put on the yearly PDF or thanked. Development permission set only
@@ -116,6 +123,16 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A change never touches a past try (each try keeps the questions as asked). Removed means switched off, never deleted.
 - Never an agent tool, no export. The audit log gets the class, person, question or week: never the words, answers or scores.
 - Question text is WCF's course material: in Salesforce only, never in this repo (sample questions are invented).
+
+## One person, one record (Seth, Dec 23 2026)
+- Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
+  only with an approved "Record merge" request, never one's own record. A shared name alone is never enough when either record
+  came from the October 2026 import. The rules live in Salesforce; the Worker adds only who has an app account.
+- A copy from before every merge is kept in `WCF_Merge__c`, which nobody can read in Salesforce, and undo works from it. Any new
+  kind of record that can hang on a Contact must survive a merge and an undo: `WCF_PersonMergeTest` has one of each.
+- Never an agent tool. The log gets the step and record Ids: never names, contact details, picks or reasons.
+- The person timeline shows events and volunteer hours to staff who can read them, and gifts to `WCF_Development` holders only
+  (`WCF_PersonActivity`, sorted by `WCF_Giving`); nobody else is told gifts were left out.
 
 ## Approvals and board review rules
 - Review is not authorization: the board area has no approve, vote or sign button. Notes and read receipts are not

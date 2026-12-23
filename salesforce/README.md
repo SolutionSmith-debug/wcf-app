@@ -66,13 +66,14 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - `classes/WCF_AppTools.cls` + `WCF_AppToolsTest.cls` — `/services/apexrest/wcfapp/v1/tools/*` for staff, with sharing
   and USER_MODE: the quick search key (`POST find`: people, cohorts, dogs), "since you were last here" (`since?at=`,
   counts and a few names; the app keeps the time), one person's timeline (`timeline?id=`: forms, check-ins handed in
-  and due, class, certificate, service dog, follow-up log lines, emails sent; never scores, answers or removal
-  reasons), service dog stage moves from the board (`GET`/`POST stage`: only into Interview or Board Review, only
+  and due, class, certificate, service dog, follow-up log lines, emails sent, and through `WCF_PersonActivity` event
+  sign-ups, volunteer hours and, for `WCF_Development` holders only, gifts as `WCF_Giving` sorts them; never scores,
+  answers or removal reasons), service dog stage moves from the board (`GET`/`POST stage`: only into Interview or Board Review, only
   from a submitted application in review, reason required and kept on a completed Task on the Contact; needs edit on
   the program's stage and create on Task) and a ready-to-mail binder's address for the app's USPS check
   (`address?id=`, read only). Same safety rules as `WCF_AppApi` (flags for responders only, never one's own record).
-  Deploy order: after `WCF_AppSafety`, `WCF_AppViews` and `WCF_AppPostClass`; then add `WCF_AppTools` to the
-  WCF App User permission set.
+  Deploy order: after `WCF_AppSafety`, `WCF_AppViews`, `WCF_AppPostClass`, `WCF_AppEvents`, `WCF_Giving` and
+  `WCF_PersonActivity`; then add `WCF_AppTools` to the WCF App User permission set.
 - `classes/WCF_AppPath.cls` + `WCF_AppPathTest.cls` — `GET /services/apexrest/wcfapp/v1/path/steps`, no parameters, for the
   staff "Where people drop off" page (with sharing, USER_MODE, read only): how many people get from the interest form to
   an invitation, the intake, a class and the end of it, the days between, how long until staff first reached or tried
@@ -266,8 +267,9 @@ and emails people when Team changes. Nothing touches Google unless the `WCF_Team
 Sandbox first; Production only with Seth's go. Read only: nothing in this class changes a record or writes to Mailchimp.
 - `classes/WCF_AppDevelopment.cls` — `/services/apexrest/wcfapp/v1/development/*` (a longer mapping, so it wins
   over `WCF_AppApi`'s), `with sharing`, USER_MODE. Only staff with the `WCF_Development` custom permission get an
-  answer (403 `not_allowed` otherwise). `GET overview` (NPSP gifts: won Opportunities that aren't service dog
-  application fees or ZZTEST records; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
+  answer (403 `not_allowed` otherwise). `GET overview` (gifts received, sorted by `WCF_Giving`: totals, months, kinds,
+  campaigns and recent gifts; who gave in the last 12 months: new and returning donors, gift sizes, the ten who gave the
+  most; what nobody has sorted yet, apart from every total; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
   counts from Mailchimp's daily list totals, `/lists/{id}/activity`, through the existing `WCF_MailchimpApi` and
   `MailChimp_API` named credential; reads no member records, so never an address),
   `GET geography?months=12|24` (donors by state, and by 5-digit ZIP for the app's server to turn into counties),
@@ -285,6 +287,22 @@ Sandbox first; Production only with Seth's go. Read only: nothing in this class 
   `WCF_MailchimpApi`, `WCF_ServiceDogPipeline` and `WCF_ServiceDogReport` in the org. If the newsletter block says
   "not available" for staff but works for admins, give the permission set access to the Mailchimp credential.
 - LetterFix (Dec 22 2026): deployed by Metadata deploy, tests 11/11, class 92% covered. Production: not yet.
+- Since Dec 23 2026 this class needs `WCF_Giving` (see "Giving histories and donor thank-yous") in the org first: a gift
+  is what `WCF_Giving` says it is, on the day it was paid and less refunds, not any won Opportunity.
+
+## Finances: money received (Dec 23 2026)
+Seth, Dec 23 2026: "We should also have a data display for financials". Read only, sandbox first, Production only with Seth's go.
+- `classes/WCF_AppFinance.cls` — `/services/apexrest/wcfapp/v1/finance/received`: money received since January 1 of last
+  year, by month and by where it came from (gifts, grants, events, service dog application fees, not sorted yet), by
+  campaign, last year up to the same day, and what was left out and why (refunded, disputed, won with no payment, won
+  with no amount, goods). For holders of `WCF_Development` or `WCF_Spending_Admin`; 403 for everyone else.
+- Totals are read in system mode, because the Spending role has no access to gift records and doesn't need it. Nothing
+  else leaves the class: never a donor's name, a record Id or one payment.
+- `WCF_Giving` sorts the money. A part gift is split: what the donor got back counts with events, the rest with gifts.
+- The website shop's sales are added by the app (`worker/finance.ts`) and are not in Salesforce.
+- `classes/WCF_AppFinanceTest.cls` — both roles, refunds, the split, fees, and refusals.
+- Deploy order: `WCF_Giving` and its fields, `WCF_AppDevelopment`, `WCF_AppFinance`, then the permission sets
+  `WCF_Development` and `WCF_Spending_Admin` (each gets the class), then the tests.
 
 ## Website donations: commitment, payment, receipt (Seth, Dec 23 2026)
 One record per gift payment from FormAssembly Forms 10 (general) and 9 (Service Dog Program), from the moment the donor
@@ -694,11 +712,12 @@ sign-off. Nothing is worked out from sign-ins.
 - `WCF_App_User` now also carries `WCF_AppTime` and create, read, edit and delete on the user's own time entries.
 - Deploy order: both objects and their fields, the custom permission, `WCF_TimeEntries`, the trigger,
   `WCF_AppTime`, `WCF_AppTimeTest`, then the permission sets `WCF_App_User` and `WCF_Spending_Admin`. Then
-  assign `WCF_Spending_Admin` and enter hourly costs in the app (Finance page).
+  assign `WCF_Spending_Admin` and enter hourly costs in the app (Finances, Staff time).
 - Production: same order, after the sandbox test and Seth's go-ahead. Org-wide default for both objects must be
   Private (the object files set it; check it after deploying).
-- Not here yet: other spending (bills, purchases, subscriptions). The Finance page says so until WCF says where
-  that is recorded.
+- Other spending (bills, purchases, subscriptions) is in QuickBooks, not in Salesforce, and not split by program (Seth,
+  Dec 23 2026). The app reads it from QuickBooks for the Spending page (`worker/quickbooks.ts`) and saves none of it in
+  Salesforce. `WCF_AppTime`'s `mine` answer (`spendingAdmin`) is what lets someone see that page.
 
 ## Event check-in and volunteer hours
 Staff check volunteers in at an event from a phone (tap a name, add a walk-in, or scan the volunteer pass a member
@@ -759,6 +778,41 @@ Setup > External Client App Manager > New:
   refresh token valid until revoked or 12 hours; IP relaxation per WCF policy.
 - Put the consumer key/secret in Cloudflare secrets SF_CLIENT_ID / SF_CLIENT_SECRET.
   Never in this repo.
+
+## One person, one record: merging duplicates (Seth, Dec 23 2026)
+Finds records that may be the same person, asks for the merge, carries it out once someone else approved it, and undoes it.
+- `classes/WCF_PersonMerge.cls` holds the rules; `WCF_AppMerge.cls` (`/services/apexrest/wcfmerge/v1/*`, called as the
+  signed-in staff user) is the app's door to them; `WCF_PersonMergeTest.cls` merges and undoes made-up people for real.
+  Small hooks: `WCF_Approvals` (a merge the app owns can't be marked done by hand), `WCF_AppApprovals` (`mergeId`),
+  `WCF_TimeEntries` (lets a moved time entry through).
+- `objects/WCF_Merge__c`: one merge. Private, and **no permission set reads its fields**: it holds the copy from before
+  (both people's fields, the Id of every attached record). Only `WCF_PersonMerge` reads it.
+- What counts: an email, phone, birthday or address in common, or the same name. The October 2026 import (about 500,000
+  Contacts) shares names with real participants, so a name alone is never enough when either record came from it; those are
+  counted on the person page, never listed. One pair at a time: there is no list to merge from and no bulk merge.
+- Which record stays: the one further along in the program, the one with course work, a form draft or a check-in draft in
+  the app (those carry the Contact Id in a key), and the one the app account belongs to (checked in the Worker, since
+  accounts live in D1). When each record has one of these, the app refuses.
+- Approval: a "Record merge" request (`WCF_Decision_Authority__c` row, off until leadership turns it on and names the
+  approver). The asker can't approve it. The asker or the approver carries it out before it runs out. If either person's
+  name, contact details, consents or status changed since the request, it stops and has to be asked for again.
+- What the kept record gets: the picked name and contact details; anything it had empty; the stricter answer on contact
+  limits and research consent; notes added under its own. Never the interest status or volunteer interest: changing those
+  opens follow-ups and sends email.
+- What Salesforce does and doesn't do (tried in LetterFix, Dec 23 2026): the merge moves every attached record; its own
+  undelete brings back **only the person**, not what was attached. So `undo` uses the copy: it brings the person back
+  (or makes them again if the recycle bin was emptied), moves each record back if it is still on the kept record, makes
+  again the few kinds that can't be moved (notes, attachments, campaign sign-ups, relationships, affiliations), and
+  restores the kept record's fields unless someone changed them since. Anything that couldn't go back is listed on the page.
+- If the app is not available, an admin can still get a person back: Recycle Bin (15 days) for the person, then the Ids in
+  the merge's `Rows__c` for what belonged to them.
+- The copy is personal data: when WCF deletes someone's data on request, delete their `WCF_Merge__c` rows too.
+- Links already emailed to the record that went away may stop working (they were made for that Contact Id); send a new one if one is open.
+- `WCF_App_User` gains the class `WCF_AppMerge` and nothing else.
+- Deploy order (LetterFix first): `WCF_Merge__c`, then `WCF_PersonMerge`, `WCF_Approvals`, `WCF_AppApprovals`,
+  `WCF_TimeEntries`, `WCF_AppMerge` and the tests together, then the permission set.
+- **Not in Production, and no real person has been merged.** Production needs Seth's go-ahead, a named approver, and a
+  look at this list again.
 
 ## Staff approvals and board review
 From WCF's Asynchronous Board Review template and the Dec 21 2026 leadership review. Review is not authorization:

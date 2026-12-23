@@ -45,6 +45,27 @@ describe("shaping", () => {
     expect(JSON.stringify(d)).not.toMatch(/extra|private|example\.org|javascript/);
   });
 
+  it("keeps who gave to names, totals and counts, and money nobody has sorted apart", () => {
+    const d = cleanOverview({
+      gifts: { available: true, unsorted: { count: 2, amount: 90.5, names: ["Pat"] } },
+      donors: {
+        available: true, donors: 3, gifts: 5, amount: 1200, fresh: 1, again: 1, typical: 50, largest: 1000, topAmount: 1100,
+        months: [{ month: "2026-12", fresh: 1, back: 2 }, { month: "2026-11", fresh: 0, back: 1 }, { month: "13" }],
+        sizes: [{ least: "1000", amount: 1000, gifts: 1 }, { least: "7", amount: 9, gifts: 9 }],
+        top: [...Array(12)].map(() => ({ donor: "Ann Donor", donorId: DONOR, amount: 100, gifts: 1, since: "2026-01-02", email: "ann@example.org" })),
+      },
+    }, SF);
+    expect(d.gifts.unsorted).toEqual({ count: 2, amount: 90.5 });
+    expect(d.donors).toMatchObject({ donors: 3, fresh: 1, again: 1, typical: 50, topAmount: 1100 });
+    expect(d.donors.months.map((m) => m.month)).toEqual(["2026-11", "2026-12"]);
+    expect(d.donors.sizes).toHaveLength(7);
+    expect(d.donors.sizes.filter((s) => s.gifts > 0)).toEqual([{ least: 1000, amount: 1000, gifts: 1 }]);
+    expect(d.donors.top).toHaveLength(10);
+    expect(d.donors.top[0]).toEqual({ donor: "Ann Donor", donorUrl: `${SF}/${DONOR}`, amount: 100, gifts: 1, since: "2026-01-02" });
+    expect(JSON.stringify(d)).not.toMatch(/example\.org|Pat/);
+    expect(cleanOverview({ donors: { available: false, donors: 9 } }, SF).donors).toMatchObject({ available: false, donors: 0, sizes: [], top: [] });
+  });
+
   it("keeps the funder report to whole-number counts", () => {
     const o = cleanOutcomes({ period: "12m", resiliency: { intakes: 4, names: ["Pat"], finished: 2.7, enrolled: -1 }, people: { served: "12" } }, "12m");
     expect(o.resiliency).toEqual({ intakes: 4, classesStarted: 0, enrolled: 0, finished: 2, checkins: 0, checkinPeople: 0 });

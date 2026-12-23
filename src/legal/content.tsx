@@ -126,6 +126,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             state it ships to, with no buyer&rsquo;s name.
           </li>
           <li>
+            The Finances page shows the money WCF received by month and where it came from (gifts, grants, events, the shop and
+            application fees), as totals, to staff with the Development or Spending role. It never shows who paid.
+          </li>
+          <li>
             The Store orders page shows staff given the WCF Store Orders permission set what they need to print and ship an
             order: its number, date and status, the items and any words to print on them, the name, city and state it ships to,
             the customer&rsquo;s note and the tracking number. Staff can mark an order&rsquo;s ornaments printed, which is saved on the order in the shop.
