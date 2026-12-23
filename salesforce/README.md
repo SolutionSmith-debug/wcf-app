@@ -944,7 +944,8 @@ anyone editing records in Salesforce.
     **Names are entered in Salesforce only, never in this repo.** Leave a kind's approver empty until leadership
     names one: its requests wait "approver not named". Or tick `Any_Admin__c` on the row: then any admin decides that
     kind and nobody has to be named (Seth, Dec 23 2026). On for every kind but a personal-data export, which Salesforce
-    refuses to open that way (`named_only`). `setup/approval-rows.apex` makes the rows. Payments are not a kind: all payments
+    refuses to open that way (`named_only`). `setup/approval-rows.apex` makes the rows; the K9 cost limit is leadership's to
+    set on its row, and without one any admin can approve a cost of any size. Payments are not a kind: all payments
     are final and the app never releases or refunds one.
   - `objects/WCF_Approval_Request__c` — one exact action asked for. What was asked can't change once sent; the
     asker can't approve it; over the limit it can only go to the board ("Awaiting board" makes a draft board item).

@@ -27,3 +27,6 @@ for (String kind : kinds.keySet()) {
 }
 upsert rows;
 System.debug('Rows added or changed: ' + rows.size());
+// Over a row's limit only the board can approve. With no limit, one admin can approve a cost of any size.
+for (WCF_Decision_Authority__c a : [SELECT Id FROM WCF_Decision_Authority__c WHERE Active__c = true AND Request_Type__c = 'K9 operating cost' AND Max_Amount__c = null])
+    System.debug(LoggingLevel.WARN, 'K9 operating cost has no limit. Ask leadership for one and enter it as Max_Amount__c on the row before anyone uses it.');

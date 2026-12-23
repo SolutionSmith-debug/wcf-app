@@ -43,8 +43,9 @@ export function WeeklyChecksPage({ tab, week, cohort }: { tab: "questions" | "sc
 // ── questions ────────────────────────────────────────────────────────────────
 
 function weekState(w: StaffWeek): string {
-  if (!w.shown) return "Hidden";
+  // My work counts these two kinds (WCF_AppWeeklyChecks.toApprove). "Hidden" is a week someone approved and took back.
   if (!w.approvedAt) return "To approve";
+  if (!w.shown) return "Hidden";
   return w.changed ? "Changed" : "Approved";
 }
 
@@ -61,7 +62,7 @@ function Questions({ picked, onRole }: { picked: number | null; onRole: (editor:
   if (!d) return err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>;
   const weeks = d.weeks.map((w) => saved[w.week] ?? w);
   if (weeks.length === 0) return <p className="notice-plain">The weekly checks aren&rsquo;t loaded in this Salesforce yet.</p>;
-  first.current ??= (weeks.find((x) => weekState(x) !== "Approved") ?? weeks[0]).week;
+  first.current ??= (weeks.find((x) => ["To approve", "Changed"].includes(weekState(x))) ?? weeks[0]).week;
   const w = weeks.find((x) => x.week === (picked ?? first.current)) ?? weeks[0];
   return (
     <>
