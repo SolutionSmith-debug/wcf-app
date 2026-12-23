@@ -778,12 +778,12 @@ public without sharing class WCF_PersonMerge {
         // The sign-ups Salesforce dropped because both records were on the event. An undelete brings them back by itself;
         // a person made again needs them written again.
         List<CampaignMember> again = new List<CampaignMember>();
-        Set<Id> on = new Set<Id>();
+        Set<Id> signedUp = new Set<Id>();
         List<Object> dropped = (List<Object>) x.get('dropped');
-        if (!dropped.isEmpty()) for (CampaignMember cm : [SELECT CampaignId FROM CampaignMember WHERE ContactId = :back LIMIT 2000]) on.add(cm.CampaignId);
+        if (!dropped.isEmpty()) for (CampaignMember cm : [SELECT CampaignId FROM CampaignMember WHERE ContactId = :back LIMIT 2000]) signedUp.add(cm.CampaignId);
         for (Object o : dropped) {
             CampaignMember was = (CampaignMember) JSON.deserialize(JSON.serialize(o), CampaignMember.class), n = new CampaignMember(ContactId = back);
-            if (on.contains(was.CampaignId)) { u.moved++; continue; }
+            if (signedUp.contains(was.CampaignId)) { u.moved++; continue; }
             for (String f : was.getPopulatedFieldsAsMap().keySet()) if (f != 'Id' && f != 'ContactId') n.put(f, was.get(f));
             again.add(n);
         }
