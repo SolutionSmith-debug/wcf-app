@@ -16,7 +16,7 @@ const at = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "A
 
 /** A staff member's own AI agents: how to connect one, and the ones connected now (with Disconnect). */
 export function AgentsPage({ connect }: { connect: string | null }) {
-  const { data: d, err, reload } = useData(() => api.agents(), "agents");
+  const { data: d, err, reload } = useData(() => api.agents(), "agents", { keep: true });
   const [busy, setBusy] = useState<string | null>(null);
   const [actErr, setActErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);

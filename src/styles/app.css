@@ -102,7 +102,6 @@ main { outline: none; }
 .side a:hover { background: var(--chip); color: var(--ink); }
 .side a[aria-current="page"] { background: var(--bg); color: var(--ink); font-weight: 700; }
 .side a[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: var(--bar); background: #DB0000; }
-.soon { display: block; padding: 6px 12px; font-size: 14px; color: var(--muted); }
 @media (pointer: coarse) { .side a { min-height: 44px; } }
 .tabs { display: none; }
 @media (min-width: 761px) {

@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from "react";
 import { api, errorText } from "../lib/api";
 import { ago, timeOfDay } from "../lib/format";
 import { useData } from "../lib/useData";
+import { useKeepPlace } from "../lib/useKeepPlace";
 import type { ModuleState, TrainingHandler, TrainingOverview, TrainingTryDetail, TrainingTryRow } from "../lib/training-types";
 import { PersonLink, Section } from "../components/Section";
 
@@ -9,7 +10,9 @@ const STATE_LABEL: Record<ModuleState, string> = { done: "Done", waiting: "To ma
 
 /** Handler training for trainers: written answers to mark, and where every handler stands. */
 export function TrainingStaffPage() {
-  const { data: d, err, reload } = useData(() => api.training(), "training");
+  const { data: d, err, reload } = useData(() => api.training(), "training", { keep: true });
+  const { list, used } = useKeepPlace<HTMLUListElement>(d);
+  const [said, setSaid] = useState("");
   const head = (
     <div className="page-head">
       <h1>Handler training</h1>
@@ -22,9 +25,10 @@ export function TrainingStaffPage() {
     <>
       {head}
       <Section id="to-mark" title="Written answers to mark" count={d.toMark.length} hint="Oldest first. A handler can't retake a quiz while its written answers wait.">
+        <div role="status">{said && <p className="ok">{said}</p>}</div>
         {d.toMark.length === 0 ? <p className="empty">Nothing waiting.</p> : (
-          <ul className="rows">
-            {d.toMark.map((t) => <ToMark key={t.id} row={t} onMarked={reload} />)}
+          <ul ref={list} className="rows">
+            {d.toMark.map((t, i) => <ToMark key={t.id} row={t} onMarked={(result) => { setSaid(`${t.personName ?? "Handler"}, module ${t.module ?? "?"}: ${result}`); used(i); reload(); }} />)}
           </ul>
         )}
       </Section>
@@ -35,7 +39,7 @@ export function TrainingStaffPage() {
   );
 }
 
-function ToMark({ row, onMarked }: { row: TrainingTryRow; onMarked: () => void }) {
+function ToMark({ row, onMarked }: { row: TrainingTryRow; onMarked: (result: string) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <li>
@@ -48,11 +52,11 @@ function ToMark({ row, onMarked }: { row: TrainingTryRow; onMarked: () => void }
   );
 }
 
-function MarkForm({ id, onMarked }: { id: string; onMarked: () => void }) {
+function MarkForm({ id, onMarked }: { id: string; onMarked: (result: string) => void }) {
   const { data: t, err } = useData(() => api.trainingTry(id), `try-${id}`);
   const [points, setPoints] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
   const [saved, setSaved] = useState<TrainingTryDetail | null>(null);
   if (err) return <p className="error" role="alert">{err}</p>;
   if (!t) return <p className="empty">Loading…</p>;
@@ -61,7 +65,7 @@ function MarkForm({ id, onMarked }: { id: string; onMarked: () => void }) {
     e.preventDefault();
     const list = shown.writtenAnswers.map((w) => points[w.slot] ?? (w.points === null ? "" : String(w.points)));
     if (list.some((x) => x === "")) {
-      setMsg({ ok: false, text: "Give points for every written answer." });
+      setMsg("Give points for every written answer.");
       return;
     }
     setBusy(true);
@@ -69,10 +73,10 @@ function MarkForm({ id, onMarked }: { id: string; onMarked: () => void }) {
     try {
       const r = await api.markTry(id, list.map(Number));
       setSaved(r);
-      setMsg({ ok: true, text: r.status === "Passed" ? `Saved. Passed with ${r.points} of ${r.possible} points.` : r.status === "Not passed" ? `Saved. Not passed: ${r.points} of ${r.possible} points, ${r.needed} needed.` : "Saved." });
-      onMarked();
+      // The row leaves the list once it is marked, so the page says how it came out.
+      onMarked(r.status === "Passed" ? `passed with ${r.points} of ${r.possible} points.` : r.status === "Not passed" ? `not passed, ${r.points} of ${r.possible} points with ${r.needed} needed.` : "marks saved.");
     } catch (x) {
-      setMsg({ ok: false, text: errorText(x) });
+      setMsg(errorText(x));
     } finally {
       setBusy(false);
     }
@@ -85,7 +89,7 @@ function MarkForm({ id, onMarked }: { id: string; onMarked: () => void }) {
       {shown.writtenAnswers.map((w) => (
         <Written key={w.slot} w={w} value={points[w.slot] ?? (w.points === null ? "" : String(w.points))} disabled={!shown.canMark} onChange={(v) => setPoints((p) => ({ ...p, [w.slot]: v }))} />
       ))}
-      {msg && <p className={msg.ok ? "ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
+      {msg && <p className="error" role="alert">{msg}</p>}
       {shown.canMark ? <button type="submit" className="btn-red" disabled={busy}>Save marks</button>
         : <p className="empty">Your Salesforce access doesn&rsquo;t include marking. Ask an admin for the WCF Training Staff permission set.</p>}
     </form>
@@ -167,6 +171,7 @@ function OpenEarly({ h, titles, onOpened }: { h: TrainingHandler; titles: Traini
     try {
       await api.openModule(h.personId, Number(n));
       setMsg({ ok: true, text: `Module ${n} is open for them.` });
+      setN("");
       onOpened();
     } catch (x) {
       setMsg({ ok: false, text: errorText(x) });
