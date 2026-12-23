@@ -39,6 +39,7 @@ export const ROLES = {
   WCF_Volunteer_Staff: { title: "Event check-in and volunteers", what: "Check volunteers in and out at events, record their hours and find volunteers by skill.", area: "programs" },
   WCF_Website_Events: { title: "Website events", what: "Post, change and take down events on warriorschoice.org.", area: "programs" },
   WCF_Store_Orders: { title: "Store orders", what: "Follow website shop orders from paid to shipped and mark ornaments printed. Shows the name and city an order ships to.", area: "programs" },
+  WCF_Participant_Progress: { title: "Participant progress", what: "See how check-in scores change on average, for everyone and by cohort. Never one person's scores, and nothing for fewer than 5 people.", area: "programs", sensitive: true },
   WCF_Community_Moderator: { title: "Community moderator", what: "Read members' community posts with their names, show or take down a post, and post as WCF. Members can only post while someone holds this. WCF decides who.", area: "programs", sensitive: true },
   WCF_Service_Dog_Health: { title: "Service dog health answers", what: "Read the health and disability answers and family contacts on service dog applications. For the service dog team only.", area: "programs", sensitive: true },
   WCF_Development: { title: "Development", what: "See gifts, lapsed donors, grants and the donor map. Read only.", area: "admin", sensitive: true },

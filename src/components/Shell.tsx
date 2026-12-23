@@ -23,6 +23,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
   { id: "programs", label: "Programs", items: [
     { href: "/people", label: "People & Intake", route: "people" },
     { href: "/resiliency", label: "Resiliency", route: "resiliency" },
+    { href: "/progress", label: "Participant progress", route: "progress" },
     { href: "/service-dog", label: "Service Dog", route: "k9" },
     { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
     { href: "/service-dog/practice", label: "Handler practice", route: "handlerPractice" },
@@ -56,7 +57,7 @@ const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) =
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", k9: "Service Dog", handlerUploads: "Handler uploads",
+  home: "Home", work: "My work", person: "Person", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", progress: "Participant progress", k9: "Service Dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", time: "My time", finance: "Finance", store: "Store orders", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",

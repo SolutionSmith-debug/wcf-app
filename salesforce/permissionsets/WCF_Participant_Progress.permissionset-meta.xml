@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>WCF_AppProgress</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_Participant_Progress</name>
+    </customPermissions>
+    <description>WCF web app Participant progress: average check-in scores for everyone and by cohort. Never a person&apos;s own scores, and nothing for fewer than 5 people. Assign with WCF App User.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Participant Progress</label>
+</PermissionSet>
