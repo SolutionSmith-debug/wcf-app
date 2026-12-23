@@ -170,7 +170,8 @@ private class WCF_AppEventSignupsTest {
 
     @IsTest static void onlyTheEventRoleOpensNotesAndAgreements() {
         Set<String> sets = new Set<String>();
-        for (ObjectPermissions o : [SELECT Parent.Name FROM ObjectPermissions WHERE Parent.IsOwnedByProfile = false AND Parent.Name LIKE 'WCF%'
+        // A group (a track, for example) opens them only by holding the role itself, so groups are not counted.
+        for (ObjectPermissions o : [SELECT Parent.Name FROM ObjectPermissions WHERE Parent.IsOwnedByProfile = false AND Parent.PermissionSetGroupId = null AND Parent.Name LIKE 'WCF%'
             AND SobjectType IN ('WCF_Event_Note__c', 'WCF_Volunteer_Agreement__c')]) sets.add(o.Parent.Name);
         System.assertEquals(new Set<String>{ 'WCF_Volunteer_Staff' }, sets);
     }
