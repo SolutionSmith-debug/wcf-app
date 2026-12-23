@@ -127,7 +127,7 @@ private class WCF_AppEventSignupsTest {
             System.assertEquals(null, row(asked, 'people', 'personId', ben));
             Map<String, Object> named = call('POST', 'people', null, new Map<String, Object>{ 'q' => 'ZZTESTSign' }, 200);
             System.assertEquals(1, num(row(named, 'people', 'personId', ava).get('came')));
-            System.assertEquals(2, num(row(named, 'people', 'personId', ava).get('events')), 'the last two years, never a private one');
+            System.assertEquals(3, num(row(named, 'people', 'personId', ava).get('events')), 'the last two years, never a private one or a mailing');
             System.assertEquals(1, num(row(named, 'people', 'personId', ben).get('problems')));
             System.assertEquals(null, row(named, 'people', 'personId', cal), 'only invited');
             System.assertEquals(0, ((List<Object>) call('POST', 'people', null, new Map<String, Object>{ 'q' => '%' }, 200).get('people')).size(), 'a wildcard is just a character');

@@ -136,7 +136,7 @@ private class WCF_MemberEventsTest {
         System.assertEquals(400, post('events', new Map<String, Object>{ 'contact' => v.Id, 'event' => past.Id, 'going' => true, 'terms' => TERMS, 'status' => 'Completed' }).get('_status'));
         System.assertEquals(400, post('events', new Map<String, Object>{ 'contact' => past.Id, 'event' => past.Id, 'going' => true, 'terms' => TERMS }).get('_status'));
         for (Object bad : new List<Object>{ null, 7, '', 'a version that is far too long', '<b>' })
-            System.assertEquals(400, post('events', new Map<String, Object>{ 'contact' => v.Id, 'event' => past.Id, 'going' => true, 'terms' => bad }).get('_status'), String.valueOf(bad));
+            System.assertEquals(400, post('events', new Map<String, Object>{ 'contact' => v.Id, 'event' => past.Id, 'going' => true, 'terms' => bad }).get('_status'), 'terms: ' + bad);
         System.assertEquals(400, post('events', null).get('_status'));
         System.assertEquals(404, send('POST', 'events', new Map<String, String>{ 'contact' => v.Id }, new Map<String, Object>{ 'contact' => v.Id }).get('_status'));
         System.assertEquals(404, post('people', new Map<String, Object>{ 'contact' => v.Id }).get('_status'));
