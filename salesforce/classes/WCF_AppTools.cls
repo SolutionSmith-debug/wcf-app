@@ -252,10 +252,12 @@ global with sharing class WCF_AppTools {
         } catch (Exception e) { hidden.add('interest'); }
 
         // Check-ins handed in: which one and when. Never a score, an answer or a flag.
+        Set<String> handedIn = new Set<String>();
         try {
             for (Assessment_Result__c a : [SELECT Assessment_Wave__c, Administration_Date__c, CreatedDate FROM Assessment_Result__c
                     WHERE Contact__c = :cid WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 50]) {
                 String wave = String.isBlank(a.Assessment_Wave__c) ? 'A' : a.Assessment_Wave__c;
+                handedIn.add(wave);
                 events.add(new Entry(a.Administration_Date__c != null ? atDay(a.Administration_Date__c) : atTime(a.CreatedDate), 'checkin',
                     wave == 'Baseline' ? 'Intake check-in handed in' : wave + ' check-in handed in', null, null));
             }
@@ -263,8 +265,12 @@ global with sharing class WCF_AppTools {
         try {
             for (Wave_Schedule__c w : [SELECT Wave__c, Status__c, Due_Date__c FROM Wave_Schedule__c WHERE Participant__c = :cid AND Due_Date__c != null
                     WITH USER_MODE ORDER BY Due_Date__c DESC LIMIT 50]) {
-                Entry ev = new Entry(atDay(w.Due_Date__c), 'checkin', (String.isBlank(w.Wave__c) ? 'A' : w.Wave__c) + ' check-in due', w.Status__c, null);
-                ev.upcoming = w.Due_Date__c >= today && w.Status__c != 'Completed' && w.Status__c != 'Removed';
+                String wave = String.isBlank(w.Wave__c) ? 'A' : w.Wave__c;
+                Boolean over = w.Status__c == 'Completed' || w.Status__c == 'Removed';
+                // Handed in already has its own line, on the day it happened. One that is over before its day never comes up.
+                if (over && (w.Due_Date__c > today || (w.Status__c == 'Completed' && handedIn.contains(wave)))) continue;
+                Entry ev = new Entry(atDay(w.Due_Date__c), 'checkin', wave + ' check-in due', w.Status__c, null);
+                ev.upcoming = !over && w.Due_Date__c >= today;
                 events.add(ev);
             }
         } catch (Exception e) { hidden.add('due'); }
