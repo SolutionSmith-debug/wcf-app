@@ -73,6 +73,15 @@ Sandbox (LetterFix) first; Production only after sign-off.
   (`address?id=`, read only). Same safety rules as `WCF_AppApi` (flags for responders only, never one's own record).
   Deploy order: after `WCF_AppSafety`, `WCF_AppViews` and `WCF_AppPostClass`; then add `WCF_AppTools` to the
   WCF App User permission set.
+- `classes/WCF_AppPath.cls` + `WCF_AppPathTest.cls` — `GET /services/apexrest/wcfapp/v1/path/steps`, no parameters, for the
+  staff "Where people drop off" page (with sharing, USER_MODE, read only): how many people get from the interest form to
+  an invitation, the intake, a class and the end of it, the days between, how long until staff first reached or tried
+  each request, seats per class, check-ins answered, and the same steps for service dog applications. Counts and days
+  only: no names, Ids of people, staff names, scores or reasons, nothing worked out for fewer than 5, and the high-risk and
+  check-in follow-ups are never read. The first try comes from the `Log__c` lines of `WCF_Outreach__c`; how far a closed dog
+  application got comes from the stage-move Tasks of `WCF_AppTools` and `WCF_Program_Removal__c.Prior_Status__c`. A part the
+  signed-in person can't read comes back as `available: false`. Never reads `WCF_Seat_Offer__c`.
+  Deploy order: after `WCF_AppTools`; the class, its test, then add it to the WCF App User permission set.
 - `classes/WCF_AppAttendance.cls` + `WCF_AppAttendanceTest.cls` — `/services/apexrest/wcfapp/v1/attendance/cohort?id=`
   for staff (Resiliency page), with sharing and USER_MODE, read only: each night of one cohort from `Attendance__c`
   (present / part / missed, as `ZoomEventProcessor` filed them from Zoom), each make-up's progress (`WCF_Makeup`) and
@@ -710,6 +719,11 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   sign-up status, times and hours only: never an email, phone number or note. A staff member can't check themselves
   in or give themselves hours (`WCF_AppSafety.isOwn`). Walk-ins match an existing Contact only when the email (or
   mobile) AND last name agree; an address someone else uses sends staff back to search.
+- Skills map: `map` sends one row per active volunteer (skills, skill groups, rough place) with no name or Id, and
+  `volunteers?place=1` adds the rough place to each match. A rough place is a mailing ZIP code and state and a phone's
+  3-digit area code, nothing else. It is read in system mode, because `WCF_Volunteer_Staff` has no address fields, but
+  only for Contacts the staff member's own query returned. The app's server turns it into a wide area
+  (`worker/volunteer-map.ts`) and drops it.
 - Test: `WCF_AppEventsTest` (`ZZTEST` records, made and dropped by the test).
 - `permissionsets/WCF_Volunteer_Staff` — the class, the new fields, Volunteer Hours create/edit/delete, Volunteer
   Job create, Contact create (walk-ins). Adding people to a campaign also needs Campaign edit (Marketing User).
