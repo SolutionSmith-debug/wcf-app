@@ -24,6 +24,8 @@ async function open(colorScheme, viewport) {
   const go = async (path) => {
     await page.goto(BASE + path);
     await page.waitForLoadState("networkidle");
+    // A quiet network isn't a drawn page yet on a busy machine. A page that never gets a heading is still checked, and fails.
+    await page.waitForSelector("main h1", { timeout: 10_000 }).catch(() => {});
   };
   return { ctx, page, go };
 }
