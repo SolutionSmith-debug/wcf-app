@@ -23,7 +23,7 @@
 .fund-lines { width: 100%; margin-top: 12px; border-collapse: collapse; }
 .fund-lines th, .fund-lines td { padding: 6px 0; font-size: 15px; vertical-align: top; }
 .fund-lines th { width: 100%; padding-right: 20px; text-align: left; font-weight: 400; overflow-wrap: anywhere; }
-.fund-lines td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fund-lines td { min-width: 5.5em; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fund-line-bar, .sp-bar { display: block; height: 6px; margin-top: 5px; border-radius: var(--r1); background: var(--line); overflow: hidden; }
 .fund-line-bar i, .sp-bar i { display: block; height: 100%; min-width: 2px; background: var(--ink); }
 

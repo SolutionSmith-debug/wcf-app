@@ -1,6 +1,6 @@
 import "../styles/donor-pages.css";
 import { money } from "../lib/format";
-import { PART_MEANS, PART_NAME, percentOf, restOf, totalOf, type FundPart, type FundReport } from "../lib/donor-pages";
+import { PART_MEANS, PART_NAME, percentOf, restOf, totalOf, type FundLine, type FundPart, type FundReport } from "../lib/donor-pages";
 
 const day = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
 
@@ -12,6 +12,7 @@ const day = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en
 export function FundUse({ r, level = 2 }: { r: FundReport; level?: 2 | 3 }) {
   const total = totalOf(r);
   const H = level === 2 ? "h2" : "h3";
+  const longest = Math.max(1, ...r.parts.flatMap((p) => rowsOf(p).map((l) => l.amount)));
   return (
     <div className="fund">
       <p className="fund-total"><b>{money(total)}</b> <span>is what WCF spent in {r.period}</span></p>
@@ -26,7 +27,7 @@ export function FundUse({ r, level = 2 }: { r: FundReport; level?: 2 | 3 }) {
               <p className="fund-share"><b>{percentOf(p.amount, total)}</b> <span>{money(p.amount)}</span></p>
             </div>
             <p className="fund-text">{p.text ?? PART_MEANS[p.part]}</p>
-            {p.lines.length > 0 && <Lines p={p} />}
+            {p.lines.length > 0 && <Lines p={p} longest={longest} />}
           </li>
         ))}
       </ul>
@@ -38,17 +39,22 @@ export function FundUse({ r, level = 2 }: { r: FundReport; level?: 2 | 3 }) {
   );
 }
 
-function Lines({ p }: { p: FundPart }) {
+/** A part's lines, with what they leave out as the last one. */
+function rowsOf(p: FundPart): FundLine[] {
   const rest = restOf(p);
-  const rows = rest > 0 ? [...p.lines, { label: "Everything else", amount: rest }] : p.lines;
+  return rest > 0 && p.lines.length > 0 ? [...p.lines, { label: "Everything else", amount: rest }] : p.lines;
+}
+
+/** Every bar on the page is drawn against the same longest one, so a longer bar is always more money, whichever part it is in. */
+function Lines({ p, longest }: { p: FundPart; longest: number }) {
   return (
     <table className="fund-lines">
       <caption className="sr-only">What {PART_NAME[p.part].toLowerCase()} paid for</caption>
       <thead className="sr-only"><tr><th scope="col">What it paid for</th><th scope="col">Amount</th></tr></thead>
       <tbody>
-        {rows.map((l) => (
-          <tr key={l.label}>
-            <th scope="row">{l.label}<span className="fund-line-bar" aria-hidden="true"><i style={{ width: `${(l.amount / p.amount) * 100}%` }} /></span></th>
+        {rowsOf(p).map((l, i) => (
+          <tr key={i}>
+            <th scope="row">{l.label}<span className="fund-line-bar" aria-hidden="true"><i style={{ width: `${(l.amount / longest) * 100}%` }} /></span></th>
             <td>{money(l.amount)}</td>
           </tr>
         ))}
