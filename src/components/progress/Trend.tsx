@@ -50,7 +50,7 @@ export function Trend(props: {
   return (
     <LineChart places={[START, ...points.map((p) => ({ key: p.key, long: p.label, short: p.short, tiny: p.tiny }))]} series={series} domain={props.domain}
       format={(v) => score(a, v).replace(/\.0$/, "")} summary={props.summary} tip={tip} flip={!a.higherIsBetter} band={["then", "now"]} picked={i < 0 ? null : i + 1} pickedFrom="then"
-      onPick={props.onPick && ((n) => props.onPick!(points[n - 1].key))} off={(n) => n === 0 || !at(points[n - 1].key)} pickLabel="Compare the start with"
-      gapText="under 5" note={"\u2191 better"} size={props.size} drawKey={`${a.key}-${props.name}`} />
+      onPick={props.onPick && ((n) => props.onPick!(points[n - 1].key))} off={(n) => n === 0 || !at(points[n - 1].key)} pickLabel="compare the start with this check-in"
+      openFirst gapText="under 5" note={"\u2191 better"} size={props.size} drawKey={`${a.key}-${props.name}`} />
   );
 }

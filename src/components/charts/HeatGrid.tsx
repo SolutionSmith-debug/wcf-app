@@ -1,10 +1,8 @@
 import "../../styles/charts.css";
 import type { ReactNode } from "react";
+import type { Level } from "./scale";
 
-/** 0 = nothing gained or none; 1 to 5 = darker is more. */
-export type Level = 0 | 1 | 2 | 3 | 4 | 5;
-/** The shade for a value: 0 at or below nothing, then one step darker at each of the four cut-offs. */
-export const levelFor = (v: number, cuts: readonly [number, number, number, number]): Level => (v <= 0 ? 0 : (1 + cuts.filter((c) => v >= c).length) as Level);
+export { levelFor, type Level } from "./scale";
 
 export interface HeatCell {
   /** A shade; "down" = went the wrong way (striped); "off" = a figure left out; "none" = nothing there. */

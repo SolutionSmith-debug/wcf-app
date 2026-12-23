@@ -83,6 +83,8 @@ export interface ProgressData {
   groups: Group[];
   cells: Cell[];
   turnout: Turnout[];
+  /** A sandbox only: made-up figures, so the page can be seen full. Never sent where real people are counted. */
+  sample?: ProgressData;
 }
 export type Shown = Extract<Cell, { few: false }>;
 
@@ -106,7 +108,7 @@ export const score = (a: Area, v: number): string => v.toFixed(a.digits).replace
 export function gainText(a: Area, g: number): string {
   if (g === 0) return "no change";
   const n = Math.abs(g).toFixed(a.digits);
-  return `${n} ${Number(n) === 1 ? "point" : "points"} ${g > 0 ? "better" : "worse"}`;
+  return `${n} ${n === "1" ? "point" : "points"} ${g > 0 ? "better" : "worse"}`;
 }
 export const people = (n: number): string => `${n} ${n === 1 ? "person" : "people"}`;
 

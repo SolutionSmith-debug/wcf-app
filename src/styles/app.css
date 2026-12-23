@@ -161,6 +161,22 @@ section.notice-plain > p { margin: 0 0 12px; }
   .tiles.lead:has(> :nth-child(5):last-child) > :nth-child(-n+3) { grid-column: span 4; }
   .tiles.lead:has(> :nth-child(5):last-child) > :nth-child(n+4) { grid-column: span 6; }
 }
+/* Summaries: four, five or six number tiles fill their rows evenly instead of leaving one behind. */
+@media (min-width: 900px) {
+  .tiles:not(.lead):has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tiles:not(.lead):has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tiles:not(.lead):has(> :nth-child(5):last-child) > .tile { grid-column: span 2; }
+  .tiles:not(.lead):has(> :nth-child(5):last-child) > :nth-child(n+4) { grid-column: span 3; }
+  .tiles:not(.lead):has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1200px) {
+  .tiles:not(.lead):has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tiles:not(.lead):has(> :nth-child(5):last-child) > .tile { grid-column: auto; }
+  .tiles:not(.lead):has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1400px) {
+  .tiles:not(.lead):has(> :nth-child(6):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
 @media (max-width: 560px) {
   .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
   .tiles > :nth-child(odd):last-child { grid-column: 1 / -1; }
@@ -206,6 +222,8 @@ section.notice-plain > p { margin: 0 0 12px; }
   .body .chips:not(.wrap) { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 3px 36px 8px 16px; scrollbar-width: none; scroll-padding: 0 16px;
     -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
   .body .chips:not(.wrap)::-webkit-scrollbar { display: none; }
+  /* Nothing in a sliding row gives way: a button beside the chips would fold onto four lines and stretch them all. */
+  .body .chips:not(.wrap) > * { flex: none; white-space: nowrap; }
 }
 
 /* buttons */
@@ -238,7 +256,12 @@ section.notice-plain > p { margin: 0 0 12px; }
 .outreach:first-of-type { border-top: 0; }
 .outreach header { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
 .outreach .small { margin: 4px 0; }
-details summary { cursor: pointer; font-size: 14px; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+/* Anything that opens and closes says so: a plus before the words, a minus once it is open. */
+details > summary { cursor: pointer; font-size: 14px; font-weight: 700; min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: "+"; display: inline-flex; justify-content: center; width: .9em; font-size: 1.2em; line-height: 1; font-weight: 700; flex: none; }
+details[open] > summary::before { content: "\2212"; }
+:is(.member, .legal) details > summary { font-size: 16px; min-height: 44px; }
 .log { margin: 6px 0; padding-left: 18px; font-size: 14px; color: var(--soft); }
 .log li { margin: 2px 0; overflow-wrap: anywhere; }
 /* A boxed group of fields: one frame everywhere. */
@@ -347,6 +370,11 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 700; min-height
 .tile.compact { min-height: 0; }
 .rows .btn-line.rec { min-height: 40px; padding: 6px 12px; font-size: 14px; }
 .row-form { flex-basis: 100%; }
+/* A settings row: on a wide screen its Change button sits at the end of the row's first line, not under the text. */
+@media (min-width: 761px) {
+  .rows.act-end > li > :is(.row-note, .row-form, p) { order: 1; }
+  .rows.act-end > li > .rec { margin-left: auto; }
+}
 .details-text { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .panel h2[id] { scroll-margin-top: 16px; }
 
@@ -372,27 +400,35 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 700; min-height
 .rh-toggle[aria-expanded="true"] { background: #fff; border-color: #fff; color: #0D0D0D; }
 .rh-aa { font-size: 17px; font-weight: 700; }
 /* The header itself doesn't grow with the text size (it has to fit a small phone), but this button does. */
-.member[data-text="2"] .rh-toggle { font-size: 17px; min-height: 44px; }
-.member[data-text="2"] .rh-aa { font-size: 20px; }
-.member[data-text="3"] .rh-toggle { font-size: 19px; min-height: 48px; }
-.member[data-text="3"] .rh-aa { font-size: 23px; }
+[data-text="2"] .rh-toggle { font-size: 17px; min-height: 44px; }
+[data-text="2"] .rh-aa { font-size: 20px; }
+[data-text="3"] .rh-toggle { font-size: 19px; min-height: 48px; }
+[data-text="3"] .rh-aa { font-size: 23px; }
 @media (max-width: 760px) {
   .top-tools { gap: 4px; }
   .rh-toggle { min-height: 44px; padding: 4px 8px; gap: 6px; }
 }
-/* A narrow phone has no room for the words beside "Sign out": the button keeps its name for screen readers. */
+/* A narrow phone has no room for the words beside "Sign out" (or a notice page's links): the button keeps its name
+   for screen readers. Larger text needs a wider screen for the same words. */
 @media (max-width: 389px) {
   .top-tools:has(.link-btn) .rh-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .top-tools:has(.link-btn) .rh-toggle { min-width: 44px; justify-content: center; }
 }
 @media (max-width: 419px) {
-  .member[data-text="2"] .top-tools:has(.link-btn) .rh-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .member[data-text="2"] .top-tools:has(.link-btn) .rh-toggle { min-width: 44px; justify-content: center; }
+  [data-text="2"] .top-tools:has(.link-btn) .rh-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  [data-text="2"] .top-tools:has(.link-btn) .rh-toggle { min-width: 44px; justify-content: center; }
 }
 @media (max-width: 449px) {
-  .member[data-text="3"] .top-tools:has(.link-btn) .rh-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .member[data-text="3"] .top-tools:has(.link-btn) .rh-toggle { min-width: 48px; justify-content: center; }
+  [data-text="3"] .top-tools:has(.link-btn) .rh-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  [data-text="3"] .top-tools:has(.link-btn) .rh-toggle { min-width: 48px; justify-content: center; }
 }
+@media (max-width: 560px) {
+  .top .top-links { gap: 4px 14px; }
+  .top-links :is(.rh-word, .top-link-more) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .top-links .rh-toggle { min-width: 44px; justify-content: center; }
+  .top-links .top-link { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (max-width: 360px) { .top .top-links { gap: 4px 8px; } }
 .reading-help { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 20px; padding: 6px max(4vw, 12px); background: var(--paper); border-bottom: 1px solid var(--line); font-size: 15px; }
 .text-size { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; }
 .text-size > span:first-child { font-weight: 700; }
@@ -408,18 +444,22 @@ details summary { cursor: pointer; font-size: 14px; font-weight: 700; min-height
 .reading-help .rh-hide:hover { background: none; color: var(--ink); text-decoration-thickness: 2px; text-decoration-color: var(--red); }
 .member[data-text="2"] > :is(.crisis, .reading-help, .member-nav, .sample, .member-main, .legal-foot) { zoom: 1.25; }
 .member[data-text="3"] > :is(.crisis, .reading-help, .member-nav, .sample, .member-main, .legal-foot) { zoom: 1.5; }
+.legal[data-text="2"] > :is(.crisis, .reading-help, .legal-main, .legal-foot) { zoom: 1.25; }
+.legal[data-text="3"] > :is(.crisis, .reading-help, .legal-main, .legal-foot) { zoom: 1.5; }
 /* Larger text on a narrow screen: labels go above titles and padding shrinks, so lines keep room. */
 @media (max-width: 600px) {
   .member-main { padding-top: 20px; }
   .member:is([data-text="2"], [data-text="3"]) .member-main { padding-left: 10px; padding-right: 10px; overflow-wrap: anywhere; }
+  .legal:is([data-text="2"], [data-text="3"]) :is(.legal-main, .legal-foot) { padding-left: 10px; padding-right: 10px; overflow-wrap: anywhere; }
   .member:is([data-text="2"], [data-text="3"]) .panel { padding: 12px 10px; }
   .member:is([data-text="2"], [data-text="3"]) :is(h2, .side-h) { letter-spacing: .04em; }
   .member:is([data-text="2"], [data-text="3"]) .sessions li { grid-template-columns: minmax(0, 1fr) auto; }
   .member:is([data-text="2"], [data-text="3"]) .weeks li { grid-template-columns: minmax(0, 1fr); }
   .member:is([data-text="2"], [data-text="3"]) :is(.s-week, .s-date, .s-att) { grid-column: 1 / -1; }
-  .member:is([data-text="2"], [data-text="3"]) .mod { grid-template-columns: 26px minmax(0, 1fr); }
-  .member:is([data-text="2"], [data-text="3"]) .mod-mark { grid-row: span 4; }
-  .member:is([data-text="2"], [data-text="3"]) :is(.mod-num, .mod-title, .mod-state, .mod-meta) { grid-column: 2; }
+  /* Weeks and modules: the label goes above its title on any phone, so the title has the whole line. */
+  .mods .mod { grid-template-columns: 26px minmax(0, 1fr); }
+  .mods .mod-mark { grid-row: span 4; }
+  .mods :is(.mod-num, .mod-title, .mod-state, .mod-meta) { grid-column: 2; }
 }
 ::highlight(wcf-reading) { background-color: #FFE45C; color: #0D0D0D; }
 .member .sample { background: #0D0D0D; }
@@ -454,7 +494,7 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
 .tip p { margin: 6px 0; }
 .still { border: 1px solid var(--line); border-top: var(--bar) solid #DB0000; border-radius: var(--r3); padding: 20px; max-width: min(440px, calc(100vw - 32px)); background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
 .still::backdrop { background: rgba(0, 0, 0, .7); }
-.top-links { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: flex-end; }
+.top-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; justify-content: flex-end; }
 
 /* Member menu. With room (data-wide, set by MemberFrame for the text size in use) it stands beside the page.
    Otherwise it folds into one bar that stays at the top: "Menu" and the page you are on. */
@@ -563,6 +603,7 @@ html:has(.member[data-wide]) { scroll-padding-top: 0; }
 .mc-done { background: #DB0000; border-color: #DB0000; color: #fff; }
 .mc-waiting { border: 2px solid var(--ink); font-weight: 700; }
 .mc-locked { color: var(--muted); }
+.dtable td[data-label="Done"] { white-space: nowrap; }
 .mark-form { margin: 8px 0 0; display: flex; flex-direction: column; gap: 10px; }
 .mark-form .btn-red { align-self: flex-start; }
 .written { margin: 0; }
@@ -634,8 +675,11 @@ html:has(.member[data-wide]) { scroll-padding-top: 0; }
 input.short { max-width: 8em; }
 .skills { border: 0; padding: 0; margin: 0; min-width: 0; }
 .skills legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
-.skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-.skill-grid .choice { align-items: center; }
+.skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.skill-grid .choice { align-items: center; font-weight: 400; }
+/* The practice log's checklist is a .field as well: it keeps this grid, not the boxed "Give back" group further down. */
+fieldset.field.skills { display: block; border: 0; border-radius: 0; padding: 0; margin: 0; }
+fieldset.field.skills legend { padding: 0; }
 .wbar { display: block; height: 10px; min-width: 60px; background: var(--chip); border: 1px solid var(--line); }
 .wbar span { display: block; height: 100%; background: #DB0000; }
 .sent-head .tag { margin-left: 8px; white-space: nowrap; }
@@ -763,9 +807,7 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .grant-group h3 { margin: 20px 0 6px; }
 .grant { border: 1px solid var(--line); border-radius: var(--r3); padding: 6px 12px; margin: 8px 0; }
 .grant[open] { padding-bottom: 10px; }
-.grant summary { font-size: 16px; gap: 8px; }
-.grant summary::before { content: "+"; display: inline-flex; justify-content: center; width: 1.2em; font-weight: 700; flex: none; }
-.grant[open] summary::before { content: "\2212"; }
+.grant > summary { font-size: 16px; gap: 8px; }
 .grant-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 4px 0 8px; }
 .grant .tag-miss { display: inline-block; margin: 0 4px 4px 0; }
 .gov-form fieldset { margin: 18px 0 0; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }

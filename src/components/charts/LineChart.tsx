@@ -1,5 +1,8 @@
 import "../../styles/charts.css";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { Domain } from "./scale";
+
+export { domainFor, type Domain } from "./scale";
 
 /**
  * The staff displays' shared chart parts (Seth, Dec 23 2026): LineChart, HeatGrid and parts.tsx, with charts.css.
@@ -13,22 +16,6 @@ export interface Place { key: string; long: string; short: string; tiny?: string
  * A number per place; null = nothing there (the line carries on); "gap" = a figure left out (the line breaks).
  */
 export interface Series { key: string; name: string; look: "main" | "back" | "dashed"; values: (number | null | "gap")[] }
-export interface Domain { min: number; max: number; ticks: number[] }
-
-/** Round axis steps around the values, kept inside limits. zero: start the axis at 0 (amounts of money, counts). least: the smallest step. */
-export function domainFor(values: number[], opts: { zero?: boolean; limits?: [number, number]; least?: number } = {}): Domain {
-  const [low, high] = opts.limits ?? [-Infinity, Infinity];
-  if (!values.length) return { min: Number.isFinite(low) ? low : 0, max: Number.isFinite(high) ? high : 1, ticks: [] };
-  const top = Math.max(...values), bottom = opts.zero ? Math.min(0, ...values) : Math.min(...values);
-  const room = Math.max((top - bottom) * 0.16, Number.isFinite(high - low) ? (high - low) * 0.03 : 0, Math.abs(top) * 1e-3) || 1;
-  const lo = opts.zero ? bottom : bottom - room, hi = top + (opts.zero ? 0 : room);
-  const unit = 10 ** Math.floor(Math.log10((hi - lo || 1) / 3));
-  const step = Math.max(opts.least ?? 0, [1, 2, 5, 10].map((m) => m * unit).find((s) => (hi - lo) / s <= 4.2) ?? unit * 10);
-  const min = Math.max(low, Math.floor(lo / step + 1e-9) * step), max = Math.min(high, Math.ceil(hi / step - 1e-9) * step);
-  const ticks: number[] = [];
-  for (let t = Math.ceil(min / step - 1e-9) * step; t <= max + step * 1e-6; t += step) ticks.push(Number(t.toPrecision(10)));
-  return { min, max, ticks };
-}
 
 /** The width of an element, kept up to date, so a chart is drawn at its real size and its text stays readable. */
 export function useWidth(): [RefObject<HTMLDivElement | null>, number] {
@@ -66,8 +53,10 @@ export function LineChart(props: {
   onPick?: (i: number) => void;
   /** Places that can't be picked. */
   off?: (i: number) => boolean;
-  /** Said for screen readers before a place's name on its button, e.g. "Compare the start with". */
+  /** Said for screen readers after a place's name on its button, e.g. "compare the start with this". */
   pickLabel?: string;
+  /** The first dot hollow: where something started. */
+  openFirst?: boolean;
   /** Written where a figure is left out. */
   gapText?: string;
   /** Written at the top left, e.g. "↑ better". */
@@ -83,7 +72,7 @@ export function LineChart(props: {
   const clip = useId();
   const h = small ? 132 : w < 480 ? 240 : 308;
   const longest = Math.max(1, ...domain.ticks.map((t) => format(t).length));
-  const pad = { l: 10 + longest * 7.5 + (small ? 0 : 4), r: small ? 10 : w < 480 ? 16 : 28, t: small ? 12 : 28, b: 10 };
+  const pad = { l: 10 + longest * 7.5 + (small ? 0 : 4), r: small ? 10 : w < 480 ? 20 : 30, t: small ? 12 : 28, b: 10 };
   const inner = Math.max(0, w - pad.l - pad.r), last = Math.max(1, places.length - 1);
   const x = (i: number) => pad.l + (inner * i) / last;
   const y = (v: number) => {
@@ -133,7 +122,7 @@ export function LineChart(props: {
               {(["back", "dashed", "main"] as const).flatMap((look) => series.filter((s) => s.look === look)
                 .flatMap((s) => pieces(s).map((p, i) => <path key={`${s.key}-${i}`} className={`lc-${look}`} d={path(p)} />)))}
             </g>
-            {main?.values.map((v, i) => typeof v === "number" && <circle key={places[i].key} className="lc-dot" cx={x(i)} cy={y(v)} r={small ? 4 : 5} />)}
+            {main?.values.map((v, i) => typeof v === "number" && <circle key={places[i].key} className={i === 0 && props.openFirst ? "lc-dot open" : "lc-dot"} cx={x(i)} cy={y(v)} r={small ? 4 : 5} />)}
             {picked !== null && typeof at === "number" && (
               <g className="lc-picked">
                 {typeof from === "number" && <line x1={x(picked)} x2={x(picked)} y1={y(from)} y2={y(at)} />}
@@ -141,13 +130,13 @@ export function LineChart(props: {
               </g>
             )}
             {!small && props.gapText && main?.values.map((v, i) => v === "gap" && (
-              <text key={places[i].key} className="lc-gap" x={x(i)} y={h - pad.b - 8} textAnchor={i === places.length - 1 ? "end" : "middle"}>{props.gapText}</text>
+              <text key={places[i].key} className="lc-gap" x={x(i)} y={h - pad.b - 8} textAnchor="middle">{props.gapText}</text>
             ))}
             {props.note && !small && <text className="lc-note" x={pad.l} y={14}>{props.note}</text>}
           </svg>
         )}
         {hover !== null && (
-          <div className="tip" style={x(hover) > w / 2 ? { right: w - x(hover) + 12 } : { left: x(hover) + 12 }} aria-hidden="true">
+          <div className="lc-tip" style={x(hover) > w / 2 ? { right: w - x(hover) + 12 } : { left: x(hover) + 12 }} aria-hidden="true">
             <strong>{places[hover].long}</strong>
             {props.tip(hover)}
           </div>
@@ -156,10 +145,11 @@ export function LineChart(props: {
       {!small && (
         <div className="lc-axis" style={{ marginLeft: pad.l, marginRight: pad.r }} aria-hidden={onPick ? undefined : true}>
           {places.map((p, i) => {
-            const words = <><i className="wide">{p.short}</i><i className="tight" aria-hidden="true">{p.tiny ?? p.short}</i></>;
+            // The name a screen reader says starts with the words on the screen, so voice control finds the button by them.
+            const words = <><i className="wide">{p.short}</i><i className="tight">{p.tiny ?? p.short}</i></>;
             const style = { left: `${(i / last) * 100}%` };
             return can(i)
-              ? <button key={p.key} type="button" style={style} aria-pressed={i === picked} aria-label={`${props.pickLabel ? `${props.pickLabel}: ` : ""}${p.long}`} onClick={() => onPick!(i)}>{words}</button>
+              ? <button key={p.key} type="button" style={style} aria-pressed={i === picked} onClick={() => onPick!(i)}>{words}{props.pickLabel && <span className="sr-only">, {p.long}, {props.pickLabel}</span>}</button>
               : <span key={p.key} style={style}>{words}</span>;
           })}
         </div>
