@@ -9,7 +9,7 @@ import { createInvite } from "../worker/member-store";
 import { SITEVERIFY } from "../worker/turnstile";
 import { personName } from "../worker/signup";
 import { NOTICE_VERSION } from "../src/legal/version";
-import type { Env, ReviewRow } from "../worker/types";
+import type { AccountStatus, Env, ReviewRow } from "../worker/types";
 
 const ORG = "00DWK000000TEST1AA", STAFF = "005WK000000TEST1AA";
 const SAM = "sam@example.org";
@@ -175,6 +175,37 @@ describe("finishing an account", () => {
     // Settled: the typed name is erased.
     expect((await call(on, `${APP}/api/accounts/review/${list.rows[0].id}/close`, { method: "POST", write: true, cookie })).status).toBe(200);
     expect(await rows("SELECT typed_name_enc FROM member_invites WHERE status = 'closed'")).toEqual([{ typed_name_enc: null }]);
+  });
+
+  it("any staff member can approve one: they see the typed name, the person gets a code, and the account opens that record", async () => {
+    world();
+    place = () => json({ result: "review", reason: "other_name", contactId: CONTACT_A });
+    const { b, code } = await started();
+    expect((await b.post("/api/member/signup/finish", form(code, { first: "Annie" }))).body).toEqual({ next: "review" });
+    const cookie = await staff();
+    const account = async (id: string) => (await (await call(on, `${APP}/api/person/${id}`, { cookie })).json<{ account: AccountStatus }>()).account;
+    expect(await account(CONTACT_A)).toMatchObject({ state: "review", reason: "other_name", from: "signup", typedName: "Annie O'Sample" });
+
+    expect((await call(on, `${APP}/api/accounts/invite/${CONTACT_A}`, { method: "POST", write: true, cookie, body: JSON.stringify({ confirm: true }) })).status).toBe(200);
+    expect(await account(CONTACT_A)).toMatchObject({ state: "invited", from: null, typedName: null });
+    expect((await audit()).find((a) => a.action === "account.invite")).toMatchObject({ record_id: CONTACT_A, outcome: "ok", detail: "approved, confirmed" });
+    expect((await b.post("/api/member/join", { email: SAM, code: await lastCode(on, SAM), password: GOOD_PW, accept: true, photo: GOOD_PHOTO })).status).toBe(200);
+    expect(await rows("SELECT contact_id FROM members")).toEqual([{ contact_id: CONTACT_A }]);
+  });
+
+  it("someone else at the same address: inviting them from their own record takes the sign-up off the list, and only that", async () => {
+    world();
+    place = () => json({ result: "review", reason: "other_name", contactId: CONTACT_A });
+    const { b, code } = await started();
+    await b.post("/api/member/signup/finish", form(code));
+    const other = await started(on, "else@example.org");
+    await other.b.post("/api/member/signup/finish", form(other.code));
+    const cookie = await staff();
+    // Staff added Sam in Salesforce as a new Contact, at the address Ann's record has too.
+    expect((await call(on, `${APP}/api/accounts/invite/${NEW_ID}`, { method: "POST", write: true, cookie, body: JSON.stringify({ confirm: true }) })).status).toBe(200);
+    expect(await rows("SELECT contact_id, status FROM member_invites ORDER BY status")).toEqual([
+      { contact_id: CONTACT_A, status: "closed" }, { contact_id: CONTACT_A, status: "review" }, { contact_id: NEW_ID, status: "sent" }]);
+    expect((await audit()).find((a) => a.action === "account.invite")).toMatchObject({ record_id: NEW_ID, detail: "confirmed" });
   });
 
   it("a record that already has an account is never opened twice", async () => {

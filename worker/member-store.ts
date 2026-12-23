@@ -299,15 +299,16 @@ export async function createInvite(env: Env, v: NewInvite): Promise<string | nul
   return (await newInvite(env, v))?.code ?? null;
 }
 export async function newInvite(env: Env, v: NewInvite): Promise<{ id: string; code: string } | null> {
-  const id = randomToken(), code = sixDigits(), t = now();
+  const id = randomToken(), code = sixDigits(), t = now(), eMac = await emailMac(env, v.email);
   try {
     await env.DB.batch([
-      // A newer invitation for the same person replaces the old one, and settles any review.
-      env.DB.prepare("UPDATE member_invites SET status = 'closed', closed_at = ?, code_mac = NULL, typed_name_enc = NULL WHERE contact_id = ? AND status IN ('sent', 'review')").bind(t, v.contactId),
+      // A newer invitation for the same person replaces the old one, and settles any review. It also settles a sign-up from this
+      // address that was waiting on another record: staff found whose it is.
+      env.DB.prepare("UPDATE member_invites SET status = 'closed', closed_at = ?, code_mac = NULL, typed_name_enc = NULL WHERE (contact_id = ? AND status IN ('sent', 'review')) OR (email_mac = ? AND source = 'signup' AND status = 'review')").bind(t, v.contactId, eMac),
       env.DB.prepare(
         `INSERT INTO member_invites (id, contact_id, email_mac, source, outreach_id, status, code_mac, created_at, code_sent_at, code_expires_at)
          VALUES (?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?)`,
-      ).bind(id, v.contactId, await emailMac(env, v.email), v.source, v.outreachId ?? null, await mac(memberKey(env), "invite", `${id}\n${code}`), t, t, t + INVITE_CODE_S),
+      ).bind(id, v.contactId, eMac, v.source, v.outreachId ?? null, await mac(memberKey(env), "invite", `${id}\n${code}`), t, t, t + INVITE_CODE_S),
     ]);
     return { id, code };
   } catch (e) {
@@ -350,13 +351,13 @@ export async function liveInvite(env: Env, eMac: string): Promise<{ id: string; 
   return row ? { id: row.id, contactId: row.contact_id } : null;
 }
 
-/** Whether staff already have this address on "App accounts to check". */
+/** Whether staff already have this address on "Accounts to approve". */
 export async function waitsForStaff(env: Env, eMac: string): Promise<boolean> {
   return (await env.DB.prepare("SELECT 1 FROM member_invites WHERE email_mac = ? AND status = 'review'").bind(eMac).first()) !== null;
 }
 
 /**
- * Put someone who signed up by themselves on "App accounts to check": a person decides which record is theirs. The name
+ * Put someone who signed up by themselves on "Accounts to approve": a person decides which record is theirs. The name
  * they typed is kept encrypted until then, because the people who share an address have to be told apart.
  */
 export async function askStaff(env: Env, contactId: string, eMac: string, reason: string, typedName: string): Promise<void> {

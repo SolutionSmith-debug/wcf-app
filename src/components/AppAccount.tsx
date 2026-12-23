@@ -24,6 +24,8 @@ export function AppAccount({ personId, name, email, account: first }: { personId
   useEffect(() => setAccount(first), [first]);
   useEffect(() => { if (msg || others) ref.current?.focus(); }, [msg, others]);
 
+  const s = account.state, approving = s === "review", own = approving && account.from === "signup";
+
   const invite = async (confirm: boolean) => {
     setBusy(true);
     setMsg(null);
@@ -31,7 +33,7 @@ export function AppAccount({ personId, name, email, account: first }: { personId
       const r = await api.invite(personId, confirm);
       setAccount(r.account);
       setOthers(null);
-      setMsg({ ok: true, text: r.held ? "Invitation made. Real email is off here, so an admin can read it in Systems & Governance." : `Invitation sent to ${email}.` });
+      setMsg({ ok: true, text: r.held ? `${approving ? "Approved" : "Invitation made"}. Real email is off here, so an admin can read the code in Systems & Governance.` : approving ? `Approved. The code to finish went to ${email}.` : `Invitation sent to ${email}.` });
     } catch (e) {
       if (e instanceof ApiError && e.code === "same_email") setOthers((e.body.others as { id: string; name: string }[]) ?? []);
       else { setOthers(null); setMsg({ ok: false, text: errorText(e) }); }
@@ -40,13 +42,14 @@ export function AppAccount({ personId, name, email, account: first }: { personId
     }
   };
 
-  const s = account.state;
   return (
     <section className="panel" aria-labelledby="acct">
       <div className="panel-head"><h2 id="acct">App account</h2></div>
       {s === "active" && <p>Has an account since {shortDate(account.since)}. {account.lastSignIn ? `Last signed in ${ago(account.lastSignIn)}.` : ""}</p>}
       {s === "invited" && <p>Invited {ago(account.since)}. The code works until {shortDate(account.codeExpires)}. If it ran out, they can ask for a new one on the sign-up page, or you can send one here.</p>}
-      {s === "review" && <p><strong>Waiting for you to check.</strong> {REVIEW_REASON[account.reason ?? ""] ?? ""}</p>}
+      {approving && <p><strong>Waiting for approval.</strong> {own && <>{account.typedName ?? "Someone"} signed up on {shortDate(account.since)}. </>}{own && account.reason === "other_name" ? "This record has another name. Check that it's the same person." : REVIEW_REASON[account.reason ?? ""] ?? ""}</p>}
+      {approving && !others && email && <p>If this is their record, approve it. We&rsquo;ll email a code to {email}, and the account they make with it opens this record.</p>}
+      {own && !others && <p className="hint">If they&rsquo;re someone else, don&rsquo;t approve it here. Add them in Salesforce as a new Contact with the same email address, then send the invitation from their page.</p>}
       {s === "none" && <p className="muted">No account yet.{email ? " The invitation is an email with a code to create one." : " Add an email address in Salesforce to invite them."}</p>}
       {others && (
         <div ref={ref} tabIndex={-1} className="error" role="alert">
@@ -60,7 +63,7 @@ export function AppAccount({ personId, name, email, account: first }: { personId
         </div>
       )}
       {s !== "active" && !others && (
-        <button type="button" className="btn-line" disabled={busy || !email} onClick={() => void invite(false)}>{s === "invited" ? "Send a new code" : "Send invitation"}</button>
+        <button type="button" className={approving ? "btn-red" : "btn-line"} disabled={busy || !email} onClick={() => void invite(false)}>{s === "invited" ? "Send a new code" : approving ? "Approve account" : "Send invitation"}</button>
       )}
       {msg && <div ref={ref} tabIndex={-1} className={msg.ok ? "ok" : "error"} role="status">{msg.text}</div>}
     </section>

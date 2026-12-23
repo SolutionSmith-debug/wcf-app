@@ -673,8 +673,8 @@ Anyone can have an account, not only people in a program, and people in a progra
     them is saved as the mailing ZIP code only when the Contact has no street, city or ZIP code yet.
 - `classes/WCF_MemberSignup.cls` + test — `POST /services/apexrest/wcfmembersignup/v1/account`, for the member service user:
   which Contact a new account belongs to, once the person has typed a code emailed to them. No Contact with the address: one is
-  made (Lead Source Web). Exactly one, with that name, in no program: that one. Anything else waits in the app's "App
-  accounts to check" and nothing is made or changed. When WCF already invited the address, the invited Contact counts only if
+  made (Lead Source Web). Exactly one, with that name, in no program: that one. Anything else waits in the app's "Accounts
+  to approve" and nothing is made or changed. When WCF already invited the address, the invited Contact counts only if
   the name typed is theirs, so someone who shares the address never opens that record.
 - `classes/WCF_AppPromote.cls` + test — `/services/apexrest/wcfpromote/v1/*`, `with sharing`, USER_MODE, custom permission
   `WCF_Website_Events`: the App events page. Lists every active, upcoming campaign of the three record types with its number

@@ -285,6 +285,9 @@ export interface AccountStatus {
   lastSignIn: string | null;
   codeExpires: string | null;
   reason: string | null;
+  /** Waiting for approval: an interest form, or their own sign-up with the name they typed. */
+  from: "form" | "signup" | null;
+  typedName: string | null;
 }
 /** An email held in the outbox while real sending is off. Admins only. */
 export interface OutboxMail { id: number; at: string; to: string; subject: string; text: string }

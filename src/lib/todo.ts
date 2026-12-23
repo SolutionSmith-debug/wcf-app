@@ -20,14 +20,14 @@ export type TodoTrack = (typeof TODO_TRACKS)[number]["key"];
 /** Each kind of work: its track, what it is called, and the page where it is done. In the order shown when nothing is late. */
 const AREAS = {
   followups: { track: "resiliency", label: "Follow-ups", page: "All follow-ups", href: "/work?filter=all" },
-  accounts: { track: "resiliency", label: "App accounts to check", page: "People & Intake", href: "/people#accounts" },
+  accounts: { track: "resiliency", label: "App accounts to approve", page: "People & Intake", href: "/people#accounts" },
   recordings: { track: "resiliency", label: "Make-up recordings to approve", page: "Resiliency", href: "/resiliency" },
   binders: { track: "resiliency", label: "Binders to mail", page: "Resiliency", href: "/resiliency#binders" },
   quizzes: { track: "k9", label: "Quiz answers to mark", page: "Handler training", href: "/training#to-mark" },
   dogRecords: { track: "k9", label: "Dog records due", page: "Handler uploads", href: "/service-dog/uploads#due" },
   uploads: { track: "k9", label: "Handler uploads to look at", page: "Handler uploads", href: "/service-dog/uploads#uploads" },
   posts: { track: "community", label: "Community posts to read", page: "Member community", href: "/member-community" },
-  signups: { track: "community", label: "Sign-ups to check", page: "People", href: "/people#accounts" },
+  signups: { track: "community", label: "Volunteer and donor accounts to approve", page: "People", href: "/people#accounts" },
   orders: { track: "community", label: "Shop orders", page: "Store orders", href: "/store" },
   volunteerHours: { track: "community", label: "Volunteer hours to add", page: "Event check-in", href: "/check-in" },
   grants: { track: "fundraising", label: "Grant reports due", page: "Grants", href: "/development/grants#gr-due" },
