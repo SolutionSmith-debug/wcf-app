@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Status__c</fullName>
+    <description>Set from Stripe notifications by WCF_Donations. Only change it by hand to correct a mistake.</description>
+    <inlineHelpText>Committed: the donor sent the form. Processed: Stripe charged the card. Failed: the card was declined. Not paid: no payment two hours after the form was sent.</inlineHelpText>
+    <label>Status</label>
+    <required>false</required>
+    <trackHistory>true</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Committed</fullName>
+                <default>true</default>
+                <label>Committed</label>
+            </value>
+            <value>
+                <fullName>Processed</fullName>
+                <default>false</default>
+                <label>Processed</label>
+            </value>
+            <value>
+                <fullName>Failed</fullName>
+                <default>false</default>
+                <label>Failed</label>
+            </value>
+            <value>
+                <fullName>Not paid</fullName>
+                <default>false</default>
+                <label>Not paid</label>
+            </value>
+            <value>
+                <fullName>Paid on another try</fullName>
+                <default>false</default>
+                <label>Paid on another try</label>
+            </value>
+            <value>
+                <fullName>Refunded</fullName>
+                <default>false</default>
+                <label>Refunded</label>
+            </value>
+            <value>
+                <fullName>Partly refunded</fullName>
+                <default>false</default>
+                <label>Partly refunded</label>
+            </value>
+            <value>
+                <fullName>Disputed</fullName>
+                <default>false</default>
+                <label>Disputed</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

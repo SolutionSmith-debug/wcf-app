@@ -5,7 +5,7 @@
  *   GET  /services/apexrest/wcfknowledge/v1/check?contact=<Contact Id>&week=<1-7>  one week: its questions as `quiz` (never
  *                                                                                    the answers) and this person's latest
  *                                                                                    try, with the right answers and why
- *   POST /services/apexrest/wcfknowledge/v1/check  {"contact":"<Id>","week":3,"answers":{"1":"B","2":"A"}}
+ *   POST /services/apexrest/wcfknowledge/v1/check  {"contact":"<Id>","week":3,"version":"<from the check>","answers":{"1":"B","2":"A"}}
  *
  * Seth, Dec 21 2026 (card): the checks are "Required to finish the course", and members see their count ("3 of 4
  * right") with each right answer and why. Done means every question of the week answered once, with any score;
@@ -19,6 +19,10 @@
  * A week opens on its session's date, Eastern time, and stays open. Tries belong to the enrollment, so a person who
  * takes the course again starts fresh.
  *
+ * Staff change the questions in the app (WCF_AppWeeklyChecks). So each try keeps the questions as they read when it was
+ * answered (Questions_Asked__c), and the check carries a version: answers to questions that changed while the page was
+ * open are refused as "changed" and never marked against words the person didn't see.
+ *
  * Called by the same single Salesforce user as WCF_MemberApi ("WCF App Member Service", permission set
  * WCF_Member_Service, which grants the member classes and no object). So it runs "without sharing" on purpose, and
  * these answers are everything that user can reach. The app sends the Contact Id of the signed-in member's own
@@ -31,7 +35,7 @@ global without sharing class WCF_MemberKnowledge {
     public static final String DONE = 'Done';
     public static final Integer WEEK_COUNT = 7;
     /** Every weekly check is marked by the app: no written answers. Each question is worth 1, so points = questions right. */
-    static final Set<String> CHOICE_TYPES = new Set<String>{ WCF_Training.MC, WCF_Training.TF };
+    public static final Set<String> CHOICE_TYPES = new Set<String>{ WCF_Training.MC, WCF_Training.TF };
 
     @HttpGet
     global static void doGet() {
@@ -72,12 +76,13 @@ global without sharing class WCF_MemberKnowledge {
             } catch (Exception e) { send(400, err('bad_json')); return; }
             Id cid = contactId(body.get('contact') instanceof String ? (String) body.get('contact') : null);
             Integer week = body.get('week') instanceof Integer ? (Integer) body.get('week') : null;
-            if (cid == null || week == null || week < 1 || week > WEEK_COUNT || !(body.get('answers') instanceof Map<String, Object>)) {
+            if (cid == null || week == null || week < 1 || week > WEEK_COUNT || !(body.get('answers') instanceof Map<String, Object>)
+                    || (body.get('version') != null && !(body.get('version') instanceof String))) {
                 send(400, err('bad_request'));
                 return;
             }
             if ([SELECT COUNT() FROM Contact WHERE Id = :cid] == 0) { send(404, err('not_found')); return; }
-            submit(cid, week, (Map<String, Object>) body.get('answers'), todayEt());
+            submit(cid, week, (String) body.get('version'), (Map<String, Object>) body.get('answers'), todayEt());
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_MemberKnowledge POST ' + e.getTypeName() + ': ' + e.getMessage());
             send(500, err('server_error'));
@@ -146,7 +151,7 @@ global without sharing class WCF_MemberKnowledge {
                 ORDER BY Number__c ASC LIMIT 200])
             s.questions.get(weekOfModule.get(q.Module__c)).add(q);
         if (s.enrollment == null) return s;
-        for (WCF_Quiz_Attempt__c t : [SELECT Id, Module__c, Status__c, Submitted_At__c, Points__c, Points_Possible__c, Answers__c
+        for (WCF_Quiz_Attempt__c t : [SELECT Id, Module__c, Status__c, Submitted_At__c, Points__c, Points_Possible__c, Answers__c, Questions_Asked__c
                 FROM WCF_Quiz_Attempt__c WHERE Contact__c = :cid AND Enrollment__c = :s.enrollment.Id AND Module__c IN :weekOfModule.keySet()
                 ORDER BY Submitted_At__c DESC, CreatedDate DESC, Id DESC LIMIT 200])   // Id breaks a same-second tie
             s.tries.get(weekOfModule.get(t.Module__c)).add(t);
@@ -238,9 +243,18 @@ global without sharing class WCF_MemberKnowledge {
         out.put('required', s.required());
         Boolean open = s.open(w, today);
         out.put('quiz', open ? questionList(s.questions.get(w)) : new List<Object>());
+        out.put('version', open ? version(s.questions.get(w)) : null);
         WCF_Quiz_Attempt__c last = s.latest(w);
         out.put('last', last == null ? null : tryView(last, s.questions.get(w)));
         return out;
+    }
+
+    /** A short fingerprint of these questions, exactly as they read. Any change to the set or its words gives another one. */
+    public static String version(List<WCF_Quiz_Question__c> qs) {
+        List<Object> parts = new List<Object>();
+        for (WCF_Quiz_Question__c q : qs) parts.add(new List<Object>{ q.Id, q.Number__c.intValue(), q.Type__c, q.Stem__c, q.Choice_A__c,
+            q.Choice_B__c, q.Choice_C__c, q.Choice_D__c, q.Answer__c, q.Explanation__c });
+        return EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(JSON.serialize(parts)))).left(16);
     }
 
     static List<Object> questionList(List<WCF_Quiz_Question__c> qs) {
@@ -250,7 +264,7 @@ global without sharing class WCF_MemberKnowledge {
         return out;
     }
 
-    static Map<String, Object> count(WCF_Quiz_Attempt__c t) {
+    public static Map<String, Object> count(WCF_Quiz_Attempt__c t) {
         return new Map<String, Object>{
             'at' => iso(t.Submitted_At__c),
             'right' => t.Points__c == null ? 0 : t.Points__c.intValue(),
@@ -258,18 +272,33 @@ global without sharing class WCF_MemberKnowledge {
         };
     }
 
+    /** A question with its right answer and why: what a try keeps, and what staff read (WCF_AppWeeklyChecks). */
+    public static Map<String, Object> full(WCF_Quiz_Question__c q) {
+        return new Map<String, Object>{
+            'n' => q.Number__c.intValue(), 'type' => typeKey(q), 'stem' => q.Stem__c, 'choices' => choices(q),
+            'right' => q.Answer__c, 'why' => q.Explanation__c
+        };
+    }
+
+    /** The questions as this try was asked them; for a try from before they were kept, the questions as they are now. */
+    static List<Object> asked(WCF_Quiz_Attempt__c t, List<WCF_Quiz_Question__c> qs) {
+        if (String.isNotBlank(t.Questions_Asked__c)) return (List<Object>) JSON.deserializeUntyped(t.Questions_Asked__c);
+        List<Object> now = new List<Object>();
+        for (WCF_Quiz_Question__c q : qs) now.add(full(q));
+        return now;
+    }
+
     /** A try as the member sees it: how many were right, and for each question their answer, the right one and why. */
-    static Map<String, Object> tryView(WCF_Quiz_Attempt__c t, List<WCF_Quiz_Question__c> qs) {
+    public static Map<String, Object> tryView(WCF_Quiz_Attempt__c t, List<WCF_Quiz_Question__c> qs) {
         Map<String, Object> out = count(t);
         Map<String, String> mine = WCF_Training.choiceAnswers(t);
         List<Object> review = new List<Object>();
-        for (WCF_Quiz_Question__c q : qs) {
-            String yours = mine.get(String.valueOf(q.Number__c.intValue()));
-            review.add(new Map<String, Object>{
-                'n' => q.Number__c.intValue(), 'type' => typeKey(q), 'stem' => q.Stem__c, 'choices' => choices(q),
-                'yours' => yours, 'right' => q.Answer__c, 'correct' => yours != null && yours == q.Answer__c,
-                'why' => q.Explanation__c
-            });
+        for (Object o : asked(t, qs)) {
+            Map<String, Object> q = ((Map<String, Object>) o).clone();
+            String yours = mine.get(String.valueOf(q.get('n')));
+            q.put('yours', yours);
+            q.put('correct', yours != null && yours == (String) q.get('right'));
+            review.add(q);
         }
         out.put('review', review);
         return out;
@@ -282,7 +311,7 @@ global without sharing class WCF_MemberKnowledge {
     }
 
     /** Same format as WCF_AppApi.iso, kept here so this class compiles on its own. */
-    static String iso(DateTime t) { return t == null ? null : t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\''); }
+    public static String iso(DateTime t) { return t == null ? null : t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\''); }
 
     static String typeKey(WCF_Quiz_Question__c q) { return q.Type__c == WCF_Training.TF ? 'tf' : 'mc'; }
 
@@ -292,11 +321,12 @@ global without sharing class WCF_MemberKnowledge {
 
     // =========================== a finished check ===========================
 
-    static void submit(Id cid, Integer w, Map<String, Object> answers, Date today) {
+    static void submit(Id cid, Integer w, String version, Map<String, Object> answers, Date today) {
         Standing s = load(cid);
         if (!s.inClass() || !s.offered().contains(w)) { send(404, err('not_found')); return; }
         if (!s.open(w, today)) { send(409, err('not_open')); return; }
         List<WCF_Quiz_Question__c> qs = s.questions.get(w);
+        if (version != null && version != version(qs)) { send(409, err('changed')); return; }
         WCF_Quiz_Attempt__c t;
         try {
             t = WCF_Training.mark(cid, s.weeks.get(w), qs, answers);
@@ -312,6 +342,9 @@ global without sharing class WCF_MemberKnowledge {
         t.Status__c = DONE;
         t.Points_Needed__c = 0;
         t.Enrollment__c = s.enrollment.Id;
+        List<Object> keep = new List<Object>();
+        for (WCF_Quiz_Question__c q : qs) keep.add(full(q));
+        t.Questions_Asked__c = JSON.serialize(keep);
         insert t;
         List<WCF_Quiz_Attempt__c> mine = s.tries.get(w);   // newest first; Apex can't add at index 0 of an empty list
         if (mine.isEmpty()) mine.add(t); else mine.add(0, t);
@@ -329,7 +362,7 @@ global without sharing class WCF_MemberKnowledge {
     static String route(String uri) {
         return uri == null ? '' : uri.substringBefore('?').substringAfter('/wcfknowledge/v1/').removeEnd('/').toLowerCase();
     }
-    static Integer weekOf(String s) {
+    public static Integer weekOf(String s) {
         if (s == null || !Pattern.matches('[1-9]', s)) return null;
         Integer w = Integer.valueOf(s);
         return w <= WEEK_COUNT ? w : null;
