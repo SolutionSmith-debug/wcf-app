@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
 import { useMyTrack } from "../lib/my-track";
 import { useData } from "../lib/useData";
+import { useKeepPlace } from "../lib/useKeepPlace";
 import type { Block, PersonRow, ReviewRow } from "../lib/types";
 import { REVIEW_REASON } from "../components/AppAccount";
 import { FirstRows } from "../components/FirstRows";
@@ -87,26 +88,27 @@ export function PeoplePage() {
 
 /** Interest forms and sign-ups that couldn't be tied to one Contact safely, or on a track only its own kind. Hidden when there are none. */
 function AccountsToReview({ only }: { only: ReviewRow["from"] | null }) {
-  const { data, reload } = useData(() => api.accountReview(), "accounts");
+  const { data, reload } = useData(() => api.accountReview(), "accounts", { keep: true });
+  const { list, used } = useKeepPlace<HTMLUListElement>(data);
   const [err, setErr] = useState<string | null>(null);
   const count = !data ? 0 : only === "signup" ? data.signups : only === "form" ? data.count - data.signups : data.count;
   if (!data || count === 0) return null;
   const rows = data.rows.filter((r) => !only || r.from === only);
-  const close = (id: string) => {
+  const close = (id: string, i: number) => {
     setErr(null);
-    api.closeReview(id).then(reload).catch((e) => setErr(errorText(e)));
+    api.closeReview(id).then(() => { used(i); reload(); }).catch((e) => setErr(errorText(e)));
   };
   return (
     <Section id="accounts" title={only === "signup" ? "Sign-ups to check" : "App accounts to check"} count={count}
       hint="These people couldn't be matched to one record safely, so they have no account yet. Open the record, check it's the right person, and send the invitation from there.">
       {err && <p className="error" role="alert">{err}</p>}
-      <ul className="rows">
-        {rows.map((r) => (
+      <ul ref={list} className="rows">
+        {rows.map((r, i) => (
           <li key={r.id}>
             <PersonLink id={r.name ? r.personId : null} name={r.name ?? "A record you can't open"} />
             <span className="row-meta">{r.from === "signup" ? "Signed up" : "Form"} {shortDate(r.at)}{r.typedName && <> as {r.typedName}</>}</span>
             <span className="row-note">{REVIEW_REASON[r.reason] ?? r.reason}</span>
-            <button type="button" className="btn-line rec" onClick={() => close(r.id)}>No account needed<span className="sr-only"> for {r.name ?? "this record"}</span></button>
+            <button type="button" className="btn-line rec" onClick={() => close(r.id, i)}>No account needed<span className="sr-only"> for {r.name ?? "this record"}</span></button>
           </li>
         ))}
       </ul>
