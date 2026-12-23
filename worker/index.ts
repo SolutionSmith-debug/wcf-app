@@ -70,6 +70,9 @@ import { progress } from "./progress";
 import { dogReview } from "./dog-review";
 import { alerts } from "./alerts";
 import { eventsStaff, volunteersStaff } from "./events-staff";
+import { memberHours } from "./hours";
+import { hoursLink } from "./hours-link";
+import { hoursStaff } from "./hours-staff";
 import { memberPass } from "./member-pass";
 import { todo } from "./todo";
 import { websiteEvents } from "./website-events-routes";
@@ -468,6 +471,7 @@ member.route("/photo", photo);
 member.route("/", memberEvents);
 // Volunteers and donors creating an account by themselves (signup.ts). Off unless SUPPORTER_SIGNUP is "1".
 member.route("/signup", signup);
+member.route("/hours", memberHours);
 // The member community: class and graduates spaces (forum.ts). Off unless MEMBER_COMMUNITY is "1".
 member.route("/forum", forum);
 // Private messages between two graduates (messages.ts). Off with the community, and until a super admin switches them on.
@@ -536,6 +540,9 @@ app.route("/api/giving", giving);
 // Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
 app.route("/api/events", eventsStaff);
 app.route("/api/volunteers", volunteersStaff);
+// Hours for work outside an event: staff approve them, and a volunteer without an account logs them from a link.
+app.route("/api/volunteer-hours", hoursStaff);
+app.route("/api/hours-link", hoursLink);
 // Website events: post, take down and archive events on warriorschoice.org (website-events-routes.ts).
 app.route("/api/website-events", websiteEvents);
 // App events: which events the app shows to volunteers, donors and members (app-events.ts).
