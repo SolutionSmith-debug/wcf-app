@@ -38,6 +38,8 @@ export interface Env {
   STRIPE_LIVE?: string;
   /** Stripe to QuickBooks (worker/books-post.ts). Off unless "practice": there is no setting that writes to the real books. */
   BOOKS_WRITE?: string;
+  /** "sandbox" = the app's QuickBooks connection is Intuit's practice company. Stripe entries are written only then. */
+  QBO_ENV?: string;
   /** A restricted Stripe key that can only read. Secret, never committed. An ordinary secret key is refused. */
   BOOKS_STRIPE_KEY?: string;
   /** QuickBooks' id for each account, as JSON: gift, puppy, dogFee, store, event, training, unsorted, fees, holding, bank. */

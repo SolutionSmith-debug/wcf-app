@@ -132,7 +132,7 @@ Stripe's own balance.
 
 | Setting | What |
 | --- | --- |
-| `BOOKS_WRITE` (var) | `practice`, or anything else for off |
+| `BOOKS_WRITE` (var) | `practice`, or anything else for off. Also off unless `QBO_ENV` is `sandbox` |
 | `BOOKS_STRIPE_KEY` (secret) | the restricted, read-only Stripe key |
 | `BOOKS_ACCOUNTS` (var, in `wrangler.local.jsonc`) | JSON of QuickBooks account ids: `gift`, `puppy`, `dogFee`, `store`, `event`, `training`, `unsorted`, `fees`, `holding`, `bank` |
 | `BOOKS_FROM` (var) | unix seconds to start from: just after a payout that emptied the Stripe balance |

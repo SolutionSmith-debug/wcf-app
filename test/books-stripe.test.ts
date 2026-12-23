@@ -107,7 +107,7 @@ const dayAgo = (days: number) => etDay(ago(days));
 describe("putting days into the books", () => {
   type Row = Record<string, unknown>;
   let stripe: Row[] = [], more: Record<string, Row> = {}, made: { what: string; body: Row; requestId: string }[] = [], answer: (what: string) => "ok" | "refuse" | "lost" | "never", types: Record<string, string>, held: number, seen: Seen[];
-  const on = (over = {}) => makeEnv({ DEV_MOCK: "0", BOOKS_WRITE: "practice", BOOKS_STRIPE_KEY: unitKey("rk", "test"), BOOKS_ACCOUNTS: JSON.stringify(ACCOUNTS), BOOKS_FROM: String(ago(3) - 60), ...over });
+  const on = (over = {}) => makeEnv({ DEV_MOCK: "0", BOOKS_WRITE: "practice", QBO_ENV: "sandbox", BOOKS_STRIPE_KEY: unitKey("rk", "test"), BOOKS_ACCOUNTS: JSON.stringify(ACCOUNTS), BOOKS_FROM: String(ago(3) - 60), ...over });
   const charge = (id: string, description: string | null, metadata: Row = {}, extra: Row = {}) =>
     ({ id, object: "charge", description, metadata, billing_details: { name: "Robin Sample", email: "robin@example.org" }, receipt_email: "robin@example.org", ...extra });
   const txn = (id: string, type: string, created: number, amount: number, fee: number, source: unknown) => ({ id: `txn_${id}`, type, created, amount, fee, net: amount - fee, currency: "usd", source });
@@ -187,7 +187,7 @@ describe("putting days into the books", () => {
   });
 
   it("is off unless it is switched to practice with a read-only Stripe key", async () => {
-    for (const over of [{ BOOKS_WRITE: undefined }, { BOOKS_WRITE: "1" }, { BOOKS_WRITE: "live" }, { BOOKS_STRIPE_KEY: undefined }, { BOOKS_STRIPE_KEY: unitKey("sk", "live") }]) {
+    for (const over of [{ BOOKS_WRITE: undefined }, { BOOKS_WRITE: "1" }, { BOOKS_WRITE: "live" }, { QBO_ENV: undefined }, { QBO_ENV: "production" }, { BOOKS_STRIPE_KEY: undefined }, { BOOKS_STRIPE_KEY: unitKey("sk", "live") }]) {
       expect(booksWriteOn(on(over))).toBe(false);
       await expect(runBooks(on(over), access)).rejects.toMatchObject({ code: "setup" });
     }

@@ -2,7 +2,7 @@
 // so nothing here can reach WCF's real books whatever the settings say. Seth chose this way of tracking Stripe on Dec 23 2026,
 // practice company first: writing to the real books needs a separate yes from Seth and a change to this file.
 //
-// Off unless BOOKS_WRITE is "practice". It can create a journal entry and a transfer, and look things up: it never changes or
+// Off unless BOOKS_WRITE is "practice" and the app's QuickBooks connection is a practice one too (QBO_ENV "sandbox"). It can create a journal entry and a transfer, and look things up: it never changes or
 // deletes anything in QuickBooks, not even its own entries. If someone at WCF deletes or edits one, it stays that way.
 //
 // Never twice: each entry is claimed in D1 first and carries a request id that QuickBooks answers only once. If a send ended
@@ -37,7 +37,7 @@ export interface Access { key: string; company: string }
 type Accounts = Record<Kind | "fees" | "holding" | "bank", string>;
 const ACCOUNTS = [...KINDS, "fees", "holding", "bank"] as const;
 
-export const booksWriteOn = (env: Env): boolean => env.BOOKS_WRITE === "practice" && stripeBooksReady(env);
+export const booksWriteOn = (env: Env): boolean => env.BOOKS_WRITE === "practice" && env.QBO_ENV === "sandbox" && stripeBooksReady(env);
 
 /** BOOKS_ACCOUNTS is QuickBooks' own id for each account. Every one must be there; holding, bank and fees each on their own. */
 export function accountsFrom(env: Env): Accounts {
