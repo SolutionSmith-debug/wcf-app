@@ -14,7 +14,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
-  invitations, slow-down counts, held emails (encrypted), photo and video storage counts, staff
+  invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
   last-visit times ("since you were last here") and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` record in Salesforce that decides who sees it; receipts and dog records are
@@ -73,6 +73,21 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   verification required; adding one asks for the password again), a devices list with "sign out this device"
   (rough labels only, never the browser string). A new password and "sign out on every device" remove passkeys.
 - Every member screen has text size and read-aloud (`src/member/ReadingHelp.tsx`); read-aloud uses on-device voices only.
+
+## Volunteer and donor accounts (Seth, Dec 23 2026)
+- "a volunteer and donor user experience that isn't necessarily resiliency program focused"; people in a program volunteer, give and
+  see events from the same account. Anyone can create an account "after an emailed code" (`/signup`, `worker/signup.ts`, Apex
+  `WCF_MemberSignup`). Off unless `SUPPORTER_SIGNUP` is "1"; with real email on it also needs Turnstile. Every address gets the same answer.
+- The code proves an address, not a person: people share one. An account opens a new Contact, or the only Contact with that address and
+  name that is in no program. An invited address opens the invited Contact only if the name typed is theirs. Anything else waits under
+  People & Intake > App accounts to check, and the page says only that WCF will finish it.
+- "In a program" is decided by `WCF_MemberEvents.inProgram` (`/api/member/me`). Supporters never see or reach program, class, dog or health
+  content: a page is `programOnly` in `MEMBER_MENU`, and a route that would answer someone with no records takes the `programOnly` middleware.
+- Events in the app (`worker/member-events.ts`; staff `/app-events`, `worker/app-events.ts`, Apex `WCF_AppPromote`, permission set
+  `WCF_Website_Events`) are Salesforce campaigns. `App_Listing__c` decides: Show, Featured, Hidden or Private. A Private event never appears
+  in the app or on `/app-events`: an invite-only event must be Private, and is never named in this repo.
+- Members see only their own sign-ups, skills and hours: never who else is going or how many. The audit log never gets the event, its text or the skills.
+- Giving happens on WCF's donation page, never in the app.
 
 ## Member community rules (Seth, Dec 20 2026: the community moves here from Mighty Networks)
 - Called "forum" in code (`worker/forum.ts`, `forum-staff.ts`, Apex `WCF_Forum`, `WCF_MemberForum`, `WCF_AppForum`); members read
