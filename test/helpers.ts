@@ -29,3 +29,11 @@ export function cookieFrom(res: Response): string {
   const c = all.find((x: string) => x.includes("wcf_session=") && !x.includes("Max-Age=0"));
   return c ? c.split(";")[0] : "";
 }
+
+const latin1 = (b: Uint8Array) => Array.from(b, (x) => String.fromCharCode(x)).join("");
+/** The words on a PDF made by worker/pdf-pages.ts, in the order they were drawn, and how many pages it has. */
+export function pdfWords(pdf: Uint8Array): { words: string; pages: number } {
+  const all = latin1(pdf);
+  const words = [...all.matchAll(/<([0-9a-f]*)> Tj/g)].map((m) => (m[1].match(/../g) ?? []).map((h) => String.fromCharCode(parseInt(h, 16))).join("")).join(" ").replace(/\s+/g, " ");
+  return { words, pages: (all.match(/\/Type \/Page\b(?!s)/g) ?? []).length };
+}

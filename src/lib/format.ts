@@ -92,3 +92,9 @@ export function money(n: number | null): string {
   if (n === null) return "";
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
 }
+
+/** "December 23, 2026": a calendar day, with its year always. */
+export function fullDay(ymd: string | null): string {
+  const d = ymd ? new Date(`${ymd}T12:00:00Z`) : null;
+  return !d || Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+}
