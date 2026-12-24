@@ -78,7 +78,7 @@ describe("quick search key", () => {
     const d = await r.json<Record<string, unknown>>();
     expect(d).toEqual({
       query: "rex",
-      people: [{ id: PERSON, name: "Ann Example", email: "ann@example.org", place: "Jupiter, FL", status: null }],
+      people: [{ id: PERSON, name: "Ann Example", email: "ann@example.org", place: "Jupiter, FL", status: null, by: "name", phone: null }],
       cohorts: [{ id: "a0YWK000001TOOLAAA", name: "Cohort 9", status: "Active", start: "2026-12-01" }],
       dogs: [
         { id: "a0TWK000001TOOLAAA", name: "Rex", handlerId: PERSON, handlerName: "Ann Example", salesforceUrl: null },
@@ -92,10 +92,10 @@ describe("quick search key", () => {
     expect(JSON.parse(sent.body!)).toEqual({ q: "rex" });
   });
 
-  it("refuses short, long or extra input, and a request without the app's header", async () => {
+  it("refuses empty, long or extra input, and a request without the app's header", async () => {
     fake(() => null);
     const ck = await signIn();
-    for (const body of [{ q: "a" }, { q: "x".repeat(81) }, { q: "ok", id: PERSON }, { q: 12 }]) {
+    for (const body of [{ q: "" }, { q: " - " }, { q: "x".repeat(81) }, { q: "ok", id: PERSON }, { q: 12 }]) {
       const r = await call(e, `${BASE}/api/tools/find`, { cookie: ck, write: true, method: "POST", body: JSON.stringify(body) });
       expect(r.status).toBe(400);
     }
@@ -377,6 +377,8 @@ describe("sample data (localhost only)", () => {
   it("serves every tool without Salesforce or USPS", async () => {
     const ck = cookieFrom(await call(mockEnv, `${LOCAL}/auth/login`));
     const find = await (await call(mockEnv, `${LOCAL}/api/tools/find`, { cookie: ck, write: true, method: "POST", body: JSON.stringify({ q: "sample" }) })).json<{ dogs: unknown[]; cohorts: unknown[] }>();
+    const one = await (await call(mockEnv, `${LOCAL}/api/tools/find`, { cookie: ck, write: true, method: "POST", body: JSON.stringify({ q: "m" }) })).json<{ people: { name: string }[] }>();
+    expect(one.people.map((p) => p.name)).toEqual(["Marc Bell", "Marcus Bell", "Alicia Moreno"]);
     expect(find.dogs.length).toBe(3);
     const since = await (await call(mockEnv, `${LOCAL}/api/tools/since`, { cookie: ck })).json<{ first: boolean; items: unknown[] }>();
     expect(since.first).toBe(true);

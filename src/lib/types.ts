@@ -103,10 +103,15 @@ export interface IntakeData {
   newIntake: Block<PersonRow>;
 }
 
+/** by: what matched, a name, the email or a phone number. phone: the number that matched, only when one did. */
+export interface SearchRow {
+  id: string; name: string; email: string | null; place: string | null; status: string | null;
+  by: "name" | "email" | "phone"; phone: string | null;
+}
 export interface SearchData {
   asOf: string;
   query: string;
-  people: { id: string; name: string; email: string | null; place: string | null; status: string | null }[];
+  people: SearchRow[];
 }
 
 export interface RiskRow {
@@ -282,6 +287,8 @@ export interface MemberSessionInfo {
   fitnessOpen: boolean;
   /** The draft 3D dog lessons can be seen by handlers here: never where members are real (worker/dog-lessons.ts). */
   dogLessonsOpen: boolean;
+  /** The members' shop is in the app here (it may still be closed by WCF: the page says so). */
+  shopOpen: boolean;
   /** The made-up account several people use to look around (worker/shared-account.ts). */
   sharedAccount: boolean;
 }

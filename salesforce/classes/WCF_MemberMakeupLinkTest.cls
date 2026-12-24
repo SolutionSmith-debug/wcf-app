@@ -18,7 +18,7 @@ private class WCF_MemberMakeupLinkTest {
         Program_Enrollment__c ava = new Program_Enrollment__c(Contact__c = who('LinkOpen').Id, Cohort__c = c.Id, Status__c = 'Active');
         Program_Enrollment__c bo = new Program_Enrollment__c(Contact__c = who('LinkOther').Id, Cohort__c = c.Id, Status__c = 'Active');
         insert new List<Program_Enrollment__c>{ ava, bo };
-        Makeup_Video__c v = new Makeup_Video__c(Cohort__c = c.Id, Week__c = '2', Session_Date__c = c.Session_2_Date__c, Approved__c = true,
+        Makeup_Video__c v = new Makeup_Video__c(Cohort__c = c.Id, Week__c = 2, Session_Date__c = c.Session_2_Date__c, Approved__c = true,
             Video_Url__c = 'https://example.com/week2', Duration_Seconds__c = 3600);
         insert v;
         insert new Attendance__c(Enrollment__c = ava.Id, Session_Date__c = c.Session_2_Date__c, Present__c = false, Minutes_Attended__c = 0,
@@ -48,18 +48,28 @@ private class WCF_MemberMakeupLinkTest {
         Attendance__c before = [SELECT Makeup_Link_Sent__c, Makeup_Due__c FROM Attendance__c WHERE Id = :row('LinkOpen').Id];
         Test.startTest();
         Map<String, Object> r = ask(ava, 2);
-        Integer emails = Limits.getEmailInvocations();
         Test.stopTest();
         System.assertEquals(200, r.get('_status'), String.valueOf(r));
         System.assertEquals(ava, r.get('contactId'));
         System.assertEquals(2, r.get('week'));
         System.assertEquals(true, r.get('sent'));
-        System.assertEquals(1, emails, 'one email');
+        System.assertEquals(1, WCF_MemberMakeupLink.testSent.size(), 'one email');
+        Messaging.SingleEmailMessage m = WCF_MemberMakeupLink.testSent[0];
+        System.assertEquals(ava, m.getTargetObjectId(), 'to them');
+        System.assert(m.getHtmlBody().contains(TOKEN), 'with their own link');
         String raw = (String) r.get('_raw');
         System.assert(!raw.contains(TOKEN) && !raw.contains('http') && !raw.contains('@'), 'never the link or the address: ' + raw);
         Attendance__c after = [SELECT Makeup_Link_Sent__c, Makeup_Due__c FROM Attendance__c WHERE Id = :before.Id];
         System.assertEquals(before.Makeup_Link_Sent__c, after.Makeup_Link_Sent__c, 'asking again changes nothing on the make-up');
         System.assertEquals(before.Makeup_Due__c, after.Makeup_Due__c);
+    }
+
+    @IsTest static void saysSoWhenTheEmailDoesNotGo() {
+        WCF_MemberMakeupLink.testError = 'Single email is not enabled';
+        Map<String, Object> r = ask(who('LinkOpen').Id, 2);
+        System.assertEquals(500, r.get('_status'));
+        System.assertEquals('not_sent', r.get('error'), 'never that it was sent, and never Salesforce\'s own words');
+        System.assertEquals(0, WCF_MemberMakeupLink.testSent.size());
     }
 
     @IsTest static void onlyAnOpenMakeUpOfTheirOwn() {
@@ -79,7 +89,7 @@ private class WCF_MemberMakeupLinkTest {
         update new Attendance__c(Id = a, Makeup_Outcome__c = null);
         update new Contact(Id = ava, Email = null);
         System.assertEquals('no_email', ask(ava, 2).get('error'));
-        System.assertEquals(0, Limits.getEmailInvocations(), 'nothing went out');
+        System.assertEquals(0, WCF_MemberMakeupLink.testSent.size(), 'nothing went out');
     }
 
     @IsTest static void refusesAnythingElse() {
@@ -92,6 +102,6 @@ private class WCF_MemberMakeupLinkTest {
         insert gone;
         delete gone;
         System.assertEquals(404, ask(gone.Id, 2).get('_status'));
-        System.assertEquals(0, Limits.getEmailInvocations());
+        System.assertEquals(0, WCF_MemberMakeupLink.testSent.size());
     }
 }

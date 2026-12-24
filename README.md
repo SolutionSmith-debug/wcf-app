@@ -132,6 +132,28 @@ Setup (WCF does the steps with the key):
    Settings > Variables and Secrets). Set `WC_URL`, the shop site's address, in `wrangler.local.jsonc`.
 3. To stop it, press **Switch off** on the same page.
 
+## Shop products and the members' shop
+Built Dec 23 2026 (Seth: "a store that only our app users can access", with "the regular website and this website shop
+controls"). Both shops are the website's own WooCommerce. Each product has a place: the website, the members' shop, both, or hidden.
+
+- Staff with `WCF_Shop_Manager` use **Shop > Products** (`/store/products`): name, words, price, sale price, stock, category,
+  weight, package size, main picture and place. They can add and hide products, never delete one. Shipping prices, tax, payments
+  and coupons stay in WooCommerce. A save here changes the live shop.
+- Members (`/member/shop`, any account) pick things and pay on the website's checkout. The app sends what they picked, never who
+  they are, and never sees a card or an address. Prices are the website's: no member discount (Seth, Dec 23 2026).
+- Members-only products are *private* in WordPress, so they stay hidden if the add-on is ever off. A shopper who came
+  from the app can buy them for 2 hours. The orders land in WooCommerce, ShipStation and Store orders like any other.
+
+It works through a second add-on (`website/app-shop.php`, a WPCode PHP snippet) with a key of its own. Check it with
+`php website/app-shop.test.php`. Only simple products and products with choices (sizes, colors) are supported.
+
+Setup, each step off until done, and only with Seth's go because the shop is live:
+1. Salesforce: deploy `WCF_AppStore`, `WCF_AppAccess`, `WCF_AppApi`, the custom permission and `WCF_Shop_Manager`.
+2. Website: paste the add-on into a new WPCode PHP snippet that runs everywhere, and switch it on.
+3. WooCommerce > WCF App Shop > **Make the key**. Add it to Cloudflare as the secret `SHOP_PRODUCTS_KEY`. `WC_URL` is already set.
+4. On the same page, tick "Staff may change products", and later "Members may shop and check out". Set `MEMBER_SHOP` to "1".
+5. To stop it all, press **Switch everything off** there, and hide any members-only products you don't want to keep.
+
 ## App events
 Staff with the Salesforce permission set `WCF_Website_Events` choose on **App events** which events volunteers, donors and program
 members see in the app, and what it says. Events are Salesforce campaigns (see `salesforce/README.md`, "Volunteers and donors"); a

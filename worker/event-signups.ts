@@ -201,19 +201,31 @@ eventSignups.post("/notes/:id/remove", requireAppWrite, async (c) => {
 
 const RATINGS = ["Great job", "Good job", "Had problems"];
 const TYPES = ["Food and meals", "Fundraisers and galas", "Golf and sports", "Service dog events", "Community outreach", "Setup and logistics"];
-const SAMPLE_EVENTS = [
+/** Days from today to the made-up gala weekend: a Friday (0), Saturday (1) or Sunday (2) at least five weeks away. */
+const galaDay = (n: number) => 35 + ((5 - new Date(`${sampleDay(35)}T12:00:00Z`).getUTCDay() + 7) % 7) + n;
+export const SAMPLE_EVENTS = [
+  { id: "701SAMPLE000012AAA", kind: "event", name: "Sample Welcome Reception", get days() { return galaDay(0); } }, { id: "701SAMPLE000013AAA", kind: "fundraiser", name: "Sample Gala Dinner", get days() { return galaDay(1); } },
+  { id: "701SAMPLE000014AAA", kind: "event", name: "Sample Farewell Breakfast", get days() { return galaDay(2); } },
+  { id: "701SAMPLE000011AAA", kind: "volunteer", name: "Sample Pantry Day", days: 0 }, { id: "701SAMPLE000008AAA", kind: "event", name: "Sample Thank-You Dinner", days: 0 },
   { id: "701SAMPLE000004AAA", kind: "fundraiser", name: "Sample Benefit Dinner", days: 60 }, { id: "701SAMPLE000002AAA", kind: "volunteer", name: "Sample Holiday Meals", days: 46 },
   { id: "701SAMPLE000005AAA", kind: "event", name: "Sample Partner Breakfast", days: 39 }, { id: "701SAMPLE000003AAA", kind: "event", name: "Sample Family Cookout", days: 32 }, { id: "701SAMPLE000001AAA", kind: "volunteer", name: "Sample Food Pantry", days: 18 },
   { id: "701SAMPLE000006AAA", kind: "volunteer", name: "Sample Park Cleanup", days: -12 }, { id: "701SAMPLE000007AAA", kind: "event", name: "Sample Golf Morning", days: -58 },
 ];
-const SAMPLE_PEOPLE = [
+export const SAMPLE_PEOPLE = [
   { id: "003SAMPLE0000101", name: "Avery Sample", hours: 14.5, agreed: -20 }, { id: "003SAMPLE0000102", name: "Blake Example", hours: 6, agreed: -9 },
   { id: "003SAMPLE0000103", name: "Casey Testperson", hours: 0, agreed: null }, { id: "003SAMPLE0000104", name: "Devon Madeup", hours: 22, agreed: -64 },
-  { id: "003SAMPLE0000004", name: "Alicia Moreno", hours: 5.5, agreed: -41 }, { id: "003SAMPLE0000199", name: "Sample Staff", hours: 2, agreed: -30 },
+  { id: "003SAMPLE0000107", name: "Gray Sample", hours: 0, agreed: null }, { id: "003SAMPLE0000108", name: "Harper Example", hours: 0, agreed: null },
+  { id: "003SAMPLE0000109", name: "Indigo Testperson", hours: 0, agreed: null }, { id: "003SAMPLE0000004", name: "Alicia Moreno", hours: 5.5, agreed: -41 }, { id: "003SAMPLE0000199", name: "Sample Staff", hours: 2, agreed: -30 },
 ];
 const OWN = "003SAMPLE0000199";
-type SampleRow = { e: string; p: string; state: SignupState; hours?: number; since: number };
-const SAMPLE_SIGNUPS: SampleRow[] = [
+export type SampleRow = { e: string; p: string; state: SignupState; hours?: number; since: number };
+export const SAMPLE_SIGNUPS: SampleRow[] = [
+  ...["101", "102", "103"].map((n): SampleRow => ({ e: "701SAMPLE000011AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -4 })),
+  ...["101", "102", "104", "107", "108", "109"].map((n, i): SampleRow => ({ e: "701SAMPLE000008AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -20 + i })),
+  ...["101", "102", "104", "107", "108", "109"].map((n, i): SampleRow => ({ e: "701SAMPLE000013AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -14 + i })),
+  ...["102", "104", "108"].map((n, i): SampleRow => ({ e: "701SAMPLE000012AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -10 + i })),
+  ...["104", "107"].map((n, i): SampleRow => ({ e: "701SAMPLE000014AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -9 + i })),
+  { e: "701SAMPLE000008AAA", p: "003SAMPLE0000004", state: "canceled", since: -18 },
   { e: "701SAMPLE000001AAA", p: "003SAMPLE0000101", state: "signed_up", since: -3 }, { e: "701SAMPLE000001AAA", p: "003SAMPLE0000102", state: "signed_up", since: -2 },
   { e: "701SAMPLE000001AAA", p: "003SAMPLE0000103", state: "canceled", since: -6 }, { e: "701SAMPLE000001AAA", p: OWN, state: "signed_up", since: -1 },
   { e: "701SAMPLE000003AAA", p: "003SAMPLE0000004", state: "signed_up", since: -1 }, { e: "701SAMPLE000003AAA", p: "003SAMPLE0000103", state: "invited", since: -8 },
@@ -235,9 +247,9 @@ const sampleFacts = (p: string) => {
   const ns = p === OWN ? [] : notesNow().filter((n) => n.p === p);
   return { notes: ns.length, great: ns.filter((n) => n.rating === RATINGS[0]).length, problems: ns.filter((n) => n.rating === RATINGS[2]).length, types: TYPES.filter((t) => ns.some((n) => n.types.includes(t))) };
 };
-const sampleEv = (e: (typeof SAMPLE_EVENTS)[number]) => ({ id: e.id, kind: e.kind, name: e.name, start: sampleDay(e.days), end: null });
+export const sampleEv = (e: (typeof SAMPLE_EVENTS)[number]) => ({ id: e.id, kind: e.kind, name: e.name, start: sampleDay(e.days), end: null });
 function sampleEvents() {
-  return { events: SAMPLE_EVENTS.map((e) => {
+  return { events: [...SAMPLE_EVENTS].sort((a, b) => b.days - a.days).map((e) => {
     const rows = SAMPLE_SIGNUPS.filter((s) => s.e === e.id), n = (...st: SignupState[]) => rows.filter((s) => st.includes(s.state)).length;
     return { ...sampleEv(e), signedUp: n("signed_up", "came", "no_show"), came: n("came"), noShow: n("no_show"), canceled: n("canceled"), hours: rows.reduce((a, s) => a + (s.hours ?? 0), 0) };
   }) };
@@ -251,10 +263,11 @@ function sampleEvent(id: string) {
   }) };
 }
 function samplePeople(q: string, type: string | null) {
+  const t = q.toLowerCase(), named = (n: string) => (t.length === 1 ? n.split(" ").some((w) => w.startsWith(t)) : n.includes(t));
   const last = (p: string) => SAMPLE_SIGNUPS.filter((s) => s.p === p && s.state !== "canceled" && s.state !== "invited").map((s) => SAMPLE_EVENTS.find((e) => e.id === s.e)!).sort((a, b) => b.days - a.days);
   const rows = SAMPLE_PEOPLE.map((p) => ({ personId: p.id, name: p.name, events: last(p.id).length, came: SAMPLE_SIGNUPS.filter((s) => s.p === p.id && s.state === "came").length, hours: p.hours,
     last: last(p.id)[0]?.name ?? null, lastDay: last(p.id)[0] ? sampleDay(last(p.id)[0].days) : null, own: p.id === OWN, ...sampleFacts(p.id) }));
-  return { types: TYPES, people: rows.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()) && (!type || p.types.includes(type)))
+  return { types: TYPES, people: rows.filter((p) => named(p.name.toLowerCase()) && (!type || p.types.includes(type)))
     .sort((a, b) => (type ? b.great - a.great : 0) || String(b.lastDay).localeCompare(String(a.lastDay))) };
 }
 function samplePerson(id: string) {

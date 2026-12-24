@@ -353,6 +353,9 @@ details[open] > summary::before { content: "\2212"; }
 .search label { font-weight: 700; }
 .search-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .search input { flex: 1 1 220px; min-width: 0; }
+.search .hint { margin: 0; }
+/* The letters that match, in any search result. */
+mark.hit { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; font-weight: 700; }
 .dtable { border-collapse: collapse; width: 100%; font-size: 15px; }
 .dtable th, .dtable td { border-bottom: 1px solid var(--line); padding: 9px 12px 9px 0; text-align: left; vertical-align: top; }
 .dtable thead th { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border-bottom-color: var(--edge); vertical-align: bottom; }
@@ -844,24 +847,55 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .gov-form .note { align-self: stretch; }
 
 /* staff access (super admins) */
-.sa-give { margin: 12px 0 4px; }
-.sa-give-head { margin: 0 0 6px; font-weight: 700; }
-.sa-give [aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.sa-area { border: 0; margin: 14px 0 0; padding: 0; min-width: 0; }
-.sa-area legend { font-weight: 700; padding: 0; margin: 0 0 6px; }
-.sa-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
-.sa-box { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: var(--r2); padding: 8px 10px; }
-.sa-box.changed { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.sa-box > div { min-width: 0; }
-.sa-box input { width: 24px; height: 24px; margin: 0; flex: none; }
-.sa-box label { font-weight: 700; margin-right: 8px; }
-.sa-box p { margin: 2px 0 0; }
+.sa-step { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; margin: 18px 0 6px; }
+.sa-num { flex: none; width: 24px; height: 24px; border-radius: 12px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 13px; line-height: 24px; text-align: center; }
+.sa-step .hint { margin: 0; }
+.sa-all { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.sa-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 6px 14px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.sa-role { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 10px 8px; border-radius: var(--r2); cursor: pointer; line-height: 1.4; }
+.sa-role:hover { background: var(--chip); }
+.sa-role.locked { color: var(--muted); cursor: default; }
+.sa-role.changed { box-shadow: inset 0 0 0 1px var(--ink); font-weight: 700; }
+.sa-role input { width: 22px; height: 22px; margin: 0; flex: none; }
+.sa-role > span { min-width: 0; overflow-wrap: anywhere; }
+.sa-role small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.sa-fold { border-top: 1px solid var(--line); }
+.sa-roles + .sa-fold { margin-top: 8px; }
+.sa-fold > summary { font-size: 15px; min-height: 44px; }
+.sa-fold > .sa-roles { padding: 0 0 10px 18px; }
+.sa-held { margin-left: auto; font-weight: 400; color: var(--muted); text-align: right; }
+.sa-list p { margin: 10px 0 0; }
+/* Save stays on the screen while a person is open. On a phone it does once there is something to save. */
+.sa-bar { position: sticky; bottom: 0; z-index: 3; margin: 14px -12px 10px; padding: 12px; background: var(--paper); border-top: 2px solid var(--ink); }
+.sa-bar p { margin: 0; }
+.sa-sum { font-weight: 700; }
+.sa-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.sa-bar .hint, .sa-bar .error { margin-top: 8px; }
+.sa-form .sa-after { margin: 10px 0 0; }
+.sa-line label { font-weight: 700; }
+.sa-line input { flex: 1 1 200px; min-width: 0; }
+.sa-line .btn-red { margin: 0; }
+/* What has the keyboard focus is never left under the bar. */
+.sa-form :is(input, summary, button) { scroll-margin-bottom: 200px; }
+.sa-bar :is(input, button) { scroll-margin-bottom: 0; }
+@media (max-width: 760px) {
+  .sa-bar { position: static; }
+  .sa-bar.dirty { position: sticky; bottom: calc(60px + env(safe-area-inset-bottom)); box-shadow: 0 10px 0 var(--paper); }
+  .sa-line .btn-red { flex: 1 1 100%; }
+  .sa-form :is(input, summary, button) { scroll-margin-bottom: 300px; }
+}
+@media (max-height: 560px) { .sa-bar, .sa-bar.dirty { position: static; } }
+.sa-ref > summary { font-size: 16px; min-height: 44px; }
+.sa-ref dl { margin: 0; }
+.sa-ref dl > div { padding: 8px 0; border-top: 1px solid var(--line); }
+.sa-ref dt { font-weight: 700; }
+.sa-ref dd { margin: 2px 0 0; color: var(--soft); }
 .sa-result:focus { outline: none; }
 .sa-result ul { margin: 4px 0 0; padding-left: 20px; }
 .sa-result .notice-plain p { margin: 0; }
-.sa-form fieldset { margin-top: 10px; }
-.sa-form p { margin: 0; }
-.sa-form .notice-plain { align-self: stretch; }
+.sa-why fieldset { margin-top: 10px; }
+.sa-why p { margin: 0; }
+.sa-why .notice-plain { align-self: stretch; }
 
 /* Check-ins: one part per page, a big target for every answer. */
 .ck-progress { font-size: 14px; font-weight: 700; color: var(--muted); margin: 4px 0 6px; }
@@ -934,6 +968,7 @@ dialog.find { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 48
 dialog.find::backdrop { background: rgba(0, 0, 0, .6); }
 .find-in { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
 .find-head { display: flex; justify-content: space-between; align-items: center; }
+.find form .hint { margin: 8px 0 0; }
 .find-label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 4px; }
 .find input[type="search"] { width: 100%; font-size: 18px; min-height: 48px; border-color: var(--ink); }
 .find-count { margin: 0; font-size: 14px; color: var(--muted); min-height: 1.5em; }

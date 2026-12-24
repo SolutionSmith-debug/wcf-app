@@ -2,11 +2,11 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import { ago, timeOfDay } from "../lib/format";
 import { onLink } from "../lib/router";
 import {
-  APP_ROLE, AREAS, REASON_MAX, REASON_MIN, REFUSALS, ROLE_NAMES, SUPER_ROLE, TRACK_NAMES, boxBlocked, changesOf, cleanReason, formStays, groupChanges, holders, holds,
-  isItem, isRefusal, itemTitle, roleInfo, selectAll, trackInfo, whyNot, withTrack,
-  type AccessChange, type AccessItem, type Area, type Picks, type RoleChange, type RoleName, type StaffAccessData, type StaffPerson, type TrackName,
+  APP_ROLE, AREAS, REASON_MAX, REASON_MIN, REFUSALS, ROLE_NAMES, SUPER_ROLE, TRACK_NAMES, cleanReason, draftBlocked, drafted, formStays, groupChanges, holders, holds,
+  isItem, isRefusal, isSensitive, isTrack, itemTitle, offTrack, roleInfo, selectAll, stepsOf, trackBlocked, trackInfo, trackStep, whyNot, withTrack,
+  type AccessChange, type AccessItem, type AccessStep, type Area, type Draft, type RoleName, type StaffAccessData, type StaffPerson, type TrackName,
 } from "../lib/staff-access";
-import { accessErrorText, changeAccess, changeRoles, getStaffAccess, resultErrorText } from "../lib/staff-access-api";
+import { accessErrorText, changeAccess, getStaffAccess, resultErrorText, saveSteps } from "../lib/staff-access-api";
 import { Section } from "../components/Section";
 
 const roleCount = (n: number) => `${n} ${n === 1 ? "role" : "roles"}`;
@@ -17,6 +17,9 @@ function summaryOf(p: StaffPerson): string {
   return parts.join(" and ") || "no roles";
 }
 const SENSITIVE = ROLE_NAMES.filter((r) => roleInfo(r).sensitive);
+const inArea = (a: Area): RoleName[] => ROLE_NAMES.filter((r) => roleInfo(r).area === a);
+/** Everything but the everyday roles, one fold for each kind. */
+const FOLDS = (Object.keys(AREAS) as Area[]).filter((a) => a !== "everyday");
 
 /**
  * Staff access: a super admin gives and takes away the app's own roles for other staff. Salesforce decides everything
@@ -26,7 +29,7 @@ export function StaffAccessPage() {
   const [d, setD] = useState<StaffAccessData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  /** Roles of a batch that weren't changed, each with its reason. */
+  /** What wasn't changed in a save, each with its reason. */
   const [left, setLeft] = useState<string[]>([]);
   const doneRef = useRef<HTMLDivElement>(null);
   const load = useCallback(async () => {
@@ -63,21 +66,28 @@ export function StaffAccessPage() {
     }
   };
 
-  /** Makes several role changes. What was saved, and what wasn't and why, shows at the top of the page. */
-  const changeMany: ChangeMany = async (p, changes, reason, progress) => {
+  /** Makes everything chosen for one person. What was saved, and what wasn't and why, shows at the top of the page. */
+  const save: Save = async (p, steps, reason, progress) => {
     setDone(null);
     setLeft([]);
     try {
-      const a = await changeRoles(p.userId, changes, reason, progress);
-      const names = (give: boolean) => a.results.filter((r) => !r.error && r.give === give).map((r) => roleInfo(r.role).title).join(", ");
-      const gave = names(true), took = names(false);
-      setDone([gave && `Gave ${p.name}: ${gave}.`, took && `Took away from ${p.name}: ${took}.`].filter(Boolean).join(" ") || null);
-      setLeft(a.results.flatMap((r) => (r.error ? [`${roleInfo(r.role).title}: ${resultErrorText(r.error)}`] : [])));
+      const a = await saveSteps(p.userId, steps, reason, progress);
+      const made = a.results.filter((r) => !r.error);
+      const names = (give: boolean) => made.flatMap((r) => (r.give === give && !isTrack(r.role) ? [itemTitle(r.role)] : [])).join(", ");
+      const gave = names(true), took = names(false), track = made.find((r) => isTrack(r.role));
+      setDone([
+        track && `${track.give ? `Put ${p.name} on` : `Took ${p.name} off`} ${itemTitle(track.role)}.`,
+        a.also.length > 0 && `Also taken away: ${a.also.map(itemTitle).join(", ")}.`,
+        gave && `Gave ${p.name}: ${gave}.`, took && `Took away from ${p.name}: ${took}.`,
+      ].filter(Boolean).join(" ") || null);
+      setLeft(a.results.flatMap((r) => (r.error ? [`${capital(itemTitle(r.role))}: ${resultErrorText(r.error)}`] : [])));
       if (a.data) setD(a.data); else await load();
       return null;
     } catch (e) {
-      await load();
-      return accessErrorText(e);
+      // The form can go with the reload, when someone else changed this person first: the reason then shows at the top.
+      const now = await load(), wrong = accessErrorText(e), q = now?.people.find((x) => x.userId === p.userId);
+      if (now && (!q || (q.roles.length > 0) !== (p.roles.length > 0))) setErr(wrong);
+      return wrong;
     }
   };
 
@@ -109,6 +119,14 @@ export function StaffAccessPage() {
           )}
         </div>
       )}
+
+      <Section id="sa-staff" title="Staff with roles" count={inApp.length} hint="Open a person, pick a track or tick roles, and save once.">
+        {inApp.length === 0 ? <p className="empty">Nobody yet.</p> : inApp.map((p) => <Person key={p.userId} d={d} p={p} change={change} save={save} />)}
+      </Section>
+
+      <Section id="sa-out" title="Staff without app sign-in" count={out.length} hint="Everyone else with a switched-on Salesforce user. New Salesforce users are made in Salesforce Setup.">
+        {out.length === 0 ? <p className="empty">Everyone with a Salesforce user already has a role.</p> : out.map((p) => <Person key={p.userId} d={d} p={p} change={change} save={save} />)}
+      </Section>
 
       <Section id="sa-tracks" title="Tracks" hint="One track per manager. A track brings app sign-in and everything that work needs, in one step. Leadership is on no track.">
         <table className="dtable">
@@ -158,13 +176,12 @@ export function StaffAccessPage() {
         )}
       </Section>
 
-      <Section id="sa-staff" title="Staff with roles" count={inApp.length} hint="Open a person, tick the roles they need or use Select all, and save once.">
-        {inApp.length === 0 ? <p className="empty">Nobody yet.</p> : inApp.map((p) => <Person key={p.userId} d={d} p={p} change={change} changeMany={changeMany} />)}
-      </Section>
-
-      <Section id="sa-out" title="Staff without app sign-in" count={out.length} hint="Everyone else with a switched-on Salesforce user. New Salesforce users are made in Salesforce Setup.">
-        {out.length === 0 ? <p className="empty">Everyone with a Salesforce user already has a role.</p> : out.map((p) => <Person key={p.userId} d={d} p={p} change={change} changeMany={changeMany} />)}
-      </Section>
+      <details className="panel sa-ref">
+        <summary>What each role opens</summary>
+        <dl>
+          {ROLE_NAMES.map((r) => <div key={r}><dt>{roleInfo(r).title}</dt><dd>{roleInfo(r).what}</dd></div>)}
+        </dl>
+      </details>
 
       <Section id="sa-log" title="Changes, latest 50" count={d.changes.length} hint="Kept in Salesforce. Changes made directly in Salesforce Setup aren't listed here: they are in Salesforce's own Setup Audit Trail.">
         {d.changes.length === 0 ? <p className="empty">No changes yet.</p> : <Changes rows={d.changes} />}
@@ -174,10 +191,11 @@ export function StaffAccessPage() {
   );
 }
 
-type ChangeMany = (p: StaffPerson, changes: RoleChange[], reason: string, progress: (done: number) => void) => Promise<string | null>;
+type Save = (p: StaffPerson, steps: AccessStep[], reason: string, progress: (done: number) => void) => Promise<string | null>;
 type Change = (p: StaffPerson, role: AccessItem, give: boolean, reason: string) => Promise<string | null>;
+const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-function Person({ d, p, change, changeMany }: { d: StaffAccessData; p: StaffPerson; change: Change; changeMany: ChangeMany }) {
+function Person({ d, p, change, save }: { d: StaffAccessData; p: StaffPerson; change: Change; save: Save }) {
   const me = p.userId === d.me;
   return (
     <details className="grant">
@@ -190,182 +208,199 @@ function Person({ d, p, change, changeMany }: { d: StaffAccessData; p: StaffPers
         {!p.active && <span className="tag tag-miss">User switched off</span>}
         {p.sfAdmin && <span className="tag">Salesforce admin</span>}
       </p>
-      {me && <p className="notice-plain">{REFUSALS.own_access}</p>}
-      {p.tracks.length > 0 && (
-        <ul className="sent" aria-label={`Track ${p.name} is on`}>
-          {p.tracks.map((t) => <HeldTrack key={t} d={d} p={p} track={t} change={change} />)}
-        </ul>
+      {me ? (
+        <>
+          <p className="notice-plain">{REFUSALS.own_access}</p>
+          <p><strong>What you have:</strong> {p.roles.map((h) => roleInfo(h.name).title).join(", ") || "no roles"}.</p>
+        </>
+      ) : (
+        <>
+          {!p.active && <p className="hint">{REFUSALS.person_off} Roles can still be taken away.</p>}
+          {!p.trackSettled && p.tracks.map((t) => <FinishTrack key={t} d={d} p={p} track={t} change={change} />)}
+          <AccessForm d={d} p={p} save={save} />
+          <TakeApp d={d} p={p} change={change} />
+        </>
       )}
-      {!me && !p.active && <p className="hint">{REFUSALS.person_off} Roles can still be taken away.</p>}
-      {!me && p.active && <GiveTrack d={d} p={p} change={change} />}
-      {me ? <MyRoles p={p} /> : <RoleBoxes d={d} p={p} changeMany={changeMany} />}
-      {!me && <TakeApp d={d} p={p} change={change} />}
     </details>
   );
 }
 
-function MyRoles({ p }: { p: StaffPerson }) {
+/** A track put on in Salesforce Setup is missing its follow-up filter: giving it again from here adds that. */
+function FinishTrack({ d, p, track, change }: { d: StaffAccessData; p: StaffPerson; track: TrackName; change: Change }) {
+  const [open, setOpen] = useState(false);
+  const { title } = trackInfo(track);
   return (
-    <ul className="sent" aria-label="What you have">
-      {p.roles.map((h) => (
-        <li key={h.name}><p className="sent-head"><strong>{roleInfo(h.name).title}</strong></p><p className="sent-meta">{roleInfo(h.name).what}</p></li>
-      ))}
-    </ul>
-  );
-}
-
-/** The track someone is on: what it brings, and taking all of it away. */
-function HeldTrack({ d, p, track, change }: { d: StaffAccessData; p: StaffPerson; track: TrackName; change: Change }) {
-  const [open, setOpen] = useState<"take" | "again" | null>(null);
-  const info = trackInfo(track);
-  const own = p.roles.filter((h) => !h.via).map((h) => roleInfo(h.name).title);
-  const close = () => setOpen(null);
-  return (
-    <li className="sa-track">
-      <p className="sent-head"><strong>{info.title} track</strong></p>
-      <p className="sent-meta"><strong>Opens:</strong> {info.opens}</p>
-      <p className="sent-meta"><strong>Stays closed:</strong> {info.closed}</p>
-      <p className="sent-meta"><strong>Comes with it:</strong> {info.roles.map((r) => roleInfo(r).title).join(", ")}.</p>
-      {!p.trackSettled && (
-        <p className="notice-plain">This track was put on in Salesforce Setup, so its follow-up filter is missing and {p.name} sees no follow-ups. Finish it here.</p>
-      )}
-      {!open && p.userId !== d.me && (
-        <div className="row-actions">
-          {!p.trackSettled && !whyNot(d, p, track, true) && <button type="button" className="btn-line" onClick={() => setOpen("again")}>Finish the {info.title} track<span className="sr-only"> for {p.name}</span></button>}
-          <button type="button" className="btn-line" onClick={() => setOpen("take")}>Take the track away<span className="sr-only">: {info.title}, from {p.name}</span></button>
-        </div>
-      )}
-      {open === "again" && (
-        <ReasonForm label={`Finish the ${info.title} track for ${p.name}`} button="Finish the track" ask="Why?" onCancel={close} onSave={(why) => change(p, track, true, why)} />
-      )}
-      {open === "take" && (
-        <ReasonForm label={`Take the ${info.title} track away from ${p.name}`} button="Take the track away" ask="Why?" onCancel={close} onSave={(why) => change(p, track, false, why)}>
-          <p className="notice-plain">
-            {p.name} is signed out of the app and can&rsquo;t sign in again{own.length > 0 && <>. These go too: {own.join(", ")}</>}. To move them to another track, give it next. Their Salesforce user stays on: switch that off in Salesforce Setup if they have left.
-          </p>
-        </ReasonForm>
-      )}
-    </li>
-  );
-}
-
-/** Put someone on a track: one press, read what it opens, say why. Nothing here for people whose profile a track can't narrow. */
-function GiveTrack({ d, p, change }: { d: StaffAccessData; p: StaffPerson; change: Change }) {
-  const [track, setTrack] = useState<TrackName | null>(null);
-  if (p.tracks.length > 0) return null;
-  if (!p.trackFits) return <p className="hint">No track: {p.name}&rsquo;s Salesforce profile{p.profile && <> ({p.profile})</>} already opens more than a track would.</p>;
-  const info = track ? trackInfo(track) : null;
-  return (
-    <div className="sa-give">
-      <p className="sa-give-head" id={`gt-${p.userId}`}>Put on a track<span className="sr-only">: {p.name}</span></p>
-      <div className="row-actions" role="group" aria-labelledby={`gt-${p.userId}`}>
-        {TRACK_NAMES.map((t) => {
-          const no = whyNot(d, p, t, true);
-          return (
-            <button key={t} type="button" className="btn-line" aria-pressed={track === t} disabled={no !== null} onClick={() => setTrack(track === t ? null : t)}>
-              {trackInfo(t).title}{no && ` (${shortWhy[no] ?? "not available"})`}
-            </button>
-          );
-        })}
-      </div>
-      {track && info && (
-        <ReasonForm key={track} label={`Put ${p.name} on the ${info.title} track`} button="Give this track" ask="Why, and who approved it?" onCancel={() => setTrack(null)}
-          onSave={(why) => change(p, track, true, why)}>
-          <p><strong>Opens:</strong> {info.opens}</p>
-          <p><strong>Stays closed:</strong> {info.closed}</p>
-          <p className="notice-plain">WCF&rsquo;s admin mailbox is told when a track is given or taken away.</p>
-        </ReasonForm>
-      )}
+    <div className="sa-finish">
+      <p className="notice-plain">The {title} track was put on in Salesforce Setup, so its follow-up filter is missing and {p.name} sees no follow-ups. Finish it here.</p>
+      {open
+        ? <ReasonForm label={`Finish the ${title} track for ${p.name}`} button="Finish the track" ask="Why?" onCancel={() => setOpen(false)} onSave={(why) => change(p, track, true, why)} />
+        : !whyNot(d, p, track, true) && <div className="row-actions"><button type="button" className="btn-line" onClick={() => setOpen(true)}>Finish the {title} track<span className="sr-only"> for {p.name}</span></button></div>}
     </div>
   );
 }
 
-const shortWhy: Partial<Record<string, string>> = { role_missing: "not set up yet" };
-
-/** Every role as a box: ticked is held. Tick and untick as many as needed, or select all, then one reason saves the lot. */
-function RoleBoxes({ d, p, changeMany }: { d: StaffAccessData; p: StaffPerson; changeMany: ChangeMany }) {
+/**
+ * Everything one person can do, saved once (Seth, Dec 23 2026): a track first, then the everyday roles, then the private
+ * and powerful ones folded by kind. Nothing changes until Save, and each change is still checked and logged on its own.
+ */
+function AccessForm({ d, p, save }: { d: StaffAccessData; p: StaffPerson; save: Save }) {
   const id = useId();
-  const [picks, setPicks] = useState<Picks>({});
+  const [draft, setDraft] = useState<Draft>({ picks: {} });
+  const [why, setWhy] = useState("");
   const [saved, setSaved] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   const busy = saved !== null;
-  const changes = changesOf(p, picks);
-  const give = changes.filter((c) => c.give), take = changes.filter((c) => !c.give);
-  const shown = p.active ? ROLE_NAMES : ROLE_NAMES.filter((r) => holds(p, r));
-  if (!shown.length) return null;
-  const ticked = (r: RoleName) => (holds(p, r) ? picks[r] !== false : changes.some((c) => c.role === r));
-  /** Why a box can't be changed, or what comes with changing it. */
-  const note = (r: RoleName): string | null => {
-    const held = p.roles.find((h) => h.name === r);
-    if (r === APP_ROLE) return held ? (held.via ? null : "To take this away, use the button below the list.") : "Comes with any role you tick.";
-    const no = boxBlocked(d, p, picks, r);
-    if (no === "one_person") return `${holders(d, r)[0]?.name ?? "Someone else"} has it. One person at a time.`;
-    if (no === "role_conflict") return `Can't be held together with ${itemTitle(roleInfo(r).notWith as RoleName)}.`;
-    if (no === "via_track") return "Comes with the track.";
-    if (no === "via_group") return `Comes through the permission set group ${held?.via}. Change it in Salesforce Setup.`;
-    return no ? `${(shortWhy[no] ?? "not available").replace(/^n/, "N")}.` : null;
-  };
-  const fixed = (r: RoleName) => busy || (r === APP_ROLE ? holds(p, r) || give.some((c) => c.role !== APP_ROLE) : boxBlocked(d, p, picks, r) !== null && !changes.some((c) => c.role === r));
-  const titles = (cs: RoleChange[]) => cs.map((c) => roleInfo(c.role).title).join(", ");
-  const everything = selectAll(d, p, picks);
-  const more = changesOf(p, everything).length !== changes.length;
+  const { picks } = draft;
+  const steps = stepsOf(p, draft), track = trackStep(p, draft), q = drafted(p, draft);
+  const leaving = track !== null && !track.give;
+  const changing = (r: RoleName) => steps.some((s) => s.role === r);
+  const ticked = (r: RoleName) => holds(p, r) !== changing(r) || (holds(q, r) && !changing(r));
+  const pick = (next: Draft) => { setErr(null); setDraft(next); };
 
-  async function save(why: string) {
+  /** Why a box can't be changed, or who has the role now. */
+  const note = (r: RoleName): string | null => {
+    if (r === APP_ROLE) return withTrack(q, r) ? "Comes with the track" : holds(p, r) ? "Needed for every role" : "Comes with any role you tick";
+    const no = draftBlocked(d, p, draft, r);
+    if (no === "one_person") return `${holders(d, r)[0]?.name ?? "Someone else"} has it. One person at a time.`;
+    if (no === "role_conflict") return `Not together with ${itemTitle(roleInfo(r).notWith as RoleName)}`;
+    if (no === "via_track") return "Comes with the track";
+    if (no === "on_track") return "Only for staff on no track";
+    if (no === "via_group") return `Comes through the group ${p.roles.find((h) => h.name === r)?.via}. Change it in Salesforce Setup.`;
+    if (no) return no === "role_missing" ? "Not set up yet" : "Not available";
+    if (!changing(r)) return null;
+    if (r === SUPER_ROLE && !holds(p, r)) return `${p.name} could give any role here to anyone else, and take yours away.`;
+    return roleInfo(r).single && holds(p, r) ? `Nobody is ${roleInfo(r).title.toLowerCase()} until you give it to someone else.` : null;
+  };
+  const fixed = (r: RoleName) => busy || (r === APP_ROLE
+    ? holds(q, r) || steps.some((s) => s.give && s.role !== APP_ROLE)
+    : draftBlocked(d, p, draft, r) !== null && !changing(r));
+  const shownIn = (a: Area) => inArea(a).filter((r) => p.active || holds(p, r));
+  const boxes = (rs: RoleName[]) => rs.map((r) => {
+    const n = note(r);
+    return (
+      <label key={r} className={`sa-role${changing(r) ? " changed" : ""}${fixed(r) ? " locked" : ""}`}>
+        <input type="checkbox" checked={ticked(r)} disabled={fixed(r)} aria-labelledby={`${id}-${r}`} aria-describedby={n ? `${id}-${r}-n` : undefined}
+          onChange={(e) => pick({ ...draft, picks: { ...picks, [r]: e.target.checked } })} />
+        <span><span id={`${id}-${r}`}>{roleInfo(r).title}</span>{n && <small id={`${id}-${r}-n`}>{n}</small>}</span>
+      </label>
+    );
+  });
+  const everything = selectAll(d, q, picks);
+  const more = stepsOf(p, { ...draft, picks: everything }).length !== steps.length;
+
+  const titles = (give: boolean) => steps.flatMap((s) => (s.give === give && !isTrack(s.role) ? [itemTitle(s.role)] : []));
+  const give = titles(true), take = titles(false);
+  const short = give.length + take.length <= 4;
+  const list = (verb: string, names: string[]) => names.length > 0 && `${verb}: ${names.join(", ")}.`;
+  const count = `${steps.length} ${steps.length === 1 ? "change" : "changes"}`;
+  const sum = !steps.length ? `No changes yet for ${p.name}.` : [
+    `${count} for ${p.name}.`, track && (track.give ? `Put on ${itemTitle(track.role)}.` : `Take off ${itemTitle(track.role)}.`),
+    short ? list("Give", give) : give.length > 0 && `Give ${roleCount(give.length)}.`, short ? list("Take away", take) : take.length > 0 && `Take away ${roleCount(take.length)}.`,
+  ].filter(Boolean).join(" ");
+  const reason = cleanReason(why);
+  const own = p.roles.filter((h) => !h.via).map((h) => roleInfo(h.name).title);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!reason || !steps.length || busy) return;
     setSaved(0);
-    const wrong = await changeMany(p, changes, why, setSaved);
+    setErr(null);
+    const wrong = await save(p, steps, reason, (n) => { if (live.current) setSaved(n); });
+    if (!live.current) return;   // done: this person moved to the other list
     setSaved(null);
-    if (!wrong) setPicks({});
-    return wrong;
+    if (wrong) { setErr(wrong); return; }
+    setDraft({ picks: {} });
+    setWhy("");
   }
 
+  if (!p.active && !p.roles.length) return null;
   return (
-    <div className="sa-give">
-      <p className="sa-give-head" id={`${id}-h`}>Roles<span className="sr-only"> of {p.name}</span></p>
-      {p.active && (
-        <div className="row-actions">
-          <button type="button" className="btn-line" disabled={busy || !more} onClick={() => setPicks(everything)}>Select all<span className="sr-only"> roles for {p.name}</span></button>
-          {changes.length > 0 && <button type="button" className="link-btn" disabled={busy} onClick={() => setPicks({})}>Undo what I ticked</button>}
+    <form className="sa-form" onSubmit={submit} aria-label={`What ${p.name} can do`}>
+      <p className="sa-step"><span className="sa-num" aria-hidden="true">1</span><strong id={`${id}-t`}>A track<span className="sr-only"> for {p.name}</span></strong><span className="hint">Sign-in and everything for that work, in one step.</span></p>
+      <Tracks d={d} p={p} draft={draft} busy={busy} labelledBy={`${id}-t`} pick={(t) => pick({ ...draft, track: t })} />
+
+      {leaving ? (
+        <p className="notice-plain">
+          {p.name} is signed out of the app and can&rsquo;t sign in again{own.length > 0 && <>. These go too: {own.join(", ")}</>}. To move them to another track, save this first, then pick the new one. Their Salesforce user stays on: switch that off in Salesforce Setup if they have left.
+        </p>
+      ) : (
+        <>
+          <p className="sa-step">
+            <span className="sa-num" aria-hidden="true">2</span><strong>Single roles<span className="sr-only"> for {p.name}</span></strong>
+            {p.active && (
+              <span className="sa-all">
+                {Object.keys(picks).length > 0 && <button type="button" className="link-btn" disabled={busy} onClick={() => pick({ ...draft, picks: {} })}>Undo what I ticked</button>}
+                <button type="button" className="btn-line" disabled={busy || !more} onClick={() => pick({ ...draft, picks: everything })}>Select all<span className="sr-only"> roles for {p.name}</span></button>
+              </span>
+            )}
+          </p>
+          {p.active && <p className="hint">Select all leaves out Super admin, Safety lead and deputy, and Board Secretary and Chair.</p>}
+          {shownIn("everyday").length > 0 && <fieldset className="sa-roles"><legend className="sr-only">{AREAS.everyday}</legend>{boxes(shownIn("everyday"))}</fieldset>}
+          {FOLDS.map((a) => {
+            const rs = shownIn(a), on = rs.filter(ticked).length, changed = rs.filter(changing).length;
+            return rs.length > 0 && (
+              <details key={a} className="sa-fold">
+                <summary>{AREAS[a]} ({rs.length})<span className="sa-held">{on ? `${on} ticked` : "none ticked"}{changed > 0 && `, ${changed} changing`}</span></summary>
+                <fieldset className="sa-roles"><legend className="sr-only">{AREAS[a]}</legend>{boxes(rs)}</fieldset>
+              </details>
+            );
+          })}
+        </>
+      )}
+      {!short && (
+        <div className="sa-list">
+          {give.length > 0 && <p><strong>Give:</strong> {give.join(", ")}.</p>}
+          {take.length > 0 && <p><strong>Take away:</strong> {take.join(", ")}.</p>}
         </div>
       )}
-      {p.active && <p className="hint">Select all leaves a few for you to tick: Super admin, Safety lead or deputy, and Board Secretary or Chair. One person can&rsquo;t hold both of a pair.</p>}
-      <div role="group" aria-labelledby={`${id}-h`}>
-        {(Object.keys(AREAS) as Area[]).map((a) => {
-          const rs = shown.filter((r) => roleInfo(r).area === a);
-          if (!rs.length) return null;
+      <p className="hint sa-after" id={`${id}-h`}>
+        Other super admins can read the reason, so leave out private details.{steps.some((s) => isSensitive(s.role)) && " WCF\u2019s admin mailbox is told about a track and about private or powerful roles."}
+      </p>
+      <div className={`sa-bar${steps.length ? " dirty" : ""}`}>
+        <p className="sa-sum" role="status">{sum}</p>
+        <div className="sa-line">
+          <label htmlFor={`${id}-why`}>{steps.some((s) => s.give && isSensitive(s.role)) ? "Why, and who approved it?" : "Why?"}</label>
+          <input type="text" id={`${id}-why`} autoComplete="off" maxLength={REASON_MAX} value={why} disabled={busy} onChange={(e) => setWhy(e.target.value)} aria-describedby={`${id}-h`} />
+          <button type="submit" className="btn-red" disabled={busy || !steps.length || !reason}>{busy ? `Saving, ${saved} of ${steps.length} done…` : steps.length ? `Save ${count}` : "Save"}</button>
+        </div>
+        {steps.length > 0 && !reason && <p className="hint">Save wakes up once there&rsquo;s a reason of at least {REASON_MIN} characters.</p>}
+        {err && <p className="error" role="alert">{err}</p>}
+      </div>
+    </form>
+  );
+}
+
+/** Which track, as one choice. Only the choices that can be made are open, and the line below says why the rest aren't. */
+function Tracks({ d, p, draft, busy, labelledBy, pick }: { d: StaffAccessData; p: StaffPerson; draft: Draft; busy: boolean; labelledBy: string; pick: (t: TrackName | null | undefined) => void }) {
+  const name = useId();
+  const on: TrackName | null = p.tracks[0] ?? null;
+  if (!on && !p.active) return <p className="hint">On no track.</p>;
+  if (!on && !p.trackFits) return <p className="hint">No track: {p.name}&rsquo;s Salesforce profile{p.profile && <> ({p.profile})</>} already opens more than a track would.</p>;
+  const step = trackStep(p, draft);
+  const now = step ? (step.give ? step.role : null) : on;
+  const wide = offTrack(p).filter((r) => draft.picks[r] !== false).concat(ROLE_NAMES.filter((r) => roleInfo(r).noTrack && draft.picks[r] && !holds(p, r)));
+  const missing = TRACK_NAMES.filter((t) => t !== on && d.tracksNotReady.includes(t));
+  const line = on
+    ? (now ? `Brings: ${trackInfo(on).roles.map((r) => roleInfo(r).title).join(", ")}. To take it away, choose No track.` : null)
+    : wide.length ? `No track while ${wide.map((r) => roleInfo(r).title).join(" and ")} ${wide.length === 1 ? "is" : "are"} ticked: ${wide.length === 1 ? "that role opens" : "those roles open"} more than a track may see.`
+      : now ? `Brings: ${trackInfo(now).roles.map((r) => roleInfo(r).title).join(", ")}.` : "On no track, the roles below are given one by one.";
+  return (
+    <>
+      <div className="sa-roles" role="radiogroup" aria-labelledby={labelledBy} aria-describedby={line ? `${name}-l` : undefined}>
+        {[null, ...TRACK_NAMES].map((t) => {
+          const off = busy || (t !== null && t !== on && t !== now && (on !== null || trackBlocked(d, p, draft.picks, t) !== null));
           return (
-            <fieldset key={a} className="sa-area">
-              <legend>{AREAS[a]}</legend>
-              <div className="sa-boxes">
-                {rs.map((r) => {
-                  const n = note(r), changed = changes.some((c) => c.role === r);
-                  return (
-                    <div key={r} className={`sa-box${changed ? " changed" : ""}`}>
-                      <input type="checkbox" id={`${id}-${r}`} checked={ticked(r)} disabled={fixed(r)} aria-describedby={`${id}-${r}-d`}
-                        onChange={(e) => setPicks({ ...picks, [r]: e.target.checked })} />
-                      <div>
-                        <label htmlFor={`${id}-${r}`}>{roleInfo(r).title}</label>
-                        {changed && <span className="tag">{holds(p, r) ? "Will be taken away" : "Will be given"}</span>}
-                        <p className="small muted" id={`${id}-${r}-d`}>{roleInfo(r).what}{n && <> <strong>{n}</strong></>}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </fieldset>
+            <label key={t ?? "none"} className={`sa-role${off ? " locked" : ""}${step && t === now ? " changed" : ""}`}>
+              <input type="radio" name={name} checked={t === now} disabled={off} onChange={() => pick(t === on ? undefined : t)} />
+              <span>{t ? trackInfo(t).title : "No track"}{t && missing.includes(t) && <small>Not set up yet</small>}</span>
+            </label>
           );
         })}
       </div>
-      {changes.length > 0 && (
-        <ReasonForm label={`Save ${changes.length === 1 ? "1 change" : `${changes.length} changes`} for ${p.name}`} button={changes.length === 1 ? "Save 1 change" : `Save ${changes.length} changes`}
-          busyText={`Saving, ${saved ?? 0} of ${changes.length} done…`} quiet
-          ask={give.some((c) => roleInfo(c.role).sensitive) ? "Why, and who approved it?" : "Why?"} onCancel={() => setPicks({})} onSave={save}>
-          {give.length > 0 && <p><strong>Give:</strong> {titles(give)}.</p>}
-          {take.length > 0 && <p><strong>Take away:</strong> {titles(take)}.</p>}
-          {give.some((c) => c.role === SUPER_ROLE) && <p className="notice-plain">{p.name} will be able to give any role on this page to anyone but themselves, and to take yours away.</p>}
-          {take.filter((c) => roleInfo(c.role).single).map((c) => <p key={c.role} className="notice-plain">Nobody is {roleInfo(c.role).title.toLowerCase()} until you give it to someone else.</p>)}
-          {changes.some((c) => roleInfo(c.role).sensitive) && <p className="notice-plain">WCF&rsquo;s admin mailbox is told about the private and powerful roles here. The same reason is written down for each role.</p>}
-        </ReasonForm>
-      )}
-    </div>
+      {line && <p className="hint" id={`${name}-l`}>{line}</p>}
+    </>
   );
 }
 
@@ -384,16 +419,14 @@ function TakeApp({ d, p, change }: { d: StaffAccessData; p: StaffPerson; change:
   );
 }
 
-/** quiet: the form opens while someone is still ticking boxes, so it doesn't take the cursor. */
-function ReasonForm(props: { label: string; ask: string; button: string; busyText?: string; quiet?: boolean; children?: ReactNode; onSave: (why: string) => Promise<string | null>; onCancel: () => void }) {
+function ReasonForm(props: { label: string; ask: string; button: string; children?: ReactNode; onSave: (why: string) => Promise<string | null>; onCancel: () => void }) {
   const id = useId();
   const [why, setWhy] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const live = useRef(true);
-  const quiet = props.quiet === true;
   const box = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { live.current = true; if (!quiet) box.current?.focus(); return () => { live.current = false; }; }, [quiet]);
+  useEffect(() => { live.current = true; box.current?.focus(); return () => { live.current = false; }; }, []);
   async function submit(e: FormEvent) {
     e.preventDefault();
     const clean = cleanReason(why);
@@ -406,7 +439,7 @@ function ReasonForm(props: { label: string; ask: string; button: string; busyTex
     if (wrong) setErr(wrong); else props.onCancel();
   }
   return (
-    <form className="update gov-form sa-form" onSubmit={submit} aria-label={props.label}>
+    <form className="update gov-form sa-why" onSubmit={submit} aria-label={props.label}>
       <fieldset disabled={busy}>
         <legend>{props.label}</legend>
         {props.children}
@@ -417,7 +450,7 @@ function ReasonForm(props: { label: string; ask: string; button: string; busyTex
         </label>
         <p className="hint" id={`${id}-h`}>At least {REASON_MIN} characters. Other super admins can read it, so leave out private details.</p>
         <div className="row-actions">
-          <button type="submit" className="btn-red" disabled={busy}>{busy ? props.busyText ?? "Saving…" : props.button}</button>
+          <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : props.button}</button>
           <button type="button" className="link-btn" onClick={props.onCancel}>Cancel</button>
         </div>
       </fieldset>

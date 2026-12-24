@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Money an event brought in that no payment in Salesforce names, typed by staff as totals. Development or Spending role only. Never a person&apos;s payment, and never counted as a gift.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <externalSharingModel>ControlledByParent</externalSharingModel>
+    <label>Event Money In</label>
+    <nameField>
+        <displayFormat>EMONEY-{00000}</displayFormat>
+        <label>Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Event Money In</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

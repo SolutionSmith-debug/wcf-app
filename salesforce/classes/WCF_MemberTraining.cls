@@ -158,7 +158,7 @@ global without sharing class WCF_MemberTraining {
         out.put('ackText', open && p.ackNeeded(m) ? m.Ack_Text__c : null);
         out.put('ackVersion', open && p.ackNeeded(m) ? m.Ack_Version__c : null);
         WCF_Module_Progress__c pr = p.progress.get(m.Id);
-        out.put('ackSignedOn', p.ackSigned(m) ? String.valueOf(WCF_Training.day(pr.Ack_At__c)) : null);
+        out.put('ackSignedOn', p.ackSigned(m) ? signedDay(pr.Ack_At__c) : null);
         Boolean canTry = p.canTry(m) && !qs.isEmpty();
         out.put('canTry', canTry);
         out.put('quiz', canTry ? quiz(qs) : null);
@@ -308,13 +308,15 @@ global without sharing class WCF_MemberTraining {
         pr.Ack_At__c = System.now();
         pr.Ack_Version__c = m.Ack_Version__c;
         update pr;
-        send(200, new Map<String, Object>{ 'contactId' => cid, 'signedOn' => String.valueOf(WCF_Training.day(pr.Ack_At__c)) });
+        send(200, new Map<String, Object>{ 'contactId' => cid, 'signedOn' => signedDay(pr.Ack_At__c) });
     }
 
     // =========================== helpers ===========================
     static String route(String uri) {
         return uri == null ? '' : uri.substringBefore('?').substringAfter('/wcftraining/v1/').removeEnd('/').toLowerCase();
     }
+    /** The day it was signed, as in Florida: in the evening it is already the next day in UTC. */
+    @TestVisible static String signedDay(Datetime t) { return t.format('yyyy-MM-dd', 'America/New_York'); }
     static Integer small(String s, Integer max) {
         if (s == null || !Pattern.matches('\\d{1,2}', s)) return null;
         Integer n = Integer.valueOf(s);

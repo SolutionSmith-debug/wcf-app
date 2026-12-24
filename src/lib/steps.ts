@@ -63,3 +63,10 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
   const place = (s: Step) => (s.kind === "photo" ? 3 : s.due === null ? 1 : s.due <= soon ? 0 : 2);
   return steps.sort((a, b) => place(a) - place(b) || (a.due ?? "").localeCompare(b.due ?? ""));
 }
+
+/**
+ * Whether My steps opens with "You finished the Resiliency Program". Not while they are in a class (again), and not for a dog
+ * handler, whose page opens with today's practice.
+ */
+export const opensWithFinish = (who: { finished: boolean; inClass: boolean; handler: boolean }): boolean =>
+  who.finished && !who.inClass && !who.handler;

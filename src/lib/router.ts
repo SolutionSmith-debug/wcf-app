@@ -11,15 +11,18 @@ import { EVENT_KEY } from "./member-events";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type EventView = "door" | "costs";
+export type LargeView = "plan" | "tables" | "costs";
+export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
  * a volunteer or donor who isn't never sees them, and their first page is "Home" instead of "My steps".
  * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
- * community is switched on (the session's communityOpen), and fitnessOnly the same for the Fitness page (fitnessOpen).
+ * community is switched on (the session's communityOpen), fitnessOnly the same for the Fitness page (fitnessOpen),
+ * and shopOnly where the members' shop is (shopOpen).
  */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean }[] = [
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; shopOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
   { page: "checkin", href: "/member/checkin", label: "Check-in", programOnly: true },
@@ -32,6 +35,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "giving", href: "/member/giving", label: "My giving" },
   { page: "sponsor", href: "/member/sponsor", label: "Sponsor" },
   { page: "impact", href: "/member/impact", label: "Where the money goes" },
+  { page: "shop", href: "/member/shop", label: "Shop", shopOnly: true },
   { page: "help", href: "/member/help", label: "Help near you" },
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Practice log", programOnly: true, handlerOnly: true },
@@ -72,6 +76,10 @@ export type Route =
   | { name: "nextClass"; cohort: string | null }
   | { name: "classNotes"; cohort: string }
   | { name: "formTime" }
+  /** Running a class: Zoom and the seven weeks; one week's slides; and the two windows of a slide show. */
+  | { name: "runClass"; cohort: string | null }
+  | { name: "classSlides"; week: number }
+  | { name: "present" | "slideshow"; week: number }
   /** How many people get from each step to the next, and how long it takes. */
   | { name: "dropoff"; since: WindowKey }
   /** Group averages of the check-in scores. group: null = everyone, or a cohort. */
@@ -97,7 +105,7 @@ export type Route =
   | { name: "time"; week: string | null }
   /** Finances: money received (a period, and the source picked in the chart), or spending (how many months back). */
   | { name: "finance"; view: "received" | "use" | "spending" | "stripe" | "time"; period: string; source: string | null; months: 6 | 12 | 18 }
-  | { name: "store" }
+  | { name: "store"; tab: "orders" | "products" }
   | { name: "dogReview"; id: string }
   /** The member community for staff: moderators' waiting list and spaces, super admins' settings. */
   | { name: "forum" }
@@ -120,12 +128,19 @@ export type Route =
   | { name: "appEvents" }
   /** What donors read: where the money goes, and what they can sponsor. */
   | { name: "donorPages"; tab: "money" | "sponsor" }
+  /** Photos and a caption for a sponsor to post. */
+  | { name: "sponsorShare" }
   /** What WCF shows on the member's Fitness page, and the logs members share. */
   | { name: "fitness"; tab: FitnessKind | "shared" | "first" }
   /** Who signed up for which events, one event's list, and one person's events and staff notes. */
   | { name: "eventSignups"; tab: "events" | "people" }
   | { name: "eventSignupsEvent"; id: string }
   | { name: "eventSignupsPerson"; id: string }
+  /** Large events such as the gala: the list, then one with its plan, its tables (event: whose) and its costs. */
+  | { name: "largeEvents" }
+  | { name: "largeEvent"; id: string; view: LargeView; event: string | null }
+  /** One event's door list, and its costs with how it went. */
+  | { name: "eventPlan"; id: string; view: EventView }
   | { name: "menu" }
   /** A staff member's own AI agents; connect: the outcome of a connection that was stopped. */
   | { name: "agents"; connect: string | null }
@@ -151,6 +166,10 @@ export function parse(loc: Location): Route {
   if (p === "/resiliency/next") return { name: "nextClass", cohort: tc && /^[A-Za-z0-9]{15,18}$/.test(tc) ? tc : null };
   if (p === "/resiliency/notes" && tc && /^[A-Za-z0-9]{15,18}$/.test(tc)) return { name: "classNotes", cohort: tc };
   if (p === "/resiliency/time") return { name: "formTime" };
+  if (p === "/resiliency/run") return { name: "runClass", cohort: tc && /^[A-Za-z0-9]{15,18}$/.test(tc) ? tc : null };
+  const sw = /^[1-7]$/.test(q.get("week") ?? "") ? Number(q.get("week")) : 1;
+  if (p === "/resiliency/slides") return { name: "classSlides", week: sw };
+  if (p === "/resiliency/present" || p === "/resiliency/slideshow") return { name: p === "/resiliency/present" ? "present" : "slideshow", week: sw };
   if (p === "/drop-off") return { name: "dropoff", since: WINDOWS.find((w) => w.key === q.get("since"))?.key ?? "all" };
   if (p === "/progress") {
     const g = q.get("cohort");
@@ -198,7 +217,8 @@ export function parse(loc: Location): Route {
       period: isPeriod(period) ? period : "12m", source: (q.get("source") ?? q.get("account"))?.slice(0, 100) || null,
     };
   }
-  if (p === "/store") return { name: "store" };
+  if (p === "/store") return { name: "store", tab: "orders" };
+  if (p === "/store/products") return { name: "store", tab: "products" };
   if (p === "/member-community") return { name: "forum" };
   if (p === "/alerts") return { name: "alerts", area: q.get("area") };
   if (p === "/alerts/settings") return { name: "alertSettings" };
@@ -228,6 +248,7 @@ export function parse(loc: Location): Route {
   }
   if (p === "/website-events") return { name: "websiteEvents" };
   if (p === "/app-events") return { name: "appEvents" };
+  if (p === "/sponsor-share") return { name: "sponsorShare" };
   if (p === "/donor-pages") return { name: "donorPages", tab: q.get("tab") === "sponsor" ? "sponsor" : "money" };
   if (p === "/fitness") {
     const t = q.get("tab");
@@ -236,6 +257,11 @@ export function parse(loc: Location): Route {
   if (p === "/event-signups") return { name: "eventSignups", tab: q.get("tab") === "people" ? "people" : "events" };
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
   if (es) return es[1] ? { name: "eventSignupsPerson", id: es[2] } : { name: "eventSignupsEvent", id: es[2] };
+  if (p === "/large-events") return { name: "largeEvents" };
+  const le = /^\/large-events\/([A-Za-z0-9]{15,18})(?:\/(tables|costs))?$/.exec(p), of = q.get("event");
+  if (le) return { name: "largeEvent", id: le[1], view: (le[2] as LargeView | undefined) ?? "plan", event: of && /^[A-Za-z0-9]{15,18}$/.test(of) ? of : null };
+  const ep = /^\/events\/([A-Za-z0-9]{15,18})\/(door|costs)$/.exec(p);
+  if (ep) return { name: "eventPlan", id: ep[1], view: ep[2] as EventView };
   if (p === "/menu") return { name: "menu" };
   if (p === "/agents") return { name: "agents", connect: q.get("connect") };
   if (p === "/connect-agent") return { name: "connectAgent", request: q.get("request") ?? "" };
