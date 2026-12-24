@@ -217,7 +217,7 @@ section.notice-plain > p { margin: 0 0 12px; }
 }
 
 /* The tabs under a page's title. A long row slides sideways on a phone. */
-.vtabs { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0 0 16px; box-shadow: inset 0 -1px 0 var(--line); }
+.vtabs { position: relative; display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0 0 16px; box-shadow: inset 0 -1px 0 var(--line); }
 .vtabs > :is(a, button) { display: inline-flex; align-items: center; flex: none; min-height: 48px; padding: 8px 14px; background: none; border: 0; border-bottom: var(--bar) solid transparent; color: var(--soft); font-size: 16px; line-height: 1.25; white-space: nowrap; text-decoration: none; cursor: pointer; }
 .vtabs > :is(a, button):hover:not([aria-current="page"], [aria-pressed="true"]) { color: var(--ink); border-bottom-color: var(--edge); }
 .vtabs > :is([aria-current="page"], [aria-pressed="true"]) { color: var(--ink); font-weight: 700; border-bottom-color: #DB0000; }

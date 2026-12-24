@@ -748,6 +748,9 @@ const memberSteps = (t) => [
   }],
   ["/member (asked for a call)", async () => {
     await t.go("/member");
+    // One button until it is pressed; the form (or that they already asked) then shows in its place.
+    await t.page.waitForSelector(".ask, .callme");
+    if (await t.page.locator(".ask button").count()) await t.page.click(".ask button");
     await t.page.waitForSelector(".callme");
     const ask = t.page.locator(".callme button[type=submit]");
     if (await ask.count()) {
