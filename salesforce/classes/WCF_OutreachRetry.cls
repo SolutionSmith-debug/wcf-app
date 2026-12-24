@@ -89,7 +89,7 @@ public without sharing class WCF_OutreachRetry implements Callable {
             WCF_Outreach__c best = had.get(key(x));
             if (best == null || count(x) > count(best)) had.put(key(x), x);
         }
-        Date today = WCF_AppApi.todayEt();
+        Date day = WCF_AppApi.todayEt();
         for (WCF_Outreach__c o : joins) {
             WCF_Outreach__c x = key(o) == null ? null : had.get(key(o));
             o.Retry_State__c = EMAILING;
@@ -97,7 +97,7 @@ public without sharing class WCF_OutreachRetry implements Callable {
             o.Retry_Since__c = System.now();
             o.Retry_Count__c = x == null ? 0 : count(x);
             o.Retry_Last_On__c = x == null ? null : x.Retry_Last_On__c;
-            o.Retry_Next_On__c = nextDay(o.Retry_Last_On__c, today);
+            o.Retry_Next_On__c = nextDay(o.Retry_Last_On__c, day);
         }
     }
     static void clear(WCF_Outreach__c o) {
@@ -105,8 +105,8 @@ public without sharing class WCF_OutreachRetry implements Callable {
         o.Retry_Count__c = null; o.Retry_Last_On__c = null; o.Retry_Next_On__c = null;
     }
     /** Tomorrow at the soonest, so there is time to put a mistaken press right. */
-    static Date nextDay(Date last, Date today) {
-        Date soonest = today.addDays(1);
+    static Date nextDay(Date last, Date day) {
+        Date soonest = day.addDays(1);
         return last != null && last.addDays(rule().days) > soonest ? last.addDays(rule().days) : soonest;
     }
     static Integer count(WCF_Outreach__c o) { return o.Retry_Count__c == null ? 0 : o.Retry_Count__c.intValue(); }
@@ -142,7 +142,7 @@ public without sharing class WCF_OutreachRetry implements Callable {
             Retry_Next_On__c = nextDay(o.Retry_Last_On__c, WCF_AppApi.todayEt()), Log__c = WCF_AppApi.withLine(o.Log__c, line(UserInfo.getName(), 'Started the automatic emails again')));
     }
 
-    static String line(String by, String what) { return WCF_Outreach.stamp(System.now()) + ' | ' + by.left(80) + ' | ' + what; }
+    static String line(String who, String what) { return WCF_Outreach.stamp(System.now()) + ' | ' + who.left(80) + ' | ' + what; }
 
     // ── the daily run ───────────────────────────────────────────────────────
 
@@ -161,17 +161,17 @@ public without sharing class WCF_OutreachRetry implements Callable {
     public static Integer run() {
         Rule r = rule();
         if (!r.running) return 0;
-        Date today = WCF_AppApi.todayEt();
+        Date day = WCF_AppApi.todayEt();
         List<WCF_Outreach__c> all = [SELECT Id, Contact__c, Lead__c, Status__c, Retry_State__c, Retry_Since__c, Retry_Count__c, Retry_Last_On__c, Retry_Next_On__c,
                 Contact__r.FirstName, Contact__r.Email, Contact__r.HasOptedOutOfEmail, Contact__r.npsp__Do_Not_Contact__c, Contact__r.npsp__Deceased__c,
                 Lead__r.FirstName, Lead__r.Email, Lead__r.HasOptedOutOfEmail
             FROM WCF_Outreach__c WHERE Status__c = :WCF_Outreach.UNREACHABLE AND Retry_State__c = :EMAILING ORDER BY Retry_Next_On__c NULLS FIRST LIMIT :MAX_ROWS];
         Map<Id, Person> people = new Map<Id, Person>();
-        List<Person> order = new List<Person>();
+        List<Person> queue = new List<Person>();
         for (WCF_Outreach__c o : all) {
             Id k = key(o) == null ? o.Id : key(o);
             Person p = people.get(k);
-            if (p == null) { p = new Person(); people.put(k, p); order.add(p); fill(p, o); }
+            if (p == null) { p = new Person(); people.put(k, p); queue.add(p); fill(p, o); }
             p.rows.add(o);
             p.sent = Math.max(p.sent, count(o));
             if (p.last == null || o.Retry_Last_On__c > p.last) p.last = o.Retry_Last_On__c == null ? p.last : o.Retry_Last_On__c;
@@ -189,14 +189,14 @@ public without sharing class WCF_OutreachRetry implements Callable {
         Map<Id, WCF_Outreach__c> ups = new Map<Id, WCF_Outreach__c>();
         Map<Id, String> lines = new Map<Id, String>();
         List<Person> due = new List<Person>();
-        for (Person p : order) {
-            Boolean now = p.next == null || p.next <= today;
+        for (Person p : queue) {
+            Boolean now = p.next == null || p.next <= day;
             if (p.stop == null && now && p.sent >= r.most) p.stop = 'max';
             if (p.stop != null) { for (WCF_Outreach__c o : p.rows) { ups.put(o.Id, ended(o.Id, p.stop)); lines.put(o.Id, ENDED_LINE.get(p.stop)); } continue; }
-            if (!now || (p.last != null && p.last.addDays(r.days) > today) || due.size() >= MAX_PEOPLE) continue;
+            if (!now || (p.last != null && p.last.addDays(r.days) > day) || due.size() >= MAX_PEOPLE) continue;
             due.add(p);
             for (WCF_Outreach__c o : p.rows) {
-                ups.put(o.Id, new WCF_Outreach__c(Id = o.Id, Retry_Count__c = p.sent + 1, Retry_Last_On__c = today, Retry_Next_On__c = today.addDays(r.days)));
+                ups.put(o.Id, new WCF_Outreach__c(Id = o.Id, Retry_Count__c = p.sent + 1, Retry_Last_On__c = day, Retry_Next_On__c = day.addDays(r.days)));
                 lines.put(o.Id, 'Automatic email ' + (p.sent + 1) + ' of ' + r.most + (r.deliver ? ' sent' : ' (not delivered: real email is off here)'));
             }
         }
