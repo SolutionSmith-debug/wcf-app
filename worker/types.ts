@@ -471,7 +471,11 @@ export interface IntakeData {
   asOf: string;
   recentDays: number;
   newInterest: Block<PersonRow>;
+  /** Interest form in, not invited yet. Missing (like assessed) while Salesforce doesn't send it. */
+  interested?: Block<PersonRow>;
   invited: Block<PersonRow>;
+  /** Intake done, not on the class list yet. */
+  assessed?: Block<PersonRow>;
   awaitingCohort: Block<PersonRow>;
   newIntake: Block<PersonRow>;
 }

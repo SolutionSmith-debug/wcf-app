@@ -13,7 +13,7 @@ import { handlersMayLook, lessonList } from "./dog-lessons";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import {
   MemberServiceOff, Refused, addPractice, amendUpload, createUpload, etToday, handlerInfo, handlerUploads, isStorageKey, newStorageKey, openDogRef,
-  openPracticeRef, openUploadRef, practiceLog, removePractice, removeUpload, uploadFile, type UploadFields,
+  commandLesson, openPracticeRef, openUploadRef, practiceLog, removePractice, removeUpload, setLevel, uploadFile, type UploadFields,
 } from "./handler-data";
 import { cleanFileName, fileHeaders, serveStored, sniff, storedHead } from "./media";
 import { log, noInput, requireMember, wait } from "./member";
@@ -25,7 +25,7 @@ import {
   AMOUNT_MAX, DOC_TYPES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PARTS, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, PART_BYTES, PHOTO_TYPES, VENDOR_MAX, VIDEO_TYPES,
   addYears, categoriesFor, daysBetween, isAmount, isDay, type UploadKind,
 } from "../src/lib/handler";
-import { BACK_DAYS, MINUTES_MAX, SKILLS_MAX, SKILL_MAX_LEN } from "../src/lib/practice";
+import { BACK_DAYS, MINUTES_MAX, SKILLS_MAX, SKILL_MAX_LEN, hasLevel, isPercent } from "../src/lib/practice";
 
 export const handler = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 handler.use("*", requireMember);
@@ -35,6 +35,8 @@ const UPLOAD_LIMIT: Limit = { free: 40, capS: 3600 };
 const CHANGE_LIMIT: Limit = { free: 60, capS: 600 };
 /** Practice sessions: a few a day is normal; this only stops a script. */
 const PRACTICE_LIMIT: Limit = { free: 30, capS: 3600 };
+/** The sliders save by themselves, so someone going down the whole list sends one for each command. */
+const LEVEL_LIMIT: Limit = { free: 120, capS: 600 };
 const MEDIA_TOKEN_S = 6 * 3600;
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -444,6 +446,40 @@ handler.post("/practice", noInput, requireAppWrite, async (c) => {
   } catch (e) {
     await log(c, "handler.practice", m.contactId, "error");
     return trouble(c, "practice_add", e);
+  }
+});
+
+const skillName = (x: unknown): string | null => (typeof x === "string" && x.trim() === x && x.length > 0 && x.length <= SKILL_MAX_LEN ? x : null);
+
+/** How often one of their dogs does a command when asked, 0 to 100. Saved apart from any session. */
+handler.post("/practice/level", noInput, requireAppWrite, async (c) => {
+  const m = c.get("member");
+  const b = await jsonObject(c);
+  if (!b || Object.keys(b).some((k) => !["dog", "skill", "percent"].includes(k))) return c.json({ error: "bad_request" }, 400);
+  const dog = await openDogRef(c.env, m.contactId, b.dog);
+  if (!dog) return c.json({ error: "bad_dog" }, 400);
+  const skill = skillName(b.skill);
+  if (!skill || !hasLevel(skill) || !isPercent(b.percent)) return c.json({ error: "bad_details" }, 400);
+  const wait_s = await slowDown(c.env, "handler-level", m.memberId, LEVEL_LIMIT);
+  if (wait_s) return wait(c, wait_s);
+  try {
+    const level = await setLevel(c.env, m.contactId, { dogId: dog.id, skill, percent: b.percent }, mock(c));
+    await log(c, "handler.practice_level", m.contactId, "ok");
+    return c.json({ level });
+  } catch (e) {
+    await log(c, "handler.practice_level", m.contactId, "error");
+    return trouble(c, "practice_level", e);
+  }
+});
+
+/** One command's lesson. The name is a command from WCF's list, never a record. */
+handler.get("/practice/lesson/:skill", noInput, async (c) => {
+  const skill = skillName(c.req.param("skill"));
+  if (!skill) return c.json({ error: "bad_request" }, 400);
+  try {
+    return c.json({ lesson: await commandLesson(c.env, c.get("member").contactId, skill, mock(c)) });
+  } catch (e) {
+    return trouble(c, "practice_lesson", e);
   }
 });
 

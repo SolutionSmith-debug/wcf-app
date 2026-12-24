@@ -31,14 +31,14 @@ describe("shaping", () => {
       gifts: {
         available: true, yearToDate: { amount: 100.456, gifts: 2, donors: 1, email: "x@example.org" },
         months: [{ month: "2026-12", amount: 5, gifts: 1, donors: 1 }, { month: "2026-11", amount: 1, gifts: 1, donors: 1 }, { month: "nope" }],
-        recentGifts: [{ id: GIFT, donorId: DONOR, donor: "Ann Donor", amount: 50, date: "2026-12-20", notes: "private", thanked: true }, { id: "javascript:alert(1)", donor: "X" }],
+        recentGifts: [{ id: GIFT, donorId: DONOR, donor: "Ann Donor", amount: 50, date: "2026-12-20", notes: "private" }, { id: "javascript:alert(1)", donor: "X" }],
       },
       lapsed: { available: true, count: 3, leftOff: 2, rows: [{ donor: "Bea Lapsed", donorId: DONOR, priorYear: 500, email: "bea@example.org" }] },
       recurring: { available: false, active: 9 },
     }, SF);
     expect(d.gifts.yearToDate).toEqual({ amount: 100.46, gifts: 2, donors: 1 });
     expect(d.gifts.months.map((m) => m.month)).toEqual(["2026-11", "2026-12"]);
-    expect(d.gifts.recentGifts[0]).toMatchObject({ donor: "Ann Donor", giftUrl: `${SF}/${GIFT}`, donorUrl: `${SF}/${DONOR}`, thanked: true });
+    expect(d.gifts.recentGifts[0]).toMatchObject({ donor: "Ann Donor", giftUrl: `${SF}/${GIFT}`, donorUrl: `${SF}/${DONOR}` });
     expect(d.gifts.recentGifts[1].giftUrl).toBeNull();
     expect(d.lapsed).toMatchObject({ count: 3, leftOff: 2 });
     expect(d.recurring).toMatchObject({ available: false, active: 0, attention: [] });
@@ -47,7 +47,7 @@ describe("shaping", () => {
 
   it("keeps who gave to names, totals and counts, and money nobody has sorted apart", () => {
     const d = cleanOverview({
-      gifts: { available: true, unsorted: { count: 2, amount: 90.5, names: ["Pat"] } },
+      gifts: { available: true, unsorted: { count: 2, amount: 90.5, names: ["Pat"] }, thanksToDo: 3 },
       donors: {
         available: true, donors: 3, gifts: 5, amount: 1200, fresh: 1, again: 1, typical: 50, largest: 1000, topAmount: 1100,
         months: [{ month: "2026-12", fresh: 1, back: 2 }, { month: "2026-11", fresh: 0, back: 1 }, { month: "13" }],
@@ -56,6 +56,8 @@ describe("shaping", () => {
       },
     }, SF);
     expect(d.gifts.unsorted).toEqual({ count: 2, amount: 90.5 });
+    expect(d.gifts.thanksToDo).toBe(3);
+    expect(cleanOverview({ gifts: { available: true } }, SF).gifts.thanksToDo).toBeNull();
     expect(d.donors).toMatchObject({ donors: 3, fresh: 1, again: 1, typical: 50, topAmount: 1100 });
     expect(d.donors.months.map((m) => m.month)).toEqual(["2026-11", "2026-12"]);
     expect(d.donors.sizes).toHaveLength(7);
@@ -172,9 +174,8 @@ describe("routes", () => {
     const cookie = await staff(e);
     const r = await call(e, `${APP}/api/development/shop`, { cookie });
     expect(r.status).toBe(200);
-    const body = await r.json<{ configured: boolean; available: boolean; recentOrders: unknown[] }>();
+    const body = await r.json<{ configured: boolean; available: boolean; recent: unknown }>();
     expect(body).toMatchObject({ configured: true, available: true });
-    expect(body.recentOrders).toHaveLength(2);
     expect(JSON.stringify(body)).not.toMatch(/Pat|Buyer|example\.org|Main St|33458/);
     const shopCall = seen.find((s) => s.url.startsWith(SHOP))!;
     expect(keys).toEqual(["wcfo_test"]);

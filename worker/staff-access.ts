@@ -22,7 +22,7 @@ import { forgetMyTrack } from "./my-track";
 import { audit, destroyByHash } from "./session";
 import type { Env, Vars } from "./types";
 import {
-  AGENT_ROLE, APP_ROLE, BATCH_MAX, ROLE_NAMES, TRACK_NAMES, cleanReason, isItem, isRefusal, isRole, isSensitive, isTrack, itemTitle, trackInfo, whyNot,
+  AGENT_ROLE, APP_ROLE, BATCH_MAX, ROLE_NAMES, TRACK_NAMES, cleanReason, isItem, isRefusal, isRole, isSensitive, isTrack, itemTitle, oneSave, trackInfo, whyNot,
   type AccessChange, type AccessItem, type BatchAnswer, type ChangeAnswer, type ChangeStatus, type HeldRole, type Refusal, type RoleChange, type RoleName, type RoleResult,
   type StaffAccessData, type StaffPerson,
   type TrackName,
@@ -101,6 +101,7 @@ export function checkBatch(b: Record<string, unknown> | null, okUser: (id: strin
     if ((o.role === APP_ROLE && !o.give) || changes.some((c) => c.role === o.role)) return "bad_request";
     changes.push({ role: o.role, give: o.give });
   }
+  if (!oneSave(changes)) return "bad_request";   // the page never offers it: a role that is saved alone has its own reason
   const reason = cleanReason(b.reason);
   return reason ? { userId: b.userId, changes, reason } : "bad_reason";
 }

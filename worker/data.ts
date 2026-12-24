@@ -315,6 +315,8 @@ export function cleanIntake(x: unknown): IntakeData {
     asOf: str(o.asOf, 40), recentDays: intOrNull(o.recentDays) ?? 14,
     newInterest: cleanBlock(o.newInterest, cleanPersonRow), invited: cleanBlock(o.invited, cleanPersonRow),
     awaitingCohort: cleanBlock(o.awaitingCohort, cleanPersonRow), newIntake: cleanBlock(o.newIntake, cleanPersonRow),
+    ...(o.interested === undefined ? {} : { interested: cleanBlock(o.interested, cleanPersonRow) }),
+    ...(o.assessed === undefined ? {} : { assessed: cleanBlock(o.assessed, cleanPersonRow) }),
   };
 }
 

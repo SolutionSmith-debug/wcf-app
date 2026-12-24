@@ -108,6 +108,8 @@ export interface DonorData extends GivingHistory { id: string; org: boolean; asO
 
 export const THANKS_KINDS = ["Gift to mail", "Email", "Personal thank-you"] as const;
 export type ThanksKind = (typeof THANKS_KINDS)[number];
+/** What staff read. "Gift to mail" is the value Salesforce keeps, but on these pages a gift is what the donor gave. */
+export const THANKS_KIND_TEXT: Record<ThanksKind, string> = { "Gift to mail": "Item to mail", Email: "Thank-you email", "Personal thank-you": "Personal thank-you" };
 export const THANKS_WHENS = ["First gift", "One gift", "Year total"] as const;
 export type ThanksWhen = (typeof THANKS_WHENS)[number];
 export const SKIP_REASONS = ["Already thanked", "No address", "Donor asked us not to", "Not a gift", "Other"] as const;

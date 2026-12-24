@@ -3,7 +3,7 @@
  * STAFF USER. Only staff holding the WCF_Development custom permission (permission set WCF_Development) get an answer;
  * everyone else gets 403 {"error":"not_allowed"}. Only a super admin (WCF_Super_Admin) changes the thank-you rules.
  *
- *   GET  .../wcfapp/v1/giving/donors?year=2026     who gave that year, and payments that wait for "is this a gift?"
+ *   GET  .../wcfapp/v1/giving/donors?year=2026     who gave that year, and every payment to sort, whatever its year
  *   GET  .../wcfapp/v1/giving/donor?id=<Contact or Account Id>   one donor's gifts, every year
  *   POST .../wcfapp/v1/giving/answer  {"id","what":"Gift"|"Part gift"|"Not a gift"|"","value"}   what a payment was
  *   GET  .../wcfapp/v1/giving/thanks               thank-yous to do, and the ones settled in the last 30 days
@@ -21,7 +21,7 @@
  *
  * Other classes ask how many payments wait for an answer through Callable, by name, so they compile without this one:
  *   ((Callable) Type.forName('WCF_AppGiving').newInstance()).call('toCheck', null)
- *   { count, year }: this year's and last year's together, and the year to open; null when the user doesn't hold the role.
+ *   { count }: every payment to sort, whatever its year; null when the user doesn't hold the role.
  */
 @RestResource(urlMapping='/wcfapp/v1/giving/*')
 global with sharing class WCF_AppGiving implements Callable {
@@ -102,13 +102,7 @@ global with sharing class WCF_AppGiving implements Callable {
 
     public Object call(String action, Map<String, Object> args) {
         if (action != 'toCheck' || !WCF_AppDevelopment.allowed()) return null;
-        Integer n = 0, year = WCF_AppApi.todayEt().year(), first = null;
-        for (WCF_Giving.Line l : WCF_Giving.between(Date.newInstance(year - 1, 1, 1), Date.newInstance(year, 12, 31), AccessLevel.USER_MODE)) {
-            if (!asks(l)) continue;
-            n++;
-            if (first == null) first = l.year();   // oldest first
-        }
-        return new Map<String, Object>{ 'count' => n, 'year' => first == null ? year : first };
+        return new Map<String, Object>{ 'count' => WCF_Giving.waiting(AccessLevel.USER_MODE).size() };
     }
 
     static Boolean superAdmin() { return FeatureManagement.checkPermission('WCF_Super_Admin'); }
@@ -125,10 +119,8 @@ global with sharing class WCF_AppGiving implements Callable {
 
     static Map<String, Object> donors(Integer year) {
         Map<String, DonorRow> byDonor = new Map<String, DonorRow>();
-        List<Object> toCheck = new List<Object>();
         for (WCF_Giving.Line l : WCF_Giving.between(Date.newInstance(year, 1, 1), Date.newInstance(year, 12, 31), AccessLevel.USER_MODE)) {
-            Boolean ask = asks(l);
-            if (ask && toCheck.size() < MAX_ROWS) toCheck.add(staffLine(l));
+            Boolean ask = l.asks();
             if (l.donorKey() == null || (!ask && !l.counts() && !(l.inKind && l.what == WCF_Giving.GIFT))) continue;
             DonorRow d = byDonor.get(l.donorKey());
             if (d == null) {
@@ -140,6 +132,8 @@ global with sharing class WCF_AppGiving implements Callable {
             d.gifts++;
             if (l.counts()) d.total += l.giftPart();
         }
+        List<Object> toCheck = new List<Object>();
+        for (WCF_Giving.Line l : WCF_Giving.waiting(AccessLevel.USER_MODE)) if (toCheck.size() < MAX_ROWS) toCheck.add(staffLine(l));
         List<DonorRow> rows = byDonor.values();
         rows.sort();
         List<Object> out = new List<Object>();
@@ -150,12 +144,6 @@ global with sharing class WCF_AppGiving implements Callable {
             'asOf' => WCF_AppApi.nowIso(), 'today' => WCF_Giving.day(WCF_AppApi.todayEt()), 'year' => year, 'donors' => out, 'toCheck' => toCheck,
             'truncated' => WCF_Giving.truncated || rows.size() > MAX_ROWS
         };
-    }
-
-    /** Staff still have to say what it was, or fill in what is missing. */
-    static Boolean asks(WCF_Giving.Line l) {
-        if (l.what == WCF_Giving.CHECK) return l.problem == null || l.problem == WCF_Giving.NO_AMOUNT;
-        return l.what != WCF_Giving.NOT_GIFT && l.problem == WCF_Giving.NO_AMOUNT;
     }
 
     static Map<String, Object> donor(Id d) {
@@ -196,7 +184,7 @@ global with sharing class WCF_AppGiving implements Callable {
             'id' => l.giftId, 'record' => l.recordName, 'donorId' => l.donorKey(), 'donor' => nameOf(l), 'org' => l.org,
             'on' => WCF_Giving.day(l.receivedOn), 'kind' => l.kind, 'amount' => l.amount, 'refunded' => l.refunded, 'value' => l.value,
             'goods' => l.inKind, 'description' => l.description, 'campaign' => l.campaign, 'what' => l.what, 'answered' => l.answered,
-            'asks' => asks(l), 'problem' => l.problem
+            'asks' => l.asks(), 'problem' => l.problem
         };
     }
 

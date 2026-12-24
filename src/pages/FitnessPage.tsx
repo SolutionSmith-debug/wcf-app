@@ -4,9 +4,10 @@ import "../styles/fitness.css";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { FirstRows } from "../components/FirstRows";
 import { FitnessCard } from "../components/FitnessCard";
+import { LeaderboardStaff } from "../components/LeaderboardStaff";
 import { DayTable, HowTo } from "../components/LiftViews";
-import { plural } from "../lib/development-api";
 import { PageTabs } from "../components/PageTabs";
+import { plural } from "../lib/development-api";
 import { PersonLink, Section } from "../components/Section";
 import { oneLine } from "../lib/donor-pages";
 import {
@@ -20,12 +21,12 @@ import { useMyTrack } from "../lib/my-track";
 import { minutesText } from "../lib/practice";
 import { useData } from "../lib/useData";
 
-type Tab = { key: FitnessKind | "shared"; href: string; label: string };
+type Tab = { key: FitnessKind | "shared" | "leaderboard"; href: string; label: string };
 const SHARED: Tab = { key: "shared", href: "/fitness?tab=shared", label: "Shared logs" };
 const WRITTEN: Tab[] = [
   { key: "Program", href: "/fitness?tab=programs", label: "Programs" }, { key: "Exercise", href: "/fitness?tab=exercises", label: "Exercises" },
   { key: "Workout", href: "/fitness?tab=workouts", label: "Workouts" }, { key: "Challenge", href: "/fitness?tab=challenges", label: "Challenges" },
-  { key: "Recipe", href: "/fitness?tab=recipes", label: "Recipes" },
+  { key: "Recipe", href: "/fitness?tab=recipes", label: "Recipes" }, { key: "leaderboard", href: "/fitness?tab=leaderboard", label: "Leaderboard" },
 ];
 
 /**
@@ -34,7 +35,7 @@ const WRITTEN: Tab[] = [
  * Shared logs are for the Shared workout logs role only, and show days and minutes of members who turned sharing on.
  * Whoever holds that role gets Shared logs first and opens on it (Seth, Dec 23 2026); for everyone else it stays last.
  */
-export function FitnessPage({ tab: asked }: { tab: FitnessKind | "shared" | "first" }) {
+export function FitnessPage({ tab: asked }: { tab: FitnessKind | "shared" | "leaderboard" | "first" }) {
   const tabs = useMyTrack().roles.includes("WCF_Fitness_Viewer") ? [SHARED, ...WRITTEN] : [...WRITTEN, SHARED];
   const tab = asked === "first" ? tabs[0]!.key : asked;
   return (
@@ -44,7 +45,7 @@ export function FitnessPage({ tab: asked }: { tab: FitnessKind | "shared" | "fir
         <p className="fresh">What members find on their Fitness page.</p>
       </div>
       <PageTabs label="Member fitness" tabs={tabs.map((t) => ({ href: t.href, label: t.label, on: t.key === tab }))} />
-      {tab === "shared" ? <Shared /> : <Items key={tab} kind={tab} />}
+      {tab === "shared" ? <Shared /> : tab === "leaderboard" ? <LeaderboardStaff /> : <Items key={tab} kind={tab} />}
     </>
   );
 }
@@ -128,7 +129,7 @@ function Item({ i, pages, busy, run, onEdit }: { i: StaffFitnessItem; pages: Sta
     <>
       <h3 className="dp-name">{i.title}{over && <> <span className="tag">Ended</span></>}</h3>
       <p className="row-meta">
-        {i.kind === "Exercise" ? i.about : i.kind === "Program" ? `${plural(readPlan(i.plan ?? "").weeks.length, "week")}, about ${i.minutes} minutes a day` : i.kind === "Challenge" ? `${shortDate(i.starts)} to ${shortDate(i.ends)}` : `${i.minutes} minutes${i.activity ? `, ${i.activity}` : ""}`}
+        {i.kind === "Exercise" ? i.about.replace(/\.$/, "") : i.kind === "Program" ? `${plural(readPlan(i.plan ?? "").weeks.length, "week")}, about ${i.minutes} minutes a day` : i.kind === "Challenge" ? `${shortDate(i.starts)} to ${shortDate(i.ends)}` : `${i.minutes} minutes${i.activity ? `, ${i.activity}` : ""}`}
         {i.shown && i.shownOn && <>. Shown{i.shownBy && ` by ${i.shownBy}`}, {etTime(i.shownOn)}</>}
         {i.used && (i.kind === "Challenge" ? ". Someone has joined, so its goal and dates are locked" : i.kind !== "Recipe" ? ". Someone has logged it" : "")}
       </p>

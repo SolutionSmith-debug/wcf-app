@@ -55,6 +55,9 @@ export interface DueReminder {
   dog: string;
   /** What is due: the handler's words, or else the kind of record. */
   what: string;
+  /** The record it came from: one with the same kind and the same thing due replaces it, so the form starts with these. */
+  category: string;
+  dueFor: string | null;
   dueOn: string;
   days: number;
 }
@@ -194,6 +197,12 @@ export function dueReminders<T extends DueRecord>(records: T[], today: string, w
 
 /** What a reminder calls the record: the handler's words, or else the kind of record. */
 export const dueWhat = (r: { dueFor: string | null; category: string | null }): string => r.dueFor?.trim() || r.category || "Dog record";
+
+/** The button beside a reminder: "Add the new county license record". Only a plain first word loses its capital, never "DHPP". */
+export function newRecordLabel(what: string): string {
+  const name = /^[A-Z][a-z]/.test(what) ? what[0].toLowerCase() + what.slice(1) : what;
+  return `Add the new ${name}${/\brecord$/i.test(name) ? "" : " record"}`;
+}
 
 /** Dollars with at most two decimal places, from 0 up to AMOUNT_MAX. */
 export function isAmount(x: unknown): x is number {

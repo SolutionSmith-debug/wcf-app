@@ -3,7 +3,8 @@ import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { DogLessons } from "../lib/dog-lessons";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
-import type { PracticeLog, PracticeSession } from "../lib/practice";
+import type { CommandLevel, PracticeLog, PracticeSession } from "../lib/practice";
+import type { Lesson } from "../lib/training-types";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
@@ -12,6 +13,8 @@ import type { MyCard, MyTable } from "../lib/event-plan";
 import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
+import type { MemberLeaders, ResultInput } from "../lib/leaderboard";
+import { sendInPieces } from "./upload";
 import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { LiftInput, MemberLifting } from "../lib/lifting";
 import type { BuiltLiftInput, BuiltWorkout, MyWorkout, MyWorkouts } from "../lib/member-workouts";
@@ -146,6 +149,8 @@ export const memberApi = {
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
   practice: () => send<PracticeLog>("/api/member/handler/practice"),
   logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string }) => post<{ session: PracticeSession }>("/handler/practice", { ...v }),
+  setLevel: (v: { dog: string; skill: string; percent: number }) => post<{ level: CommandLevel }>("/handler/practice/level", { ...v }),
+  commandLesson: (skill: string) => send<{ lesson: Lesson | null }>(`/api/member/handler/practice/lesson/${encodeURIComponent(skill)}`),
   removePractice: (ref: string) => post<{ ok: true }>(`/handler/practice/${encodeURIComponent(ref)}/remove`),
   /** Fitness: refs come from the member's own page. */
   fitness: () => send<MemberFitness>("/api/member/fitness"),
@@ -154,6 +159,11 @@ export const memberApi = {
   lifting: () => send<MemberLifting>("/api/member/fitness/programs"),
   saveLift: (v: LiftInput) => post<{ ok: true }>("/fitness/lift", { ...v }),
   restartProgram: (program: string) => post<{ ok: true }>("/fitness/lift/restart", { program }),
+  leaders: () => send<MemberLeaders>("/api/member/leaderboard"),
+  sendPhotoProof: (v: ResultInput, jpeg: string) => post<{ ok: true }>("/leaderboard/photo", { ...v, jpeg }),
+  sendVideoProof: (v: ResultInput, video: Blob, type: string, onProgress: (sent: number, total: number) => void, signal: AbortSignal) =>
+    sendInPieces<{ ok: true }>("/api/member/leaderboard/video", video, { ...v, type }, {}, onProgress, signal),
+  removeResult: (result: string) => post<{ ok: true }>("/leaderboard/remove", { result }),
   /** Workouts they built. A saved copy of someone else's is saved as a new one of their own. */
   workouts: () => send<MyWorkouts>("/api/member/workouts"),
   saveWorkout: (workout: string | null, v: BuiltWorkout) => post<{ workout: MyWorkout }>("/workouts/save", { workout, title: v.title, rows: v.rows }),

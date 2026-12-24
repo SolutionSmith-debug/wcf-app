@@ -15,6 +15,7 @@ import { navigate, onLink } from "../lib/router";
 import type { LiftPlace } from "../lib/lifting";
 import type { MinePlace } from "../lib/member-workouts";
 import { memberApi, memberError } from "./api";
+import { LeaderboardPage } from "./LeaderboardPage";
 import { LiftingPage, type LiftDone } from "./LiftingPage";
 import { MyWorkoutsPage } from "./MyWorkoutsPage";
 import { Message, fullDate, longDay, useAction, useMemberRead } from "./parts";
@@ -54,6 +55,7 @@ export function FitnessPage({ tab, lift, mine, community, onEnd }: { tab: Fitnes
     </>
   );
   // Programs go deep, so they have their own page, their own data, and their own title below the first page.
+  if (tab === "leaderboard") return <LeaderboardPage tabs={top} onEnd={onEnd} />;
   if (tab === "programs") return <LiftingPage place={lift} tabs={top} onDid={did} onEnd={onEnd} />;
   if (tab === "mine") return <MyWorkoutsPage place={mine ?? {}} tabs={top} community={community} onDid={did} onEnd={onEnd} />;
   return (

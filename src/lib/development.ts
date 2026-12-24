@@ -15,14 +15,16 @@ export interface Money { amount: number; gifts: number; donors: number }
 
 export interface GiftRow {
   date: string | null; donor: string; donorUrl: string | null; giftUrl: string | null;
-  amount: number; type: string; campaign: string | null; recurring: boolean; thanked: boolean;
+  amount: number; type: string; campaign: string | null; recurring: boolean;
 }
 export interface GiftsBlock {
   available: boolean; truncated: boolean;
   yearToDate: Money; lastYearToDate: Money; lastYear: Money; recent: Money; recentDays: number;
   months: (Money & { month: string })[]; types: (Money & { type: string })[]; campaigns: (Money & { campaign: string })[];
-  recentGifts: GiftRow[]; thanksWaiting: number; thanksDays: number;
-  /** Payments in the last 12 months nobody has said are gifts or not. They are in none of these totals. */
+  recentGifts: GiftRow[];
+  /** How many wait on the Thank-yous list. null when Salesforce didn't say. */
+  thanksToDo: number | null;
+  /** Payments to sort: every one nobody has said is a gift or not, whatever its year. They are in none of these totals. */
   unsorted: { count: number; amount: number };
 }
 /** Who gave in the last 12 months. */
@@ -69,7 +71,6 @@ export interface SignupsData {
   months: { month: string; signups: number; added: number; unsubscribes: number }[];
 }
 
-export interface ShopOrder { number: string; date: string | null; status: string; items: number; total: number; state: string | null }
 export interface ShopData {
   /** configured: the shop's read-only key is set. available: the shop answered. */
   configured: boolean; available: boolean; asOf: string;
@@ -77,7 +78,6 @@ export interface ShopData {
   months: { month: string; orders: number; sales: number }[];
   waitingToShip: number; refunds: { orders: number; amount: number };
   topProducts: { name: string; quantity: number; sales: number }[];
-  recentOrders: ShopOrder[];
   truncated: boolean;
 }
 

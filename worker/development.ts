@@ -22,6 +22,7 @@ import {
 } from "../src/lib/development";
 import { useMock } from "./data";
 import { handleSfError, requireSession, type C } from "./guard";
+import { sampleWaiting } from "./giving-mock";
 import { apex, SalesforceError } from "./salesforce";
 import type { Env, Vars } from "./types";
 import { ShopError, shopConfigured } from "./shop";
@@ -92,9 +93,9 @@ function cleanGifts(x: unknown, sf: string): GiftsBlock {
     recentGifts: ok ? list(g.recentGifts).map((r) => ({
       date: ymd(r.date), donor: line(r.donor, 160) || "Unknown donor", donorUrl: link(sf, r.donorId), giftUrl: link(sf, r.id),
       amount: num(r.amount), type: line(r.type, 60) || "Donation", campaign: lineOrNull(r.campaign, 80),
-      recurring: r.recurring === true, thanked: r.thanked === true,
+      recurring: r.recurring === true,
     })).slice(0, 50) : [],
-    thanksWaiting: ok ? int(g.thanksWaiting) : 0, thanksDays: int(g.thanksDays) || 60,
+    thanksToDo: ok && typeof g.thanksToDo === "number" ? int(g.thanksToDo) : null,
     unsorted: ok ? { count: int(obj(g.unsorted).count), amount: num(obj(g.unsorted).amount) } : { count: 0, amount: 0 },
   };
 }
@@ -229,10 +230,9 @@ export function cleanOutcomes(x: unknown, period: OutcomesPeriod): OutcomesData 
 
 // ── the shop ─────────────────────────────────────────────────────────────────
 
-const RECENT_ORDERS = 10;
 const NOT_CONNECTED: Omit<ShopData, "asOf"> = {
   configured: false, available: false, yearToDate: { orders: 0, sales: 0 }, recent: { orders: 0, sales: 0 }, recentDays: 30, months: [],
-  waitingToShip: 0, refunds: { orders: 0, amount: 0 }, topProducts: [], recentOrders: [], truncated: false,
+  waitingToShip: 0, refunds: { orders: 0, amount: 0 }, topProducts: [], truncated: false,
 };
 
 /** Totals from shaped orders (newest first). Sales are paid orders (processing or completed); refunds are counted apart. */
@@ -263,7 +263,6 @@ export function shopSummary(orders: WooOrder[], today: string, truncated: boolea
   return {
     configured: true, available: true, asOf: new Date().toISOString(), yearToDate: ytd, recent, recentDays: 30, months: [...months.values()],
     waitingToShip, refunds, topProducts: [...products.values()].sort((a, b) => b.sales - a.sales).slice(0, 8),
-    recentOrders: orders.slice(0, RECENT_ORDERS).map(({ number, date, status, items, total, state }) => ({ number, date, status, items, total, state })),
     truncated,
   };
 }
@@ -466,7 +465,7 @@ function mockOverview(): unknown {
   const donors = ["Sample Donor", "Jesse Example", "Example Family Foundation", "Robin Placeholder", "Riley Sample", "Morgan Example", "Casey Placeholder", "Lee Example", "Avery Sample", "Sample Hardware Co.", "Drew Placeholder", "Quinn Example", "Jesse Example", "Hayden Sample"];
   const recentGifts = donors.map((donor, i) => ({
     date: addDays(today, -i * 2), donor, amount: [250, 50, 2500, 25, 100, 75, 40, 60, 500, 150, 35, 100, 50, 20][i], type: i === 2 ? "Major Gift" : i === 3 ? "Recurring gift" : "Gift",
-    campaign: i % 2 ? "Year-End Appeal" : null, recurring: i === 3, thanked: i % 3 === 0,
+    campaign: i % 2 ? "Year-End Appeal" : null, recurring: i === 3,
   }));
   const top: [string, number, number, number][] = [
     ["Example Family Foundation", granted, grants.length, 900], ["Sample Donor", 2400, 12, 1300], ["Example Lodge 12", 1500, 1, 40], ["Morgan Example", 1150, 3, 700], ["Jesse Example", 900, 9, 500],
@@ -490,7 +489,7 @@ function mockOverview(): unknown {
       ],
       campaigns: [{ campaign: "No campaign", amount: twelve.amount - 14020, gifts: twelve.gifts - 69, donors: 92 }, { campaign: "Year-End Appeal", amount: 10120, gifts: 48, donors: 45 }, { campaign: "Spring Golf Outing", amount: 3900, gifts: 21, donors: 19 }],
       recentGifts,
-      thanksWaiting: 9, thanksDays: 60, unsorted: { count: 8, amount: 5250 },
+      ...sampleWaiting(),
     },
     donors: {
       available: true, ...twelve, fresh: fresh.reduce((s, n) => s + n, 0), again: 46, typical: 50, largest: Math.max(...grants.map((m) => m.grants)), recurring: { amount: 3500, gifts: 96, donors: 38 },

@@ -15,8 +15,8 @@ export const isId = (x: unknown): x is string => typeof x === "string" && RECORD
 /** Long enough to read, write and send; a stale page just reloads. */
 const REF_S = 12 * 3600;
 
-/** What a ref can name by one Id: a post, the photo on a post, a group, a topic, a person, a conversation, a message, something on the Fitness page (fitness.ts), a workout they built (workouts.ts). */
-export type OneKind = "fpost" | "fpic" | "fgroup" | "ftopic" | "fperson" | "mtalk" | "mmsg" | "fititem" | "fitlog" | "fitmine";
+/** What a ref can name by one Id: a post, the photo on a post, a group, a topic, a person, a conversation, a message, something on the Fitness page (fitness.ts), a leaderboard result (leaderboard.ts), a workout they built (workouts.ts). */
+export type OneKind = "fpost" | "fpic" | "fgroup" | "ftopic" | "fperson" | "mtalk" | "mmsg" | "fititem" | "fitlog" | "leader" | "fitmine";
 /** Place in a list: older than this moment, and this Id. */
 export interface Before { at: number; id: string }
 interface OneRef { p: OneKind; c: string; i: string; x: number }

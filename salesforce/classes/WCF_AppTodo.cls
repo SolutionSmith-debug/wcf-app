@@ -26,7 +26,7 @@ global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
         'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads',
-        'posts', 'volunteerHours', 'hoursToApprove', 'grants', 'recurring', 'thanks', 'giftCheck'
+        'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
     public static final Map<String, String> TRACK_PERMS = new Map<String, String>{
@@ -98,6 +98,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'posts') return FeatureManagement.checkPermission(WCF_Forum.PERM) ? SYS.posts() : null;
         if (k == 'volunteerHours') return volunteerHours();
         if (k == 'hoursToApprove') return hoursToApprove();
+        if (k == 'leaderboard') return leaderboard();
         if (k == 'grants') return grants();
         if (k == 'recurring') return recurring();
         if (k == 'thanks') return thanks();
@@ -285,6 +286,18 @@ global with sharing class WCF_AppTodo {
         return rows;
     }
 
+    /** Results members sent for the leaderboard (WCF_AppLeaderboard). Who and since when, never the number. For any admin. */
+    static List<Object> leaderboard() {
+        if (!WCF_AppLeaderboard.allowed()) return null;
+        List<Object> rows = new List<Object>();
+        for (Object o : WCF_AppLeaderboard.waiting(MAX_ROWS)) {
+            Map<String, Object> r = (Map<String, Object>) o;
+            String initial = (String) r.get('initial');
+            rows.add(new Map<String, Object>{ 'id' => r.get('id'), 'who' => r.get('first') + (initial == null ? '' : ' ' + initial + '.'), 'event' => r.get('event'), 'since' => r.get('sentOn') });
+        }
+        return rows;
+    }
+
     // =========================== fundraising (WCF Development permission set only) ===========================
 
     /** Grant reports and forms past due or due soon: the same ones the Grants page lists. */
@@ -340,7 +353,7 @@ global with sharing class WCF_AppTodo {
         Map<String, Object> m = (Map<String, Object>) got;
         Object n = m.get('count');
         if (!(n instanceof Integer) || (Integer) n < 1) return new List<Object>();
-        return new List<Object>{ new Map<String, Object>{ 'id' => 'giftCheck', 'n' => n, 'year' => m.get('year') } };
+        return new List<Object>{ new Map<String, Object>{ 'id' => 'giftCheck', 'n' => n } };
     }
 
     // =========================== helpers ===========================

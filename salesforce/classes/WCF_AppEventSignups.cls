@@ -8,7 +8,8 @@
  *   GET  /services/apexrest/wcfeventsignups/v1/event?id=<Campaign Id>  one event and everyone on its list
  *   GET  /services/apexrest/wcfeventsignups/v1/person?id=<Contact Id>  one person's events, agreement and notes
  *   POST /services/apexrest/wcfeventsignups/v1/people  {"q":null|"...","type":null|"..."}  people who signed up in the last two years, by
- *                                                      name and by the kind of event to ask them for first (a POST keeps names out of URLs)
+ *                                                      name and by the kind of event to ask them for first (a POST keeps names out of URLs).
+ *                                                      The app now asks WCF_AppEvents' people instead; this can go once no live site uses it
  *   POST /services/apexrest/wcfeventsignups/v1/note    {"contactId","eventId":null|Id,"rating":null|"...","types":[...],"text":null|"..."}
  *   POST /services/apexrest/wcfeventsignups/v1/remove  {"noteId"}      takes a note off the app; Salesforce keeps it, marked Removed
  *
@@ -183,9 +184,14 @@ global with sharing class WCF_AppEventSignups {
     }
 
     // =========================== by person ===========================
-    /** One person's place in the list of people. */
-    class Volunteer implements Comparable {
-        Id person; String name, last; Date lastDay; Integer events = 0, came = 0; Decimal hours = 0; Facts notes;
+    /** One person's place in the list of people. WCF_AppEvents joins the same facts to the Volunteers page's list. */
+    public class Volunteer implements Comparable {
+        public Id person;
+        public String name, last;
+        public Date lastDay;
+        public Integer events = 0, came = 0;
+        public Decimal hours = 0;
+        public Facts notes;
         /** People asked for by kind of event come best first: great jobs, then hours. Then whoever signed up last. */
         public Integer compareTo(Object o) {
             Volunteer v = (Volunteer) o;
@@ -196,19 +202,27 @@ global with sharing class WCF_AppEventSignups {
         }
     }
 
-    static Map<String, Object> people(String q, String type) {
-        List<String> all = choices(WCF_Event_Note__c.Prioritize_For__c);
-        if (type != null && !all.contains(type)) type = null;
-        Set<String> types = WCF_MemberEvents.KINDS.keySet();
-        // One letter finds first and last names that start with it; more find any part of a name.
-        String named = q == null ? null : (q.length() == 1 ? '' : '%') + WCF_AppViews.startsWith(q);
-        Date since = WCF_AppApi.todayEt().addDays(-PEOPLE_DAYS);
+    /** The choices for "ask first for", and the one asked for when it is one of them. */
+    public static List<String> kinds() { return choices(WCF_Event_Note__c.Prioritize_For__c); }
+
+    /** Everyone whose notes say to ask them first for this kind of event. */
+    public static Set<Id> askedFor(String type) {
         Set<Id> asked = new Set<Id>();
-        if (type != null) for (WCF_Event_Note__c n : [SELECT Contact__c FROM WCF_Event_Note__c WHERE Removed__c = false AND Prioritize_For__c INCLUDES (:type) WITH USER_MODE LIMIT 5000]) asked.add(n.Contact__c);
+        for (WCF_Event_Note__c n : [SELECT Contact__c FROM WCF_Event_Note__c WHERE Removed__c = false AND Prioritize_For__c INCLUDES (:type) WITH USER_MODE LIMIT 5000]) asked.add(n.Contact__c);
+        return asked;
+    }
+
+    /** The names a search means, for LIKE. One letter finds first and last names that start with it; more find any part of a name. */
+    public static String named(String q) { return q == null ? null : (q.length() == 1 ? '' : '%') + WCF_AppViews.startsWith(q); }
+
+    /** Everyone who signed up for an event in the last two years, never only invited. named: LIKE text; asked: only these people. */
+    public static Map<Id, Volunteer> onEvents(String named, Set<Id> asked) {
+        Set<String> types = WCF_MemberEvents.KINDS.keySet();
+        Date since = WCF_AppApi.todayEt().addDays(-PEOPLE_DAYS);
         Map<Id, Volunteer> found = new Map<Id, Volunteer>();
         List<CampaignMember> ms = Database.query('SELECT ContactId, Contact.Name, Contact.GW_Volunteers__Volunteer_Hours__c, Status, CampaignId, Campaign.Name, '
                 + 'Campaign.App_Title__c, Campaign.StartDate FROM CampaignMember WHERE ContactId != null AND ' + ON_LISTED_EVENT + 'AND Campaign.StartDate >= :since '
-                + (named == null ? '' : 'AND (Contact.Name LIKE :named OR Contact.LastName LIKE :named) ') + (type == null ? '' : 'AND ContactId IN :asked ')
+                + (named == null ? '' : 'AND (Contact.Name LIKE :named OR Contact.LastName LIKE :named) ') + (asked == null ? '' : 'AND ContactId IN :asked ')
                 + 'ORDER BY Campaign.StartDate DESC LIMIT 10000', AccessLevel.USER_MODE);
         Set<Id> ids = new Set<Id>();
         for (CampaignMember m : ms) ids.add(m.CampaignId);
@@ -229,6 +243,15 @@ global with sharing class WCF_AppEventSignups {
             if (s == 'came') v.came++;
             if (v.lastDay == null) { v.lastDay = m.Campaign.StartDate; v.last = WCF_MemberEvents.nameOf(m.Campaign); }
         }
+        return found;
+    }
+
+    static Map<String, Object> people(String q, String type) {
+        List<String> all = kinds();
+        if (type != null && !all.contains(type)) type = null;
+        String named = named(q);
+        Set<Id> asked = type == null ? null : askedFor(type);
+        Map<Id, Volunteer> found = onEvents(named, asked);
         // Someone with a note who hasn't signed up for anything lately is still someone to ask.
         if (type != null) for (Contact c : (List<Contact>) Database.query('SELECT Id, Name, GW_Volunteers__Volunteer_Hours__c FROM Contact WHERE Id IN :asked '
                 + (named == null ? '' : 'AND (Name LIKE :named OR LastName LIKE :named) ') + 'LIMIT 1000', AccessLevel.USER_MODE)) {
@@ -292,9 +315,12 @@ global with sharing class WCF_AppEventSignups {
 
     // =========================== notes and agreements ===========================
     /** What the notes about one person add up to. */
-    class Facts { Integer count = 0, great = 0, problems = 0; Set<String> types = new Set<String>(); }
+    public class Facts {
+        public Integer count = 0, great = 0, problems = 0;
+        public Set<String> types = new Set<String>();
+    }
 
-    static Map<Id, Facts> factsFor(Set<Id> who) {
+    public static Map<Id, Facts> factsFor(Set<Id> who) {
         Map<Id, Facts> out = new Map<Id, Facts>();
         for (WCF_Event_Note__c n : [SELECT Contact__c, Rating__c, Prioritize_For__c FROM WCF_Event_Note__c WHERE Contact__c IN :who AND Removed__c = false WITH USER_MODE LIMIT 10000]) {
             Facts f = out.get(n.Contact__c);
@@ -306,7 +332,7 @@ global with sharing class WCF_AppEventSignups {
         }
         return out;
     }
-    static Map<String, Object> noteFacts(Facts f) {
+    public static Map<String, Object> noteFacts(Facts f) {
         List<String> types = new List<String>();
         if (f != null) for (String t : choices(WCF_Event_Note__c.Prioritize_For__c)) if (f.types.contains(t)) types.add(t);
         return new Map<String, Object>{ 'notes' => f == null ? 0 : f.count, 'great' => f == null ? 0 : f.great, 'problems' => f == null ? 0 : f.problems, 'types' => types };

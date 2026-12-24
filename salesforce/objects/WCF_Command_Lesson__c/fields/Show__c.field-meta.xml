@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Show__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Handlers can open the lesson. Tick it only once the lesson is approved.</description>
+    <label>Show to Handlers</label>
+    <type>Checkbox</type>
+</CustomField>
