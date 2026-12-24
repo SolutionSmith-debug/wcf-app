@@ -66,6 +66,16 @@ async function foldMenu(page, to) {
   await page.waitForSelector(to === "hidden" ? ".menu-fold.folded:focus" : ".menu-fold:not(.folded):focus");
 }
 
+/** Opens a group, starts arranging and pins one of its pages. */
+async function arrangeMenu(page, where, group, link) {
+  const menu = page.locator(where), head = menu.locator(".om-h", { hasText: group });
+  if (await head.getAttribute("aria-expanded") === "false") await head.click();
+  await menu.locator("[data-k=arrange], [data-k=end]").first().click();
+  const pin = menu.locator(".om-group").getByRole("button", { name: `Pin ${link} to the top` });
+  if (await pin.count()) await pin.click();
+  await menu.locator(".om-pins .om-row").first().waitFor();
+}
+
 /** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
 const memberSteps = (t) => [
   ["/approvals (ask form)", async () => {
@@ -165,6 +175,16 @@ const memberSteps = (t) => [
   }],
   ["/people (menu shown again)", async () => {
     await foldMenu(t.page, "shown");
+  }],
+  ["/menu (arranging, a group open, a page pinned)", async () => {
+    // On a phone this is the More page. On a computer the menu beside the page does the same.
+    const small = t.page.viewportSize().width < 1000;
+    await t.go(small ? "/menu" : "/resiliency");
+    await arrangeMenu(t.page, small ? ".menu-page" : ".side", "Programs", "Service Dog");
+  }],
+  ["/ (menu as left: pinned, a group open)", async () => {
+    await t.go(t.page.viewportSize().width < 1000 ? "/menu" : "/service-dog");
+    if (!(await t.page.locator(".om-pins a").count())) fail("the pinned page didn't stay pinned on the next page");
   }],
   ["/person (timeline, filtered)", async () => {
     await t.go("/person/003SAMPLE0000002");
@@ -1110,6 +1130,11 @@ const memberSteps = (t) => [
   }],
   ["/member/class (menu shown again)", async () => {
     await foldMenu(t.page, "shown");
+  }],
+  ["/member/class (menu arranging, a group open, a page pinned)", async () => {
+    await t.go("/member/class");
+    if (t.page.viewportSize().width < 1000) await t.page.click(".menu-btn");
+    await arrangeMenu(t.page, ".member-nav", "Resiliency", "The course");
   }],
   ["/member/account (largest text)", async () => {
     await t.go("/member/account");
