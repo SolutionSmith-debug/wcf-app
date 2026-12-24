@@ -155,7 +155,7 @@ function RecentGifts({ g }: { g: GiftsBlock }) {
             <tbody>
               {shown.map((r, i) => (
                 <tr key={i}>
-                  <td data-label="Date">{shortDate(r.date)}</td>
+                  <td data-label="Date" className="gift-day">{shortDate(r.date)}</td>
                   <th scope="row" data-label="Donor"><Out href={r.donorUrl}>{r.donor}</Out></th>
                   <td data-label="Amount" className="amt"><Out href={r.giftUrl}>{money(r.amount)}</Out></td>
                   <td data-label="Kind">

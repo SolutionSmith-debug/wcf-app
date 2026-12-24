@@ -57,6 +57,8 @@
 .fr-facts dd { font-size: 32px; }
 .fr-note { margin-top: 20px; }
 
+.gift-day { white-space: nowrap; }
+
 @media print {
   .skip, header.top, .redbar, nav.side, nav.tabs, .no-print, .legal-foot { display: none !important; }
   .body { display: block !important; }
