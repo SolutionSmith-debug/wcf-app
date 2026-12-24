@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>On__c</fullName>
+    <description>On: each morning, people staff couldn't reach who are due an email get one. Off: they stay in their group and nothing is sent.</description>
+    <label>Emails On</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

@@ -1,6 +1,7 @@
 // Everything waiting on a staff member, grouped by track. Shared by the pages (Home, and "Everything waiting" at /work) and the Worker
 // (worker/todo.ts), which joins follow-ups, the lists in Salesforce, dog records, app accounts and shop orders.
 
+import { mustDecide } from "./trying";
 import type { WorkItem } from "./types";
 
 /**
@@ -21,6 +22,7 @@ interface AreaInfo { track: TodoTrack; label: string; one: string; many: string;
 /** Each kind of work: its track, what it is called (as a heading, and after a number), and the page where it is done. In the order shown when nothing is late. */
 const AREAS = {
   followups: { track: "resiliency", label: "Follow-ups", one: "follow-up", many: "follow-ups", page: "All follow-ups", href: "/work?filter=all" },
+  unreached: { track: "resiliency", label: "Couldn’t reach them", one: "person we couldn’t reach", many: "people we couldn’t reach", page: "everyone we couldn’t reach", href: "/work?filter=unreached" },
   accounts: { track: "resiliency", label: "App accounts to approve", one: "app account to approve", many: "app accounts to approve", page: "People", href: "/people#accounts" },
   recordings: { track: "resiliency", label: "Make-up recordings to approve", one: "make-up recording to approve", many: "make-up recordings to approve", page: "Resiliency", href: "/resiliency" },
   weeklyChecks: { track: "resiliency", label: "Weekly checks to approve", one: "weekly check to approve", many: "weekly checks to approve", page: "Weekly checks", href: "/weekly-checks" },
@@ -107,10 +109,12 @@ export function byUrgency(a: TodoItem, b: TodoItem): number {
 export function todoSections(d: TodoData, shop: TodoShop | null, show: TodoTrack | "yours"): TodoSection[] {
   const items = [...d.items, ...(shop?.items ?? [])];
   return TODO_TRACKS.filter((t) => show === "yours" || t.key === show).map(({ key, label }) => {
-    const work = d.work.filter((w) => w.track === key);
-    const groups: TodoGroup[] = work.length === 0 ? [] : [{
-      area: "followups", count: work.length, late: work.filter((w) => w.overdue).length, urgent: work.some((w) => w.priority === 1), work, items: [],
-    }];
+    const groups = (["followups", "unreached"] as const).flatMap((area): TodoGroup[] => {
+      const work = d.work.filter((w) => w.track === key && (w.trying !== null) === (area === "unreached"));
+      return work.length === 0 ? [] : [{
+        area, count: work.length, late: work.filter((w) => w.overdue).length, urgent: work.some((w) => (area === "followups" ? w.priority === 1 : mustDecide(w.trying))), work, items: [],
+      }];
+    });
     for (const area of TODO_AREA_KEYS) {
       if (TODO_AREAS[area].track !== key) continue;
       const rows = items.filter((i) => i.area === area).sort(byUrgency);
@@ -140,14 +144,20 @@ const sum = (rows: TodoItem[]) => rows.reduce((n, i) => n + i.n, 0);
 export function clearAreas(d: TodoData, shop: TodoShop | null, show: TodoTrack | "yours"): TodoArea[] {
   const busy = new Set<TodoArea>([...d.items, ...(shop?.items ?? [])].map((i) => i.area));
   const areas: TodoArea[] = shop?.ok ? [...d.areas, "orders"] : d.areas;
-  return TODO_AREA_KEYS.filter((a) => a !== "followups" && areas.includes(a) && !busy.has(a) && !d.failed.includes(a)
+  return TODO_AREA_KEYS.filter((a) => a !== "followups" && a !== "unreached" && areas.includes(a) && !busy.has(a) && !d.failed.includes(a)
     && (show === "yours" || TODO_AREAS[a].track === show));
 }
 
 // ── Home ─────────────────────────────────────────────────────────────────────
 
-/** Reach out today: a high-risk result, someone who asked for a call, or anything late. Theirs or nobody's yet. */
-export const callToday = (w: Pick<WorkItem, "priority" | "reason" | "overdue">): boolean => w.priority === 1 || w.reason === "Call Request" || w.overdue;
+/**
+ * Reach out today: a high-risk result, someone who asked for a call, or anything late. Theirs or nobody's yet. Someone staff couldn't
+ * reach has their own list on Home, and is here only once the automatic emails ended or the date set for them is past.
+ */
+export const callToday = (w: Pick<WorkItem, "priority" | "reason" | "overdue" | "trying">): boolean =>
+  w.overdue || (w.trying ? mustDecide(w.trying) : w.priority === 1 || w.reason === "Call Request");
+/** Home's list of people staff couldn't reach who aren't in needsToday. */
+export const stillTrying = (d: TodoData): WorkItem[] => d.work.filter((w) => w.trying !== null && !callToday(w));
 
 /** Home's list: every follow-up that can't wait, in the order Salesforce gives (most urgent first). Never shortened. */
 export const needsToday = (d: TodoData): WorkItem[] => d.work.filter(callToday);
@@ -167,11 +177,11 @@ const REASON_WORDS: Record<string, [one: string, many: string]> = {
 
 export interface RestLine { area: TodoArea; count: number; late: number; text: string; href: string }
 /**
- * Everything on their list that isn't in needsToday, one short line for each kind of work, by track. The tracks someone is on
+ * Everything on their list that isn't in needsToday or stillTrying, one short line for each kind of work, by track. The tracks someone is on
  * come first. A track with nothing waiting is left out.
  */
 export function restByTrack(d: TodoData, shop: TodoShop | null): { track: TodoTrack; label: string; lines: RestLine[] }[] {
-  const rest = { ...d, work: d.work.filter((w) => !callToday(w)) };
+  const rest = { ...d, work: d.work.filter((w) => !callToday(w) && w.trying === null) };
   return todoSections(rest, shop, "yours").filter((s) => s.count > 0)
     .sort((a, b) => Number(d.tracks.includes(b.track)) - Number(d.tracks.includes(a.track)))
     .map((s) => ({

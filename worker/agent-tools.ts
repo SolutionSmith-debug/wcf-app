@@ -82,7 +82,7 @@ export const TOOLS: ToolDef[] = [
     }),
   read("list_staff", "Staff who can take work", "Staff members work can be assigned to, with Salesforce user ids for assign_work."),
   write("record_outreach", "Record outreach",
-    "Record what happened with an open work item, as the signed-in staff member: Contacted, Follow-up Complete or Unable to Reach, with an optional short note (saved to the person's Salesforce record, readable by other staff; write only what is needed to follow up). Ask the staff member before recording.",
+    "Record what happened with an open work item, as the signed-in staff member: Contacted, Follow-up Complete or Unable to Reach, with an optional short note (saved to the person's Salesforce record, readable by other staff; write only what is needed to follow up). Unable to Reach moves the person to the \"Couldn't reach them\" list, where WCF's automatic emails may go to them. Ask the staff member before recording.",
     {
       type: "object", additionalProperties: false, required: ["outreachId", "status"],
       properties: {
@@ -178,7 +178,7 @@ export function agentStaff(s: StaffData) {
 export function agentSummary(s: SummaryData) {
   const base = {
     asOf: s.asOf, days: s.days, since: s.since, program: s.program,
-    updated: noFlags(s.updated), earlier: noFlags(s.earlier), formErrors: s.formErrors, orphanFiles: s.orphanFiles,
+    updated: noFlags(s.updated), earlier: noFlags(s.earlier), unreached: noFlags(s.unreached), formErrors: s.formErrors, orphanFiles: s.orphanFiles,
   };
   if (s.program === "resiliency") {
     const cohort = ({ openRisk: _o, closedRisk: _c, ...rest }: typeof s.current.rows[number]) => rest;

@@ -10,6 +10,9 @@
 .reach > .ok, .reach > .error { margin: 8px 0 0; }
 .work-row > .reach { grid-column: 2 / -1; }
 .rows > li > .reach { flex-basis: 100%; }
+/* Someone staff couldn't reach: how the automatic emails stand. */
+.trying p { margin: 0 0 6px; font-size: 15px; }
+.trying .link-btn { min-height: 32px; }
 /* On Home the whole row is a link; these sit above it. */
 .today-row > .reach { grid-column: 1 / -1; position: relative; z-index: 1; justify-self: start; max-width: 100%; }
 .today-row > .reach:has(.reach-form) { justify-self: stretch; }
@@ -17,5 +20,5 @@
   .work-row > .reach { grid-column: 1; }
   .reach-line { row-gap: 0; }
   .reach-line > a { flex-basis: 100%; min-height: 44px; }
-  .reach-do .btn-line { min-height: 44px; }
+  .reach-do .btn-line, .trying .link-btn { min-height: 44px; }
 }

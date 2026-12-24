@@ -4,6 +4,7 @@ import type { ReferenceCounts } from "./dog-review";
 // Mirror of worker/types.ts data contract (kept separate: client and worker typecheck apart).
 import type { DogStage, FollowUp, ResStage } from "./journey";
 import type { MyTrack } from "./tracks";
+import type { Trying } from "./trying";
 export type Track = "resiliency" | "k9" | "community";
 
 export interface WorkItem {
@@ -13,6 +14,8 @@ export interface WorkItem {
   assignedToId: string | null; assignedToName: string | null; mine: boolean; followUpOn: string | null;
   /** How to reach them, when this staff member's Salesforce access includes it. */
   phone: string | null; email: string | null;
+  /** Where they stand when staff couldn't reach them; null when they aren't in that group. */
+  trying: Trying | null;
 }
 export interface Tile { key: string; label: string; count: number; hint: string; filter: string }
 /** Safety roles (Salesforce decides): names of the lead and deputy; whether this user sees high-risk flags, and scores. */
@@ -25,6 +28,7 @@ export interface OutreachEntry {
   id: string; ref: string; reason: string; status: string; openedOn: string | null;
   lastUpdateOn: string | null; lastUpdateBy: string | null; log: string[]; open: boolean;
   assignedToId: string | null; assignedToName: string | null; followUpOn: string | null;
+  trying: Trying | null;
 }
 export interface StaffMember { id: string; name: string; me: boolean; responder: boolean; role: "lead" | "deputy" | null; track: Track | null }
 /** Follow-ups that say something about a person's scores: only staff with a safety role see or take them. */
@@ -75,7 +79,7 @@ export interface SessionInfo {
   idleSeconds: number;
   expiresAt: number;
 }
-export type WorkFilter = "all" | "mine" | "unassigned" | "overdue" | "risk" | "interest" | "calls" | "k9" | "community";
+export type WorkFilter = "all" | "mine" | "unassigned" | "overdue" | "risk" | "interest" | "calls" | "k9" | "community" | "unreached";
 export const OUTREACH_STATUSES = ["Contacted", "Follow-up Complete", "Unable to Reach"] as const;
 
 // ── Section pages (mirror of worker/types.ts) ──
@@ -217,6 +221,7 @@ export interface SumOutreach extends SumPerson {
   details: string | null;
   /** Website and partner inquiries are Leads: no person page, so link to the Salesforce record. */
   leadUrl: string | null;
+  trying: Trying | null;
 }
 export interface SumCohort {
   id: string; name: string; status: string; type: string | null; start: string | null; end: string | null;
@@ -239,6 +244,8 @@ export interface SumSkills { available: boolean; total: number; groups: { name: 
 interface SummaryBase {
   asOf: string; days: SummaryDays; since: string | null;
   updated: Block<SumOutreach>; earlier: Block<SumOutreach>;
+  /** Everyone staff couldn't reach, whenever that was: high-risk first (responders only). */
+  unreached: Block<SumOutreach>;
   formErrors: Block<{ id: string; ref: string; receivedOn: string | null; form: string | null; status: string | null }>;
   /** Files saved to Salesforce without a person, or null when not known. */
   orphanFiles: number | null;

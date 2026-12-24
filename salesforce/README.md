@@ -460,6 +460,20 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - Order: the object, then the classes (`WCF_AppApi` with `WCF_AppReach`), then the two permission sets. Tests: `WCF_AppReachTest`, and the
   lines added to `WCF_PersonMergeTest` and `WCF_AppTracksWorkTest`.
 
+## People staff couldn't reach (Seth, Dec 24 2026)
+- A follow-up recorded as Unable to Reach joins a group of its own: `WCF_OutreachRetryTrigger` sets `Retry_State__c` and five more fields on
+  `WCF_Outreach__c`, and clears them when the status changes. So it is the same from the app, the one-tap page and Salesforce. One
+  closed that way before this was built has no state: it stays closed and gets no email.
+- `WCF_OutreachRetry` sends the emails, once a day (`WCF_OutreachRetryScheduler`), works without the web app, and is the only place that says who
+  is in the group (`WORK_WHERE`, `inGroup`). Its header says what ends the emails. `WCF_AppReach` `emails` lets staff stop or start them.
+- The rule is the custom setting `WCF_Retry_Rule__c` (Setup, Custom Settings, Manage): On, Really Send, Days Between Emails (2), Most Emails (5).
+  Nothing saved = nothing is sent. On without Really Send logs every email as not delivered: use that in a sandbox.
+- **Order matters**: the fields and the setting, then `permissionsets/WCF_App_User` (the app's lists read the new fields as the staff member, so
+  without it every list is refused), then `WCF_OutreachRetry`, the trigger, the scheduler, `WCF_AppApi`, `WCF_AppReach`, `WCF_AppReports`, `WCF_AppViews`.
+  Tests: `WCF_OutreachRetryTest`, `WCF_AppReachTest`, `WCF_AppApiTest`, `WCF_AppReportsTest`, `WCF_AppViewsTest`, `WCF_AppTracksWorkTest`, `WCF_PersonMergeTest`.
+- **Each org, after deploying:** `System.schedule('WCF Could Not Reach Emails', '0 0 10 * * ?', new WCF_OutreachRetryScheduler());`
+- The daily report emails (`WCF_ProgramReport`, `WCF_ServiceDogReport`, `WCF_Inquiry`, not in this repo) don't list the group until they are changed too.
+
 ## Staff members' own AI agents (MCP)
 A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as
 them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_App_Agent` (assign with `WCF_App_User`).

@@ -233,7 +233,7 @@ public with sharing class WCF_AppViews {
             if (!WCF_AppSafety.canSeeFlags()) throw new WCF_AppSafety.NotAllowedException();
             String risk = WCF_Outreach.REASON_RISK;
             for (WCF_Outreach__c o : Database.query('SELECT Id, Name, Status__c, Opened_On__c, Contact__c, Contact__r.Name, Assigned_To__r.Name '
-                    + 'FROM WCF_Outreach__c WHERE Reason__c = :risk AND ' + WCF_Outreach.OPEN_WHERE + ' ORDER BY Opened_On__c LIMIT 500',
+                    + 'FROM WCF_Outreach__c WHERE Reason__c = :risk AND ' + WCF_OutreachRetry.WORK_WHERE + ' ORDER BY Opened_On__c LIMIT 500',
                     AccessLevel.USER_MODE)) {
                 if (WCF_AppSafety.isOwn(o.Contact__c)) continue;
                 Map<String, Object> r = new Map<String, Object>{
@@ -246,7 +246,7 @@ public with sharing class WCF_AppViews {
             }
             Set<String> closed = new Set<String>{ WCF_Outreach.COMPLETE, WCF_Outreach.UNREACHABLE };
             Set<Id> contacts = cohortByContact.keySet();
-            for (AggregateResult ar : [SELECT Contact__c c FROM WCF_Outreach__c WHERE Reason__c = :risk AND Status__c IN :closed
+            for (AggregateResult ar : [SELECT Contact__c c FROM WCF_Outreach__c WHERE Reason__c = :risk AND Status__c IN :closed AND Retry_State__c = null
                     AND Contact__c IN :contacts WITH USER_MODE GROUP BY Contact__c]) {
                 if (WCF_AppSafety.isOwn((Id) ar.get('c'))) continue;
                 Id cid = cohortByContact.get((Id) ar.get('c'));
