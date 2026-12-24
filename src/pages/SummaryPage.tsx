@@ -416,12 +416,12 @@ function OutreachRow({ o, label }: { o: SumOutreach; label: string | null }) {
       {o.details && <p className="row-note details-text">{o.details}</p>}
       {o.open && !saved && (
         <button type="button" className="btn-line rec" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
-          {open ? "Close" : "Record outreach"}<span className="sr-only"> for {o.name}</span>
+          {open ? "Close" : "Record what happened"}<span className="sr-only"> for {o.name}</span>
         </button>
       )}
       {(open || result) && (
         <div className="row-form">
-          {open && <OutreachForm id={o.outreachId} busy={busy} onSave={save} />}
+          {open && <OutreachForm id={o.outreachId} reason={o.reason} busy={busy} onSave={save} />}
           {result}
         </div>
       )}

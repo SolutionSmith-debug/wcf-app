@@ -62,7 +62,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "home" && <HomePage name={session.user.name} org={session.org} />}
       {route.name === "work" && <WorkPage filter={route.filter} track={route.track} />}
       {route.name === "person" && <PersonPage id={route.id} />}
-      {route.name === "people" && <PeoplePage />}
+      {route.name === "people" && <PeoplePage stage={route.stage} />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
       {route.name === "nextClass" && <NextClassPage cohort={route.cohort} />}

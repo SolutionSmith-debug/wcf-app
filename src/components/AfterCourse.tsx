@@ -110,13 +110,13 @@ export function AfterCoursePanel({ personId }: { personId: string }) {
         <dl className="facts">
           <div><dt>Certificate sent</dt><dd>{shortDate(cert.certificateOn)}</dd></div>
           {cert.binder && <div><dt>Printed binder</dt><dd>{BINDER_TEXT[cert.binder]}{cert.binder === "Mailed" && cert.mailedOn ? ` ${shortDate(cert.mailedOn)}` : ""}</dd></div>}
-          {cert.cohort && <div><dt>Cohort</dt><dd>{cert.cohort}</dd></div>}
+          {cert.cohort && <div><dt>Class</dt><dd>{cert.cohort}</dd></div>}
         </dl>
       )}
       {rows.length > 0 && (
         <>
           <h3 className="sub-h">Check-ins compared with their start</h3>
-          <p className="hint">The category only. &ldquo;Reach out&rdquo; and &ldquo;Holding steady&rdquo; also open a check-in follow-up in My Work.</p>
+          <p className="hint">The category only. &ldquo;Reach out&rdquo; and &ldquo;Holding steady&rdquo; also open a check-in follow-up.</p>
           <ul className="rows">
             {rows.map((r, i) => (
               <li key={i}>

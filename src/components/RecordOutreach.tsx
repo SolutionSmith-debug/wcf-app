@@ -2,9 +2,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, errorText, timeErrorText } from "../lib/api";
 import { onLink } from "../lib/router";
 import { QUICK_MINUTES, duration } from "../lib/time";
-import { OUTREACH_STATUSES } from "../lib/types";
+import { OUTCOMES, outcomeEffect, outcomeLabel } from "../lib/followups";
 
-/** Saves one outreach update and holds its result message. Used on the person page and the summaries. */
+/** Saves what happened on one follow-up and holds its result message. Used on the person page and the summaries. */
 export function useRecordOutreach(id: string, onSaved: () => void) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -22,7 +22,7 @@ export function useRecordOutreach(id: string, onSaved: () => void) {
     setMsg(null);
     try {
       await api.updateOutreach(id, status, note);
-      setMsg({ ok: true, text: `Saved as ${status}.` });
+      setMsg({ ok: true, text: `Saved: ${outcomeLabel(status)}.` });
       onSaved();
       return true;
     } catch (err) {
@@ -42,7 +42,7 @@ export function useRecordOutreach(id: string, onSaved: () => void) {
   return { busy, save, result, saved: msg?.ok === true };
 }
 
-/** "How long did that take?" One tap logs it to My time, with the person and program from the outreach record. */
+/** "How long did that take?" One tap logs it to My time, with the person and program from the follow-up. */
 export function TimeAfterOutreach({ outreachId }: { outreachId: string }) {
   const id = useId();
   const [state, setState] = useState<"ask" | "busy" | "skipped">("ask");
@@ -72,7 +72,10 @@ export function TimeAfterOutreach({ outreachId }: { outreachId: string }) {
   );
 }
 
-export function OutreachForm({ id, busy, onSave }: { id: string; busy: boolean; onSave: (status: string, note: string) => Promise<boolean> }) {
+/** What happened on a follow-up. It opens in place when someone presses "Record what happened", so the first choice takes the focus. */
+export function OutreachForm({ id, reason, busy, onSave }: { id: string; reason: string; busy: boolean; onSave: (status: string, note: string) => Promise<boolean> }) {
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => first.current?.focus({ preventScroll: true }), []);
   const [status, setStatus] = useState<string>("");
   const [note, setNote] = useState("");
   const submit = async (e: React.FormEvent) => {
@@ -86,20 +89,21 @@ export function OutreachForm({ id, busy, onSave }: { id: string; busy: boolean; 
   return (
     <form className="update" onSubmit={submit}>
       <fieldset disabled={busy}>
-        <legend>Record outreach</legend>
+        <legend>What happened?</legend>
         <div className="radios">
-          {OUTREACH_STATUSES.map((s) => (
-            <label key={s} className={status === s ? "on" : ""}>
-              <input type="radio" name={`st-${id}`} value={s} checked={status === s} onChange={() => setStatus(s)} />
-              {s}
+          {OUTCOMES.map((o, k) => (
+            <label key={o.value} className={status === o.value ? "on" : ""}>
+              <input ref={k === 0 ? first : undefined} type="radio" name={`st-${id}`} value={o.value} checked={status === o.value} onChange={() => setStatus(o.value)} />
+              {o.label}
             </label>
           ))}
         </div>
+        <p className="hint" role="status">{status && outcomeEffect(status, reason)}</p>
         <label className="note">
           Note (optional)
-          <textarea value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="What happened, and what's next" />
+          <textarea value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="What was said, and what's next" />
         </label>
-        <button type="submit" className="btn-red" disabled={!status || busy}>{busy ? "Saving…" : "Save to Salesforce"}</button>
+        <button type="submit" className="btn-red" disabled={!status || busy}>{busy ? "Saving…" : "Save"}</button>
       </fieldset>
     </form>
   );
