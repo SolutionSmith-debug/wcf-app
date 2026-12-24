@@ -50,7 +50,14 @@ Sandbox (LetterFix) first; Production only after sign-off.
     the handler's note. Private sharing. Member routes `GET practice`, `POST practice`, `POST practice/remove`
     (the handler's own, for 14 days); staff `GET practice?weeks=1..26` (the "Handler practice" page).
     `WCF_Handler_Uploads` gives staff read and View All on it.
-  - Deploy order for these: the two fields and the Practice Session object, the classes, the tests, then
+  - Commands on the practice log (Seth, Dec 23 2026): `objects/WCF_Command_Level__c` holds how often a handler says a dog does
+    a command when asked (0 to 100, 100 is proficient), one record for each handler, dog and command, with history on the
+    number. `POST practice/level` sets it; staff see it on "Handler practice". `objects/WCF_Command_Lesson__c` is what a
+    command's name links to: a record named exactly as the command, with its lesson (the same JSON as a module's), Show to
+    Handlers once it's approved, and the module and part that are about it. A command with no record still opens a page that
+    says the lesson isn't there yet. `WCF_Training_Staff` adds and edits these. After a deploy, add Crate (module 0, part 20),
+    Public places (3, 11) and Handling and grooming (6, 2). Lesson text never goes in this repo.
+  - Deploy order for these: the two fields and the Practice Session, Command Level and Command Lesson objects, the classes, the tests, then
     `WCF_Handler_Uploads`.
 - `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`
   (a longer mapping, so it wins over `WCF_MemberApi`'s): after the course, one member's certificate (`certificate`:
