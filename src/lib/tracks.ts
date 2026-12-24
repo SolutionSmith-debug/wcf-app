@@ -55,6 +55,16 @@ export function offered(m: MyTrack, route: string): boolean {
 /** Intake is the Resiliency track's work: to the others the page is only where they find someone. */
 export const pageLabel = (m: MyTrack, route: string, label: string): string => (route === "people" && m.track && m.track !== "resiliency" ? "People" : label);
 
+/** Which roles open each Finances tab. Keep in step with what Salesforce answers: it decides, this only leaves out a tab it would refuse. */
+const FINANCE_ROLES = {
+  received: ["WCF_Development", "WCF_Spending_Admin"], use: ["WCF_Super_Admin", "WCF_Donor_Pages"],
+  spending: ["WCF_Spending_Admin"], stripe: ["WCF_Spending_Admin"], time: ["WCF_Spending_Admin"],
+} satisfies Record<string, MenuRole[]>;
+export type FinanceView = keyof typeof FINANCE_ROLES;
+/** Whether to show a Finances tab. With no role at all Salesforce may not have answered in time, so every tab shows, as the menu does. */
+export const financeTab = (m: MyTrack, view: FinanceView): boolean =>
+  m.roles.length === 0 || FINANCE_ROLES[view].some((r) => (m.roles as string[]).includes(r));
+
 /** Whose news each "since you were last here" line is. Follow-ups are everyone's: Salesforce gives each track its own. */
 const SINCE_TRACK: Record<string, TrackKey> = {
   interest: "resiliency", intake: "resiliency", checkins: "resiliency", certificates: "resiliency", binders: "resiliency", apps: "k9", stages: "k9",

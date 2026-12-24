@@ -367,8 +367,18 @@ const memberSteps = (t) => [
     await t.go("/finance/stripe?quickbooks=failed");
     await t.page.waitForSelector("text=Connect the practice company again");
   }],
+  ["/development (every panel open)", async () => {
+    await t.go("/development");
+    await t.page.waitForSelector("details.fold");
+    await t.page.$$eval("details", (all) => all.forEach((d) => { d.open = true; }));
+  }],
+  ["/finance (how it is counted, open)", async () => {
+    await t.go("/finance");
+    await t.page.click("text=How these are counted");
+  }],
   ["/finance/staff-time (setting an hourly cost)", async () => {
     await t.go("/finance/staff-time");
+    await t.page.click("text=Set hourly costs"); // opens the folded panel
     await t.page.click(".sent .btn-line");
     await t.page.waitForSelector(".rate-form");
   }],
@@ -397,6 +407,7 @@ const memberSteps = (t) => [
     // One press only asks: it must not skip by itself.
     await t.page.waitForSelector("text=Why skip it?");
     if (await t.page.locator(".notice-ok").count()) fail("thank-yous: Skip skipped without asking why");
+    await t.page.click("text=Automatic thank-yous"); // opens the folded panel
     await t.page.click("text=Add a rule");
     await t.page.locator(".rule-form select").nth(1).selectOption("Email");
     await t.page.waitForSelector(".rule-form textarea");

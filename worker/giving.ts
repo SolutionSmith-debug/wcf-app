@@ -4,7 +4,7 @@
 //   GET  /api/member/giving               their own gifts, every year
 //   GET  /api/member/giving/2026.pdf      one year as a PDF (giving-pdf.ts)
 // Staff side (/api/giving/*, data from WCF_AppGiving as the signed-in staff user; WCF Development permission set only):
-//   GET  /donors?year=2026       who gave that year, and payments that wait for "is this a gift?"
+//   GET  /donors?year=2026       who gave that year, and every payment to sort, whatever its year
 //   GET  /donor/:id              one donor's gifts, every year
 //   GET  /donor/:id/2026.pdf     the same PDF the donor can make
 //   POST /answer                 {id, what, value}: what a payment was

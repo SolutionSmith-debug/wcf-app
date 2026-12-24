@@ -76,6 +76,11 @@ public inherited sharing class WCF_Giving {
         public Boolean counts() { return problem == null && !inKind && amount > 0 && (what == GIFT || what == PART); }
         /** The part that was a gift. */
         public Decimal giftPart() { return Math.max(0, amount - value); }
+        /** Staff still have to say what it was, or fill in what is missing. */
+        public Boolean asks() {
+            if (what == CHECK) return problem == null || problem == NO_AMOUNT;
+            return what != NOT_GIFT && problem == NO_AMOUNT;
+        }
         public String donorKey() { return org ? (String) accountId : (String) contactId; }
         public Integer year() { return receivedOn.year(); }
         /** Oldest first. */
@@ -121,6 +126,18 @@ public inherited sharing class WCF_Giving {
             found.put(o.Id, o);
         List<Line> out = new List<Line>();
         for (Line l : lines(found.values())) if (l.receivedOn >= fromDay && l.receivedOn <= toDay) out.add(l);
+        out.sort();
+        return out;
+    }
+
+    /**
+     * "Payments to sort": every payment that waits for staff, whatever its year, oldest first. The query leaves out records
+     * already settled, so they don't use up the most one answer holds; asks() has the last word.
+     */
+    public static List<Line> waiting(AccessLevel mode) {
+        List<Line> out = new List<Line>();
+        for (Line l : lines(read('(Giving_History__c = null OR Giving_History__c = :part OR Amount = null OR Amount <= 0)',
+                new Map<String, Object>{ 'part' => PART }, mode))) if (l.asks()) out.add(l);
         out.sort();
         return out;
     }
