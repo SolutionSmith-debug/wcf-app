@@ -50,6 +50,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - **Application review** (`/service-dog/application/:id`, `worker/dog-review.ts`, Apex `WCF_AppDogReview`): staff read an application and log
   each contact with its references. The reviewer role may read the health answers (Seth, Dec 23 2026); they load only when asked for and each
   look is logged. Answers, reference names, notes and outcomes never go in the audit log. Agents never get the review page or its counts.
+- Handler training lessons (`/member/training/<n>`, `src/member/Lesson.tsx`, `worker/training-lesson.ts`; Seth, Dec 23 2026: "The quizzes are
+  only to check the knowledge that they learned"): slides in order with their notes, then the files, then the quiz. The text is WCF's
+  licensed material: only in Salesforce (`Lesson__c`), never in this repo (the sample lesson is invented). A passage the October 2026
+  review found unsafe or wrong is held back and says so until A.J. approves it, and a medical one until a vet does too.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
 - Volunteer skills map (`/volunteers?tab=map`, `worker/volunteer-map.ts`, Apex `WCF_AppEvents`): volunteers by wide area only (14 parts
   of Florida, else the state; `src/lib/volunteer-areas.ts`). ZIP codes and phone area codes stop in the Worker. Always say when a place

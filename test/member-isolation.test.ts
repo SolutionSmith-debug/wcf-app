@@ -1442,6 +1442,7 @@ const SECRET = "SECRET-RUBRIC";
 /** A training answer with fields Salesforce should never send, to prove the app drops them. */
 const trainingRecord = (contactId: string, tag: string) => ({
   contactId, handler: true, trainer: "Pat Staff", placementId: "a0PWK0000000PLACE1",
+  packet: { f: 2, name: "Full training packet", bytes: 5, versionId: "068WK0000000FILE02" },
   modules: [{
     number: 0, title: "Safety", summary: `Safety for ${tag}`, state: "done", lockedBy: null, passed: true, ackNeeded: true, ackSigned: true,
     passMark: 100, minutes: 30, questions: 4, points: 5, retakeAt: null, notes: "staff leak",
@@ -1450,6 +1451,10 @@ const trainingRecord = (contactId: string, tag: string) => ({
 });
 const moduleRecord = (contactId: string, tag: string) => ({
   contactId, dogScore: 3,
+  lesson: JSON.stringify({ v: 1, author: "Pat Staff", steps: [
+    { slide: 1, kicker: "ONE", title: `Lesson for ${tag}`, trainer: "Pat Staff", lines: [{ t: "A line", b: true, rubric: SECRET }, { t: "Kept back", held: true, use: "Do this", was: "leak" }],
+      notes: [{ k: "p", t: "Text", rubric: SECRET }, { k: "script", t: "leak" }, { k: "link", t: "Kit", u: "javascript:alert(1)" }, { k: "table", head: ["A", "B"], rows: [["1", "2", "leak"], ["3"]] }] },
+  ] }),
   module: { number: 1, title: "Basics", summary: `Basics for ${tag}`, state: "open", lockedBy: null, passed: false, ackNeeded: false, ackSigned: false,
     passMark: 80, minutes: 25, questions: 2, points: 3, lastTry: null, retakeAt: null },
   tries: [{ at: "2026-12-19T15:00:00Z", status: "not-passed", written: 1, writtenMarked: true, points: 1, possible: 3, needed: 3, toReview: ["Leash"], markedBy: "Pat Staff", rubric: SECRET }],
@@ -1506,9 +1511,10 @@ describe("handler training: a handler sees their own and nothing else", () => {
   it("each handler gets their own modules, re-shaped, asked for with the session's Contact", async () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
-    const tA = await (await a.go("/api/member/training")).json<{ handler: boolean; modules: Record<string, unknown>[] }>();
+    const tA = await (await a.go("/api/member/training")).json<{ handler: boolean; packet: unknown; modules: Record<string, unknown>[] }>();
     const tB = await (await b.go("/api/member/training")).json<{ modules: Record<string, unknown>[] }>();
-    expect(Object.keys(tA).sort()).toEqual(["handler", "modules"]);
+    expect(Object.keys(tA).sort()).toEqual(["handler", "modules", "packet"]);
+    expect(tA.packet).toEqual({ f: 2, name: "Full training packet", bytes: 5 });
     expect(Object.keys(tA.modules[0]).sort()).toEqual(["ackNeeded", "ackSigned", "lastTry", "lockedBy", "minutes", "number", "passMark", "passed", "points", "questions", "retakeAt", "state", "summary", "title"]);
     expect(Object.keys(tA.modules[0].lastTry as object).sort()).toEqual(["at", "needed", "points", "possible", "status", "toReview", "written", "writtenMarked"]);
     expect([tA.modules[0].summary, tB.modules[0].summary]).toEqual(["Safety for ANN", "Safety for BO"]);
@@ -1520,13 +1526,18 @@ describe("handler training: a handler sees their own and nothing else", () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     const m = await (await a.go("/api/member/training/1")).json<Record<string, unknown>>();
-    expect(Object.keys(m).sort()).toEqual(["ack", "ackSignedOn", "canTry", "files", "module", "quiz", "review", "tries"]);
+    expect(Object.keys(m).sort()).toEqual(["ack", "ackSignedOn", "canTry", "files", "lesson", "module", "quiz", "review", "tries"]);
     expect(m.quiz).toEqual([
       { n: 1, type: "mc", section: "Leash", stem: "Question one", points: 1, choices: [{ key: "A", text: "a" }, { key: "B", text: "b" }] },
       { n: 2, type: "written", section: "Care", stem: "Explain", points: 2, choices: [] },
     ]);
     expect(m.review).toBeNull();
     expect(m.ack).toBeNull();
+    expect(m.lesson).toEqual({ steps: [{
+      slide: 1, kicker: "ONE", title: "Lesson for ANN",
+      lines: [{ text: "A line", bold: true, indent: false, held: false, note: null }, { text: "Kept back", bold: false, indent: false, held: true, note: "Do this" }],
+      notes: [{ kind: "p", text: "Text" }, { kind: "link", text: "Kit", about: null, url: null }, { kind: "table", head: ["A", "B"], rows: [["1", "2"], ["3", ""]] }],
+    }] });
     expect(m.files).toEqual([{ f: 0, name: "Chapter for ANN", kind: "PDF", bytes: 1000 }]);
     expect(m.tries).toEqual([{ at: "2026-12-19T15:00:00Z", status: "not-passed", written: 1, writtenMarked: true, points: 1, possible: 3, needed: 3, toReview: ["Leash"] }]);
     expect(JSON.stringify(m)).not.toMatch(/Pat Staff|SECRET|leak|correct|answer|068WK/);
@@ -1537,6 +1548,19 @@ describe("handler training: a handler sees their own and nothing else", () => {
       .toEqual([200, "application/pdf", 'attachment; filename="wcf-module-1-file-1.pdf"', null]);
     expect(await file.text()).toBe(`%PDF-1.4 file of ${CONTACT_A}`);
     expect(Object.fromEntries(new URL(seen.find((s) => s.url.includes("/wcftraining/v1/file"))!.url).searchParams)).toEqual({ contact: CONTACT_A, n: "1", f: "0" });
+  });
+
+  it("a locked module gives no lesson, and a lesson that can't be read leaves the rest of the module", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const rec = moduleRecord(CONTACT_A, "ANN");
+    const get = async () => (await (await a.go("/api/member/training/1")).json<{ lesson: unknown; files: unknown[]; canTry: boolean }>());
+    modules[CONTACT_A] = { ...rec, module: { ...rec.module, state: "locked", lockedBy: 0 } };
+    expect(await get()).toMatchObject({ lesson: null, files: [] });
+    for (const lesson of [undefined, "", "{not json", "[]", "null", '{"steps":[{"title":""}]}', { steps: [] }]) {
+      modules[CONTACT_A] = { ...rec, lesson };
+      expect(await get(), String(lesson)).toMatchObject({ lesson: null, canTry: true, files: [{ f: 0 }] });
+    }
   });
 
   it("refuses every way of naming someone else's training", async () => {

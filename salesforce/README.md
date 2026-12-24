@@ -799,8 +799,15 @@ Deploy order: objects (module, question, progress, try), `WCF_Training`, trigger
 2. Load the modules and questions as records (the quiz bank is WCF's licensed training material: never in this
    repo). Modules: Course "Handler Training", `Key__c` `HT-<number>`. Questions find their module through
    `Module__r.Key__c`; their `Key__c` is `<module>-<question>`, e.g. `0-24`.
-3. Attach each module's handbook chapter, slides and handouts as Files on the module record (PDF, PNG or JPG,
-   under 4 MB each). Handlers can open them once the module is open to them.
+3. Lessons: `WCF_Training_Module__c.Lesson__c` holds a module's slides and notes as JSON, `{"v":1,"steps":[{"slide":1,"kicker":"","title":"",
+   "lines":[{"t":"","b":true,"in":true,"note":""}],"notes":[…]}]}`. A step with `"slide":null` is a part of the chapter with no slide. A line
+   kept back is `{"t":"what it was about","held":true,"use":"what to do instead"}`. Kinds of note (`k`): `h` (`l` 1 to 4), `p`, `call`, `care`
+   (`t`), `ul`, `ol` (`items`), `table` (`head`, `rows`), `held` (`title`, `t`, `use`), `link` (`t`, `d`, `u`, https only). `worker/training-lesson.ts`
+   drops anything else. Load it as a whole from WCF's lesson builder (in the project's files, never this repo). A module with no
+   lesson still shows its files. Quiz answers and marking guides never go in it.
+   Then attach each module's handbook chapter, slides and handouts as Files on the module record (PDF, PNG or JPG,
+   under 4 MB each). Handlers can open them once the module is open to them. A PDF on Module 0 whose title starts "Full
+   training packet" is also offered on the Training page itself.
 4. Module 0's acknowledgment: fill `Ack_Text__c` and `Ack_Version__c`. Changing the version asks everyone to
    sign again before Module 1 opens.
 Trainers mark written answers in the app (Handler training page) or on the Quiz Try record in Salesforce.

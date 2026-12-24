@@ -35,6 +35,25 @@ const SAMPLE_MODULES: M[] = [
   { n: 6, title: "Health and grooming (sample)", summary: "Sample module. Everyday care.", passMark: 80, after: 4, minutes: 25, qs: SAMPLE_QS("Care") },
 ];
 
+/** An invented lesson in the shape Salesforce keeps (Lesson__c), with one of every kind of block. */
+const sampleLesson = (m: M) => JSON.stringify({ v: 1, steps: [
+  { slide: 1, kicker: `Module ${m.n}`, title: m.title, lines: [{ t: "Sample slide. What this module is about" }], notes: [{ k: "p", t: m.summary }] },
+  { slide: 2, kicker: "Sample part one", title: "Short practice, often", lines: [
+    { t: "A few minutes at a time.", b: true }, { t: "Reward right as it happens." }, { t: "With a treat or a kind word", in: true },
+    { t: "Practice in new places.", note: "Sample caution. Start somewhere quiet." }, { t: "Sample line kept back", held: true, use: "Ask your trainer." }],
+    notes: [
+      { k: "h", l: 2, t: "Keeping it short" }, { k: "p", t: "Sample text. **Two or three minutes** is plenty to start with." },
+      { k: "h", l: 4, t: "Do" }, { k: "ol", items: ["Pick a quiet spot.", "Ask once, then wait.", "Reward right away."] },
+      { k: "h", l: 4, t: "Do not" }, { k: "ul", items: ["Do not repeat the cue over and over.", "Do not practice when you are both tired."] },
+      { k: "care", t: "Sample caution. This part is still being corrected." },
+      { k: "held", title: "Sample passage", t: "This part of the sample is waiting for a correction.", use: "Ask your trainer to show you." },
+      { k: "call", t: "**Remember.** End on something your dog can do." }] },
+  { slide: null, title: "What to bring", lines: [], notes: [
+    { k: "table", head: ["Item", "Why"], rows: [["Treats", "Small and soft"], ["Water", "For both of you"], ["Leash", "The one you use every day"]] },
+    { k: "link", t: "Sample bowl", d: "Folds flat.", u: "https://example.com/bowl" }] },
+  { slide: 3, kicker: "Sample ending", title: "Where this goes", lines: [{ t: "Next: the quiz." }], notes: [] },
+] });
+
 const DAY = 86_400_000;
 const people = new Map<string, Person>();
 
@@ -109,7 +128,7 @@ const choices = (q: Q) => (q.choices ?? []).map(([key, text]) => ({ key, text })
 
 export function mockTraining(cid: string): Record<string, unknown> {
   const p = person(cid);
-  return { contactId: cid, handler: true, modules: SAMPLE_MODULES.map((m) => card(p, m)) };
+  return { contactId: cid, handler: true, packet: { f: 1, name: "Full training packet (sample)", bytes: 715_000 }, modules: SAMPLE_MODULES.map((m) => card(p, m)) };
 }
 
 export function mockModule(cid: string, n: number): Record<string, unknown> | null {
@@ -119,6 +138,7 @@ export function mockModule(cid: string, n: number): Record<string, unknown> | nu
   const won = triesOf(p, n).find((t) => t.status === "Passed");
   return {
     contactId: cid, module: card(p, m), tries: triesOf(p, n).slice(0, 5).map((t) => tryView(m, t, true)),
+    lesson: open ? sampleLesson(m) : null,
     files: open ? [{ name: `${m.title} handbook chapter`, kind: "PDF", bytes: 412_000 }, { name: `${m.title} picture guide`, kind: "PNG", bytes: 68 }] : [],
     ackText: open && m.ack ? m.ack.text : null, ackVersion: open && m.ack ? m.ack.version : null,
     ackSignedOn: ackSigned(p, m) ? iso(Date.now() - 9 * DAY).slice(0, 10) : null,
