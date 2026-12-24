@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Past__c</fullName>
+    <description>Ticked when the member starts the program over: it stays in their history, and the tables start empty.</description>
+    <label>From an Earlier Time Through</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

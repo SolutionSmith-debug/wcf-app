@@ -31,3 +31,48 @@
 .fit-form textarea { width: 100%; padding: 10px 12px; }
 .fit-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px; }
 .fit-label { font-weight: 700; }
+
+/* lifting programs (LiftViews.tsx, LiftingPage.tsx) */
+.lift-list { margin: 0 0 12px; padding-left: 22px; }
+.lift-list li { margin: 6px 0; }
+.lift-block { margin-top: 24px; }
+.lift-block h3 { margin: 0 0 6px; font-size: 19px; }
+.lift-day th[scope="row"] { width: 42%; }
+.lift-day tbody th a { overflow-wrap: anywhere; }
+.lift-pair { display: inline-block; margin-right: 8px; padding: 0 6px; border: 1px solid var(--edge); border-radius: var(--r1); font-size: 13px; line-height: 1.5; }
+.lift-note { display: block; margin-top: 2px; font-size: 15px; font-weight: 400; color: var(--soft); overflow-wrap: anywhere; }
+.lift-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.lift-facts div { padding: 8px 12px; background: var(--chip); border-left: var(--bar) solid #DB0000; }
+.lift-facts dt { font-size: 14px; color: var(--soft); }
+.lift-facts dd { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+
+.lift-sets { display: grid; gap: 10px; }
+.lift-sets fieldset { display: grid; grid-template-columns: 4em minmax(0, 9em) minmax(0, 9em); align-items: end; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.lift-sets legend { float: left; padding: 0 0 12px; font-weight: 700; }
+.lift-sets label { display: block; font-size: 14px; color: var(--soft); }
+.lift-sets input { width: 100%; min-height: 48px; padding: 10px 12px; font-size: 18px; font-variant-numeric: tabular-nums; }
+
+.lift-how > div { margin-top: 18px; }
+.lift-how :is(h2, h4) { margin: 0 0 6px; font-size: 18px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.lift-how :is(ol, ul) { margin: 0; padding-left: 24px; }
+.lift-how li { margin: 6px 0; }
+.lift-video { max-width: 640px; }
+.lift-video iframe, .lift-video button { display: flex; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: var(--r3); background: #0D0D0D; color: #fff; }
+.lift-video button { flex-direction: column; align-items: center; justify-content: center; gap: 14px; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+.lift-play { display: grid; place-items: center; width: 76px; height: 54px; border-radius: var(--r3); background: #DB0000; }
+.lift-play::before { content: ""; border-left: 20px solid #fff; border-block: 12px solid transparent; }
+.lift-video button:hover .lift-play { background: #8B0000; }
+.lift-video .hint { margin-top: 8px; }
+.row-actions + .hint { margin-top: 18px; }
+
+@media (max-width: 640px) {
+  .lift-day th[scope="row"] { width: auto; }
+  .lift-day tr { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 12px 0; }
+  .lift-day tbody th { flex: 1 1 100%; }
+  .lift-day .lift-none { display: none; }
+  .lift-day td[data-label="You did"] { flex: 1 1 100%; }
+}
+@media (max-width: 420px) { .lift-sets fieldset { grid-template-columns: 3.4em minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* staff */
+.lift-plan { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.5; white-space: pre; overflow-x: auto; }

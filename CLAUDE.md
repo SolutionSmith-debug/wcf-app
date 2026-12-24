@@ -230,6 +230,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   They get that tab first (Seth, Dec 23 2026).
 - Any admin writes the workouts, challenges and recipes; nothing shows until an admin shows it. A challenge's goal and dates are locked once someone joins.
 - Members see only their own progress: never who else joined, or how many. No calories, weight, streaks or rankings.
+- Lifting programs (Seth, Dec 23 2026: "a weekly warrior lifting program", with links in the tables to record "reps and weight", "explanations and a
+  YouTube video"): `/member/fitness/programs/<name>/<week>/<day>/<line>`, `src/lib/lifting.ts`, `src/member/LiftingPage.tsx`. A program's tables are lines
+  of text staff type (`PLAN_HELP`), and an exercise in them opens the exercise page with that name or one of its other names. Reps and weight are the
+  member's only: never shown to staff, even when the log is shared. A video loads from YouTube only once someone presses play, and the notices say so.
+  Programs staff bring stay in Salesforce, never in this repo; the ones in `worker/lifting-starter.ts` were written for it.
 - A quiet or lighter log is a reason to say hello, never a sign of how someone is: no follow-up is made from it, and member copy never says WCF watches it.
 - Never an agent tool, no export. The audit log gets the step only: never what was done, minutes, notes or whose log was looked at.
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Kind__c</fullName>
-    <description>Workout, Challenge or Recipe. Never changes.</description>
+    <description>Workout, Challenge, Recipe, Program (a lifting program) or Exercise (its how-to page). Never changes.</description>
     <label>Kind</label>
     <required>false</required>
     <type>Picklist</type>
@@ -23,6 +23,16 @@
                 <fullName>Recipe</fullName>
                 <default>false</default>
                 <label>Recipe</label>
+            </value>
+            <value>
+                <fullName>Program</fullName>
+                <default>false</default>
+                <label>Program</label>
+            </value>
+            <value>
+                <fullName>Exercise</fullName>
+                <default>false</default>
+                <label>Exercise</label>
             </value>
         </valueSetDefinition>
     </valueSet>

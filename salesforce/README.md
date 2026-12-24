@@ -515,17 +515,20 @@ placed service dog, at each check-in point.
 - Deploy order: the custom permission, `WCF_AppProgress`, the permission set, `WCF_AppProgressTest`, then the changed
   `WCF_AppAccess` (its role list) with `WCF_AppAccessTest`.
 
-## Fitness page: workout log, workouts, challenges, recipes (Seth and A.J., Dec 23 2026)
+## Fitness page: workout log, workouts, challenges, recipes, lifting programs (Seth and A.J., Dec 23 2026)
 
 - `objects/WCF_Workout_Log__c`: one workout a member logged. `WCF_Challenge_Entry__c`: a member joined a challenge.
   `WCF_Fitness_Choice__c`: whether they share their log, from which day, and the version of the words they agreed to.
-  `WCF_Fitness_Item__c`: a workout, challenge or recipe. All Private, and no profile or permission set opens them.
+  `WCF_Fitness_Item__c`: a workout, challenge, recipe, lifting program (its tables are lines of text in `Plan__c`) or exercise page (`Video__c` is a
+  YouTube video id). `WCF_Lift_Log__c`: the sets a member logged for one line of a program (`Sets__c` is "8x95,8x95,7x": reps x pounds, no pounds =
+  no weight; `Past__c` = from before they started the program over). All Private, and no profile or permission set opens them.
 - The activities a member can pick are the active values of `WCF_Workout_Log__c.Activity__c`: change them there.
 - `classes/WCF_Fitness.cls`: shared rules. Not a REST class, so it needs no class access.
 - `classes/WCF_MemberFitness.cls`: `/services/apexrest/wcfmemberfitness/v1/*`, run by the member service user (`WCF_Member_Service`).
 - `classes/WCF_AppFitness.cls`: `/services/apexrest/wcffitness/v1/*`, run as the staff member (class access in `WCF_App_User`). `items`, `save`, `show`,
   `hide` and `remove` are for any admin (`WCF_Admins`). `shared` is only for the `WCF_Fitness_Viewer` custom permission
   (permission set `WCF_Fitness_Viewer`): days and minutes of members who share, from the day they turned it on.
+- Nobody on staff gets a member's sets from these classes, shared log or not. A program or exercise that is hidden is out of the member's answer; their sets stay.
 - Merging two records keeps both logs. If the two disagree about sharing, the log is not shared until the member turns it on again.
 - To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest` and
   `WCF_PersonMergeTest`, then set `MEMBER_FITNESS` to "1" on the Worker.

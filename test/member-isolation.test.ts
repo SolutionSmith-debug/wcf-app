@@ -3406,7 +3406,7 @@ describe("Their table at an event: their own seat and card, and only the people 
 
 describe("the Fitness page: a member reaches only their own workout log", () => {
   const ef: Env = { ...e, MEMBER_FITNESS: "1" };
-  const F = "/api/member/fitness", LOG_A = "a5LWK0000000L1AAAA", LOG_B = "a5LWK0000000L2AAAA", WORKOUT = "a5IWK0000000W1AAAA", CHALLENGE = "a5IWK0000000C1AAAA";
+  const F = "/api/member/fitness", LOG_A = "a5LWK0000000L1AAAA", LOG_B = "a5LWK0000000L2AAAA", WORKOUT = "a5IWK0000000W1AAAA", CHALLENGE = "a5IWK0000000C1AAAA", PROGRAM = "a5IWK0000000P1AAAA";
   type Page = { activities: string[]; log: (Record<string, unknown> & { ref: string })[]; items: (Record<string, unknown> & { ref: string; kind: string })[]; share: { on: boolean; since: string | null } };
   const today = todayEt();
   let calls: { route: string; contact: string; body: Record<string, unknown> }[] = [];
@@ -3420,6 +3420,10 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     calls.push({ route, contact, body: b });
     if (route === "mine") return json({ contactId, activities: ["Walking", "Strength"], log: [row(own, contact === CONTACT_A ? "ann's note" : "bo's note")], ...(shares[contact] ?? { shares: false, since: null, version: null }),
       items: [item(WORKOUT, "Workout", { minutes: 20, level: "Easy", activity: "Strength" }), item(CHALLENGE, "Challenge", { goalType: "Days", goal: 5, starts: today, ends: today }), item(WORKOUT, "Challenge", {})] });
+    if (route === "programs") return json({ contactId, items: [item(PROGRAM, "Program", { plan: "Week 1\nDay 1: Lower\nBack squat | 3 | 5", level: "Easy", minutes: 40 }), item(WORKOUT, "Exercise", { video: "abcdefghijk", also: ["Squat"] }), item(CHALLENGE, "Program", { plan: "not a plan" })],
+      lifts: [{ id: own, program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: contact === CONTACT_A ? "5x111" : "5x222", past: false, memberName: "Ann Example" }, { id: own, program: CHALLENGE, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: "8x", past: true }, { program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: "lots" }] });
+    if (route === "lift") return json({ contactId, saved: b.sets !== null });
+    if (route === "lift/restart") return json({ contactId, restarted: true });
     if (route === "log") return json({ contactId, entry: { ...row(own, String(b.note)), minutes: b.minutes } });
     if (route === "log/remove") return b.entry === own ? json({ contactId, removed: true }) : json({ error: "not_found" }, 404);
     if (route === "challenge") return json({ contactId, joined: b.join });
@@ -3437,11 +3441,14 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     const a = await join(CONTACT_A, "ann@example.org");
     expect((await (await a.go("/api/member/session")).json<{ fitnessOpen: boolean }>()).fitnessOpen).toBe(false);
     expect((await a.go(F)).status).toBe(503);
-    for (const p of ["log", "log/remove", "challenge", "share"]) expect((await a.post(`${F}/${p}`, good)).status, p).toBe(503);
+    expect((await a.go(`${F}/programs`)).status).toBe(503);
+    for (const p of ["log", "log/remove", "challenge", "share", "lift", "lift/restart"]) expect((await a.post(`${F}/${p}`, good)).status, p).toBe(503);
     expect((await new Browser(ef).go(F)).status).toBe(401);
     part[CONTACT_B] = { ...part[CONTACT_B], program: false };
     const b = await join(CONTACT_B, "bo@example.org", ef);
     expect((await b.go(F)).status).toBe(404);
+    expect((await b.go(`${F}/programs`)).status).toBe(404);
+    expect((await b.post(`${F}/lift/restart`, { program: "x" })).status).toBe(404);
     expect((await b.post(`${F}/share`, { on: true, version: SHARE_TERMS.version })).status).toBe(404);
     expect(calls).toEqual([]);
   });
@@ -3482,6 +3489,43 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect((await a.go(F)).status).toBe(502);
     expect((await a.post(`${F}/log`, good)).status).toBe(502);
     expect((await a.post(`${F}/share`, { on: true, version: SHARE_TERMS.version })).status).toBe(502);
+  });
+
+  it("shows only their own sets, and refuses a program ref made for someone else or anything that names a record or a person", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    type Lifts = { programs: { ref: string; title: string }[]; exercises: { title: string }[]; lifts: Record<string, unknown>[] };
+    const read = async (x: Browser) => (await x.go(`${F}/programs`)).json<Lifts>(), pa = await read(a), pb = await read(b), ref = pa.programs[0].ref;
+    expect([pa.programs.length, pa.exercises.length]).toEqual([1, 1]); // the plan nobody can read is left out
+    expect(pa.lifts).toEqual([{ program: ref, now: true, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: [{ reps: 5, pounds: 111 }] }, { program: null, now: false, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: [{ reps: 8, pounds: null }] }]);
+    expect(JSON.stringify(pa)).not.toMatch(/222|a5[LI]WK|003WK|005WK|Pat Staff|Ann Example|used/);
+    expect(JSON.stringify(pb)).not.toContain("111");
+    calls = [];
+    const set = { program: ref, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: [{ reps: 5, pounds: 137.5 }] };
+    for (const program of [pb.programs[0].ref, PROGRAM, null, 7]) {
+      expect((await a.post(`${F}/lift`, { ...set, program })).status).toBe(404);
+      expect((await a.post(`${F}/lift/restart`, { program })).status).toBe(404);
+    }
+    for (const extra of [{ contact: CONTACT_B }, { id: LOG_B }, { member: CONTACT_B }]) {
+      expect((await a.post(`${F}/lift`, { ...set, ...extra })).status).toBe(400);
+      expect((await a.post(`${F}/lift/restart`, { program: ref, ...extra })).status).toBe(400);
+    }
+    expect((await a.go(`${F}/programs?contact=${CONTACT_B}`)).status).toBe(400);
+    for (const bad of [{ week: 0 }, { week: 17 }, { day: 8 }, { slot: 16 }, { slot: "1" }, { exercise: " " }, { date: "2026-02-30" }, { sets: null }, { sets: Array(11).fill(set.sets[0]) }, { sets: [{ reps: 0, pounds: 5 }] }, { sets: [{ reps: 5, pounds: 1501 }] }, { sets: [{ reps: 5, pounds: 5, note: "x" }] }])
+      expect((await a.post(`${F}/lift`, { ...set, ...bad })).status, JSON.stringify(bad)).toBe(400);
+    expect(calls).toEqual([]);
+    expect((await a.post(`${F}/lift`, set)).status).toBe(200);
+    expect((await a.post(`${F}/lift`, { ...set, sets: [] })).status).toBe(200);
+    expect((await a.post(`${F}/lift/restart`, { program: ref })).status).toBe(200);
+    const sent = { contact: CONTACT_A, program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today };
+    expect(calls.map((x) => x.body)).toEqual([{ ...sent, sets: "5x137.5" }, { ...sent, sets: null }, { contact: CONTACT_A, program: PROGRAM }]);
+    const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.fitness'").all()).results;
+    expect(rows).toHaveLength(3);
+    expect(JSON.stringify(rows)).not.toMatch(/137|squat|a5IWK/i);
+    answerFor = CONTACT_B;
+    expect((await a.go(`${F}/programs`)).status).toBe(502);
+    expect((await a.post(`${F}/lift`, set)).status).toBe(502);
+    expect((await a.post(`${F}/lift/restart`, { program: ref })).status).toBe(502);
   });
 
   it("checks a workout before it is sent, and writes down only that something was logged", async () => {

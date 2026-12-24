@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Item__c</fullName>
+    <description>The program they are on.</description>
+    <label>Program</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Fitness_Item__c</referenceTo>
+    <relationshipLabel>Lift Logs</relationshipLabel>
+    <relationshipName>WCF_Lift_Logs</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>
