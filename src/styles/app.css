@@ -376,7 +376,6 @@ details[open] > summary::before { content: "\2212"; }
 
 /* legal notices + footer */
 .legal { min-height: 100vh; display: flex; flex-direction: column; }
-.top-link { color: #fff; font-size: 15px; }
 .legal-main { max-width: 760px; width: 100%; margin: 0 auto; padding: 28px max(4vw, 16px) 32px; flex: 1; }
 .legal-body h2 { margin: 28px 0 6px; font-weight: 700; letter-spacing: .04em; }
 .legal-body li { margin: 6px 0; }
@@ -501,12 +500,18 @@ mark.hit { background: color-mix(in srgb, currentColor 16%, transparent); color:
   [data-text="3"] .top-tools:has(.link-btn) .rh-toggle { min-width: 48px; justify-content: center; }
 }
 @media (max-width: 560px) {
-  .top .top-links { gap: 4px 14px; }
+  .top .top-links { gap: 4px 6px; }
+  .top .top-links .top-link { padding-inline: 8px; }
   .top-links :is(.rh-word, .top-link-more) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .top-links .rh-toggle { min-width: 44px; justify-content: center; }
   .top-links .top-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
-@media (max-width: 360px) { .top .top-links { gap: 4px 8px; } }
+/* The narrowest phones: the logo gives way, so the framed links stay on one line. */
+@media (max-width: 370px) {
+  .top:has(.top-links) { gap: 8px; }
+  .top:has(.top-links) .brand img { width: 108px; }
+  .top .top-links .top-link { padding-inline: 6px; }
+}
 .reading-help { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 20px; padding: 6px max(4vw, 12px); background: var(--paper); border-bottom: 1px solid var(--line); font-size: 15px; }
 .text-size { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; }
 .text-size > span:first-child { font-weight: 700; }
@@ -563,8 +568,9 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
 .field .code-input { font-size: 24px; letter-spacing: .2em; font-weight: 700; max-width: 11em; }
 .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; padding: 4px 0; }
 .check input { width: 24px; height: 24px; margin: 1px 0 0; flex: none; }
-.after { display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: center; margin: 14px 0; }
+.after { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 14px 0; }
 .hint.after { display: block; }
+.hint > .link-btn { color: var(--ink); margin-left: 4px; }
 .wrap { overflow-wrap: anywhere; }
 .stack .error, .stack .notice-ok { margin: 0; }
 .tip { margin: 16px 0; }

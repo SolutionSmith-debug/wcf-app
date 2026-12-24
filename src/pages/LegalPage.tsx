@@ -29,8 +29,8 @@ export default function LegalPage({ doc, signedIn }: { doc: LegalDoc; signedIn: 
         <div className="top-links">
           {reading && <ReadingHelpButton />}
           {/* On a phone the links keep their first word, so the header stays on one line beside "Reading help". */}
-          {(member || !signedIn) && <a href="/member" onClick={onLink} className="top-link">Member<span className="top-link-more"> page</span></a>}
-          {!member && !signedIn && <a href="/" onClick={onLink} className="top-link">Staff<span className="top-link-more"> sign-in</span></a>}
+          {(member || !signedIn) && <a href="/member" onClick={onLink} className="link-btn top-link">Member<span className="top-link-more"> page</span></a>}
+          {!member && !signedIn && <a href="/" onClick={onLink} className="link-btn top-link">Staff<span className="top-link-more"> sign-in</span></a>}
         </div>
       </header>
       <div className="redbar" aria-hidden="true" />
