@@ -40,6 +40,8 @@ import { signup } from "./signup";
 import { forum } from "./forum";
 import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
+import { fitness } from "./fitness";
+import { fitnessStaff } from "./fitness-staff";
 import { messages } from "./messages";
 import { nearby } from "./nearby";
 import { access } from "./member-access";
@@ -484,6 +486,8 @@ member.route("/hours", memberHours);
 member.route("/forum", forum);
 // Private messages between two graduates (messages.ts). Off with the community, and until a super admin switches them on.
 member.route("/messages", messages);
+// Their workout log, and WCF's workouts, challenges and recipes (fitness.ts). Off unless MEMBER_FITNESS is "1".
+member.route("/fitness", fitness);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
 member.route("/nearby", nearby);
 // Their own volunteer pass for event check-in (member-pass.ts).
@@ -505,6 +509,8 @@ app.route("/api/training", trainingStaff);
 app.route("/api/weekly-checks", weeklyChecks);
 // What donors read: where the money goes, and what they can sponsor (Donor pages role only).
 app.route("/api/donor-pages", donorPages);
+// The Fitness page, staff side: what WCF shows (any admin), and logs members chose to share (Shared workout logs role only).
+app.route("/api/fitness", fitnessStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
 // Staff approvals (approvals.ts) and board and committee review, roster and governance register (board.ts).
