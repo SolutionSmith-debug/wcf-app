@@ -10,6 +10,9 @@ import { ResiliencyPage } from "./pages/ResiliencyPage";
 import { TeamsPage } from "./pages/TeamsPage";
 import { NextClassPage } from "./pages/NextClassPage";
 import { ClassNotesPage } from "./pages/ClassNotesPage";
+import { RunClassPage } from "./pages/RunClassPage";
+import { ClassSlidesPage } from "./pages/ClassSlidesPage";
+import { PresentPage, SlideShowPage } from "./pages/PresentPage";
 import { FormTimePage } from "./pages/FormTimePage";
 import { ServiceDogPage } from "./pages/ServiceDogPage";
 import { HandlerPracticePage } from "./pages/HandlerPracticePage";
@@ -62,6 +65,9 @@ const ScanPage = lazy(() => import("./pages/ScanPage"));
 export default function StaffPages({ session, route, onSignOut }: {
   session: SessionInfo; route: Exclude<Route, { name: "member" | "legal" | "login" }>; onSignOut: () => void;
 }) {
+  // The two windows of a slide show fill the screen: no menu, and nothing else that could end up on a Zoom call.
+  if (route.name === "present") return <PresentPage week={route.week} />;
+  if (route.name === "slideshow") return <SlideShowPage week={route.week} />;
   return (
     <Shell session={session} route={route} onSignOut={onSignOut}>
       {route.name === "home" && <HomePage name={session.user.name} org={session.org} />}
@@ -72,6 +78,8 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
       {route.name === "nextClass" && <NextClassPage cohort={route.cohort} />}
       {route.name === "classNotes" && <ClassNotesPage key={route.cohort} cohort={route.cohort} />}
+      {route.name === "runClass" && <RunClassPage cohort={route.cohort} />}
+      {route.name === "classSlides" && <ClassSlidesPage key={route.week} week={route.week} />}
       {route.name === "formTime" && <FormTimePage />}
       {route.name === "dropoff" && <DropOffPage since={route.since} />}
       {route.name === "progress" && <ProgressPage group={route.group} area={route.area} point={route.point} />}
