@@ -2,7 +2,7 @@
 // click through: hours sent on the volunteer's page or link wait on the staff page, and approving them puts them in the
 // hours log and on the certificate. Kept until the dev server restarts. Nobody here is real.
 
-import { mockName, mockOutsideHours, mockPersonHours } from "./events-mock";
+import { mockName, mockOutsideHours, mockPersonHours, mockSignHours } from "./events-mock";
 import { isSampleSupporter } from "./member-me";
 import { sampleDay } from "./member-events";
 import { VOLUNTEER_TERMS } from "../src/lib/member-events";
@@ -57,28 +57,31 @@ export function mockUndoHours(contactId: string, id: string): Record<string, unk
   return entries.length === n ? "gone" : mockMyHours(contactId);
 }
 
-export function mockWaiting(): Record<string, unknown> {
+/** signer: the name to sign with, or null as on a track's shared sign-in. */
+export function mockWaiting(signer: string | null): Record<string, unknown> {
   return {
+    signer,
     waiting: entries.filter((e) => e.state === "waiting").sort((a, b) => a.sentOn.localeCompare(b.sentOn))
       .map((e) => ({ ...e, personId: e.contactId, name: nameOf(e.contactId), own: false })),
     more: false,
   };
 }
 /** The person decided about, or a reason it couldn't be done. */
-export function mockDecide(id: string, as: WorkEntry | null): { personId: string } | string {
+export function mockDecide(id: string, as: WorkEntry | null, signature = ""): { personId: string } | string {
   const e = entries.find((x) => x.id === id && x.state === "waiting");
   if (!e) return "not_waiting";
   if (as) {
     entries = entries.filter((x) => x !== e);
-    mockOutsideHours(e.contactId, as, "Logged");
+    mockOutsideHours(e.contactId, as, "Logged", signature);
   } else e.state = "declined";
   return { personId: e.contactId };
 }
-export function mockAddWork(contactId: string, e: WorkEntry): { personId: string } | string {
+export function mockAddWork(contactId: string, e: WorkEntry, signature: string): { personId: string } | string {
   if (!mockName(contactId)) return "not_found";
-  mockOutsideHours(contactId, e, "Entered");
+  mockOutsideHours(contactId, e, "Entered", signature);
   return { personId: contactId };
 }
+export const mockSignFor = (contactId: string, signature: string): void => mockSignHours(contactId, signature);
 export function mockHoursPerson(contactId: string): Record<string, unknown> | null {
   const name = mockName(contactId);
   return name ? { personId: contactId, name, email: `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@example.org`, approved: approvedOf(contactId), more: false } : null;

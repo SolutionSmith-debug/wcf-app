@@ -17,7 +17,7 @@ export function resetHours(): void {
     [CONTACT_A]: { name: "Ann Example", agreed: null, waiting: waiting(WAIT_A, "ANN'S WORK"), declined: [{ id: WAIT_A, ...ENTRY, details: "Not this one" }],
       approved: [
         { day: "2026-11-02", hours: 3, event: "Pantry Day", kind: null, place: null, details: "LEAK", email: "leak@example.org" },
-        { day: "2025-05-02", hours: 4.25, event: "LEAK campaign", kind: "Office and admin work", place: "My workplace", details: "Filed papers", reviewedBy: "Pat Staff" },
+        { day: "2025-05-02", hours: 4.25, event: "LEAK campaign", kind: "Office and admin work", place: "My workplace", details: "Filed papers", reviewedBy: "Pat Staff", signedBy: "Robin Sample", signedOn: "2026-12-24" },
         { day: "2026-10-01", hours: 0, event: "No hours" },
       ] },
     [CONTACT_B]: { name: "Bea Other", agreed: VOLUNTEER_TERMS.version, waiting: waiting(WAIT_B, "BEA'S WORK"), declined: [], approved: [] },

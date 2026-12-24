@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Signed_On__c</fullName>
+    <description>The day the hours were signed for (Eastern).</description>
+    <label>Signed On</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

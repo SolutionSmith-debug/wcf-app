@@ -11,7 +11,7 @@ type Ev = { id: string; name: string; offset: number | null; about: string; skil
 type Place = { zip?: string; state?: string; ac?: string; abroad?: boolean };
 type Person = { id: string; first: string; last: string; skills: string[]; availability: string[]; status: string | null; hours: number; lastDay: string | null; place?: Place };
 type Signup = { eventId: string; contactId: string; status: string };
-type Hours = { id: string; eventId: string; contactId: string; day: string; hours: number | null; inAt: string | null; outAt: string | null; method: CheckInMethod; createdAt: number; work?: WorkEntry };
+type Hours = { id: string; eventId: string; contactId: string; day: string; hours: number | null; inAt: string | null; outAt: string | null; method: CheckInMethod; createdAt: number; work?: WorkEntry; signedBy?: string; signedOn?: string };
 
 const EVENTS: Ev[] = [
   { id: "701SAMPLE000011AAA", name: "Sample Pantry Day", offset: 0, about: "Sample event, 12-3 PM, sample community center.", skills: ["Event Support and Logistics"], shiftHours: 3 },
@@ -243,14 +243,18 @@ export function mockAddHours(contactId: string, eventId: string, day: string, h:
 }
 
 /** Approved work outside an event (hours-mock.ts), so it counts in the log like any other hours. */
-export function mockOutsideHours(contactId: string, work: WorkEntry, method: "Logged" | "Entered"): void {
-  hours.push({ id: `a1HSAMPLE${String(++seq + 100).padStart(7, "0")}`, eventId: "", contactId, day: work.day, hours: work.hours, inAt: null, outAt: null, method, createdAt: Date.now(), work });
+export function mockOutsideHours(contactId: string, work: WorkEntry, method: "Logged" | "Entered", signedBy: string): void {
+  hours.push({ id: `a1HSAMPLE${String(++seq + 100).padStart(7, "0")}`, eventId: "", contactId, day: work.day, hours: work.hours, inAt: null, outAt: null, method, createdAt: Date.now(), work, signedBy, signedOn: todayEt() });
+}
+/** Signs for one person's hours that nobody has signed for. */
+export function mockSignHours(contactId: string, signedBy: string): void {
+  for (const h of hours) if (h.contactId === contactId && h.hours !== null && !h.signedBy) Object.assign(h, { signedBy, signedOn: todayEt() });
 }
 export const mockName = (id: string): string | null => { const p = personOf(id); return p ? nameOf(p) : null; };
 /** One person's hours, newest first, as WCF_MemberHours sends them. */
 export const mockPersonHours = (id: string): Record<string, unknown>[] =>
   hours.filter((h) => h.contactId === id && h.hours !== null).sort((a, b) => b.day.localeCompare(a.day))
-    .map((h) => ({ event: findEv(h.eventId)?.name ?? null, ...h.work, day: h.day, hours: h.hours }));
+    .map((h) => ({ event: findEv(h.eventId)?.name ?? null, ...h.work, day: h.day, hours: h.hours, signedBy: h.signedBy ?? null, signedOn: h.signedOn ?? null }));
 
 export function mockLog(): HoursLog {
   const t = todayEt(), yearAgo = addDays(t, -365), monthAgo = addDays(t, -30), since = addDays(t, -90);

@@ -1056,10 +1056,11 @@ them out (or enters them), and approved hours go on a certificate for the volunt
   don't rename them. V4S puts everyone with hours on a campaign's member list; the class takes them off again, so this
   work never shows as an event sign-up in the community relations reports.
 - Fields: `Work_Kind__c`, `Work_Place__c` (the app keeps the same lists, `src/lib/volunteer-hours.ts`), `Work_Details__c`,
-  `Submitted_At__c`, `Hours_Sent__c` (the hours as the volunteer sent them), `Reviewed_At__c`, `Reviewed_By__c`.
+  `Submitted_At__c`, `Hours_Sent__c` (the hours as the volunteer sent them), `Reviewed_At__c`, `Reviewed_By__c`,
+  `Signed_By__c` (the name typed to sign, printed on the certificate), `Signed_On__c`, `Signed_Account__c` (the sign-in it was typed on). The three classes read them, so they go in first.
 - `classes/WCF_VolunteerHours.cls` — the rules. `classes/WCF_MemberHours.cls` + test — `/wcfmemberhours/v1/*`, for the member
   service user: `mine`, POST `log`, `undo`. `classes/WCF_AppHours.cls` + test — `/wcfhours/v1/*`, for staff: `waiting`, `person`, POST
-  `approve`, `decline`, `add`. Needs `WCF_Super_Admin` or the community relations track, and `WCF_Volunteer_Staff`; never one's own hours.
+  `approve`, `decline`, `add`, `sign`. approve, add and sign need `signature`. Needs `WCF_Super_Admin` or the community relations track, and `WCF_Volunteer_Staff`; never one's own hours.
 - `WCF_AppEvents` lists this work by its kind, `WCF_MemberEvents` too, and `WCF_AppTodo` has the area `hoursToApprove`.
 - Hours at a Private event are never on a volunteer's page or certificate.
 - Deploy order: the fields and the new `Check_In_Method__c` value, the three classes with `WCF_AppEvents`, `WCF_MemberEvents`, `WCF_AppTodo` and
