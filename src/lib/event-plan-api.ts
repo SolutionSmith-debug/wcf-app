@@ -59,7 +59,7 @@ export function planErrorText(e: unknown): string {
     case "bad_place": return "That place is too long. Shorten it and try again.";
     case "in_another": return "That event is already part of another large event. Take it out there first.";
     case "too_many": return "A large event can hold up to 30 events.";
-    case "not_empty": return "This can't be deleted while it has events, costs or pictures. Take those out first.";
+    case "not_empty": return "This can't be deleted. Take out any events and pictures first. If a cost or money was ever added, WCF keeps it on record, even after it's removed from the page.";
     case "not_large": return "Tables and plans are for events in a large event. Add this event to one first.";
     case "they_said_no": return "They chose to keep their card private in the app, so only they can change that.";
     case "no_card": return "WCF only has this guest's name, so nothing about them shows to other guests.";
