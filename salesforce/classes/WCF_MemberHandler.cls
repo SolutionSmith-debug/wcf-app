@@ -68,6 +68,8 @@ global without sharing class WCF_MemberHandler {
             if (r == 'practice') { send(200, practice(c)); return; }
             if (r == 'practice/lesson') { send(200, commandLesson(c, req.params.get('skill'))); return; }
             throw fail(404, 'not_found');
+        } catch (WCF_MemberPhoto.StopException s) {
+            send(s.status, err(s.code)); // a dog without a photo: sendPicture says so in its own words
         } catch (StopException s) {
             send(s.status, err(s.code));
         } catch (Exception e) {

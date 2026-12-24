@@ -44,6 +44,8 @@ global with sharing class WCF_AppHandler {
             }
             if (r == 'dog-photo') { Id dogId = dog(req.params.get('dog')); WCF_MemberPhoto.sendPicture(dogId, WCF_DogPhoto.photoOf(dogId)); return; }
             throw fail(404, 'not_found');
+        } catch (WCF_MemberPhoto.StopException s) {
+            send(s.status, err(s.code)); // a dog without a photo: sendPicture says so in its own words
         } catch (StopException s) {
             send(s.status, err(s.code));
         } catch (QueryException e) {
