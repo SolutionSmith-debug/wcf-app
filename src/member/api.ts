@@ -14,6 +14,7 @@ import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../li
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
+import type { LiftInput, MemberLifting } from "../lib/lifting";
 import type { MemberAttendance } from "../lib/attendance-types";
 import type { CartItem, MemberShop } from "../lib/shop";
 import type { GivingHistory } from "../lib/giving";
@@ -152,6 +153,9 @@ export const memberApi = {
   fitness: () => send<MemberFitness>("/api/member/fitness"),
   logWorkout: (v: WorkoutInput) => post<{ entry: LoggedWorkout }>("/fitness/log", { ...v }),
   removeWorkout: (entry: string) => post<{ ok: true }>("/fitness/log/remove", { entry }),
+  lifting: () => send<MemberLifting>("/api/member/fitness/programs"),
+  saveLift: (v: LiftInput) => post<{ ok: true }>("/fitness/lift", { ...v }),
+  restartProgram: (program: string) => post<{ ok: true }>("/fitness/lift/restart", { program }),
   joinChallenge: (challenge: string, join: boolean) => post<{ joined: boolean }>("/fitness/challenge", { challenge, join }),
   shareFitness: (on: boolean) => post<FitnessShare>("/fitness/share", on ? { on, version: SHARE_TERMS.version } : { on }),
   certificate: () => send<MemberCertificate>("/api/member/certificate"),

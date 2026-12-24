@@ -2,6 +2,7 @@ import { PageTabs } from "../components/PageTabs";
 import "../styles/events.css";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { FitnessBar, FitnessCard } from "../components/FitnessCard";
+import { Careful } from "../components/LiftViews";
 import { useFirst } from "../components/FirstRows";
 import { ApiError } from "../lib/api";
 import {
@@ -11,7 +12,9 @@ import {
 import { todayEt } from "../lib/format";
 import { minutesText } from "../lib/practice";
 import { navigate, onLink } from "../lib/router";
+import type { LiftPlace } from "../lib/lifting";
 import { memberApi, memberError } from "./api";
+import { LiftingPage, type LiftDone } from "./LiftingPage";
 import { Message, fullDate, longDay, useAction, useMemberRead } from "./parts";
 
 const daysAgo = (n: number) => new Date(Date.parse(`${todayEt()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -33,35 +36,41 @@ type Change = (f: (d: MemberFitness) => MemberFitness) => void;
  * "Fitness" (Seth and A.J., Dec 23 2026: "a workout log … branded types of workouts … challenges … recipes"). The log is
  * the member's own: nobody at WCF sees any of it unless they turn sharing on, and then only days and minutes a week.
  */
-export function FitnessPage({ tab, onEnd }: { tab: FitnessTab; onEnd: (why: string) => void }) {
+export function FitnessPage({ tab, lift, onEnd }: { tab: FitnessTab; lift?: LiftPlace; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.fitness, onEnd);
   const [data, setData] = useState<MemberFitness | null>(null);
   useEffect(() => { if (r.data) setData(r.data); }, [r.data]);
   const change: Change = useCallback((f) => setData((d) => d && f(d)), []);
-  // A WCF workout they chose "I did this" on: the form on the first tab starts from it.
-  const [doing, setDoing] = useState<FitnessItem | null>(null);
+  // A WCF workout they chose "I did this" on, or a program they did a day of: the form on the first tab starts from it.
+  const [doing, setDoing] = useState<LiftDone | null>(null);
+  const did = (i: LiftDone) => { setDoing(i); navigate("/member/fitness"); };
   const of = (kind: FitnessKind) => data?.items.filter((i) => i.kind === kind) ?? [];
-  return (
+  const top = (
     <>
       <h1>Fitness</h1>
       <PageTabs label="Fitness" tabs={FITNESS_TABS.map((t) => ({ href: t.key ? `/member/fitness/${t.key}` : "/member/fitness", label: t.label, on: t.key === tab }))} />
+    </>
+  );
+  // Programs go deep, so they have their own page, their own data, and their own title below the first page.
+  if (tab === "programs") return <LiftingPage place={lift} tabs={top} onDid={did} onEnd={onEnd} />;
+  return (
+    <>
+      {top}
       {!data && !r.problem && <p className="empty">Loading…</p>}
       {r.problem && (r.problem === "off" ? <p className="notice-plain">This page isn&rsquo;t open yet.</p> : (
         <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       ))}
       {data && tab === "" && <MyLog data={data} change={change} doing={doing} onDone={() => setDoing(null)} />}
-      {data && tab === "workouts" && <Workouts list={of("Workout")} onDid={(i) => { setDoing(i); navigate("/member/fitness"); }} />}
+      {data && tab === "workouts" && <Workouts list={of("Workout")} onDid={did} />}
       {data && tab === "challenges" && <Challenges list={of("Challenge")} log={data.log} change={change} />}
       {data && tab === "recipes" && <Recipes list={of("Recipe")} />}
     </>
   );
 }
 
-const Careful = () => <p className="hint">Talk with your doctor before you start something new. Go at your own pace, and stop if something hurts.</p>;
-
 // ── my log ───────────────────────────────────────────────────────────────────
 
-function MyLog({ data, change, doing, onDone }: { data: MemberFitness; change: Change; doing: FitnessItem | null; onDone: () => void }) {
+function MyLog({ data, change, doing, onDone }: { data: MemberFitness; change: Change; doing: LiftDone | null; onDone: () => void }) {
   const today = todayEt();
   const now = data.items.filter((i) => i.kind === "Challenge" && i.joined && challengeState(i, today) === "now");
   return (
@@ -82,7 +91,7 @@ function MyLog({ data, change, doing, onDone }: { data: MemberFitness; change: C
   );
 }
 
-function LogForm({ activities, doing, onAdded, onDone }: { activities: string[]; doing: FitnessItem | null; onAdded: (w: LoggedWorkout) => void; onDone: () => void }) {
+function LogForm({ activities, doing, onAdded, onDone }: { activities: string[]; doing: LiftDone | null; onAdded: (w: LoggedWorkout) => void; onDone: () => void }) {
   const [date, setDate] = useState(todayEt());
   const [activity, setActivity] = useState(doing?.activity && activities.includes(doing.activity) ? doing.activity : "");
   const [minutes, setMinutes] = useState(doing?.minutes ? String(doing.minutes) : "");

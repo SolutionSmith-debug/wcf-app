@@ -7,14 +7,16 @@ import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside, type Seen } from "./member-helpers";
 import { TOOLS } from "../worker/agent-tools";
 import { shapeShared } from "../worker/fitness-staff";
-import { SHARE_TERMS, challengeProgress, challengeState, fitnessWeeks, itemProblems, sharedChange, type FitnessWords, type SharedLogs } from "../src/lib/fitness";
+import { NO_WORDS, SHARE_TERMS, challengeProgress, challengeState, fitnessWeeks, itemProblems, sharedChange, type FitnessWords, type SharedLogs } from "../src/lib/fitness";
 import { roleInfo } from "../src/lib/staff-access";
 
 const APP = "https://app.warriorschoice.org", LOCAL = "http://localhost:5173";
 const ORG = "00DWK000000TEST1AA", PAT = "005WK000000TEST1AA", SF = "https://example--sandbox.sandbox.my.salesforce.com", BASE = "/services/apexrest/wcffitness/v1";
 const ID = "a5IWK0000000W1AAAA", V = "0123456789abcdef", PERSON = "003WK0000000AAAAAA";
-const WORKOUT: FitnessWords = { kind: "Workout", title: "Twenty", about: "Twenty minutes.", activity: "Strength", minutes: 20, level: "Easy", needs: [], steps: ["Warm up", "Work"], serves: null, goalType: null, goal: null, starts: null, ends: null };
+const WORKOUT: FitnessWords = { ...NO_WORDS, kind: "Workout", title: "Twenty", about: "Twenty minutes.", activity: "Strength", minutes: 20, level: "Easy", needs: [], steps: ["Warm up", "Work"] };
 const CHALLENGE: FitnessWords = { ...WORKOUT, kind: "Challenge", activity: null, minutes: null, level: null, steps: [], goalType: "Days", goal: 3, starts: "2026-12-01", ends: "2026-12-20" };
+const PROGRAM: FitnessWords = { ...WORKOUT, kind: "Program", title: "Two days", plan: "Week 1\nDay 1: Lower\nBack squat | 3 | 5 | RPE 7" };
+const EXERCISE: FitnessWords = { ...NO_WORDS, kind: "Exercise", title: "Back squat", about: "Legs.", steps: ["Sit down", "Stand up"], watch: ["Use the safety bars"], swap: "Goblet squat", video: "abcdefghijk", also: ["Squat"] };
 const sfItem = { ...WORKOUT, id: ID, version: V, shown: true, shownOn: "2026-12-22T15:00:00Z", shownBy: "Pat Staff", used: false, createdById: PAT };
 
 describe("the rules both sides use", () => {
@@ -45,6 +47,10 @@ describe("the rules both sides use", () => {
   it("says what is missing before something is saved", () => {
     expect(itemProblems(WORKOUT)).toEqual([]);
     expect(itemProblems(CHALLENGE)).toEqual([]);
+    expect(itemProblems(PROGRAM)).toEqual([]);
+    expect(itemProblems(EXERCISE)).toEqual([]);
+    expect(itemProblems({ ...PROGRAM, plan: "Back squat" }).length).toBeGreaterThan(0);
+    expect(itemProblems({ ...EXERCISE, video: "?" }).length).toBeGreaterThan(0);
     expect(itemProblems({ ...WORKOUT, title: "", minutes: 0, level: null, steps: [] })).toHaveLength(4);
     expect(itemProblems({ ...CHALLENGE, ends: "2026-11-01" })).toEqual(["The last day can't be before the first day."]);
     expect(itemProblems({ ...CHALLENGE, ends: "2027-03-01" })).toEqual(["Keep it to 62 days or fewer."]);
@@ -101,6 +107,16 @@ describe("the staff page", () => {
     expect((await post(`/items/nope/show`, { version: V })).status).toBe(400);
     expect(asked()).toHaveLength(2);
     expect(await logged()).toEqual([{ action: "fitness.item", record_id: ID, outcome: "ok", detail: "add workout" }, { action: "fitness.item", record_id: ID, outcome: "ok", detail: "show" }]);
+  });
+
+  it("saves a lifting program and an exercise, and refuses a plan or a video address the app can't read", async () => {
+    for (const i of [PROGRAM, EXERCISE]) expect((await post("/items", { id: null, version: null, ...i })).status).toBe(200);
+    expect(asked().map((s) => JSON.parse(s.body!))).toEqual([PROGRAM, EXERCISE].map((i) => ({ id: null, version: null, ...i })));
+    expect((await post("/items", { id: null, version: null, ...EXERCISE, plan: PROGRAM.plan, minutes: 20 })).status).toBe(200);
+    expect(JSON.parse(asked()[2].body!)).toMatchObject({ plan: null, minutes: null });
+    for (const bad of [{ ...PROGRAM, plan: null }, { ...PROGRAM, plan: "Week 1" }, { ...PROGRAM, plan: 5 }, { ...EXERCISE, video: "https://example.org/x" }, { ...EXERCISE, also: "Squat" }]) expect((await post("/items", { id: null, version: null, ...bad })).status).toBe(400);
+    expect(asked()).toHaveLength(3);
+    expect(JSON.stringify(await logged())).not.toMatch(/squat|Two days|abcdefghijk/i);
   });
 
   it("says why Salesforce refused", async () => {

@@ -165,4 +165,83 @@ private class WCF_FitnessTest {
             System.assertEquals(0, ((List<Object>) call('GET', '/wcffitness/v1/shared', new Map<String, String>{ 'version' => V }, null, 200).get('people')).size());
         }
     }
+
+    // =========================== lifting programs ===========================
+    static Map<String, Object> programInput() {
+        return new Map<String, Object>{ 'id' => null, 'version' => null, 'kind' => 'Program', 'title' => 'ZZ program', 'about' => 'Lift.', 'activity' => 'Strength', 'minutes' => 45, 'level' => 'Medium',
+            'needs' => new List<String>(), 'steps' => new List<String>{ 'Warm up first' }, 'plan' => 'Week 1\nDay 1: Full body\nGoblet squat | 3 | 8-10' };
+    }
+    static Map<String, Object> lift(Object program, String sets) {
+        return new Map<String, Object>{ 'program' => program, 'week' => 1, 'day' => 1, 'slot' => 1, 'exercise' => 'Goblet squat', 'date' => day(0), 'sets' => sets };
+    }
+    static Map<String, Object> programs(Id c) { return call('GET', '/wcfmemberfitness/v1/programs', new Map<String, String>{ 'contact' => c }, null, 200); }
+    static List<Object> lifts(Id c) { return (List<Object>) programs(c).get('lifts'); }
+
+    @IsTest static void aMemberLogsTheirOwnSetsAndNobodyElseGetsThem() {
+        Id one = who('One'), two = who('Two');
+        System.runAs(admin()) {
+            Map<String, Object> draft = staff('save', programInput(), 200);
+            System.assertEquals(0, ((List<Object>) programs(one).get('items')).size());
+            member('lift', one, lift(draft.get('id'), '8x25'), 404);
+            Map<String, Object> p = staff('show', which(draft), 200);
+            System.assertEquals(0, ((List<Object>) mine(one).get('items')).size(), 'programs come on their own');
+            System.assertEquals(true, member('lift', one, lift(p.get('id'), '8x25,8x27.5,12x'), 200).get('saved'));
+            member('lift', one, lift(p.get('id'), '10x30'), 200);
+            System.assertEquals(1, lifts(one).size(), 'saving a line again puts the new sets in place of the old');
+            System.assertEquals('10x30', ((Map<String, Object>) lifts(one)[0]).get('sets'));
+            System.assertEquals(0, lifts(two).size());
+            member('lift', two, lift(p.get('id'), null), 200);
+            System.assertEquals(1, lifts(one).size(), 'someone else taking theirs back changes nothing here');
+        }
+    }
+    @IsTest static void setsThatDoNotFitThePlanAreRefused() {
+        Id one = who('One');
+        System.runAs(admin()) {
+            Map<String, Object> p = staff('show', which(staff('save', programInput(), 200)), 200);
+            for (String bad : new List<String>{ '0x10', '8', '8x10;', '8x10.25', 'x10' }) member('lift', one, lift(p.get('id'), bad), 400);
+            for (String k : new List<String>{ 'week', 'day', 'slot' }) {
+                Map<String, Object> odd = lift(p.get('id'), '8x25');
+                odd.put(k, 17);
+                member('lift', one, odd, 400);
+            }
+            Map<String, Object> other = lift(p.get('id'), '8x25');
+            other.put('exercise', 'Not in the plan');
+            member('lift', one, other, 400);
+            System.assertEquals(0, lifts(one).size());
+        }
+    }
+    @IsTest static void startingOverKeepsTheFirstTimeAndALoggedProgramStays() {
+        Id one = who('One');
+        System.runAs(admin()) {
+            Map<String, Object> p = staff('show', which(staff('save', programInput(), 200)), 200);
+            member('lift', one, lift(p.get('id'), '10x30'), 200);
+            member('lift/restart', one, new Map<String, Object>{ 'program' => p.get('id') }, 200);
+            System.assertEquals(true, ((Map<String, Object>) lifts(one)[0]).get('past'));
+            member('lift', one, lift(p.get('id'), '5x'), 200);
+            System.assertEquals(2, lifts(one).size(), 'the first time through stays in their history');
+            member('lift', one, lift(p.get('id'), null), 200);
+            System.assertEquals(1, lifts(one).size());
+            Map<String, Object> done = workout(0, 45);
+            done.put('workout', p.get('id'));
+            System.assertEquals('ZZ program', ((Map<String, Object>) member('log', one, done, 200).get('entry')).get('workout'));
+            delete [SELECT Id FROM WCF_Workout_Log__c];
+            System.assertEquals('joined', staff('remove', which(staff('hide', which(p), 200)), 409).get('error'), 'a program somebody logged stays');
+        }
+    }
+
+    @IsTest static void anExercisePageKeepsOnlyWhatBelongsToIt() {
+        System.runAs(admin()) {
+            Map<String, Object> e = new Map<String, Object>{ 'id' => null, 'version' => null, 'kind' => 'Exercise', 'title' => 'ZZ squat', 'about' => 'Sit and stand.', 'minutes' => 5, 'plan' => 'x',
+                'needs' => new List<String>(), 'steps' => new List<String>{ 'Sit', 'Stand' }, 'watch' => new List<String>{ 'Heels down' }, 'swap' => 'Use a chair', 'video' => 'abcdefghij_', 'also' => new List<String>{ 'ZZ other' } };
+            Map<String, Object> saved = staff('save', e, 200);
+            System.assertEquals(new List<Object>{ 'ZZ other' }, saved.get('also'));
+            System.assertEquals(null, saved.get('minutes'));
+            System.assert(!saved.containsKey('plan'));
+            e.put('video', 'https://x');
+            staff('save', e, 400);
+            Map<String, Object> bare = programInput();
+            bare.put('plan', '');
+            staff('save', bare, 400);
+        }
+    }
 }
