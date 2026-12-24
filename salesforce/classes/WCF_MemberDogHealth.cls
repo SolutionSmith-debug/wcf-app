@@ -17,7 +17,7 @@
 @RestResource(urlMapping='/wcfmemberdoghealth/v1/*')
 global without sharing class WCF_MemberDogHealth {
     public static final Integer TESTS_MAX = 40, TEXT_MAX = 80;
-    static final Set<String> PAPERS = new Set<String>{ 'Vaccination record', 'License or registration', 'Lab result', 'Travel form' };
+    static final Set<String> PAPER_KINDS = new Set<String>{ 'Vaccination record', 'License or registration', 'Lab result', 'Travel form' };
 
     @HttpGet
     global static void doGet() {
@@ -73,7 +73,7 @@ global without sharing class WCF_MemberDogHealth {
         }
         for (WCF_Handler_Upload__c u : [SELECT Id, Dog__c, Category__c, Taken_On__c, Due_On__c, Due_For__c, File_Name__c, CreatedDate,
                 (SELECT Tested_For__c, Result__c FROM WCF_Dog_Tests__r ORDER BY Line__c, Name) FROM WCF_Handler_Upload__c
-                WHERE Handler__c = :cid AND Dog__c IN :dogIds AND Kind__c = 'Dog document' AND Category__c IN :PAPERS
+                WHERE Handler__c = :cid AND Dog__c IN :dogIds AND Kind__c = 'Dog document' AND Category__c IN :PAPER_KINDS
                 ORDER BY Taken_On__c DESC NULLS LAST, CreatedDate DESC LIMIT 200])
             papers.add(new Map<String, Object>{ 'id' => u.Id, 'dogId' => u.Dog__c, 'category' => u.Category__c, 'takenOn' => WCF_DogHealth.ymd(u.Taken_On__c),
                 'dueOn' => WCF_DogHealth.ymd(u.Due_On__c), 'dueFor' => u.Due_For__c, 'fileName' => u.File_Name__c, 'tests' => WCF_DogHealth.tests(u.WCF_Dog_Tests__r) });
