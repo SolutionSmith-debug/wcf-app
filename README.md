@@ -59,6 +59,8 @@ Salesforce test fails nothing is saved there and the site isn't touched. It can'
 - **The tag `dev-site`** is the commit both now hold. After a release from the Mac, move it by hand.
 - **Access given by hand in LetterFix** has to be in the repository too: saving a permission set replaces all of it, so a release
   stops if LetterFix holds something the file doesn't (`scripts/letterfix-kept.mjs`).
+- **Code tied to a scheduled job** saves only while LetterFix's Deployment Settings say "Allow deployments of components when
+  corresponding Apex jobs are pending or in progress". With it off, Salesforce refuses the whole save.
 - **A change to the 3D dog** goes to that private repository as well as the Mac.
 - **Rehearse** with Actions > release > Run workflow: it signs in everywhere and sends nothing. It compares with
   the tag, or with a commit you give. Tick "mark" to set the tag to that commit once the rehearsal passes.
