@@ -108,3 +108,5 @@
 .wcf-fields { display: flex; flex-direction: column; gap: 10px; }
 .wcf-label { display: block; font-weight: 700; }
 .wcf-post .open-who, .forum-write .open-who { flex: 1 1 200px; min-width: 0; }
+.open-people > li { align-items: center; }
+.open-pick + .search-row { margin-top: 14px; }

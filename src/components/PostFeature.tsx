@@ -17,4 +17,4 @@ export function PostTitle({ p }: { p: Featured }) {
 }
 
 /** What someone earned: under the words. */
-export const PostGift = ({ gift }: { gift: string | null }) => (gift ? <p className="feature-gift"><span>From WCF</span> <strong>{gift}</strong></p> : null);
+export const PostGift = ({ gift }: { gift: string | null }) => (gift ? <p className="feature-gift"><span>WCF sent</span> <strong>{gift}</strong></p> : null);

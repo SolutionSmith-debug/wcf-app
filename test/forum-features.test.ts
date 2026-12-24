@@ -73,12 +73,12 @@ describe("as the signed-in moderator", () => {
   });
 
   it("a post about a person waits for their yes, and no moderator can show it without one", async () => {
-    const r = await post("/say", { kind: "wcf", cohortId: null, groupId: null, text: "Every day in December", title: "31 days", feature: "reward", about: CONTACT_A, gift: "A cooler" });
+    const r = await post("/say", { kind: "wcf", cohortId: null, groupId: null, text: "Every day in December", title: "30 days", feature: "reward", about: CONTACT_A, gift: "A cooler" });
     const p = r.body.post as { id: string };
     expect(p).toMatchObject({ status: "waiting", heldFor: "yes", card: { about: { personId: CONTACT_A, name: "Ann Example" }, answer: "asked", gift: "A cooler" } });
     expect(JSON.stringify(r.body)).not.toMatch(/leak@|score/);
     expect(await post("/decide", { id: p.id, action: "show" })).toEqual({ status: 409, body: { error: "needs_yes" } });
-    expect(JSON.stringify(await logs())).not.toMatch(/Ann|003WK|cooler|31 days/);
+    expect(JSON.stringify(await logs())).not.toMatch(/Ann|003WK|cooler|30 days/);
     // Not about someone outside the community, and never written by the person it is about.
     expect(await post("/say", { ...spot, dog: undefined, about: "003WK0000000ZZZZZZ" })).toEqual({ status: 409, body: { error: "not_member" } });
     ff.staff.ownContact = CONTACT_A;

@@ -647,9 +647,9 @@ const memberSteps = (t) => [
     await t.page.locator(".forum-kind", { hasText: "Groups" }).locator("button", { hasText: "Change" }).first().click();
     await t.page.waitForFunction(() => document.querySelectorAll(".forum-group-form").length === 2);
   }],
-  ["/community (writing a spotlight about a person, a coach being named)", async () => {
+  ["/member-community (writing a spotlight about a person, a coach being named)", async () => {
     await t.page.locator('section[aria-labelledby="mc-coaches"] button', { hasText: "Name a coach" }).click();
-    await t.page.locator('section[aria-labelledby="mc-spaces"] li', { hasText: "From WCF" }).locator("button").first().click();
+    await t.page.locator('section[aria-labelledby="mc-spaces"] tr', { hasText: "From WCF" }).locator("button").first().click();
     await t.page.waitForSelector(".wcf-post");
     await t.page.locator(".wcf-post label", { hasText: "A spotlight for the month" }).click();
     await t.page.waitForSelector(".wcf-post select");

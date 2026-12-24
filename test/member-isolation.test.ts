@@ -3187,18 +3187,18 @@ describe("the member community: a member reaches only their own spaces, and noth
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
     const KEY = "community/0123abcd-0123-4abc-8def-0123456789ab";
-    const p = seed({ kind: "wcf", text: "Thirty-one days", status: "waiting", heldFor: "Yes", shownOn: null, picture: testJpeg(300, 200), alt: "Ann at the gym", card: { title: "Every day", feature: "reward", gift: "A cooler", about: CONTACT_A, answer: "asked", video: KEY } });
+    const p = seed({ kind: "wcf", text: "Thirty days", status: "waiting", heldFor: "Yes", shownOn: null, picture: testJpeg(300, 200), alt: "Ann at the gym", card: { title: "Every day", feature: "reward", gift: "A cooler", about: CONTACT_A, answer: "asked", video: KEY } });
     type Card = { about: string | null; aboutMe: boolean; video: string | null; title: string | null };
     type WithAsks = Feed & { asks: { ref: string; text: string; card: Card }[] };
     const read = async (who: Browser) => (await who.go(F)).json<WithAsks>();
     const raw = await (await a.go(F)).text(), mine = JSON.parse(raw) as WithAsks;
-    expect(mine.asks).toMatchObject([{ state: "waiting", wcf: true, text: "Thirty-one days", card: { title: "Every day", feature: "reward", about: "Ann E.", aboutMe: true, gift: "A cooler", dog: null, month: null } }]);
+    expect(mine.asks).toMatchObject([{ state: "waiting", wcf: true, text: "Thirty days", card: { title: "Every day", feature: "reward", about: "Ann E.", aboutMe: true, gift: "A cooler", dog: null, month: null } }]);
     expect(raw).not.toMatch(LEAKS);
     expect(raw).not.toContain(KEY);
     expect(await (await a.go(`${F}/new`)).json()).toMatchObject({ asks: 1 });
     // Bo sees nothing of it, and no handle, Ann's or made up, lets Bo answer or play it.
     const bos = await (await b.go(F)).text();
-    expect(bos).not.toMatch(/Thirty-one|Every day|Ann E/);
+    expect(bos).not.toMatch(/Thirty|Every day|Ann E/);
     expect(JSON.parse(bos)).toMatchObject({ asks: [] });
     const { ref, card } = mine.asks[0], forged = await sealFor({ p: "fpost", c: CONTACT_B, i: p.id });
     for (const x of [ref, forged, p.id]) for (const yes of [true, false]) expect((await b.post(`${F}/about`, { post: x, yes })).status).toBe(404);
@@ -3208,7 +3208,7 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect(await a.post(`${F}/about`, { post: ref, yes: true })).toEqual({ status: 200, body: { yes: true } });
     // Everyone sees it now, by first name and last initial. Nobody can post, reply to it as a report, or take back someone else's yes.
     const shown = (await read(b)).spaces.find((s) => s.kind === "wcf")!;
-    expect(shown.posts[0]).toMatchObject({ text: "Thirty-one days", wcf: true, name: null, card: { about: "Ann E.", aboutMe: false, title: "Every day" } });
+    expect(shown.posts[0]).toMatchObject({ text: "Thirty days", wcf: true, name: null, card: { about: "Ann E.", aboutMe: false, title: "Every day" } });
     expect((await b.post(`${F}/post`, { space: shown.ref, text: "Hi" })).status).toBe(404);
     expect((await b.post(`${F}/about`, { post: shown.posts[0].ref, yes: false })).status).toBe(404);
     // The video plays from the app's storage, in the pieces a player asks for.
@@ -3218,7 +3218,7 @@ describe("the member community: a member reaches only their own spaces, and noth
     // Ann takes the yes back: gone for everyone.
     const again = (await read(a)).spaces.find((s) => s.kind === "wcf")!.posts[0];
     expect((await a.post(`${F}/about`, { post: again.ref, yes: false })).status).toBe(200);
-    expect(await (await b.go(F)).text()).not.toMatch(/Thirty-one|Ann E/);
+    expect(await (await b.go(F)).text()).not.toMatch(/Thirty|Ann E/);
     expect((await b.go(`${F}/video/${(shown.posts[0].card as Card).video}`)).status).toBe(404);
     const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.forum' ORDER BY id").all()).results;
     expect(log).toEqual([{ record_id: CONTACT_A, detail: "yes to a post about them" }, { record_id: CONTACT_A, detail: "no to a post about them" }]);

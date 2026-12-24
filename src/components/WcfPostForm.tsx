@@ -109,7 +109,7 @@ export function WcfPostForm({ space, name, topics, send }: {
         {titled && (
           <div className="field">
             <label htmlFor={`${id}-t`}>{space.kind === "standard" ? "What the dog does" : kind ? "Title" : "Title (optional)"}</label>
-            <input id={`${id}-t`} type="text" maxLength={TITLE_MAX} placeholder={space.kind === "standard" ? "Heel" : kind === "reward" ? "31 days in a row" : kind === "spotlight" ? "Dog of the month" : ""} value={f.title} onChange={set("title")} />
+            <input id={`${id}-t`} type="text" maxLength={TITLE_MAX} placeholder={space.kind === "standard" ? "Heel" : kind === "reward" ? "30 days in a row" : kind === "spotlight" ? "Dog of the month" : ""} value={f.title} onChange={set("title")} />
           </div>
         )}
         <div className="field">
@@ -117,7 +117,7 @@ export function WcfPostForm({ space, name, topics, send }: {
           <textarea id={id} rows={4} value={f.text} aria-describedby={`${id}-n`} onChange={set("text")} />
           <p className="hint" id={`${id}-n`}>{left >= 0 ? `${left.toLocaleString("en-US")} characters left.` : `${(-left).toLocaleString("en-US")} characters too long.`} Members see &ldquo;Warriors Choice Foundation&rdquo;, not your name.</p>
         </div>
-        {kind === "reward" && <div className="field"><label htmlFor={`${id}-g`}>What WCF sent them</label><input id={`${id}-g`} type="text" maxLength={GIFT_MAX} placeholder="A box of steaks" value={f.gift} onChange={set("gift")} /></div>}
+        {kind === "reward" && <div className="field"><label htmlFor={`${id}-g`}>What WCF sent them</label><input id={`${id}-g`} type="text" maxLength={GIFT_MAX} placeholder="A WCF cooler" value={f.gift} onChange={set("gift")} /></div>}
         {topics.length > 0 && (
           <div className="field forum-topic">
             <label htmlFor={`${id}-o`}>Topic</label>

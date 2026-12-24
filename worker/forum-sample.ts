@@ -152,8 +152,8 @@ function db(): Store {
   add("wcf", null, null, "Jamie shows up early, stacks the chairs after, and has driven three classmates to events this fall. Thank you, Jamie.", 30, {
     title: "Thank you, Jamie", feature: "spotlight", month, about: JAMIE, answer: "yes", photo: "069SAMPLE000904", alt: art,
   });
-  add("wcf", null, null, "Thirty days in a row, before work, in the cold. Dinner is on us.", 7, {
-    title: "30 mornings in a row", feature: "reward", about: AVERY, answer: "yes", gift: "A box of steaks", photo: "069SAMPLE000905", alt: art,
+  add("wcf", null, null, "Thirty days in a row, before work, in the cold. That took some doing.", 7, {
+    title: "30 mornings in a row", feature: "reward", about: AVERY, answer: "yes", gift: "A WCF cooler", photo: "069SAMPLE000905", alt: art,
   });
   add("wcf", null, null, "Sam hasn't missed a morning walk since the class started, and has two others walking now too.", 6, {
     title: "Sam keeps people moving", feature: "reward", about: ME, answer: "asked", gift: "A WCF jacket", status: "waiting", heldFor: "yes", shownOn: null,

@@ -71,7 +71,7 @@ function Mine({ me, onChanged, onEnd }: { me: MemberContacts["me"]; onChanged: (
         Never your email, phone number or last name. You don&rsquo;t have to answer anyone, and you can stop at any time.
       </p>
       {!me.takes ? <p><a className="btn-line" href="/member/messages" onClick={onLink}>Turn on private messages first</a></p> : (
-        <fieldset className="field">
+        <fieldset className="field open-pick">
           <legend>What are you glad to talk about? Pick any, or none.</legend>
           {HELP.map((h) => <Check key={h.value} checked={help.includes(h.value)} onChange={(on) => setHelp((now) => HELP.map((x) => x.value).filter((v) => (v === h.value ? on : now.includes(v))))}>{h.label}</Check>)}
         </fieldset>
