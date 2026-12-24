@@ -27,6 +27,8 @@ import { pollInterest } from "./interest";
 import { readOutbox } from "./mail";
 import { application, settlePayments } from "./application";
 import { checkin } from "./checkin";
+import { classDates } from "./class-dates";
+import { classNotes } from "./class-notes";
 import { governance } from "./governance";
 import { staffAccess } from "./staff-access";
 import { handler } from "./handler";
@@ -55,6 +57,8 @@ import { approvals } from "./approvals";
 import { merges } from "./merge";
 import { board } from "./board";
 import { teams } from "./teams";
+import { nextClass } from "./next-class";
+import { formTimeMember, formTimeStaff } from "./form-time";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
 import { finance } from "./finance";
@@ -463,6 +467,9 @@ app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
 member.route("/application", application);
 member.route("/handler", handler);
 member.route("/checkin", checkin);
+// When they can start a class, and the place held for them (class-dates.ts). How long a form took (form-time.ts).
+member.route("/class-dates", classDates);
+member.route("/form-time", formTimeMember);
 // Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
 member.route("/photo", photo);
 // WCF events and volunteering for every account, and whether WCF has them in a program (member-events.ts).
@@ -505,6 +512,10 @@ app.route("/api/merge", merges);
 app.route("/api/board", board);
 // Resiliency teams: build them by drag and drop; Salesforce keeps each team's Google Chat space in step (teams.ts).
 app.route("/api/teams", teams);
+// The next class: who is expected, swaps, missed sessions (next-class.ts), facilitators' notes (class-notes.ts), time on forms (form-time.ts).
+app.route("/api/next-class", nextClass);
+app.route("/api/class-notes", classNotes);
+app.route("/api/form-time", formTimeStaff);
 // Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).
 app.route("/api/tools", tools);
 // My work: everything waiting on the signed-in staff member, by track (todo.ts).

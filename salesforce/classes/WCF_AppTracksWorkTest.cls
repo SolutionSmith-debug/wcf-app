@@ -60,6 +60,8 @@ private class WCF_AppTracksWorkTest {
             if (p.path.startsWith('attendance/')) WCF_AppAttendance.doPost();
             else if (p.path.startsWith('postclass/')) WCF_AppPostClass.doPost();
             else if (p.path.startsWith('teams/')) WCF_AppTeams.doPost();
+            else if (p.path.startsWith('next-class/')) WCF_AppNextClass.doPost();
+            else if (p.path.startsWith('class-notes/')) WCF_AppClassNotes.doPost();
             else WCF_AppTools.doPost();
         }
         else if (p.api == 'wcftrain') WCF_AppTraining.doPost();
@@ -98,6 +100,26 @@ private class WCF_AppTracksWorkTest {
         });
         System.assertEquals('Alpha', [SELECT Team__c FROM Program_Enrollment__c WHERE Id = :seat].Team__c);
         System.assertEquals('Mailed', [SELECT Binder_Status__c FROM Program_Enrollment__c WHERE Id = :binder].Binder_Status__c);
+    }
+
+    @IsTest static void resiliencyPlansItsClassesAndKeepsNotes() {
+        Id now = [SELECT Id FROM Cohort__c WHERE Name = 'Track Work Now'].Id, seat = [SELECT Id FROM Program_Enrollment__c WHERE Cohort__c = :now].Id;
+        List<Contact> cs = new List<Contact>();
+        for (Integer i = 0; i < 3; i++) cs.add(new Contact(FirstName = 'Zz' + i, LastName = 'TrackWait', Email = 'zz.trackwait' + i + '@example.org', Interest_Status__c = 'Awaiting Cohort',
+            Cohort_Wait_Since__c = Date.today().addDays(-30 + i)));
+        insert cs;
+        Date d = Date.today().addDays(30);
+        Cohort__c next = new Cohort__c(Name = 'Track Work Next', Status__c = 'Planned', Cohort_Type__c = 'Veteran', Start_Date__c = d, Session_1_Date__c = d, Capacity__c = 2, Seat_Assignment__c = 'Offer seats');
+        insert next;
+        Map<Id, Id> held = new Map<Id, Id>();
+        for (WCF_Seat_Offer__c o : [SELECT Id, Contact__c FROM WCF_Seat_Offer__c WHERE Cohort__c = :next.Id]) held.put(o.Contact__c, o.Id);
+        onlyFor(RES, WCF_AppTestRoles.onTrack('resclass', RES), new List<Press>{
+            new Press('wcfapp', 'class-notes/add', new Map<String, Object>{ 'cohort' => now, 'person' => who('TrackWork'), 'tookPart' => null, 'text' => 'Asked good questions' }),
+            new Press('wcfapp', 'next-class/keep', new Map<String, Object>{ 'enrollment' => seat, 'keep' => true }),
+            new Press('wcfapp', 'next-class/change', new Map<String, Object>{ 'cohort' => next.Id, 'out' => held.get(cs[0].Id), 'person' => cs[2].Id, 'reason' => 'Said yes by phone' }),
+            new Press('wcfapp', 'next-class/confirm', new Map<String, Object>{ 'offer' => held.get(cs[1].Id) })
+        });
+        System.assertEquals('Enrolled', [SELECT Status__c FROM Program_Enrollment__c WHERE Cohort__c = :next.Id AND Contact__c = :cs[1].Id].Status__c);
     }
 
     @IsTest static void canineOperationsSavesItsOwnWork() {

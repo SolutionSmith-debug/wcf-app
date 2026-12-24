@@ -8,6 +8,9 @@ import { PersonPage } from "./pages/PersonPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { ResiliencyPage } from "./pages/ResiliencyPage";
 import { TeamsPage } from "./pages/TeamsPage";
+import { NextClassPage } from "./pages/NextClassPage";
+import { ClassNotesPage } from "./pages/ClassNotesPage";
+import { FormTimePage } from "./pages/FormTimePage";
 import { ServiceDogPage } from "./pages/ServiceDogPage";
 import { HandlerPracticePage } from "./pages/HandlerPracticePage";
 import { HandlerUploadsPage } from "./pages/HandlerUploadsPage";
@@ -62,6 +65,9 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "people" && <PeoplePage />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
+      {route.name === "nextClass" && <NextClassPage cohort={route.cohort} />}
+      {route.name === "classNotes" && <ClassNotesPage key={route.cohort} cohort={route.cohort} />}
+      {route.name === "formTime" && <FormTimePage />}
       {route.name === "dropoff" && <DropOffPage since={route.since} />}
       {route.name === "progress" && <ProgressPage group={route.group} area={route.area} point={route.point} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
