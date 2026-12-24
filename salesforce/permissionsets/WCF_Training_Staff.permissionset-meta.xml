@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>Handler training for WCF trainers and staff: read every handler's module progress and quiz tries, mark written answers, open a module early for one handler, set up one-on-one sessions and share notes from them, and keep the modules and quiz questions up to date. No deletes.</description>
+    <description>Handler training for WCF trainers: see handlers&#39; module progress and quizzes, mark written answers, open a module early, run one-on-one sessions and share their notes, and keep modules and questions up to date. No deletes.</description>
     <fieldPermissions>
         <editable>true</editable>
         <field>WCF_Command_Lesson__c.About__c</field>
