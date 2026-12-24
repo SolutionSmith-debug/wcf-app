@@ -283,7 +283,7 @@ export function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: strin
       <h1>Week {week} workbook</h1>
       {book.page?.title && <p className="lede">{book.page.title}</p>}
       <nav className="book-weeks" aria-label="Weeks">
-        {lessonsOf("class").map((w) => <a key={w} href={lessonHref("class", w)} onClick={onLink} aria-current={w === week ? "page" : undefined}><span className="sr-only">Week </span>{w}</a>)}
+        {lessonsOf("class").map((w) => <a key={w} href={lessonHref("class", w)} onClick={onLink} className="chip" aria-current={w === week ? "page" : undefined}><span className="sr-only">Week </span>{w}</a>)}
       </nav>
       {!book.page && !book.problem && <p className="empty">Loading…</p>}
       {book.problem === "off" && <p className="notice-plain">Your workbook will open here soon.</p>}
@@ -319,7 +319,7 @@ export function WorkbookPanel({ onEnd, pdf }: { onEnd: (why: string) => void; pd
       <nav className="book-weeks" aria-label="Workbook weeks">
         {lessonsOf("class").map((w) => {
           const wrote = places.some((p) => p.n === w && p.written > 0);
-          return <a key={w} href={lessonHref("class", w)} onClick={onLink} className={wrote ? "wrote" : undefined}><span className="sr-only">Week </span>{w}{wrote && <span className="sr-only">, you wrote here</span>}</a>;
+          return <a key={w} href={lessonHref("class", w)} onClick={onLink} className="chip"><span className="sr-only">Week </span>{w}{wrote && <><span aria-hidden="true">&nbsp;✓</span><span className="sr-only">, you wrote here</span></>}</a>;
         })}
       </nav>
       {pdf}

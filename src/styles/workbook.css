@@ -22,12 +22,9 @@
 .book-part { margin-top: 20px; }
 .book-section { margin: 0 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); font-size: 18px; font-weight: 700; }
 
-/* Weeks 1 to 7. A black square = something is written there. */
+/* Weeks 1 to 7. A tick = something is written there. */
 .book-weeks { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; }
-.book-weeks a { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid var(--edge); border-radius: var(--r2); background: var(--paper); color: var(--ink); font-size: 18px; font-weight: 700; text-decoration: none; }
-.book-weeks a:hover { background: var(--chip); }
-.book-weeks a.wrote { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.book-weeks a[aria-current] { background: #DB0000; border-color: #DB0000; color: #fff; }
+.book-weeks .chip { min-width: 44px; min-height: 44px; padding: 6px 12px; font-size: 18px; font-weight: 700; }
 
 /* Staff side. */
 .book-q { margin: 0 0 6px; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }

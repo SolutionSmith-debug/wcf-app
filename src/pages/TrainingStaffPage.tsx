@@ -17,7 +17,8 @@ export function TrainingStaffPage() {
   const head = (
     <div className="page-head">
       <h1>Handler training</h1>
-      <p className="fresh">Quizzes waiting for a trainer, and each handler&rsquo;s modules.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>} <a href="/workbook?side=dogs" onClick={onLink}>What handlers ask in their lessons</a></p>
+      <p className="fresh">Quizzes waiting for a trainer, and each handler&rsquo;s modules.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+      <p><a className="go" href="/workbook?side=dogs" onClick={onLink}>What handlers ask in their lessons</a></p>
     </div>
   );
   if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
