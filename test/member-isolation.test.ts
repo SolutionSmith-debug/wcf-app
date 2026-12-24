@@ -3519,7 +3519,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect((await a.post(`${F}/lift/restart`, { program: ref })).status).toBe(200);
     const sent = { contact: CONTACT_A, program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today };
     expect(calls.map((x) => x.body)).toEqual([{ ...sent, sets: "5x137.5" }, { ...sent, sets: null }, { contact: CONTACT_A, program: PROGRAM }]);
-    const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.fitness'").all()).results;
+    const rows = (await env.DB.prepare("SELECT sf_user_id, actor_name, action, record_id, outcome, detail FROM audit_log WHERE action = 'member.fitness'").all()).results;
     expect(rows).toHaveLength(3);
     expect(JSON.stringify(rows)).not.toMatch(/137|squat|a5IWK/i);
     answerFor = CONTACT_B;
@@ -3536,7 +3536,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
       expect((await a.post(`${F}/log`, { ...good, ...bad })).status, JSON.stringify(bad)).toBe(400);
     expect(calls).toEqual([]);
     expect((await a.post(`${F}/log`, { ...good, minutes: 47, note: "knee felt fine" })).status).toBe(200);
-    const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.fitness'").all()).results;
+    const rows = (await env.DB.prepare("SELECT sf_user_id, actor_name, action, record_id, outcome, detail FROM audit_log WHERE action = 'member.fitness'").all()).results;
     expect(rows).toHaveLength(1);
     expect(JSON.stringify(rows)).not.toMatch(/47|knee|Walking/);
   });

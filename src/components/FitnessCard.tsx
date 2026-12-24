@@ -45,7 +45,7 @@ export function FitnessCard({ item: i, level = 2, tag, children }: { item: Fitne
           <details className="fit-how">
             <summary>{recipe ? "Get the recipe" : i.kind === "Program" ? "How it works" : "How to do it"}<span className="sr-only">: {i.title}</span></summary>
             {i.needs.length > 0 && <><p className="fit-sub">{recipe ? "Ingredients" : "What you need"}</p><ul>{i.needs.map((x, k) => <li key={k}>{x}</li>)}</ul></>}
-            <p className="fit-sub">{i.kind === "Program" ? "How it works" : "Steps"}</p>
+            <p className="fit-sub">{i.kind === "Program" ? "Before you start" : "Steps"}</p>
             <ol>{i.steps.map((x, k) => <li key={k}>{x}</li>)}</ol>
           </details>
         )}

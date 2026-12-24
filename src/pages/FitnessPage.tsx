@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "rea
 import { FirstRows } from "../components/FirstRows";
 import { FitnessCard } from "../components/FitnessCard";
 import { DayTable, HowTo } from "../components/LiftViews";
+import { plural } from "../lib/development-api";
 import { PersonLink, Section } from "../components/Section";
 import { oneLine } from "../lib/donor-pages";
 import {
@@ -129,7 +130,7 @@ function Item({ i, pages, busy, run, onEdit }: { i: StaffFitnessItem; pages: Sta
     <>
       <h3 className="dp-name">{i.title}{over && <> <span className="tag">Ended</span></>}</h3>
       <p className="row-meta">
-        {i.kind === "Exercise" ? i.about : i.kind === "Program" ? `${readPlan(i.plan ?? "").weeks.length} weeks, about ${i.minutes} minutes a day` : i.kind === "Challenge" ? `${shortDate(i.starts)} to ${shortDate(i.ends)}` : `${i.minutes} minutes${i.activity ? `, ${i.activity}` : ""}`}
+        {i.kind === "Exercise" ? i.about : i.kind === "Program" ? `${plural(readPlan(i.plan ?? "").weeks.length, "week")}, about ${i.minutes} minutes a day` : i.kind === "Challenge" ? `${shortDate(i.starts)} to ${shortDate(i.ends)}` : `${i.minutes} minutes${i.activity ? `, ${i.activity}` : ""}`}
         {i.shown && i.shownOn && <>. Shown{i.shownBy && ` by ${i.shownBy}`}, {etTime(i.shownOn)}</>}
         {i.used && (i.kind === "Challenge" ? ". Someone has joined, so its goal and dates are locked" : i.kind !== "Recipe" ? ". Someone has logged it" : "")}
       </p>
