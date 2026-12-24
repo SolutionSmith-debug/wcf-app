@@ -39,6 +39,7 @@ import {
   type ForumOverview, type ForumSettings, type HideReason, type SpaceKey, type StaffCursor, type StaffGroup, type StaffMessage, type StaffMessageLine, type StaffPost,
   type StaffSpace, type StaffSpaceData, type StaffThread,
 } from "../src/lib/forum";
+import { readShared } from "../src/lib/member-workouts";
 import { MESSAGE_MAX, REPORT_CONTEXT } from "../src/lib/messages";
 
 export const forumStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -84,7 +85,7 @@ export function cleanStaffPost(x: unknown): StaffPost | null {
   const d = obj(o.decided);
   const action = d.action === "show" || d.action === "hide" ? d.action : null;
   return {
-    id: o.id, ref: line(o.ref, 20) ?? "", ...space, space: line(o.space, 120), topic: line(o.topic, GROUP_NAME_MAX), picture: hasPicture, alt: hasPicture ? line(o.alt, ALT_MAX) : null,
+    id: o.id, ref: line(o.ref, 20) ?? "", ...space, space: line(o.space, 120), topic: line(o.topic, GROUP_NAME_MAX), picture: hasPicture, alt: hasPicture ? line(o.alt, ALT_MAX) : null, workout: readShared(o.workout),
     replyTo: isId(o.replyTo) ? { id: o.replyTo, text: cleanPostText(o.replyToText, POST_MAX)?.slice(0, 300) ?? null } : null,
     author, postedBy: author ? null : line(o.postedBy, 120), text, at, status: o.status,
     // Nothing about how their own post was handled reaches a moderator who is also a participant.
@@ -106,7 +107,7 @@ function cleanSpace(x: unknown): StaffSpace | null {
 function messageLine(x: unknown): StaffMessageLine | null {
   const o = obj(x);
   const text = cleanPostText(o.text, MESSAGE_MAX), at = iso(o.at);
-  return text && at && isStaffStatus(o.status) ? { from: personIn(o.from), text, at, status: o.status } : null;
+  return text && at && isStaffStatus(o.status) ? { from: personIn(o.from), text, workout: readShared(o.workout), at, status: o.status } : null;
 }
 /** A reported private message and the few before it. Anything more that Salesforce sent would stop here. */
 export function cleanStaffMessage(x: unknown): StaffMessage | null {

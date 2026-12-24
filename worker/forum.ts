@@ -8,7 +8,7 @@
 //   GET  /photo/:ref   the photo on a post they can see
 //   POST /open         {group: ref}, {topic: ref} or {space: ref}   a group they joined, one topic in the graduates' space, or one of their spaces again
 //   POST /older        {more: ref}                    older threads in one of their spaces
-//   POST /post         {space: ref, text, topic?, photo?, alt?}   start a thread; photo = a JPEG as base64
+//   POST /post         {space: ref, text, topic?, photo?, alt?, workout?}   start a thread; photo = a JPEG as base64, workout = one they built (workouts.ts)
 //   POST /reply        {post: ref, text}              reply under a thread
 //   POST /report       {post: ref, reason}            "Report this post"
 //   POST /remove       {post: ref}                    take back their own post or reply
@@ -44,6 +44,7 @@ import {
   ABOUT_MAX, ALT_MAX, GROUPS_MAX, GROUP_NAME_MAX, PAGE, POST_MAX, REPLY_MAX, cleanLine, cleanPostText, isReportReason, isSpaceKind,
   type ForumGroup, type ForumNew, type ForumPost, type ForumPosted, type ForumReply, type ForumSpace, type ForumTopic, type MemberForum, type PostState, type ReportReason,
 } from "../src/lib/forum";
+import { readShared, type BuiltWorkout } from "../src/lib/member-workouts";
 
 export const FORUM_BASE = "/services/apexrest/wcfmemberforum/v1";
 
@@ -63,7 +64,7 @@ const STATES: readonly PostState[] = ["shown", "waiting", "hidden", "gone"];
 
 /** A post with its Salesforce ids kept only until they're swapped for refs. */
 type RawReply = Omit<ForumReply, "ref" | "photo" | "person"> & { id: string; photoId: string | null; personId: string | null };
-type RawPost = RawReply & { replies: RawReply[]; topic: string | null; hasPicture: boolean; alt: string | null };
+type RawPost = RawReply & { replies: RawReply[]; topic: string | null; hasPicture: boolean; alt: string | null; workout: BuiltWorkout | null };
 
 /**
  * One post or reply, field by field. A post that is gone keeps nothing but its time. A waiting or hidden post that
@@ -93,7 +94,7 @@ function shapePost(raw: Record<string, unknown>): RawPost | null {
   const replies = list(raw.replies).map((r) => shapeReply(r, REPLY_MAX)).filter((r): r is RawReply => r !== null && r.state !== "gone").slice(0, MAX_REPLIES_SHOWN);
   const gone = top.state === "gone", hasPicture = !gone && raw.picture === true;
   return gone && replies.length === 0 ? null
-    : { ...top, replies, topic: gone ? null : line(raw.topic, GROUP_NAME_MAX), hasPicture, alt: hasPicture ? line(raw.alt, ALT_MAX) : null };
+    : { ...top, replies, topic: gone ? null : line(raw.topic, GROUP_NAME_MAX), hasPicture, alt: hasPicture ? line(raw.alt, ALT_MAX) : null, workout: gone ? null : readShared(raw.workout) };
 }
 
 async function withReplyRefs(env: Env, contactId: string, r: RawReply): Promise<ForumReply> {
@@ -104,9 +105,9 @@ async function withReplyRefs(env: Env, contactId: string, r: RawReply): Promise<
   };
 }
 async function withPostRefs(env: Env, contactId: string, p: RawPost): Promise<ForumPost> {
-  const { replies, topic, hasPicture, alt, ...top } = p;
+  const { replies, topic, hasPicture, alt, workout, ...top } = p;
   return {
-    ...(await withReplyRefs(env, contactId, top)), topic, picture: hasPicture ? await refTo(env, contactId, "fpic", p.id) : null, alt,
+    ...(await withReplyRefs(env, contactId, top)), topic, picture: hasPicture ? await refTo(env, contactId, "fpic", p.id) : null, alt, workout,
     replies: await Promise.all(replies.map((r) => withReplyRefs(env, contactId, r))),
   };
 }
@@ -236,7 +237,7 @@ async function posted(env: Env, contactId: string, raw: Record<string, unknown>,
   return { post, support: raw.support === true };
 }
 
-interface NewPost { space: SpaceAt; text: string; topic: string | null; jpeg: Uint8Array | null; alt: string | null }
+interface NewPost { space: SpaceAt; text: string; topic: string | null; jpeg: Uint8Array | null; alt: string | null; workout: string | null }
 /** The photo goes to Salesforce first, on no record, and the post that follows takes it. One that is never taken is swept away there. */
 async function newPost(env: Env, contactId: string, v: NewPost, mock: boolean): Promise<ForumPosted> {
   let photo: string | null = null;
@@ -246,7 +247,7 @@ async function newPost(env: Env, contactId: string, v: NewPost, mock: boolean): 
     if (!isPhotoId(r.photo)) throw new SalesforceError("upstream", "photo not saved");
     photo = r.photo;
   }
-  const body = { ...spaceBody(v.space), text: v.text, ...(v.topic ? { topic: v.topic } : {}), ...(photo ? { photo, ...(v.alt ? { alt: v.alt } : {}) } : {}) };
+  const body = { ...spaceBody(v.space), text: v.text, ...(v.topic ? { topic: v.topic } : {}), ...(photo ? { photo, ...(v.alt ? { alt: v.alt } : {}) } : {}), ...(v.workout ? { workout: v.workout } : {}) };
   return posted(env, contactId, await ask(env, mock, "/post", contactId, body), true);
 }
 
@@ -341,24 +342,25 @@ forum.post("/older", requireAppWrite, async (c) => {
   }
 });
 
-/** {space: ref from their own page, text}, and with it maybe a topic's ref (graduates), a photo and what's in it. */
+/** {space: ref from their own page, text}, and with it maybe a topic's ref (graduates), a photo and what's in it, and one of their own workouts. */
 forum.post("/post", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   const m = c.get("member");
-  if (!only(b, ["space", "text"], ["topic", "photo", "alt"]) || (b.alt !== undefined && b.photo === undefined)) return c.json({ error: "bad_request" }, 400);
+  if (!only(b, ["space", "text"], ["topic", "photo", "alt", "workout"]) || (b.alt !== undefined && b.photo === undefined)) return c.json({ error: "bad_request" }, 400);
   const text = cleanPostText(b.text, POST_MAX);
   const alt = b.alt === undefined ? null : cleanLine(b.alt, ALT_MAX);
   if (!text || (b.alt !== undefined && !alt)) return c.json({ error: "bad_text" }, 400);
   const space = await openSpaceRef(c.env, m.contactId, b.space);
   const topic = b.topic === undefined ? null : await idIn(c.env, m.contactId, "ftopic", b.topic);
-  if (!space || (b.topic !== undefined && (!topic || space.kind !== "graduates"))) return c.json({ error: "not_found" }, 404);
+  const workout = b.workout === undefined ? null : await idIn(c.env, m.contactId, "fitmine", b.workout);
+  if (!space || (b.topic !== undefined && (!topic || space.kind !== "graduates")) || (b.workout !== undefined && !workout)) return c.json({ error: "not_found" }, 404);
   const jpeg = b.photo === undefined ? null : photoField(b.photo);
   if (typeof jpeg === "string") return c.json({ error: jpeg === "photo_required" ? "no_file" : jpeg }, 400);
   const w = await slowDown(c.env, "member-forum-post", m.memberId, POST_LIMIT);
   if (w) return wait(c, w);
   try {
-    const r = await newPost(c.env, m.contactId, { space, text, topic, jpeg, alt }, mock(c));
-    await log(c, "member.forum", m.contactId, "ok", jpeg ? "post with a photo" : "post");
+    const r = await newPost(c.env, m.contactId, { space, text, topic, jpeg, alt, workout }, mock(c));
+    await log(c, "member.forum", m.contactId, "ok", workout ? "post with a workout" : jpeg ? "post with a photo" : "post"); // never which workout
     return c.json(r);
   } catch (e) {
     return trouble(c, "post", e);

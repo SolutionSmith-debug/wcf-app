@@ -9,7 +9,7 @@
  *   GET  /services/apexrest/wcfmemberforum/v1/photo?contact=<Contact Id>&post=<Post Id>    the photo on a post they can see
  *   POST /services/apexrest/wcfmemberforum/v1/page    {"contact","kind","cohort"|"group","topic","before":{"at","id"}}
  *        One of the member's spaces, or one topic in the graduates' space: the newest threads, or the ones before a place.
- *   POST /services/apexrest/wcfmemberforum/v1/post    {"contact","kind","cohort"|"group","topic","text","photo","alt"}
+ *   POST /services/apexrest/wcfmemberforum/v1/post    {"contact","kind","cohort"|"group","topic","text","photo","alt","workout"}   workout = one of their own (WCF_MemberWorkouts): the post keeps a copy
  *   POST /services/apexrest/wcfmemberforum/v1/photo?contact=<Contact Id>    body = the JPEG for the post being written. The app
  *        sends it just before `post`, in the same request of the member's. Not on any record until then.
  *   POST /services/apexrest/wcfmemberforum/v1/reply   {"contact","post","text"}
@@ -208,7 +208,7 @@ global without sharing class WCF_MemberForum {
         Set<Id> topIds = new Map<Id, WCF_Community_Post__c>(tops).keySet();
         List<WCF_Community_Post__c> under = tops.isEmpty() ? new List<WCF_Community_Post__c>() :
             [SELECT Id, Parent__c, Author__c, Author__r.FirstName, Author__r.LastName, Staff_Author__c, Body__c, Status__c, CreatedDate, Shown_On__c,
-                Space__c, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Last_Activity__c FROM WCF_Community_Post__c WHERE Parent__c IN :topIds AND (Status__c = :WCF_Forum.SHOWN OR Author__c = :cid)
+                Space__c, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Workout__c, Last_Activity__c FROM WCF_Community_Post__c WHERE Parent__c IN :topIds AND (Status__c = :WCF_Forum.SHOWN OR Author__c = :cid)
                 ORDER BY CreatedDate ASC, Id ASC LIMIT :WCF_Forum.MAX_REPLIES];
 
         Set<Id> writers = new Set<Id>();
@@ -236,7 +236,7 @@ global without sharing class WCF_MemberForum {
     }
 
     static final String FIELDS = 'Id, Parent__c, Author__c, Author__r.FirstName, Author__r.LastName, Staff_Author__c, Body__c, Status__c, CreatedDate, Shown_On__c, '
-        + 'Space__c, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Last_Activity__c';
+        + 'Space__c, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Workout__c, Last_Activity__c';
 
     /** One post or reply as this member sees it. Nothing of a post that reads "gone" is sent but its Id and time. */
     static Map<String, Object> view(WCF_Community_Post__c p, Id cid, Set<Id> listed, Map<Id, Id> photos) {
@@ -256,7 +256,7 @@ global without sharing class WCF_MemberForum {
             // For the app only, which turns it into a sealed ref ("Message", "Block"): graduates know each other here.
             'person' => state == 'gone' || mine || wcf || p.Space__c == WCF_Forum.CLASS_SPACE ? null : p.Author__c,
             'topic' => state == 'gone' || p.Space__c != WCF_Forum.GRADUATES || p.Group__c == null ? null : p.Group__r.Name,
-            'picture' => state != 'gone' && p.Photo__c != null, 'alt' => state == 'gone' || p.Photo__c == null ? null : p.Photo_Alt__c,
+            'picture' => state != 'gone' && p.Photo__c != null, 'alt' => state == 'gone' || p.Photo__c == null ? null : p.Photo_Alt__c, 'workout' => state == 'gone' ? null : p.Workout__c,
             'text' => state == 'gone' ? null : p.Body__c, 'at' => WCF_Forum.stamp(p.CreatedDate), 'shownOn' => state == 'gone' ? null : WCF_Forum.stamp(p.Shown_On__c)
         };
     }
@@ -300,7 +300,7 @@ global without sharing class WCF_MemberForum {
                 alt = alt.normalizeSpace();
             }
         }
-        WCF_Community_Post__c p = WCF_Forum.fresh(cid, s, null, text, WCF_Forum.config(), topic, photoId, alt);
+        WCF_Community_Post__c p = WCF_Forum.fresh(cid, s, null, text, WCF_Forum.config(), topic, photoId, alt, WCF_Forum.shared(cid, b.get('workout')));
         Map<String, Object> out = saved(cid, p);
         if (photoId != null) {
             insert new ContentDocumentLink(ContentDocumentId = photoId, LinkedEntityId = p.Id, ShareType = 'V');
@@ -365,7 +365,7 @@ global without sharing class WCF_MemberForum {
         String text = WCF_Forum.clean(b.get('text'), WCF_Forum.REPLY_MAX);
         if (text == null) throw WCF_Forum.stop(400, 'bad_text');
         WCF_Forum.Space s = new WCF_Forum.Space(WCF_Forum.kindOf(target.Space__c), WCF_Forum.keyOf(target), null);
-        WCF_Community_Post__c fresh = WCF_Forum.fresh(cid, s, threadId, text, WCF_Forum.config(), null, null, null);
+        WCF_Community_Post__c fresh = WCF_Forum.fresh(cid, s, threadId, text, WCF_Forum.config(), null, null, null, null);
         Map<String, Object> out = saved(cid, fresh);
         if (fresh.Status__c == WCF_Forum.SHOWN) WCF_Forum.touch(threadId);
         out.put('thread', threadId);

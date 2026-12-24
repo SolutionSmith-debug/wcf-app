@@ -7,6 +7,7 @@ import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
 import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 import { liftAddress, type LiftPlace } from "./lifting";
+import { mineAddress, type MinePlace } from "./member-workouts";
 import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { EVENT_KEY } from "./member-events";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
@@ -142,8 +143,8 @@ export type Route =
   | { name: "connectAgent"; request: string }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
-  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. */
-  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace }
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. */
+  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -272,6 +273,8 @@ export function parse(loc: Location): Route {
   if (wk) return { name: "member", page: "checks", n: Number(wk[1]) };
   const we = /^\/member\/events\/([a-z0-9-]{1,20})$/.exec(p);
   if (we && EVENT_KEY.test(we[1])) return { name: "member", page: "events", event: we[1] };
+  const mine = mineAddress(p);
+  if (mine) return { name: "member", page: "fitness", tab: "mine", mine };
   const ft = p.startsWith("/member/fitness/") ? FITNESS_TABS.find((t) => t.key !== "" && p === `/member/fitness/${t.key}`) : undefined;
   if (ft) return { name: "member", page: "fitness", tab: ft.key };
   const lift = liftAddress(p);

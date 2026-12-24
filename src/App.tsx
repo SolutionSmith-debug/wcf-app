@@ -23,7 +23,7 @@ export function App() {
   return (
     <PageGuard at={location.pathname}>
       <Suspense fallback={boot}>
-        {route.name === "member" ? <MemberApp page={route.page} n={route.n} event={route.event} tab={route.tab} lift={route.lift} /> : <StaffApp route={route} />}
+        {route.name === "member" ? <MemberApp page={route.page} n={route.n} event={route.event} tab={route.tab} lift={route.lift} mine={route.mine} /> : <StaffApp route={route} />}
       </Suspense>
     </PageGuard>
   );

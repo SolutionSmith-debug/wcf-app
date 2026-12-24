@@ -10,6 +10,7 @@ import {
   ALT_MAX, PAGE, POST_MAX, REPLY_MAX, cleanLine, cleanPhrase, cleanPostText,
   type ForumSettings, type HeldFor, type HideReason, type ReportReason, type SpaceKind, type StaffPostStatus,
 } from "../src/lib/forum";
+import { sampleSnapshot } from "./workouts-sample";
 import { MESSAGE_MAX, MESSAGE_TERMS, REPORT_CONTEXT, type TalkState } from "../src/lib/messages";
 
 /** What a refusal looks like from here: the status and code Salesforce would have answered with. */
@@ -49,15 +50,18 @@ const nameOf = (id: string | null) => {
 };
 const card = (p: Person): Row => ({ person: p.id, first: p.first, initial: p.last.slice(0, 1), photo: p.photo });
 
+/** A made-up workout someone built and shared. */
+const TRAVEL = "Hotel Room Twenty\nPush-up | 3 | 10 | 1 min | \nBodyweight squat | 3 | 15 | 1 min | Hold on to the desk if you need to\nPlank | 3 | 30 sec | 1 min | ";
+
 interface Report { by: string; reason: ReportReason; at: string; open: boolean }
 interface Group { id: string; kind: "topic" | "group"; name: string; about: string | null; active: boolean; members: Set<string> }
 interface Post {
   id: string; n: number; kind: SpaceKind; cohort: string | null; group: string | null; parent: string | null; author: string | null; staff: string | null;
   text: string; at: string; activity: number; status: StaffPostStatus; heldFor: HeldFor | null; watch: boolean; shownOn: number | null;
-  decided: { action: "show" | "hide"; by: string; on: string; reason: HideReason | null } | null; reports: Report[]; photo: string | null; alt: string | null;
+  decided: { action: "show" | "hide"; by: string; on: string; reason: HideReason | null } | null; reports: Report[]; photo: string | null; alt: string | null; workout: string | null;
 }
 interface Talk { id: string; a: string; b: string; read: Record<string, number> }
-interface Message { id: string; n: number; talk: string; from: string; text: string; at: number; status: "shown" | "hidden" | "removed"; reports: Report[] }
+interface Message { id: string; n: number; talk: string; from: string; text: string; workout: string | null; at: number; status: "shown" | "hidden" | "removed"; reports: Report[] }
 interface Choice { on: boolean; version: string | null; email: boolean; seen: number | null }
 
 interface Store {
@@ -89,7 +93,7 @@ function db(): Store {
     const p: Post = {
       id: next(s, "a0P"), n: s.n, kind, cohort: kind === "class" ? SAMPLE_CLASS : null, group: parent?.group ?? null, parent: parent?.id ?? null,
       author, staff: author ? null : STAFF, text, at: new Date(t).toISOString(), activity: t, status: "shown", heldFor: null, watch: false,
-      shownOn: t, decided: null, reports: [], photo: null, alt: null, ...over,
+      shownOn: t, decided: null, reports: [], photo: null, alt: null, workout: null, ...over,
     };
     s.posts.push(p);
     if (parent && p.status === "shown") parent.activity = Math.max(parent.activity, t);
@@ -112,7 +116,7 @@ function db(): Store {
   add("class", welcome, "003SAMPLE0000012", "Good to have you here, Sam.", 3);
   const walk = add("class", null, "003SAMPLE0000012", "Anyone else doing the breathing practice on a walk instead of sitting? It works better for me.", 30);
   add("class", walk, "003SAMPLE0000013", "Same here. I do it with the dog first thing.", 28);
-  add("class", null, ME, "Sample post that is waiting to be read before it shows.", 2, { status: "waiting", heldFor: "review", shownOn: null });
+  add("class", null, ME, "Sample post that is waiting to be read before it shows.", 2, { status: "waiting", heldFor: "review", shownOn: null, workout: TRAVEL });
   add("class", walk, "003SAMPLE0000011", "Sample reply a classmate reported.", 5, {
     status: "waiting", heldFor: "reported", reports: [{ by: "003SAMPLE0000013", reason: "unkind", at: new Date(ago(4)).toISOString(), open: true }],
   });
@@ -122,6 +126,7 @@ function db(): Store {
   const pantry = add("graduates", null, BLAKE, "Thinking of helping at the next event. Has anyone done the pantry day?", 20);
   add("graduates", pantry, JAMIE, "I did the last one. Wear shoes you can stand in.", 3);
   add("graduates", null, JAMIE, "No phone in the bedroom for two weeks now. It has made a bigger difference than I thought it would.", 26, { group: sleep });
+  add("graduates", null, AVERY, "On the road again this week. This is what I do in the hotel room.", 12, { workout: TRAVEL });
   add("graduates", null, REESE, "Sample post with a photo that is waiting to be seen.", 1, { status: "waiting", heldFor: "photo", shownOn: null, group: family, photo: "069SAMPLE000901", alt: "A made-up outline of a person" });
   const loop = add("group", null, AVERY, "Three miles before work today. Who else was out?", 8, { group: walkers, photo: "069SAMPLE000902", alt: "A made-up outline of a person" });
   add("group", loop, BLAKE, "Two for me. Counting it.", 4);
@@ -132,18 +137,19 @@ function db(): Store {
   const talk = (a: string, b: string, lines: [string, string, number, Partial<Message>?][], read: Record<string, number>) => {
     const t: Talk = { id: next(s, "a0T"), a, b, read };
     s.talks.push(t);
-    for (const [from, text, hours, over] of lines) s.messages.push({ id: next(s, "a0M"), n: s.n, talk: t.id, from, text, at: ago(hours), status: "shown", reports: [], ...over });
+    for (const [from, text, hours, over] of lines) s.messages.push({ id: next(s, "a0M"), n: s.n, talk: t.id, from, text, workout: null, at: ago(hours), status: "shown", reports: [], ...over });
   };
   talk(AVERY, ME, [
     [AVERY, "Good to see your name on the graduates list. How has it been going?", 50],
     [ME, "Pretty well, thanks. Still walking most mornings.", 49],
     [AVERY, "Same. If you're ever up this way, there's a good loop by the water.", 6],
+    [AVERY, "This is the one I told you about, too.", 6, { workout: TRAVEL }],
   ], { [ME]: ago(48), [AVERY]: ago(6) });
   talk(ME, BLAKE, [[ME, "Hi Blake, I saw your post about the pantry day.", 18]], { [ME]: ago(18) });
   talk(JAMIE, REESE, [
     [JAMIE, "Sample message before the one that was reported.", 30],
     [REESE, "Sample answer.", 29],
-    [JAMIE, "Sample message that the other person reported.", 28, { reports: [{ by: REESE, reason: "unkind", at: new Date(ago(27)).toISOString(), open: true }] }],
+    [JAMIE, "Sample message that the other person reported.", 28, { workout: TRAVEL, reports: [{ by: REESE, reason: "unkind", at: new Date(ago(27)).toISOString(), open: true }] }],
   ], {});
   return s;
 }
@@ -198,7 +204,7 @@ function view(s: Store, p: Post, contactId: string): Row {
   return {
     id: p.id, state, mine: mine && !gone, wcf: wcf && !gone, first: gone || wcf ? null : a?.first ?? null, initial: gone || wcf ? null : a?.last.slice(0, 1) ?? null,
     photo: other ? a?.photo ?? null : null, person: other && p.kind !== "class" ? p.author : null, topic: gone || p.kind !== "graduates" ? null : groupName(s, p.group),
-    picture: !gone && p.photo !== null, alt: gone ? null : p.alt, text: gone ? null : p.text, at: p.at, shownOn: gone || p.shownOn === null ? null : new Date(p.shownOn).toISOString(),
+    picture: !gone && p.photo !== null, alt: gone ? null : p.alt, workout: gone ? null : p.workout, text: gone ? null : p.text, at: p.at, shownOn: gone || p.shownOn === null ? null : new Date(p.shownOn).toISOString(),
   };
 }
 
@@ -268,12 +274,12 @@ function topicIn(s: Store, id: unknown, sp: Space): string | null {
 
 function fresh(s: Store, contactId: string, sp: Space, parent: Post | null, text: string, over: Partial<Post> = {}): Row {
   const set = s.settings;
-  const watch = watched(`${text} ${over.alt ?? ""}`, set.watchPhrases), hold = watch && set.holdWatched, photo = Boolean(over.photo) && set.reviewPhotos;
+  const watch = watched(`${text} ${over.alt ?? ""} ${over.workout ?? ""}`, set.watchPhrases), hold = watch && set.holdWatched, photo = Boolean(over.photo) && set.reviewPhotos;
   const wait = set.reviewFirst || hold || photo, t = Date.now();
   const p: Post = {
     id: next(s, "a0P"), n: s.n, kind: sp.kind, cohort: sp.cohort, group: sp.group, parent: parent?.id ?? null, author: contactId, staff: null, text,
     at: new Date(t).toISOString(), activity: t, status: wait ? "waiting" : "shown", heldFor: !wait ? null : hold ? "watch" : over.photo ? "photo" : "review", watch,
-    shownOn: wait ? null : t, decided: null, reports: [], photo: null, alt: null, ...over,
+    shownOn: wait ? null : t, decided: null, reports: [], photo: null, alt: null, workout: null, ...over,
   };
   s.posts.push(p);
   if (parent && !wait) parent.activity = t;
@@ -285,6 +291,12 @@ const textIn = (x: unknown, max: number): string => {
   const t = cleanPostText(x, max);
   if (!t) throw new SampleStop(400, "bad_text");
   return t;
+};
+/** A copy of one of their own workouts, as it is now. */
+const workoutIn = (me: string, id: unknown): string | null => {
+  const w = id === undefined ? null : sampleSnapshot(me, id);
+  if (id !== undefined && !w) throw new SampleStop(404, "not_found");
+  return w;
 };
 const mayPost = (s: Store) => {
   if (!posting(s)) throw new SampleStop(409, "paused");
@@ -314,9 +326,9 @@ export function sampleMember(path: string, contactId: string, b: Row): Row {
     case "/post": {
       const sp = inSpace(s, contactId, b.kind, b.cohort, b.group);
       mayPost(s);
-      const text = textIn(b.text, POST_MAX), topic = topicIn(s, b.topic, sp), photo = (b.photo as string | undefined) ?? null;
+      const text = textIn(b.text, POST_MAX), topic = topicIn(s, b.topic, sp), photo = (b.photo as string | undefined) ?? null, workout = workoutIn(contactId, b.workout);
       if (photo && !s.loose.delete(photo)) throw new SampleStop(404, "not_found");
-      return fresh(s, contactId, sp, null, text, { group: sp.group ?? topic, photo, alt: photo ? cleanLine(b.alt, ALT_MAX) : null });
+      return fresh(s, contactId, sp, null, text, { group: sp.group ?? topic, photo, alt: photo ? cleanLine(b.alt, ALT_MAX) : null, workout });
     }
     case "/reply": {
       const on = shownTo(s, contactId, b.post);
@@ -395,7 +407,7 @@ function stateOf(s: Store, me: string, id: string, t: Talk | null): TalkState {
   return all.every((m) => m.from === me) && (all.length > back || back >= 3) ? "wait" : "ok";
 }
 const seen = (m: Message, me: string): Row =>
-  ({ id: m.id, mine: m.from === me, hidden: m.status === "hidden", text: m.text, reported: alreadyBy(m.reports, me), at: new Date(m.at).toISOString() });
+  ({ id: m.id, mine: m.from === me, hidden: m.status === "hidden", text: m.text, workout: m.workout, reported: alreadyBy(m.reports, me), at: new Date(m.at).toISOString() });
 
 /** One call to private messages: the path and body Salesforce would get. */
 export function sampleMessages(path: string, me: string, b: Row): Row {
@@ -440,12 +452,12 @@ export function sampleMessages(path: string, me: string, b: Row): Row {
     }
     const state = stateOf(s, me, id, t);
     if (state !== "ok") throw new SampleStop(409, state === "off" ? "not_taking" : "wait_reply");
-    const text = textIn(b.text, MESSAGE_MAX);
+    const text = textIn(b.text, MESSAGE_MAX), workout = workoutIn(me, b.workout);
     if (!t) s.talks.push((t = { id: next(s, "a0T"), a: me, b: id, read: {} }));
-    const m: Message = { id: next(s, "a0M"), n: s.n, talk: t.id, from: me, text, at: Date.now(), status: "shown", reports: [] };
+    const m: Message = { id: next(s, "a0M"), n: s.n, talk: t.id, from: me, text, workout, at: Date.now(), status: "shown", reports: [] };
     s.messages.push(m);
     t.read[me] = m.at;
-    return { contactId: me, talk: t.id, message: seen(m, me), state: stateOf(s, me, id, t), support: s.settings.supportNote && watched(text, s.settings.watchPhrases) };
+    return { contactId: me, talk: t.id, message: seen(m, me), state: stateOf(s, me, id, t), support: s.settings.supportNote && watched(`${text} ${workout ?? ""}`, s.settings.watchPhrases) };
   }
   const m = s.messages.find((x) => x.id === b.message && s.talks.some((t) => t.id === x.talk && (t.a === me || t.b === me)));
   if (!m) throw new SampleStop(404, "not_found");
@@ -467,7 +479,7 @@ function staffView(s: Store, p: Post): Row {
   return {
     id: p.id, ref: `POST-${String(p.n).padStart(6, "0")}`, kind: p.kind, cohort: p.cohort, group: p.kind === "group" ? p.group : null,
     space: p.cohort ? CLASS_NAME : p.kind === "group" ? groupName(s, p.group) : null, topic: p.kind === "graduates" ? groupName(s, p.group) : null,
-    picture: p.photo !== null, alt: p.alt, replyTo: p.parent, replyToText: parent ? parent.text.slice(0, 300) : null,
+    picture: p.photo !== null, alt: p.alt, workout: p.workout, replyTo: p.parent, replyToText: parent ? parent.text.slice(0, 300) : null,
     author, postedBy: author ? null : p.staff, text: p.text, at: p.at, status: p.status,
     heldFor: p.heldFor, watch: p.watch, reports: p.reports.filter((r) => r.open).map((r) => ({ reason: r.reason, at: r.at })), decided: p.decided, own: false,
   };
@@ -477,7 +489,7 @@ const staffGroups = (s: Store): Row[] => [...s.groups].sort((a, b) => Number(b.a
 }));
 
 function reported(s: Store): Row[] {
-  const line = (m: Message): Row => ({ from: nameOf(m.from), text: m.text, at: new Date(m.at).toISOString(), status: m.status });
+  const line = (m: Message): Row => ({ from: nameOf(m.from), text: m.text, workout: m.workout, at: new Date(m.at).toISOString(), status: m.status });
   return s.messages.filter((m) => m.reports.some((r) => r.open)).sort((a, b) => a.at - b.at).map((m) => {
     const all = linesOf(s, s.talks.find((t) => t.id === m.talk)!), at = all.indexOf(m);
     return { ...line(m), id: m.id, ref: `MSG-${String(m.n).padStart(6, "0")}`, reports: m.reports.filter((r) => r.open).map((r) => ({ reason: r.reason, at: r.at })), before: all.slice(Math.max(0, at - REPORT_CONTEXT), at).map(line) };
@@ -550,7 +562,7 @@ export function sampleStaff(path: string, b: Row, by: string): Row {
       const p: Post = {
         id: next(s, "a0P"), n: s.n, kind: thread?.kind ?? (b.kind as SpaceKind), cohort: thread ? thread.cohort : (b.cohort as string | undefined) ?? null,
         group: thread ? thread.group : (b.group as string | undefined) ?? topic, parent: thread?.id ?? null, author: null, staff: by, text: b.text as string,
-        at: new Date(t).toISOString(), activity: t, status: "shown", heldFor: null, watch: false, shownOn: t, decided: null, reports: [], photo: null, alt: null,
+        at: new Date(t).toISOString(), activity: t, status: "shown", heldFor: null, watch: false, shownOn: t, decided: null, reports: [], photo: null, alt: null, workout: null,
       };
       s.posts.push(p);
       if (thread) thread.activity = t;

@@ -6,6 +6,8 @@
 // Called "forum" in code because "community" already names the graduates' events and "Give back" (src/lib/community.ts).
 // Members read "Community"; staff read "Member community".
 
+import type { BuiltWorkout } from "./member-workouts";
+
 /** A post starts a thread; a reply sits under one. Plain text only. */
 export const POST_MAX = 2000;
 export const REPLY_MAX = 1000;
@@ -107,6 +109,8 @@ export interface ForumPost extends ForumReply {
   /** A handle for its photo, or null; alt = what the writer says is in it. */
   picture: string | null;
   alt: string | null;
+  /** A workout its writer built and put on it (member-workouts.ts). */
+  workout: BuiltWorkout | null;
 }
 
 export interface ForumSpace {
@@ -169,6 +173,8 @@ export interface StaffPost {
   /** It has a photo; alt = what its writer says is in it. */
   picture: boolean;
   alt: string | null;
+  /** The workout on it. */
+  workout: BuiltWorkout | null;
   /** The thread it replies to, with the start of its words, or null for a post that starts a thread. */
   replyTo: { id: string; text: string | null } | null;
   /** The member who wrote it, or null for a post made as WCF. */
@@ -190,7 +196,7 @@ export interface StaffPost {
 }
 
 /** One line of a private conversation, as a moderator sees it. */
-export interface StaffMessageLine { from: { personId: string; name: string } | null; text: string; at: string; status: StaffPostStatus }
+export interface StaffMessageLine { from: { personId: string; name: string } | null; text: string; workout: BuiltWorkout | null; at: string; status: StaffPostStatus }
 /**
  * A private message one of the two people reported, with the few before it. A moderator never sees the rest of the
  * conversation, and there is no way to look one up (src/lib/messages.ts says this to members before they write).
@@ -306,6 +312,6 @@ export function takenBack(posts: ForumPost[], ref: string): ForumPost[] {
   return posts.flatMap((p) => {
     if (p.ref !== ref) return [{ ...p, replies: p.replies.filter((x) => x.ref !== ref) }];
     const replies = p.replies.filter((x) => x.state === "shown");
-    return replies.length ? [{ ...p, replies, state: "gone" as const, text: null, name: null, photo: null, mine: false, topic: null, picture: null, alt: null, shownOn: null }] : [];
+    return replies.length ? [{ ...p, replies, state: "gone" as const, text: null, name: null, photo: null, mine: false, topic: null, picture: null, alt: null, workout: null, shownOn: null }] : [];
   });
 }

@@ -346,16 +346,25 @@ public without sharing class WCF_Forum {
      * A new post or reply from a member, with the status the settings give it: waiting when every post is read first,
      * when it matches a watch phrase and those are held, or when it has a photo and those are; otherwise shown.
      * topic = the graduates' space only. photoId = its File, already checked; alt = what the writer says is in it.
+     * workout = a copy of one of the writer's own (shared below): its name and notes are their words, so watch phrases count there too.
      */
-    public static WCF_Community_Post__c fresh(Id author, Space s, Id parentId, String text, Config cfg, Id topic, Id photoId, String alt) {
-        Boolean watch = watched(text, cfg.phrases) || (alt != null && watched(alt, cfg.phrases));
+    public static WCF_Community_Post__c fresh(Id author, Space s, Id parentId, String text, Config cfg, Id topic, Id photoId, String alt, String workout) {
+        Boolean watch = watched(text, cfg.phrases) || (alt != null && watched(alt, cfg.phrases)) || (workout != null && watched(workout, cfg.phrases));
         Boolean hold = watch && cfg.holdWatched;
         Boolean wait = cfg.reviewFirst || hold || (photoId != null && cfg.reviewPhotos);
         DateTime now = System.now();
         return new WCF_Community_Post__c(Author__c = author, Space__c = s.picklist(), Cohort__c = s.cohortId(), Group__c = s.kind == 'graduates' ? topic : s.groupId(),
-            Parent__c = parentId, Body__c = text, Photo__c = photoId, Photo_Alt__c = photoId == null ? null : alt, Status__c = wait ? WAITING : SHOWN,
+            Parent__c = parentId, Body__c = text, Photo__c = photoId, Photo_Alt__c = photoId == null ? null : alt, Workout__c = workout, Status__c = wait ? WAITING : SHOWN,
             Held_For__c = !wait ? null : hold ? HELD_WATCH : photoId != null ? HELD_PHOTO : HELD_REVIEW,
             Watch_Match__c = watch, Shown_On__c = wait ? null : now, Last_Activity__c = parentId == null ? now : null);
+    }
+
+    /** A copy of the writer's own workout for a post or a message. One that isn't theirs, or isn't there, is "not found". */
+    public static String shared(Id author, Object raw) {
+        if (raw == null) return null;
+        String w = WCF_MemberWorkouts.snapshot(author, raw);
+        if (w == null) throw stop(404, 'not_found');
+        return w;
     }
 
     /** A topic that can be picked right now. */

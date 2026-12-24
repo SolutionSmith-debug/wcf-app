@@ -14,6 +14,7 @@ import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportR
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { LiftInput, MemberLifting } from "../lib/lifting";
+import type { BuiltLiftInput, BuiltWorkout, MyWorkout, MyWorkouts } from "../lib/member-workouts";
 import type { MemberAttendance } from "../lib/attendance-types";
 import type { CartItem, MemberShop } from "../lib/shop";
 import type { GivingHistory } from "../lib/giving";
@@ -105,7 +106,7 @@ export const memberApi = {
   /** One topic in the graduates' space, a group they joined, or a space the page came with, read again. */
   forumOpen: (what: { topic: string } | { group: string } | { space: string }) => post<ForumSpace>("/forum/open", what),
   /** photo: the JPEG as base64, and alt what its writer says is in it. */
-  forumPost: (space: string, text: string, more: { topic?: string; photo?: string; alt?: string } = {}) => post<ForumPosted>("/forum/post", { space, text, ...more }),
+  forumPost: (space: string, text: string, more: { topic?: string; photo?: string; alt?: string; workout?: string } = {}) => post<ForumPosted>("/forum/post", { space, text, ...more }),
   forumReply: (ref: string, text: string) => post<ForumPosted>("/forum/reply", { post: ref, text }),
   forumReport: (ref: string, reason: ReportReason) => post<{ ok: true }>("/forum/report", { post: ref, reason }),
   forumRemove: (ref: string) => post<{ ok: true }>("/forum/remove", { post: ref }),
@@ -118,7 +119,7 @@ export const memberApi = {
   messagesOn: () => post<{ takes: boolean }>("/messages/turn", { on: true, version: MESSAGE_TERMS.version }),
   messagesOff: () => post<{ takes: boolean }>("/messages/turn", { on: false }),
   openTalk: (what: { talk: string } | { person: string } | { more: string }) => post<MessageThread>("/messages/open", what),
-  sendMessage: (to: { talk: string } | { person: string }, text: string) => post<MessageSent>("/messages/send", { ...to, text }),
+  sendMessage: (to: { talk: string } | { person: string }, text: string, workout?: string) => post<MessageSent>("/messages/send", { ...to, text, ...(workout ? { workout } : {}) }),
   reportMessage: (message: string, reason: ReportReason) => post<{ ok: true }>("/messages/report", { message, reason }),
   removeMessage: (message: string) => post<{ ok: true }>("/messages/remove", { message }),
   block: (person: string, on: boolean) => post<{ ok: true }>("/messages/block", { person, on }),
@@ -152,6 +153,11 @@ export const memberApi = {
   lifting: () => send<MemberLifting>("/api/member/fitness/programs"),
   saveLift: (v: LiftInput) => post<{ ok: true }>("/fitness/lift", { ...v }),
   restartProgram: (program: string) => post<{ ok: true }>("/fitness/lift/restart", { program }),
+  /** Workouts they built. A saved copy of someone else's is saved as a new one of their own. */
+  workouts: () => send<MyWorkouts>("/api/member/workouts"),
+  saveWorkout: (workout: string | null, v: BuiltWorkout) => post<{ workout: MyWorkout }>("/workouts/save", { workout, title: v.title, rows: v.rows }),
+  removeBuilt: (workout: string) => post<{ ok: true }>("/workouts/remove", { workout }),
+  saveBuiltLift: (v: BuiltLiftInput) => post<{ ok: true }>("/workouts/lift", { ...v }),
   joinChallenge: (challenge: string, join: boolean) => post<{ joined: boolean }>("/fitness/challenge", { challenge, join }),
   shareFitness: (on: boolean) => post<FitnessShare>("/fitness/share", on ? { on, version: SHARE_TERMS.version } : { on }),
   certificate: () => send<MemberCertificate>("/api/member/certificate"),

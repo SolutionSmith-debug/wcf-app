@@ -76,3 +76,14 @@
 
 /* staff */
 .lift-plan { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.5; white-space: pre; overflow-x: auto; }
+
+/* workouts members build (MyWorkoutsPage.tsx) and share (SharedWorkout.tsx, CommunityReviewPage.tsx) */
+.build-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.build-rows fieldset { margin: 0; padding: 14px; min-width: 0; border: 1px solid var(--edge); border-radius: var(--r2); }
+.build-rows legend { padding: 0 6px; font-weight: 700; }
+.build-rows input { width: 100%; }
+.build-three { display: grid; grid-template-columns: 5em minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 12px 0; align-items: end; }
+.build-rows .quick { margin-top: 12px; }
+@media (max-width: 460px) { .build-three { grid-template-columns: 5em minmax(0, 1fr); } .build-three > :last-child { grid-column: 1 / -1; } }
+.shared-workout { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--edge); border-left: var(--bar) solid #DB0000; border-radius: var(--r2); }
+.shared-workout > p:first-child { margin: 0 0 8px; overflow-wrap: anywhere; }

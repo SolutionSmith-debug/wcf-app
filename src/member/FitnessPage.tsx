@@ -12,8 +12,10 @@ import { todayEt } from "../lib/format";
 import { minutesText } from "../lib/practice";
 import { navigate, onLink } from "../lib/router";
 import type { LiftPlace } from "../lib/lifting";
+import type { MinePlace } from "../lib/member-workouts";
 import { memberApi, memberError } from "./api";
 import { LiftingPage, type LiftDone } from "./LiftingPage";
+import { MyWorkoutsPage } from "./MyWorkoutsPage";
 import { Message, fullDate, longDay, useAction, useMemberRead } from "./parts";
 
 const daysAgo = (n: number) => new Date(Date.parse(`${todayEt()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -35,7 +37,7 @@ type Change = (f: (d: MemberFitness) => MemberFitness) => void;
  * "Fitness" (Seth and A.J., Dec 23 2026: "a workout log … branded types of workouts … challenges … recipes"). The log is
  * the member's own: nobody at WCF sees any of it unless they turn sharing on, and then only days and minutes a week.
  */
-export function FitnessPage({ tab, lift, onEnd }: { tab: FitnessTab; lift?: LiftPlace; onEnd: (why: string) => void }) {
+export function FitnessPage({ tab, lift, mine, community, onEnd }: { tab: FitnessTab; lift?: LiftPlace; mine?: MinePlace; community: boolean; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.fitness, onEnd);
   const [data, setData] = useState<MemberFitness | null>(null);
   useEffect(() => { if (r.data) setData(r.data); }, [r.data]);
@@ -56,6 +58,7 @@ export function FitnessPage({ tab, lift, onEnd }: { tab: FitnessTab; lift?: Lift
   );
   // Programs go deep, so they have their own page, their own data, and their own title below the first page.
   if (tab === "programs") return <LiftingPage place={lift} tabs={top} onDid={did} onEnd={onEnd} />;
+  if (tab === "mine") return <MyWorkoutsPage place={mine ?? {}} tabs={top} community={community} onDid={did} onEnd={onEnd} />;
   return (
     <>
       {top}
@@ -79,7 +82,7 @@ function MyLog({ data, change, doing, onDone }: { data: MemberFitness; change: C
   return (
     <>
       <p className="lede-sub">Log what you do and see your weeks add up. Your log is yours: only you see it, unless you <a href="#share">choose to share it</a>.</p>
-      <LogForm key={doing?.ref ?? ""} activities={data.activities} doing={doing} onDone={onDone}
+      <LogForm key={doing ? `${doing.ref}${doing.title}` : ""} activities={data.activities} doing={doing} onDone={onDone}
         onAdded={(w) => change((d) => ({ ...d, log: [w, ...d.log].sort((x, y) => y.date.localeCompare(x.date)) }))} />
       {now.length > 0 && (
         <section className="panel" aria-labelledby="now-h">
@@ -112,7 +115,7 @@ function LogForm({ activities, doing, onAdded, onDone }: { activities: string[];
     if (!activity) return a.setMsg({ ok: false, text: "Choose what you did." });
     if (!Number.isInteger(n) || n < 1 || n > MINUTES_MAX) return a.setMsg({ ok: false, text: `Type how many minutes, from 1 to ${MINUTES_MAX}.` });
     void a.run(async () => {
-      const { entry } = await memberApi.logWorkout({ date, activity, minutes: n, effort, note: note.trim() || null, workout: doing?.ref ?? null });
+      const { entry } = await memberApi.logWorkout({ date, activity, minutes: n, effort, note: note.trim() || null, workout: doing?.ref || null });
       onAdded(entry);
       setActivity("");
       setMinutes("");

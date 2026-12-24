@@ -44,6 +44,7 @@ import { forum } from "./forum";
 import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
 import { fitness } from "./fitness";
+import { workouts } from "./workouts";
 import { fitnessStaff } from "./fitness-staff";
 import { messages } from "./messages";
 import { nearby } from "./nearby";
@@ -497,6 +498,8 @@ member.route("/forum", forum);
 member.route("/messages", messages);
 // Their workout log, and WCF's workouts, challenges and recipes (fitness.ts). Off unless MEMBER_FITNESS is "1".
 member.route("/fitness", fitness);
+// Workouts they build themselves (workouts.ts), behind the same switch.
+member.route("/workouts", workouts);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
 member.route("/nearby", nearby);
 // Their own volunteer pass for event check-in (member-pass.ts).

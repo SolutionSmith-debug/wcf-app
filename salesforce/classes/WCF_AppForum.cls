@@ -236,7 +236,7 @@ global with sharing class WCF_AppForum {
 
     /** Posts and reports, read and written in system mode. Every caller above has checked the signed-in user's role first. */
     @TestVisible without sharing class Records {
-        final String FIELDS = 'Id, Name, Parent__c, Parent__r.Body__c, Author__c, Author__r.Name, Staff_Author__r.Name, Space__c, Cohort__c, Cohort__r.Name, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, '
+        final String FIELDS = 'Id, Name, Parent__c, Parent__r.Body__c, Author__c, Author__r.Name, Staff_Author__r.Name, Space__c, Cohort__c, Cohort__r.Name, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Workout__c, '
             + 'Body__c, Status__c, Held_For__c, Watch_Match__c, CreatedDate, Last_Activity__c, Decision__c, Decided_By__r.Name, Decided_On__c, Hidden_Reason__c';
 
         void save(WCF_Forum.Config c) { WCF_Forum.save(c); }
@@ -301,9 +301,9 @@ global with sharing class WCF_AppForum {
             Integer own = 0;
             if (!reps.isEmpty()) {
                 for (WCF_Community_Message__c m : [SELECT Id, Name, Conversation__c, Conversation__r.Person_A__c, Conversation__r.Person_B__c, Conversation__r.Person_A__r.Name,
-                        Conversation__r.Person_B__r.Name, Sender__c, Body__c, Status__c, CreatedDate FROM WCF_Community_Message__c WHERE Id IN :reps.keySet() ORDER BY CreatedDate ASC LIMIT 30]) {
+                        Conversation__r.Person_B__r.Name, Sender__c, Body__c, Workout__c, Status__c, CreatedDate FROM WCF_Community_Message__c WHERE Id IN :reps.keySet() ORDER BY CreatedDate ASC LIMIT 30]) {
                     if (WCF_AppSafety.isOwn(m.Conversation__r.Person_A__c) || WCF_AppSafety.isOwn(m.Conversation__r.Person_B__c)) { own++; continue; }
-                    List<WCF_Community_Message__c> near = [SELECT Id, Sender__c, Body__c, Status__c, CreatedDate FROM WCF_Community_Message__c
+                    List<WCF_Community_Message__c> near = [SELECT Id, Sender__c, Body__c, Workout__c, Status__c, CreatedDate FROM WCF_Community_Message__c
                         WHERE Conversation__c = :m.Conversation__c AND Id != :m.Id AND CreatedDate <= :m.CreatedDate ORDER BY CreatedDate DESC, Id DESC LIMIT :CONTEXT];
                     List<Object> before = new List<Object>();
                     for (Integer i = near.size() - 1; i >= 0; i--) before.add(line(near[i], m));
@@ -318,7 +318,7 @@ global with sharing class WCF_AppForum {
         Map<String, Object> line(WCF_Community_Message__c x, WCF_Community_Message__c m) {
             Boolean a = x.Sender__c == m.Conversation__r.Person_A__c;
             return new Map<String, Object>{ 'from' => x.Sender__c == null ? null : new Map<String, Object>{ 'personId' => x.Sender__c,
-                'name' => a ? m.Conversation__r.Person_A__r.Name : m.Conversation__r.Person_B__r.Name }, 'text' => x.Body__c, 'at' => WCF_Forum.stamp(x.CreatedDate),
+                'name' => a ? m.Conversation__r.Person_A__r.Name : m.Conversation__r.Person_B__r.Name }, 'text' => x.Body__c, 'workout' => x.Workout__c, 'at' => WCF_Forum.stamp(x.CreatedDate),
                 'status' => x.Status__c == null ? null : x.Status__c.toLowerCase() };
         }
 
@@ -507,7 +507,7 @@ global with sharing class WCF_AppForum {
                 'id' => p.Id, 'ref' => p.Name, 'kind' => WCF_Forum.kindOf(p.Space__c), 'cohort' => p.Cohort__c,
                 'group' => p.Space__c == WCF_Forum.GROUP_SPACE ? p.Group__c : null, 'topic' => p.Space__c == WCF_Forum.GRADUATES && p.Group__r != null ? p.Group__r.Name : null,
                 'space' => p.Space__c == WCF_Forum.GROUP_SPACE ? (p.Group__r == null ? null : p.Group__r.Name) : p.Cohort__r == null ? null : p.Cohort__r.Name,
-                'picture' => p.Photo__c != null, 'alt' => p.Photo_Alt__c, 'replyTo' => p.Parent__c, 'replyToText' => thread,
+                'picture' => p.Photo__c != null, 'alt' => p.Photo_Alt__c, 'workout' => p.Workout__c, 'replyTo' => p.Parent__c, 'replyToText' => thread,
                 'author' => p.Author__c == null ? null : new Map<String, Object>{ 'personId' => p.Author__c, 'name' => p.Author__r.Name },
                 'postedBy' => p.Author__c != null || p.Staff_Author__r == null ? null : p.Staff_Author__r.Name,
                 'text' => p.Body__c, 'at' => WCF_Forum.stamp(p.CreatedDate), 'status' => p.Status__c == null ? null : p.Status__c.toLowerCase(),

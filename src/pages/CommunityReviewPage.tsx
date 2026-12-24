@@ -7,10 +7,12 @@ import {
   type ForumOverview, type ForumSettings, type HideReason, type SpaceKey, type StaffCursor, type StaffGroup, type StaffMessage, type StaffMessageLine, type StaffPost, type StaffSpace, type StaffSpaceData,
   type StaffThread,
 } from "../lib/forum";
+import { asDay, type BuiltWorkout } from "../lib/member-workouts";
 import { REPORT_CONTEXT } from "../lib/messages";
 import {
   decideMessage, decidePost, forumStaffError, getForum, getForumSpace, postAsWcf, replyAsWcf, saveForumSettings, saveGroup, staffPostPhotoUrl,
 } from "../lib/forum-api";
+import { DayTable } from "../components/LiftViews";
 import { PersonLink, Section } from "../components/Section";
 
 /**
@@ -166,6 +168,7 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
       </p>
       {context && p.replyTo && <p className="forum-context"><span className="sr-only">In reply to: </span>{p.replyTo.text ?? "A post that is no longer showing."}</p>}
       <p className="forum-text">{p.text}</p>
+      {p.workout && <WorkoutOn w={p.workout} />}
       {p.picture && (
         <figure className="forum-figure">
           <img className="forum-photo" src={staffPostPhotoUrl(p.id)} alt={p.alt ?? "Photo with no description"} loading="lazy" decoding="async" />
@@ -207,6 +210,14 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
     </div>
   );
 }
+
+/** The workout its writer put on it: its name and notes are their words too, so a moderator reads all of it. */
+const WorkoutOn = ({ w }: { w: BuiltWorkout }) => (
+  <div className="shared-workout">
+    <p><strong>Workout: {w.title}</strong></p>
+    <DayTable day={asDay(w)} caption={`The workout ${w.title}`} />
+  </div>
+);
 
 /** The reason for taking a post or a message down. */
 function WhyDown({ id, what, kind, value, onChange }: { id: string; what: string; kind: "post" | "message"; value: HideReason | ""; onChange: (r: HideReason | "") => void }) {
@@ -275,11 +286,12 @@ function ReportedMessage({ m, act }: { m: StaffMessage; act: Act }) {
       </p>
       {m.before.length > 0 && (
         <ol className="forum-before" aria-label="The messages before it">
-          {m.before.map((l, i) => <li key={i}><strong>{nameOf(l)}</strong> <span className="muted">{etTime(l.at)}{l.status === "removed" ? ", taken back" : l.status === "hidden" ? ", taken down" : ""}</span><p className="forum-text">{l.text}</p></li>)}
+          {m.before.map((l, i) => <li key={i}><strong>{nameOf(l)}</strong> <span className="muted">{etTime(l.at)}{l.status === "removed" ? ", taken back" : l.status === "hidden" ? ", taken down" : ""}</span><p className="forum-text">{l.text}</p>{l.workout && <WorkoutOn w={l.workout} />}</li>)}
         </ol>
       )}
       <p className="forum-by"><strong>{nameOf(m)}</strong><span className="muted"> wrote the reported message</span></p>
       <p className="forum-text">{m.text}</p>
+      {m.workout && <WorkoutOn w={m.workout} />}
       <ul className="forum-facts small">
         {m.reports.map((r, i) => <li key={i}>The other person reported it: &ldquo;{reportLabel(r.reason)}&rdquo;{r.at ? `, ${etTime(r.at)}` : ""}.</li>)}
       </ul>
