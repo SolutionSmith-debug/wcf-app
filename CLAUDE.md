@@ -17,6 +17,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   never for high-risk follow-ups or anything someone has to act on today.
 - Side menus (Seth, Dec 23 2026): both can be hidden with "Hide menu" (`src/lib/useMenuHidden.ts`, `MenuFold`), remembered in that browser only;
   the cookies and member privacy notices say so. Phones keep their own menus.
+- Both menus are the person's own (Seth, Dec 23 2026; `src/components/OwnMenu.tsx`, `src/lib/own-menu.ts`): every group starts folded on
+  every screen, pages can be pinned, links move inside their group, and groups move. Kept in that browser only, and the same notices say so.
+  Nothing opens or moves by itself, except that the app folds a member's Resiliency group once when they finish. It never decides who may open
+  a page. A new staff page is a line in `NAV` (`Shell.tsx`); a new member page also needs an area in `src/lib/member-menu.ts` (a test checks).
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
@@ -255,6 +259,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves (on a track:
   their own program's parts). Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
+
+## 3D dog lessons (Seth, Dec 23 2026)
+- Staff `/dog-lessons`, handlers `/member/dog-lessons`, and the dog itself `/dog3d/*` (`worker/dog-lessons.ts`). Every lesson says it is a
+  draft until a vet approves the text. "make it visible to the handler side as well, so I can see it from the shared login" (Seth, Dec 23
+  2026): handlers see drafts only where members are made up (`handlersMayLook`: sample data or a Salesforce sandbox). Never open that to real
+  members before a vet approves. The 3D app shows the crisis lines when `for=member` and keeps nothing in the browser. The 3D files live in `public/dog3d/` (gitignored) on the deploying computer:
+  never commit them, the lesson text, or a bought dog model.
 
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
 - Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.

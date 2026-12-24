@@ -9,6 +9,7 @@
 import { Hono } from "hono";
 import { open, seal } from "./crypto";
 import { useMock } from "./data";
+import { handlersMayLook, lessonList } from "./dog-lessons";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import {
   MemberServiceOff, Refused, addPractice, amendUpload, createUpload, etToday, handlerInfo, handlerUploads, isStorageKey, newStorageKey, openDogRef,
@@ -124,6 +125,17 @@ handler.get("/", noInput, async (c) => {
     return c.json({ ...info, mediaOpen: !!c.env.MEDIA && roomForPhoto(await storageUse(c.env)) });
   } catch (e) {
     return trouble(c, "info", e);
+  }
+});
+
+/** The 3D dog lessons, for handlers only, and only where drafts may be seen (dog-lessons.ts). */
+handler.get("/dog-lessons", noInput, async (c) => {
+  if (!handlersMayLook(c.env, c.req.url)) return c.json({ error: "not_found" }, 404);
+  try {
+    if (!(await handlerInfo(c.env, c.get("member").contactId, mock(c))).handler) return c.json({ error: "not_handler" }, 403);
+    return c.json(await lessonList(c.env, c.req.url));
+  } catch (e) {
+    return trouble(c, "dog_lessons", e);
   }
 });
 

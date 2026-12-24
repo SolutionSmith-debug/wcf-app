@@ -49,6 +49,7 @@ import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { dueRemindersDaily } from "./reminders";
 import { trainingStaff } from "./training-staff";
+import { dogFiles, dogLessons, isDogPath } from "./dog-lessons";
 import { weeklyChecks } from "./weekly-checks";
 import { tools } from "./staff-tools";
 import { markDaily, mockWatch, readWatch, runWatch } from "./watch";
@@ -506,6 +507,8 @@ app.route("/api/governance", governance);
 app.route("/api/staff-access", staffAccess);
 // Handler training: what trainers mark, and where each handler stands.
 app.route("/api/training", trainingStaff);
+// The 3D dog: guided anatomy and first aid lessons, staff only until a vet has approved them (dog-lessons.ts).
+app.route("/api/dog-lessons", dogLessons);
 // The Resiliency weekly checks: questions and participants' scores (Weekly checks role only).
 app.route("/api/weekly-checks", weeklyChecks);
 // What donors read: where the money goes, and what they can sponsor (Donor pages role only).
@@ -577,6 +580,9 @@ app.route("/", agentOAuth);
 app.route("/mcp", mcp);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
+
+// The 3D app's own files, behind the staff sign-in. Before the static files below, which anyone can load.
+app.all("*", (c, next) => (isDogPath(c.req.url) ? dogFiles(c, next) : next()));
 
 // SPA + static assets
 app.get("*", async (c) => {

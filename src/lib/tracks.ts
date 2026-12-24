@@ -31,7 +31,7 @@ export const mayTake = (track: TrackKey | null, reason: string): boolean => !tra
 const EVERYONE = ["home", "work", "alerts", "summary", "people", "time", "approvals", "agents"];
 const PAGES: Record<TrackKey, string[]> = {
   resiliency: ["resiliency", "dropoff", "weeklyChecks"],
-  k9: ["k9", "dropoff", "handlerUploads", "handlerPractice", "training"],
+  k9: ["k9", "dropoff", "handlerUploads", "handlerPractice", "training", "dogLessons"],
   community: ["checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare"],
 };
 /** Pages that come with a role held on top of the track. */
