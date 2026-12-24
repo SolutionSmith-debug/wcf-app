@@ -147,6 +147,7 @@ export interface Env {
 
 export { NOTICE_VERSION } from "../src/legal/version";
 import type { DogStage, FollowUp, ResStage } from "../src/lib/journey";
+import type { Trying } from "../src/lib/trying";
 import type { ReferenceCounts } from "../src/lib/dog-review";
 
 export interface MemberSession {
@@ -348,6 +349,8 @@ export interface WorkItem {
   followUpOn: string | null;     // YYYY-MM-DD; when set it replaces the age-based overdue rule
   phone: string | null;          // how to reach them, when this staff member's Salesforce access includes it
   email: string | null;
+  /** Where they stand when staff couldn't reach them; null when they aren't in that group. */
+  trying: Trying | null;
 }
 
 export interface Tile {
@@ -405,6 +408,7 @@ export interface OutreachEntry {
   lastUpdateBy: string | null;
   log: string[];           // newest first
   open: boolean;
+  trying: Trying | null;
   assignedToId: string | null;
   assignedToName: string | null;
   followUpOn: string | null;
@@ -445,7 +449,7 @@ export interface PersonData {
   account?: AccountStatus;
 }
 
-export const WORK_FILTERS = ["all", "mine", "unassigned", "overdue", "risk", "interest", "calls", "k9", "community"] as const;
+export const WORK_FILTERS = ["all", "mine", "unassigned", "overdue", "risk", "interest", "calls", "k9", "community", "unreached"] as const;
 export type WorkFilter = (typeof WORK_FILTERS)[number];
 
 export const OUTREACH_STATUSES = ["Contacted", "Follow-up Complete", "Unable to Reach"] as const;
@@ -594,6 +598,7 @@ export interface SumOutreach extends SumPerson {
   details: string | null;
   /** Website and partner inquiries are Leads: no person page, so link to the Salesforce record. */
   leadUrl: string | null;
+  trying: Trying | null;
 }
 export interface SumCohort {
   id: string; name: string; status: string; type: string | null; start: string | null; end: string | null;
@@ -616,6 +621,8 @@ export interface SumSkills { available: boolean; total: number; groups: { name: 
 interface SummaryBase {
   asOf: string; days: SummaryDays; since: string | null;
   updated: Block<SumOutreach>; earlier: Block<SumOutreach>;
+  /** Everyone staff couldn't reach, whenever that was: high-risk first (responders only). */
+  unreached: Block<SumOutreach>;
   formErrors: Block<{ id: string; ref: string; receivedOn: string | null; form: string | null; status: string | null }>;
   /** Files saved to Salesforce without a person, or null when not known. */
   orphanFiles: number | null;

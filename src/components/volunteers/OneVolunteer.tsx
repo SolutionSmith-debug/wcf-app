@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { eventErrorText, eventsApi } from "../../lib/events-api";
 import type { HoursLog } from "../../lib/events-types";
 import { addDays, fullDay, shortDate, todayEt } from "../../lib/format";
-import { hoursApi, hoursErrorText, toldText, type HoursChanged } from "../../lib/hours-api";
-import { ENTRY_TEXT, STAFF_BACK_DAYS, sayHours, type EntryProblem, type VolunteerHoursPerson } from "../../lib/volunteer-hours";
+import { SIGN_TEXT, hoursApi, hoursErrorText, toldText, type HoursChanged } from "../../lib/hours-api";
+import { ENTRY_TEXT, STAFF_BACK_DAYS, cleanSignature, sayHours, type EntryProblem, type VolunteerHoursPerson } from "../../lib/volunteer-hours";
 import { HoursForm, hoursText } from "../../pages/CheckInPage";
 import { Section } from "../Section";
 import { CertificatePicker } from "./CertificatePicker";
 import { PersonPicker, type Picked } from "./PersonPicker";
+import { Signature, type Signing } from "./Signature";
 import { Tell } from "./ToApprove";
 import { WorkFields, emptyWork, readWork, type WorkDraft } from "./WorkFields";
 import "../../styles/volunteer-hours.css";
@@ -15,13 +16,13 @@ import "../../styles/volunteer-hours.css";
 const JOBS = [["event", "Add event hours"], ["work", "Add other work"], ["link", "Send their link"], ["certificate", "Make a certificate"]] as const;
 type Job = (typeof JOBS)[number][0];
 
-interface Props { log: HoursLog; approves: boolean; onLog: (l: HoursLog) => void; onChanged: (x: HoursChanged) => void }
+interface Props { log: HoursLog; approves: boolean; sign: Signing; onLog: (l: HoursLog) => void; onChanged: (x: HoursChanged) => void }
 
 /**
  * Everything staff do for one volunteer, after finding them once. Event hours are for all volunteer staff; work outside an
  * event, the link and the certificate are for super admins and community relations (`approves`).
  */
-export function OneVolunteer({ log, approves, onLog, onChanged }: Props) {
+export function OneVolunteer({ log, approves, sign, onLog, onChanged }: Props) {
   const [who, setWho] = useState<Picked | null>(null);
   const [job, setJob] = useState<Job>("event");
   const [added, setAdded] = useState(0);
@@ -39,7 +40,7 @@ export function OneVolunteer({ log, approves, onLog, onChanged }: Props) {
         )}
         {/* Stays in place between volunteers, so a whole crew can be added to the same event and day. */}
         <div hidden={approves && job !== "event"}><EventHours who={who} log={log} onSaved={(l) => { onLog(l); setAdded((n) => n + 1); }} /></div>
-        {approves && who && <ForApprovers key={who.id} who={who} job={job} today={log.today ?? todayEt()} eventsAdded={added} onChanged={onChanged} />}
+        {approves && who && <ForApprovers key={who.id} who={who} job={job} today={log.today ?? todayEt()} eventsAdded={added} sign={sign} onChanged={onChanged} />}
       </div>
     </Section>
   );
@@ -103,7 +104,7 @@ function EventHours({ who, log, onSaved }: { who: Picked | null; log: HoursLog; 
 }
 
 /** Work outside an event, their link and their certificate. What's typed stays while staff look at another of the three. */
-function ForApprovers({ who, job, today, eventsAdded, onChanged }: { who: Picked; job: Job; today: string; eventsAdded: number; onChanged: (x: HoursChanged) => void }) {
+function ForApprovers({ who, job, today, eventsAdded, sign, onChanged }: { who: Picked; job: Job; today: string; eventsAdded: number; sign: Signing; onChanged: (x: HoursChanged) => void }) {
   const [p, setP] = useState<VolunteerHoursPerson | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const live = useRef(true);
@@ -122,18 +123,20 @@ function ForApprovers({ who, job, today, eventsAdded, onChanged }: { who: Picked
   };
   return (
     <>
-      <div hidden={job !== "work"}><OtherWork who={who} today={today} onAdded={added} /></div>
+      <div hidden={job !== "work"}><OtherWork who={who} today={today} sign={sign} onAdded={added} /></div>
       {(job === "link" || job === "certificate") && (err ? <p className="error" role="alert">{err}</p> : !p && <p className="empty">Loading…</p>)}
       {p && <div hidden={job !== "link"}><TheirLink p={p} /></div>}
-      {p && !err && job === "certificate" && (p.approved.length === 0 ? <p className="empty">No approved hours yet.</p> : <CertificatePicker approved={p.approved} today={today} href={hoursApi.certificate(p.personId)} />)}
+      {p && !err && job === "certificate" && (p.approved.length === 0 ? <p className="empty">No approved hours yet.</p> : <><ToSign p={p} sign={sign} onSigned={setP} /><CertificatePicker approved={p.approved} today={today} href={hoursApi.certificate(p.personId)} /></>)}
     </>
   );
 }
 
-function OtherWork({ who, today, onAdded }: { who: Picked; today: string; onAdded: (x: HoursChanged) => void }) {
+function OtherWork({ who, today, sign, onAdded }: { who: Picked; today: string; sign: Signing; onAdded: (x: HoursChanged) => void }) {
   const [v, setV] = useState<WorkDraft>(() => emptyWork(today));
   const [problem, setProblem] = useState<EntryProblem | null>(null);
   const [tell, setTell] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const unsigned = missing && !cleanSignature(sign.name);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -143,10 +146,13 @@ function OtherWork({ who, today, onAdded }: { who: Picked; today: string; onAdde
     setErr(null);
     const e = readWork(v, STAFF_BACK_DAYS);
     setProblem(typeof e === "string" ? e : null);
+    const name = cleanSignature(sign.name);
+    setMissing(!name);
     if (typeof e === "string") return setErr(ENTRY_TEXT[e]);
+    if (!name) return;
     setBusy(true);
     try {
-      const x = await hoursApi.add(who.id, e, tell);
+      const x = await hoursApi.add(who.id, e, tell, name);
       onAdded(x);
       setSaid([`${sayHours(e.hours)} added for ${who.name}.`, toldText(x.told)].filter(Boolean).join(" "));
       setV(emptyWork(today));
@@ -158,14 +164,54 @@ function OtherWork({ who, today, onAdded }: { who: Picked; today: string; onAdde
   };
   return (
     <>
-      <p className="hint">Work outside an event. Hours you enter here count right away.</p>
+      <p className="hint">Work outside an event. Hours you enter here count right away, with your signature.</p>
       <form onSubmit={(e) => void save(e)} noValidate>
         <WorkFields value={v} today={today} problem={problem} onChange={(x) => { setV(x); setProblem(null); }} />
+        <Signature s={sign} missing={unsigned} />
         <Tell on={tell} onChange={setTell} />
         <p className="form-actions"><button type="submit" className="btn-line" disabled={busy}>{busy ? "Adding…" : "Add hours"}</button></p>
       </form>
       <div role="status" aria-live="polite">{said && <p className="ok">{said}</p>}</div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {(unsigned || err) && <p className="error" role="alert">{unsigned ? SIGN_TEXT : err}</p>}
+    </>
+  );
+}
+
+/** Approved hours nobody has signed for: from an event, or from before hours were signed. The certificate shows them unsigned. */
+function ToSign({ p, sign, onSigned }: { p: VolunteerHoursPerson; sign: Signing; onSigned: (p: VolunteerHoursPerson) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
+  const unsigned = missing && !cleanSignature(sign.name);
+  const { hours } = p.unsigned;
+  const save = async (ev: FormEvent) => {
+    ev.preventDefault();
+    const name = cleanSignature(sign.name);
+    setMissing(!name);
+    setErr(null);
+    if (!name) return;
+    setBusy(true);
+    try {
+      onSigned(await hoursApi.sign(p.personId, name));
+      setSaid(`Signed for ${sayHours(hours)} as ${name}.`);
+    } catch (e) {
+      setErr(hoursErrorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      {hours > 0 && (
+        <form className="to-sign" onSubmit={(e) => void save(e)} noValidate>
+          <p><strong>{sayHours(hours)}</strong> {hours === 1 ? "has" : "have"} no signature yet. Sign for {hours === 1 ? "it" : "them"} to put your name on the certificate.</p>
+          <Signature s={sign} missing={unsigned} />
+          <p className="form-actions"><button type="submit" className="btn-red" disabled={busy}>{busy ? "Signing…" : "Sign for these hours"}</button></p>
+        </form>
+      )}
+      <div role="status" aria-live="polite">{said && <p className="ok">{said}</p>}</div>
+      {(unsigned || err) && <p className="error" role="alert">{unsigned ? SIGN_TEXT : err}</p>}
     </>
   );
 }

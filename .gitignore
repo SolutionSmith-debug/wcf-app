@@ -5,6 +5,11 @@ dist/
 
 # Real Cloudflare account + database ids (public repo: keep out)
 wrangler.local.jsonc
+# Made by the automatic release (scripts/dev-site-config.mjs, letterfix-changes.mjs)
+wrangler.release.jsonc
+letterfix-args.txt
+.dog3d/
+.sf/
 
 # Local Worker secrets (NEVER commit). Example template is tracked.
 .dev.vars

@@ -11,6 +11,8 @@
  *        What became of it. Sent or held adds the line to the follow-up's history. Held = real email is switched off there.
  *   POST /services/apexrest/wcfappreach/v1/call    { "id", "result": "voicemail"|"no_answer", "note" }
  *        Logs a call that didn't get through.
+ *   POST /services/apexrest/wcfappreach/v1/emails  { "id", "do": "stop"|"start" }
+ *        The automatic emails to someone in the "Couldn't reach them" group (WCF_OutreachRetry): stop them, or start again from the first.
  *
  * A message or a missed call is a try, not a talk: nothing here ever changes the follow-up's status, so none of it closes
  * one, high-risk or not. That stays with "Record what happened" (WCF_AppApi).
@@ -47,12 +49,12 @@ global with sharing class WCF_AppReach {
     global static void doPost() {
         try {
             String r = route();
-            if (r != 'start' && r != 'done' && r != 'call') { no(404, 'not_found'); return; }
+            if (r != 'start' && r != 'done' && r != 'call' && r != 'emails') { no(404, 'not_found'); return; }
             Object raw;
             try { raw = JSON.deserializeUntyped(RestContext.request.requestBody == null ? '' : RestContext.request.requestBody.toString()); } catch (Exception e) { no(400, 'bad_json'); return; }
             if (!(raw instanceof Map<String, Object>)) { no(400, 'bad_request'); return; }
             Map<String, Object> b = (Map<String, Object>) raw;
-            if (r == 'start') start(b); else if (r == 'done') done(b); else call(b);
+            if (r == 'start') start(b); else if (r == 'done') done(b); else if (r == 'emails') emails(b); else call(b);
         } catch (System.QueryException e) { no(403, 'forbidden');
         } catch (System.NoAccessException e) { no(403, 'forbidden');
         } catch (System.DmlException e) { no(400, 'rejected');
@@ -125,6 +127,21 @@ global with sharing class WCF_AppReach {
         WCF_AppApi.send(200, new Map<String, Object>{ 'ok' => true, 'item' => WCF_AppApi.item(WCF_AppApi.loadAsUser(o.Id)) });
     }
 
+    static void emails(Map<String, Object> b) {
+        String what = str(b.get('do'));
+        if (what != 'stop' && what != 'start') { no(400, 'bad_request'); return; }
+        WCF_Outreach__c o = mine(str(b.get('id')));
+        if (o == null) return;
+        if (!WCF_OutreachRetry.inGroup(o)) { no(409, 'closed'); return; }
+        if (what == 'start') {
+            Person p = person(o);
+            if (p.stop != null) { no(409, p.stop); return; }
+            if (p.emailStop != null) { no(409, p.emailStop); return; }
+            WCF_OutreachRetry.start(o.Id);
+        } else WCF_OutreachRetry.stop(o.Id);
+        WCF_AppApi.send(200, new Map<String, Object>{ 'ok' => true, 'item' => WCF_AppApi.item(WCF_AppApi.loadAsUser(o.Id)) });
+    }
+
     /** One line of history: when, who, what. The status is never touched, so the follow-up stays open. */
     static void tried(WCF_Outreach__c o, String what) {
         String line = WCF_Outreach.stamp(System.now()) + ' | ' + UserInfo.getName().left(80) + ' | ' + what.replaceAll('\\s+', ' ').trim();
@@ -144,7 +161,7 @@ global with sharing class WCF_AppReach {
     }
 
     static Boolean isOpen(WCF_Outreach__c o) {
-        return o.Status__c == WCF_Outreach.PENDING || (o.Reason__c == WCF_Outreach.REASON_RISK && o.Status__c == WCF_Outreach.CONTACTED);
+        return o.Status__c == WCF_Outreach.PENDING || (o.Reason__c == WCF_Outreach.REASON_RISK && o.Status__c == WCF_Outreach.CONTACTED) || WCF_OutreachRetry.inGroup(o);
     }
     /** Anything but a website, partner or volunteer inquiry could tell someone reading over their shoulder about a program. */
     static Boolean sensitive(WCF_Outreach__c o) { return !WCF_AppApi.COMMUNITY.contains(o.Reason__c); }

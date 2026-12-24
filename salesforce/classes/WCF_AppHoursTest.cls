@@ -10,7 +10,7 @@ private class WCF_AppHoursTest {
         for (Contact c : cs) WCF_VolunteerHours.log(c.Id, WCF_VolunteerHours.read(work('Answered phones'), 365));
     }
     static Map<String, Object> work(String details) {
-        return new Map<String, Object>{ 'day' => String.valueOf(WCF_AppApi.todayEt().addDays(-2)), 'hours' => 4, 'kind' => 'Office and admin work', 'place' => 'My workplace', 'details' => details };
+        return new Map<String, Object>{ 'day' => String.valueOf(WCF_AppApi.todayEt().addDays(-2)), 'hours' => 4, 'kind' => 'Office and admin work', 'place' => 'My workplace', 'details' => details, 'signature' => 'Robin Sample' };
     }
     static Id who(String last) { return [SELECT Id FROM Contact WHERE LastName = :last LIMIT 1].Id; }
     static Id entryOf(Id p) { return [SELECT Id FROM GW_Volunteers__Volunteer_Hours__c WHERE GW_Volunteers__Contact__c = :p AND GW_Volunteers__Status__c = :WCF_VolunteerHours.WAITING LIMIT 1].Id; }
@@ -39,16 +39,25 @@ private class WCF_AppHoursTest {
         System.runAs(cr) {
             Map<String, Object> w = call('GET', 'waiting', null, null, 200);
             System.assertEquals(2, ((List<Object>) w.get('waiting')).size(), JSON.serialize(w));
+            System.assertEquals(null, w.get('signer'), 'a shared sign-in types the name');
+            Map<String, Object> unsigned = yes(entry, 'Answered phones');
+            for (Object bad : new List<Object>{ null, ' ', '-', 'x', 7 }) {
+                unsigned.put('signature', bad);
+                System.assertEquals('bad_signature', call('POST', 'approve', null, unsigned, 400).get('error'));
+            }
             Map<String, Object> b = yes(entry, 'Answered phones, two mornings');
             b.put('hours', 3.5);
             System.assertEquals(String.valueOf(p), call('POST', 'approve', null, b, 200).get('personId'));
             System.assertEquals('not_waiting', call('POST', 'approve', null, b, 400).get('error'));
         }
-        GW_Volunteers__Volunteer_Hours__c h = [SELECT GW_Volunteers__Status__c, GW_Volunteers__Hours_Worked__c, Hours_Sent__c, Work_Details__c, Reviewed_By__c FROM GW_Volunteers__Volunteer_Hours__c WHERE Id = :entry];
+        GW_Volunteers__Volunteer_Hours__c h = [SELECT GW_Volunteers__Status__c, GW_Volunteers__Hours_Worked__c, Hours_Sent__c, Work_Details__c, Reviewed_By__c, Signed_By__c, Signed_On__c, Signed_Account__c FROM GW_Volunteers__Volunteer_Hours__c WHERE Id = :entry];
         System.assertEquals('Completed', h.GW_Volunteers__Status__c);
         System.assertEquals(3.5, h.GW_Volunteers__Hours_Worked__c);
         System.assertEquals(4, h.Hours_Sent__c, 'what the volunteer sent is kept');
         System.assertEquals(cr.Id, h.Reviewed_By__c);
+        System.assertEquals('Robin Sample', h.Signed_By__c);
+        System.assertEquals(WCF_AppApi.todayEt(), h.Signed_On__c);
+        System.assertEquals(cr.Id, h.Signed_Account__c);
         System.assertEquals(3.5, [SELECT GW_Volunteers__Volunteer_Hours__c FROM Contact WHERE Id = :p].GW_Volunteers__Volunteer_Hours__c);
         System.assertEquals(0, [SELECT COUNT() FROM CampaignMember WHERE ContactId = :p], 'never an event sign-up');
     }
@@ -77,6 +86,26 @@ private class WCF_AppHoursTest {
         System.assertEquals('Canceled', [SELECT GW_Volunteers__Status__c FROM GW_Volunteers__Volunteer_Hours__c WHERE Id = :entry].GW_Volunteers__Status__c);
     }
 
+    @IsTest static void signsForWhatNobodySigned() {
+        Id p = who('ZZTEST StaffHours'), entry = entryOf(p);
+        // Approved before hours were signed for.
+        update new GW_Volunteers__Volunteer_Hours__c(Id = entry, GW_Volunteers__Status__c = WCF_VolunteerHours.APPROVED);
+        User sa = WCF_AppTestRoles.staff('hrssign', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff', 'WCF_Super_Admin' });
+        System.runAs(sa) {
+            System.assertEquals(UserInfo.getName(), call('GET', 'waiting', null, null, 200).get('signer'), 'their own name is filled in');
+            Map<String, Object> b = new Map<String, Object>{ 'contactId' => p, 'signature' => '' };
+            System.assertEquals('bad_signature', call('POST', 'sign', null, b, 400).get('error'));
+            b.put('signature', ' Jo   Sample ');
+            System.assertEquals(1, call('POST', 'sign', null, b, 200).get('signed'));
+            b.put('signature', 'Someone Else');
+            System.assertEquals(0, call('POST', 'sign', null, b, 200).get('signed'), 'a signature is never replaced');
+            Map<String, Object> row = (Map<String, Object>) ((List<Object>) call('GET', 'person', new Map<String, String>{ 'id' => p }, null, 200).get('approved'))[0];
+            System.assertEquals('Jo Sample', row.get('signedBy'));
+            System.assertEquals(String.valueOf(WCF_AppApi.todayEt()), row.get('signedOn'));
+        }
+        System.assertEquals(0, [SELECT COUNT() FROM CampaignMember WHERE ContactId = :p], 'never an event sign-up');
+    }
+
     @IsTest static void nobodyDecidesOnTheirOwn() {
         Id p = who('ZZTEST OwnHours'), entry = entryOf(p);
         User sa = WCF_AppTestRoles.staff('hrsown', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff', 'WCF_Super_Admin' });
@@ -88,6 +117,7 @@ private class WCF_AppHoursTest {
             System.assertEquals('own_record', call('POST', 'approve', null, yes(entry, 'Mine'), 403).get('error'));
             System.assertEquals('own_record', call('POST', 'decline', null, new Map<String, Object>{ 'id' => entry }, 403).get('error'));
             System.assertEquals('own_record', call('POST', 'add', null, b, 403).get('error'));
+            System.assertEquals('own_record', call('POST', 'sign', null, b, 403).get('error'));
             System.assertEquals('own_record', call('GET', 'person', new Map<String, String>{ 'id' => p }, null, 403).get('error'));
             Integer mine = 0;
             for (Object o : (List<Object>) call('GET', 'waiting', null, null, 200).get('waiting')) if (((Map<String, Object>) o).get('own') == true) mine++;
@@ -106,6 +136,7 @@ private class WCF_AppHoursTest {
                 call('GET', 'waiting', null, null, 403);
                 call('GET', 'person', new Map<String, String>{ 'id' => p }, null, 403);
                 call('POST', 'approve', null, yes(entry, 'Answered phones'), 403);
+                call('POST', 'sign', null, new Map<String, Object>{ 'contactId' => p, 'signature' => 'Robin Sample' }, 403);
                 System.assert(!((Map<String, Object>) WCF_AppTodo.everything().get('areas')).containsKey('hoursToApprove'));
             }
         }

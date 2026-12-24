@@ -194,7 +194,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   leave out or add them, never their own. On `/volunteers`, "To approve" is its own tab, and staff find a volunteer
   once for everything they do for them (`src/components/volunteers/OneVolunteer.tsx`). Nothing counts or reaches a certificate before that. The volunteer is told only that hours weren't
   counted, never why or by whom. The link (`/hours#…`, 90 days) opens those hours and nothing else, and never signs anyone in; its token
-  stays after the # and in request bodies. The certificate carries no signature until WCF says whose. The log gets whose record and the step only. Never an agent tool.
+  stays after the # and in request bodies. The log gets whose record and the step only. Never an agent tool.
+- Signing for hours (Seth, Dec 24 2026: "anyone who has access to the community relations permission set can log, sign for, and approve"): whoever approves
+  or adds hours signs by typed name (`Signature.tsx`), and "Sign for these hours" covers approved hours with no signature, such as an event's. A person's own
+  sign-in fills in their name; the community relations track shares one sign-in, so it starts empty (`WCF_AppHours.signer`). The certificate shows who
+  signed and for how many hours, never unsigned ones as signed. Salesforce keeps the account too. A signature is never replaced. The pages a volunteer sees never get the name, nor does the log.
 - Event sign-ups, staff side (`/event-signups`, `worker/event-signups.ts`, Apex `WCF_AppEventSignups`, permission set `WCF_Volunteer_Staff`):
   who signed up for which events, and notes on how each person did and what to ask them first for (`WCF_Event_Note__c`). "Who should
   I ask?" has one place, the People list `/volunteers` opens on (`src/components/volunteers/PeopleList.tsx`, `WCF_AppEvents` people). A Private
@@ -407,6 +411,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - No texting: WCF has no texting service, and adding one is Seth's call. Never an agent tool: agents' lists leave out the phone and email.
   The activity log gets the follow-up, the way and the result: never the words, the address or a call's note.
 
+## People staff couldn't reach (Seth, Dec 24 2026: "they should move to their own group, but not fall off reporting entirely. It should also trigger automatic emails. Every 2 days")
+- A follow-up recorded as "Couldn't reach them" is still open work, high-risk included: Home, `/work?filter=unreached`, the person page and Summaries all show the
+  group (`src/lib/trying.ts`, `src/components/TryingLine.tsx`, Apex `WCF_OutreachRetry`). `WCF_OutreachRetry.GROUP_WHERE` alone says who is in it. Older ones closed before this never rejoin by themselves.
+- The emails: one every 2 days, 5 at most, then staff decide. They stop when someone reaches the person, on do not contact or an email opt-out, or when
+  staff press Stop. Days and number are a setting (`WCF_Retry_Rule__c`), never code; with nothing saved there, no email goes out. One email a person, however many follow-ups.
+- The email never says why, names no program, score, flag or staff member, and shows the crisis lines. The app can't see a reply to info@: staff record it.
+- Agents get none of the high-risk ones. The audit log gets the follow-up and whether the emails were stopped or started, nothing else.
+
 ## Staff members' AI agents (Seth, Dec 21 2026: any agent a permitted staff member approves)
 - `/mcp` (`worker/mcp.ts`, `agent-oauth.ts`, `agent-store.ts`, `agent-tools.ts`): who may connect is the `WCF_App_Agent`
   permission set only. An agent acts as its staff member with its own Salesforce keys, for 12 hours at most.
@@ -435,6 +447,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## Rules carried from the WCF project
 - Salesforce changes go to the sandbox first, are tested end to end, and reach Production only
   with Seth's go-ahead and a verified-live checklist.
+- Automatic releases (Seth, Dec 24 2026: LetterFix and the dev site, by themselves after a merge; README): the logs are public, so nothing in
+  `release.yml` may print a setting, an address or an id. Its keys and `scripts/dev-site-config.mjs` allow only the dev site and LetterFix: never Production.
 - Brand red is always `#DB0000` (deep `#8B0000`) in light AND dark mode; red only as fill,
   bar or large bold type; small text never red; text on red is white.
 - Font: Proxima Nova via the WCF Typekit kit, fallback Helvetica/Arial.

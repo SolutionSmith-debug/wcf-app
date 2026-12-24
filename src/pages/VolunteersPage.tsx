@@ -61,7 +61,7 @@ function Hours({ waiting: w }: { waiting: Waiting }) {
         {t.hoursToFill > 0 && <div className="ev-stat"><span className="ev-n">{t.hoursToFill}</span><span className="ev-l"><a href={toFill(log)} onClick={onLink}>{t.hoursToFill === 1 ? "check-in" : "check-ins"} without hours</a></span></div>}
       </div>
 
-      {w.d || w.closed || w.err ? <OneVolunteer log={log} approves={w.d !== null} onLog={setLog} onChanged={(x) => { w.set(x); reload(); }} />
+      {w.d || w.closed || w.err ? <OneVolunteer log={log} approves={w.d !== null} sign={w.sign} onLog={setLog} onChanged={(x) => { w.set(x); reload(); }} />
         : <section className="panel one-vol-wait"><p className="empty">Loading&hellip;</p></section>}
 
       <Section id="top" title="Most hours in the last 12 months" count={log.top.length}>

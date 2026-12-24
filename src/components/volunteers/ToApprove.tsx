@@ -1,28 +1,30 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../../lib/api";
 import { dueDate, shortDate } from "../../lib/format";
-import { hoursApi, hoursErrorText, toldText, type HoursChanged } from "../../lib/hours-api";
-import { ENTRY_TEXT, STAFF_BACK_DAYS, sayHours, type EntryProblem, type EntryToApprove, type HoursToApprove, type WorkEntry } from "../../lib/volunteer-hours";
+import { SIGN_TEXT, hoursApi, hoursErrorText, toldText, type HoursChanged } from "../../lib/hours-api";
+import { ENTRY_TEXT, STAFF_BACK_DAYS, cleanSignature, sayHours, type EntryProblem, type EntryToApprove, type HoursToApprove, type WorkEntry } from "../../lib/volunteer-hours";
 import { PersonLink, Section } from "../Section";
+import { Signature, type Signing } from "./Signature";
 import { WorkFields, draftOf, readWork, type WorkDraft } from "./WorkFields";
 import "../../styles/volunteer-hours.css";
 
-export interface Waiting { d: HoursToApprove | null; err: string | null; closed: boolean; set: (d: HoursToApprove) => void }
+export interface Waiting { d: HoursToApprove | null; err: string | null; closed: boolean; set: (d: HoursToApprove) => void; sign: Signing }
 
 /** The hours waiting for approval, for the tab's count and its list. closed: Salesforce says this person doesn't approve hours. */
 export function useWaiting(): Waiting {
   const [d, setD] = useState<HoursToApprove | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
+  const [name, setName] = useState("");
   useEffect(() => {
     let live = true;
-    hoursApi.waiting().then((x) => live && setD(x)).catch((e) => {
+    hoursApi.waiting().then((x) => { if (live) { setD(x); setName(x.signer ?? ""); } }).catch((e) => {
       if (!live) return;
       if (e instanceof ApiError && e.code === "forbidden") setClosed(true); else setErr(hoursErrorText(e));
     });
     return () => { live = false; };
   }, []);
-  return { d, err, closed, set: setD };
+  return { d, err, closed, set: setD, sign: { name, set: setName, own: !!d?.signer } };
 }
 
 /** Work volunteers logged outside an event, waiting for approval. Super admins and community relations only (see useWaiting). */
@@ -30,18 +32,29 @@ export function ToApprove({ w }: { w: Waiting }) {
   if (w.closed) return <p className="empty">Only super admins and community relations staff approve volunteer hours.</p>;
   if (w.err) return <p className="error" role="alert">Hours waiting for approval couldn&rsquo;t load. {w.err}</p>;
   if (!w.d) return <p className="empty">Loading hours to approve…</p>;
-  return <List d={w.d} onChanged={w.set} />;
+  return <List d={w.d} sign={w.sign} onChanged={w.set} />;
 }
 
 export const Tell = ({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) => (
   <label className="check"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} /><span>Email the volunteer a link to their certificate</span></label>
 );
 
-function List({ d, onChanged }: { d: HoursToApprove; onChanged: (x: HoursChanged) => void }) {
+function List({ d, sign, onChanged }: { d: HoursToApprove; sign: Signing; onChanged: (x: HoursChanged) => void }) {
   const [tell, setTell] = useState(true);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const unsigned = missing && !cleanSignature(sign.name);
+  const approve = (e: EntryToApprove, x: WorkEntry) => {
+    const name = cleanSignature(sign.name);
+    setMissing(!name);
+    if (name) return void act(() => hoursApi.approve(e.id, x, tell, name), `${sayHours(x.hours)} approved for ${e.name}, signed ${name}.`);
+    setSaid(null);
+    setErr(null);
+    field.current?.focus();
+  };
   const act = async (work: () => Promise<HoursChanged>, done: string) => {
     setBusy(true);
     setSaid(null);
@@ -57,16 +70,17 @@ function List({ d, onChanged }: { d: HoursToApprove; onChanged: (x: HoursChanged
     }
   };
   return (
-    <Section id="hours-waiting" title="Hours to approve" count={d.waiting.length} hint="Work volunteers logged outside an event. Nothing counts until it's approved.">
+    <Section id="hours-waiting" title="Hours to approve" count={d.waiting.length} hint="Work volunteers logged outside an event. Nothing counts until it's approved. Your signature goes on each one you approve.">
       <div role="status" aria-live="polite">{said && <p className="ok">{said}</p>}</div>
-      {err && <p className="error" role="alert">{err}</p>}
+      {(unsigned || err) && <p className="error" role="alert">{unsigned ? SIGN_TEXT : err}</p>}
       {d.waiting.length === 0 ? <p className="empty">Nothing is waiting.</p> : (
         <>
+          <Signature s={sign} missing={unsigned} input={field} />
           <Tell on={tell} onChange={setTell} />
           <ul className="rows work-rows">
             {d.waiting.map((e) => (
               <Entry key={e.id} e={e} today={d.today} busy={busy}
-                onApprove={(x) => void act(() => hoursApi.approve(e.id, x, tell), `${sayHours(x.hours)} approved for ${e.name}.`)}
+                onApprove={(x) => approve(e, x)}
                 onDecline={() => void act(() => hoursApi.decline(e.id), `${e.name}'s ${sayHours(e.hours)} won't be counted.`)} />
             ))}
           </ul>

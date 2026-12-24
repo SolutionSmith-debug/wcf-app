@@ -4,6 +4,7 @@
 import { SalesforceError } from "./salesforce";
 import { phoneDigits } from "../src/lib/phone-digits";
 import { mayTake, type TrackKey } from "../src/lib/tracks";
+import type { Trying } from "../src/lib/trying";
 import type {
   HomeData, IntakeData, K9Data, OutreachStatus, PersonData, ResiliencyData, SearchData, SearchRow, StaffData, SumDogApp, SumDogCheckin,
   SummaryData, SummaryDays, SummaryProgram, SumOutreach, SumPerson, SystemsData, Track, WorkData, WorkFilter, WorkItem,
@@ -19,7 +20,14 @@ interface MockOutreach {
   personId: string | null; personName: string; openedDaysAgo: number; phone?: string; email?: string; details?: string;
   lastUpdateDaysAgo: number | null; lastUpdateBy: string | null; log: string[];
   assignedToId?: string | null; followUpOn?: string | null;
+  /** In the "Couldn't reach them" group (WCF_OutreachRetry). */
+  trying?: Trying | null;
 }
+
+/** The rule as it ships: 2 days apart, 5 at most. The sample has them switched on. */
+const trying = (sinceDays: number, sent: number, more: Partial<Trying> = {}): Trying => ({
+  state: "emailing", why: null, since: iso(sinceDays), sent, most: 5, days: 2, on: true, lastOn: sent > 0 ? ymd(1) : null, nextOn: ymd(-1), ...more,
+});
 
 /** Fictional staff. The sample sign-in is "Sample Staff". */
 const ME = "005SAMPLE000000001";
@@ -60,6 +68,9 @@ function seed(): MockOutreach[] {
     { id: "a0XSAMPLE000008", ref: "OUT-00108", reason: "Website Inquiry", track: "community", status: "Pending Outreach", personId: null, personName: "Priya Nandan", phone: "(555) 010-3348", email: "priya.n@example.com", details: "Contact Us form. Prefers email. Message: How can my office volunteer at the next pack-out?", openedDaysAgo: 0, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(0)} | System | Opened: Website Inquiry`] },
     { id: "a0XSAMPLE000010", ref: "OUT-00110", reason: "Call Request", track: "resiliency", status: "Pending Outreach", personId: "003SAMPLE0000002", personName: "Dana Whitfield", openedDaysAgo: 0, lastUpdateDaysAgo: null, lastUpdateBy: null, log: [`${s(0)} | Member, in the WCF app | Asked for a call. About: A check-in. Best time: Afternoon (Eastern)`] },
     { id: "a0XSAMPLE000009", ref: "OUT-00109", reason: "Volunteer Application", track: "community", status: "Follow-up Complete", personId: "003SAMPLE0000004", personName: "Alicia Moreno", openedDaysAgo: 14, lastUpdateDaysAgo: 12, lastUpdateBy: "Sample Coordinator", log: [`${s(12)} | Sample Coordinator | Follow-up Complete`, `${s(14)} | System | Opened: Volunteer Application`] },
+    { id: "a0XSAMPLE000011", ref: "OUT-00111", reason: "High-Risk Result", track: "resiliency", status: "Unable to Reach", personId: "003SAMPLE0000003", personName: "Marcus Bell", openedDaysAgo: 6, lastUpdateDaysAgo: 4, lastUpdateBy: "Sample Coordinator", trying: trying(4, 2), log: [`${s(1)} | WCF, automatic | Automatic email 2 of 5 sent`, `${s(3)} | WCF, automatic | Automatic email 1 of 5 sent`, `${s(4)} | Sample Coordinator | Unable to Reach: Called twice, no answer`, `${s(6)} | System | Opened: High-Risk Result`] },
+    { id: "a0XSAMPLE000012", ref: "OUT-00112", reason: "Volunteer Application", track: "community", status: "Unable to Reach", personId: null, personName: "Robin Lindqvist", phone: "(555) 010-6120", email: "r.lindqvist@example.com", openedDaysAgo: 16, lastUpdateDaysAgo: 12, lastUpdateBy: "Sample Coordinator", trying: trying(12, 5, { state: "decide", why: "max", lastOn: ymd(3), nextOn: null }), log: [`${s(1)} | WCF, automatic | Automatic emails ended: no answer to the last one`, `${s(12)} | Sample Coordinator | Unable to Reach`, `${s(16)} | System | Opened: Volunteer Application`] },
+    { id: "a0XSAMPLE000013", ref: "OUT-00113", reason: "New Interest", track: "resiliency", status: "Unable to Reach", personId: "003SAMPLE0000001", personName: "Jordan Reyes", openedDaysAgo: 12, lastUpdateDaysAgo: 0, lastUpdateBy: "Sample Staff", trying: trying(0, 0), log: [`${s(0)} | Sample Staff | Unable to Reach: Voicemail is full`, `${s(12)} | System | Opened: New Interest`] },
   ];
 }
 
@@ -70,7 +81,7 @@ export function resetMock(): void {
   sampleStages.clear();
 }
 
-const OPEN = (o: MockOutreach) => o.status === "Pending Outreach" || (o.reason === "High-Risk Result" && o.status === "Contacted");
+const OPEN = (o: MockOutreach) => !!o.trying || o.status === "Pending Outreach" || (o.reason === "High-Risk Result" && o.status === "Contacted");
 
 function priority(o: MockOutreach): 1 | 2 | 3 {
   if (o.reason === "High-Risk Result") return 1;
@@ -85,6 +96,7 @@ function overdue(o: MockOutreach): boolean {
 }
 
 function nextAction(o: MockOutreach): string {
+  if (o.trying) return o.trying.state === "decide" ? "Decide what to do next" : "Try calling again";
   if (o.reason === "High-Risk Result") return o.status === "Contacted" ? "Finish the follow-up call" : "Call today";
   if (o.reason === "Service Dog Application") return "Call the applicant about next steps";
   if (o.reason === "New Interest") return "Welcome call and intake reminder";
@@ -101,6 +113,7 @@ function toItem(o: MockOutreach): WorkItem {
     assignedToId: o.assignedToId ?? null, assignedToName: staffName(o.assignedToId),
     mine: o.assignedToId === ME, followUpOn: o.followUpOn ?? null,
     phone: o.phone ?? PEOPLE[o.personId ?? ""]?.phone ?? null, email: o.email ?? PEOPLE[o.personId ?? ""]?.email ?? null,
+    trying: o.trying ?? null,
   };
 }
 
@@ -123,6 +136,7 @@ export function mockWork(filter: WorkFilter, track: TrackKey | null = null): Wor
     calls: (i) => i.reason === "Call Request",
     k9: (i) => i.track === "k9",
     community: (i) => i.track === "community",
+    unreached: (i) => i.trying !== null,
   };
   return { asOf: new Date().toISOString(), items: sorted(open.filter(pick[filter])) };
 }
@@ -134,13 +148,14 @@ export function mockHome(track: TrackKey | null = null): HomeData {
     asOf: new Date().toISOString(),
     tiles: [
       { key: "mine", label: "Assigned to me", count: c((i) => i.mine), hint: "Open follow-ups you have claimed or been given", filter: "mine" },
-      { key: "risk", label: "High-risk follow-ups", count: c((i) => i.reason === "High-Risk Result"), hint: "Open high-risk outreach: not yet contacted, or contacted and not closed", filter: "risk" },
+      { key: "risk", label: "High-risk follow-ups", count: c((i) => i.reason === "High-Risk Result"), hint: "Open high-risk outreach: not yet contacted, not reached, or contacted and not closed", filter: "risk" },
       { key: "overdue", label: "Overdue", count: c((i) => i.overdue), hint: "Past its follow-up date, or not contacted yet: high-risk after 1 day, everything else after 2 days", filter: "overdue" },
+      { key: "unreached", label: "Couldn't reach", count: c((i) => i.trying !== null), hint: "Staff tried and couldn't reach them. They stay here until someone does", filter: "unreached" },
       { key: "calls", label: "Asked for a call", count: c((i) => i.reason === "Call Request"), hint: "Members who pressed \"Ask WCF to call me\" in the app", filter: "calls" },
       { key: "interest", label: "New Resiliency interest", count: c((i) => i.reason === "New Interest"), hint: "Interest forms waiting for a first contact", filter: "interest" },
       { key: "k9", label: "Service dog applicants waiting", count: c((i) => i.track === "k9"), hint: "Applications waiting for outreach", filter: "k9" },
       { key: "community", label: "Inquiries and volunteers", count: c((i) => i.track === "community"), hint: "Website, partner and volunteer inquiries waiting for follow-up", filter: "community" },
-    ].filter((t) => !track || ["mine", "overdue"].includes(t.key) || (t.key === "calls" || t.key === "interest" ? "resiliency" : t.key) === track),
+    ].filter((t) => !track || ["mine", "overdue", "unreached"].includes(t.key) || (t.key === "calls" || t.key === "interest" ? "resiliency" : t.key) === track),
     work: sorted(open).slice(0, 10),
     // Sample roles: the sample staff member is the deputy and the score viewer, so every panel can be tried.
     safety: track ? { lead: null, deputy: null, flags: false, scores: false } : { lead: "Sample Coordinator", deputy: "Sample Staff", flags: true, scores: true },
@@ -195,7 +210,7 @@ export function mockPerson(id: string, track: TrackKey | null = null): PersonDat
     outreach: mine.map((o) => ({
       id: o.id, ref: o.ref, reason: o.reason, status: o.status, openedOn: iso(o.openedDaysAgo),
       lastUpdateOn: o.lastUpdateDaysAgo === null ? null : iso(o.lastUpdateDaysAgo), lastUpdateBy: o.lastUpdateBy,
-      log: o.log, open: OPEN(o),
+      log: o.log, open: OPEN(o), trying: o.trying ?? null,
       assignedToId: o.assignedToId ?? null, assignedToName: staffName(o.assignedToId), followUpOn: o.followUpOn ?? null,
     })),
     salesforceUrl: "#sample-data",
@@ -207,6 +222,7 @@ export function mockUpdateOutreach(id: string, status: OutreachStatus, note: str
   const o = store.find((x) => x.id === id);
   if (!o) throw new SalesforceError("not_found", "not found");
   const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+  if (status !== "Unable to Reach") o.trying = null; else o.trying ??= trying(0, 0);
   o.status = status;
   o.lastUpdateDaysAgo = 0;
   o.lastUpdateBy = "Sample Staff";
@@ -237,6 +253,16 @@ export function mockTried(id: string, what: string): WorkItem {
   logLine(o, what);
   o.lastUpdateDaysAgo = 0;
   o.lastUpdateBy = "Sample Staff";
+  return toItem(o);
+}
+
+/** Stops the automatic emails to someone in the group, or starts them again from the first. */
+export function mockEmails(id: string, what: "stop" | "start"): WorkItem {
+  const o = store.find((x) => x.id === id);
+  if (!o) throw new SalesforceError("not_found", "not found");
+  if (!o.trying) throw new SalesforceError("upstream", "salesforce 409", "closed");
+  o.trying = what === "stop" ? { ...o.trying, state: "stopped", why: "staff", nextOn: null } : trying(0, 0);
+  logLine(o, what === "stop" ? "Stopped the automatic emails" : "Started the automatic emails again");
   return toItem(o);
 }
 
@@ -401,7 +427,7 @@ function sumOutreach(o: MockOutreach, label: string | null = null): SumOutreach 
     ...(o.phone ? { phone: o.phone } : {}), ...(o.email ? { email: o.email } : {}),
     outreachStatus: o.status, outreachBy: o.lastUpdateBy, outreachOn: o.lastUpdateDaysAgo === null ? null : ymd(o.lastUpdateDaysAgo),
     outreachId: o.id, ref: o.ref, reason: o.reason, owner: staffName(o.assignedToId), overdue: overdue(o), open: OPEN(o),
-    details: null, leadUrl: o.personId ? null : "#sample-data",
+    details: null, leadUrl: o.personId ? null : "#sample-data", trying: o.trying ?? null,
   };
 }
 
@@ -412,6 +438,7 @@ export function mockSummary(program: SummaryProgram, days: SummaryDays): Summary
     asOf: new Date().toISOString(), days, since: ymd(days),
     updated: sampleBlock(of(t).filter((o) => o.lastUpdateDaysAgo !== null && o.lastUpdateDaysAgo <= days).map((o) => sumOutreach(o))),
     earlier: sampleBlock(of(t).filter((o) => o.lastUpdateDaysAgo !== null && o.lastUpdateDaysAgo > days && o.lastUpdateDaysAgo <= 30).map((o) => sumOutreach(o))),
+    unreached: sampleBlock(of(t).filter((o) => o.trying).sort((a, b) => priority(a) - priority(b)).map((o) => sumOutreach(o))),
     formErrors: sampleBlock([{ id: "a0WSAMPLE000001", ref: "FERR-00001", receivedOn: iso(1), form: "Sample form", status: "Open" }]),
     orphanFiles: 0,
   };
@@ -421,7 +448,7 @@ export function mockSummary(program: SummaryProgram, days: SummaryDays): Summary
     const sum = cohorts.map((c) => ({ ...c, people: undefined, risk: undefined, ratings: undefined, openRisk: c.risk.length, checkins: c.checkins.length }));
     return {
       ...base, program,
-      risk: sampleBlock(of("resiliency").filter((o) => OPEN(o) && o.reason === "High-Risk Result").map((o) => sumOutreach(o, cohortOf(o.personId)))),
+      risk: sampleBlock(of("resiliency").filter((o) => OPEN(o) && !o.trying && o.reason === "High-Risk Result").map((o) => sumOutreach(o, cohortOf(o.personId)))),
       notContacted: sampleBlock(of("resiliency").filter((o) => o.status === "Pending Outreach" && o.reason === "New Interest").map((o) => sumOutreach(o, "Intake Invited"))),
       newInterest: sampleBlock([["003SAMPLE0000004", 1], ["003SAMPLE0000005", 5]].filter((x) => (x[1] as number) <= days).map((x) => sumPerson(x[0] as string, "Intake Invited", x[1] as number))),
       newIntake: sampleBlock(days === 7 ? [sumPerson("003SAMPLE0000001", "Awaiting Cohort", 2)] : []),

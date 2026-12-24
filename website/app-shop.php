@@ -321,8 +321,9 @@ function wcf_msh_shopper() {
 }
 /**
  * The app sends the shopper to /?wcf-members-cart=<ticket>. A plain link, not a form: browsers leave the shop's own cookies
- * out of a form sent from another site, and the cart they already had would be lost. The ticket says only what was picked,
- * works once, and is gone from the address bar straight away. Whatever they had already picked on the website stays in the cart.
+ * out of a form sent from another site. The ticket says only what was picked,
+ * works once, and is gone from the address bar straight away. It replaces whatever this browser's cart already held, so people
+ * pay for exactly what the app showed them (Seth, Dec 24 2026). A ticket that doesn't work leaves the cart alone.
  */
 function wcf_msh_arrive() {
 	if ( ! isset( $_GET['wcf-members-cart'] ) ) { return; }
@@ -336,7 +337,7 @@ function wcf_msh_arrive() {
 		wcf_msh_go( wc_get_cart_url() );
 		return;
 	}
-	foreach ( WC()->cart->get_cart() as $key => $line ) { if ( ! empty( $line['wcf_msh'] ) ) { WC()->cart->remove_cart_item( $key ); } }
+	foreach ( array_keys( WC()->cart->get_cart() ) as $key ) { WC()->cart->remove_cart_item( $key ); }
 	WC()->session->set( 'wcf_msh_until', time() + WCF_MSH_SHOP_S );
 	$added = 0;
 	foreach ( $got['items'] as $id => $qty ) {

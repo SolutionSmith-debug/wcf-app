@@ -3,12 +3,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CONTACT_EMAIL } from "../legal/links";
 import { ApiError, api, errorText } from "../lib/api";
 import { CALL_NOTE_MAX, CALL_RESULTS, REACH_MAX, REACH_STARTER, privateWords, type CallResult, type ReachSent, type ReachStop, type ReachWay, type ReachWays } from "../lib/reach";
+import type { Trying } from "../lib/trying";
 import type { WorkItem } from "../lib/types";
 import { useReachWays } from "../lib/useReach";
 import { OutreachForm, TimeAfterOutreach, useRecordOutreach } from "./RecordOutreach";
+import { TryingLine } from "./TryingLine";
 
 /** One open follow-up, as every list has it. */
-export interface ReachTo { id: string; reason: string; name: string; phone: string | null; email: string | null }
+export interface ReachTo { id: string; reason: string; name: string; phone: string | null; email: string | null; trying?: Trying | null }
 
 /**
  * Reaching someone from where staff see them (Seth, Dec 23 2026): their number and address, a message sent from here, and one tap for how
@@ -28,6 +30,7 @@ export function ReachOut({ to, contact = true, onReached, onTried }: { to: Reach
 
   return (
     <div className="reach">
+      {to.trying && !rec.saved && <TryingLine id={to.id} name={to.name} trying={to.trying} onChanged={onTried} />}
       <div className="reach-line">
         {contact && !to.phone && !to.email && <span className="row-meta">No phone or email on file</span>}
         {/* Tapping the number starts the call on their phone, so the question about it is ready when they come back. */}

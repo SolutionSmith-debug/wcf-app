@@ -29,9 +29,28 @@ function receiptReaderFiles(): Plugin {
   };
 }
 
+/**
+ * For the accessibility check only (SAMPLE_CLOCK=1, never a deploy). A built Worker has no clock until its first request, so sample
+ * data that works out its dates as it loads would land in 1970. This gives it the time of the build until the real clock runs.
+ */
+function sampleClock(): Plugin {
+  const id = "virtual:sample-clock";
+  return {
+    name: "wcf-sample-clock",
+    resolveId: (source) => (source === id ? `\0${id}` : undefined),
+    load: (source) => (source === `\0${id}` ? `
+      const Real = Date, built = ${Date.now()};
+      globalThis.Date = class extends Real {
+        constructor(...a) { if (a.length) super(...a); else super(Real.now() || built); }
+        static now() { return Real.now() || built; }
+      };` : undefined),
+    transform: (code, file) => (file.endsWith("/worker/index.ts") ? { code: `import "${id}";\n${code}`, map: null } : undefined),
+  };
+}
+
 // The cloudflare() plugin reads wrangler.jsonc: it runs the Worker (worker/index.ts)
 // inside the Vite dev server and serves the SPA, with D1 simulated locally
 // (Miniflare). `vite dev` / `vite build` / `vite preview` need NO Cloudflare token.
 export default defineConfig({
-  plugins: [receiptReaderFiles(), react(), cloudflare()],
+  plugins: [receiptReaderFiles(), ...(process.env.SAMPLE_CLOCK === "1" ? [sampleClock()] : []), react(), cloudflare()],
 });

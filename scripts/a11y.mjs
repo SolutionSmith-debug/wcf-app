@@ -1,8 +1,10 @@
 // Accessibility check (WCAG 2.2 A/AA + best practice) with axe-core, light and dark mode,
-// against the running dev server in sample-data mode. Also checks there is no sideways
+// against the running app in sample-data mode. Also checks there is no sideways
 // scrolling at 320 px (reflow). Exits 1 on any violation.
-// Usage: npm run dev (with DEV_MOCK=1 in .dev.vars), then: npm run a11y
-// A11Y_COLOR=light (or dark) checks one of the two, which is how CI splits the work.
+// Usage, with DEV_MOCK=1 in .dev.vars: SAMPLE_CLOCK=1 npm run build && npx vite preview --port 5173, then: npm run a11y
+// (npm run dev works too, but its pages take about three times as long to load.)
+// A11Y_COLOR=light (or dark) checks one of the two, and A11Y_PART=pages, staff or member one part of the list. That is how
+// CI splits the work; with neither set, everything is checked.
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -11,6 +13,9 @@ const BASE = process.env.A11Y_BASE ?? "http://localhost:5173";
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const COLORS = ["light", "dark"].filter((c) => !process.env.A11Y_COLOR || c === process.env.A11Y_COLOR);
 if (!COLORS.length) throw new Error("A11Y_COLOR is light or dark");
+const PARTS = ["pages", "staff", "member"];
+const PART = process.env.A11Y_PART;
+if (PART && !PARTS.includes(PART)) throw new Error(`A11Y_PART is ${PARTS.join(", ")}`);
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/member/signin", "/member/reset", "/join", "/signup", "/member/privacy", "/member/terms", "/hours"];
 
@@ -37,7 +42,7 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?track=k9", "/work?track=leadership", "/work?filter=all", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/person/003SAMPLE0000004", "/person/003SAMPLE0000005", "/person/003SAMPLE0000031", "/merge/003SAMPLE0000005/003SAMPLE0000031", "/merge/003SAMPLE0000031/003SAMPLE0000005", "/merge/a0XSAMPLE0009001", "/merge/a0XSAMPLE0009002", "/merge/a0XSAMPLE0009003", "/people", "/people?stage=invited", "/people?stage=new", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/next", "/resiliency/next?cohort=a0YSAMPLE000006", "/resiliency/notes?cohort=a0YSAMPLE000005", "/resiliency/time", "/resiliency/run", "/resiliency/run?cohort=a0YSAMPLE000005", "/resiliency/run?cohort=a0YSAMPLE000004", "/resiliency/run?cohort=a0YSAMPLE000006", "/resiliency/slides?week=1", "/resiliency/slides?week=7", "/resiliency/present?week=1", "/resiliency/slideshow?week=1", "/drop-off", "/drop-off?since=d90", "/progress", "/progress?cohort=a0YSAMPLE000003&area=mspss&point=d30", "/progress?cohort=a0YSAMPLE000005", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/dog-lessons", "/fitness", "/fitness?tab=workouts", "/fitness?tab=challenges", "/fitness?tab=recipes", "/fitness?tab=programs", "/fitness?tab=exercises", "/fitness?tab=shared", "/fitness?tab=leaderboard", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", "/finance/use", `/finance?period=${new Date().getFullYear() - 1}&source=events`, "/finance/spending", `/finance/spending?period=${new Date().getFullYear()}&account=Insurance`, "/finance/stripe", "/finance/staff-time", "/finance/staff-time?months=18", "/store", "/store/products", "/member-community", "/website-events", "/app-events", "/donor-pages", "/donor-pages?tab=sponsor", "/large-events", "/large-events/a6PSAMPLE000001", "/large-events/a6PSAMPLE000001/tables", "/large-events/a6PSAMPLE000001/costs", "/large-events/a6PSAMPLE000002", "/event-signups/701SAMPLE000013AAA", "/events/701SAMPLE000008AAA/door", "/events/701SAMPLE000008AAA/costs", "/events/701SAMPLE000007AAA/costs", "/sponsor-share", "/event-signups", "/event-signups/701SAMPLE000006AAA", "/event-signups/person/003SAMPLE0000104", "/event-signups/person/003SAMPLE0000199", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE000006AAA", "/volunteers", "/volunteers?tab=hours", "/volunteers?tab=approve", "/volunteers?tab=map", "/volunteers?tab=map&where=us&area=GA", "/volunteers?tab=map&group=Tech+and+Operations&area=FL-daytona", "/volunteers?area=FL-palm-beach&skill=Grant+Writing", "/development", "/development/grants", "/development/report?period=12m", "/development/giving", "/development/giving?year=2025", "/development/giving/003SAMPLE0000011", "/development/giving/001SAMPLE0000013", "/development/thank-yous", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?track=k9", "/work?track=leadership", "/work?filter=all", "/work?filter=mine", "/work?filter=calls", "/work?filter=unreached", "/person/003SAMPLE0000003", person, "/person/003SAMPLE0000002", "/person/003SAMPLE0000004", "/person/003SAMPLE0000005", "/person/003SAMPLE0000031", "/merge/003SAMPLE0000005/003SAMPLE0000031", "/merge/003SAMPLE0000031/003SAMPLE0000005", "/merge/a0XSAMPLE0009001", "/merge/a0XSAMPLE0009002", "/merge/a0XSAMPLE0009003", "/people", "/people?stage=invited", "/people?stage=new", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/next", "/resiliency/next?cohort=a0YSAMPLE000006", "/resiliency/notes?cohort=a0YSAMPLE000005", "/resiliency/time", "/resiliency/run", "/resiliency/run?cohort=a0YSAMPLE000005", "/resiliency/run?cohort=a0YSAMPLE000004", "/resiliency/run?cohort=a0YSAMPLE000006", "/resiliency/slides?week=1", "/resiliency/slides?week=7", "/resiliency/present?week=1", "/resiliency/slideshow?week=1", "/drop-off", "/drop-off?since=d90", "/progress", "/progress?cohort=a0YSAMPLE000003&area=mspss&point=d30", "/progress?cohort=a0YSAMPLE000005", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/dog-lessons", "/fitness", "/fitness?tab=workouts", "/fitness?tab=challenges", "/fitness?tab=recipes", "/fitness?tab=programs", "/fitness?tab=exercises", "/fitness?tab=shared", "/fitness?tab=leaderboard", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", "/finance/use", `/finance?period=${new Date().getFullYear() - 1}&source=events`, "/finance/spending", `/finance/spending?period=${new Date().getFullYear()}&account=Insurance`, "/finance/stripe", "/finance/staff-time", "/finance/staff-time?months=18", "/store", "/store/products", "/member-community", "/website-events", "/app-events", "/donor-pages", "/donor-pages?tab=sponsor", "/large-events", "/large-events/a6PSAMPLE000001", "/large-events/a6PSAMPLE000001/tables", "/large-events/a6PSAMPLE000001/costs", "/large-events/a6PSAMPLE000002", "/event-signups/701SAMPLE000013AAA", "/events/701SAMPLE000008AAA/door", "/events/701SAMPLE000008AAA/costs", "/events/701SAMPLE000007AAA/costs", "/sponsor-share", "/event-signups", "/event-signups/701SAMPLE000006AAA", "/event-signups/person/003SAMPLE0000104", "/event-signups/person/003SAMPLE0000199", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE000006AAA", "/volunteers", "/volunteers?tab=hours", "/volunteers?tab=approve", "/volunteers?tab=map", "/volunteers?tab=map&where=us&area=GA", "/volunteers?tab=map&group=Tech+and+Operations&area=FL-daytona", "/volunteers?area=FL-palm-beach&skill=Grant+Writing", "/development", "/development/grants", "/development/report?period=12m", "/development/giving", "/development/giving?year=2025", "/development/giving/003SAMPLE0000011", "/development/giving/001SAMPLE0000013", "/development/thank-yous", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Choose a made-up picture, drawn in the page: a landscape, so it has to be framed square. */
@@ -76,7 +81,7 @@ async function arrangeMenu(page, where, group, link) {
   await menu.locator(".om-pins .om-row").first().waitFor();
 }
 
-/** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
+/** Pages that need a click or a sign-in first. Each step leaves the page ready to check, and may carry on from the one before. */
 const memberSteps = (t) => [
   ["/approvals (ask form)", async () => {
     await t.go("/approvals");
@@ -196,7 +201,7 @@ const memberSteps = (t) => [
     await t.go("/person/003SAMPLE0000003");
     await t.page.click("text=Record what happened");
     await t.page.click(".follow-up .update .radios label:nth-child(2)");
-    await t.page.waitForSelector("text=change its date instead");
+    await t.page.waitForSelector("text=moves to its own list");
     await t.page.click(".fu-owner button[aria-expanded]");
     // Pressed in the page: on a small phone the summary can sit under the bottom menu while the page is still settling.
     await t.page.$eval(".program summary", (el) => el.click());
@@ -1474,6 +1479,19 @@ const memberSteps = (t) => [
   }],
 ];
 
+/** The first step of the "member" part. It signs in as the sample member itself, so nothing after it needs an earlier step. */
+const MEMBER_FROM = "/member";
+
+/** Runs one part of the list, or all of it. Every entry is in exactly one part. */
+async function checkAll(t, check) {
+  const pages = [...PUBLIC, ...await signIn(t)], steps = memberSteps(t);
+  const cut = steps.findIndex(([name]) => name === MEMBER_FROM);
+  if (cut < 1) throw new Error(`No step is called ${MEMBER_FROM}`);
+  if (!PART || PART === "pages") for (const p of pages) await check(p);
+  if (!PART || PART === "staff") for (const [name, ready] of steps.slice(0, cut)) await check(name, ready);
+  if (!PART || PART === "member") for (const [name, ready] of steps.slice(cut)) await check(name, ready);
+}
+
 async function axeCheck(colorScheme) {
   const t = await open(colorScheme, { width: 1280, height: 900 });
   const check = async (path, ready) => {
@@ -1482,9 +1500,7 @@ async function axeCheck(colorScheme) {
     const res = await t.page.evaluate(async (tags) => await window.axe.run(document, { runOnly: tags }), TAGS);
     for (const v of res.violations) fail(`[${colorScheme}] ${path}: ${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes[0]?.target.join(" ")}`);
   };
-  for (const p of PUBLIC) await check(p);
-  for (const p of await signIn(t)) await check(p);
-  for (const [name, ready] of memberSteps(t)) await check(name, ready);
+  await checkAll(t, check);
   await t.ctx.close();
 }
 
@@ -1495,9 +1511,7 @@ async function reflowCheck(colorScheme) {
     const w = await t.page.evaluate(() => document.documentElement.scrollWidth);
     if (w > 320) fail(`[${colorScheme}] ${path}: scrolls sideways at 320px (${w}px wide)`);
   };
-  for (const p of PUBLIC) await check(p);
-  for (const p of await signIn(t)) await check(p);
-  for (const [name, ready] of memberSteps(t)) await check(name, ready);
+  await checkAll(t, check);
   await t.ctx.close();
 }
 
@@ -1508,4 +1522,4 @@ try {
   await browser.close();
 }
 if (failures) { console.error(`${failures} accessibility problem(s)`); process.exit(1); }
-console.log(`Accessibility check passed: 0 axe violations, no sideways scrolling at 320px (${COLORS.join(" and ")}).`);
+console.log(`Accessibility check passed: 0 axe violations, no sideways scrolling at 320px (${COLORS.join(" and ")}${PART ? `, ${PART} part` : ""}).`);

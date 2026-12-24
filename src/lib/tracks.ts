@@ -73,6 +73,6 @@ export const TRACK_SUMMARY: Record<TrackKey, "resiliency" | "service-dog" | "com
 
 /** The follow-up filters worth offering. A track whose follow-ups are all of one kind needs no filter for that kind. */
 export function workFilter(m: MyTrack, filter: string): boolean {
-  if (!m.track || ["all", "mine", "unassigned", "overdue"].includes(filter)) return true;
+  if (!m.track || ["all", "mine", "unassigned", "overdue", "unreached"].includes(filter)) return true;
   return filter === "risk" ? m.flags : m.track === "resiliency" && (filter === "interest" || filter === "calls");
 }

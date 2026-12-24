@@ -24,7 +24,7 @@ import { slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
 import {
-  WORK_DETAILS_MAX, WORK_KINDS, WORK_PLACES, checkEntry, hoursIn, periodDays, type ApprovedHours, type MyHours, type WorkEntry,
+  SIGNATURE_MAX, WORK_DETAILS_MAX, WORK_KINDS, WORK_PLACES, checkEntry, hoursIn, periodDays, type ApprovedHours, type MyHours, type SignedHours, type WorkEntry,
 } from "../src/lib/volunteer-hours";
 
 const BASE = "/services/apexrest/wcfmemberhours/v1";
@@ -60,21 +60,24 @@ export function shapeEntry(r: Record<string, unknown>): WorkEntry | null {
   const day = ymd(r.day), hours = hoursNum(r.hours), kind = kindOf(r.kind), place = placeOf(r.place);
   return day && hours && kind && place ? { day, hours, kind, place, details: line(r.details, WORK_DETAILS_MAX) } : null;
 }
-export const shapeApproved = (x: unknown): ApprovedHours[] =>
+export const shapeApproved = (x: unknown): SignedHours[] =>
   list(x).slice(0, APPROVED_MAX).flatMap((r) => {
     const hours = hoursNum(r.hours), kind = kindOf(r.kind);
-    return hours ? [{ day: ymd(r.day), hours, event: kind ? null : line(r.event, 120) || null, kind, place: placeOf(r.place), details: kind ? line(r.details, WORK_DETAILS_MAX) || null : null }] : [];
+    return hours ? [{ day: ymd(r.day), hours, event: kind ? null : line(r.event, 120) || null, kind, place: placeOf(r.place), details: kind ? line(r.details, WORK_DETAILS_MAX) || null : null, signedBy: line(r.signedBy, SIGNATURE_MAX) || null, signedOn: ymd(r.signedOn) }] : [];
   });
+/** For a page: who signed is on the certificate only. */
+export const forPage = (rows: SignedHours[]): ApprovedHours[] => rows.map(({ signedBy: _by, signedOn: _on, ...h }) => h);
 
 /** name: for the certificate. The pages get the first name only. */
-async function shapeMine(env: Env, contactId: string, raw: Record<string, unknown>): Promise<{ mine: MyHours; name: string }> {
+async function shapeMine(env: Env, contactId: string, raw: Record<string, unknown>): Promise<{ mine: MyHours; name: string; approved: SignedHours[] }> {
   const waiting = list(raw.waiting).flatMap((r) => { const e = shapeEntry(r); return e && isHoursId(r.id) ? [{ id: r.id, e }] : []; });
+  const approved = shapeApproved(raw.approved);
   return {
-    name: line(raw.name, 120),
+    name: line(raw.name, 120), approved,
     mine: {
       firstName: line(raw.firstName, 80) || null, today: todayEt(), agreed: agreedNow(raw),
       waiting: await Promise.all(waiting.map(async ({ id, e }) => ({ ref: await hoursRef(env, contactId, id), ...e }))),
-      approved: shapeApproved(raw.approved), declined: list(raw.declined).flatMap((r) => shapeEntry(r) ?? []), more: raw.more === true,
+      approved: forPage(approved), declined: list(raw.declined).flatMap((r) => shapeEntry(r) ?? []), more: raw.more === true,
     },
   };
 }
@@ -163,7 +166,7 @@ export async function undoHours(c: MC, contactId: string, b: Record<string, unkn
 
 export const CERTIFICATE_FILE = "WCF-Service-Hours.pdf";
 /** The PDF for a period; null when no approved hours are in it. more = hours older than the ones in hand exist, so "all" can't be promised. */
-export function certificateFile(name: string, approved: ApprovedHours[], period: string, more: boolean): Response | null {
+export function certificateFile(name: string, approved: SignedHours[], period: string, more: boolean): Response | null {
   const rows = hoursIn(approved, period), p = periodDays(period);
   if (!p || !rows.length || !name) return null;
   const oldest = approved.reduce((d, h) => (h.day && h.day < d ? h.day : d), "9999");
@@ -174,8 +177,8 @@ export function certificateFile(name: string, approved: ApprovedHours[], period:
 export async function sendCertificate(c: MC, contactId: string, period: unknown) {
   if (typeof period !== "string" || !periodDays(period)) return c.json({ error: "bad_request" }, 400);
   try {
-    const { mine, name } = await read(c.env, contactId, mock(c));
-    return certificateFile(name, mine.approved, period, mine.more) ?? c.json({ error: "no_hours" }, 404);
+    const { mine, name, approved } = await read(c.env, contactId, mock(c));
+    return certificateFile(name, approved, period, mine.more) ?? c.json({ error: "no_hours" }, 404);
   } catch (e) {
     return hoursTrouble(c, "certificate", e);
   }

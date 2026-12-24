@@ -43,7 +43,7 @@ function Row({ item }: { item: WorkItem }) {
         {i.followUpOn && <span className="age">Follow up {dueDate(i.followUpOn)}</span>}
         {i.lastUpdateBy && <span className="age">Last: {i.lastUpdateBy}, {ago(i.lastUpdateOn)}</span>}
       </div>
-      <ReachOut to={{ id: i.id, reason: i.reason, name: i.personName, phone: i.phone, email: i.email }} onTried={tried} />
+      <ReachOut to={{ id: i.id, reason: i.reason, name: i.personName, phone: i.phone, email: i.email, trying: i.trying }} onTried={tried} />
     </li>
   );
 }

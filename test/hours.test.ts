@@ -14,10 +14,11 @@ import { now } from "../worker/session";
 import { TOOLS } from "../worker/agent-tools";
 import type { HoursLog } from "../src/lib/events-types";
 import { VOLUNTEER_TERMS } from "../src/lib/member-events";
-import { LINK_DAYS, STAFF_BACK_DAYS, WORK_KINDS, WORK_PLACES, checkEntry, hoursIn, periodDays, type ApprovedHours, type HoursToApprove } from "../src/lib/volunteer-hours";
+import { LINK_DAYS, STAFF_BACK_DAYS, WORK_KINDS, WORK_PLACES, checkEntry, cleanSignature, hoursIn, periodDays, type ApprovedHours, type HoursToApprove, type VolunteerHoursPerson } from "../src/lib/volunteer-hours";
 import kindField from "../salesforce/objects/GW_Volunteers__Volunteer_Hours__c/fields/Work_Kind__c.field-meta.xml?raw";
 import placeField from "../salesforce/objects/GW_Volunteers__Volunteer_Hours__c/fields/Work_Place__c.field-meta.xml?raw";
 
+const SIGN = "Robin Sample";
 const LOCAL = "http://localhost:5173", ORG = "00DWK000000TEST1AA", PAT = "005WK000000TEST1AA", SF = SF_SERVICE.SF_MEMBER_URL;
 const BASE = "/services/apexrest/wcfhours/v1/";
 const E = () => makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_ORG_ID: ORG, ...SF_SERVICE });
@@ -41,6 +42,11 @@ describe("an entry and a period", () => {
     const old = { ...ENTRY, day: new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10) };
     expect(checkEntry(old)).toBe("bad_day");
     expect(checkEntry(old, STAFF_BACK_DAYS)).toMatchObject({ day: old.day });
+  });
+  it("a signature is a name, not a mark", () => {
+    expect(cleanSignature("  Jo \n  Sample ")).toBe("Jo Sample");
+    expect(cleanSignature("Zoë O’Example-Sample")).toBe("Zoë O’Example-Sample");
+    for (const bad of ["", " ", "x", "-", "12", null, 7, "a".repeat(81)]) expect(cleanSignature(bad), String(bad)).toBeNull();
   });
   it("covers all, a year, or two days and all between", () => {
     const rows = ["2026-01-01", "2025-12-31", null, "2026-12-31"].map((day): ApprovedHours => ({ day, hours: 1, event: "E", kind: null, place: null, details: null }));
@@ -81,6 +87,10 @@ describe("a volunteer's own link", () => {
     expect(pdf.headers.get("content-type")).toBe("application/pdf");
     expect(pdf.headers.get("cache-control")).toContain("no-store");
     expect(pdfWords(new Uint8Array(await pdf.arrayBuffer())).words).toContain("3 hours of volunteer service");
+    // Who signed is on the certificate, and nowhere on the page.
+    const all = await b.go("/api/hours-link/certificate", { body: { token, period: "all" } });
+    expect(pdfWords(new Uint8Array(await all.arrayBuffer())).words).toMatch(/Robin Sample For Warriors Choice Foundation, December 24, 2026 Signed for 4\.25 hours of the 7\.25/);
+    expect(JSON.stringify(r.body)).not.toMatch(/Robin|signed/i);
     // The token is in no address the Worker called.
     expect(seen.some((s) => s.url.includes("WCFH1"))).toBe(false);
     expect((await logged()).map((l) => l.detail)).toEqual(["sent, link, agreed to the volunteer policies"]);
@@ -112,10 +122,10 @@ describe("staff approving hours (sample data)", () => {
     const { waiting } = await (await get()).json<HoursToApprove>(), one = waiting[0];
     expect(waiting).toHaveLength(3);
     const { day, kind, place, details } = one;
-    const yes = await post(`/${one.id}/approve`, { day, hours: 3.5, kind, place, details, tell: true });
+    const yes = await post(`/${one.id}/approve`, { day, hours: 3.5, kind, place, details, tell: true, signature: SIGN });
     expect(yes.body).toMatchObject({ told: "outbox" });
     expect(yes.body.waiting).toHaveLength(2);
-    expect((await post(`/${one.id}/approve`, { day, hours: 3.5, kind, place, details, tell: false })).body.error).toBe("not_waiting");
+    expect((await post(`/${one.id}/approve`, { day, hours: 3.5, kind, place, details, tell: false, signature: SIGN })).body.error).toBe("not_waiting");
     const log = await (await call(e, `${LOCAL}/api/volunteers/hours`, { cookie: ck })).json<HoursLog>();
     expect(log.rows.find((r) => r.personId === one.personId && r.event === kind)).toMatchObject({ eventId: null, hours: 3.5, method: "Logged" });
     const pdf = await get(`/person/${one.personId}/certificate/all.pdf`);
@@ -126,10 +136,34 @@ describe("staff approving hours (sample data)", () => {
     expect((await logged()).map((l) => [l.action, l.record_id, l.detail])).toEqual([["volunteer.work", one.personId, "approved"], ["volunteer.link", one.personId, "approved, emailed"], ["volunteer.work", one.id, "not_waiting"], ["volunteer.certificate", one.personId, null]]);
   });
 
+  it("whoever approves signs, by their own name or the one typed on a shared sign-in", async () => {
+    const list = await (await get()).json<HoursToApprove>(), { id, personId, day, hours, kind, place, details } = list.waiting.find((w) => w.personId === "003SAMPLE0000105")!, entry = { day, hours, kind, place, details, tell: false };
+    expect(list.signer).toBe("Sample Staff");
+    const shared = makeEnv({ DEV_MOCK: "1", DEV_MOCK_TRACK: "community" });
+    expect((await (await call(shared, `${LOCAL}/api/volunteer-hours`, { cookie: ck })).json<HoursToApprove>()).signer).toBeNull();
+    for (const signature of [undefined, "", "-"]) expect((await post(`/${id}/approve`, { ...entry, signature })).body.error).toBe("bad_signature");
+    expect((await post(`/${id}/approve`, { ...entry, signature: " Robin  Sample " })).status).toBe(200);
+    const words = async () => pdfWords(new Uint8Array(await (await get(`/person/${personId}/certificate/all.pdf`)).arrayBuffer())).words;
+    const before = await words(), p = await (await get(`/person/${personId}`)).json<VolunteerHoursPerson>();
+    expect(before).toContain("Robin Sample For Warriors Choice Foundation");
+    expect(p.unsigned.entries).toBeGreaterThan(0);
+    expect(before).toMatch(new RegExp(`Signed for ${hours} hours of the`));
+    // The rest is signed for by someone else: two names, each with their own hours, and the first one stays.
+    expect((await post("/sign", { contactId: personId, signature: "x" })).body.error).toBe("bad_signature");
+    expect((await post("/sign", { contactId: personId, signature: "Jo Sample", id })).status).toBe(400);
+    expect((await post("/sign", { contactId: personId, signature: "Jo Sample" })).body).toMatchObject({ unsigned: { entries: 0, hours: 0 } });
+    const after = await words();
+    for (const who of ["Robin Sample For", "Jo Sample For"]) expect(after).toContain(who);
+    expect(JSON.stringify(await (await get(`/person/${personId}`)).json())).not.toContain("Robin");
+    const log = await logged();
+    expect(log.map((l) => l.detail)).toContain("signed for");
+    expect(JSON.stringify(log)).not.toMatch(/Robin|Jo Sample/);
+  });
+
   it("not counting, adding, and making a link", async () => {
     const { waiting } = await (await get()).json<HoursToApprove>();
     expect((await post(`/${waiting[1].id}/decline`, {})).body.waiting).toHaveLength(2);
-    expect((await post("/add", { contactId: "003SAMPLE0000101", ...ENTRY, tell: false })).body).toMatchObject({ told: null });
+    expect((await post("/add", { contactId: "003SAMPLE0000101", ...ENTRY, tell: false, signature: SIGN })).body).toMatchObject({ told: null });
     const made = await post("/link", { contactId: "003SAMPLE0000101", email: false });
     expect(await readHoursToken(e, new URL(made.body.url).hash.slice(1))).toBe("003SAMPLE0000101");
     const p = await (await get("/person/003SAMPLE0000101")).text();
@@ -139,8 +173,8 @@ describe("staff approving hours (sample data)", () => {
 
   it("refuses anything it doesn't know", async () => {
     const id = (await (await get()).json<HoursToApprove>()).waiting[0].id;
-    for (const [p, b] of [[`/${id}/approve`, { ...ENTRY }], [`/${id}/approve`, { ...ENTRY, tell: true, status: "Completed" }], [`/${id}/decline`, { why: "x" }], ["/nope/approve", { ...ENTRY, tell: false }],
-      ["/add", { contactId: "701SAMPLE0000001", ...ENTRY, tell: false }], ["/link", { contactId: "003SAMPLE0000101" }], ["/link", { contactId: "x", email: true }]] as const)
+    for (const [p, b] of [[`/${id}/approve`, { ...ENTRY }], [`/${id}/approve`, { ...ENTRY, tell: true, signature: SIGN, status: "Completed" }], [`/${id}/decline`, { why: "x" }], ["/nope/approve", { ...ENTRY, tell: false, signature: SIGN }],
+      ["/add", { contactId: "701SAMPLE0000001", ...ENTRY, tell: false, signature: SIGN }], ["/link", { contactId: "003SAMPLE0000101" }], ["/link", { contactId: "x", email: true }]] as const)
       expect((await post(p, b)).status, `${p} ${JSON.stringify(b)}`).toBe(400);
     for (const p of ["?x=1", "/person/nope", "/person/003SAMPLE0000101/certificate/nope.pdf"]) expect((await get(p)).status, p).toBe(400);
     expect((await call(e, `${LOCAL}/api/volunteer-hours`)).status).toBe(401);
@@ -163,7 +197,7 @@ describe("staff approving hours (Salesforce)", () => {
     return seen;
   };
   const get = (p = "") => call(e, `${APP}/api/volunteer-hours${p}`, { cookie: ck });
-  const approve = (tell = false) => call(e, `${APP}/api/volunteer-hours/${WAIT_A}/approve`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ ...ENTRY, tell }) });
+  const approve = (tell = false) => call(e, `${APP}/api/volunteer-hours/${WAIT_A}/approve`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ ...ENTRY, tell, signature: SIGN }) });
 
   it("passes on only what the page needs, as the signed-in person", async () => {
     answer = () => json({ waiting: [{ id: WAIT_A, personId: CONTACT_A, name: "Ann Example", ...ENTRY, sentOn: "2026-12-22", own: false, email: "leak@example.org" }, { id: "bad", personId: CONTACT_B, ...ENTRY }, { id: WAIT_B, personId: CONTACT_B, ...ENTRY, kind: "LEAK" }] });

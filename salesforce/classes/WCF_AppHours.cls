@@ -5,11 +5,16 @@
  * need the volunteer records themselves (permission set WCF_Volunteer_Staff). Everyone else gets forbidden, and nobody
  * decides on, adds or changes their own hours. The rules are in WCF_VolunteerHours.
  *
+ * Whoever approves or adds hours signs for them, and the name goes on the certificate (Seth, Dec 24 2026: "anyone who has
+ * access to the community relations permission set can log, sign for, and approve"). signer is the name to fill in for them:
+ * their own, or null on the community relations track, which shares one sign-in, so whoever is using it types theirs.
+ *
  *   GET  /services/apexrest/wcfhours/v1/waiting                 entries waiting, longest wait first
  *   GET  /services/apexrest/wcfhours/v1/person?id=<Contact Id>  one volunteer's approved hours, for a link or a certificate
- *   POST /services/apexrest/wcfhours/v1/approve  {"id","day","hours","kind","place","details"}   as sent, or as staff changed it
+ *   POST /services/apexrest/wcfhours/v1/approve  {"id","day","hours","kind","place","details","signature"}   as sent, or as staff changed it
  *   POST /services/apexrest/wcfhours/v1/decline  {"id"}
- *   POST /services/apexrest/wcfhours/v1/add      {"contactId","day","hours","kind","place","details"}
+ *   POST /services/apexrest/wcfhours/v1/add      {"contactId","day","hours","kind","place","details","signature"}
+ *   POST /services/apexrest/wcfhours/v1/sign     {"contactId","signature"}   signs for their approved hours that nobody has signed for
  *
  * Reads run as the signed-in user. The writes go through WCF_VolunteerHours once the person and the entry are checked,
  * because they hang on a campaign that belongs to nobody. person sends an email address to the app's server only, which
@@ -34,7 +39,7 @@ global with sharing class WCF_AppHours {
             String r = route(req.requestURI);
             if (r != 'waiting' && r != 'person') { send(404, err('not_found')); return; }
             if (!allowed()) { send(403, err('forbidden')); return; }
-            if (r == 'waiting') { send(200, new Map<String, Object>{ 'waiting' => waiting(MAX_ROWS), 'more' => total() > MAX_ROWS }); return; }
+            if (r == 'waiting') { send(200, new Map<String, Object>{ 'waiting' => waiting(MAX_ROWS), 'more' => total() > MAX_ROWS, 'signer' => signer() }); return; }
             Contact c = person(req.params.get('id'));
             if (c == null) { send(404, err('not_found')); return; }
             if (WCF_AppSafety.isOwn(c.Id)) { send(403, err('own_record')); return; }
@@ -55,14 +60,14 @@ global with sharing class WCF_AppHours {
         Savepoint sp = Database.setSavepoint();
         try {
             String r = route(req.requestURI);
-            if (!new Set<String>{ 'approve', 'decline', 'add' }.contains(r)) { send(404, err('not_found')); return; }
+            if (!new Set<String>{ 'approve', 'decline', 'add', 'sign' }.contains(r)) { send(404, err('not_found')); return; }
             if (!allowed()) { send(403, err('forbidden')); return; }
             Map<String, Object> body;
             try {
                 body = (Map<String, Object>) JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
             } catch (Exception e) { body = null; }
             if (body == null) { send(400, err('bad_json')); return; }
-            if (r == 'add') add(body); else decide(r == 'approve', body);
+            if (r == 'add') add(body); else if (r == 'sign') sign(body); else decide(r == 'approve', body);
         } catch (WCF_VolunteerHours.BadEntryException e) {
             Database.rollback(sp);
             send(400, err(e.getMessage()));
@@ -81,9 +86,23 @@ global with sharing class WCF_AppHours {
         if (c == null) { send(404, err('not_found')); return; }
         if (WCF_AppSafety.isOwn(c.Id)) { send(403, err('own_record')); return; }
         WCF_VolunteerHours.Entry e = WCF_VolunteerHours.read(body, WCF_VolunteerHours.STAFF_BACK_DAYS);
+        String signature = WCF_VolunteerHours.signature(body.get('signature'));
         if (WCF_VolunteerHours.isDuplicate(c.Id, e, null)) { send(400, err('duplicate')); return; }
-        WCF_VolunteerHours.add(c.Id, e);
+        WCF_VolunteerHours.add(c.Id, e, signature);
         send(200, new Map<String, Object>{ 'personId' => c.Id });
+    }
+
+    static void sign(Map<String, Object> body) {
+        Contact c = person(body.get('contactId'));
+        if (c == null) { send(404, err('not_found')); return; }
+        if (WCF_AppSafety.isOwn(c.Id)) { send(403, err('own_record')); return; }
+        Integer n = WCF_VolunteerHours.signFor(c.Id, WCF_VolunteerHours.signature(body.get('signature')));
+        send(200, new Map<String, Object>{ 'personId' => c.Id, 'signed' => n });
+    }
+
+    /** A person's own sign-in: their name. The shared community relations sign-in: null. */
+    static String signer() {
+        return FeatureManagement.checkPermission(WCF_AppTodo.TRACK_PERMS.get('community')) ? null : UserInfo.getName();
     }
 
     static void decide(Boolean yes, Map<String, Object> body) {
@@ -96,8 +115,9 @@ global with sharing class WCF_AppHours {
         if (WCF_AppSafety.isOwn(h.GW_Volunteers__Contact__c)) { send(403, err('own_record')); return; }
         if (yes) {
             WCF_VolunteerHours.Entry e = WCF_VolunteerHours.read(body, WCF_VolunteerHours.STAFF_BACK_DAYS);
+            String signature = WCF_VolunteerHours.signature(body.get('signature'));
             if (WCF_VolunteerHours.isDuplicate(h.GW_Volunteers__Contact__c, e, entry)) { send(400, err('duplicate')); return; }
-            WCF_VolunteerHours.approve(entry, e);
+            WCF_VolunteerHours.approve(entry, e, signature);
         } else WCF_VolunteerHours.leaveOut(entry);
         send(200, new Map<String, Object>{ 'personId' => h.GW_Volunteers__Contact__c });
     }

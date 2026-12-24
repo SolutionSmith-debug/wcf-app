@@ -4,8 +4,9 @@ import { api, errorText } from "../lib/api";
 import { reasonWords, statusWords } from "../lib/followups";
 import { ago, timeOfDay, titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
-import { TODO_AREAS, needsToday, peopleIn, restByTrack, type TodoData, type TodoShop } from "../lib/todo";
+import { TODO_AREAS, firstRows, needsToday, peopleIn, restByTrack, stillTrying, type TodoData, type TodoShop } from "../lib/todo";
 import type { HomeData, SafetyInfo, WorkItem } from "../lib/types";
+import { UNREACHED } from "../lib/trying";
 import { useTodo } from "../lib/useTodo";
 import { ReachOut } from "../components/ReachOut";
 import { useTried } from "../lib/useReach";
@@ -68,6 +69,7 @@ export function HomePage({ name, org }: { name: string; org: string }) {
         </section>
       )}
       <Today d={d} missing={missing} items={today} waiting={!todo.err} safety={data?.safety ?? null} />
+      {d && <StillTrying items={stillTrying(d)} />}
       {d && <Rest d={d} shop={todo.shop} shopWait={todo.shopWait} />}
       <SinceLastVisit />
     </>
@@ -115,8 +117,32 @@ function TodayRow({ i: item }: { i: WorkItem }) {
       <a className="work-name" href={href} onClick={onLink}>{i.personName}</a>
       <span className="work-meta">{about.join(" · ")}</span>
       {i.overdue && <span className="tag-overdue">Late</span>}
-      <ReachOut to={{ id: i.id, reason: i.reason, name: i.personName, phone: i.phone, email: i.email }} onTried={tried} />
+      <ReachOut to={{ id: i.id, reason: i.reason, name: i.personName, phone: i.phone, email: i.email, trying: i.trying }} onTried={tried} />
     </li>
+  );
+}
+
+/**
+ * People staff couldn't reach: their own list, high-risk first (Seth, Dec 24 2026). Every high-risk one always shows; a long list folds the rest.
+ */
+function StillTrying({ items }: { items: WorkItem[] }) {
+  const [all, setAll] = useState(false);
+  if (items.length === 0) return null;
+  const few = firstRows({ work: items, items: [] }, 10).work, shown = all ? items : few, n = peopleIn(items);
+  return (
+    <section className="panel" aria-labelledby="trying-h">
+      <div className="panel-head">
+        <h2 id="trying-h">{UNREACHED} <span className="head-count">({n})</span></h2>
+        <a href="/work?filter=unreached" onClick={onLink} className="see-all">Everyone we couldn&rsquo;t reach</a>
+      </div>
+      <p className="hint">They stay here until someone reaches them or marks it done.</p>
+      <ul className="today" aria-label="People staff couldn't reach, most urgent first">
+        {shown.map((i) => <TodayRow key={i.id} i={i} />)}
+      </ul>
+      {few.length < items.length && (
+        <p className="list-more"><button type="button" className="btn-line" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${items.length}`}</button></p>
+      )}
+    </section>
   );
 }
 

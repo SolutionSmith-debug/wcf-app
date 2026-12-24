@@ -4,7 +4,7 @@
 
 import { jpegSize, pdfText, textWidth, toAnsi } from "./certificate-pdf";
 
-export type Font = "F1" | "F2" | "F3"; // Helvetica, Helvetica-Bold, Helvetica-Oblique
+export type Font = "F1" | "F2" | "F3"; // Helvetica, Helvetica-Bold, Helvetica-Oblique. F4 (Times-Italic) is for signatures only.
 export const W = 612, H = 792, M = 54;
 const TOP = H - 72, BOTTOM = 72;
 export const WIDTH = W - 2 * M;
@@ -51,6 +51,10 @@ export class Pages {
   /** Text that ends at x. */
   right(s: string, font: Font, size: number, color: string, x: number, y: number) {
     this.text(s, font, size, color, x - textWidth(s, font, size), y);
+  }
+  /** A name typed as a signature, no wider than max. Times isn't measured here: it is narrower than Helvetica, so it fits. */
+  signature(s: string, x: number, y: number, max: number) {
+    this.ops.push(`BT /F4 ${n(Math.min(24, (24 * max) / Math.max(1, textWidth(s, "F1", 24))))} Tf ${rgb("#0D0D0D")} rg ${n(x)} ${n(y)} Td ${hex(s)} Tj ET`);
   }
   /** The red bar across the top of the first page. */
   redBar() { this.ops.push(`${rgb("#DB0000")} rg 0 ${n(H - 10)} ${W} 10 re f`); }
@@ -119,17 +123,17 @@ export class Pages {
       ops.push(`BT /F1 8 Tf ${rgb("#555555")} rg ${n(W - M - textWidth(page, "F1", 8))} 40 Td ${hex(page)} Tj ET`);
     });
 
-    // Objects: 1 catalog, 2 pages, 3-5 fonts, then a page and its content for each page, the pictures, the document details.
+    // Objects: 1 catalog, 2 pages, 3-6 fonts, then a page and its content for each page, the pictures, the document details.
     const objects: (Uint8Array | string)[][] = [];
     const add = (...parts: (Uint8Array | string)[]) => objects.push(parts);
-    const pageObj = (k: number) => 6 + 2 * k;
+    const pageObj = (k: number) => 7 + 2 * k;
     const pictures = this.pictures.length ? ` /XObject << ${this.pictures.map((_, k) => `/Im${k + 1} ${pageObj(total) + k} 0 R`).join(" ")} >>` : "";
     add("<< /Type /Catalog /Pages 2 0 R /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >>");
     add(`<< /Type /Pages /Kids [${this.pages.map((_, k) => `${pageObj(k)} 0 R`).join(" ")}] /Count ${total} >>`);
-    for (const f of ["Helvetica", "Helvetica-Bold", "Helvetica-Oblique"]) add(`<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`);
+    for (const f of ["Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Times-Italic"]) add(`<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`);
     this.pages.forEach((ops, k) => {
       const content = ascii(ops.join("\n"));
-      add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>${pictures} >> /Contents ${pageObj(k) + 1} 0 R >>`);
+      add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >>${pictures} >> /Contents ${pageObj(k) + 1} 0 R >>`);
       add(`<< /Length ${content.length} >>\nstream\n`, content, "\nendstream");
     });
     for (const img of this.pictures) {
