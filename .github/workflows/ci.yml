@@ -31,13 +31,15 @@ jobs:
       - name: Build
         run: npm run build
 
-  # WCAG 2.2 AA check (axe-core) on every page, light and dark side by side, in sample-data mode.
+  # WCAG 2.2 AA check (axe-core) on every page, in sample-data mode, against the built app (what a deploy sends). Light and
+  # dark, and three parts of the page list, run side by side. Together they cover the whole list (scripts/a11y.mjs).
   accessibility:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
         color: [light, dark]
+        part: [pages, staff, member]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -53,8 +55,10 @@ jobs:
       - name: Start the app and run the check
         env:
           A11Y_COLOR: ${{ matrix.color }}
+          A11Y_PART: ${{ matrix.part }}
         run: |
-          npx vite dev --port 5173 --strictPort > /tmp/vite.log 2>&1 &
+          SAMPLE_CLOCK=1 npm run build
+          npx vite preview --port 5173 --strictPort > /tmp/vite.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:5173/login > /dev/null && break; sleep 1; done
           npm run a11y || (cat /tmp/vite.log; exit 1)
 

@@ -1,8 +1,10 @@
 // Accessibility check (WCAG 2.2 A/AA + best practice) with axe-core, light and dark mode,
-// against the running dev server in sample-data mode. Also checks there is no sideways
+// against the running app in sample-data mode. Also checks there is no sideways
 // scrolling at 320 px (reflow). Exits 1 on any violation.
-// Usage: npm run dev (with DEV_MOCK=1 in .dev.vars), then: npm run a11y
-// A11Y_COLOR=light (or dark) checks one of the two, which is how CI splits the work.
+// Usage, with DEV_MOCK=1 in .dev.vars: SAMPLE_CLOCK=1 npm run build && npx vite preview --port 5173, then: npm run a11y
+// (npm run dev works too, but its pages take about three times as long to load.)
+// A11Y_COLOR=light (or dark) checks one of the two, and A11Y_PART=pages, staff or member one part of the list. That is how
+// CI splits the work; with neither set, everything is checked.
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -11,6 +13,9 @@ const BASE = process.env.A11Y_BASE ?? "http://localhost:5173";
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const COLORS = ["light", "dark"].filter((c) => !process.env.A11Y_COLOR || c === process.env.A11Y_COLOR);
 if (!COLORS.length) throw new Error("A11Y_COLOR is light or dark");
+const PARTS = ["pages", "staff", "member"];
+const PART = process.env.A11Y_PART;
+if (PART && !PARTS.includes(PART)) throw new Error(`A11Y_PART is ${PARTS.join(", ")}`);
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/member/signin", "/member/reset", "/join", "/signup", "/member/privacy", "/member/terms", "/hours"];
 
@@ -76,7 +81,7 @@ async function arrangeMenu(page, where, group, link) {
   await menu.locator(".om-pins .om-row").first().waitFor();
 }
 
-/** Member pages that need a click or a sign-in first. Each step leaves the page ready to check. */
+/** Pages that need a click or a sign-in first. Each step leaves the page ready to check, and may carry on from the one before. */
 const memberSteps = (t) => [
   ["/approvals (ask form)", async () => {
     await t.go("/approvals");
@@ -1404,6 +1409,19 @@ const memberSteps = (t) => [
   }],
 ];
 
+/** The first step of the "member" part. It signs in as the sample member itself, so nothing after it needs an earlier step. */
+const MEMBER_FROM = "/member";
+
+/** Runs one part of the list, or all of it. Every entry is in exactly one part. */
+async function checkAll(t, check) {
+  const pages = [...PUBLIC, ...await signIn(t)], steps = memberSteps(t);
+  const cut = steps.findIndex(([name]) => name === MEMBER_FROM);
+  if (cut < 1) throw new Error(`No step is called ${MEMBER_FROM}`);
+  if (!PART || PART === "pages") for (const p of pages) await check(p);
+  if (!PART || PART === "staff") for (const [name, ready] of steps.slice(0, cut)) await check(name, ready);
+  if (!PART || PART === "member") for (const [name, ready] of steps.slice(cut)) await check(name, ready);
+}
+
 async function axeCheck(colorScheme) {
   const t = await open(colorScheme, { width: 1280, height: 900 });
   const check = async (path, ready) => {
@@ -1412,9 +1430,7 @@ async function axeCheck(colorScheme) {
     const res = await t.page.evaluate(async (tags) => await window.axe.run(document, { runOnly: tags }), TAGS);
     for (const v of res.violations) fail(`[${colorScheme}] ${path}: ${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes[0]?.target.join(" ")}`);
   };
-  for (const p of PUBLIC) await check(p);
-  for (const p of await signIn(t)) await check(p);
-  for (const [name, ready] of memberSteps(t)) await check(name, ready);
+  await checkAll(t, check);
   await t.ctx.close();
 }
 
@@ -1425,9 +1441,7 @@ async function reflowCheck(colorScheme) {
     const w = await t.page.evaluate(() => document.documentElement.scrollWidth);
     if (w > 320) fail(`[${colorScheme}] ${path}: scrolls sideways at 320px (${w}px wide)`);
   };
-  for (const p of PUBLIC) await check(p);
-  for (const p of await signIn(t)) await check(p);
-  for (const [name, ready] of memberSteps(t)) await check(name, ready);
+  await checkAll(t, check);
   await t.ctx.close();
 }
 
@@ -1438,4 +1452,4 @@ try {
   await browser.close();
 }
 if (failures) { console.error(`${failures} accessibility problem(s)`); process.exit(1); }
-console.log(`Accessibility check passed: 0 axe violations, no sideways scrolling at 320px (${COLORS.join(" and ")}).`);
+console.log(`Accessibility check passed: 0 axe violations, no sideways scrolling at 320px (${COLORS.join(" and ")}${PART ? `, ${PART} part` : ""}).`);

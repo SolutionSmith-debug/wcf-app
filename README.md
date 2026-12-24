@@ -28,8 +28,11 @@ npm run typecheck && npm test
 ```
 
 ## Accessibility
-`npm run a11y` runs the accessibility check (axe-core, WCAG 2.2 AA, light + dark, 320 px reflow)
-against `npm run dev` in sample-data mode. CI runs it on every push.
+`npm run a11y` runs the accessibility check (axe-core, WCAG 2.2 AA, light + dark, 320 px reflow) in sample-data mode
+against the built app: `SAMPLE_CLOCK=1 npm run build && npx vite preview --port 5173`. `npm run dev` works too, but its
+pages load about three times slower. CI runs the whole list on every pull request, split by color and by part
+(`A11Y_PART`: `pages`, `staff`, `member`) so the parts run side by side. `SAMPLE_CLOCK` is for this check only, never a deploy:
+a built Worker has no clock until its first request, and sample dates would land in 1970 without it.
 
 ## Deploy (Cloudflare, WCF Admin account only)
 The app deploys only to WCF's own Cloudflare account, never the ITS one. Real account and
