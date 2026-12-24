@@ -46,7 +46,7 @@ const commons: Common[] = [
 const entries: Entry[] = [];
 const add = (member: string, side: Side, n: number, days: number, kind: EntryKind, text: string, more: Partial<Entry> = {}): Entry => {
   const e: Entry = {
-    id: id("e"), member, side, n, slide: null, kind, topic: null, prompt: null, asked: null, text, shared: kind !== "Note", on: back(days),
+    id: id("e"), member, side, n, slide: null, kind, topic: null, prompt: null, asked: null, text, shared: true, on: back(days),
     answered: false, answer: null, answeredBy: null, answeredOn: null, seen: false, faq: null, ...more,
   };
   entries.push(e);
@@ -54,7 +54,7 @@ const add = (member: string, side: Side, n: number, days: number, kind: EntryKin
 };
 const [, DANA, MARCUS, ALICIA] = Object.keys(PEOPLE) as [string, string, string, string];
 const told = (answer: string | null, days: number, seen = true): Partial<Entry> => ({ answered: true, answer, answeredBy: "Sample Coordinator", answeredOn: back(days), seen });
-const answers = (p: Prompt): Partial<Entry> => ({ prompt: p.id, asked: p.text, shared: p.shared });
+const answers = (p: Prompt): Partial<Entry> => ({ prompt: p.id, asked: p.text });
 add(JORDAN, "class", 3, 4, "Note", "Leave earlier than I think I need to.");
 add(JORDAN, "class", 3, 3, "Question", "What do I do if the weather turns halfway?", told("Head back at the turnaround time you picked, whatever the summit looks like. We’ll go over it in the next class.", 1, false));
 add(JORDAN, "class", 3, 3, "Answer", "The last climb. My knee talks to me there.", answers(prompts[0]!));
@@ -71,6 +71,9 @@ add(MARCUS, "dogs", 1, 20, "Question", "How long should we practice?", { ...told
 add(DANA, "class", 3, 4, "Thought", "I read the page on pace twice and still wasn’t sure.", { topic: "What was unclear" });
 add(MARCUS, "class", 3, 4, "Thought", "Picking the time to turn around before leaving home.", { topic: "What stood out" });
 add(ALICIA, "class", 3, 3, "Thought", "Going to try it on Saturday’s walk with my brother.", { topic: "How I'll use this" });
+add(DANA, "class", 3, 2, "Note", "Ask my sister about the second weekend.");
+add(MARCUS, "class", 3, 1, "Answer", "The start. I always go too fast.", answers(prompts[0]!));
+add(DANA, "dogs", 1, 3, "Note", "Shorter in the heat.", { slide: { n: 2, title: "Short and often" } });
 add(ALICIA, "class", 3, 2, "Thought", "Slowing down is allowed.", { topic: "What stood out" });
 add(DANA, "class", 3, 2, "Answer", "Knowing when to stop, even when I could keep going.", answers(prompts[2]!));
 add(MARCUS, "dogs", 1, 6, "Thought", "Shorter videos would help.", { topic: "What I'd change" });
@@ -128,7 +131,7 @@ export function sampleMemberWorkbook(path: string, contactId: string, b: Record<
   const p = b.prompt === null ? null : here.find((x) => x.id === b.prompt);
   if (p === undefined) throw new SampleStop(404, "not_found");
   if (p && !p.again && mine.some((e) => e.prompt === p.id && e.side === side && e.n === n)) throw new SampleStop(409, "changed");
-  if ((p ? p.shared : kind !== "Note") !== b.shared) throw new SampleStop(409, "changed");
+  if (b.shared !== true) throw new SampleStop(409, "changed");
   const e = add(contactId, side, n, 0, kind, words, { topic: b.topic as string | null, slide: b.slide as Entry["slide"], ...(p ? answers(p) : {}) });
   return out({ entry: row(e), support: watched(words) });
 }
@@ -157,7 +160,12 @@ export function sampleStaffWorkbook(path: string, b: Record<string, unknown> | n
     const open = asked.filter((e) => !e.answered).sort((x, y) => x.on.localeCompare(y.on)), done = asked.filter((e) => e.answered).sort((x, y) => (y.answeredOn ?? "").localeCompare(x.answeredOn ?? ""));
     return { sides, questions: [...open, ...done].map(row), faqs: faqs(), more: false };
   }
-  if (path === "/said") return { sides, said: entries.filter((e) => e.shared && e.kind !== "Question").sort((x, y) => y.on.localeCompare(x.on)).map(row), more: false };
+  if (path === "/tabs") return { sides, notes: sides, admin: true };
+  if (path === "/said" || path === "/notes") {
+    const heard = (e: Entry) => e.kind === "Thought" || (e.kind === "Answer" && prompts.some((p) => p.id === e.prompt && p.shared));
+    const rows = entries.filter((e) => e.shared && e.kind !== "Question" && heard(e) === (path === "/said")).sort((x, y) => y.on.localeCompare(x.on)).map(row);
+    return { sides, [path.slice(1)]: rows, more: false };
+  }
   if (path === "/prompts") return { sides, admin: true, prompts: [...prompts].sort((x, y) => x.order - y.order).map(view) };
   if (!b) throw new SampleStop(404, "not_found");
   if (path === "/answer") {
