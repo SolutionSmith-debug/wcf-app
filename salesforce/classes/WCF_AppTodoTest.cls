@@ -126,7 +126,7 @@ private class WCF_AppTodoTest {
         Map<String, Object> d = listFor(plain('todoplain'));
         Map<String, Object> areas = (Map<String, Object>) d.get('areas');
         System.assertEquals(new List<Object>(), d.get('failed'), JSON.serialize(d));
-        for (String k : new List<String>{ 'boardNotes', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads', 'posts', 'volunteerHours', 'hoursToApprove', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors' })
+        for (String k : new List<String>{ 'boardNotes', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors' })
             System.assert(!areas.containsKey(k), k + ' should be left out: ' + JSON.serialize(d));
         System.assertEquals(0, rows(d, 'approvals').size());
     }
@@ -158,6 +158,7 @@ private class WCF_AppTodoTest {
         System.assertEquals(0, rows(listFor(asker), 'approvals').size(), 'nobody decides their own');
         System.assertEquals(0, rows(listFor(other), 'approvals').size());
 
+        Test.startTest();   // each list reads every area: the second half gets its own query allowance
         System.runAs(approver) { update new WCF_Approval_Request__c(Id = r.Id, Status__c = 'Approved'); }
         System.assertEquals(0, rows(listFor(approver), 'approvals').size(), 'their part is given');
         System.assertEquals(1, rows(listFor(second), 'approvals').size());
@@ -166,6 +167,7 @@ private class WCF_AppTodoTest {
         Map<String, Object> todo = only(listFor(asker), 'approved');
         System.assertEquals(String.valueOf([SELECT Expires_On__c FROM WCF_Approval_Request__c WHERE Id = :r.Id].Expires_On__c), todo.get('due'));
         System.assertEquals(0, rows(listFor(approver), 'approved').size(), 'the person who asked carries it out');
+        Test.stopTest();
     }
 
     @IsTest static void whatAnyAdminDecidesIsOnEveryOtherAdminsList() {

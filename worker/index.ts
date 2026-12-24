@@ -44,11 +44,14 @@ import { forum } from "./forum";
 import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
 import { fitness } from "./fitness";
+import { leaderboard } from "./leaderboard";
+import { leaderboardStaff } from "./leaderboard-staff";
 import { fitnessStaff } from "./fitness-staff";
 import { messages } from "./messages";
 import { nearby } from "./nearby";
 import { access } from "./member-access";
 import { photo } from "./photo";
+import { sweepProofs } from "./proof-store";
 import { storageDaily } from "./storage-budget";
 import { dueRemindersDaily } from "./reminders";
 import { trainingStaff } from "./training-staff";
@@ -498,6 +501,8 @@ member.route("/forum", forum);
 member.route("/messages", messages);
 // Their workout log, and WCF's workouts, challenges and recipes (fitness.ts). Off unless MEMBER_FITNESS is "1".
 member.route("/fitness", fitness);
+// The classes' and graduates' leaderboards on the Fitness page (leaderboard.ts). Off with it.
+member.route("/leaderboard", leaderboard);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
 member.route("/nearby", nearby);
 // Their own volunteer pass for event check-in (member-pass.ts).
@@ -526,6 +531,7 @@ app.route("/api/donor-pages/media", donorMedia);
 app.route("/api/donor-pages", donorPages);
 // The Fitness page, staff side: what WCF shows (any admin), and logs members chose to share (Shared workout logs role only).
 app.route("/api/fitness", fitnessStaff);
+app.route("/api/leaderboard", leaderboardStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
 // Staff approvals (approvals.ts) and board and committee review, roster and governance register (board.ts).
@@ -631,6 +637,7 @@ export default {
       await step("prune", () => prune(env));
       await step("agents", () => pruneAgents(env));
       await step("storage", () => storageDaily(env));
+      await step("proofs", () => sweepProofs(env));
       await step("reminders", async () => { await dueRemindersDaily(env); });
       await step("chat", () => chatDaily(env));
       await step("mark", () => markDaily(env));

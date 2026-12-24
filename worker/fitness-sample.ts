@@ -1,9 +1,10 @@
 // A made-up Fitness page for local development with DEV_MOCK=1 (localhost only). Both sides work from the same lists, so
 // what a sample staff member shows is what the sample member sees. The workouts, challenges and recipes are invented here:
-// they are not WCF's. The lifting programs and exercise pages are the app's own starting set (lifting-starter.ts).
+// they are not WCF's. Murph and the services' tests are the app's own cards (service-workouts.ts). The lifting programs and exercise pages are the app's own starting set (lifting-starter.ts).
 
 import { todayEt } from "./member-data";
 import { STARTER_EXERCISES, STARTER_PROGRAMS } from "./lifting-starter";
+import { SERVICE_WORKOUTS } from "./service-workouts";
 import { NO_WORDS, SHARE_TERMS, type FitnessWords } from "../src/lib/fitness";
 import { readPlan } from "../src/lib/lifting";
 
@@ -49,6 +50,7 @@ const items: Item[] = [
     steps: ["Stir the oats, milk and yogurt together in a jar.", "Put it in the fridge overnight.", "Add the berries in the morning."],
   }),
   make({ kind: "Workout", title: "Hill Repeats", about: "Short climbs with an easy walk back down.", activity: "Running", minutes: 30, level: "Hard", steps: ["Warm up for 8 minutes.", "Go uphill for 1 minute, walk back down. Do that 8 times.", "Cool down for 6 minutes."] }, false),
+  ...SERVICE_WORKOUTS.map((w) => make(w)),
   ...STARTER_PROGRAMS.map((p) => make(p)), ...STARTER_EXERCISES.map((x) => make(x)),
 ];
 const [TWENTY, RUCK] = items, TWELVE = items[3], FALL = items[5];

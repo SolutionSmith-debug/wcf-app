@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A member's result for the leaderboard in the WCF web app: a lift, a run, Murph or a military fitness test. Waiting until an admin has looked at the proof and approved it. No profile or permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Leaderboard Result</label>
+    <nameField>
+        <displayFormat>LEAD-{000000}</displayFormat>
+        <label>Leaderboard Result Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Leaderboard Results</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>
