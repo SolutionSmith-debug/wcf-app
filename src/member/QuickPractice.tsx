@@ -1,4 +1,6 @@
 import { useEffect, useId, useState } from "react";
+import { Icon } from "../components/Icon";
+import { DogHead } from "../components/DogHead";
 import type { HandlerInfo } from "../lib/handler";
 import { minutesText, type PracticeLog } from "../lib/practice";
 import { todayEt } from "../lib/format";
@@ -66,14 +68,14 @@ export function QuickPractice({ info, onEnd }: { info: HandlerInfo; onEnd: (why:
           </div>
           <p className="pick-label" id={skillId}>What you worked on</p>
           <SkillPills key={log.sessions.length} skills={skills} sessions={log.sessions} first={FIRST_SKILLS} picked={picked} onChange={setPicked} labelledBy={skillId} />
-          <button type="button" className="btn-red block" disabled={a.busy} onClick={save}>{a.busy ? "Saving…" : "Log practice"}</button>
+          <button type="button" className="btn-red block" disabled={a.busy} onClick={save}><Icon name="malinois" />{a.busy ? "Saving…" : "Log practice"}</button>
           <Message msg={a.msg} near />
         </>
       )}
-      <ul className="link-line">
-        <li><a href="/member/practice" onClick={onLink}>Practice log</a></li>
-        {info.mediaOpen !== false && <li><a href="/member/dog#train-h" onClick={onLink}>Send a photo or video</a></li>}
-        <li><a href="/member/dog#receipt-h" onClick={onLink}>Add a receipt or record</a></li>
+      <ul className="dog-btns">
+        <li><a className="dog-btn" href="/member/practice" onClick={onLink}><DogHead />Practice log</a></li>
+        {info.mediaOpen !== false && <li><a className="dog-btn" href="/member/dog#train-h" onClick={onLink}><DogHead />Send a photo or video</a></li>}
+        <li><a className="dog-btn" href="/member/dog#receipt-h" onClick={onLink}><DogHead />Add a receipt or record</a></li>
       </ul>
     </section>
   );

@@ -6,22 +6,35 @@
 .om-tools:has(.folded) { margin: 0 4px; }
 .om-tool { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 8px; background: none; border: 0; border-radius: var(--r2); color: var(--soft); font-size: 14px; white-space: nowrap; cursor: pointer; }
 .om-tool:hover { background: var(--chip); color: var(--ink); }
-.om-end-tool { width: 100%; min-height: 48px; margin-top: 10px; border: 1px solid var(--edge); color: var(--ink); font-size: 15px; }
+.om-end-tool { width: 100%; min-height: 48px; margin-top: 10px; }
 
 /* group headings: a bar you can press. Folded, it says how many pages are inside, and carries the red bar when one is the page you are on. */
-.om-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.om-group { margin-top: 6px; }
 .om-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .om-h { position: relative; flex: 1 1 120px; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 5px 8px 5px 12px; background: var(--chip); border: 0; border-radius: var(--r2); color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.2; text-align: left; cursor: pointer; }
 .om-h:hover { background: var(--bg); }
 .om-name { flex: 1; overflow-wrap: break-word; }
 .om-n { font-size: 14px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
-.om-h .icon { transition: transform .15s; }
-.om-h[aria-expanded="false"] .icon { transform: rotate(-90deg); }
+.om-turn { display: flex; }
+.om-h > .icon, .own-menu a > .icon { flex: none; }
+.om-turn .icon { transition: transform .15s; }
+.om-h[aria-expanded="false"] .om-turn .icon { transform: rotate(-90deg); }
 .om-h.within::before, .om-row.here::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: var(--bar); background: #DB0000; }
 .om-group > .om-links { padding-top: 2px; }
 .om-pins { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .om-pins .side-h { display: flex; align-items: center; gap: 6px; }
 .om-none { margin: 2px 12px 4px; font-size: 14px; color: var(--muted); }
+
+/* The buttons' cut corners, on the group bars and the line you are on or point at. Drawn behind the words, so the focus ring stays whole. */
+.om-h, .own-menu a { --lit: transparent; isolation: isolate; background: none !important; }
+:is(.om-h, .own-menu a)::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--lit); clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
+.om-h { --lit: var(--chip); }
+.own-menu a:hover { --lit: var(--chip); }
+.om-h:hover, .own-menu a[aria-current="page"] { --lit: var(--bg); }
+.om-phone a[aria-current="page"] { --lit: var(--chip); }
+.member[data-wide] :is(.om-h, .own-menu a:hover, .own-menu a[aria-current="page"]) { --lit: var(--paper); }
+.member[data-wide] .om-h:hover { --lit: var(--chip); }
+:is(.om-h.within, .own-menu a[aria-current="page"])::before { top: 9px !important; bottom: 0 !important; }
 
 /* arranging */
 .om-bar { flex: none; margin: 6px 12px 4px; padding: 12px; background: #0D0D0D; border: 1px solid #4A4A4A; border-radius: var(--r2); color: #fff; font-size: 14px; line-height: 1.4; }
@@ -52,7 +65,7 @@
 .om-phone .om-btn { width: 40px; height: 44px; }
 .om-phone .om-row { min-height: 48px; border-bottom: 1px solid var(--line); border-radius: 0; font-size: 16px; }
 .menu-page { max-width: 640px; padding: 8px 12px 12px; }
-.menu-page a { display: flex; align-items: center; min-height: 48px; padding: 10px 14px; border-bottom: 1px solid var(--line); text-decoration: none; }
+.menu-page a { position: relative; display: flex; gap: 10px; align-items: center; min-height: 48px; padding: 10px 14px; border-bottom: 1px solid var(--line); text-decoration: none; }
 .menu-page a:hover { background: var(--chip); }
 
 /* the member menu beside the page stands on the page's own gray */
@@ -63,4 +76,4 @@
 .member[data-wide] .om-row { min-height: 44px; }
 .member[data-wide] .om-row.here { background: var(--paper); }
 .member[data-wide] :is(.om-tool, .om-btn:enabled):hover { background: var(--paper); }
-@media (prefers-reduced-motion: reduce) { .om-h .icon { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .om-turn .icon { transition: none; } }

@@ -206,7 +206,7 @@ function Display({ d, ...route }: { d: ProgressData; group: string | null; area:
       {sent.length > 0 && (
         <Section id="pp-turnout" title="How many check-ins come back" hint={`${who.name}: check-ins done out of those sent. The averages speak only for people who answered.`}>
           <Meters rows={sent.map((t) => ({ key: t.point, name: pointOf(t.point).label, share: t.done / t.sent, figure: `${Math.round((t.done / t.sent) * 100)}%`, note: `${t.done} of ${t.sent}` }))} />
-          <p className="small"><a href="/drop-off" onClick={onLink}>Where people drop off before this</a></p>
+          <p className="small"><a className="go" href="/drop-off" onClick={onLink}>Where people drop off before this</a></p>
         </Section>
       )}
       </>}

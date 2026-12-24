@@ -18,8 +18,7 @@
 .today-dog .quick .chip { padding: 6px 0; }
 .today-dog .btn-red.block { margin: 14px 0 8px; }
 
-.link-line { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 20px; }
-.link-line a { display: inline-flex; align-items: center; min-height: 44px; }
+.link-line { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 
 .apply-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 16px 0; }
 .apply-line .hint { margin: 0; }

@@ -87,7 +87,7 @@ function Display({ d, since }: { d: PathData; since: WindowKey }) {
         {checkIns.length ? (
           <CheckIns rows={checkIns} />
         ) : <p className="empty">No check-ins sent {span.during}.</p>}
-        {offered(mine, "progress") && <p className="small"><a href="/progress" onClick={onLink}>How scores change after people start</a></p>}
+        {offered(mine, "progress") && <p className="small"><a className="go" href="/progress" onClick={onLink}>How scores change after people start</a></p>}
       </Section>}
 
       {show(d.followUps) && <Section id="do-speed" title="How fast we get back to people" available={!!d.followUps} hint="From the request coming in to the first time staff reached the person or tried to. High-risk and check-in follow-ups are not on this page.">
@@ -224,7 +224,7 @@ function Speeds({ kinds }: { kinds: Speed[] }) {
         }))} />
       <AsTable caption="How long until staff first reached or tried each person" head={["Request", "Came in", ...SPEEDS]}
         rows={kinds.map((k) => ({ key: k.kind, cells: [label(k), k.n ?? "Under 5", ...SPEEDS.map((_, i) => (k.n === null ? "–" : k.buckets[i]))] }))} />
-      <p className="small"><a href="/work" onClick={onLink}>Open the follow-ups waiting now</a></p>
+      <p className="small"><a className="go" href="/work" onClick={onLink}>Open the follow-ups waiting now</a></p>
     </>
   );
 }
@@ -256,7 +256,7 @@ function Seats({ seats, minGroup }: { seats: PathData["seats"]; minGroup: number
                 rows={seats.classes.map((c, i) => ({ key: String(i), cells: [c.name, c.starts ? shortDate(c.starts) : "–", c.capacity ?? "Not set", c.filled ?? "Under 5", c.state === "finished" ? c.finished ?? "–" : "–", c.left ?? "–"] }))} />
             </>
           ) : <p className="empty">No classes yet.</p>}
-          <p className="small"><a href="/resiliency" onClick={onLink}>Open the classes</a></p>
+          <p className="small"><a className="go" href="/resiliency" onClick={onLink}>Open the classes</a></p>
         </>
       )}
     </Section>

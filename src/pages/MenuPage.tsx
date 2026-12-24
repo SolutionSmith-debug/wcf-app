@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { staffMark } from "../lib/marks";
 import { staffMenu } from "../lib/useOwnMenu";
 import { useMyTrack } from "../lib/my-track";
 import { EVERY_PAGE, ownGroups } from "../components/Shell";
@@ -12,7 +13,7 @@ export function MenuPage() {
     <>
       <div className="page-head"><h1>Menu</h1></div>
       <nav className="menu-page panel" aria-label="All sections">
-        <OwnMenu store={staffMenu} every={EVERY_PAGE} groups={ownGroups(mine)} current="menu" arranging={arranging} onArrange={setArranging} listId="menu-list" />
+        <OwnMenu mark={staffMark} store={staffMenu} every={EVERY_PAGE} groups={ownGroups(mine)} current="menu" arranging={arranging} onArrange={setArranging} listId="menu-list" />
       </nav>
     </>
   );

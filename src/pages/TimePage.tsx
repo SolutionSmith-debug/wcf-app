@@ -46,7 +46,7 @@ export function TimePage({ week }: { week: string | null }) {
           </section>
           <Week data={d} from={from} thisWeek={thisWeek} go={go} onEdit={edit} onChange={reload} />
           {d.spendingAdmin && (
-            <p><a href="/finance/staff-time" onClick={onLink}>See what staff time costs (super admins)</a></p>
+            <p><a className="go" href="/finance/staff-time" onClick={onLink}>See what staff time costs (super admins)</a></p>
           )}
         </>
       )}
