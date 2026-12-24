@@ -2775,7 +2775,7 @@ describe("the member community: a member reaches only their own spaces, and noth
   const ef: Env = { ...e, MEMBER_COMMUNITY: "1" };
   const CONTACT_C = "003WK0000000CCCCCC";
   const F = "/api/member/forum";
-  type Feed = { open: boolean; posting: boolean; topics: { ref: string; name: string }[]; groups: { ref: string; name: string; joined: boolean; members: number; fresh: boolean }[]; notices: { on: boolean } | null; spaces: { ref: string; kind: string; name: string | null; more: string | null; posts: (Record<string, unknown> & { ref: string; replies: (Record<string, unknown> & { ref: string })[] })[] }[] };
+  type Feed = { open: boolean; posting: boolean; topics: { ref: string; name: string }[]; groups: { ref: string; name: string; joined: boolean; members: number; fresh: boolean }[]; notices: { on: boolean } | null; messages: boolean; spaces: { ref: string; kind: string; name: string | null; more: string | null; posts: (Record<string, unknown> & { ref: string; replies: (Record<string, unknown> & { ref: string })[] })[] }[] };
   const feed = async (b: Browser) => (await b.go(F)).json<Feed>();
   const sealFor = (o: Record<string, unknown>) => seal(e.TOKEN_ENC_KEY, JSON.stringify({ x: now() + 600, ...o }));
   const sent = (route: string) => ff.calls.filter((c) => c.route === route).map((c) => c.body);
@@ -2817,8 +2817,8 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect(f.spaces.map((s) => [s.kind, s.name, Object.keys(s).sort()])).toEqual([["class", "Class A", ["kind", "more", "name", "posts", "ref"]]]);
     const [wcf, post] = f.spaces[0].posts;
     expect(Object.keys(post).sort()).toEqual(["alt", "at", "mine", "name", "person", "photo", "picture", "ref", "replies", "shownOn", "state", "text", "topic", "wcf", "workout"]);
-    // In a class nobody gets a handle to anyone: messages and blocking are for graduates.
-    expect(post).toMatchObject({ name: "Cy E.", person: null, mine: false, wcf: false, state: "shown", text: "Class A words\n\nfrom Cy" });
+    // The handle is for Message and Block. Nobody gets one to themselves or to WCF.
+    expect(post).toMatchObject({ name: "Cy E.", person: expect.stringMatching(/^[A-Za-z0-9_-]{20,}$/), mine: false, wcf: false, state: "shown", text: "Class A words\n\nfrom Cy" });
     expect(String(post.photo)).toMatch(/^[A-Za-z0-9_-]{20,}$/);
     expect(post.replies.map(({ ref: _r, at: _a, ...x }) => x)).toEqual([{ name: "Ann E.", person: null, shownOn: null, photo: null, wcf: false, mine: true, state: "waiting", text: "Ann's waiting reply" }]);
     expect(wcf).toMatchObject({ name: null, wcf: true, mine: false, photo: null, text: "From WCF" });
@@ -3080,8 +3080,8 @@ describe("the member community: a member reaches only their own spaces, and noth
     seed({ kind: "graduates", author: CONTACT_C, text: "No topic" });
     seed({ kind: "group", group: walks.id, author: CONTACT_C, text: "On the trail" });
     seed({ kind: "group", group: books.id, author: CONTACT_C, text: "A good book" });
-    // Ann hasn't finished: no topics, no groups, no messages, whatever Salesforce sent.
-    expect(await (await a.go(F)).json()).toMatchObject({ topics: [], groups: [], messages: false });
+    // Ann hasn't finished: no topics and no groups, whatever Salesforce sent. Messages are for her class too.
+    expect(await (await a.go(F)).json()).toMatchObject({ topics: [], groups: [], messages: true });
     const raw = await (await b.go(F)).text(), f = JSON.parse(raw) as Feed;
     expect(f.groups.map(({ ref: _r, ...g }) => g)).toEqual([
       { name: "Early walks", about: "Before breakfast", joined: true, members: 2, fresh: true }, { name: "Books", about: null, joined: false, members: 1, fresh: false },
@@ -3183,10 +3183,10 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect((await new Browser(ef).go(`${F}/new`)).status).toBe(401);
   });
 
-  describe("private messages between two graduates", () => {
+  describe("private messages between two classmates or two graduates", () => {
     const M = "/api/member/messages", V = MESSAGE_TERMS.version;
     type Person = { ref: string; name: string; photo: string | null };
-    type List = { graduate: boolean; on: boolean; takes: boolean; again: boolean; talks: { talk: string; person: Person; last: string | null; mine: boolean; unread: boolean }[]; people: Person[]; blocked: Person[] };
+    type List = { member: boolean; on: boolean; takes: boolean; again: boolean; talks: { talk: string; person: Person; last: string | null; mine: boolean; unread: boolean }[]; people: Person[]; blocked: Person[] };
     type Thread = { person: Person; talk: string | null; state: string; messages: { ref: string; mine: boolean; hidden: boolean; text: string; reported: boolean }[]; more: string | null };
     const list = async (b: Browser) => (await b.go(M)).json<List>();
     const asked = (route: string) => mf.calls.filter((c) => c.route === route).map((c) => c.body);
@@ -3197,12 +3197,12 @@ describe("the member community: a member reaches only their own spaces, and noth
       ff.people.get(CONTACT_C)!.graduate = true;
     });
 
-    it("nothing shows until a graduate has read how messages work and turned them on, and not again if the words change", async () => {
+    it("nothing shows until a member has read how messages work and turned them on, and not again if the words change", async () => {
       salesforce();
       const a = await join(CONTACT_A, "ann@example.org", ef);
       on(CONTACT_B, CONTACT_C);
       talk(CONTACT_B, CONTACT_A, [[true, "Hello Ann"]]);
-      expect(await list(a)).toEqual({ graduate: true, on: true, takes: false, again: false, talks: [], people: [], blocked: [] });
+      expect(await list(a)).toEqual({ member: true, on: true, takes: false, again: false, talks: [], people: [], blocked: [] });
       for (const bad of [{ on: true }, { on: false, version: V }, { on: "true", version: V }, { on: true, version: V, contact: CONTACT_B }]) expect((await a.post(`${M}/turn`, bad)).status, JSON.stringify(bad)).toBe(400);
       // Words the member didn't have on their screen are never agreed to.
       expect(await a.post(`${M}/turn`, { on: true, version: "2020-01-01" })).toEqual({ status: 409, body: { error: "changed" } });
@@ -3221,12 +3221,37 @@ describe("the member community: a member reaches only their own spaces, and noth
       expect(log).toEqual([{ record_id: CONTACT_A, detail: `on (${V})` }, { record_id: CONTACT_A, detail: "off" }]);
     });
 
-    it("someone who hasn't finished has no messages, and nobody reaches them with any handle", async () => {
+    it("someone still in a class writes to that class only, by the same rules", async () => {
       salesforce();
-      ff.people.get(CONTACT_C)!.graduate = false;
+      for (const id of [CONTACT_A, CONTACT_B, CONTACT_C]) Object.assign(ff.people.get(id)!, { graduate: false, classId: id === CONTACT_C ? CLASS_B : CLASS_A });
+      const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef), c = await join(CONTACT_C, "cy@example.org", ef);
+      expect(await list(a)).toEqual({ member: true, on: true, takes: false, again: false, talks: [], people: [], blocked: [] });
+      expect((await feed(a)).messages).toBe(true);
+      on(CONTACT_A, CONTACT_B, CONTACT_C);
+      expect((await list(a)).people.map((p) => p.name)).toEqual(["Bo E."]);
+      expect((await list(c)).people).toEqual([]);
+      // Even a handle the app made for Ann doesn't reach someone in another class, either way.
+      expect((await a.post(`${M}/send`, { person: await sealFor({ p: "fperson", c: CONTACT_A, i: CONTACT_C }), text: "Hi" })).status).toBe(404);
+      expect((await c.post(`${M}/send`, { person: await sealFor({ p: "fperson", c: CONTACT_C, i: CONTACT_A }), text: "Hi" })).status).toBe(404);
+      expect((await c.post(`${M}/block`, { person: await sealFor({ p: "fperson", c: CONTACT_C, i: CONTACT_A }), on: true })).status).toBe(404);
+      expect(mf.messages).toEqual([]);
+      // A classmate's post opens a message to them, with a handle that works for this reader alone.
+      seed({ kind: "class", cohort: CLASS_A, author: CONTACT_B, text: "Bo in class" });
+      const bo = (await feed(a)).spaces.find((s) => s.kind === "class")!.posts[0].person!;
+      expect((await c.post(`${M}/send`, { person: bo, text: "Hi" })).status).toBe(404);
+      expect((await a.post(`${M}/send`, { person: bo, text: "Hi Bo" })).status).toBe(200);
+      expect((await list(b)).talks.map((t) => [t.person.name, t.last])).toEqual([["Ann E.", "Hi Bo"]]);
+      expect((await list(c)).talks).toEqual([]);
+      expect((await b.post(`${M}/block`, { person: (await list(b)).talks[0].person.ref, on: true })).status).toBe(200);
+      expect((await list(a)).people).toEqual([]);
+    });
+
+    it("someone in no class who hasn't finished has no messages, and nobody reaches them with any handle", async () => {
+      salesforce();
+      Object.assign(ff.people.get(CONTACT_C)!, { graduate: false, classId: null });
       const a = await join(CONTACT_A, "ann@example.org", ef), c = await join(CONTACT_C, "cy@example.org", ef);
       on(CONTACT_A, CONTACT_B, CONTACT_C);
-      expect(await list(c)).toEqual({ graduate: false, on: false, takes: false, again: false, talks: [], people: [], blocked: [] });
+      expect(await list(c)).toEqual({ member: false, on: false, takes: false, again: false, talks: [], people: [], blocked: [] });
       expect((await list(a)).people.map((p) => p.name)).toEqual(["Bo E."]);
       expect((await a.post(`${M}/send`, { person: await sealFor({ p: "fperson", c: CONTACT_A, i: CONTACT_C }), text: "Hi" })).status).toBe(404);
       expect((await c.post(`${M}/send`, { person: await sealFor({ p: "fperson", c: CONTACT_C, i: CONTACT_B }), text: "Hi" })).status).toBe(404);
@@ -3665,16 +3690,18 @@ describe("workouts members build: their own only, until they share one", () => {
     }
   });
 
-  it("isn't in the app unless Fitness is switched on, and never for someone who isn't in a program", async () => {
+  it("isn't in the app unless Fitness is switched on, and then a volunteer or donor has it too", async () => {
     salesforce();
     const off = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org", ew);
     expect((await off.go(W)).status).toBe(503);
     for (const p of ["save", "remove", "lift"]) expect((await off.post(`${W}/${p}`, {})).status, p).toBe(503);
     expect((await new Browser(ew).go(W)).status).toBe(401);
     part[CONTACT_B] = { ...part[CONTACT_B], program: false };
-    expect((await b.go(W)).status).toBe(404);
-    expect((await b.post(`${W}/save`, { workout: null, title: "Mine", rows: ROWS })).status).toBe(404);
     expect(wf.calls).toEqual([]);
+    expect((await b.go(W)).status).toBe(200);
+    expect((await b.post(`${W}/save`, { workout: null, title: "Mine", rows: ROWS })).status).toBe(200);
+    expect(wf.calls.length).toBeGreaterThan(0);
+    expect(wf.calls.every((x) => x.contact === CONTACT_B)).toBe(true);
   });
 
   it("shows only their own, with no Id and nothing about who else has a copy", async () => {
@@ -3784,7 +3811,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
 
   beforeEach(() => { calls = []; shares = {}; answerFor = null; part[CONTACT_A] = { ...part[CONTACT_A], program: true }; part[CONTACT_B] = { ...part[CONTACT_B], program: true }; });
 
-  it("isn't in the app unless it is switched on, and never for someone who isn't in a program", async () => {
+  it("isn't in the app unless it is switched on, and then a volunteer or donor has all of it, with only their own log", async () => {
     world();
     const a = await join(CONTACT_A, "ann@example.org");
     expect((await (await a.go("/api/member/session")).json<{ fitnessOpen: boolean }>()).fitnessOpen).toBe(false);
@@ -3794,11 +3821,12 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect((await new Browser(ef).go(F)).status).toBe(401);
     part[CONTACT_B] = { ...part[CONTACT_B], program: false };
     const b = await join(CONTACT_B, "bo@example.org", ef);
-    expect((await b.go(F)).status).toBe(404);
-    expect((await b.go(`${F}/programs`)).status).toBe(404);
-    expect((await b.post(`${F}/lift/restart`, { program: "x" })).status).toBe(404);
-    expect((await b.post(`${F}/share`, { on: true, version: SHARE_TERMS.version })).status).toBe(404);
     expect(calls).toEqual([]);
+    expect((await b.go(F)).status).toBe(200);
+    expect((await b.go(`${F}/programs`)).status).toBe(200);
+    expect((await b.post(`${F}/log`, good)).status).toBe(200);
+    expect(calls.length).toBeGreaterThan(2);
+    expect(calls.every((x) => x.contact === CONTACT_B)).toBe(true);
   });
 
   it("shows their own log re-shaped, with no Id, no staff name and nothing about who else joined", async () => {
@@ -3909,7 +3937,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
   });
 });
 
-describe("the leaderboard: a class sees only itself, each member changes only their own, and nothing shows before WCF approves it", () => {
+describe("the leaderboard: every member sees the same one, each changes only their own, and nothing shows before WCF approves it", () => {
   const ef: Env = { ...e, MEMBER_FITNESS: "1" }, L = "/api/member/leaderboard", today = todayEt();
   const good = { event: "run1", list: "Women", mark: 431, date: today, version: LEADER_TERMS.version }, jpeg = btoa(String.fromCharCode(...testJpeg(640, 480, { exif: "GPS leak" })));
   const back = (days: number) => new Date(Date.parse(`${today}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
@@ -3928,36 +3956,38 @@ describe("the leaderboard: a class sees only itself, each member changes only th
   };
   beforeEach(async () => {
     resetLeaders();
-    lf.on = { [CONTACT_A]: "graduates", [CONTACT_B]: "graduates" };
     await env.DB.batch(["media_objects", "media_reserved", "media_ops"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
     for (const k of await files()) await ef.MEDIA!.delete(k);
     salesforce();
   });
 
-  it("needs a sign-in and the page switched on, and Salesforce says whose leaderboard they are on", async () => {
+  it("needs a sign-in and the page switched on, and shows a volunteer or donor the same one", async () => {
     expect((await new Browser(ef).go(L)).status).toBe(401);
-    expect((await (await join(CONTACT_A, "ann@example.org")).go(L)).status).toBe(503);
-    delete lf.on[CONTACT_B];
+    const a = await join(CONTACT_A, "ann@example.org", ef), off = new Browser(e);
+    off.jar = a.jar;
+    expect((await off.go(L)).status).toBe(503);
     lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_B, "squat", 225)];
-    const b = await join(CONTACT_B, "bo@example.org", ef), none = await board(b);
-    expect([none.place, none.boards, none.mine.length]).toEqual([null, [], 1]);
-    lf.on = { [CONTACT_A]: "Cohort 9", [CONTACT_B]: "Cohort 10" };
-    const alone = await board(b);
-    expect([alone.place, alone.boards.map((x) => x.rows.map((y) => y.mark))]).toEqual(["class", [[225]]]);
-    delete lf.on[CONTACT_B];
+    part[CONTACT_B] = { ...part[CONTACT_B], program: false };
+    const b = await join(CONTACT_B, "bo@example.org", ef), all = await board(b);
+    expect(all.boards.map((x) => x.rows.map((y) => [y.name, y.mark]))).toEqual([[["Bo E.", 225], ["Ann E.", 205]]]);
+    expect(JSON.stringify(all)).not.toMatch(/graduate|cohort|class|program/i);
+    expect((await b.post(`${L}/photo`, { ...good, jpeg })).status).toBe(200);
+    for (const k of await files()) await ef.MEDIA!.delete(k);
+    lf.rows = lf.rows.filter((r) => r.state === "Posted");
+    // Someone taken out of the program: nobody else's, and nothing new, but their own stays theirs to take off.
+    lf.out.add(CONTACT_B);
+    const none = await board(b);
+    expect([none.open, none.boards, none.mine.length]).toEqual([false, [], 1]);
+    expect((await board(a)).boards.map((x) => x.rows.map((y) => y.mark))).toEqual([[205]]);
     expect(await b.post(`${L}/photo`, { ...good, jpeg })).toEqual({ status: 403, body: { error: "no_board" } });
     expect((await b.post(`${L}/video/start`, { ...good, type: "video/mp4", size: 100 })).status).toBe(403);
     expect(await files()).toEqual([]);
-    part[CONTACT_B] = { ...part[CONTACT_B], program: false };
-    lf.sent = [];
-    expect((await b.go(L)).status).toBe(404);
-    expect(lf.sent).toEqual([]);
   });
 
-  it("shows other graduates by first name and last initial, and nobody's waiting result but their own", async () => {
+  it("shows other members by first name and last initial, and nobody's waiting result but their own", async () => {
     lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_B, "squat", 225), row(CONTACT_B, "run1", 400, "Waiting", { key: "proof/x" }), row(CONTACT_B, "bench", 111, "Sent back", { reason: "unclear" }), row(CONTACT_A, "run3", 1500, "Sent back", { reason: "number" })];
     const a = await join(CONTACT_A, "ann@example.org", ef), r = await board(a);
-    expect(r.place).toBe("graduates");
+    expect(r.open).toBe(true);
     expect(r.boards).toEqual([{ event: "squat", list: "Women", rows: [
       { place: 1, name: "Bo E.", photo: expect.any(String), mark: 225, date: today, me: false }, { place: 2, name: "Ann E.", photo: null, mark: 205, date: today, me: true },
     ] }]);

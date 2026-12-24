@@ -137,7 +137,7 @@ public without sharing class WCF_ForumNews {
 
     /**
      * Conversations with a message each of these people hasn't opened, and that came after the time given for them (when
-     * there is one). The other person still has to be a graduate, and not blocked.
+     * there is one). The two still have to be classmates or both graduates, and not blocked.
      */
     static Map<Id, Integer> messages(Map<Id, DateTime> since) {
         Map<Id, Integer> out = new Map<Id, Integer>();
@@ -152,7 +152,7 @@ public without sharing class WCF_ForumNews {
         Set<Id> both = new Set<Id>();
         for (WCF_Community_Conversation__c t : talks) { both.add(t.Person_A__c); both.add(t.Person_B__c); }
         both.remove(null);
-        Set<Id> listed = WCF_Forum.listed('graduates', null, both);
+        Map<Id, Set<String>> circles = WCF_MemberMessages.circles(both);
         Set<String> blocks = blocks(people);
         for (WCF_Community_Conversation__c t : talks) {
             if (t.Messages__r.isEmpty()) continue;
@@ -162,7 +162,7 @@ public without sharing class WCF_ForumNews {
             DateTime read = fromA ? t.Read_By_B__c : t.Read_By_A__c;
             if (m.Sender__c == null || to == null || to == m.Sender__c || !since.containsKey(to) || (read != null && m.CreatedDate <= read)) continue;
             if (since.get(to) != null && m.CreatedDate <= since.get(to)) continue;
-            if (!listed.contains(m.Sender__c) || !listed.contains(to) || blocks.contains(to + ':' + m.Sender__c)) continue;
+            if (!WCF_MemberMessages.meet(circles, m.Sender__c, to) || blocks.contains(to + ':' + m.Sender__c)) continue;
             add(out, to);
         }
         return out;

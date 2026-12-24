@@ -112,7 +112,7 @@ function Standing({ d }: { d: ForumOverview }) {
         {s.open && s.board && <li>Members can post without their name on the No names board. Moderators can see who wrote a post there.</li>}
         {s.open && (
           <li>
-            Graduates {s.messages && !none ? "can send each other private messages" : "can’t send private messages"}.{" "}
+            Classmates, and graduates, {s.messages && !none ? "can send each other private messages" : "can’t send private messages"}.{" "}
             {s.photos ? `A post can carry a photo${s.reviewPhotos || s.reviewFirst ? ", and a moderator sees it first" : ""}.` : "Posts can’t carry a photo."}{" "}
             {s.emailNotices ? "Members get an email when something is new for them." : "Nobody is emailed when something is new."}
           </li>
@@ -281,7 +281,7 @@ const nameOf = (l: StaffMessageLine) => (l.from ? <PersonLink id={l.from.personI
 function Reported({ messages, act }: { messages: StaffMessage[]; act: Act }) {
   return (
     <Section id="mc-messages" title="Reported private messages" count={messages.length}
-      hint={`Two graduates wrote these to each other, and one of them reported it. You see the reported message and up to ${REPORT_CONTEXT} before it, and nothing else they wrote: members are told this before they send one. Each time these show to you is noted in the activity log.`}>
+      hint={`Two members wrote these to each other, and one of them reported it. You see the reported message and up to ${REPORT_CONTEXT} before it, and nothing else they wrote: members are told this before they send one. Each time these show to you is noted in the activity log.`}>
       {messages.length === 0 && <p className="empty">Nobody has reported a message.</p>}
       <ol className="forum-queue">
         {messages.map((m) => <li key={m.id}><ReportedMessage m={m} act={act} /></li>)}
@@ -589,7 +589,7 @@ const SWITCHES: { key: (typeof SETTING_FLAGS)[number]; label: string; hint: stri
   { key: "reviewFirst", label: "A moderator reads every post before it shows", hint: "On: every post and reply waits on this page until a moderator shows it. Off: posts show right away, except the ones the next switch holds." },
   { key: "holdWatched", label: "Hold a post that matches a watch phrase", hint: "On: the post waits for a moderator even when other posts show right away, and comes first in the list. Off: it shows like any other post and is still marked “Read first” here." },
   { key: "supportNote", label: "Show the support note after a post that matches a watch phrase", hint: "Its writer sees a short note with 988 press 1, text 838255 and 911, and how to ask WCF for a call. The note never says why it showed, and promises nothing. It shows after a private message the same way." },
-  { key: "messages", label: "Graduates can send each other private messages", hint: "Each graduate reads how messages work and turns them on first. No moderator sees a message unless one of the two people reports it, so watch phrases never bring one here. Off: nobody can read or write messages, and nothing is deleted." },
+  { key: "messages", label: "Classmates, and graduates, can send each other private messages", hint: "Each person reads how messages work and turns them on first. No moderator sees a message unless one of the two people reports it, so watch phrases never bring one here. Off: nobody can read or write messages, and nothing is deleted." },
   { key: "photos", label: "A post can carry a photo", hint: "Off: no new photos. The ones already posted still show." },
   { key: "reviewPhotos", label: "A moderator sees every photo before it shows", hint: "On: a post with a photo waits on this page even when other posts show right away. No photo is checked by a computer first." },
   { key: "emailNotices", label: "Email members when something is new for them", hint: "At most one until they have been back, between 9 AM and 8 PM Eastern. It says only that something is new in their WCF account. Each member can switch it off on their Community page." },

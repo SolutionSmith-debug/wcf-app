@@ -488,7 +488,7 @@ member.route("/checkin", checkin);
 // When they can start a class, and the place held for them (class-dates.ts). How long a form took (form-time.ts).
 member.route("/class-dates", classDates);
 member.route("/form-time", formTimeMember);
-// Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
+// Profile photos: their own, and those of the people whose names they see (photo.ts).
 member.route("/photo", photo);
 // WCF events and volunteering for every account, and whether WCF has them in a program (member-events.ts).
 member.route("/", memberEvents);
@@ -499,11 +499,11 @@ member.route("/signup", signup);
 member.route("/hours", memberHours);
 // The member community: class and graduates spaces (forum.ts). Off unless MEMBER_COMMUNITY is "1".
 member.route("/forum", forum);
-// Private messages between two graduates (messages.ts). Off with the community, and until a super admin switches them on.
+// Private messages between two classmates or two graduates (messages.ts). Off with the community, and until a super admin switches them on.
 member.route("/messages", messages);
 // Their workout log, and WCF's workouts, challenges and recipes (fitness.ts). Off unless MEMBER_FITNESS is "1".
 member.route("/fitness", fitness);
-// The classes' and graduates' leaderboards on the Fitness page (leaderboard.ts). Off with it.
+// The leaderboard on the Fitness page (leaderboard.ts). Off with it.
 member.route("/leaderboard", leaderboard);
 // Workouts they build themselves (workouts.ts), behind the same switch.
 member.route("/workouts", workouts);

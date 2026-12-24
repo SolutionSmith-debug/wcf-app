@@ -1,4 +1,4 @@
-// The classes' and graduates' leaderboards on the Fitness page (Seth, Dec 24 2026: "for the graduates, we should do a 1 rep max and
+// The leaderboard on the Fitness page (Seth, Dec 24 2026: "our leaderboard are visible to everyone". First asked for as "for the graduates, we should do a 1 rep max and
 // leaderboard for squat, bench, deadlift, and time to run. Valid proof must be submitted to the Warriors Choice team
 // before"; then "timed 880 and timed 1 mile and 3 mile", and "the MURF workout and the PFT or CFT from the Marine Corps, the
 // AFT for the Army … or the other branches"). Used by the page, the Worker and the tests; WCF_Leaderboard holds the same
@@ -82,10 +82,10 @@ export const isBackReason = (x: unknown): x is BackReason => typeof x === "strin
 
 /** What a member agrees to each time they send a result. New words need a new version. */
 export const LEADER_TERMS = {
-  version: "2026-12-24",
+  version: "2026-12-24.2",
   points: [
     "WCF staff look at your proof first. Nothing goes on the leaderboard until they approve it.",
-    "While you're in a class, only your class sees it. Once you finish, other graduates see it instead.",
+    "Then everyone with a WCF account can see it, volunteers and donors included. Nobody can see it without signing in.",
     "They see your first name, last initial, photo, result, the day you did it and the list you picked.",
     "Only WCF staff see your proof. It's deleted once they decide.",
     "You can take your result off any time.",
@@ -95,9 +95,8 @@ export const LEADER_TERMS = {
 export interface LeaderRow { place: number; name: string; photo: string | null; mark: number; date: string; me: boolean }
 export interface LeaderBoard { event: string; list: LeaderList; rows: LeaderRow[] }
 export interface MyResult { ref: string; event: string; list: LeaderList; mark: number; date: string; state: LeaderState; reason: BackReason | null }
-/** Whose leaderboard it is: their class's, the graduates', or null when they are in neither. */
-export type LeaderPlace = "class" | "graduates";
-export interface MemberLeaders { place: LeaderPlace | null; boards: LeaderBoard[]; mine: MyResult[] }
+/** open = this member sees the leaderboard and can send a result. Everyone does but someone taken out of the program. */
+export interface MemberLeaders { open: boolean; boards: LeaderBoard[]; mine: MyResult[] }
 export interface ResultInput { event: string; list: LeaderList; mark: number; date: string; version: string }
 
 export interface StaffResult { id: string; name: string; personId: string | null; event: string; list: LeaderList; mark: number; date: string; proof: "photo" | "video" | null; sentOn: string | null }
@@ -122,7 +121,7 @@ export function placed<T extends { mark: number; date: string }>(e: LeaderEvent,
 export const LEADER_REFUSALS = {
   waiting: "You already have a result waiting for this one. Take it back first, or wait for WCF.",
   not_better: "Your posted result is already as good as this or better.",
-  no_board: "The leaderboard opens once you're in a Resiliency class.",
+  no_board: "The leaderboard isn't open for your account. Questions? Email WCF.",
 } as const;
 export type LeaderRefusal = keyof typeof LEADER_REFUSALS;
 export const isLeaderRefusal = (x: unknown): x is LeaderRefusal => typeof x === "string" && Object.hasOwn(LEADER_REFUSALS, x);

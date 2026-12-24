@@ -1,4 +1,4 @@
-// The classes' and graduates' leaderboards: /api/member/leaderboard/* (Seth, Dec 24 2026: "a 1 rep max and leaderboard for squat, bench,
+// The leaderboard: /api/member/leaderboard/* (Seth, Dec 24 2026: "a 1 rep max and leaderboard for squat, bench,
 // deadlift, and time to run. Valid proof must be submitted to the Warriors Choice team before. Any leaderboard posting is
 // approved"). Data from the Apex class WCF_MemberLeaderboard, run by the member service user:
 //   GET  /               every event's two lists, best first, and the member's own results
@@ -9,9 +9,8 @@
 //   POST /video/abort    {token}
 //   POST /remove         {result: ref}      their own, waiting or posted, and its proof
 //
-// On with the Fitness page (MEMBER_FITNESS). Someone in a class sees only that class, a graduate only graduates
-// ("available to the cohorts just inside of the cohorts, and then after they graduate, they join the graduate network"): Salesforce decides, every time. Nothing shows to anyone else
-// until an admin approves it (leaderboard-staff.ts). The proof sits in R2 (proof-store.ts), only staff can open it, and it is
+// On with the Fitness page (MEMBER_FITNESS). One leaderboard for everyone with an account, in a program or not (Seth, Dec 24
+// 2026: "our leaderboard are visible to everyone"); it never says who is in a program. Nothing shows to anyone else until an admin approves it (leaderboard-staff.ts). The proof sits in R2 (proof-store.ts), only staff can open it, and it is
 // deleted once WCF decides or the member takes the result back. A video that still says where it was taken is refused.
 //
 // The workout log stays private and never feeds this. Others see a first name, last initial, photo, result and day. The
@@ -29,7 +28,6 @@ import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { sampleBoard, sampleRemove, sampleRoom, sampleSend } from "./leaderboard-sample";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, memberName, mustBeFor, serviceFetch, todayEt } from "./member-data";
-import { programOnly } from "./member-me";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { checkPhoto, withPhotoRefs } from "./photo-data";
 import { LEADER_BASE, dropProof, isProofKey, newProofKey } from "./proof-store";
@@ -72,8 +70,8 @@ export async function shapeLeaders(env: Env, contactId: string, raw: Record<stri
     const reason = state === "back" && isBackReason(o.reason) ? o.reason : null;
     return [refTo(env, contactId, "leader", o.id).then((ref) => ({ ref, event: e.key, list: on, mark, date, state, reason }))];
   }));
-  const place = raw.board === "class" || raw.board === "graduates" ? raw.board : null;
-  return { place, boards: place ? boards : [], mine };
+  const isOpen = raw.open === true;
+  return { open: isOpen, boards: isOpen ? boards : [], mine };
 }
 
 // ── Salesforce, or sample data on localhost ──────────────────────────────────
@@ -108,7 +106,7 @@ export const leaderboard = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 leaderboard.use("*", requireMember, noInput, async (c, next) => {
   if (!fitnessOpen(c.env, c.req.url)) return c.json({ error: "not_connected" }, 503);
   await next();
-}, programOnly);
+});
 
 const LIMIT: Limit = { free: 20, capS: 3600 };
 const slow = (c: MC) => slowDown(c.env, "member-leaderboard", c.get("member").memberId, LIMIT);

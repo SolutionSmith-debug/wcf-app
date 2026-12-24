@@ -122,7 +122,7 @@ export const memberApi = {
   /** What WCF staff wrote to them, and "I've been shown everything up to this one". */
   fromWcf: () => send<FromWcf>("/api/member/from-wcf"),
   fromWcfRead: (to: string) => post<FromWcf>("/from-wcf/read", { to }),
-  /** Private messages between graduates. Refs come from the member's own list, a post, or an open conversation. */
+  /** Private messages between classmates or graduates. Refs come from the member's own list, a post, or an open conversation. */
   messages: () => send<MemberMessages>("/api/member/messages"),
   messagesOn: () => post<{ takes: boolean }>("/messages/turn", { on: true, version: MESSAGE_TERMS.version }),
   messagesOff: () => post<{ takes: boolean }>("/messages/turn", { on: false }),

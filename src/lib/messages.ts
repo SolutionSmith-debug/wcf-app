@@ -1,4 +1,5 @@
-// Private messages between two graduates (Seth, Dec 23 2026: "network with each other and communicate laterally").
+// Private messages between two people in one class, or two graduates (Seth, Dec 23 2026: "network with each other and
+// communicate laterally"; Dec 24: classmates too).
 // Shared by the Worker (worker/messages.ts) and the pages. The rules are in Salesforce (WCF_MemberMessages).
 // No browser or Worker globals here.
 //
@@ -16,14 +17,14 @@ export const MESSAGE_PAGE = 50;
 export const REPORT_CONTEXT = 5;
 
 /**
- * What a graduate reads before turning messages on. Change the words = change the version (the day, then .2, .3), and
+ * What a member reads before turning messages on. Change the words = change the version (the day, then .2, .3), and
  * everyone is asked again before they write another message. The version they agreed to is saved with the day.
  * Draft wording for WCF to approve.
  */
 export const MESSAGE_TERMS = {
-  version: "2026-12-23",
+  version: "2026-12-24",
   points: [
-    "Messages are between two graduates, and only once both have turned them on.",
+    "Messages are between two people in the same class, or two graduates, and only once both have turned them on.",
     "The two of you are the only people who see a message in the app, unless one of you reports it. WCF staff can't open or search conversations here.",
     `If either of you reports a message, a WCF moderator sees that message and the ${REPORT_CONTEXT} before it, with both of your names. They never see the rest.`,
     "Messages are kept in WCF's records system, including any you take back. The few people who run that system for WCF could reach them there, for example if the law requires it.",
@@ -47,12 +48,12 @@ export interface MessageTalk {
 }
 
 /**
- * GET /api/member/messages. graduate = they have finished the course (nobody else has messages); on = WCF has messages
+ * GET /api/member/messages. member = they are in a class or have finished the course (nobody else has messages); on = WCF has messages
  * switched on; takes = this member turned them on and has read the words as they are now; again = they had them on, and
  * the words have changed since. The lists are empty until takes is true, except blocked.
  */
 export interface MemberMessages {
-  graduate: boolean; on: boolean; takes: boolean; again: boolean;
+  member: boolean; on: boolean; takes: boolean; again: boolean;
   talks: MessageTalk[];
   /** Everyone they can write to, by first name. */
   people: MessagePerson[];

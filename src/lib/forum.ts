@@ -139,7 +139,7 @@ export interface ForumGroup { ref: string; name: string; about: string | null; j
 
 /**
  * GET /api/member/forum. open = WCF has opened the community; posting = new posts and replies are being taken; photos =
- * a post can carry one; messages = graduates can send each other private messages (src/lib/messages.ts). A member in no
+ * a post can carry one; messages = classmates, and graduates, can send each other private messages (src/lib/messages.ts). A member in no
  * class who hasn't finished has no spaces. topics and groups are for graduates. since = when this member last opened the
  * Community page, or null the first time. notices = whether they get the "something new" email, or null when WCF
  * doesn't send it.
@@ -228,7 +228,7 @@ export interface ForumSettings {
   holdWatched: boolean;
   /** After a post that matches a watch phrase, its writer sees the support note with the crisis lines. */
   supportNote: boolean;
-  /** Graduates can send each other private messages. */
+  /** Classmates, and graduates, can send each other private messages. */
   messages: boolean;
   /** A post can carry a photo. */
   photos: boolean;

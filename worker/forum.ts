@@ -125,8 +125,6 @@ async function withPostRefs(env: Env, contactId: string, p: RawPost): Promise<Fo
 /** One page of a space: its threads, and a ref for the page after it. */
 async function shapePage(env: Env, contactId: string, space: SpaceAt, topic: string | null, raw: Record<string, unknown>): Promise<{ posts: ForumPost[]; more: string | null }> {
   const posts = list(raw.posts).slice(0, PAGE).map((p) => shapePost(p, space.kind === "board")).filter((p): p is RawPost => p !== null);
-  // "Message" and "Block" are for graduates: in a class space nobody gets a handle to anyone.
-  if (space.kind === "class") for (const p of posts) for (const x of [p, ...p.replies]) x.personId = null;
   const next = beforeFrom(raw.more);
   return { posts: await Promise.all(posts.map((p) => withPostRefs(env, contactId, p))), more: next && (await moreRef(env, contactId, space, topic, next)) };
 }
@@ -169,11 +167,11 @@ export async function shapeFeed(env: Env, contactId: string, raw: Record<string,
     // A group's posts come only when it is opened.
     if (at && at.kind !== "group" && !spaces.some((x) => x.kind === at.kind)) spaces.push(await shapeSpace(env, contactId, at, null, s));
   }
-  // Topics, groups and messages belong to the graduates' space: without it there are none.
+  // Topics and groups belong to the graduates' space: without it there are none. Messages are for anyone in a class or finished.
   const graduate = spaces.some((s) => s.kind === "graduates");
   const notices = isOpen && raw.notices ? { on: obj(raw.notices).on === true } : null;
   return {
-    open: isOpen, posting: isOpen && raw.posting === true, photos: isOpen && raw.photos === true, messages: graduate && raw.messages === true, spaces,
+    open: isOpen, posting: isOpen && raw.posting === true, photos: isOpen && raw.photos === true, messages: spaces.some((s) => s.kind !== "board") && raw.messages === true, spaces,
     topics: graduate ? await shapeTopics(env, contactId, raw.topics) : [], groups: graduate ? await shapeGroups(env, contactId, raw.groups) : [],
     since: isOpen ? iso(raw.since) : null, notices,
   };

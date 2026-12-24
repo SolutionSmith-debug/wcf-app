@@ -1,18 +1,17 @@
 /**
- * WCF_MemberLeaderboard: the classes' and graduates' leaderboards on the member side of the WCF web app (Seth, Dec 24 2026).
+ * WCF_MemberLeaderboard: the leaderboard on the member side of the WCF web app (Seth, Dec 24 2026).
  *
  *   GET  /services/apexrest/wcfmemberleaders/v1/board?contact=<Contact Id>
- *        Which leaderboard they are on ('class', 'graduates' or null for neither), its posted results, by first name, last initial and photo, and every result of this member's own.
+ *        Whether this member sees the leaderboard ("open"), its posted results by first name, last initial and photo, and every result of this member's own.
  *   GET  /services/apexrest/wcfmemberleaders/v1/room?contact=&event=&list=&mark=&date=
  *        Whether this result could be sent now, asked before a long video goes up.
  *   POST /services/apexrest/wcfmemberleaders/v1/send    {"contact","event","list","mark","date","version","key","type"}
  *   POST /services/apexrest/wcfmemberleaders/v1/remove  {"contact","result"}     gone for good; their own only
  *   GET  /services/apexrest/wcfmemberleaders/v1/proofs  the storage names of proof still waiting, for the app's daily clean-up. Nothing about whose.
  *
- * Someone in a class is on that class's leaderboard only, a graduate on the graduates' (WCF_Leaderboard.placeOf); anyone else
- * can't send. What someone sends waits for an admin
- * (WCF_AppLeaderboard) and shows to nobody else before that. Anyone can always see and take off
- * their own result, also once they are on neither. One result can wait for each event.
+ * One leaderboard for every member, in a program or not (Seth, Dec 24 2026), except someone taken out of the program
+ * (WCF_Leaderboard.mayUse). What someone sends waits for an admin (WCF_AppLeaderboard) and shows to nobody else before
+ * that. Anyone can always see and take off their own result. One result can wait for each event.
  *
  * Called only by the "WCF App Member Service" user (permission set WCF_Member_Service), which can reach no object by
  * itself, so it runs without sharing on purpose. The app takes the Contact from the signed-in member's own session and
@@ -32,7 +31,7 @@ global without sharing class WCF_MemberLeaderboard {
             if (r != 'board' && r != 'room') throw WCF_Fitness.stop(404, 'not_found');
             Id cid = who(req.params.get('contact'));
             if (r == 'board') { WCF_Fitness.send(200, board(cid)); return; }
-            placed(cid);
+            allowed(cid);
             String mark = req.params.get('mark');
             if (mark == null || !Pattern.matches('\\d{1,6}', mark)) throw WCF_Fitness.stop(400, 'bad_details');
             read(cid, new Map<String, Object>{ 'event' => req.params.get('event'), 'list' => req.params.get('list'), 'mark' => Integer.valueOf(mark), 'date' => req.params.get('date') });
@@ -64,11 +63,11 @@ global without sharing class WCF_MemberLeaderboard {
         if ([SELECT COUNT() FROM Contact WHERE Id = :cid] == 0) throw WCF_Fitness.stop(404, 'not_found');
         return cid;
     }
-    static void placed(Id cid) { if (WCF_Leaderboard.placeOf(cid) == null) throw WCF_Fitness.stop(403, 'no_board'); }
+    static void allowed(Id cid) { if (!WCF_Leaderboard.mayUse(cid)) throw WCF_Fitness.stop(403, 'no_board'); }
 
     static Map<String, Object> board(Id cid) {
-        WCF_Forum.Space place = WCF_Leaderboard.placeOf(cid);
-        List<WCF_Leader_Result__c> posted = WCF_Leaderboard.board(place);
+        Boolean open = WCF_Leaderboard.mayUse(cid);
+        List<WCF_Leader_Result__c> posted = open ? WCF_Leaderboard.board() : new List<WCF_Leader_Result__c>();
         Set<Id> people = new Set<Id>();
         for (WCF_Leader_Result__c r : posted) people.add(r.Member__c);
         Map<Id, Id> photos = WCF_MemberPhoto.photosFor(people);
@@ -87,7 +86,7 @@ global without sharing class WCF_MemberLeaderboard {
             v.putAll(new Map<String, Object>{ 'state' => r.State__c, 'reason' => r.Reason__c });
             own.add(v);
         }
-        return new Map<String, Object>{ 'contactId' => cid, 'board' => place == null ? null : place.kind, 'rows' => rows, 'mine' => own };
+        return new Map<String, Object>{ 'contactId' => cid, 'open' => open, 'rows' => rows, 'mine' => own };
     }
 
     /** A result as it would be saved, or a refusal: one waiting for each event, and nothing worse than what is posted. */
@@ -104,7 +103,7 @@ global without sharing class WCF_MemberLeaderboard {
     }
 
     static Map<String, Object> add(Id cid, Map<String, Object> b) {
-        placed(cid);
+        allowed(cid);
         // Held, so two sent at the same moment can't both wait.
         List<Contact> held = [SELECT Id FROM Contact WHERE Id = :cid FOR UPDATE];
         WCF_Leader_Result__c r = read(cid, b);
