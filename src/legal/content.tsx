@@ -370,6 +370,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             so it stays hidden on every page. It is never sent to WCF. Showing the menu again clears it.
           </li>
           <li>
+            <strong>Your menu.</strong> If you open a group in the menu, pin a page or move things around, the browser remembers that
+            on that device. When a member finishes the Resiliency Program, the app folds that group once and the browser remembers that it did.
+            It is never sent to WCF. &ldquo;Back to WCF&rsquo;s order&rdquo; clears the pins and the order, and clearing this site&rsquo;s data in the browser clears all of it.
+          </li>
+          <li>
             <strong>The bot check.</strong> When WCF switches on its bot check, the create-account and new-password pages show
             Cloudflare Turnstile in a small frame from Cloudflare. That frame may keep its own strictly necessary item for the check.
             It isn&rsquo;t used for advertising. See the members&rsquo; <a href="/member/privacy">privacy notice</a>.
@@ -718,7 +723,9 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Text size, read-aloud and the menu</h2>
         <p>
           The text size you choose, whether you leave &ldquo;Reading help&rdquo; open, and whether you hide the menu are kept in your
-          browser on that device, not sent to WCF. &ldquo;Read this page aloud&rdquo; uses
+          browser on that device, not sent to WCF. So is how you lay the menu out: the groups you leave open, the pages you pin, the
+          order you choose, and that the app folded the Resiliency group for you when you finished. Anyone who uses the same
+          browser sees the menu the same way. &ldquo;Read this page aloud&rdquo; uses
           a voice that runs on your own phone or computer, so the words on the page aren&rsquo;t sent anywhere. If your device has no
           voice of its own, the button doesn&rsquo;t appear.
         </p>
