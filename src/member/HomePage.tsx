@@ -5,6 +5,8 @@ import { askRating } from "../lib/rating";
 import { onLink } from "../lib/router";
 import { memberSteps } from "../lib/steps";
 import type { HandlerInfo } from "../lib/handler";
+import { foldOnce } from "../lib/own-menu";
+import { memberMenu } from "../lib/useOwnMenu";
 import type { MemberClass, MemberHome } from "../lib/types";
 import "../styles/member-home.css";
 import { binderNeeded } from "./AfterCourse";
@@ -52,7 +54,9 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
   const reads = [mine, att, checks, photo];
-
+  // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
+  const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
+  useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);
   return (
     <>
       <h1 className={titleClass(data?.firstName)}>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
