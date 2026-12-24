@@ -65,6 +65,10 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
     title: line(r.who, 160) || "A handler", detail: [line(r.dog, 80), r.todo === "notes" ? "Write the notes and share them" : "Asked for a session: set a time"].filter(Boolean).join(" · "),
     href: `/training/one-on-one/${encodeURIComponent(line(r.id, 18))}`,
   }),
+  heats: (r, ok) => ({
+    title: line(r.dog, 80) || "A dog", detail: `${line(r.who, 160) || "The handler"} marked the first signs of a heat`,
+    ...(ok(r.dogId) ? { href: `/service-dog/dogs/${ok(r.dogId)}#heat` } : {}),
+  }),
   posts: (r) => counted(r, "post or message waiting for a moderator", "posts or messages waiting for a moderator"),
   volunteerHours: (r) => ({
     title: line(r.event, 120) || "An event", detail: `${some(count(r.n), "volunteer", "volunteers")} checked in without hours`, n: count(r.n),
@@ -215,7 +219,7 @@ todo.get("/shop", async (c) => {
 function mockTodo(track: TrackKey | null): unknown {
   const all = mockLists();
   if (!track) return all;
-  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "binders"], k9: ["quizzes", "sessions", "uploads"], community: ["volunteerHours", "hoursToApprove"] };
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "binders"], k9: ["quizzes", "sessions", "uploads", "heats"], community: ["volunteerHours", "hoursToApprove"] };
   return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["approvals", "approved", ...open[track]].includes(a))) };
 }
 function mockLists() {
@@ -240,6 +244,7 @@ function mockLists() {
       quizzes: [{ id: "a0XSAMPLE0000731", who: "Sample Handler", module: "Reading your dog", since: d(-3) }],
       uploads: [{ n: 4, since: d(-5) }],
       sessions: [{ id: "a0XSAMPLE0009005", who: "Marcus Bell", dog: "Scout", todo: "notes", since: d(-1) }, { id: "a0XSAMPLE0009004", who: "Tom Okafor", dog: "Atlas", todo: "time", since: d(-6) }, { id: "a0XSAMPLE0009003", who: "Dana Whitfield", dog: "Juniper", todo: "time", since: d(-2) }],
+      heats: [{ id: "a0XSAMPLE0009101", dogId: "a0XSAMPLE0009001", dog: "Luna (sample dog)", who: "Sample Handler", since: d(-1) }],
       posts: [{ n: 2, since: d(0) }],
       volunteerHours: [{ id: "701SAMPLE000006AAA", event: "Sample pantry day", n: 3, since: d(-4) }],
       hoursToApprove: [{ id: "a1HSAMPLE000501", who: "Casey Testperson", since: d(-5) }, { id: "a1HSAMPLE000502", who: "Emery Fictional", since: d(-3) }, { id: "a1HSAMPLE000503", who: "Devon Madeup", since: d(-1) }],

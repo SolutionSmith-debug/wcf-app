@@ -40,7 +40,7 @@ global without sharing class WCF_MemberHandler {
     public static final Set<String> OPEN = new Set<String>{ 'Pending', 'Active' };
     static final Set<String> KINDS = new Set<String>{ 'Training photo', 'Training video', 'Receipt', 'Dog document' };
     static final Set<String> RECEIPT_CATS = new Set<String>{ 'Food', 'Vet care', 'Medicine', 'Gear', 'Grooming', 'Training', 'Boarding', 'Other' };
-    static final Set<String> DOC_CATS = new Set<String>{ 'Vet visit', 'Vaccination record', 'Medication or prescription', 'License or registration', 'Insurance', 'Other' };
+    static final Set<String> DOC_CATS = new Set<String>{ 'Vet visit', 'Vaccination record', 'Medication or prescription', 'License or registration', 'Insurance', 'Lab result', 'Travel form', 'Other' };
     static final Set<String> FILE_TYPES = new Set<String>{ 'application/pdf', 'image/jpeg', 'image/png', 'image/heic' };
     static final Set<String> MEDIA_TYPES = new Set<String>{ 'image/jpeg', 'image/png', 'image/heic', 'video/mp4', 'video/quicktime' };
     static final Map<String, String> EXT = new Map<String, String>{

@@ -13,7 +13,7 @@ public without sharing class WCF_BoardShare {
     static final Set<String> BOARD_SETS = new Set<String>{ 'WCF_Board_Director', 'WCF_Board_Chair', 'WCF_Board_Secretary' };
     /** Records a board-only user must not be able to open. Those not in this org are skipped. */
     static final List<String> SENSITIVE = new List<String>{ 'Contact', 'Account', 'Lead', 'Opportunity', 'Case', 'Campaign', 'Program_Enrollment__c', 'Placement__c',
-        'WCF_Outreach__c', 'Cohort__c', 'Dog__c', 'WCF_Handler_Upload__c', 'WCF_Approval_Request__c', 'Session_Feedback__c', 'WCF_Quiz_Attempt__c',
+        'WCF_Outreach__c', 'Cohort__c', 'Dog__c', 'WCF_Dog_Heat__c', 'WCF_Handler_Upload__c', 'WCF_Approval_Request__c', 'Session_Feedback__c', 'WCF_Quiz_Attempt__c',
         'WCF_Assessment__c', 'WCF_Module_Progress__c' };
 
     public static void shareCycles(Set<Id> cycleIds) {

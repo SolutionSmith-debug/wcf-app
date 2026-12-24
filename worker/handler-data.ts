@@ -34,11 +34,11 @@ const SF_ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
 const SAMPLE = /^a0XSAMPLE[0-9]{7}$/;
 const KEY = /^handler\/[0-9a-f-]{36}$/;
 
-interface Ref { p: "dog" | "up" | "pr" | "os"; c: string; i: string; k?: string; t?: string; x: number }
+interface Ref { p: "dog" | "up" | "pr" | "os" | "ht"; c: string; i: string; k?: string; t?: string; x: number }
 export interface DogRef { id: string }
 export interface UploadRef { id: string; storageKey: string | null; type: string | null }
 
-async function makeRef(env: Env, r: Omit<Ref, "x">): Promise<string> {
+export async function makeRef(env: Env, r: Omit<Ref, "x">): Promise<string> {
   return seal(env.TOKEN_ENC_KEY, JSON.stringify({ ...r, x: now() + REF_S }));
 }
 
@@ -78,6 +78,12 @@ export const sessionDogRef = (env: Env, contactId: string, dogId: string): Promi
 export const sessionRef = (env: Env, contactId: string, id: string): Promise<string> => makeRef(env, { p: "os", c: contactId, i: id });
 export async function openSessionRef(env: Env, contactId: string, ref: unknown): Promise<{ id: string } | null> {
   const r = await readRef(env, "os", contactId, ref);
+  return r ? { id: r.i } : null;
+}
+
+/** A ref for a heat this member marked, or null (dog-health.ts). */
+export async function openHeatRef(env: Env, contactId: string, ref: unknown): Promise<{ id: string } | null> {
+  const r = await readRef(env, "ht", contactId, ref);
   return r ? { id: r.i } : null;
 }
 
@@ -492,7 +498,7 @@ export { MemberServiceOff };
 
 // ── sample data (localhost with DEV_MOCK=1 only) ─────────────────────────────
 
-const SAMPLE_DOG = { id: "a0XSAMPLE0000101", name: "Ranger", get photo() { return mockHasPhoto("a0XSAMPLE0000101"); } };
+export const SAMPLE_DOG = { id: "a0XSAMPLE0000101", name: "Ranger", get photo() { return mockHasPhoto("a0XSAMPLE0000101"); } };
 interface MockRow extends Record<string, unknown> { id: string }
 const mockStore = new Map<string, MockRow[]>();
 const mockFiles = new Map<string, Uint8Array>();
@@ -522,6 +528,7 @@ function mockRows(contactId: string): MockRow[] {
       })),
       { id: "a0XSAMPLE0000103", kind: "Dog document", dogId: SAMPLE_DOG.id, category: "Vaccination record", takenOn: `${y}-01-05`, amount: null, vendor: null, note: "Rabies booster", fileName: "rabies.pdf", fileType: "application/pdf", fileSize: 52_000, createdDate: `${y}-01-05T15:00:00.000Z`, seen: false, dueOn: mockDay(20), dueFor: "Rabies" },
       { id: "a0XSAMPLE0000104", kind: "Dog document", dogId: SAMPLE_DOG.id, category: "License or registration", takenOn: `${y - 1}-02-01`, amount: null, vendor: null, note: null, fileName: "license.jpg", fileType: "image/jpeg", fileSize: 30_000, createdDate: `${y - 1}-02-01T15:00:00.000Z`, seen: true, dueOn: mockDay(-3), dueFor: "County license" },
+      { id: "a0XSAMPLE0000105", kind: "Dog document", dogId: SAMPLE_DOG.id, category: "Lab result", takenOn: `${y - 1}-11-12`, amount: null, vendor: null, note: null, fileName: "blood-test.pdf", fileType: "application/pdf", fileSize: 41_000, createdDate: `${y - 1}-11-12T15:00:00.000Z`, seen: true },
     ];
     mockStore.set(contactId, rows);
   }
@@ -545,6 +552,9 @@ export function sampleRecord(contactId: string): Record<string, unknown> {
     levels: mockLevels(contactId).map((l) => ({ skill: l.skill, percent: l.percent, setOn: l.on })),
   };
 }
+
+/** The sample handler's dog records, for the "Health and travel" page (dog-health.ts). */
+export const mockPapers = (contactId: string) => (isSampleSupporter(contactId) ? [] : mockRows(contactId).filter((r) => r.kind === "Dog document"));
 
 function mockTotals(rows: MockRow[]) {
   const sums = new Map<string, { year: number; month: number; category: string; amount: number; count: number }>();

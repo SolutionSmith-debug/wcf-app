@@ -69,7 +69,7 @@ private class WCF_AppTracksTest {
             RES => new Set<String>{ 'New Interest', 'Call Request' }, DOG => new Set<String>{ 'Service Dog Application' },
             CR => new Set<String>{ 'Website Inquiry', 'Volunteer Application', 'Partnership Inquiry' } };
         Map<String, Set<String>> tiles = new Map<String, Set<String>>{
-            RES => new Set<String>{ 'mine', 'overdue', 'calls', 'interest' }, DOG => new Set<String>{ 'mine', 'overdue', 'k9' }, CR => new Set<String>{ 'mine', 'overdue', 'community' } };
+            RES => new Set<String>{ 'mine', 'overdue', 'unreached', 'calls', 'interest' }, DOG => new Set<String>{ 'mine', 'overdue', 'unreached', 'k9' }, CR => new Set<String>{ 'mine', 'overdue', 'unreached', 'community' } };
         for (String g : want.keySet()) {
             User u = WCF_AppTestRoles.onTrack('only', g);
             Map<String, Object> work = call(u, 'GET', 'work', null, null);
@@ -155,7 +155,7 @@ private class WCF_AppTracksTest {
     }
     @IsTest static void theirWorkListIsTheirOwn() {
         Map<String, Set<String>> want = new Map<String, Set<String>>{
-            RES => new Set<String>{ 'binders', 'recordings', 'weeklyChecks' }, DOG => new Set<String>{ 'quizzes', 'uploads' }, CR => new Set<String>{ 'volunteerHours', 'hoursToApprove' } };
+            RES => new Set<String>{ 'binders', 'recordings', 'weeklyChecks' }, DOG => new Set<String>{ 'quizzes', 'uploads', 'heats' }, CR => new Set<String>{ 'volunteerHours', 'hoursToApprove' } };
         Map<String, String> track = new Map<String, String>{ RES => 'resiliency', DOG => 'k9', CR => 'community' };
         for (String g : want.keySet()) {
             System.runAs(WCF_AppTestRoles.onTrack('todo', g)) {

@@ -1,0 +1,245 @@
+import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { api, errorText } from "../lib/api";
+import { KIN_WORDS, type DogFacts, type DogFamily, type DogParent, type DogProfile, type StaffHeat, type StaffPaper } from "../lib/dog-health";
+import { shortDate, todayEt } from "../lib/format";
+import { onLink } from "../lib/router";
+import { useData } from "../lib/useData";
+import { DogFace, staffDogPhoto } from "../components/DogPhoto";
+import { FirstRows } from "../components/FirstRows";
+import { HeatForm, HeatKey, HeatMonths, HeatStrip, dogError, heatWhy, heatWords } from "../components/HeatForm";
+import { PersonLink, Section } from "../components/Section";
+
+/** One change at a time: while it saves, what went wrong, and what it did. The answer is the whole dog, so the page shows it at once. */
+function useChange(onDog: (d: DogProfile) => void) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const run = async (work: () => Promise<DogProfile>, done: string): Promise<boolean> => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      onDog(await work());
+      setMsg({ ok: true, text: done });
+      return true;
+    } catch (e) {
+      setMsg({ ok: false, text: dogError(errorText)(e) });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, run, said: msg && <p className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p> };
+}
+
+/** One dog: who has it, its heats, its family with a link to each relative, and the papers its handlers sent. */
+export function DogProfilePage({ id }: { id: string }) {
+  const { data, err } = useData(() => api.dog(id), `dog-${id}`);
+  const [changed, setChanged] = useState<DogProfile | null>(null);
+  const d = changed ?? data;
+  if (err) return <><h1>Dog</h1><p className="error" role="alert">{err}</p></>;
+  if (!d) return <><h1>Dog</h1><p className="empty">Loading…</p></>;
+  return (
+    <>
+      <div className="dog-photo-head">
+        <DogFace src={d.photoRef ? staffDogPhoto(d.photoRef) : null} name={d.name} />
+        <div><h1 className="as-written">{d.name}</h1><Holder d={d} /></div>
+      </div>
+      <section className="panel" aria-labelledby="facts">
+        <div className="panel-head"><h2 id="facts">About {d.name}</h2></div>
+        <dl className="dog-facts">
+          <Fact label="Sex">{d.sex}</Fact>
+          <Fact label="Born">{d.bornOn && `${shortDate(d.bornOn)} (${age(d.bornOn)})`}</Fact>
+          <Fact label="Breed">{d.breed}</Fact>
+          <Fact label="Status">{d.status}</Fact>
+          <Fact label="Microchip">{d.chip}</Fact>
+          <Fact label="Program dog number">{d.programId}</Fact>
+        </dl>
+      </section>
+      {d.sex !== "Male" && <Heats d={d} onDog={setChanged} />}
+      <Family d={d} onDog={setChanged} />
+      <Papers papers={d.papers} />
+    </>
+  );
+}
+
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div><dt>{label}</dt><dd>{children || "Not recorded"}</dd></div>;
+function age(born: string): string {
+  const m = Math.max(0, Math.floor((Date.parse(todayEt()) - Date.parse(born)) / 86_400_000 / 30.44));
+  return m < 24 ? `${m} month${m === 1 ? "" : "s"} old` : `${Math.floor(m / 12)} years old`;
+}
+
+function Holder({ d }: { d: DogProfile }) {
+  const now = d.handlers.filter((h) => h.now), before = d.handlers.filter((h) => !h.now);
+  const names = (list: DogProfile["handlers"]) => list.map((h, i) => <span key={`${h.personId}-${i}`}>{i > 0 && ", "}<PersonLink id={h.personId} name={h.name} />{h.on && ` since ${shortDate(h.on)}`}</span>);
+  return (
+    <>
+      <p className="sent-meta">{now.length ? <>With {names(now)}</> : "Not with a handler right now."}</p>
+      {before.length > 0 && <p className="sent-meta">Before: {before.map((h, i) => <span key={`${h.personId}-${i}`}>{i > 0 && ", "}<PersonLink id={h.personId} name={h.name} /></span>)}</p>}
+    </>
+  );
+}
+
+// ── heats ────────────────────────────────────────────────────────────────────
+
+function Heats({ d, onDog }: { d: DogProfile; onDog: (d: DogProfile) => void }) {
+  const [open, setOpen] = useState(false);
+  const c = useChange(onDog);
+  const days = d.heats.map((h) => h.on), why = heatWhy(days);
+  return (
+    <Section id="heat" title="Heats" count={d.heats.length}>
+      <p className="heat-now"><strong>{heatWords(days)}</strong></p>
+      {why && <p className="hint">{why}</p>}
+      {days.length > 0 && <><HeatMonths /><HeatStrip days={days} /><HeatKey /></>}
+      {d.heats.length > 0 && <ul className="sent">{d.heats.map((h) => <HeatRow key={h.id} h={h} mayChange={d.mayChange} busy={c.busy} onStep={(s) => void c.run(() => api.heatStep(h.id, s), s === "seen" ? "Marked as seen." : "Taken off.")} />)}</ul>}
+      {c.said}
+      {d.mayChange && (open
+        ? <HeatForm dog={d.name} busy={c.busy} onCancel={() => setOpen(false)} onSave={(v) => void c.run(() => api.addHeat(d.id, v), "Heat saved.").then((ok) => { if (ok) setOpen(false); })} />
+        : <p className="row-actions"><button type="button" className="btn-line" onClick={() => setOpen(true)}>Add a heat</button></p>)}
+    </Section>
+  );
+}
+
+function HeatRow({ h, mayChange, busy, onStep }: { h: StaffHeat; mayChange: boolean; busy: boolean; onStep: (s: "seen" | "remove") => void }) {
+  return (
+    <li>
+      <p className="sent-head"><strong>First signs {shortDate(h.on)}</strong>{!h.seen && <> <span className="tag">New</span></>}</p>
+      <p className="sent-meta">{h.byStaff ? "Added by staff" : `Marked by ${h.byHandler ?? "a handler"}`}{h.signs.length > 0 && ` · ${h.signs.join(", ")}`}</p>
+      {h.note && <p className="sent-note">{h.note}</p>}
+      {mayChange && (!h.seen || h.byStaff) && (
+        <div className="row-actions">
+          {!h.seen && <button type="button" className="btn-line" disabled={busy} onClick={() => onStep("seen")}>I&rsquo;ve seen it<span className="sr-only">: first signs {shortDate(h.on)}</span></button>}
+          {h.byStaff && <button type="button" className="link-btn" disabled={busy} onClick={() => onStep("remove")}>Take it off<span className="sr-only">: first signs {shortDate(h.on)}</span></button>}
+        </div>
+      )}
+    </li>
+  );
+}
+
+// ── family ───────────────────────────────────────────────────────────────────
+
+/** One relative. Its name opens that dog's page. */
+function Kin({ d, what }: { d: DogFacts | null; what: string }) {
+  if (!d) return <span className="kin unknown"><strong>Not recorded</strong><span>{what}</span></span>;
+  return <a className="kin" href={`/service-dog/dogs/${d.id}`} onClick={onLink}><strong>{d.name}</strong><span>{[what, d.status].filter(Boolean).join(" · ")}</span></a>;
+}
+const Side = ({ p, what }: { p: DogParent | null; what: "Father" | "Mother" }) => (
+  <div className="tree-side">
+    {p && (p.sire || p.dam) && <><div className="tree-top"><Kin d={p.sire} what="Grandfather" /><Kin d={p.dam} what="Grandmother" /></div><div className="tree-line" aria-hidden="true" /></>}
+    <Kin d={p} what={what} />
+  </div>
+);
+
+function Relatives({ title, rows }: { title: string; rows: { d: DogFacts; what: string }[] }) {
+  if (!rows.length) return null;
+  return (
+    <>
+      <h3>{title} ({rows.length})</h3>
+      <FirstRows rows={rows} what="dogs">{(shown) => <ul className="kin-list">{shown.map((r) => <li key={r.d.id}><Kin d={r.d} what={r.what} /></li>)}</ul>}</FirstRows>
+    </>
+  );
+}
+
+const pup = (d: DogFacts, son: string, daughter: string, either: string) => (d.sex === "Male" ? son : d.sex === "Female" ? daughter : either);
+function Family({ d, onDog }: { d: DogProfile; onDog: (d: DogProfile) => void }) {
+  const f = d.family;
+  const [open, setOpen] = useState(false);
+  const c = useChange(onDog);
+  const known = f.sire || f.dam;
+  return (
+    <Section id="family" title="Family" hint={f.litter ? `${f.litter.name}${f.litter.bornOn ? `, born ${shortDate(f.litter.bornOn)}` : ""}. Pick a dog to open its page.` : undefined}>
+      {known ? (
+        <div className="tree" role="group" aria-label={`Parents and grandparents of ${d.name}`}>
+          <div className="tree-sides"><Side p={f.sire} what="Father" /><Side p={f.dam} what="Mother" /></div>
+          <div className="tree-join" aria-hidden="true" /><div className="tree-line" aria-hidden="true" />
+          <div className="tree-me"><span className="kin me"><strong>{d.name}</strong><span>This dog</span></span></div>
+        </div>
+      ) : <p className="empty">The parents aren&rsquo;t recorded yet.</p>}
+      <Relatives title="Brothers and sisters" rows={f.siblings.map((s) => ({ d: s, what: `${pup(s, "Brother", "Sister", "Sibling")}: ${KIN_WORDS[s.kin].toLowerCase()}` }))} />
+      <Relatives title="Puppies" rows={f.puppies.map((p) => ({ d: p, what: `${pup(p, "Son", "Daughter", "Puppy")}${p.withName ? ` with ${p.withName}` : ""}` }))} />
+      <Relatives title="Grandpuppies" rows={f.grandpuppies.map((p) => ({ d: p, what: pup(p, "Grandson", "Granddaughter", "Grandpuppy") }))} />
+      {c.said}
+      {d.mayChange && (open
+        ? <Parents d={d} family={f} busy={c.busy} onCancel={() => setOpen(false)} onSave={(v) => void c.run(() => api.dogParents(d.id, v), "Parents saved.").then((ok) => { if (ok) setOpen(false); })} />
+        : <p className="row-actions"><button type="button" className="btn-line" onClick={() => setOpen(true)}>{known ? "Change the parents" : "Add the parents"}</button></p>)}
+    </Section>
+  );
+}
+
+function Parents({ d, family, busy, onSave, onCancel }: { d: DogProfile; family: DogFamily; busy: boolean; onSave: (v: { sire: string | null; dam: string | null }) => void; onCancel: () => void }) {
+  const id = useId();
+  const { data, err } = useData(api.dogs, "dogs-for-parents");
+  const [sire, setSire] = useState(family.sire?.id ?? ""), [dam, setDam] = useState(family.dam?.id ?? "");
+  const litter = family.siblings.filter((s) => s.kin === "littermate");
+  const mine = new Set([d.id, ...litter.map((s) => s.id)]);
+  const pick = (label: string, value: string, set: (v: string) => void, not: "Male" | "Female") => (
+    <div className="field">
+      <label htmlFor={`${id}-${label}`}>{label}</label>
+      <select id={`${id}-${label}`} value={value} onChange={(e) => set(e.target.value)}>
+        <option value="">Not known</option>
+        {data!.dogs.filter((x) => x.sex !== not && !mine.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}{x.bornOn ? `, born ${x.bornOn.slice(0, 4)}` : ""}</option>)}
+      </select>
+    </div>
+  );
+  if (err) return <p className="error" role="alert">{err}</p>;
+  if (!data) return <p className="empty">Loading the dogs…</p>;
+  return (
+    <form className="stack" aria-label={`Parents of ${d.name}`} onSubmit={(e: FormEvent) => { e.preventDefault(); onSave({ sire: sire || null, dam: dam || null }); }}>
+      {litter.length > 0 && <p>This is saved for the whole litter: {[d.name, ...litter.map((s) => s.name)].join(", ")}.</p>}
+      {pick("Father", sire, setSire, "Female")}
+      {pick("Mother", dam, setDam, "Male")}
+      <div className="row-actions">
+        <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : "Save parents"}</button>
+        <button type="button" className="btn-line" disabled={busy} onClick={onCancel}>Cancel</button>
+      </div>
+      <p className="hint">Only dogs already in Salesforce are in these lists.</p>
+    </form>
+  );
+}
+
+// ── papers ───────────────────────────────────────────────────────────────────
+
+const GROUPS: { id: string; title: string; kinds: string[] | null; none: string }[] = [
+  { id: "labs", title: "Lab results", kinds: ["Lab result"], none: "No lab results sent yet." },
+  { id: "shots", title: "Shots and licenses", kinds: ["Vaccination record", "License or registration"], none: "No shot records or licenses sent yet." },
+  { id: "travel", title: "Travel papers", kinds: ["Travel form"], none: "No travel papers sent yet." },
+  { id: "other", title: "Other records", kinds: null, none: "" },
+];
+function Papers({ papers }: { papers: StaffPaper[] }) {
+  const named = GROUPS.flatMap((g) => g.kinds ?? []);
+  return (
+    <>
+      {GROUPS.map((g) => {
+        const rows = papers.filter((p) => (g.kinds ? g.kinds.includes(p.category) : !named.includes(p.category)));
+        if (!g.kinds && !rows.length) return null;
+        return (
+          <Section key={g.id} id={g.id} title={g.title} count={rows.length} hint={g.id === "labs" ? "What the handler typed from the paper. WCF hasn't set accepted values yet, so none are shown." : undefined}>
+            {rows.length === 0 ? <p className="empty">{g.none}</p> : <FirstRows rows={rows} what="records">{(shown) => <ul className="sent">{shown.map((p) => <Paper key={p.id} p={p} />)}</ul>}</FirstRows>}
+          </Section>
+        );
+      })}
+    </>
+  );
+}
+
+function Paper({ p }: { p: StaffPaper }) {
+  const title = p.dueFor ? `${p.category}: ${p.dueFor}` : p.category;
+  return (
+    <li>
+      <p className="sent-head"><strong>{title}</strong>{p.date && ` · ${shortDate(p.date)}`}</p>
+      <p className="sent-meta">
+        {p.handlerName && `Sent by ${p.handlerName}`}{p.dueOn && ` · ${p.dueOn < todayEt() ? "was due" : "next due"} ${shortDate(p.dueOn)}`}
+        {p.fileUrl && <> · <a href={p.fileUrl} target="_blank" rel="noopener noreferrer">Open in Salesforce<span className="sr-only"> ({title}, opens in a new tab)</span></a></>}
+      </p>
+      {p.note && <p className="sent-note">{p.note}</p>}
+      {p.category === "Lab result" && <Tests tests={p.tests} />}
+    </li>
+  );
+}
+function Tests({ tests }: { tests: StaffPaper["tests"] }) {
+  if (!tests.length) return <p className="sent-meta">What it was tested for isn&rsquo;t filled in yet.</p>;
+  return (
+    <table className="dtable">
+      <thead><tr><th scope="col">Tested for</th><th scope="col">Result on the paper</th></tr></thead>
+      <tbody>{tests.map((t, i) => <tr key={`${t.test}-${i}`}><td data-label="Tested for">{t.test}</td><td data-label="Result on the paper">{t.result ?? "Not filled in"}</td></tr>)}</tbody>
+    </table>
+  );
+}

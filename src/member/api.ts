@@ -2,6 +2,7 @@ import { ApiError, send } from "../lib/api";
 import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { DogLessons } from "../lib/dog-lessons";
+import type { DogTest, MemberDogHealth } from "../lib/dog-health";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
 import type { DogInsurance, MemberTags, TagPart, TagText } from "../lib/dog-tag";
 import type { FromWcf } from "../lib/reach";
@@ -162,6 +163,10 @@ export const memberApi = {
   check: (week: number) => send<MemberCheck>(`/api/member/checks/${week}`),
   sendCheck: (week: number, version: string | null, answers: CheckAnswers) => post<CheckSent>(`/checks/${week}`, { version, answers }),
   handler: () => send<HandlerInfo>("/api/member/handler"),
+  dogHealth: () => send<MemberDogHealth>("/api/member/dog-health"),
+  markHeat: (v: { dog: string; on: string; signs: string[]; note: string }) => post<MemberDogHealth>("/dog-health/heat", { ...v }),
+  removeHeat: (heat: string) => post<MemberDogHealth>("/dog-health/heat/remove", { heat }),
+  labTests: (paper: string, tests: DogTest[]) => post<MemberDogHealth>("/dog-health/tests", { paper, tests }),
   dogLessons: () => send<DogLessons>("/api/member/handler/dog-lessons"),
   dogTags: () => send<MemberTags>("/api/member/dog-emergency"),
   saveDogTag: (dog: string, shows: TagPart[], text: TagText) => post<MemberTags>("/dog-emergency/save", { dog, shows, ...text }),

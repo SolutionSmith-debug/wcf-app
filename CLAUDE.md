@@ -177,6 +177,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   a link that joins (never one that starts it as host) and shares notes for that dog. The shared lessons stay general; what is particular to one dog goes here. The
   handler never sees the trainer's name or own notes, or that a draft exists. Emails say only a meeting with WCF, or something new. No payment, no export, never
   an agent tool. The audit log gets the step and session only.
+- Heats, labs and travel (Seth and A.J., Dec 24 2026): the handler's "Health and travel" (`/member/dog-health`, `worker/dog-health.ts`, Apex `WCF_MemberDogHealth`) has no
+  menu line: My dog links to it. Files still go in through My dog's record form. Staff: `/service-dog/dogs` (`worker/dogs.ts`, Apex `WCF_AppDogs`), with a heat calendar and a
+  page for each dog with its family. The expected date is worked out only in `src/lib/dog-health.ts`, shown 2 and 3 weeks either side, always called an estimate. No
+  accepted or "normal" lab value anywhere until WCF brings them, and the app never says what a result means. A dog's parents are its litter's, so changing
+  them changes the whole litter. Someone who has a dog later sees the days of its heats only. Never an agent tool. The log gets the step and record, never a sign, note or result.
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
 ## Emergency patch (Seth and A.J., Dec 24 2026)

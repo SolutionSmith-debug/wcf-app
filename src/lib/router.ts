@@ -18,7 +18,7 @@ import { TODO_TRACKS, type TodoTrack } from "./todo";
 /** The member (participant) side has its own sign-in and shares no page with staff. */
 export type EventView = "door" | "costs";
 export type LargeView = "plan" | "tables" | "costs";
-export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -93,6 +93,9 @@ export type Route =
   /** Group averages of the check-in scores. group: null = everyone, or a cohort. */
   | { name: "progress"; group: string | null; area: AreaKey | null; point: PointKey }
   | { name: "k9"; stage: string | null }
+  /** Every dog, or the heat calendar; and one dog with its family. */
+  | { name: "dogs"; tab: "list" | "heat" }
+  | { name: "dog"; id: string }
   | { name: "handlerUploads"; show: "new" | "all" }
   | { name: "handlerPractice"; weeks: PracticeSpan }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
@@ -196,6 +199,9 @@ export function parse(loc: Location): Route {
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
   const da = /^\/service-dog\/application\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (da) return { name: "dogReview", id: da[1] };
+  if (p === "/service-dog/dogs") return { name: "dogs", tab: q.get("tab") === "heat" ? "heat" : "list" };
+  const od = /^\/service-dog\/dogs\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (od) return { name: "dog", id: od[1] };
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : "new" };
   if (p === "/service-dog/practice") return { name: "handlerPractice", weeks: PRACTICE_SPANS.find((w) => String(w) === q.get("weeks")) ?? 8 };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
@@ -304,6 +310,8 @@ export function parse(loc: Location): Route {
   }
   // Not in the menu: a tab of Training.
   if (p === "/member/one-on-one") return { name: "member", page: "oneOnOne" };
+  // Not in the menu: reached from My dog.
+  if (p === "/member/dog-health") return { name: "member", page: "dogHealth" };
   // Not in the menu: a tab of Training. The 3D dog's own page links back to this address.
   if (p === "/member/dog-lessons") return { name: "member", page: "dogLessons" };
   // Not in the menu: reached from My dog.

@@ -11,7 +11,7 @@ import { todayEt } from "../worker/member-data";
 import { pollInterest } from "../worker/interest";
 import { mails } from "./member-helpers";
 import { checkinFake, ck, resetCheckins } from "./checkin-fake";
-import { DOG_A, JPEG, MP4, PDF, cookie, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today } from "./handler-fake";
+import { DOG_A, JPEG, MP4, PDF, cookie, dogHealthFake, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today } from "./handler-fake";
 import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, resetForum, seed } from "./forum-fake";
 import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
@@ -400,6 +400,8 @@ function salesforce() {
     // A dog's emergency page (WCF_MemberDogTag).
     const tag = tagFake(u, init);
     if (tag) return tag;
+    const health = dogHealthFake(u, init);
+    if (health) return health;
     // Everything a dog handler's pages ask for (WCF_MemberHandler).
     return handlerFake(u, init) as Promise<Response>;
   });
@@ -2169,6 +2171,39 @@ describe("a dog handler's uploads are theirs alone", () => {
     // A raw Salesforce id in place of a ref is refused too.
     expect((await a.go(`/api/member/handler/uploads/${fake.uploads[0].id}/file`)).status).toBe(404);
     expect(await (await sendForm(e, a, receiptFields(DOG_A), JPEG)).json()).toEqual({ error: "bad_dog" });
+  });
+
+  it("heats and lab results: someone else's dog, heat or paper can't be reached", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    await sendForm(e, a, { kind: "document", dog: await dogOf(a), category: "Lab result", date: today() }, PDF, "labs.pdf");
+    const H = "/api/member/dog-health";
+    interface Health { dogs: { ref: string; name: string; heats: { ref: string }[]; papers: { ref: string }[] }[] }
+    const read = async (x: Browser) => (await x.go(H)).json<Health>();
+    const heat = (dog: string) => ({ dog, on: today(), signs: ["Bleeding"], note: "" });
+    const [dogA] = (await read(a)).dogs, [dogB] = (await read(b)).dogs;
+    expect([dogA.name, dogB.name]).toEqual(["Ranger", "Scout"]);
+    expect((await a.post(`${H}/heat`, heat(dogA.ref))).status).toBe(200);
+    const own = (await read(a)).dogs[0];
+    expect((await read(b)).dogs[0]).toMatchObject({ heats: [], papers: [] });
+    expect(JSON.stringify(own)).not.toMatch(/a0X|003WK|leak/i);
+
+    const asked = fake.asked.length;
+    expect((await b.post(`${H}/heat`, heat(own.ref))).body).toEqual({ error: "bad_dog" });
+    expect((await b.post(`${H}/heat/remove`, { heat: own.heats[0].ref })).status).toBe(400);
+    expect((await b.post(`${H}/tests`, { paper: own.papers[0].ref, tests: [] })).status).toBe(400);
+    // A Salesforce Id, another kind of ref, or a Contact in the request opens nothing.
+    expect((await b.post(`${H}/heat`, heat(DOG_A))).body).toEqual({ error: "bad_dog" });
+    expect((await a.post(`${H}/heat/remove`, { heat: own.papers[0].ref })).status).toBe(400);
+    expect((await b.post(`${H}/heat`, { ...heat(dogB.ref), contact: CONTACT_A })).status).toBe(400);
+    expect((await b.go(`${H}?contact=${CONTACT_A}`)).status).toBe(400);
+    expect(fake.asked.length).toBe(asked);
+    expect(fake.heats).toHaveLength(1);
+
+    fake.lie = CONTACT_A;
+    expect((await b.go(H)).status).toBe(502);
+    fake.lie = null;
+    expect((await new Browser(e).go(H)).status).toBe(401);
   });
 
   it("an upload begun by one member can't be continued, finished or stopped by another", async () => {

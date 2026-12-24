@@ -8,7 +8,7 @@ export type UploadKind = (typeof UPLOAD_KINDS)[number];
 /** What a dog expense was for. Kept as separate fields so year-end forms can be built from them later. */
 export const RECEIPT_CATEGORIES = ["Food", "Vet care", "Medicine", "Gear", "Grooming", "Training", "Boarding", "Other"] as const;
 /** What a dog record is. */
-export const DOCUMENT_CATEGORIES = ["Vet visit", "Vaccination record", "Medication or prescription", "License or registration", "Insurance", "Other"] as const;
+export const DOCUMENT_CATEGORIES = ["Vet visit", "Vaccination record", "Medication or prescription", "License or registration", "Insurance", "Lab result", "Travel form", "Other"] as const;
 
 export const categoriesFor = (kind: UploadKind): readonly string[] =>
   kind === "receipt" ? RECEIPT_CATEGORIES : kind === "document" ? DOCUMENT_CATEGORIES : [];

@@ -39,6 +39,10 @@ private class WCF_AppTodoTest {
             new WCF_Training_Session__c(Handler__c = cs[2].Id, Dog__c = dog.Id, Status__c = 'Scheduled', Starts_At__c = System.now().addDays(2), Minutes__c = 30),   // still to come
             new WCF_Training_Session__c(Handler__c = cs[2].Id, Dog__c = dog.Id, Status__c = 'Done', Shared_On__c = System.now())
         };
+        insert new List<WCF_Dog_Heat__c>{
+            new WCF_Dog_Heat__c(Dog__c = dog.Id, Handler__c = cs[2].Id, First_Signs_On__c = today.addDays(-2), Note__c = 'A private heat note'),
+            new WCF_Dog_Heat__c(Dog__c = dog.Id, Handler__c = cs[2].Id, First_Signs_On__c = today.addDays(-200), Seen_By_Staff__c = true)
+        };
         WCF_Training_Module__c m = new WCF_Training_Module__c(Name = 'Module 5', Number__c = 5, Title__c = 'Patterns', Pass_Mark__c = 80, Active__c = true);
         WCF_Training_Module__c week = new WCF_Training_Module__c(Name = 'Resiliency Week 1', Course__c = WCF_MemberKnowledge.COURSE, Number__c = 1, Title__c = 'Week 1',
             Pass_Mark__c = 0, Active__c = false);
@@ -110,6 +114,8 @@ private class WCF_AppTodoTest {
         System.assertEquals(1, only(d, 'uploads').get('n'));
         System.assertEquals('time', only(d, 'sessions').get('todo'));
         System.assertEquals('ZZTEST Todo Dog', only(d, 'sessions').get('dog'));
+        System.assertEquals('ZZTEST Todo Dog', only(d, 'heats').get('dog'), 'one staff have marked seen is not waiting');
+        System.assertEquals(String.valueOf(WCF_AppApi.todayEt().addDays(-2)), only(d, 'heats').get('since'));
         System.assertEquals(1, only(d, 'weeklyChecks').get('n'), 'any admin may approve a week, with or without the Weekly checks role');
         System.assertEquals(1, only(d, 'posts').get('n'), 'a post that is showing and not reported is not waiting');
         System.assertEquals(1, only(d, 'formErrors').get('n'));
@@ -119,7 +125,7 @@ private class WCF_AppTodoTest {
 
         // Names, kinds, dates and counts only.
         String raw = JSON.serialize(d);
-        for (String secret : new List<String>{ '9 Secret St', 'secret1.mp4', '4321.09', 'private written answer', 'private question', 'private post', 'Private subject', 'Private error', '@' })
+        for (String secret : new List<String>{ '9 Secret St', 'secret1.mp4', '4321.09', 'private written answer', 'private question', 'private post', 'private heat note', 'Private subject', 'Private error', '@' })
             System.assert(!raw.containsIgnoreCase(secret), secret + ' must not be in the list');
     }
 
@@ -133,7 +139,7 @@ private class WCF_AppTodoTest {
         Map<String, Object> d = listFor(plain('todoplain'));
         Map<String, Object> areas = (Map<String, Object>) d.get('areas');
         System.assertEquals(new List<Object>(), d.get('failed'), JSON.serialize(d));
-        for (String k : new List<String>{ 'boardNotes', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads', 'sessions', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors' })
+        for (String k : new List<String>{ 'boardNotes', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads', 'sessions', 'heats', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors' })
             System.assert(!areas.containsKey(k), k + ' should be left out: ' + JSON.serialize(d));
         System.assertEquals(0, rows(d, 'approvals').size());
     }

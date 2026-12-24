@@ -1,0 +1,268 @@
+/**
+ * WCF_AppDogs: every dog, for staff in the WCF web app. The list, one dog's page and its family.
+ *
+ *   GET  /services/apexrest/wcfappdogs/v1/dogs           every dog, who has it now, and each female's heats
+ *   GET  /services/apexrest/wcfappdogs/v1/dog?id=        one dog: facts, handlers, heats, papers with lab results, family
+ *   POST /services/apexrest/wcfappdogs/v1/heat           {dog, on, signs, note}   a heat staff saw or were told about
+ *   POST /services/apexrest/wcfappdogs/v1/heat/seen      {heat}                   "I've seen it": it leaves Everything waiting
+ *   POST /services/apexrest/wcfappdogs/v1/heat/remove    {heat}                   only one that staff added
+ *   POST /services/apexrest/wcfappdogs/v1/parents        {dog, sire, dam}         the parents of the dog's whole litter
+ *
+ * Runs as the signed-in staff user: "with sharing" and every query in user mode, so their permission sets (WCF Handler
+ * Uploads) decide what they see. Changes are for whoever holds the role that marks a heat seen; WCF_DogHealth and Writer then
+ * write in system mode, because the role itself only reads. Family comes from the litters: a dog's parents are its litter's
+ * Sire and Dam. Contract mirrored in the app's worker/dogs.ts.
+ */
+@RestResource(urlMapping='/wcfappdogs/v1/*')
+global with sharing class WCF_AppDogs {
+    static final Set<String> HAS_IT = new Set<String>{ 'Pending', 'Active' };
+    public class StopException extends Exception { public Integer status; public String code; }
+    static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; s.code = code; return s; }
+
+    @HttpGet
+    global static void doGet() {
+        RestRequest req = RestContext.request;
+        try {
+            String r = route(req);
+            if (r == 'dogs') { send(200, dogs()); return; }
+            if (r == 'dog') { send(200, dog(theDog(req.params.get('id')))); return; }
+            throw fail(404, 'not_found');
+        } catch (StopException s) {
+            send(s.status, err(s.code));
+        } catch (QueryException e) {
+            send(403, err('forbidden'));
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_AppDogs ' + e.getTypeName() + ': ' + e.getMessage());
+            send(500, err('server_error'));
+        }
+    }
+
+    @HttpPost
+    global static void doPost() {
+        RestRequest req = RestContext.request;
+        Savepoint sp = Database.setSavepoint();
+        try {
+            if (!mayChange()) throw fail(403, 'forbidden');
+            Map<String, Object> b = body(req);
+            String r = route(req);
+            Id dogId;
+            if (r == 'heat') {
+                dogId = theDog(b.get('dog'));
+                WCF_DogHealth.addHeat(dogId, null, str(b.get('on')), b.get('signs'), str(b.get('note')));
+            } else if (r == 'heat/seen') {
+                WCF_Dog_Heat__c h = theHeat(b.get('heat'));
+                dogId = h.Dog__c;
+                if (!h.Seen_By_Staff__c) WCF_DogHealth.seen(h.Id);
+            } else if (r == 'heat/remove') {
+                WCF_Dog_Heat__c h = theHeat(b.get('heat'));
+                dogId = h.Dog__c;
+                if (h.Handler__c != null) throw fail(400, 'handlers_mark');
+                WCF_DogHealth.removeHeat(h.Id);
+            } else if (r == 'parents') {
+                dogId = theDog(b.get('dog'));
+                new Writer().setParents(dogId, b.get('sire') == null ? null : theDog(b.get('sire')), b.get('dam') == null ? null : theDog(b.get('dam')));
+            } else throw fail(404, 'not_found');
+            send(200, dog(dogId));
+        } catch (StopException s) {
+            Database.rollback(sp);
+            send(s.status, err(s.code));
+        } catch (WCF_DogHealth.NoException n) {
+            Database.rollback(sp);
+            send(400, err(n.code));
+        } catch (QueryException e) {
+            Database.rollback(sp);
+            send(403, err('forbidden'));
+        } catch (Exception e) {
+            Database.rollback(sp);
+            System.debug(LoggingLevel.ERROR, 'WCF_AppDogs ' + e.getTypeName() + ': ' + e.getMessage());
+            send(500, err('server_error'));
+        }
+    }
+
+    public static Boolean mayChange() { return Schema.SObjectType.WCF_Dog_Heat__c.fields.Seen_By_Staff__c.isUpdateable(); }
+
+    // =========================== the list ===========================
+    static Map<String, Object> dogs() {
+        Map<Id, Placement__c> withWhom = new Map<Id, Placement__c>();
+        for (Placement__c p : [SELECT Dog__c, Recipient__c, Recipient__r.Name FROM Placement__c WHERE Placement_Status__c IN :HAS_IT AND Dog__c != null
+                AND Recipient__c != null WITH USER_MODE ORDER BY Placement_Date__c ASC NULLS FIRST LIMIT 2000]) withWhom.put(p.Dog__c, p);
+        List<Dog__c> ds = [SELECT Id, Name, Sex__c, Status__c, Breed__c, Date_of_Birth__c, Litter__r.Name FROM Dog__c WITH USER_MODE ORDER BY Name LIMIT 2000];
+        Map<Id, List<Object>> heats = new Map<Id, List<Object>>();
+        for (WCF_Dog_Heat__c h : [SELECT Id, Dog__c, First_Signs_On__c, Seen_By_Staff__c FROM WCF_Dog_Heat__c WHERE Dog__c != null WITH USER_MODE
+                ORDER BY First_Signs_On__c DESC LIMIT 5000]) {
+            if (!heats.containsKey(h.Dog__c)) heats.put(h.Dog__c, new List<Object>());
+            heats.get(h.Dog__c).add(new Map<String, Object>{ 'id' => h.Id, 'on' => WCF_DogHealth.ymd(h.First_Signs_On__c), 'seen' => h.Seen_By_Staff__c });
+        }
+        List<Object> out = new List<Object>();
+        for (Dog__c d : ds) {
+            Placement__c p = withWhom.get(d.Id);
+            Map<String, Object> m = facts(d);
+            m.put('handlerId', p?.Recipient__c);
+            m.put('handlerName', p?.Recipient__r?.Name);
+            m.put('litter', d.Litter__r?.Name);
+            m.put('heats', heats.containsKey(d.Id) ? heats.get(d.Id) : new List<Object>());
+            out.add(m);
+        }
+        return new Map<String, Object>{ 'dogs' => out, 'mayChange' => mayChange() };
+    }
+
+    static Map<String, Object> facts(Dog__c d) {
+        return new Map<String, Object>{ 'id' => d.Id, 'name' => d.Name, 'sex' => d.Sex__c, 'status' => d.Status__c, 'breed' => d.Breed__c, 'bornOn' => WCF_DogHealth.etDay(d.Date_of_Birth__c) };
+    }
+
+    // =========================== one dog ===========================
+    static Map<String, Object> dog(Id dogId) {
+        Dog__c d = [SELECT Id, Name, Sex__c, Status__c, Breed__c, Date_of_Birth__c, Microchip_Number__c, Program_Dog_ID__c, Litter__c, Litter__r.Name, Litter__r.Date_of_Birth__c,
+                Litter__r.Sire__c, Litter__r.Dam__c FROM Dog__c WHERE Id = :dogId WITH USER_MODE];
+        Map<String, Object> m = facts(d);
+        m.put('photo', WCF_DogPhoto.photoOf(dogId) != null);
+        m.put('chip', d.Microchip_Number__c);
+        m.put('programId', d.Program_Dog_ID__c);
+        List<Object> handlers = new List<Object>(), heats = new List<Object>(), papers = new List<Object>();
+        for (Placement__c p : [SELECT Recipient__c, Recipient__r.Name, Placement_Status__c, Placement_Date__c FROM Placement__c WHERE Dog__c = :dogId AND Recipient__c != null
+                WITH USER_MODE ORDER BY Placement_Date__c DESC NULLS LAST LIMIT 20])
+            handlers.add(new Map<String, Object>{ 'personId' => p.Recipient__c, 'name' => p.Recipient__r?.Name, 'status' => p.Placement_Status__c,
+                'on' => WCF_DogHealth.ymd(p.Placement_Date__c), 'now' => HAS_IT.contains(p.Placement_Status__c) });
+        for (WCF_Dog_Heat__c h : [SELECT Id, First_Signs_On__c, Signs__c, Note__c, Seen_By_Staff__c, Handler__c, Handler__r.Name FROM WCF_Dog_Heat__c WHERE Dog__c = :dogId
+                WITH USER_MODE ORDER BY First_Signs_On__c DESC LIMIT 100])
+            heats.add(new Map<String, Object>{ 'id' => h.Id, 'on' => WCF_DogHealth.ymd(h.First_Signs_On__c), 'signs' => WCF_DogHealth.parts(h.Signs__c), 'note' => h.Note__c,
+                'seen' => h.Seen_By_Staff__c, 'byHandler' => h.Handler__r?.Name, 'byStaff' => h.Handler__c == null });
+        List<WCF_Handler_Upload__c> us = [SELECT Id, Category__c, Taken_On__c, Due_On__c, Due_For__c, Handler_Note__c, Handler__r.Name, CreatedDate,
+                (SELECT Tested_For__c, Result__c FROM WCF_Dog_Tests__r ORDER BY Line__c, Name) FROM WCF_Handler_Upload__c
+                WHERE Dog__c = :dogId AND Kind__c = 'Dog document' WITH USER_MODE ORDER BY Taken_On__c DESC NULLS LAST, CreatedDate DESC LIMIT 200];
+        Map<Id, Id> docOf = new Map<Id, Id>();
+        Set<Id> upIds = new Map<Id, WCF_Handler_Upload__c>(us).keySet();
+        if (!upIds.isEmpty()) for (ContentDocumentLink l : [SELECT LinkedEntityId, ContentDocumentId FROM ContentDocumentLink WHERE LinkedEntityId IN :upIds]) docOf.put(l.LinkedEntityId, l.ContentDocumentId);
+        for (WCF_Handler_Upload__c u : us)
+            papers.add(new Map<String, Object>{ 'id' => u.Id, 'category' => u.Category__c, 'takenOn' => WCF_DogHealth.ymd(u.Taken_On__c), 'dueOn' => WCF_DogHealth.ymd(u.Due_On__c),
+                'dueFor' => u.Due_For__c, 'note' => u.Handler_Note__c, 'handlerName' => u.Handler__r?.Name, 'documentId' => docOf.get(u.Id), 'tests' => WCF_DogHealth.tests(u.WCF_Dog_Tests__r) });
+        m.put('handlers', handlers);
+        m.put('heats', heats);
+        m.put('papers', papers);
+        m.put('family', family(d));
+        m.put('mayChange', mayChange());
+        return m;
+    }
+
+    // =========================== family ===========================
+    static final Integer KIN_MAX = 300;
+
+    /** Everyone related to this dog that the litters tell: up two steps, down two, and to the side. */
+    static Map<String, Object> family(Dog__c d) {
+        Id me = d.Id, sire = d.Litter__r?.Sire__c, dam = d.Litter__r?.Dam__c;
+        Set<Id> parents = new Set<Id>{ sire, dam };
+        parents.remove(null);
+        Map<Id, Dog__c> up = new Map<Id, Dog__c>([SELECT Id, Name, Sex__c, Status__c, Breed__c, Date_of_Birth__c, Litter__r.Sire__c, Litter__r.Dam__c FROM Dog__c WHERE Id IN :parents WITH USER_MODE]);
+        Set<Id> grand = new Set<Id>();
+        for (Dog__c p : up.values()) { grand.add(p.Litter__r?.Sire__c); grand.add(p.Litter__r?.Dam__c); }
+        grand.remove(null);
+        Map<Id, Dog__c> top = new Map<Id, Dog__c>([SELECT Id, Name, Sex__c, Status__c, Breed__c, Date_of_Birth__c FROM Dog__c WHERE Id IN :grand WITH USER_MODE]);
+
+        List<Object> kin = new List<Object>();
+        if (d.Litter__c != null || !parents.isEmpty())
+            for (Dog__c x : [SELECT Id, Name, Sex__c, Status__c, Breed__c, Date_of_Birth__c, Litter__c, Litter__r.Sire__c, Litter__r.Dam__c FROM Dog__c
+                    WHERE Id != :me AND Litter__c != null AND (Litter__c = :d.Litter__c OR Litter__r.Sire__c IN :parents OR Litter__r.Dam__c IN :parents)
+                    WITH USER_MODE ORDER BY Date_of_Birth__c DESC NULLS LAST, Name LIMIT :KIN_MAX]) {
+                Boolean both = sire != null && dam != null && x.Litter__r.Sire__c == sire && x.Litter__r.Dam__c == dam;
+                kin.add(node(x, x.Litter__c == d.Litter__c ? 'littermate' : both ? 'full' : 'half'));
+            }
+        List<Object> puppies = new List<Object>(), grandpuppies = new List<Object>();
+        Set<Id> pups = new Set<Id>();
+        for (Dog__c x : [SELECT Id, Name, Sex__c, Status__c, Breed__c, Date_of_Birth__c, Litter__r.Sire__c, Litter__r.Sire__r.Name, Litter__r.Dam__c, Litter__r.Dam__r.Name FROM Dog__c
+                WHERE Litter__r.Sire__c = :me OR Litter__r.Dam__c = :me WITH USER_MODE ORDER BY Date_of_Birth__c DESC NULLS LAST, Name LIMIT :KIN_MAX]) {
+            Map<String, Object> n = node(x, 'puppy');
+            Boolean asSire = x.Litter__r.Sire__c == me;
+            n.put('withId', asSire ? x.Litter__r.Dam__c : x.Litter__r.Sire__c);
+            n.put('withName', asSire ? x.Litter__r.Dam__r?.Name : x.Litter__r.Sire__r?.Name);
+            puppies.add(n);
+            pups.add(x.Id);
+        }
+        if (!pups.isEmpty())
+            for (Dog__c x : [SELECT Id, Name, Sex__c, Status__c, Breed__c, Date_of_Birth__c FROM Dog__c WHERE Litter__r.Sire__c IN :pups OR Litter__r.Dam__c IN :pups
+                    WITH USER_MODE ORDER BY Date_of_Birth__c DESC NULLS LAST, Name LIMIT :KIN_MAX]) grandpuppies.add(node(x, 'grandpuppy'));
+        return new Map<String, Object>{
+            'litter' => d.Litter__c == null ? null : new Map<String, Object>{ 'name' => d.Litter__r.Name, 'bornOn' => WCF_DogHealth.etDay(d.Litter__r.Date_of_Birth__c) },
+            'sire' => parent(up.get(sire), top), 'dam' => parent(up.get(dam), top), 'siblings' => kin, 'puppies' => puppies, 'grandpuppies' => grandpuppies
+        };
+    }
+    static Map<String, Object> parent(Dog__c p, Map<Id, Dog__c> top) {
+        if (p == null) return null;
+        Map<String, Object> m = node(p, 'parent');
+        m.put('sire', node(top.get(p.Litter__r?.Sire__c), 'grandparent'));
+        m.put('dam', node(top.get(p.Litter__r?.Dam__c), 'grandparent'));
+        return m;
+    }
+    static Map<String, Object> node(Dog__c d, String kin) {
+        if (d == null) return null;
+        Map<String, Object> m = facts(d);
+        m.put('kin', kin);
+        return m;
+    }
+
+    /** Parents are kept on the litter, so they are set for every dog in it at once. A dog with no litter gets one of its own. */
+    without sharing class Writer {
+        void setParents(Id dogId, Id sire, Id dam) {
+            Dog__c d = [SELECT Id, Name, Date_of_Birth__c, Litter__c FROM Dog__c WHERE Id = :dogId FOR UPDATE];
+            if (sire != null && sire == dam) throw fail(400, 'same_dog');
+            Set<Id> litter = new Set<Id>{ d.Id };
+            if (d.Litter__c != null) for (Dog__c x : [SELECT Id FROM Dog__c WHERE Litter__c = :d.Litter__c]) litter.add(x.Id);
+            for (Dog__c p : [SELECT Id, Sex__c FROM Dog__c WHERE Id IN (:sire, :dam)]) {
+                if (p.Sex__c == (p.Id == sire ? 'Female' : 'Male')) throw fail(400, 'wrong_sex');
+            }
+            // Nobody can be their own ancestor: walk up from the new parents.
+            Set<Id> look = new Set<Id>{ sire, dam };
+            look.remove(null);
+            for (Integer i = 0; i < 12 && !look.isEmpty(); i++) {
+                for (Id x : look) if (litter.contains(x)) throw fail(400, 'own_family');
+                Set<Id> next = new Set<Id>();
+                for (Dog__c x : [SELECT Litter__r.Sire__c, Litter__r.Dam__c FROM Dog__c WHERE Id IN :look AND Litter__c != null]) { next.add(x.Litter__r.Sire__c); next.add(x.Litter__r.Dam__c); }
+                next.remove(null);
+                look = next;
+            }
+            if (d.Litter__c != null) {
+                update new Litter__c(Id = d.Litter__c, Sire__c = sire, Dam__c = dam);
+            } else if (sire != null || dam != null) {
+                Litter__c l = new Litter__c(Name = (d.Name + ' litter').left(80), Date_of_Birth__c = d.Date_of_Birth__c, Sire__c = sire, Dam__c = dam);
+                insert l;
+                update new Dog__c(Id = d.Id, Litter__c = l.Id);
+            }
+        }
+    }
+
+    // =========================== helpers ===========================
+    /** A dog this user can see. */
+    static Id theDog(Object raw) {
+        Id x = WCF_DogHealth.idOf(raw, Dog__c.SObjectType);
+        if (x == null) throw fail(400, 'bad_request');
+        if ([SELECT Id FROM Dog__c WHERE Id = :x WITH USER_MODE].isEmpty()) throw fail(404, 'not_found');
+        return x;
+    }
+    static WCF_Dog_Heat__c theHeat(Object raw) {
+        Id x = WCF_DogHealth.idOf(raw, WCF_Dog_Heat__c.SObjectType);
+        if (x == null) throw fail(400, 'bad_request');
+        List<WCF_Dog_Heat__c> hs = [SELECT Id, Dog__c, Handler__c, Seen_By_Staff__c FROM WCF_Dog_Heat__c WHERE Id = :x AND Dog__c != null WITH USER_MODE];
+        if (hs.isEmpty()) throw fail(404, 'not_found');
+        return hs[0];
+    }
+
+    static String str(Object o) { return o instanceof String ? (String) o : null; }
+    static Map<String, Object> body(RestRequest req) {
+        try {
+            Object o = JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
+            if (o instanceof Map<String, Object>) return (Map<String, Object>) o;
+        } catch (Exception e) { throw fail(400, 'bad_request'); }
+        throw fail(400, 'bad_request');
+    }
+    static String route(RestRequest req) {
+        return req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfappdogs/v1/').removeEnd('/').toLowerCase();
+    }
+    static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
+    static void send(Integer status, Object o) {
+        RestResponse res = RestContext.response;
+        if (res == null) return;
+        res.statusCode = status;
+        res.addHeader('Content-Type', 'application/json');
+        res.addHeader('Cache-Control', 'no-store');
+        res.responseBody = Blob.valueOf(JSON.serialize(o));
+    }
+}

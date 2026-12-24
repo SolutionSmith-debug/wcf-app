@@ -33,6 +33,8 @@ import { governance } from "./governance";
 import { staffAccess } from "./staff-access";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
+import { dogHealth } from "./dog-health";
+import { dogs } from "./dogs";
 import { impact, sponsor } from "./member-donor";
 import { member } from "./member";
 import { memberEvents } from "./member-events";
@@ -493,6 +495,7 @@ member.route("/application", application);
 member.route("/handler", handler);
 // A dog's emergency page, insurance, training record and card (dog-tag.ts). Off unless DOG_EMERGENCY is "1".
 member.route("/dog-emergency", dogTag);
+member.route("/dog-health", dogHealth);
 member.route("/checkin", checkin);
 // When they can start a class, and the place held for them (class-dates.ts). How long a form took (form-time.ts).
 member.route("/class-dates", classDates);
@@ -532,6 +535,8 @@ app.route("/api/member", member);
 // Messaging someone, or logging a call, from a follow-up.
 app.route("/api/outreach", reach);
 app.route("/api/handler-uploads", handlerStaff);
+// Every dog, its heats, papers and family (dogs.ts).
+app.route("/api/dogs", dogs);
 app.route("/api/accounts", accounts);
 // Systems & Governance for Salesforce admins: limits and storage meters, the quarterly access review (governance.ts).
 app.route("/api/governance", governance);
