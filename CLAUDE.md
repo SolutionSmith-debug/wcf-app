@@ -21,6 +21,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   every screen, pages can be pinned, links move inside their group, and groups move. Kept in that browser only, and the same notices say so.
   Nothing opens or moves by itself, except that the app folds a member's Resiliency group once when they finish. It never decides who may open
   a page. A new staff page is a line in `NAV` (`Shell.tsx`); a new member page also needs an area in `src/lib/member-menu.ts` (a test checks).
+  The member menu also fits where the person is (Seth, Dec 23 2026; `fits` in that file, `GET /api/member/place`): no Resiliency area for
+  someone not in Resiliency, weekly checks while a class runs or one is still open, Graduates once they finish. If that can't be read,
+  every page shows. It only shapes the menu. The course has no page of its own: it is "About the course" on My class (`AboutCourse.tsx`).
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
@@ -145,7 +148,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (`src/lib/member-events.ts`), never the browser's: when WCF changes the policies page, change the version and everyone is asked again.
 - Hours outside an event (`worker/hours.ts`, `hours-link.ts`, `hours-staff.ts`, `hours-pdf.ts`, Apex `WCF_VolunteerHours`, `WCF_MemberHours`, `WCF_AppHours`; Seth
   and A.J., Dec 23 2026): a volunteer logs them in the app or from their own link; only super admins and community relations approve, change,
-  leave out or add them, never their own. Nothing counts or reaches a certificate before that. The volunteer is told only that hours weren't
+  leave out or add them, never their own. On `/volunteers`, "To approve" is its own tab, and staff find a volunteer
+  once for everything they do for them (`src/components/volunteers/OneVolunteer.tsx`). Nothing counts or reaches a certificate before that. The volunteer is told only that hours weren't
   counted, never why or by whom. The link (`/hours#…`, 90 days) opens those hours and nothing else, and never signs anyone in; its token
   stays after the # and in request bodies. The certificate carries no signature until WCF says whose. The log gets whose record and the step only. Never an agent tool.
 - Event sign-ups, staff side (`/event-signups`, `worker/event-signups.ts`, Apex `WCF_AppEventSignups`, permission set `WCF_Volunteer_Staff`):
@@ -202,6 +206,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A log is the member's own. "The member can choose to share": sharing starts off, the words they agree to are `SHARE_TERMS` (new words = a
   new version = staff see nobody who agreed to the old ones), and off takes it away at once. Then the Shared workout logs role
   (`WCF_Fitness_Viewer`) sees days and minutes a week from that day on: never a note, the kind of workout or how hard it felt, never their own.
+  They get that tab first (Seth, Dec 23 2026).
 - Any admin writes the workouts, challenges and recipes; nothing shows until an admin shows it. A challenge's goal and dates are locked once someone joins.
 - Members see only their own progress: never who else joined, or how many. No calories, weight, streaks or rankings.
 - A quiet or lighter log is a reason to say hello, never a sign of how someone is: no follow-up is made from it, and member copy never says WCF watches it.
