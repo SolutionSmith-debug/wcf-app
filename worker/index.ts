@@ -27,6 +27,8 @@ import { pollInterest } from "./interest";
 import { readOutbox } from "./mail";
 import { application, settlePayments } from "./application";
 import { checkin } from "./checkin";
+import { classDates } from "./class-dates";
+import { classNotes } from "./class-notes";
 import { governance } from "./governance";
 import { staffAccess } from "./staff-access";
 import { handler } from "./handler";
@@ -56,6 +58,8 @@ import { approvals } from "./approvals";
 import { merges } from "./merge";
 import { board } from "./board";
 import { teams } from "./teams";
+import { nextClass } from "./next-class";
+import { formTimeMember, formTimeStaff } from "./form-time";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
 import { finance } from "./finance";
@@ -72,6 +76,9 @@ import { progress } from "./progress";
 import { dogReview } from "./dog-review";
 import { alerts } from "./alerts";
 import { eventsStaff, volunteersStaff } from "./events-staff";
+import { memberHours } from "./hours";
+import { hoursLink } from "./hours-link";
+import { hoursStaff } from "./hours-staff";
 import { memberPass } from "./member-pass";
 import { todo } from "./todo";
 import { websiteEvents } from "./website-events-routes";
@@ -464,12 +471,16 @@ app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
 member.route("/application", application);
 member.route("/handler", handler);
 member.route("/checkin", checkin);
+// When they can start a class, and the place held for them (class-dates.ts). How long a form took (form-time.ts).
+member.route("/class-dates", classDates);
+member.route("/form-time", formTimeMember);
 // Profile photos: their own, and their classmates' and fellow graduates' (photo.ts).
 member.route("/photo", photo);
 // WCF events and volunteering for every account, and whether WCF has them in a program (member-events.ts).
 member.route("/", memberEvents);
 // Volunteers and donors creating an account by themselves (signup.ts). Off unless SUPPORTER_SIGNUP is "1".
 member.route("/signup", signup);
+member.route("/hours", memberHours);
 // The member community: class and graduates spaces (forum.ts). Off unless MEMBER_COMMUNITY is "1".
 member.route("/forum", forum);
 // Private messages between two graduates (messages.ts). Off with the community, and until a super admin switches them on.
@@ -508,6 +519,10 @@ app.route("/api/merge", merges);
 app.route("/api/board", board);
 // Resiliency teams: build them by drag and drop; Salesforce keeps each team's Google Chat space in step (teams.ts).
 app.route("/api/teams", teams);
+// The next class: who is expected, swaps, missed sessions (next-class.ts), facilitators' notes (class-notes.ts), time on forms (form-time.ts).
+app.route("/api/next-class", nextClass);
+app.route("/api/class-notes", classNotes);
+app.route("/api/form-time", formTimeStaff);
 // Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).
 app.route("/api/tools", tools);
 // My work: everything waiting on the signed-in staff member, by track (todo.ts).
@@ -542,6 +557,9 @@ app.route("/api/giving", giving);
 // Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
 app.route("/api/events", eventsStaff);
 app.route("/api/volunteers", volunteersStaff);
+// Hours for work outside an event: staff approve them, and a volunteer without an account logs them from a link.
+app.route("/api/volunteer-hours", hoursStaff);
+app.route("/api/hours-link", hoursLink);
 // Website events: post, take down and archive events on warriorschoice.org (website-events-routes.ts).
 app.route("/api/website-events", websiteEvents);
 // App events: which events the app shows to volunteers, donors and members (app-events.ts).

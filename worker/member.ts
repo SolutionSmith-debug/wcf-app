@@ -334,6 +334,8 @@ const sampleSignIn = (id: string, contactId: string, email: string) => async (c:
   return c.redirect("/member", 302);
 };
 member.get("/sample", sampleSignIn("sample", "003SAMPLE0000001", "sample.member@example.org"));
+/** Someone waiting for a class, with a place held for them (class-dates.ts). */
+member.get("/sample/waiting", sampleSignIn("sample-waiting", "003SAMPLE0000002", "sample.waiting@example.org"));
 /** A volunteer or donor who isn't in a program (member-me.ts). */
 member.get("/sample/supporter", sampleSignIn("sample-supporter", "003SAMPLE0000009", "sample.supporter@example.org"));
 

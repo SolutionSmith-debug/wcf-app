@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Check_In_Method__c</fullName>
-    <description>How the WCF web app recorded these hours: Scan (a QR pass), Tap (their name on the sign-up list), Walk-in (not signed up beforehand), Entered (hours added afterwards).</description>
+    <description>How the WCF web app recorded these hours: Scan (a QR pass), Tap (their name on the sign-up list), Walk-in (not signed up beforehand), Entered (hours added afterwards), Logged (the volunteer sent them for approval).</description>
     <label>Check-In Method</label>
     <required>false</required>
     <type>Picklist</type>
@@ -28,6 +28,11 @@
                 <fullName>Entered</fullName>
                 <default>false</default>
                 <label>Entered</label>
+            </value>
+            <value>
+                <fullName>Logged</fullName>
+                <default>false</default>
+                <label>Logged</label>
             </value>
         </valueSetDefinition>
     </valueSet>

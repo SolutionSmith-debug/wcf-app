@@ -21,6 +21,7 @@ import { EventsPage } from "./Events";
 import { PracticePage } from "./PracticePage";
 import { ForumPage } from "./ForumPage";
 import { GraduatesPage } from "./GraduatesPage";
+import { HoursLinkPage } from "./HoursLinkPage";
 import { HomePage } from "./HomePage";
 import { MessagesPage } from "./MessagesPage";
 import { NearbyPage } from "./NearbyPage";
@@ -62,6 +63,8 @@ export default function MemberApp({ page, n, event, tab }: { page: MemberPage; n
   // Creating an account and resetting a password work whether or not someone is signed in here.
   if (page === "join") return <Join onIn={onIn} />;
   if (page === "signup") return <SignUp onIn={onIn} />;
+  // A volunteer's own link works without an account, signed in or not.
+  if (page === "hours") return <HoursLinkPage />;
   if (page === "reset") return <Reset onIn={onIn} />;
   if (state.kind === "loading") return <div className="boot" aria-busy="true" />;
   if (state.kind === "out") return <SignIn ended={state.ended} onIn={onIn} />;

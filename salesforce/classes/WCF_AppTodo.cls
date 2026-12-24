@@ -26,7 +26,7 @@ global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
         'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads',
-        'posts', 'volunteerHours', 'grants', 'recurring', 'thanks', 'giftCheck'
+        'posts', 'volunteerHours', 'hoursToApprove', 'grants', 'recurring', 'thanks', 'giftCheck'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
     public static final Map<String, String> TRACK_PERMS = new Map<String, String>{
@@ -97,6 +97,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'uploads') return uploads();
         if (k == 'posts') return FeatureManagement.checkPermission(WCF_Forum.PERM) ? SYS.posts() : null;
         if (k == 'volunteerHours') return volunteerHours();
+        if (k == 'hoursToApprove') return hoursToApprove();
         if (k == 'grants') return grants();
         if (k == 'recurring') return recurring();
         if (k == 'thanks') return thanks();
@@ -269,6 +270,17 @@ global with sharing class WCF_AppTodo {
                 rows.add(byEvent.get(c));
             }
             byEvent.get(c).put('n', (Integer) byEvent.get(c).get('n') + 1);
+        }
+        return rows;
+    }
+
+    /** Hours volunteers logged for work outside an event (WCF_AppHours). Who and since when, never the hours or what they did. */
+    static List<Object> hoursToApprove() {
+        if (!WCF_AppHours.allowed()) return null;
+        List<Object> rows = new List<Object>();
+        for (Object o : WCF_AppHours.waiting(MAX_ROWS)) {
+            Map<String, Object> h = (Map<String, Object>) o;
+            if (h.get('own') != true) rows.add(new Map<String, Object>{ 'id' => h.get('id'), 'who' => h.get('name'), 'since' => h.get('sentOn') });
         }
         return rows;
     }

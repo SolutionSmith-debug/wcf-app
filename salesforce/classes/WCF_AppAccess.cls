@@ -51,7 +51,7 @@ global with sharing class WCF_AppAccess {
     /** The only permission sets this class ever assigns or removes. Never add one that isn't the app's own. */
     public static final List<String> ROLES = new List<String>{
         APP,
-        'WCF_Checkin_Staff', 'WCF_Weekly_Checks_Staff', 'WCF_Training_Staff', 'WCF_Handler_Uploads', 'WCF_Volunteer_Staff',
+        'WCF_Checkin_Staff', 'WCF_Weekly_Checks_Staff', 'WCF_Class_Staff', 'WCF_Training_Staff', 'WCF_Handler_Uploads', 'WCF_Volunteer_Staff',
         'WCF_Website_Events', 'WCF_Store_Orders', 'WCF_Participant_Progress', 'WCF_Community_Moderator', 'WCF_Fitness_Viewer', 'WCF_Service_Dog_Health',
         'WCF_Development',
         'WCF_Donor_Pages', 'WCF_App_Agent',
@@ -67,7 +67,7 @@ global with sharing class WCF_AppAccess {
     /** The only permission sets a track may be made of. Never add a safety, score, money, board or super admin role. */
     static final Set<String> TRACK_PARTS = new Set<String>{
         APP, 'WCF_Track_Resiliency', 'WCF_Track_K9', 'WCF_Track_Community',
-        'WCF_Checkin_Staff', 'WCF_Weekly_Checks_Staff', 'WCF_Google_Chat', 'WCF_Training_Staff', 'WCF_Handler_Uploads', 'WCF_Service_Dog_Health',
+        'WCF_Checkin_Staff', 'WCF_Weekly_Checks_Staff', 'WCF_Class_Staff', 'WCF_Google_Chat', 'WCF_Training_Staff', 'WCF_Handler_Uploads', 'WCF_Service_Dog_Health',
         'WCF_Volunteer_Staff', 'WCF_Website_Events', 'WCF_Store_Orders'
     };
     static final String TRACK_PROFILE = 'Minimum Access';

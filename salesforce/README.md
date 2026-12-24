@@ -847,6 +847,28 @@ tests, then the `WCF_Member_Service` and `WCF_Weekly_Checks_Staff` permission se
 an older app that sends no fingerprint still works with it, but this app needs the fingerprint it gives. The question text is WCF's course material:
 load it as records, never in this repo.
 
+## Class dates, the next class, class notes and time on forms (Seth and A.J., Dec 23 2026)
+Built on the seat offers for Resiliency classes. Nothing is scheduled and the missed-session rule starts switched off.
+- **Seats:** `classes/WCF_CohortSeats.cls` offers an open seat to the person who has waited longest **and whose dates fit**
+  (`Contact.Class_Start_From__c` / `Class_Start_To__c`; empty or past dates mean any time works). `WCF_Seat_Offer__c` keeps each offer.
+  A class offers seats only while its `Seat_Assignment__c` says so, which staff still set in Salesforce.
+- **Next class page:** `WCF_AppNextClass` (`/wcfapp/v1/next-class/*`): who said yes, who is being held a place, who is waiting, and who
+  has missed sessions. Hold a place, record a yes, take someone out, swap, move to the next class, keep in this class. A
+  reason is needed when someone goes ahead of a longer wait. Taking someone out sends them no email. Nobody acts on their own record.
+- **Missed sessions:** `WCF_ClassRules`. A miss is a night with attendance recorded for the class that the person was not at, at
+  all, and did not make up in time. Not counted: a night Zoom sent nothing for, joining part of one, an open or finished make-up,
+  a make-up link that went out late, nights before they joined. `WCF_Class_Rule__c` (a super admin changes it on the page): on or
+  off, how many (2), and whether in a row (no). More than 10 people in one run: nobody is moved and staff are told.
+  They keep their wait date and get one email. Go-live: schedule `WCF_ClassRules` daily after the 10:00 AM ET run of `WCF_ResiliencyOps`.
+- **Class notes:** `WCF_AppClassNotes`, `WCF_Class_Note__c`: how each person did, by facilitators. Never shown to the person.
+- **Member side:** `WCF_MemberClassDates` (`/wcfmember/v1/class-dates/*`): pick dates, answer a held place, give a place up.
+- **Time on forms:** `WCF_MemberFormTime` saves seconds for each part of a check-in or the service dog application in
+  `WCF_Form_Time__c`, never an answer; `WCF_AppFormTime` gives staff the usual time, nothing for fewer than 5 people, and who
+  went through one very fast.
+- **Who:** `permissionsets/WCF_Class_Staff` ("Class planning" on Staff access; also in the Resiliency track). The member classes are in
+  `WCF_Member_Service`: deploy that set only from the newest main.
+- Deploy order: fields and objects, the classes, the permission sets, the track group, then the tests.
+
 ## Staff time and Spending
 Seth, Dec 21 2026: staff log the time they spend (outreach or any other task) so WCF can see what its work
 costs; super admins see that cost over 6, 12 or 18 months. Cost tracking only: no payroll rules, no weekly
@@ -896,7 +918,7 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   (adding a Campaign Member for a walk-in), and V4S keeps the Contact's hour totals. Undo (within 12 hours) deletes a
   check-in made at the door, or puts a converted sign-up back to Confirmed.
 - New fields on Volunteer Hours: `Checked_In_At__c`, `Checked_Out_At__c` (date/time) and `Check_In_Method__c`
-  (Scan, Tap, Walk-in, Entered).
+  (Scan, Tap, Walk-in, Entered, and Logged for work outside an event, below).
 - `classes/WCF_AppEvents.cls` — `/services/apexrest/wcfevents/v1/*`, with sharing, run as the staff member:
   `events`, `event`, POST `checkin`, `undo`, `checkout`, `hours`, `hoursall`, `walkin`, GET/POST `log`, and
   `volunteers` (skills from `GW_Volunteers__Volunteer_Skills__c`, groups from `WCF_VolunteerSkills`). Sends names,
@@ -915,6 +937,25 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   Salesforce.
 Deploy: the three fields, `WCF_AppEvents`, the test, then the permission set. Needs `WCF_VolunteerSkills`,
 `WCF_AppSafety` and `WCF_AppApi` already there.
+
+### Work outside an event (Seth and A.J., Dec 23 2026)
+A volunteer logs hours for work that wasn't at an event, a super admin or community relations approves, changes or leaves
+them out (or enters them), and approved hours go on a certificate for the volunteer or their employer.
+- An entry is a Volunteer Hours record with `Work_Kind__c` filled in. Status Prospect = waiting (it counts nowhere),
+  Completed = approved, Canceled = not counted. Never "Web Sign Up": V4S has its own emails for that status.
+- Entries hang on one standing campaign, "Volunteer work outside events" (record type `Volunteers_Campaign`, no date, not
+  active, `App_Listing__c` Hidden), with one job. `WCF_VolunteerHours` makes both the first time and finds them by name, so
+  don't rename them. V4S puts everyone with hours on a campaign's member list; the class takes them off again, so this
+  work never shows as an event sign-up in the community relations reports.
+- Fields: `Work_Kind__c`, `Work_Place__c` (the app keeps the same lists, `src/lib/volunteer-hours.ts`), `Work_Details__c`,
+  `Submitted_At__c`, `Hours_Sent__c` (the hours as the volunteer sent them), `Reviewed_At__c`, `Reviewed_By__c`.
+- `classes/WCF_VolunteerHours.cls` — the rules. `classes/WCF_MemberHours.cls` + test — `/wcfmemberhours/v1/*`, for the member
+  service user: `mine`, POST `log`, `undo`. `classes/WCF_AppHours.cls` + test — `/wcfhours/v1/*`, for staff: `waiting`, `person`, POST
+  `approve`, `decline`, `add`. Needs `WCF_Super_Admin` or the community relations track, and `WCF_Volunteer_Staff`; never one's own hours.
+- `WCF_AppEvents` lists this work by its kind, `WCF_MemberEvents` too, and `WCF_AppTodo` has the area `hoursToApprove`.
+- Hours at a Private event are never on a volunteer's page or certificate.
+- Deploy order: the fields and the new `Check_In_Method__c` value, the three classes with `WCF_AppEvents`, `WCF_MemberEvents`, `WCF_AppTodo` and
+  the tests in one go, then `WCF_Volunteer_Staff` and `WCF_Member_Service`, then the app.
 
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.

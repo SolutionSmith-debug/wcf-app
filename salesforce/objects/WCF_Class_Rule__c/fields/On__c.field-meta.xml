@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>On__c</fullName>
+    <description>On: someone who has missed this many sessions is moved to the next class the next morning. Off: staff only see who is at the limit.</description>
+    <label>Move People Automatically</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

@@ -133,6 +133,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Volunteering needs an agreement to WCF's volunteer policies and waiver, saved on the person's record ("Yes, we should save it to their
   record"): a `WCF_Volunteer_Agreement__c` with the day, version and words, never edited. The words and version are `VOLUNTEER_TERMS`
   (`src/lib/member-events.ts`), never the browser's: when WCF changes the policies page, change the version and everyone is asked again.
+- Hours outside an event (`worker/hours.ts`, `hours-link.ts`, `hours-staff.ts`, `hours-pdf.ts`, Apex `WCF_VolunteerHours`, `WCF_MemberHours`, `WCF_AppHours`; Seth
+  and A.J., Dec 23 2026): a volunteer logs them in the app or from their own link; only super admins and community relations approve, change,
+  leave out or add them, never their own. Nothing counts or reaches a certificate before that. The volunteer is told only that hours weren't
+  counted, never why or by whom. The link (`/hours#…`, 90 days) opens those hours and nothing else, and never signs anyone in; its token
+  stays after the # and in request bodies. The certificate carries no signature until WCF says whose. The log gets whose record and the step only. Never an agent tool.
 - Event sign-ups, staff side (`/event-signups`, `worker/event-signups.ts`, Apex `WCF_AppEventSignups`, permission set `WCF_Volunteer_Staff`):
   who signed up for which events, and notes on how each person did and what to ask them first for (`WCF_Event_Note__c`). A Private
   event never shows. Nobody sees or writes notes about themselves; the person never sees one in the app. A note is taken off, never
@@ -200,6 +205,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A change never touches a past try (each try keeps the questions as asked). Removed means switched off, never deleted.
 - Never an agent tool, no export. The audit log gets the class, person, question or week: never the words, answers or scores.
 - Question text is WCF's course material: in Salesforce only, never in this repo (sample questions are invented).
+
+## Classes: dates, the next class, notes, time on forms (Seth and A.J., Dec 23 2026)
+- `/resiliency/next` (`worker/next-class.ts`, Apex `WCF_AppNextClass`): who is expected, who waits, who missed sessions. `WCF_CohortSeats` alone
+  decides who is offered a seat: longest wait first, whose dates fit. Staff may go out of order with a reason. Taking someone out sends no email.
+- `WCF_ClassRules` alone says what a missed session is. The rule (2 missed, in a row or not, on or off) is a setting a super admin
+  changes, never code. It starts off. Being moved to the next class is never worded as a decline.
+- `/resiliency/notes` (`worker/class-notes.ts`): how each person did. Staff only: never shown to the person, nobody sees notes about themselves.
+- Members pick dates and answer a held place on My class (`worker/class-dates.ts`). They never see a class name, who else waits, or their place in line.
+- Time on forms (`worker/form-time.ts`, `/resiliency/time`): seconds and part names only, never an answer, and the member privacy notice says so.
+  Nothing worked out for fewer than 5 people. Time is a hint to talk to someone, never a score.
+- The role is `WCF_Class_Staff`. Never an agent tool, no export. The audit log gets the step and record: never a note, a reason or a time.
 
 ## One person, one record (Seth, Dec 23 2026)
 - Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,

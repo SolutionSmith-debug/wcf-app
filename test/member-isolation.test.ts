@@ -17,6 +17,7 @@ import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, 
 import { FITNESS_BASE } from "../worker/fitness";
 import { SHARE_TERMS } from "../src/lib/fitness";
 import { MESSAGES_PATH, messagesFake, mf, resetMessages, talk } from "./messages-fake";
+import { HOURS_PATH, ENTRY, WAIT_A, WAIT_B, hf, hoursFake, resetHours } from "./hours-fake";
 import { DOG, DONOR_PATH, OLD, TABLE, df, donorFake, resetDonor, sfReport } from "./donor-fake";
 import { seal } from "../worker/crypto";
 import { now } from "../worker/session";
@@ -200,6 +201,28 @@ const givingRecord = (contactId: string, name: string, amount: number) => ({
   gifts: [{ on: "2026-03-05", kind: "Gift", amount, refunded: 0, part: false, value: 0, goods: false, description: null, id: "006WK0000000LEAKAA", record: "staff leak", campaign: "leak gala" }],
 });
 let giving: Record<string, unknown> = {};
+/** WCF_MemberClassDates per Contact, with things it should never send, and what WCF_MemberFormTime was sent. */
+let dates: Record<string, Record<string, unknown>> = {};
+let times: Record<string, unknown>[] = [];
+/** What Salesforce answers a change with, when it isn't the member's own record. */
+let datesAnswer: (() => Response) | null = null;
+const datesRecord = (contactId: string, start: string) => ({
+  contactId, state: "offered", from: "2027-01-05", to: "2027-04-01", start, dayTime: "Tuesdays, 7 PM", classes: [{ start, dayTime: "Tuesdays, 7 PM", name: "Class LEAK", seats: 4 }, { start: "soon" }],
+  rule: { misses: 2, inARow: false }, cohort: "Class LEAK", placeInLine: 7, offerId: "a5OWK0000000LEAKAA",
+});
+function datesFake(u: URL, init?: RequestInit): Response {
+  if ((init?.method ?? "GET") === "GET") {
+    const d = [...u.searchParams.keys()].join() === "contact" && u.pathname.endsWith("/mine") ? dates[u.searchParams.get("contact")!] : null;
+    return d ? json(d) : json({ error: "not_found" }, 404);
+  }
+  if (u.search) return json({ error: "bad_request" }, 400);
+  if (datesAnswer) return datesAnswer();
+  const b = JSON.parse(String(init?.body)) as { contact: string; from?: string | null; to?: string | null; start?: string; yes?: boolean }, d = dates[b.contact];
+  if (u.pathname.endsWith("/pick")) Object.assign(d, { from: b.from, to: b.to });
+  else if (b.start !== d.start) return json({ error: "changed" }, 409);
+  else Object.assign(d, u.pathname.endsWith("/answer") && b.yes ? { state: "booked" } : { state: "waiting" });
+  return json(d);
+}
 let tokens = 0;
 function salesforce() {
   tokens = 0;
@@ -238,6 +261,12 @@ function salesforce() {
       const a = giving[u.searchParams.get("contact") ?? ""];
       return a ? json(a) : json({ error: "not_found" }, 404);
     }
+    if (u.pathname.startsWith("/services/apexrest/wcfmember/v1/class-dates/")) return datesFake(u, init);
+    if (u.pathname === "/services/apexrest/wcfmember/v1/form-time/add") {
+      const b = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      times.push(b);
+      return json({ contactId: b.contact, ok: true });
+    }
     if (u.pathname === "/services/apexrest/wcfmember/v1/call") {
       if ((init?.method ?? "GET") === "GET") {
         const id = u.searchParams.get("contact") ?? "";
@@ -265,6 +294,7 @@ function salesforce() {
       return json({ contactId: b.contact, zoomTestedOn: z.on, enrollmentId: "a1PWK0000000LEAKAA" });
     }
     if (u.pathname.startsWith(`${EVENTS}/`)) return eventsFake(u, init);
+    if (u.pathname.startsWith(HOURS_PATH)) return hoursFake(u, init);
     if (u.pathname === "/services/apexrest/wcfmember/v1/course") {
       return u.search ? json({ error: "bad_request" }, 400) : json(classRecord(CONTACT_A, "x").course);
     }
@@ -334,6 +364,9 @@ beforeEach(async () => {
   certs = { [CONTACT_A]: certRecord(CONTACT_A, "Ann Example", "1 Ann St"), [CONTACT_B]: certRecord(CONTACT_B, "Bo Example", "2 Bo Rd") };
   attendance = { [CONTACT_A]: attRecord(CONTACT_A, true), [CONTACT_B]: attRecord(CONTACT_B, false) };
   giving = { [CONTACT_A]: givingRecord(CONTACT_A, "Ann", 41), [CONTACT_B]: givingRecord(CONTACT_B, "Bo", 73) };
+  dates = { [CONTACT_A]: datesRecord(CONTACT_A, "2027-02-02"), [CONTACT_B]: datesRecord(CONTACT_B, "2027-03-02") };
+  times = [];
+  datesAnswer = null;
   progress = { [CONTACT_A]: progressRecord(CONTACT_A), [CONTACT_B]: { contactId: CONTACT_B, items: [] } };
   binderAnswerFor = null;
   interest = []; interestPaged = false; people = {}; staffItems = []; staffDue = []; staffHandlers = []; staffSessions = [];
@@ -423,16 +456,75 @@ describe("a member sees their own record and nothing else", () => {
     expect((await new Browser(e).go("/api/member/graduates")).status).toBe(401);
   });
 
+  it("class dates: a member sees and changes their own, and names nobody", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const raw = await (await a.go("/api/member/class-dates")).text();
+    expect(JSON.parse(raw)).toEqual({ state: "offered", from: "2027-01-05", to: "2027-04-01", start: "2027-02-02", dayTime: "Tuesdays, 7 PM", classes: [{ start: "2027-02-02", dayTime: "Tuesdays, 7 PM" }], rule: { misses: 2, inARow: false } });
+    expect(raw).not.toMatch(/LEAK|003WK|placeInLine|seats/);
+    const day = todayEt();
+    for (const k of ["contact", "contactId", "id", "cohort"]) {
+      for (const [p, b] of [["", { from: null, to: null }], ["/answer", { start: "2027-02-02", yes: true }], ["/leave", { start: "2027-02-02" }]] as const) {
+        expect((await a.post(`/api/member/class-dates${p}`, { ...b, [k]: CONTACT_B })).status, `${p} ${k}`).toBe(400);
+        expect((await a.post(`/api/member/class-dates${p}?${k}=${CONTACT_B}`, b)).status, `${p} ?${k}`).toBe(400);
+      }
+      expect((await a.go(`/api/member/class-dates?${k}=${CONTACT_B}`)).status).toBe(400);
+    }
+    for (const b of [{ from: day, to: null }, { from: "2020-01-01", to: day }, { from: "2027-02-31", to: "2027-03-31" }, { from: day, to: "2099-01-01" }, { from: 5, to: day }]) expect((await a.post("/api/member/class-dates", b)).body, JSON.stringify(b)).toEqual({ error: "bad_dates" });
+    expect((await a.go(`/api/member/class-dates/${CONTACT_B}`)).status).toBe(404);
+    expect(seen.some((s) => s.url.includes("/class-dates/") && s.method === "POST")).toBe(false);
+    // Bo's class day, answered by Ann: refused, and hers is unchanged.
+    expect(await a.post("/api/member/class-dates/answer", { start: "2027-03-02", yes: true })).toEqual({ status: 409, body: { error: "class_changed" } });
+    expect((await a.post("/api/member/class-dates", { from: day, to: day })).body).toMatchObject({ from: day, to: day });
+    expect((await a.post("/api/member/class-dates/answer", { start: "2027-02-02", yes: true })).body).toMatchObject({ state: "booked", from: null, classes: [] });
+    expect((await a.post("/api/member/class-dates/leave", { start: "2027-02-02" })).body).toMatchObject({ state: "waiting", start: null });
+    const sent = seen.filter((s) => s.url.includes("/class-dates/") && s.method === "POST").map((s) => (JSON.parse(s.body!) as { contact: string }).contact);
+    expect(new Set(sent)).toEqual(new Set([CONTACT_A]));
+    expect(dates[CONTACT_B]).toEqual(datesRecord(CONTACT_B, "2027-03-02"));
+    // The activity log says which step, never the dates.
+    const rows = (await env.DB.prepare("SELECT action, outcome, detail FROM audit_log WHERE action LIKE 'member.class_dates%' ORDER BY id").all()).results;
+    expect(rows.map((r) => [r.action, r.outcome])).toEqual([["member.class_dates.yes", "denied"], ["member.class_dates.pick", "ok"], ["member.class_dates.yes", "ok"], ["member.class_dates.leave", "ok"]]);
+    expect(JSON.stringify(rows)).not.toContain(day);
+    // An answer about someone else is never shown.
+    dates[CONTACT_A] = datesRecord(CONTACT_B, "2027-03-02");
+    const wrong = await a.go("/api/member/class-dates");
+    expect([wrong.status, await wrong.text()]).toEqual([502, '{"error":"salesforce_unavailable"}']);
+    datesAnswer = () => json(datesRecord(CONTACT_B, "2027-03-02"));
+    expect((await a.post("/api/member/class-dates", { from: null, to: null })).status).toBe(502);
+  });
+
+  it("time on a form is saved for the session's Contact, and carries no answer", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), good = { form: "Baseline", parts: { pcl5: 42 }, done: false };
+    for (const k of ["contact", "contactId", "id"]) {
+      expect((await a.post("/api/member/form-time", { ...good, [k]: CONTACT_B })).status, k).toBe(400);
+      expect((await a.post(`/api/member/form-time?${k}=${CONTACT_B}`, good)).status, `?${k}`).toBe(400);
+    }
+    expect((await a.post("/api/member/form-time", { ...good, parts: { pcl5: "often" } })).status).toBe(400);
+    expect(times).toEqual([]);
+    expect(await a.post("/api/member/form-time", good)).toEqual({ status: 200, body: { ok: true } });
+    expect(times).toEqual([{ contact: CONTACT_A, ...good }]);
+    expect((await a.go("/api/member/form-time")).status).toBe(404);
+    // Someone in no program can't see check-ins or class dates, but anyone with an account may apply for a dog.
+    const s = await join(CONTACT_S, "sam@example.org");
+    expect((await s.go("/api/member/class-dates")).status).toBe(404);
+    expect((await s.post("/api/member/class-dates", { from: null, to: null })).status).toBe(404);
+    expect((await s.post("/api/member/form-time", good)).status).toBe(404);
+    expect((await s.post("/api/member/form-time", { ...good, form: "Service dog application" })).status).toBe(200);
+    const out = new Browser(e);
+    expect([(await out.go("/api/member/class-dates")).status, (await out.post("/api/member/class-dates", { from: null, to: null })).status, (await out.post("/api/member/form-time", good)).status]).toEqual([401, 401, 401]);
+  });
+
   it("refuses every way of naming someone else's record", async () => {
     const seen = salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     for (const k of ["contact", "contactId", "contact_id", "id", "Contact", "contact%5B%5D"]) {
-      for (const p of ["home", "session", "class", "course", "classmates", "graduates", "call", "class.ics", "checkin", "photo", "photo/status", "me", "events", "volunteering"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
+      for (const p of ["home", "session", "class", "course", "classmates", "graduates", "call", "class.ics", "checkin", "photo", "photo/status", "me", "events", "volunteering", "hours", "hours/certificate/all.pdf"]) expect((await a.go(`/api/member/${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
     }
     for (const p of [`/api/member/home/${CONTACT_B}`, `/api/member/${CONTACT_B}`, `/api/member/person/${CONTACT_B}`, `/api/member/home/../person/${CONTACT_B}`,
       `/api/member/class/${CONTACT_B}`, `/api/member/course/${CONTACT_B}`, `/api/member/classmates/${CONTACT_B}`, `/api/member/graduates/${CONTACT_B}`,
       `/api/member/call/${CONTACT_B}`, `/api/member/rate/${CONTACT_B}`, `/api/member/class.ics/${CONTACT_B}`, `/api/member/checkin/${CONTACT_B}`,
-      `/api/member/checkin/form/${CONTACT_B}`, `/api/member/checkin/draft/${CONTACT_B}`, `/api/member/me/${CONTACT_B}`, `/api/member/events/${CONTACT_B}`, `/api/member/volunteering/${CONTACT_B}`,
+      `/api/member/checkin/form/${CONTACT_B}`, `/api/member/checkin/draft/${CONTACT_B}`, `/api/member/me/${CONTACT_B}`, `/api/member/events/${CONTACT_B}`, `/api/member/volunteering/${CONTACT_B}`, `/api/member/hours/${CONTACT_B}`,
       `/api/member/photo/${CONTACT_B}`, `/api/member/photo/status/${CONTACT_B}`, `/api/member/photo/of/${CONTACT_B}`, `/api/member/photo/of/${photoDoc(1)}`]) {
       expect([401, 404], p).toContain((await a.go(p)).status);
     }
@@ -3114,5 +3206,76 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     shares[CONTACT_A].version = "older words";
     expect((await page(a)).share).toEqual({ on: false, since: null });
     expect((await a.post(`${F}/share`, { on: false })).body).toEqual({ on: false, since: null });
+  });
+});
+
+describe("Volunteer hours outside an event: the member's own, waiting until WCF approves them", () => {
+  beforeEach(resetHours);
+  type Mine = { firstName: string; agreed: boolean; waiting: { ref: string; details: string }[]; approved: unknown[]; declined: Record<string, unknown>[] };
+
+  it("shows their own hours, with no record Id and nothing staff-only", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const raw = await (await a.go("/api/member/hours")).text(), d = JSON.parse(raw) as Mine;
+    expect(d).toMatchObject({ firstName: "Ann", agreed: false, waiting: [{ ...ENTRY, details: "ANN'S WORK" }], approved: [
+      { day: "2026-11-02", hours: 3, event: "Pantry Day", kind: null, place: null, details: null },
+      { day: "2025-05-02", hours: 4.25, event: null, kind: "Office and admin work", place: "My workplace", details: "Filed papers" },
+    ] });
+    expect(Object.keys(d.declined[0]).sort()).toEqual(["day", "details", "hours", "kind", "place"]);
+    expect(raw).not.toMatch(/a1HWK|003WK|LEAK|leak|Staff|@|Example|BEA/);
+    expect(seen.filter((s) => s.url.includes(HOURS_PATH)).every((s) => s.url.endsWith(`contact=${CONTACT_A}`))).toBe(true);
+  });
+
+  it("sends hours for the signed-in person only, and nobody takes back someone else's", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bea@example.org");
+    expect(await a.post("/api/member/hours", ENTRY)).toEqual({ status: 409, body: { error: "agree_first" } });
+    expect((await a.post("/api/member/hours", { ...ENTRY, agree: TERMS })).status).toBe(200);
+    expect(hf.sent.at(-1)).toEqual({ contact: CONTACT_A, ...ENTRY, terms: TERMS, wording: WORDING });
+    for (const k of ["contact", "contactId", "id", "status", "name"]) expect((await a.post("/api/member/hours", { ...ENTRY, [k]: CONTACT_B })).status, k).toBe(400);
+    expect((await a.go(`/api/member/hours?contact=${CONTACT_B}`, { method: "POST", body: ENTRY })).status).toBe(400);
+    for (const [bad, error] of [[{ hours: 2.3 }, "bad_hours"], [{ hours: 25 }, "bad_hours"], [{ day: "2020-01-01" }, "bad_day"], [{ day: "2099-01-01" }, "bad_day"], [{ kind: "Other" }, "bad_kind"], [{ place: "" }, "bad_place"], [{ details: " " }, "bad_details"], [{ details: "x".repeat(256) }, "bad_details"]] as const)
+      expect((await a.post("/api/member/hours", { ...ENTRY, ...bad })).body, JSON.stringify(bad)).toEqual({ error });
+    // A ref works for its own person only, and a record Id is not a ref.
+    const ref = (await (await b.go("/api/member/hours")).json<Mine>()).waiting[0].ref, before = hf.sent.length;
+    expect((await a.post("/api/member/hours/undo", { ref })).status).toBe(404);
+    expect((await a.post("/api/member/hours/undo", { ref: WAIT_B })).status).toBe(404);
+    expect((await a.post("/api/member/hours/undo", { ref, contact: CONTACT_B })).status).toBe(400);
+    expect(hf.sent).toHaveLength(before);
+    expect(((await b.post("/api/member/hours/undo", { ref })).body as unknown as Mine).waiting).toEqual([]);
+    expect(hf.people[CONTACT_A].waiting.map((w) => w.id)).toContain(WAIT_A);
+    const log = (await env.DB.prepare("SELECT detail FROM audit_log WHERE action = 'member.hours'").all<{ detail: string }>()).results.map((r) => r.detail);
+    expect(log).toEqual(["sent, account, agreed to the volunteer policies", "taken back, account"]);
+  });
+
+  it("the certificate carries their approved hours in the days asked for, and no others", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bea@example.org");
+    const words = async (p: string) => pdfWords(new Uint8Array(await (await a.go(`/api/member/hours/certificate/${p}.pdf`)).arrayBuffer())).words;
+    const all = await words("all");
+    expect(all).toContain("Ann Example");
+    expect(all).toContain("7.25 hours of volunteer service");
+    expect(all).toContain("Pantry Day");
+    expect(all).toContain("Filed papers");
+    expect(all).not.toMatch(/ANN'S WORK|Not this one|LEAK|Staff|Longo|leak@/);
+    expect(await words("2026")).toContain("3 hours of volunteer service");
+    expect(await words("2025-05-01_2025-05-31")).toContain("4.25 hours of volunteer service");
+    expect((await a.go("/api/member/hours/certificate/2024.pdf")).status).toBe(404);
+    for (const p of ["nope.pdf", "2026", CONTACT_B, `${CONTACT_B}.pdf`, "2026-05-01_2026-01-01.pdf"]) expect((await a.go(`/api/member/hours/certificate/${p}`)).status, p).toBe(400);
+    expect((await b.go("/api/member/hours/certificate/all.pdf")).status, "waiting hours make no certificate").toBe(404);
+    hf.more = true;
+    expect(await words("all")).toContain("Older hours are on record too");
+  });
+
+  it("an answer for someone else is refused, and signed out gets nothing", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    hf.answerFor = CONTACT_B;
+    expect((await a.go("/api/member/hours")).status).toBe(502);
+    expect((await a.go("/api/member/hours/certificate/all.pdf")).status).toBe(502);
+    expect((await a.post("/api/member/hours", { ...ENTRY, agree: TERMS })).status).toBe(502);
+    const out = new Browser(e);
+    for (const p of ["/hours", "/hours/certificate/all.pdf"]) expect((await out.go(`/api/member${p}`)).status, p).toBe(401);
+    for (const p of ["/hours", "/hours/undo"]) expect((await out.post(`/api/member${p}`, ENTRY)).status, p).toBe(401);
   });
 });

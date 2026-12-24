@@ -13,6 +13,7 @@ import {
   type CheckIn, type ClassSeats, type Leg, type PathData, type PathWindow, type Speed, type Step, type StepInfo, type WindowKey,
 } from "../lib/path";
 import { Section } from "../components/Section";
+import { FormTimeLink } from "./FormTimePage";
 import { HeatGrid, levelFor, type HeatCell } from "../components/charts/HeatGrid";
 import { AsTable, Slab } from "../components/charts/parts";
 import { RangeBars } from "../components/charts/RangeBars";
@@ -114,6 +115,7 @@ function Display({ d, since }: { d: PathData; since: WindowKey }) {
           <li>Days come only from dates in Salesforce. The page leaves a step out for anyone whose dates are missing or out of order.</li>
           <li>Nothing is worked out for a group of fewer than {d.minGroup}. Small groups move a lot when one person does.</li>
         </ul>
+        <p><FormTimeLink /></p>
       </Section>
     </>
   );

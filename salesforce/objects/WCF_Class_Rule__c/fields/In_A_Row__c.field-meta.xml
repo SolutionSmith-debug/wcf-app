@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>In_A_Row__c</fullName>
+    <description>Count only missed sessions in a row, instead of any.</description>
+    <label>In a Row Only</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>
