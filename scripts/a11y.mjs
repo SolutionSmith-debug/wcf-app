@@ -196,7 +196,7 @@ const memberSteps = (t) => [
     await t.go("/person/003SAMPLE0000003");
     await t.page.click("text=Record what happened");
     await t.page.click(".follow-up .update .radios label:nth-child(2)");
-    await t.page.waitForSelector("text=change its date instead");
+    await t.page.waitForSelector("text=moves to its own list");
     await t.page.click(".fu-owner button[aria-expanded]");
     // Pressed in the page: on a small phone the summary can sit under the bottom menu while the page is still settling.
     await t.page.$eval(".program summary", (el) => el.click());
