@@ -6,6 +6,7 @@
  *   GET  /services/apexrest/wcfapphandler/v1/media?id=<upload Id>   where one photo or video is in the app's storage, so the
  *                                                                  app can play it for this user
  *   POST /services/apexrest/wcfapphandler/v1/seen   {id}            mark one seen (the handler can no longer take it back)
+ *   GET, POST .../wcfapphandler/v1/dog-photo?dog=<Dog Id>            that dog's photo; the body is the JPEG
  *   GET  /services/apexrest/wcfapphandler/v1/due                    every dog record of handlers with an open placement, for
  *                                                                  that dog, with its next due date; the app works out which
  *                                                                  are coming due (the newest record of a kind counts)
@@ -41,6 +42,7 @@ global with sharing class WCF_AppHandler {
                 send(200, practice(Integer.valueOf(w)));
                 return;
             }
+            if (r == 'dog-photo') { Id dogId = dog(req.params.get('dog')); WCF_MemberPhoto.sendPicture(dogId, WCF_DogPhoto.photoOf(dogId)); return; }
             throw fail(404, 'not_found');
         } catch (StopException s) {
             send(s.status, err(s.code));
@@ -57,6 +59,16 @@ global with sharing class WCF_AppHandler {
         RestRequest req = RestContext.request;
         try {
             String r = route(req);
+            if (r == 'dog-photo') {
+                Id dogId = dog(req.params.get('dog'));
+                // Whoever looks after handlers' uploads: the same role that marks one seen.
+                if (!Schema.SObjectType.WCF_Handler_Upload__c.fields.Seen_By_Staff__c.isUpdateable()) throw fail(403, 'forbidden');
+                String no = WCF_DogPhoto.problem(req.requestBody);
+                if (no != null) throw fail(400, no);
+                WCF_DogPhoto.save(dogId, req.requestBody);
+                send(200, new Map<String, Object>{ 'dogId' => dogId, 'photo' => true });
+                return;
+            }
             if (r != 'seen') throw fail(404, 'not_found');
             Object o;
             try { o = JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString()); } catch (Exception e) { throw fail(400, 'bad_request'); }
@@ -163,8 +175,12 @@ global with sharing class WCF_AppHandler {
     static Map<String, Object> practice(Integer weeks) {
         Date since = Date.today().addDays(-7 * (weeks + 1));
         List<Object> handlers = new List<Object>();
-        for (Placement__c p : openPlacements())
-            handlers.add(new Map<String, Object>{ 'handlerId' => p.Recipient__c, 'handlerName' => p.Recipient__r?.Name, 'dogId' => p.Dog__c, 'dogName' => p.Dog__r?.Name });
+        List<Placement__c> ps = openPlacements();
+        Set<Id> dogIds = new Set<Id>();
+        for (Placement__c p : ps) dogIds.add(p.Dog__c);
+        Map<Id, Id> photos = WCF_DogPhoto.photosFor(dogIds);
+        for (Placement__c p : ps)
+            handlers.add(new Map<String, Object>{ 'handlerId' => p.Recipient__c, 'handlerName' => p.Recipient__r?.Name, 'dogId' => p.Dog__c, 'dogName' => p.Dog__r?.Name, 'photo' => photos.containsKey(p.Dog__c) });
         List<Object> sessions = new List<Object>();
         for (WCF_Practice_Session__c s : [SELECT Handler__c, Dog__c, Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c FROM WCF_Practice_Session__c
                                           WHERE Practice_Date__c >= :since AND Handler__c != null WITH USER_MODE
@@ -180,6 +196,15 @@ global with sharing class WCF_AppHandler {
                 'handlerId' => l.Handler__c, 'dogId' => l.Dog__c, 'skill' => l.Skill__c, 'percent' => l.Percent__c.intValue(), 'on' => String.valueOf(l.Set_On__c.date())
             });
         return new Map<String, Object>{ 'since' => String.valueOf(since), 'handlers' => handlers, 'sessions' => sessions, 'levels' => levels };
+    }
+
+    /** A dog this user can see. */
+    static Id dog(String raw) {
+        Id dogId;
+        try { dogId = Id.valueOf(raw); } catch (Exception e) { throw fail(400, 'bad_request'); }
+        if (dogId == null || dogId.getSobjectType() != Dog__c.SObjectType) throw fail(400, 'bad_request');
+        if ([SELECT Id FROM Dog__c WHERE Id = :dogId WITH USER_MODE].isEmpty()) throw fail(404, 'not_found');
+        return dogId;
     }
 
     static Map<String, Object> media(String raw) {

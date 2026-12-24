@@ -9,6 +9,7 @@
  *                                                                              (photos and videos stay in app storage)
  *   POST /services/apexrest/wcfmemberhandler/v1/amend   {contact, upload, category, date, amount, vendor, note, due, dueFor}
  *   POST /services/apexrest/wcfmemberhandler/v1/remove  {contact, upload}     only until staff have seen it
+ *   GET, POST .../wcfmemberhandler/v1/dog-photo?contact=&dog=                  the photo of a dog placed with them; the body is the JPEG
  *   GET  /services/apexrest/wcfmemberhandler/v1/practice?contact=<Contact Id>  their practice sessions (last 13 weeks) and
  *                                                                              the skills to choose from
  *   POST /services/apexrest/wcfmemberhandler/v1/practice  {contact, dog, date, minutes, skills, note}   log a session
@@ -63,6 +64,7 @@ global without sharing class WCF_MemberHandler {
             if (r == 'me') { send(200, me(c)); return; }
             if (r == 'uploads') { send(200, uploads(c)); return; }
             if (r == 'file') { sendFile(c, req.params.get('upload')); return; }
+            if (r == 'dog-photo') { WCF_MemberPhoto.sendPicture(c.Id, WCF_DogPhoto.photoOf(theirDog(c.Id, req.params.get('dog')))); return; }
             if (r == 'practice') { send(200, practice(c)); return; }
             if (r == 'practice/lesson') { send(200, commandLesson(c, req.params.get('skill'))); return; }
             throw fail(404, 'not_found');
@@ -82,6 +84,15 @@ global without sharing class WCF_MemberHandler {
             String r = route(req);
             if (r == 'upload') {
                 send(200, newUpload(who(req.params.get('contact')), req.params, req.requestBody));
+                return;
+            }
+            if (r == 'dog-photo') {
+                Contact c = who(req.params.get('contact'));
+                Id dogId = theirDog(c.Id, req.params.get('dog'));
+                String no = WCF_DogPhoto.problem(req.requestBody);
+                if (no != null) throw fail(400, no);
+                WCF_DogPhoto.save(dogId, req.requestBody);
+                send(200, new Map<String, Object>{ 'contactId' => c.Id, 'dogId' => dogId, 'photo' => true });
                 return;
             }
             Map<String, Object> b = body(req);
@@ -120,13 +131,22 @@ global without sharing class WCF_MemberHandler {
 
     static List<Object> dogList(List<Placement__c> ps) {
         List<Object> dogs = new List<Object>();
-        Set<Id> seen = new Set<Id>();
+        Set<Id> seen = new Set<Id>(), all = new Set<Id>();
+        for (Placement__c p : ps) all.add(p.Dog__c);
+        Map<Id, Id> photos = WCF_DogPhoto.photosFor(all);
         for (Placement__c p : ps) {
             if (seen.contains(p.Dog__c)) continue;
             seen.add(p.Dog__c);
-            dogs.add(new Map<String, Object>{ 'id' => p.Dog__c, 'name' => String.isBlank(p.Dog__r.Name) ? 'Your dog' : p.Dog__r.Name });
+            dogs.add(new Map<String, Object>{ 'id' => p.Dog__c, 'name' => String.isBlank(p.Dog__r.Name) ? 'Your dog' : p.Dog__r.Name, 'photo' => photos.containsKey(p.Dog__c) });
         }
         return dogs;
+    }
+
+    /** The dog named, only while it is placed with this person. */
+    static Id theirDog(Id cid, String raw) {
+        Id dogId = idOf(raw, Dog__c.SObjectType);
+        for (Placement__c p : placements(cid)) if (dogId != null && p.Dog__c == dogId) return dogId;
+        throw fail(400, 'not_your_dog');
     }
 
     static Map<String, Object> me(Contact c) {
@@ -383,10 +403,7 @@ global without sharing class WCF_MemberHandler {
 
     /** The number for one of their dogs and one command on the list: whole, 0 to 100. Changes the newest record, or starts one. */
     static Map<String, Object> setLevel(Contact c, Map<String, Object> b) {
-        Id cid = c.Id, dogId = idOf(str(b.get('dog')), Dog__c.SObjectType);
-        Boolean mine = false;
-        for (Placement__c p : placements(cid)) if (dogId != null && p.Dog__c == dogId) mine = true;
-        if (!mine) throw fail(400, 'not_your_dog');
+        Id cid = c.Id, dogId = theirDog(cid, str(b.get('dog')));
         String skill = str(b.get('skill'));
         Integer percent = b.get('percent') instanceof Integer ? (Integer) b.get('percent') : null;
         if (!skillList().contains(skill) || percent == null || percent < 0 || percent > 100) throw fail(400, 'bad_request');

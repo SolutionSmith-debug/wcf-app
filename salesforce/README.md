@@ -59,6 +59,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
     Public places (3, 11) and Handling and grooming (6, 2). Lesson text never goes in this repo.
     About, and the YouTube video's id, title and maker, are what a command's page opens with; handlers see them once About and
     Video Approved is ticked, and in a sandbox before that, marked as a draft.
+  - A dog's photo: `classes/WCF_DogPhoto.cls` (no route; `WCF_MemberHandler` and `WCF_AppHandler` call it at `dog-photo`). A File titled
+    "Dog photo (WCF app)" on the Dog. Deploy it before those two classes. Delete the File to take a photo down.
   - Deploy order for these: the two fields and the Practice Session, Command Level and Command Lesson objects, the classes, the tests, then
     `WCF_Handler_Uploads`.
 - `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`

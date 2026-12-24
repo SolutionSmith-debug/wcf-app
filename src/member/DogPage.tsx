@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { DogPhoto, memberDogPhoto } from "../components/DogPhoto";
 import { Icon } from "../components/Icon";
 import { CONTACT_EMAIL } from "../legal/links";
 import { ApiError } from "../lib/api";
@@ -61,7 +62,7 @@ function HandlerPages({ info, onEnd, onChanged }: { info: HandlerInfo; onEnd: (w
     // A new or fixed dog record can end or move a reminder; the menu's handler check carries them.
     if (onChanged) memberApi.handler().then(onChanged).catch(() => undefined);
   }, [r, onChanged]);
-  const names = dogs.map((d) => d.name).join(" and ");
+  const reload = () => { if (onChanged) memberApi.handler().then(onChanged).catch(() => undefined); };
   const [first] = useState(() => fromHash(location.hash));
   const [open, setOpen] = useState<Choice | null>(first?.choice ?? null);
   const [sending, setSending] = useState(false);
@@ -84,7 +85,7 @@ function HandlerPages({ info, onEnd, onChanged }: { info: HandlerInfo; onEnd: (w
   return (
     <>
       <h1>My dog</h1>
-      <p className="lede">{names}</p>
+      <div className="dog-photos">{dogs.map((d, i) => <DogPhoto key={`${d.name}-${i}`} url={memberDogPhoto(d.ref)} name={d.name} has={d.photo} onSaved={reload} />)}</div>
       <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
       <DueReminders items={info.reminders} onAdd={(due) => show("record", due)} />
       <ul className="choices-3" aria-label="What do you want to do?">

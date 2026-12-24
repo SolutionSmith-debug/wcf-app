@@ -56,6 +56,29 @@ private class WCF_MemberHandlerTest {
     }
 
     @IsTest
+    static void aHandlerPutsAPhotoOnTheirOwnDogOnly() {
+        Contact a = person('Handler A'), b = person('Handler B'), n = person('Not Handler');
+        Id dogId = dog('ZZTEST Ranger').Id;
+        Map<String, String> q = new Map<String, String>{ 'contact' => a.Id, 'dog' => dogId };
+        System.assertEquals(404, call('GET', 'dog-photo', q, null).get('_status'));
+        System.assertEquals('bad_file', call('POST', 'dog-photo', q, Blob.valueOf('not a picture')).get('error'));
+        Map<String, Object> r = call('POST', 'dog-photo', q, jpeg());
+        System.assertEquals(200, r.get('_status'), r);
+        System.assertEquals(String.valueOf(a.Id), r.get('contactId'));
+        System.assertEquals(200, call('POST', 'dog-photo', q, jpeg()).get('_status'));
+        System.assertEquals(1, [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :dogId], 'a new one takes the place of the old');
+        System.assertEquals(200, call('GET', 'dog-photo', q, null).get('_status'));
+        System.assertEquals(String.valueOf(a.Id), RestContext.response.headers.get('X-WCF-Contact'));
+        List<Object> dogs = (List<Object>) call('GET', 'me', new Map<String, String>{ 'contact' => a.Id }, null).get('dogs');
+        System.assertEquals(true, ((Map<String, Object>) dogs[0]).get('photo'));
+        for (Contact other : new List<Contact>{ b, n }) {
+            q.put('contact', other.Id);
+            System.assertEquals('not_your_dog', call('GET', 'dog-photo', q, null).get('error'));
+            System.assertEquals('not_your_dog', call('POST', 'dog-photo', q, jpeg()).get('error'));
+        }
+    }
+
+    @IsTest
     static void receiptBecomesARecordAndAFileOnTheContact() {
         Contact a = person('Handler A');
         Id dogId = dog('ZZTEST Ranger').Id;

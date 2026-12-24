@@ -153,6 +153,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   on the slides, and then you get to the quizzes at the end"): it opens on the slides, one at a time in order, the written part under each. The
   quiz opens after the last slide and Sign after passing. Once a quiz was sent, every slide and the next try are open. How many slides were
   seen stays in that browser (`src/member/slides-kept.ts`; the notices say so), so it is a guide, not proof: the quiz is what checks.
+- A dog has one photo (Seth, Dec 23 2026: "The dogs should have pictures too"; `worker/dog-photo.ts`, `src/components/DogPhoto.tsx`, Apex `WCF_DogPhoto`): a
+  Salesforce File on the Dog, not R2. Its handler changes it on My dog; staff who look after handlers' uploads do on Handler practice, by a sealed ref. It
+  stays with the dog, so it must never show a person.
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
 ## Volunteer and donor accounts (Seth, Dec 23 2026)

@@ -354,6 +354,10 @@ function salesforce() {
     if (u.pathname.endsWith("/wcfapphandler/v1/uploads")) return json({ items: staffItems, totals: [], year: 2026, contactEmail: "leak@example.org" });
     if (u.pathname.endsWith("/wcfapphandler/v1/due")) return json({ records: staffDue, contactEmail: "leak@example.org" });
     if (u.pathname.endsWith("/wcfapphandler/v1/practice")) return json({ since: "2026-01-01", handlers: staffHandlers, sessions: staffSessions });
+    if (u.pathname.endsWith("/wcfapphandler/v1/dog-photo")) {
+      if (u.searchParams.get("dog") !== DOG_A) return json({ error: "not_found" }, 404);
+      return init?.method === "POST" ? json({ dogId: DOG_A, photo: true }) : new Response(testJpeg(480, 480), { headers: { "Content-Type": "image/jpeg", "X-WCF-Contact": DOG_A } });
+    }
     if (u.pathname.endsWith("/wcfapphandler/v1/media")) {
       const x = fake.uploads.find((f) => f.id === u.searchParams.get("id") && f.storageKey);
       return x ? json({ id: x.id, storageKey: x.storageKey, fileType: x.fileType }) : json({ error: "not_found" }, 404);
@@ -2133,6 +2137,36 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await (await b.go("/api/member/handler")).json<{ reminders: unknown[] }>()).reminders).toEqual([]);
   });
 
+  it("a dog's photo: added and seen by its own handler only, for the session's Contact", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const dogA = await dogOf(a);
+    const send = (who: Browser, ref: string, bytes: Uint8Array, type = "image/jpeg") =>
+      call(e, `${APP}/api/member/handler/dog/${ref}/photo`, { method: "POST", write: true, cookie: cookie(who), body: bytes, headers: { "content-type": type, "CF-Connecting-IP": "203.0.113.7" } });
+    expect((await a.go(`/api/member/handler/dog/${dogA}/photo`)).status).toBe(404);
+    expect((await send(a, dogA, testJpeg(480, 480, { exif: "GPS home" }))).status).toBe(200);
+    expect(new TextDecoder().decode(fake.photos[DOG_A])).not.toContain("GPS");
+    const seen = await a.go(`/api/member/handler/dog/${dogA}/photo`);
+    expect([seen.status, seen.headers.get("Content-Type")]).toEqual([200, "image/jpeg"]);
+    const asked = fake.asked.length;
+    expect((await b.go(`/api/member/handler/dog/${dogA}/photo`)).status).toBe(404);
+    expect((await send(b, dogA, testJpeg(480, 480))).status).toBe(400);
+    expect((await send(a, dogA, PDF)).status).toBe(400);
+    expect((await send(a, dogA, testJpeg(480, 480), "image/png")).status).toBe(400);
+    expect(fake.asked.length).toBe(asked);
+    // Salesforce has the last word: a dog that has moved to someone else is no longer theirs.
+    const dogs = fake.dogs[CONTACT_A];
+    fake.dogs[CONTACT_A] = fake.dogs[CONTACT_B];
+    expect((await a.go(`/api/member/handler/dog/${dogA}/photo`)).status).toBe(404);
+    expect((await (await send(a, dogA, testJpeg(480, 480))).json())).toEqual({ error: "not_your_dog" });
+    fake.dogs[CONTACT_A] = dogs;
+    // An answer about someone else is refused.
+    fake.fileLie = CONTACT_B;
+    expect((await a.go(`/api/member/handler/dog/${dogA}/photo`)).status).toBe(502);
+    fake.lie = CONTACT_B;
+    expect((await send(a, dogA, testJpeg(480, 480))).status).toBe(502);
+  });
+
   it("handler routes take no query string, and need a member sign-in", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
@@ -2143,7 +2177,7 @@ describe("a dog handler's uploads are theirs alone", () => {
     const routes: [string, string][] = [["GET", ""], ["GET", "/uploads"], ["POST", "/file"], ["POST", "/media/start"], ["PUT", "/media/part/1"], ["POST", "/media/finish"],
       ["POST", "/media/abort"], ["GET", `/uploads/${up.ref}/file`], ["POST", `/uploads/${up.ref}/amend`], ["POST", `/uploads/${up.ref}/remove`],
       ["GET", "/practice"], ["POST", "/practice"], ["POST", `/practice/${pr.ref}/remove`],
-      ["POST", "/practice/level"], ["GET", "/practice/lesson/Sit"]];
+      ["POST", "/practice/level"], ["GET", "/practice/lesson/Sit"], ["GET", `/dog/${dog}/photo`], ["POST", `/dog/${dog}/photo`]];
     const asked = fake.asked.length;
     for (const [method, p] of routes) {
       expect((await a.go(`/api/member/handler${p}?contact=${CONTACT_B}`, { method, body: method === "GET" ? undefined : {} })).status, `${method} ${p}`).toBe(400);
@@ -2172,6 +2206,15 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect(pr.rows).toHaveLength(1);
     expect(pr.rows[0]).toMatchObject({ handlerName: "Ann Example", dogName: "Ranger", quiet: false, lastOn: today(), topSkills: ["Sit"] });
     expect(JSON.stringify([due, pr])).not.toMatch(/leak|a0X|a0Y/);
+    // A dog's photo opens with the ref from their own list, never with an Id or a member's cookie.
+    const photo = `${APP}/api/handler-uploads/dog/${String(pr.rows[0].dogRef)}/photo`;
+    expect((await call(e, photo, { cookie })).status).toBe(200);
+    const post = { method: "POST", write: true, body: testJpeg(480, 480), headers: { "content-type": "image/jpeg" } };
+    expect((await call(e, photo, { ...post, cookie })).status).toBe(200);
+    expect((await call(e, photo, { ...post, body: PDF, cookie })).status).toBe(400);
+    expect((await a.go(new URL(photo).pathname)).status).toBe(401);
+    expect((await call(e, photo)).status).toBe(401);
+    expect((await call(e, `${APP}/api/handler-uploads/dog/${DOG_A}/photo`, { cookie })).status).toBe(404);
     for (const q of ["?weeks=0", "?weeks=27", "?weeks=x", "?weeks=4&contact=1"]) expect((await call(e, `${APP}/api/handler-uploads/practice${q}`, { cookie })).status, q).toBe(400);
     expect((await call(e, `${APP}/api/handler-uploads/due?x=1`, { cookie })).status).toBe(400);
   });
