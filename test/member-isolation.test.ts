@@ -1862,6 +1862,22 @@ describe("weekly checks: a member sees their own and nothing else", () => {
   });
 });
 
+describe("the 3D dog lessons are for handlers, decided by the session's own Contact", () => {
+  it("naming a handler, or their dog, opens nothing for someone who isn't one", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    fake.dogs[CONTACT_B] = [];
+    const L = "/api/member/handler/dog-lessons";
+    expect((await a.go(L)).status).toBe(200);
+    expect((await b.go(L)).status).toBe(403);
+    for (const q of [`?contact=${CONTACT_A}`, `?dog=${DOG_A}`]) expect((await b.go(L + q)).status).toBe(400);
+    expect((await b.go(`/dog3d/models/dog.glb?contact=${CONTACT_A}`)).status).toBe(403);
+    expect((await new Browser(e).go(L)).status).toBe(401);
+    const asked = seen.filter((s) => s.url.includes("/wcfmemberhandler/")).map((s) => new URL(s.url).searchParams.get("contact"));
+    expect(asked.slice(1).every((x) => x === CONTACT_B)).toBe(true);
+  });
+});
+
 describe("a dog handler's uploads are theirs alone", () => {
   const dogOf = async (b: Browser) => (await (await b.go("/api/member/handler")).json<{ dogs: { ref: string }[] }>()).dogs[0].ref;
   const uploadsOf = async (b: Browser) => (await (await b.go("/api/member/handler/uploads")).json<{ uploads: { ref: string; kind: string }[] }>()).uploads;
