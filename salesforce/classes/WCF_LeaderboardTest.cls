@@ -1,17 +1,21 @@
-/** The graduates' leaderboard: nothing shows before an admin approves it, only graduates see or send, and each reaches only their own. */
+/** The classes' and graduates' leaderboards: nothing shows before an admin approves it, a class sees only itself, and each member reaches only their own. */
 @IsTest
 private class WCF_LeaderboardTest {
     static final String KEY = 'proof/01234567-89ab-4cde-8f01-23456789abcd';
 
     @TestSetup
     static void data() {
-        List<Contact> cs = new List<Contact>{ new Contact(FirstName = 'Ann', LastName = 'ZZTEST One'), new Contact(FirstName = 'Bo', LastName = 'ZZTEST Two'), new Contact(FirstName = 'Cy', LastName = 'ZZTEST Still') };
+        List<Contact> cs = new List<Contact>{ new Contact(FirstName = 'Ann', LastName = 'ZZTEST One'), new Contact(FirstName = 'Bo', LastName = 'ZZTEST Two'), new Contact(FirstName = 'Cy', LastName = 'ZZTEST Still'),
+            new Contact(FirstName = 'Di', LastName = 'ZZTEST Mate'), new Contact(FirstName = 'Ed', LastName = 'ZZTEST Away'), new Contact(FirstName = 'Flo', LastName = 'ZZTEST None') };
         insert cs;
         // Inserted Active so no certificate automation starts; a Completed enrollment makes a graduate.
         Cohort__c c = new Cohort__c(Name = 'ZZTEST Leaders', Status__c = 'Active', Start_Date__c = Date.today().addDays(-200), Capacity__c = 12);
-        insert c;
+        Cohort__c now = new Cohort__c(Name = 'ZZTEST Now', Status__c = 'Active', Start_Date__c = Date.today().addDays(-10), Capacity__c = 12);
+        Cohort__c other = new Cohort__c(Name = 'ZZTEST Other', Status__c = 'Active', Start_Date__c = Date.today().addDays(-10), Capacity__c = 12);
+        insert new List<Cohort__c>{ c, now, other };
         insert new List<Program_Enrollment__c>{ new Program_Enrollment__c(Contact__c = cs[0].Id, Cohort__c = c.Id, Status__c = 'Completed'),
-            new Program_Enrollment__c(Contact__c = cs[1].Id, Cohort__c = c.Id, Status__c = 'Completed'), new Program_Enrollment__c(Contact__c = cs[2].Id, Cohort__c = c.Id, Status__c = 'Active') };
+            new Program_Enrollment__c(Contact__c = cs[1].Id, Cohort__c = c.Id, Status__c = 'Completed'), new Program_Enrollment__c(Contact__c = cs[2].Id, Cohort__c = now.Id, Status__c = 'Active'),
+            new Program_Enrollment__c(Contact__c = cs[3].Id, Cohort__c = now.Id, Status__c = 'Active'), new Program_Enrollment__c(Contact__c = cs[4].Id, Cohort__c = other.Id, Status__c = 'Active') };
     }
     static Id who(String last) { return [SELECT Id FROM Contact WHERE LastName = :('ZZTEST ' + last)].Id; }
     static String day(Integer back) { return String.valueOf(WCF_Fitness.today().addDays(-back)); }
@@ -96,10 +100,36 @@ private class WCF_LeaderboardTest {
         System.assertEquals(0, size(board(one, 200), 'rows'));
     }
 
-    @IsTest static void onlyGraduatesAndOnlyTheirOwn() {
-        Id one = who('One'), two = who('Two'), still = who('Still');
-        System.assertEquals('graduates_only', board(still, 403).get('error'));
-        post(result(still, 'squat', 100), 403);
+    static WCF_Leader_Result__c posted(Id c, Integer mark) { return new WCF_Leader_Result__c(Member__c = c, Event__c = 'squat', List__c = 'Men', Mark__c = mark, Done_On__c = Date.today(), State__c = 'Posted'); }
+    /** Which leaderboard someone sees, and the results on it. */
+    static String sees(Id c) {
+        WCF_Forum.reset();   // what a member may see is remembered for one request, and this stands for a new one
+        Map<String, Object> d = board(c, 200);
+        List<Integer> marks = new List<Integer>();
+        for (Object o : (List<Object>) d.get('rows')) marks.add((Integer) ((Map<String, Object>) o).get('mark'));
+        marks.sort();
+        return d.get('board') + ' ' + String.join(marks, ',');
+    }
+
+    @IsTest static void aClassSeesOnlyItselfUntilSomeoneFinishes() {
+        Id one = who('One'), two = who('Two'), still = who('Still'), mate = who('Mate'), away = who('Away'), none = who('None');
+        insert new List<WCF_Leader_Result__c>{ posted(one, 101), posted(still, 102), posted(away, 103), posted(none, 104) };
+        System.assertEquals('class 102', sees(still));
+        System.assertEquals('class 102', sees(mate));
+        System.assertEquals('class 103', sees(away));
+        System.assertEquals('graduates 101', sees(two));
+        System.assertEquals('null ', sees(none));
+        System.assertEquals('no_board', post(result(none, 'bench', 100), 403).get('error'));
+        System.assertEquals(1, size(board(none, 200), 'mine'), 'their own stays theirs to take off');
+        Test.startTest();
+        update new Program_Enrollment__c(Id = [SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :still].Id, Status__c = 'Completed');
+        System.assertEquals('graduates 101,102', sees(two), 'their result moves with them');
+        System.assertEquals('graduates 101,102', sees(still));
+        Test.stopTest();
+    }
+
+    @IsTest static void onlyTheirOwn() {
+        Id one = who('One'), two = who('Two');
         post(result(one, 'squat', 225), 200);
         Map<String, Object> b = new Map<String, Object>{ 'contact' => two, 'result' => only().Id };
         call('POST', '/wcfmemberleaders/v1/remove', null, b, 404);
@@ -113,6 +143,7 @@ private class WCF_LeaderboardTest {
         insert new WCF_Leader_Result__c(Member__c = one, Event__c = 'squat', List__c = 'Men', Mark__c = 200, Done_On__c = Date.today(), State__c = 'Posted');
         System.assertEquals(1, size(board(two, 200), 'rows'));
         update new Contact(Id = one, Interest_Status__c = 'Removed');
+        WCF_Forum.reset();
         System.assertEquals(0, size(board(two, 200), 'rows'));
     }
 

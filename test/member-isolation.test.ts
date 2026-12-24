@@ -3620,7 +3620,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
   });
 });
 
-describe("the graduates' leaderboard: only graduates, only their own to change, and nothing shown before WCF approves it", () => {
+describe("the leaderboard: a class sees only itself, each member changes only their own, and nothing shows before WCF approves it", () => {
   const ef: Env = { ...e, MEMBER_FITNESS: "1" }, L = "/api/member/leaderboard", today = todayEt();
   const good = { event: "run1", list: "Women", mark: 431, date: today, version: LEADER_TERMS.version }, jpeg = btoa(String.fromCharCode(...testJpeg(640, 480, { exif: "GPS leak" })));
   const back = (days: number) => new Date(Date.parse(`${today}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
@@ -3639,19 +3639,24 @@ describe("the graduates' leaderboard: only graduates, only their own to change, 
   };
   beforeEach(async () => {
     resetLeaders();
-    lf.graduates = new Set([CONTACT_A, CONTACT_B]);
+    lf.on = { [CONTACT_A]: "graduates", [CONTACT_B]: "graduates" };
     await env.DB.batch(["media_objects", "media_reserved", "media_ops"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
     for (const k of await files()) await ef.MEDIA!.delete(k);
     salesforce();
   });
 
-  it("needs a sign-in and the page switched on, and Salesforce says who is a graduate", async () => {
+  it("needs a sign-in and the page switched on, and Salesforce says whose leaderboard they are on", async () => {
     expect((await new Browser(ef).go(L)).status).toBe(401);
     expect((await (await join(CONTACT_A, "ann@example.org")).go(L)).status).toBe(503);
-    lf.graduates.delete(CONTACT_B);
-    const b = await join(CONTACT_B, "bo@example.org", ef);
-    expect((await b.go(L)).status).toBe(403);
-    expect(await b.post(`${L}/photo`, { ...good, jpeg })).toEqual({ status: 403, body: { error: "graduates_only" } });
+    delete lf.on[CONTACT_B];
+    lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_B, "squat", 225)];
+    const b = await join(CONTACT_B, "bo@example.org", ef), none = await board(b);
+    expect([none.place, none.boards, none.mine.length]).toEqual([null, [], 1]);
+    lf.on = { [CONTACT_A]: "Cohort 9", [CONTACT_B]: "Cohort 10" };
+    const alone = await board(b);
+    expect([alone.place, alone.boards.map((x) => x.rows.map((y) => y.mark))]).toEqual(["class", [[225]]]);
+    delete lf.on[CONTACT_B];
+    expect(await b.post(`${L}/photo`, { ...good, jpeg })).toEqual({ status: 403, body: { error: "no_board" } });
     expect((await b.post(`${L}/video/start`, { ...good, type: "video/mp4", size: 100 })).status).toBe(403);
     expect(await files()).toEqual([]);
     part[CONTACT_B] = { ...part[CONTACT_B], program: false };
@@ -3663,11 +3668,12 @@ describe("the graduates' leaderboard: only graduates, only their own to change, 
   it("shows other graduates by first name and last initial, and nobody's waiting result but their own", async () => {
     lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_B, "squat", 225), row(CONTACT_B, "run1", 400, "Waiting", { key: "proof/x" }), row(CONTACT_B, "bench", 111, "Sent back", { reason: "unclear" }), row(CONTACT_A, "run3", 1500, "Sent back", { reason: "number" })];
     const a = await join(CONTACT_A, "ann@example.org", ef), r = await board(a);
+    expect(r.place).toBe("graduates");
     expect(r.boards).toEqual([{ event: "squat", list: "Women", rows: [
       { place: 1, name: "Bo E.", photo: expect.any(String), mark: 225, date: today, me: false }, { place: 2, name: "Ann E.", photo: null, mark: 205, date: today, me: true },
     ] }]);
     expect(r.mine.map((m) => [m.event, m.state, m.reason])).toEqual([["squat", "posted", null], ["run3", "back", "number"]]);
-    expect(JSON.stringify(r)).not.toMatch(/a5RWK|003WK|069WK|Example|Pat Staff|proof|400|111/);
+    expect(JSON.stringify(r)).not.toMatch(/a0YWK|a5RWK|003WK|069WK|Example|Pat Staff|proof|400|111/);
   });
 
   it("refuses someone else's result, a made-up record, and anything that names a record or a person", async () => {

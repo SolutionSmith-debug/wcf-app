@@ -32,17 +32,10 @@ function leaderError(e: unknown): string {
 }
 
 /**
- * The graduates' leaderboard (Seth, Dec 24 2026). Nothing shows to anyone else until WCF has seen the proof and approved it.
- * It never reads the workout log.
+ * The leaderboard of the member's own class, or the graduates' once they finish (Seth, Dec 24 2026). Nothing shows to anyone
+ * else until WCF has seen the proof and approved it. It never reads the workout log.
  */
-export function LeaderboardPage({ tabs, graduate, onEnd }: { tabs: ReactNode; graduate: boolean | null; onEnd: (why: string) => void }) {
-  return (
-    <>
-      {tabs}
-      {graduate === false ? <p className="notice-plain">The leaderboard opens once you finish the Resiliency Program.</p> : <Leaders onEnd={onEnd} />}
-    </>
-  );
-}
+export const LeaderboardPage = ({ tabs, onEnd }: { tabs: ReactNode; onEnd: (why: string) => void }) => <>{tabs}<Leaders onEnd={onEnd} /></>;
 
 function Leaders({ onEnd }: { onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.leaders, onEnd), d = r.data;
@@ -58,9 +51,11 @@ function Leaders({ onEnd }: { onEnd: (why: string) => void }) {
   const on = list ?? d.mine[0]?.list ?? "Women";
   const pick = (k: string) => { setKey(k); setSending(false); setSaid(null); };
   const done = (text: string) => { setSending(false); setSaid(text); r.retry(); };
+  const mine = <Mine d={d} onRemoved={() => done("Removed. It's gone from the leaderboard and from WCF's list.")} />;
+  if (!d.place) return <><p className="notice-plain">{LEADER_REFUSALS.no_board}</p>{said && <p ref={box} tabIndex={-1} className="notice-ok" role="status">{said}</p>}{d.mine.length > 0 && mine}</>;
   return (
     <>
-      <p className="lede-sub">Best results from WCF graduates. WCF checks proof of every one before it goes up.</p>
+      <p className="lede-sub">{d.place === "class" ? "Best results from your class. Only your class sees them. Once you finish, yours move to the graduates\u2019 leaderboard." : "Best results from WCF graduates."} WCF checks proof of every one before it goes up.</p>
       {said && <p ref={box} tabIndex={-1} className="notice-ok" role="status">{said}</p>}
       <div className="lead-pick">
         <div className="field">
@@ -80,7 +75,7 @@ function Leaders({ onEnd }: { onEnd: (why: string) => void }) {
           <button type="button" className="btn-red" onClick={() => { setSaid(null); setSending(true); }}>Send your result</button>
         </>
       )}
-      <Mine d={d} onRemoved={() => done("Removed. It's gone from the leaderboard and from WCF's list.")} />
+      {mine}
     </>
   );
 }

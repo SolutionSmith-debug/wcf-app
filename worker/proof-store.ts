@@ -1,4 +1,4 @@
-// Proof for the graduates' leaderboard, kept in the app's storage (R2) only until WCF decides (leaderboard.ts,
+// Proof for the leaderboards, kept in the app's storage (R2) only until WCF decides (leaderboard.ts,
 // leaderboard-staff.ts). It counts against the same free allowance as every other file (storage-budget.ts).
 
 import { obj } from "./donor-data";

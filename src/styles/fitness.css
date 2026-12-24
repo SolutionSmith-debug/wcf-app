@@ -65,7 +65,7 @@
 .lift-video .hint { margin-top: 8px; }
 .row-actions + .hint { margin-top: 18px; }
 
-/* the graduates' leaderboard (LeaderboardPage.tsx, LeaderboardStaff.tsx) */
+/* the leaderboards (LeaderboardPage.tsx, LeaderboardStaff.tsx) */
 .lead-pick { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; margin: 16px 0; }
 .lead-pick .field { flex: 1 1 240px; max-width: 420px; margin: 0; }
 .lead-card { margin-bottom: 20px; }

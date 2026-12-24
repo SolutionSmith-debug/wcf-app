@@ -1,4 +1,4 @@
-// The graduates' leaderboard: its rules, that Salesforce's copy of them agrees, and the staff side, where a person looks at
+// The leaderboard: its rules, that Salesforce's copy of them agrees, and the staff side, where a person looks at
 // the proof before anything is posted. The member's own-record tests are in member-isolation.test.ts.
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,7 +40,7 @@ describe("the rules", () => {
     expect(words(APEX, "LISTS")).toEqual([...LEADER_LISTS]);
     expect(Number(APEX.match(/BACK_DAYS = (\d+)/)![1])).toBe(LEADER_BACK_DAYS);
     expect([...words(STAFF_APEX, "REASONS"), "off"].sort()).toEqual(Object.keys(BACK_REASONS).sort());
-    expect(MEMBER_APEX).toContain("graduate(cid);");
+    expect(MEMBER_APEX).toContain("placed(cid);");
   });
 
   it("names a source and a day for every service test and for Murph", () => {
@@ -167,7 +167,7 @@ describe("sample data on localhost", () => {
   it("a result staff approve shows to the member's side, and it leaves the waiting list", async () => {
     const e = makeEnv({ DEV_MOCK: "1" });
     const jar = (r: Response) => (r.headers as unknown as { getSetCookie(): string[] }).getSetCookie().map((c) => c.split(";")[0]).join("; ");
-    const member = jar(await call(e, `${LOCAL}/api/member/sample`)), staff = jar(await call(e, `${LOCAL}/auth/login`));
+    const member = jar(await call(e, `${LOCAL}/api/member/sample/graduate`)), staff = jar(await call(e, `${LOCAL}/auth/login`));
     const list = async () => (await call(e, `${LOCAL}/api/leaderboard`, { cookie: staff })).json<StaffLeaders>();
     const run = (await list()).waiting.find((r) => r.event === "run1")!;
     const top = async () => (await (await call(e, `${LOCAL}/api/member/leaderboard`, { cookie: member })).json<MemberLeaders>()).boards.find((b) => b.event === "run1" && b.list === "Women")!.rows[0].mark;
@@ -176,5 +176,9 @@ describe("sample data on localhost", () => {
     expect((await call(e, `${LOCAL}/api/leaderboard/${run.id}/approve`, { cookie: staff, write: true, method: "POST", body: "{}" })).status).toBe(200);
     expect(await top()).toBe(run.mark);
     expect((await list()).waiting.map((r) => r.id)).not.toContain(run.id);
+    // Someone still in a class sees that class, and not the graduate just approved.
+    const mate = jar(await call(e, `${LOCAL}/api/member/sample`)), theirs = await (await call(e, `${LOCAL}/api/member/leaderboard`, { cookie: mate })).json<MemberLeaders>();
+    expect(theirs.place).toBe("class");
+    expect(JSON.stringify(theirs)).not.toMatch(/Dana|Alicia|Eli|Priya/);
   });
 });

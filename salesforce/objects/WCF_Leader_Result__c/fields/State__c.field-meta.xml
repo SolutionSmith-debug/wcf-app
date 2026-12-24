@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>State__c</fullName>
-    <description>Waiting until an admin decides. Only Posted ones show to other graduates.</description>
+    <description>Waiting until an admin decides. Only Posted ones show to the member's class, or to graduates once they finish.</description>
     <label>State</label>
     <required>false</required>
     <type>Picklist</type>

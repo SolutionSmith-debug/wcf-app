@@ -37,8 +37,7 @@ type Change = (f: (d: MemberFitness) => MemberFitness) => void;
  * "Fitness" (Seth and A.J., Dec 23 2026: "a workout log … branded types of workouts … challenges … recipes"). The log is
  * the member's own: nobody at WCF sees any of it unless they turn sharing on, and then only days and minutes a week.
  */
-/** graduate: null while that isn't known, which hides nothing. */
-export function FitnessPage({ tab, lift, graduate, onEnd }: { tab: FitnessTab; lift?: LiftPlace; graduate: boolean | null; onEnd: (why: string) => void }) {
+export function FitnessPage({ tab, lift, onEnd }: { tab: FitnessTab; lift?: LiftPlace; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.fitness, onEnd);
   const [data, setData] = useState<MemberFitness | null>(null);
   useEffect(() => { if (r.data) setData(r.data); }, [r.data]);
@@ -50,11 +49,11 @@ export function FitnessPage({ tab, lift, graduate, onEnd }: { tab: FitnessTab; l
   const top = (
     <>
       <h1>Fitness</h1>
-      <PageTabs label="Fitness" tabs={FITNESS_TABS.filter((t) => t.key !== "leaderboard" || graduate !== false || tab === t.key).map((t) => ({ href: t.key ? `/member/fitness/${t.key}` : "/member/fitness", label: t.label, on: t.key === tab }))} />
+      <PageTabs label="Fitness" tabs={FITNESS_TABS.map((t) => ({ href: t.key ? `/member/fitness/${t.key}` : "/member/fitness", label: t.label, on: t.key === tab }))} />
     </>
   );
   // Programs go deep, so they have their own page, their own data, and their own title below the first page.
-  if (tab === "leaderboard") return <LeaderboardPage tabs={top} graduate={graduate} onEnd={onEnd} />;
+  if (tab === "leaderboard") return <LeaderboardPage tabs={top} onEnd={onEnd} />;
   if (tab === "programs") return <LiftingPage place={lift} tabs={top} onDid={did} onEnd={onEnd} />;
   return (
     <>

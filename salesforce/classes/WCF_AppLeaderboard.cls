@@ -1,15 +1,15 @@
 /**
- * WCF_AppLeaderboard: the staff side of the graduates' leaderboard (Seth, Dec 24 2026: "Valid proof must be submitted to
+ * WCF_AppLeaderboard: the staff side of the classes' and graduates' leaderboards (Seth, Dec 24 2026: "Valid proof must be submitted to
  * the Warriors Choice team before. Any leaderboard posting is approved").
  *
  *   GET  /services/apexrest/wcfleaders/v1/list              what waits, oldest first, and what is posted
  *   GET  /services/apexrest/wcfleaders/v1/proof?id=         where the proof of one waiting result is
- *   POST /services/apexrest/wcfleaders/v1/approve {"id"}    other graduates see it
+ *   POST /services/apexrest/wcfleaders/v1/approve {"id"}    their class sees it, or the graduates once they have finished
  *   POST /services/apexrest/wcfleaders/v1/back    {"id","reason"}   not posted; the member reads why
  *   POST /services/apexrest/wcfleaders/v1/down    {"id"}    takes a posted one off
  *
  * WHO. Any admin (WCF_Admins; Seth, Dec 23 2026: "Any admin should be able to approve basic things"), never for their own
- * result. The member is never told who decided. Names are what other graduates will see: first name and last initial. The
+ * result. The member is never told who decided. Names are what other members will see: first name and last initial. The
  * person's record is linked only for staff who may open it in Salesforce.
  *
  * Every decision gives back where the proof is and forgets it here; the app then deletes the file.

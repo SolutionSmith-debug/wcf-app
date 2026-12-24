@@ -6,6 +6,9 @@ import { todayEt } from "./member-data";
 import { beats, eventOf } from "../src/lib/leaderboard";
 
 const JORDAN = "003SAMPLE0000001";
+/** Jordan's class, and the graduates. Tom finished early, so his class still sees him. */
+const CLASS = ["1", "3", "5"], GRADUATES = ["2", "4", "5", "6", "7"];
+const boardOf = (me: string) => (GRADUATES.includes(me.at(-1)!) ? "graduates" : CLASS.includes(me.at(-1)!) ? "class" : null);
 const day = (back: number): string => new Date(Date.parse(`${todayEt()}T12:00:00Z`) - back * 86_400_000).toISOString().slice(0, 10);
 const PEOPLE: Record<string, [string, string]> = {
   [JORDAN]: ["Jordan", "R"], "003SAMPLE0000002": ["Dana", "W"], "003SAMPLE0000003": ["Marcus", "B"], "003SAMPLE0000004": ["Alicia", "M"], "003SAMPLE0000005": ["Tom", "O"],
@@ -31,7 +34,7 @@ const view = ({ id, event, list, mark, date }: Row) => ({ id, event, list, mark,
 const named = (r: Row) => ({ first: PEOPLE[r.member]![0], initial: PEOPLE[r.member]![1] });
 
 export const sampleBoard = (me: string): Record<string, unknown> => ({
-  contactId: me, rows: rows.filter((r) => r.state === "Posted").map((r) => ({ ...named(r), event: r.event, list: r.list, mark: r.mark, date: r.date, me: r.member === me, photo: null })),
+  contactId: me, board: boardOf(me), rows: rows.filter((r) => r.state === "Posted" && (boardOf(me) === "graduates" ? GRADUATES : CLASS).includes(r.member.at(-1)!)).map((r) => ({ ...named(r), event: r.event, list: r.list, mark: r.mark, date: r.date, me: r.member === me, photo: null })),
   mine: rows.filter((r) => r.member === me).map((r) => ({ ...view(r), state: r.state, reason: r.reason })),
 });
 interface Sent { event: string; list: string; mark: number; date: string }

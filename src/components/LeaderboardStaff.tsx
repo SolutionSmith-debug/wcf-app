@@ -27,7 +27,7 @@ type Run = (r: StaffResult, act: "approve" | "back" | "down", done: string, reas
 const REASONS = (Object.keys(BACK_REASONS) as BackReason[]).filter((k) => k !== "off");
 const what = (r: StaffResult) => { const e = eventOf(r.event)!; return `${e.label}, ${markText(e, r.mark)}`; };
 
-/** Leaderboard results graduates sent (Seth, Dec 24 2026: proof is looked at and approved before anything is posted). Any admin, never their own. */
+/** Leaderboard results members sent (Seth, Dec 24 2026: proof is looked at and approved before anything is posted). Any admin, never their own. */
 export function LeaderboardStaff() {
   const { data: d, err, reload } = useData(read, "leaderboard", { keep: true, text: said });
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null), box = useRef<HTMLParagraphElement>(null);
@@ -50,7 +50,7 @@ export function LeaderboardStaff() {
     <>
       {err && <p className="error" role="alert">{err}</p>}
       {msg && <p ref={box} tabIndex={-1} className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
-      <Section id="lead-wait" title="Waiting for you to check" count={d.waiting.length} hint="Graduates see a result only after you approve it. The proof is deleted once you decide.">
+      <Section id="lead-wait" title="Waiting for you to check" count={d.waiting.length} hint="Nobody else sees a result until you approve it. Then their class does, or all graduates once they finish. The proof is deleted once you decide.">
         {d.own > 0 && <p className="notice-plain">You have a result of your own waiting. Another admin has to check it.</p>}
         {d.waiting.length === 0 ? <p className="empty">Nothing is waiting.</p> : <ul className="dp-list">{d.waiting.map((r) => <li key={r.id}><Waiting r={r} busy={busy} run={run} /></li>)}</ul>}
       </Section>

@@ -33,7 +33,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           members with an app account it keeps only what signing in needs (see
           the <a href="/member/privacy">member notice</a>). Members' applications, saved drafts and
           uploads go to Salesforce too. One exception: training photos and videos that dog
-          handlers send, videos staff add to a sponsorship, and the proof graduates send for the leaderboard, are kept in the app's own file storage at Cloudflare, because
+          handlers send, videos staff add to a sponsorship, and the proof members send for the leaderboard, are kept in the app's own file storage at Cloudflare, because
           videos are too large for Salesforce. Salesforce holds a record of each one, and that record decides who can play it.
           What you can see is decided by your Salesforce user, its profile and its permission sets.
         </p>
@@ -66,7 +66,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             or take away a colleague's role in the app, post, change, move or take
             down a website event, change, publish or take down what donors read about WCF&rsquo;s money, open, change or close
             something donors can sponsor (which one, never the words or amounts), add, change, show, hide or delete a workout, challenge,
-            recipe, lifting program or exercise for members (which one, never the words), open the workout logs members share (never whose, or the numbers), open the proof a graduate sent for the leaderboard, approve it, send it back or take it off (which one, never the event, the number or the reason), add a picture to the website, add or change a
+            recipe, lifting program or exercise for members (which one, never the words), open the workout logs members share (never whose, or the numbers), open the proof a member sent for the leaderboard, approve it, send it back or take it off (which one, never the event, the number or the reason), add a picture to the website, add or change a
             shop product (which one and which details, never the words or prices), mark a shop order
             printed or undo that, say whether a payment was a gift, add, finish, skip or put back a donor&rsquo;s thank-you, change
             when thank-yous are made (never the donor&rsquo;s name, an amount or the message), make a donor&rsquo;s giving history as
@@ -454,7 +454,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name.</li>
           <li>If you finish the course and turn on private messages, only you and the person you write to see them in the app, unless one of you reports a message to WCF.</li>
           <li>If you log workouts, only you see them in the app. Your reps and weight stay yours even then. If you choose to share, the WCF staff chosen for it see how many days and minutes you work out each week. Sharing starts off.</li>
-          <li>If you finish the course, you can send a result to the graduates&rsquo; leaderboard. WCF staff look at your proof first. Other graduates see your result only once WCF approves it, and you can take it off any time.</li>
+          <li>If you&rsquo;re in a class or finished the course, you can send a result to the leaderboard. WCF staff look at your proof first. Once they approve it, your class sees it, or other graduates once you finish. You can take it off any time.</li>
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts, dog records and your practice log in Salesforce, training photos and videos in this website's storage.</li>
           <li>If you help at a WCF event, staff can scan your volunteer pass to check you in. That records in WCF's Salesforce that you came and your volunteer hours. The pass is a code made by this website: it shows no name, email address or ID.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
@@ -707,15 +707,15 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Exercise videos</strong> are on YouTube and made by people outside WCF. Nothing loads from YouTube until you press play. See &ldquo;YouTube&rdquo; below.</li>
           <li><strong>Salesforce administrators</strong> run the system the log is kept in, so they could reach it there, for example if the law requires it.</li>
         </ul>
-        <h2>The graduates&rsquo; leaderboard</h2>
+        <h2>The leaderboard</h2>
         <p>
-          If you finished the Resiliency Program, you can send your best lifts, run times and fitness test scores to a leaderboard
+          If you&rsquo;re in a Resiliency class or have finished the program, you can send your best lifts, run times and fitness test scores to a leaderboard
           on the Fitness page. It&rsquo;s your choice each time, and it is separate from your workout log: nothing in your log ever goes there.
         </p>
         <ul>
           <li><strong>What you send</strong>: the event, your result, the day, whether it goes on the women&rsquo;s or men&rsquo;s list, and a photo or video as proof. The result goes into WCF&rsquo;s Salesforce with your record.</li>
           <li><strong>Your proof</strong>: it is stored for WCF by Cloudflare, in this website&rsquo;s own storage. Only WCF staff can open it. The hidden details of where a photo or video was taken are left out before it&rsquo;s sent. It is deleted when WCF approves the result or sends it back, or when you take the result back.</li>
-          <li><strong>Who sees your result</strong>: WCF staff, and once they approve it, other graduates of the program. They see your first name, last initial, photo, result, the day, and which list it&rsquo;s on. No one else does.</li>
+          <li><strong>Who sees your result</strong>: WCF staff, and once they approve it, the people in your class. When you finish, your results move to the graduates&rsquo; leaderboard, where other graduates of the program see them. Each time they see your first name, last initial, photo, result, the day, and which list it&rsquo;s on. No one else does.</li>
           <li><strong>Taking it off</strong>: use Remove beside your result, any time. It comes off the leaderboard right away and is deleted from Salesforce.</li>
         </ul>
         <h2>If you care for a WCF dog</h2>

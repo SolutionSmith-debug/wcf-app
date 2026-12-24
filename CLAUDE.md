@@ -247,9 +247,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Programs staff bring stay in Salesforce, never in this repo; the ones in `worker/lifting-starter.ts` were written for it.
 - "email wcf-admin if you want your specific workout uploaded" (Seth, Dec 23 2026): the Programs page says so. The address is the var `WORKOUT_MAIL`, never in this repo.
 - A quiet or lighter log is a reason to say hello, never a sign of how someone is: no follow-up is made from it, and member copy never says WCF watches it.
-- Graduates' leaderboard (Seth, Dec 24 2026: "a 1 rep max and leaderboard for squat, bench, deadlift, and time to run. Valid proof must be submitted to the
+- Leaderboards (Seth, Dec 24 2026: "a 1 rep max and leaderboard for squat, bench, deadlift, and time to run. Valid proof must be submitted to the
   Warriors Choice team before"): `/member/fitness/leaderboard`, `/fitness?tab=leaderboard` (`worker/leaderboard.ts`, `leaderboard-staff.ts`, `proof-store.ts`, Apex
-  `WCF_Leaderboard`, `WCF_MemberLeaderboard`, `WCF_AppLeaderboard`). Graduates only; Salesforce decides every time. Nothing shows to anyone else until an admin has opened the
+  `WCF_Leaderboard`, `WCF_MemberLeaderboard`, `WCF_AppLeaderboard`). "Available to the cohorts just inside of the cohorts, and then after they
+  graduate, they join the graduate network": a class sees only itself, graduates see graduates, and a result moves by itself when its member finishes. Salesforce
+  works out which every time (`WCF_Leaderboard.placeOf`). Nothing shows to anyone else until an admin has opened the
   proof and approved it, never their own. Others see first name, last initial, photo, result, day and list. The workout log never feeds it. The proof sits in R2
   only until someone decides or the member takes it back. A result sent back carries a picked reason, never who decided.
 - The events, limits and rules are `LEADER_EVENTS` (`src/lib/leaderboard.ts`); `WCF_Leaderboard` has the same list and a test compares them. Each service's test names

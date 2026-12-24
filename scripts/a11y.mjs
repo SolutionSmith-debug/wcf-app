@@ -1165,10 +1165,10 @@ const memberSteps = (t) => [
     await t.page.click("button:has-text('Send to WCF')");
     await t.page.waitForSelector("form [role=alert]");
   }],
-  ["/member/fitness/leaderboard (before finishing)", async () => {
+  ["/member/fitness/leaderboard (their class)", async () => {
     await t.go("/api/member/sample");
     await t.go("/member/fitness/leaderboard");
-    await t.page.waitForSelector("main .notice-plain");
+    await t.page.waitForSelector(".lead-list");
   }],
   ["/member/fitness/programs", async () => {
     await t.go("/member/fitness/programs");

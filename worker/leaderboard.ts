@@ -1,4 +1,4 @@
-// The graduates' leaderboard: /api/member/leaderboard/* (Seth, Dec 24 2026: "a 1 rep max and leaderboard for squat, bench,
+// The classes' and graduates' leaderboards: /api/member/leaderboard/* (Seth, Dec 24 2026: "a 1 rep max and leaderboard for squat, bench,
 // deadlift, and time to run. Valid proof must be submitted to the Warriors Choice team before. Any leaderboard posting is
 // approved"). Data from the Apex class WCF_MemberLeaderboard, run by the member service user:
 //   GET  /               every event's two lists, best first, and the member's own results
@@ -9,7 +9,8 @@
 //   POST /video/abort    {token}
 //   POST /remove         {result: ref}      their own, waiting or posted, and its proof
 //
-// On with the Fitness page (MEMBER_FITNESS). Graduates only: Salesforce decides, every time. Nothing shows to anyone else
+// On with the Fitness page (MEMBER_FITNESS). Someone in a class sees only that class, a graduate only graduates
+// ("available to the cohorts just inside of the cohorts, and then after they graduate, they join the graduate network"): Salesforce decides, every time. Nothing shows to anyone else
 // until an admin approves it (leaderboard-staff.ts). The proof sits in R2 (proof-store.ts), only staff can open it, and it is
 // deleted once WCF decides or the member takes the result back. A video that still says where it was taken is refused.
 //
@@ -71,7 +72,8 @@ export async function shapeLeaders(env: Env, contactId: string, raw: Record<stri
     const reason = state === "back" && isBackReason(o.reason) ? o.reason : null;
     return [refTo(env, contactId, "leader", o.id).then((ref) => ({ ref, event: e.key, list: on, mark, date, state, reason }))];
   }));
-  return { boards, mine };
+  const place = raw.board === "class" || raw.board === "graduates" ? raw.board : null;
+  return { place, boards: place ? boards : [], mine };
 }
 
 // ── Salesforce, or sample data on localhost ──────────────────────────────────
@@ -115,7 +117,7 @@ const only = (b: Record<string, unknown> | null, keys: string[]): b is Record<st
 
 function trouble(c: MC, what: string, e: unknown) {
   if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
-  if (e instanceof Refused) return c.json({ error: e.code }, e.code === "bad_details" ? 400 : e.code === "graduates_only" ? 403 : 409);
+  if (e instanceof Refused) return c.json({ error: e.code }, e.code === "bad_details" ? 400 : e.code === "no_board" ? 403 : 409);
   const a = sfAnswer(e);
   if (a.status === 404) return c.json({ error: "not_found" }, 404);
   console.error(`member_leaderboard_${what}_failed`, a.error);

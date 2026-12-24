@@ -500,7 +500,7 @@ member.route("/forum", forum);
 member.route("/messages", messages);
 // Their workout log, and WCF's workouts, challenges and recipes (fitness.ts). Off unless MEMBER_FITNESS is "1".
 member.route("/fitness", fitness);
-// The graduates' leaderboard on the Fitness page (leaderboard.ts). Off with it.
+// The classes' and graduates' leaderboards on the Fitness page (leaderboard.ts). Off with it.
 member.route("/leaderboard", leaderboard);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
 member.route("/nearby", nearby);
