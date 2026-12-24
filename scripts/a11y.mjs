@@ -548,12 +548,23 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".sa-result, [role=alert]");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
   }],
-  ["/staff-access (select all, not saved)", async () => {
+  ["/staff-access (tick all in two groups, not saved)", async () => {
     await t.go("/staff-access");
     const riley = t.page.locator('details.grant:has-text("Riley Sample")');
     await riley.locator("> summary").click();
-    await riley.locator("button", { hasText: "Select all" }).click();
+    await riley.locator("button", { hasText: "Tick all everyday roles" }).click();
+    await riley.locator(".sa-fold > summary", { hasText: "Money" }).click();
+    await riley.locator("button", { hasText: "Tick all in this group (Money" }).click();
     await t.page.waitForSelector(".sa-list");
+    await t.page.$$eval("details.sa-fold", (ds) => ds.forEach((x) => { x.open = true; }));
+  }],
+  ["/staff-access (a role that is saved on its own)", async () => {
+    await t.go("/staff-access");
+    const riley = t.page.locator('details.grant:has-text("Riley Sample")');
+    await riley.locator("> summary").click();
+    await riley.locator(".sa-fold > summary", { hasText: "Safety" }).click();
+    await riley.getByLabel("Score viewer", { exact: true }).check();
+    await riley.locator(".sa-bar.dirty").waitFor();
     await t.page.$$eval("details.sa-fold", (ds) => ds.forEach((x) => { x.open = true; }));
   }],
   ["/staff-access (choosing a track)", async () => {

@@ -24,6 +24,8 @@ interface RoleInfo {
   single?: true;
   /** Never held together with this one. */
   notWith?: string;
+  /** Given in a save of its own, with its own reason (A9 of the Dec 23 2026 review: follow-ups on safety, and scores). */
+  alone?: true;
   /** For people on no track: a track brings its own program's pages, and this would open what it keeps closed. */
   noTrack?: true;
 }
@@ -55,8 +57,8 @@ export const ROLES = {
   WCF_App_Agent: { title: "Connect an AI agent", what: "Connect their own AI agent to this app. It sees what they see, minus scores and safety follow-ups, and what it reads goes to that agent's company.", area: "admin", sensitive: true },
   WCF_Safety_Lead: { title: "Safety lead", what: "New high-risk follow-ups go to this person. Shows the flag only, never scores.", area: "safety", sensitive: true, single: true, notWith: "WCF_Safety_Deputy" },
   WCF_Safety_Deputy: { title: "Safety deputy", what: "Gets high-risk follow-ups when there is no lead, and any not contacted within 24 hours. Shows the flag only, never scores.", area: "safety", sensitive: true, single: true, notWith: "WCF_Safety_Lead" },
-  WCF_Safety_Responder: { title: "Safety responder", what: "See and work high-risk follow-ups. Shows the flag only, never scores. Not for K9, marketing, finance or board accounts.", area: "safety", sensitive: true },
-  WCF_Score_Viewer: { title: "Score viewer", what: "See assessment score totals, one person at a time. Every look is logged. WCF approved this for one person: anyone else needs a written need and their own approval.", area: "safety", sensitive: true },
+  WCF_Safety_Responder: { title: "Safety responder", what: "See and work high-risk follow-ups. Shows the flag only, never scores. Not for K9, marketing, finance or board accounts.", area: "safety", sensitive: true, alone: true },
+  WCF_Score_Viewer: { title: "Score viewer", what: "See assessment score totals, one person at a time. Every look is logged. WCF approved this for one person: anyone else needs a written need and their own approval.", area: "safety", sensitive: true, alone: true },
   WCF_Spending_Admin: { title: "Spending", what: "See the money WCF received (totals only) and everyone's logged time, and see and set what each person's hour costs. That shows pay, so keep it to very few people.", area: "admin", sensitive: true },
   WCF_Alerts_Admin: { title: "Alerts and reports settings", what: "Choose which alerts staff get and who receives the report emails.", area: "admin", sensitive: true },
   WCF_Form_Errors: { title: "Form problems", what: "See website form answers that didn't reach Salesforce, in Everything waiting, Alerts and Systems & Governance.", area: "admin", sensitive: true, noTrack: true },
@@ -69,6 +71,7 @@ export const ROLES = {
 export type RoleName = keyof typeof ROLES;
 export const ROLE_NAMES = Object.keys(ROLES) as RoleName[];
 export const isRole = (x: unknown): x is RoleName => typeof x === "string" && Object.hasOwn(ROLES, x);
+export const inArea = (a: Area): RoleName[] => ROLE_NAMES.filter((r) => roleInfo(r).area === a);
 export const roleInfo = (r: RoleName): RoleInfo => ROLES[r];
 
 interface TrackInfo {
@@ -280,16 +283,19 @@ export function boxBlocked(d: StaffAccessData, p: StaffPerson, picks: Picks, r: 
 }
 
 /**
- * Select all: every role that can be given, on top of what is ticked. Left for a person to tick: super admin, and the
- * roles one person can't hold together (safety lead or deputy, Board Secretary or Chair). Choosing one is a decision.
+ * Roles a tick-all may tick. Left for a person to tick one by one: super admin, the roles one person can't hold together
+ * (safety lead or deputy, Board Secretary or Chair), and the ones saved alone. Choosing one of those is a decision.
  */
-export function selectAll(d: StaffAccessData, p: StaffPerson, picks: Picks): Picks {
-  const out: Picks = { ...picks };
+const inTickAll = (a: Area): RoleName[] => inArea(a).filter((r) => r !== SUPER_ROLE && !roleInfo(r).notWith && !roleInfo(r).alone);
+/** Groups with a tick-all: those where it would tick more than one role. */
+export const hasTickAll = (a: Area): boolean => inTickAll(a).length > 1;
+
+/** Tick all, one group at a time (Seth, Dec 23 2026): every role in it that can be given, on top of what is ticked. */
+export function tickAll(d: StaffAccessData, p: StaffPerson, picks: Picks, area: Area): Picks {
+  const out: Picks = { ...picks }, mine = inTickAll(area);
   // Unticked to make room for a track: ticking it again would stop the track.
-  for (const r of ROLE_NAMES) if (out[r] === false && !(roleInfo(r).noTrack && p.tracks.length > 0)) delete out[r];
-  for (const r of ROLE_NAMES) {
-    if (r !== SUPER_ROLE && !roleInfo(r).notWith && !holds(p, r) && !boxBlocked(d, p, out, r)) out[r] = true;
-  }
+  for (const r of mine) if (out[r] === false && !(roleInfo(r).noTrack && p.tracks.length > 0)) delete out[r];
+  for (const r of mine) if (!holds(p, r) && !boxBlocked(d, p, out, r)) out[r] = true;
   return out;
 }
 
@@ -380,6 +386,16 @@ export const trackBlocked = (d: StaffAccessData, p: StaffPerson, picks: Picks, t
 export function draftBlocked(d: StaffAccessData, p: StaffPerson, draft: Draft, r: RoleName): Refusal | null {
   if (roleInfo(r).noTrack && trackStep(p, draft)?.give) return "on_track";
   return boxBlocked(d, drafted(p, draft), draft.picks, r);
+}
+
+/** The role being given that has to be saved alone, if there is one. App sign-in may come with it, because it needs it. */
+export const aloneIn = (steps: readonly AccessStep[]): RoleName | null => steps.flatMap((s) => (s.give && !isTrack(s.role) && roleInfo(s.role).alone ? [s.role] : []))[0] ?? null;
+/** Whether these changes may go in one save. */
+export const oneSave = (steps: readonly AccessStep[]): boolean => aloneIn(steps) === null || steps.filter((s) => s.role !== APP_ROLE).length === 1;
+/** Whether changing this role's box now would put a role that is saved alone in one save with something else. */
+export function notAlone(p: StaffPerson, draft: Draft, r: RoleName): boolean {
+  const steps = stepsOf(p, draft);
+  return r !== APP_ROLE && !steps.some((s) => s.role === r) && !oneSave([...steps, { role: r, give: !holds(drafted(p, draft), r) }]);
 }
 
 /** The list of changes with a batch as one line: same person, same reason, one after the other within a few minutes. */
