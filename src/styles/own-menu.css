@@ -1,0 +1,66 @@
+/* A menu that folds, with pinned pages and links that move (OwnMenu). The links themselves are styled in app.css: .side a, .member-nav a. */
+.own-menu ul { list-style: none; margin: 0; padding: 0; }
+.side .own-menu { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.om-tools { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 2px; margin: 0 12px; }
+.om-tools .menu-fold:not(.folded) { width: auto; padding: 6px 8px 6px 4px; white-space: nowrap; }
+.om-tools:has(.folded) { margin: 0 4px; }
+.om-tool { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 8px; background: none; border: 0; border-radius: var(--r2); color: var(--soft); font-size: 14px; white-space: nowrap; cursor: pointer; }
+.om-tool:hover { background: var(--chip); color: var(--ink); }
+.om-end-tool { width: 100%; min-height: 48px; margin-top: 10px; border: 1px solid var(--edge); color: var(--ink); font-size: 15px; }
+
+/* group headings: a bar you can press. Folded, it says how many pages are inside, and carries the red bar when one is the page you are on. */
+.om-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.om-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.om-h { position: relative; flex: 1 1 120px; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 5px 8px 5px 12px; background: var(--chip); border: 0; border-radius: var(--r2); color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.2; text-align: left; cursor: pointer; }
+.om-h:hover { background: var(--bg); }
+.om-name { flex: 1; overflow-wrap: break-word; }
+.om-n { font-size: 14px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.om-h .icon { transition: transform .15s; }
+.om-h[aria-expanded="false"] .icon { transform: rotate(-90deg); }
+.om-h.within::before, .om-row.here::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: var(--bar); background: #DB0000; }
+.om-group > .om-links { padding-top: 2px; }
+.om-pins { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.om-pins .side-h { display: flex; align-items: center; gap: 6px; }
+.om-none { margin: 2px 12px 4px; font-size: 14px; color: var(--muted); }
+
+/* arranging */
+.om-bar { flex: none; margin: 6px 12px 4px; padding: 12px; background: #0D0D0D; border: 1px solid #4A4A4A; border-radius: var(--r2); color: #fff; font-size: 14px; line-height: 1.4; }
+.om-bar p { margin: 0; } .om-bar b { display: block; }
+.om-bar-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.om-reset { min-height: 44px; padding: 6px 12px; background: none; border: 1px solid #fff; border-radius: var(--r2); color: #fff; font-size: 14px; cursor: pointer; }
+.om-reset:hover { background: #333; }
+.om-bar :focus-visible { outline-color: #fff; }
+.om-dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.om-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; min-height: 36px; border-radius: var(--r2); font-size: 15px; line-height: 1.25; }
+.om-row .om-name { flex: 1 1 90px; padding: 4px; }
+.om-row.here { background: var(--bg); font-weight: 700; }
+.om-row.dragging, .om-group.dragging { background: var(--paper); outline: 2px solid var(--ink); outline-offset: -2px; border-radius: var(--r2); }
+.om-end { display: flex; flex: none; margin-left: auto; }
+.om-btn { flex: none; display: grid; place-items: center; width: 30px; height: 36px; padding: 0; background: none; border: 0; border-radius: var(--r2); color: var(--soft); cursor: pointer; }
+.om-btn:hover { background: var(--chip); color: var(--ink); }
+.om-btn:disabled { background: none; color: var(--off); cursor: default; }
+.om-grip { cursor: grab; touch-action: none; }
+.om-pin[data-on] { color: var(--ink); }
+.om-pin[data-on] .icon { fill: currentColor; }
+@media (pointer: coarse) { .om-btn { width: 40px; height: 44px; } .side .om-h { min-height: 44px; } }
+
+/* on a phone: the member menu's list, and the staff More page */
+.om-phone .om-h { min-height: 48px; padding-left: 14px; font-size: 16px; }
+.om-phone .om-group { margin-top: 6px; padding-top: 0; border-top: 0; }
+.om-phone .om-pins { margin-top: 8px; }
+.om-phone .om-bar { margin: 8px 0; }
+.om-phone .om-btn { width: 40px; height: 44px; }
+.om-phone .om-row { min-height: 48px; border-bottom: 1px solid var(--line); border-radius: 0; font-size: 16px; }
+.menu-page { max-width: 640px; padding: 8px 12px 12px; }
+.menu-page a { display: flex; align-items: center; min-height: 48px; padding: 10px 14px; border-bottom: 1px solid var(--line); text-decoration: none; }
+.menu-page a:hover { background: var(--chip); }
+
+/* the member menu beside the page stands on the page's own gray */
+.member[data-wide] .om-tools { margin: 0 0 6px; }
+.member[data-wide] .om-bar { margin: 0 0 8px; }
+.member[data-wide] .om-h { min-height: 44px; background: var(--paper); }
+.member[data-wide] .om-h:hover { background: var(--chip); }
+.member[data-wide] .om-row { min-height: 44px; }
+.member[data-wide] .om-row.here { background: var(--paper); }
+.member[data-wide] :is(.om-tool, .om-btn:enabled):hover { background: var(--paper); }
+@media (prefers-reduced-motion: reduce) { .om-h .icon { transition: none; } }

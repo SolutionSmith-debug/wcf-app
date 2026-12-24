@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { onLink, type Route } from "../lib/router";
 import { TRACK_LABEL, offered, pageLabel, type MyTrack } from "../lib/tracks";
 import type { SessionInfo } from "../lib/types";
@@ -7,13 +7,16 @@ import { ANNOUNCER_ID } from "../lib/announce";
 import { AlertBell } from "./AlertBell";
 import { QuickFind } from "./QuickFind";
 import { Icon } from "./Icon";
-import { MenuFold } from "./MenuFold";
+import { OwnMenu } from "./OwnMenu";
 import { useMenuHidden } from "../lib/useMenuHidden";
+import type { MenuGroup } from "../lib/own-menu";
+import { staffMenu } from "../lib/useOwnMenu";
 
 type NavItem = { href: string; label: string; route: Route["name"] };
 /**
  * The staff menu, in groups. The same groups show beside the page on a computer and on the phone's More page.
  * Grouped by what the work is for, so a page is found by its heading rather than by reading two dozen links.
+ * This is WCF's order. Each person folds, pins and moves it their own way (OwnMenu), so an id here is kept in their browser: don't rename one.
  */
 export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
   { id: "top", label: null, items: [
@@ -62,6 +65,10 @@ const PAGES = NAV.flatMap((g) => g.items);
 /** The menu for this person: on a track, only the pages it offers, and no group left empty. */
 export const menuFor = (mine: MyTrack): typeof NAV =>
   NAV.map((g) => ({ ...g, items: g.items.filter((x) => offered(mine, x.route)).map((x) => ({ ...x, label: pageLabel(mine, x.route, x.label) })) })).filter((g) => g.items.length > 0);
+/** The menu as OwnMenu takes it. Every link there is, and the ones this person is offered. */
+const asGroups = (nav: typeof NAV): MenuGroup[] => nav.map((g) => ({ ...g, items: g.items.map((x) => ({ id: x.route, href: x.href, label: x.label })) }));
+export const EVERY_PAGE = asGroups(NAV);
+export const ownGroups = (mine: MyTrack): MenuGroup[] => asGroups(menuFor(mine));
 /** Pages reached from the phone's More tab: everything without a tab of its own (Alerts has the bell). */
 const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) => r !== "home" && r !== "approvals" && r !== "people" && r !== "alerts"));
 
@@ -110,11 +117,12 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   const groups = menuFor(mine);
 
   const menu = useMenuHidden();
+  const [arranging, setArranging] = useState(false);
   // The menu beside the page scrolls on its own, so bring the current page's link into view when the page changes or the menu comes back.
-  const side = useRef<HTMLDivElement>(null);
+  const side = useRef<HTMLElement>(null);
   useEffect(() => {
-    const nav = side.current;
-    const link = nav?.querySelector<HTMLElement>('a[aria-current="page"]');
+    const nav = side.current?.querySelector<HTMLElement>("#side-list");
+    const link = nav?.querySelector<HTMLElement>('a[aria-current="page"], .om-h.within');
     if (!nav || !link) return;
     const top = link.offsetTop;
     if (top < nav.scrollTop + 40 || top + link.offsetHeight > nav.scrollTop + nav.clientHeight - 40) nav.scrollTop = Math.max(0, top - nav.clientHeight / 2);
@@ -137,21 +145,9 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
       {session.sampleData && (
         <div className="sample" role="region" aria-label="Sample data notice">Sample data. These people are made up and nothing here is saved to Salesforce.</div>
       )}
-      <div className={menu.hidden ? "body menu-hidden" : "body"}>
-        <nav className="side" aria-label="Main">
-          <MenuFold hidden={menu.hidden} onToggle={menu.toggle} controls="side-list" />
-          {!menu.hidden && (
-            <div id="side-list" ref={side}>
-              {groups.map((g) => (
-                <div key={g.id} className="side-group" role={g.label ? "group" : undefined} aria-labelledby={g.label ? `nav-${g.id}` : undefined}>
-                  {g.label && <div className="side-h" id={`nav-${g.id}`}>{g.label}</div>}
-                  {g.items.map((x) => (
-                    <a key={x.href} href={x.href} onClick={onLink} aria-current={at(x.route)}>{x.label}</a>
-                  ))}
-                </div>
-              ))}
-            </div>
-          )}
+      <div className={menu.hidden ? "body menu-hidden" : arranging ? "body menu-arranging" : "body"}>
+        <nav ref={side} className="side" aria-label="Main">
+          <OwnMenu store={staffMenu} every={EVERY_PAGE} groups={ownGroups(mine)} current={current} arranging={arranging} onArrange={setArranging} fold={menu} listId="side-list" />
         </nav>
         <main id="main" tabIndex={-1}>
           {props.children}
