@@ -6,26 +6,28 @@ import { WINDOWS, type WindowKey } from "./path";
 import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
 import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
+import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { EVENT_KEY } from "./member-events";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
  * a volunteer or donor who isn't never sees them, and their first page is "Home" instead of "My steps".
  * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
- * community is switched on (the session's communityOpen).
+ * community is switched on (the session's communityOpen), fitnessOnly the same for the Fitness page (fitnessOpen),
+ * and draftOnly pages show only where drafts may be seen (dogLessonsOpen).
  */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean }[] = [
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; draftOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
   { page: "checkin", href: "/member/checkin", label: "Check-in", programOnly: true },
-  { page: "course", href: "/member/course", label: "The course", programOnly: true },
   { page: "checks", href: "/member/checks", label: "Weekly checks", programOnly: true },
   { page: "graduates", href: "/member/graduates", label: "Graduates", programOnly: true },
   { page: "community", href: "/member/community", label: "Community", programOnly: true, communityOnly: true },
+  { page: "fitness", href: "/member/fitness", label: "Fitness", programOnly: true, fitnessOnly: true },
   { page: "events", href: "/member/events", label: "Events" },
   { page: "volunteer", href: "/member/volunteer", label: "Volunteer" },
   { page: "giving", href: "/member/giving", label: "My giving" },
@@ -35,6 +37,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Practice log", programOnly: true, handlerOnly: true },
   { page: "training", href: "/member/training", label: "Training", programOnly: true, handlerOnly: true },
+  { page: "dogLessons", href: "/member/dog-lessons", label: "3D dog lessons", programOnly: true, handlerOnly: true, draftOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];
 
@@ -42,7 +45,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
 export const PRACTICE_SPANS = [4, 8, 13] as const;
 export type PracticeSpan = (typeof PRACTICE_SPANS)[number];
 
-export interface VolunteersView { tab: "hours" | "map" | "find"; where: "fl" | "us"; group: string | null; skill: string | null; area: string | null }
+export interface VolunteersView { tab: "hours" | "approve" | "map" | "find"; where: "fl" | "us"; group: string | null; skill: string | null; area: string | null }
 
 /** The address of a Volunteers tab with these picked. */
 export function volunteersHref(v: Partial<VolunteersView>): string {
@@ -79,6 +82,8 @@ export type Route =
   /** Super admins: who holds which of the app's roles. */
   | { name: "staffAccess" }
   | { name: "training" }
+  /** The 3D dog's lessons, for trainers. Each opens the 3D app, a page of its own at /dog3d/. */
+  | { name: "dogLessons" }
   /** The Resiliency weekly checks: the questions of one week, or one class's scores. */
   | { name: "weeklyChecks"; tab: "questions" | "scores"; week: number | null; cohort: string | null }
   | { name: "approvals"; show: "mine" | "all" | "waiting" }
@@ -113,6 +118,8 @@ export type Route =
   | { name: "appEvents" }
   /** What donors read: where the money goes, and what they can sponsor. */
   | { name: "donorPages"; tab: "money" | "sponsor" }
+  /** What WCF shows on the member's Fitness page, and the logs members share. */
+  | { name: "fitness"; tab: FitnessKind | "shared" | "first" }
   /** Who signed up for which events, one event's list, and one person's events and staff notes. */
   | { name: "eventSignups"; tab: "events" | "people" }
   | { name: "eventSignupsEvent"; id: string }
@@ -124,8 +131,8 @@ export type Route =
   | { name: "connectAgent"; request: string }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
-  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. */
-  | { name: "member"; page: MemberPage; n?: number; event?: string }
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. */
+  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -160,6 +167,7 @@ export function parse(loc: Location): Route {
   if (p === "/systems") return { name: "systems" };
   if (p === "/staff-access") return { name: "staffAccess" };
   if (p === "/training") return { name: "training" };
+  if (p === "/dog-lessons") return { name: "dogLessons" };
   if (p === "/weekly-checks") {
     const w = q.get("week"), k = q.get("cohort");
     return {
@@ -212,13 +220,17 @@ export function parse(loc: Location): Route {
   if (p === "/volunteers") {
     const tab = q.get("tab"), area = q.get("area");
     return {
-      name: "volunteers", tab: tab === "find" || tab === "map" ? tab : "hours", where: q.get("where") === "us" ? "us" : "fl",
+      name: "volunteers", tab: tab === "find" || tab === "map" || tab === "approve" ? tab : "hours", where: q.get("where") === "us" ? "us" : "fl",
       group: q.get("group")?.slice(0, 80) || null, skill: q.get("skill")?.slice(0, 80) || null, area: area && isAreaId(area) ? area : null,
     };
   }
   if (p === "/website-events") return { name: "websiteEvents" };
   if (p === "/app-events") return { name: "appEvents" };
   if (p === "/donor-pages") return { name: "donorPages", tab: q.get("tab") === "sponsor" ? "sponsor" : "money" };
+  if (p === "/fitness") {
+    const t = q.get("tab");
+    return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "shared" ? "shared" : t === "workouts" ? "Workout" : "first" };
+  }
   if (p === "/event-signups") return { name: "eventSignups", tab: q.get("tab") === "people" ? "people" : "events" };
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
   if (es) return es[1] ? { name: "eventSignupsPerson", id: es[2] } : { name: "eventSignupsEvent", id: es[2] };
@@ -242,6 +254,10 @@ export function parse(loc: Location): Route {
   if (wk) return { name: "member", page: "checks", n: Number(wk[1]) };
   const we = /^\/member\/events\/([a-z0-9-]{1,20})$/.exec(p);
   if (we && EVENT_KEY.test(we[1])) return { name: "member", page: "events", event: we[1] };
+  const ft = p.startsWith("/member/fitness/") ? FITNESS_TABS.find((t) => t.key !== "" && p === `/member/fitness/${t.key}`) : undefined;
+  if (ft) return { name: "member", page: "fitness", tab: ft.key };
+  // The course has no page of its own since Dec 23 2026: My class holds it. Old links and bookmarks still work.
+  if (p === "/member/course") return { name: "member", page: "class" };
   // Not in the menu: reached from My class and My steps once there is a certificate.
   if (p === "/member/certificate") return { name: "member", page: "certificate" };
   // Not in the menu: reached straight after creating an account, and from My steps and Account.

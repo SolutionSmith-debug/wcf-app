@@ -12,3 +12,7 @@
 
 .cert-pick { max-width: 420px; }
 .cert-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; margin-top: 12px; }
+
+/* One volunteer: what to do for them, once found. */
+.one-vol { outline: none; }
+.one-vol > .chips { margin: 12px 0 14px; }

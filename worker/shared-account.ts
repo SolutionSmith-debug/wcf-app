@@ -11,7 +11,8 @@
 import { createMiddleware } from "hono/factory";
 import type { Env, MemberVars } from "./types";
 
-const inSandbox = (url: string | undefined): boolean => {
+/** Does this address belong to a Salesforce sandbox, where everyone is made up? */
+export const inSandbox = (url: string | undefined): boolean => {
   try {
     const u = new URL(url ?? "");
     return u.protocol === "https:" && u.hostname.endsWith(".sandbox.my.salesforce.com");

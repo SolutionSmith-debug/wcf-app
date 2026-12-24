@@ -1,22 +1,18 @@
-import { onLink } from "../lib/router";
+import { useState } from "react";
+import { staffMenu } from "../lib/useOwnMenu";
 import { useMyTrack } from "../lib/my-track";
-import { menuFor } from "../components/Shell";
+import { EVERY_PAGE, ownGroups } from "../components/Shell";
+import { OwnMenu } from "../components/OwnMenu";
 
-/** Phone menu: every page, in the same groups as the menu beside the page on a computer, since the bottom bar only fits four. */
+/** Phone menu: every page, laid out the way this person has the menu beside the page on a computer, since the bottom bar only fits four. */
 export function MenuPage() {
   const mine = useMyTrack();
+  const [arranging, setArranging] = useState(false);
   return (
     <>
       <div className="page-head"><h1>Menu</h1></div>
-      <nav className="menu-groups" aria-label="All sections">
-        {menuFor(mine).map((g) => (
-          <div key={g.id} className="menu-group" role={g.label ? "group" : undefined} aria-labelledby={g.label ? `menu-${g.id}` : undefined}>
-            {g.label && <h2 id={`menu-${g.id}`}>{g.label}</h2>}
-            <div className="panel menu-list">
-              {g.items.map((x) => <a key={x.href} href={x.href} onClick={onLink}>{x.label}</a>)}
-            </div>
-          </div>
-        ))}
+      <nav className="menu-page panel" aria-label="All sections">
+        <OwnMenu store={staffMenu} every={EVERY_PAGE} groups={ownGroups(mine)} current="menu" arranging={arranging} onArrange={setArranging} listId="menu-list" />
       </nav>
     </>
   );

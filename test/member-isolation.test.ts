@@ -14,6 +14,8 @@ import { checkinFake, ck, resetCheckins } from "./checkin-fake";
 import { DOG_A, JPEG, MP4, PDF, cookie, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today } from "./handler-fake";
 import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, resetForum, seed } from "./forum-fake";
+import { FITNESS_BASE } from "../worker/fitness";
+import { SHARE_TERMS } from "../src/lib/fitness";
 import { MESSAGES_PATH, messagesFake, mf, resetMessages, talk } from "./messages-fake";
 import { HOURS_PATH, ENTRY, WAIT_A, WAIT_B, hf, hoursFake, resetHours } from "./hours-fake";
 import { DOG, DONOR_PATH, OLD, TABLE, df, donorFake, resetDonor, sfReport } from "./donor-fake";
@@ -323,6 +325,8 @@ function salesforce() {
     if (u.pathname.startsWith(FORUM_PATH)) return forumFake(u, init);
     // Private messages between graduates (WCF_MemberMessages).
     if (u.pathname.startsWith(MESSAGES_PATH)) return messagesFake(u, init);
+    // The Fitness page (WCF_MemberFitness).
+    if (u.pathname.startsWith(`${FITNESS_BASE}/`)) return fitnessFake(u, init);
     // Where the money goes, and sponsorships (WCF_MemberDonorPages).
     if (u.pathname.startsWith(DONOR_PATH)) return donorFake(u, init);
     // A Resiliency check-in (WCF_MemberCheckin).
@@ -332,6 +336,7 @@ function salesforce() {
     return handlerFake(u, init) as Promise<Response>;
   });
 }
+let fitnessFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let staffItems: unknown[] = [];
 let staffDue: unknown[] = [], staffHandlers: unknown[] = [], staffSessions: unknown[] = [];
 /** Signed in with a new account. The photo it was made with is on the Contact; what the test itself asks about photos starts from here. */
@@ -1821,6 +1826,56 @@ describe("weekly checks: a member sees their own and nothing else", () => {
     delete checkWeeks[CONTACT_A];
     expect((await a.go("/api/member/checks/1")).status).toBe(404);
   });
+
+  it("their menu gets yes or no about themselves only, from the answers Salesforce already gives", async () => {
+    const step = (done: boolean) => ({ label: "Interest form received", done, date: null });
+    const track = (stage: string, done: boolean) => ({ key: "resiliency", stage, followUps: [], steps: [step(done), step(false)] });
+    const dog = { key: "k9", stage: "review", steps: [step(true)] };
+    const week = (over: object) => ({ ...weekCard("X"), ...over });
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const place = async (of: string, who: typeof a, tracks: unknown[], checks: object) => {
+      answers[of] = { contactId: of, firstName: "X", tracks };
+      checkLists[of] = { ...checksRecord(of, "X"), ...checks };
+      return (await who.go("/api/member/place")).json();
+    };
+    // In a class with a check for it, waiting for a class, and only a dog application (Salesforce still lists the Resiliency steps, none done).
+    expect(await place(CONTACT_A, a, [track("class", true), dog], {})).toEqual({ resiliency: true, finished: false, checks: true });
+    expect(await place(CONTACT_A, a, [track("waiting", true)], { inClass: false })).toEqual({ resiliency: true, finished: false, checks: false });
+    expect(await place(CONTACT_B, b, [track("interest", false), dog], { inClass: false })).toEqual({ resiliency: false, finished: false, checks: false });
+    // Finished: the weekly checks stay while one is open and not done.
+    expect(await place(CONTACT_A, a, [track("finished", true)], { finished: true, weeks: [week({ open: true, done: false })] })).toEqual({ resiliency: true, finished: true, checks: true });
+    expect(await place(CONTACT_A, a, [track("finished", true)], { finished: true, weeks: [week({ open: true, done: true })] })).toEqual({ resiliency: true, finished: true, checks: false });
+    // Each was asked about with the session's Contact, and nobody can ask about someone else.
+    const about = seen.filter((x) => /\/(home|checks)\?/.test(x.url)).map((x) => new URL(x.url).searchParams.get("contact"));
+    expect(about.filter((x) => x === CONTACT_B)).toHaveLength(2);
+    expect(about.every((x) => x === CONTACT_A || x === CONTACT_B)).toBe(true);
+    for (const k of ["contact", "contactId", "id"]) expect((await a.go(`/api/member/place?${k}=${CONTACT_B}`)).status).toBe(400);
+    expect((await a.go(`/api/member/place/${CONTACT_B}`)).status).toBe(404);
+    expect((await new Browser(e).go("/api/member/place")).status).toBe(401);
+    // Salesforce answering for someone else, on either read, is refused.
+    answers[CONTACT_A] = { contactId: CONTACT_B, firstName: "Bo", tracks: [] };
+    expect((await a.go("/api/member/place")).status).toBe(502);
+    answers[CONTACT_A] = { contactId: CONTACT_A, firstName: "Ann", tracks: [] };
+    checkLists[CONTACT_A] = checksRecord(CONTACT_B, "BO");
+    expect((await a.go("/api/member/place")).status).toBe(502);
+  });
+});
+
+describe("the 3D dog lessons are for handlers, decided by the session's own Contact", () => {
+  it("naming a handler, or their dog, opens nothing for someone who isn't one", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    fake.dogs[CONTACT_B] = [];
+    const L = "/api/member/handler/dog-lessons";
+    expect((await a.go(L)).status).toBe(200);
+    expect((await b.go(L)).status).toBe(403);
+    for (const q of [`?contact=${CONTACT_A}`, `?dog=${DOG_A}`]) expect((await b.go(L + q)).status).toBe(400);
+    expect((await b.go(`/dog3d/models/dog.glb?contact=${CONTACT_A}`)).status).toBe(403);
+    expect((await new Browser(e).go(L)).status).toBe(401);
+    const asked = seen.filter((s) => s.url.includes("/wcfmemberhandler/")).map((s) => new URL(s.url).searchParams.get("contact"));
+    expect(asked.slice(1).every((x) => x === CONTACT_B)).toBe(true);
+  });
 });
 
 describe("a dog handler's uploads are theirs alone", () => {
@@ -3094,6 +3149,113 @@ describe("my giving: a member sees their own gifts and nobody else's", () => {
       expect((await call(e, `${APP}${p}`, { cookie })).status).toBe(401);
       expect((await call(e, `${APP}${p}`, { cookie: cookie.replace("wcf_session", "wcf_member") })).status).toBe(401);
     }
+  });
+});
+
+describe("the Fitness page: a member reaches only their own workout log", () => {
+  const ef: Env = { ...e, MEMBER_FITNESS: "1" };
+  const F = "/api/member/fitness", LOG_A = "a5LWK0000000L1AAAA", LOG_B = "a5LWK0000000L2AAAA", WORKOUT = "a5IWK0000000W1AAAA", CHALLENGE = "a5IWK0000000C1AAAA";
+  type Page = { activities: string[]; log: (Record<string, unknown> & { ref: string })[]; items: (Record<string, unknown> & { ref: string; kind: string })[]; share: { on: boolean; since: string | null } };
+  const today = todayEt();
+  let calls: { route: string; contact: string; body: Record<string, unknown> }[] = [];
+  let shares: Record<string, { shares: boolean; since: string | null; version: string | null }> = {};
+  let answerFor: string | null = null;
+  const row = (id: string, note: string) => ({ id, date: today, activity: "Walking", minutes: 30, effort: "Easy", note, workout: null, memberName: "Ann Example", createdById: STAFF });
+  const item = (id: string, kind: string, more: Record<string, unknown>) => ({ id, kind, title: `A ${kind.toLowerCase()}`, about: "About it.", activity: null, minutes: null, level: null, needs: [], steps: ["Go"], joined: false, used: true, joinedCount: 7, shownBy: "Pat Staff", ...more });
+  const fake = (u: URL, init?: RequestInit): Response => {
+    const get = (init?.method ?? "GET") === "GET", b = get ? {} : (JSON.parse(String(init?.body)) as Record<string, unknown>), contact = get ? u.searchParams.get("contact") ?? "" : String(b.contact);
+    const route = u.pathname.slice(FITNESS_BASE.length + 1), own = contact === CONTACT_A ? LOG_A : LOG_B, contactId = answerFor ?? contact;
+    calls.push({ route, contact, body: b });
+    if (route === "mine") return json({ contactId, activities: ["Walking", "Strength"], log: [row(own, contact === CONTACT_A ? "ann's note" : "bo's note")], ...(shares[contact] ?? { shares: false, since: null, version: null }),
+      items: [item(WORKOUT, "Workout", { minutes: 20, level: "Easy", activity: "Strength" }), item(CHALLENGE, "Challenge", { goalType: "Days", goal: 5, starts: today, ends: today }), item(WORKOUT, "Challenge", {})] });
+    if (route === "log") return json({ contactId, entry: { ...row(own, String(b.note)), minutes: b.minutes } });
+    if (route === "log/remove") return b.entry === own ? json({ contactId, removed: true }) : json({ error: "not_found" }, 404);
+    if (route === "challenge") return json({ contactId, joined: b.join });
+    shares[contact] = b.on ? { shares: true, since: today, version: String(b.version) } : { shares: false, since: null, version: null };
+    return json({ contactId, ...shares[contact] });
+  };
+  const world = () => { fitnessFake = fake; salesforce(); };
+  const page = async (b: Browser) => (await b.go(F)).json<Page>();
+  const good = { date: today, activity: "Walking", minutes: 30, effort: null, note: null, workout: null };
+
+  beforeEach(() => { calls = []; shares = {}; answerFor = null; part[CONTACT_A] = { ...part[CONTACT_A], program: true }; part[CONTACT_B] = { ...part[CONTACT_B], program: true }; });
+
+  it("isn't in the app unless it is switched on, and never for someone who isn't in a program", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org");
+    expect((await (await a.go("/api/member/session")).json<{ fitnessOpen: boolean }>()).fitnessOpen).toBe(false);
+    expect((await a.go(F)).status).toBe(503);
+    for (const p of ["log", "log/remove", "challenge", "share"]) expect((await a.post(`${F}/${p}`, good)).status, p).toBe(503);
+    expect((await new Browser(ef).go(F)).status).toBe(401);
+    part[CONTACT_B] = { ...part[CONTACT_B], program: false };
+    const b = await join(CONTACT_B, "bo@example.org", ef);
+    expect((await b.go(F)).status).toBe(404);
+    expect((await b.post(`${F}/share`, { on: true, version: SHARE_TERMS.version })).status).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it("shows their own log re-shaped, with no Id, no staff name and nothing about who else joined", async () => {
+    world();
+    const a = await page(await join(CONTACT_A, "ann@example.org", ef));
+    expect(a.log.map((w) => w.note)).toEqual(["ann's note"]);
+    expect(Object.keys(a.log[0]).sort()).toEqual(["activity", "date", "effort", "minutes", "note", "ref", "workout"]);
+    expect(a.items.map((i) => i.kind)).toEqual(["Workout", "Challenge"]); // the challenge without its rules is left out
+    expect(a.share).toEqual({ on: false, since: null });
+    expect(JSON.stringify(a)).not.toMatch(/a5[LI]WK|003WK|005WK|Pat Staff|Ann Example|used|joinedCount/);
+  });
+
+  it("refuses someone else's workout, a made-up record, and anything that names a record or a person", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    const pa = await page(a), pb = await page(b);
+    calls = [];
+    for (const entry of [pb.log[0].ref, LOG_B, pa.items[0].ref, null, 7]) expect((await a.post(`${F}/log/remove`, { entry })).status).toBe(404);
+    for (const challenge of [pb.items[1].ref, CHALLENGE, pa.log[0].ref]) expect((await a.post(`${F}/challenge`, { challenge, join: true })).status).toBe(404);
+    expect((await a.post(`${F}/log`, { ...good, workout: pb.items[0].ref })).status).toBe(404);
+    for (const extra of [{ contact: CONTACT_B }, { contactId: CONTACT_B }, { member: CONTACT_B }, { id: LOG_B }]) {
+      expect((await a.post(`${F}/log`, { ...good, ...extra })).status).toBe(400);
+      expect((await a.post(`${F}/log/remove`, { entry: pa.log[0].ref, ...extra })).status).toBe(400);
+      expect((await a.post(`${F}/share`, { on: false, ...extra })).status).toBe(400);
+    }
+    expect((await a.go(`${F}?contact=${CONTACT_B}`)).status).toBe(400);
+    expect(calls).toEqual([]);
+    expect((await a.post(`${F}/log/remove`, { entry: pa.log[0].ref })).status).toBe(200);
+    expect(calls).toEqual([{ route: "log/remove", contact: CONTACT_A, body: { contact: CONTACT_A, entry: LOG_A } }]);
+  });
+
+  it("refuses an answer that is about someone else", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    answerFor = CONTACT_B;
+    expect((await a.go(F)).status).toBe(502);
+    expect((await a.post(`${F}/log`, good)).status).toBe(502);
+    expect((await a.post(`${F}/share`, { on: true, version: SHARE_TERMS.version })).status).toBe(502);
+  });
+
+  it("checks a workout before it is sent, and writes down only that something was logged", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    const far = new Date(Date.parse(`${today}T12:00:00Z`) - 31 * 86_400_000).toISOString().slice(0, 10), next = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    for (const bad of [{ minutes: 0 }, { minutes: 301 }, { minutes: "30" }, { minutes: 1.5 }, { date: far }, { date: next }, { date: "2026-02-30" }, { activity: "" }, { effort: "Brutal" }, { note: "x".repeat(501) }, { note: 5 }])
+      expect((await a.post(`${F}/log`, { ...good, ...bad })).status, JSON.stringify(bad)).toBe(400);
+    expect(calls).toEqual([]);
+    expect((await a.post(`${F}/log`, { ...good, minutes: 47, note: "knee felt fine" })).status).toBe(200);
+    const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.fitness'").all()).results;
+    expect(rows).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toMatch(/47|knee|Walking/);
+  });
+
+  it("shares only after the member reads today's words, and stops when they say so", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    for (const bad of [{ on: true }, { on: "yes", version: SHARE_TERMS.version }, { on: false, version: SHARE_TERMS.version }]) expect((await a.post(`${F}/share`, bad)).status).toBe(400);
+    expect((await a.post(`${F}/share`, { on: true, version: "2026-01-01" })).status).toBe(409);
+    expect(calls).toEqual([]);
+    expect((await a.post(`${F}/share`, { on: true, version: SHARE_TERMS.version })).body).toEqual({ on: true, since: today });
+    expect((await page(a)).share.on).toBe(true);
+    shares[CONTACT_A].version = "older words";
+    expect((await page(a)).share).toEqual({ on: false, since: null });
+    expect((await a.post(`${F}/share`, { on: false })).body).toEqual({ on: false, since: null });
   });
 });
 

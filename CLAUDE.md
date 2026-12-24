@@ -20,6 +20,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   address. `WCF_AppViews.search` matches the start of a name, email part or phone part. Agents keep a 2-character minimum.
 - Side menus (Seth, Dec 23 2026): both can be hidden with "Hide menu" (`src/lib/useMenuHidden.ts`, `MenuFold`), remembered in that browser only;
   the cookies and member privacy notices say so. Phones keep their own menus.
+- Both menus are the person's own (Seth, Dec 23 2026; `src/components/OwnMenu.tsx`, `src/lib/own-menu.ts`): every group starts folded on
+  every screen, pages can be pinned, links move inside their group, and groups move. Kept in that browser only, and the same notices say so.
+  Nothing opens or moves by itself, except that the app folds a member's Resiliency group once when they finish. It never decides who may open
+  a page. A new staff page is a line in `NAV` (`Shell.tsx`); a new member page also needs an area in `src/lib/member-menu.ts` (a test checks).
+  The member menu also fits where the person is (Seth, Dec 23 2026; `fits` in that file, `GET /api/member/place`): no Resiliency area for
+  someone not in Resiliency, weekly checks while a class runs or one is still open, Graduates once they finish. If that can't be read,
+  every page shows. It only shapes the menu. The course has no page of its own: it is "About the course" on My class (`AboutCourse.tsx`).
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
@@ -138,7 +145,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (`src/lib/member-events.ts`), never the browser's: when WCF changes the policies page, change the version and everyone is asked again.
 - Hours outside an event (`worker/hours.ts`, `hours-link.ts`, `hours-staff.ts`, `hours-pdf.ts`, Apex `WCF_VolunteerHours`, `WCF_MemberHours`, `WCF_AppHours`; Seth
   and A.J., Dec 23 2026): a volunteer logs them in the app or from their own link; only super admins and community relations approve, change,
-  leave out or add them, never their own. Nothing counts or reaches a certificate before that. The volunteer is told only that hours weren't
+  leave out or add them, never their own. On `/volunteers`, "To approve" is its own tab, and staff find a volunteer
+  once for everything they do for them (`src/components/volunteers/OneVolunteer.tsx`). Nothing counts or reaches a certificate before that. The volunteer is told only that hours weren't
   counted, never why or by whom. The link (`/hours#…`, 90 days) opens those hours and nothing else, and never signs anyone in; its token
   stays after the # and in request bodies. The certificate carries no signature until WCF says whose. The log gets whose record and the step only. Never an agent tool.
 - Event sign-ups, staff side (`/event-signups`, `worker/event-signups.ts`, Apex `WCF_AppEventSignups`, permission set `WCF_Volunteer_Staff`):
@@ -188,6 +196,18 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Choice Foundation", never a staff name.
 - A moderator never decides on a post they wrote as a participant. Agents never get community posts. The audit log gets
   post, reply, report, show, hide and its picked reason: never the words, the watch phrases, who reported or who wrote to whom.
+
+## Fitness page (Seth and A.J., Dec 23 2026: built in instead of connecting Fitbit or similar)
+- Members: `/member/fitness` (`worker/fitness.ts`, Apex `WCF_MemberFitness`), for people in a program. Off unless `MEMBER_FITNESS` is "1".
+  Staff: `/fitness` (`worker/fitness-staff.ts`, Apex `WCF_AppFitness`). Rules both share: `WCF_Fitness`, `src/lib/fitness.ts`.
+- A log is the member's own. "The member can choose to share": sharing starts off, the words they agree to are `SHARE_TERMS` (new words = a
+  new version = staff see nobody who agreed to the old ones), and off takes it away at once. Then the Shared workout logs role
+  (`WCF_Fitness_Viewer`) sees days and minutes a week from that day on: never a note, the kind of workout or how hard it felt, never their own.
+  They get that tab first (Seth, Dec 23 2026).
+- Any admin writes the workouts, challenges and recipes; nothing shows until an admin shows it. A challenge's goal and dates are locked once someone joins.
+- Members see only their own progress: never who else joined, or how many. No calories, weight, streaks or rankings.
+- A quiet or lighter log is a reason to say hello, never a sign of how someone is: no follow-up is made from it, and member copy never says WCF watches it.
+- Never an agent tool, no export. The audit log gets the step only: never what was done, minutes, notes or whose log was looked at.
 
 ## Weekly checks, staff side (Seth, Dec 23 2026)
 - `/weekly-checks` (`worker/weekly-checks.ts`, Apex `WCF_AppWeeklyChecks`): the Weekly checks role (`WCF_Weekly_Checks_Staff`)
@@ -241,6 +261,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves (on a track:
   their own program's parts). Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
+
+## 3D dog lessons (Seth, Dec 23 2026)
+- Staff `/dog-lessons`, handlers `/member/dog-lessons`, and the dog itself `/dog3d/*` (`worker/dog-lessons.ts`). Every lesson says it is a
+  draft until a vet approves the text. "make it visible to the handler side as well, so I can see it from the shared login" (Seth, Dec 23
+  2026): handlers see drafts only where members are made up (`handlersMayLook`: sample data or a Salesforce sandbox). Never open that to real
+  members before a vet approves. The 3D app shows the crisis lines when `for=member` and keeps nothing in the browser. The 3D files live in `public/dog3d/` (gitignored) on the deploying computer:
+  never commit them, the lesson text, or a bought dog model.
 
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
 - Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.

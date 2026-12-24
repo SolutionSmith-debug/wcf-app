@@ -47,7 +47,7 @@ export function resiliencyJourney(stage: ResStage | null, followUps: FollowUp[])
     case "invited":
       return { key: "resiliency", stops: place(withChecks, 1), now: "Next: your intake check-in.", link: { href: "/member/checkin", text: "Go to your check-in" } };
     case "waiting":
-      return { key: "resiliency", stops: place(withChecks, 2), now: "Next: a place in a class. WCF will be in touch before it starts.", link: { href: "/member/course", text: "See what the course covers" } };
+      return { key: "resiliency", stops: place(withChecks, 2), now: "Next: a place in a class. WCF will be in touch before it starts.", link: { href: "/member/class", text: "See what the course covers" } };
     case "class":
       return { key: "resiliency", stops: place(withChecks, 2), now: "Now: your class.", link: { href: "/member/class", text: "See your class" } };
     case "finished": {
