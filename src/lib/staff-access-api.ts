@@ -1,5 +1,5 @@
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import { BATCH_MAX, REFUSALS, isRefusal, type AccessItem, type BatchAnswer, type ChangeAnswer, type RoleChange, type RoleResult, type StaffAccessData } from "./staff-access";
+import { BATCH_MAX, REFUSALS, isRefusal, runSteps, type AccessItem, type AccessStep, type BatchAnswer, type ChangeAnswer, type RoleChange, type RoleResult, type StaffAccessData } from "./staff-access";
 
 async function call<T>(init: RequestInit = {}, path = ""): Promise<T> {
   try {
@@ -18,9 +18,9 @@ export const changeAccess = (userId: string, role: AccessItem, give: boolean, re
  * Several roles for one person with one reason, sent a few at a time so the page can say how far it is. Never throws
  * once something was saved: what didn't go through is in the results, role by role.
  */
-export async function changeRoles(userId: string, changes: RoleChange[], reason: string, progress: (done: number) => void): Promise<{ results: RoleResult[]; data: StaffAccessData | null }> {
+async function changeRoles(userId: string, changes: RoleChange[], reason: string, progress: (done: number) => void): Promise<{ results: RoleResult[]; data: StaffAccessData | null; stopped: boolean }> {
   const results: RoleResult[] = [];
-  let data: StaffAccessData | null = null;
+  let data: StaffAccessData | null = null, halted = false;
   for (let i = 0; i < changes.length; i += BATCH_MAX) {
     const part = changes.slice(i, i + BATCH_MAX);
     let stopped = false;
@@ -37,14 +37,21 @@ export async function changeRoles(userId: string, changes: RoleChange[], reason:
     }
     progress(results.length);
     if (stopped) {
+      halted = true;
       results.push(...changes.slice(results.length).map((c) => ({ ...c, error: "not_tried" })));
       break;
     }
   }
-  return { results, data };
+  return { results, data, stopped: halted };
 }
 
-/** Why one role of several wasn't changed, in plain words. */
+/** Everything chosen for one person, one part after the other. */
+export const saveSteps = (userId: string, steps: AccessStep[], reason: string, progress: (done: number) => void) => runSteps(steps, {
+  track: (s) => changeAccess(userId, s.role, s.give, reason),
+  roles: (part, done) => changeRoles(userId, part, reason, done),
+}, progress);
+
+/** Why one change of several wasn't made, in plain words. */
 export function resultErrorText(code: string): string {
   if (code === "not_tried") return "Not tried, because of the problem before it.";
   return accessErrorText(new ApiError(0, code));

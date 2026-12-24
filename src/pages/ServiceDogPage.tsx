@@ -7,6 +7,7 @@ import { useData } from "../lib/useData";
 import type { DogApp, K9Data } from "../lib/types";
 import type { StageRules } from "../lib/tools-types";
 import { PersonLink, Section } from "../components/Section";
+import { Filter } from "../components/Filter";
 
 const REASON_MIN = 3;
 const REASON_MAX = 500;
@@ -54,14 +55,14 @@ export function ServiceDogPage({ stage }: { stage: string | null }) {
         </ul>
       </section>
 
-      <div className="chips" role="group" aria-label="Filter by stage">
+      <Filter label="Stage">
         <button type="button" className="chip" aria-pressed={!stage} onClick={() => navigate("/service-dog")}>All open</button>
         {openStages.map((s) => (
           <button key={s.stage} type="button" className="chip" aria-pressed={stage === s.stage} onClick={() => navigate(`/service-dog?stage=${encodeURIComponent(s.stage)}`)}>
             {s.stage} ({s.count})
           </button>
         ))}
-      </div>
+      </Filter>
 
       <p className="sr-only" role="status">{said}</p>
       {said && <p className="ok" aria-hidden="true">{said}</p>}

@@ -50,7 +50,7 @@ function onDeviceVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | n
     ?? local.find((v) => v.lang.toLowerCase().startsWith("en")) ?? null;
 }
 
-const BLOCKS = "h1, h2, h3, h4, p, li, dt, dd, label, legend, summary, th, td, figcaption, blockquote, button, a.btn-red";
+const BLOCKS = "h1, h2, h3, h4, h5, p, li, dt, dd, label, legend, summary, th, td, figcaption, blockquote, button, a.btn-red";
 
 /** The page's text in reading order, one piece per block, skipping anything hidden. What's typed into a field isn't read. */
 function pieces(root: HTMLElement): { el: HTMLElement; text: string }[] {

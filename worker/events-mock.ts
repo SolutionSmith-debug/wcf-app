@@ -14,10 +14,12 @@ type Signup = { eventId: string; contactId: string; status: string };
 type Hours = { id: string; eventId: string; contactId: string; day: string; hours: number | null; inAt: string | null; outAt: string | null; method: CheckInMethod; createdAt: number; work?: WorkEntry };
 
 const EVENTS: Ev[] = [
-  { id: "701SAMPLE0000001", name: "Sample Pantry Day", offset: 0, about: "Sample event, 12-3 PM, sample community center.", skills: ["Event Support and Logistics"], shiftHours: 3 },
-  { id: "701SAMPLE0000002", name: "Sample Meals Day", offset: 12, about: "Sample event, 10 AM-2 PM, sample park.", skills: [], shiftHours: null },
-  { id: "701SAMPLE0000003", name: "Sample Park Cleanup", offset: -5, about: "Sample event, 9 AM-noon.", skills: [], shiftHours: null },
-  { id: "701SAMPLE0000004", name: "Sample General Volunteering", offset: null, about: "Open-ended sample volunteering.", skills: [], shiftHours: null },
+  { id: "701SAMPLE000011AAA", name: "Sample Pantry Day", offset: 0, about: "Sample event, 12-3 PM, sample community center.", skills: ["Event Support and Logistics"], shiftHours: 3 },
+  { id: "701SAMPLE000012AAA", name: "Sample Meals Day", offset: 12, about: "Sample event, 10 AM-2 PM, sample park.", skills: [], shiftHours: null },
+  { id: "701SAMPLE000006AAA", name: "Sample Park Cleanup", offset: -12, about: "Sample event, 9 AM-noon.", skills: [], shiftHours: null },
+  { id: "701SAMPLE000001AAA", name: "Sample Food Pantry", offset: 18, about: "Sample event, 1-4 PM, sample community hall.", skills: [], shiftHours: 3 },
+  { id: "701SAMPLE000002AAA", name: "Sample Holiday Meals", offset: 46, about: "Sample event, noon-4 PM, sample park.", skills: [], shiftHours: null },
+  { id: "701SAMPLE000014AAA", name: "Sample General Volunteering", offset: null, about: "Open-ended sample volunteering.", skills: [], shiftHours: null },
 ];
 
 const SKILL_GROUPS: Record<string, string> = {
@@ -92,19 +94,21 @@ export function resetEventsMock(): void {
   seq = 0;
   walkIns = [];
   signups = [
-    { eventId: "701SAMPLE0000001", contactId: "003SAMPLE0000101", status: "Confirmed" },
-    { eventId: "701SAMPLE0000001", contactId: "003SAMPLE0000102", status: "Confirmed" },
-    { eventId: "701SAMPLE0000001", contactId: "003SAMPLE0000103", status: "Confirmed" },
-    { eventId: "701SAMPLE0000001", contactId: "003SAMPLE0000106", status: "Canceled" },
-    { eventId: "701SAMPLE0000002", contactId: "003SAMPLE0000104", status: "Confirmed" },
-    { eventId: "701SAMPLE0000003", contactId: "003SAMPLE0000101", status: "Completed" },
-    { eventId: "701SAMPLE0000003", contactId: "003SAMPLE0000104", status: "Completed" },
+    { eventId: "701SAMPLE000011AAA", contactId: "003SAMPLE0000101", status: "Confirmed" },
+    { eventId: "701SAMPLE000011AAA", contactId: "003SAMPLE0000102", status: "Confirmed" },
+    { eventId: "701SAMPLE000011AAA", contactId: "003SAMPLE0000103", status: "Confirmed" },
+    { eventId: "701SAMPLE000011AAA", contactId: "003SAMPLE0000106", status: "Canceled" },
+    { eventId: "701SAMPLE000012AAA", contactId: "003SAMPLE0000104", status: "Confirmed" },
+    { eventId: "701SAMPLE000001AAA", contactId: "003SAMPLE0000101", status: "Confirmed" },
+    { eventId: "701SAMPLE000001AAA", contactId: "003SAMPLE0000102", status: "Confirmed" },
+    { eventId: "701SAMPLE000006AAA", contactId: "003SAMPLE0000101", status: "Completed" },
+    { eventId: "701SAMPLE000006AAA", contactId: "003SAMPLE0000104", status: "Completed" },
   ];
-  const past = addDays(todayEt(), -5);
+  const past = addDays(todayEt(), -12);
   hours = [
-    { id: "a1HSAMPLE0000001", eventId: "701SAMPLE0000003", contactId: "003SAMPLE0000101", day: past, hours: 3, inAt: null, outAt: null, method: "Tap", createdAt: 1 },
-    { id: "a1HSAMPLE0000002", eventId: "701SAMPLE0000003", contactId: "003SAMPLE0000104", day: past, hours: null, inAt: null, outAt: null, method: "Tap", createdAt: 2 },
-    { id: "a1HSAMPLE0000003", eventId: "701SAMPLE0000004", contactId: "003SAMPLE0000105", day: addDays(todayEt(), -20), hours: 3, inAt: null, outAt: null, method: "Entered", createdAt: 3 },
+    { id: "a1HSAMPLE0000001", eventId: "701SAMPLE000006AAA", contactId: "003SAMPLE0000101", day: past, hours: 3, inAt: null, outAt: null, method: "Tap", createdAt: 1 },
+    { id: "a1HSAMPLE0000002", eventId: "701SAMPLE000006AAA", contactId: "003SAMPLE0000104", day: past, hours: null, inAt: null, outAt: null, method: "Tap", createdAt: 2 },
+    { id: "a1HSAMPLE0000003", eventId: "701SAMPLE000014AAA", contactId: "003SAMPLE0000105", day: addDays(todayEt(), -20), hours: 3, inAt: null, outAt: null, method: "Entered", createdAt: 3 },
   ];
 }
 resetEventsMock();

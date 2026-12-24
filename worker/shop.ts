@@ -7,15 +7,29 @@
 //
 // Needs WC_URL (the site's address, a var) and SHOP_ORDERS_KEY (a secret WCF's admin makes on the website). The key opens
 // these three routes only: it is not a WooCommerce key and can't change an order's status, price or refund.
+//
+// Products and the members' shop (shop-control.ts) use a second add-on, website/app-shop.php, with a key of its own
+// (SHOP_PRODUCTS_KEY): products, save, picture, catalog, checkout. Neither key opens the other's routes.
 
+import { useMock } from "./data";
 import type { Env } from "./types";
 
 const TIMEOUT_MS = 15_000;
+const PICTURE_TIMEOUT_MS = 40_000;   // the site makes several sizes of a new picture before it answers
 export const SHOP_ROUTES = "/wp-json/wcf/v1/app-orders/";
+export const PRODUCT_ROUTES = "/wp-json/wcf/v1/app-shop/";
 
-/** code: the add-on's own word (not_open, nothing_to_print, not_found), "refused" for a bad key, or "unavailable". */
+/** The add-ons' own words for no. Anything else they say reads as "unavailable". */
+const ORDER_NO = ["not_found", "not_open", "nothing_to_print"] as const;
+const PRODUCT_NO = [
+  "not_found", "changed", "changes_off", "closed", "not_available", "styled", "needs_price", "bad_name", "bad_text", "bad_price", "bad_sale", "bad_qty", "bad_weight", "bad_category",
+  "bad_ship_class", "bad_file",
+] as const;
+export type ProductNo = (typeof PRODUCT_NO)[number];
+
+/** code: the add-on's own word, "refused" for a bad key, or "unavailable". body: the rest of what it said. */
 export class ShopError extends Error {
-  constructor(readonly code: "refused" | "not_open" | "nothing_to_print" | "not_found" | "unavailable", message: string) {
+  constructor(readonly code: "refused" | "unavailable" | (typeof ORDER_NO)[number] | ProductNo, message: string, readonly body: Record<string, unknown> = {}) {
     super(message);
   }
 }
@@ -33,18 +47,30 @@ export function shopConfigured(env: Env): boolean {
   return Boolean(env.SHOP_ORDERS_KEY && shopBase(env));
 }
 
-/** One call to the add-on. Always POST: the site's host keeps copies of GET answers. Never follows a redirect with the key. */
-export async function shopCall(env: Env, route: "list" | "printed" | "sales", body: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+export function productsConfigured(env: Env): boolean {
+  return Boolean(env.SHOP_PRODUCTS_KEY && shopBase(env));
+}
+
+/** The members' shop is in the app here. On the website an administrator still has to open it. */
+export const shopOpen = (env: Env, url: string): boolean => useMock(env, url) || (env.MEMBER_SHOP === "1" && productsConfigured(env));
+
+export const shopCall = (env: Env, route: "list" | "printed" | "sales", body: Record<string, unknown> = {}): Promise<Record<string, unknown>> =>
+  ask(env, SHOP_ROUTES + route, "X-WCF-App-Key", env.SHOP_ORDERS_KEY, body, ORDER_NO, TIMEOUT_MS);
+export const productsCall = (env: Env, route: "products" | "save" | "picture" | "catalog" | "checkout", body: Record<string, unknown> = {}): Promise<Record<string, unknown>> =>
+  ask(env, PRODUCT_ROUTES + route, "X-WCF-Shop-Key", env.SHOP_PRODUCTS_KEY, body, PRODUCT_NO, route === "picture" ? PICTURE_TIMEOUT_MS : TIMEOUT_MS);
+
+/** One call to an add-on. Always POST: the site's host keeps copies of GET answers. Never follows a redirect with the key. */
+async function ask(env: Env, path: string, header: string, key: string | undefined, body: Record<string, unknown>, no: readonly ShopError["code"][], timeout: number): Promise<Record<string, unknown>> {
   const base = shopBase(env);
-  if (!base || !env.SHOP_ORDERS_KEY) throw new ShopError("unavailable", "not configured");
+  if (!base || !key) throw new ShopError("unavailable", "not configured");
   let res: Response;
   try {
-    res = await fetch(new URL(SHOP_ROUTES + route, base).href, {
+    res = await fetch(new URL(path, base).href, {
       method: "POST",
-      headers: { "X-WCF-App-Key": env.SHOP_ORDERS_KEY, "Content-Type": "application/json", Accept: "application/json", "User-Agent": "WCF-staff-app" },
+      headers: { [header]: key, "Content-Type": "application/json", Accept: "application/json", "User-Agent": "WCF-staff-app" },
       body: JSON.stringify(body),
       redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeout),
     });
   } catch (e) {
     throw new ShopError("unavailable", e instanceof Error ? e.name : "no answer");
@@ -53,8 +79,7 @@ export async function shopCall(env: Env, route: "list" | "printed" | "sales", bo
   const o = got && typeof got === "object" && !Array.isArray(got) ? (got as Record<string, unknown>) : null;
   if (res.ok && o) return o;
   if (res.status === 401 || res.status === 403) throw new ShopError("refused", `shop ${res.status}`);
-  if ((res.status === 404 || res.status === 409) && (o?.error === "not_found" || o?.error === "not_open" || o?.error === "nothing_to_print")) {
-    throw new ShopError(o.error, `shop ${res.status}`);
-  }
+  const said = [400, 404, 409].includes(res.status) ? no.find((n) => n === o?.error) : undefined;
+  if (said) throw new ShopError(said, `shop ${res.status}`, o ?? {});
   throw new ShopError("unavailable", `shop ${res.status}`);
 }

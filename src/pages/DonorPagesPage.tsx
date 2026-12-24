@@ -4,18 +4,20 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { FundUse } from "../components/FundUse";
 import { Section } from "../components/Section";
 import { SponsorCard } from "../components/SponsorCard";
+import { SponsorMedia } from "../components/SponsorMedia";
 import {
   FUND_MAX, KINDS, LISTING_MAX, PARTS, PART_MEANS, PART_NAME, STOPPED, listingProblems, oneLine, percentOf, prose, readMoney, reportProblems, totalOf,
   type FundReport, type Kind, type ListingInput, type Part, type ReportInput, type StaffListing, type StaffReport, type StaffSponsors,
 } from "../lib/donor-pages";
 import {
-  donorPagesError, getFunds, getSponsors, photoUrl, publishReport, removePhoto, removeReport, saveListing, savePhoto, saveReport, takeDownReport, turnListing,
+  donorPagesError, getFunds, getSponsors, listingMedia, photoUrl, publishReport, removePhoto, removeReport, saveListing, savePhoto, saveReport, takeDownReport, turnListing,
 } from "../lib/donor-pages-api";
 import { etTime, money, shortDate } from "../lib/format";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import { PhotoPicker, type Picked } from "../member/PhotoPicker";
 import { toJpeg } from "../member/photo-crop";
+import { PageTabs } from "../components/PageTabs";
 
 /**
  * Donor pages (staff): what donors read when they sign in. Seth, Dec 23 2026: "a display that shows where the funds go
@@ -29,10 +31,10 @@ export function DonorPagesPage({ tab }: { tab: "money" | "sponsor" }) {
         <h1>Donor pages</h1>
         <p className="fresh">What donors read when they sign in: where the money goes, and what they can sponsor. <a href="/finance/use" onClick={onLink}>See it added up in Finances</a></p>
       </div>
-      <nav className="vtabs" aria-label="Donor pages">
-        <a href="/donor-pages" onClick={onLink} aria-current={tab === "money" ? "page" : undefined}>Where the money goes</a>
-        <a href="/donor-pages?tab=sponsor" onClick={onLink} aria-current={tab === "sponsor" ? "page" : undefined}>Sponsorships</a>
-      </nav>
+      <PageTabs label="Donor pages" tabs={[
+        { href: "/donor-pages", label: "Where the money goes", on: tab === "money" },
+        { href: "/donor-pages?tab=sponsor", label: "Sponsorships", on: tab === "sponsor" },
+      ]} />
       {tab === "money" ? <Funds /> : <Sponsors />}
     </>
   );
@@ -61,7 +63,7 @@ function useChange(reload: () => void) {
       reload();   // show how things stand now, whatever happened
     }
   };
-  return { busy, msg, clear: () => setMsg(null), run };
+  return { busy, msg, clear: () => setMsg(null), run, reload };
 }
 type Change = ReturnType<typeof useChange>;
 
@@ -128,13 +130,9 @@ function Funds() {
       <Section id="dp-live" title="Donors see these" count={live.length} hint="Newest first. To change one, take it down, change it and publish it again.">
         {live.length === 0 ? <p className="empty">Nothing yet. The page tells donors the figures are being prepared and points them to WCF&rsquo;s public tax returns.</p> : rows(live)}
       </Section>
-      <Section id="dp-draft" title="Drafts" count={drafts.length} hint="Only super admins and staff with the Donor pages role see these.">
+      <Section id="dp-draft" title="Drafts" count={drafts.length} hint="Donors can&rsquo;t see drafts.">
         {drafts.length === 0 ? <p className="empty">No drafts.</p> : rows(drafts)}
       </Section>
-      <p className="hint">
-        Use figures that are already final, such as WCF&rsquo;s filed Form 990 or its financial statements, and get them approved before you publish. QuickBooks doesn&rsquo;t split spending by program yet, so
-        don&rsquo;t give an amount for one program unless the accountant worked it out.
-      </p>
     </>
   );
 }
@@ -239,6 +237,10 @@ function ReportForm({ r, onSave, onCancel }: { r: StaffReport | null; onSave: (r
   return (
     <form className="panel ev-form dp-form" noValidate onSubmit={(e) => void submit(e)} aria-labelledby={f("h")}>
       <div className="panel-head"><h2 id={f("h")} ref={top} tabIndex={-1}>{r ? `Change ${r.period}` : "Add figures"}</h2></div>
+      <p className="hint">
+        Use figures that are already final, such as WCF&rsquo;s filed Form 990 or its financial statements, and get them approved before you publish. QuickBooks doesn&rsquo;t split spending by program yet, so
+        don&rsquo;t give an amount for one program unless the accountant worked it out.
+      </p>
       <Problems list={problems} />
       {r && opened !== r.version && <Newer />}
       <div className="dp-fields">
@@ -315,8 +317,8 @@ function Lines({ part, p, id, onChange, newKey }: { part: Part; p: TypedPart; id
 
 // ── sponsorships ─────────────────────────────────────────────────────────────
 
-const KIND: Record<Kind, string> = { Dog: "A dog", Event: "An event", Item: "Something WCF needs" };
-const TAG: Record<Kind, string> = { Dog: "Dog", Event: "Event", Item: "Item" };
+const KIND: Record<Kind, string> = { Dog: "A dog", Program: "A program", Event: "An event", Item: "Something WCF needs" };
+const TAG: Record<Kind, string> = { Dog: "Dog", Program: "Program", Event: "Event", Item: "Item" };
 
 function Sponsors() {
   const { data: d, err, reload } = useData(getSponsors, "donor-sponsors", { keep: true, text: donorPagesError });
@@ -331,7 +333,7 @@ function Sponsors() {
     return bad;
   };
   const rows = (list: StaffListing[]) => <ul className="dp-list">{list.map((l) => <li key={l.id}><Listing l={l} change={change} onEdit={() => { change.clear(); setEdit(l.id); }} /></li>)}</ul>;
-  const off = !d.forms.dog && !d.forms.other ? "a sponsorship" : !d.forms.dog ? "a sponsorship for a dog" : !d.forms.other ? "a sponsorship for an event or an item" : null;
+  const off = !d.forms.dog && !d.forms.other ? "a sponsorship" : !d.forms.dog ? "a sponsorship for a dog" : !d.forms.other ? "a sponsorship for a program, an event or an item" : null;
   return (
     <>
       {err && <p className="error" role="alert">{err}</p>}
@@ -343,7 +345,7 @@ function Sponsors() {
       <Section id="dp-open" title="Open to donors" count={by("Open").length} hint="Newest first.">
         {by("Open").length === 0 ? <p className="empty">Nothing is open. The page tells donors that new ones will show there.</p> : rows(by("Open"))}
       </Section>
-      <Section id="dp-sdraft" title="Drafts" count={by("Draft").length} hint="Only super admins and staff with the Donor pages role see these.">
+      <Section id="dp-sdraft" title="Drafts" count={by("Draft").length} hint="Donors can&rsquo;t see drafts.">
         {by("Draft").length === 0 ? <p className="empty">No drafts.</p> : rows(by("Draft"))}
       </Section>
       <Section id="dp-closed" title="Closed" count={by("Closed").length} hint="Only the people who gave still see these, with any news you add.">
@@ -354,7 +356,7 @@ function Sponsors() {
 }
 
 function Listing({ l, change, onEdit }: { l: StaffListing; change: Change; onEdit: () => void }) {
-  const [ask, setAsk] = useState<"open" | "close" | "photo" | null>(null);
+  const [ask, setAsk] = useState<"open" | "close" | "photo" | "media" | null>(null);
   // Goes in the picture's address, so a new picture isn't mistaken for the last one.
   const [v, setV] = useState(() => Date.now());
   const name = <span className="sr-only"> {l.title}</span>;
@@ -367,7 +369,7 @@ function Listing({ l, change, onEdit }: { l: StaffListing; change: Change; onEdi
       {l.status === "Open" && l.stopped && <p className="notice-plain">{STOPPED[l.stopped]}</p>}
       <details className="dp-preview">
         <summary>See it as donors do<span className="sr-only">: {l.title}</span></summary>
-        <div className="panel"><SponsorCard l={l} photo={l.photo ? photoUrl(l, v) : null} /></div>
+        <div className="panel"><SponsorCard l={l} photo={l.photo ? photoUrl(l, v) : null} media={listingMedia(l)} closed={l.status === "Closed"} /></div>
       </details>
       {ask === "open" ? (
         <Ask text={`Donors will see ${l.title} and can sponsor it. Once someone gives, what a gift pays for and what happens if plans change can't be changed.`} yes="Open to donors" busy={change.busy} onNo={() => setAsk(null)}
@@ -377,10 +379,13 @@ function Listing({ l, change, onEdit }: { l: StaffListing; change: Change; onEdi
           onYes={() => void go(() => turnListing(l, "close"), `${l.title} is closed.`)} />
       ) : ask === "photo" ? (
         <Photo l={l} busy={change.busy} onCancel={() => setAsk(null)} onSave={(jpeg) => go(() => savePhoto(l, jpeg), `The photo of ${l.title} is saved.`)} onRemove={() => go(() => removePhoto(l), `The photo of ${l.title} is gone.`)} />
+      ) : ask === "media" ? (
+        <SponsorMedia l={l} onDone={() => setAsk(null)} onChanged={change.reload} />
       ) : (
         <div className="row-actions">
           <button type="button" className="btn-line" onClick={onEdit}>Edit{name}</button>
-          <button type="button" className="btn-line" onClick={() => { change.clear(); setAsk("photo"); }}>{l.photo ? "Change photo" : "Add a photo"}{name}</button>
+          <button type="button" className="btn-line" onClick={() => { change.clear(); setAsk("photo"); }}>{l.photo ? "Change main photo" : "Add a main photo"}{name}</button>
+          <button type="button" className="btn-line" onClick={() => { change.clear(); setAsk("media"); }}>{l.media.length > 0 ? `Photos and videos (${l.media.length})` : "Add photos and videos"}{name}</button>
           {l.status === "Open" ? <button type="button" className="btn-line" onClick={() => setAsk("close")}>Close{name}</button>
             : <button type="button" className="btn-line" onClick={() => setAsk("open")}>{l.status === "Closed" ? "Open again" : "Open to donors"}{name}</button>}
         </div>
@@ -416,6 +421,7 @@ function Photo({ l, busy, onSave, onRemove, onCancel }: { l: StaffListing; busy:
 
 const FALLBACK: Record<Kind, string> = {
   Dog: "WCF uses the gift for the other dogs in the program.",
+  Program: "If the program changes, or raises more than it needs, WCF uses the gift for its other programs for veterans and first responders.",
   Event: "If the event can't go ahead, or raises more than it needs, WCF uses the gift for its other events for veterans and first responders.",
   Item: "If WCF can't buy it, or raises more than it needs, WCF uses the gift for its programs.",
 };
@@ -506,7 +512,7 @@ function ListingForm({ l, d, onSave, onCancel }: { l: StaffListing | null; d: St
       </div>
       <div className="field">
         <label htmlFor={f("purpose")}>What a gift pays for</label>
-        <input id={f("purpose")} value={v.purpose} maxLength={LISTING_MAX.purpose} disabled={locked} placeholder={v.kind === "Dog" ? "Food, vet care, equipment and training" : ""} onChange={(e) => set("purpose", e.target.value)} />
+        <input id={f("purpose")} value={v.purpose} maxLength={LISTING_MAX.purpose} disabled={locked} placeholder={v.kind === "Dog" ? "Food, vet care, equipment and training" : v.kind === "Program" ? "Instructors, workbooks and class materials" : ""} onChange={(e) => set("purpose", e.target.value)} />
       </div>
       <div className="field">
         <label htmlFor={f("fallback")}>What happens if plans change</label>

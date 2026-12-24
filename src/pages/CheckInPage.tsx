@@ -3,10 +3,12 @@ import { eventErrorText, eventsApi, type WalkIn } from "../lib/events-api";
 import type { EventDetail, EventPerson, EventSummary } from "../lib/events-types";
 import { dueDate, timeOfDay, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
+import { EventTabs, Face, useEventPhotos } from "../components/events/EventTabs";
 import { useData } from "../lib/useData";
 import { PersonFind, whyFound } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
 import "../styles/events.css";
+import { Filter } from "../components/Filter";
 
 /** "2.5 hours", "1 hour". */
 export function hoursText(n: number): string {
@@ -85,6 +87,7 @@ export function CheckInEventPage({ id }: { id: string }) {
   const [find, setFind] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [editing, setEditing] = useState<string | null>(null);
+  const photos = useEventPhotos(id);
 
   useEffect(() => {
     let live = true;
@@ -132,6 +135,7 @@ export function CheckInEventPage({ id }: { id: string }) {
         <h1 className="as-written">{e.name}</h1>
         <p className="fresh">{eventDay(e.start, e.end)}{e.about && <> · {e.about}</>}</p>
       </div>
+      <EventTabs id={e.id} kind="volunteer" at="door" />
 
       <div className="ev-stats" role="group" aria-label="This event so far">
         <Stat n={e.signedUp} label="signed up" />
@@ -171,15 +175,16 @@ export function CheckInEventPage({ id }: { id: string }) {
             <input id="find-on-list" type="search" value={find} maxLength={60} autoComplete="off" onChange={(x) => setFind(x.target.value)} />
           </div>
         </div>
-        <div className="chips" role="group" aria-label="Show">
+        <Filter label="Show">
           {([["all", "Everyone"], ["waiting", "Not here yet"], ["here", "Checked in"]] as const).map(([k, l]) => (
             <button key={k} type="button" className="chip" aria-pressed={show === k} onClick={() => setShow(k)}>{l}</button>
           ))}
-        </div>
+        </Filter>
         {people.length === 0 && <p className="empty">{d.people.length ? "Nobody on the list matches." : "Nobody has signed up yet. Add people below as they arrive."}</p>}
         <ul className="rows vol-list">
           {people.map((p) => (
-            <li key={p.contactId} className="vol-row">
+            <li key={p.contactId} className="vol-row with-face">
+              <Face eventId={id} personId={p.contactId} name={p.name} has={photos.has(p.contactId)} size="row" />
               <div className="vol-who">
                 {p.own ? <span className="vol-name">{p.name}</span> : <span className="vol-name"><PersonLink id={p.contactId} name={p.name} /></span>}
                 <span className="row-meta">{statusLine(p)}</span>

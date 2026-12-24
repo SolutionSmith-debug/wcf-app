@@ -1,0 +1,94 @@
+/* Running a class (staff): tonight, Zoom, the seven weeks, a week's slides, and the two windows of a slide show. */
+.run-tonight { border-top: var(--bar) solid var(--red); }
+.run-tonight h2 { margin: 0 0 6px; font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
+.run-tonight p { margin: 0 0 12px; }
+.run-tonight .run-when { margin: 0 0 4px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.run-ask { border: 1px solid var(--line); border-left: var(--bar) solid var(--ink); border-radius: 0 var(--r2) var(--r2) 0; padding: 4px 14px 14px; margin: 14px 0 0; }
+.panel .facts + * { margin-top: 16px; }
+.rows.run-weeks li { align-items: center; padding: 14px 0; }
+.run-weeks li.run-now { border-left: var(--bar) solid var(--red); padding-left: 12px; }
+.run-week { flex: 1 1 280px; min-width: 0; }
+.run-week h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 17px; }
+.run-week p { margin: 0 0 2px; overflow-wrap: anywhere; }
+.run-after { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 16px; font-size: 15px; }
+.run-after a { display: inline-flex; align-items: center; min-height: 28px; }
+.run-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* One slide. Sizes follow its own width, so it looks the same as a thumbnail and full screen. Always light. */
+.slide { container-type: inline-size; width: 100%; aspect-ratio: 16 / 9; background: #fff; color: #0D0D0D; border: 1px solid var(--line); overflow: hidden; box-sizing: border-box; text-align: left; }
+.slide-in { position: relative; width: 100%; height: 100%; box-sizing: border-box; padding: 4cqw 5cqw 5cqw; display: flex; flex-direction: column; border-top: 1cqw solid #DB0000; }
+.slide-title { margin: 0 0 2.4cqw; font-size: 4.8cqw; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.slide-title.long { font-size: 3.4cqw; }
+.slide-body { flex: 1; min-height: 0; overflow: hidden; }
+.slide-body.with-pic { display: flex; gap: 3cqw; }
+.slide-body.with-pic > ul { flex: 1 1 50%; min-width: 0; }
+.slide-body img { flex: 1 1 50%; min-width: 0; max-width: 100%; height: 100%; object-fit: contain; object-position: center top; }
+.slide-body ul { margin: 0; padding: 0 0 0 1.4em; line-height: 1.3; }
+.slide-body li { margin: 0 0 .4em; overflow-wrap: anywhere; }
+.slide-body li::marker { color: #DB0000; }
+.slide-body ul ul { margin-top: .25em; font-size: .85em; }
+.slide-foot { position: absolute; left: 5cqw; right: 5cqw; bottom: 1.6cqw; display: flex; justify-content: space-between; font-size: 1.4cqw; color: #5C5C5C; }
+.slide-opener { background: #0D0D0D; color: #fff; }
+.slide-opener .slide-in { justify-content: center; border-top: 0; border-left: 2cqw solid #DB0000; }
+.slide-opener .slide-title { margin: 0; font-size: 7cqw; }
+.slide-opener .slide-title.long { font-size: 4.6cqw; }
+.slide-opener .slide-foot { color: #C9CACB; }
+
+/* A week's slides. */
+.slides-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; background: var(--bg); }
+.slides-title { max-width: 620px; margin: 16px 0; }
+.slides-edit { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 20px; align-items: start; }
+.slides-list { position: sticky; top: 72px; margin: 16px 0; display: flex; flex-direction: column; gap: 10px; }
+.slides-list ol { list-style: none; margin: 0; padding: 4px; max-height: calc(100vh - 170px); overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+.slides-list ol button { position: relative; display: flex; gap: 8px; align-items: flex-start; width: 100%; padding: 6px; background: none; border: 2px solid transparent; border-radius: var(--r2); color: var(--ink); font: inherit; cursor: pointer; }
+.slides-list ol button:hover { background: var(--chip); }
+.slides-list ol button[aria-current] { border-color: var(--ink); }
+.slides-list .tag { position: absolute; right: 10px; bottom: 10px; background: var(--paper); }
+.slides-n { flex: none; width: 20px; font-size: 13px; font-weight: 700; text-align: right; }
+.slides-mini { flex: 1; min-width: 0; display: block; }
+.slides-list .is-hidden .slides-mini { opacity: .5; }
+.slides-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.slides-tools h2 { margin: 0 auto 0 0; }
+.slides-one .field { margin: 16px 0 0; }
+.slides-one .check { margin-top: 16px; }
+.slides-warn { font-weight: 700; }
+.slides-off { align-self: flex-start; }
+.slides-print { display: none; }
+@media (min-width: 761px) {
+  .slides-bar { top: 64px; }
+  .slides-list { top: 136px; }
+  .slides-list ol { max-height: calc(100vh - 230px); }
+}
+@media (max-width: 900px) {
+  .slides-edit { grid-template-columns: minmax(0, 1fr); }
+  .slides-list { position: static; margin: 16px 0 0; }
+  .slides-list ol { flex-direction: row; max-height: none; }
+  .slides-list ol li { flex: 0 0 150px; }
+}
+
+/* The slide show. The presenter's window follows light or dark; the shared one is always black around the slide. */
+.present { min-height: 100vh; box-sizing: border-box; padding: 14px 20px 24px; background: var(--bg); color: var(--ink); }
+.present-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 8px; }
+.present-top h1 { flex: 1 1 260px; min-width: 0; margin: 0; font-size: 22px; overflow-wrap: anywhere; }
+.present-clock { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.present-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 12px; }
+.present-moves { display: flex; justify-content: center; gap: 10px; margin: 14px 0 0; }
+.present-moves label { flex: 0 1 320px; min-width: 0; }
+.present-moves select { width: 100%; }
+.present-side h2 { margin: 0 0 6px; font-size: 15px; }
+.present-side .slide { max-width: 340px; }
+.present-notes { min-height: 120px; max-height: 46vh; overflow: auto; margin: 0 0 18px; padding: 12px 14px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r3); font-size: 20px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .present-grid { grid-template-columns: minmax(0, 1fr); } .present-notes { min-height: 0; font-size: 18px; } }
+.slideshow { height: 100vh; display: grid; place-items: center; background: #000; overflow: hidden; }
+.slideshow .slide { width: min(100vw, calc(100vh * 16 / 9)); border: 0; }
+.slideshow-wait { color: #fff; font-size: 18px; padding: 20px; text-align: center; }
+
+@media print {
+  .skip, header.top, .redbar, nav.side, nav.tabs, .sample, .no-print, .legal-foot { display: none !important; }
+  .body { display: block !important; }
+  main { padding: 0 !important; }
+  .slides-print { display: block; color: #000; background: #fff; }
+  .slides-print > div { display: grid; grid-template-columns: 9cm 1fr; gap: .6cm; break-inside: avoid; margin: 0 0 .6cm; font-size: 11pt; }
+  .slides-print > div p:last-child { white-space: pre-line; margin: 0; }
+  .slides-print .slide { print-color-adjust: exact; -webkit-print-color-adjust: exact; border: 1px solid #999; }
+}

@@ -36,6 +36,9 @@ import { handlerStaff } from "./handler-staff";
 import { impact, sponsor } from "./member-donor";
 import { member } from "./member";
 import { memberEvents } from "./member-events";
+import { memberTable } from "./member-table";
+import { eventPlan } from "./event-plan";
+import { largeEvents } from "./large-event";
 import { signup } from "./signup";
 import { forum } from "./forum";
 import { forumNewsHourly } from "./forum-news";
@@ -59,7 +62,9 @@ import { approvals } from "./approvals";
 import { merges } from "./merge";
 import { board } from "./board";
 import { teams } from "./teams";
+import { donorMedia } from "./donor-media";
 import { nextClass } from "./next-class";
+import { runClass } from "./run-class";
 import { formTimeMember, formTimeStaff } from "./form-time";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
@@ -71,6 +76,7 @@ import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
 import { mcp } from "./mcp";
 import { attendanceStaff } from "./attendance";
+import { memberShop, shopStaff } from "./shop-control";
 import { store } from "./store";
 import { path } from "./path";
 import { progress } from "./progress";
@@ -102,14 +108,15 @@ const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 // copy (the ITS template's 2026-06-08 hotfix). Typekit is allowed for the Proxima Nova kit.
 // challenges.cloudflare.com is Turnstile, the bot check on creating an account and choosing a new password: its
 // script and its frame (Cloudflare's CSP guidance). The pages load it only while the check is switched on.
+// media-src blob: is a video staff just chose on their own device, played there to make its still (src/lib/video-still.ts).
 const CSP =
   "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; " +
-  "connect-src 'self'; media-src 'self'; " +
+  "connect-src 'self'; media-src 'self' blob:; " +
   "style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net; " +
   "font-src 'self' https://use.typekit.net; img-src 'self' data:; manifest-src 'self'; " +
   "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
-/** Event pictures on the events pages come from the website's own media library (WP_SITE, an https origin). */
+/** Event and product pictures come from the website's own media library (WP_SITE and WC_URL, https origins). */
 function withSiteImages(csp: string, site: string | undefined): string {
   if (!site) return csp;
   try {
@@ -137,7 +144,7 @@ app.use("*", async (c, next) => {
   // The camera only for the event check-in pages, where staff scan volunteer passes (opened with a full page load).
   h.set("Permissions-Policy", `camera=${path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=(), geolocation=()`);
   const file = path.startsWith("/api/") && h.has("Content-Disposition");
-  const csp = withSiteImages(local ? CSP_LOCAL : CSP, c.env.WP_SITE);
+  const csp = [...new Set([c.env.WP_SITE, c.env.WC_URL])].reduce(withSiteImages, local ? CSP_LOCAL : CSP);
   h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : csp);
   if (path.startsWith("/api/") || path.startsWith("/auth/") || path.startsWith("/oauth/") || path === "/mcp" || path.startsWith("/.well-known/")) {
     h.set("Cache-Control", "no-store");
@@ -479,6 +486,8 @@ member.route("/form-time", formTimeMember);
 member.route("/photo", photo);
 // WCF events and volunteering for every account, and whether WCF has them in a program (member-events.ts).
 member.route("/", memberEvents);
+// Their own table at an event, and the card the others at it may see (member-table.ts).
+member.route("/table", memberTable);
 // Volunteers and donors creating an account by themselves (signup.ts). Off unless SUPPORTER_SIGNUP is "1".
 member.route("/signup", signup);
 member.route("/hours", memberHours);
@@ -495,6 +504,8 @@ member.route("/pass", memberPass);
 // Donors: where WCF's money goes, and sponsoring a dog, an event or an item (member-donor.ts).
 member.route("/impact", impact);
 member.route("/sponsor", sponsor);
+// The members' shop: only for people signed in, paid for on WCF's website (shop-control.ts). Off unless MEMBER_SHOP is "1".
+member.route("/shop", memberShop);
 member.route("/", access);
 app.route("/api/member", member);
 app.route("/api/handler-uploads", handlerStaff);
@@ -510,6 +521,7 @@ app.route("/api/dog-lessons", dogLessons);
 // The Resiliency weekly checks: questions and participants' scores (Weekly checks role only).
 app.route("/api/weekly-checks", weeklyChecks);
 // What donors read: where the money goes, and what they can sponsor (Donor pages role only).
+app.route("/api/donor-pages/media", donorMedia);
 app.route("/api/donor-pages", donorPages);
 // The Fitness page, staff side: what WCF shows (any admin), and logs members chose to share (Shared workout logs role only).
 app.route("/api/fitness", fitnessStaff);
@@ -524,6 +536,7 @@ app.route("/api/board", board);
 app.route("/api/teams", teams);
 // The next class: who is expected, swaps, missed sessions (next-class.ts), facilitators' notes (class-notes.ts), time on forms (form-time.ts).
 app.route("/api/next-class", nextClass);
+app.route("/api/run-class", runClass);
 app.route("/api/class-notes", classNotes);
 app.route("/api/form-time", formTimeStaff);
 // Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).
@@ -542,6 +555,8 @@ app.route("/api/path", path);
 app.route("/api/dog-review", dogReview);
 // Store orders: the website shop's orders, printed and shipped (store.ts).
 app.route("/api/store", store);
+// Products on the website and in the members' shop: prices, stock, pictures and where each one shows (shop-control.ts).
+app.route("/api/shop", shopStaff);
 // The member community for staff: moderators' waiting list, spaces, settings (forum-staff.ts).
 app.route("/api/forum", forumStaff);
 // Alerts: each thing the daily report emails list, and the super admin settings for alerts and report emails (alerts.ts).
@@ -570,6 +585,10 @@ app.route("/api/app-events", appEvents);
 
 // Event sign-ups: who signed up for which events, and staff notes on how it went (event-signups.ts).
 app.route("/api/event-signups", eventSignups);
+// One event: the door, costs and results; in a large event also its tables and who does what (event-plan.ts).
+app.route("/api/event-plan", eventPlan);
+// A large event such as the gala: several events planned together (large-event.ts).
+app.route("/api/large-events", largeEvents);
 
 // Staff members' own AI agents: sign-in (agent-oauth.ts), their connections, and the MCP endpoint (mcp.ts).
 app.route("/api/agents", agentsApi);

@@ -4,6 +4,7 @@ import { CONTACT_EMAIL } from "../legal/links";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
 import { OutLink, useMemberRead } from "./parts";
+import { Filter } from "../components/Filter";
 
 /** The IRS's own search for any charity's public tax returns. */
 const IRS_SEARCH = "https://apps.irs.gov/app/eos/";
@@ -33,9 +34,9 @@ export function ImpactPage({ onEnd }: { onEnd: (why: string) => void }) {
       {now && (
         <section className="panel" aria-label={`Spending in ${now.period}`}>
           {reports.length > 1 && (
-            <div className="chips wrap" role="group" aria-label="Choose a period">
+            <Filter label="Period" wrap>
               {reports.map((x, i) => <button key={x.period + x.starts} type="button" className="chip" aria-pressed={x === now} onClick={() => setPicked(i)}>{x.period}</button>)}
-            </div>
+            </Filter>
           )}
           <FundUse r={now} />
         </section>
@@ -43,7 +44,7 @@ export function ImpactPage({ onEnd }: { onEnd: (why: string) => void }) {
       <section className="panel" aria-labelledby="read-h">
         <div className="panel-head"><h2 id="read-h">How to read this</h2></div>
         <p>Every charity sorts what it spends into the same three groups on its yearly tax return, so you can compare one charity with another.</p>
-        <p>The figures are for all of WCF&rsquo;s spending, not for one person&rsquo;s gift. If you&rsquo;d like your gift to go to something in particular, you can <a href="/member/sponsor" onClick={onLink}>sponsor a dog, an event or something WCF needs</a>.</p>
+        <p>The figures are for all of WCF&rsquo;s spending, not for one person&rsquo;s gift. If you&rsquo;d like your gift to go to something in particular, you can <a href="/member/sponsor" onClick={onLink}>sponsor a dog, a program, an event or something WCF needs</a>.</p>
       </section>
       <p className="hint">Questions about the figures? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </>

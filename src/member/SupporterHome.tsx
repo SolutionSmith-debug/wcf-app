@@ -3,7 +3,7 @@ import type { MemberEvent } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
 import { DateTile, when } from "../components/events/EventFace";
-import { EventCards, EventsState, useEvents, type Events } from "./Events";
+import { AboutYou, EventCards, EventsState, useEvents, type Events } from "./Events";
 import { GivingPanel } from "./GivingPanel";
 import { PhotoReminder } from "./PhotoReminder";
 import { Message, OutLink, useMemberRead } from "./parts";
@@ -25,10 +25,10 @@ export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: stri
     <>
       <h1>{firstName ? `Hello, ${firstName}` : "Hello"}</h1>
       {next && <Next e={next} page={ev.pageOf(next)} />}
-      <PhotoReminder onEnd={onEnd} supporter />
+      <PhotoReminder onEnd={onEnd} />
       <Promoted ev={ev} show={show} />
       <Helping onEnd={onEnd} />
-      <GivingPanel />
+      <GivingPanel onEnd={onEnd} />
       <section className="panel" aria-labelledby="programs-h">
         <div className="panel-head"><h2 id="programs-h">WCF&rsquo;s programs</h2></div>
         <p>Are you a veteran or first responder? WCF&rsquo;s programs start with the seven-week Resiliency Program. <OutLink href={RESILIENCY}>Read about it on WCF&rsquo;s website</OutLink></p>
@@ -60,6 +60,7 @@ function Promoted({ ev, show }: { ev: Events; show: MemberEvent[] }) {
     <section className="event-group" aria-labelledby="soon-h">
       <h2 id="soon-h">Coming up at WCF</h2>
       <Message msg={ev.msg} />
+      <AboutYou ev={ev} />
       <EventsState ev={ev} none="No events are open right now. New ones will show here." />
       {show.length > 0 && <EventCards events={show} ev={ev} />}
       {ev.events && ev.events.length > show.length && <p><a href="/member/events" onClick={onLink}>See all {ev.events.length} events</a></p>}

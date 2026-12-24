@@ -32,8 +32,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
   last-visit times ("since you were last here"), the QuickBooks connection's encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
-- R2 (`MEDIA`) holds dog handlers' training photos and videos only (too big for Salesforce). Each has a
-  `WCF_Handler_Upload__c` record in Salesforce that decides who sees it; receipts and dog records are
+- R2 (`MEDIA`) holds dog handlers' training photos and videos, and the videos on sponsorships, only (too big for Salesforce). Each has a
+  `WCF_Handler_Upload__c` or `WCF_Sponsor_Media__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
   R2 must stay inside Cloudflare's free allowance (Seth, Dec 21 2026): every R2 call counts through
   `worker/storage-budget.ts`, which refuses uploads before the line and emails `STAFF_ALERT_TO`.
@@ -53,6 +53,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - **Application review** (`/service-dog/application/:id`, `worker/dog-review.ts`, Apex `WCF_AppDogReview`): staff read an application and log
   each contact with its references. The reviewer role may read the health answers (Seth, Dec 23 2026); they load only when asked for and each
   look is logged. Answers, reference names, notes and outcomes never go in the audit log. Agents never get the review page or its counts.
+- Handler training lessons (`/member/training/<n>`, `src/member/Lesson.tsx`, `worker/training-lesson.ts`; Seth, Dec 23 2026: "The quizzes are
+  only to check the knowledge that they learned"): slides in order, each with its written part, then the files, then the quiz. The text is WCF's
+  licensed material: only in Salesforce (`Lesson__c`), never in this repo (the sample lesson is invented). A passage the October 2026
+  review found unsafe or wrong is held back and says so until A.J. approves it, and a medical one until a vet does too.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
 - Volunteer skills map (`/volunteers?tab=map`, `worker/volunteer-map.ts`, Apex `WCF_AppEvents`): volunteers by wide area only (14 parts
   of Florida, else the state; `src/lib/volunteer-areas.ts`). ZIP codes and phone area codes stop in the Worker. Always say when a place
@@ -75,12 +79,18 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   unsure waits for staff and is never shown to the donor, put on the yearly PDF or thanked. Development permission set only
   on the staff side; super admins change the thank-you rules, and with no rule on, nothing goes out. Never promise an item
   for a gift, never put a value on donated goods, and never email a thank-you for a payment the website receipt covers.
-  The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
+  "Payments to sort" is one list of every year (`WCF_Giving.waiting`): the overview, `/work` and the page count that same list. The overview's
+  thank-you count is the Thank-yous list's. The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
 - Store orders (`worker/store.ts`, Apex `WCF_AppStore`): WCF Store Orders permission set only. The website shop is read
   only through WCF's own add-on on the site (`website/app-orders.php`, `worker/shop.ts`; secret `SHOP_ORDERS_KEY`, var
   `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The one write is the
   printed mark, the same one the shop's print-ticket email sets (Seth, Dec 22 2026). The add-on is live on the website:
   a change to that file reaches shoppers' site only when WCF pastes it into its WPCode snippet, with Seth's OK.
+- Shop products and the members' shop (`/store/products`, `/member/shop`, `worker/shop-control.ts`, `website/app-shop.php`; Seth, Dec 23 2026): one
+  WooCommerce, and a product's place decides who can buy it. Changing products is the Shop products role (`WCF_Shop_Manager`), never an agent tool and
+  never in a track. The add-on has its own key and two switches of its own, off until WCF turns them on; it can hide a product, never delete one.
+  Members-only products are private in WordPress. Members pay on the website, which is told what they picked and never who they are: no name, account or
+  program ever goes with an order, and there is no member discount. The live shop is changed only with Seth's OK.
 - Stripe to QuickBooks (`/finance/stripe`, `worker/books-sort.ts`, `books-stripe.ts`, `books-post.ts`, `books-page.ts`; Seth, Dec 23 2026): **practice company only**, on its own
   connection and keys (`QBO_TEST_…`), never the read-only one to WCF's real company. Writing to
   WCF's real books needs Seth's separate yes. Creates one journal entry a day and one transfer a payout, never edits or deletes.
@@ -122,13 +132,34 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   row is remembered in that browser, like the text size, and the cookies, privacy and accessibility notices say so. The
   notices a member's pages link to (theirs, cookies, accessibility) have the button too (`src/pages/LegalPage.tsx`).
 
+## My steps (Seth, Dec 23 2026)
+- One order: what's coming up (a graduate's page opens with the finish, `Finish.tsx`; a dog handler's doesn't), practice for a dog handler (`QuickPractice.tsx`), one To do list, then where they are. Anything a member has to do is
+  a line in `src/lib/steps.ts`, soonest first, never a block of its own. If a read fails the list says so, never "nothing to do".
+- "Email me my link" (`POST /api/member/makeup-link`, Apex `WCF_MemberMakeupLink`) sends a member's own open make-up email again. The link is
+  never in the app or its answers; the route takes the week only.
+
+## Dog handler pages (Seth, Dec 23 2026)
+- Practice log: today unless they press Change, recent skills first (`src/member/SkillPills.tsx` on My steps), the note folded, three sessions shown.
+- Commands on the Practice log (Seth, Dec 23 2026: "the text of every command should be hyperlinked to its lesson"): each has a box for "practiced", its
+  name (`/member/practice/<command>`, `src/member/CommandPage.tsx`) and a slider for how often the dog does it when asked. 100 ticks Proficient. The
+  slider saves by itself, apart from any session. It is the handler's word, never a trainer's sign-off, and staff pages say so. A command without a
+  lesson says so: never fill one in. Lessons are in Salesforce only and show once WCF ticks Show to Handlers.
+- My dog: three choices, one form open at a time, the file asked for first. A due record's button opens the record form with the same kind and "What's due":
+  a reminder ends only when both match. `#train-h`, `#receipt-h`, `#record-h` and `#record-h-2` (the second one due) open a form.
+- Training: tabs Modules and 3D dog (only where drafts may be seen; the 3D dog has no menu line). `src/lib/training-next.ts` says what's next.
+- A module is one path (Seth, Dec 23 2026: "You should have to go through the slides supplemented with the module written portion, but focused
+  on the slides, and then you get to the quizzes at the end"): it opens on the slides, one at a time in order, the written part under each. The
+  quiz opens after the last slide and Sign after passing. Once a quiz was sent, every slide and the next try are open. How many slides were
+  seen stays in that browser (`src/member/slides-kept.ts`; the notices say so), so it is a guide, not proof: the quiz is what checks.
+- Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
+
 ## Volunteer and donor accounts (Seth, Dec 23 2026)
 - "a volunteer and donor user experience that isn't necessarily resiliency program focused"; people in a program volunteer, give and
   see events from the same account. Anyone can create an account "after an emailed code" (`/signup`, `worker/signup.ts`, Apex
   `WCF_MemberSignup`). Off unless `SUPPORTER_SIGNUP` is "1"; with real email on it also needs Turnstile. Every address gets the same answer.
 - The code proves an address, not a person: people share one. An account opens a new Contact, or the only Contact with that address and
   name that is in no program. An invited address opens the invited Contact only if the name typed is theirs. Anything else waits under
-  People & Intake > Accounts to approve, and the page says only that WCF will finish it. "Any admin in the web app should be able to
+  People > Accounts to approve, and the page says only that WCF will finish it. "Any admin in the web app should be able to
   approve a donor account" (Seth, Dec 23 2026): every staff member sees these and can approve one, whatever their track.
 - "In a program" is decided by `WCF_MemberEvents.inProgram` (`/api/member/me`). Supporters never see or reach program, class, dog or health
   content: a page is `programOnly` in `MEMBER_MENU`, and a route that would answer someone with no records takes the `programOnly` middleware.
@@ -155,6 +186,18 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   event never shows. Nobody sees or writes notes about themselves; the person never sees one in the app. A note is taken off, never
   deleted. No email or phone in the answers, no export, never an agent tool. The audit log gets whose record, never the rating, kinds or words.
 
+- Everyday events stay simple (Seth, Dec 23 2026): an event has Sign-ups, Check-in, and Costs and results (`/events/<id>/door`, `/costs`,
+  `worker/event-plan.ts`, Apex `WCF_AppEventPlan`). Plans and tables are only for an event inside a large one; Salesforce refuses them elsewhere (`not_large`).
+- Large events (`/large-events`, `worker/large-event.ts`, Apex `WCF_AppLargeEvent`; Seth, Dec 23 2026: "our annual gala, where we manage a full
+  weekend of events"): several events under one plan, with who does what, who to call, tables for each event, and costs, receipts, pictures and
+  results for all of it. Each event keeps its own sign-ups, tables and costs; a row for the whole hangs on the large event.
+- Both: permission set `WCF_Volunteer_Staff`. A Private event never shows. What came in is totals only, for the Development or Spending role, by
+  `WCF_Giving`; nothing goes to QuickBooks. Never an agent tool. The audit log gets the event and which part changed: never names, words or amounts.
+- A guest's card (`/api/member/table`, `worker/member-table.ts`, Apex `WCF_MemberTable`): the others at a table see someone's words only when
+  that person said yes, and the photo only with its own yes. A yes is for one event, and new words from staff need a new one. A no given in the app
+  can't be changed by staff. Never say how many are at a table, or that someone chose not to share.
+- A new event can go on the website in the same step, from the App events form. Until go-live that is the private test list.
+
 ## Donor pages (Seth, Dec 23 2026: "where the funds go and how we use them", "sponsor specific dogs or events or things")
 - Donors: `/member/impact` and `/member/sponsor` (`worker/member-donor.ts`, Apex `WCF_MemberDonorPages`). Staff: `/donor-pages`
   (`worker/donor-pages.ts`, Apex `WCF_AppDonorPages`), super admins and the Donor pages role (`WCF_Donor_Pages`): they approve the
@@ -164,11 +207,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   split by program), never "every dollar" or "100%". Published figures are taken down before they are changed.
 - A dog can be sponsored only while nobody is matched with it: after that a gift would be for that person. Donors are told only that it
   closed, never why, and never anything about who a dog goes to. A Private event is never offered.
+- Photos and videos of what gifts pay for (A.J. and Seth, Dec 23 2026; `worker/donor-media.ts`, `WCF_Sponsor_Media__c`) sit under each
+  listing. Videos are MP4 or MOV up to 100 MB; the browser blanks where they were taken (`src/lib/mp4.ts`) and the Worker refuses one that still says.
+  Never a person WCF serves, a child, or whoever a dog may go to. A program can be sponsored too: its figure is gifts given, never what it spent.
+- A donor sees their own monthly gifts and what each goes to, on Home and Sponsor. Without a code it "goes where WCF needs it".
+- Photos for sponsors (`/sponsor-share`, `src/lib/sponsor-caption.ts`): photos and a fill-in caption for a sponsor's marketing. All in the
+  browser: nothing is saved, sent or given to an AI service. No claims about the sponsor, no guessed social media names.
 - What a gift pays for, what happens if plans change, and which dog or event it is are locked once someone gives.
 - A donor sees their own gifts and the total. Never who else gave, or how many did. Staff see totals only too.
 - Paying stays on WCF's donation form: the app adds only the listing's code (`SPONSOR_FORM_DOG`, `SPONSOR_FORM_OTHER`; blank = an email
   button instead). `WCF_Donation__c.Sponsor_Code__c` carries it back.
-- Never an agent tool. The audit log gets which report or listing and what was done: never the words or amounts.
+- Never an agent tool. The audit log gets which report, listing or photo and what was done: never the words, captions or amounts.
 
 ## Member community rules (Seth, Dec 20 2026: the community moves here from Mighty Networks)
 - Called "forum" in code (`worker/forum.ts`, `forum-staff.ts`, Apex `WCF_Forum`, `WCF_MemberForum`, `WCF_AppForum`); members read
@@ -230,6 +279,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Nothing worked out for fewer than 5 people. Time is a hint to talk to someone, never a score.
 - The role is `WCF_Class_Staff`. Never an agent tool, no export. The audit log gets the step and record: never a note, a reason or a time.
 
+## Running a class (Seth, Dec 23 2026: the instructor "can quickly and easily set up the Zoom, edit their uploaded slides for each week, all that")
+- `/resiliency/run` (`worker/run-class.ts`, Apex `WCF_AppRunClass`, the `WCF_Class_Staff` role): tonight's class, its Zoom, the seven weeks and what's left after
+  each. `/resiliency/slides?week=N` edits a week's slides, `/resiliency/present` shows them. One set a week, used by every class.
+- Only Salesforce calls Zoom. "Set up Zoom" makes the meeting and Zoom emails each person their link: always say so first. The host link lets its holder run
+  the meeting: asked for only on a class night, sent straight to Zoom, never logged or kept. Changing class dates stays in Salesforce, because it emails everyone.
+- Slides are WCF's course material: in Salesforce only (`WCF_Class_Deck__c`), never in this repo (the samples are about a hike). A save adds a version, never changes one.
+- A PowerPoint is read in the browser (`src/lib/pptx.ts`) and never uploaded. The window shared on Zoom never gets the speaker notes.
+- Never an agent tool, nothing for members. The audit log gets the class or week and the step: never the words or the link.
+
 ## One person, one record (Seth, Dec 23 2026)
 - Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
   only with a "Record merge" request another admin approved (any admin; Seth, Dec 23 2026), never one's own record. A shared name alone is never enough when either record
@@ -261,6 +319,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/drop-off` (`worker/path.ts`, Apex `WCF_AppPath`): how many people get from the interest form to the end of a class, days between,
   follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves (on a track:
   their own program's parts). Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
+- A panel that isn't the point of its page folds (`Section`'s `fold`: its one sentence stays in view); link to it with `JumpTo` or `#id`.
+- Views of one page are tabs with a red bar (`src/components/PageTabs.tsx`); choices that narrow a list are round and have a label (`Filter.tsx`).
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
 
 ## 3D dog lessons (Seth, Dec 23 2026)
@@ -278,10 +338,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
   `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
 
-## My work, the staff to-do list (Seth, Dec 23 2026)
-- `/work` (`worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
+## Home and everything waiting on staff (Seth, Dec 23 2026)
+- Home opens on who needs a call today: high-risk results (responders only), people who asked for a call, and anything late (`needsToday`). Every one
+  shows, never shortened. The rest is one line for each kind of work, by track (`restByTrack`), linked to its page. My work has no menu line of its own.
+- `/work` ("Everything waiting"; `worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
   track (Resiliency, Service dog, Community relations, Fundraising, Leadership), not by named staff. `/work?filter=…` is the
-  follow-ups alone. A new kind of work gets its area in both `todo.ts` files and `WCF_AppTodo`.
+  follow-ups alone. A new kind of work gets its area in both `todo.ts` files (with its words for Home) and `WCF_AppTodo`.
+- A person's page (`/person/:id`; Seth, Dec 23 2026) opens on their open follow-ups, high-risk first, each with one button, "Record what happened".
+  Then where they stand, said once (`src/lib/standing.ts`: the stage from the timeline, the steps folded), then the timeline. A panel with nothing
+  in it isn't shown. Staff read plain words for Salesforce's values (`src/lib/followups.ts`), and the form says whether saving closes the follow-up: keep that true.
+- People (`/people`) is one list by step between the interest form and a class (`src/lib/intake.ts`), each person once, longest wait first.
+  A new intake status needs a step there and a block in `WCF_AppViews.intake`, or the people on it are in no list.
 - Each area keeps its own access rule. A list someone may not work in is left out; one that breaks is named on the page and
   never blanks the rest. Rows link to the page where the work is done and have no buttons of their own.
 - Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.
@@ -300,7 +367,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_AppAccess` (Salesforce), not only in the app: listed roles only, never your own access, a reason every time, every
   change logged in `WCF_Access_Change__c`. A new app permission set goes in both role lists (a test compares them).
 - Several roles can be ticked, or all selected, and saved with one reason (Seth, Dec 23 2026): each is still checked, made and logged on its own.
-  Select all never ticks super admin, safety lead or deputy, Board Secretary or Chair, or a track. App sign-in and tracks go one at a time.
+  Select all never ticks super admin, safety lead or deputy, Board Secretary or Chair, or a track.
+- One person's form asks for a track first, keeps the seven everyday roles in view and folds the rest by kind, with no descriptions beside
+  the boxes (Seth, Dec 23 2026). A track and single roles save together; taking a track or app sign-in away stays a step of its own. A new
+  role is `everyday` only if it opens nothing private. Roles marked `noTrack` are for staff on no track.
 - Never an agent tool, never a way to change profiles, Salesforce admin powers or users. The reason stays out of the audit log.
 - Tracks (Seth, Dec 23 2026: management by track, not by named person): Resiliency, canine operations, community relations. Each is
   one permission set group, given or taken in one step, one per person, only on a Minimum Access profile. Leadership holds none.

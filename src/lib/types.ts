@@ -98,7 +98,11 @@ export interface IntakeData {
   asOf: string;
   recentDays: number;
   newInterest: Block<PersonRow>;
+  /** Interest form in, not invited yet. Missing (like assessed) while Salesforce doesn't send it. */
+  interested?: Block<PersonRow>;
   invited: Block<PersonRow>;
+  /** Intake done, not on the class list yet. */
+  assessed?: Block<PersonRow>;
   awaitingCohort: Block<PersonRow>;
   newIntake: Block<PersonRow>;
 }
@@ -287,6 +291,8 @@ export interface MemberSessionInfo {
   fitnessOpen: boolean;
   /** The draft 3D dog lessons can be seen by handlers here: never where members are real (worker/dog-lessons.ts). */
   dogLessonsOpen: boolean;
+  /** The members' shop is in the app here (it may still be closed by WCF: the page says so). */
+  shopOpen: boolean;
   /** The made-up account several people use to look around (worker/shared-account.ts). */
   sharedAccount: boolean;
 }

@@ -54,7 +54,7 @@ export const TOOLS: ToolDef[] = [
   read("dashboard_home", "Dashboard home",
     "Counts of the signed-in staff member's open work by kind, and the most urgent open work items (outreach records)."),
   read("list_work", "List open work",
-    "Open follow-ups (outreach records): the Follow-ups part of My work, not its other lists. Filters: all, mine (assigned to me), unassigned, overdue, interest (new Resiliency interest), calls (people who asked WCF to call them), k9 (service dog), community (website and partner inquiries, volunteers).",
+    "Open follow-ups (outreach records): the follow-ups on the staff Home page, not its other lists. Filters: all, mine (assigned to me), unassigned, overdue, interest (new Resiliency interest), calls (people who asked WCF to call them), k9 (service dog), community (website and partner inquiries, volunteers).",
     {
       type: "object", additionalProperties: false,
       properties: { filter: { type: "string", enum: AGENT_FILTERS, default: "all", description: "Which list" } },
@@ -276,7 +276,10 @@ export async function runTool(src: DataSource, name: string, rawArgs: unknown, m
       } catch (e) { return sfFail(e, null); }
     }
     case "intake_overview": {
-      try { return ok((await src.intake()) as unknown as Record<string, unknown>); } catch (e) { return sfFail(e, null); }
+      try {
+        const { asOf, recentDays, newInterest, invited, awaitingCohort, newIntake } = await src.intake();
+        return ok({ asOf, recentDays, newInterest, invited, awaitingCohort, newIntake });
+      } catch (e) { return sfFail(e, null); }
     }
     case "resiliency_overview": {
       try { return ok(agentResiliency(await src.resiliency())); } catch (e) { return sfFail(e, null); }

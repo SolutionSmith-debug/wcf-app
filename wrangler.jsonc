@@ -22,6 +22,8 @@
   //   SHOP_ORDERS_KEY                  the website shop's key for this app (Store orders and the Development page).
   //                                    WCF's admin makes it on the website: WooCommerce > WCF App Link. Not a
   //                                    WooCommerce key.
+  //   SHOP_PRODUCTS_KEY                a second key from the website, for products and the members' shop. WCF's admin makes
+  //                                    it on the website: WooCommerce > WCF App Shop. Not a WooCommerce key.
   //   QBO_CLIENT_ID, QBO_CLIENT_SECRET WCF's own Intuit app, for the Spending page (read only; README "Spending from
   //                                    QuickBooks"). Without them the page says it isn't connected.
   //   QBO_TEST_CLIENT_ID, QBO_TEST_CLIENT_SECRET   the same Intuit app's development keys, for the practice company
@@ -90,6 +92,9 @@
     "VA_FACILITIES_URL": "",
     // The website shop's address, for Store orders and the Development page. Empty = "not connected yet".
     "WC_URL": "",
+    // "1" = the members' shop is in the app, for anyone signed in to the member side. Needs WC_URL and SHOP_PRODUCTS_KEY,
+    // and an administrator still has to open it on the website (WooCommerce > WCF App Shop).
+    "MEMBER_SHOP": "0",
     // "1" = staff whose Salesforce user has the WCF App Agent permission set may connect their own AI agent (MCP,
     // /mcp). Any other value switches it off at once, connections already made included.
     "AGENTS": "1",

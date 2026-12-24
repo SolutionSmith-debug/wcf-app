@@ -17,7 +17,7 @@ const KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 const ASSETS = { fetch: async () => new Response("<!doctype html><title>app</title>", { headers: { "content-type": "text/html" } }) } as unknown as Fetcher;
 const mockEnv = makeEnv({ DEV_MOCK: "1", ASSETS });
 
-const TODAY_EV = "701SAMPLE0000001", LATER_EV = "701SAMPLE0000002", PAST_EV = "701SAMPLE0000003";
+const TODAY_EV = "701SAMPLE000011AAA", LATER_EV = "701SAMPLE000012AAA", PAST_EV = "701SAMPLE000006AAA";
 const AVERY = "003SAMPLE0000101", BLAKE = "003SAMPLE0000102", CASEY = "003SAMPLE0000103";
 
 async function signIn(): Promise<string> {
@@ -71,7 +71,7 @@ describe("event check-in (sample data)", () => {
     expect((await get(ck, "/api/events?id=x")).status).toBe(400);
     expect((await get(ck, `/api/events/${TODAY_EV}?contact=${AVERY}`)).status).toBe(400);
     expect((await get(ck, "/api/events/not-an-id")).status).toBe(400);
-    expect((await get(ck, "/api/events/701SAMPLE0000099")).status).toBe(404);
+    expect((await get(ck, "/api/events/701SAMPLE000099AAA")).status).toBe(404);
   });
 
   it("checks in by tap, checks out with hours, changes hours, and undoes", async () => {

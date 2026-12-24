@@ -49,7 +49,7 @@ must be on Workers Paid.
 ## Member accounts
 1. **Invitation.** Staff send one from the person's page, or a new Resiliency interest form does it
    (`INTEREST_INVITES="1"`, checked every minute). It is bound to the exact Contact. Forms that match
-   more than one Contact, or a Contact that already has program records, wait under People & Intake.
+   more than one Contact, or a Contact that already has program records, wait under People.
 2. **Create the account** at `/join`: email address, 6-digit code (7 days, can be sent again),
    password (12+ characters, no spaces, checked against known data leaks), terms.
 3. **Sign in** at `/member/signin`. A new device needs an emailed code (15 minutes). Wrong guesses
@@ -63,7 +63,7 @@ must be on Workers Paid.
 
 Volunteers and donors can create an account without an invitation at `/signup`: an emailed code first, then name, password
 and photo. Off unless `SUPPORTER_SIGNUP="1"`; it also needs the member Salesforce connection and, once `MAIL_MODE="send"`, the
-bot check. Someone the app can't place safely waits under People & Intake > Accounts to approve, for any staff member.
+bot check. Someone the app can't place safely waits under People > Accounts to approve, for any staff member.
 
 **Shared test account** (`worker/shared-account.ts`). The development site emails nobody, so one made-up member can be opened
 with the password alone: `wrangler secret put SHARED_MEMBER` with that person's Contact Id. It works only while the member side
@@ -106,7 +106,7 @@ agent's server address is `https://<app>/mcp`; the AI agents page (`/agents`) sh
 
 ## 3D dog lessons
 `/dog-lessons` lists guided lessons on dog anatomy and first aid; each opens the 3D dog at `/dog3d/`. Dog
-handlers have the same list at `/member/dog-lessons`. Every lesson is marked as a draft until a vet has approved the text.
+handlers have the same list as a tab of Training, at `/member/dog-lessons`. Every lesson is marked as a draft until a vet has approved the text.
 Handlers see the drafts only where members are made up: `handlersMayLook` in `worker/dog-lessons.ts` is true only when the
 member side reads a Salesforce sandbox (or with sample data). On real Salesforce the page, its menu line and the 3D files are
 shut to every member, and opening them is a code change to make after the vet's approval.
@@ -131,6 +131,28 @@ Setup (WCF does the steps with the key):
 2. Cloudflare: add it as the secret `SHOP_ORDERS_KEY` (`wrangler secret put SHOP_ORDERS_KEY`, or the Worker's
    Settings > Variables and Secrets). Set `WC_URL`, the shop site's address, in `wrangler.local.jsonc`.
 3. To stop it, press **Switch off** on the same page.
+
+## Shop products and the members' shop
+Built Dec 23 2026 (Seth: "a store that only our app users can access", with "the regular website and this website shop
+controls"). Both shops are the website's own WooCommerce. Each product has a place: the website, the members' shop, both, or hidden.
+
+- Staff with `WCF_Shop_Manager` use **Shop > Products** (`/store/products`): name, words, price, sale price, stock, category,
+  weight, package size, main picture and place. They can add and hide products, never delete one. Shipping prices, tax, payments
+  and coupons stay in WooCommerce. A save here changes the live shop.
+- Members (`/member/shop`, any account) pick things and pay on the website's checkout. The app sends what they picked, never who
+  they are, and never sees a card or an address. Prices are the website's: no member discount (Seth, Dec 23 2026).
+- Members-only products are *private* in WordPress, so they stay hidden if the add-on is ever off. A shopper who came
+  from the app can buy them for 2 hours. The orders land in WooCommerce, ShipStation and Store orders like any other.
+
+It works through a second add-on (`website/app-shop.php`, a WPCode PHP snippet) with a key of its own. Check it with
+`php website/app-shop.test.php`. Only simple products and products with choices (sizes, colors) are supported.
+
+Setup, each step off until done, and only with Seth's go because the shop is live:
+1. Salesforce: deploy `WCF_AppStore`, `WCF_AppAccess`, `WCF_AppApi`, the custom permission and `WCF_Shop_Manager`.
+2. Website: paste the add-on into a new WPCode PHP snippet that runs everywhere, and switch it on.
+3. WooCommerce > WCF App Shop > **Make the key**. Add it to Cloudflare as the secret `SHOP_PRODUCTS_KEY`. `WC_URL` is already set.
+4. On the same page, tick "Staff may change products", and later "Members may shop and check out". Set `MEMBER_SHOP` to "1".
+5. To stop it all, press **Switch everything off** there, and hide any members-only products you don't want to keep.
 
 ## App events
 Staff with the Salesforce permission set `WCF_Website_Events` choose on **App events** which events volunteers, donors and program

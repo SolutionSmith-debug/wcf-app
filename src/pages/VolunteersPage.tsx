@@ -11,24 +11,24 @@ import { SkillsMap } from "../components/volunteers/SkillsMap";
 import { ToApprove, useWaiting, type Waiting } from "../components/volunteers/ToApprove";
 import { hoursText } from "./CheckInPage";
 import "../styles/events.css";
+import { PageTabs } from "../components/PageTabs";
 
 /** Volunteers: who to ask, hours given (and what staff do for one volunteer), hours to approve, and where people and their skills are. */
 export function VolunteersPage(view: VolunteersView) {
   const { tab } = view;
   const waiting = useWaiting();
-  const link = (to: VolunteersView["tab"], label: string) => <a href={volunteersHref({ tab: to })} onClick={onLink} aria-current={tab === to ? "page" : undefined}>{label}</a>;
   return (
     <>
       <div className="page-head">
         <h1>Volunteers</h1>
         <p className="fresh">Who can help with what, and the hours they have given. From Salesforce.</p>
       </div>
-      <nav className="vtabs" aria-label="Volunteers">
-        {link("people", "People")}
-        {link("hours", "Hours")}
-        {(waiting.d || waiting.err || tab === "approve") && link("approve", `To approve${waiting.d ? ` (${waiting.d.waiting.length}${waiting.d.more ? "+" : ""})` : ""}`)}
-        {link("map", "Map")}
-      </nav>
+      <PageTabs label="Volunteers" tabs={[
+        { href: "/volunteers", label: "People", on: tab === "people" },
+        { href: "/volunteers?tab=hours", label: "Hours", on: tab === "hours" },
+        ...(waiting.d || waiting.err || tab === "approve" ? [{ href: "/volunteers?tab=approve", label: `To approve${waiting.d ? ` (${waiting.d.waiting.length}${waiting.d.more ? "+" : ""})` : ""}`, on: tab === "approve" }] : []),
+        { href: "/volunteers?tab=map", label: "Map", on: tab === "map" },
+      ]} />
       {tab === "people" && <PeopleList key={volunteersHref(view)} {...view} />}
       {tab === "hours" && <Hours waiting={waiting} />}
       {tab === "approve" && <ToApprove w={waiting} />}

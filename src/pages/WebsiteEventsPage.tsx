@@ -8,7 +8,7 @@ import {
 } from "../lib/website-events";
 
 /** What went wrong, in words staff can act on. */
-function eventError(e: unknown): string {
+export function eventError(e: unknown): string {
   if (!(e instanceof ApiError)) return errorText(e);
   const m: Record<string, string> = {
     website_not_set_up: "The website connection isn't set up yet. Ask whoever looks after the app.",

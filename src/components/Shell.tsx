@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { onLink, type Route } from "../lib/router";
-import { TRACK_LABEL, offered, pageLabel, type MyTrack } from "../lib/tracks";
+import { TRACK_LABEL, offered, type MyTrack } from "../lib/tracks";
 import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
 import { ANNOUNCER_ID } from "../lib/announce";
@@ -21,13 +21,12 @@ type NavItem = { href: string; label: string; route: Route["name"] };
 export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
   { id: "top", label: null, items: [
     { href: "/", label: "Home", route: "home" },
-    { href: "/work", label: "My work", route: "work" },
     { href: "/alerts", label: "Alerts", route: "alerts" },
     { href: "/summary", label: "Summaries", route: "summary" },
     { href: "/time", label: "My time", route: "time" },
   ] },
   { id: "programs", label: "Programs", items: [
-    { href: "/people", label: "People & Intake", route: "people" },
+    { href: "/people", label: "People", route: "people" },
     { href: "/resiliency", label: "Resiliency", route: "resiliency" },
     { href: "/drop-off", label: "Where people drop off", route: "dropoff" },
     { href: "/progress", label: "Participant progress", route: "progress" },
@@ -42,6 +41,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
   { id: "community", label: "Community", items: [
     { href: "/member-community", label: "Member community", route: "forum" },
     { href: "/volunteers", label: "Volunteers", route: "volunteers" },
+    { href: "/large-events", label: "Large events", route: "largeEvents" },
     { href: "/event-signups", label: "Event sign-ups", route: "eventSignups" },
     { href: "/check-in", label: "Event check-in", route: "checkin" },
     { href: "/app-events", label: "App events", route: "appEvents" },
@@ -51,7 +51,8 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/development", label: "Development", route: "development" },
     { href: "/donor-geography", label: "Donor Geography", route: "geography" },
     { href: "/donor-pages", label: "Donor pages", route: "donorPages" },
-    { href: "/store", label: "Store orders", route: "store" },
+    { href: "/sponsor-share", label: "Photos for sponsors", route: "sponsorShare" },
+    { href: "/store", label: "Shop", route: "store" },
     { href: "/finance", label: "Finances", route: "finance" },
   ] },
   { id: "org", label: "Organization", items: [
@@ -66,29 +67,30 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
 const PAGES = NAV.flatMap((g) => g.items);
 /** The menu for this person: on a track, only the pages it offers, and no group left empty. */
 export const menuFor = (mine: MyTrack): typeof NAV =>
-  NAV.map((g) => ({ ...g, items: g.items.filter((x) => offered(mine, x.route)).map((x) => ({ ...x, label: pageLabel(mine, x.route, x.label) })) })).filter((g) => g.items.length > 0);
+  NAV.map((g) => ({ ...g, items: g.items.filter((x) => offered(mine, x.route)) })).filter((g) => g.items.length > 0);
 /** The menu as OwnMenu takes it. Every link there is, and the ones this person is offered. */
 const asGroups = (nav: typeof NAV): MenuGroup[] => nav.map((g) => ({ ...g, items: g.items.map((x) => ({ id: x.route, href: x.href, label: x.label })) }));
 export const EVERY_PAGE = asGroups(NAV);
 export const ownGroups = (mine: MyTrack): MenuGroup[] => asGroups(menuFor(mine));
 /** Pages reached from the phone's More tab: everything without a tab of its own (Alerts has the bell). */
-const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) => r !== "home" && r !== "work" && r !== "people" && r !== "alerts"));
+const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) => r !== "home" && r !== "approvals" && r !== "people" && r !== "alerts"));
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "My work", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
-  summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", time: "My time", finance: "Finances", store: "Store orders", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
+  home: "Home", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", runClass: "Run a class", classSlides: "Class slides", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
+  summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
-  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", fitness: "Member fitness", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", forum: "Member community",
+  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", sponsorShare: "Photos for sponsors", fitness: "Member fitness", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", largeEvents: "Large events", largeEvent: "Large event", eventPlan: "Event", forum: "Member community",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
   const page = route.name === "person" ? `person/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}`
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? `${route.name}/${route.id}`
+    : route.name === "eventPlan" ? `events/${route.id}/${route.view}` : route.name === "largeEvent" ? `large/${route.id}/${route.view}`
     : route.name === "mergePair" ? `merge/${route.keep}/${route.gone}` : route.name === "merge" ? `merge/${route.id}` : route.name;
   const shown = useRef(page);
 
@@ -105,14 +107,14 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   }, [page]);
 
   const BOARD: Route["name"][] = ["board", "boardCycle", "boardRoster", "boardRegister"];
-  // Pages that sit inside another section: the team builder in Resiliency, one event and its scanner in Event check-in,
+  // Pages that sit inside another section: the team builder and running a class in Resiliency, one event and its scanner in Event check-in,
   // one application in Service Dog, giving histories and thank-yous in Development, one person and merging two records in People,
-  // one event or person in Event sign-ups.
-  const current = BOARD.includes(route.name) ? "board" : ["teams", "nextClass", "classNotes", "formTime"].includes(route.name) ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
+  // one event or person in Event sign-ups, with its door and costs, and one large event in Large events. The full list of work opens from Home.
+  const current = BOARD.includes(route.name) ? "board" : ["teams", "nextClass", "classNotes", "formTime", "runClass", "classSlides"].includes(route.name) ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
     : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development"
     : route.name === "person" || route.name === "mergePair" || route.name === "merge" ? "people"
-    : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? "eventSignups"
-    : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;
+    : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" || route.name === "eventPlan" ? "eventSignups" : route.name === "largeEvent" ? "largeEvents"
+    : route.name === "work" ? "home" : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;
   const at = (n: Route["name"]) => (current === n ? "page" : undefined);
   // Someone on a track is offered their own track's pages (src/lib/tracks.ts). Salesforce decides what opens.
   const mine = session.mine;
@@ -159,8 +161,8 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
       </div>
       <nav className="tabs" aria-label="Main">
         <a href="/" onClick={onLink} aria-current={at("home")}><Icon name="home" size={22} />Home</a>
-        <a href="/work" onClick={onLink} aria-current={at("work")}><Icon name="work" size={22} />My work</a>
         <a href="/people" onClick={onLink} aria-current={at("people")}><Icon name="people" size={22} />People</a>
+        <a href="/approvals" onClick={onLink} aria-current={at("approvals")}><Icon name="check" size={22} />Approvals</a>
         <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || UNDER_MORE.has(current) ? "page" : undefined}><Icon name="more" size={22} />More</a>
       </nav>
     </div>

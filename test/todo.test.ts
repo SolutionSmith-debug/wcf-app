@@ -5,7 +5,7 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { cleanTodo } from "../worker/todo";
-import { TODO_AREAS, clearAreas, firstRows, todoSections, type TodoData, type TodoItem, type TodoShop } from "../src/lib/todo";
+import { TODO_AREAS, clearAreas, firstRows, needsToday, peopleIn, restByTrack, todoSections, type TodoData, type TodoItem, type TodoShop } from "../src/lib/todo";
 
 const BASE = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -39,7 +39,7 @@ const lists = (over: Record<string, unknown> = {}) => ({
     grants: [{ id: id(14), who: "Example Fund", what: "Interim report", kind: "Interim Report", due: etDay(-3), amount: 98765 }, { id: id(15), who: "Later Fund", what: "Final report", kind: "Final Report", due: etDay(9) }],
     recurring: [{ id: id(16), who: "Dee Donor", kind: "failed", n: 2, amount: 98765 }],
     thanks: [{ id: id(19), who: "Tia Donor", kind: "Gift to mail", failed: false, since: etDay(-2), reason: "SECRET 98765" }, { id: id(20), who: "Ned Donor", kind: "Email", failed: true, since: etDay(-1) }],
-    giftCheck: [{ id: "giftCheck", n: 2, year: 2026, amount: 98765 }],
+    giftCheck: [{ id: "giftCheck", n: 2, amount: 98765 }],
     formErrors: [],
     madeUp: [{ id: id(17), who: "SECRET area" }],
   },
@@ -104,8 +104,8 @@ describe("everything waiting on one person", () => {
     expect(of(d, "grants").map((i) => [i.title, i.detail, i.late])).toEqual([["Example Fund", "Interim report", true], ["Later Fund", "Final report", false]]);
     expect(of(d, "recurring")[0]).toMatchObject({ title: "Dee Donor", detail: "Payment failed 2 times" });
     expect(of(d, "dogRecords")[0]).toMatchObject({ title: "Rex: Rabies", detail: "Handler: Hal Handler", due: etDay(-2), late: true });
-    expect(of(d, "thanks").map((i) => [i.title, i.detail, i.href])).toEqual([["Tia Donor", "Gift to mail", "/development/thank-yous"], ["Ned Donor", "The thank-you email didn’t go out", "/development/thank-yous"]]);
-    expect(of(d, "giftCheck")[0]).toMatchObject({ title: "2 payments", href: "/development/giving?year=2026", n: 2 });
+    expect(of(d, "thanks").map((i) => [i.title, i.detail, i.href])).toEqual([["Tia Donor", "Item to mail", "/development/thank-yous"], ["Ned Donor", "The thank-you email didn’t go out", "/development/thank-yous"]]);
+    expect(of(d, "giftCheck")[0]).toMatchObject({ title: "2 payments", href: "/development/giving#giving-check", n: 2 });
     expect(d.areas).toContain("formErrors");
     expect(d.areas).not.toContain("quizzes");
   });
@@ -295,6 +295,27 @@ describe("grouping by track", () => {
   it("shop orders sit with Community relations", () => {
     const shop: TodoShop = { ok: true, items: [{ area: "orders", id: "7", title: "Order 7", detail: null, href: "/store", since: null, due: null, late: true, n: 1 }] };
     expect(shape(base({ items: [] }), "yours", shop)).toEqual([["community", ["orders"]]]);
+  });
+
+  it("Home puts who needs a call first: high-risk results, people who asked, and anything late", () => {
+    const work = [
+      wi(1, { reason: "High-Risk Result", priority: 1 }), wi(2, { reason: "Call Request", personId: "003WK000002TODOAAA" }), wi(3, { overdue: true }),
+      wi(4, {}), wi(5, { reason: "Website Inquiry", personId: null }), wi(6, { reason: "Website Inquiry", personId: null, overdue: true }),
+    ];
+    const today = needsToday(base({ work }));
+    expect(today.map((w) => w.ref)).toEqual(["OUT-1", "OUT-2", "OUT-3", "OUT-6"]);
+    // Two follow-ups for one person are one person; an inquiry with no record counts on its own.
+    expect(peopleIn(today)).toBe(3);
+  });
+
+  it("the rest of Home is one line for each kind of work, their own tracks first, and nothing is counted twice", () => {
+    const work = [wi(1, { overdue: true }), wi(2, {}), wi(3, {}), wi(4, { reason: "Website Inquiry", track: "community" }), wi(5, { reason: "Partnership Inquiry", track: "community" })];
+    const rest = restByTrack(base({ work, tracks: ["community"] }), null);
+    expect(rest[0]).toMatchObject({ track: "community", lines: [{ area: "followups", count: 2, text: "2 inquiries", href: "/work?track=community" }] });
+    const lines = rest.flatMap((s) => s.lines);
+    expect(lines.filter((l) => l.area === "followups").map((l) => l.text)).toEqual(["2 inquiries", "2 new interest forms"]);
+    expect(lines.filter((l) => l.area === "binders")).toMatchObject([{ count: 1 }]);
+    expect(restByTrack(base({ items: [], work: [wi(1, { overdue: true })] }), null)).toEqual([]);
   });
 
   it("urgent kinds come first, then late ones, and counts add up what each row stands for", () => {

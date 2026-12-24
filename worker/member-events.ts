@@ -6,6 +6,7 @@
 //   GET  /me            first name, and whether WCF has them in a program (the pages show program things only then)
 //   GET  /events        upcoming events staff show in the app, and which they're signed up for
 //   POST /events        {event: ref, going: true | false, agree?}: sign up, or cancel
+//   POST /events/about  {event: ref, heard, state}: after signing up, if they like: how they heard about WCF, and their state
 //   GET  /events/:ref/wcf-event.ics   one of those events, for their own calendar
 //   GET  /volunteering  whether they've offered to volunteer, the skills they picked, and their own hours
 //   POST /volunteering  {skills: [...], zip?, agree?}: offer to volunteer with these skills (the volunteer form's own list);
@@ -33,8 +34,9 @@ import { now } from "./session";
 import type { Env, MemberVars } from "./types";
 import { addDays, safeUrl } from "./website-events";
 import {
-  APP_EVENT_LIMITS as MAX, EVENT_BUTTONS, EVENT_DETAILS_MAX, EVENT_KINDS, SKILLS, VOLUNTEER_TERMS, eventHours, eventKeys, type EventButton, type EventKind, type MemberEvent, type MemberEvents, type MemberVolunteering,
+  APP_EVENT_LIMITS as MAX, EVENT_BUTTONS, EVENT_DETAILS_MAX, EVENT_KINDS, HEARD_ABOUT, SKILLS, VOLUNTEER_TERMS, eventHours, eventKeys, type EventButton, type EventKind, type MemberEvent, type MemberEvents, type MemberVolunteering, type StillToAsk,
 } from "../src/lib/member-events";
+import { US_STATES } from "../src/lib/us-states";
 
 // ── refs to events ───────────────────────────────────────────────────────────
 
@@ -125,6 +127,15 @@ export function shapeVolunteering(raw: Record<string, unknown>): MemberVolunteer
   };
 }
 
+const stillToAsk = (raw: Record<string, unknown>): StillToAsk => ({ askHeard: raw.askHeard === true, askState: raw.askState === true });
+/** One answer or both, each from its own list. Anything else is refused. */
+export function cleanAbout(b: Record<string, unknown> | null): { heard: string | null; state: string | null } | null {
+  if (!b || Object.keys(b).some((k) => k !== "event" && k !== "heard" && k !== "state")) return null;
+  const heard = b.heard ?? null, state = b.state ?? null;
+  if ((heard === null && state === null) || (heard !== null && !HEARD_ABOUT.some((x) => x === heard)) || (state !== null && !US_STATES.some(([code]) => code === state))) return null;
+  return { heard: heard as string | null, state: state as string | null };
+}
+
 /** The member's own form fields: a list of skills from the volunteer form's list, at least one, each once, a ZIP code if they gave one, and the version of the policies they agreed to. Anything else is refused. */
 export function cleanOffer(b: Record<string, unknown> | null): { skills: string[]; zip: string | null; agree: boolean } | null {
   if (!b || Object.keys(b).some((k) => k !== "skills" && k !== "zip" && k !== "agree") || !Array.isArray(b.skills) || !agreeOk(b.agree)) return null;
@@ -161,6 +172,8 @@ const sampleGoing = new Map<string, Set<string>>();
 const sampleOffers = new Map<string, string[]>();
 const sampleZips = new Set<string>();
 const sampleAgreed = new Map<string, string>();
+const sampleAbout = new Map<string, StillToAsk>();
+const sampleAsk = (contactId: string): StillToAsk => sampleAbout.get(contactId) ?? { askHeard: true, askState: true };
 function sampleAgree(contactId: string, agree: boolean): void {
   if (agree && !sampleAgreed.has(contactId)) sampleAgreed.set(contactId, sampleDay(0));
   if (!sampleAgreed.has(contactId)) throw new AgreeFirst();
@@ -182,7 +195,7 @@ function sampleEvents(contactId: string): Record<string, unknown> {
   const e = (id: string, kind: EventKind, name: string, n: number, time: string, place: string | null, text: string, more: Record<string, unknown> = {}) =>
     ({ id, kind, name, start: sampleDay(n), end: sampleDay(n), time, place, details: text, featured: false, signUp: true, going: going.has(id), ...SAMPLE_FACTS[id], ...more });
   return {
-    contactId, ...sampleTerms(contactId), events: [
+    contactId, ...sampleTerms(contactId), ...sampleAsk(contactId), events: [
       e("701SAMPLE000001AAA", "volunteer", "Sample Food Pantry", 18, "1 to 4 PM", "Sample Community Hall, Jupiter", "Packing and handing out groceries. Wear closed shoes.\nNo experience needed."),
       e("701SAMPLE000003AAA", "event", "Sample Family Cookout", 32, "11 AM to 2 PM", "Sample Park, Jupiter", "Bring the kids and a chair. Food and drinks are on us."),
       e("701SAMPLE000002AAA", "volunteer", "Sample Holiday Meals", 46, "Noon to 4 PM", "Sample Park, Jupiter", "Serving a holiday meal."),
@@ -215,7 +228,16 @@ function sampleVolunteering(contactId: string, skills?: string[], zip?: string |
 export async function memberEventList(env: Env, contactId: string, mock: boolean): Promise<MemberEvents> {
   const raw = mock ? sampleEvents(contactId) : await ask(env, "/events", contactId), site = pictureSite(env, mock);
   const events = list(raw.events).map((e) => shapeEvent(e, site)).filter((e) => e !== null).slice(0, 20);
-  return { events: await Promise.all(events.map((e) => withRef(env, contactId, e))), agreed: agreedNow(raw) };
+  return { events: await Promise.all(events.map((e) => withRef(env, contactId, e))), agreed: agreedNow(raw), ...stillToAsk(raw) };
+}
+
+/** Kept on that sign-up in Salesforce, which takes each answer once. The answer is what's still to ask. */
+export async function aboutThem(env: Env, contactId: string, campaignId: string, a: { heard: string | null; state: string | null }, mock: boolean): Promise<StillToAsk> {
+  if (!mock) return stillToAsk(await ask(env, "/about", contactId, { event: campaignId, ...a }));
+  if (!sampleGoing.get(contactId)?.has(campaignId)) throw new EventClosed();
+  const was = sampleAsk(contactId), left = { askHeard: was.askHeard && a.heard === null, askState: was.askState && a.state === null };
+  sampleAbout.set(contactId, left);
+  return left;
 }
 
 /** Signs up for one event, or cancels. The answer is that one event as it now stands. */
@@ -333,6 +355,23 @@ memberEvents.post("/events", requireMember, requireAppWrite, noInput, async (c) 
     return c.json(r);
   } catch (e) {
     return trouble(c, "event", e);
+  }
+});
+
+/** {event: ref, heard?, state?}: how they heard about WCF, and their state, on a sign-up of their own. */
+memberEvents.post("/events/about", requireMember, requireAppWrite, noInput, async (c) => {
+  const b = await jsonObject(c), a = cleanAbout(b), m = c.get("member");
+  if (!b || !a) return c.json({ error: "bad_request" }, 400);
+  const id = await openEventRef(c.env, m.contactId, b.event);
+  if (!id) return c.json({ error: "not_found" }, 404);
+  const w = await slowDown(c.env, "member-write", m.memberId, WRITE_LIMIT);
+  if (w) return wait(c, w);
+  try {
+    const r = await aboutThem(c.env, m.contactId, id, a, mock(c));
+    await log(c, "member.event_about", m.contactId, "ok"); // never what they answered
+    return c.json(r);
+  } catch (e) {
+    return trouble(c, "event_about", e);
   }
 });
 

@@ -5,6 +5,7 @@ import { shortDate, timeOfDay } from "../lib/format";
 import { useData } from "../lib/useData";
 import { STORE_STEPS, type StoreData, type StoreOrder, type StoreStep } from "../lib/store";
 import { Section } from "../components/Section";
+import { ShopTabs } from "../components/ShopTabs";
 
 const SHIPSTATION = "https://ship15.shipstation.com/";
 const STEP: Record<StoreStep, { title: string; hint: string; none: string }> = {
@@ -54,6 +55,7 @@ export function StorePage() {
           <button type="button" className="link-btn" onClick={() => { setMsg(null); reload(); }}>Refresh</button>
         </p>
       </div>
+      <ShopTabs tab="orders" />
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
       {msg && (

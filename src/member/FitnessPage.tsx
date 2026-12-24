@@ -1,3 +1,4 @@
+import { PageTabs } from "../components/PageTabs";
 import "../styles/events.css";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { FitnessBar, FitnessCard } from "../components/FitnessCard";
@@ -43,11 +44,7 @@ export function FitnessPage({ tab, onEnd }: { tab: FitnessTab; onEnd: (why: stri
   return (
     <>
       <h1>Fitness</h1>
-      <nav className="vtabs" aria-label="Fitness">
-        {FITNESS_TABS.map((t) => (
-          <a key={t.key} href={t.key ? `/member/fitness/${t.key}` : "/member/fitness"} onClick={onLink} aria-current={t.key === tab ? "page" : undefined}>{t.label}</a>
-        ))}
-      </nav>
+      <PageTabs label="Fitness" tabs={FITNESS_TABS.map((t) => ({ href: t.key ? `/member/fitness/${t.key}` : "/member/fitness", label: t.label, on: t.key === tab }))} />
       {!data && !r.problem && <p className="empty">Loading…</p>}
       {r.problem && (r.problem === "off" ? <p className="notice-plain">This page isn&rsquo;t open yet.</p> : (
         <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>

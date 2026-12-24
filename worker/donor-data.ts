@@ -8,8 +8,8 @@
 import { SalesforceError } from "./salesforce";
 import type { Env } from "./types";
 import {
-  CARE_STAGES, FUND_MAX, KINDS, LISTING_MAX, PARTS, cents, isDay, isLink, oneLine, prose, restOf,
-  type DogCareStage, type FundPart, type FundReport, type Kind, type ListingWords, type SponsorDog,
+  CARE_STAGES, FUND_MAX, KINDS, LISTING_MAX, MEDIA_MAX, PARTS, cents, isDay, isLink, oneLine, prose, restOf,
+  type DogCareStage, type FundPart, type FundReport, type Kind, type ListingWords, type MediaWords, type SponsorDog,
 } from "../src/lib/donor-pages";
 
 export const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
@@ -56,7 +56,18 @@ function shapeDog(x: unknown): SponsorDog | null {
   };
 }
 
-const CODE = /^SP-\d{4,8}$/;
+export const CODE = /^SP-\d{4,8}$/;
+/** A photo or video on a listing, or null when it can't be shown. The caller adds its id or ref. */
+export function shapeMedia(o: Record<string, unknown>): MediaWords | null {
+  const caption = line(o.caption, MEDIA_MAX.caption);
+  return (o.kind === "photo" || o.kind === "video") && caption ? { kind: o.kind, caption, on: day(o.on) } : null;
+}
+const VIDEO_KEY = /^sponsor\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+/** Where a sponsorship's video is kept. It says nothing about what it shows. */
+export const newVideoKey = (): string => `sponsor/${crypto.randomUUID()}`;
+export const isVideoKey = (x: unknown): x is string => typeof x === "string" && VIDEO_KEY.test(x);
+export const isVideoType = (x: unknown): x is string => x === "video/mp4" || x === "video/quicktime";
+
 /** What anyone may read of a listing, or null when it can't be shown. */
 export function shapeWords(o: Record<string, unknown>): ListingWords | null {
   const kind = KINDS.find((k) => k === o.kind), title = line(o.title, LISTING_MAX.title);

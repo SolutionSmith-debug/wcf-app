@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>WCF_AppStore</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>WCF_Shop_Manager</name>
+    </customPermissions>
+    <description>WCF web app Shop products: add products, change prices, stock and pictures, and pick which show on the website and in the members&apos; shop. These are real prices on the live website. Assign with WCF App User.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>WCF Shop Manager</label>
+</PermissionSet>

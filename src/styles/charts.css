@@ -4,7 +4,7 @@
   --g4: color-mix(in srgb, var(--ink) 64%, var(--paper)); --g5: color-mix(in srgb, var(--ink) 86%, var(--paper)); --compare: #8A8C8E;
   --stripes: repeating-linear-gradient(135deg, var(--compare) 0 1.5px, transparent 1.5px 6px); }
 
-/* headline slab: black in light and dark, the brand's red corner */
+/* headline slab: black, or in dark mode one step lighter than the panels; the brand's red corner */
 .slab { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 40px; align-items: center; overflow: hidden; margin: 16px 0; padding: 24px 64px 24px 28px;
   background: #0D0D0D; color: #fff; border: 1px solid #0D0D0D; border-radius: var(--r3); }
 .slab::after { content: ""; position: absolute; top: 0; right: 0; width: 56px; height: 56px; background: #DB0000; clip-path: polygon(0 0, 100% 0, 100% 100%); }
@@ -15,7 +15,7 @@
 .slab li { border-left: 2px solid #4A4A4A; padding-left: 14px; }
 .slab li b { display: block; font-size: 20px; line-height: 1.2; }
 .slab li span { display: block; margin-top: 4px; font-size: 14px; line-height: 1.4; color: #BDBEBF; }
-@media (prefers-color-scheme: dark) { .slab { border-color: var(--line); } }
+@media (prefers-color-scheme: dark) { .slab { background: #2B2B2B; border-color: #2B2B2B; } .slab li { border-left-color: #6B6B6B; } }
 @media (max-width: 760px) { .slab { grid-template-columns: minmax(0, 1fr); padding: 20px 20px 22px; } .slab::after { width: 44px; height: 44px; } }
 
 /* line chart */

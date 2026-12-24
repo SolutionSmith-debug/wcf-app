@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Tables_Shown__c</fullName>
+    <description>On: each guest with a WCF app account sees their own table and card, and the people at that table who chose to share theirs.</description>
+    <label>Guests See Their Table</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>
