@@ -316,7 +316,7 @@ global without sharing class WCF_MemberTraining {
         return uri == null ? '' : uri.substringBefore('?').substringAfter('/wcftraining/v1/').removeEnd('/').toLowerCase();
     }
     /** The day it was signed, as in Florida: in the evening it is already the next day in UTC. */
-    static String signedDay(Datetime t) { return t.format('yyyy-MM-dd', 'America/New_York'); }
+    @TestVisible static String signedDay(Datetime t) { return t.format('yyyy-MM-dd', 'America/New_York'); }
     static Integer small(String s, Integer max) {
         if (s == null || !Pattern.matches('\\d{1,2}', s)) return null;
         Integer n = Integer.valueOf(s);
