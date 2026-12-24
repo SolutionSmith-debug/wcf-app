@@ -9,12 +9,12 @@ import { memberApi, memberError } from "./api";
 import { Join, Reset, SignIn } from "./forms";
 import { MemberFrame, Message, NoticesChanged, StillThere, useAction, useMemberRead } from "./parts";
 import { useStaySignedIn } from "./useStaySignedIn";
+import { useMe, usePlace } from "./useWho";
 import { AccountPage } from "./AccountPage";
 import { Apply } from "./Apply";
 import { CheckinPage } from "./CheckinPage";
 import { CertificatePage } from "./CertificatePage";
 import { ClassPage } from "./ClassPage";
-import { CoursePage } from "./CoursePage";
 import { DogLessonsPage } from "./DogLessonsPage";
 import { DogPage } from "./DogPage";
 import { FitnessPage } from "./FitnessPage";
@@ -31,6 +31,7 @@ import { PassPage } from "./PassPage";
 import { GivingPage } from "./GivingPage";
 import { ImpactPage } from "./ImpactPage";
 import { SignUp } from "./SignUp";
+import { ShopPage, forgetCart } from "./ShopPage";
 import { SponsorPage } from "./SponsorPage";
 import { SupporterHome } from "./SupporterHome";
 import { TrainingPage } from "./TrainingPage";
@@ -79,10 +80,10 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", course: "The course", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", messages: "Messages", dog: "My dog", practice: "Practice log", fitness: "Fitness", training: "Training", dogLessons: "3D dog lessons", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor" };
-type SignedInPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", messages: "Messages", dog: "My dog", practice: "Practice log", fitness: "Fitness", training: "Training", dogLessons: "3D dog lessons", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor", shop: "Shop" };
+type SignedInPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop";
 /** Pages every account has. The rest are for people WCF has in a program. */
-const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "help", "account", "photo", "pass"];
+const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "shop", "help", "account", "photo", "pass"];
 
 const NO_DOG: HandlerInfo = { handler: false, dogs: [] };
 
@@ -98,8 +99,12 @@ function SignedIn({ page, n, event, tab, session, onEnd, refresh }: { page: Sign
   const handler = changed ?? dog.data ?? (dog.problem === "off" ? NO_DOG : null);
   const dogDown = !handler && dog.problem === "down" && (page === "dog" || page === "practice" || page === "dogLessons");
 
+  // The next person to sign in here starts with an empty cart.
+  useEffect(() => forgetCart, []);
+
   // In a program or not: which home and menu they get. Asked once per visit. Without an answer nothing about a program shows.
   const who = useMe(onEnd);
+  const place = usePlace(who.me?.program === true);
   const supporter = who.me?.program === false;
   const lost = supporter && !EVERYONE.includes(page);
   useEffect(() => { if (lost) navigate("/member"); }, [lost]);
@@ -107,7 +112,7 @@ function SignedIn({ page, n, event, tab, session, onEnd, refresh }: { page: Sign
   const waiting = !who.me && (page === "home" || !EVERYONE.includes(page));
 
   return (
-    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page} handler={handler?.handler === true} community={session.communityOpen} fitness={session.fitnessOpen} drafts={session.dogLessonsOpen} program={who.me?.program === true}>
+    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page} handler={handler?.handler === true} community={session.communityOpen} fitness={session.fitnessOpen} drafts={session.dogLessonsOpen} shop={session.shopOpen} program={who.me?.program === true} place={place}>
       {session.noticesChanged && <NoticesChanged refresh={refresh} />}
       <Message msg={a.msg} />
       {waiting || lost || dogDown ? (who.down || dogDown ? (
@@ -118,13 +123,6 @@ function SignedIn({ page, n, event, tab, session, onEnd, refresh }: { page: Sign
       {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
     </MemberFrame>
   );
-}
-
-/** Whether WCF has them in a program. Where Salesforce isn't connected yet, the pages show as they always have, and say so. */
-function useMe(onEnd: (why: string) => void) {
-  const r = useMemberRead(memberApi.me, onEnd);
-  const [off] = useState<MemberMe>({ firstName: null, program: true });
-  return { me: r.data ?? (r.problem === "off" ? off : null), down: r.problem === "down", retry: r.retry };
 }
 
 function Pages({ page, n, event, tab, session, onEnd, me, handler, setHandler }: {
@@ -139,9 +137,9 @@ function Pages({ page, n, event, tab, session, onEnd, me, handler, setHandler }:
       {page === "volunteer" && <VolunteerPage onEnd={onEnd} />}
       {page === "impact" && <ImpactPage onEnd={onEnd} />}
       {page === "sponsor" && <SponsorPage onEnd={onEnd} />}
+      {page === "shop" && <ShopPage onEnd={onEnd} />}
       {page === "class" && <ClassPage onEnd={onEnd} />}
       {page === "checkin" && <CheckinPage onEnd={onEnd} />}
-      {page === "course" && <CoursePage onEnd={onEnd} />}
       {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
       {page === "graduates" && <GraduatesPage onEnd={onEnd} community={session.communityOpen} />}
       {page === "help" && <NearbyPage onEnd={onEnd} />}

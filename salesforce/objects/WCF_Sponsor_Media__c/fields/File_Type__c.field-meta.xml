@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>File_Type__c</fullName>
+    <description>The file's real type, checked from its contents by the app.</description>
+    <label>File Type</label>
+    <length>40</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

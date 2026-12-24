@@ -7,13 +7,14 @@ import type { PracticeLog, PracticeSession } from "../lib/practice";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
-import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberVolunteering, type StillToAsk } from "../lib/member-events";
+import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberPlace, type MemberVolunteering, type StillToAsk } from "../lib/member-events";
 import type { MyCard, MyTable } from "../lib/event-plan";
-import type { MemberImpact, MemberSponsor } from "../lib/donor-pages";
+import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { MemberAttendance } from "../lib/attendance-types";
+import type { CartItem, MemberShop } from "../lib/shop";
 import type { GivingHistory } from "../lib/giving";
 import type { ClassDates } from "../lib/class-dates";
 import type { FormTimeSend } from "../lib/form-time";
@@ -36,6 +37,11 @@ export const postPhotoUrl = (ref: string) => `/api/member/forum/photo/${encodeUR
 /** The photo of someone at their table who chose to show it. */
 export const tablePhotoUrl = (ref: string) => `/api/member/table/photo/${encodeURIComponent(ref)}`;
 
+/** A sponsor listing's photos and videos, by the refs its list came with. */
+export const sponsorMedia = (l: Sponsorship): ShownMedia[] => l.media.map(({ ref, ...m }) => {
+  const url = `/api/member/sponsor/media/${encodeURIComponent(ref)}`;
+  return { ...m, key: ref, picture: `${url}/photo`, video: m.kind === "video" ? `${url}/video` : null };
+});
 /** A sponsor listing's photo, by the ref its list came with. */
 export const listingPhotoUrl = (ref: string) => `/api/member/sponsor/photo/${encodeURIComponent(ref)}`;
 
@@ -61,6 +67,8 @@ export const memberApi = {
   myClass: () => send<MemberClass>("/api/member/class"),
   course: () => send<MemberCourse>("/api/member/course"),
   attendance: () => send<MemberAttendance>("/api/member/attendance"),
+  shop: () => send<MemberShop>("/api/member/shop"),
+  shopCheckout: (items: CartItem[]) => post<{ url: string | null }>("/shop/checkout", { items }),
   classDates: () => send<ClassDates>("/api/member/class-dates"),
   /** Both null: any time works. */
   pickDates: (from: string | null, to: string | null) => post<ClassDates>("/class-dates", { from, to }),
@@ -79,6 +87,7 @@ export const memberApi = {
   zoomTested: () => post<{ zoomTestedOn: string }>("/zoom-tested"),
   /** First name, and whether WCF has them in a program: which pages they get. */
   me: () => send<MemberMe>("/api/member/me"),
+  place: () => send<MemberPlace>("/api/member/place"),
   events: () => send<MemberEvents>("/api/member/events"),
   /** agree = they just ticked the box for the volunteer policies on this page. */
   signUp: (ref: string, going: boolean, agree = false) => post<{ event: MemberEvent }>("/events", { event: ref, going, ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
@@ -191,6 +200,9 @@ function waitText(seconds: unknown): string {
 export function memberError(e: unknown): string {
   if (!(e instanceof ApiError)) return "We can't reach WCF right now. Check your internet connection and try again.";
   switch (e.code) {
+    case "not_available": return "Something in your cart just sold out, or there aren't that many left. We've updated the shop below.";
+    case "shop_closed": return "The shop is closed right now. Try again later.";
+    case "shop_unavailable": return "The shop didn't answer. Wait a minute and try again.";
     case "bad_signin": return "That email address and password don't match. Check both, or choose \"Forgot your password?\"";
     case "bad_code": return "That code isn't right. Check the latest email from WCF and type the 6 digits again.";
     case "code_expired": return "That code has run out. Choose \"Send the code again\" for a new one.";
