@@ -30,7 +30,7 @@ global without sharing class WCF_MemberDogTag {
     /** What a handler can show. The same list as TAG_PARTS in the app's src/lib/dog-tag.ts. */
     @TestVisible static final List<String> PARTS = new List<String>{ 'name', 'photo', 'care', 'health', 'kin', 'vet', 'owner' };
     static final String LETTERS = '23456789abcdefghjkmnopqrstuvwxyz';
-    static final Integer CODE_LENGTH = 16, SESSIONS = 2000;
+    static final Integer CODE_LENGTH = 16, MOST_SESSIONS = 2000;
 
     static WCF_MemberHandler.StopException fail(Integer status, String code) { return WCF_MemberHandler.fail(status, code); }
 
@@ -272,7 +272,7 @@ global without sharing class WCF_MemberDogTag {
                                         AND Category__c IN ('Vaccination record', 'License or registration', 'Insurance') ORDER BY Taken_On__c DESC NULLS LAST, CreatedDate DESC LIMIT 100])
             papers.add(new Map<String, Object>{ 'kind' => u.Category__c, 'what' => u.Due_For__c, 'dated' => ymd(u.Taken_On__c), 'due' => ymd(u.Due_On__c) });
         for (WCF_Practice_Session__c s : [SELECT Practice_Date__c, Minutes__c, Skills__c FROM WCF_Practice_Session__c WHERE Handler__c = :cid AND Dog__c = :dogId AND Practice_Date__c != null
-                                          ORDER BY Practice_Date__c DESC, CreatedDate DESC LIMIT :SESSIONS])
+                                          ORDER BY Practice_Date__c DESC, CreatedDate DESC LIMIT :MOST_SESSIONS])
             sessions.add(new Map<String, Object>{ 'day' => ymd(s.Practice_Date__c), 'minutes' => s.Minutes__c, 'skills' => String.isBlank(s.Skills__c) ? new List<String>() : s.Skills__c.split(';') });
         Set<String> had = new Set<String>();
         for (WCF_Command_Level__c l : [SELECT Skill__c, Percent__c, Set_On__c FROM WCF_Command_Level__c WHERE Handler__c = :cid AND Dog__c = :dogId ORDER BY Set_On__c DESC, CreatedDate DESC LIMIT 200])
@@ -281,7 +281,7 @@ global without sharing class WCF_MemberDogTag {
         return new Map<String, Object>{
             'contactId' => cid, 'dogId' => dogId, 'handler' => c.Name, 'dogName' => d.Name, 'breed' => d.Breed__c, 'sex' => d.Sex__c, 'born' => easternDay(d.Date_of_Birth__c),
             'microchip' => d.Microchip_Number__c, 'programId' => d.Program_Dog_ID__c, 'placedOn' => ymd(p.Placement_Date__c), 'passed' => passed, 'training' => training,
-            'modules' => modules, 'papers' => papers, 'sessions' => sessions, 'more' => sessions.size() == SESSIONS, 'levels' => levels,
+            'modules' => modules, 'papers' => papers, 'sessions' => sessions, 'more' => sessions.size() == MOST_SESSIONS, 'levels' => levels,
             'insurer' => x.Insurer__c, 'policy' => x.Policy_Number__c, 'insurerPhone' => x.Insurer_Phone__c, 'policyEnds' => ymd(x.Policy_Ends__c)
         };
     }
