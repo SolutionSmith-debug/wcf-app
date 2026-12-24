@@ -157,8 +157,10 @@ export function fullDate(ymd: string | null): string {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
 }
 
-/** Shows a problem or a confirmation and moves to it, so it is seen and read out. */
-/** near: it sits beside the button that was pressed, so the page moves only as far as it takes to show it. */
+/**
+ * Shows a problem or a confirmation and moves to it, so it is seen and read out.
+ * near: it sits beside the button that was pressed, so the page moves only as far as it takes to show it.
+ */
 export function Message({ msg, near = false }: { msg: { ok: boolean; text: string } | null; near?: boolean }) {
   const ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
