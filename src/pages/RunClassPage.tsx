@@ -159,10 +159,10 @@ function Weeks({ d, next }: { d: RunClass; next: ClassNight | null }) {
                 {past && at && (
                   <p className="run-after">
                     {a?.recorded && <span>{a.present + a.partial} came, {a.absent} missed</span>}
-                    {a?.recording && RECORDING[a.recording] && <a href={`/resiliency?cohort=${at}#attendance`} onClick={onLink}>{RECORDING[a.recording]}</a>}
-                    <a href={`/resiliency/notes?cohort=${at}`} onClick={onLink}>Class notes<span className="sr-only"> for week {n.week}</span></a>
-                    <a href={`/weekly-checks?tab=scores&cohort=${at}&week=${n.week}`} onClick={onLink}>Weekly check<span className="sr-only"> for week {n.week}</span></a>
-                    <a href="/workbook?side=class" onClick={onLink}>Workbook questions<span className="sr-only"> after week {n.week}</span></a>
+                    {a?.recording && RECORDING[a.recording] && <a className="link-btn" href={`/resiliency?cohort=${at}#attendance`} onClick={onLink}>{RECORDING[a.recording]}</a>}
+                    <a className="link-btn" href={`/resiliency/notes?cohort=${at}`} onClick={onLink}>Class notes<span className="sr-only"> for week {n.week}</span></a>
+                    <a className="link-btn" href={`/weekly-checks?tab=scores&cohort=${at}&week=${n.week}`} onClick={onLink}>Weekly check<span className="sr-only"> for week {n.week}</span></a>
+                    <a className="link-btn" href="/workbook?side=class" onClick={onLink}>Workbook questions<span className="sr-only"> after week {n.week}</span></a>
                   </p>
                 )}
               </div>

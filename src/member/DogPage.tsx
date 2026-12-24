@@ -89,7 +89,7 @@ function HandlerPages({ info, patch, onEnd, onChanged }: { info: HandlerInfo; pa
       <div className="dog-photos">{dogs.map((d, i) => <DogPhoto key={`${d.name}-${i}`} url={memberDogPhoto(d.ref)} name={d.name} has={d.photo} onSaved={reload} />)}</div>
       <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
       {patch && <p><a className="go" href="/member/dog-emergency" onClick={onLink}>Emergency patch, insurance and training record</a></p>}
-      <p><a href="/member/dog-health" onClick={onLink}>Health and travel</a>: heats, shots, lab results and travel papers.</p>
+      <p><a className="go" href="/member/dog-health" onClick={onLink}>Health and travel</a> <span className="muted">Heats, shots, lab results and travel papers.</span></p>
       <DueReminders items={info.reminders} onAdd={(due) => show("record", due)} />
       <ul className="dog-btns" aria-label="What do you want to do?">
         {(Object.keys(CHOICES) as Choice[]).map((c) => (

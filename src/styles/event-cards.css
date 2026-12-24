@@ -58,7 +58,7 @@
 .event-card .event-going { margin: 12px 0 0; }
 .event-card .event-going + .event-do { margin-top: 0; padding-top: 6px; }
 /* "Details" covers the card, so a press anywhere on it opens the event. What else can be pressed sits above it. */
-.event-more { font-weight: 700; display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
+.event-more { display: inline-flex; max-width: 100%; text-decoration: none; }
 .event-more::after { content: ""; position: absolute; inset: 0; }
 .event-card :is(button, .btn-line, .btn-red, .agree-first) { position: relative; z-index: 1; }
 
@@ -71,7 +71,7 @@
 .event-card.big :is(.evt-soon, .event-details, .evt-facts .icon) { color: #C9CACB; }
 .event-card.big .tag { border-color: #C9CACB; }
 .event-card.big .event-going { color: #7BC98F; }
-.event-card.big :is(a:not(.btn-red, .btn-line), .link-btn) { color: #fff; }
+.event-card.big :is(a:not(.btn-red, .btn-line), .go, .link-btn) { color: #fff; }
 .event-card.big .btn-line { color: #fff; }
 .event-card.big .agree-first { background: var(--paper); color: var(--ink); }
 .event-card.big .agree-first :is(a, .link-btn) { color: var(--ink); }

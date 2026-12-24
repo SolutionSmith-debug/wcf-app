@@ -29,7 +29,7 @@ export function DonorPagesPage({ tab }: { tab: "money" | "sponsor" }) {
     <>
       <div className="page-head">
         <h1>Donor pages</h1>
-        <p className="fresh">What donors read when they sign in: where the money goes, and what they can sponsor. <a href="/finance/use" onClick={onLink}>See it added up in Finances</a></p>
+        <p className="fresh">What donors read when they sign in: where the money goes, and what they can sponsor. <a className="link-btn" href="/finance/use" onClick={onLink}>See it added up in Finances</a></p>
       </div>
       <PageTabs label="Donor pages" tabs={[
         { href: "/donor-pages", label: "Where the money goes", on: tab === "money" },

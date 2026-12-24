@@ -75,7 +75,7 @@ function WeekList({ onEnd }: { onEnd: (why: string) => void }) {
                   <span className="mod-mark" aria-hidden="true">{w.done ? "✓" : ""}</span>
                   <span className="mod-num">Week {w.week}</span>
                   <span className="mod-title">
-                    {w.open || w.done ? <a href={`/member/checks/${w.week}`} onClick={onLink}>{w.title}</a> : w.title}
+                    {w.open || w.done ? <a className="go" href={`/member/checks/${w.week}`} onClick={onLink}>{w.title}</a> : w.title}
                   </span>
                   <span className="mod-state">{weekState(w)}</span>
                   <span className="mod-meta">{w.questions} questions</span>

@@ -25,10 +25,10 @@ export function roleWords(r: BoardRoles): string {
 export function BoardNav({ roles, here }: { roles: BoardRoles; here: "board" | "roster" | "register" | "cycle" }) {
   const privy = roles.secretary || roles.chair;
   return (
-    <nav className="top-links" aria-label="Board pages">
-      {here !== "board" && <a href="/board" onClick={onLink}>All reviews</a>}
-      {privy && here !== "roster" && <a href="/board/roster" onClick={onLink}>Roster</a>}
-      {privy && here !== "register" && <a href="/board/register" onClick={onLink}>Governance register</a>}
+    <nav className="top-links board-nav" aria-label="Board pages">
+      {here !== "board" && <a className="go" href="/board" onClick={onLink}>All reviews</a>}
+      {privy && here !== "roster" && <a className="go" href="/board/roster" onClick={onLink}>Roster</a>}
+      {privy && here !== "register" && <a className="go" href="/board/register" onClick={onLink}>Governance register</a>}
     </nav>
   );
 }

@@ -75,7 +75,7 @@ function Waiting({ s, f }: { s: StaffSponsors | null; f: StaffFunds | null }) {
         {items.map((x) => (
           <li key={x.key}>
             <div><b>{x.what}</b><p className="row-meta">{x.why}</p></div>
-            <a href={x.href} onClick={onLink}>{x.go}<span className="sr-only">: {x.what}</span></a>
+            <a className="go" href={x.href} onClick={onLink}>{x.go}<span className="sr-only">: {x.what}</span></a>
           </li>
         ))}
       </ul>
@@ -88,7 +88,7 @@ function Sponsored({ s }: { s: StaffSponsors }) {
   const { shown, more } = useFirst(t.offered, "sponsorships", 12);
   return (
     <Section id="use-sponsors" title="Sponsorships" count={t.offered.length} hint="What donors gave toward each dog, program, event and item. Website gifts, less refunds and added card fees, plus the checks and cash staff typed in.">
-      {t.offered.length === 0 ? <p className="empty">Nothing has been offered to donors yet. <a href={LISTINGS} onClick={onLink}>Add something to sponsor</a></p> : (
+      {t.offered.length === 0 ? <p className="empty">Nothing has been offered to donors yet. <a className="go" href={LISTINGS} onClick={onLink}>Add something to sponsor</a></p> : (
         <>
           {t.byKind.length > 1 && <p className="giv-read">{t.byKind.map((k, i) => <span key={k.kind}>{i > 0 && ", "}{i > 0 ? KIND_MANY[k.kind].toLowerCase() : KIND_MANY[k.kind]} <b>{money(k.given)}</b></span>)}.</p>}
           <Meters rows={shown.map((l) => ({
@@ -99,7 +99,7 @@ function Sponsored({ s }: { s: StaffSponsors }) {
           {more}
           <AsTable caption="Every sponsorship donors were offered" head={["Sponsorship", "Kind", "Where it stands", "What a gift pays for", "Given", "Goal"]}
             rows={t.offered.map((l) => ({ key: l.id, cells: [l.title, l.kind, standing(l), l.purpose ?? "", money(l.raised), l.goal ? money(l.goal) : "None"] }))} />
-          <p className="hint use-change">Totals only: this page never shows who gave. <a href={LISTINGS} onClick={onLink}>Change these on Donor pages</a></p>
+          <p className="hint use-change">Totals only: this page never shows who gave. <a className="go" href={LISTINGS} onClick={onLink}>Change these on Donor pages</a></p>
         </>
       )}
     </Section>
