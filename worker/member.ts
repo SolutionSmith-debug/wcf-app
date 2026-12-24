@@ -24,7 +24,7 @@ import {
   MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, rateSession,
   zoomTested,
 } from "./member-data";
-import { memberAttendance } from "./member-attendance";
+import { MAKEUP_WEEKS, emailMakeupLink, memberAttendance } from "./member-attendance";
 import { programOnly } from "./member-me";
 import { certificatePdf } from "./certificate-pdf";
 import { givingFile, memberGiving, pdfYear } from "./giving";
@@ -378,6 +378,23 @@ member.get("/home", requireMember, noInput, (c) => read(c, "home", (id, mock) =>
 member.get("/class", requireMember, noInput, (c) => read(c, "class", (id, mock) => memberClass(c.env, id, mock)));
 /** Their own attendance: the sessions they were at, joined part of or missed, and where a make-up stands. Never anyone else's. */
 member.get("/attendance", requireMember, noInput, (c) => read(c, "attendance", (id, mock) => memberAttendance(c.env, id, mock)));
+/** Each one is an email to the member with a copy to WCF, so asking over and over slows down soon. */
+const LINK_LIMIT = { free: 2, capS: 6 * 3600 };
+/** "Email me my link": their own open make-up, emailed again. The link itself never comes to the app. */
+member.post("/makeup-link", requireMember, notShared, requireAppWrite, noInput, programOnly, async (c) => {
+  const b = await jsonObject(c), week = b?.week;
+  if (!b || Object.keys(b).length !== 1 || typeof week !== "number" || !Number.isInteger(week) || week < 1 || week > MAKEUP_WEEKS) return c.json({ error: "bad_request" }, 400);
+  const m = c.get("member");
+  const w = await slowDown(c.env, "makeup-link", m.memberId, LINK_LIMIT);
+  if (w) return wait(c, w);
+  try {
+    const r = await emailMakeupLink(c.env, m.contactId, week, useMock(c.env, c.req.url));
+    await log(c, "member.makeup-link", m.contactId, "ok", `week ${week}`);
+    return c.json(r);
+  } catch (e) {
+    return trouble(c, "makeup_link", e);
+  }
+});
 /** The rest of their own class, by first name and last initial. */
 member.get("/classmates", requireMember, noInput, (c) => read(c, "classmates", (id, mock) => memberClassmates(c.env, id, mock)));
 /** Everyone else who has finished, once they have. */

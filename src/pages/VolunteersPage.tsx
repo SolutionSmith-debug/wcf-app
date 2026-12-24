@@ -11,6 +11,7 @@ import { PersonLink, Section } from "../components/Section";
 import { SkillsMap } from "../components/volunteers/SkillsMap";
 import { HoursForm, hoursText } from "./CheckInPage";
 import "../styles/events.css";
+import { PageTabs } from "../components/PageTabs";
 
 /** Volunteers: hours given (and adding hours afterwards), where people and their skills are, and finding volunteers by skill. */
 export function VolunteersPage(view: VolunteersView) {
@@ -21,11 +22,11 @@ export function VolunteersPage(view: VolunteersView) {
         <h1>Volunteers</h1>
         <p className="fresh">Hours given, and who can help with what. From Salesforce volunteer records.</p>
       </div>
-      <nav className="vtabs" aria-label="Volunteers">
-        <a href="/volunteers" onClick={onLink} aria-current={tab === "hours" ? "page" : undefined}>Hours</a>
-        <a href="/volunteers?tab=map" onClick={onLink} aria-current={tab === "map" ? "page" : undefined}>Skills map</a>
-        <a href="/volunteers?tab=find" onClick={onLink} aria-current={tab === "find" ? "page" : undefined}>Find by skill</a>
-      </nav>
+      <PageTabs label="Volunteers" tabs={[
+        { href: "/volunteers", label: "Hours", on: tab === "hours" },
+        { href: "/volunteers?tab=map", label: "Skills map", on: tab === "map" },
+        { href: "/volunteers?tab=find", label: "Find by skill", on: tab === "find" },
+      ]} />
       {tab === "hours" && <Hours />}
       {tab === "map" && <SkillsMap {...view} />}
       {tab === "find" && <Find key={volunteersHref(view)} {...view} />}

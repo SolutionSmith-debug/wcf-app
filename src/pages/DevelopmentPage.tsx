@@ -4,11 +4,13 @@ import { StackedColumns } from "../components/charts/StackedColumns";
 import { GivingDisplay, months, Out } from "../components/Giving";
 import { Section } from "../components/Section";
 import { shortDate } from "../lib/format";
-import { navigate, onLink } from "../lib/router";
+import { navigate } from "../lib/router";
 import { count, devApi, money, monthLabel, plural, useDev } from "../lib/development-api";
 import {
   OUTCOME_PERIODS, type GrantsData, type OutcomesData, type OutcomesPeriod, type ShopData, type SignupsData,
 } from "../lib/development";
+import { Filter } from "../components/Filter";
+import { PageTabs } from "../components/PageTabs";
 
 type View = "overview" | "grants" | "report";
 const VIEWS: { key: View | "giving" | "thanks"; href: string; label: string }[] = [
@@ -19,6 +21,14 @@ const VIEWS: { key: View | "giving" | "thanks"; href: string; label: string }[] 
   { key: "report", href: "/development/report", label: "Funder report" },
 ];
 
+/** The tabs of Development. The donor map has its own address and menu line, and is one of them. */
+export function DevelopmentTabs({ view }: { view: View | "giving" | "thanks" | "map" }) {
+  return (
+    <PageTabs className="no-print" label="Development pages"
+      tabs={[...VIEWS.map((v) => ({ href: v.href, label: v.label, on: view === v.key })), { href: "/donor-geography", label: "Donor map", on: view === "map" }]} />
+  );
+}
+
 /** The heading and page links the Development pages share (also used by GivingPages.tsx). */
 export function DevelopmentHead({ view }: { view: View | "giving" | "thanks" }) {
   return (
@@ -27,12 +37,7 @@ export function DevelopmentHead({ view }: { view: View | "giving" | "thanks" }) 
         <h1>Development</h1>
         <p className="fresh">Gifts, donors, grants and what WCF&rsquo;s programs did, from Salesforce, the website shop and Mailchimp.</p>
       </div>
-      <nav className="chips no-print" aria-label="Development pages">
-        {VIEWS.map((v) => (
-          <a key={v.key} href={v.href} onClick={onLink} className="chip chip-link" aria-current={view === v.key ? "page" : undefined}>{v.label}</a>
-        ))}
-        <a href="/donor-geography" onClick={onLink} className="chip chip-link">Donor map</a>
-      </nav>
+      <DevelopmentTabs view={view} />
     </>
   );
 }
@@ -244,12 +249,12 @@ function Report({ period }: { period: OutcomesPeriod }) {
   const label = OUTCOME_PERIODS.find((p) => p.key === period)?.label ?? "";
   return (
     <>
-      <div className="chips no-print" role="group" aria-label="Which period">
+      <Filter label="Period" className="no-print">
         {OUTCOME_PERIODS.map((p) => (
           <button key={p.key} type="button" className="chip" aria-pressed={period === p.key} onClick={() => navigate(`/development/report?period=${p.key}`)}>{p.label}</button>
         ))}
         <button type="button" className="btn-line" onClick={() => window.print()} disabled={!o}>Print or save as PDF</button>
-      </div>
+      </Filter>
       {err && <p className="error" role="alert">{err}</p>}
       {!o && !err && <p className="empty">Loading…</p>}
       {o && (

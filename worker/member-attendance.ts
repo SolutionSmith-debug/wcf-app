@@ -1,6 +1,7 @@
 // A member's own class attendance and make-ups, for My class.
 //
-//   GET /api/member/attendance   (route in member.ts; data from WCF_MemberAttendance as the member service user)
+//   GET  /api/member/attendance    (routes in member.ts; data from WCF_MemberAttendance as the member service user)
+//   POST /api/member/makeup-link   { week }: "Email me my link" for a make-up that is open (WCF_MemberMakeupLink)
 //
 // Like every member read: the Contact comes from the session, the route takes no input, and Salesforce's answer is
 // refused unless it names that same Contact. Then it is re-shaped field by field, so only this comes through: for
@@ -12,16 +13,18 @@
 // shows nothing at all for a class with no record on any night.
 //
 // Never minutes, join or leave times, the make-up link, worksheet answers, or why a make-up closed.
+// Asking for the link again sends the same email WCF sent the first time. The answer says only that it went.
 
-import { ownRecord, todayEt } from "./member-data";
+import { MemberRefused, mustBeFor, ownRecord, servicePost, todayEt } from "./member-data";
 import { MY_MAKEUP_STATES, type MemberAttendance, type MyMakeup, type MyNight, type MyNightState } from "./attendance-types";
+import { SalesforceError } from "./salesforce";
 import type { Env } from "./types";
 
 /** WCF_MemberAttendance, under WCF_MemberApi's /wcfmember/v1. */
 const PATH = "/attendance/mine";
 const WEEKS = 7;
 /** Weeks 1 to 6 have a make-up; the last week has none (WCF_Makeup). */
-const MAKEUP_WEEKS = 6;
+export const MAKEUP_WEEKS = 6;
 /** The share of the recording that counts as watched (WCF_Makeup.WATCH_THRESHOLD), if Salesforce doesn't say. */
 const WATCH_NEEDED = 90;
 
@@ -95,4 +98,16 @@ export function sampleAttendance(contactId: string, today: string, at = Date.now
 export async function memberAttendance(env: Env, contactId: string, mock: boolean): Promise<MemberAttendance> {
   const today = todayEt();
   return shapeAttendance(mock ? sampleAttendance(contactId, today) : await ownRecord(env, PATH, contactId), today);
+}
+
+/** Emails the member their own open make-up for a week again. Salesforce finds it from their Contact, and refuses when none is open. */
+export async function emailMakeupLink(env: Env, contactId: string, week: number, mock: boolean): Promise<{ week: number; sent: true }> {
+  if (mock) {
+    const mine = shapeAttendance(sampleAttendance(contactId, todayEt()), todayEt()).nights.find((n) => n.week === week);
+    if (mine?.makeup?.state !== "open") throw new MemberRefused("no_makeup");
+    return { week, sent: true };
+  }
+  const raw = mustBeFor(await servicePost(env, "/makeup-link/send", { contact: contactId, week }), contactId);
+  if (raw.week !== week || raw.sent !== true) throw new SalesforceError("upstream", "make-up link answer did not match");
+  return { week, sent: true };
 }

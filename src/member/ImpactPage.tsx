@@ -4,6 +4,7 @@ import { CONTACT_EMAIL } from "../legal/links";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
 import { OutLink, useMemberRead } from "./parts";
+import { Filter } from "../components/Filter";
 
 /** The IRS's own search for any charity's public tax returns. */
 const IRS_SEARCH = "https://apps.irs.gov/app/eos/";
@@ -33,9 +34,9 @@ export function ImpactPage({ onEnd }: { onEnd: (why: string) => void }) {
       {now && (
         <section className="panel" aria-label={`Spending in ${now.period}`}>
           {reports.length > 1 && (
-            <div className="chips wrap" role="group" aria-label="Choose a period">
+            <Filter label="Period" wrap>
               {reports.map((x, i) => <button key={x.period + x.starts} type="button" className="chip" aria-pressed={x === now} onClick={() => setPicked(i)}>{x.period}</button>)}
-            </div>
+            </Filter>
           )}
           <FundUse r={now} />
         </section>

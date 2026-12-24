@@ -9,7 +9,9 @@
    - Red says one of three things: where you are (a bar), the main thing to press (a filled button) or
      urgent (a fill or a large number). A choice that is switched on fills with ink, not red.
    - --line divides and frames. --edge is the outline of something you type in or press (3:1 or better).
-   - Corners are 2, 4 and 6 px. Bars are 4 px. Space moves in steps of 4. */
+   - Tabs change the page: plain words with a red bar under the open one (PageTabs). Filters narrow it: round chips
+     with a word in front saying what they filter (Filter).
+   - Corners are 2, 4 and 6 px; only filter chips are round. Bars are 4 px. Space moves in steps of 4. */
 :root {
   color-scheme: light dark;
   --red: #DB0000; --carmine: #8B0000;
@@ -162,14 +164,8 @@ section.notice-plain > p { margin: 0 0 12px; }
 .tile-label { font-weight: 700; font-size: 15px; line-height: 1.3; }
 .tile-hint { font-size: 13px; line-height: 1.4; color: var(--muted); }
 .tile.skeleton { opacity: .5; }
-/* Home: the three to act on first get the wider top row when there are seven; six sit three and three. */
-@media (min-width: 900px) {
-  .tiles.lead { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .tiles.lead > .tile { grid-column: span 3; }
-  .tiles.lead:has(> :nth-child(7):last-child) > :nth-child(-n+3), .tiles.lead:has(> :nth-child(6):last-child) > .tile, .tiles.lead:has(> :nth-child(3):last-child) > .tile { grid-column: span 4; }
-  .tiles.lead:has(> :nth-child(5):last-child) > :nth-child(-n+3) { grid-column: span 4; }
-  .tiles.lead:has(> :nth-child(5):last-child) > :nth-child(n+4) { grid-column: span 6; }
-}
+/* Home: up to four counts in one row (someone on a track has fewer). */
+@media (min-width: 900px) { .tiles.lead { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
 /* Summaries: four, five or six number tiles fill their rows evenly instead of leaving one behind. */
 @media (min-width: 900px) {
   .tiles:not(.lead):has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -220,9 +216,26 @@ section.notice-plain > p { margin: 0 0 12px; }
   .status { margin-left: 0; }
 }
 
-/* Choices in a row (filters, periods, cohorts). The one switched on fills with ink. */
+/* The tabs under a page's title. A long row slides sideways on a phone. */
+.vtabs { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0 0 16px; box-shadow: inset 0 -1px 0 var(--line); }
+.vtabs > :is(a, button) { display: inline-flex; align-items: center; flex: none; min-height: 48px; padding: 8px 14px; background: none; border: 0; border-bottom: var(--bar) solid transparent; color: var(--soft); font-size: 16px; line-height: 1.25; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.vtabs > :is(a, button):hover:not([aria-current="page"], [aria-pressed="true"]) { color: var(--ink); border-bottom-color: var(--edge); }
+.vtabs > :is([aria-current="page"], [aria-pressed="true"]) { color: var(--ink); font-weight: 700; border-bottom-color: #DB0000; }
+.vtabs > :focus-visible { outline-offset: -3px; }
+.tabs-note { margin: -4px 0 16px; font-size: 14px; color: var(--muted); }
+@media (max-width: 560px) {
+  .vtabs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 8px; scrollbar-width: none; }
+  .vtabs::-webkit-scrollbar { display: none; }
+}
+
+/* Choices in a row (filters, periods, classes), after a word saying what they filter. The one switched on fills with ink. */
+.filter { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
+.filter > .chips { flex: 0 1 auto; }
+.filter-label { font-size: 14px; font-weight: 700; color: var(--soft); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 4px; }
-.chip { display: inline-flex; align-items: center; justify-content: center; flex: none; border: 1px solid var(--edge); background: var(--paper); color: var(--ink); border-radius: var(--r2); padding: 6px 14px; min-height: 40px; font-size: 15px; line-height: 1.25; cursor: pointer; text-decoration: none; }
+.chip { display: inline-flex; align-items: center; justify-content: center; flex: none; border: 1px solid var(--edge); background: var(--paper); color: var(--ink); border-radius: 20px; padding: 6px 16px; min-height: 40px; font-size: 15px; line-height: 1.25; cursor: pointer; text-decoration: none; }
+/* An answer to press, not a filter: square, like a button. */
+:is(.quick, .time-ask) .chip { border-radius: var(--r2); }
 .chip:hover { background: var(--chip); }
 .chip[aria-pressed="true"], .chip[aria-pressed="true"]:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .chip:disabled { color: var(--muted); border-color: var(--line); cursor: not-allowed; }
@@ -231,6 +244,8 @@ section.notice-plain > p { margin: 0 0 12px; }
   .body .chips:not(.wrap) { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 3px 36px 8px 16px; scrollbar-width: none; scroll-padding: 0 16px;
     -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
   .body .chips:not(.wrap)::-webkit-scrollbar { display: none; }
+  .filter { display: block; }
+  .filter > .chips { margin-top: 4px; }
   /* Nothing in a sliding row gives way: a button beside the chips would fold onto four lines and stretch them all. */
   .body .chips:not(.wrap) > * { flex: none; white-space: nowrap; }
 }
@@ -378,7 +393,6 @@ details[open] > summary::before { content: "\2212"; }
 .menu-list a::after { content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg); }
 
 /* summaries */
-.chips.period { margin: 6px 0 16px; }
 .tile.compact { min-height: 0; }
 .rows .btn-line.rec { min-height: 40px; padding: 6px 12px; font-size: 14px; }
 .row-form { flex-basis: 100%; }
@@ -388,7 +402,8 @@ details[open] > summary::before { content: "\2212"; }
   .rows.act-end > li > .rec { margin-left: auto; }
 }
 .details-text { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
-.panel h2[id] { scroll-margin-top: 16px; }
+/* Clear of the bar that stays at the top of a phone. */
+.panel h2[id] { scroll-margin-top: 84px; }
 
 /* member side */
 .member { --tz: 1; min-height: 100vh; display: flex; flex-direction: column; font-size: 17px; }
@@ -717,12 +732,6 @@ details.more { margin-top: 6px; }
 .rate-btn:disabled { cursor: wait; }
 .rate .notice-ok, .rate .error { margin: 8px 0 0; }
 .rate-done { margin: 0; font-size: 15px; color: var(--soft); }
-.rate-dark .rate-q { color: #EBEBEB; }
-.rate-dark .rate-btn { border-color: #8C8C8C; color: #fff; }
-.rate-dark .rate-btn:hover { background: #242424; }
-.rate-dark .rate-btn[aria-pressed="true"] { background: #fff; border-color: #fff; color: #0D0D0D; }
-.rate-dark .notice-ok { background: #1A1A1A; color: #fff; border-color: #3A3A3A; border-left-color: #fff; }
-.rate-dark .error { background: #1A1A1A; color: #fff; border-color: #3A3A3A; border-left-color: #DB0000; }
 
 /* "Ask WCF to call me" */
 .choose { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -797,10 +806,6 @@ details.more { margin-top: 6px; }
 .op-form.inline .field select { min-height: 44px; padding: 6px 38px 6px 10px; }
 .op-form.inline .ok, .op-form.inline .error { flex-basis: 100%; margin: 4px 0 0; }
 .row-actions .op-btn .row-actions { margin-top: 0; }
-
-/* Program safety roles on Home (responders only) */
-.safety-roles { margin: 12px 0 20px; padding: 10px 14px; background: var(--paper); border: 1px solid var(--line); border-left: var(--bar) solid var(--ink); border-radius: 0 var(--r2) var(--r2) 0; font-size: 14px; line-height: 1.45; color: var(--soft); }
-.safety-roles strong { color: var(--ink); }
 
 /* Assessment scores: the approved score viewer only. Never printed. */
 .scores-panel .table-scroll { overflow-x: auto; margin: 8px 0 12px; }
@@ -942,6 +947,8 @@ dialog.find::backdrop { background: rgba(0, 0, 0, .6); }
 }
 
 /* since you were last here */
+.since-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin: 16px 0; }
+.since-line .link-btn { min-height: 44px; }
 .since-list { list-style: none; margin: 0; padding: 0; }
 .since-list > li { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .since-list > li:last-child { border-bottom: 0; }

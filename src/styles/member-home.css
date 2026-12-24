@@ -1,0 +1,38 @@
+/* My steps: one list of things to do, today's practice, where they are, and short lines for the rest. */
+.to-do { list-style: none; margin: 0; padding: 0; }
+.to-do li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.to-do li:first-child { padding-top: 4px; }
+.to-do li:last-child { border-bottom: 0; padding-bottom: 0; }
+/* Late: a red bar, and the words say it too. */
+.to-do li.late { border-left: var(--bar) solid #DB0000; padding: 10px 0 10px 12px; }
+/* A short button stays beside its line on a phone; a long one goes under it. */
+.to-do-what { flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.to-do-what span { font-size: 15px; color: var(--soft); }
+.to-do :is(.rate, .notice-ok, .error, [role="status"]) { flex: 1 0 100%; margin: 0; }
+
+.today-dog .pick-label { margin: 12px 0 6px; font-size: 15px; font-weight: 700; }
+.pick-skills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pick-skills .link-btn { min-height: 44px; padding: 0 4px; }
+.today-dog .chip { min-height: 44px; }
+.today-dog .quick { display: grid; grid-template-columns: repeat(6, minmax(0, 64px)); }
+.today-dog .quick .chip { padding: 6px 0; }
+.today-dog .btn-red.block { margin: 14px 0 8px; }
+
+.link-line { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 20px; }
+.link-line a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.apply-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 16px 0; }
+.apply-line .hint { margin: 0; }
+.track + .track, .track-done + .track { border-top: 1px solid var(--line); padding-top: 12px; }
+.track h3, .every-step h3 { margin: 0 0 8px; }
+.track-done { margin: 0 0 12px; }
+.every-step h3 { margin-top: 12px; }
+.coming-small { font-size: 15px; color: #EBEBEB; }
+
+.ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 16px 0; }
+.ask .hint { margin: 0; }
+
+.event-lines { list-style: none; margin: 0; padding: 0; }
+.event-lines li { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 0 10px; align-items: baseline; }
+.event-lines a { display: inline-block; padding: 10px 0; overflow-wrap: anywhere; }
+.event-lines .going { font-size: 15px; color: var(--soft); }

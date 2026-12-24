@@ -1,4 +1,4 @@
-// My work: everything waiting on a staff member, grouped by track. Shared by the pages (Home, My work) and the Worker
+// Everything waiting on a staff member, grouped by track. Shared by the pages (Home, and "Everything waiting" at /work) and the Worker
 // (worker/todo.ts), which joins follow-ups, the lists in Salesforce, dog records, app accounts and shop orders.
 
 import type { WorkItem } from "./types";
@@ -17,32 +17,33 @@ export const TODO_TRACKS = [
 ] as const;
 export type TodoTrack = (typeof TODO_TRACKS)[number]["key"];
 
-/** Each kind of work: its track, what it is called, and the page where it is done. In the order shown when nothing is late. */
+interface AreaInfo { track: TodoTrack; label: string; one: string; many: string; page: string; href: string }
+/** Each kind of work: its track, what it is called (as a heading, and after a number), and the page where it is done. In the order shown when nothing is late. */
 const AREAS = {
-  followups: { track: "resiliency", label: "Follow-ups", page: "All follow-ups", href: "/work?filter=all" },
-  accounts: { track: "resiliency", label: "App accounts to approve", page: "People & Intake", href: "/people#accounts" },
-  recordings: { track: "resiliency", label: "Make-up recordings to approve", page: "Resiliency", href: "/resiliency" },
-  weeklyChecks: { track: "resiliency", label: "Weekly checks to approve", page: "Weekly checks", href: "/weekly-checks" },
-  binders: { track: "resiliency", label: "Binders to mail", page: "Resiliency", href: "/resiliency#binders" },
-  quizzes: { track: "k9", label: "Quiz answers to mark", page: "Handler training", href: "/training#to-mark" },
-  dogRecords: { track: "k9", label: "Dog records due", page: "Handler uploads", href: "/service-dog/uploads#due" },
-  uploads: { track: "k9", label: "Handler uploads to look at", page: "Handler uploads", href: "/service-dog/uploads#uploads" },
-  posts: { track: "community", label: "Community posts to read", page: "Member community", href: "/member-community" },
-  signups: { track: "community", label: "Volunteer and donor accounts to approve", page: "People", href: "/people#accounts" },
-  orders: { track: "community", label: "Shop orders", page: "Store orders", href: "/store" },
-  volunteerHours: { track: "community", label: "Volunteer hours to add", page: "Event check-in", href: "/check-in" },
-  grants: { track: "fundraising", label: "Grant reports due", page: "Grants", href: "/development/grants#gr-due" },
-  recurring: { track: "fundraising", label: "Recurring gifts to check", page: "Development", href: "/development#dev-recurring" },
-  thanks: { track: "fundraising", label: "Donor thank-yous", page: "Thank-yous", href: "/development/thank-yous" },
-  giftCheck: { track: "fundraising", label: "Payments to sort", page: "Giving", href: "/development/giving" },
-  approvals: { track: "leadership", label: "Approvals to decide", page: "Approvals", href: "/approvals" },
-  approved: { track: "leadership", label: "Your approved requests", page: "Approvals", href: "/approvals?show=mine" },
-  boardActions: { track: "leadership", label: "Board actions to finish", page: "Board review", href: "/board" },
-  boardNotes: { track: "leadership", label: "Board questions to answer", page: "Board review", href: "/board" },
-  formErrors: { track: "leadership", label: "Website form problems", page: "Systems", href: "/systems#ferr" },
-} as const satisfies Record<string, { track: TodoTrack; label: string; page: string; href: string }>;
+  followups: { track: "resiliency", label: "Follow-ups", one: "follow-up", many: "follow-ups", page: "All follow-ups", href: "/work?filter=all" },
+  accounts: { track: "resiliency", label: "App accounts to approve", one: "app account to approve", many: "app accounts to approve", page: "People & Intake", href: "/people#accounts" },
+  recordings: { track: "resiliency", label: "Make-up recordings to approve", one: "make-up recording to approve", many: "make-up recordings to approve", page: "Resiliency", href: "/resiliency" },
+  weeklyChecks: { track: "resiliency", label: "Weekly checks to approve", one: "weekly check to approve", many: "weekly checks to approve", page: "Weekly checks", href: "/weekly-checks" },
+  binders: { track: "resiliency", label: "Binders to mail", one: "binder to mail", many: "binders to mail", page: "Resiliency", href: "/resiliency#binders" },
+  quizzes: { track: "k9", label: "Quiz answers to mark", one: "quiz answer to mark", many: "quiz answers to mark", page: "Handler training", href: "/training#to-mark" },
+  dogRecords: { track: "k9", label: "Dog records due", one: "dog record due", many: "dog records due", page: "Handler uploads", href: "/service-dog/uploads#due" },
+  uploads: { track: "k9", label: "Handler uploads to look at", one: "handler upload to look at", many: "handler uploads to look at", page: "Handler uploads", href: "/service-dog/uploads#uploads" },
+  posts: { track: "community", label: "Community posts to read", one: "community post to read", many: "community posts to read", page: "Member community", href: "/member-community" },
+  signups: { track: "community", label: "Volunteer and donor accounts to approve", one: "volunteer or donor account to approve", many: "volunteer and donor accounts to approve", page: "People", href: "/people#accounts" },
+  orders: { track: "community", label: "Shop orders", one: "shop order", many: "shop orders", page: "Store orders", href: "/store" },
+  volunteerHours: { track: "community", label: "Volunteer hours to add", one: "volunteer without hours yet", many: "volunteers without hours yet", page: "Event check-in", href: "/check-in" },
+  grants: { track: "fundraising", label: "Grant reports due", one: "grant report due", many: "grant reports due", page: "Grants", href: "/development/grants#gr-due" },
+  recurring: { track: "fundraising", label: "Recurring gifts to check", one: "recurring gift to check", many: "recurring gifts to check", page: "Development", href: "/development#dev-recurring" },
+  thanks: { track: "fundraising", label: "Donor thank-yous", one: "donor to thank", many: "donors to thank", page: "Thank-yous", href: "/development/thank-yous" },
+  giftCheck: { track: "fundraising", label: "Payments to sort", one: "payment to sort", many: "payments to sort", page: "Giving", href: "/development/giving" },
+  approvals: { track: "leadership", label: "Approvals to decide", one: "approval to decide", many: "approvals to decide", page: "Approvals", href: "/approvals" },
+  approved: { track: "leadership", label: "Your approved requests", one: "approved request to carry out", many: "approved requests to carry out", page: "Approvals", href: "/approvals?show=mine" },
+  boardActions: { track: "leadership", label: "Board actions to finish", one: "board action to finish", many: "board actions to finish", page: "Board review", href: "/board" },
+  boardNotes: { track: "leadership", label: "Board questions to answer", one: "board question to answer", many: "board questions to answer", page: "Board review", href: "/board" },
+  formErrors: { track: "leadership", label: "Website form problems", one: "website form problem", many: "website form problems", page: "Systems", href: "/systems#ferr" },
+} as const satisfies Record<string, AreaInfo>;
 export type TodoArea = keyof typeof AREAS;
-export const TODO_AREAS: Record<TodoArea, { track: TodoTrack; label: string; page: string; href: string }> = AREAS;
+export const TODO_AREAS: Record<TodoArea, AreaInfo> = AREAS;
 export const TODO_AREA_KEYS = Object.keys(AREAS) as TodoArea[];
 
 /** One row that isn't a follow-up. Never a score, a note, a request's wording or an amount. */
@@ -130,6 +131,7 @@ export function firstRows(g: Pick<TodoGroup, "work" | "items">, first: number): 
   if (g.work.length + g.items.length <= first * 1.25) return { work: g.work, items: g.items };
   return { work: g.work.filter((w, i) => i < first || w.priority === 1), items: g.items.slice(0, first) };
 }
+const said = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const sum = (rows: TodoItem[]) => rows.reduce((n, i) => n + i.n, 0);
 
 /** Areas with nothing waiting, for the "nothing waiting in" line: only ones that were checked. */
@@ -138,4 +140,48 @@ export function clearAreas(d: TodoData, shop: TodoShop | null, show: TodoTrack |
   const areas: TodoArea[] = shop?.ok ? [...d.areas, "orders"] : d.areas;
   return TODO_AREA_KEYS.filter((a) => a !== "followups" && areas.includes(a) && !busy.has(a) && !d.failed.includes(a)
     && (show === "yours" || TODO_AREAS[a].track === show));
+}
+
+// ── Home ─────────────────────────────────────────────────────────────────────
+
+/** Reach out today: a high-risk result, someone who asked for a call, or anything late. Theirs or nobody's yet. */
+export const callToday = (w: Pick<WorkItem, "priority" | "reason" | "overdue">): boolean => w.priority === 1 || w.reason === "Call Request" || w.overdue;
+
+/** Home's list: every follow-up that can't wait, in the order Salesforce gives (most urgent first). Never shortened. */
+export const needsToday = (d: TodoData): WorkItem[] => d.work.filter(callToday);
+
+/** How many people that is: someone with two follow-ups is one person. An inquiry with no person's record counts on its own. */
+export const peopleIn = (work: WorkItem[]): number => new Set(work.map((w) => w.personId ?? w.id)).size;
+
+/** What a follow-up that can wait is called after a number, by its reason. Two inquiries read as two inquiries, whichever form they used. */
+const REASON_WORDS: Record<string, [one: string, many: string]> = {
+  "New Interest": ["new interest form", "new interest forms"],
+  "Service Dog Application": ["service dog applicant waiting", "service dog applicants waiting"],
+  "Website Inquiry": ["inquiry", "inquiries"],
+  "Partnership Inquiry": ["inquiry", "inquiries"],
+  "Volunteer Application": ["volunteer application", "volunteer applications"],
+  "Check-in Follow-up": ["check-in follow-up", "check-in follow-ups"],
+};
+
+export interface RestLine { area: TodoArea; count: number; late: number; text: string; href: string }
+/**
+ * Everything on their list that isn't in needsToday, one short line for each kind of work, by track. The tracks someone is on
+ * come first. A track with nothing waiting is left out.
+ */
+export function restByTrack(d: TodoData, shop: TodoShop | null): { track: TodoTrack; label: string; lines: RestLine[] }[] {
+  const rest = { ...d, work: d.work.filter((w) => !callToday(w)) };
+  return todoSections(rest, shop, "yours").filter((s) => s.count > 0)
+    .sort((a, b) => Number(d.tracks.includes(b.track)) - Number(d.tracks.includes(a.track)))
+    .map((s) => ({
+      track: s.track, label: s.label,
+      lines: s.groups.flatMap((g): RestLine[] => {
+        if (g.area !== "followups") return [{ area: g.area, count: g.count, late: g.late, text: said(g.count, TODO_AREAS[g.area].one, TODO_AREAS[g.area].many), href: TODO_AREAS[g.area].href }];
+        const by = new Map<string, number>();
+        for (const w of g.work) {
+          const key = (REASON_WORDS[w.reason] ?? [TODO_AREAS.followups.one, TODO_AREAS.followups.many]).join("|");
+          by.set(key, (by.get(key) ?? 0) + 1);
+        }
+        return [...by].map(([words, n]) => ({ area: g.area, count: n, late: 0, text: said(n, words.split("|")[0], words.split("|")[1]), href: `/work?track=${s.track}` }));
+      }),
+    }));
 }
