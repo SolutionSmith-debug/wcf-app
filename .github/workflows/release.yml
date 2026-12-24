@@ -1,0 +1,124 @@
+name: release
+
+# Sends main to the dev site (LetterFix sandbox, then the wcf-app Worker). Never Production: the keys can't reach it, and
+# scripts/dev-site-config.mjs refuses any other site or org. README "Automatic releases".
+#   - ci.yml calls it after every check passed on main, while the repository variable AUTO_RELEASE is "1".
+#   - Run by hand, it is a rehearsal: everything is checked and nothing is sent.
+# The logs are public. Anything that could print an address, an id or a setting goes to a file and only a cleaned part is shown.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time, and never stopped half way.
+concurrency:
+  group: dev-site
+  cancel-in-progress: false
+
+jobs:
+  dev-site:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Its secrets are given to main only.
+    environment: dev-site
+    env:
+      SEND: ${{ github.event_name == 'push' && '1' || '0' }}
+      SF_DISABLE_TELEMETRY: "true"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: The 3D dog (private repository, read only)
+        uses: actions/checkout@v6
+        with:
+          repository: solutionsmith-debug/wcf-dog3d
+          ssh-key: ${{ secrets.DOG3D_KEY }}
+          persist-credentials: false
+          path: .dog3d
+      - name: Put the 3D dog in place
+        run: |
+          rm -rf .dog3d/.git && mkdir -p public && rm -rf public/dog3d && mv .dog3d public/dog3d
+          test -s public/dog3d/lessons.json && test -s public/dog3d/index.html && test -s public/dog3d/models/malinois.glb
+      - name: Dev-site settings
+        env:
+          DEV_SITE_CONFIG: ${{ secrets.DEV_SITE_CONFIG }}
+        run: node scripts/dev-site-config.mjs
+      - name: Build
+        run: npm run build
+
+      - name: What changed for LetterFix
+        id: sf
+        run: |
+          since=$(git rev-parse --verify -q "refs/tags/dev-site^{commit}") || { echo "There is no dev-site tag, so what is already in LetterFix isn't known."; exit 1; }
+          git merge-base --is-ancestor "$since" HEAD || { echo "The dev-site tag isn't on main."; exit 1; }
+          node scripts/letterfix-changes.mjs "$since"
+          if [ -s letterfix-args.txt ]; then echo "save=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Sign in to LetterFix
+        env:
+          KEY: ${{ secrets.LETTERFIX_KEY }}
+          CLIENT_ID: ${{ secrets.LETTERFIX_CLIENT_ID }}
+          SF_USER: ${{ secrets.LETTERFIX_USERNAME }}
+        run: |
+          npm install --global --no-fund --no-audit @salesforce/cli@2.162.7 > /dev/null
+          umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.pem"
+          url=$(node -p 'JSON.parse(require("fs").readFileSync("wrangler.release.jsonc", "utf8")).vars.SF_MEMBER_URL')
+          ok=0; sf org login jwt --username "$SF_USER" --jwt-key-file "$RUNNER_TEMP/key.pem" --client-id "$CLIENT_ID" --instance-url "$url" --alias letterfix > "$RUNNER_TEMP/login.txt" 2>&1 || ok=$?
+          rm -f "$RUNNER_TEMP/key.pem"
+          [ "$ok" = 0 ] || { echo "LetterFix refused the sign-in."; exit 1; }
+          sf data query --target-org letterfix --json --query "SELECT IsSandbox FROM Organization" > "$RUNNER_TEMP/org.json" 2>/dev/null
+          node -e 'if (JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).result.records[0].IsSandbox !== true) { console.error("This is not a sandbox."); process.exit(1); }' "$RUNNER_TEMP/org.json"
+      - name: Save to LetterFix, with tests
+        if: steps.sf.outputs.save == '1'
+        run: |
+          mapfile -t args < letterfix-args.txt
+          [ "$SEND" = 1 ] || args+=(--dry-run)
+          ok=0; sf project deploy start --target-org letterfix --wait 40 --concise "${args[@]}" > "$RUNNER_TEMP/sf.txt" 2>&1 || ok=$?
+          sed -E 's/[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+/(address)/g; s/00D[A-Za-z0-9]{12,15}/(org)/g' "$RUNNER_TEMP/sf.txt" | tail -n 80
+          exit "$ok"
+
+      - name: Database changes, then the site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          clean() { sed -E 's/[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+/(address)/g; s/[0-9a-f]{32}/(id)/g; s/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/(id)/g' "$1" | grep -iE "error|code:|denied|not (found|authorized)" | head -n 20 || true; }
+          try() { local out="$RUNNER_TEMP/$1.txt"; shift; "$@" > "$out" 2>&1 || { echo "Failed:"; clean "$out"; exit 1; }; }
+          if [ "$SEND" != 1 ]; then
+            try list npx wrangler d1 migrations list wcf-app-db --remote --config wrangler.release.jsonc
+            try deploy npx wrangler deploy --dry-run --config wrangler.release.jsonc
+            echo "Rehearsal: the keys work and the site builds. Nothing was sent."
+            exit 0
+          fi
+          try migrate npx wrangler d1 migrations apply wcf-app-db --remote --config wrangler.release.jsonc
+          try deploy npx wrangler deploy --config wrangler.release.jsonc
+          version=$(grep -oE "Version ID: [0-9a-f-]{36}" "$RUNNER_TEMP/deploy.txt" | tail -n 1)
+          echo "Sent ${GITHUB_SHA:0:7}. $version" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The site answers
+        if: github.event_name == 'push'
+        run: |
+          site=https://wcf-app.warriorschoice.workers.dev
+          want() { for i in 1 2 3 4 5 6; do got=$(curl -s -o /dev/null -w '%{http_code}' "$site$1"); [ "$got" = "$2" ] && { echo "$1 $got"; return; }; sleep 5; done; echo "$1 answered $got, not $2"; exit 1; }
+          want /login 200; want /member/signin 200; want /api/work 401; want /api/member/me 401
+          # The page has to be the one just built.
+          js=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' dist/client/index.html | head -n 1)
+          curl -s "$site/login" | grep -qF "$js" || { echo "The site still serves an older build."; exit 1; }
+
+  # Remembers what the dev site and LetterFix now hold. Apart, so the job with the keys can't write to the repository.
+  mark:
+    needs: dev-site
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - run: git tag -f dev-site && git push -f origin refs/tags/dev-site

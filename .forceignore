@@ -1,0 +1,4 @@
+# Not Salesforce metadata: made-up data loaders, one-off scripts and notes.
+salesforce/sample-data/**
+salesforce/setup/**
+**/README.md

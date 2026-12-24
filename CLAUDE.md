@@ -398,6 +398,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## Rules carried from the WCF project
 - Salesforce changes go to the sandbox first, are tested end to end, and reach Production only
   with Seth's go-ahead and a verified-live checklist.
+- Automatic releases (Seth, Dec 24 2026: LetterFix and the dev site, by themselves after a merge; README): the logs are public, so nothing in
+  `release.yml` may print a setting, an address or an id. Its keys and `scripts/dev-site-config.mjs` allow only the dev site and LetterFix: never Production.
 - Brand red is always `#DB0000` (deep `#8B0000`) in light AND dark mode; red only as fill,
   bar or large bold type; small text never red; text on red is white.
 - Font: Proxima Nova via the WCF Typekit kit, fallback Helvetica/Arial.

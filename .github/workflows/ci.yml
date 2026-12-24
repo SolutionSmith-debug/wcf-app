@@ -8,7 +8,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces a pull request's run. A run on main may be sending a release, so it is left to finish.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -77,3 +78,12 @@ jobs:
           sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
       - name: Scan (full history)
         run: gitleaks detect --source . --log-opts="--all" --config .gitleaks.toml --no-banner --redact -v
+
+  # Every check passed on main: LetterFix, then the dev site (release.yml). Off unless the repository variable AUTO_RELEASE is "1".
+  release:
+    needs: [app, accessibility, gitleaks]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AUTO_RELEASE == '1'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    secrets: inherit
