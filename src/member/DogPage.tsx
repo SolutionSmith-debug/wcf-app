@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DogPhoto, memberDogPhoto } from "../components/DogPhoto";
-import { Icon } from "../components/Icon";
+import { DogHead } from "../components/DogHead";
 import { CONTACT_EMAIL } from "../legal/links";
 import { ApiError } from "../lib/api";
 import {
@@ -89,9 +89,9 @@ function HandlerPages({ info, onEnd, onChanged }: { info: HandlerInfo; onEnd: (w
       <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
       <p><a href="/member/dog-health" onClick={onLink}>Health and travel</a>: heats, shots, lab results and travel papers.</p>
       <DueReminders items={info.reminders} onAdd={(due) => show("record", due)} />
-      <ul className="choices-3" aria-label="What do you want to do?">
+      <ul className="dog-btns" aria-label="What do you want to do?">
         {(Object.keys(CHOICES) as Choice[]).map((c) => (
-          <li key={c}><button type="button" aria-expanded={shown(c)} onClick={() => show(open === c ? null : c)}>{CHOICES[c].label}<Icon name={shown(c) ? "up" : "down"} size={18} /></button></li>
+          <li key={c}><button type="button" className="dog-btn" aria-expanded={shown(c)} onClick={() => show(open === c ? null : c)}><DogHead />{CHOICES[c].label}</button></li>
         ))}
       </ul>
       <div hidden={!shown("train")}>{mediaOpen ? <SendTraining dogs={dogs} onAdded={added} onSending={setSending} /> : <TrainingClosed />}</div>

@@ -273,7 +273,7 @@ export function EventsPeek({ onEnd }: { onEnd: (why: string) => void }) {
   if (show.size === 0) return null;
   return (
     <section className="panel" aria-labelledby="peek-h">
-      <div className="panel-head"><h2 id="peek-h">WCF events</h2><a href="/member/events" onClick={onLink}>See all<span className="sr-only"> events</span></a></div>
+      <div className="panel-head"><h2 id="peek-h">WCF events</h2><a className="go see-all" href="/member/events" onClick={onLink}>See all<span className="sr-only"> events</span></a></div>
       <ul className="event-lines">
         {all.filter((e) => show.has(e)).map((e) => (
           <li key={e.ref}>

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useFirst } from "../components/FirstRows";
 import { CONTACT_EMAIL } from "../legal/links";
+import { Icon } from "../components/Icon";
 import { ApiError } from "../lib/api";
 import { monthDay, todayEt } from "../lib/format";
 import { NOTE_MAX, type HandlerDog, type HandlerInfo } from "../lib/handler";
@@ -152,7 +153,7 @@ function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: s
             <textarea id={noteId} rows={3} autoFocus maxLength={NOTE_MAX} aria-describedby={`${noteId}-h`} value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
         )}
-        <button type="submit" className="btn-red" disabled={a.busy}>{a.busy ? "Saving…" : "Log practice"}</button>
+        <button type="submit" className="btn-red" disabled={a.busy}><Icon name="malinois" />{a.busy ? "Saving…" : "Log practice"}</button>
         <Message msg={a.msg} near />
       </form>
     </section>

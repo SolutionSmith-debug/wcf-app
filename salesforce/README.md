@@ -478,15 +478,16 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - A follow-up recorded as Unable to Reach joins a group of its own: `WCF_OutreachRetryTrigger` sets `Retry_State__c` and five more fields on
   `WCF_Outreach__c`, and clears them when the status changes. So it is the same from the app, the one-tap page and Salesforce. One
   closed that way before this was built has no state: it stays closed and gets no email.
-- `WCF_OutreachRetry` sends the emails, once a day (`WCF_OutreachRetryScheduler`), works without the web app, and is the only place that says who
+- `WCF_OutreachRetry` sends the emails, once a day (`WCF_OutreachRetryScheduler`), needs none of the web app's classes (nor does its own test), and is the only place that says who
   is in the group (`WORK_WHERE`, `inGroup`). Its header says what ends the emails. `WCF_AppReach` `emails` lets staff stop or start them.
 - The rule is the custom setting `WCF_Retry_Rule__c` (Setup, Custom Settings, Manage): On, Really Send, Days Between Emails (2), Most Emails (5).
   Nothing saved = nothing is sent. On without Really Send logs every email as not delivered: use that in a sandbox.
 - **Order matters**: the fields and the setting, then `permissionsets/WCF_App_User` (the app's lists read the new fields as the staff member, so
   without it every list is refused), then `WCF_OutreachRetry`, the trigger, the scheduler, `WCF_AppApi`, `WCF_AppReach`, `WCF_AppReports`, `WCF_AppViews`.
-  Tests: `WCF_OutreachRetryTest`, `WCF_AppReachTest`, `WCF_AppApiTest`, `WCF_AppReportsTest`, `WCF_AppViewsTest`, `WCF_AppTracksWorkTest`, `WCF_PersonMergeTest`.
+  Tests: `WCF_OutreachRetryTest`, `WCF_OutreachRetryAppTest`, `WCF_AppReachTest`, `WCF_AppApiTest`, `WCF_AppReportsTest`, `WCF_AppViewsTest`, `WCF_AppTracksWorkTest`, `WCF_PersonMergeTest`.
 - **Each org, after deploying:** `System.schedule('WCF Could Not Reach Emails', '0 0 10 * * ?', new WCF_OutreachRetryScheduler());`
-- The daily report emails (`WCF_ProgramReport`, `WCF_ServiceDogReport`, `WCF_Inquiry`, not in this repo) don't list the group until they are changed too.
+- The daily report emails (`WCF_ProgramReport`, `WCF_ServiceDogReport`, `WCF_Inquiry`, not in this repo) list the group too, in a section of their own
+  that `WCF_OutreachDigest` writes from the same `GROUP_WHERE`. The one-tap page in those emails says what Unable to Reach does.
 
 ## Staff members' own AI agents (MCP)
 A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as

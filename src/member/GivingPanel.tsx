@@ -23,8 +23,8 @@ export function GivingPanel({ onEnd }: { onEnd: (why: string) => void }) {
         <p><OutLink href={DONATE} className="btn-line" what="opens WCF's donation page in a new tab">Donate</OutLink></p>
         {near.length > 0 && <><h3 className="fund-near">Closest to their goals</h3><FundList list={near} home /></>}
         <ul className="give-links">
-          <li><a href="/member/sponsor" onClick={onLink}>Sponsor a dog, a program, an event or something WCF needs</a></li>
-          <li><a href="/member/impact" onClick={onLink}>See where the money goes</a></li>
+          <li><a className="go" href="/member/sponsor" onClick={onLink}>Sponsor a dog, a program, an event or something WCF needs</a></li>
+          <li><a className="go" href="/member/impact" onClick={onLink}>See where the money goes</a></li>
           <li><a href="/member/giving" onClick={onLink}>See your gifts to WCF</a>, with a PDF of each year for your taxes</li>
         </ul>
       </section>
