@@ -23,15 +23,15 @@ private class WCF_AppRunClassTest {
         Test.setMock(HttpCalloutMock.class, new WCF_AppTestRoles.QuietZoom());
         // Starts right now in Eastern time, whatever time the test runs.
         Datetime now = System.now();
-        Cohort__c on = make('ZZTEST Run Now', Date.valueOf(now.format('yyyy-MM-dd', 'America/New_York')), Time.newInstance(Integer.valueOf(now.format('H', 'America/New_York')), Integer.valueOf(now.format('m', 'America/New_York')), 0, 0));
-        on.Zoom_Meeting_ID__c = '91234567890';
+        Cohort__c tonight = make('ZZTEST Run Now', Date.valueOf(now.format('yyyy-MM-dd', 'America/New_York')), Time.newInstance(Integer.valueOf(now.format('H', 'America/New_York')), Integer.valueOf(now.format('m', 'America/New_York')), 0, 0));
+        tonight.Zoom_Meeting_ID__c = '91234567890';
         Cohort__c later = make('ZZTEST Run Later', Date.today().addDays(40), Time.newInstance(19, 0, 0, 0));
         later.Status__c = 'Planned';
         Cohort__c bare = new Cohort__c(Name = 'ZZTEST Run Bare', Status__c = 'Planned', Start_Date__c = Date.today().addDays(90), Session_1_Date__c = Date.today().addDays(90), Session_2_Date__c = Date.today().addDays(98));
-        insert new List<Cohort__c>{ on, later, bare };
+        insert new List<Cohort__c>{ tonight, later, bare };
         Contact p = new Contact(FirstName = 'Ava', LastName = 'ZZTESTRun');
         insert p;
-        insert new Program_Enrollment__c(Contact__c = p.Id, Cohort__c = on.Id, Status__c = 'Active');
+        insert new Program_Enrollment__c(Contact__c = p.Id, Cohort__c = tonight.Id, Status__c = 'Active');
     }
     static Id cohort(String name) { return [SELECT Id FROM Cohort__c WHERE Name = :name].Id; }
     static RestResponse raw(String verb, String path, Map<String, String> q, Blob body) {
@@ -73,30 +73,30 @@ private class WCF_AppRunClassTest {
     }
 
     @IsTest static void startingGivesTheHostLinkOnlyOnTheNight() {
-        Id on = cohort('ZZTEST Run Now'), later = cohort('ZZTEST Run Later');
+        Id tonight = cohort('ZZTEST Run Now'), later = cohort('ZZTEST Run Later');
         User u = WCF_AppTestRoles.staff('run', PERMS);
         Test.startTest();
         System.runAs(u) {
             Test.setMock(HttpCalloutMock.class, new Zoom(200, '{"id":91234567890,"start_url":"' + LINK + '"}'));
-            Map<String, Object> a = call('POST', 'start', null, new Map<String, Object>{ 'cohort' => on });
+            Map<String, Object> a = call('POST', 'start', null, new Map<String, Object>{ 'cohort' => tonight });
             System.assertEquals(LINK, a.get('url'), JSON.serialize(a));
             System.assertEquals('not_tonight', call('POST', 'start', null, new Map<String, Object>{ 'cohort' => later }).get('error'));
             Test.setMock(HttpCalloutMock.class, new Zoom(404, '{}'));
-            System.assertEquals('zoom_missing', call('POST', 'start', null, new Map<String, Object>{ 'cohort' => on }).get('error'));
+            System.assertEquals('zoom_missing', call('POST', 'start', null, new Map<String, Object>{ 'cohort' => tonight }).get('error'));
             Test.setMock(HttpCalloutMock.class, new Zoom(500, ''));
-            System.assertEquals('zoom_down', call('POST', 'start', null, new Map<String, Object>{ 'cohort' => on }).get('error'));
+            System.assertEquals('zoom_down', call('POST', 'start', null, new Map<String, Object>{ 'cohort' => tonight }).get('error'));
         }
         Test.stopTest();
     }
 
     @IsTest static void zoomIsSetUpOnlyWhenTheClassIsReady() {
-        Id on = cohort('ZZTEST Run Now'), later = cohort('ZZTEST Run Later'), bare = cohort('ZZTEST Run Bare');
+        Id tonight = cohort('ZZTEST Run Now'), later = cohort('ZZTEST Run Later'), bare = cohort('ZZTEST Run Bare');
         update new Cohort__c(Id = later, Zoom_Meeting_ID__c = '91234567891');
         System.runAs(WCF_AppTestRoles.staff('run', PERMS)) {
             System.assertEquals('not_ready', call('POST', 'zoom', null, new Map<String, Object>{ 'cohort' => bare }).get('error'));
             System.assertEquals('already', call('POST', 'zoom', null, new Map<String, Object>{ 'cohort' => later }).get('error'), 'a meeting, and nobody without a link');
             Integer jobs = Limits.getQueueableJobs();
-            Map<String, Object> a = call('POST', 'zoom', null, new Map<String, Object>{ 'cohort' => on });
+            Map<String, Object> a = call('POST', 'zoom', null, new Map<String, Object>{ 'cohort' => tonight });
             System.assertEquals(200, a.get('_status'), JSON.serialize(a));
             System.assertEquals(jobs + 1, Limits.getQueueableJobs());
         }
@@ -140,11 +140,11 @@ private class WCF_AppRunClassTest {
     }
 
     @IsTest static void staffWithoutTheRoleGetNothing() {
-        Id on = cohort('ZZTEST Run Now');
+        Id tonight = cohort('ZZTEST Run Now');
         System.runAs(WCF_AppTestRoles.staff('plain', new List<String>{ WCF_AppTestRoles.APP })) {
             System.assertEquals(403, call('GET', 'class', null, null).get('_status'));
             System.assertEquals(403, call('GET', 'slides', new Map<String, String>{ 'week' => '1' }, null).get('_status'));
-            for (String s : new List<String>{ 'start', 'zoom' }) System.assertEquals(403, call('POST', s, null, new Map<String, Object>{ 'cohort' => on }).get('_status'));
+            for (String s : new List<String>{ 'start', 'zoom' }) System.assertEquals(403, call('POST', s, null, new Map<String, Object>{ 'cohort' => tonight }).get('_status'));
             System.assertEquals(403, call('POST', 'slides', null, slides(1, null, 'x', 1)).get('_status'));
         }
     }
