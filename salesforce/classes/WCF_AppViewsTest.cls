@@ -116,7 +116,25 @@ private class WCF_AppViewsTest {
         System.assertEquals(0, ((List<Object>) before.get('risk')).size());
     }
 
-    /** People & Intake leaves out the same people the daily summary does. */
+    /** The People list has a place for everyone between the interest form and a class, and nobody at two steps.
+     *  The interest automation moves "Interested" on to "Intake Invited" at once, so the step to expect is the one saved. */
+    @IsTest static void everyStepBeforeAClassIsListed() {
+        Map<String, String> blocks = new Map<String, String>{ 'Interested' => 'interested', 'Intake Invited' => 'invited', 'Assessed' => 'assessed', 'Awaiting Cohort' => 'awaitingCohort' };
+        Id person = [SELECT Id FROM Contact WHERE LastName = 'ViewsInvited'].Id;
+        for (String status : blocks.keySet()) {
+            update new Contact(Id = person, Interest_Status__c = status);
+            String saved = [SELECT Interest_Status__c FROM Contact WHERE Id = :person].Interest_Status__c;
+            if (status != 'Interested') System.assertEquals(status, saved, 'the step under test');
+            Map<String, Object> r = call('intake', null);
+            for (String block : blocks.values()) {
+                Integer found = 0;
+                for (Object o : rows(r, block)) if (((Map<String, Object>) o).get('name') == 'Zz ViewsInvited') found++;
+                System.assertEquals(block == blocks.get(saved) ? 1 : 0, found, saved + ' in ' + block);
+            }
+        }
+    }
+
+    /** People leaves out the same people the daily summary does. */
     @IsTest static void peopleTakenOutAreNotNewInterest() {
         Contact c = [SELECT Id FROM Contact WHERE LastName = 'ViewsInvited'];
         c.Interest_Status__c = 'Removed';
@@ -153,9 +171,43 @@ private class WCF_AppViewsTest {
         Map<String, Object> r = call('people', new Map<String, String>{ 'q' => 'ViewsMember' });
         System.assertEquals(200, r.get('_status'));
         System.assertEquals(1, ((List<Object>) r.get('people')).size());
-        System.assertEquals(400, call('people', new Map<String, String>{ 'q' => 'a' }).get('_status'));
         System.assertEquals(400, call('people', new Map<String, String>{ 'q' => '(*)' }).get('_status'));
+        System.assertEquals(400, call('people', new Map<String, String>{ 'q' => ' ' }).get('_status'));
         System.assertEquals(400, call('people', null).get('_status'));
+    }
+
+    static List<Object> found(String q) { return (List<Object>) call('people', new Map<String, String>{ 'q' => q }).get('people'); }
+    static Object at(List<Object> rows, Integer i, String key) { return ((Map<String, Object>) rows[i]).get(key); }
+
+    @IsTest static void searchAsYouType() {
+        insert new List<Contact>{
+            new Contact(FirstName = 'Quill', LastName = 'Viewsaaa'),
+            new Contact(FirstName = 'Abe', LastName = 'Quillviews'),
+            new Contact(FirstName = 'Bea', LastName = 'Viewsqu', MobilePhone = '(954) 555-0151', Email = 'quill.b@example.com')
+        };
+        Contact bea = [SELECT Id FROM Contact WHERE LastName = 'Viewsqu'];
+        Test.setFixedSearchResults(new List<Id>{ bea.Id });
+
+        List<Object> one = found('q');
+        System.assertEquals(2, one.size(), 'one letter: names only, never the index');
+        System.assertEquals('Quill Viewsaaa', at(one, 0, 'name'), 'names that start with it come first');
+        System.assertEquals('Abe Quillviews', at(one, 1, 'name'), 'then last names');
+
+        List<Object> two = found('qu');
+        System.assertEquals(3, two.size(), 'nobody twice');
+        System.assertEquals('Bea Viewsqu', at(two, 2, 'name'), 'then what the index found');
+        System.assertEquals('Quill Viewsaaa', at(found('quill v'), 0, 'name'), 'a first name and the start of a last one');
+
+        List<Object> phone = found('+1 (954) 555-01');
+        System.assertEquals(1, phone.size());
+        System.assertEquals('phone', at(phone, 0, 'by'));
+        System.assertEquals('(954) 555-0151', at(phone, 0, 'phone'));
+        System.assertEquals('(954) 555-0151', at(found('1954555'), 0, 'phone'), 'the 1 in front, typed without a plus');
+        System.assertEquals(0, found('+1').size(), 'only the country so far');
+        System.assertEquals(0, found('9').size(), 'a phone number needs two');
+        // A wildcard is just a character.
+        Test.setFixedSearchResults(new List<Id>());
+        System.assertEquals(0, found('q%').size());
     }
 
     @IsTest static void duplicateCheckWithNoMatches() {

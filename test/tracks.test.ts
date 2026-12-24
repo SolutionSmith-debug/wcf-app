@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside } from "./member-helpers";
 import { cleanMyTrack, forgetMyTrack } from "../worker/my-track";
-import { MENU_ROLES, NO_TRACK, REASON_TRACK, TRACK_KEYS, mayTake, offered, placed, workFilter, type MyTrack, type TrackKey } from "../src/lib/tracks";
+import { MENU_ROLES, NO_TRACK, REASON_TRACK, TRACK_KEYS, financeTab, mayTake, offered, placed, workFilter, type MyTrack, type TrackKey } from "../src/lib/tracks";
 import { ROLE_NAMES, TRACKS, TRACK_NAMES } from "../src/lib/staff-access";
 import type { SessionInfo, WorkData, HomeData } from "../src/lib/types";
 import type { SinceData } from "../src/lib/tools-types";
@@ -58,6 +58,17 @@ describe("what the menu offers", () => {
     expect(mayTake("resiliency", "Service Dog Application")).toBe(false);
     expect(mayTake("community", "A reason nobody sorted")).toBe(false);
   });
+});
+
+describe("the Finances tabs", () => {
+  const tabs = (...roles: MyTrack["roles"]) => (["received", "use", "spending", "stripe", "time"] as const).filter((v) => financeTab({ ...NO_TRACK, roles }, v));
+  it("shows only the tabs a role opens", () => {
+    expect(tabs("WCF_Development")).toEqual(["received"]);
+    expect(tabs("WCF_Donor_Pages")).toEqual(["use"]);
+    expect(tabs("WCF_Spending_Admin")).toEqual(["received", "spending", "stripe", "time"]);
+    expect(tabs("WCF_Super_Admin", "WCF_Spending_Admin")).toHaveLength(5);
+  });
+  it("shows them all when Salesforce hasn't said which roles someone holds", () => expect(tabs()).toHaveLength(5));
 });
 
 describe("what the app is told about the signed-in person", () => {

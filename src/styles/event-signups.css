@@ -4,7 +4,6 @@
 .es-row .plink { overflow-wrap: anywhere; }
 .es-facts { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; }
 .es-types p { margin: 14px 0 6px; }
-.chips.wrap { flex-wrap: wrap; }
 .es-first { margin: 0 0 14px; }
 
 .es-row .es-note-form { flex: 1 1 100%; min-width: 0; }

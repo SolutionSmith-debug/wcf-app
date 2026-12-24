@@ -20,7 +20,7 @@
 
 import { Hono } from "hono";
 import { accounts, accountStatus } from "./accounts";
-import { isLocalhost, useMock } from "./data";
+import { SEARCHABLE, isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
 import { chatDaily, pollUrgent } from "./chat";
 import { pollInterest } from "./interest";
@@ -64,6 +64,7 @@ import { board } from "./board";
 import { teams } from "./teams";
 import { donorMedia } from "./donor-media";
 import { nextClass } from "./next-class";
+import { runClass } from "./run-class";
 import { formTimeMember, formTimeStaff } from "./form-time";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
@@ -360,7 +361,7 @@ app.post("/api/people", requireSession, requireAppWrite, async (c) => {
   const raw = body?.q;
   if (typeof raw !== "string") return c.json({ error: "bad_query" }, 400);
   const q = raw.replace(/[\u0000-\u001F\u007F]/g, " ").trim();
-  if (q.length < 2 || q.length > 80) return c.json({ error: "bad_query" }, 400);
+  if (!SEARCHABLE.test(q) || q.length > 80) return c.json({ error: "bad_query" }, 400);
   try {
     return c.json(await source(c).search(q));
   } catch (e) {
@@ -535,6 +536,7 @@ app.route("/api/board", board);
 app.route("/api/teams", teams);
 // The next class: who is expected, swaps, missed sessions (next-class.ts), facilitators' notes (class-notes.ts), time on forms (form-time.ts).
 app.route("/api/next-class", nextClass);
+app.route("/api/run-class", runClass);
 app.route("/api/class-notes", classNotes);
 app.route("/api/form-time", formTimeStaff);
 // Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).

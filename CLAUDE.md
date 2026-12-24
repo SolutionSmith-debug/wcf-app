@@ -15,6 +15,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   only; the member side and the notices' text load apart too (`test/downloads.test.ts` checks it), so shared code takes WCF's name
   and links from `src/legal/links.ts`, never `content.tsx`. A list that can grow past 25 rows uses `src/components/FirstRows.tsx`,
   never for high-risk follow-ups or anything someone has to act on today.
+- Search answers as you type (Seth, Dec 23 2026), with no Search button: names from the 1st letter, email and phone from the 2nd. Looking someone up in
+  Salesforce uses `src/components/PersonFind.tsx`; anything else that asks a server uses `src/lib/useLiveSearch.ts`. The text goes in a POST body, never an
+  address. `WCF_AppViews.search` matches the start of a name, email part or phone part. Agents keep a 2-character minimum.
 - Side menus (Seth, Dec 23 2026): both can be hidden with "Hide menu" (`src/lib/useMenuHidden.ts`, `MenuFold`), remembered in that browser only;
   the cookies and member privacy notices say so. Phones keep their own menus.
 - Both menus are the person's own (Seth, Dec 23 2026; `src/components/OwnMenu.tsx`, `src/lib/own-menu.ts`): every group starts folded on
@@ -51,7 +54,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   each contact with its references. The reviewer role may read the health answers (Seth, Dec 23 2026); they load only when asked for and each
   look is logged. Answers, reference names, notes and outcomes never go in the audit log. Agents never get the review page or its counts.
 - Handler training lessons (`/member/training/<n>`, `src/member/Lesson.tsx`, `worker/training-lesson.ts`; Seth, Dec 23 2026: "The quizzes are
-  only to check the knowledge that they learned"): slides in order with their notes, then the files, then the quiz. The text is WCF's
+  only to check the knowledge that they learned"): slides in order, each with its written part, then the files, then the quiz. The text is WCF's
   licensed material: only in Salesforce (`Lesson__c`), never in this repo (the sample lesson is invented). A passage the October 2026
   review found unsafe or wrong is held back and says so until A.J. approves it, and a medical one until a vet does too.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
@@ -76,7 +79,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   unsure waits for staff and is never shown to the donor, put on the yearly PDF or thanked. Development permission set only
   on the staff side; super admins change the thank-you rules, and with no rule on, nothing goes out. Never promise an item
   for a gift, never put a value on donated goods, and never email a thank-you for a payment the website receipt covers.
-  The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
+  "Payments to sort" is one list of every year (`WCF_Giving.waiting`): the overview, `/work` and the page count that same list. The overview's
+  thank-you count is the Thank-yous list's. The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
 - Store orders (`worker/store.ts`, Apex `WCF_AppStore`): WCF Store Orders permission set only. The website shop is read
   only through WCF's own add-on on the site (`website/app-orders.php`, `worker/shop.ts`; secret `SHOP_ORDERS_KEY`, var
   `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The one write is the
@@ -128,13 +132,34 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   row is remembered in that browser, like the text size, and the cookies, privacy and accessibility notices say so. The
   notices a member's pages link to (theirs, cookies, accessibility) have the button too (`src/pages/LegalPage.tsx`).
 
+## My steps (Seth, Dec 23 2026)
+- One order: what's coming up (a graduate's page opens with the finish, `Finish.tsx`; a dog handler's doesn't), practice for a dog handler (`QuickPractice.tsx`), one To do list, then where they are. Anything a member has to do is
+  a line in `src/lib/steps.ts`, soonest first, never a block of its own. If a read fails the list says so, never "nothing to do".
+- "Email me my link" (`POST /api/member/makeup-link`, Apex `WCF_MemberMakeupLink`) sends a member's own open make-up email again. The link is
+  never in the app or its answers; the route takes the week only.
+
+## Dog handler pages (Seth, Dec 23 2026)
+- Practice log: today unless they press Change, recent skills first (`src/member/SkillPills.tsx` on My steps), the note folded, three sessions shown.
+- Commands on the Practice log (Seth, Dec 23 2026: "the text of every command should be hyperlinked to its lesson"): each has a box for "practiced", its
+  name (`/member/practice/<command>`, `src/member/CommandPage.tsx`) and a slider for how often the dog does it when asked. 100 ticks Proficient. The
+  slider saves by itself, apart from any session. It is the handler's word, never a trainer's sign-off, and staff pages say so. A command without a
+  lesson says so: never fill one in. Lessons are in Salesforce only and show once WCF ticks Show to Handlers.
+- My dog: three choices, one form open at a time, the file asked for first. A due record's button opens the record form with the same kind and "What's due":
+  a reminder ends only when both match. `#train-h`, `#receipt-h`, `#record-h` and `#record-h-2` (the second one due) open a form.
+- Training: tabs Modules and 3D dog (only where drafts may be seen; the 3D dog has no menu line). `src/lib/training-next.ts` says what's next.
+- A module is one path (Seth, Dec 23 2026: "You should have to go through the slides supplemented with the module written portion, but focused
+  on the slides, and then you get to the quizzes at the end"): it opens on the slides, one at a time in order, the written part under each. The
+  quiz opens after the last slide and Sign after passing. Once a quiz was sent, every slide and the next try are open. How many slides were
+  seen stays in that browser (`src/member/slides-kept.ts`; the notices say so), so it is a guide, not proof: the quiz is what checks.
+- Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
+
 ## Volunteer and donor accounts (Seth, Dec 23 2026)
 - "a volunteer and donor user experience that isn't necessarily resiliency program focused"; people in a program volunteer, give and
   see events from the same account. Anyone can create an account "after an emailed code" (`/signup`, `worker/signup.ts`, Apex
   `WCF_MemberSignup`). Off unless `SUPPORTER_SIGNUP` is "1"; with real email on it also needs Turnstile. Every address gets the same answer.
 - The code proves an address, not a person: people share one. An account opens a new Contact, or the only Contact with that address and
   name that is in no program. An invited address opens the invited Contact only if the name typed is theirs. Anything else waits under
-  People & Intake > Accounts to approve, and the page says only that WCF will finish it. "Any admin in the web app should be able to
+  People > Accounts to approve, and the page says only that WCF will finish it. "Any admin in the web app should be able to
   approve a donor account" (Seth, Dec 23 2026): every staff member sees these and can approve one, whatever their track.
 - "In a program" is decided by `WCF_MemberEvents.inProgram` (`/api/member/me`). Supporters never see or reach program, class, dog or health
   content: a page is `programOnly` in `MEMBER_MENU`, and a route that would answer someone with no records takes the `programOnly` middleware.
@@ -156,7 +181,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   counted, never why or by whom. The link (`/hours#…`, 90 days) opens those hours and nothing else, and never signs anyone in; its token
   stays after the # and in request bodies. The certificate carries no signature until WCF says whose. The log gets whose record and the step only. Never an agent tool.
 - Event sign-ups, staff side (`/event-signups`, `worker/event-signups.ts`, Apex `WCF_AppEventSignups`, permission set `WCF_Volunteer_Staff`):
-  who signed up for which events, and notes on how each person did and what to ask them first for (`WCF_Event_Note__c`). A Private
+  who signed up for which events, and notes on how each person did and what to ask them first for (`WCF_Event_Note__c`). "Who should
+  I ask?" has one place, the People list `/volunteers` opens on (`src/components/volunteers/PeopleList.tsx`, `WCF_AppEvents` people). A Private
   event never shows. Nobody sees or writes notes about themselves; the person never sees one in the app. A note is taken off, never
   deleted. No email or phone in the answers, no export, never an agent tool. The audit log gets whose record, never the rating, kinds or words.
 
@@ -253,6 +279,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Nothing worked out for fewer than 5 people. Time is a hint to talk to someone, never a score.
 - The role is `WCF_Class_Staff`. Never an agent tool, no export. The audit log gets the step and record: never a note, a reason or a time.
 
+## Running a class (Seth, Dec 23 2026: the instructor "can quickly and easily set up the Zoom, edit their uploaded slides for each week, all that")
+- `/resiliency/run` (`worker/run-class.ts`, Apex `WCF_AppRunClass`, the `WCF_Class_Staff` role): tonight's class, its Zoom, the seven weeks and what's left after
+  each. `/resiliency/slides?week=N` edits a week's slides, `/resiliency/present` shows them. One set a week, used by every class.
+- Only Salesforce calls Zoom. "Set up Zoom" makes the meeting and Zoom emails each person their link: always say so first. The host link lets its holder run
+  the meeting: asked for only on a class night, sent straight to Zoom, never logged or kept. Changing class dates stays in Salesforce, because it emails everyone.
+- Slides are WCF's course material: in Salesforce only (`WCF_Class_Deck__c`), never in this repo (the samples are about a hike). A save adds a version, never changes one.
+- A PowerPoint is read in the browser (`src/lib/pptx.ts`) and never uploaded. The window shared on Zoom never gets the speaker notes.
+- Never an agent tool, nothing for members. The audit log gets the class or week and the step: never the words or the link.
+
 ## One person, one record (Seth, Dec 23 2026)
 - Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
   only with a "Record merge" request another admin approved (any admin; Seth, Dec 23 2026), never one's own record. A shared name alone is never enough when either record
@@ -284,6 +319,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/drop-off` (`worker/path.ts`, Apex `WCF_AppPath`): how many people get from the interest form to the end of a class, days between,
   follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves (on a track:
   their own program's parts). Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
+- A panel that isn't the point of its page folds (`Section`'s `fold`: its one sentence stays in view); link to it with `JumpTo` or `#id`.
+- Views of one page are tabs with a red bar (`src/components/PageTabs.tsx`); choices that narrow a list are round and have a label (`Filter.tsx`).
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
 
 ## 3D dog lessons (Seth, Dec 23 2026)
@@ -301,10 +338,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
   `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
 
-## My work, the staff to-do list (Seth, Dec 23 2026)
-- `/work` (`worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
+## Home and everything waiting on staff (Seth, Dec 23 2026)
+- Home opens on who needs a call today: high-risk results (responders only), people who asked for a call, and anything late (`needsToday`). Every one
+  shows, never shortened. The rest is one line for each kind of work, by track (`restByTrack`), linked to its page. My work has no menu line of its own.
+- `/work` ("Everything waiting"; `worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
   track (Resiliency, Service dog, Community relations, Fundraising, Leadership), not by named staff. `/work?filter=…` is the
-  follow-ups alone. A new kind of work gets its area in both `todo.ts` files and `WCF_AppTodo`.
+  follow-ups alone. A new kind of work gets its area in both `todo.ts` files (with its words for Home) and `WCF_AppTodo`.
+- A person's page (`/person/:id`; Seth, Dec 23 2026) opens on their open follow-ups, high-risk first, each with one button, "Record what happened".
+  Then where they stand, said once (`src/lib/standing.ts`: the stage from the timeline, the steps folded), then the timeline. A panel with nothing
+  in it isn't shown. Staff read plain words for Salesforce's values (`src/lib/followups.ts`), and the form says whether saving closes the follow-up: keep that true.
+- People (`/people`) is one list by step between the interest form and a class (`src/lib/intake.ts`), each person once, longest wait first.
+  A new intake status needs a step there and a block in `WCF_AppViews.intake`, or the people on it are in no list.
 - Each area keeps its own access rule. A list someone may not work in is left out; one that breaks is named on the page and
   never blanks the rest. Rows link to the page where the work is done and have no buttons of their own.
 - Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.

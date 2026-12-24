@@ -52,8 +52,15 @@ export function offered(m: MyTrack, route: string): boolean {
   return EVERYONE.includes(route) || PAGES[m.track].includes(route) || m.roles.some((r) => BY_ROLE[r]?.includes(route));
 }
 
-/** Intake is the Resiliency track's work: to the others the page is only where they find someone. */
-export const pageLabel = (m: MyTrack, route: string, label: string): string => (route === "people" && m.track && m.track !== "resiliency" ? "People" : label);
+/** Which roles open each Finances tab. Keep in step with what Salesforce answers: it decides, this only leaves out a tab it would refuse. */
+const FINANCE_ROLES = {
+  received: ["WCF_Development", "WCF_Spending_Admin"], use: ["WCF_Super_Admin", "WCF_Donor_Pages"],
+  spending: ["WCF_Spending_Admin"], stripe: ["WCF_Spending_Admin"], time: ["WCF_Spending_Admin"],
+} satisfies Record<string, MenuRole[]>;
+export type FinanceView = keyof typeof FINANCE_ROLES;
+/** Whether to show a Finances tab. With no role at all Salesforce may not have answered in time, so every tab shows, as the menu does. */
+export const financeTab = (m: MyTrack, view: FinanceView): boolean =>
+  m.roles.length === 0 || FINANCE_ROLES[view].some((r) => (m.roles as string[]).includes(r));
 
 /** Whose news each "since you were last here" line is. Follow-ups are everyone's: Salesforce gives each track its own. */
 const SINCE_TRACK: Record<string, TrackKey> = {
@@ -64,7 +71,7 @@ export const sinceLine = (track: TrackKey | null, key: string): boolean => !trac
 /** The program a track's Summaries page opens on, the only one it can read. */
 export const TRACK_SUMMARY: Record<TrackKey, "resiliency" | "service-dog" | "community"> = { resiliency: "resiliency", k9: "service-dog", community: "community" };
 
-/** The My work filters worth offering. A track whose follow-ups are all of one kind needs no filter for that kind. */
+/** The follow-up filters worth offering. A track whose follow-ups are all of one kind needs no filter for that kind. */
 export function workFilter(m: MyTrack, filter: string): boolean {
   if (!m.track || ["all", "mine", "unassigned", "overdue"].includes(filter)) return true;
   return filter === "risk" ? m.flags : m.track === "resiliency" && (filter === "interest" || filter === "calls");

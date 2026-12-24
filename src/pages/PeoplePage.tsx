@@ -1,89 +1,123 @@
-import { useState } from "react";
-import { errorText } from "../lib/api";
-import type { SearchData } from "../lib/types";
-import { api } from "../lib/api";
+import "../styles/person.css";
+import { useMemo, useState } from "react";
+import { api, errorText } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
+import { STAGES, recentList, stageList, type StageKey } from "../lib/intake";
 import { useMyTrack } from "../lib/my-track";
-import { onLink } from "../lib/router";
+import { onLink, restate } from "../lib/router";
+import { standingWords } from "../lib/standing";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
-import type { Block, PersonRow } from "../lib/types";
+import type { IntakeData } from "../lib/types";
 import { REVIEW_REASON } from "../components/AppAccount";
+import { Filter } from "../components/Filter";
 import { FirstRows } from "../components/FirstRows";
+import { Hit, PersonFind, PhoneHit } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
 
-/** People & Intake: find anyone, and see where new people are between the interest form and a cohort. */
-export function PeoplePage() {
-  const [text, setText] = useState("");
-  const [q, setQ] = useState("");
-  const [found, setFound] = useState<{ data: SearchData | null; err: string | null }>({ data: null, err: null });
+/** People: find anyone, and see who is between the interest form and a class, each person once. */
+export function PeoplePage({ stage }: { stage: StageKey | null }) {
   // Intake is the Resiliency track's work. Someone on another track finds people here, and anyone can approve a volunteer's or
   // donor's account (Seth, Dec 23 2026: "Any admin in the web app should be able to approve a donor account").
   const { track } = useMyTrack();
   const intakeToo = !track || track === "resiliency";
   const intake = useData(() => (intakeToo ? api.intake() : Promise.resolve(null)), "intake");
-
-  // The search text is sent in the request body and kept only in this page: never in the address.
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const t = text.trim();
-    setQ(t);
-    if (t.length < 2) {
-      setFound({ data: null, err: t ? "Type at least 2 letters or numbers to search." : null });
-      return;
-    }
-    setFound({ data: null, err: null });
-    api.people(t).then((data) => setFound({ data, err: null })).catch((err) => setFound({ data: null, err: errorText(err) }));
-  };
   const d = intake.data;
 
   return (
     <>
       <div className="page-head">
-        <h1>{intakeToo ? <>People &amp; Intake</> : "People"}</h1>
-        <p className="fresh">{intakeToo ? "From the interest form to a cohort." : "Find anyone WCF has a record for."}{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+        <h1>People</h1>
+        <p className="fresh">Find anyone WCF has a record for{intakeToo && ", or see who is waiting for a class"}.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
       </div>
 
-      <form className="search" role="search" onSubmit={submit}>
-        <label htmlFor="q">Find a person</label>
-        <div className="search-row">
-          <input id="q" type="search" value={text} maxLength={80} autoComplete="off" placeholder="Name, email or phone" onChange={(e) => setText(e.target.value)} />
-          <button type="submit" className="btn-line">Search</button>
-        </div>
-      </form>
-
-      {q.length > 0 && q.length < 2 && found.err && <p className="error" role="alert">{found.err}</p>}
-      {q.length >= 2 && (
-        <Section id="results" title={`Results for "${q}"`} count={found.data?.people.length}>
-          {found.err && <p className="error" role="alert">{found.err}</p>}
-          {!found.data && !found.err && <p className="empty">Searching…</p>}
-          {found.data && found.data.people.length === 0 && <p className="empty">No one found. Try part of the name, or the email.</p>}
-          {found.data && found.data.people.length > 0 && (
-            <ul className="rows">
-              {found.data.people.map((p) => (
-                <li key={p.id}>
-                  <PersonLink id={p.id} name={p.name} />
-                  <span className="row-meta">{[p.email, p.place, p.status].filter(Boolean).join(" · ")}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {found.data && found.data.people.length === 25 && <p className="hint">Showing the first 25. Add more of the name to narrow it down.</p>}
-        </Section>
-      )}
+      <PersonFind id="q" label="Find a person" none="Try the start of the first or last name, or the email." titled>
+        {(p, name, q) => (
+          <>
+            <PersonLink id={p.id} name={name} />
+            <span className="row-meta">
+              {p.phone && <><PhoneHit phone={p.phone} q={q} /> · </>}
+              {p.email && (p.by === "email" ? <Hit text={p.email} q={q} /> : p.email)}{p.email && (p.place || p.status) && " · "}
+              {[p.place, p.status && standingWords(p.status)].filter(Boolean).join(" · ")}
+            </span>
+          </>
+        )}
+      </PersonFind>
 
       <AccountsToApprove signupsOnly={!intakeToo} />
       {intake.err && <p className="error" role="alert">{intake.err}</p>}
       {intakeToo && !d && !intake.err && <p className="empty">Loading…</p>}
-      {d && (
-        <>
-          <PeopleList id="invited" title="Invited to intake, not done yet" b={d.invited} when="Interest form" hint="Oldest first. These people filled the interest form but haven't taken the intake check-in." />
-          <PeopleList id="interest" title={`New interest forms, last ${d.recentDays} days`} b={d.newInterest} when="Form" />
-          <PeopleList id="intake" title={`Intake completed, last ${d.recentDays} days`} b={d.newIntake} when="Completed" />
-          <PeopleList id="awaiting" title="Waiting for a cohort" b={d.awaitingCohort} when="Interest form" hint="Oldest first." />
-        </>
-      )}
+      {d && <OnTheWay d={d} stage={stage} />}
+      {d && <Recent d={d} />}
     </>
+  );
+}
+
+/** Everyone between the interest form and a class. The step picked is in the address, so a link can open one. */
+function OnTheWay({ d, stage }: { d: IntakeData; stage: StageKey | null }) {
+  const { rows, counts, closed } = useMemo(() => stageList(d), [d]);
+  // A step nobody is on has no button, unless it is the one the address asks for.
+  const offered = counts.filter((c) => c.count > 0 || c.key === stage);
+  const picked = offered.some((c) => c.key === stage) ? stage : null;
+  const shown = picked ? rows.filter((r) => r.stage === picked) : rows;
+  const said = (n: number, more: boolean) => `${n}${more ? "+" : ""}`;
+  return (
+    <Section id="waiting" title="On the way to a class" available={counts.length > 0} hint="Longest wait first, counted from the interest form.">
+      {offered.length > 1 && (
+        <Filter label="Show" wrap>
+          <button type="button" className="chip" aria-pressed={!picked} onClick={() => restate("/people")}>Everyone ({said(rows.length, counts.some((c) => c.more))})</button>
+          {offered.map((c) => (
+            <button key={c.key} type="button" className="chip" aria-pressed={picked === c.key} onClick={() => restate(`/people?stage=${c.key}`)}>{c.label} ({said(c.count, c.more)})</button>
+          ))}
+        </Filter>
+      )}
+      {shown.length === 0 ? <p className="empty">No one right now.</p> : (
+        <FirstRows key={picked ?? "all"} rows={shown} what="people">
+          {(some) => (
+            <ul className="rows stage-rows">
+              {some.map((r) => {
+                const s = STAGES.find((x) => x.key === r.stage)!;
+                return (
+                  <li key={r.personId + r.stage + r.name}>
+                    <PersonLink id={r.personId || null} name={r.name} />
+                    <span className="stage-wait">{r.days === null ? "No interest form date" : r.days <= 0 ? "Since today" : `${r.days} day${r.days === 1 ? "" : "s"}`}</span>
+                    <span className="row-meta">{s.now}. Next: {s.next}.</span>
+                    {r.possibleDuplicate && <span className="row-note"><span className="tag">Possible duplicate</span> Someone with the same name did the intake on another record.</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </FirstRows>
+      )}
+      {counts.some((c) => c.more) && <p className="hint">Only the {Math.max(...counts.map((c) => c.count))} longest waits of a step are listed.</p>}
+      {closed.length > 0 && <p className="hint">Not shown, because your Salesforce access doesn&rsquo;t include them: {closed.join(", ")}.</p>}
+    </Section>
+  );
+}
+
+/** Interest forms and intakes that came in lately, folded: most of these people are in the list above already. */
+function Recent({ d }: { d: IntakeData }) {
+  const rows = useMemo(() => recentList(d), [d]);
+  if (rows.length === 0) return null;
+  return (
+    <section className="panel" aria-labelledby="recent">
+      <details className="fold">
+        <summary><h2 id="recent">New in the last {d.recentDays} days <span className="head-count">({rows.length})</span></h2></summary>
+        <FirstRows rows={rows} what="people">
+          {(some) => (
+            <ul className="rows">
+              {some.map((r) => (
+                <li key={r.personId || r.name}>
+                  <PersonLink id={r.personId || null} name={r.name} />
+                  <span className="row-meta">{[r.form && `Interest form ${shortDate(r.form)}`, r.intake && `Intake done ${shortDate(r.intake)}`].filter(Boolean).join(" · ")}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </FirstRows>
+      </details>
+    </section>
   );
 }
 
@@ -120,30 +154,6 @@ function AccountsToApprove({ signupsOnly }: { signupsOnly: boolean }) {
         ))}
       </ul>
       {count > rows.length && <p className="hint">Showing the oldest {rows.length}.</p>}
-    </Section>
-  );
-}
-
-function PeopleList({ id, title, b, when, hint }: { id: string; title: string; b: Block<PersonRow>; when: string; hint?: string }) {
-  return (
-    <Section id={id} title={title} count={b.count} available={b.available} hint={hint}>
-      {b.rows.length === 0 ? <p className="empty">No one right now.</p> : (
-        <FirstRows rows={b.rows} what="people">
-          {(shown) => (
-            <ul className="rows">
-              {shown.map((r) => (
-                <li key={r.personId + r.date}>
-                  <PersonLink id={r.personId || null} name={r.name} />
-                  <span className="row-meta">
-                    {when} {shortDate(r.date)}{r.days !== null && r.days > 0 && <> · {r.days} day{r.days === 1 ? "" : "s"} ago</>}
-                  </span>
-                  {r.possibleDuplicate && <span className="tag">Possible duplicate: same name did the intake on another record</span>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </FirstRows>
-      )}
     </Section>
   );
 }

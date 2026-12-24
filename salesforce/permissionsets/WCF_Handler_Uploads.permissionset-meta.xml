@@ -3,6 +3,16 @@
     <description>Service dog staff: see what handlers sent from the WCF web app (photos, videos, receipts, dog records and their due dates) and mark it seen; read handlers' practice sessions. Read all Handler Uploads and Practice Sessions; edit only the Seen fields.</description>
     <fieldPermissions>
         <editable>false</editable>
+        <field>WCF_Command_Level__c.Dog__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>WCF_Command_Level__c.Handler__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>WCF_Handler_Upload__c.Amended_On__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -148,6 +158,15 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>WCF Handler Uploads</label>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>WCF_Command_Level__c</object>
+        <viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
     <objectPermissions>
         <allowCreate>false</allowCreate>
         <allowDelete>false</allowDelete>

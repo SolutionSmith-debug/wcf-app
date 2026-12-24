@@ -79,7 +79,7 @@ function Working({ d, onChange }: { d: On; onChange: (d: StripeBooks) => void })
         <p>{d.through ? <>Card payments are in QuickBooks through <b>{fullDay(d.through)}</b>.</> : "No card payments are in QuickBooks yet."} Each day is added the morning after it ends.</p>
         {d.last && <Last run={d.last} />}
         <div className="row-actions">
-          <button type="button" className="btn-line" disabled={busy} onClick={() => void run()}>{busy ? "Working…" : "Add finished days now"}</button>
+          <button type="button" className="btn-line" disabled={busy} onClick={() => void run()}>{busy ? "Working…" : "Add days up to yesterday now"}</button>
         </div>
         {err && <p className="error" role="alert">{err}</p>}
         <p role="status">{said}</p>
@@ -97,9 +97,9 @@ function Working({ d, onChange }: { d: On; onChange: (d: StripeBooks) => void })
           </FirstRows>
         )}
       </Section>
-      <Section id="sb-notes" title="How it works">
+      <Section id="sb-notes" title="How it works" fold="Each day becomes one entry in QuickBooks.">
         <ul className="fin-notes">
-          <li>Each day becomes one entry: what came in by kind, what was given back, and Stripe&rsquo;s fees.</li>
+          <li>An entry holds what came in by kind, what was given back, and Stripe&rsquo;s fees.</li>
           <li>Store orders are paid through Stripe, so they are already counted here.</li>
           <li>A payout from Stripe is a move between two WCF accounts, not new income. In the bank feed, match it to the transfer instead of adding it.</li>
           <li>The app never changes or deletes anything in QuickBooks, and it never sends a donor&rsquo;s or buyer&rsquo;s name there.</li>

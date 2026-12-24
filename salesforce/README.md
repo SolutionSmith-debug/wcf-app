@@ -50,7 +50,14 @@ Sandbox (LetterFix) first; Production only after sign-off.
     the handler's note. Private sharing. Member routes `GET practice`, `POST practice`, `POST practice/remove`
     (the handler's own, for 14 days); staff `GET practice?weeks=1..26` (the "Handler practice" page).
     `WCF_Handler_Uploads` gives staff read and View All on it.
-  - Deploy order for these: the two fields and the Practice Session object, the classes, the tests, then
+  - Commands on the practice log (Seth, Dec 23 2026): `objects/WCF_Command_Level__c` holds how often a handler says a dog does
+    a command when asked (0 to 100, 100 is proficient), one record for each handler, dog and command, with history on the
+    number. `POST practice/level` sets it; staff see it on "Handler practice". `objects/WCF_Command_Lesson__c` is what a
+    command's name links to: a record named exactly as the command, with its lesson (the same JSON as a module's), Show to
+    Handlers once it's approved, and the module and part that are about it. A command with no record still opens a page that
+    says the lesson isn't there yet. `WCF_Training_Staff` adds and edits these. After a deploy, add Crate (module 0, part 20),
+    Public places (3, 11) and Handling and grooming (6, 2). Lesson text never goes in this repo.
+  - Deploy order for these: the two fields and the Practice Session, Command Level and Command Lesson objects, the classes, the tests, then
     `WCF_Handler_Uploads`.
 - `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`
   (a longer mapping, so it wins over `WCF_MemberApi`'s): after the course, one member's certificate (`certificate`:
@@ -104,6 +111,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
   wording, or anyone else's rows: the one thing read about the rest of the class is which nights have any row.
   Needs the org's existing Zoom/make-up objects and `WCF_Makeup` only. Deploy the class and its test, then add the
   class to `WCF_Member_Service`.
+- `classes/WCF_MemberMakeupLink.cls` + `WCF_MemberMakeupLinkTest.cls` — `POST /services/apexrest/wcfmember/v1/makeup-link/send`: "Email me my
+  link" on My steps. Sends a member's own open make-up email again through `WCF_Makeup.email` (which lives in the org, not here), with leadership
+  copied as the first time. The link never comes back to the app, and nothing on the make-up changes.
 - Resiliency check-ins in the app (the intake and every follow-up), writing the same Assessment Result as the
   website Forms 13 and 33:
   - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:
@@ -192,7 +202,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
   repository. `src/lib/form.ts` describes its shape. The app keeps the application closed until the Worker variable
   `MEMBER_APPLY` is "1"; set it only after all of the above is in that org.
-- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberMakeupLink`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
   `WCF_MemberForum`, `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberPostClass`, `WCF_MemberSignup`,
   `WCF_MemberTraining`) and nothing else. For the
   service user only.
@@ -266,7 +276,7 @@ Sandbox first; Production only with Seth's go. Read only: nothing in this class 
   over `WCF_AppApi`'s), `with sharing`, USER_MODE. Only staff with the `WCF_Development` custom permission get an
   answer (403 `not_allowed` otherwise). `GET overview` (gifts received, sorted by `WCF_Giving`: totals, months, kinds,
   campaigns and recent gifts; who gave in the last 12 months: new and returning donors, gift sizes, the ten who gave the
-  most; what nobody has sorted yet, apart from every total; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
+  most; every payment to sort, whatever its year, apart from every total; how many wait on the Thank-yous list; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
   counts from Mailchimp's daily list totals, `/lists/{id}/activity`, through the existing `WCF_MailchimpApi` and
   `MailChimp_API` named credential; reads no member records, so never an address),
   `GET geography?months=12|24` (donors by state, and by 5-digit ZIP for the app's server to turn into counties),
@@ -360,7 +370,7 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   gifts, never a record Id, a campaign or a payment that waits for an answer.
 - `classes/WCF_AppGiving.cls` — `/wcfapp/v1/giving/*` for `WCF_Development` holders: donors by year, one donor, the answer
   to "is this a gift?", the thank-you list, and the rules (changed by `WCF_Super_Admin` only). Other classes can ask it by
-  name how many payments wait for an answer (`Callable`, action `toCheck`).
+  name how many payments wait for an answer, whatever their year (`Callable`, action `toCheck`).
 - `classes/WCF_Thanks.cls` + `WCF_ThanksScheduler.cls` — once a day, looks at new gifts against `objects/WCF_Thanks_Rule__c` and
   makes `objects/WCF_Donor_Thanks__c`: something to mail, a call or a note, or an email from info@. A rule looks only at
   gifts received after it was switched on, and there are no rules until a super admin adds one, so deploying sends nothing.
@@ -907,6 +917,18 @@ Built on the seat offers for Resiliency classes. Nothing is scheduled and the mi
   `WCF_Member_Service`: deploy that set only from the newest main.
 - Deploy order: fields and objects, the classes, the permission sets, the track group, then the tests.
 
+## Running a class (Seth, Dec 23 2026)
+One place for whoever holds the weekly Resiliency class: start it on Zoom, set its Zoom up, change each week's slides.
+- `classes/WCF_AppRunClass.cls` (`/wcfapp/v1/run-class/*`): `class`, `zoom`, `start`, `slides`, `picture`. Same role as class planning.
+- **Slides:** `WCF_Class_Deck__c` (one a week, `Key__c` W1 to W7) with a `WCF_Class_Deck_Version__c` for every save, newest in use. Pictures are Files on the
+  deck. Load real course material in the app, never through this repo.
+- **Zoom:** uses the Zoom classes already in the org (`WCF_ZoomApi`, `WCF_ZoomCohortProvisioner`, `WCF_ZoomSeriesSync`; not in this repo). `zoom` runs the
+  provisioner, which makes the series and has Zoom email everyone enrolled without a link. `start` reads the meeting and passes on its host link, from two
+  hours before a class until an hour after it ends. `WCF_Class_Staff` therefore opens the external credential `Zoom_S2S` (principal `WCF_Zoom_Principal`).
+- **The sandbox's Zoom credential reaches WCF's real Zoom account.** Test only with a class nobody real is enrolled in, and delete the meeting after.
+- Deploy order: the two objects, `WCF_AppRunClass`, the permission set `WCF_Class_Staff`, the track group, then `WCF_AppRunClassTest` and `WCF_AppTracksWorkTest`.
+- Check live once: that the host link opens the meeting as host without asking for a Zoom sign-in.
+
 ## Staff time and Spending
 Seth, Dec 21 2026: staff log the time they spend (outreach or any other task) so WCF can see what its work
 costs; super admins see that cost over 6, 12 or 18 months. Cost tracking only: no payroll rules, no weekly
@@ -959,7 +981,10 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   (Scan, Tap, Walk-in, Entered, and Logged for work outside an event, below).
 - `classes/WCF_AppEvents.cls` — `/services/apexrest/wcfevents/v1/*`, with sharing, run as the staff member:
   `events`, `event`, POST `checkin`, `undo`, `checkout`, `hours`, `hoursall`, `walkin`, GET/POST `log`, and
-  `volunteers` (skills from `GW_Volunteers__Volunteer_Skills__c`, groups from `WCF_VolunteerSkills`). Sends names,
+  `volunteers` (skills from `GW_Volunteers__Volunteer_Skills__c`, groups from `WCF_VolunteerSkills`), and POST `people`: active volunteers and
+  everyone who signed up for an event in the last two years in one list, with their events and what staff notes add up to
+  (`WCF_AppEventSignups` counts both; inactive people by name only). The Volunteers page asks `people`; `volunteers` and
+  `wcfeventsignups/v1/people` can go once no live site uses them. Deploy both classes and their tests together. Sends names,
   sign-up status, times and hours only: never an email, phone number or note. A staff member can't check themselves
   in or give themselves hours (`WCF_AppSafety.isOwn`). Walk-ins match an existing Contact only when the email (or
   mobile) AND last name agree; an address someone else uses sends staff back to search.

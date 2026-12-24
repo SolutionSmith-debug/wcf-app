@@ -5,7 +5,6 @@
 //   GET  /                 every event from the last year on, with its counts
 //   GET  /event/:id        one event and everyone on its list
 //   GET  /person/:id       one person's events, volunteer agreement and notes
-//   POST /people           {q, type}: people who signed up in the last two years, by name and by the kind of event to ask them for
 //   POST /notes            {personId, eventId, rating, types, text}: add a note
 //   POST /notes/:id/remove take a note off the app (Salesforce keeps it, marked Removed)
 //
@@ -16,6 +15,7 @@
 
 import { Hono } from "hono";
 import { useMock } from "./data";
+import { mockVolunteer } from "./events-mock";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { details, isCampaignId, kindOf, line, list, sampleDay, ymd } from "./member-events";
 import { todayEt } from "./member-data";
@@ -24,7 +24,7 @@ import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import {
   NOTE_MAX, SIGNUP_STATES, type EventCounts, type EventNote, type NoteFacts, type NoteInput, type PersonEvent, type PersonSignups, type SignupEvent, type SignupEvents,
-  type SignupPerson, type SignupState, type TrackedEvent, type TrackedPeople, type TrackedPerson,
+  type SignupPerson, type SignupState, type TrackedEvent,
 } from "../src/lib/event-signups";
 
 const BASE = "/services/apexrest/wcfeventsignups/v1";
@@ -70,7 +70,7 @@ const idOf = (x: unknown, prefix: string): string | null => (typeof x === "strin
 
 const choicesOf = (o: Record<string, unknown>) => ({ ratings: words(o.ratings), types: words(o.types) });
 /** Nothing about notes on the staff member's own row, whatever Salesforce sent. */
-const factsOf = (o: Record<string, unknown>): NoteFacts =>
+export const factsOf = (o: Record<string, unknown>): NoteFacts =>
   (o.own === true ? { notes: 0, great: 0, problems: 0, types: [] } : { notes: int(o.notes), great: int(o.great), problems: int(o.problems), types: words(o.types) });
 
 function shapeEvent(o: Record<string, unknown>): TrackedEvent | null {
@@ -84,10 +84,6 @@ function shapeCounts(o: Record<string, unknown>): EventCounts | null {
 function shapeSignup(o: Record<string, unknown>): SignupPerson | null {
   const id = idOf(o.personId, "003"), state = stateOf(o.state);
   return id && state ? { personId: id, name: line(o.name, 120) || "Name not shared", state, since: ymd(o.since), hours: hoursOrNull(o.hours), agreedOn: ymd(o.agreedOn), own: o.own === true, ...factsOf(o) } : null;
-}
-function shapeTracked(o: Record<string, unknown>): TrackedPerson | null {
-  const id = idOf(o.personId, "003");
-  return id ? { personId: id, name: line(o.name, 120) || "Name not shared", events: int(o.events), came: int(o.came), hours: hoursOf(o.hours), last: line(o.last, 120) || null, lastDay: ymd(o.lastDay), own: o.own === true, ...factsOf(o) } : null;
 }
 function shapePersonEvent(o: Record<string, unknown>): PersonEvent | null {
   const e = shapeEvent(o), state = stateOf(o.state);
@@ -137,20 +133,6 @@ eventSignups.get("/event/:id", async (c) => {
     const o = obj(mock(c) ? sampleEvent(id) : await ask(c, "/event", { id })), event = shapeEvent(obj(o.event));
     if (!event || event.id.slice(0, 15) !== id.slice(0, 15)) throw new SalesforceError("upstream", "event answer did not match");
     return c.json({ today: todayEt(), event, people: list(o.people).slice(0, 1000).map(shapeSignup).filter((x) => x !== null), more: o.more === true, ...choicesOf(o) } satisfies SignupEvent);
-  } catch (e) {
-    return fail(c, e);
-  }
-});
-
-/** A POST so that a name someone searched for is never in a web address or a log. */
-eventSignups.post("/people", requireAppWrite, async (c) => {
-  const b = await jsonObject(c);
-  if (!b || Object.keys(b).some((k) => k !== "q" && k !== "type") || (b.q !== undefined && typeof b.q !== "string") || (b.type !== undefined && b.type !== null && typeof b.type !== "string"))
-    return c.json({ error: "bad_request" }, 400);
-  const q = line(b.q, 60), type = line(b.type, 80) || null;
-  try {
-    const o = obj(mock(c) ? samplePeople(q, type) : await tell(c, "/people", { q: q || null, type }));
-    return c.json({ people: list(o.people).slice(0, 200).map(shapeTracked).filter((x) => x !== null), more: o.more === true, types: words(o.types) } satisfies TrackedPeople);
   } catch (e) {
     return fail(c, e);
   }
@@ -262,16 +244,17 @@ function sampleEvent(id: string) {
     return { personId: p.id, name: p.name, state: s.state, since: sampleDay(s.since), hours: s.hours ?? null, agreedOn: p.agreed === null ? null : sampleDay(p.agreed), own: p.id === OWN, ...sampleFacts(p.id) };
   }) };
 }
-function samplePeople(q: string, type: string | null) {
+/** For the Volunteers page's People list (worker/events-mock.ts). */
+export const SAMPLE_TYPES = TYPES;
+export function samplePeople() {
   const last = (p: string) => SAMPLE_SIGNUPS.filter((s) => s.p === p && s.state !== "canceled" && s.state !== "invited").map((s) => SAMPLE_EVENTS.find((e) => e.id === s.e)!).sort((a, b) => b.days - a.days);
-  const rows = SAMPLE_PEOPLE.map((p) => ({ personId: p.id, name: p.name, events: last(p.id).length, came: SAMPLE_SIGNUPS.filter((s) => s.p === p.id && s.state === "came").length, hours: p.hours,
-    last: last(p.id)[0]?.name ?? null, lastDay: last(p.id)[0] ? sampleDay(last(p.id)[0].days) : null, own: p.id === OWN, ...sampleFacts(p.id) }));
-  return { types: TYPES, people: rows.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()) && (!type || p.types.includes(type)))
-    .sort((a, b) => (type ? b.great - a.great : 0) || String(b.lastDay).localeCompare(String(a.lastDay))) };
+  return SAMPLE_PEOPLE.map((p) => ({ id: p.id, name: p.name, events: last(p.id).length, came: SAMPLE_SIGNUPS.filter((s) => s.p === p.id && s.state === "came").length, hours: p.hours,
+    lastEvent: last(p.id)[0]?.name ?? null, lastEventDay: last(p.id)[0] ? sampleDay(last(p.id)[0].days) : null, own: p.id === OWN, ...sampleFacts(p.id) }));
 }
 function samplePerson(id: string) {
   if (id === OWN) throw new SalesforceError("forbidden", OWN_RECORD);
-  const p = SAMPLE_PEOPLE.find((x) => x.id === id);
+  // Anyone on the People list opens, also a volunteer with no sign-ups yet.
+  const v = mockVolunteer(id), p = SAMPLE_PEOPLE.find((x) => x.id === id) ?? (v && { ...v, agreed: null });
   if (!p) throw missing();
   return {
     personId: id, name: p.name, hours: p.hours, agreedOn: p.agreed === null ? null : sampleDay(p.agreed), agreedVersion: p.agreed === null ? null : "2026-12-23", ratings: RATINGS, types: TYPES,

@@ -49,7 +49,7 @@ must be on Workers Paid.
 ## Member accounts
 1. **Invitation.** Staff send one from the person's page, or a new Resiliency interest form does it
    (`INTEREST_INVITES="1"`, checked every minute). It is bound to the exact Contact. Forms that match
-   more than one Contact, or a Contact that already has program records, wait under People & Intake.
+   more than one Contact, or a Contact that already has program records, wait under People.
 2. **Create the account** at `/join`: email address, 6-digit code (7 days, can be sent again),
    password (12+ characters, no spaces, checked against known data leaks), terms.
 3. **Sign in** at `/member/signin`. A new device needs an emailed code (15 minutes). Wrong guesses
@@ -63,7 +63,7 @@ must be on Workers Paid.
 
 Volunteers and donors can create an account without an invitation at `/signup`: an emailed code first, then name, password
 and photo. Off unless `SUPPORTER_SIGNUP="1"`; it also needs the member Salesforce connection and, once `MAIL_MODE="send"`, the
-bot check. Someone the app can't place safely waits under People & Intake > Accounts to approve, for any staff member.
+bot check. Someone the app can't place safely waits under People > Accounts to approve, for any staff member.
 
 **Shared test account** (`worker/shared-account.ts`). The development site emails nobody, so one made-up member can be opened
 with the password alone: `wrangler secret put SHARED_MEMBER` with that person's Contact Id. It works only while the member side
@@ -106,7 +106,7 @@ agent's server address is `https://<app>/mcp`; the AI agents page (`/agents`) sh
 
 ## 3D dog lessons
 `/dog-lessons` lists guided lessons on dog anatomy and first aid; each opens the 3D dog at `/dog3d/`. Dog
-handlers have the same list at `/member/dog-lessons`. Every lesson is marked as a draft until a vet has approved the text.
+handlers have the same list as a tab of Training, at `/member/dog-lessons`. Every lesson is marked as a draft until a vet has approved the text.
 Handlers see the drafts only where members are made up: `handlersMayLook` in `worker/dog-lessons.ts` is true only when the
 member side reads a Salesforce sandbox (or with sample data). On real Salesforce the page, its menu line and the 3D files are
 shut to every member, and opening them is a code change to make after the vet's approval.

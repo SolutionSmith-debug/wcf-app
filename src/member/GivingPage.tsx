@@ -4,6 +4,7 @@ import { fullDay } from "../lib/format";
 import { GIVING_EMAIL, exact, givingYear, givingYears, historyFile, yearOf, type GivingHistory } from "../lib/giving";
 import { memberApi } from "./api";
 import { useMemberRead } from "./parts";
+import { Filter } from "../components/Filter";
 
 const Mail = () => <a href={`mailto:${GIVING_EMAIL}`}>{GIVING_EMAIL}</a>;
 
@@ -40,9 +41,9 @@ function Years({ d }: { d: GivingHistory }) {
   return (
     <>
       {years.length > 1 && (
-        <div className="chips" role="group" aria-label="Year">
+        <Filter label="Year">
           {years.map((n) => <button key={n} type="button" className="chip" aria-pressed={n === y.year} onClick={() => setPicked(n)}>{n}</button>)}
-        </div>
+        </Filter>
       )}
       <section className="panel" aria-labelledby="giving-h">
         <div className="panel-head"><h2 id="giving-h">Your giving in {y.year}</h2></div>

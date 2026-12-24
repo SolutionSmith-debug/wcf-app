@@ -8,6 +8,7 @@ import { FLORIDA, NO_GOODS, TAX, TOKEN_ITEM, givingYear, givingYears, ruleWhen }
 import { checkAdd, checkAnswer, checkRule, checkSample, checkStep, cleanDonor, cleanDonors, cleanRules, cleanThanks, givingFile, pdfYear, shapeHistory } from "../worker/giving";
 import { givingPdf } from "../worker/giving-pdf";
 import { resetGivingMock } from "../worker/giving-mock";
+import type { DevelopmentOverview } from "../src/lib/development";
 import type { DonorData, DonorsData, RulesData, ThanksData } from "../src/lib/giving";
 
 const APP = "https://app.warriorschoice.org";
@@ -301,6 +302,16 @@ describe("sample data on localhost", () => {
     expect(await mine()).toBe(n + 1);
     await post("answer", { id: golf.id, what: "" });
     expect(await mine()).toBe(n);
+  });
+
+  it("lists every payment to sort whatever the year, and the overview counts the same ones", async () => {
+    const now = await get<DonorsData>(`donors?year=${year}`), before = await get<DonorsData>(`donors?year=${year - 1}`);
+    expect(before.toCheck.map((r) => r.id)).toEqual(now.toCheck.map((r) => r.id));
+    expect(new Set(now.toCheck.map((r) => r.on.slice(0, 4)))).toEqual(new Set([String(year - 1), String(year)]));
+    const thanks = await get<ThanksData>("thanks");
+    const o = await (await call(e, `${LOCAL}/api/development/overview`, { cookie })).json<DevelopmentOverview>();
+    expect(o.gifts.unsorted).toEqual({ count: now.toCheck.length, amount: now.toCheck.reduce((t, r) => t + r.amount, 0) });
+    expect(o.gifts.thanksToDo).toBe(thanks.toDo.length);
   });
 
   it("a thank-you can be done, put back and added, and a sent email can't be put back", async () => {
