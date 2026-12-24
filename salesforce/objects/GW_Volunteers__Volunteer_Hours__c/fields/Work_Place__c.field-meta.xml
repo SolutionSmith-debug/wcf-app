@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Work_Place__c</fullName>
+    <description>For volunteer work outside an event (WCF web app). My workplace = at the volunteer's own office.</description>
+    <label>Where the Work Was Done</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Home or online</fullName>
+                <default>false</default>
+                <label>Home or online</label>
+            </value>
+            <value>
+                <fullName>WCF office or training site</fullName>
+                <default>false</default>
+                <label>WCF office or training site</label>
+            </value>
+            <value>
+                <fullName>In the community</fullName>
+                <default>false</default>
+                <label>In the community</label>
+            </value>
+            <value>
+                <fullName>My workplace</fullName>
+                <default>false</default>
+                <label>My workplace</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
