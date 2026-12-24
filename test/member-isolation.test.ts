@@ -2738,7 +2738,8 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect((JSON.parse(theirs) as Feed).spaces.map((s) => s.kind)).toEqual(["class", "graduates"]);
     expect(theirs).toMatch(/Class B words/);
     expect(theirs).toMatch(/Graduate words/);
-    expect(theirs).not.toMatch(/Class A|From WCF|Ann/);
+    // The whole name or "Ann's", not bare letters: a sealed ref is random and can spell Ann.
+    expect(theirs).not.toMatch(/Class A|From WCF|Ann E|Ann's/);
     expect(sent("GET feed")).toEqual([{ contact: CONTACT_A }, { contact: CONTACT_B }]);
     // The page takes no input: nothing in the address can name someone else.
     for (const k of ["contact", "contactId", "space", "cohort"]) expect((await a.go(`${F}?${k}=${CONTACT_B}`)).status, k).toBe(400);

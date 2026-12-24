@@ -13,6 +13,9 @@
  *   POST /services/apexrest/wcfevents/v1/hoursall {"eventId","hours":3}        everyone checked in with no hours yet
  *   POST /services/apexrest/wcfevents/v1/walkin   {"eventId","firstName","lastName","email","phone"}
  *   GET  /services/apexrest/wcfevents/v1/volunteers?skills=a;b&groups=g&availability=x[&place=1]
+ *   POST /services/apexrest/wcfevents/v1/people   {"q":null|"...","type":null|"...","skills":[],"groups":[],"availability":[]}
+ *        the Volunteers page's one list: active volunteers and everyone who signed up for an event in the last two years, with
+ *        skills, rough place, events and what staff notes add up to (never the notes). A POST keeps names out of web addresses.
  *   GET  /services/apexrest/wcfevents/v1/map                           every active volunteer's skills and rough place, no names
  *   GET  /services/apexrest/wcfevents/v1/log                           hours given in the last 90 days, totals, top volunteers
  *   POST /services/apexrest/wcfevents/v1/log      {"contactId","eventId","day":"2027-03-24","hours":3}   hours added afterwards
@@ -84,12 +87,13 @@ global with sharing class WCF_AppEvents {
         Savepoint sp = Database.setSavepoint();
         try {
             String r = route(req.requestURI);
-            if (!new Set<String>{ 'checkin', 'undo', 'checkout', 'hours', 'hoursall', 'walkin', 'log' }.contains(r)) { send(404, err('not_found')); return; }
+            if (!new Set<String>{ 'checkin', 'undo', 'checkout', 'hours', 'hoursall', 'walkin', 'log', 'people' }.contains(r)) { send(404, err('not_found')); return; }
             Map<String, Object> body;
             try {
                 body = (Map<String, Object>) JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
             } catch (Exception e) { send(400, err('bad_json')); return; }
             if (body == null) { send(400, err('bad_json')); return; }
+            if (r == 'people') { send(200, people(body)); return; }
             Answer a = r == 'log' ? logHours(body) : write(r, body);
             if (a.status >= 400) Database.rollback(sp);
             send(a.status, a.body);
@@ -482,16 +486,16 @@ global with sharing class WCF_AppEvents {
 
     // =========================== finding volunteers by skill ===========================
 
+    static final String INACTIVE = 'Inactive';
+    static final String VOLUNTEER = 'SELECT Id, Name, FirstName, LastName, GW_Volunteers__Volunteer_Skills__c, Volunteer_Skill_Groups__c, '
+        + 'GW_Volunteers__Volunteer_Availability__c, GW_Volunteers__Volunteer_Status__c, GW_Volunteers__Volunteer_Hours__c, '
+        + 'GW_Volunteers__Last_Volunteer_Date__c FROM Contact ';
+
     /** Active volunteers this user can see: skills or interests on file, marked Active, or with hours given. */
     static List<Contact> roster() {
-        String inactive = 'Inactive';
-        return [SELECT Id, Name, FirstName, LastName, GW_Volunteers__Volunteer_Skills__c, Volunteer_Skill_Groups__c,
-                GW_Volunteers__Volunteer_Availability__c, GW_Volunteers__Volunteer_Status__c, GW_Volunteers__Volunteer_Hours__c,
-                GW_Volunteers__Last_Volunteer_Date__c FROM Contact
-                WHERE (GW_Volunteers__Volunteer_Skills__c != null OR Volunteer_Area_of_Interest__c != null
-                    OR GW_Volunteers__Volunteer_Status__c = 'Active' OR GW_Volunteers__Volunteer_Hours__c > 0)
-                AND GW_Volunteers__Volunteer_Status__c != :inactive
-                WITH USER_MODE ORDER BY LastName, FirstName LIMIT :MAX_ROSTER];
+        return Database.query(VOLUNTEER + 'WHERE (GW_Volunteers__Volunteer_Skills__c != null OR Volunteer_Area_of_Interest__c != null '
+            + 'OR GW_Volunteers__Volunteer_Status__c = \'Active\' OR GW_Volunteers__Volunteer_Hours__c > 0) '
+            + 'AND GW_Volunteers__Volunteer_Status__c != :INACTIVE ORDER BY LastName, FirstName LIMIT :MAX_ROSTER', AccessLevel.USER_MODE);
     }
 
     /**
@@ -499,11 +503,25 @@ global with sharing class WCF_AppEvents {
      * send everyone found (the app's server turns the place into a wide area, filters by it and then cuts the list).
      */
     static Map<String, Object> volunteers(List<String> skills, List<String> groups, List<String> avail, Boolean place) {
+        List<Contact> everyone = roster();
+        List<Match> found = matches(everyone, skills, groups, avail);
+        Map<Id, Map<String, Object>> at = place ? placesOf(everyone) : null;
+        List<Object> people = new List<Object>();
+        for (Integer i = 0; i < found.size() && (place || i < MAX_SHOWN); i++) {
+            Map<String, Object> row = found[i].toMap();
+            if (place) row.put('place', at.get(found[i].c.Id));
+            people.add(row);
+        }
+        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'total' => everyone.size(), 'shown' => people.size(),
+            'more' => found.size() > people.size(), 'people' => people, 'options' => options() };
+    }
+
+    /** Those with any of the skills or groups asked for (or everyone), who are free then or haven't said. Best match first. */
+    static List<Match> matches(List<Contact> cs, List<String> skills, List<String> groups, List<String> avail) {
         Set<String> wantS = new Set<String>(skills), wantG = new Set<String>(groups), wantA = new Set<String>(avail);
         Boolean filtered = !wantS.isEmpty() || !wantG.isEmpty();
         List<Match> found = new List<Match>();
-        List<Contact> everyone = roster();
-        for (Contact c : everyone) {
+        for (Contact c : cs) {
             List<String> s = split(c.GW_Volunteers__Volunteer_Skills__c), g = split(c.Volunteer_Skill_Groups__c), a = split(c.GW_Volunteers__Volunteer_Availability__c);
             Integer hitS = 0, hitG = 0;
             for (String x : s) if (wantS.contains(x)) hitS++;
@@ -517,15 +535,69 @@ global with sharing class WCF_AppEvents {
             found.add(new Match(c, s, g, a, hitS, hitG));
         }
         found.sort();
-        Map<Id, Map<String, Object>> at = place ? placesOf(everyone) : null;
-        List<Object> people = new List<Object>();
-        for (Integer i = 0; i < found.size() && (place || i < MAX_SHOWN); i++) {
-            Map<String, Object> row = found[i].toMap();
-            if (place) row.put('place', at.get(found[i].c.Id));
-            people.add(row);
+        return found;
+    }
+
+    /**
+     * Who should I ask? Active volunteers and everyone who signed up for an event in the last two years (WCF_AppEventSignups),
+     * in one list. Someone marked Inactive is found by name only. Nobody sees whether there is a note about themselves.
+     */
+    static Map<String, Object> people(Map<String, Object> body) {
+        String q = clean(body.get('q'), 60), type = clean(body.get('type'), 80);
+        if (type != null && !WCF_AppEventSignups.kinds().contains(type)) type = null;
+        String named = WCF_AppEventSignups.named(q);
+        Set<Id> asked = type == null ? null : WCF_AppEventSignups.askedFor(type);
+        Map<Id, WCF_AppEventSignups.Volunteer> events = WCF_AppEventSignups.onEvents(named, asked);
+
+        List<Contact> all = roster();
+        Boolean more = all.size() >= MAX_ROSTER;
+        Set<Id> fits = null;
+        if (named != null) {
+            // Asked of Salesforce, so a name is matched the same way here as on every other search.
+            Set<Id> ids = new Map<Id, Contact>(all).keySet();
+            fits = new Map<Id, Contact>([SELECT Id FROM Contact WHERE Id IN :ids AND (Name LIKE :named OR LastName LIKE :named) WITH USER_MODE]).keySet();
         }
-        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'total' => everyone.size(), 'shown' => people.size(),
-            'more' => found.size() > people.size(), 'people' => people, 'options' => options() };
+        List<Contact> cs = new List<Contact>();
+        Set<Id> listed = new Set<Id>();
+        for (Contact c : all) {
+            listed.add(c.Id);
+            if ((fits == null || fits.contains(c.Id)) && (asked == null || asked.contains(c.Id))) cs.add(c);
+        }
+        // On an event's list or in a note, but not a volunteer Salesforce knows by skills or hours; and, by name, the inactive.
+        Set<Id> others = new Set<Id>(events.keySet());
+        if (asked != null) others.addAll(asked);
+        others.removeAll(listed);
+        for (Contact c : (List<Contact>) Database.query(VOLUNTEER + 'WHERE '
+                + (named == null ? 'Id IN :others AND GW_Volunteers__Volunteer_Status__c != :INACTIVE '
+                    : '(Id IN :others OR GW_Volunteers__Volunteer_Status__c = :INACTIVE) AND (Name LIKE :named OR LastName LIKE :named) ')
+                + 'ORDER BY LastName, FirstName LIMIT :MAX_ROSTER', AccessLevel.USER_MODE))
+            if (asked == null || asked.contains(c.Id)) cs.add(c);
+
+        List<Match> found = matches(cs, strings(body.get('skills')), strings(body.get('groups')), strings(body.get('availability')));
+        Map<Id, WCF_AppEventSignups.Facts> notes = WCF_AppEventSignups.factsFor(new Map<Id, Contact>(cs).keySet());
+        Map<Id, Map<String, Object>> at = placesOf(cs);
+        List<Object> great = new List<Object>(), rest = new List<Object>();
+        for (Match m : found) {
+            Boolean own = WCF_AppSafety.isOwn(m.c.Id);
+            if (own && type != null) continue; // it would say there is a note about them
+            Map<String, Object> row = m.toMap();
+            WCF_AppEventSignups.Facts f = own ? null : notes.get(m.c.Id);
+            WCF_AppEventSignups.Volunteer v = events.get(m.c.Id);
+            row.putAll(WCF_AppEventSignups.noteFacts(f));
+            row.putAll(new Map<String, Object>{ 'own' => own, 'place' => at.get(m.c.Id), 'events' => v == null ? 0 : v.events,
+                'came' => v == null ? 0 : v.came, 'lastEvent' => v == null ? null : v.last, 'lastEventDay' => v == null ? null : ymd(v.lastDay) });
+            // Asked for by kind of event: the ones with a great job come first, each part in the usual order.
+            if (type != null && f != null && f.great > 0) great.add(row); else rest.add(row);
+        }
+        great.addAll(rest);
+        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'total' => cs.size(), 'shown' => great.size(), 'more' => more,
+            'people' => great, 'options' => options(), 'types' => WCF_AppEventSignups.kinds() };
+    }
+
+    static List<String> strings(Object raw) {
+        List<String> out = new List<String>();
+        if (raw instanceof List<Object>) for (Object x : (List<Object>) raw) if (x instanceof String && out.size() < 40) out.add((String) x);
+        return out;
     }
 
     /** For the skills map: one row per active volunteer, with skills and rough place only. No name and no Id. */

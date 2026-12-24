@@ -52,12 +52,12 @@ export type ModuleView = (typeof MODULE_VIEWS)[number];
 export const PRACTICE_SPANS = [4, 8, 13] as const;
 export type PracticeSpan = (typeof PRACTICE_SPANS)[number];
 
-export interface VolunteersView { tab: "hours" | "approve" | "map" | "find"; where: "fl" | "us"; group: string | null; skill: string | null; area: string | null }
+export interface VolunteersView { tab: "people" | "hours" | "approve" | "map"; where: "fl" | "us"; group: string | null; skill: string | null; area: string | null }
 
 /** The address of a Volunteers tab with these picked. */
 export function volunteersHref(v: Partial<VolunteersView>): string {
   const q = new URLSearchParams();
-  if (v.tab && v.tab !== "hours") q.set("tab", v.tab);
+  if (v.tab && v.tab !== "people") q.set("tab", v.tab);
   if (v.where === "us") q.set("where", "us");
   for (const k of ["group", "skill", "area"] as const) if (v[k]) q.set(k, v[k]);
   return `/volunteers${q.size ? `?${q}` : ""}`;
@@ -123,7 +123,7 @@ export type Route =
   | { name: "checkin" }
   | { name: "checkinEvent"; id: string }
   | { name: "checkinScan"; id: string }
-  /** map: volunteers and their skills by area; the skill and area picked there carry over to the "find" list. */
+  /** map: volunteers and their skills by area; the skill and area picked there carry over to the People list. */
   | ({ name: "volunteers" } & VolunteersView)
   | { name: "websiteEvents" }
   /** Which events the member app shows, and what it says about them. */
@@ -135,7 +135,7 @@ export type Route =
   /** What WCF shows on the member's Fitness page, and the logs members share. */
   | { name: "fitness"; tab: FitnessKind | "shared" | "first" }
   /** Who signed up for which events, one event's list, and one person's events and staff notes. */
-  | { name: "eventSignups"; tab: "events" | "people" }
+  | { name: "eventSignups" }
   | { name: "eventSignupsEvent"; id: string }
   | { name: "eventSignupsPerson"; id: string }
   /** Large events such as the gala: the list, then one with its plan, its tables (event: whose) and its costs. */
@@ -244,7 +244,7 @@ export function parse(loc: Location): Route {
   if (p === "/volunteers") {
     const tab = q.get("tab"), area = q.get("area");
     return {
-      name: "volunteers", tab: tab === "find" || tab === "map" || tab === "approve" ? tab : "hours", where: q.get("where") === "us" ? "us" : "fl",
+      name: "volunteers", tab: tab === "hours" || tab === "map" || tab === "approve" ? tab : "people", where: q.get("where") === "us" ? "us" : "fl",
       group: q.get("group")?.slice(0, 80) || null, skill: q.get("skill")?.slice(0, 80) || null, area: area && isAreaId(area) ? area : null,
     };
   }
@@ -256,7 +256,8 @@ export function parse(loc: Location): Route {
     const t = q.get("tab");
     return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "shared" ? "shared" : t === "workouts" ? "Workout" : "first" };
   }
-  if (p === "/event-signups") return { name: "eventSignups", tab: q.get("tab") === "people" ? "people" : "events" };
+  // "By person" is the People list on Volunteers now; links to it still work.
+  if (p === "/event-signups") return q.get("tab") === "people" ? { name: "volunteers", tab: "people", where: "fl", group: null, skill: null, area: null } : { name: "eventSignups" };
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
   if (es) return es[1] ? { name: "eventSignupsPerson", id: es[2] } : { name: "eventSignupsEvent", id: es[2] };
   if (p === "/large-events") return { name: "largeEvents" };

@@ -1,5 +1,5 @@
 import "../../styles/volunteer-map.css";
-import { useMemo, useRef, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { eventErrorText, eventsApi } from "../../lib/events-api";
 import type { VolunteerArea, VolunteerMap } from "../../lib/events-types";
 import { timeOfDay } from "../../lib/format";
@@ -20,7 +20,7 @@ const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.
 /**
  * Where volunteers are and what they can do (Seth, Dec 23 2026: "a heat map with skills"). One set of choices at the top
  * (Florida or the whole U.S., and a skill) and one area picked on the map or its list drive everything below. Counts only;
- * names are on the "Find by skill" tab, one tap away.
+ * names are on the People tab, one tap away.
  */
 export function SkillsMap(view: VolunteersView) {
   const { data, err } = useData<VolunteerMap>(() => eventsApi.map(), "volunteer-map", { keep: true, text: eventErrorText });
@@ -52,7 +52,7 @@ function Display({ d, view }: { d: VolunteerMap; view: VolunteersView }) {
   const total = sum(null, has), florida = count("FL"), unknown = count(NOWHERE);
 
   const go = (next: Partial<VolunteersView>) => restate(volunteersHref({ tab: "map", where, group, skill: skill?.skill ?? null, area: view.area, ...next }));
-  const find = (area: string | null) => volunteersHref({ tab: "find", group, skill: skill?.skill ?? null, area });
+  const find = (area: string | null) => volunteersHref({ tab: "people", group, skill: skill?.skill ?? null, area });
   /** On a phone what the area has is below the list, so bring it up. */
   const pick = (id: string) => {
     go({ area: id });
@@ -129,18 +129,16 @@ function Display({ d, view }: { d: VolunteerMap; view: VolunteersView }) {
             {where === "fl" && none.length > 0 && <p className="vm-more muted">Nobody yet in {list(none.map((a) => a.short))}.</p>}
           </div>
         </div>
+        <HowSure d={d} />
       </Section>
 
       <div ref={detail} className="vm-detail">
         {picked && <Picked key={picked} d={d} id={picked} n={count(picked)} what={what} group={group} sum={sum} href={find(picked)} />}
       </div>
 
-      <Grid d={d} where={where} group={group} skill={skill?.skill ?? null} picked={picked} cuts={cuts} sum={sum} go={go} pick={pick} />
+      <Gaps skills={skillTotals} />
 
-      <div className="vm-two">
-        <Gaps skills={skillTotals} />
-        <Sure d={d} unknownHref={volunteersHref({ tab: "find", area: NOWHERE })} />
-      </div>
+      <Grid d={d} where={where} group={group} skill={skill?.skill ?? null} picked={picked} cuts={cuts} sum={sum} go={go} pick={pick} />
     </>
   );
 }
@@ -164,14 +162,14 @@ function Picked({ d, id, n, what, group, sum, href }: { d: VolunteerMap; id: str
   const all = sum(id, (a) => a.people), byAddress = sum(id, (a) => a.byAddress), byPhone = all - byAddress;
   const groups = d.options.groups.map((g) => ({ name: g, n: sum(id, (a) => a.groups[g] ?? 0) }));
   const skills = d.options.skills.filter((s) => !group || s.group === group).map((s) => ({ name: s.skill, n: sum(id, (a) => a.skills[s.skill] ?? 0) })).filter((s) => s.n > 0).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
-  const how = [byAddress > 0 && `${byAddress} placed by address`, byPhone > 0 && `${byPhone} by a phone number’s area code`].filter(Boolean).join(", ");
+  const how = [byAddress > 0 && `${byAddress} placed by address`, byPhone > 0 && `${byPhone} a guess from a phone number’s area code`].filter(Boolean).join(", ");
   return (
     <Section id="vm-area" title={areaName(id)} hint={areaCounties(id) ?? undefined}>
       <div className="vm-area">
         <div className="vm-read" aria-live="polite">
           <p className="vm-big"><b>{n}</b> {what ? <>of {people(all)} here can help with {what}</> : all === 1 ? "volunteer" : "volunteers"}</p>
           {all > 0 && <p className="muted">{how}.</p>}
-          {n > 0 && <p><a className="btn-line" href={href} onClick={onLink}>See {n === 1 ? "who it is" : `these ${n} people`}</a></p>}
+          {n > 0 && <p><a className="btn-line" href={href} onClick={onLink}>See {!what ? "who is here" : n === 1 ? "who it is" : `these ${n} people`}</a></p>}
         </div>
         <div>
           {all === 0 ? <p className="empty">No volunteers here yet.</p> : (
@@ -191,6 +189,7 @@ function Picked({ d, id, n, what, group, sum, href }: { d: VolunteerMap; id: str
 function Grid({ d, where, group, skill, picked, cuts, sum, go, pick }: {
   d: VolunteerMap; where: "fl" | "us"; group: string | null; skill: string | null; picked: string | null; cuts: Cuts; sum: Sum; go: (next: Partial<VolunteersView>) => void; pick: (id: string) => void;
 }) {
+  const [open, setOpen] = useState(group !== null);
   const here = (id: string) => sum(id, (a) => a.people) > 0;
   const everyone = (id: string) => sum(id, (a) => a.people);
   const usual = (where === "fl" ? [...FLORIDA_AREAS.map((a) => a.id), FL_UNKNOWN].filter(here) : [...new Set(d.areas.filter((a) => a.id !== NOWHERE && a.id !== ABROAD).map((a) => stateOf(a.id)!))])
@@ -207,15 +206,17 @@ function Grid({ d, where, group, skill, picked, cuts, sum, go, pick }: {
     ? [{ key: "g", name: group, note: "Any of these skills", f: (a) => a.groups[group] ?? 0, picked: !skill, onPick: () => go({ skill: null }) },
       ...d.options.skills.filter((s) => s.group === group).map((s): Row => ({ key: s.skill, name: s.skill, f: (a) => a.skills[s.skill] ?? 0, picked: s.skill === skill, onPick: () => go({ skill: s.skill }) }))]
     : d.options.groups.map((g): Row => ({ key: g, name: g, f: (a) => a.groups[g] ?? 0, picked: false, onPick: () => go({ group: g }) }));
-  const square = (n: number, row: string, col: string): HeatCell => ({ level: n ? levelFor(n, cuts) : "none", text: n ? String(n) : "0", title: `${row}, ${col}: ${n ? people(n) : "nobody yet"}` });
+  const square = (n: number, row: string, col: string): HeatCell => ({ level: n ? levelFor(n, cuts) : "none", text: n ? String(n) : "", title: `${row}, ${col}: ${n ? people(n) : "nobody yet"}` });
   return (
-    <Section id="vm-grid" title={group ? `${group} by area` : "Skills by area"} hint={group ? "Pick a skill or an area to show it on the map." : "How many people in each area can help with what. Pick a skill group to see its exact skills. Someone with several skills is counted in each."}>
+    <details className="panel vm-fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary><h2 id="vm-grid">{group ? `${group} by area` : "Skills by area"}</h2></summary>
+      <p className="hint">{group ? "Pick a skill or an area to show it on the map." : "How many people in each area can help with what. Pick a skill group to see its exact skills. Someone with several skills is counted in each, and a blank square means nobody yet."}</p>
       <div className="vm-scale"><HeatGrid caption={`Volunteers by ${group ? "skill" : "skill group"} and ${where === "fl" ? "area of Florida" : "state"}`} head={group ? "Skill" : "Skill group"} ends={["Fewer people", "More people"]}
         cols={cols.map((c) => ({ key: c.key, name: c.name, picked: c.area !== undefined && c.area === picked, onPick: c.area ? () => pick(c.area!) : undefined }))}
         rows={rows.map((r) => ({ key: r.key, name: r.name, note: r.note, picked: r.picked, onPick: r.onPick, cells: cols.map((c) => square(c.of(r.f), r.name, c.name)) }))}>
         {group && <button type="button" className="link-btn" onClick={() => go({ group: null, skill: null })}>Back to all skill groups</button>}
       </HeatGrid></div>
-    </Section>
+    </details>
   );
 }
 
@@ -229,7 +230,7 @@ function Gaps({ skills }: { skills: { name: string; n: number }[] }) {
           <h3 className="vm-h3">Nobody yet</h3>
           {none.length ? <ul className="vm-tags">{none.map((s) => <li key={s.name}>{s.name}</li>)}</ul> : <p className="muted">Every skill has at least one person.</p>}
           <h3 className="vm-h3">Only one person</h3>
-          {one.length ? <ul className="vm-tags">{one.map((s) => <li key={s.name}><a href={volunteersHref({ tab: "find", skill: s.name })} onClick={onLink}>{s.name}</a></li>)}</ul> : <p className="muted">None: the rest have two or more.</p>}
+          {one.length ? <ul className="vm-tags">{one.map((s) => <li key={s.name}><a href={volunteersHref({ tab: "people", skill: s.name })} onClick={onLink}>{s.name}</a></li>)}</ul> : <p className="muted">None: the rest have two or more.</p>}
         </>
       )}
     </Section>
@@ -237,13 +238,8 @@ function Gaps({ skills }: { skills: { name: string; n: number }[] }) {
 }
 
 /** How people were placed, so nobody reads a guess as a fact. */
-function Sure({ d, unknownHref }: { d: VolunteerMap; unknownHref: string }) {
-  const by = d.areas.reduce((n, a) => n + a.byAddress, 0), none = d.areas.find((a) => a.id === NOWHERE)?.people ?? 0;
-  const row = (key: string, name: string, n: number, note?: ReactNode) => ({ key, name, share: n / d.total, figure: n, note });
-  return (
-    <Section id="vm-sure" title="How sure this is">
-      <Meters rows={[row("a", "By address", by), row("p", "By phone area code", d.total - by - none), row("n", "Not placed", none)]} />
-      <p className="hint">A phone&rsquo;s area code is a good guess, not a fact: people keep their number when they move. A ZIP code on the person&rsquo;s Salesforce record always wins.{none > 0 && <> <a href={unknownHref} onClick={onLink}>See who isn&rsquo;t placed</a></>}</p>
-    </Section>
-  );
+function HowSure({ d }: { d: VolunteerMap }) {
+  const placed = d.areas.filter((a) => a.id !== NOWHERE), all = placed.reduce((n, a) => n + a.people, 0), guess = all - placed.reduce((n, a) => n + a.byAddress, 0);
+  if (guess === 0) return null;
+  return <p className="hint">{guess.toLocaleString()} of {all.toLocaleString()} places {guess === 1 ? "is" : "are"} a guess from a phone&rsquo;s area code. A ZIP code on the record always wins.</p>;
 }
