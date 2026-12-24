@@ -21,15 +21,16 @@ import { isVideoKey, isVideoType, line, newVideoKey, obj } from "./donor-data";
 import { BASE, ask, isId, log, picture, shapeStaffListing, trouble } from "./donor-pages";
 import { sampleMediaAdd, sampleMediaPhoto, sampleMediaRemove, sampleMediaRoom, sampleMediaVideo } from "./donor-pages-sample";
 import { jsonObject, requireAppWrite, requireSession, type C } from "./guard";
-import { serveStored, sniff } from "./media";
+import { serveStored } from "./media";
 import { checkPhoto } from "./photo-data";
 import { SalesforceError, apex } from "./salesforce";
 import { now } from "./session";
 import { checkStorageAlert, released, reserve, stored, takeOps, unreserve } from "./storage-budget";
 import type { Env, Vars } from "./types";
+import { isClean } from "./video-check";
 import { MEDIA_MAX, SPONSOR_VIDEO_BYTES, type MediaKind } from "../src/lib/donor-pages";
 import { PART_BYTES } from "../src/lib/handler";
-import { TELLS, TOP_MAX, details, topBoxes } from "../src/lib/mp4";
+import { TOP_MAX } from "../src/lib/mp4";
 import { PHOTO_MAX_BYTES } from "../src/lib/photo";
 
 export const donorMedia = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -150,20 +151,6 @@ donorMedia.put("/video/part/:n", requireAppWrite, async (c) => {
     return storageTrouble(c, "part", e);
   }
 });
-
-/** Whether the stored file is a video with its hidden details gone. The browser takes them out; this makes sure. */
-async function isClean(bucket: R2Bucket, key: string, size: number): Promise<string | null> {
-  const read = async (offset: number, length: number) => {
-    const o = await bucket.get(key, { range: { offset, length } });
-    if (!o) throw new Error("the video is gone");
-    return new Uint8Array(await o.arrayBuffer());
-  };
-  const type = sniff(await read(0, Math.min(64, size)));
-  if (!isVideoType(type)) return null;
-  const top = await topBoxes(size, read), moov = top?.find((x) => x.type === "moov");
-  if (!top || !moov || top.some((x) => TELLS.has(x.type))) return null;
-  return details(await read(moov.start, moov.end - moov.start))?.length === 0 ? type : null;
-}
 
 donorMedia.post("/video/finish", requireAppWrite, async (c) => {
   const b = await readBody(c, ["token", "parts", "jpeg"]), t = await readToken(c, b?.token), bucket = c.env.MEDIA;

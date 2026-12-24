@@ -6,6 +6,7 @@ import { FirstRows } from "../components/FirstRows";
 import { FitnessCard } from "../components/FitnessCard";
 import { DayTable, HowTo } from "../components/LiftViews";
 import { plural } from "../lib/development-api";
+import { LeaderboardStaff } from "../components/LeaderboardStaff";
 import { PersonLink, Section } from "../components/Section";
 import { oneLine } from "../lib/donor-pages";
 import {
@@ -20,12 +21,12 @@ import { minutesText } from "../lib/practice";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 
-type Tab = { key: FitnessKind | "shared"; href: string; label: string };
+type Tab = { key: FitnessKind | "shared" | "leaderboard"; href: string; label: string };
 const SHARED: Tab = { key: "shared", href: "/fitness?tab=shared", label: "Shared logs" };
 const WRITTEN: Tab[] = [
   { key: "Program", href: "/fitness?tab=programs", label: "Programs" }, { key: "Exercise", href: "/fitness?tab=exercises", label: "Exercises" },
   { key: "Workout", href: "/fitness?tab=workouts", label: "Workouts" }, { key: "Challenge", href: "/fitness?tab=challenges", label: "Challenges" },
-  { key: "Recipe", href: "/fitness?tab=recipes", label: "Recipes" },
+  { key: "Recipe", href: "/fitness?tab=recipes", label: "Recipes" }, { key: "leaderboard", href: "/fitness?tab=leaderboard", label: "Leaderboard" },
 ];
 
 /**
@@ -34,7 +35,7 @@ const WRITTEN: Tab[] = [
  * Shared logs are for the Shared workout logs role only, and show days and minutes of members who turned sharing on.
  * Whoever holds that role gets Shared logs first and opens on it (Seth, Dec 23 2026); for everyone else it stays last.
  */
-export function FitnessPage({ tab: asked }: { tab: FitnessKind | "shared" | "first" }) {
+export function FitnessPage({ tab: asked }: { tab: FitnessKind | "shared" | "leaderboard" | "first" }) {
   const tabs = useMyTrack().roles.includes("WCF_Fitness_Viewer") ? [SHARED, ...WRITTEN] : [...WRITTEN, SHARED];
   const tab = asked === "first" ? tabs[0]!.key : asked;
   return (
@@ -46,7 +47,7 @@ export function FitnessPage({ tab: asked }: { tab: FitnessKind | "shared" | "fir
       <nav className="vtabs" aria-label="Member fitness">
         {tabs.map((t) => <a key={t.key} href={t.href} onClick={onLink} aria-current={t.key === tab ? "page" : undefined}>{t.label}</a>)}
       </nav>
-      {tab === "shared" ? <Shared /> : <Items key={tab} kind={tab} />}
+      {tab === "shared" ? <Shared /> : tab === "leaderboard" ? <LeaderboardStaff /> : <Items key={tab} kind={tab} />}
     </>
   );
 }

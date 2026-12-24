@@ -119,15 +119,15 @@ function SignedIn({ page, n, event, tab, lift, session, onEnd, refresh }: { page
       {waiting || lost || dogDown ? (who.down || dogDown ? (
         <p className="error" role="alert">We can&rsquo;t show this page right now. <button type="button" className="link-btn" onClick={() => { if (who.down) who.retry(); if (dogDown) dog.retry(); }}>Try again</button></p>
       ) : <p className="empty">Loading…</p>) : (
-        <Pages page={page} n={n} event={event} tab={tab} lift={lift} session={session} onEnd={onEnd} me={who.me} handler={handler} setHandler={setHandler} />
+        <Pages page={page} n={n} event={event} tab={tab} lift={lift} session={session} onEnd={onEnd} me={who.me} place={place} handler={handler} setHandler={setHandler} />
       )}
       {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
     </MemberFrame>
   );
 }
 
-function Pages({ page, n, event, tab, lift, session, onEnd, me, handler, setHandler }: {
-  page: SignedInPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; session: MemberSessionInfo; onEnd: (why: string) => void; me: MemberMe | null; handler: HandlerInfo | null; setHandler: (h: HandlerInfo) => void;
+function Pages({ page, n, event, tab, lift, session, onEnd, me, place, handler, setHandler }: {
+  page: SignedInPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; session: MemberSessionInfo; onEnd: (why: string) => void; me: MemberMe | null; place: ReturnType<typeof usePlace>; handler: HandlerInfo | null; setHandler: (h: HandlerInfo) => void;
 }) {
   const supporter = me?.program === false;
   return (
@@ -148,7 +148,7 @@ function Pages({ page, n, event, tab, lift, session, onEnd, me, handler, setHand
       {page === "messages" && <MessagesPage onEnd={onEnd} />}
       {page === "dog" && <DogPage info={handler} onEnd={onEnd} onChanged={setHandler} />}
       {page === "practice" && <PracticePage info={handler} onEnd={onEnd} />}
-      {page === "fitness" && <FitnessPage tab={tab ?? ""} lift={lift} onEnd={onEnd} />}
+      {page === "fitness" && <FitnessPage tab={tab ?? ""} lift={lift} graduate={place ? place.finished : null} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} onEnd={onEnd} />}
       {page === "dogLessons" && <DogLessonsPage info={handler} open={session.dogLessonsOpen} onEnd={onEnd} />}
       {page === "account" && <AccountPage onEnd={onEnd} supporter={supporter} />}

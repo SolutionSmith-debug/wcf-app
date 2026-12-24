@@ -125,7 +125,7 @@ export type Route =
   /** Photos and a caption for a sponsor to post. */
   | { name: "sponsorShare" }
   /** What WCF shows on the member's Fitness page, and the logs members share. */
-  | { name: "fitness"; tab: FitnessKind | "shared" | "first" }
+  | { name: "fitness"; tab: FitnessKind | "shared" | "leaderboard" | "first" }
   /** Who signed up for which events, one event's list, and one person's events and staff notes. */
   | { name: "eventSignups"; tab: "events" | "people" }
   | { name: "eventSignupsEvent"; id: string }
@@ -242,7 +242,7 @@ export function parse(loc: Location): Route {
   if (p === "/donor-pages") return { name: "donorPages", tab: q.get("tab") === "sponsor" ? "sponsor" : "money" };
   if (p === "/fitness") {
     const t = q.get("tab");
-    return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "programs" ? "Program" : t === "exercises" ? "Exercise" : t === "shared" ? "shared" : t === "workouts" ? "Workout" : "first" };
+    return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "programs" ? "Program" : t === "exercises" ? "Exercise" : t === "shared" || t === "leaderboard" ? t : t === "workouts" ? "Workout" : "first" };
   }
   if (p === "/event-signups") return { name: "eventSignups", tab: q.get("tab") === "people" ? "people" : "events" };
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);

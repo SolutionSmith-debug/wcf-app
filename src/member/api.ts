@@ -12,6 +12,8 @@ import type { MyCard, MyTable } from "../lib/event-plan";
 import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
+import type { MemberLeaders, ResultInput } from "../lib/leaderboard";
+import { sendInPieces } from "./upload";
 import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { LiftInput, MemberLifting } from "../lib/lifting";
 import type { MemberAttendance } from "../lib/attendance-types";
@@ -152,6 +154,11 @@ export const memberApi = {
   lifting: () => send<MemberLifting>("/api/member/fitness/programs"),
   saveLift: (v: LiftInput) => post<{ ok: true }>("/fitness/lift", { ...v }),
   restartProgram: (program: string) => post<{ ok: true }>("/fitness/lift/restart", { program }),
+  leaders: () => send<MemberLeaders>("/api/member/leaderboard"),
+  sendPhotoProof: (v: ResultInput, jpeg: string) => post<{ ok: true }>("/leaderboard/photo", { ...v, jpeg }),
+  sendVideoProof: (v: ResultInput, video: Blob, type: string, onProgress: (sent: number, total: number) => void, signal: AbortSignal) =>
+    sendInPieces<{ ok: true }>("/api/member/leaderboard/video", video, { ...v, type }, {}, onProgress, signal),
+  removeResult: (result: string) => post<{ ok: true }>("/leaderboard/remove", { result }),
   joinChallenge: (challenge: string, join: boolean) => post<{ joined: boolean }>("/fitness/challenge", { challenge, join }),
   shareFitness: (on: boolean) => post<FitnessShare>("/fitness/share", on ? { on, version: SHARE_TERMS.version } : { on }),
   certificate: () => send<MemberCertificate>("/api/member/certificate"),
