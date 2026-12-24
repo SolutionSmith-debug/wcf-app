@@ -243,6 +243,8 @@ private class WCF_FitnessTest {
             e.put('id', saved.get('id'));
             e.put('version', saved.get('version'));
             System.assertEquals('Bands', staff('save', e, 200).get('activity'));
+            e.put('id', null);
+            e.put('version', null);
             e.put('video', 'https://x');
             staff('save', e, 400);
             Map<String, Object> bare = programInput();
