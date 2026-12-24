@@ -1,6 +1,7 @@
 import "../styles/home.css";
 import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api";
+import { reasonWords, statusWords } from "../lib/followups";
 import { ago, timeOfDay, titleClass } from "../lib/format";
 import { onLink } from "../lib/router";
 import { TODO_AREAS, needsToday, peopleIn, restByTrack, type TodoData, type TodoShop } from "../lib/todo";
@@ -102,13 +103,10 @@ function Today({ d, missing, items, waiting, safety }: { d: TodoData | null; mis
   );
 }
 
-const STATUS_WORDS: Record<string, string> = { "Pending Outreach": "not contacted yet", Contacted: "contacted, not finished" };
-const REASON_WORDS: Record<string, string> = { "High-Risk Result": "High-risk result", "Call Request": "Asked for a call", "New Interest": "New interest form", "Service Dog Application": "Service dog application", "Website Inquiry": "Website inquiry", "Partnership Inquiry": "Partner inquiry", "Volunteer Application": "Volunteer application", "Check-in Follow-up": "Check-in follow-up" };
-
 function TodayRow({ i }: { i: WorkItem }) {
   // Website and partner inquiries can have no person page: they are worked on the community summary.
   const href = i.personId ? `/person/${i.personId}#follow-up-${i.id}` : i.track === "community" ? "/summary/community" : "/work?filter=all";
-  const about = [REASON_WORDS[i.reason] ?? i.reason, STATUS_WORDS[i.status] ?? i.status.toLowerCase(), `opened ${ago(i.openedOn)}`, i.mine ? "yours" : "unassigned"];
+  const about = [reasonWords(i.reason), statusWords(i.status, true), `opened ${ago(i.openedOn)}`, i.mine ? "yours" : "unassigned"];
   return (
     <li className={i.priority === 1 ? "today-row risk" : "today-row"}>
       <a className="work-name" href={href} onClick={onLink}>{i.personName}</a>

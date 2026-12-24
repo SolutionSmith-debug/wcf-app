@@ -10,14 +10,14 @@ import { ReadingHelp, ReadingHelpButton, useTextSize, type TextSize } from "./Re
 import { Icon } from "../components/Icon";
 import { OwnMenu } from "../components/OwnMenu";
 import { BackButton } from "../components/BackButton";
-import { memberParent } from "../lib/back";
+import { memberParent, memberRecord } from "../lib/back";
 import { useMenuHidden } from "../lib/useMenuHidden";
 import { fits, memberGroups } from "../lib/member-menu";
 import type { MemberPlace } from "../lib/member-events";
 import { memberMenu } from "../lib/useOwnMenu";
 
 /** What the Back button calls the pages that aren't in the menu. */
-const UNLISTED: Partial<Record<MemberPage, string>> = { certificate: "certificate", photo: "photo", messages: "messages", pass: "volunteer pass" };
+const UNLISTED: Partial<Record<MemberPage, string>> = { certificate: "certificate", photo: "photo", messages: "messages", pass: "volunteer pass", dogLessons: "3D dog lessons" };
 /** Every member page in its area, whoever it is for. */
 const EVERY_MEMBER_PAGE = memberGroups(MEMBER_MENU);
 /** How much each text size enlarges the page (the same numbers as the zoom rules in app.css). */
@@ -52,7 +52,7 @@ function useMedia(query: string): boolean {
  * `narrow` is for the sign-in, join and new-password forms: a shorter line, so the fields aren't stretched.
  * Text size and read-aloud open from the "Reading help" button in the header, on every screen.
  */
-export function MemberFrame({ title, onSignOut, sample, shared = false, menu, handler = false, community = false, fitness = false, drafts = false, shop = false, program = true, place, narrow = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; shared?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; fitness?: boolean; drafts?: boolean; shop?: boolean; program?: boolean; place?: MemberPlace | null; narrow?: boolean; children: ReactNode }) {
+export function MemberFrame({ title, onSignOut, sample, shared = false, menu, handler = false, community = false, fitness = false, shop = false, program = true, place, narrow = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; shared?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; fitness?: boolean; shop?: boolean; program?: boolean; place?: MemberPlace | null; narrow?: boolean; children: ReactNode }) {
   const shown = useRef(menu);
   useEffect(() => {
     // Neutral on purpose: titles end up in browser history on shared devices.
@@ -88,10 +88,10 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
     document.addEventListener("pointerdown", press);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", press); };
   }, [open]);
-  const pages = MEMBER_MENU.filter((x) => (!x.programOnly || (program && (fits(x.page, place) || x.page === menu))) && (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu) && (!x.fitnessOnly || fitness || x.page === menu) && (!x.draftOnly || drafts || x.page === menu) && (!x.shopOnly || shop || x.page === menu));
+  const pages = MEMBER_MENU.filter((x) => (!x.programOnly || (program && (fits(x.page, place) || x.page === menu))) && (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu) && (!x.fitnessOnly || fitness || x.page === menu) && (!x.shopOnly || shop || x.page === menu));
   const labelOf = (x: (typeof MEMBER_MENU)[number]) => (x.page === "home" && !program ? "Home" : x.label);
   const home = program ? "My steps" : "Home";
-  const nameOf = (r: Route) => (r.name !== "member" || r.page === "home" ? home : UNLISTED[r.page] ?? MEMBER_MENU.find((x) => x.page === r.page)?.label ?? home);
+  const nameOf = (r: Route) => (r.name !== "member" || r.page === "home" ? home : memberRecord(r) ?? UNLISTED[r.page] ?? MEMBER_MENU.find((x) => x.page === r.page)?.label ?? home);
   const now = pages.find((x) => x.page === menu), here = now ? labelOf(now) : title;
   return (
     <div className="member" data-text={textSize} data-wide={wide ? "" : undefined} data-folded={folded ? "" : undefined} data-arranging={wide && arranging ? "" : undefined}>
@@ -168,12 +168,16 @@ export function fullDate(ymd: string | null): string {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
 }
 
-/** Shows a problem or a confirmation and moves to it, so it is seen and read out. */
-export function Message({ msg }: { msg: { ok: boolean; text: string } | null }) {
+/**
+ * Shows a problem or a confirmation and moves to it, so it is seen and read out.
+ * near: it sits beside the button that was pressed, so the page moves only as far as it takes to show it.
+ */
+export function Message({ msg, near = false }: { msg: { ok: boolean; text: string } | null; near?: boolean }) {
   const ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (msg) ref.current?.focus();
-  }, [msg]);
+    if (msg) ref.current?.focus({ preventScroll: near });
+    if (msg && near) ref.current?.scrollIntoView({ block: "nearest" });
+  }, [msg, near]);
   return msg ? <p ref={ref} tabIndex={-1} className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p> : null;
 }
 

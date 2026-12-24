@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Also_Called__c</fullName>
+    <description>Exercise only: other names a program may use for it, one per line.</description>
+    <label>Also Called</label>
+    <length>2000</length>
+    <type>LongTextArea</type>
+    <visibleLines>6</visibleLines>
+</CustomField>

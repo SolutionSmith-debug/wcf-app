@@ -17,6 +17,11 @@ export function shortDate(ymdOrIso: string | null): string {
   return Number.isNaN(t) ? "" : new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
+/** "Dec 14", for a row in a list of nearby dates. A calendar day, so read in UTC. */
+export function monthDay(ymd: string): string {
+  return new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+}
+
 /** Today as YYYY-MM-DD in Eastern time (WCF's working day; Salesforce uses the same). */
 export function todayEt(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nextCameFrom, readCameFrom, routeAt } from "../src/lib/router";
-import { memberParent, staffBackLabel, staffParent } from "../src/lib/back";
+import { memberParent, memberRecord, staffBackLabel, staffParent } from "../src/lib/back";
 
 const ID = "a0YSAMPLE000004";
 
@@ -41,6 +41,19 @@ describe("the Back button", () => {
     expect(memberParent(routeAt("/member/checks/3"), "My steps")?.href).toBe("/member/checks");
     expect(memberParent(routeAt("/member/events"), "Home")).toEqual({ href: "/member", label: "Home" });
     expect(memberParent(routeAt("/member"), "Home")).toBeNull();
+  });
+
+  it("goes up from an exercise to its day, and from a day to its program, whatever was opened beside it", () => {
+    const day = "/member/fitness/programs/strong/1/1";
+    let came = nextCameFrom("/member/fitness/programs/strong", day, null);
+    came = nextCameFrom(day, "/member/fitness/programs/strong/1/2", came);
+    expect(came).toEqual({ from: "/member/fitness/programs/strong", steps: 2 });
+    expect(memberParent(routeAt(`${day}/2`), "My steps")?.href).toBe(day);
+    expect(memberParent(routeAt(day), "My steps")?.href).toBe("/member/fitness/programs/strong");
+    expect(memberParent(routeAt("/member/fitness/programs/strong"), "My steps")?.href).toBe("/member/fitness/programs");
+    expect(memberParent(routeAt("/member/practice/sit"), "My steps")?.href).toBe("/member/practice");
+    expect(memberParent(routeAt("/member/fitness"), "My steps")?.href).toBe("/member");
+    expect(memberRecord(routeAt(day))).toBe("the whole day");
   });
 
   it("names a record in plain words, never whose it is", () => {

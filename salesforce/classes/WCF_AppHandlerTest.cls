@@ -114,6 +114,7 @@ private class WCF_AppHandlerTest {
             new WCF_Practice_Session__c(Handler__c = a.Id, Dog__c = d.Id, Practice_Date__c = Date.today(), Minutes__c = 20, Skills__c = skill, Handler_Note__c = 'Calm'),
             new WCF_Practice_Session__c(Handler__c = a.Id, Dog__c = d.Id, Practice_Date__c = Date.today().addDays(-200), Minutes__c = 30, Skills__c = skill)
         };
+        insert new WCF_Command_Level__c(Handler__c = a.Id, Dog__c = d.Id, Skill__c = skill, Percent__c = 70, Set_On__c = System.now());
         System.runAs(staff()) {
             Map<String, Object> r = call('GET', 'practice', new Map<String, String>{ 'weeks' => '8' }, null);
             System.assertEquals(200, r.get('_status'), r);
@@ -121,6 +122,7 @@ private class WCF_AppHandlerTest {
             List<Object> sessions = (List<Object>) r.get('sessions');
             System.assertEquals(1, sessions.size(), 'only the weeks asked for');
             System.assertEquals('Calm', ((Map<String, Object>) sessions[0]).get('note'));
+            System.assertEquals('70', String.valueOf(((Map<String, Object>) ((List<Object>) r.get('levels'))[0]).get('percent')));
             System.assertEquals(400, call('GET', 'practice', new Map<String, String>{ 'weeks' => '0' }, null).get('_status'));
             System.assertEquals(400, call('GET', 'practice', new Map<String, String>{ 'weeks' => '27' }, null).get('_status'));
             System.assertEquals(400, call('GET', 'practice', null, null).get('_status'));

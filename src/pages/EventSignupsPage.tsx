@@ -1,33 +1,25 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Facts, NoteForm, NoteRow, STATE_WORDS, factsFrom, hoursWords } from "../components/EventNotes";
 import { EventTabs, usePartOf } from "../components/events/EventTabs";
-import { FirstRows } from "../components/FirstRows";
-import { Hit } from "../components/PersonFind";
 import { Section } from "../components/Section";
 import { signupsApi, signupsErrorText } from "../lib/event-signups-api";
-import { EVENT_KIND_WORDS as KIND, priorityTypes, type EventCounts, type PersonSignups, type SignupPerson, type SignupState, type TrackedPeople } from "../lib/event-signups";
+import { EVENT_KIND_WORDS as KIND, priorityTypes, type EventCounts, type PersonSignups, type SignupPerson, type SignupState } from "../lib/event-signups";
 import { fullDay, fullDays } from "../lib/format";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
-import { useSettled } from "../lib/useLiveSearch";
 import "../styles/events.css";
-import { PageTabs } from "../components/PageTabs";
 
-const PersonLink = ({ id, name }: { id: string; name: ReactNode }) => <a className="plink" href={`/event-signups/person/${id}`} onClick={onLink}>{name}</a>;
+const PersonLink = ({ id, name }: { id: string; name: string }) => <a className="plink" href={`/event-signups/person/${id}`} onClick={onLink}>{name}</a>;
 
-/** Event sign-ups: who signed up for which events, by event and by person, and staff notes on how it went. */
-export function EventSignupsPage({ tab }: { tab: "events" | "people" }) {
+/** Event sign-ups: who signed up for which events, and staff notes on how it went. Looking for a person is on Volunteers (Seth, Dec 23 2026: one place). */
+export function EventSignupsPage() {
   return (
     <>
       <div className="page-head">
         <h1>Event sign-ups</h1>
-        <p className="fresh">Who signed up for what, who came, and how it went. From Salesforce.</p>
+        <p className="fresh">Who signed up for what, who came, and how it went. From Salesforce. Looking for someone, or for who to ask? <a href="/volunteers" onClick={onLink}>Volunteers</a> has everyone in one list.</p>
       </div>
-      <PageTabs label="Event sign-ups" tabs={[
-        { href: "/event-signups", label: "By event", on: tab === "events" },
-        { href: "/event-signups?tab=people", label: "By person", on: tab === "people" },
-      ]} />
-      {tab === "events" ? <ByEvent /> : <ByPerson />}
+      <ByEvent />
     </>
   );
 }
@@ -69,63 +61,6 @@ function EventTable({ events, past }: { events: EventCounts[]; past?: boolean })
         ))}
       </tbody>
     </table>
-  );
-}
-
-function ByPerson() {
-  const [text, setText] = useState("");
-  const [type, setType] = useState<string | null>(null);
-  // Names only on this list, so it answers from the first letter.
-  const { settled: q, now } = useSettled(text);
-  const { data, err } = useData<TrackedPeople>(() => signupsApi.people(q, type), `${q}|${type}`, { text: signupsErrorText });
-  // The last list stays while the next letter's loads, but never under another kind of event's name.
-  const [last, setLast] = useState<{ d: TrackedPeople; q: string; type: string | null } | null>(null);
-  useEffect(() => { if (data) setLast({ d: data, q, type }); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
-  const kept = !err && last?.type === type ? last : null, d = data ?? kept?.d ?? null, named = data ? q : kept?.q ?? "";
-  // The chips stay while a new list loads.
-  const [types, setTypes] = useState<string[]>([]);
-  useEffect(() => { if (d) setTypes(d.types); }, [d]);
-  const id = useId();
-  return (
-    <>
-      <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); now(); }}>
-        <label htmlFor={`${id}-q`}>Find someone by name</label>
-        <div className="search-row find-row">
-          <input id={`${id}-q`} type="search" value={text} maxLength={60} autoComplete="off" spellCheck={false} aria-describedby={`${id}-hint`} onChange={(e) => setText(e.target.value)} />
-        </div>
-        <p id={`${id}-hint`} className="hint">The list narrows as you type.</p>
-        <p className="sr-only" role="status">{d && named ? `${d.people.length} ${d.people.length === 1 ? "person" : "people"} for “${named}”` : ""}</p>
-      </form>
-      {types.length > 0 && (
-        <div className="es-types">
-          <p id={`${id}-t`}><strong>Who to ask first for</strong></p>
-          <div className="chips wrap" role="group" aria-labelledby={`${id}-t`}>
-            <button type="button" className="chip" aria-pressed={type === null} onClick={() => setType(null)}>Everyone</button>
-            {types.map((t) => <button key={t} type="button" className="chip" aria-pressed={type === t} onClick={() => setType(type === t ? null : t)}>{t}</button>)}
-          </div>
-        </div>
-      )}
-      {err && <p className="error" role="alert">{err}</p>}
-      {!d && !err && <p className="empty">Loading…</p>}
-      {d && (
-        <Section id="es-people" title={type ?? "Everyone"} count={d.people.length} hint={type ? "People staff said to ask first, the ones with great jobs at the top." : "People who signed up for an event in the last two years, the latest first."}>
-          {d.people.length === 0 ? <p className="empty">{type ? "No notes say to ask anyone first for these yet." : named ? "Nobody by that name has signed up for an event." : "Nobody has signed up for an event yet."}</p> : (
-            <FirstRows key={type ?? ""} rows={d.people} what="people">{(shown) => (
-              <ul className="rows">
-                {shown.map((p) => (
-                  <li key={p.personId} className="es-row">
-                    {p.own ? <span>{p.name} <span className="muted small">(you)</span></span> : <PersonLink id={p.personId} name={<Hit text={p.name} q={named} />} />}
-                    <span className="row-meta">{[`${p.events} ${p.events === 1 ? "event" : "events"}`, p.came > 0 && `came to ${p.came}`, p.hours > 0 && `${hoursWords(p.hours)} given`, p.last && `latest: ${p.last}, ${fullDay(p.lastDay)}`].filter(Boolean).join(" · ")}</span>
-                    <Facts f={p} />
-                  </li>
-                ))}
-              </ul>
-            )}</FirstRows>
-          )}
-          {d.more && <p className="hint">Only the first {d.people.length} people are listed. Search by name to find someone else.</p>}
-        </Section>
-      )}
-    </>
   );
 }
 
@@ -172,7 +107,7 @@ export function EventSignupsEventPage({ id }: { id: string }) {
         <div className="ev-stat"><span className="ev-n">{n("canceled")}</span><span className="ev-l">canceled</span></div>
       </div>
       {e.kind === "volunteer" && <p><a href={`/check-in/${e.id}`} onClick={onLink}>Open this event&rsquo;s check-in list</a> to check people in or change hours.</p>}
-      {!over && <p><a href="/event-signups?tab=people" onClick={onLink}>Find people to ask first</a>, by what staff noted they&rsquo;re good for.</p>}
+      {!over && <p><a href="/volunteers" onClick={onLink}>Find people to ask first</a>, by what staff noted they&rsquo;re good for.</p>}
       {e.kind === "volunteer" && going.length > 0 && (
         <p>{agreed === 0 ? "None" : agreed} of the {going.length} {d.more ? "shown" : "who signed up"} {agreed === 1 ? "has" : "have"} agreed to WCF&rsquo;s volunteer policies and waiver in the app{agreed > 0 && ", with the date by their name"}.
           {agreed < going.length && " The website’s form asks people to agree too, but doesn’t save it on their record."}</p>

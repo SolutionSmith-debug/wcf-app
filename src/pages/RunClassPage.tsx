@@ -1,0 +1,178 @@
+import { Filter } from "../components/Filter";
+import "../styles/run-class.css";
+import { useEffect, useState } from "react";
+import { api } from "../lib/api";
+import type { AttendanceSession } from "../lib/attendance-types";
+import { longDay, shortDate } from "../lib/format";
+import { navigate, onLink } from "../lib/router";
+import { canStart, easternTime, meetingNumber, nextNight, type ClassNight, type RunClass, type ZoomNeed } from "../lib/run-class";
+import { runApi, runErrorText } from "../lib/run-class-api";
+import { useData } from "../lib/useData";
+import { Said } from "../components/Said";
+import { Section } from "../components/Section";
+import { SlideShowButton } from "../components/SlideShowButton";
+
+const NEEDS: Record<ZoomNeed, string> = {
+  dates: "all seven class dates", weekday: "the seven dates on the same weekday", time: "a start time", length: "how long each class lasts",
+};
+const slidesHref = (week: number) => `/resiliency/slides?week=${week}`;
+
+/**
+ * Run a class (Seth, Dec 23 2026: the instructor who holds the meetings "can quickly and easily set up the Zoom, edit
+ * their uploaded slides for each week, all that"). Tonight on top, then Zoom, then the seven weeks.
+ */
+export function RunClassPage({ cohort }: { cohort: string | null }) {
+  const { data: d, err, reload } = useData(() => runApi.board(cohort), cohort ?? "", { keep: true, text: runErrorText });
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t); }, []);
+  const c = d?.cohort ?? null, next = d && nextNight(d, now);
+  return (
+    <>
+      <div className="page-head">
+        <h1>Run a class</h1>
+        <p className="fresh">Zoom, the slides for each week, and what&rsquo;s left to do after class.</p>
+      </div>
+      {err && <p className="error" role="alert">{err}</p>}
+      {!d && !err && <p className="empty">Loading…</p>}
+      {d && d.classes.length > 1 && (
+        <Filter label="Class">
+          {d.classes.map((k) => <button key={k.id} type="button" className="chip" aria-pressed={c?.id === k.id} onClick={() => navigate(`/resiliency/run?cohort=${k.id}`)}>{k.name}</button>)}
+        </Filter>
+      )}
+      {d && !c && <div className="panel"><p className="empty">No class is planned or running right now. The slides for each week are below, ready for the next one.</p></div>}
+      {d && c && <Tonight key={`t${c.id}`} d={d} id={c.id} night={next} now={now} />}
+      {d && c && <Zoom key={`z${c.id}`} d={d} id={c.id} reload={reload} />}
+      {d && <Weeks key={`w${c?.id}`} d={d} next={next} />}
+    </>
+  );
+}
+
+function Tonight({ d, id, night, now }: { d: RunClass; id: string; night: ClassNight | null; now: number }) {
+  const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null), [link, setLink] = useState<string | null>(null);
+  if (!night) return <section className="panel run-tonight" aria-labelledby="rc-next"><h2 id="rc-next">{d.cohort!.name}</h2><p>{d.nights.some((n) => n.date) ? "All seven classes are over. What's left to do after class is below." : "This class has no dates yet. They are set on the class in Salesforce."}</p></section>;
+  const deck = d.decks[night.week - 1], open = canStart(night, now), tonight = night.date === d.today;
+  const start = async () => {
+    // The window has to open on the click itself, or the browser blocks it; its address comes a moment later.
+    const w = window.open("", "_blank");
+    setBusy(true);
+    setErr(null);
+    setLink(null);
+    try {
+      const { url } = await runApi.start(id);
+      if (w) { w.opener = null; w.location.replace(url); } else setLink(url);
+    } catch (e) {
+      w?.close();
+      setErr(runErrorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="panel run-tonight" aria-labelledby="rc-next">
+      <p className="run-when">{tonight ? "Tonight" : "Next class"}</p>
+      <h2 id="rc-next">Week {night.week}{deck.title && `: ${deck.title}`}</h2>
+      <p>{[longDay(night.date), easternTime(night.at)].filter(Boolean).join(", ")}{d.cohort!.minutes && night.at ? ` (${d.cohort!.minutes} minutes)` : ""}</p>
+      <p className="form-actions">
+        <button type="button" className="btn-red" disabled={!open || !d.zoom.meeting || busy} aria-describedby="rc-start-h" onClick={() => void start()}>{busy ? "Opening Zoom…" : "Start the class on Zoom"}</button>
+        {deck.slides > 0 ? <SlideShowButton week={night.week} label={`Present the Week ${night.week} slides`} /> : <a className="btn-line" href={slidesHref(night.week)} onClick={onLink}>Add the Week {night.week} slides</a>}
+      </p>
+      <p className="hint" id="rc-start-h">
+        {!d.zoom.meeting ? "Zoom isn't set up for this class yet. See the next section."
+          : !night.opens ? "This class has no start time yet."
+          : open ? "Opens the meeting with you as the host. If Zoom asks you to sign in instead, use WCF's class host account or call the office."
+          : `Opens at ${easternTime(night.opens)}${tonight ? "" : ` on ${longDay(night.date)}`}, two hours before class.`}
+      </p>
+      {link && <p role="status">Your browser blocked the new window. <a href={link} target="_blank" rel="noreferrer">Open the meeting here</a>.</p>}
+      {err && <p className="error" role="alert">{err}</p>}
+    </section>
+  );
+}
+
+function Zoom({ d, id, reload }: { d: RunClass; id: string; reload: () => void }) {
+  const z = d.zoom, left = Math.max(0, z.people - z.linked), finished = d.cohort!.status === "Completed";
+  const [asked, setAsked] = useState(false), [waiting, setWaiting] = useState(0), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  const done = !!z.meeting && left === 0;
+  // Salesforce does this in the background, so look again a few times.
+  useEffect(() => {
+    if (!waiting || done) return;
+    const t = window.setTimeout(() => { reload(); setWaiting((n) => (n >= 8 ? 0 : n + 1)); }, 8_000);
+    return () => window.clearTimeout(t);
+  }, [waiting, done, reload]);
+  const go = async () => {
+    setBusy(true);
+    setErr(null);
+    try { await runApi.zoom(id); setAsked(false); setWaiting(1); reload(); } catch (e) { setErr(runErrorText(e)); } finally { setBusy(false); }
+  };
+  const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+  return (
+    <Section id="zoom" title="Zoom for this class">
+      <dl className="facts">
+        <div><dt>Meeting</dt><dd>{z.meeting ? meetingNumber(z.meeting) : "Not set up yet"}</dd></div>
+        <div><dt>When</dt><dd>{d.cohort!.dayTime ?? (easternTime(d.nights[0].at) || "No time set")}</dd></div>
+        <div><dt>Have their own link</dt><dd>{z.people ? `${z.linked} of ${z.people}` : "Nobody enrolled yet"}</dd></div>
+      </dl>
+      {done && <p className="hint">One meeting covers all seven weeks. Anyone added to the class later gets a link of their own.</p>}
+      {z.needs.length > 0 && !z.meeting && <p>Before Zoom can be set up, the class needs {z.needs.map((n) => NEEDS[n]).join(", ").replace(/, ([^,]*)$/, " and $1")}. They are set on the class in Salesforce.</p>}
+      {waiting > 0 && !done && <p role="status">Setting it up. This usually takes a minute or two, and this page updates by itself.</p>}
+      {!done && !finished && !waiting && (z.meeting || z.needs.length === 0) && !asked && (
+        <button type="button" className="btn-line" onClick={() => setAsked(true)}>{z.meeting ? `Send ${people(left)} a Zoom link` : "Set up Zoom"}</button>
+      )}
+      {asked && !done && (
+        <div className="run-ask" role="group" aria-label="Before you set up Zoom">
+          <p>{z.meeting ? "" : "This makes one Zoom meeting for all seven weeks. "}{left ? <>Zoom then <strong>emails {people(left)}</strong> in this class their own link right away.</> : "Nobody is enrolled yet, so nobody is emailed."}</p>
+          <p className="form-actions">
+            <button type="button" className="btn-red" disabled={busy} onClick={() => void go()}>{busy ? "Working…" : z.meeting ? "Send the links" : "Set it up"}</button>
+            <button type="button" className="btn-line" onClick={() => setAsked(false)}>Not now</button>
+          </p>
+        </div>
+      )}
+      {err && <p className="error" role="alert">{err}</p>}
+      <Said text={waiting > 0 && done ? "Zoom is ready, and everyone in the class has their own link." : null} />
+    </Section>
+  );
+}
+
+const RECORDING: Record<string, string> = { waiting: "Recording waiting to be approved", approved: "Recording approved", sent: "Make-up links sent" };
+
+function Weeks({ d, next }: { d: RunClass; next: ClassNight | null }) {
+  const [nights, setNights] = useState<AttendanceSession[]>([]);
+  const id = d.cohort?.id ?? null, over = d.nights.some((n) => n.date && n.date < d.today);
+  useEffect(() => {
+    if (!id || !over) return;
+    let live = true;
+    // Attendance has its own access rule: without it, the weeks simply don't show who came.
+    api.attendance(id).then((a) => live && setNights(a.sessions)).catch(() => undefined);
+    return () => { live = false; };
+  }, [id, over]);
+  const at = id && encodeURIComponent(id);
+  return (
+    <Section id="weeks" title="The seven weeks" hint="Every class uses the same slides, so a change to a week shows up for all of them.">
+      <ul className="rows run-weeks">
+        {d.nights.map((n) => {
+          const deck = d.decks[n.week - 1], a = nights.find((x) => x.week === n.week), past = !!n.date && n.date < d.today, now = next?.week === n.week;
+          return (
+            <li key={n.week} className={now ? "run-now" : undefined}>
+              <div className="run-week">
+                <h3>Week {n.week}{now && <span className="tag">{n.date === d.today ? "Tonight" : "Next"}</span>}</h3>
+                <p>{deck.title || <span className="muted">No slides yet</span>}</p>
+                <p className="row-meta">{[n.date && `${past ? "Held " : ""}${shortDate(n.date)}`, deck.slides > 0 && `${deck.slides} ${deck.slides === 1 ? "slide" : "slides"}`, deck.savedOn && `changed ${shortDate(deck.savedOn)}`].filter(Boolean).join(" · ")}</p>
+                {past && at && (
+                  <p className="run-after">
+                    {a?.recorded && <span>{a.present + a.partial} came, {a.absent} missed</span>}
+                    {a?.recording && RECORDING[a.recording] && <a href={`/resiliency?cohort=${at}#attendance`} onClick={onLink}>{RECORDING[a.recording]}</a>}
+                    <a href={`/resiliency/notes?cohort=${at}`} onClick={onLink}>Class notes<span className="sr-only"> for week {n.week}</span></a>
+                    <a href={`/weekly-checks?tab=scores&cohort=${at}&week=${n.week}`} onClick={onLink}>Weekly check<span className="sr-only"> for week {n.week}</span></a>
+                  </p>
+                )}
+              </div>
+              <span className="run-acts">
+                <a className="btn-line" href={slidesHref(n.week)} onClick={onLink}>{deck.slides ? "Edit slides" : "Add slides"}<span className="sr-only"> for week {n.week}</span></a>
+                {deck.slides > 0 && <SlideShowButton week={n.week} />}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+}

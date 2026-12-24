@@ -1,11 +1,14 @@
 /**
  * WCF_Fitness: what the member side (WCF_MemberFitness) and the staff side (WCF_AppFitness) of the Fitness page share
- * (Seth and A.J., Dec 23 2026: a workout log, WCF workouts, challenges and recipes, built in). Not a REST class.
+ * (Seth and A.J., Dec 23 2026: a workout log, WCF workouts, challenges and recipes, built in;
+ * lifting programs with exercise pages and logged sets, Seth the same day). Not a REST class.
  *
  * Runs without sharing: nobody has access to these objects, so the two REST classes decide who gets an answer.
  */
 public without sharing class WCF_Fitness {
-    public static final String WORKOUT = 'Workout', CHALLENGE = 'Challenge', RECIPE = 'Recipe';
+    public static final String WORKOUT = 'Workout', CHALLENGE = 'Challenge', RECIPE = 'Recipe', PROGRAM = 'Program', EXERCISE = 'Exercise';
+    /** What the Fitness page shows besides lifting. Programs and exercises are long, so a member's page asks for them on their own. */
+    public static final Set<String> CARDS = new Set<String>{ WORKOUT, CHALLENGE, RECIPE }, LIFTING = new Set<String>{ PROGRAM, EXERCISE };
     /** A challenge that is over stays on members' pages this long, so they can see how they did. */
     public static final Integer OVER_DAYS = 14;
 
@@ -27,22 +30,26 @@ public without sharing class WCF_Fitness {
         return out;
     }
 
-    /** Every workout, challenge and recipe, or only the ones members can see. */
-    public static List<WCF_Fitness_Item__c> items(Boolean shownOnly) {
+    /** Everything of these kinds, or only what members can see. */
+    public static List<WCF_Fitness_Item__c> items(Boolean shownOnly, Set<String> kinds) {
         List<WCF_Fitness_Item__c> out = new List<WCF_Fitness_Item__c>();
         Date gone = today().addDays(-OVER_DAYS);
         for (WCF_Fitness_Item__c i : [SELECT Id, Kind__c, Title__c, About__c, Activity__c, Minutes__c, Level__c, Needs__c, Steps__c, Serves__c, Goal_Type__c, Goal__c,
-                Starts_On__c, Ends_On__c, Shown__c, Shown_On__c, Shown_By__r.Name FROM WCF_Fitness_Item__c ORDER BY CreatedDate DESC, Id DESC LIMIT 400])
+                Starts_On__c, Ends_On__c, Plan__c, Watch__c, Swap__c, Video__c, Also_Called__c, Shown__c, Shown_On__c, Shown_By__r.Name
+                FROM WCF_Fitness_Item__c WHERE Kind__c IN :kinds ORDER BY CreatedDate DESC, Id DESC LIMIT 400])
             if (!shownOnly || (i.Shown__c && (i.Kind__c != CHALLENGE || i.Ends_On__c >= gone))) out.add(i);
         return out;
     }
 
     public static Map<String, Object> view(WCF_Fitness_Item__c i) {
-        return new Map<String, Object>{
+        Map<String, Object> v = new Map<String, Object>{
             'id' => i.Id, 'kind' => i.Kind__c, 'title' => i.Title__c, 'about' => i.About__c, 'activity' => i.Activity__c, 'minutes' => i.Minutes__c, 'level' => i.Level__c,
             'needs' => rows(i.Needs__c), 'steps' => rows(i.Steps__c), 'serves' => i.Serves__c, 'goalType' => i.Goal_Type__c, 'goal' => i.Goal__c,
             'starts' => day(i.Starts_On__c), 'ends' => day(i.Ends_On__c)
         };
+        if (i.Kind__c == PROGRAM) v.put('plan', i.Plan__c);
+        if (i.Kind__c == EXERCISE) v.putAll(new Map<String, Object>{ 'watch' => rows(i.Watch__c), 'swap' => i.Swap__c, 'video' => i.Video__c, 'also' => rows(i.Also_Called__c) });
+        return v;
     }
     static List<String> rows(String s) {
         List<String> out = new List<String>();

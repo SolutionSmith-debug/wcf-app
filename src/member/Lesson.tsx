@@ -1,6 +1,7 @@
 import "../styles/lesson.css";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { Lesson, LessonBlock, LessonLine, LessonStep } from "../lib/training-types";
+import { startSlide } from "../lib/slides-seen";
+import type { Lesson, LessonBlock, LessonLine } from "../lib/training-types";
 
 /** Text with **bold** in it. */
 function Rich({ text }: { text: string }) {
@@ -59,66 +60,72 @@ function Line({ l }: { l: LessonLine }) {
   );
 }
 
-const nameOf = (s: LessonStep, i: number) => `${i + 1}. ${s.title}`;
-
-function startAt(steps: number): number {
-  const q = Number(new URLSearchParams(location.search).get("part"));
-  return Number.isInteger(q) && q >= 1 && q <= steps ? q - 1 : 0;
-}
-
-/** A module's slides one at a time, each with its notes under it. The part being read is in the address, so a reload keeps the place. */
-export function LessonView({ lesson, n, toQuiz }: { lesson: Lesson; n: number; toQuiz: boolean }) {
+/**
+ * A lesson's slides (a module's, or a command's on the Practice log), one at a time and in order: the slide, Back and Next, then its written part. Only slides already seen can be
+ * picked from the list. The slide is in the address, so a reload keeps the place.
+ * href: the page they are on. open: how many they may open. onSeen: they moved on to one more. after: what shows under the last slide.
+ */
+export function LessonView({ lesson, href, open, onSeen, onQuiz, after }: {
+  lesson: Lesson; href: string; open: number; onSeen?: (count: number) => void; onQuiz?: () => void; after?: ReactNode;
+}) {
   const { steps } = lesson;
-  const [at, setAt] = useState(() => startAt(steps.length));
+  const [at, setAt] = useState(() => startSlide(steps.length, open, Number(new URLSearchParams(location.search).get("part"))));
   const moved = useRef(false);
   const head = useRef<HTMLHeadingElement>(null);
   const pick = useId();
   const s = steps[at];
+  const last = at === steps.length - 1;
   const firstHeading = s.notes.findIndex((b) => b.kind === "h" && !b.small);
   const go = (i: number) => {
     moved.current = true;
-    history.replaceState(history.state, "", `/member/training/${n}${i ? `?part=${i + 1}` : ""}`);
+    history.replaceState(history.state, "", `${href}?part=${i + 1}`);
     setAt(i);
   };
+  // Seen once it is on the screen, so a lesson of one slide opens its quiz too.
+  useEffect(() => { if (at + 1 >= open) onSeen?.(at + 1); }, [at, open, onSeen]);
   useEffect(() => {
     if (!moved.current) return;
     head.current?.focus({ preventScroll: true });
     head.current?.scrollIntoView({ block: "start" });
   }, [at]);
-  const quiz = () => {
-    const h = document.getElementById("quiz-h");
-    h?.focus({ preventScroll: true });
-    h?.scrollIntoView({ block: "start" });
-  };
+  const next = last
+    ? onQuiz && <button type="button" className="btn-red" onClick={onQuiz}>Go to the quiz</button>
+    : <button type="button" className="btn-red" onClick={() => go(at + 1)}>Next</button>;
   return (
-    <section className="panel lesson" aria-labelledby="lesson-h">
-      <div className="panel-head">
-        <h2 id="lesson-h">Lesson</h2>
-        <span className="progress">Part {at + 1} of {steps.length}</span>
-      </div>
-      <div className="ls-pick">
-        <label htmlFor={pick}>Go to a part</label>
-        <select id={pick} value={at} onChange={(e) => go(Number(e.target.value))}>
-          {steps.map((x, i) => <option key={i} value={i}>{nameOf(x, i)}</option>)}
-        </select>
-      </div>
-      <div className={s.slide === null ? "ls-part" : "ls-slide"}>
-        {s.kicker && <p className="ls-kicker">{s.kicker}</p>}
-        <h3 ref={head} tabIndex={-1}>{s.title}</h3>
-        {s.lines.length > 0 && <ul>{s.lines.map((l, i) => <Line key={i} l={l} />)}</ul>}
-      </div>
-      {s.notes.length > 0 && (
-        <div className="ls-notes">
-          {s.slide !== null && <p className="ls-notes-head">Notes for this slide</p>}
-          {s.notes.map((b, i) => <Block key={i} b={b} under={firstHeading >= 0 && i > firstHeading} />)}
+    <>
+      <section className="panel lesson" aria-labelledby="lesson-h">
+        <div className="panel-head">
+          <h2 id="lesson-h" tabIndex={-1}>Slides</h2>
+          <span className="progress">{at + 1} of {steps.length}</span>
         </div>
-      )}
-      <div className="ls-nav">
-        <button type="button" className="btn-back quiet" disabled={at === 0} onClick={() => go(at - 1)}>Back</button>
-        {at < steps.length - 1
-          ? <button type="button" className="btn-red" onClick={() => go(at + 1)}>Next</button>
-          : toQuiz && <button type="button" className="btn-red" onClick={quiz}>Go to the quiz</button>}
-      </div>
-    </section>
+        <div className="ls-bar" aria-hidden="true"><span style={{ width: `${((at + 1) / steps.length) * 100}%` }} /></div>
+        <div className="ls-slide">
+          {s.kicker && <p className="ls-kicker">{s.kicker}</p>}
+          <h3 ref={head} tabIndex={-1}>{s.title}</h3>
+          {s.lines.length > 0 && <ul>{s.lines.map((l, i) => <Line key={i} l={l} />)}</ul>}
+        </div>
+        <div className="ls-nav">
+          <button type="button" className="btn-back quiet" disabled={at === 0} onClick={() => go(at - 1)}>Back</button>
+          {next}
+        </div>
+        {s.notes.length > 0 && (
+          <div className="ls-notes">
+            <p className="ls-notes-head">More on this slide</p>
+            {s.notes.map((b, i) => <Block key={i} b={b} under={firstHeading >= 0 && i > firstHeading} />)}
+          </div>
+        )}
+        {/* A long written part ends far from the buttons under the slide. */}
+        {s.notes.length > 3 && next && <div className="ls-nav ls-nav-end">{next}</div>}
+        {open > 1 && (
+          <div className="ls-pick">
+            <label htmlFor={pick}>{open < steps.length ? "Slides you’ve seen" : "All slides"}</label>
+            <select id={pick} value={at} onChange={(e) => go(Number(e.target.value))}>
+              {steps.slice(0, open).map((x, i) => <option key={i} value={i}>{i + 1}. {x.title}</option>)}
+            </select>
+          </div>
+        )}
+      </section>
+      {last && after}
+    </>
   );
 }

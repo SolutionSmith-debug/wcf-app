@@ -70,6 +70,8 @@ export interface Env {
   MEMBER_COMMUNITY?: string;
   /** "1" = the member's Fitness page is in the app (worker/fitness.ts). Only once WCF_MemberFitness, WCF_AppFitness and their objects are in that org. */
   MEMBER_FITNESS?: string;
+  /** Where members email a workout they want added to Fitness: WCF Admin. Set in wrangler.local.jsonc, never committed. Unset = WCF's info address. */
+  WORKOUT_MAIL?: string;
   /** The Contact Id of the one made-up member whose sign-in is shared, on a sandbox only (worker/shared-account.ts). A secret, not a var. */
   SHARED_MEMBER?: string;
   /**
@@ -469,7 +471,11 @@ export interface IntakeData {
   asOf: string;
   recentDays: number;
   newInterest: Block<PersonRow>;
+  /** Interest form in, not invited yet. Missing (like assessed) while Salesforce doesn't send it. */
+  interested?: Block<PersonRow>;
   invited: Block<PersonRow>;
+  /** Intake done, not on the class list yet. */
+  assessed?: Block<PersonRow>;
   awaitingCohort: Block<PersonRow>;
   newIntake: Block<PersonRow>;
 }

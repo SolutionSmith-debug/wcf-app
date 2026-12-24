@@ -98,11 +98,13 @@ private class WCF_PersonMergeTest {
             new WCF_Community_Membership__c(Group__c = walkers.Id, Member__c = g.Id), new WCF_Community_Member__c(Member__c = g.Id, Messages_On__c = true),
             new WCF_Community_Message__c(Conversation__c = talk.Id, Sender__c = g.Id, Body__c = 'Hello', Status__c = 'Shown') };
         insert new List<WCF_Community_Block__c>{ new WCF_Community_Block__c(Blocker__c = g.Id, Blocked__c = kin.Id), new WCF_Community_Block__c(Blocker__c = kin.Id, Blocked__c = g.Id) };
-        // The Fitness page: a workout, a challenge joined, and the choice to share.
+        // The Fitness page: a workout, a challenge joined, sets from a lifting program, and the choice to share.
         WCF_Fitness_Item__c walk = new WCF_Fitness_Item__c(Kind__c = 'Challenge', Title__c = 'ZZTEST walk');
         insert walk;
         insert new List<SObject>{ new WCF_Workout_Log__c(Member__c = g.Id, Done_On__c = Date.today(), Activity__c = 'Walking', Minutes__c = 20),
-            new WCF_Challenge_Entry__c(Member__c = g.Id, Item__c = walk.Id), new WCF_Fitness_Choice__c(Member__c = g.Id, Shares__c = true, Shared_From__c = Date.today(), Agreed_Version__c = '1') };
+            new WCF_Challenge_Entry__c(Member__c = g.Id, Item__c = walk.Id), new WCF_Lift_Log__c(Member__c = g.Id, Week__c = 1, Day__c = 1, Slot__c = 1, Exercise__c = 'Goblet squat', Sets__c = '8x25'),
+            new WCF_Fitness_Choice__c(Member__c = g.Id, Shares__c = true, Shared_From__c = Date.today(), Agreed_Version__c = '1') };
+        insert new WCF_Leader_Result__c(Member__c = g.Id, Event__c = 'squat', List__c = 'Men', Mark__c = 225, Done_On__c = Date.today(), State__c = 'Posted');
         insert new Note(ParentId = g.Id, Title = 'Old note', Body = 'hello');
         insert new Attachment(ParentId = g.Id, Name = 'old.txt', Body = Blob.valueOf('hello'));
         insert new npe4__Relationship__c(npe4__Contact__c = g.Id, npe4__RelatedContact__c = kin.Id, npe4__Type__c = 'Friend', npe4__Status__c = 'Current');
@@ -119,7 +121,7 @@ private class WCF_PersonMergeTest {
         Contact more = [SELECT (SELECT Id FROM WCF_Community_Posts__r), (SELECT Id FROM WCF_Community_Memberships__r), (SELECT Id FROM WCF_Community_Choices__r), (SELECT Id FROM WCF_Conversations_A__r),
             (SELECT Id FROM WCF_Conversations_B__r), (SELECT Id FROM WCF_Community_Messages__r), (SELECT Id FROM WCF_Community_Blocks__r), (SELECT Id FROM WCF_Community_Blocked__r),
             (SELECT Id FROM WCF_Class_Notes__r), (SELECT Id FROM WCF_Form_Times__r), (SELECT Id FROM Seat_Offers__r),
-            (SELECT Id FROM WCF_Workout_Logs__r), (SELECT Id FROM WCF_Challenge_Entries__r), (SELECT Id FROM WCF_Fitness_Choices__r) FROM Contact WHERE Id = :person];
+            (SELECT Id FROM WCF_Workout_Logs__r), (SELECT Id FROM WCF_Challenge_Entries__r), (SELECT Id FROM WCF_Lift_Logs__r), (SELECT Id FROM WCF_Fitness_Choices__r), (SELECT Id FROM WCF_Leader_Results__r) FROM Contact WHERE Id = :person];
         Map<String, String> same = new Map<String, String>{ 'task' => 'Tasks', 'check' => 'Assessment_Results__r', 'program' => 'WCF_Programs__r', 'class' => 'Program_Enrollments__r',
             'time' => 'WCF_Time_Entries__r', 'agreed' => 'WCF_Volunteer_Agreements__r', 'said' => 'WCF_Event_Notes__r', 'seat' => 'WCF_Event_Seats__r', 'gift' => 'npsp__Opportunities__r' };
         for (String what : same.keySet()) System.assert(new Map<Id, SObject>(kids(them, same.get(what))).containsKey(x.get(what)), stage + ' ' + what);
@@ -128,7 +130,7 @@ private class WCF_PersonMergeTest {
         for (String what : new List<String>{ 'WCF_Community_Posts__r', 'WCF_Community_Memberships__r', 'WCF_Community_Choices__r', 'WCF_Conversations_A__r',
                 'WCF_Conversations_B__r', 'WCF_Community_Messages__r', 'WCF_Community_Blocks__r', 'WCF_Community_Blocked__r',
                 'WCF_Class_Notes__r', 'WCF_Form_Times__r', 'Seat_Offers__r',
-                'WCF_Workout_Logs__r', 'WCF_Challenge_Entries__r', 'WCF_Fitness_Choices__r' })
+                'WCF_Workout_Logs__r', 'WCF_Challenge_Entries__r', 'WCF_Fitness_Choices__r', 'WCF_Leader_Results__r' })
             System.assertEquals(1, kids(more, what).size(), stage + ' ' + what);
         for (String which : new List<String>{ 'only', 'both' }) {
             Integer signUps = 0;

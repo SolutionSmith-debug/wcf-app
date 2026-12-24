@@ -5,14 +5,20 @@
 //   POST /log          {date, activity, minutes, effort, note, workout}     workout = the ref of a WCF workout, or null
 //   POST /log/remove   {entry: ref}
 //   POST /challenge    {challenge: ref, join}
+//   GET  /programs     the lifting programs and exercise pages WCF shows, and the sets they logged
+//   POST /lift         {program: ref, week, day, slot, exercise, date, sets}     one line of a program's table; no sets = take it back
+//   POST /lift/restart {program: ref}                                            the tables start empty, their history stays
 //   POST /share        {on: true, version} or {on: false}    version = the words they just read (SHARE_TERMS)
 //
 // OFF unless MEMBER_FITNESS is "1". For people in a program only (programOnly).
 //
+// Reps and weight (Seth, Dec 23 2026: "record the data for the workout, such as reps and weight") are the member's own:
+// staff never get them, whether or not the member shares.
+//
 // Sharing (Seth, Dec 23 2026: "The member can choose to share"): off until the member turns it on. Then the staff WCF chose
 // see days and minutes a week (worker/fitness-staff.ts). Members never see each other's logs, who joined a challenge or how
-// many did. The activity log gets "workout logged", "workout removed", "challenge joined", "challenge left", "sharing on" and "sharing off": never
-// what was done, for how long, or the note. No AI agent tool reads or writes this, and none may be added.
+// many did. The activity log gets "workout logged", "workout removed", "challenge joined", "challenge left", "sets logged", "sets removed", "program started over", "sharing on" and "sharing off": never
+// what was done, for how long, how much, or the note. No AI agent tool reads or writes this, and none may be added.
 //
 // The member side's rules hold: the Contact comes only from the session, records are named by sealed refs made for this
 // member alone, every answer must name the session's own Contact and is re-shaped field by field.
@@ -29,8 +35,10 @@ import { programOnly } from "./member-me";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
+import { CONTACT_EMAIL } from "../src/legal/links";
 import { isDay, prose } from "../src/lib/donor-pages";
 import { BACK_DAYS, EFFORTS, MINUTES_MAX, NOTE_MAX, SHARE_TERMS, type FitnessItem, type FitnessShare, type LoggedWorkout, type MemberFitness } from "../src/lib/fitness";
+import { LIFT_MAX, PLAN_MAX, packSets, setsOk, unpackSets, type ExercisePage, type Lift, type LiftSet, type MemberLifting, type ProgramText } from "../src/lib/lifting";
 
 export const FITNESS_BASE = "/services/apexrest/wcfmemberfitness/v1";
 
@@ -57,6 +65,32 @@ export async function shapeFitness(env: Env, contactId: string, raw: Record<stri
     activities: activityList(raw.activities), log: await some(list(raw.log, 500).map((w) => entry(env, contactId, w))),
     items: await some(list(raw.items, 400).map((i) => item(env, contactId, i))), share: share(raw),
   };
+}
+
+/** WCF Admin's address is only in the Worker's own settings (this repo is public). Unset or mistyped = WCF's info address. */
+const workoutMail = (env: Env): string => {
+  const to = (env.WORKOUT_MAIL ?? "").trim();
+  return /^[A-Za-z0-9._-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(to) ? to : CONTACT_EMAIL;
+};
+
+export async function shapeLifting(env: Env, contactId: string, raw: Record<string, unknown>): Promise<MemberLifting> {
+  const programs: ProgramText[] = [], exercises: ExercisePage[] = [], refs = new Map<string, string>();
+  for (const o of list(raw.items, 400)) {
+    const i = shapeItem(o);
+    if (!i || !isId(o.id)) continue;
+    const { title, about, activity, minutes, level, needs, steps, watch, swap, video, also } = i;
+    if (i.kind === "Exercise") exercises.push({ title, about, needs, steps, watch, swap, video, also });
+    if (i.kind !== "Program" || !i.plan) continue;
+    const ref = await refTo(env, contactId, "fititem", o.id);
+    refs.set(o.id, ref);
+    programs.push({ ref, title, about, activity, minutes, level, needs, steps, plan: i.plan });
+  }
+  const lifts = list(raw.lifts, 2000).flatMap((o): Lift[] => {
+    const week = wholeIn(o.week, PLAN_MAX.weeks), day = wholeIn(o.day, PLAN_MAX.days), slot = wholeIn(o.slot, PLAN_MAX.rows), exercise = words(o.exercise, LIFT_MAX.name), sets = unpackSets(o.sets);
+    if (!week || !day || !slot || !exercise || !sets || !isDay(o.date)) return [];
+    return [{ program: (typeof o.program === "string" && refs.get(o.program)) || null, now: o.past !== true, week, day, slot, exercise, date: o.date, sets }];
+  });
+  return { mail: workoutMail(env), programs, exercises, lifts };
 }
 
 // ── Salesforce, or sample data on localhost ──────────────────────────────────
@@ -108,6 +142,11 @@ function trouble(c: MC, what: string, e: unknown) {
   console.error(`member_fitness_${what}_failed`, a.error);
   return c.json({ error: "salesforce_unavailable" }, 502);
 }
+/** A workout has 20 or 30 sets to save, one line at a time, so lifting has a count of its own. */
+const LIFTS: Limit = { free: 300, capS: 3600 };
+const slowLifts = (c: MC) => slowDown(c.env, "member-lifts", c.get("member").memberId, LIFTS);
+/** The first day a workout can still be logged on. */
+const firstDay = (today: string): string => new Date(Date.parse(`${today}T12:00:00Z`) - BACK_DAYS * 86_400_000).toISOString().slice(0, 10);
 const slow = (c: MC) => slowDown(c.env, "member-fitness", c.get("member").memberId, LIMIT);
 
 fitness.get("/", async (c) => {
@@ -122,7 +161,7 @@ fitness.get("/", async (c) => {
 fitness.post("/log", requireAppWrite, async (c) => {
   const b = await jsonObject(c), m = c.get("member");
   if (!only(b, ["date", "activity", "minutes", "effort", "note", "workout"])) return c.json({ error: "bad_request" }, 400);
-  const today = todayEt(), first = new Date(Date.parse(`${today}T12:00:00Z`) - BACK_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const today = todayEt(), first = firstDay(today);
   const minutes = wholeIn(b.minutes, MINUTES_MAX), effort = b.effort === null ? null : EFFORTS.find((x) => x === b.effort);
   const note = b.note === null ? null : typeof b.note === "string" ? prose(b.note) || null : undefined;
   if (!isDay(b.date) || b.date > today || b.date < first || typeof b.activity !== "string" || !b.activity || b.activity.length > 60 || !minutes || effort === undefined || note === undefined || (note?.length ?? 0) > NOTE_MAX)
@@ -171,6 +210,56 @@ fitness.post("/challenge", requireAppWrite, async (c) => {
     return c.json({ joined: b.join });
   } catch (e) {
     return trouble(c, "challenge", e);
+  }
+});
+
+fitness.get("/programs", async (c) => {
+  const id = c.get("member").contactId;
+  try {
+    return c.json(await shapeLifting(c.env, id, await ask(c.env, mock(c), "/programs", id)));
+  } catch (e) {
+    return trouble(c, "programs", e);
+  }
+});
+
+const setsIn = (x: unknown): LiftSet[] | null => {
+  if (!Array.isArray(x) || x.length > LIFT_MAX.sets) return null;
+  const sets = x.map((s) => obj(s));
+  return sets.every((s) => Object.keys(s).length === 2 && typeof s.reps === "number" && (s.pounds === null || typeof s.pounds === "number")) && setsOk(sets as unknown as LiftSet[]) ? (sets as unknown as LiftSet[]) : null;
+};
+fitness.post("/lift", requireAppWrite, async (c) => {
+  const b = await jsonObject(c), m = c.get("member");
+  if (!only(b, ["program", "week", "day", "slot", "exercise", "date", "sets"])) return c.json({ error: "bad_request" }, 400);
+  const today = todayEt(), week = wholeIn(b.week, PLAN_MAX.weeks), day = wholeIn(b.day, PLAN_MAX.days), slot = wholeIn(b.slot, PLAN_MAX.rows), sets = setsIn(b.sets);
+  if (!week || !day || !slot || !sets || !isDay(b.date) || b.date > today || b.date < firstDay(today) || typeof b.exercise !== "string" || !b.exercise.trim() || b.exercise.length > LIFT_MAX.name)
+    return c.json({ error: "bad_details" }, 400);
+  const program = await idIn(c.env, m.contactId, "fititem", b.program);
+  if (!program) return c.json({ error: "not_found" }, 404);
+  const w = await slowLifts(c);
+  if (w) return wait(c, w);
+  try {
+    const r = await ask(c.env, mock(c), "/lift", m.contactId, { program, week, day, slot, exercise: b.exercise, date: b.date, sets: sets.length ? packSets(sets) : null });
+    if (r.saved !== sets.length > 0) throw unreadable("the answer");
+    await log(c, "member.fitness", m.contactId, "ok", sets.length ? "sets logged" : "sets removed"); // never which exercise, how many or how heavy
+    return c.json({ ok: true });
+  } catch (e) {
+    return trouble(c, "lift", e);
+  }
+});
+
+fitness.post("/lift/restart", requireAppWrite, async (c) => {
+  const b = await jsonObject(c), m = c.get("member");
+  if (!only(b, ["program"])) return c.json({ error: "bad_request" }, 400);
+  const program = await idIn(c.env, m.contactId, "fititem", b.program);
+  if (!program) return c.json({ error: "not_found" }, 404);
+  const w = await slowLifts(c);
+  if (w) return wait(c, w);
+  try {
+    if ((await ask(c.env, mock(c), "/lift/restart", m.contactId, { program })).restarted !== true) throw unreadable("the answer");
+    await log(c, "member.fitness", m.contactId, "ok", "program started over");
+    return c.json({ ok: true });
+  } catch (e) {
+    return trouble(c, "restart", e);
   }
 });
 
