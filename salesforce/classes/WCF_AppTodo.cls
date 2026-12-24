@@ -25,7 +25,7 @@
 global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
-        'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads',
+        'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads', 'sessions',
         'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
@@ -95,6 +95,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'weeklyChecks') return weeklyChecks();
         if (k == 'quizzes') return quizzes();
         if (k == 'uploads') return uploads();
+        if (k == 'sessions') return sessions();
         if (k == 'posts') return FeatureManagement.checkPermission(WCF_Forum.PERM) ? SYS.posts() : null;
         if (k == 'volunteerHours') return volunteerHours();
         if (k == 'hoursToApprove') return hoursToApprove();
@@ -247,6 +248,21 @@ global with sharing class WCF_AppTodo {
         for (WCF_Handler_Upload__c u : [SELECT Handler__c, CreatedDate FROM WCF_Handler_Upload__c WHERE Seen_By_Staff__c = false
                 WITH USER_MODE ORDER BY CreatedDate ASC LIMIT 1000]) if (!WCF_AppSafety.isOwn(u.Handler__c)) at.add(u.CreatedDate);
         return tally(at);
+    }
+
+    /** One-on-one training: asks waiting for a time, and sessions that have happened without notes for the handler yet. */
+    static List<Object> sessions() {
+        if (!WCF_AppTrainingSessions.allowed()) return null;
+        List<Object> rows = new List<Object>();
+        for (WCF_Training_Session__c s : [SELECT Id, Handler__c, Handler__r.Name, Dog__r.Name, Status__c, Starts_At__c, Minutes__c, CreatedDate FROM WCF_Training_Session__c
+                WHERE Handler__c != null AND (Status__c = :WCF_AppTrainingSessions.ASKED OR (Status__c = :WCF_AppTrainingSessions.SCHEDULED AND Starts_At__c < :System.now()))
+                WITH USER_MODE ORDER BY CreatedDate ASC LIMIT :MAX_ROWS]) {
+            Boolean asked = s.Status__c == WCF_AppTrainingSessions.ASKED;
+            if (WCF_AppSafety.isOwn(s.Handler__c) || (!asked && !WCF_AppTrainingSessions.over(s))) continue;
+            rows.add(new Map<String, Object>{ 'id' => s.Id, 'personId' => s.Handler__c, 'who' => s.Handler__r.Name, 'dog' => s.Dog__r == null ? null : s.Dog__r.Name,
+                'todo' => asked ? 'time' : 'notes', 'since' => day(asked ? s.CreatedDate : s.Starts_At__c) });
+        }
+        return rows;
     }
 
     // =========================== community relations ===========================

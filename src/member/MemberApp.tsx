@@ -31,6 +31,7 @@ import { HomePage } from "./HomePage";
 import { MessagesPage } from "./MessagesPage";
 import { NearbyPage } from "./NearbyPage";
 import { PhotoPage } from "./PhotoPage";
+import { OneOnOnePage } from "./OneOnOnePage";
 import { PassPage } from "./PassPage";
 import { GivingPage } from "./GivingPage";
 import { ImpactPage } from "./ImpactPage";
@@ -86,8 +87,8 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", checks: "Weekly checks", graduates: "Alumni", help: "Help near you", community: "Community", messages: "Messages", fromWcf: "Messages from WCF", dog: "My dog", practice: "Practice log", fitness: "Fitness", training: "Training", dogLessons: "Training", dogTag: "Emergency patch", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor", shop: "Shop" };
-type SignedInPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", checks: "Weekly checks", graduates: "Alumni", help: "Help near you", community: "Community", messages: "Messages", fromWcf: "Messages from WCF", dog: "My dog", practice: "Practice log", fitness: "Fitness", training: "Training", oneOnOne: "One-on-one training", dogLessons: "Training", dogTag: "Emergency patch", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor", shop: "Shop" };
+type SignedInPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "practice" | "fitness" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop";
 /** Pages every account has. The rest are for people WCF has in a program. */
 const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "shop", "help", "fitness", "account", "photo", "pass", "fromWcf"];
 
@@ -103,7 +104,7 @@ function SignedIn({ page, n, event, tab, lift, mine, view, command, athlete, ses
   const dog = useMemberRead(memberApi.handler, onEnd);
   const [changed, setHandler] = useState<HandlerInfo | null>(null);
   const handler = changed ?? dog.data ?? (dog.problem === "off" ? NO_DOG : null);
-  const dogDown = !handler && dog.problem === "down" && (page === "dog" || page === "practice" || page === "dogLessons");
+  const dogDown = !handler && dog.problem === "down" && (page === "dog" || page === "practice" || page === "oneOnOne" || page === "dogLessons");
 
   // The next person to sign in here starts with an empty cart.
   useEffect(() => forgetCart, []);
@@ -118,7 +119,7 @@ function SignedIn({ page, n, event, tab, lift, mine, view, command, athlete, ses
   const waiting = !who.me && (page === "home" || !EVERYONE.includes(page));
 
   return (
-    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" ? "training" : page === "dogTag" ? "dog" : page === "fitness" && tab === "leaderboard" ? "leaderboard" : page} handler={handler?.handler === true} community={session.communityOpen} fitness={session.fitnessOpen} shop={session.shopOpen} program={who.me?.program === true} place={place}>
+    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" || page === "oneOnOne" ? "training" : page === "dogTag" ? "dog" : page === "fitness" && tab === "leaderboard" ? "leaderboard" : page} handler={handler?.handler === true} community={session.communityOpen} fitness={session.fitnessOpen} shop={session.shopOpen} program={who.me?.program === true} place={place}>
       {session.noticesChanged && <NoticesChanged refresh={refresh} />}
       <Message msg={a.msg} />
       {waiting || lost || dogDown ? (who.down || dogDown ? (
@@ -156,6 +157,7 @@ function Pages({ page, n, event, tab, lift, mine, view, command, athlete, sessio
       {page === "practice" && <PracticePage info={handler} command={command} onEnd={onEnd} />}
       {page === "fitness" && <FitnessPage tab={tab ?? ""} athlete={athlete} lift={lift} mine={mine} community={session.communityOpen} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} view={view} drafts={session.dogLessonsOpen} onEnd={onEnd} />}
+      {page === "oneOnOne" && <OneOnOnePage info={handler} drafts={session.dogLessonsOpen} onEnd={onEnd} />}
       {page === "dogLessons" && <DogLessonsPage info={handler} open={session.dogLessonsOpen} onEnd={onEnd} />}
       {page === "dogTag" && <DogTagPage open={session.tagOpen} onEnd={onEnd} />}
       {page === "account" && <AccountPage onEnd={onEnd} supporter={supporter} />}

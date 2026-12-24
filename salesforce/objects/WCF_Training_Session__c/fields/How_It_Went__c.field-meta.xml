@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>How_It_Went__c</fullName>
+    <description>Shown to the handler once the notes are shared.</description>
+    <label>How It Went</label>
+    <length>2000</length>
+    <visibleLines>5</visibleLines>
+    <type>LongTextArea</type>
+</CustomField>

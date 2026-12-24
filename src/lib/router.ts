@@ -18,7 +18,7 @@ import { TODO_TRACKS, type TodoTrack } from "./todo";
 /** The member (participant) side has its own sign-in and shares no page with staff. */
 export type EventView = "door" | "costs";
 export type LargeView = "plan" | "tables" | "costs";
-export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "practice" | "fitness" | "leaderboard" | "training" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -100,6 +100,9 @@ export type Route =
   /** Super admins: who holds which of the app's roles. */
   | { name: "staffAccess" }
   | { name: "training" }
+  /** One-on-one training: every session, and one of them. */
+  | { name: "trainingSessions" }
+  | { name: "trainingSession"; id: string }
   /** The 3D dog's lessons, for trainers. Each opens the 3D app, a page of its own at /dog3d/. */
   | { name: "dogLessons" }
   /** The Resiliency weekly checks: the questions of one week, or one class's scores. */
@@ -200,6 +203,9 @@ export function parse(loc: Location): Route {
   if (p === "/systems") return { name: "systems" };
   if (p === "/staff-access") return { name: "staffAccess" };
   if (p === "/training") return { name: "training" };
+  if (p === "/training/one-on-one") return { name: "trainingSessions" };
+  const ts = /^\/training\/one-on-one\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (ts) return { name: "trainingSession", id: ts[1] };
   if (p === "/dog-lessons") return { name: "dogLessons" };
   if (p === "/weekly-checks") {
     const w = q.get("week"), k = q.get("cohort");
@@ -296,6 +302,8 @@ export function parse(loc: Location): Route {
     const view = MODULE_VIEWS.find((v) => v === q.get("tab")) ?? (q.has("part") ? "lesson" : undefined);
     return { name: "member", page: "training", n: Number(tm[1]), view };
   }
+  // Not in the menu: a tab of Training.
+  if (p === "/member/one-on-one") return { name: "member", page: "oneOnOne" };
   // Not in the menu: a tab of Training. The 3D dog's own page links back to this address.
   if (p === "/member/dog-lessons") return { name: "member", page: "dogLessons" };
   // Not in the menu: reached from My dog.

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Watch_For__c</fullName>
+    <description>What is particular to this dog. Shown to the handler once the notes are shared.</description>
+    <label>What to Watch For</label>
+    <length>2000</length>
+    <visibleLines>5</visibleLines>
+    <type>LongTextArea</type>
+</CustomField>

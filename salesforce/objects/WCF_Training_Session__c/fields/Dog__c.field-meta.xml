@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Dog__c</fullName>
+    <description>The dog the session is about.</description>
+    <label>Dog</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Dog__c</referenceTo>
+    <relationshipLabel>One-on-One Sessions</relationshipLabel>
+    <relationshipName>WCF_Training_Sessions</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

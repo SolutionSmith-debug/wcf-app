@@ -34,7 +34,7 @@ const SF_ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
 const SAMPLE = /^a0XSAMPLE[0-9]{7}$/;
 const KEY = /^handler\/[0-9a-f-]{36}$/;
 
-interface Ref { p: "dog" | "up" | "pr"; c: string; i: string; k?: string; t?: string; x: number }
+interface Ref { p: "dog" | "up" | "pr" | "os"; c: string; i: string; k?: string; t?: string; x: number }
 export interface DogRef { id: string }
 export interface UploadRef { id: string; storageKey: string | null; type: string | null }
 
@@ -70,6 +70,14 @@ export async function openUploadRef(env: Env, contactId: string, ref: unknown): 
 /** A practice session ref from this member's own log, or null. */
 export async function openPracticeRef(env: Env, contactId: string, ref: unknown): Promise<{ id: string } | null> {
   const r = await readRef(env, "pr", contactId, ref);
+  return r ? { id: r.i } : null;
+}
+
+/** One-on-one training (worker/training-sessions.ts): a dog to ask about, and one of their own sessions. */
+export const sessionDogRef = (env: Env, contactId: string, dogId: string): Promise<string> => makeRef(env, { p: "dog", c: contactId, i: dogId });
+export const sessionRef = (env: Env, contactId: string, id: string): Promise<string> => makeRef(env, { p: "os", c: contactId, i: id });
+export async function openSessionRef(env: Env, contactId: string, ref: unknown): Promise<{ id: string } | null> {
+  const r = await readRef(env, "os", contactId, ref);
   return r ? { id: r.i } : null;
 }
 

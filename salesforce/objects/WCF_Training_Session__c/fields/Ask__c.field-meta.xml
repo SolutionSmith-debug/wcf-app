@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ask__c</fullName>
+    <description>What the handler wrote about what is going on (up to 1,000 characters).</description>
+    <label>Handler's Words</label>
+    <length>1000</length>
+    <visibleLines>5</visibleLines>
+    <type>LongTextArea</type>
+</CustomField>

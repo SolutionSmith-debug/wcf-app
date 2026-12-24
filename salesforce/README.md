@@ -909,6 +909,17 @@ Deploy order: objects (module, question, progress, try), `WCF_Training`, trigger
    sign again before Module 1 opens.
 Trainers mark written answers in the app (Handler training page) or on the Quiz Try record in Salesforce.
 
+### One-on-one training sessions (Seth, Dec 24 2026)
+- `objects/WCF_Training_Session__c` ("One-on-One Session"): what a handler asked for, the time and Zoom link, the trainer's own notes and the
+  four parts the handler reads. Status: Asked, Scheduled, Done (shared), Cancelled. It follows the person through a merge and an undo.
+- `classes/WCF_MemberTrainingSessions.cls` (`/wcfmembertrainsession/v1/*`, in `WCF_Member_Service`): a handler's own sessions, asking for one, another
+  time, calling it off, and marking notes read. One open session a dog. Never the trainer's name or own notes.
+- `classes/WCF_AppTrainingSessions.cls` (`/wcfapp/v1/training-sessions/*`, in `WCF_App_User`): `with sharing` + USER_MODE, for whoever may edit
+  `Shared_On__c` (permission set `WCF_Training_Staff`). Nobody sees their own. A Zoom link that starts a meeting as its host is refused.
+- `WCF_AppTodo` has the area `sessions`: asks without a time, and sessions that are over without shared notes.
+- Deploy order: the object with its fields, the two classes with `WCF_AppTodo`, the tests (`WCF_TrainingSessionsTest`, `WCF_AppTodoTest`,
+  `WCF_PersonMergeTest`), then `WCF_Training_Staff` and the class access in `WCF_App_User` and `WCF_Member_Service`.
+
 ## Emergency patch: a dog's page, insurance and training record (Seth and A.J., Dec 24 2026)
 
 - `objects/WCF_Dog_Emergency__c`: one a handler and dog. What the handler typed, which parts they show (`Shows__c`), the patch's code, whether the page is

@@ -7,6 +7,7 @@ import { dueText } from "./Attendance";
 import { Message, longDay, useAction } from "./parts";
 import { RateSession } from "./RateSession";
 import { dueWhen } from "./Reminders";
+import { whenEt } from "./TrainingPage";
 
 type Session = NonNullable<MemberClass["cohort"]>["sessions"][number];
 
@@ -34,6 +35,7 @@ function keyOf(s: Step): string {
     case "record": return `record-${s.record.dog}-${s.record.what}-${s.due}`;
     case "makeup": return `makeup-${s.week}`;
     case "checkin": return `checkin-${s.label}`;
+    case "session": case "notes": return `${s.kind}-${s.dog}-${s.at}`;
     default: return s.kind;
   }
 }
@@ -91,6 +93,16 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
         </Row>
       );
     }
+    case "session": return (
+      <Row title={`One-on-one training with ${s.dog}`} detail={`${whenEt(s.at)}, on Zoom. Have ${s.dog} with you.`}>
+        <Go href="/member/one-on-one" about={`one-on-one training with ${s.dog}`}>Open</Go>
+      </Row>
+    );
+    case "notes": return (
+      <Row title={`Read your trainer’s notes for ${s.dog}`} detail={s.at ? `From your session on ${whenEt(s.at).split(" at ")[0]}.` : "From your one-on-one session."}>
+        <Go href="/member/one-on-one#notes-h" about={`the notes for ${s.dog}`}>Read</Go>
+      </Row>
+    );
     case "photo": return (
       <Row title="Add your photo" detail="So WCF staff and the people in your class know who you are.">
         <Go href="/member/photo" about="your photo">Add</Go>

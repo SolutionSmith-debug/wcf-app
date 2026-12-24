@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Times__c</fullName>
+    <description>Parts of the day that suit the handler, in Eastern time. Empty means any time.</description>
+    <label>Times That Suit</label>
+    <length>60</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

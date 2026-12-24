@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Shared_On__c</fullName>
+    <description>When the notes were last shared with the handler. Empty: the handler sees none.</description>
+    <label>Notes Shared On</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>
