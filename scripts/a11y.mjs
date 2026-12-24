@@ -789,7 +789,6 @@ const memberSteps = (t) => [
     await t.page.locator(".work-rows button", { hasText: "Don\u2019t count" }).first().click();
     const link = t.page.locator("section", { has: t.page.locator("#hours-link") });
     await link.locator("input[type=search]").fill("Jordan");
-    await link.locator("form button[type=submit]").click();
     await link.locator("button", { hasText: "Pick" }).first().click();
     await link.locator("button", { hasText: "Copy the link" }).click();
     await link.locator("#work-link").waitFor();

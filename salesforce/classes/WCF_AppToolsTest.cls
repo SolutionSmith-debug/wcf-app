@@ -81,7 +81,15 @@ private class WCF_AppToolsTest {
         Test.setFixedSearchResults(new List<Id>{ contactOf('ToolsAnn') });
         Map<String, Object> r = call('POST', 'find', null, new Map<String, Object>{ 'q' => 'Tools' });
         System.assertEquals(200, r.get('_status'));
-        System.assertEquals(1, ((List<Object>) r.get('people')).size());
+        // Everyone whose last name starts with it, once each, though the index answers with one of them too.
+        List<Object> people = (List<Object>) r.get('people');
+        System.assertEquals([SELECT COUNT() FROM Contact WHERE LastName LIKE 'Tools%'], people.size());
+        Set<Object> ids = new Set<Object>();
+        for (Object o : people) {
+            System.assert(((String) ((Map<String, Object>) o).get('name')).contains(' Tools'), String.valueOf(o));
+            ids.add(((Map<String, Object>) o).get('id'));
+        }
+        System.assertEquals(people.size(), ids.size());
         Map<String, Object> cohort = (Map<String, Object>) ((List<Object>) r.get('cohorts'))[0];
         System.assertEquals('Tools Test Cohort', cohort.get('name'));
         Map<String, Object> dog = (Map<String, Object>) ((List<Object>) r.get('dogs'))[0];
