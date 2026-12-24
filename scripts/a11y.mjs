@@ -583,6 +583,11 @@ const memberSteps = (t) => [
     const reply = t.page.locator(".forum-space button", { hasText: "Reply as WCF" }).first();
     if (await reply.count()) await reply.click();
   }],
+  ["/member-community (who wrote a post without a name)", async () => {
+    await t.go("/member-community");
+    await t.page.locator("button", { hasText: "Show who wrote it" }).first().click();
+    await t.page.waitForFunction(() => /Written by/.test(document.body.innerText));
+  }],
   ["/member-community (posted as WCF)", async () => {
     await t.page.locator(".forum-space .forum-write textarea").first().fill("Sample: a note from WCF to the space.");
     await t.page.locator(".forum-space .forum-write button[type=submit]").first().click();
@@ -1020,6 +1025,13 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".forum-threads .forum-photo");
     await t.page.click("text=Leave this group");
     await t.page.waitForSelector("section [role=group]");
+  }],
+  ["/member/community (posts without names, a reply open)", async () => {
+    await t.go("/member/community");
+    await t.page.locator(".vtabs button", { hasText: "No names" }).click();
+    await t.page.waitForSelector("text=Posts without names");
+    await t.page.locator(".forum-threads button", { hasText: /^Reply$/ }).first().click();
+    await t.page.waitForSelector(".forum-threads textarea");
   }],
   ["/member/messages (conversations, people to write to, how it works)", async () => {
     await t.go("/member/messages");

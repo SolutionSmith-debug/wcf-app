@@ -59,6 +59,14 @@ export function when(iso: string): string {
   return `${d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) })}, ${time}`;
 }
 
+/** "Today", "Dec 20", or with the year: for a post on the board, which comes with its day and no time. */
+export function whichDay(iso: string): string {
+  const d = new Date(iso), now = new Date();
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toDateString() === now.toDateString() ? "Today"
+    : d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+}
+
 /**
  * One request at a time. `act` says whether it worked, so a box is emptied only once its words are safely sent, and
  * shows what the work gives back as a confirmation. A session that has ended goes to sign-in.
@@ -170,7 +178,7 @@ export function Sure({ label, busy, yes, no = "Cancel", onYes, onNo, children }:
   );
 }
 
-export const BLOCK_WORDS = "They won't be able to message you, and you won't see their posts. They can still see yours, and they aren't told. You can undo it under Private messages.";
+export const BLOCK_WORDS = "They won't be able to message you, and you won't see posts with their name on them. They can still see yours, and they aren't told. You can undo it under Private messages.";
 
 /**
  * "Message" on a post opens Private messages at that person. Who it is stays in this page's memory for the one move:

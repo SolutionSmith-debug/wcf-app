@@ -80,7 +80,7 @@ function db(): Store {
   if (store) return store;
   const s: Store = {
     settings: {
-      open: true, posting: true, reviewFirst: true, holdWatched: true, supportNote: true, messages: true, photos: true, reviewPhotos: true, emailNotices: true,
+      open: true, posting: true, reviewFirst: true, holdWatched: true, supportNote: true, messages: true, photos: true, reviewPhotos: true, emailNotices: true, board: true,
       reportsToHide: 1, watchPhrases: ["sample watch phrase"],
     },
     saved: true, changedBy: STAFF, changedOn: new Date(Date.now() - 3 * 86_400_000).toISOString(), posts: [], groups: [], talks: [], messages: [],
@@ -131,6 +131,13 @@ function db(): Store {
   const loop = add("group", null, AVERY, "Three miles before work today. Who else was out?", 8, { group: walkers, photo: "069SAMPLE000902", alt: "A made-up outline of a person" });
   add("group", loop, BLAKE, "Two for me. Counting it.", 4);
 
+  const road = add("board", null, "003SAMPLE0000013", "I told my family I was fine for two years. I wasn't. Saying it here first felt easier than saying it out loud.", 30);
+  add("board", road, BLAKE, "Thank you for writing this. I said the same thing for a long time.", 26);
+  add("board", road, "003SAMPLE0000012", "Telling one person was the hard part for me. It got lighter after that.", 5);
+  add("board", road, null, "Thank you for trusting this space with that.", 4);
+  add("board", null, ME, "Some weeks I sit in the parking lot for ten minutes before I walk in. Anyone else?", 52);
+  add("board", null, JAMIE, "Sample post on the board that is waiting to be read.", 2, { status: "waiting", heldFor: "review", shownOn: null });
+
   // The sample member last looked ten hours ago, so a few things are new.
   s.choices.set(ME, { on: true, version: MESSAGE_TERMS.version, email: true, seen: ago(10) });
   for (const id of [AVERY, BLAKE, JAMIE]) s.choices.set(id, { on: true, version: MESSAGE_TERMS.version, email: true, seen: null });
@@ -173,11 +180,12 @@ interface Space { kind: SpaceKind; cohort: string | null; group: string | null; 
 function spacesFor(s: Store, contactId: string): Space[] {
   const p = who(contactId);
   if (!p) return [];
-  return [
+  const mine: Space[] = [
     ...(p.classId ? [{ kind: "class" as const, cohort: p.classId, group: null, name: CLASS_NAME }] : []),
     ...(p.graduate ? [{ kind: "graduates" as const, cohort: null, group: null, name: null }] : []),
     ...(p.graduate ? s.groups.filter((g) => g.kind === "group" && g.active && g.members.has(p.id)).map((g) => ({ kind: "group" as const, cohort: null, group: g.id, name: g.name })) : []),
   ];
+  return mine.length && s.settings.board ? [...mine, { kind: "board", cohort: null, group: null, name: null }] : mine;
 }
 const inSpace = (s: Store, contactId: string, kind: unknown, cohort: unknown, group: unknown): Space => {
   const sp = spacesFor(s, contactId).find((x) => x.kind === kind && x.cohort === (cohort ?? null) && x.group === (group ?? null));
@@ -191,7 +199,7 @@ const listed = (s: Store, p: Post, id: string): boolean => {
   if (!w) return false;
   return p.kind === "class" ? w.classId === p.cohort : w.graduate && (p.kind === "graduates" || Boolean(s.groups.find((g) => g.id === p.group)?.members.has(id)));
 };
-const showing = (s: Store, contactId: string, p: Post): boolean => p.author === null || p.author === contactId || (listed(s, p, p.author) && !blocked(s, contactId, p.author));
+const showing = (s: Store, contactId: string, p: Post): boolean => p.author === null || p.author === contactId || p.kind === "board" || (listed(s, p, p.author) && !blocked(s, contactId, p.author));
 const groupName = (s: Store, id: string | null): string | null => s.groups.find((g) => g.id === id)?.name ?? null;
 
 /** One post as this member gets it from Salesforce (before the Worker swaps ids for refs). */
@@ -200,6 +208,13 @@ function view(s: Store, p: Post, contactId: string): Row {
   let state = "gone";
   if (p.status === "shown") state = showing(s, contactId, p) ? "shown" : "gone";
   else if (mine && (p.status === "waiting" || p.status === "hidden")) state = p.status;
+  if (p.kind === "board") {
+    const here = state !== "gone", last = s.choices.get(contactId)?.seen ?? null;
+    return {
+      id: p.id, state, mine: mine && here, wcf: wcf && here, nameless: here && !wcf, text: here ? p.text : null, at: p.at,
+      fresh: state === "shown" && !mine && last !== null && (p.shownOn ?? 0) > last,
+    };
+  }
   const a = who(p.author), gone = state === "gone", other = !gone && !mine && !wcf;
   return {
     id: p.id, state, mine: mine && !gone, wcf: wcf && !gone, first: gone || wcf ? null : a?.first ?? null, initial: gone || wcf ? null : a?.last.slice(0, 1) ?? null,
@@ -326,6 +341,7 @@ export function sampleMember(path: string, contactId: string, b: Row): Row {
     case "/post": {
       const sp = inSpace(s, contactId, b.kind, b.cohort, b.group);
       mayPost(s);
+      if (sp.kind === "board" && (b.photo || b.workout)) throw new SampleStop(400, "bad_request");
       const text = textIn(b.text, POST_MAX), topic = topicIn(s, b.topic, sp), photo = (b.photo as string | undefined) ?? null, workout = workoutIn(contactId, b.workout);
       if (photo && !s.loose.delete(photo)) throw new SampleStop(404, "not_found");
       return fresh(s, contactId, sp, null, text, { group: sp.group ?? topic, photo, alt: photo ? cleanLine(b.alt, ALT_MAX) : null, workout });
@@ -475,12 +491,12 @@ export function sampleMessages(path: string, me: string, b: Row): Row {
 // ── the staff side (WCF_AppForum). The sample staff member moderates and is a super admin. ─────────────────────────
 
 function staffView(s: Store, p: Post): Row {
-  const parent = p.parent ? s.posts.find((x) => x.id === p.parent) : null, author = nameOf(p.author);
+  const parent = p.parent ? s.posts.find((x) => x.id === p.parent) : null, nameless = p.kind === "board" && p.author !== null, author = nameless ? null : nameOf(p.author);
   return {
     id: p.id, ref: `POST-${String(p.n).padStart(6, "0")}`, kind: p.kind, cohort: p.cohort, group: p.kind === "group" ? p.group : null,
     space: p.cohort ? CLASS_NAME : p.kind === "group" ? groupName(s, p.group) : null, topic: p.kind === "graduates" ? groupName(s, p.group) : null,
     picture: p.photo !== null, alt: p.alt, workout: p.workout, replyTo: p.parent, replyToText: parent ? parent.text.slice(0, 300) : null,
-    author, postedBy: author ? null : p.staff, text: p.text, at: p.at, status: p.status,
+    author, nameless, postedBy: author ? null : p.staff, text: p.text, at: p.at, status: p.status,
     heldFor: p.heldFor, watch: p.watch, reports: p.reports.filter((r) => r.open).map((r) => ({ reason: r.reason, at: r.at })), decided: p.decided, own: false,
   };
 }
@@ -506,7 +522,7 @@ function overview(s: Store): Row {
     asOf: new Date().toISOString(), canSet: true, moderator: true, settings: s.settings, builtIn: !s.saved, changedBy: s.changedBy, changedOn: s.changedOn,
     moderators: [STAFF, "Dana Sample"], queue: queue.map((p) => staffView(s, p)), own: 0,
     spaces: [
-      space("graduates", null, null, null), ...s.groups.filter((g) => g.kind === "group" && g.active).map((g) => space("group", null, g.id, g.name)), space("class", SAMPLE_CLASS, null, CLASS_NAME),
+      space("graduates", null, null, null), space("board", null, null, null), ...s.groups.filter((g) => g.kind === "group" && g.active).map((g) => space("group", null, g.id, g.name)), space("class", SAMPLE_CLASS, null, CLASS_NAME),
     ],
     messages: reported(s), groups: staffGroups(s),
   };
@@ -546,6 +562,11 @@ export function sampleStaff(path: string, b: Row, by: string): Row {
       }
       for (const r of p.reports) r.open = false;
       return { ok: true, post: staffView(s, p) };
+    }
+    case "/writer": {
+      const p = s.posts.find((x) => x.id === b.post && x.kind === "board" && x.author !== null);
+      if (!p) throw new SampleStop(404, "not_found");
+      return { ok: true, post: p.id, author: nameOf(p.author) };
     }
     case "/message": {
       const m = s.messages.find((x) => x.id === b.message && x.reports.some((r) => r.open));

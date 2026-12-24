@@ -71,7 +71,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             printed or undo that, say whether a payment was a gift, add, finish, skip or put back a donor&rsquo;s thank-you, change
             when thank-yous are made (never the donor&rsquo;s name, an amount or the message), make a donor&rsquo;s giving history as
             a PDF (which year), show or take down a post
-            in the member community (and the reason you picked, never the post), see, leave or take down a private message a
+            in the member community (and the reason you picked, never the post), see who wrote a post on the community&rsquo;s No names board (never the name), see, leave or take down a private message a
             member reported (never the message or who wrote it), post there as WCF (not your words), add, change or close a
             topic or group (never its name), change
             the community's settings (which switches are on, never the watch phrases), add or remove a note about someone&rsquo;s
@@ -113,6 +113,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             Members&rsquo; community posts show, with their names, only to staff who hold the Community moderator role. A
             moderator who is also a participant can&rsquo;t show or take down their own post. When you post there as WCF,
             members see &ldquo;Warriors Choice Foundation&rdquo;, and Salesforce keeps which staff member posted it.
+            Posts on the No names board show to moderators without a name until they ask for it, one post at a time, and
+            each time is logged. Use it only to keep people safe or to look after the community.
           </li>
           <li>
             Private messages between two graduates never show to staff in this app, unless one of the two reports a
@@ -451,7 +453,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>If you create an account without an invitation, WCF adds you to its Salesforce with your name and email address, or matches you to the record it already has.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event, offer to volunteer or log volunteer hours, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
-          <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name.</li>
+          <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name. If you post without your name, other members don&rsquo;t see who wrote it, but WCF staff can, to keep people safe.</li>
           <li>If you finish the course and turn on private messages, only you and the person you write to see them in the app, unless one of you reports a message to WCF.</li>
           <li>If you log workouts or build your own, only you see them in the app. If you put a workout you built on a post or a message, the people who see that see its exercises. Your reps and weight stay yours even then. If you choose to share, the WCF staff chosen for it see how many days and minutes you work out each week. Sharing starts off.</li>
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts, dog records and your practice log in Salesforce, training photos and videos in this website's storage.</li>
@@ -661,7 +663,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           space for graduates, with topics to post under and groups you can join. Posting is your choice. If you post or reply:
         </p>
         <ul>
-          <li><strong>Who sees it</strong>: the people in that space, beside your first name, last initial and photo. No one outside the space sees it, and no member sees more about you than that. What you write in a group shows to the graduates in that group, and any graduate can join one.</li>
+          <li><strong>Who sees it</strong>: the people in that space, beside your first name, last initial and photo (except when you post without your name, below). No one outside the space sees it, and no member sees more about you than that. What you write in a group shows to the graduates in that group, and any graduate can join one.</li>
+          <li><strong>Posting without your name</strong>: when WCF has switched it on, everyone in a class and every graduate shares a board called No names. Other members see what you write there and the day you wrote it, not your name, your photo or the time. WCF staff who look after the community can see who wrote a post there, to keep people safe, and each time they do is logged. WCF&rsquo;s Salesforce administrators can see it too. People who know you may still recognize your story.</li>
           <li><strong>Groups</strong>: members see how many graduates are in a group, never a list of who. WCF&rsquo;s Salesforce keeps which groups you joined. If you leave one, your posts there stop showing to the others.</li>
           <li><strong>Photos</strong>: when WCF allows them, you can add a photo to a post. Your device makes it smaller first, which leaves out where it was taken, and this website takes out any other hidden details before saving it. It shows to the same people as the post, it may wait until WCF staff have seen it, and it is kept as a file in WCF&rsquo;s Salesforce. No outside service looks at it.</li>
           <li><strong>Workouts you share</strong>: you can put a workout you built on a post. It shows to the same people as the post, is checked and can be reported like the rest of it, and WCF staff who look after the community can read it. Anyone who sees it can save a copy to keep, and taking the post back doesn&rsquo;t take those copies away.</li>
@@ -671,7 +674,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>A list of words and phrases</strong>: this website checks each post against a list that WCF keeps. A match only means WCF staff read that post before it shows, or sooner. The list decides nothing about you on its own, and nothing is sent to an outside service. After some posts you may see a short note with the crisis lines.</li>
           <li><strong>Taking a post back</strong>: you can take back anything you wrote. It stops showing to members. WCF keeps it in its records.</li>
           <li><strong>Reporting</strong>: if you report someone&rsquo;s post, WCF staff see the reason you chose and when. Your report is saved with your record in Salesforce so the same post can&rsquo;t be reported twice by one person. The person who wrote the post isn&rsquo;t told who reported it.</li>
-          <li><strong>If you leave</strong>: if you leave a class, or WCF takes you out of a program, your posts in that space stop showing to other members.</li>
+          <li><strong>If you leave</strong>: if you leave a class, or WCF takes you out of a program, your posts in that space stop showing to other members. What you wrote on the No names board stays until you take it back or email us to take it down.</li>
           <li><strong>When you last looked</strong>: WCF&rsquo;s Salesforce keeps when you last opened the Community page, so new replies can be marked as new.</li>
           <li><strong>AI agents</strong> used by WCF staff (see below) never get community posts.</li>
         </ul>
@@ -686,7 +689,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Where they are kept</strong>: in WCF&rsquo;s Salesforce, with your record and the other person&rsquo;s. This website doesn&rsquo;t keep a copy. WCF&rsquo;s Salesforce administrators run that system, so they could reach messages there, for example if the law requires it.</li>
           <li><strong>The list of words and phrases</strong>: a message is checked against the same list as posts, for one reason only: to show you, the writer, a short note with the crisis lines. A match isn&rsquo;t saved, and it isn&rsquo;t shown or sent to anyone.</li>
           <li><strong>Who can find you</strong>: once you turn messages on, other graduates who have them on see your first name, last initial and photo in the list of people they can write to. WCF&rsquo;s Salesforce keeps that you turned them on, when, and which words you agreed to.</li>
-          <li><strong>Taking back, blocking and turning off</strong>: you can take back a message you sent, and it stops showing to both of you, though WCF keeps it in its records. If you block someone, they can&rsquo;t write to you and you don&rsquo;t see their posts. They can still see yours. They aren&rsquo;t told, and WCF&rsquo;s Salesforce keeps the block. You can turn messages off at any time.</li>
+          <li><strong>Taking back, blocking and turning off</strong>: you can take back a message you sent, and it stops showing to both of you, though WCF keeps it in its records. If you block someone, they can&rsquo;t write to you and you don&rsquo;t see posts with their name on them. They can still see yours. They aren&rsquo;t told, and WCF&rsquo;s Salesforce keeps the block. You can turn messages off at any time.</li>
           <li><strong>AI agents</strong> used by WCF staff never get private messages.</li>
         </ul>
         <p>
@@ -838,6 +841,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>Only post a photo you took or may share, and only with the OK of anyone in it.</li>
           <li>Keep private details out: phone numbers, addresses, and health or legal details, yours or anyone else&rsquo;s.</li>
           <li>What members post is their own view. It isn&rsquo;t advice from WCF, and it isn&rsquo;t medical advice.</li>
+          <li>Posts on the No names board show to other members without your name, but WCF staff can see who wrote them, to keep people safe. The same rules apply there. Don&rsquo;t try to work out who wrote something.</li>
           <li>WCF staff can read every post. WCF may hold a post until staff have read it, take a post down, or pause posting for everyone.</li>
           <li>If a post worries you or doesn&rsquo;t belong, use &ldquo;Report&rdquo; under it. A report isn&rsquo;t read right away.</li>
         </ul>

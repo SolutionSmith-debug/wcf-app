@@ -27,6 +27,10 @@
 // field by field here. Other members show by first name and last initial; WCF's own posts never name a staff member. A
 // photo is taken apart here (worker/jpeg.ts) on the way in and on the way out. The activity log gets what was done
 // ("post", "reply", "join"): never the words, the reason, the group or whose post it was.
+//
+// THE BOARD (Seth, Dec 24 2026) is a space whose posts show without their writer's name. Nothing that could say who wrote
+// one may leave here, whatever Salesforce sent: no name, photo, handle, topic, picture or workout, and the day, not the
+// time. The activity log says "post" or "reply" for it like any other, never that it was on the board.
 
 import { Hono } from "hono";
 import { useMock } from "./data";
@@ -66,21 +70,27 @@ const STATES: readonly PostState[] = ["shown", "waiting", "hidden", "gone"];
 type RawReply = Omit<ForumReply, "ref" | "photo" | "person"> & { id: string; photoId: string | null; personId: string | null };
 type RawPost = RawReply & { replies: RawReply[]; topic: string | null; hasPicture: boolean; alt: string | null; workout: BuiltWorkout | null };
 
+const EASTERN_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+/** Noon of the day (Eastern) something was written on the board: the exact time could be matched to a person. */
+const dayOnly = (at: string): string => `${EASTERN_DAY.format(new Date(at))}T12:00:00.000Z`;
+
 /**
- * One post or reply, field by field. A post that is gone keeps nothing but its time. A waiting or hidden post that
+ * One post or reply, field by field. board = it is on the board, whether or not Salesforce said so. A post that is gone keeps nothing but its time. A waiting or hidden post that
  * isn't the member's own, or one with no name or words, is dropped: Salesforce doesn't send those, and if it ever did
  * they would stop here.
  */
-function shapeReply(raw: Record<string, unknown>, max: number): RawReply | null {
+function shapeReply(raw: Record<string, unknown>, max: number, board = raw.nameless === true): RawReply | null {
   const state = STATES.find((s) => s === raw.state);
-  const at = iso(raw.at);
-  if (!isId(raw.id) || !state || !at) return null;
+  const time = iso(raw.at);
+  if (!isId(raw.id) || !state || !time) return null;
+  const at = board ? dayOnly(time) : time;
   if (state === "gone") return { id: raw.id, name: null, photoId: null, personId: null, wcf: false, mine: false, state, text: null, at, shownOn: null };
   const mine = raw.mine === true, wcf = raw.wcf === true && !mine;
   const text = cleanPostText(raw.text, max);
-  const name = wcf ? null : memberName(raw);
+  const name = wcf || board ? null : memberName(raw);
   // Their own post shows as "You", so it needs no name.
-  if (!text || (!wcf && !mine && !name) || (state !== "shown" && !mine)) return null;
+  if (!text || (!wcf && !mine && !board && !name) || (state !== "shown" && !mine)) return null;
+  if (board) return { id: raw.id, name, photoId: null, personId: null, wcf, mine, state, text, at, shownOn: null, ...(wcf ? {} : { nameless: true }), ...(raw.fresh === true && !mine ? { fresh: true } : {}) };
   const other = !wcf && !mine;
   return {
     id: raw.id, name, photoId: other && isPhotoId(raw.photo) ? raw.photo : null, personId: other && isId(raw.person) ? raw.person : null, wcf, mine, state, text, at,
@@ -88,13 +98,13 @@ function shapeReply(raw: Record<string, unknown>, max: number): RawReply | null 
   };
 }
 
-function shapePost(raw: Record<string, unknown>): RawPost | null {
-  const top = shapeReply(raw, POST_MAX);
+function shapePost(raw: Record<string, unknown>, board = raw.nameless === true): RawPost | null {
+  const top = shapeReply(raw, POST_MAX, board);
   if (!top) return null;
-  const replies = list(raw.replies).map((r) => shapeReply(r, REPLY_MAX)).filter((r): r is RawReply => r !== null && r.state !== "gone").slice(0, MAX_REPLIES_SHOWN);
-  const gone = top.state === "gone", hasPicture = !gone && raw.picture === true;
+  const replies = list(raw.replies).map((r) => shapeReply(r, REPLY_MAX, board)).filter((r): r is RawReply => r !== null && r.state !== "gone").slice(0, MAX_REPLIES_SHOWN);
+  const gone = top.state === "gone", bare = gone || board, hasPicture = !bare && raw.picture === true;
   return gone && replies.length === 0 ? null
-    : { ...top, replies, topic: gone ? null : line(raw.topic, GROUP_NAME_MAX), hasPicture, alt: hasPicture ? line(raw.alt, ALT_MAX) : null, workout: gone ? null : readShared(raw.workout) };
+    : { ...top, replies, topic: bare ? null : line(raw.topic, GROUP_NAME_MAX), hasPicture, alt: hasPicture ? line(raw.alt, ALT_MAX) : null, workout: bare ? null : readShared(raw.workout) };
 }
 
 async function withReplyRefs(env: Env, contactId: string, r: RawReply): Promise<ForumReply> {
@@ -114,7 +124,7 @@ async function withPostRefs(env: Env, contactId: string, p: RawPost): Promise<Fo
 
 /** One page of a space: its threads, and a ref for the page after it. */
 async function shapePage(env: Env, contactId: string, space: SpaceAt, topic: string | null, raw: Record<string, unknown>): Promise<{ posts: ForumPost[]; more: string | null }> {
-  const posts = list(raw.posts).slice(0, PAGE).map(shapePost).filter((p): p is RawPost => p !== null);
+  const posts = list(raw.posts).slice(0, PAGE).map((p) => shapePost(p, space.kind === "board")).filter((p): p is RawPost => p !== null);
   // "Message" and "Block" are for graduates: in a class space nobody gets a handle to anyone.
   if (space.kind === "class") for (const p of posts) for (const x of [p, ...p.replies]) x.personId = null;
   const next = beforeFrom(raw.more);
@@ -126,11 +136,11 @@ function spaceIn(s: Record<string, unknown>): SpaceAt | null {
   const cohort = s.cohort ?? null, group = s.group ?? null;
   if (!isSpaceKind(s.kind) || (s.kind !== "class" && cohort !== null) || (s.kind !== "group" && group !== null)) return null;
   const id = s.kind === "class" ? cohort : s.kind === "group" ? group : null;
-  return s.kind === "graduates" ? { kind: s.kind, id: null } : isId(id) ? { kind: s.kind, id } : null;
+  return s.kind === "graduates" || s.kind === "board" ? { kind: s.kind, id: null } : isId(id) ? { kind: s.kind, id } : null;
 }
 async function shapeSpace(env: Env, contactId: string, space: SpaceAt, topic: string | null, raw: Record<string, unknown>): Promise<ForumSpace> {
   return {
-    ref: await spaceRef(env, contactId, space), kind: space.kind, name: space.kind === "graduates" ? null : line(raw.name, 120),
+    ref: await spaceRef(env, contactId, space), kind: space.kind, name: space.kind === "graduates" || space.kind === "board" ? null : line(raw.name, 120),
     ...(await shapePage(env, contactId, space, topic, raw)),
   };
 }
@@ -154,7 +164,7 @@ async function shapeGroups(env: Env, contactId: string, raw: unknown): Promise<F
 export async function shapeFeed(env: Env, contactId: string, raw: Record<string, unknown>): Promise<MemberForum> {
   const isOpen = raw.open === true;
   const spaces: ForumSpace[] = [];
-  for (const s of isOpen ? list(raw.spaces).slice(0, 2) : []) {
+  for (const s of isOpen ? list(raw.spaces).slice(0, 3) : []) {
     const at = spaceIn(s);
     // A group's posts come only when it is opened.
     if (at && at.kind !== "group" && !spaces.some((x) => x.kind === at.kind)) spaces.push(await shapeSpace(env, contactId, at, null, s));
@@ -354,6 +364,8 @@ forum.post("/post", requireAppWrite, async (c) => {
   const topic = b.topic === undefined ? null : await idIn(c.env, m.contactId, "ftopic", b.topic);
   const workout = b.workout === undefined ? null : await idIn(c.env, m.contactId, "fitmine", b.workout);
   if (!space || (b.topic !== undefined && (!topic || space.kind !== "graduates")) || (b.workout !== undefined && !workout)) return c.json({ error: "not_found" }, 404);
+  // Words only on the board: a photo, a topic or a workout could give its writer away.
+  if (space.kind === "board" && (b.photo !== undefined || workout)) return c.json({ error: "bad_request" }, 400);
   const jpeg = b.photo === undefined ? null : photoField(b.photo);
   if (typeof jpeg === "string") return c.json({ error: jpeg === "photo_required" ? "no_file" : jpeg }, 400);
   const w = await slowDown(c.env, "member-forum-post", m.memberId, POST_LIMIT);

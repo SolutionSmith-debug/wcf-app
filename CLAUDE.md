@@ -219,6 +219,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Topics, groups, photos, private messages and reply notices (Seth, Dec 23 2026: "different topics and groups"): each is off until a super
   admin switches it on. A topic is a label on a Graduates post; a group is joined and left freely, and only moderators add or close either.
   Members see how many are in a group, never who. One photo a post: a Salesforce File, not R2, held for a moderator unless the setting says not to.
+- Posting without a name (Seth, Dec 24 2026: "an anonymous submission board ... The back office should still be able to see who posts"): the "No names" space
+  (`board` in code), for everyone in a class and every graduate, off until a super admin switches it on. Other members get the words and the day: never a name, photo,
+  time, topic, workout or any handle to the writer. Blocking someone, or a writer leaving, changes nothing there: a post that went away would say whose it was.
+  Moderators see these posts without the name; "Show who wrote it" gets it for one post, and each look is logged (the post, never the name). That WCF
+  staff can see it is in the member terms and privacy notice (Seth, Dec 24 2026). Never call it anonymous, or say WCF can't see who wrote.
 - Private messages (`/member/messages`, `worker/messages.ts`, Apex `WCF_MemberMessages`): graduates only, both have to agree to
   `MESSAGE_TERMS` (`src/lib/messages.ts`; new words = a new version = asked again). One message until the other person answers. Nobody
   is told they were blocked. WCF reads a message only when someone in it reports it: that one and the five before it. Members

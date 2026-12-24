@@ -10,7 +10,7 @@ import {
 import { asDay, type BuiltWorkout } from "../lib/member-workouts";
 import { REPORT_CONTEXT } from "../lib/messages";
 import {
-  decideMessage, decidePost, forumStaffError, getForum, getForumSpace, postAsWcf, replyAsWcf, saveForumSettings, saveGroup, staffPostPhotoUrl,
+  decideMessage, decidePost, forumStaffError, getForum, getForumSpace, getWriter, postAsWcf, replyAsWcf, saveForumSettings, saveGroup, staffPostPhotoUrl,
 } from "../lib/forum-api";
 import { DayTable } from "../components/LiftViews";
 import { PersonLink, Section } from "../components/Section";
@@ -90,7 +90,7 @@ export function CommunityReviewPage() {
 type Act = (work: () => Promise<string>) => Promise<string | null>;
 const yesNo = (b: boolean) => (b ? "Yes" : "No");
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const spaceName = (s: { kind: string; name?: string | null; space?: string | null }) => (s.kind === "graduates" ? "Graduates" : s.name ?? s.space ?? (s.kind === "class" ? "A class" : "A group"));
+const spaceName = (s: { kind: string; name?: string | null; space?: string | null }) => (s.kind === "graduates" ? "Graduates" : s.kind === "board" ? "No names" : s.name ?? s.space ?? (s.kind === "class" ? "A class" : "A group"));
 
 /** How things stand right now, in sentences. */
 function Standing({ d }: { d: ForumOverview }) {
@@ -109,6 +109,7 @@ function Standing({ d }: { d: ForumOverview }) {
           A super admin gives and takes away the role on <a href="/staff-access" onClick={onLink}>Staff access</a>.
         </li>
         {s.open && <li>{s.posting && !none ? "Members can post and reply." : "Members can read but not post."}</li>}
+        {s.open && s.board && <li>Members can post without their name on the No names board. Moderators can see who wrote a post there.</li>}
         {s.open && (
           <li>
             Graduates {s.messages && !none ? "can send each other private messages" : "can’t send private messages"}.{" "}
@@ -139,7 +140,6 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
   const id = useId();
   // Once someone has decided and nothing new has come in, there is nothing left to read first.
   const first = p.reports.some((r) => r.reason === "safety") || (p.watch && (p.status === "waiting" || p.reports.length > 0));
-  const who = p.author ? p.author.name : "Warriors Choice Foundation";
   const run = async (action: "show" | "hide") => {
     setBusy(true);
     setErr(null);
@@ -162,8 +162,8 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
         {first && <span className="forum-flag">Read first</span>}
       </p>
       <p className="forum-by">
-        <strong>{p.author ? <PersonLink id={p.author.personId} name={p.author.name} /> : who}</strong>
-        {!p.author && p.postedBy && <span className="muted"> (posted by {p.postedBy})</span>}
+        {p.nameless ? <Writer p={p} /> : <strong>{p.author ? <PersonLink id={p.author.personId} name={p.author.name} /> : "Warriors Choice Foundation"}</strong>}
+        {p.postedBy && <span className="muted"> (posted by {p.postedBy})</span>}
         {p.replyTo && <span className="muted"> replied</span>}
       </p>
       {context && p.replyTo && <p className="forum-context"><span className="sr-only">In reply to: </span>{p.replyTo.text ?? "A post that is no longer showing."}</p>}
@@ -208,6 +208,35 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
         </form>
       )}
     </div>
+  );
+}
+
+/** A post on the board: the name shows once a moderator asks for it, and the activity log keeps that they did. */
+function Writer({ p }: { p: StaffPost }) {
+  const [author, setAuthor] = useState<StaffPost["author"] | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => { if (author !== undefined) ref.current?.focus(); }, [author]);
+  const look = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      setAuthor((await getWriter(p.id)).author);
+    } catch (e) {
+      setErr(forumStaffError(e));
+    }
+    setBusy(false);
+  };
+  if (author !== undefined) {
+    return <strong ref={ref} tabIndex={-1}>{author ? <>Written by <PersonLink id={author.personId} name={author.name} /></> : "Its writer’s record has been deleted"}</strong>;
+  }
+  return (
+    <>
+      <strong>Posted without a name</strong>{" "}
+      {!p.own && <button type="button" className="link-btn" disabled={busy} onClick={() => void look()}>{busy ? "Loading…" : "Show who wrote it"}<span className="sr-only">: {p.ref}</span></button>}
+      {err && <span className="error" role="alert">{err}</span>}
+    </>
   );
 }
 
@@ -410,7 +439,7 @@ const keyOf = (s: SpaceKey) => `${s.kind}:${s.cohortId ?? s.groupId ?? ""}`;
 function Spaces({ spaces, topics, act }: { spaces: StaffSpace[]; topics: StaffGroup[]; act: Act }) {
   const [open, setOpen] = useState<SpaceKey | null>(null);
   return (
-    <Section id="mc-spaces" title="Spaces" count={spaces.length} hint="Each class has its own space, graduates share one, and each group is one. Open a space to read everything in it, whatever its status, and to post as WCF.">
+    <Section id="mc-spaces" title="Spaces" count={spaces.length} hint="Each class has its own space, graduates share one, each group is one, and so is the No names board. Open a space to read everything in it, whatever its status, and to post as WCF.">
       {spaces.length === 0 && <p className="empty">No spaces yet. A class gets its space when it is set up in Salesforce.</p>}
       <table className="dtable">
         <thead><tr><th scope="col">Space</th><th scope="col">Posts</th><th scope="col">Last post</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
@@ -564,6 +593,7 @@ const SWITCHES: { key: (typeof SETTING_FLAGS)[number]; label: string; hint: stri
   { key: "photos", label: "A post can carry a photo", hint: "Off: no new photos. The ones already posted still show." },
   { key: "reviewPhotos", label: "A moderator sees every photo before it shows", hint: "On: a post with a photo waits on this page even when other posts show right away. No photo is checked by a computer first." },
   { key: "emailNotices", label: "Email members when something is new for them", hint: "At most one until they have been back, between 9 AM and 8 PM Eastern. It says only that something is new in their WCF account. Each member can switch it off on their Community page." },
+  { key: "board", label: "Members can post without their name", hint: "On: everyone in a class and every graduate shares one more space, No names. Other members see the words and the day, never who wrote them. Moderators can show who wrote a post, and each look is noted in the activity log. Every other setting here applies to it too. Off: members don’t see the space, and nothing in it is deleted." },
 ];
 
 function SettingsRead({ s }: { s: ForumSettings }) {
