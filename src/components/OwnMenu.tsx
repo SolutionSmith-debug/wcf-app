@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type PointerEvent as Press, type Re
 import { onLink } from "../lib/router";
 import { laidOut, type MenuGroup, type MenuLink, type MenuList, type OwnMenu as Kept } from "../lib/own-menu";
 import { useOwnMenu, type MenuStore } from "../lib/useOwnMenu";
+import { groupMark, type MarkName } from "../lib/marks";
 import { Icon } from "./Icon";
 import { MenuFold } from "./MenuFold";
 
@@ -13,10 +14,11 @@ interface Drag { list: MenuList; id: string; ids: string[] }
  * links and groups can be moved. The pins, dots and arrows show only while arranging, so nobody moves a link by accident.
  * One menu for the staff side, the member side and the staff phone's More page.
  * `every` is the whole menu, whoever it is for; `groups` is what this person is offered. `current` is the page they are on.
+ * `mark` gives a page its area's drawing: the links above the groups and the pinned ones have it, and so does each group.
  * `fold` is the "Hide menu" button of a menu that stands beside the page. Without it, this is a phone's menu.
  */
-export function OwnMenu({ store, every, groups, current, arranging, onArrange, fold, listId, onGo }: {
-  store: MenuStore; every: MenuGroup[]; groups: MenuGroup[]; current: string; arranging: boolean; onArrange: (on: boolean) => void;
+export function OwnMenu({ store, every, groups, current, mark, arranging, onArrange, fold, listId, onGo }: {
+  store: MenuStore; every: MenuGroup[]; groups: MenuGroup[]; current: string; mark: (page: string) => MarkName | undefined; arranging: boolean; onArrange: (on: boolean) => void;
   fold?: { hidden: boolean; toggle: () => void }; listId: string; onGo?: () => void;
 }) {
   const menu = useOwnMenu(store, every);
@@ -137,6 +139,7 @@ export function OwnMenu({ store, every, groups, current, arranging, onArrange, f
       <button type="button" className="om-btn" data-k={`${list}:${id}:down`} title="Move down" aria-label={`Move ${name} down`} disabled={ids.at(-1) === id} onClick={() => step(list, name, id, ids, 1, "down")}><Icon name="down" size={16} /></button>
     </>
   );
+  const drawn = (m: MarkName | undefined) => m && <Icon name={m} size={18} />;
   const links = (list: MenuList, items: MenuLink[], more?: { id: string }): ReactNode => {
     const shown = inOrder(list, items), order = shown.map((x) => x.id);
     return (
@@ -144,7 +147,7 @@ export function OwnMenu({ store, every, groups, current, arranging, onArrange, f
         {shown.map((x) => {
           const here = x.id === current, pinned = menu.own.pins.includes(x.id);
           if (!arranging) {
-            return <li key={x.id}><a href={x.href} onClick={(e) => { onLink(e); onGo?.(); }} aria-current={here ? "page" : undefined}>{x.label}</a></li>;
+            return <li key={x.id}><a href={x.href} onClick={(e) => { onLink(e); onGo?.(); }} aria-current={here ? "page" : undefined}>{!more && drawn(mark(x.id))}{x.label}</a></li>;
           }
           return (
             <li key={x.id} data-id={x.id} className={`om-row${here ? " here" : ""}${drag?.list === list && drag.id === x.id ? " dragging" : ""}`}>
@@ -198,10 +201,11 @@ export function OwnMenu({ store, every, groups, current, arranging, onArrange, f
                   <div className="om-head">
                     {arranging && grip("groups", `the ${g.label} group`, g.id, groupIds)}
                     <button type="button" className={within ? "om-h within" : "om-h"} aria-expanded={open} aria-controls={open ? `${uid}-${g.id}-list` : undefined} onClick={() => menu.fold(g.id)}>
+                      {drawn(groupMark(g.id))}
                       <span className="om-name" id={`${uid}-${g.id}`}>{g.label}</span>
                       {within && <span className="sr-only">, the page you are on is inside</span>}
                       {!open && <span className="om-n"><span className="sr-only">, </span>{g.items.length}<span className="sr-only"> {g.items.length === 1 ? "page" : "pages"}</span></span>}
-                      <Icon name="down" size={18} />
+                      <span className="om-turn"><Icon name="down" size={18} /></span>
                     </button>
                     {arranging && <span className="om-end">{arrows("groups", `the ${g.label} group`, g.id, groupIds)}</span>}
                   </div>
@@ -211,7 +215,7 @@ export function OwnMenu({ store, every, groups, current, arranging, onArrange, f
             })}
           </div>
           {!fold && (
-            <button type="button" className="om-tool om-end-tool" data-k="end" onClick={() => arrange(!arranging, "end")}>
+            <button type="button" className="btn-line om-end-tool" data-k="end" onClick={() => arrange(!arranging, "end")}>
               {arranging ? "Done arranging" : <><Icon name="dots" size={18} />Arrange menu</>}
             </button>
           )}

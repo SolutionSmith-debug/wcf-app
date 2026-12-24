@@ -9,6 +9,7 @@ import { QuickFind } from "./QuickFind";
 import { Icon } from "./Icon";
 import { OwnMenu } from "./OwnMenu";
 import { BackButton } from "./BackButton";
+import { staffMark, titleMark } from "../lib/marks";
 import { staffBackLabel, staffParent } from "../lib/back";
 import { useMenuHidden } from "../lib/useMenuHidden";
 import type { MenuGroup } from "../lib/own-menu";
@@ -153,9 +154,9 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
       )}
       <div className={menu.hidden ? "body menu-hidden" : arranging ? "body menu-arranging" : "body"}>
         <nav ref={side} className="side" aria-label="Main">
-          <OwnMenu store={staffMenu} every={EVERY_PAGE} groups={ownGroups(mine)} current={current} arranging={arranging} onArrange={setArranging} fold={menu} listId="side-list" />
+          <OwnMenu mark={staffMark} store={staffMenu} every={EVERY_PAGE} groups={ownGroups(mine)} current={current} arranging={arranging} onArrange={setArranging} fold={menu} listId="side-list" />
         </nav>
-        <main id="main" tabIndex={-1}>
+        <main id="main" tabIndex={-1} {...titleMark(staffMark(route.name))}>
           <BackButton parent={staffParent(route)} name={(r) => staffBackLabel(r, TITLES)} />
           {props.children}
           <div id={ANNOUNCER_ID} className="sr-only" role="status" aria-live="polite" />

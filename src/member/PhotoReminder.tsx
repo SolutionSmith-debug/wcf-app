@@ -13,7 +13,7 @@ export function PhotoReminder({ onEnd }: { onEnd: (why: string) => void }) {
   return (
     <p className="strip">
       <span><strong>Add your photo</strong> so WCF staff know who you are at events.</span>
-      <a href="/member/photo" onClick={onLink}>Add<span className="sr-only"> your photo</span></a>
+      <a className="go" href="/member/photo" onClick={onLink}>Add<span className="sr-only"> your photo</span></a>
     </p>
   );
 }

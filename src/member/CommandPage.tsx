@@ -53,11 +53,11 @@ function Guide({ info }: { info: CommandInfo }) {
       {info.draft && <p className="notice-plain">Draft. WCF&rsquo;s trainer hasn&rsquo;t approved this yet.</p>}
       {about && <p>{about}</p>}
       {module !== null && (
-        <p><a href={`/member/training/${module}${part ? `?part=${part}` : ""}`} onClick={onLink}>See what Module {module} says about it</a></p>
+        <p><a className="go" href={`/member/training/${module}${part ? `?part=${part}` : ""}`} onClick={onLink}>See what Module {module} says about it</a></p>
       )}
       {video && (
         <>
-          <p><a href={videoUrl(video)} target="_blank" rel="noopener noreferrer">Watch on YouTube: {video.title}<span className="sr-only"> (opens in a new tab)</span></a></p>
+          <p><a className="go" href={videoUrl(video)} target="_blank" rel="noopener noreferrer">Watch on YouTube: {video.title}<span className="sr-only"> (opens in a new tab)</span></a></p>
           <p className="hint">By {video.by}. WCF didn&rsquo;t make this video. If it differs from what your trainer showed you, do it your trainer&rsquo;s way.</p>
         </>
       )}
