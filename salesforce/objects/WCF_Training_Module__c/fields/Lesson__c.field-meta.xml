@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Lesson__c</fullName>
+    <description>The slides and notes handlers learn from, as JSON the app reads. Written by the lesson builder, not by hand: load a new version instead of editing it here.</description>
+    <inlineHelpText>The slides and notes handlers learn from, as JSON the app reads. Written by the lesson builder, not by hand: load a new version instead of editing it here.</inlineHelpText>
+    <label>Lesson</label>
+    <length>131072</length>
+    <type>LongTextArea</type>
+    <visibleLines>10</visibleLines>
+</CustomField>

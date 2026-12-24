@@ -3,6 +3,7 @@ import { CONTACT_EMAIL } from "../legal/links";
 import { onLink } from "../lib/router";
 import type { QuizAnswers, QuizQuestion, ReviewItem, TrainingCard, TrainingModule, TrainingTry } from "../lib/training-types";
 import { memberApi, memberError } from "./api";
+import { LessonView } from "./Lesson";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 
 /** "Tuesday, December 22 at 3:00 PM ET". */
@@ -53,7 +54,7 @@ function ModuleList({ onEnd }: { onEnd: (why: string) => void }) {
       {t?.handler && t.modules.length === 0 && <p className="notice-plain">Your modules aren&rsquo;t ready yet. They&rsquo;ll show here soon.</p>}
       {t?.handler && t.modules.length > 0 && (
         <>
-          <p>Work through the modules in order. Module 0 is about safety and always comes first. Each module has reading and a short quiz.</p>
+          <p>Work through the modules in order. Module 0 is about safety and always comes first. Each module has a lesson to go through, then a short quiz to check what you learned.</p>
           <section className="panel" aria-labelledby="mods-h">
             <div className="panel-head">
               <h2 id="mods-h">Modules</h2>
@@ -75,6 +76,16 @@ function ModuleList({ onEnd }: { onEnd: (why: string) => void }) {
               ))}
             </ol>
           </section>
+          {t.packet && (
+            <section className="panel" aria-labelledby="packet-h">
+              <div className="panel-head"><h2 id="packet-h">Everything in one file</h2></div>
+              <p>All the modules in one PDF, to print or read offline. It also has the quiz questions, without the answers.</p>
+              <p className="packet">
+                <a className="btn-line" href={`/api/member/training/0/file/${t.packet.f}`} download>Download the full packet</a>
+                <span className="row-meta">PDF, {size(t.packet.bytes)}</span>
+              </p>
+            </section>
+          )}
           <p className="hint after">Questions about the material? Ask your trainer, or email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
         </>
       )}
@@ -104,6 +115,7 @@ function ModulePage({ n, onEnd }: { n: number; onEnd: (why: string) => void }) {
             <p className="notice-plain">This module opens once you finish Module {m.lockedBy ?? 0}. Your trainer can also open it for you.</p>
           ) : (
             <>
+              {d.lesson && <LessonView lesson={d.lesson} n={n} toQuiz={d.canTry && !!d.quiz} />}
               <Reading d={d} n={n} />
               {d.ack && <Acknowledgment n={n} ack={d.ack} onSigned={r.retry} />}
               {d.ackSignedOn && <p className="notice-ok">You signed the acknowledgment on {longDay(d.ackSignedOn, true)}.</p>}
@@ -128,14 +140,15 @@ function size(bytes: number): string {
 }
 
 function Reading({ d, n }: { d: TrainingModule; n: number }) {
+  if (d.lesson && d.files.length === 0) return null;
   return (
     <section className="panel" aria-labelledby="read-h">
-      <div className="panel-head"><h2 id="read-h">Reading</h2></div>
+      <div className="panel-head"><h2 id="read-h">{d.lesson ? "To print or keep" : "Reading"}</h2></div>
       {d.files.length === 0 ? (
         <p className="empty">Your trainer will share the reading for this module.</p>
       ) : (
         <>
-          <p>{d.module.passed ? "Keep these for when you need them." : "Read these before you take the quiz."}</p>
+          <p>{d.lesson ? "The same material as the lesson, as files." : d.module.passed ? "Keep these for when you need them." : "Read these before you take the quiz."}</p>
           <ul className="rows">
             {d.files.map((f) => (
               <li key={f.f}>
@@ -190,7 +203,7 @@ function QuizStatus({ m }: { m: TrainingCard }) {
   let text: string;
   if (m.passed) text = "You passed this quiz. Your answers, with the right ones, are below.";
   else if (m.state === "waiting") text = "Your trainer is marking your written answers. Your result will show here.";
-  else if (m.retakeAt) text = `You can take the quiz again ${whenEt(m.retakeAt)}. Use the time to go over the reading.`;
+  else if (m.retakeAt) text = `You can take the quiz again ${whenEt(m.retakeAt)}. Use the time to go over the lesson.`;
   else if (m.questions === 0) text = "The quiz for this module isn't ready yet.";
   else text = "The quiz isn't open right now.";
   return (
@@ -204,8 +217,12 @@ function QuizStatus({ m }: { m: TrainingCard }) {
 function Quiz({ n, m, questions, onDone }: { n: number; m: TrainingCard; questions: QuizQuestion[]; onDone: (t: TrainingTry) => void }) {
   const [answers, setAnswers] = useState<QuizAnswers>({});
   const [missing, setMissing] = useState<number[]>([]);
+  const [started, setStarted] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const a = useAction(memberError);
   const total = questions.reduce((s, q) => s + q.points, 0);
+  // The button they pressed is gone once the questions show, so move to them.
+  useEffect(() => { if (started) form.current?.focus(); }, [started]);
   const set = (q: number, v: string) => {
     setAnswers((x) => ({ ...x, [q]: v }));
     setMissing((x) => x.filter((k) => k !== q));
@@ -226,12 +243,18 @@ function Quiz({ n, m, questions, onDone }: { n: number; m: TrainingCard; questio
   return (
     <section className="panel" aria-labelledby="quiz-h">
       <div className="panel-head">
-        <h2 id="quiz-h">Quiz</h2>
+        <h2 id="quiz-h" tabIndex={-1}>Quiz</h2>
         <span className="progress">{questions.length} questions, {total} points</span>
       </div>
       <p>{passMarkText(m)}. {m.passMark < 100 ? `You need ${Math.ceil((total * m.passMark) / 100)} of ${total} points.` : ""} If you don&rsquo;t pass, you can try again a day later.</p>
       {questions.some((q) => q.type === "written") && <p className="hint">Your trainer marks the written answers, so those results take a little longer.</p>}
-      <form onSubmit={send} noValidate>
+      {!started && (
+        <>
+          <p>The quiz checks what you learned in this module. Go through the lesson first.</p>
+          <button type="button" className="btn-red" onClick={() => setStarted(true)}>Start the quiz</button>
+        </>
+      )}
+      <form ref={form} tabIndex={-1} aria-labelledby="quiz-h" className="quiz-form" hidden={!started} onSubmit={send} noValidate>
         <ol className="quiz">
           {questions.map((q, i) => (
             <li key={q.n}>
@@ -316,7 +339,7 @@ function ResultBox({ t, m }: { t: TrainingTry; m: TrainingCard }) {
 function ToReview({ topics }: { topics: string[] }) {
   return (
     <>
-      <p>Go over these parts of the reading before your next try:</p>
+      <p>Go over these parts of the lesson before your next try:</p>
       <ul className="plain-list">{topics.map((s) => <li key={s}>{s}</li>)}</ul>
     </>
   );

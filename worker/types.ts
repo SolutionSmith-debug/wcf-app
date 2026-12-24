@@ -27,6 +27,10 @@ export interface Env {
    */
   WC_URL?: string;
   SHOP_ORDERS_KEY?: string;
+  /** The key to the website's other add-on: products, and the members' shop (shop-control.ts). A secret WCF's admin makes there. */
+  SHOP_PRODUCTS_KEY?: string;
+  /** "1" = the members' shop is in the app. It still stays closed until an administrator opens it on the website. */
+  MEMBER_SHOP?: string;
   /**
    * WCF's own Intuit app (worker/quickbooks.ts). Secrets. The first pair is its production keys, for the Spending page: they
    * read WCF's real books and never write. The TEST pair is the same app's development keys, for Intuit's practice company,

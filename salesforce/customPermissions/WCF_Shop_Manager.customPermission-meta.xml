@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>May change the website shop&apos;s products from the WCF web app: prices, stock, pictures, and which show on the website and in the members&apos; shop (Seth, Dec 23 2026).</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Shop Manager</label>
+</CustomPermission>

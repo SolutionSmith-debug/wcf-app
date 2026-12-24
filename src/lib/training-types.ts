@@ -39,7 +39,7 @@ export interface TrainingCard {
   retakeAt: string | null;
 }
 
-export interface MemberTraining { handler: boolean; modules: TrainingCard[] }
+export interface MemberTraining { handler: boolean; modules: TrainingCard[]; packet: TrainingPacket | null }
 
 export interface QuizQuestion {
   n: number;
@@ -66,9 +66,30 @@ export interface ReviewItem {
 
 export interface TrainingFile { f: number; name: string; kind: "PDF" | "PNG" | "JPG"; bytes: number }
 
+/** One line of a slide. held: the wording waits for a correction, so the text says only what it was about; note: what to do instead, or a caution. */
+export interface LessonLine { text: string; bold: boolean; indent: boolean; held: boolean; note: string | null }
+
+/** Text may carry **bold** and line breaks, nothing else. held: a passage kept back until WCF corrects it. care: read with caution. */
+export type LessonBlock =
+  | { kind: "h"; small: boolean; text: string }
+  | { kind: "p" | "call" | "care"; text: string }
+  | { kind: "ul" | "ol"; items: string[] }
+  | { kind: "table"; head: string[]; rows: string[][] }
+  | { kind: "held"; title: string; text: string; instead: string | null }
+  | { kind: "link"; text: string; about: string | null; url: string | null };
+
+/** One slide with its notes. slide: its number in the deck, or null for a part of the chapter that has no slide. */
+export interface LessonStep { slide: number | null; kicker: string | null; title: string; lines: LessonLine[]; notes: LessonBlock[] }
+export interface Lesson { steps: LessonStep[] }
+
+/** The whole training in one PDF: a file of Module 0, which every handler can open. */
+export type TrainingPacket = Pick<TrainingFile, "f" | "name" | "bytes">;
+
 export interface TrainingModule {
   module: TrainingCard;
   tries: TrainingTry[];
+  /** The slides and notes to learn from. Null while the module is locked, or when WCF hasn't added them. */
+  lesson: Lesson | null;
   files: TrainingFile[];
   /** The acknowledgment to sign, while it still needs signing. */
   ack: { text: string; version: string } | null;

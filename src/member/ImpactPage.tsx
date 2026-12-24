@@ -43,7 +43,7 @@ export function ImpactPage({ onEnd }: { onEnd: (why: string) => void }) {
       <section className="panel" aria-labelledby="read-h">
         <div className="panel-head"><h2 id="read-h">How to read this</h2></div>
         <p>Every charity sorts what it spends into the same three groups on its yearly tax return, so you can compare one charity with another.</p>
-        <p>The figures are for all of WCF&rsquo;s spending, not for one person&rsquo;s gift. If you&rsquo;d like your gift to go to something in particular, you can <a href="/member/sponsor" onClick={onLink}>sponsor a dog, an event or something WCF needs</a>.</p>
+        <p>The figures are for all of WCF&rsquo;s spending, not for one person&rsquo;s gift. If you&rsquo;d like your gift to go to something in particular, you can <a href="/member/sponsor" onClick={onLink}>sponsor a dog, a program, an event or something WCF needs</a>.</p>
       </section>
       <p className="hint">Questions about the figures? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </>

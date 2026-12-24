@@ -10,6 +10,7 @@
 //   POST /sponsors/:id/open | close    {version}
 //   GET  /sponsors/:id/photo[?v=n]     its photo; POST puts a new one in its place (the body is the JPEG)
 //   POST /sponsors/:id/photo/remove
+//   …/media                            photos and videos of what the gifts pay for: donor-media.ts
 //
 // Finances > Use of funds reads the two lists too (Seth, Dec 23 2026: "that tracker built in for the super admin in the
 // money management"). The Apex class WCF_AppDonorPages decides everything, as the signed-in person: only super admins and
@@ -20,7 +21,7 @@
 
 import { Hono } from "hono";
 import { useMock } from "./data";
-import { formsReady, list, line, money, obj, shapeReport, shapeWords, unreadable } from "./donor-data";
+import { formsReady, list, line, money, obj, shapeMedia, shapeReport, shapeWords, unreadable } from "./donor-data";
 import { SampleStop, sampleFunds, sampleListingChange, samplePhoto, samplePhotoChange, sampleReportChange, sampleSponsors } from "./donor-pages-sample";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { cleanJpeg } from "./jpeg";
@@ -29,7 +30,7 @@ import { SalesforceError, apex, apexFile } from "./salesforce";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import {
-  FUND_MAX, KINDS, PARTS, isDay, isRefusal, isStopped, listingProblems, oneLine, prose, reportProblems,
+  FUND_MAX, KINDS, MEDIA_MAX, PARTS, isDay, isRefusal, isStopped, listingProblems, oneLine, prose, reportProblems,
   type FundPart, type ListingInput, type Refusal, type ReportInput, type StaffFunds, type StaffListing, type StaffReport, type StaffSponsors,
 } from "../src/lib/donor-pages";
 import { PHOTO_MAX_BYTES } from "../src/lib/photo";
@@ -42,13 +43,13 @@ donorPages.use("*", requireSession, async (c, next) => {
   await next();
 });
 
-const BASE = "/services/apexrest/wcfdonorpages/v1";
+export const BASE = "/services/apexrest/wcfdonorpages/v1";
 const BODY_LIMIT = 40_000;
 
 // ── shaping Salesforce's answers, field by field ─────────────────────────────
 
 const iso = (x: unknown): string | null => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(x) ? x : null);
-const isId = (x: unknown): x is string => typeof x === "string" && isSfId(x);
+export const isId = (x: unknown): x is string => typeof x === "string" && isSfId(x);
 const isVersion = (x: unknown): x is string => typeof x === "string" && /^[A-Za-z0-9]{8,64}$/.test(x);
 
 export function shapeStaffReport(x: unknown): StaffReport {
@@ -70,6 +71,10 @@ export function shapeStaffListing(x: unknown): StaffListing {
     ...w, id: o.id, version: o.version, status, stopped: isStopped(o.stopped) ? o.stopped : null, locked: o.locked === true, other: money(o.other),
     dogId: isId(o.dogId) ? o.dogId : null, dogName: line(o.dogName, 120), eventId: isId(o.eventId) ? o.eventId : null, eventName: line(o.eventName, 120),
     openedAt: iso(o.openedAt), openedBy: line(o.openedBy, 121),
+    media: list(o.media, MEDIA_MAX.photos + MEDIA_MAX.videos).flatMap((x) => {
+      const m = shapeMedia(x);
+      return m && isId(x.id) ? [{ ...m, id: x.id }] : [];
+    }),
   };
 }
 export function shapeSponsors(x: unknown, forms: StaffSponsors["forms"]): StaffSponsors {
@@ -142,7 +147,7 @@ class Refused extends Error {
 const mock = (c: C) => useMock(c.env, c.req.url);
 
 /** Runs one call, with Salesforce's refusals (or the sample's) turned into ones the page can word. */
-async function ask<T>(c: C, sample: () => unknown, real: () => Promise<T>): Promise<T> {
+export async function ask<T>(c: C, sample: () => unknown, real: () => Promise<T>): Promise<T> {
   try {
     return mock(c) ? (sample() as T) : await real();
   } catch (e) {
@@ -156,9 +161,9 @@ const post = (c: C, path: string, data: Record<string, unknown>) =>
   ask<unknown>(c, () => (path.startsWith("/funds") ? sampleReportChange : sampleListingChange)(path, data, c.get("session").displayName),
     () => apex(c.env, c.get("session"), "POST", path, undefined, data, BASE));
 
-const trouble = (c: C, e: unknown) => (e instanceof Refused ? c.json({ error: e.code }, e.code === "rejected" ? 400 : 409) : handleSfError(c, e));
+export const trouble = (c: C, e: unknown) => (e instanceof Refused ? c.json({ error: e.code }, e.code === "rejected" ? 400 : 409) : handleSfError(c, e));
 
-const log = (c: C, action: string, recordId: string | null, detail: string, e?: unknown) => {
+export const log = (c: C, action: string, recordId: string | null, detail: string, e?: unknown) => {
   const s = c.get("session");
   const denied = e instanceof Refused || (e instanceof SalesforceError && (e.code === "forbidden" || e.code === "not_found"));
   const why = e === undefined ? "" : ` (${e instanceof Refused || e instanceof SalesforceError ? e.code : "error"})`;
@@ -229,19 +234,19 @@ donorPages.post("/sponsors/:id/:act{open|close}", requireAppWrite, async (c) => 
   return change(c, "donorpages.listing", id, act, `/sponsors/${act}`, { id, version: b.version }, aListing);
 });
 
-/** The photo as Salesforce holds it, taken apart again here before anyone sees it. */
-donorPages.get("/sponsors/:id/photo", async (c) => {
-  const id = c.req.param("id");
+/** A picture as Salesforce holds it, taken apart again here before anyone sees it. */
+export async function picture(c: C, path: "/photo" | "/media", id: string, sample: () => Uint8Array | null): Promise<Response> {
   if (!isId(id)) return c.json({ error: "bad_request" }, 400);
   try {
-    const raw = await ask<Uint8Array | null>(c, () => samplePhoto(id), async () => new Uint8Array(await (await apexFile(c.env, c.get("session"), "GET", "/photo", { id }, BASE)).arrayBuffer()));
+    const raw = await ask<Uint8Array | null>(c, sample, async () => new Uint8Array(await (await apexFile(c.env, c.get("session"), "GET", path, { id }, BASE)).arrayBuffer()));
     const bytes = raw && raw.length <= PHOTO_MAX_BYTES ? cleanJpeg(raw)?.bytes : null;
     if (!bytes) return c.json({ error: "not_found" }, 404);
     return new Response(bytes, { headers: { "Content-Type": "image/jpeg", "Content-Disposition": 'inline; filename="photo.jpg"', "Content-Length": String(bytes.length) } });
   } catch (e) {
     return trouble(c, e);
   }
-});
+}
+donorPages.get("/sponsors/:id/photo", (c) => picture(c, "/photo", c.req.param("id"), () => samplePhoto(c.req.param("id"))));
 
 async function savePhoto(c: C, id: string, jpeg: Uint8Array | null) {
   const what = jpeg ? "photo" : "photo removed";

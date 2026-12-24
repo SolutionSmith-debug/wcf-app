@@ -3,12 +3,13 @@ import { eventErrorText, eventsApi } from "../lib/events-api";
 import { MAX_PASS, PASS_PREFIX, type EventDetail } from "../lib/events-types";
 import { timeOfDay } from "../lib/format";
 import { onLink } from "../lib/router";
+import { Face, useEventPhotos } from "../components/events/EventTabs";
 import { eventDay } from "./CheckInPage";
 import "../styles/events.css";
 
 type Detect = (v: HTMLVideoElement) => Promise<string | null>;
 type Camera = "starting" | "on" | "denied" | "none";
-interface Said { ok: boolean; text: string; at: number }
+interface Said { ok: boolean; text: string; at: number; who?: { id: string; name: string } }
 
 /** The browser's own QR reader where there is one (Android Chrome), else jsQR, loaded only here. */
 async function makeDetector(): Promise<Detect> {
@@ -58,6 +59,7 @@ export default function ScanPage({ id }: { id: string }) {
   const [d, setD] = useState<EventDetail | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [said, setSaid] = useState<Said | null>(null);
+  const photos = useEventPhotos(id);
   const busy = useRef(false);
   const last = useRef<{ code: string; at: number } | null>(null);
 
@@ -96,7 +98,7 @@ export default function ScanPage({ id }: { id: string }) {
         setD(x);
         const p = x.last;
         const before = p?.checkedInAt ? Date.parse(p.checkedInAt) < now - 60_000 : false;
-        setSaid({ ok: true, text: p ? (before ? `${p.name} was already checked in at ${timeOfDay(p.checkedInAt!)}.` : `${p.name} is checked in.`) : "Checked in.", at: Date.now() });
+        setSaid({ ok: true, text: p ? (before ? `${p.name} was already checked in at ${timeOfDay(p.checkedInAt!)}.` : `${p.name} is checked in.`) : "Checked in.", at: Date.now(), who: p ? { id: p.contactId, name: p.name } : undefined });
         navigator.vibrate?.(80);
       } catch (e) {
         if (!stopped) setSaid({ ok: false, text: eventErrorText(e), at: Date.now() });
@@ -171,7 +173,7 @@ export default function ScanPage({ id }: { id: string }) {
       </div>
 
       <div role="status" aria-live="assertive" className={`scan-said${said ? (said.ok ? " is-ok" : " is-no") : ""}`}>
-        {said ? <p key={said.at}>{said.text}</p> : camera === "on" ? <p className="empty">Hold a volunteer&rsquo;s pass in the frame.</p> : null}
+        {said ? <><p key={said.at}>{said.text}</p>{said.who && photos.has(said.who.id) && <Face key={said.who.id} eventId={id} personId={said.who.id} name={said.who.name} has size="door" />}</> : camera === "on" ? <p className="empty">Hold a volunteer&rsquo;s pass in the frame.</p> : null}
       </div>
       <p className="hint">A pass checks in that one person. Anyone without a pass: go back to the list and tap their name, or add them as a walk-in.</p>
     </>
