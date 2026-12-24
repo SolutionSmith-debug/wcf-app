@@ -8,8 +8,9 @@ import { seal } from "../worker/crypto";
 import { readOutbox } from "../worker/mail";
 import { checkBatch, checkChange, cleanStaffAccess } from "../worker/staff-access";
 import {
-  BATCH_MAX, REFUSALS, ROLE_NAMES, TRACK_NAMES, boxBlocked, changesOf, cleanReason, formStays, groupChanges, offTrack, roleInfo, selectAll, trackInfo, whyNot, withTrack,
-  type BatchAnswer, type StaffAccessData, type TrackName,
+  APP_ROLE, BATCH_MAX, REFUSALS, ROLE_NAMES, TRACK_NAMES, boxBlocked, changesOf, cleanReason, draftBlocked, drafted, formStays, groupChanges, offTrack, roleInfo, runSteps, selectAll, stepsOf, trackBlocked,
+  trackInfo, whyNot, withTrack,
+  type AccessStep, type BatchAnswer, type RoleName, type StaffAccessData, type TrackName,
 } from "../src/lib/staff-access";
 
 const APP = "https://app.warriorschoice.org";
@@ -200,6 +201,91 @@ describe("several roles at once", () => {
     const [c] = cleanStaffAccess(sfOverview()).changes;
     const rows = [c, { ...c, ref: "b", role: "WCF_Development" as const }, { ...c, ref: "c", status: "Refused" as const }, { ...c, ref: "d", on: "2026-12-21T18:00:00Z" }, { ...c, ref: "e", on: "2026-12-21T18:00:00Z", reason: "Another reason." }];
     expect(groupChanges(rows).map((g) => g.map((x) => x.ref))).toEqual([["ACH-0001", "b"], ["c"], ["d"], ["e"]]);
+  });
+});
+
+describe("a track and single roles in one save", () => {
+  const K9: TrackName = "WCF_Canine_Track", DOGS: RoleName = "WCF_Service_Dog_Reviewer";
+  const setUp = (roles: RoleName[]) => {
+    const raw = sfOverview(roles);
+    raw.roles.forEach((r) => { r.ready = true; });
+    const d = cleanStaffAccess(raw);
+    return { d, lee: { ...d.people[1], trackFits: true } };
+  };
+  const say = (steps: AccessStep[]) => steps.map((x) => `${x.give ? "+" : "-"}${x.role}`);
+  const onTrack = (track: TrackName) => {
+    const { d, lee } = setUp([]);
+    return { d, lee: { ...lee, tracks: [track], roles: trackInfo(track).roles.map((name) => ({ name, via: "WCF track" as string | null })) } };
+  };
+
+  it("keeps seven everyday roles in view and folds every private or powerful one", () => {
+    const everyday = ROLE_NAMES.filter((r) => roleInfo(r).area === "everyday");
+    expect(everyday).toEqual(["WCF_App_User", "WCF_Checkin_Staff", "WCF_Training_Staff", "WCF_Handler_Uploads", "WCF_Volunteer_Staff", "WCF_Website_Events", "WCF_Store_Orders"]);
+    expect(everyday.filter((r) => roleInfo(r).sensitive || roleInfo(r).noTrack || roleInfo(r).single)).toEqual([]);
+  });
+
+  it("takes roles away, then gives the track, then gives what goes on top", () => {
+    const { lee } = setUp([APP_ROLE, DOGS, "WCF_Training_Staff"]);
+    expect(say(stepsOf(lee, { track: K9, picks: { [DOGS]: false, WCF_Store_Orders: true } }))).toEqual([`-${DOGS}`, `+${K9}`, "+WCF_Store_Orders"]);
+    // What the track brings isn't given twice, or taken away beside it.
+    expect(say(stepsOf(lee, { track: K9, picks: { WCF_Handler_Uploads: true, WCF_Training_Staff: false } }))).toEqual([`+${K9}`]);
+    expect(say(stepsOf({ ...lee, roles: [] }, { track: K9, picks: { WCF_Store_Orders: true } }))).toEqual([`+${K9}`, "+WCF_Store_Orders"]);   // sign-in comes with it
+    expect(say(stepsOf(lee, { picks: { WCF_Store_Orders: true } }))).toEqual(["+WCF_Store_Orders"]);
+    expect(stepsOf(lee, { track: null, picks: {} })).toEqual([]);
+  });
+
+  it("takes a track away by itself, and never moves someone in one save", () => {
+    const { lee } = onTrack(K9);
+    expect(say(stepsOf(lee, { track: null, picks: { WCF_Store_Orders: true } }))).toEqual([`-${K9}`]);
+    expect(stepsOf(lee, { track: "WCF_Community_Track", picks: {} })).toEqual([]);
+    expect(stepsOf(lee, { track: K9, picks: { WCF_Training_Staff: false } })).toEqual([]);
+  });
+
+  it("keeps a track and the roles for staff on no track apart while they are ticked", () => {
+    const { d, lee } = setUp([APP_ROLE, DOGS]);
+    expect(trackBlocked(d, lee, {}, K9)).toBe("opens_more");
+    expect(trackBlocked(d, lee, { [DOGS]: false }, K9)).toBeNull();
+    const draft = { track: K9, picks: { [DOGS]: false } };
+    // Unticked for the track: it can't be ticked back, by hand or by Select all.
+    expect(draftBlocked(d, lee, draft, DOGS)).toBe("on_track");
+    const all = say(stepsOf(lee, { track: K9, picks: selectAll(d, drafted(lee, draft), draft.picks) }));
+    expect(all.slice(0, 2)).toEqual([`-${DOGS}`, `+${K9}`]);
+    expect(all.filter((x) => x.includes("Resiliency_Zoom") || x.includes("Form_Errors") || x.includes("Super_Admin"))).toEqual([]);
+    const { lee: plain } = setUp([APP_ROLE]);
+    expect([trackBlocked(d, plain, {}, K9), trackBlocked(d, plain, { WCF_Form_Errors: true }, K9)]).toEqual([null, "opens_more"]);
+    expect(draftBlocked(d, plain, { track: K9, picks: {} }, "WCF_Handler_Uploads")).toBe("via_track");
+    expect(draftBlocked(d, plain, { track: K9, picks: {} }, "WCF_Store_Orders")).toBeNull();
+  });
+
+  describe("sent", () => {
+    const steps: AccessStep[] = [{ role: DOGS, give: false }, { role: K9, give: true }, { role: "WCF_Store_Orders", give: true }];
+    const run = async (list: AccessStep[], refused?: string) => {
+      const asked: string[] = [], seen: number[] = [];
+      const a = await runSteps(list, {
+        track: async (x) => {
+          asked.push(x.role);
+          if (refused) throw Object.assign(new Error(), { code: refused });
+          return { also: [], data: null };
+        },
+        roles: async (part, done) => {
+          asked.push(part.map((x) => x.role).join(" "));
+          done(part.length);
+          return { results: part.map((x) => ({ ...x, error: null })), data: null, stopped: false };
+        },
+      }, (n) => seen.push(n));
+      return { asked, seen, errors: a.results.map((r) => r.error) };
+    };
+
+    it("asks for each part in order", async () => {
+      const a = await run(steps);
+      expect([a.asked, a.errors, a.seen.at(-1)]).toEqual([[DOGS, K9, "WCF_Store_Orders"], [null, null, null], 3]);
+    });
+
+    it("gives nothing on top of a track that was refused, and says so", async () => {
+      const a = await run(steps, "track_changed");
+      expect([a.asked, a.errors]).toEqual([[DOGS, K9], [null, "track_changed", "not_tried"]]);
+      await expect(run(steps.slice(1), "track_changed")).rejects.toMatchObject({ code: "track_changed" });
+    });
   });
 });
 

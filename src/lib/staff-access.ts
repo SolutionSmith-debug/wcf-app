@@ -2,9 +2,10 @@
 // Shared by the Worker (worker/staff-access.ts) and the page. Each role is one Salesforce permission set; the list, and
 // every rule below, is enforced in Salesforce by the Apex class WCF_AppAccess. Here they only explain a choice first.
 
+/** Where a role is offered on the page (Seth, Dec 23 2026): the everyday ones stay in view, every other kind is folded. */
 export const AREAS = {
-  start: "Getting in",
-  programs: "Programs and events",
+  everyday: "Everyday roles",
+  private: "Private program roles",
   safety: "Safety and scores",
   admin: "Money, reports and approvals",
   board: "Board review",
@@ -14,7 +15,7 @@ export type Area = keyof typeof AREAS;
 
 interface RoleInfo {
   title: string;
-  /** What it lets someone do, in one or two plain sentences. */
+  /** What it lets someone do, in one or two plain sentences. Listed once on the page, never beside each tick box (Seth, Dec 23 2026). */
   what: string;
   area: Area;
   /** Opens something private or powerful: the page says so, asks who approved it, and WCF's admin mailbox is told. */
@@ -33,20 +34,20 @@ export const SUPER_ROLE = "WCF_Super_Admin";
 
 /** By permission set name, in the order shown. Keep in step with WCF_AppAccess.ROLES. */
 export const ROLES = {
-  WCF_App_User: { title: "App sign-in", what: "Sign in to this app. Everyone who uses it needs this first.", area: "start" },
-  WCF_Checkin_Staff: { title: "Check-ins", what: "Edit the wording members read in check-ins, and see check-ins that failed to save.", area: "programs" },
-  WCF_Weekly_Checks_Staff: { title: "Weekly checks", what: "Edit the questions after each Resiliency session, and see each participant's weekly check scores and answers. Course quizzes only, never assessment scores. Any admin can approve a week without this.", area: "programs", sensitive: true },
-  WCF_Class_Staff: { title: "Class planning", what: "See who is expected in the next Resiliency class and move people up or out, move someone who missed sessions, write notes on how each person did, and see how long people take on forms.", area: "programs", sensitive: true },
-  WCF_Resiliency_Zoom: { title: "Class teams", what: "Put people in teams for a Resiliency class, and see where each one stands in the team's Google Chat.", area: "programs", noTrack: true },
-  WCF_Training_Staff: { title: "Handler training", what: "Mark handlers' written answers, open a module early, and keep the modules and questions up to date.", area: "programs" },
-  WCF_Handler_Uploads: { title: "Handler uploads", what: "See what dog handlers send in (photos, videos, receipts, dog records) and mark it seen.", area: "programs" },
-  WCF_Volunteer_Staff: { title: "Event check-in and volunteers", what: "Check volunteers in and out at events, see who signed up for what, record hours, find volunteers by skill, and read and write notes on how each person did.", area: "programs" },
-  WCF_Website_Events: { title: "Website events", what: "Post, change and take down events on warriorschoice.org.", area: "programs" },
-  WCF_Store_Orders: { title: "Store orders", what: "Follow website shop orders from paid to shipped and mark ornaments printed. Shows the name and city an order ships to.", area: "programs" },
-  WCF_Participant_Progress: { title: "Participant progress", what: "See how check-in scores change on average, for everyone and by cohort. Never one person's scores, and nothing for fewer than 5 people.", area: "programs", sensitive: true },
-  WCF_Community_Moderator: { title: "Community moderator", what: "Read members' community posts with their names, show or take down a post, and post as WCF. Members can only post while someone holds this. WCF decides who.", area: "programs", sensitive: true },
-  WCF_Service_Dog_Reviewer: { title: "Service dog applications", what: "Open the Service Dog page: every application with its files, references and health answers. Record each contact with a reference.", area: "programs", sensitive: true, noTrack: true },
-  WCF_Service_Dog_Health: { title: "Service dog health answers", what: "Read the health and disability answers and family contacts on service dog applications. For the service dog team only.", area: "programs", sensitive: true },
+  WCF_App_User: { title: "App sign-in", what: "Sign in to this app. Everyone who uses it needs this first.", area: "everyday" },
+  WCF_Checkin_Staff: { title: "Check-ins", what: "Edit the wording members read in check-ins, and see check-ins that failed to save.", area: "everyday" },
+  WCF_Weekly_Checks_Staff: { title: "Weekly checks", what: "Edit the questions after each Resiliency session, and see each participant's weekly check scores and answers. Course quizzes only, never assessment scores. Any admin can approve a week without this.", area: "private", sensitive: true },
+  WCF_Class_Staff: { title: "Class planning", what: "See who is expected in the next Resiliency class and move people up or out, move someone who missed sessions, write notes on how each person did, and see how long people take on forms.", area: "private", sensitive: true },
+  WCF_Resiliency_Zoom: { title: "Class teams", what: "Put people in teams for a Resiliency class, and see where each one stands in the team's Google Chat.", area: "private", noTrack: true },
+  WCF_Training_Staff: { title: "Handler training", what: "Mark handlers' written answers, open a module early, and keep the modules and questions up to date.", area: "everyday" },
+  WCF_Handler_Uploads: { title: "Handler uploads", what: "See what dog handlers send in (photos, videos, receipts, dog records) and mark it seen.", area: "everyday" },
+  WCF_Volunteer_Staff: { title: "Event check-in and volunteers", what: "Check volunteers in and out at events, see who signed up for what, record hours, find volunteers by skill, and read and write notes on how each person did.", area: "everyday" },
+  WCF_Website_Events: { title: "Website events", what: "Post, change and take down events on warriorschoice.org.", area: "everyday" },
+  WCF_Store_Orders: { title: "Store orders", what: "Follow website shop orders from paid to shipped and mark ornaments printed. Shows the name and city an order ships to.", area: "everyday" },
+  WCF_Participant_Progress: { title: "Participant progress", what: "See how check-in scores change on average, for everyone and by cohort. Never one person's scores, and nothing for fewer than 5 people.", area: "private", sensitive: true },
+  WCF_Community_Moderator: { title: "Community moderator", what: "Read members' community posts with their names, show or take down a post, and post as WCF. Members can only post while someone holds this. WCF decides who.", area: "private", sensitive: true },
+  WCF_Service_Dog_Reviewer: { title: "Service dog applications", what: "Open the Service Dog page: every application with its files, references and health answers. Record each contact with a reference.", area: "private", sensitive: true, noTrack: true },
+  WCF_Service_Dog_Health: { title: "Service dog health answers", what: "Read the health and disability answers and family contacts on service dog applications. For the service dog team only.", area: "private", sensitive: true },
   WCF_Development: { title: "Development", what: "See gifts, donors, grants and the donor map, make giving histories, say which payments are gifts, and work through thank-yous.", area: "admin", sensitive: true },
   WCF_Donor_Pages: { title: "Donor pages", what: "Publish what donors read: where the money goes, and the dogs, events and items they can sponsor. Also opens Use of funds in Finances. Shows totals only, never who gave. Figures need a named approval.", area: "admin", sensitive: true },
   WCF_App_Agent: { title: "Connect an AI agent", what: "Connect their own AI agent to this app. It sees what they see, minus scores and safety follow-ups, and what it reads goes to that agent's company.", area: "admin", sensitive: true },
@@ -252,7 +253,8 @@ export type Picks = Partial<Record<RoleName, boolean>>;
 
 /** The changes those ticks come to: roles going away first, then app sign-in, then the rest. Ticks that already hold are left out. */
 export function changesOf(p: StaffPerson, picks: Picks): RoleChange[] {
-  const take = ROLE_NAMES.filter((r) => r !== APP_ROLE && picks[r] === false && holds(p, r));
+  // What comes through a track or another group doesn't go one by one.
+  const take = ROLE_NAMES.filter((r) => r !== APP_ROLE && picks[r] === false && p.roles.some((h) => h.name === r && h.via === null));
   const give = ROLE_NAMES.filter((r) => r !== APP_ROLE && picks[r] === true && !holds(p, r));
   if (!holds(p, APP_ROLE) && (give.length || picks[APP_ROLE])) give.unshift(APP_ROLE);
   return [...take.map((role) => ({ role, give: false })), ...give.map((role) => ({ role, give: true }))];
@@ -279,14 +281,103 @@ export function boxBlocked(d: StaffAccessData, p: StaffPerson, picks: Picks, r: 
  * Select all: every role that can be given, on top of what is ticked. Left for a person to tick: super admin, and the
  * roles one person can't hold together (safety lead or deputy, Board Secretary or Chair). Choosing one is a decision.
  */
-export function selectAll(d: StaffAccessData, p: StaffPerson, picks: Picks, area?: Area): Picks {
+export function selectAll(d: StaffAccessData, p: StaffPerson, picks: Picks): Picks {
   const out: Picks = { ...picks };
-  const mine = ROLE_NAMES.filter((r) => !area || roleInfo(r).area === area);
-  for (const r of mine) if (out[r] === false) delete out[r];
-  for (const r of mine) {
+  // Unticked to make room for a track: ticking it again would stop the track.
+  for (const r of ROLE_NAMES) if (out[r] === false && !(roleInfo(r).noTrack && p.tracks.length > 0)) delete out[r];
+  for (const r of ROLE_NAMES) {
     if (r !== SUPER_ROLE && !roleInfo(r).notWith && !holds(p, r) && !boxBlocked(d, p, out, r)) out[r] = true;
   }
   return out;
+}
+
+// ── a track and single roles, saved together ─────────────────────────────────
+
+/** Everything chosen for one person and not saved yet. track: undefined as it stands, null for no track. */
+export interface Draft { track?: TrackName | null; picks: Picks }
+/** One change of a save. Each is checked, made and written down on its own. */
+export interface AccessStep { role: AccessItem; give: boolean }
+
+/** The track change a draft comes to. Someone on a track leaves it first: a move is two saves, because leaving signs them out. */
+export function trackStep(p: StaffPerson, { track }: Draft): { role: TrackName; give: boolean } | null {
+  const on = p.tracks[0];
+  if (track === undefined || (track === null) === !on) return null;
+  return track === null ? { role: on, give: false } : { role: track, give: true };
+}
+
+/** The person as the role boxes should show them: on the track that is picked, with what it brings. */
+export function drafted(p: StaffPerson, draft: Draft): StaffPerson {
+  const t = trackStep(p, draft);
+  if (!t?.give) return p;
+  const { roles: brings, title } = trackInfo(t.role);
+  return {
+    ...p, tracks: [t.role], trackSettled: true,
+    roles: [...brings.map((name) => ({ name, via: `WCF ${title} track` })), ...p.roles.filter((h) => !brings.includes(h.name))],
+  };
+}
+
+/** What a save makes, in the order Salesforce allows it: roles going away, then the track, then roles given on top. */
+export function stepsOf(p: StaffPerson, draft: Draft): AccessStep[] {
+  const t = trackStep(p, draft);
+  if (t && !t.give) return [t];   // everything goes with it
+  const cs = changesOf(drafted(p, draft), draft.picks);
+  return [...cs.filter((c) => !c.give), ...(t ? [t] : []), ...cs.filter((c) => c.give)];
+}
+
+export interface StepResult extends AccessStep {
+  /** A rule's code, or what went wrong. Null when it is done. */
+  error: string | null;
+}
+interface Senders {
+  track: (s: AccessStep) => Promise<{ also: AccessItem[]; data: StaffAccessData | null }>;
+  roles: (part: RoleChange[], progress: (done: number) => void) => Promise<{ results: StepResult[]; data: StaffAccessData | null; stopped: boolean }>;
+}
+/**
+ * Sends one save in parts: roles going away, a track, roles given on top (stepsOf puts them in that order). Never throws
+ * once something was answered for. If the track isn't given, the roles meant to go on top of it aren't tried.
+ */
+export async function runSteps(steps: AccessStep[], send: Senders, progress: (done: number) => void): Promise<{ results: StepResult[]; also: AccessItem[]; data: StaffAccessData | null }> {
+  const at = steps.findIndex((s) => isTrack(s.role));
+  const parts = at < 0 ? [steps] : [steps.slice(0, at), [steps[at]], steps.slice(at + 1)];
+  const results: StepResult[] = [];
+  let also: AccessItem[] = [], data: StaffAccessData | null = null, stopped = false;
+  for (const part of parts.filter((x) => x.length > 0)) {
+    if (stopped) {
+      results.push(...part.map((s) => ({ ...s, error: "not_tried" })));
+      continue;
+    }
+    const before = results.length;
+    try {
+      if (isTrack(part[0].role)) {
+        const a = await send.track(part[0]);
+        results.push({ ...part[0], error: null });
+        also = a.also;
+        data = a.data;
+      } else {
+        const a = await send.roles(part as RoleChange[], (n) => progress(before + n));
+        results.push(...a.results);
+        data = a.data;
+        stopped = a.stopped;
+      }
+    } catch (e) {
+      if (!results.length) throw e;
+      const code = (e as { code?: unknown }).code;
+      results.push(...part.map((s) => ({ ...s, error: typeof code === "string" ? code : "error" })));
+      data = null;
+      stopped = true;
+    }
+    progress(results.length);
+  }
+  return { results, also, data };
+}
+
+/** Why this track can't be picked right now, given what is ticked. */
+export const trackBlocked = (d: StaffAccessData, p: StaffPerson, picks: Picks, t: TrackName): Refusal | null => whyNot(d, afterwards(p, picks), t, true);
+
+/** Why this role's box can't be changed right now, given the track that is picked and what else is ticked. */
+export function draftBlocked(d: StaffAccessData, p: StaffPerson, draft: Draft, r: RoleName): Refusal | null {
+  if (roleInfo(r).noTrack && trackStep(p, draft)?.give) return "on_track";
+  return boxBlocked(d, drafted(p, draft), draft.picks, r);
 }
 
 /** The list of changes with a batch as one line: same person, same reason, one after the other within a few minutes. */
