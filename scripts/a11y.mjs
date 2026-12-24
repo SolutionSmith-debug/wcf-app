@@ -1131,6 +1131,16 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".sent");
     await t.page.waitForSelector(".due-list");
   }],
+  ["/member/dog (sending a photo)", async () => {
+    await t.page.click(".choices-3 button:has-text('Send a photo')");
+    await t.page.setInputFiles("input[type=file][multiple]", { name: "practice.png", mimeType: "image/png", buffer: Buffer.from("sample") });
+    await t.page.waitForSelector("button:has-text('Send photo or video')");
+  }],
+  ["/member/dog (the new record for one that is due)", async () => {
+    await t.page.click(".due-list button");
+    await t.page.setInputFiles("div:not([hidden]) > section[aria-labelledby=record-h] input[type=file]", { name: "record.png", mimeType: "image/png", buffer: Buffer.from("sample") });
+    await t.page.waitForSelector("section[aria-labelledby=record-h] .due-fields");
+  }],
   ["/member/dog (fixing a record's next due date)", async () => {
     await t.go("/member/dog");
     await t.page.waitForSelector(".sent");
@@ -1204,10 +1214,14 @@ const memberSteps = (t) => [
   }],
   ["/member/practice", async () => {
     await t.go("/member/practice");
-    await t.page.waitForSelector(".skill-grid");
-    await t.page.waitForSelector(".weeks");
+    await t.page.waitForSelector(".pick-skills");
+    await t.page.waitForSelector(".week-lines");
   }],
-  ["/member/practice (missing minutes)", async () => {
+  ["/member/practice (missing minutes, another day and a note)", async () => {
+    await t.page.click("form button:has-text('Change')");
+    await t.page.click("form button:has-text('Add a note')");
+    await t.page.click("form button:has-text('More skills')");
+    if (await t.page.$(".list-more button")) await t.page.click(".list-more button");
     await t.page.click("form .btn-red");
     await t.page.waitForSelector("form [role=alert], form .error, form .notice-plain");
   }],
@@ -1227,19 +1241,27 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".mods");
   }],
   ["/member/training/0 (passed, with answers)", async () => {
-    await t.go("/member/training/0");
-    await t.page.waitForSelector(".review");
+    await t.go("/member/training/0?tab=quiz");
+    await t.page.waitForSelector(".review", { state: "visible" });
+  }],
+  ["/member/training/0 (signed)", async () => {
+    await t.go("/member/training/0?tab=sign");
+    await t.page.waitForSelector("#sign-h", { state: "visible" });
   }],
   ["/member/training/1 (lesson, every kind of note)", async () => {
     await t.go("/member/training/1?part=2");
     await t.page.waitForSelector(".ls-held");
   }],
   ["/member/training/1 (lesson, a table)", async () => {
-    await t.page.click(".ls-nav .btn-red");
+    await t.page.click(".ls-nav .btn-red >> nth=0");
     await t.page.waitForSelector(".ls-table");
   }],
+  ["/member/training/1 (lesson, its last part with the files)", async () => {
+    await t.page.click(".ls-nav .btn-red >> nth=0");
+    await t.page.waitForSelector("#read-h");
+  }],
   ["/member/training/1 (quiz)", async () => {
-    await t.go("/member/training/1");
+    await t.page.click(".ls-nav .btn-red:has-text('Go to the quiz') >> nth=0");
     await t.page.click("button:has-text('Start the quiz')");
     await t.page.waitForSelector(".quiz");
   }],

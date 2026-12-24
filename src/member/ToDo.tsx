@@ -44,7 +44,7 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
       const late = s.record.days < 0, name = `${s.record.dog}: ${s.record.what}`;
       return (
         <Row title={name} detail={dueWhen(s.record)} late={late}>
-          {late && <Go href="/member/dog#record-h" about={name}>Add the new record</Go>}
+          {late && <Go href={`/member/dog#record-h-${s.place}`} about={name}>Add the new record</Go>}
         </Row>
       );
     }
@@ -73,6 +73,14 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
         <RateSession s={rate} asked />
       </li>
     ) : null;
+    case "module": {
+      const name = `Module ${s.n}: ${s.title}`;
+      return (
+        <Row title={name} detail={s.todo === "sign" ? "You passed. Sign the acknowledgment to finish it." : s.todo === "again" ? "The quiz is ready for another try." : "Your next training module."}>
+          <Go href={`/member/training/${s.n}${s.todo === "again" ? "?tab=quiz" : ""}`} about={name}>{s.todo === "sign" ? "Sign" : s.todo === "again" ? "Try again" : "Open"}</Go>
+        </Row>
+      );
+    }
     case "photo": return (
       <Row title="Add your photo" detail="So WCF staff and the people in your class know who you are.">
         <Go href="/member/photo" about="your photo">Add</Go>
