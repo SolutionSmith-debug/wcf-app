@@ -19,6 +19,6 @@ export function Section(props: { id: string; title: string; count?: number; avai
   );
 }
 
-export function PersonLink({ id, name }: { id: string | null; name: string }) {
+export function PersonLink({ id, name }: { id: string | null; name: ReactNode }) {
   return id ? <a href={`/person/${id}`} className="plink" onClick={onLink}>{name}</a> : <span>{name}</span>;
 }

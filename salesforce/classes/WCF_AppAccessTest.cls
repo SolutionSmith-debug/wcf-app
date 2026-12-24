@@ -315,6 +315,41 @@ private class WCF_AppAccessTest {
         System.assertEquals(new Set<String>{ APP }, roles(wide.Id));
     }
 
+    static final String DOGS = 'WCF_Service_Dog_Reviewer';
+
+    /** Roles that open a whole program are for people on no track: a track keeps to its own pages. */
+    @IsTest static void someoneWithAWholeProgramGetsNoTrackUntilItGoes() {
+        User b = boss(), s = minimal('dogs', new List<String>{ APP });
+        System.assertEquals(200, apply(b, ask(b, s.Id, DOGS, true).get('changeId')).get('_status'));
+        System.assertEquals(new Set<String>{ APP, DOGS }, single(s.Id));
+        refused('opens_more', ask(b, s.Id, TRACK, true));
+        Test.startTest();
+        // It goes with app sign-in, like every other role on the list.
+        System.assertEquals(new List<Object>{ DOGS }, apply(b, ask(b, s.Id, APP, false).get('changeId')).get('also'));
+        System.assertEquals(null, ask(b, s.Id, TRACK, true).get('error'));
+        Test.stopTest();
+    }
+
+    @IsTest static void someoneOnATrackGetsNoWholeProgram() {
+        User b = boss(), s = minimal('tracked', new List<String>());
+        apply(b, ask(b, s.Id, TRACK, true).get('changeId'));
+        Set<String> here = new Set<String>();
+        for (PermissionSet p : [SELECT Name FROM PermissionSet WHERE Name IN :WCF_AppAccess.NO_TRACK AND NamespacePrefix = null]) here.add(p.Name);
+        System.assert(here.contains(DOGS));
+        for (String r : here) refused('on_track', ask(b, s.Id, r, true));
+        Test.startTest();
+        // Both put on in Setup: the track can still be finished here, and the role taken away.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert new PermissionSetAssignment(AssigneeId = s.Id, PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = :DOGS].Id);
+            update new User(Id = s.Id, WCF_Track__c = null);
+        }
+        System.assertEquals(200, apply(b, ask(b, s.Id, TRACK, true).get('changeId')).get('_status'));
+        System.assertEquals('resiliency', onUser(s.Id));
+        System.assertEquals(200, apply(b, ask(b, s.Id, DOGS, false).get('changeId')).get('_status'));
+        Test.stopTest();
+        System.assertEquals(new Set<String>(), single(s.Id));
+    }
+
     @IsTest static void aTrackSomeoneWidenedInSetupIsNotGiven() {
         User b = boss(), s = minimal('widened', new List<String>());
         Id groupId = [SELECT Id FROM PermissionSetGroup WHERE DeveloperName = :TRACK].Id;

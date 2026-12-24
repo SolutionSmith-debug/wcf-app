@@ -178,13 +178,15 @@ Sandbox (LetterFix) first; Production only after sign-off.
   log. Runs as the staff member, and nobody opens their own application. `WCF_AppViews` counts contacted references for the board.
 - `objects/WCF_Reference_Contact__c` — one call, email or text with a reference. `WCF_ReferenceContactTrigger` +
   `WCF_ReferenceLog` copy the newest entry to `Contact_Status__c` and `Contact_Status_On__c` on the reference.
-  `WCF_Service_Dog_Reviewer` (in the org, not kept here) needs: read and create on this object, read and edit on
-  `Note__c`, and read on those two status fields. `WCF_App_User` needs the class.
+  `WCF_Service_Dog_Reviewer` has read and create on this object, read and edit on `Note__c`, and read on those two
+  status fields. `WCF_App_User` needs the class.
 - `objects/` — `WCF_App_Draft__c` (unsent applications), `WCF_Application_Health__c` (health and disability answers,
   apart from the application) and new fields on `WCF_Program__c` and `WCF_Reference__c`.
 - `permissionsets/WCF_Service_Dog_Health` — read the health answers. Service dog staff only.
-  The org's own `WCF_Service_Dog_Reviewer` set (not kept here) also reads them (Seth, Dec 23 2026): read on
-  `WCF_Application_Health__c` and every field this set reads. Copy that to Production with the rest.
+- `permissionsets/WCF_Service_Dog_Reviewer` — opens the Service Dog page and the application review, health answers included
+  (Seth, Dec 23 2026). For staff on no track. Kept here since Dec 23 2026: the version made by hand in the org could also read
+  participants' assessment scores on service dog records, which only the score viewer may see. This one can't, and
+  `test/staff-access.test.ts` checks it. Deploying it replaces the org's version, so compare the two first.
 - `objects/*/fieldSets/PDF_*` — which answers the staff report PDF prints. Deploying a field set replaces its list, so
   compare with the org first. Never add a health field: the PDF is emailed.
 - `layouts/` — the health record and reference pages. The program page also needs the 15 new fields (two "Service Dog
@@ -422,7 +424,9 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
   `WCF_Store_Orders`. The Worker asks on every call, before it reads the shop or marks an order printed.
 - **WCF_Store_Orders** (permission set): that custom permission and the class. Give it to staff who print or ship orders;
   they see buyers' names, cities and order notes. It reads no Salesforce records.
-- **WCF_AppStoreTest**: runs as test users with and without the permission set.
+- **WCF_Shop_Manager** (permission set and custom permission; Seth, Dec 23 2026): `/store/manage`, asked before anyone sees or
+  changes the shop's products. A role of its own because it sets real prices: Store orders doesn't include it, and it is in no track.
+- **WCF_AppStoreTest**: runs as test users with and without each permission set.
 
 ## My work: everything waiting on one person (Seth, Dec 23 2026)
 - **WCF_AppTodo**: `GET /wcfapp/v1/todo/list` (a longer mapping, so it wins over `WCF_AppApi`). Approvals to decide, your
@@ -546,6 +550,10 @@ below stay in Salesforce Setup.
   - Only switched-on staff users can be given a role; never the integration users. Every role needs `WCF_App_User`
     first, and taking that away takes every other listed role with it.
   - One safety lead and one deputy at a time, never the same person. The Board Secretary and Chair are two people.
+  - Service dog applications, Class teams and Form problems (`NO_TRACK`) are for people on no track, because each opens more than
+    a track may see: they are refused to someone on a track, and a track is refused to someone who holds one. Before Dec 23 2026
+    they weren't on the page, so someone with every role still couldn't open the Service Dog page. `WCF_Resiliency_Zoom` and
+    `WCF_Form_Errors` are in the org and not kept here; an org without them shows them as not set up yet.
   - A role held through a permission set group is shown but changed in Setup.
   - `WCF_Board_Director` is left out on purpose: directors are not staff, and their sign-in stays off for now.
 - `objects/WCF_Access_Change__c` — the log: who, for whom, role, give or take away, reason, when, and how it ended
@@ -559,6 +567,8 @@ below stay in Salesforce Setup.
 - Deploy order: the object and its fields, the custom permission, `WCF_AppAccess`, `WCF_AppAccessTest`, the
   permission set, then `WCF_AppGovernance`. Assign the first super admin in Setup (with `WCF_App_User`); a second
   one is worth having, because nobody can fix their own access here.
+- The Dec 23 2026 change (three more roles): `permissionsets/WCF_Service_Dog_Reviewer`, then `WCF_AppAccess` with its test, then
+  the app. The app first would offer roles the class refuses as unknown.
 - Production: same order, after the sandbox test and Seth's go-ahead.
 
 ## Staff access by track (Seth, Dec 23 2026: "management for tracks" instead of named staff)
@@ -604,8 +614,8 @@ their profile allows, as before. Who is on which track is in Salesforce only, ne
   `WCF_Forum`, `WCF_AppAccess` and the trigger together, the tests, the safety permission sets, `WCF_App_User`. Then
   resave open follow-ups once so each gets its track, and last switch the restriction rules: old ones off, new ones on.
 - Production, one person at a time with Seth's yes for each: anyone who already has service dog access through
-  `WCF_Service_Dog_Reviewer` gets the canine track INSTEAD of it, in the same sitting as the rule switch. In LetterFix that
-  older set can also read assessment score fields on service dog records, which the track can't.
+  `WCF_Service_Dog_Reviewer` gets the canine track INSTEAD of it, in the same sitting as the rule switch. `WCF_AppAccess`
+  refuses the track until that set is taken away.
 
 ## Member community (Seth, Dec 20 2026: the community moves from Mighty Networks into the web app)
 Posts and replies between the people in a class, and between graduates. Built switched off: the app asks for none of
@@ -748,6 +758,23 @@ Anyone can have an account, not only people in a program, and people in a progra
   `App_Bring__c` and `App_Know__c` (parking, children, dogs). Blank ones don't show: the app never fills a gap. These five go in
   before `WCF_MemberEvents` and `WCF_AppPromote`, which read them.
 - **An invite-only event: set `App_Listing__c` to Private on its campaign.** It then can't be put in the app from the App events page.
+- `classes/WCF_AppEventPlan.cls` + test — `/services/apexrest/wcfeventplan/v1/*`, `with sharing`, USER_MODE, permission set `WCF_Volunteer_Staff`: planning
+  one event of the three record types, never a Private one. `GET plan`, `photos`, `photo`, `file`; `POST save` (`what`: notes, shown, table, role,
+  cost, income, seat, card, here), `remove` and `file` (a receipt on a cost, or a picture). Money in needs the Development or Spending
+  role as well. Someone seated by staff joins the event's campaign. "Here" sets the campaign member to Completed, except at a
+  volunteer event, which has its own check-in with hours. Notes, jobs, tables and guest cards are refused (`not_large`) unless the event is part of a large one.
+- `classes/WCF_AppLargeEvent.cls` (tested in `WCF_AppEventPlanTest`) — `/services/apexrest/wcflargeevent/v1/*`, same access: large events such as the gala weekend. `GET list`, `one`,
+  `file`; `POST save` (`what`: large, event, notes, role, cost, income), `remove`, `file`. A large event is a `WCF_Event_Plan__c` with a `Title__c` and no campaign; the plans of the events in it
+  point to it with `Part_Of__c`. Taking an event out hides its tables from guests and keeps everything else. One can be deleted only while it is empty.
+- `objects/WCF_Event_Plan__c` (one per campaign, and one for each large event) with `WCF_Event_Table__c`, `WCF_Event_Guest__c`, `WCF_Event_Role__c`, `WCF_Event_Cost__c` and `WCF_Event_Income__c` under
+  it. A cost or income taken off is marked `Removed__c`, never deleted. Receipts and pictures are Salesforce Files. The kinds of cost come from the
+  `Category__c` picklist, so WCF can change them in Setup.
+- `classes/WCF_MemberTable.cls` — `/services/apexrest/wcfmembertable/v1/*`, for the member service user: a guest's own table once staff show tables,
+  their card, and the cards and photos of people at that table who said yes. Checked again on every photo.
+- `CampaignMember.Heard_About_WCF__c` and `Home_State__c` — two questions the app asks once after a sign-up (`POST about` in `WCF_MemberEvents`). The website's
+  own sign-up form doesn't ask them yet. The first is a restricted picklist: its values are also `HEARD_ABOUT` in `src/lib/member-events.ts`.
+- Event planning goes in as one deployment: its objects and fields, the classes above with `WCF_Giving` and `WCF_AppEventSignups`, then the permission sets `WCF_Volunteer_Staff`,
+  `WCF_Development`, `WCF_Spending_Admin` and `WCF_Member_Service`.
 - Deploy order: the fields, the two objects, `WCF_MemberEvents` + test, `WCF_AppEventSignups` + test (its test needs `WCF_Volunteer_Staff`), `WCF_MemberSignup` + test, `WCF_AppPromote` + test, then permission sets
   `WCF_Member_Service`, `WCF_Website_Events` and `WCF_Volunteer_Staff`, then the app, then `SUPPORTER_SIGNUP`. `WCF_MemberCommunity` + test can be deleted once
   the app that calls `WCF_MemberEvents` is live. Before Production, check the org's flows, triggers and duplicate rules on
@@ -802,8 +829,15 @@ Deploy order: objects (module, question, progress, try), `WCF_Training`, trigger
 2. Load the modules and questions as records (the quiz bank is WCF's licensed training material: never in this
    repo). Modules: Course "Handler Training", `Key__c` `HT-<number>`. Questions find their module through
    `Module__r.Key__c`; their `Key__c` is `<module>-<question>`, e.g. `0-24`.
-3. Attach each module's handbook chapter, slides and handouts as Files on the module record (PDF, PNG or JPG,
-   under 4 MB each). Handlers can open them once the module is open to them.
+3. Lessons: `WCF_Training_Module__c.Lesson__c` holds a module's slides and notes as JSON, `{"v":1,"steps":[{"slide":1,"kicker":"","title":"",
+   "lines":[{"t":"","b":true,"in":true,"note":""}],"notes":[…]}]}`. A step with `"slide":null` is a part of the chapter with no slide. A line
+   kept back is `{"t":"what it was about","held":true,"use":"what to do instead"}`. Kinds of note (`k`): `h` (`l` 1 to 4), `p`, `call`, `care`
+   (`t`), `ul`, `ol` (`items`), `table` (`head`, `rows`), `held` (`title`, `t`, `use`), `link` (`t`, `d`, `u`, https only). `worker/training-lesson.ts`
+   drops anything else. Load it as a whole from WCF's lesson builder (in the project's files, never this repo). A module with no
+   lesson still shows its files. Quiz answers and marking guides never go in it.
+   Then attach each module's handbook chapter, slides and handouts as Files on the module record (PDF, PNG or JPG,
+   under 4 MB each). Handlers can open them once the module is open to them. A PDF on Module 0 whose title starts "Full
+   training packet" is also offered on the Training page itself.
 4. Module 0's acknowledgment: fill `Ack_Text__c` and `Ack_Version__c`. Changing the version asks everyone to
    sign again before Module 1 opens.
 Trainers mark written answers in the app (Handler training page) or on the Quiz Try record in Salesforce.

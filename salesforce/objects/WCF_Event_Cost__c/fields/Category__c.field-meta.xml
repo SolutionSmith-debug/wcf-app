@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Category__c</fullName>
+    <description>What the money went on.</description>
+    <label>Category</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Venue</fullName>
+                <default>false</default>
+                <label>Venue</label>
+            </value>
+            <value>
+                <fullName>Food and drinks</fullName>
+                <default>false</default>
+                <label>Food and drinks</label>
+            </value>
+            <value>
+                <fullName>Entertainment</fullName>
+                <default>false</default>
+                <label>Entertainment</label>
+            </value>
+            <value>
+                <fullName>Printing and signs</fullName>
+                <default>false</default>
+                <label>Printing and signs</label>
+            </value>
+            <value>
+                <fullName>Supplies and decorations</fullName>
+                <default>false</default>
+                <label>Supplies and decorations</label>
+            </value>
+            <value>
+                <fullName>Travel and lodging</fullName>
+                <default>false</default>
+                <label>Travel and lodging</label>
+            </value>
+            <value>
+                <fullName>Prizes and auction items</fullName>
+                <default>false</default>
+                <label>Prizes and auction items</label>
+            </value>
+            <value>
+                <fullName>Staff and contractors</fullName>
+                <default>false</default>
+                <label>Staff and contractors</label>
+            </value>
+            <value>
+                <fullName>Other</fullName>
+                <default>false</default>
+                <label>Other</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

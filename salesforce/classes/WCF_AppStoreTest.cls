@@ -22,4 +22,16 @@ private class WCF_AppStoreTest {
         System.assertEquals(403, ask(other, 'orders'));
         Test.stopTest();
     }
+
+    /** Changing products is a role of its own: following orders doesn't open it, and it doesn't open the orders. */
+    @IsTest
+    static void onlyShopManagersMayChangeProducts() {
+        User shop = WCF_AppTestRoles.staff('shop', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Shop_Manager' });
+        User store = WCF_AppTestRoles.staff('store', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Store_Orders' });
+        Test.startTest();
+        System.assertEquals(200, ask(shop, 'manage'));
+        System.assertEquals(403, ask(shop, 'access'));
+        System.assertEquals(403, ask(store, 'manage'));
+        Test.stopTest();
+    }
 }

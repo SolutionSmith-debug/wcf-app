@@ -62,6 +62,8 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw e;
   }
 }
+/** The same, for a page that keeps its own calls (src/lib/shop-api.ts). */
+export const staffSend = req;
 
 export const api = {
   session: () => req<SessionInfo>("/api/session"),
@@ -228,7 +230,7 @@ export function errorText(e: unknown): string {
       case "not_found": return "That record wasn't found, or you don't have access to it in Salesforce.";
       case "salesforce_unavailable": return "Salesforce didn't answer. Try again in a minute.";
       case "rejected": return "Salesforce didn't accept that change. Refresh and try again.";
-      case "bad_query": return "Type at least 2 letters or numbers to search.";
+      case "bad_query": return "Type a letter or a number to search.";
       case "bad_date": return "Pick a date from today to one year ahead.";
       case "bad_user": return "That person can't be given work in the app yet. Ask an admin to add the WCF App permission set.";
       case "no_email": return "There's no email address on this record. Add one in Salesforce first.";
