@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Cohort_Wait_Since__c</fullName>
+    <description>Set automatically when someone is at Awaiting Cohort: the date of their first Baseline intake (or the day they started waiting). Seat offers go longest wait first.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Set automatically from their intake date. Seats are offered to the longest wait first.</inlineHelpText>
+    <label>Waiting for Cohort Since</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Date</type>
+</CustomField>

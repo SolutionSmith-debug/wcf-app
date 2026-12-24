@@ -6,6 +6,7 @@ import { CALENDAR_URL, memberApi } from "./api";
 import { CallMe } from "./CallMe";
 import { CertificateNote, SinceYouStarted } from "./AfterCourse";
 import { nightOf } from "./Attendance";
+import { ClassDatesPanel } from "./ClassDates";
 import { Classmates } from "./Classmates";
 import { OutLink, longDay, useMemberRead } from "./parts";
 import { SessionRow } from "./SessionRow";
@@ -29,9 +30,10 @@ export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
       {r.problem === "down" && (
         <p className="error" role="alert">We can&rsquo;t show your class right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       )}
+      {c && c.cohort?.state !== "finished" && <ClassDatesPanel onEnd={onEnd} onMoved={r.retry} />}
       {c && !c.cohort && (
         <>
-          <p className="notice-plain">You&rsquo;re not in a class yet. A new class starts when it&rsquo;s full. Someone from WCF will reach out before it begins, and your dates will show here.</p>
+          <p className="notice-plain">You&rsquo;re not in a class yet. Once you are, your class dates will show here.</p>
           <p><a href="/member/course" onClick={onLink}>See what the course covers</a></p>
         </>
       )}

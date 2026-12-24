@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>All</fullName>
+    <columns>NAME</columns>
+    <columns>Contact__c</columns>
+    <columns>Cohort__c</columns>
+    <columns>Status__c</columns>
+    <columns>Queue_Position__c</columns>
+    <columns>Wait_Since__c</columns>
+    <columns>Class_Time_Confirmed__c</columns>
+    <columns>Offered_On__c</columns>
+    <columns>Answered_On__c</columns>
+    <columns>Exception_Reason__c</columns>
+    <filterScope>Everything</filterScope>
+    <label>All seat offers</label>
+</ListView>
