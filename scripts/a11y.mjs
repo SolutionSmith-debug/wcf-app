@@ -573,6 +573,11 @@ const memberSteps = (t) => [
     await t.page.click(".att-approve button");
     await t.page.waitForSelector(".att-approve .notice-ok, .att-approve .error");
   }],
+  ["/member-community (who wrote a post without a name)", async () => {
+    await t.go("/member-community");
+    await t.page.locator("button", { hasText: "Show who wrote it" }).first().click();
+    await t.page.waitForFunction(() => /Written by/.test(document.body.innerText));
+  }],
   ["/member-community (taking a post down, a space open with a reply box)", async () => {
     await t.go("/member-community");
     await t.page.waitForSelector(".forum-queue, #mc-queue .empty");
@@ -582,11 +587,6 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".forum-space h3");
     const reply = t.page.locator(".forum-space button", { hasText: "Reply as WCF" }).first();
     if (await reply.count()) await reply.click();
-  }],
-  ["/member-community (who wrote a post without a name)", async () => {
-    await t.go("/member-community");
-    await t.page.locator("button", { hasText: "Show who wrote it" }).first().click();
-    await t.page.waitForFunction(() => /Written by/.test(document.body.innerText));
   }],
   ["/member-community (posted as WCF)", async () => {
     await t.page.locator(".forum-space .forum-write textarea").first().fill("Sample: a note from WCF to the space.");
