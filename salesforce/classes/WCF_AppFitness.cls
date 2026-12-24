@@ -31,6 +31,8 @@ global with sharing class WCF_AppFitness {
     static final Integer ITEMS_MAX = 380, PROGRAMS_MAX = 20, PLAN_MAX = 120000;
     static final Set<String> KINDS = new Set<String>{ WCF_Fitness.WORKOUT, WCF_Fitness.CHALLENGE, WCF_Fitness.RECIPE, WCF_Fitness.PROGRAM, WCF_Fitness.EXERCISE };
     static final Set<String> LEVELS = new Set<String>{ 'Easy', 'Medium', 'Hard' }, GOALS = new Set<String>{ 'Workouts', 'Minutes', 'Days' };
+    /** Where Stretch and bands lists an exercise. The same as EXERCISE_AREAS in src/lib/fitness.ts (a test compares them). */
+    static final Set<String> AREAS = new Set<String>{ 'Stretching', 'Range of motion', 'Bands' };
     static final String BASE = '/wcffitness/v1/';
 
     @HttpGet
@@ -110,7 +112,7 @@ global with sharing class WCF_AppFitness {
         if (was == null && (REC.count(KINDS) >= ITEMS_MAX || (kind == WCF_Fitness.PROGRAM && REC.count(new Set<String>{ kind }) >= PROGRAMS_MAX))) throw WCF_Fitness.stop(409, 'full');
         Boolean w = kind == WCF_Fitness.WORKOUT, p = kind == WCF_Fitness.PROGRAM, x = kind == WCF_Fitness.EXERCISE, c = kind == WCF_Fitness.CHALLENGE, r = kind == WCF_Fitness.RECIPE;
         WCF_Fitness_Item__c i = new WCF_Fitness_Item__c(Id = was == null ? null : was.Id, Kind__c = kind, Title__c = WCF_Fitness.text(b.get('title'), 80),
-            About__c = WCF_Fitness.text(b.get('about'), 300), Activity__c = r || x ? null : WCF_Fitness.text(b.get('activity'), 60),
+            About__c = WCF_Fitness.text(b.get('about'), 300), Activity__c = r ? null : WCF_Fitness.text(b.get('activity'), 60),
             Minutes__c = c || x ? null : WCF_Fitness.whole(b.get('minutes'), 1, 300), Level__c = w || p ? WCF_Fitness.text(b.get('level'), 10) : null,
             Needs__c = c ? null : joined(b.get('needs'), 120), Steps__c = c ? null : joined(b.get('steps'), 400), Serves__c = r ? WCF_Fitness.whole(b.get('serves'), 1, 50) : null,
             Goal_Type__c = c ? WCF_Fitness.text(b.get('goalType'), 20) : null, Goal__c = c ? WCF_Fitness.whole(b.get('goal'), 1, 10000) : null,
@@ -121,7 +123,8 @@ global with sharing class WCF_AppFitness {
             && (i.Video__c == null || Pattern.matches('[A-Za-z0-9_-]{11}', i.Video__c)) && (c || i.Steps__c != null) && (!r || i.Needs__c != null)
             && (!c || (GOALS.contains(i.Goal_Type__c) && i.Starts_On__c <= i.Ends_On__c && i.Starts_On__c.daysBetween(i.Ends_On__c) < 62));
         // An activity WCF has since switched off stays on what already has it.
-        if (!ok || (i.Activity__c != null && !WCF_Fitness.activities().contains(i.Activity__c) && (was == null || was.Activity__c != i.Activity__c))) throw WCF_Fitness.stop(400, 'bad_details');
+        if (!ok || (x && i.Activity__c != null && !AREAS.contains(i.Activity__c))) throw WCF_Fitness.stop(400, 'bad_details');
+        if (!x && (i.Activity__c != null && !WCF_Fitness.activities().contains(i.Activity__c) && (was == null || was.Activity__c != i.Activity__c))) throw WCF_Fitness.stop(400, 'bad_details');
         Boolean rules = was != null && c && (was.Goal_Type__c != i.Goal_Type__c || was.Goal__c != i.Goal__c || was.Activity__c != i.Activity__c || was.Starts_On__c != i.Starts_On__c || was.Ends_On__c != i.Ends_On__c);
         if (rules && !used(new Set<Id>{ was.Id }).isEmpty()) throw WCF_Fitness.stop(409, 'joined');
         REC.save(i);

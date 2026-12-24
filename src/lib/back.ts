@@ -59,6 +59,7 @@ export function memberRecord(r: Route): string | null {
   if (r.page === "checks" && r.n !== undefined) return `Week ${r.n}`;
   if (r.command !== undefined) return "the command";
   if (r.event !== undefined) return "the event";
+  if (r.tab === "leaderboard") return r.athlete === undefined ? "Leaderboard" : "their results";
   if (r.mine) return r.mine.build ? "the workout builder" : r.mine.slot ? "the exercise" : r.mine.workout ? "the workout" : "My workouts";
   if (r.lift?.at) return r.lift.at.slot ? "the exercise" : r.lift.at.day ? "the whole day" : "the program";
   return r.lift ? (r.lift.exercise ? "the exercise" : "all exercises") : null;
@@ -75,7 +76,7 @@ export function memberParent(r: Route, home: string): Parent | null {
     case "events": return r.event === undefined ? { href: "/member", label: home } : { href: "/member/events", label: "all events" };
     case "practice": return r.command === undefined ? { href: "/member", label: home } : { href: "/member/practice", label: "Practice log" };
     case "dogLessons": return { href: "/member/training", label: "Training" };
-    case "fitness": return liftParent(r.lift) ?? mineParent(r.mine) ?? { href: "/member", label: home };
+    case "fitness": return r.athlete !== undefined ? { href: "/member/fitness/leaderboard", label: "Leaderboard" } : liftParent(r.lift) ?? mineParent(r.mine) ?? { href: "/member", label: home };
     case "certificate": return { href: "/member/class", label: "My class" };
     case "photo": return { href: "/member/account", label: "Account" };
     case "messages": return { href: "/member/community", label: "Community" };

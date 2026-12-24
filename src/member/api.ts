@@ -35,6 +35,7 @@ export const eventCalendarUrl = (ref: string): string => `/api/member/events/${r
 /** Their own profile photo, as a picture to show (signed in by cookie). */
 export const MY_PHOTO_URL = "/api/member/photo";
 /** A classmate's or fellow graduate's photo, by the ref their list came with. */
+export const leaderVideoUrl = (ref: string) => `/api/member/leaderboard/video/${encodeURIComponent(ref)}`;
 export const peerPhotoUrl = (ref: string) => `/api/member/photo/of/${encodeURIComponent(ref)}`;
 
 /** The photo on a community post, by the ref the post came with. */
@@ -168,6 +169,7 @@ export const memberApi = {
   sendVideoProof: (v: ResultInput, video: Blob, type: string, onProgress: (sent: number, total: number) => void, signal: AbortSignal) =>
     sendInPieces<{ ok: true }>("/api/member/leaderboard/video", video, { ...v, type }, {}, onProgress, signal),
   removeResult: (result: string) => post<{ ok: true }>("/leaderboard/remove", { result }),
+  hideVideo: (result: string) => post<{ ok: true }>("/leaderboard/hide", { result }),
   /** Workouts they built. A saved copy of someone else's is saved as a new one of their own. */
   workouts: () => send<MyWorkouts>("/api/member/workouts"),
   saveWorkout: (workout: string | null, v: BuiltWorkout) => post<{ workout: MyWorkout }>("/workouts/save", { workout, title: v.title, rows: v.rows }),

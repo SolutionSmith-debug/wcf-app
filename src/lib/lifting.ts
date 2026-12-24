@@ -2,6 +2,8 @@
 // program", with links in the tables to "record the data for the workout, such as reps and weight", an explanation and a
 // YouTube video). Shared by the Worker, the member pages and the staff page. No browser or Worker globals here.
 
+import type { ExerciseArea } from "./fitness";
+
 /** The same limits as WCF_MemberFitness (Salesforce). */
 export const LIFT_MAX = { sets: 10, reps: 999, pounds: 1500, name: 80 } as const;
 export const PLAN_MAX = { chars: 120_000, weeks: 16, days: 7, rows: 15, dayName: 60, cell: 40, note: 200 } as const;
@@ -23,7 +25,8 @@ export const PLAN_HELP = "Weeks 1-2\nDay 1: Full body A\nBack squat | 3 | 8-10 |
 
 /** A lifting program and an exercise page, as a member gets them. ref is an opaque handle for this member only. */
 export interface ProgramText { ref: string; title: string; about: string; activity: string | null; minutes: number | null; level: string | null; needs: string[]; steps: string[]; plan: string }
-export interface ExercisePage { title: string; about: string; needs: string[]; steps: string[]; watch: string[]; swap: string | null; video: string | null; also: string[] }
+/** area: where Stretch and bands lists it, if it does. */
+export interface ExercisePage { area: ExerciseArea | null; title: string; about: string; needs: string[]; steps: string[]; watch: string[]; swap: string | null; video: string | null; also: string[] }
 /** GET /api/member/fitness/programs. mail: where a member sends a workout of their own for WCF to add. */
 export interface MemberLifting { mail: string; programs: ProgramText[]; exercises: ExercisePage[]; lifts: Lift[] }
 

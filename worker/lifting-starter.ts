@@ -3,9 +3,10 @@
 // changes them there. Programs staff bring in stay in Salesforce only: never paste one here.
 
 import { NO_WORDS, type FitnessWords } from "../src/lib/fitness";
-import { STARTER_EXERCISES } from "./lifting-exercises";
+import { STARTER_EXERCISES as LIFTING } from "./lifting-exercises";
+import { STRETCH_EXERCISES } from "./stretch-exercises";
 
-export { STARTER_EXERCISES };
+export const STARTER_EXERCISES: FitnessWords[] = [...LIFTING, ...STRETCH_EXERCISES];
 
 const program = (p: Pick<FitnessWords, "title" | "about" | "minutes" | "level" | "needs" | "steps" | "plan"> & { activity?: string }): FitnessWords =>
   ({ ...NO_WORDS, activity: "Strength", ...p, kind: "Program" });

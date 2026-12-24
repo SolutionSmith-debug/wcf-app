@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Activity__c</fullName>
-    <description>Workout: what it is logged as. Challenge: the only activity that counts, or blank for any. One of the active values of WCF_Workout_Log__c.Activity__c.</description>
+    <description>Workout: what it is logged as. Challenge: the only activity that counts, or blank for any. One of the active values of WCF_Workout_Log__c.Activity__c. Exercise: Stretching, Range of motion or Bands, or blank for lifting only.</description>
     <label>Activity</label>
     <length>60</length>
     <required>false</required>

@@ -21,7 +21,7 @@ import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import { isDay, oneLine } from "../src/lib/donor-pages";
 import {
-  EFFORTS, FITNESS_KINDS, GOAL_TYPES, MINUTES_MAX, SHARED_WEEKS, SHARE_TERMS, fitnessWeeks, isFitnessRefusal, itemProblems, sharedChange, sharedFrom,
+  EFFORTS, FITNESS_KINDS, GOAL_TYPES, MINUTES_MAX, SHARED_WEEKS, SHARE_TERMS, areaOf, fitnessWeeks, isFitnessRefusal, itemProblems, sharedChange, sharedFrom,
   type FitnessRefusal, type FitnessWords, type SharedLog, type SharedLogs, type StaffFitness, type StaffFitnessItem,
 } from "../src/lib/fitness";
 import { tidyPlan } from "../src/lib/lifting";
@@ -81,7 +81,7 @@ export function cleanItem(b: Record<string, unknown>): FitnessWords | null {
   const c = kind === "Challenge", w = kind === "Workout", r = kind === "Recipe", p = kind === "Program", x = kind === "Exercise";
   // Only what belongs to its kind is kept.
   const i: FitnessWords = {
-    kind, title, about, activity: r || x ? null : activity, minutes: c || x ? null : minutes, level: w || p ? level : null, needs: c ? [] : needs, steps: c ? [] : steps, serves: r ? serves : null,
+    kind, title, about, activity: x ? areaOf(activity) : r ? null : activity, minutes: c || x ? null : minutes, level: w || p ? level : null, needs: c ? [] : needs, steps: c ? [] : steps, serves: r ? serves : null,
     goalType: c ? goalType : null, goal: c ? goal : null, starts: c ? starts : null, ends: c ? ends : null,
     plan: p ? plan : null, watch: x ? watch : [], swap: x ? swap : null, video: x ? video : null, also: x ? also : [],
   };
