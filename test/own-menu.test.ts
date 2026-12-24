@@ -1,7 +1,7 @@
 // The menu each person lays out for themselves: what is kept, how it is read back, and that it never adds or loses a page.
 import { describe, expect, it } from "vitest";
 import { WCF_ORDER, cleanMenu, flipped, foldOnce, laidOut, withOrder, type MenuGroup, type OwnMenu } from "../src/lib/own-menu";
-import { MEMBER_AREAS, memberGroups } from "../src/lib/member-menu";
+import { MEMBER_AREAS, fits, memberGroups } from "../src/lib/member-menu";
 import router from "../src/lib/router.ts?raw";
 
 /** The member pages as the menu lists them, read from the file: it is written for a browser. */
@@ -78,6 +78,18 @@ describe("the member menu by area", () => {
   it("shows a volunteer or donor no program area", () => {
     const g = memberGroups(MEMBER_MENU.filter((x) => !x.programOnly));
     expect(g.map((x) => x.id)).toEqual(["top", "events", "giving", "help"]);
+  });
+
+  it("fits the Resiliency pages to where the person is, and never hides one because of trouble", () => {
+    const seen = (place: Parameters<typeof fits>[1]) => MEMBER_MENU.map((x) => x.page).filter((p) => ["class", "checkin", "checks", "graduates"].includes(p) && fits(p, place));
+    expect(seen({ resiliency: true, finished: false, checks: false })).toEqual(["class", "checkin"]);           // waiting for a class
+    expect(seen({ resiliency: true, finished: false, checks: true })).toEqual(["class", "checkin", "checks"]);  // in a class
+    expect(seen({ resiliency: true, finished: true, checks: false })).toEqual(["class", "checkin", "graduates"]);
+    expect(seen({ resiliency: false, finished: false, checks: false })).toEqual([]);                            // a dog application only
+    expect(seen(undefined)).toEqual([]);
+    expect(seen(null)).toEqual(["class", "checkin", "checks", "graduates"]);
+    const others = MEMBER_MENU.map((x) => x.page).filter((p) => !["class", "checkin", "checks", "graduates"].includes(p));
+    expect(others.every((p) => fits(p, undefined))).toBe(true);
   });
 
   it("never loses a page nobody placed", () => {

@@ -1122,3 +1122,13 @@ span.ev-thumb::after { content: "No picture"; }
 .hours-list li > span:last-child { flex: none; font-weight: 700; }
 .hours-list .row-meta { display: block; }
 .zip-field { margin: 14px 0 0; max-width: 260px; }
+
+/* 3D dog lessons: one list for staff and handlers. */
+.dog-lessons { list-style: none; margin: 0; padding: 0; }
+.dog-lessons > li { padding: 14px 0; border-top: 1px solid var(--line); }
+.dog-lessons > li:first-child { border-top: 0; }
+.dog-lessons h3 { margin: 0; font-size: 17px; }
+.dog-lessons > li > .row-meta { margin: 2px 0 10px; }
+.dog-lessons details ol { margin: 8px 0 0; padding-left: 22px; }
+.dog-lessons details li { margin-bottom: 14px; overflow-wrap: anywhere; }
+.dog-lessons details p { margin: 4px 0 0; }

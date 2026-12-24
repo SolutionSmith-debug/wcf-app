@@ -459,6 +459,8 @@ describe("the agent's keys", () => {
   it("calls are limited per minute", async () => {
     salesforce();
     const t = await keys(await connect());
+    // The clock stands still: the count starts again each minute, and a slow run could cross into the next one.
+    vi.spyOn(Date, "now").mockReturnValue(Date.now());
     let last = 0;
     for (let i = 0; i < 61; i++) last = (await rpc(t.access_token, "ping")).status;
     expect(last).toBe(429);
