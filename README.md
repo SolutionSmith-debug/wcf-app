@@ -60,7 +60,8 @@ Salesforce test fails nothing is saved there and the site isn't touched. It can'
 - **Access given by hand in LetterFix** has to be in the repository too: saving a permission set replaces all of it, so a release
   stops if LetterFix holds something the file doesn't (`scripts/letterfix-kept.mjs`).
 - **A change to the 3D dog** goes to that private repository as well as the Mac.
-- **Rehearse** with Actions > release > Run workflow: it signs in everywhere and sends nothing.
+- **Rehearse** with Actions > release > Run workflow: it signs in everywhere and sends nothing. It compares with
+  the tag, or with a commit you give. Tick "mark" to set the tag to that commit once the rehearsal passes.
 - **By hand still:** deleting something from LetterFix, giving a role, scheduling a job, sample data, anything in Production.
 
 Password checking needs more processor time than Cloudflare's free plan allows, so the WCF account

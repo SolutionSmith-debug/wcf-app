@@ -8,6 +8,14 @@ name: release
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      since:
+        description: "Compare with this commit (full id) instead of the dev-site tag"
+        default: ""
+      mark:
+        description: "If the rehearsal passes, set the dev-site tag to that commit: LetterFix and the site already hold it"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +32,8 @@ jobs:
     timeout-minutes: 45
     # Its secrets are given to main only.
     environment: dev-site
+    outputs:
+      since: ${{ steps.sf.outputs.since }}
     env:
       SEND: ${{ github.event_name == 'push' && '1' || '0' }}
       SF_DISABLE_TELEMETRY: "true"
@@ -58,9 +68,12 @@ jobs:
 
       - name: What changed for LetterFix
         id: sf
+        env:
+          ASKED: ${{ inputs.since }}
         run: |
-          since=$(git rev-parse --verify -q "refs/tags/dev-site^{commit}") || { echo "There is no dev-site tag, so what is already in LetterFix isn't known."; exit 1; }
-          git merge-base --is-ancestor "$since" HEAD || { echo "The dev-site tag isn't on main."; exit 1; }
+          [[ -z "$ASKED" || "$ASKED" =~ ^[0-9a-f]{40}$ ]] || { echo "Give the full id of a commit."; exit 1; }
+          since=$(git rev-parse --verify -q "${ASKED:-refs/tags/dev-site}^{commit}") || { echo "There is no such commit or dev-site tag, so what is already in LetterFix isn't known."; exit 1; }
+          git merge-base --is-ancestor "$since" HEAD || { echo "That commit isn't on main."; exit 1; }
           node scripts/letterfix-changes.mjs "$since"
           echo "since=$since" >> "$GITHUB_OUTPUT"
           if [ -s letterfix-args.txt ]; then echo "save=1" >> "$GITHUB_OUTPUT"; fi
@@ -119,10 +132,14 @@ jobs:
   # Remembers what the dev site and LetterFix now hold. Apart, so the job with the keys can't write to the repository.
   mark:
     needs: dev-site
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || (inputs.mark && inputs.since != '')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v6
-      - run: git tag -f dev-site && git push -f origin refs/tags/dev-site
+        with:
+          fetch-depth: 0
+      - env:
+          HELD: ${{ github.event_name == 'push' && github.sha || needs.dev-site.outputs.since }}
+        run: git tag -f dev-site "$HELD" && git push -f origin refs/tags/dev-site
