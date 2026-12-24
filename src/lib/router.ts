@@ -8,6 +8,7 @@ import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { EVENT_KEY } from "./member-events";
+import { stageOf, type StageKey } from "./intake";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
@@ -70,7 +71,8 @@ export type Route =
   /** Two records of one person side by side (keep stays), and one merge from the request to undoing it. */
   | { name: "mergePair"; keep: string; gone: string }
   | { name: "merge"; id: string }
-  | { name: "people" }
+  /** stage: the People list narrowed to one step between the interest form and a class. */
+  | { name: "people"; stage: StageKey | null }
   | { name: "resiliency"; cohort: string | null }
   | { name: "teams"; cohort: string }
   | { name: "nextClass"; cohort: string | null }
@@ -157,7 +159,7 @@ export function parse(loc: Location): Route {
   const q = new URLSearchParams(loc.search);
   if (p === "/") return { name: "home" };
   if (p === "/work") return { name: "work", filter: q.get("filter"), track: TODO_TRACKS.find((t) => t.key === q.get("track"))?.key ?? null };
-  if (p === "/people") return { name: "people" };
+  if (p === "/people") return { name: "people", stage: stageOf(q.get("stage")) };
   const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
   if (mg) return mg[2] ? { name: "mergePair", keep: mg[1], gone: mg[2] } : { name: "merge", id: mg[1] };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
@@ -311,7 +313,8 @@ export function parse(loc: Location): Route {
 
 export function navigate(to: string): void {
   if (to === location.pathname + location.search) return;
-  history.pushState(null, "", to);
+  // Where they came from, for the back link on a person's page (src/lib/back.ts). Only in this tab's history.
+  history.pushState({ from: location.pathname + location.search }, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo(0, 0);
 }
@@ -319,7 +322,7 @@ export function navigate(to: string): void {
 /** The same page showing something else (a filter): the address follows, without a new step for the Back button or a jump to the top. */
 export function restate(to: string): void {
   if (to === location.pathname + location.search) return;
-  history.replaceState(null, "", to);
+  history.replaceState(history.state, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 

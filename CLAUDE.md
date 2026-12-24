@@ -159,7 +159,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_MemberSignup`). Off unless `SUPPORTER_SIGNUP` is "1"; with real email on it also needs Turnstile. Every address gets the same answer.
 - The code proves an address, not a person: people share one. An account opens a new Contact, or the only Contact with that address and
   name that is in no program. An invited address opens the invited Contact only if the name typed is theirs. Anything else waits under
-  People & Intake > Accounts to approve, and the page says only that WCF will finish it. "Any admin in the web app should be able to
+  People > Accounts to approve, and the page says only that WCF will finish it. "Any admin in the web app should be able to
   approve a donor account" (Seth, Dec 23 2026): every staff member sees these and can approve one, whatever their track.
 - "In a program" is decided by `WCF_MemberEvents.inProgram` (`/api/member/me`). Supporters never see or reach program, class, dog or health
   content: a page is `programOnly` in `MEMBER_MENU`, and a route that would answer someone with no records takes the `programOnly` middleware.
@@ -343,6 +343,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/work` ("Everything waiting"; `worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
   track (Resiliency, Service dog, Community relations, Fundraising, Leadership), not by named staff. `/work?filter=…` is the
   follow-ups alone. A new kind of work gets its area in both `todo.ts` files (with its words for Home) and `WCF_AppTodo`.
+- A person's page (`/person/:id`; Seth, Dec 23 2026) opens on their open follow-ups, high-risk first, each with one button, "Record what happened".
+  Then where they stand, said once (`src/lib/standing.ts`: the stage from the timeline, the steps folded), then the timeline. A panel with nothing
+  in it isn't shown. Staff read plain words for Salesforce's values (`src/lib/followups.ts`), and the form says whether saving closes the follow-up: keep that true.
+- People (`/people`) is one list by step between the interest form and a class (`src/lib/intake.ts`), each person once, longest wait first.
+  A new intake status needs a step there and a block in `WCF_AppViews.intake`, or the people on it are in no list.
 - Each area keeps its own access rule. A list someone may not work in is left out; one that breaks is named on the page and
   never blanks the rest. Rows link to the page where the work is done and have no buttons of their own.
 - Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.

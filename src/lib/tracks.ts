@@ -52,9 +52,6 @@ export function offered(m: MyTrack, route: string): boolean {
   return EVERYONE.includes(route) || PAGES[m.track].includes(route) || m.roles.some((r) => BY_ROLE[r]?.includes(route));
 }
 
-/** Intake is the Resiliency track's work: to the others the page is only where they find someone. */
-export const pageLabel = (m: MyTrack, route: string, label: string): string => (route === "people" && m.track && m.track !== "resiliency" ? "People" : label);
-
 /** Which roles open each Finances tab. Keep in step with what Salesforce answers: it decides, this only leaves out a tab it would refuse. */
 const FINANCE_ROLES = {
   received: ["WCF_Development", "WCF_Spending_Admin"], use: ["WCF_Super_Admin", "WCF_Donor_Pages"],

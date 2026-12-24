@@ -1,0 +1,38 @@
+/* One person, and the People list. */
+.person-head .contact { align-items: baseline; }
+.sf-open { font-size: 14px; }
+.ref { font-size: 12px; color: var(--muted); font-weight: 400; white-space: nowrap; }
+
+/* An open follow-up. The bar is red for a high-risk result only. */
+.follow-up { border-left: var(--bar) solid var(--line); padding: 4px 0 4px 14px; margin: 0 0 18px; scroll-margin-top: 84px; }
+.follow-up:last-child { margin-bottom: 0; }
+.follow-up.risk { border-left-color: #DB0000; }
+.fu-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.fu-head > div { flex: 1 1 260px; min-width: 0; }
+.fu-head h3 { margin: 0; font-size: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.fu-head p { margin: 2px 0 0; }
+.fu-owner { font-size: 15px; }
+.fu-owner > p { margin: 6px 0 0; }
+.fu-owner > p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.fu-owner fieldset { border: 1px solid var(--line); border-radius: var(--r3); padding: 12px 14px 14px; margin: 8px 0 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.fu-owner .field { flex: 1 1 200px; max-width: 320px; }
+.fu-owner .btn-line { min-height: 48px; }
+.follow-up .hint:empty { display: none; }
+
+/* Something folded: the whole line opens it. */
+.fold > summary { min-height: 44px; font-size: 16px; font-weight: 400; }
+.fold > summary h2 { margin: 0; }
+.fold.program > summary { padding: 8px 0; align-items: baseline; }
+.fold.program + .fold.program { border-top: 1px solid var(--line); }
+.fold.program > .steps { padding-bottom: 8px; }
+.earlier { border-top: 1px solid var(--line); padding: 10px 0; }
+.earlier p { margin: 0 0 2px; }
+
+/* The People list: the name and the wait on one line, the step under them. */
+.stage-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.stage-wait { font-weight: 700; white-space: nowrap; }
+.stage-rows :is(.row-meta, .row-note) { grid-column: 1 / -1; }
+
+@media (max-width: 560px) {
+  .fu-head > button { width: 100%; }
+}

@@ -276,7 +276,10 @@ export async function runTool(src: DataSource, name: string, rawArgs: unknown, m
       } catch (e) { return sfFail(e, null); }
     }
     case "intake_overview": {
-      try { return ok((await src.intake()) as unknown as Record<string, unknown>); } catch (e) { return sfFail(e, null); }
+      try {
+        const { asOf, recentDays, newInterest, invited, awaitingCohort, newIntake } = await src.intake();
+        return ok({ asOf, recentDays, newInterest, invited, awaitingCohort, newIntake });
+      } catch (e) { return sfFail(e, null); }
     }
     case "resiliency_overview": {
       try { return ok(agentResiliency(await src.resiliency())); } catch (e) { return sfFail(e, null); }
