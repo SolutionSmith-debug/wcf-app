@@ -38,7 +38,6 @@ global with sharing class WCF_AppDevelopment {
     /** Before WCF's first gift on record. */
     static final Date FIRST_DAY = Date.newInstance(2000, 1, 1);
     static final Integer RECENT_DAYS = 30;
-    static final Integer THANKS_DAYS = 60;
     static final Integer LIST_ROWS = 50;
 
     @HttpGet
@@ -91,7 +90,8 @@ global with sharing class WCF_AppDevelopment {
             List<WCF_Giving.Line> lines = WCF_Giving.between(FIRST_DAY, today, AccessLevel.USER_MODE);
             scan(lines, new List<GiftVisitor>{ summary, donors, lapsed });
             Map<String, Object> gifts = summary.result(WCF_Giving.truncated);
-            gifts.put('unsorted', unsorted(lines, donors.fromDay)); // the same 12 months as the charts
+            gifts.put('unsorted', unsorted());
+            gifts.put('thanksToDo', thanksToDo());
             out.put('gifts', gifts);
             out.put('donors', donors.result());
             out.put('lapsed', lapsed.result());
@@ -123,8 +123,7 @@ global with sharing class WCF_AppDevelopment {
                 Account.Name, Account.RecordType.DeveloperName, Account.BillingState, Account.BillingPostalCode, Account.BillingCountry,
                 npsp__Primary_Contact__c, npsp__Primary_Contact__r.Name, npsp__Primary_Contact__r.CreatedDate,
                 npsp__Primary_Contact__r.LeadSource, npsp__Primary_Contact__r.npsp__Deceased__c, npsp__Primary_Contact__r.npsp__Do_Not_Contact__c,
-                npsp__Primary_Contact__r.MailingState, npsp__Primary_Contact__r.MailingPostalCode, npsp__Primary_Contact__r.MailingCountry,
-                npsp__Acknowledgment_Status__c, npsp__Acknowledgment_Date__c
+                npsp__Primary_Contact__r.MailingState, npsp__Primary_Contact__r.MailingPostalCode, npsp__Primary_Contact__r.MailingCountry
             FROM Opportunity WHERE Id IN :ids WITH USER_MODE]);
         for (Integer i = lines.size() - 1; i >= 0; i--) {
             WCF_Giving.Line l = lines[i];
@@ -133,28 +132,33 @@ global with sharing class WCF_AppDevelopment {
         }
     }
 
-    /** Money received since a day that staff haven't said is a gift or not, so it is in none of the totals here. */
-    static Map<String, Object> unsorted(List<WCF_Giving.Line> lines, Date since) {
-        Integer n = 0;
+    /** Payments to sort, the same list WCF_AppGiving shows: whatever their year, and in none of the totals here. */
+    static Map<String, Object> unsorted() {
+        List<WCF_Giving.Line> waiting = WCF_Giving.waiting(AccessLevel.USER_MODE);
         Decimal amount = 0;
-        for (WCF_Giving.Line l : lines) {
-            if (l.what != WCF_Giving.CHECK || l.problem != null || l.inKind || l.amount <= 0 || l.receivedOn < since) continue;
-            n++;
-            amount += l.amount;
+        for (WCF_Giving.Line l : waiting) amount += l.amount;
+        return new Map<String, Object>{ 'count' => waiting.size(), 'amount' => amount };
+    }
+
+    /** How many wait on the Thank-yous list, which follows the thank-you rules. null when this user can't read it. */
+    static Integer thanksToDo() {
+        try {
+            return Database.countQueryWithBinds('SELECT COUNT() FROM WCF_Donor_Thanks__c WHERE Status__c IN :open',
+                new Map<String, Object>{ 'open' => new Set<String>{ WCF_Thanks.TODO, WCF_Thanks.FAILED } }, AccessLevel.USER_MODE);
+        } catch (System.QueryException e) {
+            return null;
         }
-        return new Map<String, Object>{ 'count' => n, 'amount' => amount };
     }
 
     /** Totals for this year, last year and the last 30 days; the last 12 months by month, by type and by campaign. */
     public class GiftSummary implements GiftVisitor {
-        Date today, yearStart, lastYearStart, lastYearSameDay, chartFrom, recentFrom, thanksFrom;
+        Date today, yearStart, lastYearStart, lastYearSameDay, chartFrom, recentFrom;
         Tally ytd = new Tally(), lastYtd = new Tally(), lastYear = new Tally(), recent = new Tally();
         List<String> monthKeys = new List<String>();
         Map<String, Tally> months = new Map<String, Tally>();
         Map<String, Tally> types = new Map<String, Tally>();
         Map<String, Tally> campaigns = new Map<String, Tally>();
         List<Object> recentRows = new List<Object>();
-        Set<Id> toThank = new Set<Id>();
 
         public GiftSummary(Date today) {
             this.today = today;
@@ -163,7 +167,6 @@ global with sharing class WCF_AppDevelopment {
             lastYearSameDay = today.addYears(-1);
             chartFrom = Date.newInstance(today.year(), today.month(), 1).addMonths(-11);
             recentFrom = today.addDays(-RECENT_DAYS + 1);
-            thanksFrom = today.addDays(-THANKS_DAYS + 1);
             for (Date m = chartFrom; m <= today; m = m.addMonths(1)) {
                 monthKeys.add(monthKey(m));
                 months.put(monthKey(m), new Tally());
@@ -191,10 +194,9 @@ global with sharing class WCF_AppDevelopment {
                 if (recentRows.size() < LIST_ROWS) recentRows.add(new Map<String, Object>{
                     'id' => o.Id, 'date' => ymd(d), 'donor' => donorName(o), 'donorId' => donorId(o), 'amount' => amt, 'type' => type,
                     'campaign' => o.Campaign == null ? null : o.Campaign.Name,
-                    'recurring' => l.recurring, 'thanked' => thanked(o)
+                    'recurring' => l.recurring
                 });
             }
-            if (d >= thanksFrom && !thanked(o) && !l.doNotThank) toThank.add(o.Id);
         }
 
         public Map<String, Object> result(Boolean truncated) {
@@ -207,7 +209,7 @@ global with sharing class WCF_AppDevelopment {
                 'yearToDate' => ytd.summary(), 'lastYearToDate' => lastYtd.summary(), 'lastYear' => lastYear.summary(),
                 'recent' => recent.summary(), 'recentDays' => RECENT_DAYS,
                 'months' => monthRows, 'types' => typeRows, 'campaigns' => campaignRows,
-                'recentGifts' => recentRows, 'thanksWaiting' => toThank.size(), 'thanksDays' => THANKS_DAYS
+                'recentGifts' => recentRows
             };
         }
     }
@@ -296,11 +298,6 @@ global with sharing class WCF_AppDevelopment {
         public Map<String, Object> toMap() {
             return new Map<String, Object>{ 'donor' => donorName(o), 'donorId' => donorId(o), 'amount' => amount, 'gifts' => gifts, 'since' => ymd(first) };
         }
-    }
-
-    /** Thanked = NPSP's acknowledgment recorded (a date, or the status Acknowledged). */
-    static Boolean thanked(Opportunity o) {
-        return o.npsp__Acknowledgment_Date__c != null || o.npsp__Acknowledgment_Status__c == 'Acknowledged';
     }
 
     /**

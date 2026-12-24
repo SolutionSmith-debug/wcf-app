@@ -2,8 +2,8 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import { ago, timeOfDay } from "../lib/format";
 import { onLink } from "../lib/router";
 import {
-  APP_ROLE, AREAS, REASON_MAX, REASON_MIN, REFUSALS, ROLE_NAMES, SUPER_ROLE, TRACK_NAMES, cleanReason, draftBlocked, drafted, formStays, groupChanges, holders, holds,
-  isItem, isRefusal, isSensitive, isTrack, itemTitle, offTrack, roleInfo, selectAll, stepsOf, trackBlocked, trackInfo, trackStep, whyNot, withTrack,
+  APP_ROLE, AREAS, REASON_MAX, REASON_MIN, REFUSALS, ROLE_NAMES, SUPER_ROLE, TRACK_NAMES, aloneIn, cleanReason, draftBlocked, drafted, formStays, groupChanges, hasTickAll, holders, holds,
+  inArea, isItem, isRefusal, isSensitive, isTrack, itemTitle, notAlone, offTrack, roleInfo, stepsOf, tickAll, trackBlocked, trackInfo, trackStep, whyNot, withTrack,
   type AccessChange, type AccessItem, type AccessStep, type Area, type Draft, type RoleName, type StaffAccessData, type StaffPerson, type TrackName,
 } from "../lib/staff-access";
 import { accessErrorText, changeAccess, getStaffAccess, resultErrorText, saveSteps } from "../lib/staff-access-api";
@@ -14,10 +14,9 @@ const roleCount = (n: number) => `${n} ${n === 1 ? "role" : "roles"}`;
 function summaryOf(p: StaffPerson): string {
   const own = p.roles.filter((h) => !withTrack(p, h.name)).length;
   const parts = [...p.tracks.map((t) => `${trackInfo(t).title} track`), ...(own ? [roleCount(own)] : [])];
-  return parts.join(" and ") || "no roles";
+  return (parts.join(" and ") || "no roles") + (own && !holds(p, APP_ROLE) ? ", no app sign-in" : "");
 }
 const SENSITIVE = ROLE_NAMES.filter((r) => roleInfo(r).sensitive);
-const inArea = (a: Area): RoleName[] => ROLE_NAMES.filter((r) => roleInfo(r).area === a);
 /** Everything but the everyday roles, one fold for each kind. */
 const FOLDS = (Object.keys(AREAS) as Area[]).filter((a) => a !== "everyday");
 
@@ -124,7 +123,7 @@ export function StaffAccessPage() {
         {inApp.length === 0 ? <p className="empty">Nobody yet.</p> : inApp.map((p) => <Person key={p.userId} d={d} p={p} change={change} save={save} />)}
       </Section>
 
-      <Section id="sa-out" title="Staff without app sign-in" count={out.length} hint="Everyone else with a switched-on Salesforce user. New Salesforce users are made in Salesforce Setup.">
+      <Section id="sa-out" title="Staff without roles" count={out.length} hint="Everyone else with a switched-on Salesforce user. New Salesforce users are made in Salesforce Setup.">
         {out.length === 0 ? <p className="empty">Everyone with a Salesforce user already has a role.</p> : out.map((p) => <Person key={p.userId} d={d} p={p} change={change} save={save} />)}
       </Section>
 
@@ -147,7 +146,7 @@ export function StaffAccessPage() {
             })}
           </tbody>
         </table>
-        <p className="hint">Every track also gets Home, My work and Alerts for its own follow-ups, and can find any person and their contact details. High-risk follow-ups, scores, money and board roles are never part of a track.</p>
+        <p className="hint">Every track also gets Home and Alerts for its own follow-ups, and can find any person and their contact details. High-risk follow-ups, scores, money and board roles are never part of a track.</p>
       </Section>
 
       <Section id="sa-key" title="Private and powerful roles" hint="Who holds each one now. Give these to as few people as possible.">
@@ -254,6 +253,7 @@ function AccessForm({ d, p, save }: { d: StaffAccessData; p: StaffPerson; save: 
   const busy = saved !== null;
   const { picks } = draft;
   const steps = stepsOf(p, draft), track = trackStep(p, draft), q = drafted(p, draft);
+  const only = aloneIn(steps);
   const leaving = track !== null && !track.give;
   const changing = (r: RoleName) => steps.some((s) => s.role === r);
   const ticked = (r: RoleName) => holds(p, r) !== changing(r) || (holds(q, r) && !changing(r));
@@ -269,13 +269,14 @@ function AccessForm({ d, p, save }: { d: StaffAccessData; p: StaffPerson; save: 
     if (no === "on_track") return "Only for staff on no track";
     if (no === "via_group") return `Comes through the group ${p.roles.find((h) => h.name === r)?.via}. Change it in Salesforce Setup.`;
     if (no) return no === "role_missing" ? "Not set up yet" : "Not available";
+    if (!only && notAlone(p, draft, r)) return "Needs a save of its own. Save or undo your other changes first.";
     if (!changing(r)) return null;
     if (r === SUPER_ROLE && !holds(p, r)) return `${p.name} could give any role here to anyone else, and take yours away.`;
     return roleInfo(r).single && holds(p, r) ? `Nobody is ${roleInfo(r).title.toLowerCase()} until you give it to someone else.` : null;
   };
   const fixed = (r: RoleName) => busy || (r === APP_ROLE
     ? holds(q, r) || steps.some((s) => s.give && s.role !== APP_ROLE)
-    : draftBlocked(d, p, draft, r) !== null && !changing(r));
+    : (draftBlocked(d, p, draft, r) !== null || notAlone(p, draft, r)) && !changing(r));
   const shownIn = (a: Area) => inArea(a).filter((r) => p.active || holds(p, r));
   const boxes = (rs: RoleName[]) => rs.map((r) => {
     const n = note(r);
@@ -287,8 +288,17 @@ function AccessForm({ d, p, save }: { d: StaffAccessData; p: StaffPerson; save: 
       </label>
     );
   });
-  const everything = selectAll(d, q, picks);
-  const more = stepsOf(p, { ...draft, picks: everything }).length !== steps.length;
+  /** Ticks every role in one group that can be given. A private group has its own, inside it, so its roles are always a second press. */
+  const tickAllIn = (a: Area) => {
+    if (!p.active || !hasTickAll(a)) return null;
+    const next = tickAll(d, q, picks, a);
+    const more = !only && stepsOf(p, { ...draft, picks: next }).length !== steps.length;
+    return (
+      <button type="button" className="btn-line" disabled={busy || !more} onClick={() => pick({ ...draft, picks: next })}>
+        {a === "everyday" ? "Tick all everyday roles" : "Tick all in this group"}<span className="sr-only">{a !== "everyday" && ` (${AREAS[a]})`} for {p.name}</span>
+      </button>
+    );
+  };
 
   const titles = (give: boolean) => steps.flatMap((s) => (s.give === give && !isTrack(s.role) ? [itemTitle(s.role)] : []));
   const give = titles(true), take = titles(false);
@@ -332,17 +342,18 @@ function AccessForm({ d, p, save }: { d: StaffAccessData; p: StaffPerson; save: 
             {p.active && (
               <span className="sa-all">
                 {Object.keys(picks).length > 0 && <button type="button" className="link-btn" disabled={busy} onClick={() => pick({ ...draft, picks: {} })}>Undo what I ticked</button>}
-                <button type="button" className="btn-line" disabled={busy || !more} onClick={() => pick({ ...draft, picks: everything })}>Select all<span className="sr-only"> roles for {p.name}</span></button>
+                {tickAllIn("everyday")}
               </span>
             )}
           </p>
-          {p.active && <p className="hint">Select all leaves out Super admin, Safety lead and deputy, and Board Secretary and Chair.</p>}
+          {only && <p className="notice-plain">{roleInfo(only).title} is saved on its own, with its own reason. Save it or untick it to change anything else.</p>}
           {shownIn("everyday").length > 0 && <fieldset className="sa-roles"><legend className="sr-only">{AREAS.everyday}</legend>{boxes(shownIn("everyday"))}</fieldset>}
           {FOLDS.map((a) => {
             const rs = shownIn(a), on = rs.filter(ticked).length, changed = rs.filter(changing).length;
             return rs.length > 0 && (
               <details key={a} className="sa-fold">
                 <summary>{AREAS[a]} ({rs.length})<span className="sa-held">{on ? `${on} ticked` : "none ticked"}{changed > 0 && `, ${changed} changing`}</span></summary>
+                {hasTickAll(a) && p.active && <p className="sa-tick">{tickAllIn(a)}</p>}
                 <fieldset className="sa-roles"><legend className="sr-only">{AREAS[a]}</legend>{boxes(rs)}</fieldset>
               </details>
             );
@@ -378,7 +389,7 @@ function Tracks({ d, p, draft, busy, labelledBy, pick }: { d: StaffAccessData; p
   const on: TrackName | null = p.tracks[0] ?? null;
   if (!on && !p.active) return <p className="hint">On no track.</p>;
   if (!on && !p.trackFits) return <p className="hint">No track: {p.name}&rsquo;s Salesforce profile{p.profile && <> ({p.profile})</>} already opens more than a track would.</p>;
-  const step = trackStep(p, draft);
+  const step = trackStep(p, draft), alone = aloneIn(stepsOf(p, draft)) !== null;
   const now = step ? (step.give ? step.role : null) : on;
   const wide = offTrack(p).filter((r) => draft.picks[r] !== false).concat(ROLE_NAMES.filter((r) => roleInfo(r).noTrack && draft.picks[r] && !holds(p, r)));
   const missing = TRACK_NAMES.filter((t) => t !== on && d.tracksNotReady.includes(t));
@@ -390,7 +401,7 @@ function Tracks({ d, p, draft, busy, labelledBy, pick }: { d: StaffAccessData; p
     <>
       <div className="sa-roles" role="radiogroup" aria-labelledby={labelledBy} aria-describedby={line ? `${name}-l` : undefined}>
         {[null, ...TRACK_NAMES].map((t) => {
-          const off = busy || (t !== null && t !== on && t !== now && (on !== null || trackBlocked(d, p, draft.picks, t) !== null));
+          const off = busy || (alone && t !== now) || (t !== null && t !== on && t !== now && (on !== null || trackBlocked(d, p, draft.picks, t) !== null));
           return (
             <label key={t ?? "none"} className={`sa-role${off ? " locked" : ""}${step && t === now ? " changed" : ""}`}>
               <input type="radio" name={name} checked={t === now} disabled={off} onChange={() => pick(t === on ? undefined : t)} />

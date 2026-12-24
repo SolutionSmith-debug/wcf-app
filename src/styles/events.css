@@ -41,10 +41,6 @@
 .scan-said.is-no p { font-size: 18px; font-weight: 700; border-left: 6px solid #DB0000; padding: 10px 14px; background: var(--paper); }
 
 /* Volunteers page */
-.vtabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
-.vtabs a { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 14px; border: 1px solid var(--edge); border-radius: var(--r2); background: var(--paper); color: var(--ink); font-size: 15px; text-decoration: none; }
-.vtabs a:hover { background: var(--chip); }
-.vtabs a[aria-current="page"], .vtabs a[aria-current="page"]:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .vfilter fieldset { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
 .vfilter legend { font-weight: 700; margin-bottom: 6px; padding: 0; }
 .vfilter details { margin: 0 0 14px; }
@@ -52,6 +48,19 @@
 .vfilter details[open] summary::before { content: "\2212"; }
 .vfilter details fieldset { margin-top: 10px; }
 .vfilter details legend { font-weight: 700; font-size: 14px; color: var(--muted); }
+/* One person on the People list: the name and what stands out on the first line, facts under it. */
+.rows li.vp { display: block; padding: 12px 0; }
+.vp-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.vp-top .plink { overflow-wrap: anywhere; }
+.vp-top .es-facts { flex: 0 1 auto; }
+.vp p { margin: 4px 0 0; font-size: 15px; overflow-wrap: anywhere; }
+.vfilter .search { margin: 0 0 14px; }
+/* On a phone each row of choices slides sideways, so the first people show without scrolling past every choice. */
+@media (max-width: 600px) {
+  .vfilter > fieldset .chips.wrap { flex-wrap: nowrap; overflow-x: auto; margin-right: -16px; padding: 3px 16px 6px 3px; margin-left: -3px; }
+  .vfilter > fieldset .chip { flex: none; }
+}
+.one-vol-wait { min-height: 150px; }
 .top-list { padding-left: 0; }
 .picked { margin: 0 0 12px; }
 

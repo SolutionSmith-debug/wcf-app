@@ -17,6 +17,7 @@ import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import { PhotoPicker, type Picked } from "../member/PhotoPicker";
 import { toJpeg } from "../member/photo-crop";
+import { PageTabs } from "../components/PageTabs";
 
 /**
  * Donor pages (staff): what donors read when they sign in. Seth, Dec 23 2026: "a display that shows where the funds go
@@ -30,10 +31,10 @@ export function DonorPagesPage({ tab }: { tab: "money" | "sponsor" }) {
         <h1>Donor pages</h1>
         <p className="fresh">What donors read when they sign in: where the money goes, and what they can sponsor. <a href="/finance/use" onClick={onLink}>See it added up in Finances</a></p>
       </div>
-      <nav className="vtabs" aria-label="Donor pages">
-        <a href="/donor-pages" onClick={onLink} aria-current={tab === "money" ? "page" : undefined}>Where the money goes</a>
-        <a href="/donor-pages?tab=sponsor" onClick={onLink} aria-current={tab === "sponsor" ? "page" : undefined}>Sponsorships</a>
-      </nav>
+      <PageTabs label="Donor pages" tabs={[
+        { href: "/donor-pages", label: "Where the money goes", on: tab === "money" },
+        { href: "/donor-pages?tab=sponsor", label: "Sponsorships", on: tab === "sponsor" },
+      ]} />
       {tab === "money" ? <Funds /> : <Sponsors />}
     </>
   );
@@ -129,13 +130,9 @@ function Funds() {
       <Section id="dp-live" title="Donors see these" count={live.length} hint="Newest first. To change one, take it down, change it and publish it again.">
         {live.length === 0 ? <p className="empty">Nothing yet. The page tells donors the figures are being prepared and points them to WCF&rsquo;s public tax returns.</p> : rows(live)}
       </Section>
-      <Section id="dp-draft" title="Drafts" count={drafts.length} hint="Only super admins and staff with the Donor pages role see these.">
+      <Section id="dp-draft" title="Drafts" count={drafts.length} hint="Donors can&rsquo;t see drafts.">
         {drafts.length === 0 ? <p className="empty">No drafts.</p> : rows(drafts)}
       </Section>
-      <p className="hint">
-        Use figures that are already final, such as WCF&rsquo;s filed Form 990 or its financial statements, and get them approved before you publish. QuickBooks doesn&rsquo;t split spending by program yet, so
-        don&rsquo;t give an amount for one program unless the accountant worked it out.
-      </p>
     </>
   );
 }
@@ -240,6 +237,10 @@ function ReportForm({ r, onSave, onCancel }: { r: StaffReport | null; onSave: (r
   return (
     <form className="panel ev-form dp-form" noValidate onSubmit={(e) => void submit(e)} aria-labelledby={f("h")}>
       <div className="panel-head"><h2 id={f("h")} ref={top} tabIndex={-1}>{r ? `Change ${r.period}` : "Add figures"}</h2></div>
+      <p className="hint">
+        Use figures that are already final, such as WCF&rsquo;s filed Form 990 or its financial statements, and get them approved before you publish. QuickBooks doesn&rsquo;t split spending by program yet, so
+        don&rsquo;t give an amount for one program unless the accountant worked it out.
+      </p>
       <Problems list={problems} />
       {r && opened !== r.version && <Newer />}
       <div className="dp-fields">
@@ -344,7 +345,7 @@ function Sponsors() {
       <Section id="dp-open" title="Open to donors" count={by("Open").length} hint="Newest first.">
         {by("Open").length === 0 ? <p className="empty">Nothing is open. The page tells donors that new ones will show there.</p> : rows(by("Open"))}
       </Section>
-      <Section id="dp-sdraft" title="Drafts" count={by("Draft").length} hint="Only super admins and staff with the Donor pages role see these.">
+      <Section id="dp-sdraft" title="Drafts" count={by("Draft").length} hint="Donors can&rsquo;t see drafts.">
         {by("Draft").length === 0 ? <p className="empty">No drafts.</p> : rows(by("Draft"))}
       </Section>
       <Section id="dp-closed" title="Closed" count={by("Closed").length} hint="Only the people who gave still see these, with any news you add.">

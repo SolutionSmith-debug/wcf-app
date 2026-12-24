@@ -1,9 +1,8 @@
 import { useId, useState } from "react";
-import { api } from "../lib/api";
 import { dueDate } from "../lib/format";
 import { onLink } from "../lib/router";
 import type { TimelineData, TimelineEvent, TimelineKind } from "../lib/tools-types";
-import { useData } from "../lib/useData";
+import { Filter } from "./Filter";
 
 const KIND_LABEL: Record<TimelineKind, string> = {
   form: "Forms and records", checkin: "Check-ins", class: "Class", dog: "Service dog", outreach: "Follow-ups", email: "Emails sent",
@@ -27,10 +26,9 @@ function clock(at: string): string {
 /**
  * One timeline per person: forms, check-ins handed in and due, class, service dog, follow-up log lines, emails
  * sent, events, volunteer hours, gifts (Development role only) and their app account, newest first, with what is still to come at the top. From Salesforce as the signed-in
- * staff member (their own access applies). Never scores, answers or removal reasons.
+ * staff member (their own access applies). Never scores, answers or removal reasons. The page reads it, because where the person stands comes from it too.
  */
-export function Timeline({ personId }: { personId: string }) {
-  const { data, err, reload } = useData<TimelineData>(() => api.timeline(personId), personId);
+export function Timeline({ data, err, reload }: { data: TimelineData | null; err: string | null; reload: () => void }) {
   const [kind, setKind] = useState<TimelineKind | "all">("all");
   const [all, setAll] = useState(false);
   const id = useId();
@@ -51,16 +49,13 @@ export function Timeline({ personId }: { personId: string }) {
       {!data && !err && <p className="empty">Loading…</p>}
       {data && (
         <>
-          {data.current.length > 0 && (
-            <p className="tl-now">{data.current.map((c) => <span key={c.label + c.value}><strong>{c.label}:</strong> {c.value}</span>)}</p>
-          )}
           {kinds.length > 1 && (
-            <div className="chips" role="group" aria-label="Show">
+            <Filter label="Show">
               <button type="button" className="chip" aria-pressed={kind === "all"} onClick={() => setKind("all")}>Everything</button>
               {kinds.map((k) => (
                 <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>
               ))}
-            </div>
+            </Filter>
           )}
           {upcoming.length > 0 && (
             <>

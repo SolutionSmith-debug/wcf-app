@@ -4,8 +4,10 @@ import { Section } from "../components/Section";
 import { UsMap, useMapShapes } from "../components/UsMap";
 import { count, devApi, money, plural, useDev } from "../lib/development-api";
 import { COUNTY_MIN, STATES, type GeoLevel, type GeoMonths, type GeoRow, type GeoShow, type GeographyData } from "../lib/development";
-import { navigate, onLink } from "../lib/router";
+import { navigate } from "../lib/router";
 import { classes } from "../lib/topo";
+import { Filter } from "../components/Filter";
+import { DevelopmentTabs } from "./DevelopmentPage";
 
 const BY_FIPS = new Map(Object.entries(STATES).filter(([, s]) => s.fips).map(([code, s]) => [s.fips, code]));
 
@@ -21,22 +23,23 @@ export function GeographyPage({ show, level, months }: { show: GeoShow; level: G
       <div className="page-head">
         <h1>Donor Geography</h1>
         <p className="fresh">
-          Where WCF&rsquo;s donors and shop buyers live, by state or county. Part of <a href="/development" onClick={onLink}>Development</a>.
+          Where WCF&rsquo;s donors and shop buyers live, by state or county.
         </p>
       </div>
+      <DevelopmentTabs view="map" />
       <div className="geo-controls">
-        <div className="chips" role="group" aria-label="Who">
+        <Filter label="Who">
           <button type="button" className="chip" aria-pressed={show === "donors"} onClick={() => go({ show: "donors" })}>Donors</button>
           <button type="button" className="chip" aria-pressed={show === "shop"} onClick={() => go({ show: "shop" })}>Shop orders</button>
-        </div>
-        <div className="chips" role="group" aria-label="Shade by">
+        </Filter>
+        <Filter label="Shade by">
           <button type="button" className="chip" aria-pressed={level === "state"} onClick={() => go({ level: "state" })}>By state</button>
           <button type="button" className="chip" aria-pressed={level === "county"} onClick={() => go({ level: "county" })}>By county</button>
-        </div>
-        <div className="chips" role="group" aria-label="How far back">
+        </Filter>
+        <Filter label="Period">
           <button type="button" className="chip" aria-pressed={months === 12} onClick={() => go({ months: 12 })}>Last 12 months</button>
           <button type="button" className="chip" aria-pressed={months === 24} onClick={() => go({ months: 24 })}>Last 24 months</button>
-        </div>
+        </Filter>
       </div>
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}

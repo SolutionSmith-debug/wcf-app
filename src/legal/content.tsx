@@ -395,6 +395,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             video then plays in YouTube&rsquo;s privacy-enhanced player, and YouTube may keep items of its own in the browser from then on.
           </li>
           <li>
+            <strong>Training slides.</strong> If you train as a dog handler, the browser remembers how many slides of a module you have
+            seen on that device, so the module goes on where you stopped and its quiz opens after the last slide. It is never sent to WCF,
+            and it is cleared when you send that quiz.
+          </li>
+          <li>
             <strong>The bot check.</strong> When WCF switches on its bot check, the create-account and new-password pages show
             Cloudflare Turnstile in a small frame from Cloudflare. That frame may keep its own strictly necessary item for the check.
             It isn&rsquo;t used for advertising. See the members&rsquo; <a href="/member/privacy">privacy notice</a>.
@@ -467,7 +472,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, picked class dates or answered for a place in a class (not the dates), rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), said how you heard about WCF or your state (not the answer), saved your card for an event table (not the words), offered to volunteer (not your skills), sent or took back volunteer hours (not the hours or what you did), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you logged or took back a workout or your sets, started a lifting program over, joined or left a challenge, or turned sharing your workout log on or off (never what you did, for how long, how much you lifted, or which challenge or program), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, picked class dates or answered for a place in a class (not the dates), rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), said how you heard about WCF or your state (not the answer), saved your card for an event table (not the words), offered to volunteer (not your skills), sent or took back volunteer hours (not the hours or what you did), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged) or set how a command is going (not which one, or the number), when you logged or took back a workout or your sets, started a lifting program over, joined or left a challenge, or turned sharing your workout log on or off (never what you did, for how long, how much you lifted, or which challenge or program), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>If you create an account without an invitation</h2>
@@ -710,12 +715,12 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <p>
           On the My dog page you can send training photos and videos, receipts for what your dog costs, and your
           dog's records, such as vet visits. On the Practice log page you can log the time you practice with your
-          dog. Here is what happens to them.
+          dog and how each command is going. Here is what happens to them.
         </p>
         <ul>
           <li><strong>Receipts and dog records</strong> go into WCF's Salesforce as files on your record and your dog's record, with the details you give: the date, the amount, the store, what it was for and your note. You see a running total of your receipts.</li>
           <li><strong>When the next one is due</strong>: if you give a dog record a next due date, such as for a rabies shot or a license, it is kept with the record. You see a reminder from 30 days before, and we email you 30 days before, 7 days before and the day after (see Emails below).</li>
-          <li><strong>Your practice log</strong> goes into WCF's Salesforce under your record: the day, the minutes, the skills you worked on and your note. You can take a session back for 14 days after you log it.</li>
+          <li><strong>Your practice log</strong> goes into WCF's Salesforce under your record: the day, the minutes, the skills you worked on and your note. You can take a session back for 14 days after you log it. If you set how often your dog does a command when you ask, that number and the day you set it are kept there too, with your earlier numbers.</li>
           <li><strong>Reading a receipt</strong> happens on your own phone or computer. Open-source text recognition (Tesseract) runs in your browser to fill in the amount, date, store and what it was for. The receipt isn't sent anywhere to be read. You check and fix the details before you save, and you can fix them later.</li>
           <li><strong>Training photos and videos</strong> are stored for WCF by Cloudflare, in this website's own storage. Salesforce keeps a record of each one: the date, your note, the file's name and size. Photos are usually made smaller before they leave your device, which also removes where they were taken. Videos, and any photo your browser can't open, are sent as they are, so they can carry where they were taken if your phone's camera records that.</li>
           <li><strong>Who sees them</strong>: you, and WCF staff who work with dogs and their handlers. No other member can.</li>
@@ -762,12 +767,13 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             advertising, and it never sees your email address, code or password.
           </li>
         </ul>
-        <h2>Text size, read-aloud and the menu</h2>
+        <h2>What your browser remembers, and read-aloud</h2>
         <p>
           The text size you choose, whether you leave &ldquo;Reading help&rdquo; open, and whether you hide the menu are kept in your
           browser on that device, not sent to WCF. So is how you lay the menu out: the groups you leave open, the pages you pin, the
           order you choose, and that the app folded the Resiliency group for you when you finished. Anyone who uses the same
-          browser sees the menu the same way. &ldquo;Read this page aloud&rdquo; uses
+          browser sees the menu the same way. If you train as a dog handler, your browser also remembers how many slides of a module
+          you have seen, until you send its quiz. &ldquo;Read this page aloud&rdquo; uses
           a voice that runs on your own phone or computer, so the words on the page aren&rsquo;t sent anywhere. If your device has no
           voice of its own, the button doesn&rsquo;t appear.
         </p>

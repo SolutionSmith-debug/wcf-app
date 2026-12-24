@@ -8,6 +8,7 @@ import { useData } from "../lib/useData";
 import { PersonFind, whyFound } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
 import "../styles/events.css";
+import { Filter } from "../components/Filter";
 
 /** "2.5 hours", "1 hour". */
 export function hoursText(n: number): string {
@@ -67,7 +68,7 @@ export function CheckInListPage() {
           <Section id="recent" title="Last two weeks" count={past.length} hint="Fill in hours for anyone who was checked in without them.">
             {past.length ? list(past) : <p className="empty">No volunteer events in the last two weeks.</p>}
           </Section>
-          <p className="hint">Events are Salesforce campaigns of the Volunteers type. Hours for other days, and finding volunteers by skill, are on the <a href="/volunteers" onClick={onLink}>Volunteers</a> page.</p>
+          <p className="hint">Events are Salesforce campaigns of the Volunteers type. Add hours for other days on <a href="/volunteers?tab=hours" onClick={onLink}>Volunteers, Hours</a>, and find people to ask on <a href="/volunteers" onClick={onLink}>Volunteers, People</a>.</p>
         </>
       )}
     </>
@@ -174,11 +175,11 @@ export function CheckInEventPage({ id }: { id: string }) {
             <input id="find-on-list" type="search" value={find} maxLength={60} autoComplete="off" onChange={(x) => setFind(x.target.value)} />
           </div>
         </div>
-        <div className="chips" role="group" aria-label="Show">
+        <Filter label="Show">
           {([["all", "Everyone"], ["waiting", "Not here yet"], ["here", "Checked in"]] as const).map(([k, l]) => (
             <button key={k} type="button" className="chip" aria-pressed={show === k} onClick={() => setShow(k)}>{l}</button>
           ))}
-        </div>
+        </Filter>
         {people.length === 0 && <p className="empty">{d.people.length ? "Nobody on the list matches." : "Nobody has signed up yet. Add people below as they arrive."}</p>}
         <ul className="rows vol-list">
           {people.map((p) => (

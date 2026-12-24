@@ -23,7 +23,7 @@ export function App() {
   return (
     <PageGuard at={location.pathname}>
       <Suspense fallback={boot}>
-        {route.name === "member" ? <MemberApp page={route.page} n={route.n} event={route.event} tab={route.tab} lift={route.lift} /> : <StaffApp route={route} />}
+        {route.name === "member" ? <MemberApp page={route.page} n={route.n} event={route.event} tab={route.tab} lift={route.lift} view={route.view} command={route.command} /> : <StaffApp route={route} />}
       </Suspense>
     </PageGuard>
   );
@@ -61,7 +61,10 @@ function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
   }, []);
 
   const onIdle = useCallback(() => void signOut("idle"), [signOut]);
-  useIdleLogout(state.kind === "in" ? state.session.idleSeconds : 0, onIdle);
+  // Nobody touches the slide show while people talk. It holds a week's slides and nothing about a person, so it stays up;
+  // the sign-in itself still ends on time, and every other page takes itself down.
+  const slides = route.name === "present" || route.name === "slideshow";
+  useIdleLogout(state.kind === "in" && !slides ? state.session.idleSeconds : 0, onIdle);
 
   // The notices are public: readable before signing in, and without waiting for the session check.
   if (route.name === "legal") return <LegalPage doc={route.doc} signedIn={state.kind === "in"} />;
