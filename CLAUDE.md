@@ -143,6 +143,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   name (`/member/practice/<command>`, `src/member/CommandPage.tsx`) and a slider for how often the dog does it when asked. 100 ticks Proficient. The
   slider saves by itself, apart from any session. It is the handler's word, never a trainer's sign-off, and staff pages say so. A command without a
   lesson says so: never fill one in. Lessons are in Salesforce only and show once WCF ticks Show to Handlers.
+- A command's page opens with what it means, the module part about it and a YouTube video (Seth, Dec 23 2026; working dogs first, then Malinois and
+  Shepherds). The app always says WCF didn't make the video. A.J. approves each pair (`About_Approved__c`); before that they show only where
+  `handlersMayLook`, marked as a draft. The texts are in Salesforce only, never a training method nobody at WCF wrote.
 - My dog: three choices, one form open at a time, the file asked for first. A due record's button opens the record form with the same kind and "What's due":
   a reminder ends only when both match. `#train-h`, `#receipt-h`, `#record-h` and `#record-h-2` (the second one due) open a form.
 - Training: tabs Modules and 3D dog (only where drafts may be seen; the 3D dog has no menu line). `src/lib/training-next.ts` says what's next.

@@ -386,18 +386,23 @@ export function cleanLevels(rows: unknown): Map<string, Record<string, CommandLe
   return out;
 }
 
-function cleanCommands(rows: unknown, skills: string[]): Record<string, CommandInfo> {
+/** Descriptions and videos nobody has approved are left out, unless drafts may be seen (handlersMayLook). */
+export function cleanCommands(rows: unknown, skills: string[], drafts: boolean): Record<string, CommandInfo> {
   const out: Record<string, CommandInfo> = {};
   for (const c of list(rows)) {
     if (!isSkill(c.skill) || !skills.includes(c.skill)) continue;
     const module = whole(c.module, 0, MAX_MODULE);
-    out[c.skill] = { lesson: c.lesson === true, module, part: module === null ? null : whole(c.part, 1, 200) };
+    out[c.skill] = { lesson: c.lesson === true, module, part: module === null ? null : whole(c.part, 1, 200), about: null, video: null, draft: false };
+    if (c.approved !== true && !drafts) continue;
+    const about = str(c.about, 1000), title = str(c.videoTitle, 150), by = str(c.videoBy, 80);
+    const video = typeof c.videoId === "string" && /^[\w-]{11}$/.test(c.videoId) && title && by ? { id: c.videoId, title, by } : null;
+    out[c.skill] = { ...out[c.skill], about, video, draft: c.approved !== true && !!(about || video) };
   }
   return out;
 }
 
 /** Their practice sessions (the last 13 weeks, newest first), the skills to choose from, and how each dog does with each command. */
-export async function practiceLog(env: Env, contactId: string, mock: boolean): Promise<PracticeLog> {
+export async function practiceLog(env: Env, contactId: string, mock: boolean, drafts = false): Promise<PracticeLog> {
   const raw = mock ? mockPractice(contactId) : own(await call(env, "/practice", { contact: contactId }), contactId);
   const names = new Map<string, string>();
   for (const d of list(raw.dogs)) if (typeof d.id === "string" && typeof d.name === "string") names.set(d.id, d.name.slice(0, 80));
@@ -411,7 +416,7 @@ export async function practiceLog(env: Env, contactId: string, mock: boolean): P
   for (const [id, name] of names) {
     if (SF_ID.test(id) || (mock && SAMPLE.test(id))) dogs.push({ ref: await makeRef(env, { p: "dog", c: contactId, i: id }), name, levels: levels.get(id) ?? {} });
   }
-  return { skills, commands: cleanCommands(raw.commands, skills), dogs, sessions };
+  return { skills, commands: cleanCommands(raw.commands, skills, drafts), dogs, sessions };
 }
 
 /** The fields of one practice session, already checked by the Worker. */

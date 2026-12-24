@@ -321,7 +321,8 @@ private class WCF_MemberHandlerTest {
     static void aCommandLessonShowsOnlyOnceWcfShowsIt() {
         Contact a = person('Handler A'), n = person('Not Handler');
         String skill = WCF_MemberHandler.skillList()[1];
-        WCF_Command_Lesson__c x = new WCF_Command_Lesson__c(Name = skill, Lesson__c = '{"v":1,"steps":[]}', Module_Number__c = 4, Module_Part__c = 2);
+        WCF_Command_Lesson__c x = new WCF_Command_Lesson__c(Name = skill, Lesson__c = '{"v":1,"steps":[]}', Module_Number__c = 4, Module_Part__c = 2,
+            About__c = 'What it means.', Video_Id__c = 'abcdefghijk', Video_Title__c = 'A video', Video_By__c = 'A trainer');
         delete [SELECT Id FROM WCF_Command_Lesson__c];
         insert x;
         Map<String, String> q = new Map<String, String>{ 'contact' => a.Id, 'skill' => skill };
@@ -334,6 +335,9 @@ private class WCF_MemberHandlerTest {
         Map<String, Object> c = (Map<String, Object>) ((List<Object>) call('GET', 'practice', new Map<String, String>{ 'contact' => a.Id }, null).get('commands'))[0];
         System.assertEquals(true, c.get('lesson'));
         System.assertEquals('4', String.valueOf(c.get('module')));
+        System.assertEquals('What it means.', c.get('about'));
+        System.assertEquals('abcdefghijk', c.get('videoId'));
+        System.assertEquals(false, c.get('approved'), 'the app holds back what nobody approved');
         System.assertEquals(400, call('GET', 'practice/lesson', new Map<String, String>{ 'contact' => a.Id, 'skill' => 'Juggling' }, null).get('_status'));
         System.assertEquals('not_handler', call('GET', 'practice/lesson', new Map<String, String>{ 'contact' => n.Id, 'skill' => skill }, null).get('error'));
     }

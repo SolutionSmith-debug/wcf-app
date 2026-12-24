@@ -57,6 +57,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
     Handlers once it's approved, and the module and part that are about it. A command with no record still opens a page that
     says the lesson isn't there yet. `WCF_Training_Staff` adds and edits these. After a deploy, add Crate (module 0, part 20),
     Public places (3, 11) and Handling and grooming (6, 2). Lesson text never goes in this repo.
+    About, and the YouTube video's id, title and maker, are what a command's page opens with; handlers see them once About and
+    Video Approved is ticked, and in a sandbox before that, marked as a draft.
   - Deploy order for these: the two fields and the Practice Session, Command Level and Command Lesson objects, the classes, the tests, then
     `WCF_Handler_Uploads`.
 - `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`

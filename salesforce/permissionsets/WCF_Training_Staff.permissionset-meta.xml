@@ -3,6 +3,16 @@
     <description>Handler training for WCF trainers and staff: read every handler's module progress and quiz tries, mark written answers, open a module early for one handler, and keep the modules and quiz questions up to date. No deletes.</description>
     <fieldPermissions>
         <editable>true</editable>
+        <field>WCF_Command_Lesson__c.About__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Command_Lesson__c.About_Approved__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>WCF_Command_Lesson__c.Lesson__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -19,6 +29,21 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>WCF_Command_Lesson__c.Show__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Command_Lesson__c.Video_By__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Command_Lesson__c.Video_Id__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>WCF_Command_Lesson__c.Video_Title__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

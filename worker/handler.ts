@@ -414,7 +414,7 @@ handler.post("/uploads/:ref/remove", noInput, requireAppWrite, async (c) => {
 /** Their practice sessions (the last 13 weeks) and the skills to choose from. */
 handler.get("/practice", noInput, async (c) => {
   try {
-    return c.json(await practiceLog(c.env, c.get("member").contactId, mock(c)));
+    return c.json(await practiceLog(c.env, c.get("member").contactId, mock(c), handlersMayLook(c.env, c.req.url)));
   } catch (e) {
     return trouble(c, "practice", e);
   }

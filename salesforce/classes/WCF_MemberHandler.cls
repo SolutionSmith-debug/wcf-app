@@ -366,9 +366,10 @@ global without sharing class WCF_MemberHandler {
 
     static List<Object> commands() {
         List<Object> out = new List<Object>();
-        for (WCF_Command_Lesson__c x : [SELECT Name, Show__c, Module_Number__c, Module_Part__c FROM WCF_Command_Lesson__c ORDER BY Name LIMIT 200])
+        for (WCF_Command_Lesson__c x : [SELECT Name, Show__c, Module_Number__c, Module_Part__c, About__c, About_Approved__c, Video_Id__c, Video_Title__c, Video_By__c FROM WCF_Command_Lesson__c ORDER BY Name LIMIT 200])
             out.add(new Map<String, Object>{
-                'skill' => x.Name, 'lesson' => x.Show__c, 'module' => x.Module_Number__c?.intValue(), 'part' => x.Module_Part__c?.intValue()
+                'skill' => x.Name, 'lesson' => x.Show__c, 'module' => x.Module_Number__c?.intValue(), 'part' => x.Module_Part__c?.intValue(),
+                'about' => x.About__c, 'videoId' => x.Video_Id__c, 'videoTitle' => x.Video_Title__c, 'videoBy' => x.Video_By__c, 'approved' => x.About_Approved__c
             });
         return out;
     }

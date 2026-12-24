@@ -1160,6 +1160,10 @@ const memberSteps = (t) => [
     await t.go("/member/practice/sit");
     await t.page.waitForSelector(".ls-slide");
   }],
+  ["/member/practice/recall (what it means, a draft, with a video)", async () => {
+    await t.go("/member/practice/recall");
+    await t.page.waitForSelector("#about-h");
+  }],
   ["/member/practice/down (no lesson yet)", async () => {
     await t.go("/member/practice/down");
     await t.page.waitForSelector("#level-h");

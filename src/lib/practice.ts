@@ -33,7 +33,10 @@ export interface PracticeSession {
 export interface CommandLevel { percent: number; on: string }
 export interface PracticeDog { ref: string; name: string; levels: Record<string, CommandLevel> }
 /** What a command's name leads to: its own lesson once WCF shows one, and a part of a training module that is about it. */
-export interface CommandInfo { lesson: boolean; module: number | null; part: number | null }
+export interface CommandInfo { lesson: boolean; module: number | null; part: number | null; about: string | null; video: CommandVideo | null; /** Nobody at WCF has approved the description and the video yet. */ draft: boolean }
+/** Someone else's video on YouTube: the page always says it isn't WCF's. */
+export interface CommandVideo { id: string; title: string; by: string }
+export const videoUrl = (v: CommandVideo): string => `https://www.youtube.com/watch?v=${v.id}`;
 
 /** GET /api/member/handler/practice: the skills to choose from (set in Salesforce), their dogs with each command's level, and the last 13 weeks. */
 export interface PracticeLog { skills: string[]; commands: Record<string, CommandInfo>; dogs: PracticeDog[]; sessions: PracticeSession[] }
