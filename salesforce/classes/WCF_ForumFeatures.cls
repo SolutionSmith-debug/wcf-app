@@ -166,9 +166,9 @@ public without sharing class WCF_ForumFeatures {
 
     /** Checks what goes with a post from WCF and puts it on p, which is not saved yet. */
     public static void fill(WCF_Community_Post__c p, String kind, Map<String, Object> b) {
-        Boolean any = false;
-        for (String k : KEYS) if (b.get(k) != null) any = true;
-        if (!any) return;
+        Boolean given = false;
+        for (String k : KEYS) if (b.get(k) != null) given = true;
+        if (!given) return;
         // Words only where members post without their names: nothing else belongs there.
         if (kind == 'board') throw WCF_Forum.stop(400, 'bad_request');
         p.Title__c = words(b, 'title', TITLE_MAX);
