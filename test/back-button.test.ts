@@ -43,6 +43,12 @@ describe("the Back button", () => {
     expect(memberParent(routeAt("/member"), "Home")).toBeNull();
   });
 
+  it("goes from the emergency patch to My dog, and a scanned patch leads nowhere", () => {
+    expect(memberParent(routeAt("/member/dog-emergency"), "My steps")).toEqual({ href: "/member/dog", label: "My dog" });
+    expect(routeAt("/tag")).toEqual({ name: "tag" });
+    expect(nextCameFrom("/tag", "/member", null)).toBeNull();
+  });
+
   it("goes up from an exercise to its day, and from a day to its program, whatever was opened beside it", () => {
     const day = "/member/fitness/programs/strong/1/1";
     let came = nextCameFrom("/member/fitness/programs/strong", day, null);

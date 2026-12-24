@@ -1255,7 +1255,34 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".sent");
     await t.page.waitForSelector(".due-list");
   }],
+  ["/member/dog-emergency", async () => {
+    await t.go("/member/dog-emergency");
+    await t.page.waitForSelector(".tag-preview .tag-card");
+    await t.page.click("summary:has-text('Your insurance')");
+  }],
+  ["/member/dog-emergency (up, and a lost patch)", async () => {
+    for (const box of await t.page.$$(".tag-part input[type=checkbox]:not(:checked)")) await box.check();
+    // The passes share one sample member, so another pass may have put it up already.
+    const agree = t.page.locator("label:has-text('I understand') input");
+    if (await agree.count()) {
+      await agree.check();
+      await t.page.click("button:has-text('Put my page up')");
+    }
+    await t.page.waitForSelector(".tag-actions .btn-stop");
+    await t.page.click("button:has-text('I lost the patch')");
+  }],
+  ["/tag (scanned)", async () => {
+    const at = new URL(await t.page.getAttribute("a[href*='/tag#']", "href"), t.page.url());
+    await t.go(at.pathname + at.hash);
+    await t.page.waitForSelector("h1:has-text('service dog')");
+  }],
+  ["/tag (nothing there)", async () => {
+    await t.go("/tag");
+    await t.page.waitForSelector("h1:has-text('available')");
+  }],
   ["/member/dog (sending a photo)", async () => {
+    await t.go("/member/dog");
+    await t.page.waitForSelector(".sent");
     await t.page.click(".dog-btns button:has-text('Send a photo')");
     await t.page.setInputFiles("input[type=file][multiple]", { name: "practice.png", mimeType: "image/png", buffer: Buffer.from("sample") });
     await t.page.waitForSelector("button:has-text('Send photo or video')");

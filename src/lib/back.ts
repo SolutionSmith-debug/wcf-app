@@ -15,7 +15,7 @@ export const staffBackLabel = (r: Route, titles: Partial<Record<Route["name"], s
 
 export function staffParent(r: Route): Parent | null {
   switch (r.name) {
-    case "home": case "menu": case "login": case "legal": case "member": return null;
+    case "home": case "menu": case "login": case "legal": case "member": case "tag": return null;
     case "person": case "mergePair": case "merge": return { href: "/people", label: "People" };
     case "teams": case "classNotes": return { href: `/resiliency?cohort=${encodeURIComponent(r.cohort)}`, label: "the class" };
     case "runClass": return { href: `/resiliency${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Resiliency" };
@@ -78,6 +78,7 @@ export function memberParent(r: Route, home: string): Parent | null {
     case "events": return r.event === undefined ? { href: "/member", label: home } : { href: "/member/events", label: "all events" };
     case "practice": return r.command === undefined ? { href: "/member", label: home } : { href: "/member/practice", label: "Practice log" };
     case "dogLessons": case "oneOnOne": return { href: "/member/training", label: "Training" };
+    case "dogTag": return { href: "/member/dog", label: "My dog" };
     case "fitness": return r.athlete !== undefined ? { href: "/member/fitness/leaderboard", label: "Leaderboard" } : liftParent(r.lift) ?? mineParent(r.mine) ?? { href: "/member", label: home };
     case "certificate": return { href: "/member/class", label: "My class" };
     case "photo": return { href: "/member/account", label: "Account" };

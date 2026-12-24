@@ -39,7 +39,7 @@ function fromHash(hash: string): { choice: Choice; place: number } | null {
  * Receipts are read on this device (no outside service) to fill in the date, amount, store and category, which the
  * handler checks before saving and can correct later.
  */
-export function DogPage({ info, onEnd, onChanged }: { info: HandlerInfo | null; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
+export function DogPage({ info, patch = false, onEnd, onChanged }: { info: HandlerInfo | null; patch?: boolean; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
   if (!info) return <><h1>My dog</h1><p className="empty">Loading…</p></>;
   if (!info.handler) {
     return (
@@ -49,10 +49,10 @@ export function DogPage({ info, onEnd, onChanged }: { info: HandlerInfo | null; 
       </>
     );
   }
-  return <HandlerPages info={info} onEnd={onEnd} onChanged={onChanged} />;
+  return <HandlerPages info={info} patch={patch} onEnd={onEnd} onChanged={onChanged} />;
 }
 
-function HandlerPages({ info, onEnd, onChanged }: { info: HandlerInfo; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
+function HandlerPages({ info, patch, onEnd, onChanged }: { info: HandlerInfo; patch: boolean; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
   const { dogs } = info;
   const mediaOpen = info.mediaOpen !== false;
   const r = useMemberRead(memberApi.uploads, onEnd);
@@ -88,6 +88,7 @@ function HandlerPages({ info, onEnd, onChanged }: { info: HandlerInfo; onEnd: (w
       <h1>My dog</h1>
       <div className="dog-photos">{dogs.map((d, i) => <DogPhoto key={`${d.name}-${i}`} url={memberDogPhoto(d.ref)} name={d.name} has={d.photo} onSaved={reload} />)}</div>
       <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
+      {patch && <p><a className="go" href="/member/dog-emergency" onClick={onLink}>Emergency patch, insurance and training record</a></p>}
       <DueReminders items={info.reminders} onAdd={(due) => show("record", due)} />
       <ul className="dog-btns" aria-label="What do you want to do?">
         {(Object.keys(CHOICES) as Choice[]).map((c) => (

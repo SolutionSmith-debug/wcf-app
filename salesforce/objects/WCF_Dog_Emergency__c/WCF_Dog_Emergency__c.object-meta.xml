@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One handler&apos;s emergency page for one dog: what a stranger sees after scanning the code on the dog&apos;s vest patch, and the handler&apos;s own insurance details, which are never on that page. The handler writes it in the WCF app and decides what shows. To take a page down for them, clear Page On.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Dog Emergency Page</label>
+    <nameField>
+        <displayFormat>TAG-{000000}</displayFormat>
+        <label>Dog Emergency Page Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Dog Emergency Pages</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>
