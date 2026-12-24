@@ -219,9 +219,10 @@ global without sharing class WCF_MemberHandler {
         if (toDay < fromDay || fromDay.addYears(1) <= toDay) throw fail(400, 'bad_request');
         List<Object> items = new List<Object>();
         Boolean more = false;
+        Integer most = EXPENSES_MAX + 1;
         for (WCF_Handler_Upload__c u : [SELECT Taken_On__c, Vendor__c, Category__c, Handler_Note__c, Dog__r.Name, Amount__c FROM WCF_Handler_Upload__c
                                         WHERE Handler__c = :cid AND Kind__c = 'Receipt' AND Amount__c != null AND Taken_On__c >= :fromDay AND Taken_On__c <= :toDay
-                                        ORDER BY Taken_On__c, CreatedDate, Id LIMIT :EXPENSES_MAX + 1]) {
+                                        ORDER BY Taken_On__c, CreatedDate, Id LIMIT :most]) {
             if (items.size() == EXPENSES_MAX) { more = true; break; }
             items.add(new Map<String, Object>{
                 'date' => String.valueOf(u.Taken_On__c), 'vendor' => u.Vendor__c, 'category' => u.Category__c, 'note' => u.Handler_Note__c,

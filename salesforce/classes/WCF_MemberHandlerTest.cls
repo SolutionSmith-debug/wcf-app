@@ -105,8 +105,8 @@ private class WCF_MemberHandlerTest {
         System.assertEquals(jpeg().size(), RestContext.response.responseBody.size());
     }
 
-    static WCF_Handler_Upload__c spent(Id cid, Id dogId, String on, Decimal amount) {
-        return new WCF_Handler_Upload__c(Handler__c = cid, Dog__c = dogId, Kind__c = 'Receipt', Category__c = 'Food', Taken_On__c = Date.valueOf(on), Amount__c = amount,
+    static WCF_Handler_Upload__c spent(Id cid, Id dogId, String dayText, Decimal amount) {
+        return new WCF_Handler_Upload__c(Handler__c = cid, Dog__c = dogId, Kind__c = 'Receipt', Category__c = 'Food', Taken_On__c = Date.valueOf(dayText), Amount__c = amount,
             File_Name__c = 'r.jpg', File_Type__c = 'image/jpeg', Stored_In__c = 'Salesforce Files');
     }
 
