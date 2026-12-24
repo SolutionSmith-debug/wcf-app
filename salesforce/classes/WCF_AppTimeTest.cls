@@ -200,19 +200,22 @@ private class WCF_AppTimeTest {
             PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = 'WCF_App_User'];
             System.runAs(new User(Id = me)) { insert new PermissionSetAssignment(AssigneeId = me, PermissionSetId = ps.Id); }
         }
-        Contact c = new Contact(FirstName = 'ZZTEST', LastName = 'Time Person');
-        insert c;
-        WCF_Outreach__c o = new WCF_Outreach__c(Contact__c = c.Id, Reason__c = 'High-Risk Result', Status__c = 'Pending Outreach', Opened_On__c = System.now());
-        insert o;
-        Map<String, Object> r = call('POST', 'outreach', null, new Map<String, Object>{ 'outreachId' => (String) o.Id, 'minutes' => 15 });
-        System.assertEquals(200, r.get('_status'), r);
-        Map<String, Object> e = (Map<String, Object>) r.get('entry');
-        System.assertEquals('Resiliency', e.get('program'));
-        System.assertEquals('Outreach and follow-up', e.get('activity'));
-        System.assertEquals(c.Id, e.get('personId'));
-        System.assertEquals('After outreach', e.get('source'));
-        System.assertEquals(400, call('POST', 'outreach', null, new Map<String, Object>{ 'outreachId' => (String) o.Id, 'minutes' => 481 }).get('_status'));
-        System.assertEquals(400, call('POST', 'outreach', null, new Map<String, Object>{ 'outreachId' => (String) c.Id, 'minutes' => 5 }).get('_status'));
+        // A role given in this same test only counts once the user is run as again.
+        System.runAs(new User(Id = me)) {
+            Contact c = new Contact(FirstName = 'ZZTEST', LastName = 'Time Person');
+            insert c;
+            WCF_Outreach__c o = new WCF_Outreach__c(Contact__c = c.Id, Reason__c = 'High-Risk Result', Status__c = 'Pending Outreach', Opened_On__c = System.now());
+            insert o;
+            Map<String, Object> r = call('POST', 'outreach', null, new Map<String, Object>{ 'outreachId' => (String) o.Id, 'minutes' => 15 });
+            System.assertEquals(200, r.get('_status'), r);
+            Map<String, Object> e = (Map<String, Object>) r.get('entry');
+            System.assertEquals('Resiliency', e.get('program'));
+            System.assertEquals('Outreach and follow-up', e.get('activity'));
+            System.assertEquals(c.Id, e.get('personId'));
+            System.assertEquals('After outreach', e.get('source'));
+            System.assertEquals(400, call('POST', 'outreach', null, new Map<String, Object>{ 'outreachId' => (String) o.Id, 'minutes' => 481 }).get('_status'));
+            System.assertEquals(400, call('POST', 'outreach', null, new Map<String, Object>{ 'outreachId' => (String) c.Id, 'minutes' => 5 }).get('_status'));
+        }
     }
 
     @IsTest
