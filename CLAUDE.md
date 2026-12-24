@@ -17,6 +17,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   never for high-risk follow-ups or anything someone has to act on today.
 - Side menus (Seth, Dec 23 2026): both can be hidden with "Hide menu" (`src/lib/useMenuHidden.ts`, `MenuFold`), remembered in that browser only;
   the cookies and member privacy notices say so. Phones keep their own menus.
+- Both menus are the person's own (Seth, Dec 23 2026; `src/components/OwnMenu.tsx`, `src/lib/own-menu.ts`): every group starts folded on
+  every screen, pages can be pinned, links move inside their group, and groups move. Kept in that browser only, and the same notices say so.
+  Nothing opens or moves by itself, except that the app folds a member's Resiliency group once when they finish. It never decides who may open
+  a page. A new staff page is a line in `NAV` (`Shell.tsx`); a new member page also needs an area in `src/lib/member-menu.ts` (a test checks).
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
@@ -186,6 +190,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Choice Foundation", never a staff name.
 - A moderator never decides on a post they wrote as a participant. Agents never get community posts. The audit log gets
   post, reply, report, show, hide and its picked reason: never the words, the watch phrases, who reported or who wrote to whom.
+
+## Fitness page (Seth and A.J., Dec 23 2026: built in instead of connecting Fitbit or similar)
+- Members: `/member/fitness` (`worker/fitness.ts`, Apex `WCF_MemberFitness`), for people in a program. Off unless `MEMBER_FITNESS` is "1".
+  Staff: `/fitness` (`worker/fitness-staff.ts`, Apex `WCF_AppFitness`). Rules both share: `WCF_Fitness`, `src/lib/fitness.ts`.
+- A log is the member's own. "The member can choose to share": sharing starts off, the words they agree to are `SHARE_TERMS` (new words = a
+  new version = staff see nobody who agreed to the old ones), and off takes it away at once. Then the Shared workout logs role
+  (`WCF_Fitness_Viewer`) sees days and minutes a week from that day on: never a note, the kind of workout or how hard it felt, never their own.
+- Any admin writes the workouts, challenges and recipes; nothing shows until an admin shows it. A challenge's goal and dates are locked once someone joins.
+- Members see only their own progress: never who else joined, or how many. No calories, weight, streaks or rankings.
+- A quiet or lighter log is a reason to say hello, never a sign of how someone is: no follow-up is made from it, and member copy never says WCF watches it.
+- Never an agent tool, no export. The audit log gets the step only: never what was done, minutes, notes or whose log was looked at.
 
 ## Weekly checks, staff side (Seth, Dec 23 2026)
 - `/weekly-checks` (`worker/weekly-checks.ts`, Apex `WCF_AppWeeklyChecks`): the Weekly checks role (`WCF_Weekly_Checks_Staff`)

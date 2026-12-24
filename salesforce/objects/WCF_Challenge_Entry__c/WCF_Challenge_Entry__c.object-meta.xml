@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A member joined a challenge in the WCF web app. How far they are is worked out from their own workout log, never stored. No profile or permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Challenge Entry</label>
+    <nameField>
+        <displayFormat>JOIN-{000000}</displayFormat>
+        <label>Challenge Entry Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Challenge Entries</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>
