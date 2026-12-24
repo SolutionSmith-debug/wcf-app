@@ -81,7 +81,7 @@ export function ShopPage({ onEnd }: { onEnd: (why: string) => void }) {
                 </ul>
                 <p className="shop-total"><span>Total before shipping and tax</span> <strong>{price(total)}</strong></p>
                 <button type="button" className="btn-red" disabled={busy} onClick={() => void checkout()}>{busy ? "Opening checkout…" : "Check out on WCF's website"}</button>
-                <p className="hint">The website asks where to ship it, adds shipping and any tax, and takes your payment. You have 2 hours to finish once it opens. We don&rsquo;t send it anything about you, only what&rsquo;s in your cart.</p>
+                <p className="hint">The website asks where to ship it, adds shipping and any tax, and takes your payment. You have 2 hours to finish once it opens. We don&rsquo;t send it anything about you, only what&rsquo;s in your cart. It replaces anything already in your cart on the website.</p>
               </>
             )}
             <p className="hint">A question about an order? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
