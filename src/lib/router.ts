@@ -6,6 +6,7 @@ import { WINDOWS, type WindowKey } from "./path";
 import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
 import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
+import { liftAddress, type LiftPlace } from "./lifting";
 import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { EVENT_KEY } from "./member-events";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
@@ -141,8 +142,8 @@ export type Route =
   | { name: "connectAgent"; request: string }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
-  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. */
-  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab }
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. */
+  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -241,7 +242,7 @@ export function parse(loc: Location): Route {
   if (p === "/donor-pages") return { name: "donorPages", tab: q.get("tab") === "sponsor" ? "sponsor" : "money" };
   if (p === "/fitness") {
     const t = q.get("tab");
-    return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "shared" ? "shared" : t === "workouts" ? "Workout" : "first" };
+    return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "programs" ? "Program" : t === "exercises" ? "Exercise" : t === "shared" ? "shared" : t === "workouts" ? "Workout" : "first" };
   }
   if (p === "/event-signups") return { name: "eventSignups", tab: q.get("tab") === "people" ? "people" : "events" };
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
@@ -273,6 +274,8 @@ export function parse(loc: Location): Route {
   if (we && EVENT_KEY.test(we[1])) return { name: "member", page: "events", event: we[1] };
   const ft = p.startsWith("/member/fitness/") ? FITNESS_TABS.find((t) => t.key !== "" && p === `/member/fitness/${t.key}`) : undefined;
   if (ft) return { name: "member", page: "fitness", tab: ft.key };
+  const lift = liftAddress(p);
+  if (lift) return { name: "member", page: "fitness", tab: "programs", lift };
   // The course has no page of its own since Dec 23 2026: My class holds it. Old links and bookmarks still work.
   if (p === "/member/course") return { name: "member", page: "class" };
   // Not in the menu: reached from My class and My steps once there is a certificate.

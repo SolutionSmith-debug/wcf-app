@@ -1,6 +1,7 @@
 // The Fitness page (Seth and A.J., Dec 23 2026): a member's workout log, and WCF's workouts, challenges and recipes.
 // Shared by the Worker (worker/fitness*.ts) and the pages, so both use the same rules. No browser or Worker globals here.
 
+import { isVideo, readPlan } from "./lifting";
 import { practiceWeeks, weekStart } from "./practice";
 
 /** The same limits as WCF_MemberFitness (Salesforce). */
@@ -12,14 +13,14 @@ export const LOG_WEEKS = 8;
 export const EFFORTS = ["Easy", "Medium", "Hard"] as const;
 export type Effort = (typeof EFFORTS)[number];
 
-export const FITNESS_KINDS = ["Workout", "Challenge", "Recipe"] as const;
+export const FITNESS_KINDS = ["Workout", "Challenge", "Recipe", "Program", "Exercise"] as const;
 export type FitnessKind = (typeof FITNESS_KINDS)[number];
 export const GOAL_TYPES = ["Workouts", "Minutes", "Days"] as const;
 export type GoalType = (typeof GOAL_TYPES)[number];
 
-/** Pages of the Fitness section, in order. "" is the log itself. */
+/** Pages of the Fitness section, in order. "" is the log itself. Programs also has a page for each program, day and exercise (src/lib/lifting.ts). */
 export const FITNESS_TABS = [
-  { key: "", label: "My log" }, { key: "workouts", label: "Workouts" }, { key: "challenges", label: "Challenges" }, { key: "recipes", label: "Recipes" },
+  { key: "", label: "My log" }, { key: "programs", label: "Programs" }, { key: "workouts", label: "Workouts" }, { key: "challenges", label: "Challenges" }, { key: "recipes", label: "Recipes" },
 ] as const;
 export type FitnessTab = (typeof FITNESS_TABS)[number]["key"];
 
@@ -39,7 +40,7 @@ export const SHARE_TERMS = {
   ],
 } as const;
 
-/** One workout, challenge or recipe, as WCF wrote it. */
+/** One workout, challenge, recipe, lifting program or exercise, as WCF wrote it. */
 export interface FitnessWords {
   kind: FitnessKind;
   title: string;
@@ -55,7 +56,18 @@ export interface FitnessWords {
   goal: number | null;
   starts: string | null;
   ends: string | null;
+  /** Program: its weeks, days and exercises (readPlan in lifting.ts). */
+  plan: string | null;
+  /** Exercise: what to watch for, an easier option, the id of a YouTube video, and other names programs use for it. */
+  watch: string[];
+  swap: string | null;
+  video: string | null;
+  also: string[];
 }
+/** What a kind leaves empty. */
+export const NO_WORDS: Omit<FitnessWords, "kind" | "title" | "about"> = {
+  activity: null, minutes: null, level: null, needs: [], steps: [], serves: null, goalType: null, goal: null, starts: null, ends: null, plan: null, watch: [], swap: null, video: null, also: [],
+};
 /** As a member gets it. ref is an opaque handle for this member only. */
 export interface FitnessItem extends FitnessWords { ref: string; joined: boolean }
 export interface LoggedWorkout { ref: string; date: string; activity: string; minutes: number; effort: Effort | null; note: string | null; workout: string | null }
@@ -126,7 +138,7 @@ export const sharedFrom = (since: string): string => weekStart(since);
 
 // ── what staff may save ──────────────────────────────────────────────────────
 
-export const ITEM_MAX = { title: 80, about: 300, need: 120, step: 400, rows: 25, minutes: 300, serves: 50, goal: 10_000, days: 62 } as const;
+export const ITEM_MAX = { title: 80, about: 300, need: 120, step: 400, rows: 25, minutes: 300, serves: 50, goal: 10_000, days: 62, swap: 250, also: 70 } as const;
 export const FITNESS_REFUSALS = {
   changed: "Someone else changed this while you had it open. It now shows how it stands. Look at it and try again.",
   joined: "Members already joined or logged this. What a challenge counts, its goal and its dates can't change now, and it can't be deleted. You can hide it.",
@@ -153,17 +165,24 @@ export function itemProblems(i: FitnessWords): string[] {
     else if (i.goalType === "Days" && (i.goal ?? 0) > daysBetween(i.starts, i.ends) + 1) out.push("The goal has more days than the challenge.");
     return out;
   }
-  if (!whole(i.minutes, ITEM_MAX.minutes)) out.push(`Type how many minutes it takes, from 1 to ${ITEM_MAX.minutes}.`);
-  if (i.kind === "Workout") {
+  if (i.kind !== "Exercise" && !whole(i.minutes, ITEM_MAX.minutes)) out.push(`Type how many minutes it takes, from 1 to ${ITEM_MAX.minutes}.`);
+  if (i.kind === "Program") {
+    out.push(...readPlan(i.plan ?? "").problems);
+  } else if (i.kind === "Exercise") {
+    if (i.video !== null && !isVideo(i.video)) out.push("That isn't the address of a YouTube video. Copy it from the video's page.");
+    if ((i.swap?.length ?? 0) > ITEM_MAX.swap) out.push(`Keep the easier option to ${ITEM_MAX.swap} characters.`);
+    if (i.also.some((x) => x.length > ITEM_MAX.also)) out.push(`Keep each other name to ${ITEM_MAX.also} characters.`);
+  }
+  if (i.kind === "Workout" || i.kind === "Program") {
     if (!i.activity) out.push("Choose what kind of workout it is.");
     if (!i.level) out.push("Choose how hard it is.");
-  } else {
+  } else if (i.kind === "Recipe") {
     if (!whole(i.serves, ITEM_MAX.serves)) out.push("Type how many people it feeds.");
     if (!i.needs.length) out.push("List the ingredients, one on each line.");
   }
   if (!i.steps.length) out.push("Write the steps, one on each line.");
-  if (i.needs.length > ITEM_MAX.rows || i.steps.length > ITEM_MAX.rows) out.push(`Keep each list to ${ITEM_MAX.rows} lines.`);
+  if (i.needs.length > ITEM_MAX.rows || i.steps.length > ITEM_MAX.rows || i.watch.length > ITEM_MAX.rows || i.also.length > ITEM_MAX.rows) out.push(`Keep each list to ${ITEM_MAX.rows} lines.`);
   if (i.needs.some((x) => x.length > ITEM_MAX.need)) out.push(`Keep each ${i.kind === "Recipe" ? "ingredient" : "thing they need"} to ${ITEM_MAX.need} characters.`);
-  if (i.steps.some((x) => x.length > ITEM_MAX.step)) out.push(`Keep each step to ${ITEM_MAX.step} characters.`);
+  if ([...i.steps, ...i.watch].some((x) => x.length > ITEM_MAX.step)) out.push(`Keep each step to ${ITEM_MAX.step} characters.`);
   return out;
 }

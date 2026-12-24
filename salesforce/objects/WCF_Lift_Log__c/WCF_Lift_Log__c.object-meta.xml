@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>The sets a member logged for one exercise on one day of a lifting program in the WCF web app: reps and weight. Private to the member: staff never see it in the app, even from a member who shares their log. No profile or permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Lift Log</label>
+    <nameField>
+        <displayFormat>LIFT-{000000}</displayFormat>
+        <label>Lift Log Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Lift Logs</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>
