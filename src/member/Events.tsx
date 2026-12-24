@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DateTile, EventCardFace, EventPicture, EventTags, when } from "../components/events/EventFace";
-import { Icon } from "../components/Icon";
 import { ApiError } from "../lib/api";
 import { CONTACT_EMAIL } from "../legal/links";
 import { HEARD_ABOUT, VOLUNTEER_TERMS, directionsUrl, eventKeys, type MemberEvent, type StillToAsk } from "../lib/member-events";
@@ -224,10 +223,8 @@ function EventPage({ path, ev, onEnd }: { path: string; ev: Events; onEnd: (why:
   const head = useRef<HTMLHeadingElement>(null);
   // The list and this page share a menu entry, so nothing else tells a screen reader that the page changed.
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, [path, e === undefined]);
-  const back = <p className="event-back"><a href="/member/events" onClick={onLink}><Icon name="back" size={18} />All events</a></p>;
   if (!e) return (
     <>
-      {back}
       <h1 ref={head} tabIndex={-1}>Events</h1>
       <EventsState ev={ev} none="No events are open right now. New ones will show here." />
       {ev.events && ev.events.length > 0 && <p className="notice-plain">This event isn&rsquo;t open any more. See what else is coming up under <a href="/member/events" onClick={onLink}>All events</a>.</p>}
@@ -241,7 +238,6 @@ function EventPage({ path, ev, onEnd }: { path: string; ev: Events; onEnd: (why:
   ];
   return (
     <>
-      {back}
       <article className="event-page" aria-labelledby="event-h">
         <EventPicture e={e} />
         <div className="event-top">

@@ -8,6 +8,8 @@ import { Hono } from "hono";
 import { open, seal } from "./crypto";
 import { useMock } from "./data";
 import { handleSfError, isSampleId, isSfId, requireAppWrite, requireSession, type C } from "./guard";
+import { DogPhotoNo, mockDogPhoto, mockHasPhoto, mockSaveDogPhoto, saveStaffDogPhoto, sentPhoto, staffDogPhoto } from "./dog-photo";
+import { picture } from "./photo-data";
 import { SF_KIND, etToday, isStorageKey } from "./handler-data";
 import { serveStored } from "./media";
 import { checkStorageAlert, storageUse, takeOps } from "./storage-budget";
@@ -113,7 +115,7 @@ export function cleanStaffPractice(x: unknown, weeks: number, today = etToday(),
     const handlerId = idOf(h.handlerId, sample), dogId = idOf(h.dogId, sample);
     if (!handlerId || !dogId || rows.has(`${handlerId}:${dogId}`)) continue;
     rows.set(`${handlerId}:${dogId}`, {
-      handlerId, handlerName: str(h.handlerName, 120) ?? "Handler", dogName: str(h.dogName, 80) ?? "Dog", weeks: [], lastOn: null, topSkills: [], levels: [], recent: [], quiet: true, sessions: [],
+      handlerId, handlerName: str(h.handlerName, 120) ?? "Handler", dogName: str(h.dogName, 80) ?? "Dog", dogRef: dogId, dogPhoto: h.photo === true, weeks: [], lastOn: null, topSkills: [], levels: [], recent: [], quiet: true, sessions: [],
     });
   }
   for (const s of list(o.sessions).slice(0, 5000)) {
@@ -159,8 +161,8 @@ function mockStaffDue(): unknown {
 function mockStaffPractice(): unknown {
   return {
     handlers: [
-      { handlerId: "003SAMPLE0000001", handlerName: "Sample Member", dogId: "a0XSAMPLE0000101", dogName: "Ranger" },
-      { handlerId: "003SAMPLE0000002", handlerName: "Sample Handler", dogId: "a0XSAMPLE0000102", dogName: "Scout" },
+      { handlerId: "003SAMPLE0000001", handlerName: "Sample Member", dogId: "a0XSAMPLE0000101", dogName: "Ranger", photo: mockHasPhoto("a0XSAMPLE0000101") },
+      { handlerId: "003SAMPLE0000002", handlerName: "Sample Handler", dogId: "a0XSAMPLE0000102", dogName: "Scout", photo: mockHasPhoto("a0XSAMPLE0000102") },
     ],
     sessions: [
       { handlerId: "003SAMPLE0000001", dogId: "a0XSAMPLE0000101", date: mockDay(-1), minutes: 25, skills: ["Heel", "Settle"], note: "Calm at the hardware store" },
@@ -228,16 +230,69 @@ handlerStaff.get("/due", async (c) => {
   }
 });
 
+/** A dog's Salesforce Id never reaches the browser: staff get a ref that opens that dog's photo, for them alone. */
+interface DogTicket { p: "staffdog"; u: string; i: string; x: number }
+const DOG_REF_S = 12 * 3600;
+const sealDogs = async (c: C, d: StaffPractice): Promise<StaffPractice> => ({
+  ...d,
+  rows: await Promise.all(d.rows.map(async (r) => ({
+    ...r, dogRef: await seal(c.env.TOKEN_ENC_KEY, JSON.stringify({ p: "staffdog", u: c.get("session").sfUserId, i: r.dogRef, x: now() + DOG_REF_S } satisfies DogTicket)),
+  }))),
+});
+async function openDog(c: C): Promise<string | null> {
+  const ref = c.req.param("ref") ?? "";
+  if (!/^[A-Za-z0-9_-]{20,400}$/.test(ref)) return null;
+  try {
+    const t = JSON.parse(await open(c.env.TOKEN_ENC_KEY, ref)) as Partial<DogTicket>;
+    return t.p === "staffdog" && t.u === c.get("session").sfUserId && typeof t.x === "number" && t.x >= now() && typeof t.i === "string" && okId(c, t.i) ? t.i : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Each handler's practice over the last weeks. */
 handlerStaff.get("/practice", async (c) => {
   const w = c.req.query("weeks") ?? String(PRACTICE_WEEKS);
   if (!/^\d{1,2}$/.test(w) || Number(w) < 1 || Number(w) > 26 || [...new URL(c.req.url).searchParams.keys()].some((k) => k !== "weeks")) return c.json({ error: "bad_request" }, 400);
   const weeks = Number(w);
-  if (useMock(c.env, c.req.url)) return c.json(cleanStaffPractice(mockStaffPractice(), weeks, etToday(), true));
+  if (useMock(c.env, c.req.url)) return c.json(await sealDogs(c, cleanStaffPractice(mockStaffPractice(), weeks, etToday(), true)));
   const s = c.get("session");
   try {
-    return c.json(cleanStaffPractice(await apexHandler(c.env, s, "GET", "/practice", { weeks: String(weeks) }), weeks));
+    return c.json(await sealDogs(c, cleanStaffPractice(await apexHandler(c.env, s, "GET", "/practice", { weeks: String(weeks) }), weeks)));
   } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+/** A dog's photo, for staff who can see the dog in Salesforce. */
+handlerStaff.get("/dog/:ref/photo", async (c) => {
+  const id = await openDog(c);
+  if (!id) return c.json({ error: "not_found" }, 404);
+  try {
+    const bytes = useMock(c.env, c.req.url) ? mockDogPhoto(id) : await staffDogPhoto(c.env, c.get("session"), id);
+    return bytes ? picture(bytes) : c.json({ error: "no_photo" }, 404);
+  } catch (e) {
+    return handleSfError(c, e);
+  }
+});
+
+/** A new photo of a dog, from staff. Salesforce allows it to whoever looks after handlers' uploads. */
+handlerStaff.post("/dog/:ref/photo", requireAppWrite, async (c) => {
+  const id = await openDog(c);
+  if (!id) return c.json({ error: "not_found" }, 404);
+  const jpeg = await sentPhoto(c.req.raw);
+  if (typeof jpeg === "string") return c.json({ error: jpeg }, jpeg === "too_big" ? 413 : 400);
+  if (useMock(c.env, c.req.url)) {
+    mockSaveDogPhoto(id, jpeg);
+    return c.json({ photo: true });
+  }
+  const s = c.get("session");
+  try {
+    await saveStaffDogPhoto(c.env, s, id, jpeg);
+    await audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action: "dog.photo", recordId: id, outcome: "ok" });
+    return c.json({ photo: true });
+  } catch (e) {
+    if (e instanceof DogPhotoNo) return c.json({ error: e.code }, 400);
     return handleSfError(c, e);
   }
 });

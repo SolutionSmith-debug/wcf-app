@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanIntake } from "../worker/data";
 import { mockIntake, mockPerson } from "../worker/mock";
-import { backTo } from "../src/lib/back";
 import { OUTCOMES, isLate, mostUrgentFirst, outcomeEffect, reasonWords, statusWords } from "../src/lib/followups";
 import { recentList, stageList, stageOf } from "../src/lib/intake";
 import { classWords, standing, standingWords, stepsLine } from "../src/lib/standing";
@@ -99,14 +98,5 @@ describe("the People list", () => {
     expect(got.assessed?.rows).toEqual([{ personId: "003SAMPLE000003", name: "A", status: "Assessed", date: "2026-12-01", days: 3 }]);
     expect(cleanIntake({})).not.toHaveProperty("assessed");
     expect(cleanIntake({})).not.toHaveProperty("interested");
-  });
-});
-
-describe("the back link", () => {
-  it("goes to the page they came from, and to People when there is none", () => {
-    expect(backTo({ from: "/people?stage=invited" })).toEqual({ href: "/people?stage=invited", label: "People" });
-    expect(backTo({ from: "/" })).toEqual({ href: "/", label: "Home" });
-    expect(backTo({ from: "/merge/x/y" })).toEqual({ href: "/merge/x/y", label: "Back" });
-    for (const s of [null, undefined, {}, { from: 7 }, { from: "https://example.com" }, { from: "//example.com" }]) expect(backTo(s)).toEqual({ href: "/people", label: "People" });
   });
 });

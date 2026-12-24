@@ -1,12 +1,85 @@
-/** Where a person's page goes back to: the page they were opened from, or People when it was opened by its address. */
-const NAMES: [path: RegExp, label: string][] = [
-  [/^\/$/, "Home"], [/^\/people$/, "People"], [/^\/work$/, "Everything waiting"], [/^\/summary/, "Summaries"], [/^\/resiliency$/, "Resiliency"],
-  [/^\/resiliency\/next$/, "Next class"], [/^\/service-dog$/, "Service Dog"], [/^\/volunteers$/, "Volunteers"], [/^\/approvals$/, "Approvals"],
-];
+import type { LiftPlace } from "./lifting";
+import { MINE_HREF, builtHref, type MinePlace } from "./member-workouts";
+import type { Route } from "./router";
 
-export function backTo(state: unknown): { href: string; label: string } {
-  const from = (state as { from?: unknown } | null)?.from;
-  if (typeof from !== "string" || !/^\/(?!\/)/.test(from)) return { href: "/people", label: "People" };
-  const path = from.split("?")[0];
-  return { href: from, label: NAMES.find(([re]) => re.test(path))?.[1] ?? "Back" };
+/** The page a page belongs to, for someone who opened it straight from a link or a bookmark. Null = a first page, with no Back button. */
+export type Parent = { href: string; label: string };
+
+/** What the Back button calls a staff page: its menu name, or plain words for one record. */
+const RECORD: Partial<Record<Route["name"], string>> = {
+  person: "person", eventSignupsEvent: "event", eventPlan: "event", checkinEvent: "event", eventSignupsPerson: "sign-ups for one person", largeEvent: "large event",
+  mergePair: "the two records", merge: "record merge", dogReview: "application", boardCycle: "review", givingDonor: "giving history",
+};
+export const staffBackLabel = (r: Route, titles: Partial<Record<Route["name"], string>>): string =>
+  r.name === "work" && r.filter ? "follow-ups" : RECORD[r.name] ?? titles[r.name] ?? "Home";
+
+export function staffParent(r: Route): Parent | null {
+  switch (r.name) {
+    case "home": case "menu": case "login": case "legal": case "member": return null;
+    case "person": case "mergePair": case "merge": return { href: "/people", label: "People" };
+    case "teams": case "classNotes": return { href: `/resiliency?cohort=${encodeURIComponent(r.cohort)}`, label: "the class" };
+    case "runClass": return { href: `/resiliency${r.cohort ? `?cohort=${encodeURIComponent(r.cohort)}` : ""}`, label: "Resiliency" };
+    case "classSlides": return { href: "/resiliency/run", label: "Run a class" };
+    case "present": case "slideshow": return null;
+    case "nextClass": case "formTime": return { href: "/resiliency", label: "Resiliency" };
+    case "dogReview": return { href: "/service-dog", label: "Service Dog" };
+    case "checkinEvent": return { href: "/check-in", label: "all events" };
+    case "checkinScan": return { href: `/check-in/${r.id}`, label: "the list" };
+    case "eventSignupsEvent": case "eventPlan": return { href: "/event-signups", label: "all events" };
+    case "eventSignupsPerson": return { href: "/volunteers", label: "Volunteers" };
+    case "largeEvent": return { href: "/large-events", label: "Large events" };
+    case "boardCycle": case "boardRoster": case "boardRegister": return { href: "/board", label: "Board review" };
+    case "alertSettings": return { href: "/alerts", label: "Alerts" };
+    case "givingDonor": return { href: "/development/giving", label: "giving histories" };
+    case "connectAgent": return { href: "/agents", label: "AI agents" };
+    default: return HOME;
+  }
+}
+const HOME: Parent = { href: "/", label: "Home" };
+
+/** An exercise in a day belongs to the day, the day to its program, and a program or the exercise list to all programs. */
+function liftParent(l: LiftPlace | undefined): Parent | null {
+  if (!l) return null;
+  if (l.exercise) return { href: "/member/fitness/exercises", label: "all exercises" };
+  const program = `/member/fitness/programs/${l.at?.program}`;
+  if (l.at?.slot) return { href: `${program}/${l.at.week}/${l.at.day}`, label: "the whole day" };
+  return l.at?.day ? { href: program, label: "the program" } : { href: "/member/fitness/programs", label: "all programs" };
+}
+
+/** A member's own workouts: an exercise belongs to its workout, changing one to that workout, and a workout to the list. The list is a tab of Fitness. */
+function mineParent(m: MinePlace | undefined): Parent | null {
+  if (!m || (!m.workout && !m.build)) return null;
+  return m.workout && (m.slot || m.build) ? { href: builtHref(m.workout), label: "the workout" } : { href: MINE_HREF, label: "My workouts" };
+}
+
+/** What the Back button calls one module, week, command or program on the member side. Null = the page's own menu name says it. */
+export function memberRecord(r: Route): string | null {
+  if (r.name !== "member") return null;
+  if (r.page === "training" && r.n !== undefined) return `Module ${r.n}`;
+  if (r.page === "checks" && r.n !== undefined) return `Week ${r.n}`;
+  if (r.command !== undefined) return "the command";
+  if (r.event !== undefined) return "the event";
+  if (r.mine) return r.mine.build ? "the workout builder" : r.mine.slot ? "the exercise" : r.mine.workout ? "the workout" : "My workouts";
+  if (r.lift?.at) return r.lift.at.slot ? "the exercise" : r.lift.at.day ? "the whole day" : "the program";
+  return r.lift ? (r.lift.exercise ? "the exercise" : "all exercises") : null;
+}
+
+/** home: what this person's first page is called ("My steps", or "Home" for a volunteer or donor). */
+export function memberParent(r: Route, home: string): Parent | null {
+  if (r.name !== "member") return null;
+  switch (r.page) {
+    case "home": case "signin": case "hours": return null;
+    case "reset": case "signup": case "join": return { href: "/member/signin", label: "sign-in" };
+    case "training": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/training", label: "all modules" };
+    case "checks": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/checks", label: "all weeks" };
+    case "events": return r.event === undefined ? { href: "/member", label: home } : { href: "/member/events", label: "all events" };
+    case "practice": return r.command === undefined ? { href: "/member", label: home } : { href: "/member/practice", label: "Practice log" };
+    case "dogLessons": return { href: "/member/training", label: "Training" };
+    case "fitness": return liftParent(r.lift) ?? mineParent(r.mine) ?? { href: "/member", label: home };
+    case "certificate": return { href: "/member/class", label: "My class" };
+    case "photo": return { href: "/member/account", label: "Account" };
+    case "messages": return { href: "/member/community", label: "Community" };
+    case "pass": return { href: "/member/volunteer", label: "Volunteer" };
+    default: return { href: "/member", label: home };
+  }
 }

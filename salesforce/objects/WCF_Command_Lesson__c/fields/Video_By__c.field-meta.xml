@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Video_By__c</fullName>
+    <description>Who made the video, as YouTube names the channel.</description>
+    <label>Video By</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

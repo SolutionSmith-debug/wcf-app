@@ -100,6 +100,7 @@ function toItem(o: MockOutreach): WorkItem {
     ageDays: o.openedDaysAgo, overdue: overdue(o), nextAction: nextAction(o),
     assignedToId: o.assignedToId ?? null, assignedToName: staffName(o.assignedToId),
     mine: o.assignedToId === ME, followUpOn: o.followUpOn ?? null,
+    phone: o.phone ?? PEOPLE[o.personId ?? ""]?.phone ?? null, email: o.email ?? PEOPLE[o.personId ?? ""]?.email ?? null,
   };
 }
 
@@ -216,6 +217,27 @@ export function mockUpdateOutreach(id: string, status: OutreachStatus, note: str
 function logLine(o: MockOutreach, what: string): void {
   const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
   o.log.unshift(`${stamp} | Sample Staff | ${what}`);
+}
+
+/** Who a follow-up is about and how to reach them (WCF_AppReach's "ways"). One sample person asked for no email. */
+export function mockReach(id: string): Record<string, unknown> {
+  const o = store.find((x) => x.id === id);
+  if (!o) throw new SalesforceError("not_found", "not found");
+  const i = toItem(o);
+  return {
+    id, personId: i.personId, firstName: i.personName.split(" ")[0], phone: i.phone, email: i.email, stop: null, doNotCall: false,
+    emailStop: i.personId === "003SAMPLE0000003" ? "email_opt_out" : null, sensitive: i.track !== "community",
+  };
+}
+/** A try is logged and nothing else changes: the follow-up stays open. */
+export function mockTried(id: string, what: string): WorkItem {
+  const o = store.find((x) => x.id === id);
+  if (!o) throw new SalesforceError("not_found", "not found");
+  if (!OPEN(o)) throw new SalesforceError("upstream", "salesforce 409", "closed");
+  logLine(o, what);
+  o.lastUpdateDaysAgo = 0;
+  o.lastUpdateBy = "Sample Staff";
+  return toItem(o);
 }
 
 export function mockStaff(): StaffData {

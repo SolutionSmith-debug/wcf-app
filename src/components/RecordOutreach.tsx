@@ -73,10 +73,14 @@ export function TimeAfterOutreach({ outreachId }: { outreachId: string }) {
 }
 
 /** What happened on a follow-up. It opens in place when someone presses "Record what happened", so the first choice takes the focus. */
-export function OutreachForm({ id, reason, busy, onSave }: { id: string; reason: string; busy: boolean; onSave: (status: string, note: string) => Promise<boolean> }) {
+export function OutreachForm({ id, reason, busy, onSave, start = "" }: {
+  id: string; reason: string; busy: boolean; onSave: (status: string, note: string) => Promise<boolean>;
+  /** What is picked when it opens, for someone who just said they reached them. */
+  start?: string;
+}) {
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus({ preventScroll: true }), []);
-  const [status, setStatus] = useState<string>("");
+  const [status, setStatus] = useState<string>(start);
   const [note, setNote] = useState("");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

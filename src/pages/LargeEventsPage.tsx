@@ -77,8 +77,7 @@ export function LargeEventPage({ id, view, event }: { id: string; view: LargeVie
   useEffect(() => { setD(data); }, [data]);
   // Tables change on their own tab, so the counts on the others are read again.
   useEffect(() => { clear(); if (!first.current) reload(); first.current = false; }, [view]);
-  const back = <p className="back"><a href="/large-events" onClick={onLink}>Large events</a></p>;
-  if (!d) return <>{back}<h1>Large event</h1>{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
+  if (!d) return <><h1>Large event</h1>{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
 
   const fresh = async () => { const now = await largeApi.one(id); setD(now); return now; };
   const of = (e: string | null): Holder => {
@@ -103,12 +102,11 @@ export function LargeEventPage({ id, view, event }: { id: string; view: LargeVie
   const b: Big = {
     d, id, busy, of, where: (e) => d.events.find((x) => x.event.id === e)?.event.name ?? "The whole event",
     save: async (s) => { clear(); setD(await largeApi.save(id, s)); }, tap: (s, text) => void run(async () => setD(await largeApi.save(id, s)), text),
-    drop: () => void run(async () => { await largeApi.drop(id); navigate("/large-events"); }, "Deleted."),
+    drop: () => void run(async () => { await largeApi.drop(id); navigate("/large-events", true); }, "Deleted."),
   };
   const tabs: [LargeView, string, string][] = [["plan", "Plan", ""], ["tables", "Tables", "/tables"], ["costs", "Costs and results", "/costs"]];
   return (
     <>
-      {back}
       <div className="page-head">
         <h1 className="as-written">{d.large.name}</h1>
         <p className="fresh">{[fullDays(d.large.start, d.large.end), d.large.place, events(d.events.length)].filter(Boolean).join(" · ")}</p>
@@ -167,7 +165,7 @@ function PlanTab({ b }: { b: Big }) {
 function Sure({ label, what, yes, busy, onYes }: { label: string; what?: string; yes: string; busy: boolean; onYes: () => void }) {
   const [sure, setSure] = useState(false), name = what && <span className="sr-only">: {what}</span>;
   return sure
-    ? <><button type="button" className="link-btn" disabled={busy} onClick={onYes}>{yes}{name}</button><button type="button" className="link-btn" onClick={() => setSure(false)}>Keep it</button></>
+    ? <><button type="button" className="btn-stop" disabled={busy} onClick={onYes}>{yes}{name}</button><button type="button" className="link-btn" onClick={() => setSure(false)}>Keep it</button></>
     : <button type="button" className="link-btn" disabled={busy} onClick={() => setSure(true)}>{label}{name}</button>;
 }
 

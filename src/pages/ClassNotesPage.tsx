@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CLASS_NOTE_MAX, type ClassNotePerson, type ClassNotes } from "../lib/class-plan";
 import { classApi, classErrorText } from "../lib/class-plan-api";
 import { fullDay } from "../lib/format";
-import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import { Said } from "../components/Said";
 import { PersonLink, Section } from "../components/Section";
@@ -52,7 +51,6 @@ export function ClassNotesPage({ cohort }: { cohort: string }) {
   const here = d?.people.filter((p) => !p.left) ?? [], left = d?.people.filter((p) => p.left) ?? [];
   return (
     <>
-      <p className="back"><a href={`/resiliency?cohort=${encodeURIComponent(cohort)}`} onClick={onLink}>Back to the class</a></p>
       <div className="page-head">
         <h1>Class notes</h1>
         <p className="fresh">{d ? `${d.cohort.name}. ` : ""}How each person did, for the staff who run classes.</p>

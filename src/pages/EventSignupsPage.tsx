@@ -67,7 +67,6 @@ function EventTable({ events, past }: { events: EventCounts[]; past?: boolean })
 /** While one event or one person loads, or when it can't be shown. */
 const Waiting = ({ err }: { err: string | null }) => (
   <>
-    <p className="back"><a href="/event-signups" onClick={onLink}>All events</a></p>
     <h1>Event sign-ups</h1>
     {err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}
   </>
@@ -96,7 +95,6 @@ export function EventSignupsEventPage({ id }: { id: string }) {
   };
   return (
     <>
-      <p className="back"><a href="/event-signups" onClick={onLink}>All events</a></p>
       <div className="page-head">
         <h1 className="as-written">{e.name}</h1>
         <p className="fresh">{KIND[e.kind]} · {fullDays(e.start, e.end)}</p>
@@ -172,7 +170,6 @@ export function EventSignupsPersonPage({ id }: { id: string }) {
   };
   return (
     <>
-      <p className="back"><a href="/volunteers" onClick={onLink}>All volunteers</a></p>
       <div className="page-head">
         <h1 className="as-written">{p.name}</h1>
         <p className="fresh">{[p.hours > 0 ? `${hoursWords(p.hours)} given` : "No volunteer hours yet", p.agreedOn ? `agreed to the volunteer policies ${fullDay(p.agreedOn)}` : "no volunteer agreement saved"].join(" · ")}. <a href={`/person/${p.personId}`} onClick={onLink}>Open their record</a></p>

@@ -12,6 +12,7 @@ import type { AddressCheck, FindData, SinceData, StageRules, TimelineData } from
 import type { StaffPractice } from "./practice";
 import type { AttendanceData } from "./attendance-types";
 import type { StoreData, StoreOrder } from "./store";
+import type { CallResult, ReachSent, ReachWay, ReachWays } from "./reach";
 import type { TodoData, TodoShop } from "./todo";
 import type { PathData } from "./path";
 import type { ProgressData } from "./progress";
@@ -75,6 +76,12 @@ export const api = {
   person: (id: string) => req<PersonData>(`/api/person/${encodeURIComponent(id)}`),
   updateOutreach: (id: string, status: string, note: string) =>
     req<{ item: WorkItem }>(`/api/outreach/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ status, note }) }),
+  /** Messaging someone, or logging a call that didn't get through, from a follow-up. */
+  reachWays: (id: string) => req<ReachWays>(`/api/outreach/${encodeURIComponent(id)}/ways`),
+  reachMessage: (id: string, way: ReachWay, text: string, key: string) =>
+    req<ReachSent>(`/api/outreach/${encodeURIComponent(id)}/message`, { method: "POST", body: JSON.stringify({ way, text, key }) }),
+  reachCall: (id: string, result: CallResult, note: string) =>
+    req<{ item: WorkItem }>(`/api/outreach/${encodeURIComponent(id)}/call`, { method: "POST", body: JSON.stringify({ result, note }) }),
   staff: () => req<{ staff: StaffMember[] }>("/api/staff"),
   assign: (id: string, userId: string | null) =>
     req<{ item: WorkItem }>(`/api/assign/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ userId }) }),
@@ -238,6 +245,16 @@ export function errorText(e: unknown): string {
       case "email_in_use": return "That email address already belongs to another person's app account or invitation. Check the two records in Salesforce.";
       case "email_failed": return "The invitation was made but the email didn't go out. Try again in a minute.";
       case "not_set_up": return "Member accounts aren't switched on yet.";
+      case "closed": return "This follow-up is closed, so nothing was sent or logged. Refresh the page.";
+      case "do_not_contact": return "They're marked do not contact in Salesforce, so nothing was sent.";
+      case "email_opt_out": return "They asked not to get email from WCF, so nothing was sent.";
+      case "no_account": return "They don't have an app account, so nothing was sent.";
+      case "too_many": return "They've had five messages from WCF in the past day, so nothing was sent. Try again tomorrow.";
+      case "private_words": return "The message names something private, so nothing was sent. Take it out and try again.";
+      case "unsure": return "This may already have gone out, so it wasn't sent again. Look at the follow-up's history first.";
+      case "message_too_long": return "The message is too long (1,000 characters max).";
+      case "call_note_too_long": return "The note is too long (500 characters max).";
+      case "empty": return "Write a message first.";
       case "note_too_long": return "The note is too long (1,000 characters max).";
       case "bad_state": return "Someone changed this binder just now. The list below is up to date.";
       case "changed": return "Someone changed these teams while you were working, so nothing was saved. The teams below are up to date: make your changes again.";

@@ -78,7 +78,7 @@ export function LessonView({ lesson, href, open, onSeen, onQuiz, after }: {
   const firstHeading = s.notes.findIndex((b) => b.kind === "h" && !b.small);
   const go = (i: number) => {
     moved.current = true;
-    history.replaceState(null, "", `${href}?part=${i + 1}`);
+    history.replaceState(history.state, "", `${href}?part=${i + 1}`);
     setAt(i);
   };
   // Seen once it is on the screen, so a lesson of one slide opens its quiz too.
@@ -105,7 +105,7 @@ export function LessonView({ lesson, href, open, onSeen, onQuiz, after }: {
           {s.lines.length > 0 && <ul>{s.lines.map((l, i) => <Line key={i} l={l} />)}</ul>}
         </div>
         <div className="ls-nav">
-          <button type="button" className="btn-line" disabled={at === 0} onClick={() => go(at - 1)}>Back</button>
+          <button type="button" className="btn-back quiet" disabled={at === 0} onClick={() => go(at - 1)}>Back</button>
           {next}
         </div>
         {s.notes.length > 0 && (

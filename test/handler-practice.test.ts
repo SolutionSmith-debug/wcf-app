@@ -8,6 +8,7 @@ import { CONTACT_C, DOG_A, PDF, SF, SKILLS, fake, member, receiptFields, resetFa
 import { dueRemindersDaily } from "../worker/reminders";
 import { addYears, daysBetween, dueReminders, dueWhat, type DueRecord } from "../src/lib/handler";
 import { commandSlug, hasLevel, minutesText, practiceWeeks, topSkills, weekStart, type PracticeLog } from "../src/lib/practice";
+import { cleanCommands } from "../worker/handler-data";
 import { cleanStaffPractice } from "../worker/handler-staff";
 
 const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret" });
@@ -221,12 +222,28 @@ describe("commands on the practice log", () => {
     expect((await a.post("/api/member/handler/practice/level", good)).status).toBe(200);
   });
 
+  it("holds back a description and a video nobody has approved, except where drafts may be seen", () => {
+    const row = { skill: "Sit", module: 4, part: 2, about: "What it means.", videoId: "abcdefghijk", videoTitle: "A video", videoBy: "A trainer", approved: false };
+    const video = { id: "abcdefghijk", title: "A video", by: "A trainer" };
+    const base = { lesson: false, module: 4, part: 2 };
+    expect(cleanCommands([row], ["Sit"], false)).toEqual({ Sit: { ...base, about: null, video: null, draft: false } });
+    expect(cleanCommands([row], ["Sit"], true)).toEqual({ Sit: { ...base, about: "What it means.", video, draft: true } });
+    expect(cleanCommands([{ ...row, approved: true }], ["Sit"], false)).toEqual({ Sit: { ...base, about: "What it means.", video, draft: false } });
+    // Only a YouTube id, and only with its name and who made it.
+    for (const bad of [{ videoId: "javascript:1" }, { videoId: "abc" }, { videoTitle: null }, { videoBy: "" }]) {
+      expect(cleanCommands([{ ...row, ...bad }], ["Sit"], true).Sit.video).toBeNull();
+    }
+  });
+
   it("says which commands have a lesson, and opens one", async () => {
     salesforce();
     fake.commands = [{ skill: "Sit", lesson: true, module: 4, part: 2, note: "leak" }, { skill: "Down", lesson: false, module: 99, part: 1 }, { skill: "Juggling", lesson: true }];
     fake.lessons.Sit = JSON.stringify({ v: 1, steps: [{ slide: 1, title: "Sample", lines: [], notes: [] }] });
     const a = await member(e, CONTACT_A, "ann@example.org");
-    expect((await logOf(a)).commands).toEqual({ Sit: { lesson: true, module: 4, part: 2 }, Down: { lesson: false, module: null, part: null } });
+    expect((await logOf(a)).commands).toEqual({
+      Sit: { lesson: true, module: 4, part: 2, about: null, video: null, draft: false },
+      Down: { lesson: false, module: null, part: null, about: null, video: null, draft: false },
+    });
     const sit = await (await a.go("/api/member/handler/practice/lesson/Sit")).json<{ lesson: { steps: { title: string }[] } }>();
     expect(sit.lesson.steps.map((s) => s.title)).toEqual(["Sample"]);
     expect(await (await a.go("/api/member/handler/practice/lesson/Down")).json()).toEqual({ lesson: null });

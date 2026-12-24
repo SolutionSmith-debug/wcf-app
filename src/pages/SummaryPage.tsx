@@ -9,6 +9,7 @@ import type {
   Block, CommunitySummary, LastOutreach, ResiliencySummary, ServiceDogSummary, SumCohort, SumDogApp, SumDogCheckin, SummaryData,
   SummaryDays, SummaryProgram, SumOutreach, SumPerson,
 } from "../lib/types";
+import { ReachOut } from "../components/ReachOut";
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
@@ -402,6 +403,7 @@ function OutreachRows({ rows, empty, label }: { rows: SumOutreach[]; empty: stri
 
 function OutreachRow({ o, label }: { o: SumOutreach; label: string | null }) {
   const [open, setOpen] = useState(false);
+  const [start, setStart] = useState("");
   // The row stays in place after saving, so the result is seen; Refresh re-reads the lists.
   const { busy, save, result, saved } = useRecordOutreach(o.outreachId, () => setOpen(false));
   return (
@@ -409,19 +411,20 @@ function OutreachRow({ o, label }: { o: SumOutreach; label: string | null }) {
       <Who o={o} />
       {label && <span className="tag">{label}</span>}
       {o.overdue && !saved && <span className="tag-overdue">Overdue</span>}
-      <Reach phone={o.phone} email={o.email} />
+      {!(o.open && !saved) && <Reach phone={o.phone} email={o.email} />}
       <span className="row-meta">
         {join(o.days !== null && (o.days <= 0 ? "Opened today" : `Waiting ${dayCount(o.days)}`), o.outreachOn && lastOutreach(o), o.owner ? `Owner: ${o.owner}` : "Unassigned")}
       </span>
       {o.details && <p className="row-note details-text">{o.details}</p>}
+      {o.open && !saved && <ReachOut to={{ id: o.outreachId, reason: o.reason, name: o.name, phone: o.phone, email: o.email }} onReached={() => { setStart("Contacted"); setOpen(true); }} />}
       {o.open && !saved && (
-        <button type="button" className="btn-line rec" aria-expanded={open} onClick={() => setOpen((x) => !x)}>
+        <button type="button" className="btn-line rec" aria-expanded={open} onClick={() => { setStart(""); setOpen((x) => !x); }}>
           {open ? "Close" : "Record what happened"}<span className="sr-only"> for {o.name}</span>
         </button>
       )}
       {(open || result) && (
         <div className="row-form">
-          {open && <OutreachForm id={o.outreachId} reason={o.reason} busy={busy} onSave={save} />}
+          {open && <OutreachForm id={o.outreachId} reason={o.reason} busy={busy} onSave={save} start={start} key={start} />}
           {result}
         </div>
       )}

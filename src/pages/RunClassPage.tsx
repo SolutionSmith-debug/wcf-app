@@ -28,7 +28,6 @@ export function RunClassPage({ cohort }: { cohort: string | null }) {
   const c = d?.cohort ?? null, next = d && nextNight(d, now);
   return (
     <>
-      <p className="back"><a href={c ? `/resiliency?cohort=${encodeURIComponent(c.id)}` : "/resiliency"} onClick={onLink}>Back to Resiliency</a></p>
       <div className="page-head">
         <h1>Run a class</h1>
         <p className="fresh">Zoom, the slides for each week, and what&rsquo;s left to do after class.</p>

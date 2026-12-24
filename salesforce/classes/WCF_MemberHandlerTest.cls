@@ -56,6 +56,29 @@ private class WCF_MemberHandlerTest {
     }
 
     @IsTest
+    static void aHandlerPutsAPhotoOnTheirOwnDogOnly() {
+        Contact a = person('Handler A'), b = person('Handler B'), n = person('Not Handler');
+        Id dogId = dog('ZZTEST Ranger').Id;
+        Map<String, String> q = new Map<String, String>{ 'contact' => a.Id, 'dog' => dogId };
+        System.assertEquals(404, call('GET', 'dog-photo', q, null).get('_status'));
+        System.assertEquals('bad_file', call('POST', 'dog-photo', q, Blob.valueOf('not a picture')).get('error'));
+        Map<String, Object> r = call('POST', 'dog-photo', q, jpeg());
+        System.assertEquals(200, r.get('_status'), r);
+        System.assertEquals(String.valueOf(a.Id), r.get('contactId'));
+        System.assertEquals(200, call('POST', 'dog-photo', q, jpeg()).get('_status'));
+        System.assertEquals(1, [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :dogId], 'a new one takes the place of the old');
+        System.assertEquals(200, call('GET', 'dog-photo', q, null).get('_status'));
+        System.assertEquals(String.valueOf(a.Id), RestContext.response.headers.get('X-WCF-Contact'));
+        List<Object> dogs = (List<Object>) call('GET', 'me', new Map<String, String>{ 'contact' => a.Id }, null).get('dogs');
+        System.assertEquals(true, ((Map<String, Object>) dogs[0]).get('photo'));
+        for (Contact other : new List<Contact>{ b, n }) {
+            q.put('contact', other.Id);
+            System.assertEquals('not_your_dog', call('GET', 'dog-photo', q, null).get('error'));
+            System.assertEquals('not_your_dog', call('POST', 'dog-photo', q, jpeg()).get('error'));
+        }
+    }
+
+    @IsTest
     static void receiptBecomesARecordAndAFileOnTheContact() {
         Contact a = person('Handler A');
         Id dogId = dog('ZZTEST Ranger').Id;
@@ -321,7 +344,8 @@ private class WCF_MemberHandlerTest {
     static void aCommandLessonShowsOnlyOnceWcfShowsIt() {
         Contact a = person('Handler A'), n = person('Not Handler');
         String skill = WCF_MemberHandler.skillList()[1];
-        WCF_Command_Lesson__c x = new WCF_Command_Lesson__c(Name = skill, Lesson__c = '{"v":1,"steps":[]}', Module_Number__c = 4, Module_Part__c = 2);
+        WCF_Command_Lesson__c x = new WCF_Command_Lesson__c(Name = skill, Lesson__c = '{"v":1,"steps":[]}', Module_Number__c = 4, Module_Part__c = 2,
+            About__c = 'What it means.', Video_Id__c = 'abcdefghijk', Video_Title__c = 'A video', Video_By__c = 'A trainer');
         delete [SELECT Id FROM WCF_Command_Lesson__c];
         insert x;
         Map<String, String> q = new Map<String, String>{ 'contact' => a.Id, 'skill' => skill };
@@ -334,6 +358,9 @@ private class WCF_MemberHandlerTest {
         Map<String, Object> c = (Map<String, Object>) ((List<Object>) call('GET', 'practice', new Map<String, String>{ 'contact' => a.Id }, null).get('commands'))[0];
         System.assertEquals(true, c.get('lesson'));
         System.assertEquals('4', String.valueOf(c.get('module')));
+        System.assertEquals('What it means.', c.get('about'));
+        System.assertEquals('abcdefghijk', c.get('videoId'));
+        System.assertEquals(false, c.get('approved'), 'the app holds back what nobody approved');
         System.assertEquals(400, call('GET', 'practice/lesson', new Map<String, String>{ 'contact' => a.Id, 'skill' => 'Juggling' }, null).get('_status'));
         System.assertEquals('not_handler', call('GET', 'practice/lesson', new Map<String, String>{ 'contact' => n.Id, 'skill' => skill }, null).get('error'));
     }

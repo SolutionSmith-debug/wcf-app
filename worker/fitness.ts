@@ -29,6 +29,7 @@ import { activityList, fitnessOpen, list, obj, shapeItem, unreadable, wholeIn } 
 import { SampleStop, sampleMemberFitness } from "./fitness-sample";
 import { idIn, isId, refTo } from "./forum-refs";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
+import { firstDay, setsIn } from "./lifts-in";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, mustBeFor, serviceFetch, todayEt } from "./member-data";
 import { programOnly } from "./member-me";
@@ -37,8 +38,8 @@ import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
 import { CONTACT_EMAIL } from "../src/legal/links";
 import { isDay, prose } from "../src/lib/donor-pages";
-import { BACK_DAYS, EFFORTS, MINUTES_MAX, NOTE_MAX, SHARE_TERMS, type FitnessItem, type FitnessShare, type LoggedWorkout, type MemberFitness } from "../src/lib/fitness";
-import { LIFT_MAX, PLAN_MAX, packSets, setsOk, unpackSets, type ExercisePage, type Lift, type LiftSet, type MemberLifting, type ProgramText } from "../src/lib/lifting";
+import { EFFORTS, MINUTES_MAX, NOTE_MAX, SHARE_TERMS, type FitnessItem, type FitnessShare, type LoggedWorkout, type MemberFitness } from "../src/lib/fitness";
+import { LIFT_MAX, PLAN_MAX, packSets, unpackSets, type ExercisePage, type Lift, type MemberLifting, type ProgramText } from "../src/lib/lifting";
 
 export const FITNESS_BASE = "/services/apexrest/wcfmemberfitness/v1";
 
@@ -145,8 +146,6 @@ function trouble(c: MC, what: string, e: unknown) {
 /** A workout has 20 or 30 sets to save, one line at a time, so lifting has a count of its own. */
 const LIFTS: Limit = { free: 300, capS: 3600 };
 const slowLifts = (c: MC) => slowDown(c.env, "member-lifts", c.get("member").memberId, LIFTS);
-/** The first day a workout can still be logged on. */
-const firstDay = (today: string): string => new Date(Date.parse(`${today}T12:00:00Z`) - BACK_DAYS * 86_400_000).toISOString().slice(0, 10);
 const slow = (c: MC) => slowDown(c.env, "member-fitness", c.get("member").memberId, LIMIT);
 
 fitness.get("/", async (c) => {
@@ -222,11 +221,6 @@ fitness.get("/programs", async (c) => {
   }
 });
 
-const setsIn = (x: unknown): LiftSet[] | null => {
-  if (!Array.isArray(x) || x.length > LIFT_MAX.sets) return null;
-  const sets = x.map((s) => obj(s));
-  return sets.every((s) => Object.keys(s).length === 2 && typeof s.reps === "number" && (s.pounds === null || typeof s.pounds === "number")) && setsOk(sets as unknown as LiftSet[]) ? (sets as unknown as LiftSet[]) : null;
-};
 fitness.post("/lift", requireAppWrite, async (c) => {
   const b = await jsonObject(c), m = c.get("member");
   if (!only(b, ["program", "week", "day", "slot", "exercise", "date", "sets"])) return c.json({ error: "bad_request" }, 400);

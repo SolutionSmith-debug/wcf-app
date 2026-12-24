@@ -115,8 +115,8 @@ export function CheckInEventPage({ id }: { id: string }) {
     }
   };
 
-  if (loadErr) return <><BackLink /><p className="error" role="alert">{loadErr}</p></>;
-  if (!d) return <><BackLink /><p className="empty">Loading the list…</p></>;
+  if (loadErr) return <><p className="error" role="alert">{loadErr}</p></>;
+  if (!d) return <><p className="empty">Loading the list…</p></>;
 
   const e = d.event;
   const t = find.trim().toLowerCase();
@@ -130,7 +130,6 @@ export function CheckInEventPage({ id }: { id: string }) {
 
   return (
     <>
-      <BackLink />
       <div className="page-head">
         <h1 className="as-written">{e.name}</h1>
         <p className="fresh">{eventDay(e.start, e.end)}{e.about && <> · {e.about}</>}</p>
@@ -219,10 +218,6 @@ export function CheckInEventPage({ id }: { id: string }) {
       {e.open && <WalkIns d={d} busy={busy} act={act} />}
     </>
   );
-}
-
-function BackLink() {
-  return <p className="back"><a href="/check-in" onClick={onLink}>All events</a></p>;
 }
 
 function Stat({ n, label, hours }: { n: number; label: string; hours?: boolean }) {

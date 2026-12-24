@@ -316,7 +316,7 @@ function Part({ form, section, answers, files, email, left, checked, set, send, 
       })}
       <div className="search-row">
         <button type="submit" className="btn-red">Save and continue</button>
-        {onBack && <button type="button" className="btn-line" onClick={onBack}>Back</button>}
+        {onBack && <button type="button" className="btn-back quiet" onClick={onBack}>Back</button>}
         {checked && left.length > 0 && <button type="button" className="btn-line" onClick={onNext}>Finish this part later</button>}
       </div>
     </form>
@@ -413,7 +413,7 @@ function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onCh
             <>
               <p role="alert">Delete all your answers and files? This can&rsquo;t be undone.</p>
               <div className="search-row">
-                <button type="button" className="btn-line" disabled={busy} onClick={() => void run(async () => { await discard(); navigate("/member/apply"); reload(); })}>Yes, delete them</button>
+                <button type="button" className="btn-stop" disabled={busy} onClick={() => void run(async () => { await discard(); navigate("/member/apply"); reload(); })}>Yes, delete them</button>
                 <button type="button" className="btn-line" onClick={() => setSure(false)}>Keep them</button>
               </div>
             </>

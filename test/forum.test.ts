@@ -19,7 +19,7 @@ const LOCAL = "http://localhost:5173";
 const ORG = "00DWK000000TEST1AA";
 const STAFF = "005WK000000TEST1AA";
 const SF = "https://example--sandbox.sandbox.my.salesforce.com";
-const SETTINGS: ForumSettings = { open: true, posting: true, reviewFirst: true, holdWatched: true, supportNote: true, messages: true, photos: true, reviewPhotos: true, emailNotices: false, reportsToHide: 1, watchPhrases: ["one phrase"] };
+const SETTINGS: ForumSettings = { open: true, posting: true, reviewFirst: true, holdWatched: true, supportNote: true, messages: true, photos: true, reviewPhotos: true, emailNotices: false, board: true, reportsToHide: 1, watchPhrases: ["one phrase"] };
 
 describe("shaping and checking", () => {
   it("keeps a post's words as plain text", () => {
@@ -45,11 +45,11 @@ describe("shaping and checking", () => {
       id: "a2PWK00000POST0001", ref: "POST-000001", kind: "class", cohort: CLASS_A, space: "Class A", replyTo: "a2PWK00000POST0002", replyToText: "The thread",
       author: { personId: CONTACT_A, name: "Ann Example", email: "leak@example.org" }, postedBy: "Should not show", text: "Words", at: "2026-12-23T15:00:00Z", status: "waiting",
       heldFor: "reported", watch: true, reports: [{ reason: "safety", at: "2026-12-23T15:01:00Z", reporter: CONTACT_B }, { reason: "made up" }],
-      decided: { action: "hide", by: "Mo Moderator", on: "2026-12-23T15:02:00Z", reason: "private", note: "leak" }, own: false, score: 27,
+      decided: { action: "hide", by: "Mo Moderator", on: "2026-12-23T15:02:00Z", reason: "private", note: "leak" }, own: false, score: 27, workout: "Garage day\nPlank | 3 | 30 sec |  | My words",
     };
     const p = cleanStaffPost(raw)!;
     expect(p).toEqual({
-      id: raw.id, ref: "POST-000001", kind: "class", cohortId: CLASS_A, groupId: null, space: "Class A", topic: null, picture: false, alt: null, replyTo: { id: "a2PWK00000POST0002", text: "The thread" },
+      id: raw.id, ref: "POST-000001", kind: "class", cohortId: CLASS_A, groupId: null, space: "Class A", topic: null, nameless: false, picture: false, alt: null, workout: { title: "Garage day", rows: [{ exercise: "Plank", sets: 3, reps: "30 sec", rest: null, note: "My words" }] }, replyTo: { id: "a2PWK00000POST0002", text: "The thread" },
       author: { personId: CONTACT_A, name: "Ann Example" }, postedBy: null, text: "Words", at: "2026-12-23T15:00:00.000Z", status: "waiting", heldFor: "reported", watch: true,
       reports: [{ reason: "safety", at: "2026-12-23T15:01:00.000Z" }], decided: { action: "hide", by: "Mo Moderator", on: "2026-12-23T15:02:00.000Z", reason: "private" }, own: false,
     });
@@ -64,7 +64,7 @@ describe("shaping and checking", () => {
 
   it("reads anything out of shape as the safest setting, and gives the waiting list only to a moderator", () => {
     const d = cleanOverview({ moderator: false, canSet: true, settings: { open: "yes", reviewFirst: null, reportsToHide: 99, watchPhrases: ["Fine one", 7, "x"] }, queue: [{}], spaces: [{ kind: "graduates" }], own: 3, moderators: ["Mo", 5] });
-    expect(d.settings).toEqual({ open: false, posting: true, reviewFirst: true, holdWatched: true, supportNote: true, messages: false, photos: false, reviewPhotos: true, emailNotices: false, reportsToHide: 1, watchPhrases: ["fine one"] });
+    expect(d.settings).toEqual({ open: false, posting: true, reviewFirst: true, holdWatched: true, supportNote: true, messages: false, photos: false, reviewPhotos: true, emailNotices: false, board: false, reportsToHide: 1, watchPhrases: ["fine one"] });
     expect([d.queue, d.spaces, d.own, d.moderators]).toEqual([[], [], 0, ["Mo"]]);
     // Somebody who doesn't moderate gets no private message and no group, even if Salesforce sent some.
     const m = { id: "a2MWK00000MESG0001", text: "Private", at: "2026-12-23T15:00:00Z", status: "shown", reports: [{ reason: "unkind" }] };
@@ -91,7 +91,7 @@ describe("shaping and checking", () => {
     const line = (n: number) => ({ from: { personId: CONTACT_A, name: "Ann Example", email: "leak@example.org" }, text: `Line ${n}`, at: "2026-12-23T15:00:00Z", status: "shown" });
     const raw = { id: "a2MWK00000MESG0009", ref: "MSG-9", talk: "a2TWK00000TALK0001", ...line(9), before: [1, 2, 3, 4, 5, 6, 7, 8].map(line), after: [line(10)], reports: [{ reason: "safety", at: "2026-12-23T15:05:00Z", reporter: CONTACT_B }] };
     const m = cleanStaffMessage(raw)!;
-    expect(Object.keys(m).sort()).toEqual(["at", "before", "from", "id", "ref", "reports", "status", "text"]);
+    expect(Object.keys(m).sort()).toEqual(["at", "before", "from", "id", "ref", "reports", "status", "text", "workout"]);
     expect(m.before.map((x) => x.text)).toEqual(["Line 4", "Line 5", "Line 6", "Line 7", "Line 8"]);
     expect(JSON.stringify(m)).not.toMatch(/leak@|BBBBBB|a2TWK|Line 10|Line 3/);
     for (const bad of [null, { ...raw, reports: [] }, { ...raw, reports: [{ reason: "made up" }] }, { ...raw, id: "x" }, { ...raw, status: "flagged" }]) expect(cleanStaffMessage(bad)).toBeNull();
@@ -218,6 +218,34 @@ describe("as the signed-in staff member", () => {
     expect(JSON.stringify((await env.DB.prepare("SELECT * FROM audit_log").all()).results)).not.toMatch(/Private words|Ann/);
   });
 
+  it("a post on the board comes without its writer; a moderator who asks gets the name for that one, and the look is logged", async () => {
+    const p = seed({ kind: "board", author: CONTACT_A, text: "Hard week", status: "waiting", heldFor: "Review first", shownOn: null });
+    const wcf = seed({ kind: "board", author: null, text: "From WCF" }), named = seed({ kind: "class", author: CONTACT_B, text: "In class" });
+    seed({ kind: "board", parent: p.id, author: CONTACT_B, text: "Same here" });
+    const over = await (await get()).text(), space = await (await post("space", { kind: "board" })).text();
+    for (const raw of [over, space]) expect(raw).not.toMatch(/Ann|Bo Example|003WK/);
+    expect((JSON.parse(over) as ForumOverview).queue).toMatchObject([{ text: "Hard week", nameless: true, author: null, postedBy: null }]);
+    expect((JSON.parse(space) as StaffSpaceData).threads.map((t) => [t.text, t.nameless, t.postedBy, t.replies.length])).toEqual([["Hard week", true, null, 1], ["From WCF", false, MOD, 0]]);
+    expect(await logs()).toEqual([]);
+    // Deciding on it doesn't give the name away either.
+    expect(await (await post("decide", { id: p.id, action: "show" })).text()).not.toMatch(/Ann|003WK/);
+    const r = await post("writer", { id: p.id });
+    expect([r.status, await r.json()]).toEqual([200, { ok: true, author: { personId: CONTACT_A, name: "Ann Example" } }]);
+    // Only a post on the board, only their own request, and never their own post.
+    expect((await post("writer", { id: named.id })).status).toBe(404);
+    expect((await post("writer", { id: wcf.id })).status).toBe(404);
+    for (const bad of [{}, { id: "x" }, { id: p.id, contact: CONTACT_A }, { post: p.id }]) expect((await post("writer", bad)).status, JSON.stringify(bad)).toBe(400);
+    expect((await post("writer", { id: p.id }, { write: false })).status).toBe(403);
+    ff.staff.ownContact = CONTACT_A;
+    expect(await (await post("writer", { id: p.id })).json()).toEqual({ error: "own_record" });
+    ff.staff = { ...ff.staff, moderator: false, superAdmin: true, ownContact: null };
+    expect((await post("writer", { id: p.id })).status).toBe(403);
+    expect((await logs()).filter((l) => l.action === "forum.writer").map((l) => [l.record_id, l.outcome, l.detail])).toEqual([
+      [p.id, "ok", "saw who wrote a post without a name"], [named.id, "denied", "not_found"], [wcf.id, "denied", "not_found"], [p.id, "denied", "own_record"], [p.id, "denied", "forbidden"],
+    ]);
+    expect(JSON.stringify((await env.DB.prepare("SELECT * FROM audit_log").all()).results)).not.toMatch(/Ann|Hard week/);
+  });
+
   it("passes on Salesforce's refusals: their own post as a participant, a post already taken back, no such post", async () => {
     const mine = seed({ kind: "class", author: CONTACT_A, text: "Mine", status: "waiting", heldFor: "Review first", shownOn: null });
     ff.staff.ownContact = CONTACT_A;
@@ -274,10 +302,11 @@ describe("as the signed-in staff member", () => {
     expect(await logs()).toEqual([]); // nothing was seen, so there is nothing to write down
     const m = mf.messages[2];
     m.reports.push({ by: CONTACT_A, reason: "unkind", open: true });
+    m.workout = "Garage day\nPlank | 3 | 30 sec |  | My words"; // the moderator reads that too: its name and notes are the writer's words
     const raw = await (await get()).text(), d = JSON.parse(raw) as ForumOverview;
     expect(d.messages).toEqual([{
-      id: m.id, ref: "MSG-0003", from: { personId: CONTACT_B, name: "Bo Example" }, text: "Unkind words", at: expect.any(String), status: "shown", reports: [{ reason: "unkind", at: expect.any(String) }],
-      before: [{ from: { personId: CONTACT_A, name: "Ann Example" }, text: "Hi Bo", at: expect.any(String), status: "shown" }, { from: { personId: CONTACT_B, name: "Bo Example" }, text: "Hello yourself", at: expect.any(String), status: "shown" }],
+      id: m.id, ref: "MSG-0003", from: { personId: CONTACT_B, name: "Bo Example" }, text: "Unkind words", workout: { title: "Garage day", rows: [{ exercise: "Plank", sets: 3, reps: "30 sec", rest: null, note: "My words" }] }, at: expect.any(String), status: "shown", reports: [{ reason: "unkind", at: expect.any(String) }],
+      before: [{ from: { personId: CONTACT_A, name: "Ann Example" }, text: "Hi Bo", workout: null, at: expect.any(String), status: "shown" }, { from: { personId: CONTACT_B, name: "Bo Example" }, text: "Hello yourself", workout: null, at: expect.any(String), status: "shown" }],
     }]);
     expect(raw).not.toMatch(LEAKS);
     expect(raw).not.toMatch(/Please stop|Nobody reported|a2TWK/);
@@ -371,10 +400,10 @@ describe("as the signed-in staff member", () => {
     // The log says which switches are on and how many phrases: never the phrases.
     const l = await logs();
     expect(l.map((x) => [x.outcome, x.detail])).toEqual([
-      ["denied", "on: open, posting, reviewFirst, holdWatched, supportNote, messages, photos, reviewPhotos; reports to hide: 1; phrases: 1 (forbidden)"],
-      ["ok", "on: open, posting, reviewFirst, holdWatched, supportNote, messages, photos, reviewPhotos; reports to hide: 1; phrases: 2"],
-      ["denied", "on: open, posting, reviewFirst, holdWatched, supportNote, messages, photos, reviewPhotos; reports to hide: 1; phrases: 1 (no_moderator)"],
-      ["ok", "on: posting, reviewFirst, holdWatched, supportNote, messages, photos, reviewPhotos; reports to hide: 1; phrases: 1"],
+      ["denied", "on: open, posting, reviewFirst, holdWatched, supportNote, messages, photos, reviewPhotos, board; reports to hide: 1; phrases: 1 (forbidden)"],
+      ["ok", "on: open, posting, reviewFirst, holdWatched, supportNote, messages, photos, reviewPhotos, board; reports to hide: 1; phrases: 2"],
+      ["denied", "on: open, posting, reviewFirst, holdWatched, supportNote, messages, photos, reviewPhotos, board; reports to hide: 1; phrases: 1 (no_moderator)"],
+      ["ok", "on: posting, reviewFirst, holdWatched, supportNote, messages, photos, reviewPhotos, board; reports to hide: 1; phrases: 1"],
     ]);
     expect(JSON.stringify(l)).not.toMatch(/one phrase|second/);
   });
@@ -396,7 +425,7 @@ describe("sample data (localhost)", () => {
 
     const f = await feed();
     expect(f).toMatchObject({ open: true, posting: true });
-    expect(f.spaces.map((s) => s.kind)).toEqual(["class", "graduates"]);
+    expect(f.spaces.map((s) => s.kind)).toEqual(["class", "graduates", "board"]);
     expect(JSON.stringify(f)).not.toMatch(/003SAMPLE|a0PSAMPLE|a0CSAMPLE|Sample Staff|Park|Nolan/);
     // Every post is read first in the sample settings: the new one waits, and its writer sees that.
     const r = await say("post", { space: f.spaces[0].ref, text: "A sample hello" });

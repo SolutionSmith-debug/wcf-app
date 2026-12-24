@@ -15,7 +15,7 @@ import {
   type Effort, type FitnessKind, type FitnessWords, type GoalType, type SharedLog, type StaffFitnessItem,
 } from "../lib/fitness";
 import { fitnessError, getItems, getShared, saveItem, sharedError, turnItem } from "../lib/fitness-api";
-import { etTime, shortDate, todayEt } from "../lib/format";
+import { etTime, shortDate, todayEt, yesClass } from "../lib/format";
 import { PLAN_HELP, PLAN_MAX, readPlan, sameName, slugOf, videoOf, watchUrl, withoutPage, type PlanWeek } from "../lib/lifting";
 import { useMyTrack } from "../lib/my-track";
 import { minutesText } from "../lib/practice";
@@ -142,7 +142,7 @@ function Item({ i, pages, busy, run, onEdit }: { i: StaffFitnessItem; pages: Sta
         <div className="notice-plain" ref={box} tabIndex={-1} role="group" aria-label={yes}>
           <p className="dp-tight">{what}</p>
           <div className="row-actions">
-            <button type="button" className="btn-line" disabled={busy} onClick={() => void run(() => turnItem(i, ask), DONE[ask]).then((bad) => { if (!bad) setAsk(null); })}>{busy ? "Saving…" : yes}</button>
+            <button type="button" className={yesClass(yes)} disabled={busy} onClick={() => void run(() => turnItem(i, ask), DONE[ask]).then((bad) => { if (!bad) setAsk(null); })}>{busy ? "Saving…" : yes}</button>
             <button type="button" className="link-btn" onClick={() => setAsk(null)}>Cancel</button>
           </div>
         </div>

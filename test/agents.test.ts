@@ -23,7 +23,7 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 
 const item = (id: string, reason: string, personName = "Ann Example") => ({
   id, ref: "OUT-1", reason, track: "resiliency", status: "Pending Outreach", priority: 2, personId: PERSON, personName,
-  openedOn: "2026-12-20T00:00:00Z", ageDays: 1, overdue: false, nextAction: "Call", mine: false,
+  openedOn: "2026-12-20T00:00:00Z", ageDays: 1, overdue: false, nextAction: "Call", mine: false, phone: "(555) 010-0177", email: "row@example.org",
 });
 
 interface Fake { agents: boolean; identityUser: string; seen: { url: string; method: string; body: string | null }[]; cimd: unknown }
@@ -250,6 +250,8 @@ describe("connecting an agent", () => {
       work: [expect.objectContaining({ id: OPEN_ITEM, reason: "New Interest" })],
     });
     expect(home.result.content[0].text).not.toMatch(/High-Risk|Check-in Follow-up|Lee Lead|Dee Deputy|safety/);
+    // A list row carries no way to reach the person: get_person has that, for one person.
+    expect(home.result.content[0].text).not.toMatch(/010-0177|row@example/);
 
     const person = await (await rpc(t.access_token, "tools/call", { name: "get_person", arguments: { personId: PERSON } })).json<ToolResult>();
     const p = person.result.structuredContent as { outreach: { id: string }[] };
