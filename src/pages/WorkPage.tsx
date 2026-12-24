@@ -109,7 +109,6 @@ function FollowUps({ filter }: { filter: string }) {
 
   return (
     <>
-      <p className="back"><a href="/work" onClick={onLink}>My work</a></p>
       <div className="page-head">
         <h1>Follow-ups</h1>
         <p className="fresh">{mine.track ? `Open ${TRACK_LABEL[mine.track]} follow-ups` : "Open outreach across every track"}, yours and everyone else&rsquo;s, most urgent first.{data && <> Updated {timeOfDay(data.asOf)}.</>}</p>

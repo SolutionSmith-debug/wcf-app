@@ -290,9 +290,45 @@ export function parse(loc: Location): Route {
   return { name: "notfound" };
 }
 
-export function navigate(to: string): void {
+/** Where the Back button goes: the page this one was opened from, and how many steps back in the browser it is. */
+export type CameFrom = { from: string; steps: number };
+
+const at = (path: string): Route => {
+  const u = new URL(path, "https://app.invalid");
+  return parse({ pathname: u.pathname, search: u.search } as Location);
+};
+/** Tabs and filters of one page share a key, so Back leaves the page instead of stepping through them. */
+function pageKey(r: Route): string {
+  switch (r.name) {
+    case "member": return `member/${r.page}/${r.n ?? ""}/${r.event ?? ""}`;
+    case "work": return r.filter ? "work/follow-ups" : "work";
+    case "development": case "giving": case "thankYous": return "development";
+    case "eventSignupsEvent": case "eventPlan": case "checkinEvent": return `event/${r.id}`;
+    default: return "id" in r ? `${r.name}/${r.id}` : "cohort" in r && r.name === "classNotes" ? `${r.name}/${r.cohort}` : r.name;
+  }
+}
+/** Pages nobody should be sent back to: signing in, joining, a notice, and the page that allows an AI agent. */
+const noReturn = (r: Route) => r.name === "login" || r.name === "legal" || r.name === "connectAgent" || r.name === "notfound"
+  || (r.name === "member" && (r.page === "signin" || r.page === "reset" || r.page === "join" || r.page === "signup" || r.page === "hours"));
+
+/** What the browser remembers with this page, if it was opened from another page of the app. */
+export function readCameFrom(state: unknown = history.state): CameFrom | null {
+  const s = state as Partial<CameFrom> | null;
+  return s && typeof s.from === "string" && /^\/(?!\/)/.test(s.from) && Number.isInteger(s.steps) && s.steps! > 0 ? { from: s.from, steps: s.steps! } : null;
+}
+export function nextCameFrom(here: string, to: string, now: CameFrom | null): CameFrom | null {
+  const a = at(here), b = at(to);
+  if (pageKey(a) === pageKey(b)) return now && { from: now.from, steps: now.steps + 1 };
+  if (noReturn(a) || (b.name !== "legal" && (a.name === "member") !== (b.name === "member"))) return null;
+  return { from: here, steps: 1 };
+}
+const cameFrom = (to: string) => nextCameFrom(location.pathname + location.search, to, readCameFrom());
+export const routeAt = at;
+
+/** up: a step up to the page this one belongs to. That page then doesn't offer to go "back" down again. */
+export function navigate(to: string, up = false): void {
   if (to === location.pathname + location.search) return;
-  history.pushState(null, "", to);
+  history.pushState(up ? null : cameFrom(to), "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo(0, 0);
 }
@@ -300,7 +336,7 @@ export function navigate(to: string): void {
 /** The same page showing something else (a filter): the address follows, without a new step for the Back button or a jump to the top. */
 export function restate(to: string): void {
   if (to === location.pathname + location.search) return;
-  history.replaceState(null, "", to);
+  history.replaceState(history.state, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 

@@ -1,7 +1,7 @@
 /* Development and Donor Geography pages. Brand red only as a bar; small text never red. The page you are on fills with ink, like every other choice. */
 
 .chip-link { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
-.chip-link[aria-current="page"], .chip-link[aria-current="page"]:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.chip.chip-link[aria-current="page"], .chip.chip-link[aria-current="page"]:hover { --face: var(--ink); --frame: var(--ink); color: var(--paper); }
 .dev-facts { margin: 8px 0 12px; }
 .facts dd.fact-sub { font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
 .dev-h3 { font-size: 16px; margin: 20px 0 4px; }

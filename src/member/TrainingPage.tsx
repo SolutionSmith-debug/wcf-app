@@ -101,7 +101,6 @@ function ModulePage({ n, onEnd }: { n: number; onEnd: (why: string) => void }) {
   const m = d?.module;
   return (
     <>
-      <p className="back"><a href="/member/training" onClick={onLink}>All modules</a></p>
       <h1>Module {n}</h1>
       {!d && !r.problem && <p className="empty">Loading…</p>}
       <Problem problem={r.problem} retry={r.retry} what="this module" />

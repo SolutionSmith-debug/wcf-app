@@ -77,7 +77,7 @@ export function LessonView({ lesson, n, toQuiz }: { lesson: Lesson; n: number; t
   const firstHeading = s.notes.findIndex((b) => b.kind === "h" && !b.small);
   const go = (i: number) => {
     moved.current = true;
-    history.replaceState(null, "", `/member/training/${n}${i ? `?part=${i + 1}` : ""}`);
+    history.replaceState(history.state, "", `/member/training/${n}${i ? `?part=${i + 1}` : ""}`);
     setAt(i);
   };
   useEffect(() => {
@@ -114,7 +114,7 @@ export function LessonView({ lesson, n, toQuiz }: { lesson: Lesson; n: number; t
         </div>
       )}
       <div className="ls-nav">
-        <button type="button" className="btn-line" disabled={at === 0} onClick={() => go(at - 1)}>Back</button>
+        <button type="button" className="btn-back quiet" disabled={at === 0} onClick={() => go(at - 1)}>Back</button>
         {at < steps.length - 1
           ? <button type="button" className="btn-red" onClick={() => go(at + 1)}>Next</button>
           : toQuiz && <button type="button" className="btn-red" onClick={quiz}>Go to the quiz</button>}

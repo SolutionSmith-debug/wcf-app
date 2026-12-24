@@ -8,6 +8,8 @@ import { AlertBell } from "./AlertBell";
 import { QuickFind } from "./QuickFind";
 import { Icon } from "./Icon";
 import { OwnMenu } from "./OwnMenu";
+import { BackButton } from "./BackButton";
+import { staffBackLabel, staffParent } from "../lib/back";
 import { useMenuHidden } from "../lib/useMenuHidden";
 import type { MenuGroup } from "../lib/own-menu";
 import { staffMenu } from "../lib/useOwnMenu";
@@ -155,6 +157,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
           <OwnMenu store={staffMenu} every={EVERY_PAGE} groups={ownGroups(mine)} current={current} arranging={arranging} onArrange={setArranging} fold={menu} listId="side-list" />
         </nav>
         <main id="main" tabIndex={-1}>
+          <BackButton parent={staffParent(route)} name={(r) => pageLabel(mine, r.name, staffBackLabel(r, TITLES))} />
           {props.children}
           <div id={ANNOUNCER_ID} className="sr-only" role="status" aria-live="polite" />
           <LegalFooter />

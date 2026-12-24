@@ -201,7 +201,7 @@ function SessionItem({ s, onRemoved }: { s: PracticeSession; onRemoved: (ref: st
           {!sure && <button type="button" className="btn-line" onClick={() => setSure(true)}>Take back<span className="sr-only"> {title}</span></button>}
           {sure && (
             <>
-              <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.removePractice(s.ref); onRemoved(s.ref); })}>Yes, take it back</button>
+              <button type="button" className="btn-stop" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.removePractice(s.ref); onRemoved(s.ref); })}>Yes, take it back</button>
               <button type="button" className="btn-line" onClick={() => setSure(false)}>Keep it</button>
             </>
           )}

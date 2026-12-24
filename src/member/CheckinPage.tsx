@@ -206,7 +206,7 @@ function CheckinForm({ c, onEnd, onDone, onGone }: { c: Open; onEnd: (why: strin
         {isLast
           ? <button type="button" className="btn-red" disabled={busy} onClick={() => void handIn()}>{busy ? "Handing in…" : "Hand in my check-in"}</button>
           : <button type="button" className="btn-red" disabled={busy} onClick={next}>{reminded === step ? "Go on anyway" : "Next"}</button>}
-        {step > 0 && <button type="button" className="btn-line" disabled={busy} onClick={() => void go(step - 1)}>Back</button>}
+        {step > 0 && <button type="button" className="btn-back quiet" disabled={busy} onClick={() => void go(step - 1)}>Back</button>}
         {!isLast && <button type="button" className="link-btn" disabled={busy} onClick={() => void later()}>Save and finish later</button>}
       </div>
     </div>

@@ -72,7 +72,7 @@
 .event-card.big .tag { border-color: #C9CACB; }
 .event-card.big .event-going { color: #7BC98F; }
 .event-card.big :is(a:not(.btn-red, .btn-line), .link-btn) { color: #fff; }
-.event-card.big .btn-line { border-color: #fff; color: #fff; }
+.event-card.big .btn-line { color: #fff; }
 .event-card.big .agree-first { background: var(--paper); color: var(--ink); }
 .event-card.big .agree-first :is(a, .link-btn) { color: var(--ink); }
 @container (min-width: 540px) {
@@ -84,8 +84,6 @@
 }
 
 /* One event's own page */
-.event-back { margin: 0 0 12px; }
-.event-back a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 700; }
 .event-page { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r3); overflow: hidden; overflow-wrap: anywhere; padding-bottom: 10px; }
 .event-page > :not(.evt-pic) { margin-left: 22px; margin-right: 22px; }
 .event-page > .evt-pic { aspect-ratio: 2 / 1; border-bottom: var(--bar) solid #DB0000; }

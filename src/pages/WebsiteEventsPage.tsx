@@ -169,7 +169,7 @@ function Row(props: {
               ? `Take "${e.title}" off the website?${e.campaignId ? " Its sign-up campaign closes too." : ""} You can post it again later.`
               : `Delete "${e.title}" for good?${e.campaignId ? " Its sign-up campaign stays in Salesforce." : ""}`}</p>
             <div className="row-actions">
-              <button type="button" className="btn-line" disabled={busy}
+              <button type="button" className="btn-stop" disabled={busy}
                 onClick={() => ask === "down" ? move("held", "Taken off the website.") : void run(() => api.deleteWebsiteEvent(d.version, e.id), "Deleted.")}>
                 {ask === "down" ? "Yes, take it down" : "Yes, delete it"}
               </button>
