@@ -5,10 +5,11 @@
 import { createMiddleware } from "hono/factory";
 import { useMock } from "./data";
 import { sfAnswer } from "./guard";
-import { MemberServiceOff, mustBeFor, serviceFetch } from "./member-data";
+import { memberChecks } from "./knowledge";
+import { MemberServiceOff, memberHome, mustBeFor, serviceFetch } from "./member-data";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
-import type { MemberMe } from "../src/lib/member-events";
+import type { MemberMe, MemberPlace } from "../src/lib/member-events";
 
 export const EVENTS_BASE = "/services/apexrest/wcfmemberevents/v1";
 
@@ -23,6 +24,21 @@ export async function memberMe(env: Env, contactId: string, mock: boolean): Prom
   const r = mustBeFor(await res.json(), contactId);
   if (typeof r.program !== "boolean") throw new SalesforceError("upstream", "me answer without program");
   return { firstName: typeof r.firstName === "string" && r.firstName.trim() ? r.firstName.trim().slice(0, 80) : null, program: r.program };
+}
+
+/**
+ * Where they are in the Resiliency Program, so their menu leaves out pages that would be empty for them. Read from the
+ * answers My steps and the weekly checks already give. Salesforce lists the Resiliency steps for everybody: someone is
+ * in that program once a step is done (the interest form is the first).
+ */
+export async function memberPlace(env: Env, contactId: string, mock: boolean): Promise<MemberPlace> {
+  const [home, checks] = await Promise.all([memberHome(env, contactId, mock), memberChecks(env, contactId, mock)]);
+  const track = home.tracks.find((t) => t.key === "resiliency");
+  return {
+    resiliency: track?.steps.some((s) => s.done) === true,
+    finished: track?.stage === "finished",
+    checks: checks.total > 0 && (!checks.finished || checks.weeks.some((w) => w.open && !w.done)),
+  };
 }
 
 /**

@@ -1,4 +1,5 @@
 import { CONTACT_EMAIL } from "../legal/links";
+import { AboutCourse } from "./AboutCourse";
 import { askRating } from "../lib/rating";
 import { onLink } from "../lib/router";
 import type { MemberClass } from "../lib/types";
@@ -32,12 +33,10 @@ export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
       )}
       {c && c.cohort?.state !== "finished" && <ClassDatesPanel onEnd={onEnd} onMoved={r.retry} />}
       {c && !c.cohort && (
-        <>
-          <p className="notice-plain">You&rsquo;re not in a class yet. Once you are, your class dates will show here.</p>
-          <p><a href="/member/course" onClick={onLink}>See what the course covers</a></p>
-        </>
+        <p className="notice-plain">You&rsquo;re not in a class yet. Once you are, your class dates will show here.</p>
       )}
       {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} onEnd={onEnd} />}
+      {c && <AboutCourse open={!c.cohort} scheduled={(c.cohort?.sessions.length ?? 0) > 0} onEnd={onEnd} />}
       {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
       {c && <SinceYouStarted onEnd={onEnd} />}
       {c && <CallMe onEnd={onEnd} />}

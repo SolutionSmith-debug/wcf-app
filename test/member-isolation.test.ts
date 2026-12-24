@@ -18,7 +18,7 @@ import { FITNESS_BASE } from "../worker/fitness";
 import { SHARE_TERMS } from "../src/lib/fitness";
 import { MESSAGES_PATH, messagesFake, mf, resetMessages, talk } from "./messages-fake";
 import { HOURS_PATH, ENTRY, WAIT_A, WAIT_B, hf, hoursFake, resetHours } from "./hours-fake";
-import { DOG, DONOR_PATH, OLD, TABLE, df, donorFake, resetDonor, sfReport } from "./donor-fake";
+import { CLIP, CLIP_KEY, OLD_SHOT, SHOT, DOG, DONOR_PATH, OLD, TABLE, df, donorFake, resetDonor, sfReport } from "./donor-fake";
 import { seal } from "../worker/crypto";
 import { now } from "../worker/session";
 import worker from "../worker/index";
@@ -1826,6 +1826,56 @@ describe("weekly checks: a member sees their own and nothing else", () => {
     delete checkWeeks[CONTACT_A];
     expect((await a.go("/api/member/checks/1")).status).toBe(404);
   });
+
+  it("their menu gets yes or no about themselves only, from the answers Salesforce already gives", async () => {
+    const step = (done: boolean) => ({ label: "Interest form received", done, date: null });
+    const track = (stage: string, done: boolean) => ({ key: "resiliency", stage, followUps: [], steps: [step(done), step(false)] });
+    const dog = { key: "k9", stage: "review", steps: [step(true)] };
+    const week = (over: object) => ({ ...weekCard("X"), ...over });
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const place = async (of: string, who: typeof a, tracks: unknown[], checks: object) => {
+      answers[of] = { contactId: of, firstName: "X", tracks };
+      checkLists[of] = { ...checksRecord(of, "X"), ...checks };
+      return (await who.go("/api/member/place")).json();
+    };
+    // In a class with a check for it, waiting for a class, and only a dog application (Salesforce still lists the Resiliency steps, none done).
+    expect(await place(CONTACT_A, a, [track("class", true), dog], {})).toEqual({ resiliency: true, finished: false, checks: true });
+    expect(await place(CONTACT_A, a, [track("waiting", true)], { inClass: false })).toEqual({ resiliency: true, finished: false, checks: false });
+    expect(await place(CONTACT_B, b, [track("interest", false), dog], { inClass: false })).toEqual({ resiliency: false, finished: false, checks: false });
+    // Finished: the weekly checks stay while one is open and not done.
+    expect(await place(CONTACT_A, a, [track("finished", true)], { finished: true, weeks: [week({ open: true, done: false })] })).toEqual({ resiliency: true, finished: true, checks: true });
+    expect(await place(CONTACT_A, a, [track("finished", true)], { finished: true, weeks: [week({ open: true, done: true })] })).toEqual({ resiliency: true, finished: true, checks: false });
+    // Each was asked about with the session's Contact, and nobody can ask about someone else.
+    const about = seen.filter((x) => /\/(home|checks)\?/.test(x.url)).map((x) => new URL(x.url).searchParams.get("contact"));
+    expect(about.filter((x) => x === CONTACT_B)).toHaveLength(2);
+    expect(about.every((x) => x === CONTACT_A || x === CONTACT_B)).toBe(true);
+    for (const k of ["contact", "contactId", "id"]) expect((await a.go(`/api/member/place?${k}=${CONTACT_B}`)).status).toBe(400);
+    expect((await a.go(`/api/member/place/${CONTACT_B}`)).status).toBe(404);
+    expect((await new Browser(e).go("/api/member/place")).status).toBe(401);
+    // Salesforce answering for someone else, on either read, is refused.
+    answers[CONTACT_A] = { contactId: CONTACT_B, firstName: "Bo", tracks: [] };
+    expect((await a.go("/api/member/place")).status).toBe(502);
+    answers[CONTACT_A] = { contactId: CONTACT_A, firstName: "Ann", tracks: [] };
+    checkLists[CONTACT_A] = checksRecord(CONTACT_B, "BO");
+    expect((await a.go("/api/member/place")).status).toBe(502);
+  });
+});
+
+describe("the 3D dog lessons are for handlers, decided by the session's own Contact", () => {
+  it("naming a handler, or their dog, opens nothing for someone who isn't one", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    fake.dogs[CONTACT_B] = [];
+    const L = "/api/member/handler/dog-lessons";
+    expect((await a.go(L)).status).toBe(200);
+    expect((await b.go(L)).status).toBe(403);
+    for (const q of [`?contact=${CONTACT_A}`, `?dog=${DOG_A}`]) expect((await b.go(L + q)).status).toBe(400);
+    expect((await b.go(`/dog3d/models/dog.glb?contact=${CONTACT_A}`)).status).toBe(403);
+    expect((await new Browser(e).go(L)).status).toBe(401);
+    const asked = seen.filter((s) => s.url.includes("/wcfmemberhandler/")).map((s) => new URL(s.url).searchParams.get("contact"));
+    expect(asked.slice(1).every((x) => x === CONTACT_B)).toBe(true);
+  });
 });
 
 describe("a dog handler's uploads are theirs alone", () => {
@@ -2943,7 +2993,8 @@ describe("the donor pages: published totals, and nothing about anyone else's gif
     resetDonor();
     df.gave = { [CONTACT_A]: { [DOG]: 25, [OLD]: 10 }, [CONTACT_B]: {} };
   });
-  type Listings = { listings: { ref: string; code: string; state: string; mine: number; give: string | null; dog: { stage: string | null } | null }[] };
+  type Shown = { ref: string; kind: string; caption: string; on: string | null };
+  type Listings = { monthly: unknown[]; listings: { media: Shown[]; ref: string; code: string; state: string; mine: number; give: string | null; dog: { stage: string | null } | null }[] };
 
   it("shows the published figures, re-shaped, asked for with the session's Contact", async () => {
     const seen = salesforce();
@@ -2974,7 +3025,7 @@ describe("the donor pages: published totals, and nothing about anyone else's gif
     const la = await (await a.go("/api/member/sponsor")).json<Listings>(), lb = await (await b.go("/api/member/sponsor")).json<Listings>();
     expect(la.listings.map((l) => [l.code, l.state, l.mine])).toEqual([["SP-0001", "open", 25], ["SP-0002", "funded", 0], ["SP-0003", "closed", 10]]);
     expect(lb.listings.map((l) => [l.code, l.state, l.mine])).toEqual([["SP-0001", "open", 0], ["SP-0002", "funded", 0]]);
-    expect(Object.keys(la.listings[0]).sort()).toEqual(["code", "dog", "ends", "event", "fallback", "give", "goal", "kind", "mine", "news", "newsOn", "photo", "purpose", "raised", "ref", "state", "story", "title"]);
+    expect(Object.keys(la.listings[0]).sort()).toEqual(["code", "dog", "ends", "event", "fallback", "give", "goal", "kind", "media", "mine", "news", "newsOn", "photo", "purpose", "raised", "ref", "state", "story", "title"]);
     expect(la.listings[0].dog).toEqual({ sex: "Female", breed: "German Shepherd", born: "2025-10-01", stage: "In Training" });
     // Why one closed is never said, and neither is where a dog went.
     expect(la.listings[2].dog?.stage).toBeNull();
@@ -3014,12 +3065,53 @@ describe("the donor pages: published totals, and nothing about anyone else's gif
     expect(df.calls).toHaveLength(1);
   });
 
+  it("a monthly gift shows only to the person who gives it", async () => {
+    salesforce();
+    df.monthly = { [CONTACT_A]: [{ amount: 25, since: "2026-07-17", last: "2026-12-17", given: 150, code: "SP-0001", subscription: "sub_leak", donor: "Ann" }, { amount: 40, since: "2026-10-01", last: "2026-12-01", given: 120, code: "<b>" }, { amount: "x" }] };
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    expect((await (await a.go("/api/member/sponsor")).json<Listings>()).monthly).toEqual([
+      { amount: 25, since: "2026-07-17", last: "2026-12-17", given: 150, code: "SP-0001" }, { amount: 40, since: "2026-10-01", last: "2026-12-01", given: 120, code: null },
+    ]);
+    expect((await (await b.go("/api/member/sponsor")).json<Listings>()).monthly).toEqual([]);
+  });
+
+  it("photos and videos open only by a ref made for this donor, and never say where a video is kept", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const la = await (await a.go("/api/member/sponsor")).json<Listings>();
+    const [clip, shot] = la.listings[0].media, old = la.listings[2].media[0];
+    expect(la.listings[0].media.map(({ ref: _, ...m }) => m)).toEqual([{ kind: "video", caption: "Out for a walk", on: "2026-12-20" }, { kind: "photo", caption: "Out for a walk", on: "2026-12-20" }]);
+    expect(JSON.stringify(la)).not.toMatch(/sponsor\/0123|handler\/|Pat Staff|a0MWK/);
+    await e.MEDIA!.put(CLIP_KEY, new TextEncoder().encode("....ftypisom....."));
+    const r = await a.go(`/api/member/sponsor/media/${shot.ref}/photo`);
+    expect([r.status, r.headers.get("Content-Type")]).toEqual([200, "image/jpeg"]);
+    expect(new TextDecoder().decode(await r.arrayBuffer())).not.toContain("GPS leak");
+    const play = await a.go(`/api/member/sponsor/media/${clip.ref}/video`, { headers: { Range: "bytes=4-11" } });
+    expect([play.status, await play.text()]).toEqual([206, "ftypisom"]);
+    expect((await a.go(`/api/member/sponsor/media/${old.ref}/photo`)).status).toBe(200);
+    // A photo has no video behind it.
+    expect((await a.go(`/api/member/sponsor/media/${shot.ref}/video`)).status).toBe(404);
+    df.calls = [];
+    const mine = (over: Record<string, unknown>) => seal(e.TOKEN_ENC_KEY, JSON.stringify({ p: "sponsor-media", c: CONTACT_B, i: CLIP, k: CLIP_KEY, t: "video/mp4", x: now() + 60, ...over }));
+    const bad = [clip.ref, shot.ref, old.ref, la.listings[0].ref, SHOT, CLIP_KEY, await mine({ c: CONTACT_A }), await mine({ p: "sponsor" }), await mine({ x: now() - 1 })];
+    for (const ref of bad) for (const what of ["photo", "video"]) expect((await b.go(`/api/member/sponsor/media/${encodeURIComponent(ref)}/${what}`)).status, `${ref} ${what}`).toBe(404);
+    expect((await b.go(`/api/member/sponsor/media/${await mine({ k: "handler/0123abcd-0123-4abc-8def-0123456789ab" })}/video`)).status).toBe(404);
+    expect((await a.go(`/api/member/sponsor/media/${clip.ref}/video?contact=${CONTACT_B}`)).status).toBe(400);
+    expect((await new Browser(e).go(`/api/member/sponsor/media/${clip.ref}/video`)).status).toBe(401);
+    expect(df.calls).toEqual([]);
+    // Salesforce still has the last word on a photo of one that closed.
+    expect((await b.go(`/api/member/sponsor/media/${await mine({ i: OLD_SHOT })}/photo`)).status).toBe(404);
+    expect(df.calls).toHaveLength(1);
+  });
+
   it("takes no input, and shows nothing when Salesforce answers for someone else", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org");
     const ref = (await (await a.go("/api/member/sponsor")).json<Listings>()).listings[0].ref;
     df.calls = [];
-    const paths = ["/api/member/impact", "/api/member/sponsor", `/api/member/sponsor/photo/${ref}`];
+    const shot = (await (await a.go("/api/member/sponsor")).json<Listings>()).listings[0].media[1].ref;
+    df.calls = [];
+    const paths = ["/api/member/impact", "/api/member/sponsor", `/api/member/sponsor/photo/${ref}`, `/api/member/sponsor/media/${shot}/photo`];
     for (const p of paths) {
       for (const k of ["contact", "contactId", "id", "listing"]) expect((await a.go(`${p}?${k}=${CONTACT_B}`)).status, `${p} ${k}`).toBe(400);
       expect([404, 405], p).toContain((await a.go(p, { method: "POST", body: { contact: CONTACT_B, listing: TABLE } })).status);

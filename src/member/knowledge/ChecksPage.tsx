@@ -54,7 +54,7 @@ function WeekList({ onEnd }: { onEnd: (why: string) => void }) {
       {c && !c.inClass && (
         <>
           <p className="notice-plain">Your weekly checks open once you&rsquo;re in a class. There&rsquo;s one after each session.</p>
-          <p><a href="/member/course" onClick={onLink}>See what the course covers</a></p>
+          <p><a href="/member/class" onClick={onLink}>See what the course covers</a></p>
         </>
       )}
       {c?.inClass && c.total === 0 && <p className="notice-plain">Your weekly checks aren&rsquo;t ready yet. They&rsquo;ll show here soon.</p>}

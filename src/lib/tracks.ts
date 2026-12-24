@@ -31,13 +31,13 @@ export const mayTake = (track: TrackKey | null, reason: string): boolean => !tra
 const EVERYONE = ["home", "work", "alerts", "summary", "people", "time", "approvals", "agents"];
 const PAGES: Record<TrackKey, string[]> = {
   resiliency: ["resiliency", "dropoff", "weeklyChecks"],
-  k9: ["k9", "dropoff", "handlerUploads", "handlerPractice", "training"],
-  community: ["checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store"],
+  k9: ["k9", "dropoff", "handlerUploads", "handlerPractice", "training", "dogLessons"],
+  community: ["checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare"],
 };
 /** Pages that come with a role held on top of the track. */
 const BY_ROLE: Partial<Record<MenuRole, string[]>> = {
   WCF_Weekly_Checks: ["weeklyChecks"], WCF_Participant_Progress: ["progress"], WCF_Store_Orders: ["store"], WCF_Website_Events: ["websiteEvents", "appEvents"], WCF_Community_Moderator: ["forum"], WCF_Fitness_Viewer: ["fitness"],
-  WCF_Donor_Pages: ["donorPages"], WCF_Development: ["development", "geography", "finance"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess", "donorPages"],
+  WCF_Donor_Pages: ["donorPages", "sponsorShare"], WCF_Development: ["development", "geography", "finance", "sponsorShare"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess", "donorPages"],
   WCF_Board_Secretary: ["board"], WCF_Board_Chair: ["board"], WCF_Board_Responder: ["board"],
 };
 
