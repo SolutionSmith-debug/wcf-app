@@ -133,7 +133,7 @@ function StillTrying({ items }: { items: WorkItem[] }) {
     <section className="panel" aria-labelledby="trying-h">
       <div className="panel-head">
         <h2 id="trying-h">{UNREACHED} <span className="head-count">({n})</span></h2>
-        <a href="/work?filter=unreached" onClick={onLink} className="see-all">Everyone we couldn&rsquo;t reach</a>
+        <a href="/work?filter=unreached" onClick={onLink} className="see-all go">Everyone we couldn&rsquo;t reach</a>
       </div>
       <p className="hint">They stay here until someone reaches them or marks it done.</p>
       <ul className="today" aria-label="People staff couldn't reach, most urgent first">
