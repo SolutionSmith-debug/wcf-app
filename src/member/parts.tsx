@@ -11,6 +11,7 @@ import { Icon } from "../components/Icon";
 import { OwnMenu } from "../components/OwnMenu";
 import { BackButton } from "../components/BackButton";
 import { memberParent, memberRecord } from "../lib/back";
+import { memberMark, titleMark } from "../lib/marks";
 import { useMenuHidden } from "../lib/useMenuHidden";
 import { fits, memberGroups } from "../lib/member-menu";
 import type { MemberPlace } from "../lib/member-events";
@@ -93,6 +94,7 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
   const home = program ? "My steps" : "Home";
   const nameOf = (r: Route) => (r.name !== "member" || r.page === "home" ? home : memberRecord(r) ?? UNLISTED[r.page] ?? MEMBER_MENU.find((x) => x.page === r.page)?.label ?? home);
   const now = pages.find((x) => x.page === menu), here = now ? labelOf(now) : title;
+  const at = routeAt(location.pathname + location.search);
   return (
     <div className="member" data-text={textSize} data-wide={wide ? "" : undefined} data-folded={folded ? "" : undefined} data-arranging={wide && arranging ? "" : undefined}>
       <a className="skip" href="#main">Skip to content</a>
@@ -118,15 +120,15 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
             </button>
           )}
           {(wide || open) && (
-            <OwnMenu store={memberMenu} every={EVERY_MEMBER_PAGE} groups={memberGroups(pages.map((x) => ({ ...x, label: labelOf(x) })))} current={menu}
+            <OwnMenu mark={memberMark} store={memberMenu} every={EVERY_MEMBER_PAGE} groups={memberGroups(pages.map((x) => ({ ...x, label: labelOf(x) })))} current={menu}
               arranging={arranging} onArrange={setArranging} fold={wide ? fold : undefined} listId={listId} onGo={close} />
           )}
         </nav>
       )}
       {sample && <div className="sample" role="region" aria-label="Sample data notice">Sample data. This person is made up.</div>}
       {shared && <div className="sample" role="region" aria-label="Shared test account notice">Shared test account. Everyone here is made up, and other people use this sign-in too. Don&rsquo;t type anything real or private.</div>}
-      <main id="main" tabIndex={-1} className={narrow ? "member-main narrow" : "member-main"}>
-        <BackButton parent={memberParent(routeAt(location.pathname + location.search), home)} name={nameOf} />
+      <main id="main" tabIndex={-1} className={narrow ? "member-main narrow" : "member-main"} {...titleMark(menu && memberMark(at.name === "member" ? at.page : menu))}>
+        <BackButton parent={memberParent(at, home)} name={nameOf} />
         {children}
       </main>
       <LegalFooter member />

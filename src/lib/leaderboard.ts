@@ -4,6 +4,9 @@
 // AFT for the Army … or the other branches"). Used by the page, the Worker and the tests; WCF_Leaderboard holds the same
 // list of events, and a test compares the two.
 //
+// Cleans, the clean and press, the clean and jerk and the snatch, and showing the video with a result (Seth and A.J., Dec 24 2026). A
+// member picks that each time they send one, and can stop at any time. Without it, only staff ever see the proof.
+//
 // The rest of Fitness keeps no rankings: this is the one place. A workout log never feeds it.
 
 export type Measure = "pounds" | "time" | "points";
@@ -20,6 +23,8 @@ export interface LeaderEvent {
   proof: "video" | "either";
   /** What counts, and what the proof has to show. */
   rules: string[];
+  /** Lifts: how to try one without getting hurt. */
+  safe?: string;
   /** Whose test it is, and when WCF's app last checked it. */
   source?: { name: string; url: string; checked: string };
 }
@@ -27,7 +32,10 @@ export interface LeaderEvent {
 const LIFT = "Film the whole lift from the side: the plates, the start and the finish.";
 const RUN = "Show the distance and the time together: a photo of your watch or treadmill, or a picture of your running app.";
 const SHEET = "Send a photo of your score sheet or your official record, with the test, the date and the total.";
-const lift = (key: string, label: string, rule: string): LeaderEvent => ({ key, label, group: "Lifts", measure: "pounds", least: 1, most: 1500, proof: "video", rules: ["One rep, in pounds, with the bar counted.", rule, LIFT] });
+const RACKED = "Warm up, set the safety bars, and have a spotter for squat and bench. If you've never tested a one-rep max, work with a coach first.";
+const FAST = "Learn this one from a coach before you go heavy. Warm up, use bumper plates on a clear floor, and never have a spotter: if you miss, let go and step away from the bar.";
+const lift = (key: string, label: string, rule: string, safe = RACKED): LeaderEvent =>
+  ({ key, label, group: "Lifts", measure: "pounds", least: 1, most: 1500, proof: "video", rules: ["One rep, in pounds, with the bar counted.", rule, LIFT], safe });
 const run = (key: string, label: string, least: number, most: number, rule: string): LeaderEvent => ({ key, label, group: "Runs", measure: "time", least, most, proof: "either", rules: [rule, RUN] });
 const murph = (key: string, label: string, vest: string): LeaderEvent => ({
   key, label, group: "Murph", measure: "time", least: 1080, most: 14_400, proof: "either",
@@ -41,6 +49,10 @@ export const LEADER_EVENTS: readonly LeaderEvent[] = [
   lift("squat", "Squat", "Go down until your hips are level with your knees or lower, then stand all the way up."),
   lift("bench", "Bench press", "Lower the bar to your chest, then press until your arms are straight. Nobody else touches the bar."),
   lift("deadlift", "Deadlift", "Pull from the floor until you stand straight with your shoulders back."),
+  lift("clean", "Clean", "Bring the bar from the floor to the front of your shoulders in one pull, then stand up straight. Catch it high or in a squat: both count.", FAST),
+  lift("cleanpress", "Clean and press", "Clean the bar to your shoulders and stand still. Then press it overhead until your arms are straight, without bending your knees to help.", FAST),
+  lift("cleanjerk", "Clean and jerk", "Clean the bar to your shoulders and stand up. Then drive it overhead with your legs, and finish with straight arms, your feet in line and the bar still.", FAST),
+  lift("snatch", "Snatch", "Bring the bar from the floor to overhead in one move, with straight arms. Stand up and hold it still.", FAST),
   run("run880", "880-yard run", 100, 1800, "880 yards is half a mile, just over two laps of a standard track."),
   run("run1", "1-mile run", 220, 3600, "One mile on foot, outdoors or on a treadmill."),
   run("run3", "3-mile run", 720, 7200, "Three miles on foot, outdoors or on a treadmill."),
@@ -67,6 +79,8 @@ export type LeaderState = "waiting" | "posted" | "back";
 /** A result has to be from the last this many days. */
 export const LEADER_BACK_DAYS = 90;
 export const PROOF_VIDEO_BYTES = 100 * 1024 * 1024;
+/** Videos kept to show with results never take more than this of the app's free storage. */
+export const SHOWN_VIDEO_BYTES = 3e9;
 
 /** Why WCF didn't post a result, or took it off. The member reads these words. */
 export const BACK_REASONS = {
@@ -82,25 +96,38 @@ export const isBackReason = (x: unknown): x is BackReason => typeof x === "strin
 
 /** What a member agrees to each time they send a result. New words need a new version. */
 export const LEADER_TERMS = {
-  version: "2026-12-24.2",
+  version: "2026-12-24.3",
   points: [
     "WCF staff look at your proof first. Nothing goes on the leaderboard until they approve it.",
     "Then everyone with a WCF account can see it, volunteers and donors included. Nobody can see it without signing in.",
     "They see your first name, last initial, photo, result, the day you did it and the list you picked.",
-    "Only WCF staff see your proof. It's deleted once they decide.",
+    "Only WCF staff see your proof, and it's deleted once they decide, unless you check the box to show your video.",
+    "If you do, everyone with a WCF account can play the video from your results page, for as long as the result is up. You can stop showing it any time.",
     "You can take your result off any time.",
   ],
 } as const;
 
-export interface LeaderRow { place: number; name: string; photo: string | null; mark: number; date: string; me: boolean }
+/** who: a code for the person, made for this viewer alone: the address of their results page. video: a sealed handle, when they show it. */
+export interface LeaderRow { place: number; who: string; name: string; photo: string | null; mark: number; date: string; me: boolean; video: string | null }
 export interface LeaderBoard { event: string; list: LeaderList; rows: LeaderRow[] }
-export interface MyResult { ref: string; event: string; list: LeaderList; mark: number; date: string; state: LeaderState; reason: BackReason | null }
+export interface MyResult { ref: string; event: string; list: LeaderList; mark: number; date: string; state: LeaderState; shows: boolean; reason: BackReason | null }
 /** open = this member sees the leaderboard and can send a result. Everyone does but someone taken out of the program. */
 export interface MemberLeaders { open: boolean; boards: LeaderBoard[]; mine: MyResult[] }
-export interface ResultInput { event: string; list: LeaderList; mark: number; date: string; version: string }
+/** show: everyone with an account may play the video once the result is approved. */
+export interface ResultInput { event: string; list: LeaderList; mark: number; date: string; show: boolean; version: string }
 
-export interface StaffResult { id: string; name: string; personId: string | null; event: string; list: LeaderList; mark: number; date: string; proof: "photo" | "video" | null; sentOn: string | null }
+export interface StaffResult { id: string; name: string; personId: string | null; event: string; list: LeaderList; mark: number; date: string; proof: "photo" | "video" | null; shows: boolean; sentOn: string | null }
 export interface StaffLeaders { waiting: StaffResult[]; posted: StaffResult[]; own: number }
+
+/** The refusal when the videos already shown fill their share of the storage. */
+export const SHOW_FULL = "There's no room to show more videos right now. Uncheck the box to show it, and send it for WCF staff only.";
+
+/** One person's results page. */
+export const WHO = /^[0-9a-f]{16}$/;
+export const resultsHref = (who: string): string => `/member/fitness/leaderboard/${who}`;
+/** One person's posted results, in the events' own order. Empty = nobody with that code has one. */
+export const resultsOf = (boards: LeaderBoard[], who: string): (LeaderRow & { event: string; list: LeaderList })[] =>
+  boards.flatMap((b) => b.rows.filter((r) => r.who === who).map((r) => ({ ...r, event: b.event, list: b.list })));
 
 const two = (n: number) => String(n).padStart(2, "0");
 /** "7:05", "1:02:09". */

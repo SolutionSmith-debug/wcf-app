@@ -55,6 +55,7 @@ import { VolunteersPage } from "./pages/VolunteersPage";
 import { EventPlanPage } from "./pages/EventPlanPage";
 import { LargeEventPage, LargeEventsPage } from "./pages/LargeEventsPage";
 import { WebsiteEventsPage } from "./pages/WebsiteEventsPage";
+import { MarketingPage } from "./pages/MarketingPage";
 import { AppEventsPage } from "./pages/AppEventsPage";
 import { EventSignupsEventPage, EventSignupsPage, EventSignupsPersonPage } from "./pages/EventSignupsPage";
 
@@ -123,6 +124,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "checkinScan" && <Suspense fallback={<p className="empty">Opening the scanner…</p>}><ScanPage id={route.id} /></Suspense>}
       {route.name === "volunteers" && <VolunteersPage {...route} />}
       {route.name === "websiteEvents" && <WebsiteEventsPage />}
+      {route.name === "marketing" && <MarketingPage period={route.period} />}
       {route.name === "appEvents" && <AppEventsPage />}
       {route.name === "eventSignups" && <EventSignupsPage />}
       {route.name === "eventSignupsEvent" && <EventSignupsEventPage id={route.id} />}
@@ -136,7 +138,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "notfound" && (
         <div className="panel">
           <h1>Page not found</h1>
-          <p><a href="/" onClick={(e) => { e.preventDefault(); navigate("/"); }}>Go to Home</a></p>
+          <p><a className="go" href="/" onClick={(e) => { e.preventDefault(); navigate("/"); }}>Go to Home</a></p>
         </div>
       )}
     </Shell>

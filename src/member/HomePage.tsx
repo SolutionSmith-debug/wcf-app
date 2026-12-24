@@ -42,6 +42,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const checks = useMemberRead(memberApi.checks, onEnd);
   const photo = useMemberRead(memberApi.photoStatus, onEnd);
   const wrote = useMemberRead(memberApi.fromWcf, onEnd);
+  const news = useMemberRead(community ? memberApi.forumNew : noNews, onEnd);
   const training = useMemberRead(dog?.handler ? memberApi.training : noTraining, onEnd);
   const oneOnOne = useMemberRead(dog?.handler ? memberApi.trainingSessions : noSessions, onEnd);
   const modules = training.data?.handler ? training.data.modules : [];
@@ -52,6 +53,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const rate = att.data || att.problem ? sessions.filter((s) => s.rating === null && askRating(s, nightOf(att.data, s))).at(-1) : undefined;
   const steps = memberSteps({
     unread: wrote.data?.unread,
+    aboutYou: news.data?.asks,
     reminders: dog?.reminders,
     // Only make-ups for the class My class is showing, while it is still going.
     nights: k && k.state !== "finished" ? sessions.flatMap((s) => nightOf(att.data, s) ?? []) : [],
@@ -63,7 +65,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     rate,
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
-  const reads = [mine, att, checks, photo, training, oneOnOne, wrote];
+  const reads = [mine, att, checks, photo, training, oneOnOne, wrote, news];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);
@@ -87,7 +89,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
       {applyOpen && data && !data.tracks.some((t) => t.key === "k9") && (
         <p className="apply-line"><a className="btn-line" href="/member/apply" onClick={onLink}>Apply for a service dog</a> <span className="hint">Fill it in a little at a time. We save your answers as you go.</span></p>
       )}
-      {community && <CommunityNews onEnd={onEnd} />}
+      <CommunityNews n={news.data} />
       {!data && !home.problem && <p className="empty">Loading…</p>}
       {home.problem === "off" && <p className="notice-plain">Your account is ready. Your program steps will show here soon.</p>}
       {home.problem === "down" && (
@@ -146,6 +148,7 @@ const NOT_A_HANDLER: MemberTraining = { handler: false, modules: [], packet: nul
 const noTraining = () => Promise.resolve(NOT_A_HANDLER);
 const NO_SESSIONS: MemberTrainingSessions = { topics: [], dogs: [], sessions: [] };
 const noSessions = () => Promise.resolve(NO_SESSIONS);
+const noNews = () => Promise.resolve({ replies: 0, messages: 0, asks: 0 });
 
 /** The one black box: class today with its Zoom button, else the next class, and the binder address when WCF needs it. */
 function ComingUp({ k, binder }: { k: Cohort | null; binder: boolean }) {
@@ -160,7 +163,7 @@ function ComingUp({ k, binder }: { k: Cohort | null; binder: boolean }) {
         <>
           <p className="coming-what">{today ? "Class today" : `Next class: ${longDay(s.date)}`}</p>
           <p>Week {s.week}{s.title ? `, ${s.title}` : ""}.{k.time ? ` ${k.time}, on Zoom.` : ""}</p>
-          {!today ? <p><a href="/member/class" onClick={onLink}>See your class</a></p>
+          {!today ? <p><a className="go" href="/member/class" onClick={onLink}>See your class</a></p>
             : k.joinUrl ? (
               <>
                 <OutLink href={k.joinUrl} className="btn-red" what="opens Zoom in a new tab">Join on Zoom</OutLink>
@@ -172,7 +175,7 @@ function ComingUp({ k, binder }: { k: Cohort | null; binder: boolean }) {
       {binder && (
         <>
           <p className={s ? "coming-also" : "coming-what"}>Your certificate is ready. We need your mailing address to send your printed binder.</p>
-          <p><a href="/member/certificate" onClick={onLink}>Confirm your address</a></p>
+          <p><a className="go" href="/member/certificate" onClick={onLink}>Confirm your address</a></p>
         </>
       )}
     </section>

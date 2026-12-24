@@ -42,7 +42,7 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?track=k9", "/work?track=leadership", "/work?filter=all", "/work?filter=mine", "/work?filter=calls", "/work?filter=unreached", "/person/003SAMPLE0000003", person, "/person/003SAMPLE0000002", "/person/003SAMPLE0000004", "/person/003SAMPLE0000005", "/person/003SAMPLE0000031", "/merge/003SAMPLE0000005/003SAMPLE0000031", "/merge/003SAMPLE0000031/003SAMPLE0000005", "/merge/a0XSAMPLE0009001", "/merge/a0XSAMPLE0009002", "/merge/a0XSAMPLE0009003", "/people", "/people?stage=invited", "/people?stage=new", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/next", "/resiliency/next?cohort=a0YSAMPLE000006", "/resiliency/notes?cohort=a0YSAMPLE000005", "/resiliency/time", "/resiliency/run", "/resiliency/run?cohort=a0YSAMPLE000005", "/resiliency/run?cohort=a0YSAMPLE000004", "/resiliency/run?cohort=a0YSAMPLE000006", "/resiliency/slides?week=1", "/resiliency/slides?week=7", "/resiliency/present?week=1", "/resiliency/slideshow?week=1", "/drop-off", "/drop-off?since=d90", "/progress", "/progress?cohort=a0YSAMPLE000003&area=mspss&point=d30", "/progress?cohort=a0YSAMPLE000005", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/training/one-on-one", "/training/one-on-one/a0XSAMPLE0009001", "/training/one-on-one/a0XSAMPLE0009003", "/dog-lessons", "/fitness", "/fitness?tab=workouts", "/fitness?tab=challenges", "/fitness?tab=recipes", "/fitness?tab=programs", "/fitness?tab=exercises", "/fitness?tab=shared", "/fitness?tab=leaderboard", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", "/finance/use", `/finance?period=${new Date().getFullYear() - 1}&source=events`, "/finance/spending", `/finance/spending?period=${new Date().getFullYear()}&account=Insurance`, "/finance/stripe", "/finance/staff-time", "/finance/staff-time?months=18", "/store", "/store/products", "/member-community", "/website-events", "/app-events", "/donor-pages", "/donor-pages?tab=sponsor", "/large-events", "/large-events/a6PSAMPLE000001", "/large-events/a6PSAMPLE000001/tables", "/large-events/a6PSAMPLE000001/costs", "/large-events/a6PSAMPLE000002", "/event-signups/701SAMPLE000013AAA", "/events/701SAMPLE000008AAA/door", "/events/701SAMPLE000008AAA/costs", "/events/701SAMPLE000007AAA/costs", "/sponsor-share", "/event-signups", "/event-signups/701SAMPLE000006AAA", "/event-signups/person/003SAMPLE0000104", "/event-signups/person/003SAMPLE0000199", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE000006AAA", "/volunteers", "/volunteers?tab=hours", "/volunteers?tab=approve", "/volunteers?tab=map", "/volunteers?tab=map&where=us&area=GA", "/volunteers?tab=map&group=Tech+and+Operations&area=FL-daytona", "/volunteers?area=FL-palm-beach&skill=Grant+Writing", "/development", "/development/grants", "/development/report?period=12m", "/development/giving", "/development/giving?year=2025", "/development/giving/003SAMPLE0000011", "/development/giving/001SAMPLE0000013", "/development/thank-yous", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?track=k9", "/work?track=leadership", "/work?filter=all", "/work?filter=mine", "/work?filter=calls", "/work?filter=unreached", "/person/003SAMPLE0000003", person, "/person/003SAMPLE0000002", "/person/003SAMPLE0000004", "/person/003SAMPLE0000005", "/person/003SAMPLE0000031", "/merge/003SAMPLE0000005/003SAMPLE0000031", "/merge/003SAMPLE0000031/003SAMPLE0000005", "/merge/a0XSAMPLE0009001", "/merge/a0XSAMPLE0009002", "/merge/a0XSAMPLE0009003", "/people", "/people?stage=invited", "/people?stage=new", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/next", "/resiliency/next?cohort=a0YSAMPLE000006", "/resiliency/notes?cohort=a0YSAMPLE000005", "/resiliency/time", "/resiliency/run", "/resiliency/run?cohort=a0YSAMPLE000005", "/resiliency/run?cohort=a0YSAMPLE000004", "/resiliency/run?cohort=a0YSAMPLE000006", "/resiliency/slides?week=1", "/resiliency/slides?week=7", "/resiliency/present?week=1", "/resiliency/slideshow?week=1", "/drop-off", "/drop-off?since=d90", "/progress", "/progress?cohort=a0YSAMPLE000003&area=mspss&point=d30", "/progress?cohort=a0YSAMPLE000005", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/training/one-on-one", "/training/one-on-one/a0XSAMPLE0009001", "/training/one-on-one/a0XSAMPLE0009003", "/dog-lessons", "/fitness", "/fitness?tab=workouts", "/fitness?tab=challenges", "/fitness?tab=recipes", "/fitness?tab=programs", "/fitness?tab=exercises", "/fitness?tab=shared", "/fitness?tab=leaderboard", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", "/finance/use", `/finance?period=${new Date().getFullYear() - 1}&source=events`, "/finance/spending", `/finance/spending?period=${new Date().getFullYear()}&account=Insurance`, "/finance/stripe", "/finance/staff-time", "/finance/staff-time?months=18", "/store", "/store/products", "/member-community", "/website-events", "/ads", "/ads?period=12m", "/app-events", "/donor-pages", "/donor-pages?tab=sponsor", "/large-events", "/large-events/a6PSAMPLE000001", "/large-events/a6PSAMPLE000001/tables", "/large-events/a6PSAMPLE000001/costs", "/large-events/a6PSAMPLE000002", "/event-signups/701SAMPLE000013AAA", "/events/701SAMPLE000008AAA/door", "/events/701SAMPLE000008AAA/costs", "/events/701SAMPLE000007AAA/costs", "/sponsor-share", "/event-signups", "/event-signups/701SAMPLE000006AAA", "/event-signups/person/003SAMPLE0000104", "/event-signups/person/003SAMPLE0000199", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE000006AAA", "/volunteers", "/volunteers?tab=hours", "/volunteers?tab=approve", "/volunteers?tab=map", "/volunteers?tab=map&where=us&area=GA", "/volunteers?tab=map&group=Tech+and+Operations&area=FL-daytona", "/volunteers?area=FL-palm-beach&skill=Grant+Writing", "/development", "/development/grants", "/development/report?period=12m", "/development/giving", "/development/giving?year=2025", "/development/giving/003SAMPLE0000011", "/development/giving/001SAMPLE0000013", "/development/thank-yous", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Choose a made-up picture, drawn in the page: a landscape, so it has to be framed square. */
@@ -472,6 +472,19 @@ const memberSteps = (t) => [
     await t.go("/finance/stripe?quickbooks=failed");
     await t.page.waitForSelector("text=Connect the practice company again");
   }],
+  ["/ads (nothing connected)", async () => {
+    const off = { state: "off" };
+    await t.page.route("**/api/marketing*", (r) => r.fulfill({ json: { asOf: new Date().toISOString(), today: "2026-12-24", period: "30d", months: [], meta: off, google: off, grant: off, site: off } }));
+    await t.go("/ads");
+    await t.page.waitForSelector("text=Nothing is connected yet");
+  }],
+  ["/ads (one left out, one down)", async () => {
+    await t.page.unroute("**/api/marketing*");
+    await t.page.route("**/api/marketing*", async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), meta: { state: "refused" }, site: { state: "down" } } }); });
+    await t.go("/ads?period=90d");
+    await t.page.waitForSelector("text=let the app in");
+    await t.page.$$eval("details", (all) => all.forEach((d) => { d.open = true; }));
+  }],
   ["/development (every panel open)", async () => {
     await t.go("/development");
     await t.page.waitForSelector("details.fold");
@@ -653,6 +666,15 @@ const memberSteps = (t) => [
     await t.page.locator("button", { hasText: "Add a topic" }).click();
     await t.page.locator(".forum-kind", { hasText: "Groups" }).locator("button", { hasText: "Change" }).first().click();
     await t.page.waitForFunction(() => document.querySelectorAll(".forum-group-form").length === 2);
+  }],
+  ["/member-community (writing a spotlight about a person, a coach being named)", async () => {
+    await t.page.locator('section[aria-labelledby="mc-coaches"] button', { hasText: "Name a coach" }).click();
+    await t.page.locator('section[aria-labelledby="mc-spaces"] tr', { hasText: "From WCF" }).locator("button").first().click();
+    await t.page.waitForSelector(".wcf-post");
+    await t.page.locator(".wcf-post label", { hasText: "A spotlight for the month" }).click();
+    await t.page.waitForSelector(".wcf-post select");
+    await t.page.locator(".wcf-post button[type=submit]").click();
+    await t.page.waitForSelector(".wcf-post [role=alert]");
   }],
   ["/member/reset (code step)", async () => {
     await t.go("/member/reset");
@@ -1049,8 +1071,8 @@ const memberSteps = (t) => [
     await t.go("/member/pass");
     await t.page.waitForSelector(".pass-qr");
   }],
-  ["/member/graduates", async () => {
-    await t.go("/member/graduates");
+  ["/member/alumni", async () => {
+    await t.go("/member/alumni");
     await t.page.waitForSelector(".names");
   }],
   ["/member/events (someone in a program)", async () => {
@@ -1079,15 +1101,15 @@ const memberSteps = (t) => [
     // Posted, or (late in a run, when the sample member has used up its posts) the slow-down message.
     await t.page.waitForSelector("section .notice-ok, section .error");
   }],
-  ["/member/community (taking a post back, graduates' space)", async () => {
+  ["/member/community (taking a post back, alumni space)", async () => {
     const back = t.page.locator(".forum-entry button", { hasText: "Take back" }).first();
     if (await back.count()) { await back.click(); await t.page.waitForSelector(".forum-entry [role=group]"); }
-    const grads = t.page.locator(".vtabs button", { hasText: "Graduates" });
+    const grads = t.page.locator(".vtabs button", { hasText: "Alumni" });
     if (await grads.count()) await grads.click();
   }],
   ["/member/community (one topic, writing a post with a photo, about to block someone)", async () => {
     await t.go("/member/community");
-    await t.page.locator(".vtabs button", { hasText: "Graduates" }).click();
+    await t.page.locator(".vtabs button", { hasText: "Alumni" }).click();
     await t.page.selectOption(".forum-topic select", "Sleep");
     await t.page.waitForSelector(".forum-entry");
     await t.page.click(".forum-more summary");
@@ -1113,6 +1135,20 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".forum-threads .forum-photo");
     await t.page.click("text=Leave this group");
     await t.page.waitForSelector("section [role=group]");
+  }],
+  ["/member/community (a post about them, and From WCF)", async () => {
+    await t.go("/member/community");
+    await t.page.waitForSelector(".about-you");
+    await t.page.locator(".vtabs button", { hasText: "From WCF" }).click();
+    await t.page.waitForSelector(".forum-thread.is-feature");
+  }],
+  ["/member/community (The standard)", async () => {
+    await t.page.locator(".vtabs button", { hasText: "The standard" }).click();
+    await t.page.waitForSelector(".feature-title");
+  }],
+  ["/member/community (coaches and alumni open to contact)", async () => {
+    await t.page.locator(".vtabs button", { hasText: "Coaches" }).click();
+    await t.page.waitForSelector(".open-people li");
   }],
   ["/member/community (posts without names, a reply open)", async () => {
     await t.go("/member/community");
@@ -1220,7 +1256,7 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".due-list");
   }],
   ["/member/dog (sending a photo)", async () => {
-    await t.page.click(".choices-3 button:has-text('Send a photo')");
+    await t.page.click(".dog-btns button:has-text('Send a photo')");
     await t.page.setInputFiles("input[type=file][multiple]", { name: "practice.png", mimeType: "image/png", buffer: Buffer.from("sample") });
     await t.page.waitForSelector("button:has-text('Send photo or video')");
   }],
@@ -1260,6 +1296,16 @@ const memberSteps = (t) => [
     await t.go("/api/member/sample/graduate");
     await t.go("/member/fitness/leaderboard");
     await t.page.waitForSelector(".lead-list");
+  }],
+  ["/member/fitness/leaderboard/<who>", async () => {
+    await t.go("/member/fitness/leaderboard");
+    await t.page.click(".lead-who a >> nth=0");
+    await t.page.waitForSelector(".lead-results li");
+  }],
+  ["/member/fitness/stretch", async () => {
+    await t.go("/member/fitness/stretch");
+    await t.page.click("button:has-text('Bands')");
+    await t.page.waitForSelector("ul.sent li");
   }],
   ["/member/fitness/leaderboard (a run, the form with problems)", async () => {
     await t.go("/member/fitness/leaderboard");

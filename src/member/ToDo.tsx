@@ -47,6 +47,11 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
         <Go href="/member/from-wcf" about="from WCF">Read</Go>
       </Row>
     );
+    case "about": return (
+      <Row title={s.count === 1 ? "Read what WCF would like to post about you" : `Read ${s.count} posts WCF would like to share about you`} detail="Nobody in the community sees it unless you say yes.">
+        <Go href="/member/community" about="what WCF wrote about you">Read</Go>
+      </Row>
+    );
     case "record": {
       const late = s.record.days < 0, name = `${s.record.dog}: ${s.record.what}`;
       return (

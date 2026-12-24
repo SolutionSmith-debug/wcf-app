@@ -23,7 +23,7 @@ export const PhotoWho = ({ supporter = false }: { supporter?: boolean }) => supp
 ) : (
   <p className="hint">
     The people in your class see it next to your first name and last initial and, once your class finishes, so do
-    other graduates. If you put a result on the leaderboard, every member sees it there. It&rsquo;s saved to your record at WCF, where staff who work with you can see it.
+    other alumni. If you put a result on the leaderboard, every member sees it there. It&rsquo;s saved to your record at WCF, where staff who work with you can see it.
   </p>
 );
 

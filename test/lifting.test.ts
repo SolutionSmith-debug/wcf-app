@@ -2,7 +2,8 @@
 // starting programs and exercise pages (worker/lifting-starter.ts) can be saved as they are. The member's own-record tests are in
 // member-isolation.test.ts, and the staff side's in fitness.test.ts.
 import { describe, expect, it } from "vitest";
-import { itemProblems } from "../src/lib/fitness";
+import STAFF_APEX from "../salesforce/classes/WCF_AppFitness.cls?raw";
+import { EXERCISE_AREAS, areaOf, itemProblems } from "../src/lib/fitness";
 import {
   PLAN_HELP, findExercise, liftAddress, liftAt, liftsOf, nextDay, packSets, programHref, readPlan, setsOk, setsText, slugOf, tidyPlan, timed, unpackSets, videoOf, withoutPage, type Lift,
 } from "../src/lib/lifting";
@@ -103,5 +104,11 @@ describe("WCF's starting programs and exercise pages", () => {
     const names = STARTER_EXERCISES.flatMap((x) => [x.title, ...x.also].map((n) => n.toLowerCase())), slugs = STARTER_EXERCISES.map((x) => slugOf(x.title));
     expect(names.filter((n, k) => names.indexOf(n) !== k)).toEqual([]);
     expect(new Set(slugs).size).toBe(slugs.length);
+  });
+
+  it("have something for each part of Stretch and bands, and Salesforce takes the same parts", () => {
+    for (const a of EXERCISE_AREAS) expect(STARTER_EXERCISES.filter((x) => x.activity === a).length, a).toBeGreaterThanOrEqual(9);
+    expect(STARTER_EXERCISES.every((x) => x.activity === null || areaOf(x.activity) !== null)).toBe(true);
+    expect([...STAFF_APEX.match(/AREAS = new Set<String>\{([^}]*)\}/)![1].matchAll(/'([^']+)'/g)].map((m) => m[1])).toEqual([...EXERCISE_AREAS]);
   });
 });

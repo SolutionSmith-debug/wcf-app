@@ -17,20 +17,27 @@
 // activity log gets "result sent" and "result removed": never which event or the number. No AI agent tool reads or writes
 // this, and none may be added.
 
+// Showing the video (Seth and A.J., Dec 24 2026): picked for each result ("show"), off unless they pick it.
+//   GET  /video/:ref    the video of a result on the leaderboard, for whoever sees the leaderboard. Salesforce is asked each time.
+//   POST /hide          {result: ref}      their own: the result stays, its video goes
+// Someone's results page is /member/fitness/leaderboard/<who>, a code made from the viewer and the person: it opens nothing for anyone else.
+// Videos kept this way have a share of the storage of their own (SHOWN_VIDEO_BYTES).
+
 import { Hono } from "hono";
-import { b64ToBytes, open, seal } from "./crypto";
+import { b64ToBytes, mac, open, seal } from "./crypto";
 import { useMock } from "./data";
 import { isVideoType } from "./donor-data";
 import { fitnessOpen, list, obj, unreadable } from "./fitness-data";
 import { SampleStop } from "./fitness-sample";
 import { idIn, isId, refTo } from "./forum-refs";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
-import { sampleBoard, sampleRemove, sampleRoom, sampleSend } from "./leaderboard-sample";
+import { sampleBoard, sampleHide, sampleRemove, sampleRoom, sampleSend, sampleVideo } from "./leaderboard-sample";
 import { log, noInput, requireMember, wait } from "./member";
+import { serveStored } from "./media";
 import { MemberServiceOff, memberName, mustBeFor, serviceFetch, todayEt } from "./member-data";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { checkPhoto, withPhotoRefs } from "./photo-data";
-import { LEADER_BASE, dropProof, isProofKey, newProofKey } from "./proof-store";
+import { LEADER_BASE, dropProof, isProofKey, newProofKey, roomToShow } from "./proof-store";
 import { SalesforceError } from "./salesforce";
 import { now } from "./session";
 import { checkStorageAlert, released, reserve, stored, takeOps, unreserve } from "./storage-budget";
@@ -49,14 +56,20 @@ const STATES: Record<string, LeaderState> = { Waiting: "waiting", Posted: "poste
 export const listIn = (x: unknown): LeaderList | null => LEADER_LISTS.find((l) => l === x) ?? null;
 
 export async function shapeLeaders(env: Env, contactId: string, raw: Record<string, unknown>): Promise<MemberLeaders> {
+  const codes = new Map<string, string>(), videos = new Map<string, string>();
+  for (const o of list(raw.rows, 5000)) {
+    if (isId(o.member) && !codes.has(o.member)) codes.set(o.member, (await mac(env.TOKEN_ENC_KEY, "leader-who", `${contactId} ${o.member}`)).slice(0, 16));
+    if (isId(o.video)) videos.set(o.video, await refTo(env, contactId, "lvideo", o.video));
+  }
   const rows = list(raw.rows, 5000).flatMap((o) => {
     const e = eventOf(o.event), on = listIn(o.list), name = memberName(o), photo = typeof o.photo === "string" && isId(o.photo) ? o.photo : null;
-    return e && on && name && markOk(e, o.mark) && isDay(o.date) ? [{ event: e.key, list: on, name, photo, mark: o.mark, date: o.date, me: o.me === true }] : [];
+    const who = codes.get(String(o.member));
+    return e && on && name && who && markOk(e, o.mark) && isDay(o.date) ? [{ event: e.key, list: on, who, video: videos.get(String(o.video)) ?? null, name, photo, mark: o.mark, date: o.date, me: o.me === true }] : [];
   });
   const boards: LeaderBoard[] = [];
   for (const e of LEADER_EVENTS) {
     for (const on of LEADER_LISTS) {
-      const best = placed(e, rows.filter((r) => r.event === e.key && r.list === on)).map(({ place, name, photo, mark, date, me }) => ({ place, name, photo, mark, date, me }));
+      const best = placed(e, rows.filter((r) => r.event === e.key && r.list === on)).map(({ place, who, name, photo, mark, date, me, video }) => ({ place, who, name, photo, mark, date, me, video }));
       if (best.length) boards.push({ event: e.key, list: on, rows: best });
     }
   }
@@ -68,7 +81,7 @@ export async function shapeLeaders(env: Env, contactId: string, raw: Record<stri
     const e = eventOf(o.event), on = listIn(o.list), state = STATES[String(o.state)], mark = o.mark, date = o.date;
     if (!isId(o.id) || !e || !on || !state || !markOk(e, mark) || !isDay(date)) return [];
     const reason = state === "back" && isBackReason(o.reason) ? o.reason : null;
-    return [refTo(env, contactId, "leader", o.id).then((ref) => ({ ref, event: e.key, list: on, mark, date, state, reason }))];
+    return [refTo(env, contactId, "leader", o.id).then((ref) => ({ ref, event: e.key, list: on, mark, date, state, shows: o.shows === true, reason }))];
   }));
   const isOpen = raw.open === true;
   return { open: isOpen, boards: isOpen ? boards : [], mine };
@@ -131,13 +144,13 @@ leaderboard.get("/", async (c) => {
   }
 });
 
-interface Sent { event: string; list: LeaderList; mark: number; date: string; version: string }
-const FIELDS = ["event", "list", "mark", "date", "version"];
+interface Sent { event: string; list: LeaderList; mark: number; date: string; show: boolean; version: string }
+const FIELDS = ["event", "list", "mark", "date", "show", "version"];
 /** What was sent, checked: the event's own limits, a day in the last 90, and the words as they are today. */
 function sentIn(b: Record<string, unknown>): Sent | "bad_details" | "changed" {
   const e = eventOf(b.event), on = listIn(b.list), today = todayEt(), first = new Date(Date.parse(`${today}T12:00:00Z`) - LEADER_BACK_DAYS * 86_400_000).toISOString().slice(0, 10);
   if (b.version !== LEADER_TERMS.version) return "changed";
-  return e && on && markOk(e, b.mark) && isDay(b.date) && b.date <= today && b.date >= first ? { event: e.key, list: on, mark: b.mark, date: b.date, version: LEADER_TERMS.version } : "bad_details";
+  return e && on && markOk(e, b.mark) && isDay(b.date) && b.date <= today && b.date >= first && typeof b.show === "boolean" ? { event: e.key, list: on, mark: b.mark, date: b.date, show: b.show, version: LEADER_TERMS.version } : "bad_details";
 }
 /** Salesforce says first whether this could be sent, so nobody uploads a video for nothing. */
 const room = async (c: MC, s: Sent) => {
@@ -172,6 +185,8 @@ leaderboard.post("/photo", requireAppWrite, async (c) => {
   const s = sentIn(b);
   if (typeof s === "string") return c.json({ error: s }, s === "changed" ? 409 : 400);
   if (eventOf(s.event)!.proof === "video") return c.json({ error: "needs_video" }, 400);
+  // Only a video is ever shown: a picture of a watch or a score sheet can say more than its sender noticed.
+  if (s.show) return c.json({ error: "bad_details" }, 400);
   let jpeg: Uint8Array | string;
   try {
     jpeg = checkPhoto(b64ToBytes(b.jpeg));
@@ -232,6 +247,7 @@ leaderboard.post("/video/start", requireAppWrite, async (c) => {
   } catch (e) {
     return trouble(c, "room", e);
   }
+  if (s.show && !(await roomToShow(c.env, b.size))) return c.json({ error: "show_full" }, 409);
   const key = newProofKey();
   if (!(await reserve(c.env, key, b.size))) return full(c);
   if (!(await takeOps(c.env, 1, 0, Math.ceil(b.size / PART_BYTES) + 1))) {
@@ -300,7 +316,43 @@ leaderboard.post("/video/abort", requireAppWrite, async (c) => {
   return c.json({ ok: true });
 });
 
-/** Taking a result back is never slowed down. */
+// ── the video on someone's results page ──────────────────────────────────────
+
+/** A player asks for one video in many pieces. */
+const PLAYS: Limit = { free: 600, capS: 3600 };
+leaderboard.get("/video/:ref", async (c) => {
+  const m = c.get("member"), id = await idIn(c.env, m.contactId, "lvideo", c.req.param("ref"));
+  if (!id) return c.json({ error: "not_found" }, 404);
+  const w = await slowDown(c.env, "member-leader-video", m.memberId, PLAYS);
+  if (w) return wait(c, w);
+  try {
+    const p = await ask(c, () => sampleVideo(m.contactId, id), "/video", { query: { result: id } });
+    if (!isProofKey(p.key) || !isVideoType(p.type)) throw unreadable("the video");
+    if (!c.env.MEDIA) return c.json({ error: "storage_unavailable" }, 503);
+    if (!(await takeOps(c.env, 0, 2))) return c.json({ error: "storage_full" }, 507);
+    return await serveStored(c.env.MEDIA, p.key, p.type, "leaderboard-video", c.req.header("Range"));
+  } catch (e) {
+    return trouble(c, "video", e);
+  }
+});
+
+/** Taking a result back, or its video, is never slowed down. */
+leaderboard.post("/hide", requireAppWrite, async (c) => {
+  const b = await jsonObject(c), m = c.get("member");
+  if (!only(b, ["result"])) return c.json({ error: "bad_request" }, 400);
+  const id = await idIn(c.env, m.contactId, "leader", b.result);
+  if (!id) return c.json({ error: "not_found" }, 404);
+  try {
+    const r = await ask(c, () => sampleHide(m.contactId, id), "/hide", { body: { result: id } });
+    if (r.hidden !== true) throw unreadable("the answer");
+    await dropProof(c.env, r.key);
+    await log(c, "member.leaderboard", m.contactId, "ok", "result video hidden");
+    return c.json({ ok: true });
+  } catch (e) {
+    return trouble(c, "hide", e);
+  }
+});
+
 leaderboard.post("/remove", requireAppWrite, async (c) => {
   const b = await jsonObject(c), m = c.get("member");
   if (!only(b, ["result"])) return c.json({ error: "bad_request" }, 400);

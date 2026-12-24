@@ -65,7 +65,8 @@ private class WCF_LeaderboardTest {
         Map<String, Object> seen = (Map<String, Object>) ((List<Object>) board(two, 200).get('rows'))[0];
         System.assertEquals(false, seen.get('me'));
         System.assertEquals(225, seen.get('mark'));
-        System.assert(!seen.containsKey('id') && !JSON.serialize(seen).contains(one) && !JSON.serialize(seen).contains('ZZTEST'), JSON.serialize(seen));
+        System.assertEquals(null, seen.get('video'), 'a video shows only when its member chose to');
+        System.assert(!seen.containsKey('id') && !JSON.serialize(seen).contains('ZZTEST'), JSON.serialize(seen));
         System.assertEquals('not_better', post(result(one, 'squat', 225), 409).get('error'));
     }
 
@@ -77,6 +78,64 @@ private class WCF_LeaderboardTest {
         System.assertEquals(480, ((Map<String, Object>) ((List<Object>) board(one, 200).get('rows'))[0]).get('mark'));
         System.runAs(admin()) { staff('approve', [SELECT Id FROM WCF_Leader_Result__c WHERE State__c = 'Waiting'].Id, null, 200); }
         System.assertEquals(460, only().Mark__c);
+    }
+
+    static Integer plays(Id viewer, Id rid, Integer expected) {
+        WCF_Forum.reset();
+        return call('GET', '/wcfmemberleaders/v1/video', new Map<String, String>{ 'contact' => viewer, 'result' => rid }, null, expected).get('key') == KEY ? 1 : 0;
+    }
+
+    @IsTest static void aVideoShowsOnlyWhenItsMemberChoseTo() {
+        Id one = who('One'), two = who('Two');
+        Map<String, Object> b = result(one, 'clean', 185);
+        b.put('show', true);
+        post(b, 200);
+        Id rid = only().Id;
+        plays(two, rid, 404);
+        System.runAs(admin()) {
+            System.assertEquals(null, staff('approve', rid, null, 200).get('key'), 'the file stays');
+            call('GET', '/wcfleaders/v1/proof', new Map<String, String>{ 'id' => rid }, null, 200);
+        }
+        System.assertEquals(1, plays(two, rid, 200));
+        System.assertEquals(rid, ((Map<String, Object>) ((List<Object>) board(two, 200).get('rows'))[0]).get('video'));
+        Map<String, Object> h = new Map<String, Object>{ 'contact' => two, 'result' => rid };
+        call('POST', '/wcfmemberleaders/v1/hide', null, h, 404);
+        h.put('contact', one);
+        System.assertEquals(KEY, call('POST', '/wcfmemberleaders/v1/hide', null, h, 200).get('key'));
+        System.assertEquals('Posted', only().State__c, 'the result stays');
+        plays(two, rid, 404);
+        System.runAs(admin()) { call('GET', '/wcfleaders/v1/proof', new Map<String, String>{ 'id' => rid }, null, 409); }
+    }
+
+    @IsTest static void aShownVideoGoesWithItsResult() {
+        Id one = who('One'), two = who('Two');
+        WCF_Leader_Result__c old = posted(one, 200);
+        old.Show_Video__c = true;
+        old.Proof_Key__c = KEY.replace('ab', 'cd');
+        old.Proof_Type__c = 'video/mp4';
+        insert old;
+        System.assertEquals(0, plays(two, old.Id, 200), 'a different file');
+        post(result(one, 'squat', 225), 200);
+        System.runAs(admin()) {
+            Map<String, Object> done = staff('approve', [SELECT Id FROM WCF_Leader_Result__c WHERE State__c = 'Waiting'].Id, null, 200);
+            System.assertEquals(KEY, done.get('key'));
+            System.assertEquals(new List<Object>{ KEY.replace('ab', 'cd') }, done.get('old'));
+        }
+        Id rid = only().Id;
+        update new WCF_Leader_Result__c(Id = rid, Show_Video__c = true, Proof_Key__c = KEY, Proof_Type__c = 'video/mp4');
+        System.assertEquals(1, plays(two, rid, 200));
+        update new Contact(Id = one, Interest_Status__c = 'Removed');
+        plays(two, rid, 404);
+        System.assertEquals(KEY, call('POST', '/wcfmemberleaders/v1/hide', null, new Map<String, Object>{ 'contact' => one, 'result' => rid }, 200).get('key'), 'they can still stop it');
+    }
+
+    @IsTest static void aPhotoIsNeverShown() {
+        Id one = who('One');
+        Map<String, Object> b = result(one, 'run1', 480);
+        b.put('type', 'image/jpeg');
+        b.put('show', true);
+        post(b, 200);
+        System.assertEquals(false, [SELECT Show_Video__c FROM WCF_Leader_Result__c].Show_Video__c);
     }
 
     @IsTest static void sentBackSaysWhyAndTakenOffStopsShowing() {

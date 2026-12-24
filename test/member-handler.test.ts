@@ -6,10 +6,16 @@ import { call, makeEnv } from "./helpers";
 import { APP, Browser, CONTACT_A } from "./member-helpers";
 import { CONTACT_C, DOG_A, SF, JPEG, MP4, PDF, cookie, fake, member, putPart, receiptFields, resetFake, salesforce, sendForm, today } from "./handler-fake";
 import { receiptTotals } from "../worker/handler-data";
+import { expensePdf } from "../worker/expense-pdf";
+import { expensePeriod } from "../src/lib/handler";
 import { parseRange, sniff } from "../worker/media";
 import { guessReceipt } from "../src/lib/receipt-read";
 
 const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret" });
+
+/** The words on a PDF's pages, in order. */
+const words = (pdf: Uint8Array) => [...new TextDecoder("latin1").decode(pdf).matchAll(/<([0-9a-f]*)> Tj/g)]
+  .map((m) => new TextDecoder("latin1").decode(new Uint8Array((m[1].match(/../g) ?? []).map((h) => parseInt(h, 16))))).join(" ");
 
 async function dogRef(b: Browser): Promise<string> {
   const h = await (await b.go("/api/member/handler")).json<{ dogs: { ref: string }[] }>();
@@ -139,8 +145,70 @@ describe("receipts and dog records", () => {
     expect(t).toEqual({
       year: 2026, yearTotal: 200, yearCount: 5, monthTotal: 189.99,
       byCategory: [{ category: "Vet care", total: 120, count: 1 }, { category: "Food", total: 75, count: 3 }, { category: "Other", total: 5, count: 1 }],
-      years: [{ year: 2026, total: 200, count: 5 }, { year: 2025, total: 30, count: 1 }],
+      years: [
+        { year: 2026, total: 200, count: 5, quarters: [{ total: 0, count: 0 }, { total: 0, count: 0 }, { total: 0, count: 0 }, { total: 200, count: 5 }] },
+        { year: 2025, total: 30, count: 1, quarters: [{ total: 30, count: 1 }, { total: 0, count: 0 }, { total: 0, count: 0 }, { total: 0, count: 0 }] },
+      ],
     });
+  });
+});
+
+describe("the expense report for their taxes", () => {
+  const at = "/api/member/handler/expenses";
+  const spent = (date: string, amount: string, over: Record<string, string> = {}) => ({ date, amount, note: "", ...over });
+  async function withReceipts(rows: Record<string, string>[]) {
+    const seen = salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const dog = await dogRef(a);
+    for (const r of rows) expect((await sendForm(e, a, receiptFields(dog, r), JPEG)).status).toBe(200);
+    return { a, seen };
+  }
+
+  it("covers a calendar year or a quarter, and takes no other name", () => {
+    expect(expensePeriod("2024")).toEqual({ key: "2024", year: 2024, quarter: null, from: "2024-01-01", to: "2024-12-31" });
+    expect(["1", "2", "3", "4"].map((q) => expensePeriod(`2025-q${q}`)).map((p) => [p!.from, p!.to])).toEqual([
+      ["2025-01-01", "2025-03-31"], ["2025-04-01", "2025-06-30"], ["2025-07-01", "2025-09-30"], ["2025-10-01", "2025-12-31"],
+    ]);
+    for (const k of ["", "1999", "2025-q5", "2025-Q1", "2025-01", "../2025"]) expect(expensePeriod(k)).toBeNull();
+  });
+
+  it("lists only the receipts dated in the period, with totals to the cent", async () => {
+    const { a, seen } = await withReceipts([
+      spent("2025-03-31", "10.10"), spent("2025-04-01", "20.20", { category: "Vet care", vendor: "Sample Clinic", note: "Yearly exam" }),
+      spent("2025-06-30", "0.30", { vendor: "" }), spent("2024-12-31", "500"),
+    ]);
+    const r = await a.go(`${at}/2025.pdf`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("application/pdf");
+    expect(r.headers.get("cache-control")).toContain("no-store");
+    expect(r.headers.get("content-disposition")).toBe('attachment; filename="WCF-Service-Dog-Expenses-2025.pdf"');
+    const year = words(new Uint8Array(await r.arrayBuffer()));
+    for (const s of ["Service dog expenses, 2025", `Person ${CONTACT_A}`, "$30.60", "Sample Clinic", "Vet care: Yearly exam", "Not entered", "January to March"]) expect(year).toContain(s);
+    expect(year).not.toMatch(/500\.00|staff leak/);
+    const q2 = words(new Uint8Array(await (await a.go(`${at}/2025-q2.pdf`)).arrayBuffer()));
+    expect(q2).toContain("Service dog expenses, April to June 2025");
+    expect(q2).toContain("$20.50");
+    expect(q2).not.toContain("$10.10");
+    const asked = seen.filter((s) => s.url.includes("/v1/expenses")).map((s) => Object.fromEntries(new URL(s.url).searchParams));
+    expect(asked).toEqual([{ contact: CONTACT_A, from: "2025-01-01", to: "2025-12-31" }, { contact: CONTACT_A, from: "2025-04-01", to: "2025-06-30" }]);
+  });
+
+  it("makes no report when there is nothing in it, or Salesforce couldn't send every receipt", async () => {
+    const { a } = await withReceipts([spent("2025-03-31", "10.10")]);
+    expect((await a.go(`${at}/2025-q3.pdf`)).status).toBe(404);
+    for (const f of ["2025", "2025-q9.pdf", "all.pdf"]) expect((await a.go(`${at}/${f}`)).status, f).toBe(404);
+    expect((await a.go(`${at}/2025.pdf?contact=x`)).status).toBe(400);
+    fake.moreExpenses = true;
+    expect((await a.go(`${at}/2025.pdf`)).status).toBe(502);
+  });
+
+  it("says so when the period isn't over, and runs onto more pages without losing a receipt", () => {
+    const items = Array.from({ length: 120 }, (_, i) => ({ date: "2026-05-04", vendor: `Store ${i}.`, category: "Food", note: i % 9 ? null : "A long note ".repeat(40), dog: "Ranger", amount: 0.1 }));
+    const running = words(expensePdf({ name: "Ann Example", items, period: expensePeriod("2026")!, made: "2026-06-01" }));
+    expect(running).toContain("over yet");
+    for (const i of items) expect(running).toContain(i.vendor);
+    expect(running).toContain("$12.00");
+    expect(words(expensePdf({ name: "Ann Example", items, period: expensePeriod("2026")!, made: "2027-01-01" }))).not.toContain("over yet");
   });
 });
 

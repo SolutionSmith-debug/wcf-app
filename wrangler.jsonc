@@ -31,6 +31,8 @@
   //   TURNSTILE_SECRET                 Cloudflare Turnstile secret (bot check on join and new password).
   //                                    Its site key goes in wrangler.local.jsonc vars as TURNSTILE_SITE_KEY.
   //   BOOKS_STRIPE_KEY                 a restricted Stripe key that can only read, for Stripe payments in QuickBooks
+  //   GOOGLE_REPORTS_KEY               the key file (JSON) of WCF's Google service account, for Ads and website results
+  //   META_ADS_TOKEN                   Meta system user token with ads_read only, for the same page (README)
   //   WP_USER, WP_APP_PASSWORD         the website's own WordPress user for the app (Editor role) and its
   //                                    application password. Set by WCF, never by anyone else.
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -105,6 +107,13 @@
     "BOOKS_WRITE": "0",
     "BOOKS_ACCOUNTS": "",
     "BOOKS_FROM": "",
+    // Ads and website results (README): account numbers, set in wrangler.local.jsonc. A blank one shows as "not connected
+    // yet". GOOGLE_ADS_MANAGER only if the ads accounts are reached through a manager account.
+    "GA_PROPERTY": "",
+    "GOOGLE_ADS_ACCOUNT": "",
+    "GOOGLE_GRANT_ACCOUNT": "",
+    "GOOGLE_ADS_MANAGER": "",
+    "META_ADS_ACCOUNT": "",
     // Website events (README "Website events"). The website's address and the ids of its three event
     // blocks (upcoming, past, taken down), set in wrangler.local.jsonc. Empty = the page says "not set up".
     "WP_SITE": "",

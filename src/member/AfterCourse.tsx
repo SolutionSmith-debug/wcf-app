@@ -13,7 +13,7 @@ export function CertificateNote({ onEnd }: { onEnd: (why: string) => void }) {
     <section className="panel" aria-labelledby="cert-h">
       <div className="panel-head"><h2 id="cert-h">Your certificate</h2></div>
       <p>Your Certificate of Recognition is ready.{r.data.binder?.status === "needed" ? " We also need your mailing address for your printed binder." : ""}</p>
-      <p><a href="/member/certificate" onClick={onLink}>{r.data.binder?.status === "needed" ? "See your certificate and confirm your address" : "See and download your certificate"}</a></p>
+      <p><a className="go" href="/member/certificate" onClick={onLink}>{r.data.binder?.status === "needed" ? "See your certificate and confirm your address" : "See and download your certificate"}</a></p>
     </section>
   );
 }

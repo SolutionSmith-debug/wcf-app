@@ -54,7 +54,7 @@ export function PhotoPage({ onEnd, supporter }: { onEnd: (why: string) => void; 
           <button type="button" className="btn-red" disabled={a.busy} onClick={save}>{a.busy ? "Saving…" : "Save photo"}</button>
         </PhotoPicker>
       </section>
-      <p className="after"><a href="/member" onClick={onLink}>{supporter ? "Go to Home" : "Go to My steps"}</a></p>
+      <p className="after"><a className="go" href="/member" onClick={onLink}>{supporter ? "Go to Home" : "Go to My steps"}</a></p>
     </>
   );
 }

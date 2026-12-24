@@ -43,6 +43,7 @@ import { signup } from "./signup";
 import { forum } from "./forum";
 import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
+import { forumVideo } from "./forum-video";
 import { fitness } from "./fitness";
 import { leaderboard } from "./leaderboard";
 import { leaderboardStaff } from "./leaderboard-staff";
@@ -77,6 +78,7 @@ import { development } from "./development";
 import { finance } from "./finance";
 import { booksDaily, stripeBooks } from "./books-page";
 import { books, quickbooksCallback } from "./quickbooks";
+import { marketing } from "./marketing";
 import { giving } from "./giving";
 import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
@@ -577,6 +579,7 @@ app.route("/api/store", store);
 // Products on the website and in the members' shop: prices, stock, pictures and where each one shows (shop-control.ts).
 app.route("/api/shop", shopStaff);
 // The member community for staff: moderators' waiting list, spaces, settings (forum-staff.ts).
+app.route("/api/forum/video", forumVideo);
 app.route("/api/forum", forumStaff);
 // Alerts: each thing the daily report emails list, and the super admin settings for alerts and report emails (alerts.ts).
 app.route("/api/alerts", alerts);
@@ -589,6 +592,8 @@ app.route("/api/finance/books", books);
 // Finances: Stripe payments put into QuickBooks (books-page.ts). Practice company only.
 app.route("/api/finance/stripe", stripeBooks);
 app.get("/auth/quickbooks", quickbooksCallback);
+// Ads and website results: Meta ads, Google Ads, the Google Ad Grant and Google Analytics, read only (marketing.ts).
+app.route("/api/marketing", marketing);
 // Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).
 app.route("/api/giving", giving);
 // Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).

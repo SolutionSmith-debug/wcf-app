@@ -81,15 +81,15 @@ function Waiting({ d }: { d: DevelopmentOverview }) {
   const items: { key: string; what: string; why?: string; go: ReactNode }[] = [];
   if (unsorted.count > 0) items.push({
     key: "sort", what: `${plural(unsorted.count, "payment")} to sort, ${money(unsorted.amount)}`, why: `Not counted here until someone says what ${unsorted.count === 1 ? "it was" : "they were"}.`,
-    go: <a href="/development/giving#giving-check" onClick={onLink}>Sort {unsorted.count === 1 ? "it" : "them"}</a>,
+    go: <a className="go" href="/development/giving#giving-check" onClick={onLink}>Sort {unsorted.count === 1 ? "it" : "them"}</a>,
   });
-  if (thanksToDo) items.push({ key: "thanks", what: `${plural(thanksToDo, "thank-you")} to do`, go: <a href="/development/thank-yous" onClick={onLink}>Open thank-yous</a> });
+  if (thanksToDo) items.push({ key: "thanks", what: `${plural(thanksToDo, "thank-you")} to do`, go: <a className="go" href="/development/thank-yous" onClick={onLink}>Open thank-yous</a> });
   if (look > 0) items.push({
-    key: "look", what: `${plural(look, "recurring gift")} ${look === 1 ? "needs" : "need"} a look`, why: "Lapsed or paused, or a card that failed.", go: <JumpTo id="dev-recurring">See {look === 1 ? "it" : "them"}</JumpTo>,
+    key: "look", what: `${plural(look, "recurring gift")} ${look === 1 ? "needs" : "need"} a look`, why: "Lapsed or paused, or a card that failed.", go: <JumpTo className="go" id="dev-recurring">See {look === 1 ? "it" : "them"}</JumpTo>,
   });
   if (late + next > 0) items.push({
     key: "grants", what: late > 0 ? `${plural(late, "grant report")} overdue` : `${plural(next, "grant report")} due in the next ${GRANT_SOON_DAYS} days`,
-    why: late > 0 && next > 0 ? `${count(next)} more due in the next ${GRANT_SOON_DAYS} days.` : undefined, go: <a href="/development/grants#gr-due" onClick={onLink}>Open grants</a>,
+    why: late > 0 && next > 0 ? `${count(next)} more due in the next ${GRANT_SOON_DAYS} days.` : undefined, go: <a className="go" href="/development/grants#gr-due" onClick={onLink}>Open grants</a>,
   });
   return (
     <Section id="dev-waiting" title="Waiting on someone" count={items.length}>

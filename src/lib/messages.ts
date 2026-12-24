@@ -1,5 +1,5 @@
 // Private messages between two people in one class, or two graduates (Seth, Dec 23 2026: "network with each other and
-// communicate laterally"; Dec 24: classmates too).
+// communicate laterally"; Dec 24: classmates too), and with a class coach or graduate who said they are open to contact (contacts.ts).
 // Shared by the Worker (worker/messages.ts) and the pages. The rules are in Salesforce (WCF_MemberMessages).
 // No browser or Worker globals here.
 //
@@ -22,9 +22,9 @@ export const REPORT_CONTEXT = 5;
  * Draft wording for WCF to approve.
  */
 export const MESSAGE_TERMS = {
-  version: "2026-12-24",
+  version: "2026-12-24.2",
   points: [
-    "Messages are between two people in the same class, or two graduates, and only once both have turned them on.",
+    "Messages are between two people in the same class, or two alumni, and only once both have turned them on. Anyone in a class or finished can also write to a class coach or an alum who chose to be open to contact.",
     "The two of you are the only people who see a message in the app, unless one of you reports it. WCF staff can't open or search conversations here.",
     `If either of you reports a message, a WCF moderator sees that message and the ${REPORT_CONTEXT} before it, with both of your names. They never see the rest.`,
     "Messages are kept in WCF's records system, including any you take back. The few people who run that system for WCF could reach them there, for example if the law requires it.",

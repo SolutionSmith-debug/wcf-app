@@ -3,7 +3,7 @@ import { json } from "./member-helpers";
 import { LEADER_BASE } from "../worker/proof-store";
 
 export { LEADER_BASE };
-interface Row { id: string; member: string; event: string; list: string; mark: number; date: string; state: string; reason: string | null; key: string | null; type?: string }
+interface Row { id: string; member: string; event: string; list: string; mark: number; date: string; state: string; reason: string | null; key: string | null; type?: string; show?: boolean }
 export const lf = {
   rows: [] as Row[],
   /** Taken out of the program: they see no leaderboard and aren't on it. */
@@ -29,20 +29,30 @@ export function leaderFake(u: URL, init?: RequestInit): Response {
     const i = lf.rows.findIndex((r) => r.id === body.result && r.member === contact);
     return i < 0 ? json({ error: "not_found" }, 404) : json({ contactId, removed: true, key: lf.rows.splice(i, 1)[0]!.key });
   }
+  if (route === "hide") {
+    const r = lf.rows.find((x) => x.id === body.result && x.member === contact), key = r?.state === "Waiting" ? null : r?.key;
+    if (!r) return json({ error: "not_found" }, 404);
+    Object.assign(r, { show: false, key: key ? null : r.key });
+    return json({ contactId, hidden: true, key });
+  }
   const people = [...new Set(lf.rows.map((r) => r.member))].sort();
   if (route === "board") {
     return json({
       contactId, open: !lf.out.has(contact!), board: "graduates", cohort: "a0YWK0000000LEAKAA",
       rows: lf.rows.filter((r) => r.state === "Posted" && !lf.out.has(r.member)).map((r) => ({
         first: NAMES[people.indexOf(r.member)]![0], initial: NAMES[people.indexOf(r.member)]![1], event: r.event, list: r.list, mark: r.mark, date: r.date, me: r.member === contact,
-        photo: "069WK0000000LEADAA", id: r.id, member: r.member, lastName: "Example", proofKey: "proof/leak", decidedBy: "Pat Staff",
+        photo: "069WK0000000LEADAA", id: r.id, member: r.member, video: r.show && r.key ? r.id : null, lastName: "Example", proofKey: "proof/leak", decidedBy: "Pat Staff",
       })),
-      mine: lf.rows.filter((r) => r.member === contact).map((r) => ({ id: r.id, event: r.event, list: r.list, mark: r.mark, date: r.date, state: r.state, reason: r.reason, proofKey: r.key, decidedBy: "Pat Staff" })),
+      mine: lf.rows.filter((r) => r.member === contact).map((r) => ({ id: r.id, event: r.event, list: r.list, mark: r.mark, date: r.date, state: r.state, reason: r.reason, shows: r.show === true && r.key !== null, proofKey: r.key, decidedBy: "Pat Staff" })),
     });
   }
   if (!contact || lf.out.has(contact)) return json({ error: "no_board" }, 403);
+  if (route === "video") {
+    const r = lf.rows.find((x) => x.id === body.result && x.state === "Posted" && x.show && x.key && !lf.out.has(x.member));
+    return r ? json({ contactId, key: r.key, type: r.type }) : json({ error: "not_found" }, 404);
+  }
   if (lf.no) return json({ error: lf.no[1] }, lf.no[0]);
   if (route === "room") return json({ contactId, room: true });
-  lf.rows.push({ id: leaderId(), member: contact, event: String(body.event), list: String(body.list), mark: Number(body.mark), date: String(body.date), state: "Waiting", reason: null, key: String(body.key), type: String(body.type) });
+  lf.rows.push({ id: leaderId(), member: contact, event: String(body.event), list: String(body.list), mark: Number(body.mark), date: String(body.date), state: "Waiting", reason: null, key: String(body.key), type: String(body.type), show: body.show === true });
   return json({ contactId, sent: true });
 }

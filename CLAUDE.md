@@ -20,6 +20,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   address. `WCF_AppViews.search` matches the start of a name, email part or phone part. Agents keep a 2-character minimum.
 - Buttons (Seth, Dec 24 2026: "make all of our buttons different. Branded."): one set, described at "BUTTONS" in `src/styles/app.css`, with the cut corners and
   the arrow of WCF's mark. Use its classes and never restyle a button on a page. `.btn-stop` is only the last step of taking something away.
+  A link that stands on its own is a `.go` (a thin frame and the arrow); one inside a sentence stays a plain link. Every choice in a row is a cut-corner
+  `.chip`: no ovals (Seth, Dec 24 2026: "switch those ovals out"). Dog pages have their own button, a Malinois from the front (`.dog-btn`, `DogHead.tsx`).
+- Marks (Seth, Dec 24 2026: "We should brand other pages as well"): each page's area has one line drawing (`src/lib/marks.ts`), in the menu, in a tile before the
+  page's title (the frames put it there, so a page never adds its own) and on a main button through `Icon`. A new page needs its line there; a test checks the menus.
 - The red Back button (Seth, Dec 24 2026) is drawn by the frames (`src/components/BackButton.tsx`), so a page never adds its own. It returns to the page this
   one was opened from; opened from a link, to its parent in `src/lib/back.ts`. A new page inside another needs its line there.
 - Side menus (Seth, Dec 23 2026): both can be hidden with "Hide menu" (`src/lib/useMenuHidden.ts`, `MenuFold`), remembered in that browser only;
@@ -36,8 +40,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
   last-visit times ("since you were last here"), the QuickBooks connection's encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
-- R2 (`MEDIA`) holds dog handlers' training photos and videos, the videos on sponsorships, and proof
-  for the leaderboard until someone decides on it, only (too big for Salesforce). Each has a
+- R2 (`MEDIA`) holds dog handlers' training photos and videos, the videos on sponsorships and on community posts from WCF, and proof
+  for the leaderboard until someone decides on it (or while its member shows the video), only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` or `WCF_Sponsor_Media__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
   R2 must stay inside Cloudflare's free allowance (Seth, Dec 21 2026): every R2 call counts through
@@ -79,6 +83,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - QuickBooks (`worker/quickbooks.ts`; Seth, Dec 23 2026): this file is read only by our own rule, because Intuit has no read-only permission. One
   function there talks to QuickBooks: GET only, the Profit and Loss report and the company's name. Account names and monthly totals leave the
   Worker, nothing is saved, and the keys are encrypted in D1. The books aren't split by program: never show a split no record holds.
+- Ads and website results (`/ads`, `worker/marketing.ts`; Seth and A.J., Dec 24 2026): Meta ads, Google Ads, the Google Ad Grant and Google
+  Analytics, for super admins and the community relations track; if Salesforce can't say who someone is, the answer is no. It only reads: ads are
+  changed in Meta and Google. Totals and campaign names only, never a person or a page address. The Ad Grant is free advertising, never added to what
+  WCF spent, and none of it is added to Finances. Each source stands alone: one that fails says so. Nothing is saved. Never an agent tool.
 - Giving histories and thank-yous (`worker/giving.ts`, Apex `WCF_Giving`, `WCF_AppGiving`, `WCF_MemberGiving`, `WCF_Thanks`;
   Seth, Dec 23 2026): `WCF_Giving` alone decides what a gift is. Many Salesforce "donations" are event tickets, so anything
   unsure waits for staff and is never shown to the donor, put on the yearly PDF or thanked. Development permission set only
@@ -154,6 +162,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `handlersMayLook`, marked as a draft. The texts are in Salesforce only, never a training method nobody at WCF wrote.
 - My dog: three choices, one form open at a time, the file asked for first. A due record's button opens the record form with the same kind and "What's due":
   a reminder ends only when both match. `#train-h`, `#receipt-h`, `#record-h` and `#record-h-2` (the second one due) open a form.
+- Report for your taxes on My dog (Seth and A.J., Dec 24 2026; `worker/expense-pdf.ts`): the handler's own receipts for a year or a quarter as a PDF, made when
+  asked and never kept. It never says a cost can be deducted, and no report is made if a receipt would be missing. Check its IRS wording each January.
 - Training: tabs Modules and 3D dog (only where drafts may be seen; the 3D dog has no menu line). `src/lib/training-next.ts` says what's next.
 - A module is one path (Seth, Dec 23 2026: "You should have to go through the slides supplemented with the module written portion, but focused
   on the slides, and then you get to the quizzes at the end"): it opens on the slides, one at a time in order, the written part under each. The
@@ -272,6 +282,16 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A moderator never decides on a post they wrote as a participant. Agents never get community posts. The audit log gets
   post, reply, report, show, hide and its picked reason: never the words, the watch phrases, who reported or who wrote to whom.
 
+- "Alumni" is what members and staff read for people who finished (A.J. and Seth, Dec 24 2026); the code, the routes to the Worker and Salesforce still say graduates.
+- Open to contact (Seth and A.J., Dec 24 2026; `src/lib/contacts.ts`, `src/member/OpenContacts.tsx`, Apex `WCF_ForumContacts`): coaches and alumni who chose it, on Alumni and in Community. Starts off;
+  nobody is listed by finishing or by being named a coach, and staff never switch it on for someone. Moderators name coaches. A private message is the only way to reach
+  them. What they help with is ticked, never typed. Off means nobody new can write; talks already begun go on until someone blocks.
+- "From WCF" (news, a dog or a person for the month, what someone earned) and "The standard" (how a dog should do each thing; Seth and A.J., Dec 24 2026): WCF writes, nobody else posts or replies
+  (`worker/forum-staff.ts`, `forum-video.ts`, `src/components/WcfPostForm.tsx`, Apex `WCF_ForumFeatures`). Members see them once something is there. Never fill The standard with a method nobody at WCF wrote.
+- A post about a person shows to that person first, whole, and to nobody else before their own yes (`answer`; under To do as well). They can take it back at any time; a moderator can't show
+  it without a yes, and nobody writes one about themselves. Staff decide who earned something: never counted from a workout log, no trips. The log never gets who a post is about.
+- Their videos are MP4 or MOV in R2 by the same rules as a sponsorship's, saved in the same step as the post, and Salesforce is asked again each time one plays.
+
 ## Fitness page (Seth and A.J., Dec 23 2026: built in instead of connecting Fitbit or similar)
 - Members: `/member/fitness` (`worker/fitness.ts`, Apex `WCF_MemberFitness`), for everyone with an account (Seth, Dec 24 2026; the community stays for classes and graduates). Off unless `MEMBER_FITNESS` is "1".
   Staff: `/fitness` (`worker/fitness-staff.ts`, Apex `WCF_AppFitness`). Rules both share: `WCF_Fitness`, `src/lib/fitness.ts`.
@@ -299,7 +319,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   included (Seth, Dec 24 2026: "our leaderboard are visible to everyone"; it replaced one for each class). It never says who is in a program. Someone taken out of
   the program isn't on it and doesn't see it (`WCF_Leaderboard.mayUse`). Whoever sees the name sees the photo (`isOn`). Nothing shows to anyone else until an admin has opened the
   proof and approved it, never their own. Others see first name, last initial, photo, result, day and list. The workout log never feeds it. The proof sits in R2
-  only until someone decides or the member takes it back. A result sent back carries a picked reason, never who decided.
+  until someone decides or the member takes it back. A result sent back carries a picked reason, never who decided.
+- It has its own menu line and is the second tab of Fitness (Seth and A.J., Dec 24 2026: it was hard to find). A name opens that person's results page
+  (`/member/fitness/leaderboard/<code>`); the code is made for each viewer, never an Id. Showing the video there is the member's own choice, for one result
+  at a time, off unless they check it (`Show_Video__c`): then the file stays until they stop, the result comes off or a better one replaces it. Photos
+  never show. Staff look for other people and private things before approving one. Videos shown share `SHOWN_VIDEO_BYTES` of the storage.
+- Stretch and bands (Seth and A.J., Dec 24 2026; `/member/fitness/stretch`): exercises with an area (`EXERCISE_AREAS`, kept as `Activity__c`) are listed by
+  Stretching, Range of motion or Bands. General exercise, never someone's therapy plan or a treatment. The starting set is `worker/stretch-exercises.ts`.
+- Not built, only talked about: blood work, body scans, a 3D person. Don't add them without Seth.
 - The events, limits and rules are `LEADER_EVENTS` (`src/lib/leaderboard.ts`); `WCF_Leaderboard` has the same list and a test compares them. Each service's test names
   its source and the day it was checked, and always says it isn't an official score. The workout cards for them are `worker/service-workouts.ts`.
 - Never an agent tool, no export. The audit log gets the step only: never what was done, minutes, notes or whose log was looked at.
@@ -365,7 +392,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves (on a track:
   their own program's parts). Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
 - A panel that isn't the point of its page folds (`Section`'s `fold`: its one sentence stays in view); link to it with `JumpTo` or `#id`.
-- Views of one page are tabs with a red bar (`src/components/PageTabs.tsx`); choices that narrow a list are round and have a label (`Filter.tsx`).
+- Views of one page are tabs with a red bar (`src/components/PageTabs.tsx`); choices that narrow a list have the buttons' cut corners and a label (`Filter.tsx`).
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
 
 ## 3D dog lessons (Seth, Dec 23 2026)

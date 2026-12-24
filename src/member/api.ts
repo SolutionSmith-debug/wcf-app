@@ -13,6 +13,7 @@ import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, ty
 import type { MyCard, MyTable } from "../lib/event-plan";
 import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
+import type { Help, MemberContacts } from "../lib/contacts";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import type { MemberLeaders, ResultInput } from "../lib/leaderboard";
 import { sendInPieces } from "./upload";
@@ -36,10 +37,12 @@ export const eventCalendarUrl = (ref: string): string => `/api/member/events/${r
 /** Their own profile photo, as a picture to show (signed in by cookie). */
 export const MY_PHOTO_URL = "/api/member/photo";
 /** A classmate's or fellow graduate's photo, by the ref their list came with. */
+export const leaderVideoUrl = (ref: string) => `/api/member/leaderboard/video/${encodeURIComponent(ref)}`;
 export const peerPhotoUrl = (ref: string) => `/api/member/photo/of/${encodeURIComponent(ref)}`;
 
 /** The photo on a community post, by the ref the post came with. */
 export const postPhotoUrl = (ref: string) => `/api/member/forum/photo/${encodeURIComponent(ref)}`;
+export const postVideoUrl = (ref: string) => `/api/member/forum/video/${encodeURIComponent(ref)}`;
 
 /** The photo of someone at their table who chose to show it. */
 export const tablePhotoUrl = (ref: string) => `/api/member/table/photo/${encodeURIComponent(ref)}`;
@@ -123,6 +126,8 @@ export const memberApi = {
   forumRemove: (ref: string) => post<{ ok: true }>("/forum/remove", { post: ref }),
   forumGroup: (group: string, into: boolean) => post<{ joined: boolean; members: number }>("/forum/group", { group, in: into }),
   forumNew: () => send<ForumNew>("/api/member/forum/new"),
+  /** Their answer to a post from WCF about them. false also takes an earlier yes back. */
+  forumAbout: (ref: string, yes: boolean) => post<{ yes: boolean }>("/forum/about", { post: ref, yes }),
   forumSeen: () => post<{ ok: true }>("/forum/seen"),
   forumNotices: (on: boolean) => post<{ on: boolean }>("/forum/notices", { on }),
   /** What WCF staff wrote to them, and "I've been shown everything up to this one". */
@@ -130,6 +135,9 @@ export const memberApi = {
   fromWcfRead: (to: string) => post<FromWcf>("/from-wcf/read", { to }),
   /** Private messages between classmates or graduates. Refs come from the member's own list, a post, or an open conversation. */
   messages: () => send<MemberMessages>("/api/member/messages"),
+  /** Class coaches and alumni who are open to contact, and this member's own choice to be. */
+  contacts: () => send<MemberContacts>("/api/member/messages/contacts"),
+  openToContact: (on: boolean, help: Help[]) => post<{ open: boolean; help: Help[] }>("/messages/listed", { on, help }),
   messagesOn: () => post<{ takes: boolean }>("/messages/turn", { on: true, version: MESSAGE_TERMS.version }),
   messagesOff: () => post<{ takes: boolean }>("/messages/turn", { on: false }),
   openTalk: (what: { talk: string } | { person: string } | { more: string }) => post<MessageThread>("/messages/open", what),
@@ -174,6 +182,7 @@ export const memberApi = {
   sendVideoProof: (v: ResultInput, video: Blob, type: string, onProgress: (sent: number, total: number) => void, signal: AbortSignal) =>
     sendInPieces<{ ok: true }>("/api/member/leaderboard/video", video, { ...v, type }, {}, onProgress, signal),
   removeResult: (result: string) => post<{ ok: true }>("/leaderboard/remove", { result }),
+  hideVideo: (result: string) => post<{ ok: true }>("/leaderboard/hide", { result }),
   /** Workouts they built. A saved copy of someone else's is saved as a new one of their own. */
   workouts: () => send<MyWorkouts>("/api/member/workouts"),
   saveWorkout: (workout: string | null, v: BuiltWorkout) => post<{ workout: MyWorkout }>("/workouts/save", { workout, title: v.title, rows: v.rows }),

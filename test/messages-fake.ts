@@ -9,7 +9,7 @@ import { copyOf } from "./workouts-fake";
 
 export const MESSAGES_PATH = "/services/apexrest/wcfmembermessages/v1/";
 
-interface Talk { id: string; a: string; b: string; readA: number; readB: number }
+interface Talk { id: string; a: string; b: string; open?: boolean; readA: number; readB: number }
 interface Message { id: string; talk: string; from: string; text: string; workout?: string | null; at: number; status: "shown" | "hidden" | "removed"; reports: { by: string; reason: string; open: boolean }[] }
 export const mf = {
   talks: [] as Talk[],
@@ -48,7 +48,9 @@ const classOf = (id: string) => ff.people.get(id)?.classId ?? null;
 const member = (id: string) => graduate(id) || classOf(id) !== null;
 const peers = (a: string, b: string) => a !== b && ((graduate(a) && graduate(b)) || (classOf(a) !== null && classOf(a) === classOf(b)));
 const blocked = (a: string, b: string) => ff.blocks.has(`${a}>${b}`) || ff.blocks.has(`${b}>${a}`);
-const reachable = (me: string, o: string) => peers(me, o) && choicesOf(o).on && !blocked(me, o);
+/** Someone on the open to contact list: a coach or an alum who chose it, with messages on. */
+const openTo = (o: string) => ff.openTo.has(o) && (graduate(o) || ff.coaches.has(o));
+const reachable = (me: string, o: string) => (peers(me, o) || (me !== o && member(me) && openTo(o)) || mf.talks.some((t) => t.open && [t.a, t.b].includes(me) && [t.a, t.b].includes(o))) && choicesOf(o).on && !blocked(me, o);
 const card = (id: string) => {
   const p = ff.people.get(id)!;
   return { person: id, first: p.first, initial: p.last.slice(0, 1), photo: p.photo, lastName: p.last, email: "leak@example.org" };
@@ -72,7 +74,7 @@ export function messagesFake(u: URL, init?: RequestInit): Response {
   const mine = choicesOf(me);
   if (route === "GET list") {
     const live = member(me) && ff.settings.open && ff.settings.messages;
-    const talks = mf.talks.filter((t) => t.a === me || t.b === me).filter((t) => peers(t.a, t.b) && !blocked(t.a, t.b));
+    const talks = mf.talks.filter((t) => t.a === me || t.b === me).filter((t) => (t.open || peers(t.a, t.b)) && !blocked(t.a, t.b));
     return yes({
       member: member(me), graduate: graduate(me), on: live, takes: mine.on, version: mine.version,
       // Sent whatever this member's own choice is, to prove the app shows nothing until they have read the words.
@@ -84,6 +86,13 @@ export function messagesFake(u: URL, init?: RequestInit): Response {
       blocked: [...ff.blocks].filter((x) => x.startsWith(`${me}>`)).map((x) => card(x.split(">")[1])),
     });
   }
+  if (route === "GET contacts") {
+    const live = member(me) && ff.settings.open && ff.settings.messages;
+    return yes({
+      member: member(me), on: live, me: { may: graduate(me) || ff.coaches.has(me), open: ff.openTo.has(me), coach: ff.coaches.has(me), help: ff.openTo.get(me) ?? [], takes: mine.on, version: mine.version },
+      people: [...ff.openTo.keys()].filter((p) => p !== me && openTo(p) && choicesOf(p).on && !blocked(me, p)).map((p) => ({ ...card(p), coach: ff.coaches.has(p), help: [...ff.openTo.get(p)!, "made up"], className: "LEAK" })),
+    });
+  }
   if (u.search || !member(me)) return no("not_found");
   if (route !== "POST block" && !(ff.settings.open && ff.settings.messages)) return no("closed", 409);
   if (mf.refuse) return no(mf.refuse, 409);
@@ -91,9 +100,15 @@ export function messagesFake(u: URL, init?: RequestInit): Response {
     Object.assign(mine, { on: b.on === true, ...(b.on ? { version: String(b.version) } : {}) });
     return yes({ takes: mine.on });
   }
+  if (route === "POST listed") {
+    if (b.on && !(graduate(me) || ff.coaches.has(me))) return no("not_found");
+    if (b.on && (!mine.on || mine.version !== b.version)) return no("off", 409);
+    if (b.on) ff.openTo.set(me, b.help as string[]); else ff.openTo.delete(me);
+    return yes({ open: b.on, help: b.help, person: me });
+  }
   if (route === "POST block") {
     const p = String(b.person);
-    if (!peers(me, p)) return no("not_found");
+    if (!reachable(me, p) && !peers(me, p)) return no("not_found");
     if (b.on) ff.blocks.add(`${me}>${p}`); else ff.blocks.delete(`${me}>${p}`);
     return yes({ ok: true });
   }
@@ -114,7 +129,7 @@ export function messagesFake(u: URL, init?: RequestInit): Response {
   if (!mine.on || mine.version !== b.version) return no("off", 409);
   let t = mf.talks.find((x) => (b.talk ? x.id === b.talk : [x.a, x.b].includes(String(b.person))) && [x.a, x.b].includes(me));
   const o = t ? (t.a === me ? t.b : t.a) : String(b.person);
-  if ((b.talk && !t) || !peers(me, o) || blocked(me, o)) return no("not_found");
+  if ((b.talk && !t) || !(peers(me, o) || reachable(me, o)) || blocked(me, o)) return no("not_found");
   if (route === "POST open") {
     const before = b.before as { at: number; id: string } | undefined;
     const all = t ? inTalk(t).filter((m) => m.status === "shown" || (m.status === "hidden" && m.from === me)).filter((m) => !before || m.at < before.at) : [];
@@ -126,7 +141,7 @@ export function messagesFake(u: URL, init?: RequestInit): Response {
   if (st !== "ok") return no(st === "off" ? "not_taking" : "wait_reply", 409);
   const plan = copyOf(me, b.workout);
   if (plan === undefined) return no("not_found");
-  t ??= talk(me, o, []);
+  if (!t) t = Object.assign(talk(me, o, []), { open: !peers(me, o) });
   const m = write(t, me, String(b.text));
   m.workout = plan;
   return yes({ talk: t.id, message: view(m, me), state: state(me, o, t), support: ff.settings.supportNote && ff.settings.watchPhrases.some((w) => m.text.toLowerCase().includes(w)) });

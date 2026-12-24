@@ -105,7 +105,7 @@ function Orders({ d, busy, mark }: { d: StoreData; busy: number | null; mark: (o
       )}
       {STORE_STEPS.map((s) => (
         <Section key={s} id={`store-${s}`} title={STEP[s].title} count={at(s).length} hint={STEP[s].hint || undefined}>
-          {s === "ship" && at(s).length > 0 && <p><a href={SHIPSTATION} target="_blank" rel="noopener noreferrer">Open ShipStation<span className="sr-only"> (new tab)</span></a></p>}
+          {s === "ship" && at(s).length > 0 && <p><a className="go" href={SHIPSTATION} target="_blank" rel="noopener noreferrer">Open ShipStation<span className="sr-only"> (new tab)</span></a></p>}
           {at(s).length === 0 ? <p className="empty">{STEP[s].none}</p> : (
             <ul className="store-orders">{at(s).map((o) => <Order key={o.id} o={o} busy={busy === o.id} mark={mark} />)}</ul>
           )}

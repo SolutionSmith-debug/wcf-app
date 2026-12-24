@@ -81,7 +81,7 @@ export function CommandRow({ dog, skill, picked, onPick, onSaved }: {
         <input type="checkbox" checked={picked} onChange={(e) => onPick(e.target.checked)} />
         <span className="sr-only">Practiced {skill}</span>
       </label>
-      <a className="cmd-name" href={commandHref(skill)} onClick={onLink}>{skill}</a>
+      <a className="go cmd-name" href={commandHref(skill)} onClick={onLink}>{skill}</a>
       {hasLevel(skill) && <LevelSlider key={dog.ref} dog={dog} skill={skill} onSaved={onSaved} />}
     </li>
   );

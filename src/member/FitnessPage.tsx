@@ -2,6 +2,7 @@ import { PageTabs } from "../components/PageTabs";
 import "../styles/events.css";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { FitnessBar, FitnessCard } from "../components/FitnessCard";
+import { Icon } from "../components/Icon";
 import { Careful } from "../components/LiftViews";
 import { useFirst } from "../components/FirstRows";
 import { ApiError } from "../lib/api";
@@ -39,7 +40,7 @@ type Change = (f: (d: MemberFitness) => MemberFitness) => void;
  * "Fitness" (Seth and A.J., Dec 23 2026: "a workout log … branded types of workouts … challenges … recipes"). The log is
  * the member's own: nobody at WCF sees any of it unless they turn sharing on, and then only days and minutes a week.
  */
-export function FitnessPage({ tab, lift, mine, community, onEnd }: { tab: FitnessTab; lift?: LiftPlace; mine?: MinePlace; community: boolean; onEnd: (why: string) => void }) {
+export function FitnessPage({ tab, athlete, lift, mine, community, onEnd }: { tab: FitnessTab; athlete?: string; lift?: LiftPlace; mine?: MinePlace; community: boolean; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.fitness, onEnd);
   const [data, setData] = useState<MemberFitness | null>(null);
   useEffect(() => { if (r.data) setData(r.data); }, [r.data]);
@@ -55,7 +56,8 @@ export function FitnessPage({ tab, lift, mine, community, onEnd }: { tab: Fitnes
     </>
   );
   // Programs go deep, so they have their own page, their own data, and their own title below the first page.
-  if (tab === "leaderboard") return <LeaderboardPage tabs={top} onEnd={onEnd} />;
+  if (tab === "leaderboard") return <LeaderboardPage tabs={top} who={athlete} onEnd={onEnd} />;
+  if (tab === "stretch") return <LiftingPage place={undefined} stretch tabs={top} onDid={did} onEnd={onEnd} />;
   if (tab === "programs") return <LiftingPage place={lift} tabs={top} onDid={did} onEnd={onEnd} />;
   if (tab === "mine") return <MyWorkoutsPage place={mine ?? {}} tabs={top} community={community} onDid={did} onEnd={onEnd} />;
   return (
@@ -85,7 +87,7 @@ function MyLog({ data, change, doing, onDone }: { data: MemberFitness; change: C
         onAdded={(w) => change((d) => ({ ...d, log: [w, ...d.log].sort((x, y) => y.date.localeCompare(x.date)) }))} />
       {now.length > 0 && (
         <section className="panel" aria-labelledby="now-h">
-          <div className="panel-head"><h2 id="now-h">Your challenges</h2><a className="see-all" href="/member/fitness/challenges" onClick={onLink}>See all challenges</a></div>
+          <div className="panel-head"><h2 id="now-h">Your challenges</h2><a className="go see-all" href="/member/fitness/challenges" onClick={onLink}>See all challenges</a></div>
           <ul className="fit-now">{now.map((c) => <li key={c.ref}><strong>{c.title}</strong><Progress c={c} log={data.log} /></li>)}</ul>
         </section>
       )}
@@ -165,7 +167,7 @@ function LogForm({ activities, doing, onAdded, onDone }: { activities: string[];
             </div>
           </div>
         </details>
-        <button type="submit" className="btn-red" disabled={a.busy}>Log workout</button>
+        <button type="submit" className="btn-red" disabled={a.busy}><Icon name="dumbbell" />Log workout</button>
       </form>
       <Careful />
     </section>
@@ -261,7 +263,7 @@ function Workouts({ list, onDid }: { list: FitnessItem[]; onDid: (i: FitnessItem
       <ul className="fit-list">
         {shown.map((i) => (
           <li key={i.ref}>
-            <FitnessCard item={i}><div className="row-actions"><button type="button" className="btn-line" onClick={() => onDid(i)}>I did this<span className="sr-only">: {i.title}</span></button></div></FitnessCard>
+            <FitnessCard item={i}><div className="row-actions"><button type="button" className="btn-line" onClick={() => onDid(i)}><Icon name="dumbbell" />I did this<span className="sr-only">: {i.title}</span></button></div></FitnessCard>
           </li>
         ))}
       </ul>

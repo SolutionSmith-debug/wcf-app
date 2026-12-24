@@ -1,34 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { MEDIA_MAX, SPONSOR_VIDEO_BYTES, oneLine, type StaffListing } from "../lib/donor-pages";
-import { VIDEO_BIG, VIDEO_NO, addMediaPhoto, addMediaVideo, donorPagesError, listingMedia, removeMedia } from "../lib/donor-pages-api";
-import { cleanVideo } from "../lib/mp4";
-import { stillOf } from "../lib/video-still";
-import { wholeJpeg } from "../member/photo-crop";
-import { guessType } from "../member/upload";
+import { addMediaPhoto, addMediaVideo, donorPagesError, listingMedia, removeMedia } from "../lib/donor-pages-api";
+import { ready, type Ready } from "./pick-media";
 import { MediaTile } from "./SponsorGallery";
-
-const NO_PHOTO: Record<Exclude<Awaited<ReturnType<typeof wholeJpeg>>, object>, string> = {
-  cant_open: "That picture can't be opened on this device. Choose a JPG or PNG photo.",
-  too_small: "That picture is too small. Choose a bigger photo.",
-  too_thin: "That picture is too long and thin. Choose another photo.",
-  too_big: "That picture is too big. Choose another photo.",
-};
-type Ready = { kind: "photo"; jpeg: string; preview: string } | { kind: "video"; video: Blob; type: string; jpeg: string; preview: string };
-
-/** The photo or video as it will be sent, with where it was taken left out, or why it can't be. */
-async function ready(f: File): Promise<Ready | string> {
-  const type = guessType(f);
-  if (!type.startsWith("video/")) {
-    const r = await wholeJpeg(f);
-    return typeof r === "string" ? NO_PHOTO[r] : { kind: "photo", jpeg: r.base64, preview: r.preview };
-  }
-  if (f.size > SPONSOR_VIDEO_BYTES) return VIDEO_BIG;
-  if (type !== "video/mp4" && type !== "video/quicktime") return VIDEO_NO;
-  const still = await stillOf(f), video = still && (await cleanVideo(f));
-  if (!still || !video) return VIDEO_NO;
-  const r = await wholeJpeg(new File([still], "still.jpg", { type: "image/jpeg" }));
-  return typeof r === "string" ? VIDEO_NO : { kind: "video", video, type, jpeg: r.base64, preview: r.preview };
-}
 
 /** Staff add and take off the photos and videos donors see under one sponsorship. */
 export function SponsorMedia({ l, onDone, onChanged }: { l: StaffListing; onDone: () => void; onChanged: () => void }) {

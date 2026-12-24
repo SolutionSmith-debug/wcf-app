@@ -7,9 +7,10 @@
 // Salesforce it all starts off.
 
 import {
-  ALT_MAX, PAGE, POST_MAX, REPLY_MAX, cleanLine, cleanPhrase, cleanPostText,
+  ALT_MAX, PAGE, POST_MAX, REPLY_MAX, cleanLine, cleanPhrase, cleanPostText, isWcfOnly, monthNow, type Feature,
   type ForumSettings, type HeldFor, type HideReason, type ReportReason, type SpaceKind, type StaffPostStatus,
 } from "../src/lib/forum";
+import { HELP, type Help } from "../src/lib/contacts";
 import { sampleSnapshot } from "./workouts-sample";
 import { MESSAGE_MAX, MESSAGE_TERMS, REPORT_CONTEXT, type TalkState } from "../src/lib/messages";
 
@@ -59,10 +60,15 @@ interface Post {
   id: string; n: number; kind: SpaceKind; cohort: string | null; group: string | null; parent: string | null; author: string | null; staff: string | null;
   text: string; at: string; activity: number; status: StaffPostStatus; heldFor: HeldFor | null; watch: boolean; shownOn: number | null;
   decided: { action: "show" | "hide"; by: string; on: string; reason: HideReason | null } | null; reports: Report[]; photo: string | null; alt: string | null; workout: string | null;
+  title: string | null; feature: Feature | null; month: string | null; about: string | null; answer: "asked" | "yes" | "no" | null; dog: string | null; gift: string | null; video: Clip | null;
 }
-interface Talk { id: string; a: string; b: string; read: Record<string, number> }
+interface Clip { key: string; type: string; bytes: number }
+const BARE = { title: null, feature: null, month: null, about: null, answer: null, dog: null, gift: null, video: null } as const;
+/** open = it began because one of them is open to contact. */
+interface Talk { id: string; a: string; b: string; read: Record<string, number>; open?: boolean }
 interface Message { id: string; n: number; talk: string; from: string; text: string; workout: string | null; at: number; status: "shown" | "hidden" | "removed"; reports: Report[] }
-interface Choice { on: boolean; version: string | null; email: boolean; seen: number | null }
+interface Choice { on: boolean; version: string | null; email: boolean; seen: number | null; coach: boolean; open: boolean; help: Help[] }
+const CHOICE = { on: false, version: null, email: true, seen: null, coach: false, open: false, help: [] };
 
 interface Store {
   settings: ForumSettings; saved: boolean; changedBy: string | null; changedOn: string | null; posts: Post[]; groups: Group[]; talks: Talk[]; messages: Message[];
@@ -72,7 +78,7 @@ let store: Store | null = null;
 const next = (s: Store, prefix: string): string => `${prefix}SAMPLE${String(++s.n).padStart(6, "0")}`;
 const choice = (s: Store, id: string): Choice => {
   let c = s.choices.get(id);
-  if (!c) s.choices.set(id, (c = { on: false, version: null, email: true, seen: null }));
+  if (!c) s.choices.set(id, (c = { ...CHOICE }));
   return c;
 };
 
@@ -93,7 +99,7 @@ function db(): Store {
     const p: Post = {
       id: next(s, "a0P"), n: s.n, kind, cohort: kind === "class" ? SAMPLE_CLASS : null, group: parent?.group ?? null, parent: parent?.id ?? null,
       author, staff: author ? null : STAFF, text, at: new Date(t).toISOString(), activity: t, status: "shown", heldFor: null, watch: false,
-      shownOn: t, decided: null, reports: [], photo: null, alt: null, workout: null, ...over,
+      shownOn: t, decided: null, reports: [], photo: null, alt: null, workout: null, ...BARE, ...over,
     };
     s.posts.push(p);
     if (parent && p.status === "shown") parent.activity = Math.max(parent.activity, t);
@@ -138,16 +144,38 @@ function db(): Store {
   add("board", null, ME, "Some weeks I sit in the parking lot for ten minutes before I walk in. Anyone else?", 52);
   add("board", null, JAMIE, "Sample post on the board that is waiting to be read.", 2, { status: "waiting", heldFor: "review", shownOn: null });
 
+  // What WCF writes: a dog and a person for this month, a reward, one that waits for the sample member's yes, and how a dog should do things.
+  const month = monthNow(), art = "A made-up outline of a person";
+  add("wcf", null, null, "Koda started with us in the spring and couldn't walk past a trash can without barking at it. This month Koda sat through a whole parade.", 40, {
+    title: "Koda, dog of the month", feature: "spotlight", month, dog: "Koda", photo: "069SAMPLE000903", alt: art,
+  });
+  add("wcf", null, null, "Jamie shows up early, stacks the chairs after, and has driven three classmates to events this fall. Thank you, Jamie.", 30, {
+    title: "Thank you, Jamie", feature: "spotlight", month, about: JAMIE, answer: "yes", photo: "069SAMPLE000904", alt: art,
+  });
+  add("wcf", null, null, "Thirty days in a row, before work, in the cold. That took some doing.", 7, {
+    title: "30 mornings in a row", feature: "reward", about: AVERY, answer: "yes", gift: "A WCF cooler", photo: "069SAMPLE000905", alt: art,
+  });
+  add("wcf", null, null, "Sam hasn't missed a morning walk since the class started, and has two others walking now too.", 6, {
+    title: "Sam keeps people moving", feature: "reward", about: ME, answer: "asked", gift: "A WCF jacket", status: "waiting", heldFor: "yes", shownOn: null,
+  });
+  add("standard", null, null, "Sample text. Dog at your left side, shoulder in line with your leg, leash loose. The dog moves when you move and stops when you stop.", 90, { title: "Heel", photo: "069SAMPLE000906", alt: art });
+  add("standard", null, null, "Sample text. The dog goes down the first time it's asked and stays there until you say so, with people walking by.", 60, { title: "Down and stay" });
+
   // The sample member last looked ten hours ago, so a few things are new.
-  s.choices.set(ME, { on: true, version: MESSAGE_TERMS.version, email: true, seen: ago(10) });
-  for (const id of [AVERY, BLAKE, JAMIE, "003SAMPLE0000011", "003SAMPLE0000012"]) s.choices.set(id, { on: true, version: MESSAGE_TERMS.version, email: true, seen: null });
+  s.choices.set(ME, { ...CHOICE, on: true, version: MESSAGE_TERMS.version, seen: ago(10) });
+  for (const id of [AVERY, BLAKE, JAMIE, "003SAMPLE0000011", "003SAMPLE0000012"]) s.choices.set(id, { ...CHOICE, on: true, version: MESSAGE_TERMS.version });
+  // Drew is named a coach but hasn't chosen to be listed. Casey is Sam's class coach.
+  Object.assign(choice(s, "003SAMPLE0000012"), { coach: true, open: true, help: ["class", "after"] });
+  choice(s, "003SAMPLE0000013").coach = true;
+  Object.assign(choice(s, AVERY), { open: true, help: ["after", "fitness"] });
+  Object.assign(choice(s, BLAKE), { open: true, help: ["dogs", "family", "work"] });
   const talk = (a: string, b: string, lines: [string, string, number, Partial<Message>?][], read: Record<string, number>) => {
     const t: Talk = { id: next(s, "a0T"), a, b, read };
     s.talks.push(t);
     for (const [from, text, hours, over] of lines) s.messages.push({ id: next(s, "a0M"), n: s.n, talk: t.id, from, text, workout: null, at: ago(hours), status: "shown", reports: [], ...over });
   };
   talk(AVERY, ME, [
-    [AVERY, "Good to see your name on the graduates list. How has it been going?", 50],
+    [AVERY, "Good to see your name on the alumni list. How has it been going?", 50],
     [ME, "Pretty well, thanks. Still walking most mornings.", 49],
     [AVERY, "Same. If you're ever up this way, there's a good loop by the water.", 6],
     [AVERY, "This is the one I told you about, too.", 6, { workout: TRAVEL }],
@@ -185,7 +213,9 @@ function spacesFor(s: Store, contactId: string): Space[] {
     ...(p.graduate ? [{ kind: "graduates" as const, cohort: null, group: null, name: null }] : []),
     ...(p.graduate ? s.groups.filter((g) => g.kind === "group" && g.active && g.members.has(p.id)).map((g) => ({ kind: "group" as const, cohort: null, group: g.id, name: g.name })) : []),
   ];
-  return mine.length && s.settings.board ? [...mine, { kind: "board", cohort: null, group: null, name: null }] : mine;
+  if (!mine.length) return mine;
+  const one = (kind: SpaceKind): Space => ({ kind, cohort: null, group: null, name: null });
+  return [...mine, ...(s.settings.board ? [one("board")] : []), ...(["wcf", "standard"] as const).filter((k) => s.posts.some((x) => x.kind === k && x.status === "shown")).map(one)];
 }
 const inSpace = (s: Store, contactId: string, kind: unknown, cohort: unknown, group: unknown): Space => {
   const sp = spacesFor(s, contactId).find((x) => x.kind === kind && x.cohort === (cohort ?? null) && x.group === (group ?? null));
@@ -199,7 +229,9 @@ const listed = (s: Store, p: Post, id: string): boolean => {
   if (!w) return false;
   return p.kind === "class" ? w.classId === p.cohort : w.graduate && (p.kind === "graduates" || Boolean(s.groups.find((g) => g.id === p.group)?.members.has(id)));
 };
-const showing = (s: Store, contactId: string, p: Post): boolean => p.author === null || p.author === contactId || p.kind === "board" || (listed(s, p, p.author) && !blocked(s, contactId, p.author));
+/** A post about a person shows once they said yes, and never to someone who blocked them. */
+const agreed = (s: Store, contactId: string, p: Post): boolean => p.answer === null || (p.answer === "yes" && (p.about === contactId || !blocked(s, contactId, p.about!)));
+const showing = (s: Store, contactId: string, p: Post): boolean => (p.author === null && agreed(s, contactId, p)) || p.author === null || p.author === contactId || p.kind === "board" || (listed(s, p, p.author) && !blocked(s, contactId, p.author));
 const groupName = (s: Store, id: string | null): string | null => s.groups.find((g) => g.id === id)?.name ?? null;
 
 /** One post as this member gets it from Salesforce (before the Worker swaps ids for refs). */
@@ -215,11 +247,15 @@ function view(s: Store, p: Post, contactId: string): Row {
       fresh: state === "shown" && !mine && last !== null && (p.shownOn ?? 0) > last,
     };
   }
+  const about = who(p.about);
+  const card = state === "gone" ? {} : {
+    title: p.title, feature: p.feature, month: p.month, about: about ? { first: about.first, initial: about.last.slice(0, 1) } : null, aboutMe: p.about === contactId, dog: p.dog, gift: p.gift, video: p.video !== null,
+  };
   const a = who(p.author), gone = state === "gone", other = !gone && !mine && !wcf;
   return {
     id: p.id, state, mine: mine && !gone, wcf: wcf && !gone, first: gone || wcf ? null : a?.first ?? null, initial: gone || wcf ? null : a?.last.slice(0, 1) ?? null,
     photo: other ? a?.photo ?? null : null, person: other ? p.author : null, topic: gone || p.kind !== "graduates" ? null : groupName(s, p.group),
-    picture: !gone && p.photo !== null, alt: gone ? null : p.alt, workout: gone ? null : p.workout, text: gone ? null : p.text, at: p.at, shownOn: gone || p.shownOn === null ? null : new Date(p.shownOn).toISOString(),
+    picture: !gone && p.photo !== null, alt: gone ? null : p.alt, workout: gone ? null : p.workout, text: gone ? null : p.text, at: p.at, ...card, shownOn: gone || p.shownOn === null ? null : new Date(p.shownOn).toISOString(),
   };
 }
 
@@ -249,6 +285,13 @@ function threads(s: Store, contactId: string, sp: Space, topic: string | null, b
 
 // ── the member's side (WCF_MemberForum) ──────────────────────────────────────
 
+/** Posts from WCF about this member that wait for their yes. */
+const asksOf = (s: Store, contactId: string): Post[] => (s.settings.open ? s.posts.filter((p) => p.about === contactId && p.answer === "asked" && p.status === "waiting") : []);
+const askCard = (p: Post): Row => {
+  const me = who(p.about)!;
+  return { title: p.title, feature: p.feature, month: p.month, about: { first: me.first, initial: me.last.slice(0, 1) }, aboutMe: true, dog: p.dog, gift: p.gift, video: p.video !== null };
+};
+
 function feed(s: Store, contactId: string): Row {
   const open = s.settings.open, mine = open ? spacesFor(s, contactId) : [], grad = open && graduate(contactId), me = s.choices.get(contactId), seen = me?.seen ?? null;
   const joined = new Set(mine.map((x) => x.group));
@@ -259,6 +302,7 @@ function feed(s: Store, contactId: string): Row {
     spaces: mine.filter((x) => x.kind !== "group").map((x) => threads(s, contactId, x, null, null)),
     topics: inUse("topic").map((t) => ({ id: t.id, name: t.name, about: t.about })),
     groups: inUse("group").map((g) => ({ id: g.id, name: g.name, about: g.about, joined: joined.has(g.id), members: g.members.size, fresh: joined.has(g.id) && fresh(g.id) })),
+    asks: asksOf(s, contactId).map((p) => ({ ...view(s, p, contactId), state: "waiting", wcf: true, text: p.text, picture: p.photo !== null, alt: p.alt, ...askCard(p), replies: [] })),
     since: seen === null ? null : new Date(seen).toISOString(), notices: open && s.settings.emailNotices ? { on: me?.email ?? true } : null,
   };
 }
@@ -268,7 +312,7 @@ function news(s: Store, contactId: string): Row {
   const replies = !s.settings.open || seen === null ? 0 : s.posts.filter((r) => r.parent && r.status === "shown" && (r.shownOn ?? 0) > seen && r.author !== contactId && showing(s, contactId, r)
     && s.posts.some((p) => (p.id === r.parent || p.parent === r.parent) && p.author === contactId && p.status === "shown")
     && spacesFor(s, contactId).some((x) => x.kind === r.kind && x.cohort === r.cohort && (r.kind !== "group" || x.group === r.group))).length;
-  return { contactId, replies, messages: messagesOn(s) && me?.on ? talksOf(s, contactId).filter((t) => t.unread).length : 0 };
+  return { contactId, replies, messages: messagesOn(s) && me?.on ? talksOf(s, contactId).filter((t) => t.unread).length : 0, asks: asksOf(s, contactId).length };
 }
 
 /** A post that shows to this member right now, or "not found". */
@@ -294,7 +338,7 @@ function fresh(s: Store, contactId: string, sp: Space, parent: Post | null, text
   const p: Post = {
     id: next(s, "a0P"), n: s.n, kind: sp.kind, cohort: sp.cohort, group: sp.group, parent: parent?.id ?? null, author: contactId, staff: null, text,
     at: new Date(t).toISOString(), activity: t, status: wait ? "waiting" : "shown", heldFor: !wait ? null : hold ? "watch" : over.photo ? "photo" : "review", watch,
-    shownOn: wait ? null : t, decided: null, reports: [], photo: null, alt: null, workout: null, ...over,
+    shownOn: wait ? null : t, decided: null, reports: [], photo: null, alt: null, workout: null, ...BARE, ...over,
   };
   s.posts.push(p);
   if (parent && !wait) parent.activity = t;
@@ -340,6 +384,7 @@ export function sampleMember(path: string, contactId: string, b: Row): Row {
     }
     case "/post": {
       const sp = inSpace(s, contactId, b.kind, b.cohort, b.group);
+      if (isWcfOnly(sp.kind)) throw new SampleStop(404, "not_found");
       mayPost(s);
       if (sp.kind === "board" && (b.photo || b.workout)) throw new SampleStop(400, "bad_request");
       const text = textIn(b.text, POST_MAX), topic = topicIn(s, b.topic, sp), photo = (b.photo as string | undefined) ?? null, workout = workoutIn(contactId, b.workout);
@@ -348,6 +393,7 @@ export function sampleMember(path: string, contactId: string, b: Row): Row {
     }
     case "/reply": {
       const on = shownTo(s, contactId, b.post);
+      if (isWcfOnly(on.kind)) throw new SampleStop(404, "not_found");
       const thread = on.parent ? shownTo(s, contactId, on.parent) : on;
       mayPost(s);
       return fresh(s, contactId, { kind: thread.kind, cohort: thread.cohort, group: thread.kind === "group" ? thread.group : null, name: null }, thread, textIn(b.text, REPLY_MAX));
@@ -382,6 +428,21 @@ export function sampleMember(path: string, contactId: string, b: Row): Row {
       else g.members.delete(contactId);
       return { contactId, group: g.id, joined: b.in, members: g.members.size };
     }
+    case "/about": {
+      const p = s.posts.find((x) => x.id === b.post && x.about === contactId);
+      const asking = p?.answer === "asked" && p.status === "waiting";
+      if (!p || (b.yes ? !asking : !asking && p.answer !== "yes")) throw new SampleStop(404, "not_found");
+      p.answer = b.yes ? "yes" : "no";
+      p.status = b.yes ? "shown" : "hidden";
+      p.heldFor = null;
+      if (b.yes) p.shownOn = p.activity = Date.now();
+      return { contactId, yes: b.yes === true };
+    }
+    case "/video": {
+      const p = asksOf(s, contactId).find((x) => x.id === b.post) ?? shownTo(s, contactId, b.post);
+      if (!p.video) throw new SampleStop(404, "not_found");
+      return { contactId, key: p.video.key, type: p.video.type };
+    }
     case "/seen":
       choice(s, contactId).seen = Date.now();
       return { contactId, ok: true };
@@ -397,7 +458,7 @@ export function samplePicture(contactId: string | null, postId: string, jpeg: ()
   const s = db();
   const p = s.posts.find((x) => x.id === postId);
   try {
-    return p?.photo && (contactId === null || (p.author === contactId && p.status !== "removed") || shownTo(s, contactId, postId)) ? jpeg() : null;
+    return p?.photo && (contactId === null || (p.author === contactId && p.status !== "removed") || asksOf(s, contactId).includes(p) || shownTo(s, contactId, postId)) ? jpeg() : null;
   } catch {
     return null;
   }
@@ -410,8 +471,15 @@ const linesOf = (s: Store, t: Talk) => s.messages.filter((m) => m.talk === t.id)
 const writes = (id: string): boolean => graduate(id) || who(id)?.classId != null;
 /** In one class, or both finished. */
 const peers = (a: string, b: string): boolean => a !== b && ((graduate(a) && graduate(b)) || (who(a)?.classId != null && who(a)?.classId === who(b)?.classId));
-const reachable = (s: Store, me: string, id: string): boolean => peers(me, id) && s.choices.get(id)?.on === true && !blocked(s, me, id) && !blocked(s, id, me);
-const seesPerson = (s: Store, me: string, id: string): boolean => peers(me, id) && !blocked(s, me, id);
+/** On the list of people open to contact today (WCF_ForumContacts.open), and conversations that began that way. */
+const isOpen = (s: Store, id: string): boolean => {
+  const c = s.choices.get(id);
+  return c !== undefined && c.open && c.on && writes(id) && (graduate(id) || c.coach);
+};
+const begun = (s: Store, a: string, b: string): boolean => s.talks.some((t) => t.open && ((t.a === a && t.b === b) || (t.a === b && t.b === a)));
+const known = (s: Store, me: string, id: string): boolean => peers(me, id) || (me !== id && writes(me) && (isOpen(s, id) || begun(s, me, id)));
+const reachable = (s: Store, me: string, id: string): boolean => known(s, me, id) && s.choices.get(id)?.on === true && !blocked(s, me, id) && !blocked(s, id, me);
+const seesPerson = (s: Store, me: string, id: string): boolean => known(s, me, id) && !blocked(s, me, id);
 
 function talksOf(s: Store, me: string) {
   return s.talks.filter((t) => (t.a === me || t.b === me) && seesPerson(s, me, other(t, me))).map((t) => {
@@ -442,7 +510,23 @@ export function sampleMessages(path: string, me: string, b: Row): Row {
       blocked: mayWrite ? PEOPLE.filter((p) => blocked(s, me, p.id)).map((p) => ({ ...card(p), photo: null })) : [],
     };
   }
+  if (path === "/contacts") {
+    const member = writes(me), on = member && messagesOn(s);
+    const people = PEOPLE.filter((p) => on && p.id !== me && isOpen(s, p.id) && !blocked(s, me, p.id) && !blocked(s, p.id, me)).map((p) => ({ ...card(p), coach: choice(s, p.id).coach, help: choice(s, p.id).help }));
+    return {
+      contactId: me, member, on, people: people.sort((x, y) => Number(y.coach) - Number(x.coach)),
+      me: { may: graduate(me) || mine?.coach === true, open: mine?.open === true, coach: mine?.coach === true, help: mine?.help ?? [], takes, version: mine?.version ?? null },
+    };
+  }
   if (!writes(me)) throw new SampleStop(404, "not_found");
+  if (path === "/listed") {
+    const c = choice(s, me);
+    if (b.on && !graduate(me) && !c.coach) throw new SampleStop(404, "not_found");
+    if (b.on && (!messagesOn(s) || !current)) throw new SampleStop(409, "off");
+    c.open = b.on === true;
+    c.help = c.open ? HELP.map((h) => h.value).filter((h) => (b.help as unknown[]).includes(h)) : [];
+    return { contactId: me, open: c.open, help: c.help };
+  }
   if (path === "/block" ? !s.settings.open : !messagesOn(s)) throw new SampleStop(409, "closed");
   if (path === "/block") {
     const p = who(b.person as string);
@@ -472,7 +556,7 @@ export function sampleMessages(path: string, me: string, b: Row): Row {
     const state = stateOf(s, me, id, t);
     if (state !== "ok") throw new SampleStop(409, state === "off" ? "not_taking" : "wait_reply");
     const text = textIn(b.text, MESSAGE_MAX), workout = workoutIn(me, b.workout);
-    if (!t) s.talks.push((t = { id: next(s, "a0T"), a: me, b: id, read: {} }));
+    if (!t) s.talks.push((t = { id: next(s, "a0T"), a: me, b: id, read: {}, open: !peers(me, id) }));
     const m: Message = { id: next(s, "a0M"), n: s.n, talk: t.id, from: me, text, workout, at: Date.now(), status: "shown", reports: [] };
     s.messages.push(m);
     t.read[me] = m.at;
@@ -500,6 +584,7 @@ function staffView(s: Store, p: Post): Row {
     space: p.cohort ? CLASS_NAME : p.kind === "group" ? groupName(s, p.group) : null, topic: p.kind === "graduates" ? groupName(s, p.group) : null,
     picture: p.photo !== null, alt: p.alt, workout: p.workout, replyTo: p.parent, replyToText: parent ? parent.text.slice(0, 300) : null,
     author, nameless, postedBy: author ? null : p.staff, text: p.text, at: p.at, status: p.status,
+    title: p.title, feature: p.feature, month: p.month, about: nameOf(p.about), answer: p.answer, dog: p.dog, gift: p.gift, video: p.video !== null,
     heldFor: p.heldFor, watch: p.watch, reports: p.reports.filter((r) => r.open).map((r) => ({ reason: r.reason, at: r.at })), decided: p.decided, own: false,
   };
 }
@@ -516,7 +601,7 @@ function reported(s: Store): Row[] {
 }
 
 function overview(s: Store): Row {
-  const queue = s.posts.filter((p) => p.status === "waiting" || (p.status === "shown" && p.reports.some((r) => r.open)));
+  const queue = s.posts.filter((p) => (p.status === "waiting" && p.heldFor !== "yes") || (p.status === "shown" && p.reports.some((r) => r.open)));
   const space = (kind: SpaceKind, cohort: string | null, group: string | null, name: string | null): Row => {
     const ps = s.posts.filter((p) => p.kind === kind && (kind !== "group" || p.group === group) && p.status !== "removed");
     return { kind, cohort, group, name, posts: ps.length, lastPostOn: ps.map((p) => p.at).sort().at(-1) ?? null };
@@ -525,11 +610,12 @@ function overview(s: Store): Row {
     asOf: new Date().toISOString(), canSet: true, moderator: true, settings: s.settings, builtIn: !s.saved, changedBy: s.changedBy, changedOn: s.changedOn,
     moderators: [STAFF, "Dana Sample"], queue: queue.map((p) => staffView(s, p)), own: 0,
     spaces: [
-      space("graduates", null, null, null), space("board", null, null, null), ...s.groups.filter((g) => g.kind === "group" && g.active).map((g) => space("group", null, g.id, g.name)), space("class", SAMPLE_CLASS, null, CLASS_NAME),
+      space("wcf", null, null, null), space("standard", null, null, null), space("graduates", null, null, null), space("board", null, null, null), ...s.groups.filter((g) => g.kind === "group" && g.active).map((g) => space("group", null, g.id, g.name)), space("class", SAMPLE_CLASS, null, CLASS_NAME),
     ],
-    messages: reported(s), groups: staffGroups(s),
+    messages: reported(s), groups: staffGroups(s), coaches: coachesOf(s),
   };
 }
+const coachesOf = (s: Store): Row[] => PEOPLE.filter((p) => s.choices.get(p.id)?.coach).map((p) => ({ ...nameOf(p.id), listed: isOpen(s, p.id) }));
 
 /** One call to the moderators' side: the path and body Salesforce would get. by = the signed-in sample staff member. */
 export function sampleStaff(path: string, b: Row, by: string): Row {
@@ -554,6 +640,7 @@ export function sampleStaff(path: string, b: Row, by: string): Row {
       const p = s.posts.find((x) => x.id === b.post);
       if (!p) throw new SampleStop(404, "not_found");
       if (p.status === "removed") throw new SampleStop(409, "gone");
+      if (b.action === "show" && p.answer !== null && p.answer !== "yes") throw new SampleStop(409, "needs_yes");
       const show = b.action === "show", first = show && p.shownOn === null;
       p.status = show ? "shown" : "hidden";
       p.heldFor = null;
@@ -578,15 +665,42 @@ export function sampleStaff(path: string, b: Row, by: string): Row {
       for (const r of m.reports) r.open = false;
       return { ok: true };
     }
+    case "/photo": {
+      const id = `069SAMPLE${String(1000 + ++s.n).padStart(6, "0")}`;
+      s.loose.add(id);
+      return { photo: id };
+    }
+    case "/video": {
+      const p = s.posts.find((x) => x.id === b.post && x.video);
+      if (!p) throw new SampleStop(404, "not_found");
+      return { key: p.video!.key, type: p.video!.type };
+    }
+    case "/unvideo": {
+      const p = s.posts.find((x) => x.id === b.post && x.video);
+      if (!p) throw new SampleStop(404, "not_found");
+      const { key, bytes } = p.video!;
+      p.video = null;
+      return { key, bytes };
+    }
+    case "/coach": {
+      if (b.on && !writes(b.person as string)) throw new SampleStop(409, "not_member");
+      choice(s, b.person as string).coach = b.on === true;
+      return { ok: true, coaches: coachesOf(s) };
+    }
     case "/say": {
-      const on = b.parent ? s.posts.find((x) => x.id === b.parent) : null;
+      const on = b.parent ? s.posts.find((x) => x.id === b.parent && x.answer === null) : null;
       missing(b.parent ? !on : spaceMissing());
       const thread = on ? (on.parent ? s.posts.find((x) => x.id === on.parent) ?? on : on) : null;
+      const about = (b.about as string | undefined) ?? null, photo = (b.photo as string | undefined) ?? null, word = (k: string) => (b[k] as string | undefined) ?? null;
+      if (about && spacesFor(s, about).length === 0) throw new SampleStop(409, "not_member");
+      if (photo && !s.loose.delete(photo)) throw new SampleStop(404, "not_found");
       const topic = thread ? null : topicIn(s, b.topic, { kind: b.kind as SpaceKind, cohort: null, group: null, name: null });
       const p: Post = {
         id: next(s, "a0P"), n: s.n, kind: thread?.kind ?? (b.kind as SpaceKind), cohort: thread ? thread.cohort : (b.cohort as string | undefined) ?? null,
         group: thread ? thread.group : (b.group as string | undefined) ?? topic, parent: thread?.id ?? null, author: null, staff: by, text: b.text as string,
-        at: new Date(t).toISOString(), activity: t, status: "shown", heldFor: null, watch: false, shownOn: t, decided: null, reports: [], photo: null, alt: null, workout: null,
+        at: new Date(t).toISOString(), activity: t, status: about ? "waiting" : "shown", heldFor: about ? "yes" : null, watch: false, shownOn: about ? null : t, decided: null, reports: [],
+        photo, alt: word("alt"), workout: null, title: word("title"), feature: word("feature") as Feature | null, month: word("month"), about, answer: about ? "asked" : null, dog: word("dog"), gift: word("gift"),
+        video: b.video ? { key: b.video as string, type: b.videoType as string, bytes: b.videoBytes as number } : null,
       };
       s.posts.push(p);
       if (thread) thread.activity = t;

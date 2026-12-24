@@ -29,6 +29,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `classes/WCF_MemberHandler.cls` + `WCF_MemberHandlerTest.cls` — `/services/apexrest/wcfmemberhandler/v1/*`
     for the member service user (`without sharing`, Contact always from the app's session). A handler is
     the Recipient on a Pending or Active Placement that has a dog.
+    `expenses` gives every receipt dated in a year or quarter for the handler's own tax report; it needs no open
+    Placement, and says `more` instead of sending a short list. Deploy it before the Worker that asks for it.
   - `classes/WCF_AppHandler.cls` + `WCF_AppHandlerTest.cls` — `/services/apexrest/wcfapphandler/v1/*` for the
     staff "Handler uploads" page (`with sharing`, USER_MODE; only the "seen" mark is made past sharing, because uploads
     are Private and staff own none).
@@ -468,15 +470,16 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - A follow-up recorded as Unable to Reach joins a group of its own: `WCF_OutreachRetryTrigger` sets `Retry_State__c` and five more fields on
   `WCF_Outreach__c`, and clears them when the status changes. So it is the same from the app, the one-tap page and Salesforce. One
   closed that way before this was built has no state: it stays closed and gets no email.
-- `WCF_OutreachRetry` sends the emails, once a day (`WCF_OutreachRetryScheduler`), works without the web app, and is the only place that says who
+- `WCF_OutreachRetry` sends the emails, once a day (`WCF_OutreachRetryScheduler`), needs none of the web app's classes (nor does its own test), and is the only place that says who
   is in the group (`WORK_WHERE`, `inGroup`). Its header says what ends the emails. `WCF_AppReach` `emails` lets staff stop or start them.
 - The rule is the custom setting `WCF_Retry_Rule__c` (Setup, Custom Settings, Manage): On, Really Send, Days Between Emails (2), Most Emails (5).
   Nothing saved = nothing is sent. On without Really Send logs every email as not delivered: use that in a sandbox.
 - **Order matters**: the fields and the setting, then `permissionsets/WCF_App_User` (the app's lists read the new fields as the staff member, so
   without it every list is refused), then `WCF_OutreachRetry`, the trigger, the scheduler, `WCF_AppApi`, `WCF_AppReach`, `WCF_AppReports`, `WCF_AppViews`.
-  Tests: `WCF_OutreachRetryTest`, `WCF_AppReachTest`, `WCF_AppApiTest`, `WCF_AppReportsTest`, `WCF_AppViewsTest`, `WCF_AppTracksWorkTest`, `WCF_PersonMergeTest`.
+  Tests: `WCF_OutreachRetryTest`, `WCF_OutreachRetryAppTest`, `WCF_AppReachTest`, `WCF_AppApiTest`, `WCF_AppReportsTest`, `WCF_AppViewsTest`, `WCF_AppTracksWorkTest`, `WCF_PersonMergeTest`.
 - **Each org, after deploying:** `System.schedule('WCF Could Not Reach Emails', '0 0 10 * * ?', new WCF_OutreachRetryScheduler());`
-- The daily report emails (`WCF_ProgramReport`, `WCF_ServiceDogReport`, `WCF_Inquiry`, not in this repo) don't list the group until they are changed too.
+- The daily report emails (`WCF_ProgramReport`, `WCF_ServiceDogReport`, `WCF_Inquiry`, not in this repo) list the group too, in a section of their own
+  that `WCF_OutreachDigest` writes from the same `GROUP_WHERE`. The one-tap page in those emails says what Unable to Reach does.
 
 ## Staff members' own AI agents (MCP)
 A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as
@@ -572,7 +575,7 @@ placed service dog, at each check-in point.
   `WCF_MemberMessages`, `WCF_AppForum` together, then run `WCF_MemberWorkoutsTest`, `WCF_ForumTest`, `WCF_MessagesTest`, `WCF_FitnessTest` and `WCF_PersonMergeTest`.
 - Nobody on staff gets a member's sets from these classes, shared log or not. A program or exercise that is hidden is out of the member's answer; their sets stay.
 - Leaderboard (Seth, Dec 24 2026): `objects/WCF_Leader_Result__c` is one result a member sent: Waiting, Posted or Sent back. Private, opened by no profile or permission
-  set. `Proof_Key__c` names the proof file in the app's storage, and is emptied when someone decides. `classes/WCF_Leaderboard.cls` has the events and who shows (not a REST
+  set. `Proof_Key__c` names the proof file in the app's storage, and is emptied when someone decides, unless the member chose to show the video of a posted result (`Show_Video__c`). `classes/WCF_Leaderboard.cls` has the events and who shows (not a REST
   class). `WCF_MemberLeaderboard` (`/wcfmemberleaders/v1/*`, class access in `WCF_Member_Service`): one leaderboard for everyone with an account, except someone
   taken out of the program (Seth, Dec 24 2026). `WCF_AppLeaderboard` (`/wcfleaders/v1/*`, class access
   in `WCF_App_User`): any admin, never for their own result. `WCF_LeaderboardTest` covers all three.
@@ -692,13 +695,25 @@ both are settings here, not code, and nothing below is a promise to anyone.
   handle or time of day, and blocking someone or a writer leaving changes nothing they see. Moderators get these posts without the name and ask for
   it one post at a time (`POST writer`), which the app logs. To add it to an org that has the community: the field and the picklist value first,
   then `WCF_Forum`, `WCF_MemberForum`, `WCF_ForumNews`, `WCF_AppForum` and `WCF_ForumTest` together; run `WCF_ForumTest`, `WCF_MessagesTest`.
+- Alumni, posts from WCF and rewards (Seth and A.J., Dec 24 2026). Members read "Alumni" where Salesforce still says Graduates.
+  - Two spaces only WCF writes in, `WCF` and `Standard` in `Space__c`, for everyone in a class and every graduate. Members see each once
+    it has a post, and can't reply or report there.
+  - A post from WCF can carry a title, a photo, a video (`Video__c` is a key in the app's private storage, never a link) and a feature: a Spotlight for a
+    month, or a Reward with what WCF sent. One about a person (`About__c`) waits as "Their yes" until they say yes in the app, and only that shows it.
+    `classes/WCF_ForumFeatures.cls` has the rules. Nothing here counts workouts: staff decide every reward.
+  - `WCF_Community_Member__c` gains Open To Being Contacted (their own switch), Can Help With and Class Coach (a moderator names them).
+    `classes/WCF_ForumContacts.cls` decides who is listed. `WCF_Community_Conversation__c.Open_Contact__c` marks a conversation that began that way.
+  - To add it to an org that has the community: the new fields and the new values of `Space__c` and `Held_For__c` first, then `WCF_Forum`, `WCF_ForumFeatures`,
+    `WCF_ForumContacts`, `WCF_MemberForum`, `WCF_MemberMessages`, `WCF_ForumNews`, `WCF_AppForum`, `WCF_AppTodo`, `WCF_MemberApi` and the tests together, before the app.
+    No permission set changes: the new classes are only called by ones the app already reaches. Run `WCF_ForumTest`, `WCF_MessagesTest`,
+    `WCF_PersonMergeTest`, `WCF_MemberApiTest`, `WCF_MemberPhotoTest`, `WCF_AppTodoTest`.
 - `classes/WCF_Forum.cls` — the rules both sides share: the settings, who is in a space (the same lists as
   `WCF_MemberApi`'s classmates and graduates; a test fails if they drift apart), cleaning a post's text, and watch
   phrases. A watch phrase match only puts the post in front of a moderator (and comes first in their list). It never
   creates an outreach, a flag or any record about the person: a trained person reading the post decides what happens.
 - `classes/WCF_MemberForum.cls` — `/services/apexrest/wcfmemberforum/v1/*` for the member service user (`without
   sharing`; the Contact always comes from the app's session): `GET feed`, `new`, `photo`, `POST page`, `post`,
-  `photo`, `reply`, `report`, `remove`, `group` (join or leave), `seen`, `notices`. A member reaches only their own class's space and, once finished, the graduates' space. Others appear as
+  `photo`, `reply`, `report`, `remove`, `group` (join or leave), `about` (their yes or no to a post about them), `seen`, `notices`. A member reaches only their own class's space and, once finished, the graduates' space. Others appear as
   first name and last initial. Nobody can post while the community is closed, posting is paused, or nobody holds the
   moderator role. 40 posts a day at most per member.
 - `classes/WCF_MemberMessages.cls` — `/services/apexrest/wcfmembermessages/v1/*` for the same service user: the lists, `turn`
@@ -719,7 +734,7 @@ both are settings here, not code, and nothing below is a promise to anyone.
   app's Staff access page (it is in `WCF_AppAccess.ROLES`), never named in this repo.
 - `permissionsets/WCF_Member_Service` gains `WCF_MemberForum` and `WCF_MemberMessages`; `WCF_Super_Admin` gains `WCF_AppForum`.
 - `classes/WCF_ForumTest.cls`, `WCF_MessagesTest.cls` — tests, with made-up people.
-- Deploy order: the nine objects and their fields, the custom permission, `WCF_Forum`, `WCF_MemberForum`,
+- Deploy order: the nine objects and their fields, the custom permission, `WCF_Forum`, `WCF_ForumFeatures`, `WCF_ForumContacts`, `WCF_MemberForum`,
   `WCF_MemberMessages`, `WCF_ForumNews`, `WCF_AppForum`, `WCF_AppTodo`, `WCF_MemberPhoto`, the tests, the changed `WCF_AppAccess`, then the three permission sets. Only then set the app's
   `MEMBER_COMMUNITY` var to "1".
 - Before members are moved over (A.J., Dec 21 2026): a transition date, named moderators with their hours, and a test

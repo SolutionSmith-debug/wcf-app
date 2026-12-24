@@ -51,13 +51,13 @@ export function resiliencyJourney(stage: ResStage | null, followUps: FollowUp[])
     case "class":
       return { key: "resiliency", stops: place(withChecks, 2), now: "Now: your class.", link: { href: "/member/class", text: "See your class" } };
     case "finished": {
-      if (followUps.length === 0) return { key: "resiliency", stops: place(base, base.length), now: null, link: { href: "/member/graduates", text: "See other graduates" } };
+      if (followUps.length === 0) return { key: "resiliency", stops: place(base, base.length), now: null, link: { href: "/member/alumni", text: "See other alumni" } };
       const open = followUps.find((f) => f.state === "open");
       if (open) return { key: "resiliency", stops: place(withChecks, 4), now: `Your ${open.wave === "30-Day" ? "30-day" : "60-day"} check-in is open.`, link: { href: "/member/checkin", text: "Fill it in now" } };
       const later = followUps.filter((f) => f.state === "later").map((f) => (f.wave === "30-Day" ? "30-day" : "60-day"));
       if (later.length === 2) return { key: "resiliency", stops: place(withChecks, 4), now: "Next: your 30-day and 60-day check-ins. WCF emails you when each one opens.", link: null };
       if (later.length === 1) return { key: "resiliency", stops: place(withChecks, 4), now: `Next: your ${later[0]} check-in. WCF emails you when it opens.`, link: null };
-      return { key: "resiliency", stops: place(withChecks, withChecks.length), now: null, link: { href: "/member/graduates", text: "See other graduates" } };
+      return { key: "resiliency", stops: place(withChecks, withChecks.length), now: null, link: { href: "/member/alumni", text: "See other alumni" } };
     }
   }
 }
