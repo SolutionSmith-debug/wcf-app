@@ -21,6 +21,7 @@ import { DogLessonsPage } from "./DogLessonsPage";
 import { DogPage } from "./DogPage";
 import { FitnessPage } from "./FitnessPage";
 import { EventsPage } from "./Events";
+import { FromWcfPage } from "./FromWcfPage";
 import { PracticePage } from "./PracticePage";
 import { ForumPage } from "./ForumPage";
 import { GraduatesPage } from "./GraduatesPage";
@@ -82,10 +83,10 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", messages: "Messages", dog: "My dog", practice: "Practice log", fitness: "Fitness", training: "Training", dogLessons: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor", shop: "Shop" };
-type SignedInPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", messages: "Messages", fromWcf: "Messages from WCF", dog: "My dog", practice: "Practice log", fitness: "Fitness", training: "Training", dogLessons: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor", shop: "Shop" };
+type SignedInPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop";
 /** Pages every account has. The rest are for people WCF has in a program. */
-const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "shop", "help", "account", "photo", "pass"];
+const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "shop", "help", "account", "photo", "pass", "fromWcf"];
 
 const NO_DOG: HandlerInfo = { handler: false, dogs: [] };
 
@@ -147,6 +148,7 @@ function Pages({ page, n, event, tab, lift, mine, view, command, session, onEnd,
       {page === "help" && <NearbyPage onEnd={onEnd} />}
       {page === "community" && <ForumPage onEnd={onEnd} fitness={session.fitnessOpen} />}
       {page === "messages" && <MessagesPage onEnd={onEnd} fitness={session.fitnessOpen} />}
+      {page === "fromWcf" && <FromWcfPage onEnd={onEnd} program={me?.program === true} />}
       {page === "dog" && <DogPage info={handler} onEnd={onEnd} onChanged={setHandler} />}
       {page === "practice" && <PracticePage info={handler} command={command} onEnd={onEnd} />}
       {page === "fitness" && <FitnessPage tab={tab ?? ""} lift={lift} mine={mine} community={session.communityOpen} onEnd={onEnd} />}

@@ -11,6 +11,8 @@ export interface WorkItem {
   personId: string | null; personName: string; openedOn: string | null; lastUpdateOn: string | null;
   lastUpdateBy: string | null; ageDays: number; overdue: boolean; nextAction: string;
   assignedToId: string | null; assignedToName: string | null; mine: boolean; followUpOn: string | null;
+  /** How to reach them, when this staff member's Salesforce access includes it. */
+  phone: string | null; email: string | null;
 }
 export interface Tile { key: string; label: string; count: number; hint: string; filter: string }
 /** Safety roles (Salesforce decides): names of the lead and deputy; whether this user sees high-risk flags, and scores. */

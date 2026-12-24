@@ -231,6 +231,8 @@ let attendance: Record<string, unknown> = {};
 /** What was asked of WCF_MemberMakeupLink, and whose record it answers for (null = whoever was asked about). */
 let links: Record<string, unknown>[] = [];
 let linkAnswerFor: string | null = null;
+let wcfAnswerFor: string | null = null;
+const wcfReads: Record<string, unknown>[] = [];
 /** Gifts as WCF_MemberGiving sends them, plus things it should never send, to prove the app drops them. */
 const givingRecord = (contactId: string, name: string, amount: number) => ({
   contactId, name, address: [`1 ${name} St`, "Jupiter, FL 33458"], email: "leak@example.org", donors: [{ name: "Someone Else", amount: 9999 }],
@@ -309,6 +311,12 @@ function salesforce() {
       const b = JSON.parse(String(init?.body)) as Record<string, unknown>;
       times.push(b);
       return json({ contactId: b.contact, ok: true });
+    }
+    if (u.pathname.startsWith("/services/apexrest/wcfmember/v1/from-wcf")) {
+      const b = init?.method === "POST" ? JSON.parse(String(init.body)) as Record<string, unknown> : null;
+      if (b) wcfReads.push(b);
+      const contact = String(b?.contact ?? u.searchParams.get("contact"));
+      return json({ contactId: wcfAnswerFor ?? contact, unread: b ? 0 : 1, messages: [{ on: "2026-12-24T15:00:00Z", text: `For ${contact}`, seen: b !== null, id: "LEAK", by: "LEAK Staff", outreach: "LEAK" }, { on: "bad", text: "LEAK" }] });
     }
     if (u.pathname === "/services/apexrest/wcfmember/v1/call") {
       if ((init?.method ?? "GET") === "GET") {
@@ -838,6 +846,38 @@ describe("a member sees their own record and nothing else", () => {
     const off = { ...e, SF_MEMBER_CLIENT_SECRET: undefined };
     const r = await call(off, `${APP}/api/member/home`, { cookie: `__Host-wcf_member=${a.jar.get("__Host-wcf_member")}` });
     expect([r.status, await r.json()]).toEqual([503, { error: "not_connected" }]);
+  });
+});
+
+describe("Messages from WCF: only a person's own", () => {
+  const read = (b: Browser, body: unknown = { to: "2026-12-24T15:00:00Z" }, write = true) => b.go("/api/member/from-wcf/read", { method: "POST", body, write });
+
+  it("shows each member their own, without who wrote it or what it was about", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    for (const [who, contact] of [[a, CONTACT_A], [b, CONTACT_B]] as const) {
+      expect(await (await who.go("/api/member/from-wcf")).json()).toEqual({ unread: 1, messages: [{ on: "2026-12-24T15:00:00Z", text: `For ${contact}`, seen: false }] });
+      expect((await read(who)).status).toBe(200);
+      expect(wcfReads.at(-1)).toEqual({ contact, to: "2026-12-24T15:00:00Z" });
+    }
+  });
+
+  it("refuses someone else's, however they are named", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    wcfReads.length = 0;
+    for (const k of ["contact", "contactId", "id"]) {
+      expect((await a.go(`/api/member/from-wcf?${k}=${CONTACT_B}`)).status, k).toBe(400);
+      expect((await read(a, { to: "2026-12-24T15:00:00Z", [k]: CONTACT_B })).status, k).toBe(400);
+    }
+    for (const bad of [{}, { to: "2026-12-24" }, { to: "2026-13-45T99:00:00Z" }, { to: 5 }]) expect((await read(a, bad)).status).toBe(400);
+    expect((await read(a, undefined, false)).status).toBe(403);
+    expect(wcfReads).toEqual([]);
+    expect((await new Browser(e).go("/api/member/from-wcf")).status).toBe(401);
+    wcfAnswerFor = CONTACT_B;
+    expect((await a.go("/api/member/from-wcf")).status).toBe(502);
+    expect((await read(a)).status).toBe(502);
+    wcfAnswerFor = null;
   });
 });
 

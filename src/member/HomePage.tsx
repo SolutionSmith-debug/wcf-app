@@ -40,6 +40,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const att = useMemberRead(memberApi.attendance, onEnd);
   const checks = useMemberRead(memberApi.checks, onEnd);
   const photo = useMemberRead(memberApi.photoStatus, onEnd);
+  const wrote = useMemberRead(memberApi.fromWcf, onEnd);
   const training = useMemberRead(dog?.handler ? memberApi.training : noTraining, onEnd);
   const modules = training.data?.handler ? training.data.modules : [];
   const count = modules.length ? { done: modules.filter((m) => m.state === "done").length, total: modules.length } : null;
@@ -48,6 +49,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const sessions = k?.sessions ?? [];
   const rate = att.data || att.problem ? sessions.filter((s) => s.rating === null && askRating(s, nightOf(att.data, s))).at(-1) : undefined;
   const steps = memberSteps({
+    unread: wrote.data?.unread,
     reminders: dog?.reminders,
     // Only make-ups for the class My class is showing, while it is still going.
     nights: k && k.state !== "finished" ? sessions.flatMap((s) => nightOf(att.data, s) ?? []) : [],
@@ -58,7 +60,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     rate,
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
-  const reads = [mine, att, checks, photo, training];
+  const reads = [mine, att, checks, photo, training, wrote];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);

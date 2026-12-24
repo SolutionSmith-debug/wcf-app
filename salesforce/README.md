@@ -202,7 +202,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
   repository. `src/lib/form.ts` describes its shape. The app keeps the application closed until the Worker variable
   `MEMBER_APPLY` is "1"; set it only after all of the above is in that org.
-- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberMakeupLink`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberMakeupLink`, `WCF_MemberFromWcf`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
   `WCF_MemberForum`, `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberPostClass`, `WCF_MemberSignup`,
   `WCF_MemberTraining`) and nothing else. For the
   service user only.
@@ -450,6 +450,15 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - Recordings to approve show to whoever can edit `Makeup_Video__c.Approved__c` (administrators, and the Resiliency track's
   permission set); form problems to whoever can edit `WCF_Form_Error__c.Status__c` (permission set `WCF_Form_Errors`).
 - **WCF_AppTodoTest**. Deploy order: `WCF_AppTodo`, the test, then the class access in `permissionsets/WCF_App_User`.
+
+## Reaching someone from a follow-up (Seth, Dec 23 2026)
+- `WCF_AppReach` (`/wcfappreach/v1/*`, in `WCF_App_User`): `ways` (phone, email, what stops a message), `start` (keeps the message before it goes),
+  `done` (what became of it, and the line in the follow-up's log), `call` (voicemail or no answer). Runs as the signed-in staff member; the
+  follow-up must be open and one they may edit. None of them changes a status. `WCF_AppApi` items carry the phone and email the person may read.
+- `WCF_MemberFromWcf` (`/wcfmember/v1/from-wcf`, in `WCF_Member_Service`): one person's own messages, and marking them read.
+- `WCF_Staff_Message__c` is Private with no permission set access: only these two classes read it. It follows the person through a merge and an undo.
+- Order: the object, then the classes (`WCF_AppApi` with `WCF_AppReach`), then the two permission sets. Tests: `WCF_AppReachTest`, and the
+  lines added to `WCF_PersonMergeTest` and `WCF_AppTracksWorkTest`.
 
 ## Staff members' own AI agents (MCP)
 A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as

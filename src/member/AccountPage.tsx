@@ -32,6 +32,10 @@ export function AccountPage({ onEnd, supporter }: { onEnd: (why: string) => void
         <p><a href="/member/giving" onClick={onLink}>See your gifts to WCF</a></p>
         <p className="hint">Each year you gave, with a PDF for your taxes.</p>
       </section>
+      <section className="panel" aria-labelledby="wrote-h">
+        <div className="panel-head"><h2 id="wrote-h">Messages from WCF</h2></div>
+        <p><a href="/member/from-wcf" onClick={onLink}>Read what WCF has sent you here</a></p>
+      </section>
       <Passkeys onEnd={onEnd} />
       <Devices onEnd={onEnd} />
       <p className="hint after">Questions, or something here looks wrong? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>

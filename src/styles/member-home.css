@@ -49,6 +49,11 @@
 .strip span:first-child { flex: 1; }
 .strip a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: #fff; font-weight: 700; }
 
+/* Messages from WCF (/member/from-wcf). */
+.from-wcf { list-style: none; margin: 0; padding: 0; }
+.from-wcf-day { margin: 0 0 6px; font-weight: 700; }
+.from-wcf-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+
 /* The Practice log's commands: a box to tick, the name (its lesson), and how often the dog does it when asked. */
 .cmds { list-style: none; margin: 8px 0 4px; padding: 0; border-top: 1px solid var(--line); }
 .cmds > li { display: grid; grid-template-columns: 44px minmax(0, 11em) minmax(0, 1fr); align-items: center; border-bottom: 1px solid var(--line); padding: 4px 0; }
