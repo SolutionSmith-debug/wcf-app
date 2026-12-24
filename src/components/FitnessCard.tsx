@@ -2,6 +2,7 @@ import "../styles/fitness.css";
 import type { ReactNode } from "react";
 import { shortDate } from "../lib/format";
 import { challengeRule, type FitnessWords } from "../lib/fitness";
+import { Icon } from "./Icon";
 import { daysAWeek, readPlan } from "../lib/lifting";
 
 /** The number a card leads with, and what it counts. */
@@ -38,6 +39,7 @@ export function FitnessCard({ item: i, level = 2, tag, children }: { item: Fitne
           {about && <p>{about}</p>}
           {tag && <span className="fit-tag">{tag}</span>}
         </div>
+        {!recipe && <span className="fit-mark"><Icon name="dumbbell" size={44} /></span>}
       </header>
       <div className="fit-body">
         <p>{i.about}</p>

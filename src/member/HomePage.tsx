@@ -155,7 +155,7 @@ function ComingUp({ k, binder }: { k: Cohort | null; binder: boolean }) {
         <>
           <p className="coming-what">{today ? "Class today" : `Next class: ${longDay(s.date)}`}</p>
           <p>Week {s.week}{s.title ? `, ${s.title}` : ""}.{k.time ? ` ${k.time}, on Zoom.` : ""}</p>
-          {!today ? <p><a href="/member/class" onClick={onLink}>See your class</a></p>
+          {!today ? <p><a className="go" href="/member/class" onClick={onLink}>See your class</a></p>
             : k.joinUrl ? (
               <>
                 <OutLink href={k.joinUrl} className="btn-red" what="opens Zoom in a new tab">Join on Zoom</OutLink>
@@ -167,7 +167,7 @@ function ComingUp({ k, binder }: { k: Cohort | null; binder: boolean }) {
       {binder && (
         <>
           <p className={s ? "coming-also" : "coming-what"}>Your certificate is ready. We need your mailing address to send your printed binder.</p>
-          <p><a href="/member/certificate" onClick={onLink}>Confirm your address</a></p>
+          <p><a className="go" href="/member/certificate" onClick={onLink}>Confirm your address</a></p>
         </>
       )}
     </section>

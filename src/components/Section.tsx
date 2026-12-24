@@ -42,7 +42,7 @@ export function Section(props: SectionProps) {
 }
 
 /** A link to a panel on the same page. A folded one opens first. */
-export function JumpTo({ id, children }: { id: string; children: ReactNode }) {
+export function JumpTo({ id, className, children }: { id: string; className?: string; children: ReactNode }) {
   const go = (e: React.MouseEvent) => {
     const head = document.getElementById(id);
     if (!head) return;
@@ -54,7 +54,7 @@ export function JumpTo({ id, children }: { id: string; children: ReactNode }) {
     stop.focus({ preventScroll: true });
     head.scrollIntoView({ block: "start" });
   };
-  return <a href={`#${id}`} onClick={go}>{children}</a>;
+  return <a className={className} href={`#${id}`} onClick={go}>{children}</a>;
 }
 
 export function PersonLink({ id, name }: { id: string | null; name: ReactNode }) {

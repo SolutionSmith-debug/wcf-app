@@ -15,7 +15,7 @@ export function TodoGroupView({ group: g, first }: { group: TodoGroup; first: nu
     <div className="todo-group">
       <div className="todo-head">
         <h3>{a.label} <span className="todo-n">({g.count})</span></h3>
-        {g.area === "followups" ? null : <a href={a.href} onClick={onLink} className="see-all">Open {a.page}<span className="sr-only"> for {a.label.toLowerCase()}</span></a>}
+        {g.area === "followups" ? null : <a href={a.href} onClick={onLink} className="go see-all">Open {a.page}<span className="sr-only"> for {a.label.toLowerCase()}</span></a>}
       </div>
       {g.work.length > 0 && <WorkList items={shown.work} empty="" />}
       {g.items.length > 0 && (

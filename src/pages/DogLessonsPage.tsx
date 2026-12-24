@@ -24,7 +24,7 @@ export function DogLessonsPage() {
           <Section id="lessons" title="Lessons" count={d.lessons.length} hint="Each one opens the 3D dog at its first step. The dog is a large download, so the first time takes longer.">
             <DogLessonList lessons={d.lessons} />
           </Section>
-          <p><a href="/dog3d/">Explore the 3D dog</a></p>
+          <p><a className="go" href="/dog3d/">Explore the 3D dog</a></p>
         </>
       )}
     </>

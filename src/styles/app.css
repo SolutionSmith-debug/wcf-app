@@ -45,6 +45,10 @@ h1::after { content: "."; content: "." / ""; color: var(--red); }
 h1.no-dot::after, h1.as-written::after { content: none; }
 h1.as-written { text-transform: none; letter-spacing: 0; }
 .h-dot { color: var(--red); }
+/* THE MARK: the drawing of the page's area, cut out of a tile with the buttons' corners, before its title (src/lib/marks.ts). */
+main[data-mark] h1:not(.sr-only, .event-top h1, .present-top h1) { --tile: 1.3em; position: relative; min-height: var(--tile); padding: .1em 0 0 calc(var(--tile) + .4em); }
+main[data-mark] h1:not(.sr-only, .event-top h1, .present-top h1)::before { content: ""; position: absolute; left: 0; top: 0; width: var(--tile); height: var(--tile); background: currentColor; -webkit-mask: var(--mark) center / contain no-repeat; mask: var(--mark) center / contain no-repeat; }
+@media (forced-colors: active) { main[data-mark] h1::before { forced-color-adjust: none; background: CanvasText !important; } }
 /* The brand's subheading: light capitals, spaced out. */
 h2 { font-size: 17px; line-height: 1.3; margin: 0; font-weight: 300; text-transform: uppercase; letter-spacing: .1em; }
 h3 { font-size: 17px; line-height: 1.3; font-weight: 700; margin: 20px 0 6px; }
@@ -101,7 +105,7 @@ main { outline: none; }
   background: linear-gradient(var(--paper) 40%, transparent) top / 100% 36px no-repeat local, linear-gradient(transparent, var(--paper) 60%) bottom / 100% 36px no-repeat local,
     linear-gradient(var(--fade), transparent) top / 100% 12px no-repeat scroll, linear-gradient(transparent, var(--fade)) bottom / 100% 12px no-repeat scroll, var(--paper); }
 .side-h { margin: 0 12px 4px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.side a { position: relative; display: flex; align-items: center; min-height: 34px; padding: 5px 12px; border-radius: var(--r2); color: var(--soft); font-size: 15px; line-height: 1.25; text-decoration: none; }
+.side a { position: relative; display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 5px 12px; border-radius: var(--r2); color: var(--soft); font-size: 15px; line-height: 1.25; text-decoration: none; }
 .side a:hover { background: var(--chip); color: var(--ink); }
 .side a[aria-current="page"] { background: var(--bg); color: var(--ink); font-weight: 700; }
 .side a[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: var(--bar); background: #DB0000; }
@@ -233,15 +237,8 @@ section.notice-plain > p { margin: 0 0 12px; }
 .filter > .chips { flex: 0 1 auto; }
 .filter-label { font-size: 14px; font-weight: 700; color: var(--soft); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 4px; }
-.chip { display: inline-flex; align-items: center; justify-content: center; flex: none; border: 1px solid var(--edge); background: var(--paper); color: var(--ink); border-radius: 20px; padding: 6px 16px; min-height: 40px; font-size: 15px; line-height: 1.25; cursor: pointer; text-decoration: none; }
-.chip:hover { background: var(--chip); }
-.chip[aria-pressed="true"], .chip[aria-pressed="true"]:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.chip:disabled { color: var(--muted); border-color: var(--line); cursor: not-allowed; }
-/* An answer to press, not a filter: the cut corners of a button. */
-:is(.quick, .time-ask) .chip.chip { --face: var(--paper); --frame: var(--edge); border: 0; border-radius: 0; background: none; }
-:is(.quick, .time-ask) .chip.chip:hover { --face: var(--chip); }
-:is(.quick, .time-ask) .chip.chip[aria-pressed="true"] { --face: var(--ink); --frame: var(--ink); }
-:is(.quick, .time-ask) .chip.chip:disabled { --frame: var(--line); }
+.chip { display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--ink); padding: 6px 16px; min-height: 40px; font-size: 15px; line-height: 1.25; cursor: pointer; text-decoration: none; }
+.chip:disabled { color: var(--muted); cursor: not-allowed; }
 /* On a phone a long row of filters slides sideways instead of stacking four deep. */
 @media (max-width: 560px) {
   .body .chips:not(.wrap) { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 3px 36px 8px 16px; scrollbar-width: none; scroll-padding: 0 16px;
@@ -260,21 +257,35 @@ section.notice-plain > p { margin: 0 0 12px; }
    .btn-back  leaves the page: red, its left end a point like the mark's. BackButton.tsx draws it at the top of a page, never beside a
               main button. .quiet is the step back inside a form, which does sit beside one: the same point as an ink frame.
    .link-btn  a small action in a row of text: bold, with a heavy underline.
-   A .chip that answers a question (in .quick or .time-ask) has the cut corners too. Tabs are plain words with a red bar and filters are
-   round, so neither is taken for a button.
+   .go        a link that opens something, wherever it stands on its own: a thin frame and the mark's arrow. An exercise, a day, "See all".
+   .chip      one of a few choices, an answer or a filter. The one switched on is filled (Seth, Dec 24 2026: no more ovals).
+   .dog-btn   the dog pages' own: a Malinois from the front, its words under it (DogHead.tsx).
+   Tabs are plain words with a red bar, so they aren't taken for a button.
    The shape is drawn behind the words (::before is the face, ::after the frame), so the focus ring keeps its full outline. */
-.btn-red, .btn-line, .btn-stop, .btn-back, :is(.quick, .time-ask) .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset {
+.btn-red, .btn-line, .btn-stop, .btn-back, .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset, .go {
   --cut: 10px; --in: calc(var(--cut) + .83px);
   --cut-shape: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
   --cut-frame: polygon(evenodd, var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut), var(--cut) 0,
     var(--in) var(--w), calc(100% - var(--w)) var(--w), calc(100% - var(--w)) calc(100% - var(--in)), calc(100% - var(--in)) calc(100% - var(--w)), var(--w) calc(100% - var(--w)), var(--w) var(--in), var(--in) var(--w));
+  --arrow: polygon(0 50%, 27% 0, 27% 32%, 66% 32%, 74% 6%, 84% 6%, 78% 32%, 82% 32%, 90% 6%, 100% 6%, 92% 50%, 100% 94%, 90% 94%, 82% 68%, 78% 68%, 84% 94%, 74% 94%, 66% 68%, 27% 68%, 27% 100%);
   --w: 2px; --face: transparent; --frame: transparent;
   position: relative; isolation: isolate; border: 0; background: none;
 }
-:is(.btn-red, .btn-line, .btn-stop, .btn-back, :is(.quick, .time-ask) .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--face); clip-path: var(--cut-shape); }
-:is(.btn-line, :is(.quick, .time-ask) .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset)::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--frame); clip-path: var(--cut-frame); }
-:is(.rh-toggle, .reading-help button, .om-reset, :is(.quick, .time-ask) .chip) { --cut: 8px; --w: 1.5px; }
+:is(.btn-red, .btn-line, .btn-stop, .btn-back, .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--face); clip-path: var(--cut-shape); }
+:is(.btn-line, .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset)::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--frame); clip-path: var(--cut-frame); }
+:is(.rh-toggle, .reading-help button, .om-reset, .chip, .go) { --cut: 8px; --w: 1.5px; }
 :is(.rh-toggle, .om-reset) { --frame: currentColor; }
+.chip { --face: var(--paper); --frame: var(--edge); }
+.chip:hover { --face: var(--chip); }
+.chip[aria-pressed="true"] { --face: var(--ink); --frame: var(--ink); color: var(--paper); }
+.chip:disabled { --frame: var(--line); }
+.go { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-height: 40px; padding: 7px 14px; color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.25; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+.go::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--edge); clip-path: var(--cut-frame); }
+.go::after { content: ""; flex: none; width: 20px; height: 11px; margin-left: auto; background: currentColor; transform: scaleX(-1); clip-path: var(--arrow); }
+.go:hover::before { background: currentColor; }
+.go:hover::after { translate: 3px 0; }
+@media (prefers-reduced-motion: no-preference) { .go::after { transition: translate .15s; } }
+:is(.member, .legal) .go { min-height: 44px; font-size: 16px; }
 .btn-red, .btn-line, .btn-stop, .btn-back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 20px; font: inherit; font-size: 15px; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer; }
 .btn-red, .btn-back { --face: #DB0000; color: #fff !important; text-transform: uppercase; letter-spacing: .08em; font-size: 14px; }
 :is(.btn-red, .btn-back):hover { --face: #8B0000; }
@@ -287,7 +298,7 @@ section.notice-plain > p { margin: 0 0 12px; }
 /* Back: the mark's pointed side, and its arrow turned to the left. */
 .btn-back { --tip: 16px; --cut-shape: polygon(0 50%, var(--tip) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--tip) 100%); padding-left: 24px; }
 .btn-back::after { content: ""; order: -1; flex: none; width: 26px; height: 14px; background: currentColor;
-  clip-path: polygon(0 50%, 27% 0, 27% 32%, 66% 32%, 74% 6%, 84% 6%, 78% 32%, 82% 32%, 90% 6%, 100% 6%, 92% 50%, 100% 94%, 90% 94%, 82% 68%, 78% 68%, 84% 94%, 74% 94%, 66% 68%, 27% 68%, 27% 100%); }
+  clip-path: var(--arrow); }
 .btn-back.quiet { --face: currentColor; color: var(--ink) !important;
   --cut-shape: polygon(evenodd, 0 50%, var(--tip) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--tip) 100%, 0 50%,
     2.5px 50%, calc(var(--tip) + 1px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) calc(100% - var(--in)), calc(100% - var(--in)) calc(100% - 2px), calc(var(--tip) + 1px) calc(100% - 2px), 2.5px 50%); }
@@ -302,7 +313,7 @@ section.notice-plain > p { margin: 0 0 12px; }
 @media (pointer: fine) { .back .btn-back { min-height: 38px; padding-block: 7px; font-size: 13px; --tip: 14px; } }
 @media print { .back { display: none; } }
 /* Windows high contrast drops drawn shapes, so the browser's own frame comes back. */
-@media (forced-colors: active) { .btn-red, .btn-line, .btn-stop, .btn-back, :is(.quick, .time-ask) .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset { border: 1px solid ButtonText; } }
+@media (forced-colors: active) { .btn-red, .btn-line, .btn-stop, .btn-back, .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset, .go { border: 1px solid ButtonText; } }
 
 /* person */
 .contact { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; }
@@ -566,7 +577,7 @@ fieldset.field { border: 0; margin: 0; padding: 0; }
 .menu-now { margin-left: auto; font-weight: 400; color: var(--soft); text-align: right; overflow-wrap: anywhere; }
 .menu-btn[aria-expanded="true"] .icon:last-child { transform: rotate(180deg); }
 .member-nav.open .own-menu { padding: 4px max(4vw, 16px) 12px; position: absolute; left: 0; right: 0; top: 100%; background: var(--paper); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); max-height: calc((100vh - 64px) / var(--tz)); max-height: calc((100dvh - 64px) / var(--tz)); overflow-y: auto; overscroll-behavior: contain; }
-.member-nav a { position: relative; display: flex; align-items: center; min-height: 48px; padding: 10px 14px; border-bottom: 1px solid var(--line); text-decoration: none; }
+.member-nav a { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; border-bottom: 1px solid var(--line); text-decoration: none; }
 .member-nav a:hover { background: var(--chip); }
 .member-nav a[aria-current="page"] { font-weight: 700; background: var(--chip); }
 .member-nav a[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: var(--bar); background: #DB0000; }
@@ -747,11 +758,16 @@ html:has(.member[data-wide]) { scroll-padding-top: 0; }
 .due-list li.past { border-left-color: #DB0000; }
 .due-list span:not(.sr-only) { font-size: 15px; color: var(--soft); }
 .due-list .btn-line { align-self: flex-start; margin-top: 6px; }
-/* My dog: the three things to send. The one that's open is filled in, like a chip that's on. */
-.choices-3 { list-style: none; margin: 16px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
-.choices-3 button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 56px; padding: 10px 16px; border: 1px solid var(--edge); border-radius: var(--r2); background: var(--paper); color: var(--ink); font-size: 17px; font-weight: 700; text-align: left; cursor: pointer; }
-.choices-3 button:hover { background: var(--chip); }
-.choices-3 button[aria-expanded="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+/* The dog pages' own buttons: a Malinois from the front (DogHead.tsx), with the words under it. The one that's open is filled in. */
+.dog-btns { list-style: none; margin: 16px 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 620px; }
+.dog-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; height: 100%; padding: 8px 4px; border: 0; background: none; color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; }
+.dog-head { width: min(112px, 100%); height: auto; aspect-ratio: 1; fill: none; stroke: currentColor; stroke-linejoin: miter; }
+.dog-line { fill: var(--paper); stroke-width: 3.5; } .dog-thin { stroke-width: 2.2; } .dog-solid { fill: currentColor; stroke: none; }
+.dog-btn:hover { text-decoration: underline; text-decoration-color: #DB0000; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+.dog-btn:hover .dog-line { stroke: #DB0000; }
+.dog-btn[aria-expanded="true"] .dog-line { fill: var(--ink); stroke: var(--ink); }
+.dog-btn[aria-expanded="true"] .dog-thin { stroke: var(--paper); }
+.dog-btn[aria-expanded="true"] .dog-solid { fill: var(--paper); }
 :is(#train-h, #receipt-h, #record-h) { scroll-margin-top: 84px; }
 .due-fields { margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .due-fields .hint { margin: 0; }
