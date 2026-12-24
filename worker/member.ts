@@ -39,6 +39,7 @@ import { isShared, notShared } from "./shared-account";
 import { CALL_ABOUT, CALL_WHEN, NOTICE_VERSION, type Env, type MemberVars, type Rating } from "./types";
 import { applyOpen } from "./application-data";
 import { fitnessOpen } from "./fitness-data";
+import { handlersMayLook } from "./dog-lessons";
 import { communityOpen } from "./forum-switch";
 
 export const member = new Hono<{ Bindings: Env; Variables: MemberVars }>();
@@ -345,7 +346,7 @@ member.get("/session", requireMember, noInput, (c) =>
   c.json({
     idleSeconds: MEMBER_IDLE_S, expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
     noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
-    communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url),
+    communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url), dogLessonsOpen: handlersMayLook(c.env, c.req.url),
     sharedAccount: isShared(c.env, c.get("member").contactId),
   }));
 
