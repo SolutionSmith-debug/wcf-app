@@ -85,7 +85,7 @@ function Waiting({ d }: { d: DevelopmentOverview }) {
   });
   if (thanksToDo) items.push({ key: "thanks", what: `${plural(thanksToDo, "thank-you")} to do`, go: <a className="go" href="/development/thank-yous" onClick={onLink}>Open thank-yous</a> });
   if (look > 0) items.push({
-    key: "look", what: `${plural(look, "recurring gift")} ${look === 1 ? "needs" : "need"} a look`, why: "Lapsed or paused, or a card that failed.", go: <JumpTo id="dev-recurring">See {look === 1 ? "it" : "them"}</JumpTo>,
+    key: "look", what: `${plural(look, "recurring gift")} ${look === 1 ? "needs" : "need"} a look`, why: "Lapsed or paused, or a card that failed.", go: <JumpTo className="go" id="dev-recurring">See {look === 1 ? "it" : "them"}</JumpTo>,
   });
   if (late + next > 0) items.push({
     key: "grants", what: late > 0 ? `${plural(late, "grant report")} overdue` : `${plural(next, "grant report")} due in the next ${GRANT_SOON_DAYS} days`,
