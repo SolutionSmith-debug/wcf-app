@@ -64,7 +64,7 @@
 .sp-frame video { object-fit: contain; background: #000; }
 .sp-frame button { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 .sp-frame button:focus-visible { outline-offset: -4px; }
-.sp-play { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: #DB0000; color: #fff; }
+.sp-play { position: absolute; inset: 0; margin: auto; width: 56px; height: 56px; display: grid; place-items: center; --cut: 12px; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); background: #DB0000; color: #fff; }
 .sp-shot figcaption { margin-top: 6px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
 .sp-when { display: block; font-size: 14px; color: var(--soft); }
 
