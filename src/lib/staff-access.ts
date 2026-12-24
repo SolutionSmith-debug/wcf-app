@@ -34,6 +34,7 @@ export const ROLES = {
   WCF_App_User: { title: "App sign-in", what: "Sign in to this app. Everyone who uses it needs this first.", area: "start" },
   WCF_Checkin_Staff: { title: "Check-ins", what: "Edit the wording members read in check-ins, and see check-ins that failed to save.", area: "programs" },
   WCF_Weekly_Checks_Staff: { title: "Weekly checks", what: "Edit the questions after each Resiliency session, and see each participant's weekly check scores and answers. Course quizzes only, never assessment scores. Any admin can approve a week without this.", area: "programs", sensitive: true },
+  WCF_Class_Staff: { title: "Class planning", what: "See who is expected in the next Resiliency class and move people up or out, move someone who missed sessions, write notes on how each person did, and see how long people take on forms.", area: "programs", sensitive: true },
   WCF_Training_Staff: { title: "Handler training", what: "Mark handlers' written answers, open a module early, and keep the modules and questions up to date.", area: "programs" },
   WCF_Handler_Uploads: { title: "Handler uploads", what: "See what dog handlers send in (photos, videos, receipts, dog records) and mark it seen.", area: "programs" },
   WCF_Volunteer_Staff: { title: "Event check-in and volunteers", what: "Check volunteers in and out at events, see who signed up for what, record hours, find volunteers by skill, and read and write notes on how each person did.", area: "programs" },
@@ -41,6 +42,7 @@ export const ROLES = {
   WCF_Store_Orders: { title: "Store orders", what: "Follow website shop orders from paid to shipped and mark ornaments printed. Shows the name and city an order ships to.", area: "programs" },
   WCF_Participant_Progress: { title: "Participant progress", what: "See how check-in scores change on average, for everyone and by cohort. Never one person's scores, and nothing for fewer than 5 people.", area: "programs", sensitive: true },
   WCF_Community_Moderator: { title: "Community moderator", what: "Read members' community posts with their names, show or take down a post, and post as WCF. Members can only post while someone holds this. WCF decides who.", area: "programs", sensitive: true },
+  WCF_Fitness_Viewer: { title: "Shared workout logs", what: "See how many days and minutes a week a member works out, only for members who turned sharing on in the app. Never their notes or what they did. WCF decides who.", area: "programs", sensitive: true },
   WCF_Service_Dog_Health: { title: "Service dog health answers", what: "Read the health and disability answers and family contacts on service dog applications. For the service dog team only.", area: "programs", sensitive: true },
   WCF_Development: { title: "Development", what: "See gifts, donors, grants and the donor map, make giving histories, say which payments are gifts, and work through thank-yous.", area: "admin", sensitive: true },
   WCF_Donor_Pages: { title: "Donor pages", what: "Publish what donors read: where the money goes, and the dogs, programs, events and items they can sponsor, with photos and videos. Also opens Use of funds in Finances. Shows totals only, never who gave. Figures need a named approval.", area: "admin", sensitive: true },
@@ -76,8 +78,8 @@ interface TrackInfo {
  */
 export const TRACKS = {
   WCF_Resiliency_Track: {
-    title: "Resiliency", roles: ["WCF_App_User", "WCF_Checkin_Staff", "WCF_Weekly_Checks_Staff"],
-    opens: "Resiliency classes, teams, attendance, make-up recordings (approving them too), binders, check-ins and weekly checks. Follow-ups from the interest form and members who asked for a call.",
+    title: "Resiliency", roles: ["WCF_App_User", "WCF_Checkin_Staff", "WCF_Weekly_Checks_Staff", "WCF_Class_Staff"],
+    opens: "Resiliency classes, teams, attendance, make-up recordings (approving them too), binders, check-ins, weekly checks, planning the next class, class notes and time spent on check-ins. Follow-ups from the interest form and members who asked for a call.",
     closed: "Assessment scores, high-risk flags, service dog applications, gifts and spending.",
   },
   WCF_Canine_Track: {

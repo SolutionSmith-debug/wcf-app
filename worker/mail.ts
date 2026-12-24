@@ -18,7 +18,8 @@ const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateStrin
 
 export const OUTBOX_S = 24 * 3600;
 
-interface Copy { subject: string; lead: string; steps?: string[]; code?: string; after: string[] }
+/** button: one page to open. Only for something that signs nobody in (a volunteer's hours link). */
+interface Copy { subject: string; lead: string; steps?: string[]; code?: string; button?: { text: string; url: string }; after: string[] }
 
 function copy(kind: MailKind, origin: string, code: string, facts?: ReminderFacts): Copy {
   const ignore = "If you weren't expecting this, you can ignore it. WCF will never ask you to tell anyone this code.";
@@ -104,7 +105,7 @@ export function render(kind: MailKind, origin: string, code = "", facts?: Remind
 function layout(m: Copy): { subject: string; text: string; html: string } {
   const text = [
     "Hello,", m.lead, ...(m.steps ? [m.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")] : []),
-    ...(m.code ? [`Your code: ${m.code}`] : []), ...m.after, "Warriors Choice Foundation",
+    ...(m.code ? [`Your code: ${m.code}`] : []), ...(m.button ? [`${m.button.text}: ${m.button.url}`] : []), ...m.after, "Warriors Choice Foundation",
   ].join("\n\n");
   const p = (s: string) => `<p style="margin:0 0 16px;font-size:17px;line-height:1.5">${esc(s)}</p>`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(m.subject)}</title></head>
@@ -116,6 +117,7 @@ function layout(m: Copy): { subject: string; text: string; html: string } {
 ${p("Hello,")}${p(m.lead)}
 ${m.steps ? `<ol style="margin:0 0 16px;padding-left:24px;font-size:17px;line-height:1.6">${m.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
 ${m.code ? `<p style="margin:0 0 16px;font-size:15px">Your code</p><p style="margin:0 0 20px;font-size:36px;font-weight:bold;letter-spacing:6px">${m.code}</p>` : ""}
+${m.button ? `<p style="margin:0 0 20px"><a href="${esc(m.button.url)}" style="display:inline-block;background:#DB0000;color:#FFFFFF;font-size:17px;font-weight:bold;text-decoration:none;padding:13px 22px;border-radius:4px">${esc(m.button.text)}</a></p>` : ""}
 ${m.after.map(p).join("")}
 </td></tr></table></td></tr></table></body></html>`;
   return { subject: m.subject, text, html };
@@ -131,9 +133,9 @@ export async function sendMail(env: Env, origin: string, kind: MailKind, to: str
   return send(env, kind, to, render(kind, origin, code, facts));
 }
 
-/** A note to WCF staff (not a member): a subject, a first line and the lines after it, in the same plain layout. */
-export async function deliver(env: Env, kind: string, to: string, m: { subject: string; lead: string; after: string[] }): Promise<"sent" | "outbox" | "failed"> {
-  return send(env, kind, to, layout({ subject: m.subject, lead: m.lead, after: m.after }));
+/** Any other note, such as one to WCF staff: a subject, a first line, a button if there is a page to open, and the lines after it, in the same plain layout. */
+export async function deliver(env: Env, kind: string, to: string, m: { subject: string; lead: string; button?: { text: string; url: string }; after: string[] }): Promise<"sent" | "outbox" | "failed"> {
+  return send(env, kind, to, layout({ subject: m.subject, lead: m.lead, button: m.button, after: m.after }));
 }
 
 async function send(env: Env, kind: string, to: string, m: { subject: string; text: string; html: string }): Promise<"sent" | "outbox" | "failed"> {

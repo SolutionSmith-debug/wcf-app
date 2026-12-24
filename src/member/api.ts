@@ -10,8 +10,11 @@ import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, ty
 import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
+import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { MemberAttendance } from "../lib/attendance-types";
 import type { GivingHistory } from "../lib/giving";
+import type { ClassDates } from "../lib/class-dates";
+import type { FormTimeSend } from "../lib/form-time";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
 
@@ -58,6 +61,14 @@ export const memberApi = {
   myClass: () => send<MemberClass>("/api/member/class"),
   course: () => send<MemberCourse>("/api/member/course"),
   attendance: () => send<MemberAttendance>("/api/member/attendance"),
+  classDates: () => send<ClassDates>("/api/member/class-dates"),
+  /** Both null: any time works. */
+  pickDates: (from: string | null, to: string | null) => post<ClassDates>("/class-dates", { from, to }),
+  /** start: the class day on their screen, so an answer is never saved for a class that changed. */
+  answerClass: (start: string, yes: boolean) => post<ClassDates>("/class-dates/answer", { start, yes }),
+  leaveClass: (start: string) => post<ClassDates>("/class-dates/leave", { start }),
+  /** Seconds spent on a form. keepalive: it still goes when they close the page. */
+  formTime: (v: FormTimeSend) => send<{ ok: true }>("/api/member/form-time", { method: "POST", body: JSON.stringify(v), keepalive: true }),
   classmates: () => send<MemberClassmates>("/api/member/classmates"),
   graduates: () => send<MemberGraduates>("/api/member/graduates"),
   giving: () => send<GivingHistory>("/api/member/giving"),
@@ -118,6 +129,12 @@ export const memberApi = {
   practice: () => send<PracticeLog>("/api/member/handler/practice"),
   logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string }) => post<{ session: PracticeSession }>("/handler/practice", { ...v }),
   removePractice: (ref: string) => post<{ ok: true }>(`/handler/practice/${encodeURIComponent(ref)}/remove`),
+  /** Fitness: refs come from the member's own page. */
+  fitness: () => send<MemberFitness>("/api/member/fitness"),
+  logWorkout: (v: WorkoutInput) => post<{ entry: LoggedWorkout }>("/fitness/log", { ...v }),
+  removeWorkout: (entry: string) => post<{ ok: true }>("/fitness/log/remove", { entry }),
+  joinChallenge: (challenge: string, join: boolean) => post<{ joined: boolean }>("/fitness/challenge", { challenge, join }),
+  shareFitness: (on: boolean) => post<FitnessShare>("/fitness/share", on ? { on, version: SHARE_TERMS.version } : { on }),
   certificate: () => send<MemberCertificate>("/api/member/certificate"),
   progress: () => send<MemberProgress>("/api/member/progress"),
   binderAddress: (a: BinderAddress) => post<MemberCertificate>("/binder-address", { ...a }),
@@ -196,6 +213,8 @@ export function memberError(e: unknown): string {
     case "too_many_passkeys": return "You have the most passkeys an account can have. Remove one you don't use, then add the new one.";
     case "file_too_big": return "That file is too big. Use one under 4.5 MB. A photo of the page, or a PDF saved at a smaller size, usually works.";
     case "file_type": return "We can't use that kind of file here. Check the kinds listed under the question.";
+    case "bad_dates": return "Those dates don't work. Pick a first day from today on, and a last day after it.";
+    case "class_changed": return "Your class has changed since this page opened. Have a look at the new details, then answer again.";
     case "paying": return "Your application is waiting for the card payment. Reload this page to carry on.";
     case "already": return "We already have your application, so there's nothing more to send.";
     case "changed": return "Your application is open in another window. Reload this page to carry on.";

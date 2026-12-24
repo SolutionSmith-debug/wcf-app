@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Class_Time_Confirmed__c</fullName>
+    <description>Staff confirmed the class day and time work for this person.</description>
+    <inlineHelpText>Tick once they have told you the class day and time work for them.</inlineHelpText>
+    <label>Class Time Confirmed</label>
+    <defaultValue>false</defaultValue>
+    <trackHistory>true</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

@@ -8,6 +8,9 @@ import { PersonPage } from "./pages/PersonPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { ResiliencyPage } from "./pages/ResiliencyPage";
 import { TeamsPage } from "./pages/TeamsPage";
+import { NextClassPage } from "./pages/NextClassPage";
+import { ClassNotesPage } from "./pages/ClassNotesPage";
+import { FormTimePage } from "./pages/FormTimePage";
 import { ServiceDogPage } from "./pages/ServiceDogPage";
 import { HandlerPracticePage } from "./pages/HandlerPracticePage";
 import { HandlerUploadsPage } from "./pages/HandlerUploadsPage";
@@ -20,6 +23,7 @@ import { ConnectAgentPage } from "./pages/ConnectAgentPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
 import { DonorPagesPage } from "./pages/DonorPagesPage";
 import { SponsorSharePage } from "./pages/SponsorSharePage";
+import { FitnessPage } from "./pages/FitnessPage";
 import { WeeklyChecksPage } from "./pages/WeeklyChecksPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
 import { MergePage, MergePairPage } from "./pages/MergePage";
@@ -62,6 +66,9 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "people" && <PeoplePage />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
+      {route.name === "nextClass" && <NextClassPage cohort={route.cohort} />}
+      {route.name === "classNotes" && <ClassNotesPage key={route.cohort} cohort={route.cohort} />}
+      {route.name === "formTime" && <FormTimePage />}
       {route.name === "dropoff" && <DropOffPage since={route.since} />}
       {route.name === "progress" && <ProgressPage group={route.group} area={route.area} point={route.point} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
@@ -74,6 +81,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "training" && <TrainingStaffPage />}
       {route.name === "donorPages" && <DonorPagesPage tab={route.tab} />}
       {route.name === "sponsorShare" && <SponsorSharePage />}
+      {route.name === "fitness" && <FitnessPage tab={route.tab} />}
       {route.name === "weeklyChecks" && <WeeklyChecksPage tab={route.tab} week={route.week} cohort={route.cohort} />}
       {route.name === "mergePair" && <MergePairPage keep={route.keep} gone={route.gone} />}
       {route.name === "merge" && <MergePage id={route.id} />}
