@@ -55,7 +55,7 @@ private class WCF_MemberDogHealthTest {
         System.assertEquals(200, post('heat', mark).get('_status'), 'an earlier heat can be added');
         for (Object bad : new List<Object>{ day(-1), '2026-02-30', 'yesterday', null }) {
             mark.put('on', bad);
-            System.assertEquals('bad_request', post('heat', mark).get('error'), String.valueOf(bad));
+            System.assertEquals('bad_request', post('heat', mark).get('error'), 'day: ' + bad);
         }
         mark.put('on', day(400));
         mark.put('signs', new List<String>{ 'Something else' });
