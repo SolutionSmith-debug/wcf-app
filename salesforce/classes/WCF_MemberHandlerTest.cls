@@ -300,7 +300,7 @@ private class WCF_MemberHandlerTest {
 
         for (Object bad : new List<Object>{ 101, -1, 12.5, '50', null }) {
             f.put('percent', bad);
-            System.assertEquals(400, post('practice/level', f).get('_status'), bad);
+            System.assertEquals(400, post('practice/level', f).get('_status'), 'percent ' + bad);
         }
         f.put('percent', 10);
         f.put('skill', 'Juggling');
