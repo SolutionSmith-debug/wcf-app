@@ -2,8 +2,10 @@
  * WCF_AppWorkbook: the staff page "Workbook questions" of the WCF web app (Seth and A.J., Dec 24 2026): what members ask and
  * say in the lessons, in one place, with a list of the questions WCF keeps getting.
  *
+ *   GET  /services/apexrest/wcfworkbook/v1/tabs         which parts of the page this person gets
  *   GET  /services/apexrest/wcfworkbook/v1/questions    questions, unanswered first, and the common questions with how often each was asked
- *   GET  /services/apexrest/wcfworkbook/v1/said         thoughts, and answers to prompts WCF reads
+ *   GET  /services/apexrest/wcfworkbook/v1/said         thoughts, and answers to the prompts WCF asked to hear about
+ *   GET  /services/apexrest/wcfworkbook/v1/notes        members' notes, and their answers to every other prompt
  *   GET  /services/apexrest/wcfworkbook/v1/prompts      every prompt, drafts included
  *   POST /services/apexrest/wcfworkbook/v1/answer       {"id","answer":"..."|null,"change"}   null = answered in person. change = it was answered before
  *   POST /services/apexrest/wcfworkbook/v1/faq/link     {"id","faq"}                          put a question with a common one, or take it off (null)
@@ -15,8 +17,12 @@
  * WHO. The class side: the Class planning role (WCF_Class_Staff). The dogs side: whoever may mark handlers' quizzes
  * (WCF_Training_Staff). A track sees its own side only. Prompts are read by either, and changed by any admin (WCF_Admins).
  *
- * WHAT THEY GET. Only what members were told WCF reads: every query here says Shared__c = true, and nothing says that
- * private ones exist, except that a prompt somebody answered can't be deleted. Nobody sees or answers their own, as a participant.
+ * NOTES (Seth, Dec 24 2026: "The back office should be able to read private notes", meaning "super admins, resiliency, program managers /
+ * facilitators, and moderators", and "service dogs staff should absolutely have dog lesson notes"): super admins and community moderators read
+ * both sides', everyone else the side they work on. noteSides alone says who, so a change of mind is a change there.
+ *
+ * WHAT THEY GET. Only what members were told WCF can read: every query here says Shared__c = true (WCF_Workbook), and nothing says
+ * that older private ones exist, except that a prompt somebody answered can't be deleted. Nobody sees or answers their own, as a participant.
  * A member never learns who answered, and never sees the list of common questions (A.J. and Seth: for the back office).
  *
  * Nobody has access to the workbook objects, so the inner class Records reads and writes them past sharing, only after the
@@ -34,8 +40,10 @@ global with sharing class WCF_AppWorkbook {
         try {
             String r = WCF_Fitness.route(req, BASE);
             if (!req.params.isEmpty()) throw WCF_Fitness.stop(400, 'bad_request');
-            if (r == 'questions') WCF_Fitness.send(200, questions());
+            if (r == 'tabs') WCF_Fitness.send(200, tabs());
+            else if (r == 'questions') WCF_Fitness.send(200, questions());
             else if (r == 'said') WCF_Fitness.send(200, said());
+            else if (r == 'notes') WCF_Fitness.send(200, notes());
             else if (r == 'prompts') WCF_Fitness.send(200, prompts());
             else throw WCF_Fitness.stop(404, 'not_found');
         } catch (Exception e) { WCF_Fitness.failed('WCF_AppWorkbook', e); }
@@ -76,6 +84,17 @@ global with sharing class WCF_AppWorkbook {
         if (s.isEmpty()) throw WCF_Fitness.stop(403, 'forbidden');
         return s;
     }
+    /** The one place that says whose notes this person may read. */
+    public static List<String> noteSides() {
+        if (FeatureManagement.checkPermission(WCF_Admins.SUPER_PERM) || FeatureManagement.checkPermission(WCF_Forum.PERM)) return new List<String>{ 'Class', 'Dogs' };
+        return sides();
+    }
+    static Map<String, Object> tabs() {
+        List<String> s = sides(), n = noteSides();
+        Boolean admin = WCF_Admins.me();
+        if (s.isEmpty() && n.isEmpty() && !admin) throw WCF_Fitness.stop(403, 'forbidden');
+        return new Map<String, Object>{ 'sides' => named(s), 'notes' => named(n), 'admin' => admin };
+    }
     static List<String> named(List<String> stored) {
         List<String> out = new List<String>();
         for (String s : stored) out.add(WCF_Workbook.side(s));
@@ -104,7 +123,14 @@ global with sharing class WCF_AppWorkbook {
 
     static Map<String, Object> said() {
         List<String> s = mine();
-        List<WCF_Workbook_Entry__c> all = REC.said(s, SAID_MAX);
+        return written('said', s, REC.said(s, SAID_MAX));
+    }
+    static Map<String, Object> notes() {
+        List<String> s = noteSides();
+        if (s.isEmpty()) throw WCF_Fitness.stop(403, 'forbidden');
+        return written('notes', s, REC.notes(s, SAID_MAX));
+    }
+    static Map<String, Object> written(String name, List<String> s, List<WCF_Workbook_Entry__c> all) {
         Map<String, String> titles = WCF_Workbook.titles();
         Map<Id, Contact> people = people(all);
         List<Object> rows = new List<Object>();
@@ -114,7 +140,7 @@ global with sharing class WCF_AppWorkbook {
             v.putAll(new Map<String, Object>{ 'kind' => e.Kind__c, 'topic' => e.Topic__c, 'asked' => e.Prompt_Text__c });
             rows.add(v);
         }
-        return new Map<String, Object>{ 'sides' => named(s), 'said' => rows, 'more' => all.size() == SAID_MAX };
+        return new Map<String, Object>{ 'sides' => named(s), name => rows, 'more' => all.size() == SAID_MAX };
     }
 
     static Map<Id, Contact> people(List<WCF_Workbook_Entry__c> es) {
@@ -216,7 +242,7 @@ global with sharing class WCF_AppWorkbook {
         for (WCF_Workbook_Prompt__c p : WCF_Workbook.prompts(false)) if (admin || p.Side__c == null || s.contains(p.Side__c)) out.add(view(p, n.get(p.Id)));
         return new Map<String, Object>{ 'sides' => named(s), 'admin' => admin, 'prompts' => out };
     }
-    /** answers: only the ones WCF reads are counted. used: somebody answered it, so it can't be deleted. */
+    /** answers: only the ones staff can read are counted. used: somebody answered it, so it can't be deleted. */
     static Map<String, Object> view(WCF_Workbook_Prompt__c p, List<Integer> n) {
         Map<String, Object> v = WCF_Workbook.view(p);
         v.putAll(new Map<String, Object>{ 'version' => version(p), 'side' => WCF_Workbook.side(p.Side__c), 'n' => WCF_Workbook.whole(p.Number__c), 'order' => WCF_Workbook.whole(p.Place__c),
@@ -281,7 +307,12 @@ global with sharing class WCF_AppWorkbook {
         }
         List<WCF_Workbook_Entry__c> said(List<String> s, Integer most) {
             return [SELECT Id, Member__c, Side__c, Number__c, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt_Text__c, Body__c, CreatedDate
-                FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND Kind__c IN (:WCF_Workbook.THOUGHT, :WCF_Workbook.ANSWER) AND Side__c IN :s ORDER BY CreatedDate DESC, Name DESC LIMIT :most];
+                FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.THOUGHT OR (Kind__c = :WCF_Workbook.ANSWER AND Prompt__r.Shared__c = true)) AND Side__c IN :s ORDER BY CreatedDate DESC, Name DESC LIMIT :most];
+        }
+        List<WCF_Workbook_Entry__c> notes(List<String> s, Integer most) {
+            return [SELECT Id, Member__c, Side__c, Number__c, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt_Text__c, Body__c, CreatedDate
+                FROM WCF_Workbook_Entry__c WHERE Shared__c = true AND (Kind__c = :WCF_Workbook.NOTE OR (Kind__c = :WCF_Workbook.ANSWER AND (Prompt__c = null OR Prompt__r.Shared__c = false))) AND Side__c IN :s
+                ORDER BY CreatedDate DESC, Name DESC LIMIT :most];
         }
         WCF_Workbook_Entry__c one(Id eid, List<String> s) {
             List<WCF_Workbook_Entry__c> es = [SELECT Id, Member__c, Side__c, Number__c, Slide_Number__c, Slide_Title__c, Body__c, CreatedDate, Answered__c, Answer__c, Answered_On__c, Answered_By__c, Faq__c
@@ -299,7 +330,7 @@ global with sharing class WCF_AppWorkbook {
             for (AggregateResult a : [SELECT Faq__c f, COUNT(Id) n, MAX(CreatedDate) latest FROM WCF_Workbook_Entry__c WHERE Faq__c IN :ids AND Shared__c = true GROUP BY Faq__c]) out.put((Id) a.get('f'), a);
             return out;
         }
-        /** How many answers each prompt has, and how many of those WCF reads. pid null = every prompt. */
+        /** How many answers each prompt has, and how many of those staff can read. pid null = every prompt. */
         Map<Id, List<Integer>> answers(Id pid) {
             Map<Id, List<Integer>> out = new Map<Id, List<Integer>>();
             for (AggregateResult a : [SELECT Prompt__c p, Shared__c s, COUNT(Id) n FROM WCF_Workbook_Entry__c WHERE Prompt__c != null GROUP BY Prompt__c, Shared__c]) {

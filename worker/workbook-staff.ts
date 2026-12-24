@@ -1,7 +1,9 @@
 // The staff page "Workbook questions": /api/workbook/* (Seth and A.J., Dec 24 2026).
 //
+//   GET  /tabs                      which parts of the page this person gets: the sides they answer for, whose notes, and whether they keep the prompts
 //   GET  /questions                 what members asked in the lessons, unanswered first, and the common questions
-//   GET  /said                      their thoughts, and answers to the prompts WCF reads
+//   GET  /said                      their thoughts, and answers to the prompts WCF asked to hear about
+//   GET  /notes                     their notes, and answers to every other prompt. Each look is logged
 //   GET  /prompts                   every prompt, drafts included
 //   POST /questions/:id/answer      {answer, change}      answer null = answered in person; change = it was answered before
 //   POST /questions/:id/faq         {faq}                 put it with a common question, or null to take it off
@@ -11,7 +13,8 @@
 //   POST /prompts/:id/show | hide | remove   {version}    any admin
 //
 // The Apex class WCF_AppWorkbook decides who gets an answer, as the signed-in person: the Class planning role for the class,
-// the Handler training role for the dogs' side. It never sends a member's private note, and never says that there is one.
+// the Handler training role for the dogs' side, and noteSides there says who reads notes (Seth, Dec 24 2026: super admins, Resiliency
+// managers and facilitators, moderators, and service dog staff for the dog lessons). It never sends one that was written while notes were still private.
 // The common questions are for staff: no member route gives them (A.J. and Seth). The activity log gets the record and the step only:
 // never the words. No AI agent tool reads or writes any of this, no export, and none may be added.
 
@@ -27,7 +30,7 @@ import { SampleStop, sampleStaffWorkbook } from "./workbook-sample";
 import { oneLine, prose } from "../src/lib/donor-pages";
 import {
   SIDES, THOUGHT_TOPICS, WORKBOOK_MAX, byAsked, isLesson, isSide, isWorkbookRefusal, promptProblems,
-  type Faq, type PromptWords, type Side, type StaffEntry, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid, type StaffThought, type WorkbookRefusal,
+  type Faq, type PromptWords, type Side, type StaffEntry, type StaffNotes, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid, type StaffTabs, type StaffThought, type WorkbookRefusal,
 } from "../src/lib/workbook";
 
 export const workbookStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -53,8 +56,8 @@ export function shapeQuestion(raw: unknown): StaffQuestion | null {
   const o = obj(raw), r = row(o);
   return r && { ...r, answered: o.answered === true, answer: text(o.answer, WORKBOOK_MAX.answer), answeredBy: line(o.answeredBy, 121), answeredOn: day(o.answeredOn), faq: isId(o.faq) ? o.faq : null };
 }
-export function shapeSaid(raw: unknown): StaffThought | null {
-  const o = obj(raw), r = row(o), kind = o.kind === "Thought" || o.kind === "Answer" ? o.kind : null;
+export function shapeSaid(raw: unknown, from: "said" | "notes"): StaffThought | null {
+  const o = obj(raw), r = row(o), mine = from === "notes" ? "Note" as const : "Thought" as const, kind = o.kind === "Answer" ? "Answer" as const : o.kind === mine ? mine : null;
   return r && kind && { ...r, kind, topic: THOUGHT_TOPICS.find((t) => t === o.topic) ?? null, asked: line(o.asked, WORKBOOK_MAX.prompt) };
 }
 export const shapeFaqs = (raw: unknown): Faq[] => list(raw, 300).flatMap((o): Faq[] => {
@@ -115,6 +118,14 @@ const typed = (x: unknown, max: number, tidy: (s: string) => string): string | n
 
 // ── what members ask and say ─────────────────────────────────────────────────
 
+workbookStaff.get("/tabs", async (c) => {
+  try {
+    const r = await ask(c, "/tabs");
+    return c.json({ sides: sidesIn(r.sides), notes: sidesIn(r.notes), admin: r.admin === true } satisfies StaffTabs);
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
 workbookStaff.get("/questions", async (c) => {
   try {
     const r = await ask(c, "/questions");
@@ -126,8 +137,18 @@ workbookStaff.get("/questions", async (c) => {
 workbookStaff.get("/said", async (c) => {
   try {
     const r = await ask(c, "/said");
-    return c.json({ sides: sidesIn(r.sides), said: list(r.said, 600).flatMap((q) => shapeSaid(q) ?? []), more: r.more === true } satisfies StaffSaid);
+    return c.json({ sides: sidesIn(r.sides), said: list(r.said, 600).flatMap((q) => shapeSaid(q, "said") ?? []), more: r.more === true } satisfies StaffSaid);
   } catch (e) {
+    return trouble(c, e);
+  }
+});
+workbookStaff.get("/notes", async (c) => {
+  try {
+    const r = await ask(c, "/notes");
+    await log(c, "workbook.notes", null, "opened");
+    return c.json({ sides: sidesIn(r.sides), notes: list(r.notes, 600).flatMap((q) => shapeSaid(q, "notes") ?? []), more: r.more === true } satisfies StaffNotes);
+  } catch (e) {
+    await log(c, "workbook.notes", null, "opened", e);
     return trouble(c, e);
   }
 });

@@ -4,7 +4,7 @@ import { ApiError } from "../lib/api";
 import { onLink } from "../lib/router";
 import { useAtHash } from "../lib/useAtHash";
 import {
-  THOUGHT_TOPICS, WORKBOOK_MAX, bySection, lessonHref, lessonName, lessonsOf, sharedFor,
+  READ_BY, THOUGHT_TOPICS, WORKBOOK_MAX, bySection, lessonHref, lessonName, lessonsOf,
   type EntryKind, type Side, type ThoughtTopic, type WorkbookEntry, type WorkbookPage, type WorkbookPrompt,
 } from "../lib/workbook";
 import { memberApi, memberError } from "./api";
@@ -12,15 +12,13 @@ import { Sure, SupportNote, useActs, whichDay } from "./forum-parts";
 import { Message, useMemberRead } from "./parts";
 
 type Slide = { n: number; title: string };
-const MINE = "Only you can see this. WCF doesn’t read it.";
-const THEIRS = "WCF reads this, with your name on it.";
-/** Said beside every box WCF reads. Never when anyone will read it. */
-const NOT_NOW = "Nobody reads it right away. If you need help now, call 988 and press 1.";
+/** Once at the top, never under a box (Seth, Dec 24 2026). */
+const ReadBy = () => <p className="book-readby">{READ_BY}</p>;
 
 function bookError(e: unknown): string {
   if (e instanceof ApiError) {
     switch (e.code) {
-      case "workbook_changed": return "WCF changed this question a moment ago. Your words are still in the box: copy them, then reload the page.";
+      case "workbook_changed": return "This page changed a moment ago. Your words are still in the box: copy them, then reload the page.";
       case "workbook_answered": return "WCF has already answered this, so it can’t be changed. Reload the page to read the answer, or ask a new question.";
       case "workbook_full": return "Your workbook is full. Remove something you don’t need, then try again.";
       case "bad_details": return `Write something first, and keep it under ${WORKBOOK_MAX.text.toLocaleString("en-US")} characters.`;
@@ -58,11 +56,10 @@ export function useBook(side: Side, n: number, onEnd: (why: string) => void): Bo
   const save: Book["save"] = (where, v) => {
     setAt(where);
     return act(async () => {
-      const shared = v.entry ? v.entry.shared : sharedFor(v.kind, v.prompt ?? null);
-      const done = await memberApi.workbookSave({ side, n, kind: v.kind, topic: v.topic ?? null, prompt: v.prompt?.ref ?? null, entry: v.entry?.ref ?? null, slide: v.slide ?? null, text: v.text, shared });
+      const done = await memberApi.workbookSave({ side, n, kind: v.kind, topic: v.topic ?? null, prompt: v.prompt?.ref ?? null, entry: v.entry?.ref ?? null, slide: v.slide ?? null, text: v.text, shared: v.entry?.shared ?? true });
       setEntries((all) => (v.entry ? all.map((e) => (e.ref === v.entry!.ref ? done.entry : e)) : [done.entry, ...all]));
       if (done.support) setSupport((x) => x + 1);
-      return v.entry ? "Saved." : v.kind === "Question" ? "Sent to WCF. The answer will show here." : shared ? "Saved, and WCF can read it." : "Saved. Only you can see it.";
+      return v.entry ? "Saved." : v.kind === "Question" ? "Sent to WCF. The answer will show here." : v.kind === "Thought" ? "Sent to WCF." : "Saved.";
     });
   };
   const remove: Book["remove"] = (where, e) => {
@@ -88,8 +85,8 @@ function Said({ book, at }: { book: Book; at: string }) {
 }
 
 /** One box. at names it, so words not saved yet are still there after a look at another slide. */
-function Box({ book, at, label, hint, was = "", button, hold = false, onSave, onCancel }: {
-  book: Book; at: string; label: string; hint: string; was?: string; button: string; hold?: boolean; onSave: (text: string) => Promise<boolean>; onCancel?: () => void;
+function Box({ book, at, label, was = "", button, hold = false, onSave, onCancel }: {
+  book: Book; at: string; label: string; was?: string; button: string; hold?: boolean; onSave: (text: string) => Promise<boolean>; onCancel?: () => void;
 }) {
   const id = useId();
   const [text, setText] = useState(() => book.drafts.get(at) ?? was);
@@ -111,8 +108,8 @@ function Box({ book, at, label, hint, was = "", button, hold = false, onSave, on
     <form className="book-box" onSubmit={submit}>
       <div className="field">
         <label htmlFor={id}>{label}</label>
-        <textarea ref={ref} id={id} rows={4} value={text} maxLength={WORKBOOK_MAX.text * 2} aria-describedby={`${id}-h`} onChange={(e) => type(e.target.value)} />
-        <p className="hint" id={`${id}-h`}>{hint}{left < 200 ? ` ${left >= 0 ? `${left} characters left.` : `${-left} characters too long.`}` : ""}</p>
+        <textarea ref={ref} id={id} rows={4} value={text} maxLength={WORKBOOK_MAX.text * 2} aria-describedby={left < 200 ? `${id}-h` : undefined} onChange={(e) => type(e.target.value)} />
+        {left < 200 && <p className="hint" id={`${id}-h`}>{left >= 0 ? `${left} characters left.` : `${-left} characters too long.`}</p>}
       </div>
       <div className="search-row">
         <button type="submit" className="btn-red" disabled={book.busy || hold || !text.trim() || left < 0}>{book.busy ? "Saving…" : button}</button>
@@ -123,9 +120,9 @@ function Box({ book, at, label, hint, was = "", button, hold = false, onSave, on
 }
 
 const WAYS = [
-  { kind: "Note", name: "Take a note", label: "Your note", button: "Save my note", hint: MINE },
-  { kind: "Question", name: "Ask a question", label: "Your question", button: "Send my question", hint: `${THEIRS} The answer shows here. ${NOT_NOW}` },
-  { kind: "Thought", name: "Say what you think", label: "In your words", button: "Send", hint: `${THEIRS} It helps WCF make the lesson better. ${NOT_NOW}` },
+  { kind: "Note", name: "Take a note", label: "Your note", button: "Save my note" },
+  { kind: "Question", name: "Ask a question", label: "Your question", button: "Send my question" },
+  { kind: "Thought", name: "Say what you think", label: "In your words", button: "Send" },
 ] as const;
 
 /** Take a note, ask a question, or say what you think. One box at a time. */
@@ -149,14 +146,14 @@ function Writer({ book, slide, labelledBy }: { book: Book; slide: Slide | null; 
         </>
       )}
       {way && (
-        <Box key={way.kind} book={book} at={`${place}-${way.kind}`} label={way.label} hint={way.hint} button={way.button} hold={way.kind === "Thought" && !topic}
+        <Box key={way.kind} book={book} at={`${place}-${way.kind}`} label={way.label} button={way.button} hold={way.kind === "Thought" && !topic}
           onSave={(text) => book.save(place, { kind: way.kind, topic: way.kind === "Thought" ? topic : null, slide, text })} onCancel={() => { setOpen(null); setTopic(null); }} />
       )}
     </div>
   );
 }
 
-/** Something they wrote, with who can read it, WCF's answer, and a way to change or remove it. */
+/** Something they wrote, WCF's answer, and a way to change or remove it. */
 function Entry({ book, e, where = false, plain = false }: { book: Book; e: WorkbookEntry; where?: boolean; plain?: boolean }) {
   const [doing, setDoing] = useState<"edit" | "remove" | null>(null);
   const at = `e-${e.ref}`, name = e.kind === "Thought" ? (e.topic ?? "Something else").replace("'", "’") : e.kind;
@@ -166,10 +163,9 @@ function Entry({ book, e, where = false, plain = false }: { book: Book; e: Workb
         {!plain && <strong>{name}</strong>}
         <span>{whichDay(`${e.on}T12:00:00`)}</span>
         {where && e.slide && <span>Slide {e.slide.n}{e.slide.title && `: ${e.slide.title}`}</span>}
-        <span className="book-who">{e.shared ? "WCF can read this" : "Only you"}</span>
       </p>
       {doing === "edit" ? (
-        <Box book={book} at={`${at}-edit`} was={e.text} label="Change your words" hint={e.shared ? THEIRS : MINE} button="Save"
+        <Box book={book} at={`${at}-edit`} was={e.text} label="Change your words" button="Save"
           onSave={(text) => book.save(at, { kind: e.kind, topic: e.topic, entry: e, slide: e.slide, text })} onCancel={() => setDoing(null)} />
       ) : <p className="book-text">{e.text}</p>}
       {e.answered && (
@@ -187,7 +183,7 @@ function Entry({ book, e, where = false, plain = false }: { book: Book; e: Workb
       )}
       {doing === "remove" && (
         <Sure label="Remove this" busy={book.busy} yes="Remove it" no="Keep it" onYes={() => void book.remove("list", e)} onNo={() => setDoing(null)}>
-          Remove this for good?{e.shared && " WCF won’t be able to read it any more either."}
+          Remove this for good? WCF won&rsquo;t be able to read it any more either.
         </Sure>
       )}
       <Said book={book} at={at} />
@@ -214,7 +210,7 @@ function Prompt({ book, p }: { book: Book; p: WorkbookPrompt }) {
       {p.help && p.help.split(/\n+/).map((x, i) => <p key={i} className="book-help">{x}</p>)}
       <Said book={book} at={at} />
       {(mine.length === 0 || p.again) && (open ? (
-        <Box book={book} at={at} label="Your answer" hint={p.shared ? `${THEIRS} ${NOT_NOW}` : MINE} button="Save my answer"
+        <Box book={book} at={at} label="Your answer" button="Save my answer"
           onSave={(text) => book.save(at, { kind: "Answer", prompt: p, text })} onCancel={() => setOpen(false)} />
       ) : (
         <p><button type="button" className="btn-line" onClick={() => setOpen(true)}>{mine.length ? "Write another" : "Write your answer"}<span className="sr-only">: {p.text}</span></button></p>
@@ -240,7 +236,7 @@ export function SlideNotes({ book, slide }: { book: Book; slide: Slide }) {
     <section className="panel" aria-labelledby="slide-book-h">
       <div className="panel-head"><h2 id="slide-book-h">Your notes on this slide</h2></div>
       <Down book={book} />
-      {book.page && <><Writer book={book} slide={slide} labelledBy="slide-book-h" /><Entries book={book} list={here} /></>}
+      {book.page && <><ReadBy /><Writer book={book} slide={slide} labelledBy="slide-book-h" /><Entries book={book} list={here} /></>}
     </section>
   );
 }
@@ -257,6 +253,7 @@ export function ModuleBook({ book, lesson }: { book: Book; lesson: boolean }) {
     <section className="panel book-all" aria-labelledby="book-h">
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary><h2 id="book-h" tabIndex={-1}>Your Module {book.n} workbook</h2><span className="progress">{[prompts.length > 0 && `${answered(book, prompts)} of ${prompts.length} questions answered`, wrote.length > 0 && `${wrote.length} ${wrote.length === 1 ? "note" : "notes"}`].filter(Boolean).join(", ") || "Nothing written yet"}</span></summary>
+        <ReadBy />
         {bySection(prompts).map((s) => (
           <div key={s.section ?? ""} className="book-part">
             {s.section && <p className="book-section">{s.section}</p>}
@@ -290,10 +287,11 @@ export function WeekBookPage({ week, onEnd }: { week: number; onEnd: (why: strin
       <Down book={book} />
       {book.page && (
         <>
+          <ReadBy />
           <section className="panel" aria-labelledby="write-h">
             <div className="panel-head"><h2 id="write-h">Notes and questions</h2></div>
             <Writer book={book} slide={null} labelledBy="write-h" />
-            <Entries book={book} list={wrote} empty="Write here during class or after. Your notes stay yours." />
+            <Entries book={book} list={wrote} empty="Write here during class or after." />
           </section>
           {sections.map((s, i) => (
             <section key={s.section ?? ""} className="panel" aria-labelledby={`part-${i}`}>
@@ -315,7 +313,7 @@ export function WorkbookPanel({ onEnd, pdf }: { onEnd: (why: string) => void; pd
     <section className="panel" aria-labelledby="book-h">
       <div className="panel-head"><h2 id="book-h">Your workbook</h2></div>
       <p>Take notes, answer each week&rsquo;s questions and ask WCF anything. Pick a week.</p>
-      {news.map((p) => <p key={p.n} className="notice-plain"><a href={lessonHref("class", p.n)} onClick={onLink}>WCF answered your question in {lessonName("class", p.n)}</a></p>)}
+      {news.map((p) => <p key={p.n} className="notice-plain"><a className="go" href={lessonHref("class", p.n)} onClick={onLink}>WCF answered your question in {lessonName("class", p.n)}</a></p>)}
       <nav className="book-weeks" aria-label="Workbook weeks">
         {lessonsOf("class").map((w) => {
           const wrote = places.some((p) => p.n === w && p.written > 0);

@@ -1,4 +1,5 @@
 /* The workbook in the lessons: what members write (src/member/Workbook.tsx), and what staff read (src/pages/WorkbookPage.tsx). */
+.book-readby { margin: 0 0 16px; max-width: 72ch; }
 .book-write { margin: 0 0 16px; }
 .book-write .chip { min-height: 44px; }
 .book-about { margin: 16px 0 8px; font-weight: 700; }

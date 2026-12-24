@@ -9,13 +9,13 @@ import { navigate } from "../lib/router";
 import { useData } from "../lib/useData";
 import {
   SIDE_LABEL, SIDES, WORKBOOK_MAX, lessonName, lessonsOf, promptProblems, saidByLesson,
-  type Faq, type PromptWords, type Side, type StaffEntry, type StaffPrompt, type StaffQuestion,
+  type Faq, type PromptWords, type Side, type StaffEntry, type StaffPrompt, type StaffQuestion, type StaffThought,
 } from "../lib/workbook";
-import { answerQuestion, getPrompts, getQuestions, getSaid, putWith, removeFaq, saveFaq, savePrompt, movedOn, turnPrompt, workbookError } from "../lib/workbook-api";
+import { answerQuestion, getNotes, getPrompts, getQuestions, getSaid, getTabs, putWith, removeFaq, saveFaq, savePrompt, movedOn, turnPrompt, workbookError } from "../lib/workbook-api";
 
-export type WorkbookTab = "questions" | "said" | "faq" | "prompts";
+export type WorkbookTab = "questions" | "said" | "notes" | "faq" | "prompts";
 const TABS: { key: WorkbookTab; label: string }[] = [
-  { key: "questions", label: "Questions" }, { key: "said", label: "What they said" }, { key: "faq", label: "Questions we get" }, { key: "prompts", label: "Prompts" },
+  { key: "questions", label: "Questions" }, { key: "said", label: "What they said" }, { key: "notes", label: "Notes" }, { key: "faq", label: "Questions we get" }, { key: "prompts", label: "Prompts" },
 ];
 const href = (tab: WorkbookTab, side: Side | null) => {
   const q = new URLSearchParams({ ...(tab === "questions" ? {} : { tab }), ...(side ? { side } : {}) }).toString();
@@ -25,17 +25,22 @@ const href = (tab: WorkbookTab, side: Side | null) => {
 /**
  * Workbook questions (staff): what members ask and say in the class and dog lessons, together in one place, the questions WCF
  * keeps getting, and the prompts members answer (Seth and A.J., Dec 24 2026). The class side is for the Class planning role, the
- * dogs' side for the Handler training role, and any admin keeps the prompts. A private note never reaches this page.
+ * dogs' side for the Handler training role, and any admin keeps the prompts. Notes are for super
+ * admins, community moderators and whoever works on that side (Seth, Dec 24 2026); each look is logged, and the member's own page says that staff can read them.
  */
 export function WorkbookPage({ tab, side }: { tab: WorkbookTab; side: Side | null }) {
+  const { data: mine, err } = useData(getTabs, "workbook-tabs", { text: workbookError });
+  const tabs = TABS.filter(({ key }) => mine && (key === "notes" ? mine.notes.length : mine.sides.length || (key === "prompts" && mine.admin)));
+  const now = tabs.find((t) => t.key === tab)?.key ?? tabs[0]?.key;
   return (
     <>
       <div className="page-head">
         <h1>Workbook questions</h1>
-        <p className="fresh">What members ask and say in their lessons. Their private notes stay private.</p>
+        <p className="fresh">What members ask, say and write down in their lessons.</p>
       </div>
-      <PageTabs label="Workbook questions" tabs={TABS.map((t) => ({ href: href(t.key, side), label: t.label, on: t.key === tab }))} />
-      {tab === "questions" ? <Questions side={side} /> : tab === "said" ? <Said side={side} /> : tab === "faq" ? <Common side={side} /> : <Prompts side={side} />}
+      {!mine && <Waiting err={err} />}
+      {tabs.length > 0 && <PageTabs label="Workbook questions" tabs={tabs.map((t) => ({ href: href(t.key, side), label: t.label, on: t.key === now }))} />}
+      {now === "questions" ? <Questions side={side} /> : now === "said" || now === "notes" ? <Said key={now} tab={now} side={side} /> : now === "faq" ? <Common side={side} /> : now === "prompts" ? <Prompts side={side} /> : null}
     </>
   );
 }
@@ -222,13 +227,19 @@ function Group({ q, faqs, onNow, onNew, onMoved, onClose }: QuestionProps & { on
 
 // ── what they said ───────────────────────────────────────────────────────────
 
-function Said({ side }: { side: Side | null }) {
-  const { data: d, err } = useData(getSaid, "workbook-said", { text: workbookError });
+type Wrote = { sides: Side[]; rows: StaffThought[]; more: boolean };
+const readSaid = async (): Promise<Wrote> => { const d = await getSaid(); return { ...d, rows: d.said }; };
+const readNotes = async (): Promise<Wrote> => { const d = await getNotes(); return { ...d, rows: d.notes }; };
+
+/** By lesson: thoughts and the answers WCF asked to hear about, or notes and every other answer. */
+function Said({ tab, side }: { tab: "said" | "notes"; side: Side | null }) {
+  const { data: d, err } = useData(tab === "said" ? readSaid : readNotes, `workbook-${tab}`, { text: workbookError });
   if (!d) return <Waiting err={err} />;
-  const groups = saidByLesson(d.said.filter((s) => !side || s.side === side));
+  const groups = saidByLesson(d.rows.filter((s) => !side || s.side === side));
   return (
     <>
-      <Sides sides={d.sides} side={side} tab="said" />
+      <Sides sides={d.sides} side={side} tab={tab} />
+      {tab === "notes" && <p className="hint">Notes and worksheet answers. Members are told that staff can read them. Each time this page is opened, it is logged.</p>}
       {groups.length === 0 && <p className="notice-plain">Nobody has written anything here yet.</p>}
       {groups.map((g) => (
         <Section key={g.key} id={`wb-${g.key}`} title={`${lessonName(g.side, g.n)}${g.title ? `: ${g.title}` : ""}`} count={g.rows.length}>
@@ -236,7 +247,7 @@ function Said({ side }: { side: Side | null }) {
           <FirstRows rows={g.rows} what="entries" first={8}>
             {(shown) => (
               <ul className="book-list">
-                {shown.map((s) => <li key={s.id} className="book-entry"><Head e={s} lesson={false} /><p className="book-topic">{(s.topic ?? s.asked ?? "Answer").replace("'", "’")}</p><Lines text={s.text} /></li>)}
+                {shown.map((s) => <li key={s.id} className="book-entry"><Head e={s} lesson={false} /><p className="book-topic">{(s.topic ?? s.asked ?? s.kind).replace("'", "’")}</p><Lines text={s.text} /></li>)}
               </ul>
             )}
           </FirstRows>
@@ -380,9 +391,9 @@ function PromptRow({ p, admin, onDone, onMoved }: { p: StaffPrompt; admin: boole
     <li className="book-entry">
       <p className="book-meta">
         <strong>{p.shown ? "Shown" : "Hidden"}</strong>
-        <span>{p.shared ? "WCF reads the answers" : "Private to the member"}</span>
+        <span>{p.shared ? "Answers go to What they said" : "Answers go to Notes"}</span>
         {p.again && <span>Can be answered again</span>}
-        {p.shared && p.answers > 0 && <span>{p.answers} {p.answers === 1 ? "answer" : "answers"}</span>}
+        {p.answers > 0 && <span>{p.answers} {p.answers === 1 ? "answer" : "answers"}</span>}
       </p>
       {p.section && <p className="book-topic">{p.section}</p>}
       <h3 className="book-q">{p.text}</h3>
@@ -395,7 +406,7 @@ function PromptRow({ p, admin, onDone, onMoved }: { p: StaffPrompt; admin: boole
         </div>
       ) : (
         <div className="row-actions">
-          {p.shown ? <button type="button" className="btn-line" disabled={busy} onClick={() => turn("hide", "Hidden. What members already wrote stays theirs.")}>Hide{name}</button>
+          {p.shown ? <button type="button" className="btn-line" disabled={busy} onClick={() => turn("hide", "Hidden. What members already wrote stays in their workbook.")}>Hide{name}</button>
             : <button type="button" className="btn-line" disabled={busy} onClick={() => turn("show", "Members can see it now.")}>Show to members{name}</button>}
           <button type="button" className="link-btn" disabled={busy} onClick={() => setDoing("edit")}>Change{name}</button>
           {!p.shown && !p.used && <button type="button" className="link-btn" disabled={busy} onClick={() => setDoing("remove")}>Delete{name}</button>}
@@ -433,9 +444,8 @@ function PromptForm({ p, onDone, onMoved, onCancel }: { p: StaffPrompt | null; o
       <div className="field"><label htmlFor={`${id}-h`}>Explanation, if it needs one</label><textarea id={`${id}-h`} rows={3} value={v.help ?? ""} maxLength={WORKBOOK_MAX.help} onChange={(e) => set({ help: e.target.value || null })} /></div>
       <div className="field"><label htmlFor={`${id}-c`}>Heading</label><input id={`${id}-c`} value={v.section ?? ""} maxLength={WORKBOOK_MAX.section} aria-describedby={`${id}-ch`} onChange={(e) => set({ section: e.target.value || null })} /><p className="hint" id={`${id}-ch`}>Prompts with the same heading show together.</p></div>
       <div className="field"><label htmlFor={`${id}-o`}>Place in the list</label><input id={`${id}-o`} type="number" min={1} max={999} value={Number.isNaN(v.order) ? "" : v.order} onChange={(e) => set({ order: e.target.valueAsNumber })} /></div>
-      <label className="check" htmlFor={`${id}-r`}><input id={`${id}-r`} type="checkbox" checked={v.shared} onChange={(e) => set({ shared: e.target.checked })} /><span>WCF reads the answers, with the member&rsquo;s name. The box tells them so.</span></label>
+      <label className="check" htmlFor={`${id}-r`}><input id={`${id}-r`} type="checkbox" checked={v.shared} onChange={(e) => set({ shared: e.target.checked })} /><span>Show the answers under What they said. Otherwise they are under Notes.</span></label>
       <label className="check" htmlFor={`${id}-g`}><input id={`${id}-g`} type="checkbox" checked={v.again} onChange={(e) => set({ again: e.target.checked })} /><span>Members can answer it more than once.</span></label>
-      {p?.used && p.shared !== v.shared && <p className="hint">This changes new answers only. The ones already written stay as they are.</p>}
       {tried && wrong.length > 0 && <div className="error" role="alert">{wrong.map((w) => <p key={w}>{w}</p>)}</div>}
       {problem}
       <div className="row-actions">

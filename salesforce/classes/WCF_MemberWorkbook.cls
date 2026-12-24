@@ -12,9 +12,9 @@
  * WHO. The class side: someone in a Resiliency class, or who finished one (WCF_MemberKnowledge.current). The dogs side:
  * a dog handler, in a module that is open to them (WCF_Training). Anyone else gets "not found".
  *
- * WHO READS IT. A note is the member's own. A question or a thought goes to WCF with their name. An answer to a prompt
- * goes by the prompt. The app sends what the box said, and a save where that is no longer true is refused, so nothing is
- * ever read by WCF that the member was told was private (WCF_Workbook).
+ * WHO READS IT. WCF staff can read everything written here, and the page says so at the top (Seth, Dec 24 2026). The app sends
+ * "shared": true with each save to say its page did. A save from an older page, which promised that notes are private, is
+ * refused, so WCF never reads something the member was told it wouldn't (WCF_Workbook).
  *
  * A watch phrase (WCF_Forum's list) only tells the app to show the writer the crisis lines. Nothing is kept about it and
  * nobody is told. Members never get a staff name, or whether anyone else asked the same thing.
@@ -127,15 +127,14 @@ global without sharing class WCF_MemberWorkbook {
         WCF_Workbook_Entry__c was = b.get('entry') == null ? null : own(cid, b.get('entry'));
         if (was != null) return change(was, side, n, kind, topic, text, b);
 
-        WCF_Workbook_Entry__c e = new WCF_Workbook_Entry__c(Member__c = cid, Side__c = side, Number__c = n, Kind__c = kind, Topic__c = topic, Body__c = text, Shared__c = kind != WCF_Workbook.NOTE);
+        WCF_Workbook_Entry__c e = new WCF_Workbook_Entry__c(Member__c = cid, Side__c = side, Number__c = n, Kind__c = kind, Topic__c = topic, Body__c = text, Shared__c = true);
         if (answer) {
             WCF_Workbook_Prompt__c p = prompt(b.get('prompt'), side, n);
             e.Prompt__c = p.Id;
             e.Prompt_Text__c = p.Text__c;
-            e.Shared__c = p.Shared__c;
             if (!p.Again__c && [SELECT COUNT() FROM WCF_Workbook_Entry__c WHERE Member__c = :cid AND Side__c = :side AND Number__c = :n AND Prompt__c = :p.Id] > 0) throw WCF_Fitness.stop(409, 'changed');
         }
-        if (e.Shared__c != b.get('shared')) throw WCF_Fitness.stop(409, 'changed');   // the box said something else
+        if (b.get('shared') != true) throw WCF_Fitness.stop(409, 'changed');   // their page still says that notes are private
         if (b.get('slide') instanceof Map<String, Object>) {
             Map<String, Object> s = (Map<String, Object>) b.get('slide');
             e.Slide_Number__c = WCF_Fitness.whole(s.get('n'), 1, 200);
