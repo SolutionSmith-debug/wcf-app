@@ -13,9 +13,10 @@ import { handlersMayLook, lessonList } from "./dog-lessons";
 import { DogPhotoNo, dogPhoto, saveDogPhoto, sentPhoto } from "./dog-photo";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import {
-  MemberServiceOff, Refused, addPractice, amendUpload, createUpload, etToday, handlerInfo, handlerUploads, isStorageKey, newStorageKey, openDogRef,
+  MemberServiceOff, Refused, addPractice, amendUpload, createUpload, etToday, handlerInfo, handlerUploads, isStorageKey, newStorageKey, openDogRef, handlerExpenses,
   commandLesson, openPracticeRef, openUploadRef, practiceLog, removePractice, removeUpload, setLevel, uploadFile, type UploadFields,
 } from "./handler-data";
+import { expensePdf } from "./expense-pdf";
 import { cleanFileName, fileHeaders, serveStored, sniff, storedHead } from "./media";
 import { PHOTO_CHANGE_LIMIT, picture } from "./photo-data";
 import { log, noInput, requireMember, wait } from "./member";
@@ -25,7 +26,7 @@ import { now } from "./session";
 import type { Env, MemberVars } from "./types";
 import {
   AMOUNT_MAX, DOC_TYPES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PARTS, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, PART_BYTES, PHOTO_TYPES, VENDOR_MAX, VIDEO_TYPES,
-  addYears, categoriesFor, daysBetween, isAmount, isDay, type UploadKind,
+  addYears, categoriesFor, daysBetween, expenseFile, expensePeriod, isAmount, isDay, type UploadKind,
 } from "../src/lib/handler";
 import { BACK_DAYS, MINUTES_MAX, SKILLS_MAX, SKILL_MAX_LEN, hasLevel, isPercent } from "../src/lib/practice";
 
@@ -185,6 +186,21 @@ handler.get("/uploads", noInput, async (c) => {
     return c.json(await handlerUploads(c.env, c.get("member").contactId, mock(c)));
   } catch (e) {
     return trouble(c, "uploads", e);
+  }
+});
+
+/** Their own dog expenses for a year or a quarter, as a PDF for their taxes: "2026.pdf" or "2026-q3.pdf". Made on the spot, not kept. */
+handler.get("/expenses/:file", noInput, async (c) => {
+  const file = c.req.param("file"), p = file.endsWith(".pdf") ? expensePeriod(file.slice(0, -4)) : null;
+  if (!p) return c.json({ error: "not_found" }, 404);
+  try {
+    const { name, items } = await handlerExpenses(c.env, c.get("member").contactId, p, mock(c));
+    if (!items.length) return c.json({ error: "no_receipts" }, 404);
+    return new Response(expensePdf({ name, items, period: p, made: etToday() }), {
+      headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${expenseFile(p.key)}"`, "Cache-Control": "no-store" },
+    });
+  } catch (e) {
+    return trouble(c, "expenses", e);
   }
 });
 

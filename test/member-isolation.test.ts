@@ -2065,6 +2065,24 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect(fake.asked.filter((x) => x.endsWith(CONTACT_A)).length).toBeGreaterThan(0);
   });
 
+  it("the expense report has the signed-in member's receipts only, and nobody signed out gets one", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    await sendForm(e, a, receiptFields(await dogOf(a)), JPEG);
+    const url = `/api/member/handler/expenses/${today().slice(0, 4)}.pdf`;
+    expect((await a.go(url)).status).toBe(200);
+    // Bo has no receipts, and naming Ann changes nothing.
+    expect(await (await b.go(url)).json()).toEqual({ error: "no_receipts" });
+    expect((await b.go(`${url}?contact=${CONTACT_A}`)).status).toBe(400);
+    expect((await b.go(`/api/member/handler/expenses/${CONTACT_A}.pdf`)).status).toBe(404);
+    expect(seen.filter((s) => s.url.includes("/v1/expenses")).map((s) => new URL(s.url).searchParams.get("contact"))).toEqual([CONTACT_A, CONTACT_B]);
+    expect((await new Browser(e).go(url)).status).toBe(401);
+    // An answer about anyone else makes no PDF.
+    fake.lie = CONTACT_B;
+    expect((await a.go(url)).status).toBe(502);
+    fake.lie = null;
+  });
+
   it("someone else's dog, upload or file can't be reached with their refs", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");

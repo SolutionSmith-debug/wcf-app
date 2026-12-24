@@ -40,6 +40,8 @@ export const fake = {
   lie: null as string | null,
   /** When set, the file answer's X-WCF-Contact says this. */
   fileLie: null as string | null,
+  /** More receipts than one answer holds. */
+  moreExpenses: false,
   seq: 0,
   asked: [] as string[],
 };
@@ -56,6 +58,7 @@ export function resetFake(): void {
   fake.dueDayLie = null;
   fake.lie = null;
   fake.fileLie = null;
+  fake.moreExpenses = false;
   fake.seq = 0;
   fake.asked = [];
 }
@@ -142,6 +145,13 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
       sums.set(k, s);
     }
     return answer({ dogs, uploads: list.map(row), totals: [...sums.values()] });
+  }
+  if (route === "expenses") {
+    const from = p.get("from")!, to = p.get("to")!;
+    const items = fake.uploads.filter((x) => x.contact === contact && x.kind === "Receipt" && x.takenOn! >= from && x.takenOn! <= to)
+      .sort((a, b) => a.takenOn!.localeCompare(b.takenOn!))
+      .map((x) => ({ date: x.takenOn, vendor: x.vendor, category: x.category, note: x.note, dog: "Ranger", amount: x.amount, staffNote: "staff leak" }));
+    return answer({ name: `Person ${contact}`, items, more: fake.moreExpenses });
   }
   if (route === "upload") {
     if (!dogs.length) return json({ error: "not_handler" }, 400);

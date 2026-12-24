@@ -105,6 +105,46 @@ private class WCF_MemberHandlerTest {
         System.assertEquals(jpeg().size(), RestContext.response.responseBody.size());
     }
 
+    static WCF_Handler_Upload__c spent(Id cid, Id dogId, String on, Decimal amount) {
+        return new WCF_Handler_Upload__c(Handler__c = cid, Dog__c = dogId, Kind__c = 'Receipt', Category__c = 'Food', Taken_On__c = Date.valueOf(on), Amount__c = amount,
+            File_Name__c = 'r.jpg', File_Type__c = 'image/jpeg', Stored_In__c = 'Salesforce Files');
+    }
+
+    @IsTest
+    static void expensesAreTheirOwnReceiptsInThoseDays() {
+        Contact a = person('Handler A'), b = person('Handler B');
+        Id da = dog('ZZTEST Ranger').Id, dbId = dog('ZZTEST Scout').Id;
+        insert new List<WCF_Handler_Upload__c>{
+            spent(a.Id, da, '2025-12-31', 30), spent(a.Id, da, '2025-01-01', 10.5), spent(a.Id, da, '2024-12-31', 99), spent(a.Id, da, '2026-01-01', 98), spent(b.Id, dbId, '2025-06-01', 77)
+        };
+        Map<String, String> q = new Map<String, String>{ 'contact' => a.Id, 'from' => '2025-01-01', 'to' => '2025-12-31' };
+        Map<String, Object> r = call('GET', 'expenses', q, null);
+        System.assertEquals(200, r.get('_status'), r);
+        System.assertEquals(String.valueOf(a.Id), r.get('contactId'));
+        System.assertEquals('ZZTEST Handler A', r.get('name'));
+        System.assertEquals(false, r.get('more'));
+        List<Object> items = (List<Object>) r.get('items');
+        System.assertEquals(2, items.size(), 'first and last day count; other years and other people do not');
+        Map<String, Object> first = (Map<String, Object>) items[0];
+        System.assertEquals('2025-01-01', first.get('date'));
+        System.assertEquals(10.5, first.get('amount'));
+        System.assertEquals('ZZTEST Ranger', first.get('dog'));
+
+        WCF_MemberHandler.EXPENSES_MAX = 1;
+        r = call('GET', 'expenses', q, null);
+        System.assertEquals(true, r.get('more'));
+        System.assertEquals(1, ((List<Object>) r.get('items')).size());
+
+        q.put('to', String.valueOf(Date.today().year()) + '-12-31');
+        q.put('from', String.valueOf(Date.today().year()) + '-01-01');
+        System.assertEquals(200, call('GET', 'expenses', q, null).get('_status'), 'a year that is not over');
+        for (List<String> bad : new List<List<String>>{ new List<String>{ '2025-01-01', '2026-01-01' }, new List<String>{ '2025-02-01', '2025-01-01' }, new List<String>{ 'x', '2025-01-01' } }) {
+            q.put('from', bad[0]);
+            q.put('to', bad[1]);
+            System.assertEquals(400, call('GET', 'expenses', q, null).get('_status'), bad);
+        }
+    }
+
     @IsTest
     static void videoRecordKeepsTheStorageKey() {
         Contact a = person('Handler A');
