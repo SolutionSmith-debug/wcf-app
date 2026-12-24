@@ -9,6 +9,8 @@ import { CONTACT_EMAIL } from "../legal/links";
 import { memberApi, memberError, problemsIn } from "./api";
 import { Field, FileField, GroupField, NoteBox, Rich } from "./fields";
 import { MemberFrame, NoticesChanged, StillThere } from "./parts";
+import { DOG_FORM } from "../lib/form-time";
+import { useFormTime } from "./useFormTime";
 import { useStaySignedIn } from "./useStaySignedIn";
 
 const Mail = () => <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
@@ -226,6 +228,8 @@ function Editor({ data, news, onChange, onEnd, beforeOut, reload }: {
     return v === undefined ? rest : { ...rest, [key]: v };
   });
   const section = form.sections[step - 1] as Section | undefined;
+  // How long each part took, never an answer (the member privacy notice says so).
+  const time = useFormTime(DOG_FORM, section?.key ?? "review");
   const parts = (
     <details className="parts">
       <summary>All parts of the application</summary>
@@ -255,7 +259,7 @@ function Editor({ data, news, onChange, onEnd, beforeOut, reload }: {
           set={set} send={send} onFiles={(v) => { setFiles(v.files); setSaved({ kind: "idle", at: v.savedOn }); }}
           onCheck={() => check(step)} onNext={() => go(step + 1)} onBack={step > 1 ? () => go(step - 1) : undefined} />
       ) : (
-        <Review form={form} answers={answers} left={left} canPay={data.canPay} hasDraft={data.status === "draft" || saved.at !== null} go={go} save={save} onChange={onChange} onEnd={onEnd} reload={reload}
+        <Review form={form} answers={answers} left={left} canPay={data.canPay} hasDraft={data.status === "draft" || saved.at !== null} go={go} save={save} onChange={onChange} onEnd={onEnd} reload={reload} onSent={time.finish}
           discard={() => send(async () => { await memberApi.discardApplication(); kept.current = JSON.stringify(latest.current); })} />
       )}
     </>
@@ -345,9 +349,9 @@ function Waiver({ code }: { code: string }) {
   );
 }
 
-function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onChange, onEnd, reload }: {
+function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onChange, onEnd, reload, onSent }: {
   form: FormDef; answers: Answers; left: Problem[]; canPay: boolean; hasDraft: boolean; go: (n: number, withCheck?: boolean) => void; save: () => Promise<unknown>; discard: () => Promise<unknown>;
-  onChange: (v: ApplicationView, news?: string | null) => void; onEnd: (why: string) => void; reload: () => void;
+  onChange: (v: ApplicationView, news?: string | null) => void; onEnd: (why: string) => void; reload: () => void; onSent: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -374,6 +378,7 @@ function Review({ form, answers, left, canPay, hasDraft, go, save, discard, onCh
   const submit = () => run(async () => {
     await save();
     const r = await memberApi.submitApplication();
+    onSent();
     if (r.url) return location.assign(r.url);
     onChange(r);
   });

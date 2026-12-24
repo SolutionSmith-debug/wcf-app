@@ -304,6 +304,9 @@ public without sharing class WCF_PersonMerge {
         spare = text(goneMobile ? keep : gone, 'MobilePhone');
         if (spare != null && blank(val(keep, 'OtherPhone')) && digits(spare) != digits(val(goneMobile ? gone : keep, 'MobilePhone'))) put(s, keep, 'OtherPhone', spare);
         if (blank(val(keep, EMERGENCY[0])) && blank(val(keep, EMERGENCY[1]))) for (String f : EMERGENCY) if (!blank(val(gone, f))) put(s, keep, f, val(gone, f));
+        // The dates someone can start a class: both ends from the same record.
+        if (blank(val(keep, 'Class_Start_From__c')) && blank(val(keep, 'Class_Start_To__c')))
+            for (String f : new List<String>{ 'Class_Start_From__c', 'Class_Start_To__c' }) if (!blank(val(gone, f))) put(s, keep, f, val(gone, f));
         if (consentRank(gone) > consentRank(keep)) for (String f : CONSENT) put(s, keep, f, val(gone, f));
         if (participationRank(gone) > participationRank(keep)) put(s, keep, PARTICIPATION, val(gone, PARTICIPATION));
         return s;

@@ -25,6 +25,21 @@ public class WCF_AppTestRoles {
         return u;
     }
 
+    /** Salesforce works a track's group out again in the background after a deploy changes one of its parts: finish that first. */
+    public static void settleTracks() {
+        for (PermissionSetGroup g : [SELECT Id FROM PermissionSetGroup WHERE DeveloperName IN :WCF_AppAccess.TRACKS.keySet() AND Status != 'Updated']) Test.calculatePermissionSetGroup(g.Id);
+    }
+
+    /** Enrolling or withdrawing someone also tells Zoom, in the background. In a test, Zoom says yes. */
+    public class QuietZoom implements HttpCalloutMock {
+        public HttpResponse respond(HttpRequest req) {
+            HttpResponse r = new HttpResponse();
+            r.setStatusCode(200);
+            r.setBody('{}');
+            return r;
+        }
+    }
+
     /** The Salesforce profile every manager on a track has: nothing beyond what permission sets add. */
     public static Id minimumAccess() { return [SELECT Id FROM Profile WHERE Name = 'Minimum Access - Salesforce'].Id; }
 
