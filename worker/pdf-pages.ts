@@ -41,7 +41,8 @@ export class Pages {
   pages: string[][] = [];
   y = TOP;
   private pictures: Uint8Array[] = [];
-  constructor() { this.newPage(); }
+  /** size: something other than a letter page, in points, for a printed card. Its text is placed by hand and it has no footer. */
+  constructor(private size?: { w: number; h: number }) { this.newPage(); }
   get ops() { return this.pages[this.pages.length - 1]; }
   newPage() { this.pages.push([]); this.y = TOP; }
   ensure(h: number) { if (this.y - h < BOTTOM) this.newPage(); }
@@ -58,6 +59,8 @@ export class Pages {
   }
   /** The red bar across the top of the first page. */
   redBar() { this.ops.push(`${rgb("#DB0000")} rg 0 ${n(H - 10)} ${W} 10 re f`); }
+  /** A filled box with its bottom left corner at x, y. */
+  box(color: string, x: number, y: number, w: number, h: number) { this.ops.push(`${rgb(color)} rg ${n(x)} ${n(y)} ${n(w)} ${n(h)} re f`); }
   /** An RGB JPEG with its bottom left corner at x, y. */
   picture(jpeg: Uint8Array, x: number, y: number, height: number) {
     const size = jpegSize(jpeg);
@@ -111,8 +114,8 @@ export class Pages {
    */
   finish(o: { title: string; head: [string, string]; foot: string }): Uint8Array {
     // Header and footer on every page, now that the page count is known.
-    const total = this.pages.length;
-    this.pages.forEach((ops, k) => {
+    const total = this.pages.length, { w, h } = this.size ?? { w: W, h: H };
+    if (!this.size) this.pages.forEach((ops, k) => {
       if (k > 0) {
         ops.push(`BT /F1 8 Tf ${rgb("#555555")} rg ${n(M)} ${n(H - 40)} Td ${hex(o.head[0])} Tj ET`);
         ops.push(`BT /F1 8 Tf ${rgb("#555555")} rg ${n(W - M - textWidth(o.head[1], "F1", 8))} ${n(H - 40)} Td ${hex(o.head[1])} Tj ET`);
@@ -133,7 +136,7 @@ export class Pages {
     for (const f of ["Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Times-Italic"]) add(`<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`);
     this.pages.forEach((ops, k) => {
       const content = ascii(ops.join("\n"));
-      add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >>${pictures} >> /Contents ${pageObj(k) + 1} 0 R >>`);
+      add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >>${pictures} >> /Contents ${pageObj(k) + 1} 0 R >>`);
       add(`<< /Length ${content.length} >>\nstream\n`, content, "\nendstream");
     });
     for (const img of this.pictures) {

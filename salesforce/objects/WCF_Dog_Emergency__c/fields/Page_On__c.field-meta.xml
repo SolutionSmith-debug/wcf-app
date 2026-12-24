@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Page_On__c</fullName>
+    <description>Ticked while the page opens for whoever scans the patch. Clear it to take the page down.</description>
+    <label>Page On</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

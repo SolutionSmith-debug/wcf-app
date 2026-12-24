@@ -11,6 +11,7 @@ import { LoginPage } from "./pages/LoginPage";
 const loadStaffPages = () => import("./StaffPages");
 const StaffPages = lazy(loadStaffPages);
 const MemberApp = lazy(() => import("./member/MemberApp"));
+const TagPage = lazy(() => import("./tag/TagPage"));
 const LegalPage = lazy(() => import("./pages/LegalPage"));
 
 const boot = <div className="boot" aria-busy="true" />;
@@ -23,13 +24,13 @@ export function App() {
   return (
     <PageGuard at={location.pathname}>
       <Suspense fallback={boot}>
-        {route.name === "member" ? <MemberApp page={route.page} n={route.n} event={route.event} tab={route.tab} lift={route.lift} mine={route.mine} view={route.view} command={route.command} /> : <StaffApp route={route} />}
+        {route.name === "tag" ? <TagPage /> : route.name === "member" ? <MemberApp page={route.page} n={route.n} event={route.event} tab={route.tab} lift={route.lift} mine={route.mine} view={route.view} command={route.command} /> : <StaffApp route={route} />}
       </Suspense>
     </PageGuard>
   );
 }
 
-function StaffApp({ route }: { route: Exclude<Route, { name: "member" }> }) {
+function StaffApp({ route }: { route: Exclude<Route, { name: "member" | "tag" }> }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   const notice = route.name === "legal";

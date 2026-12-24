@@ -78,6 +78,10 @@
     // "1" = the member's Fitness page (workout log, workouts, challenges, recipes, lifting programs). Set it only once WCF_Fitness,
     // WCF_MemberFitness, WCF_AppFitness, the three leaderboard classes and their objects are in that org.
     "MEMBER_FITNESS": "0",
+    // "1" = a dog handler can make an emergency page that opens when someone scans the code on the dog's vest patch, no sign-in
+    // needed. Set it only once WCF_MemberDogTag and WCF_Dog_Emergency__c are in that org. A printed patch keeps the web
+    // address it was made with, so none should be printed before the app's address is final.
+    "DOG_EMERGENCY": "0",
     // Where members email a workout they want WCF to add: WCF Admin, set in wrangler.local.jsonc. Blank = WCF's info address.
     "WORKOUT_MAIL": "",
     // "1" = anyone can create a volunteer or donor account at /signup, with a code emailed to them (Seth, Dec 23 2026).

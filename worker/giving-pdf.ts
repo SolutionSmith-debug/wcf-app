@@ -9,6 +9,8 @@ import { longDate } from "./certificate-pdf";
 import { H, M, Pages, W, WIDTH, wrapText } from "./pdf-pages";
 
 const INK = "#1A1A1A", DARK = "#0D0D0D", GREY = "#555555";
+/** Who the letter is from, at the top right of a first page. */
+export const FIRST_PAGE_ADDRESS = ["Warriors Choice Foundation, Inc.", "110 Front Street, Suite 300", "Jupiter, FL 33477"];
 interface Column { head: string; /** Left edge, or the right edge for a figure. */ x: number; figure?: boolean; width: number }
 
 /** A table that carries its headings onto each new page. A cell that is too long wraps. */
@@ -54,7 +56,7 @@ export function givingPdf(h: GivingHistory, year: number, made = h.today): Uint8
   const p = new Pages();
   p.redBar();
   p.picture(LOCKUP_JPEG, M, H - 94, 62);
-  ["Warriors Choice Foundation, Inc.", "110 Front Street, Suite 300", "Jupiter, FL 33477", "Federal tax-exemption number 81-4094917"]
+  [...FIRST_PAGE_ADDRESS, "Federal tax-exemption number 81-4094917"]
     .forEach((s, k) => p.right(s, k ? "F1" : "F2", 9, k ? GREY : DARK, RIGHT, H - 44 - k * 13));
   p.y = H - 134;
   p.text(title, "F2", 22, DARK, M, p.y);

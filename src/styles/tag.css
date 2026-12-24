@@ -1,0 +1,25 @@
+/* A dog's emergency page (TagCard, TagPage) and the handler's page that makes it. */
+.tag-page main { max-width: 620px; margin: 0 auto; padding: 20px 16px 48px; }
+.tag-page .top .brand { display: inline-flex; }
+.tag-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r3); padding: 20px; }
+.tag-card .tag-title { font-size: 30px; font-weight: 800; line-height: 1.15; margin: 0; }
+.tag-owner { font-size: 18px; margin: 6px 0 0; }
+.tag-911 { display: flex; align-items: center; gap: 14px; margin: 18px 0; font-weight: 700; }
+.tag-911 .btn-red { flex: none; }
+.tag-photo { display: block; width: 100%; max-width: 320px; height: auto; border-radius: var(--r3); }
+.tag-card section { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; }
+.tag-card section :is(h2, h3) { font-size: 20px; margin: 0 0 6px; }
+.tag-card section p { margin: 0 0 8px; font-size: 18px; overflow-wrap: anywhere; }
+.tag-words { white-space: pre-line; }
+.tag-card > .hint { border-top: 1px solid var(--line); margin: 18px 0 0; padding-top: 12px; }
+
+.tag-part { border-bottom: 1px solid var(--line); padding: 4px 0; }
+.tag-part > .hint { margin: 0 0 8px 34px; }
+.tag-part > .field { margin: 0 0 14px 34px; }
+.tag-preview { margin: 20px 0; padding: 16px; background: var(--chip); border: 1px solid var(--line); border-radius: var(--r3); }
+.tag-preview > h2 { margin-top: 0; }
+.tag-terms { margin: 0 0 12px; padding-left: 20px; }
+.tag-terms li { margin: 6px 0; }
+.tag-patch svg { display: block; width: 220px; max-width: 100%; height: auto; border: 1px solid var(--line); }
+.tag-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; }
+@media (max-width: 480px) { .tag-part > .hint, .tag-part > .field { margin-left: 0; } }

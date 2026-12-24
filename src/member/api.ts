@@ -3,6 +3,7 @@ import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { DogLessons } from "../lib/dog-lessons";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
+import type { DogInsurance, MemberTags, TagPart, TagText } from "../lib/dog-tag";
 import type { FromWcf } from "../lib/reach";
 import type { CommandLevel, PracticeLog, PracticeSession } from "../lib/practice";
 import type { Lesson } from "../lib/training-types";
@@ -148,6 +149,11 @@ export const memberApi = {
   sendCheck: (week: number, version: string | null, answers: CheckAnswers) => post<CheckSent>(`/checks/${week}`, { version, answers }),
   handler: () => send<HandlerInfo>("/api/member/handler"),
   dogLessons: () => send<DogLessons>("/api/member/handler/dog-lessons"),
+  dogTags: () => send<MemberTags>("/api/member/dog-emergency"),
+  saveDogTag: (dog: string, shows: TagPart[], text: TagText) => post<MemberTags>("/dog-emergency/save", { dog, shows, ...text }),
+  startDogTag: (dog: string, agree: string) => post<MemberTags>("/dog-emergency/start", { dog, agree }),
+  changeDogTag: (what: "stop" | "lost", dog: string) => post<MemberTags>(`/dog-emergency/${what}`, { dog }),
+  saveDogInsurance: (dog: string, v: DogInsurance) => post<MemberTags>("/dog-emergency/insurance", { dog, ...v }),
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
@@ -282,6 +288,8 @@ export function memberError(e: unknown): string {
     case "bad_file": return "That file type can't be sent. Use a photo (JPG, PNG or HEIC), a PDF, or a video (MP4 or MOV).";
     case "no_file": return "Choose a file first.";
     case "bad_details": return "Check the details: pick what it is, a date that isn't in the future, and for a receipt an amount above $0.";
+    case "nothing_shown": return "Tick and fill in what to do with your dog, or who to call. Without one of them the page can't help anyone.";
+    case "bad_phone": return "Check the phone numbers. Use digits, like (555) 010-0101.";
     case "bad_dog": case "not_your_dog": return "That dog isn't on your account. Reload the page and try again.";
     case "not_handler": return "This page is for service dog handlers. If you have a WCF dog, email WCF and we'll fix your account.";
     case "too_old": return "That can't be taken back any more. Email WCF if it needs to go.";

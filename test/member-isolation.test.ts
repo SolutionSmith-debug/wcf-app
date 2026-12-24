@@ -16,6 +16,8 @@ import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./ph
 import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, resetForum, seed } from "./forum-fake";
 import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
 import { LEADER_BASE, leaderFake, leaderId, lf, resetLeaders } from "./leader-fake";
+import { resetTags, tagFake, tf } from "./dog-tag-fake";
+import { TAG_TERMS, type MemberTags } from "../src/lib/dog-tag";
 import { testMp4 } from "./mp4-fake";
 import { LEADER_TERMS, PROOF_VIDEO_BYTES, type MemberLeaders } from "../src/lib/leaderboard";
 import { WORKOUTS_BASE } from "../worker/workouts";
@@ -391,6 +393,9 @@ function salesforce() {
     // A Resiliency check-in (WCF_MemberCheckin).
     const k = checkinFake(u, init);
     if (k) return k;
+    // A dog's emergency page (WCF_MemberDogTag).
+    const tag = tagFake(u, init);
+    if (tag) return tag;
     // Everything a dog handler's pages ask for (WCF_MemberHandler).
     return handlerFake(u, init) as Promise<Response>;
   });
@@ -2034,6 +2039,44 @@ describe("the 3D dog lessons are for handlers, decided by the session's own Cont
     expect((await new Browser(e).go(L)).status).toBe(401);
     const asked = seen.filter((s) => s.url.includes("/wcfmemberhandler/")).map((s) => new URL(s.url).searchParams.get("contact"));
     expect(asked.slice(1).every((x) => x === CONTACT_B)).toBe(true);
+  });
+});
+
+describe("a dog's emergency page, insurance and training record belong to its handler", () => {
+  const P = "/api/member/dog-emergency", on = { ...e, DOG_EMERGENCY: "1" } as Env;
+  const text = { care: "Keep the leash on.", health: null, kinName: null, kinRelation: null, kinPhone: null, vetName: null, vetPhone: null };
+  const mine = async (b: Browser) => (await b.go(P)).json<MemberTags>();
+
+  it("someone else's dog can't be read, changed, put up or taken down", async () => {
+    resetTags();
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org", on), b = await join(CONTACT_B, "bo@example.org", on);
+    const dogA = (await mine(a)).dogs[0].ref;
+    expect((await a.post(`${P}/save`, { dog: dogA, shows: ["care"], ...text })).status).toBe(200);
+    expect((await a.post(`${P}/start`, { dog: dogA, agree: TAG_TERMS.version })).status).toBe(200);
+    const n = tf.calls.length;
+    for (const [what, more] of [["save", { shows: [], ...text }], ["start", { agree: TAG_TERMS.version }], ["stop", {}], ["lost", {}], ["insurance", { insurer: "X", policy: null, phone: null, ends: null }]] as const)
+      for (const dog of [dogA, DOG_A]) expect([what, (await b.post(`${P}/${what}`, { dog, ...more })).body]).toEqual([what, { error: "bad_dog" }]);
+    expect((await b.go(`${P}/record/${dogA}.pdf`)).status).toBe(404);
+    expect((await b.go(`${P}?contact=${CONTACT_A}`)).status).toBe(400);
+    expect(tf.calls.length).toBe(n);
+    expect(tf.rows).toHaveLength(1);
+    expect(tf.rows[0]).toMatchObject({ contact: CONTACT_A, up: true, care: "Keep the leash on." });
+    // B sees a page of their own that was never made.
+    expect((await mine(b)).dogs.map((d) => [d.name, d.page])).toEqual([["Scout", null]]);
+    for (const c of tf.calls) expect([CONTACT_A, CONTACT_B]).toContain(c.body.contact ?? new URL(c.url).searchParams.get("contact"));
+    expect(JSON.stringify(await mine(a))).not.toMatch(/a0X|003WK|leak/i);
+  });
+
+  it("an answer about anyone else is refused, and signed out there is nothing", async () => {
+    resetTags();
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org", on), dog = (await mine(a)).dogs[0].ref;
+    tf.lie = CONTACT_B;
+    expect((await a.go(P)).status).toBe(502);
+    expect((await a.go(`${P}/record/${dog}.pdf`)).status).toBe(502);
+    expect((await a.post(`${P}/stop`, { dog })).status).toBe(502);
+    for (const p of ["", "/card.pdf", `/record/${dog}.pdf`]) expect((await call(on, `${APP}${P}${p}`)).status).toBe(401);
   });
 });
 

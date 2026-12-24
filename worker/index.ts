@@ -38,6 +38,7 @@ import { member } from "./member";
 import { memberEvents } from "./member-events";
 import { memberTable } from "./member-table";
 import { eventPlan } from "./event-plan";
+import { dogTag, tagPublic } from "./dog-tag";
 import { largeEvents } from "./large-event";
 import { signup } from "./signup";
 import { forum } from "./forum";
@@ -149,6 +150,8 @@ app.use("*", async (c, next) => {
   const path = new URL(c.req.url).pathname;
   // The camera only for the event check-in pages, where staff scan volunteer passes (opened with a full page load).
   h.set("Permissions-Policy", `camera=${path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=(), geolocation=()`);
+  // A dog's emergency page is for whoever has the patch, never for a search engine.
+  if (path === "/tag" || path.startsWith("/api/tag/")) h.set("X-Robots-Tag", "noindex, nofollow");
   const file = path.startsWith("/api/") && h.has("Content-Disposition");
   const csp = [...new Set([c.env.WP_SITE, c.env.WC_URL])].reduce(withSiteImages, local ? CSP_LOCAL : CSP);
   h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : csp);
@@ -484,6 +487,8 @@ app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
 // ── Member side (its own sessions, its own cookie) and the staff screens that manage accounts ──
 member.route("/application", application);
 member.route("/handler", handler);
+// A dog's emergency page, insurance, training record and card (dog-tag.ts). Off unless DOG_EMERGENCY is "1".
+member.route("/dog-emergency", dogTag);
 member.route("/checkin", checkin);
 // When they can start a class, and the place held for them (class-dates.ts). How long a form took (form-time.ts).
 member.route("/class-dates", classDates);
@@ -591,6 +596,8 @@ app.route("/api/volunteers", volunteersStaff);
 // Hours for work outside an event: staff approve them, and a volunteer without an account logs them from a link.
 app.route("/api/volunteer-hours", hoursStaff);
 app.route("/api/hours-link", hoursLink);
+// What someone sees after scanning the code on a dog's vest patch, without a sign-in (dog-tag.ts).
+app.route("/api/tag", tagPublic);
 // Website events: post, take down and archive events on warriorschoice.org (website-events-routes.ts).
 app.route("/api/website-events", websiteEvents);
 // App events: which events the app shows to volunteers, donors and members (app-events.ts).
