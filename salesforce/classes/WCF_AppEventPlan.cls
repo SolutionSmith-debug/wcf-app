@@ -1,5 +1,5 @@
 /**
- * WCF_AppEventPlan: planning one WCF event in the WCF web app (Seth and A.J., Dec 23 2026: "an event planning tab", who is
+ * WCF_AppEventPlan: one WCF event in the WCF web app (Seth and A.J., Dec 23 2026: "an event planning tab", who is
  * in charge of what, who to call, tables and seats, a bio and photo for the people at a table, the person's photo at
  * check-in, and "what is our cost" beside what came in, with every receipt and picture kept with the event). Always as the
  * signed-in staff member ("with sharing", USER_MODE). Needs the WCF_Volunteer_Staff permission set.
@@ -13,6 +13,10 @@
  *   POST /services/apexrest/wcfeventplan/v1/remove  {"event","what":"table|role|cost|income|guest|file","id"}
  * Every save and remove answers with the whole plan again.
  *
+ * Every event keeps its costs, receipts, pictures and door list here. The plan itself (tables, guest cards, who does what,
+ * who to call, notes) is only for an event that is part of a large event, such as a gala weekend (Seth, Dec 23 2026): the
+ * large event is WCF_AppLargeEvent.
+ *
  * Events are the ones WCF_AppEventSignups shows: one marked Private is never here. Who came is counted the same way too.
  *
  * A guest's card (headline, bio, photo) shows to the others at their table only when that person said so, in the app or to
@@ -25,12 +29,12 @@
  */
 @RestResource(urlMapping='/wcfeventplan/v1/*')
 global with sharing class WCF_AppEventPlan {
-    static final Integer MAX_ROWS = 1000, MAX_FILE = 4600000;
+    public static final Integer MAX_ROWS = 1000, MAX_FILE = 4600000;
     static final Set<String> FILE_TYPES = new Set<String>{ 'pdf', 'jpg', 'png', 'heic' };
     static final String ASKED = 'Not answered', SHARE = 'Share', NO_SHARE = 'Keep private', IN_APP = 'App', BY_STAFF = 'Told staff', DONE = 'Completed';
 
     public class StopException extends Exception { public Integer status; }
-    static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; return s; }
+    public static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; return s; }
 
     @HttpGet
     global static void doGet() {
@@ -47,7 +51,7 @@ global with sharing class WCF_AppEventPlan {
                 sendFile(WCF_MemberPhoto.photosFor(new Set<Id>{ p }).get(p), p);
             } else {
                 Id f = toId(req.params.get('file'), ContentDocument.SObjectType);
-                if (f == null || !fileIds(c.Id).contains(f)) throw fail(404, 'not_found');
+                if (f == null || !fileIds(planOf(c.Id)).contains(f)) throw fail(404, 'not_found');
                 sendFile(f, f);
             }
         } catch (Exception e) { trouble(e); }
@@ -59,7 +63,12 @@ global with sharing class WCF_AppEventPlan {
         Savepoint sp = Database.setSavepoint();
         try {
             String r = route(req.requestURI);
-            if (r == 'file') { addFile(eventOf(req.params.get('event')), req); return; }
+            if (r == 'file') {
+                Campaign on = eventOf(req.params.get('event'));
+                addFile(planFor(on), req, 'event');
+                send(200, plan(on));
+                return;
+            }
             if ((r != 'save' && r != 'remove') || !req.params.isEmpty()) throw fail(404, 'not_found');
             Map<String, Object> b;
             try {
@@ -67,7 +76,7 @@ global with sharing class WCF_AppEventPlan {
             } catch (Exception e) { throw fail(400, 'bad_json'); }
             Campaign c = eventOf(b.get('event'));
             if (r == 'save') save(c, planFor(c), b);
-            else remove(c, b);
+            else remove(planOf(c.Id), b);
             send(200, plan(c));
         } catch (Exception e) {
             Database.rollback(sp);
@@ -75,7 +84,7 @@ global with sharing class WCF_AppEventPlan {
         }
     }
 
-    static void trouble(Exception e) {
+    public static void trouble(Exception e) {
         if (e instanceof StopException) { send(((StopException) e).status, err(e.getMessage())); return; }
         System.debug(LoggingLevel.ERROR, 'WCF_AppEventPlan ' + e.getTypeName() + ': ' + e.getMessage());
         if (e instanceof System.QueryException || e instanceof System.NoAccessException) { send(403, err('forbidden')); return; }
@@ -95,12 +104,12 @@ global with sharing class WCF_AppEventPlan {
         if (c == null) throw fail(404, 'not_found');
         return c;
     }
-    static WCF_Event_Plan__c planOf(Id cid) {
-        List<WCF_Event_Plan__c> ps = [SELECT Id, Notes__c, Tables_Shown__c FROM WCF_Event_Plan__c WHERE Campaign__c = :cid WITH USER_MODE ORDER BY CreatedDate LIMIT 1];
+    public static WCF_Event_Plan__c planOf(Id cid) {
+        List<WCF_Event_Plan__c> ps = [SELECT Id, Notes__c, Tables_Shown__c, Title__c, Part_Of__c, Part_Of__r.Title__c FROM WCF_Event_Plan__c WHERE Campaign__c = :cid WITH USER_MODE ORDER BY CreatedDate LIMIT 1];
         return ps.isEmpty() ? null : ps[0];
     }
     /** The plan to change, made the first time something is saved. */
-    static WCF_Event_Plan__c planFor(Campaign c) {
+    public static WCF_Event_Plan__c planFor(Campaign c) {
         WCF_Event_Plan__c p = planOf(c.Id);
         if (p != null) return p;
         p = new WCF_Event_Plan__c(Campaign__c = c.Id, Event_Key__c = String.valueOf(c.Id), Tables_Shown__c = false);
@@ -116,7 +125,7 @@ global with sharing class WCF_AppEventPlan {
         return out;
     }
     /** The totals of what came in are for the people who see Finances. */
-    static Boolean canMoney() { return WCF_AppDevelopment.allowed() || FeatureManagement.checkPermission('WCF_Spending_Admin'); }
+    public static Boolean canMoney() { return WCF_AppDevelopment.allowed() || FeatureManagement.checkPermission('WCF_Spending_Admin'); }
 
     // =========================== the whole plan ===========================
     static Map<String, Object> plan(Campaign c) {
@@ -165,13 +174,14 @@ global with sharing class WCF_AppEventPlan {
         for (Decimal h : here.values()) hours += h;
         return new Map<String, Object>{
             'today' => WCF_AppEventSignups.day(WCF_AppApi.todayEt()), 'event' => WCF_AppEventSignups.eventOut(c), 'notes' => p == null ? null : p.Notes__c, 'shown' => p != null && p.Tables_Shown__c,
+            'large' => p == null || p.Part_Of__c == null ? null : new Map<String, Object>{ 'id' => p.Part_Of__c, 'name' => p.Part_Of__r.Title__c },
             'tables' => tables, 'guests' => guests, 'people' => people, 'roles' => roles, 'costs' => costs, 'pictures' => files.containsKey(pid) ? files.get(pid) : new List<Object>(),
             'categories' => WCF_AppEventSignups.choices(WCF_Event_Cost__c.Category__c),
             'counts' => new Map<String, Object>{ 'signedUp' => n.get('signed_up') + n.get('came') + n.get('no_show'), 'came' => n.get('came') + unnamedHere, 'noShow' => n.get('no_show'), 'canceled' => n.get('canceled'), 'hours' => hours },
             'heard' => counted(heard), 'states' => counted(more.states(c.Id)), 'money' => canMoney() ? money(c.Id, pid) : null
         };
     }
-    static void add(Map<String, Integer> m, String k) { m.put(k, (m.containsKey(k) ? m.get(k) : 0) + 1); }
+    public static void add(Map<String, Integer> m, String k) { m.put(k, (m.containsKey(k) ? m.get(k) : 0) + 1); }
     static List<Object> counted(Map<String, Integer> m) {
         List<Object> out = new List<Object>();
         for (String k : m.keySet()) out.add(new Map<String, Object>{ 'name' => k, 'people' => m.get(k) });
@@ -181,7 +191,7 @@ global with sharing class WCF_AppEventPlan {
     /** What came in: payments in Salesforce saved against this event, added up by kind, and the totals staff typed. */
     static Map<String, Object> money(Id cid, Id pid) {
         Map<String, Decimal> got = new Map<String, Decimal>{ WCF_Giving.EVENTS => 0, WCF_Giving.GIFTS => 0, WCF_Giving.PARTS => 0, WCF_Giving.GRANTS => 0, WCF_Giving.UNSORTED => 0 };
-        for (WCF_Giving.Line l : WCF_Giving.ofCampaign(cid, AccessLevel.SYSTEM_MODE)) if (l.problem == null && !l.inKind && l.amount > 0) got.put(l.bucket, got.get(l.bucket) + l.amount);
+        for (WCF_Giving.Line l : WCF_Giving.ofCampaigns(new Set<Id>{ cid }, AccessLevel.SYSTEM_MODE)) if (l.problem == null && !l.inKind && l.amount > 0) got.put(l.bucket, got.get(l.bucket) + l.amount);
         List<Object> typed = new List<Object>();
         for (WCF_Event_Income__c x : [SELECT Id, What__c, Amount__c, Received_On__c FROM WCF_Event_Income__c WHERE Event_Plan__c = :pid AND Removed__c = false WITH USER_MODE ORDER BY Received_On__c, CreatedDate LIMIT 200])
             typed.add(new Map<String, Object>{ 'id' => x.Id, 'what' => x.What__c, 'amount' => x.Amount__c, 'on' => WCF_AppEventSignups.day(x.Received_On__c) });
@@ -189,8 +199,15 @@ global with sharing class WCF_AppEventPlan {
     }
 
     // =========================== saving ===========================
-    static void save(Campaign c, WCF_Event_Plan__c p, Map<String, Object> b) {
+    /** The parts only a large event, or an event in one, has. */
+    static final Set<String> LARGE_ONLY = new Set<String>{ 'notes', 'role', 'shown', 'table', 'card' };
+    /** The parts a large event has of its own: the rest belong to one event in it. */
+    static final Set<String> WHOLE = new Set<String>{ 'notes', 'role', 'cost', 'income' };
+
+    /** c = null when p is a large event itself. */
+    public static void save(Campaign c, WCF_Event_Plan__c p, Map<String, Object> b) {
         String what = (String) (b.get('what') instanceof String ? b.get('what') : null);
+        if (c == null ? !WHOLE.contains(what) : LARGE_ONLY.contains(what) && p.Part_Of__c == null) throw c == null ? fail(400, 'bad_request') : fail(409, 'not_large');
         if (what == 'notes') {
             only(b, new Set<String>{ 'notes' });
             Database.update(new WCF_Event_Plan__c(Id = p.Id, Notes__c = words(b, 'notes', 4000)), AccessLevel.USER_MODE);
@@ -224,12 +241,12 @@ global with sharing class WCF_AppEventPlan {
     }
 
     /** Update the row the form named, or add one to this plan. */
-    static void put(SObject o, Id old, WCF_Event_Plan__c p) {
+    public static void put(SObject o, Id old, WCF_Event_Plan__c p) {
         if (old == null) { o.put('Event_Plan__c', p.Id); Database.insert(o, AccessLevel.USER_MODE); }
         else { o.Id = old; Database.update(o, AccessLevel.USER_MODE); }
     }
     /** The row "id" names, only when it belongs to this event. null = a new one. */
-    static Id child(Map<String, Object> b, WCF_Event_Plan__c p, Schema.SObjectType t) {
+    public static Id child(Map<String, Object> b, WCF_Event_Plan__c p, Schema.SObjectType t) {
         if (b.get('id') == null) return null;
         Id i = toId(b.get('id'), t), pid = p == null ? null : p.Id;
         String type = String.valueOf(t);
@@ -336,14 +353,13 @@ global with sharing class WCF_AppEventPlan {
     }
 
     // =========================== removing ===========================
-    static void remove(Campaign c, Map<String, Object> b) {
-        WCF_Event_Plan__c p = planOf(c.Id);
+    public static void remove(WCF_Event_Plan__c p, Map<String, Object> b) {
         String what = (String) (b.get('what') instanceof String ? b.get('what') : null);
         only(b, new Set<String>{ 'id' });
         if (b.get('id') == null) throw fail(400, 'bad_request');
         if (what == 'file') {
             Id f = toId(b.get('id'), ContentDocument.SObjectType);
-            if (f == null || !fileIds(c.Id).contains(f)) throw fail(404, 'not_found');
+            if (f == null || !fileIds(p).contains(f)) throw fail(404, 'not_found');
             more.dropFile(f);
         } else if (what == 'table') {
             Id t = child(b, p, WCF_Event_Table__c.SObjectType);
@@ -361,23 +377,22 @@ global with sharing class WCF_AppEventPlan {
     }
 
     // =========================== receipts and pictures ===========================
-    static void addFile(Campaign c, RestRequest req) {
-        Set<String> known = new Set<String>{ 'event', 'cost', 'name', 'type' };
+    /** holderParam = the parameter that already said which event this is. */
+    public static void addFile(WCF_Event_Plan__c p, RestRequest req, String holderParam) {
+        Set<String> known = new Set<String>{ holderParam, 'cost', 'name', 'type' };
         if (!known.containsAll(req.params.keySet())) throw fail(400, 'bad_request');
         String type = req.params.get('type'), name = WCF_AppEventSignups.clean(req.params.get('name'), 120);
         if (!FILE_TYPES.contains(type) || name == null) throw fail(400, 'bad_file');
         if (req.requestBody == null || req.requestBody.size() == 0) throw fail(400, 'no_file');
         if (req.requestBody.size() > MAX_FILE) throw fail(400, 'too_big');
-        WCF_Event_Plan__c p = planFor(c);
         Id holder = p.Id;
         if (req.params.get('cost') != null) holder = child(new Map<String, Object>{ 'id' => req.params.get('cost') }, p, WCF_Event_Cost__c.SObjectType);
         else if (type != 'jpg') throw fail(400, 'bad_file');
         insert new ContentVersion(Title = name, PathOnClient = 'event-file.' + type, VersionData = req.requestBody, FirstPublishLocationId = holder,
             Description = 'Added on the event plan in the WCF web app.');
-        send(200, plan(c));
     }
     /** record -> its files, oldest first. */
-    static Map<Id, List<Object>> filesOn(Set<Id> holders) {
+    public static Map<Id, List<Object>> filesOn(Set<Id> holders) {
         Map<Id, List<Object>> out = new Map<Id, List<Object>>();
         if (holders.isEmpty()) return out;
         for (ContentDocumentLink l : [SELECT LinkedEntityId, ContentDocumentId, ContentDocument.Title, ContentDocument.FileExtension, ContentDocument.CreatedDate
@@ -390,9 +405,8 @@ global with sharing class WCF_AppEventPlan {
         }
         return out;
     }
-    static Set<Id> fileIds(Id cid) {
+    public static Set<Id> fileIds(WCF_Event_Plan__c p) {
         Set<Id> holders = new Set<Id>(), out = new Set<Id>();
-        WCF_Event_Plan__c p = planOf(cid);
         if (p == null) return out;
         holders.add(p.Id);
         for (WCF_Event_Cost__c x : [SELECT Id FROM WCF_Event_Cost__c WHERE Event_Plan__c = :p.Id AND Removed__c = false WITH USER_MODE LIMIT 500]) holders.add(x.Id);
@@ -400,7 +414,7 @@ global with sharing class WCF_AppEventPlan {
         return out;
     }
     /** A file the caller has already been checked for. subject goes back in a header, so the app knows whose or which it is. */
-    static void sendFile(Id doc, Id subject) {
+    public static void sendFile(Id doc, Id subject) {
         Blob data = doc == null ? null : more.read(doc);
         if (data == null) throw fail(404, 'not_found');
         RestResponse res = RestContext.response;
@@ -456,21 +470,21 @@ global with sharing class WCF_AppEventPlan {
     static final More more = new More();
 
     // =========================== checking what the form sent ===========================
-    static void only(Map<String, Object> b, Set<String> keys) {
-        for (String k : b.keySet()) if (k != 'event' && k != 'what' && !keys.contains(k)) throw fail(400, 'bad_request');
+    public static void only(Map<String, Object> b, Set<String> keys) {
+        for (String k : b.keySet()) if (k != 'event' && k != 'large' && k != 'what' && !keys.contains(k)) throw fail(400, 'bad_request');
     }
-    static Boolean yes(Map<String, Object> b, String k) {
+    public static Boolean yes(Map<String, Object> b, String k) {
         if (!(b.get(k) instanceof Boolean)) throw fail(400, 'bad_request');
         return (Boolean) b.get(k);
     }
     /** One line, or null when blank. Too long is refused, never cut. */
-    static String line(Map<String, Object> b, String k, Integer max) {
+    public static String line(Map<String, Object> b, String k, Integer max) {
         Object o = b.get(k);
         if (o == null) return null;
         if (!(o instanceof String) || ((String) o).trim().length() > max) throw fail(400, 'bad_' + k);
         return WCF_AppEventSignups.clean((String) o, max);
     }
-    static String need(Map<String, Object> b, String k, Integer max) {
+    public static String need(Map<String, Object> b, String k, Integer max) {
         String s = line(b, k, max);
         if (s == null) throw fail(400, 'bad_' + k);
         return s;
@@ -512,7 +526,7 @@ global with sharing class WCF_AppEventPlan {
 
     // =========================== helpers ===========================
     static String route(String uri) { return uri == null ? '' : uri.substringBefore('?').substringAfter('/wcfeventplan/v1/').removeEnd('/').toLowerCase(); }
-    static Id toId(Object raw, Schema.SObjectType t) { return WCF_AppEventSignups.toId(raw, t); }
+    public static Id toId(Object raw, Schema.SObjectType t) { return WCF_AppEventSignups.toId(raw, t); }
     static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
     static void send(Integer status, Object body) { WCF_AppEventSignups.send(status, body); }
 }

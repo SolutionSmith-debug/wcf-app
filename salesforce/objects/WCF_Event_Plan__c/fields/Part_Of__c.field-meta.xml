@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Part_Of__c</fullName>
+    <description>The large event this event belongs to.</description>
+    <label>Part Of</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Event_Plan__c</referenceTo>
+    <relationshipLabel>Events In It</relationshipLabel>
+    <relationshipName>WCF_Events_In_It</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

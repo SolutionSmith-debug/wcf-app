@@ -24,7 +24,7 @@ global with sharing class WCF_AppEventSignups {
     static final Integer PAST_DAYS = 365, PEOPLE_DAYS = 730, MAX_EVENTS = 200, MAX_ON_EVENT = 1000, MAX_PEOPLE = 200, MAX_NOTES = 100, TEXT_MAX = 1000;
     /** Campaign Member statuses that mean they came. Checking someone in sets Completed (WCF_AppEvents). */
     static final Set<String> CAME = new Set<String>{ 'Completed', 'Attended' };
-    static final String LISTED_EVENT = 'RecordType.DeveloperName IN :types AND StartDate != null AND (App_Listing__c = null OR App_Listing__c != :PRIVATE_EVENT) ';
+    public static final String LISTED_EVENT = 'RecordType.DeveloperName IN :types AND StartDate != null AND (App_Listing__c = null OR App_Listing__c != :PRIVATE_EVENT) ';
     static final String ON_LISTED_EVENT = 'Campaign.RecordType.DeveloperName IN :types AND Campaign.StartDate != null '
         + 'AND (Campaign.App_Listing__c = null OR Campaign.App_Listing__c != :PRIVATE_EVENT) ';
 
@@ -135,6 +135,12 @@ global with sharing class WCF_AppEventSignups {
         List<Campaign> cs = Database.query('SELECT Id, Name, StartDate, EndDate, RecordType.DeveloperName, App_Title__c FROM Campaign WHERE ' + LISTED_EVENT
             + 'AND Id = :cid LIMIT 1', AccessLevel.USER_MODE);
         return cs.isEmpty() ? null : cs[0];
+    }
+    /** The same, for several at once: the first day first, with the time and place the app shows. */
+    public static List<Campaign> findAll(Set<Id> campaigns) {
+        Set<String> types = WCF_MemberEvents.KINDS.keySet();
+        return Database.query('SELECT Id, Name, StartDate, EndDate, RecordType.DeveloperName, App_Title__c, App_Time__c, App_Place__c FROM Campaign WHERE ' + LISTED_EVENT
+            + 'AND Id IN :campaigns ORDER BY StartDate, Name LIMIT 500', AccessLevel.USER_MODE);
     }
 
     /** campaign -> person -> hours there (0 when checked in with no hours yet). only = just that person. */

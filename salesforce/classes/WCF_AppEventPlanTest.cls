@@ -1,4 +1,4 @@
-/** WCF_AppEventPlan (staff) and WCF_MemberTable (guests). Everyone and every event here is made up. */
+/** WCF_AppEventPlan (staff), WCF_AppLargeEvent (a weekend of events) and WCF_MemberTable (guests). Everyone and every event here is made up. */
 @IsTest
 private class WCF_AppEventPlanTest {
     static final List<String> PLANNER = new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff' };
@@ -21,6 +21,16 @@ private class WCF_AppEventPlanTest {
     static Id ev(String name) { if (!ids.containsKey(name)) ids.put(name, [SELECT Id FROM Campaign WHERE Name = :('ZZTEST ' + name)].Id); return ids.get(name); }
     static Id who(String last) { if (!ids.containsKey(last)) ids.put(last, [SELECT Id FROM Contact WHERE LastName = :('ZZPlan' + last)].Id); return ids.get(last); }
 
+    /** A large event with these events in it, without going through the page. */
+    static Id gala(List<Id> events) {
+        WCF_Event_Plan__c g = new WCF_Event_Plan__c(Title__c = 'Sample Gala Weekend', First_Day__c = WCF_AppApi.todayEt(), Last_Day__c = WCF_AppApi.todayEt().addDays(2));
+        insert g;
+        List<WCF_Event_Plan__c> ps = new List<WCF_Event_Plan__c>();
+        for (Id e : events) ps.add(new WCF_Event_Plan__c(Campaign__c = e, Event_Key__c = String.valueOf(e), Part_Of__c = g.Id));
+        insert ps;
+        return g.Id;
+    }
+
     static Object run(String method, String cls, String path, Map<String, String> params, Object body, Integer expect) {
         RestRequest req = new RestRequest();
         req.requestURI = '/services/apexrest/' + cls + '/v1/' + path;
@@ -29,7 +39,8 @@ private class WCF_AppEventPlanTest {
         if (body != null) req.requestBody = body instanceof Blob ? (Blob) body : Blob.valueOf(body instanceof String ? (String) body : JSON.serialize(body));
         RestContext.request = req;
         RestContext.response = new RestResponse();
-        if (cls == 'wcfeventplan') { if (method == 'GET') WCF_AppEventPlan.doGet(); else WCF_AppEventPlan.doPost(); }
+        if (cls == 'wcflargeevent') { if (method == 'GET') WCF_AppLargeEvent.doGet(); else WCF_AppLargeEvent.doPost(); }
+        else if (cls == 'wcfeventplan') { if (method == 'GET') WCF_AppEventPlan.doGet(); else WCF_AppEventPlan.doPost(); }
         else if (cls == 'wcfmembertable') { if (method == 'GET') WCF_MemberTable.doGet(); else WCF_MemberTable.doPost(); }
         else { if (method == 'GET') WCF_MemberEvents.doGet(); else WCF_MemberEvents.doPost(); }
         Boolean file = RestContext.response.headers.get('Content-Type') != 'application/json';
@@ -81,8 +92,10 @@ private class WCF_AppEventPlanTest {
 
     /** A shown plan with one table and these people at it, without going through the page. */
     static Id seated(Id event, List<Id> people, Boolean shown) {
-        WCF_Event_Plan__c p = new WCF_Event_Plan__c(Campaign__c = event, Event_Key__c = String.valueOf(event), Tables_Shown__c = shown);
-        insert p;
+        gala(new List<Id>{ event });
+        WCF_Event_Plan__c p = [SELECT Id FROM WCF_Event_Plan__c WHERE Campaign__c = :event];
+        p.Tables_Shown__c = shown;
+        update p;
         WCF_Event_Table__c t = new WCF_Event_Table__c(Event_Plan__c = p.Id, Name = 'Table 1', Seats__c = 8);
         insert t;
         List<WCF_Event_Guest__c> gs = new List<WCF_Event_Guest__c>();
@@ -94,6 +107,7 @@ private class WCF_AppEventPlanTest {
 
     @IsTest static void notesAndRoles() {
         Id dinner = ev('Dinner'), later = ev('Later');
+        gala(new List<Id>{ dinner, later });
         System.runAs(WCF_AppTestRoles.staff('role', PLANNER)) {
             Map<String, Object> p = save(dinner, 'notes', new Map<String, Object>{ 'notes' => 'Doors at 6.\nDinner at 7.' }, 200);
             System.assertEquals('Doors at 6.\nDinner at 7.', p.get('notes'));
@@ -112,6 +126,7 @@ private class WCF_AppEventPlanTest {
 
     @IsTest static void tablesAndSeats() {
         Id dinner = ev('Dinner');
+        gala(new List<Id>{ dinner });
         System.runAs(WCF_AppTestRoles.staff('seat', PLANNER)) {
             Map<String, Object> p = save(dinner, 'table', new Map<String, Object>{ 'name' => 'Table 1', 'seats' => 2 }, 200);
             Object t = ((Map<String, Object>) rows(p, 'tables')[0]).get('id');
@@ -179,6 +194,7 @@ private class WCF_AppEventPlanTest {
 
     @IsTest static void toldStaffLastBioAndPrivacy() {
         Id dinner = ev('Dinner'), old = ev('Last dinner'), one = who('One'), two = who('Two');
+        gala(new List<Id>{ dinner, old });
         System.runAs(WCF_AppTestRoles.staff('told', PLANNER)) {
             save(old, 'card', new Map<String, Object>{ 'personId' => two, 'headline' => 'Coach', 'bio' => 'Runs a gym.', 'told' => true, 'photo' => false }, 200);
             Object t = ((Map<String, Object>) rows(save(dinner, 'table', new Map<String, Object>{ 'name' => 'Head table' }, 200), 'tables')[0]).get('id');
@@ -300,5 +316,87 @@ private class WCF_AppEventPlanTest {
         run('POST', 'wcfmemberevents', 'about', null, b, 409);
         r = (Map<String, Object>) run('GET', 'wcfmemberevents', 'events', new Map<String, String>{ 'contact' => two }, null, 200);
         System.assertEquals(false, r.get('askState'), 'given with an earlier sign-up');
+    }
+
+    // =========================== a large event ===========================
+    static Map<String, Object> large(String path, Map<String, Object> b, Integer expect) { return (Map<String, Object>) run('POST', 'wcflargeevent', path, null, b, expect); }
+    static Map<String, Object> weekend(Id g) { return (Map<String, Object>) run('GET', 'wcflargeevent', 'one', new Map<String, String>{ 'large' => g }, null, 200); }
+
+    @IsTest static void anEverydayEventHasNoPlanOrTables() {
+        Id dinner = ev('Dinner');
+        System.runAs(WCF_AppTestRoles.staff('plain', PLANNER)) {
+            save(dinner, 'notes', new Map<String, Object>{ 'notes' => 'x' }, 409);
+            save(dinner, 'table', new Map<String, Object>{ 'name' => 'Table 1' }, 409);
+            save(dinner, 'role', new Map<String, Object>{ 'kind' => 'In charge', 'job' => 'x' }, 409);
+            Map<String, Object> p = save(dinner, 'cost', new Map<String, Object>{ 'category' => 'Venue', 'item' => 'Room', 'amount' => 10, 'on' => String.valueOf(WCF_AppApi.todayEt()) }, 200);
+            System.assertEquals(1, rows(p, 'costs').size(), 'its costs are its own');
+            System.assertEquals(null, p.get('large'));
+        }
+    }
+
+    @IsTest static void aWeekendHoldsSeveralEvents() {
+        Id dinner = ev('Dinner'), later = ev('Later'), secret = ev('Invite only');
+        String today = String.valueOf(WCF_AppApi.todayEt()), end2 = String.valueOf(WCF_AppApi.todayEt().addDays(2));
+        System.runAs(WCF_AppTestRoles.staff('big', PLANNER)) {
+            Map<String, Object> w = new Map<String, Object>{ 'what' => 'large', 'name' => 'Sample Gala Weekend', 'start' => today, 'end' => end2, 'place' => 'Sample Resort' };
+            Map<String, Object> p = large('save', w, 200);
+            Id g = (Id) ((Map<String, Object>) p.get('large')).get('id');
+            w.put('end', String.valueOf(WCF_AppApi.todayEt().addDays(-1)));
+            large('save', w, 400);
+            large('save', new Map<String, Object>{ 'large' => g, 'what' => 'event', 'eventId' => dinner, 'add' => true }, 200);
+            large('save', new Map<String, Object>{ 'large' => g, 'what' => 'event', 'eventId' => secret, 'add' => true }, 404);
+            large('save', new Map<String, Object>{ 'large' => g, 'what' => 'table', 'name' => 'Table 1' }, 400);
+            p = save(dinner, 'table', new Map<String, Object>{ 'name' => 'Table 1' }, 200);
+            System.assertEquals(String.valueOf(g), ((Map<String, Object>) p.get('large')).get('id'));
+            Test.startTest();
+            save(dinner, 'cost', new Map<String, Object>{ 'category' => 'Venue', 'item' => 'Ballroom', 'amount' => 100, 'on' => today }, 200);
+            large('save', new Map<String, Object>{ 'large' => g, 'what' => 'role', 'kind' => 'Emergency', 'job' => 'Medic', 'phone' => '(555) 010-0100' }, 200);
+            p = large('save', new Map<String, Object>{ 'large' => g, 'what' => 'cost', 'category' => 'Printing and signs', 'item' => 'Signs', 'amount' => 25, 'on' => today }, 200);
+            System.assertEquals(2, rows(p, 'costs').size());
+            System.assertEquals(String.valueOf(dinner), row(p, 'costs', 'what', 'Ballroom').get('eventId'));
+            System.assertEquals(null, row(p, 'costs', 'what', 'Signs').get('eventId'));
+            System.assertEquals(null, p.get('money'));
+            Map<String, Object> e = (Map<String, Object>) rows(p, 'events')[0];
+            System.assertEquals(2, e.get('signedUp'));
+            System.assertEquals(1, e.get('tables'));
+            large('remove', new Map<String, Object>{ 'large' => g, 'what' => 'large' }, 409);
+        }
+    }
+
+    @IsTest static void oneWeekendEachAndTakenOutHidesTables() {
+        Id dinner = ev('Dinner');
+        seated(dinner, new List<Id>{ who('One'), who('Two') }, true);
+        Id g = [SELECT Part_Of__c FROM WCF_Event_Plan__c WHERE Campaign__c = :dinner].Part_Of__c, other = gala(new List<Id>());
+        System.runAs(WCF_AppTestRoles.staff('bigout', PLANNER)) {
+            Map<String, Object> list1 = (Map<String, Object>) run('GET', 'wcflargeevent', 'list', null, null, 200);
+            System.assertEquals(2, rows(list1, 'items').size());
+            System.assertEquals(1, rows(list1, 'inOne').size());
+            large('save', new Map<String, Object>{ 'large' => other, 'what' => 'event', 'eventId' => dinner, 'add' => true }, 409);
+            Map<String, Object> p = large('save', new Map<String, Object>{ 'large' => g, 'what' => 'event', 'eventId' => dinner, 'add' => false }, 200);
+            System.assertEquals(0, rows(p, 'events').size());
+            System.assertEquals(1, rows(large('remove', new Map<String, Object>{ 'large' => g, 'what' => 'large' }, 200), 'items').size());
+        }
+        System.assertEquals(0, rows(mine(who('One')), 'tables').size(), 'guests stop seeing it');
+        System.assertEquals(1, [SELECT COUNT() FROM WCF_Event_Table__c], 'the seating is kept');
+    }
+
+    @IsTest static void weekendReceiptsMoneyAndPrivacy() {
+        Id dinner = ev('Dinner'), g = gala(new List<Id>{ dinner });
+        insert new Opportunity(Name = 'Planned dinner ticket', RecordTypeId = Schema.SObjectType.Opportunity.getRecordTypeInfosByDeveloperName().get('Donation').getRecordTypeId(), StageName = 'Closed Won',
+            Amount = 300, CloseDate = WCF_AppApi.todayEt(), CampaignId = dinner, npe01__Do_Not_Automatically_Create_Payment__c = true, npsp__Primary_Contact__c = who('One'));
+        System.runAs(WCF_AppTestRoles.staff('bigmoney', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Volunteer_Staff', 'WCF_Development' })) {
+            Map<String, Object> p = (Map<String, Object>) run('POST', 'wcflargeevent', 'file', new Map<String, String>{ 'large' => g, 'name' => 'The ballroom', 'type' => 'jpg' }, JPEG, 200);
+            String f = (String) ((Map<String, Object>) rows(p, 'pictures')[0]).get('id');
+            run('GET', 'wcflargeevent', 'file', new Map<String, String>{ 'large' => g, 'file' => f }, null, 200);
+            run('GET', 'wcfeventplan', 'file', new Map<String, String>{ 'event' => dinner, 'file' => f }, null, 404);
+            p = large('save', new Map<String, Object>{ 'large' => g, 'what' => 'income', 'item' => 'Raffle', 'amount' => 80, 'on' => String.valueOf(WCF_AppApi.todayEt()) }, 200);
+            Map<String, Object> m = (Map<String, Object>) p.get('money'), got = (Map<String, Object>) rows(m, 'events')[0];
+            System.assertEquals(String.valueOf(dinner), got.get('eventId'));
+            System.assertEquals(300, Decimal.valueOf(String.valueOf(((Map<String, Object>) got.get('received')).get('event'))));
+            System.assertEquals(1, rows(m, 'typed').size());
+        }
+        update new Campaign(Id = dinner, App_Listing__c = 'Private');
+        System.runAs(WCF_AppTestRoles.onTrack('nobig', 'WCF_Canine_Track')) { run('GET', 'wcflargeevent', 'list', null, null, 403); }
+        System.runAs(WCF_AppTestRoles.staff('bigpriv', PLANNER)) { System.assertEquals(0, rows(weekend(g), 'events').size(), 'a private event never shows'); }
     }
 }

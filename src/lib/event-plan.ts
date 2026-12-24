@@ -3,7 +3,7 @@
 
 import type { SignupState, TrackedEvent } from "./event-signups";
 
-export const PLAN_MAX = { notes: 4000, table: 80, seats: 100, name: 80, job: 80, phone: 40, note: 255, item: 120, vendor: 80, amount: 1_000_000, headline: 80, bio: 600, fileName: 120 } as const;
+export const PLAN_MAX = { notes: 4000, table: 80, seats: 100, name: 80, job: 80, phone: 40, note: 255, item: 120, vendor: 80, amount: 1_000_000, headline: 80, bio: 600, fileName: 120, title: 80, place: 120 } as const;
 export const ROLE_KINDS = ["In charge", "Contact", "Emergency"] as const;
 export type RoleKind = (typeof ROLE_KINDS)[number];
 /** What someone said about showing their card to the others at their table. */
@@ -29,9 +29,12 @@ export const MONEY_KINDS = ["event", "gift", "part", "grant", "unsure"] as const
 export type MoneyKind = (typeof MONEY_KINDS)[number];
 export interface Counted { name: string; people: number }
 
-/** GET /api/event-plan/:id, and the answer to every change. money is null for staff who don't see Finances. */
+/**
+ * GET /api/event-plan/:id, and the answer to every change. large = the large event it is part of: only then does it have a
+ * plan and tables. money is null for staff who don't see Finances.
+ */
 export interface EventPlan {
-  today: string; event: TrackedEvent; notes: string | null; shown: boolean;
+  today: string; event: TrackedEvent; large: { id: string; name: string } | null; notes: string | null; shown: boolean;
   tables: PlanTable[]; guests: PlanGuest[]; people: PlanPerson[]; roles: PlanRole[]; costs: PlanCost[]; pictures: PlanFile[]; categories: string[];
   counts: { signedUp: number; came: number; noShow: number; canceled: number; hours: number };
   heard: Counted[]; states: Counted[]; money: PlanMoney | null;
@@ -52,6 +55,26 @@ export type PlanSave =
 export interface GuestKey { id?: string; personId?: string; name?: string }
 export const PLAN_PARTS = ["table", "role", "cost", "income", "guest", "file"] as const;
 export type PlanPart = (typeof PLAN_PARTS)[number];
+
+// ── a large event: a weekend of several events, planned together ─────────────
+
+export interface LargeHead { id: string; name: string; start: string; end: string; place: string | null }
+/** GET /api/large-events. inOne = which events are already in one. */
+export interface LargeList { today: string; items: (LargeHead & { events: number })[]; inOne: { eventId: string; largeId: string }[] }
+/** One event in it. seated = guests with a table. shown = guests can see their own table. */
+export interface LargePart { event: TrackedEvent; time: string | null; place: string | null; signedUp: number; came: number; tables: number; seated: number; shown: boolean }
+/** Whose row it is: one of the events in it, or null for the whole of it. */
+export interface Belongs { eventId: string | null }
+export interface LargeEvent {
+  today: string; large: LargeHead; notes: string | null; events: LargePart[]; categories: string[];
+  roles: (PlanRole & Belongs)[]; costs: (PlanCost & Belongs)[]; pictures: (PlanFile & Belongs)[];
+  money: { events: { eventId: string; received: PlanMoney["received"] }[]; typed: (PlanIncome & Belongs)[]; more: boolean } | null;
+}
+export interface LargeDetails { name: string; start: string; end: string; place: string | null }
+/** A change to the large event itself. A row that belongs to one of its events is changed on that event (PlanSave). */
+export type LargeSave = ({ what: "large" } & LargeDetails) | { what: "event"; eventId: string; add: boolean } | Extract<PlanSave, { what: "notes" | "role" | "cost" | "income" }>;
+export const LARGE_PARTS = ["large", "role", "cost", "income", "file"] as const;
+export type LargeRemove = (typeof LARGE_PARTS)[number];
 
 // ── a guest's own table (member side) ────────────────────────────────────────
 
@@ -80,6 +103,27 @@ export function bottomLine(p: EventPlan): Bottom | null {
   const r = p.money.received, payments = (cents(r.event) + cents(r.gift) + cents(r.part) + cents(r.grant)) / 100, typed = sum(p.money.typed), cost = costTotal(p);
   const came = (cents(payments) + cents(typed)) / 100, byCame = eventOver(p) && p.counts.came > 0, people = byCame ? p.counts.came : p.counts.signedUp, each = (n: number) => (people ? cents(n / people) / 100 : null);
   return { cost, payments, typed, unsorted: r.unsure, came, left: (cents(came) - cents(cost)) / 100, costEach: each(cost), paidEach: each(came), people, byCame };
+}
+
+/** What came in, by kind, for the page. */
+export const moneyKinds = (r: PlanMoney["received"], typed: number): [string, number][] =>
+  [["Tickets and entry", r.event], ["Gifts", r.gift], ["Gift part of a ticket", r.part], ["Grants", r.grant], ["Added by staff", typed]];
+
+const sorted = (r: PlanMoney["received"]): number => cents(r.event) + cents(r.gift) + cents(r.part) + cents(r.grant);
+/** The same for a large event: all of it. No figure per person, because one guest can come to several of its events. */
+export function largeBottom(d: LargeEvent): Bottom | null {
+  if (!d.money) return null;
+  const all = d.money.events.map((x) => x.received), typed = sum(d.money.typed), cost = costTotal(d), came = (all.reduce((a, r) => a + sorted(r), 0) + cents(typed)) / 100;
+  return { cost, payments: (cents(came) - cents(typed)) / 100, typed, unsorted: all.reduce((a, r) => a + cents(r.unsure), 0) / 100, came, left: (cents(came) - cents(cost)) / 100, costEach: null, paidEach: null, people: 0, byCame: false };
+}
+export const receivedAll = (d: LargeEvent): PlanMoney["received"] =>
+  Object.fromEntries(MONEY_KINDS.map((k) => [k, (d.money?.events ?? []).reduce((a, x) => a + cents(x.received[k]), 0) / 100])) as PlanMoney["received"];
+/** One line for each event in it, and one for what is for all of it. came is null for staff who don't see Finances. */
+export function largeSplit(d: LargeEvent): { eventId: string | null; name: string; cost: number; came: number | null }[] {
+  return [...d.events.map((x) => ({ eventId: x.event.id as string | null, name: x.event.name })), { eventId: null, name: "The whole event" }].map((x) => {
+    const mine = <T extends Belongs>(l: T[]) => l.filter((r) => r.eventId === x.eventId), got = d.money?.events.find((e) => e.eventId === x.eventId);
+    return { ...x, cost: sum(mine(d.costs)), came: d.money ? ((got ? sorted(got.received) : 0) + cents(sum(mine(d.money.typed)))) / 100 : null };
+  });
 }
 
 /** People at one table, in seat order, those without a seat number last. */

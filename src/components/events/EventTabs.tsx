@@ -1,25 +1,43 @@
 import { useEffect, useState } from "react";
-import { eventPhotoUrl, planApi } from "../../lib/event-plan-api";
+import { eventPhotoUrl, largeApi, planApi } from "../../lib/event-plan-api";
 import type { EventKind } from "../../lib/member-events";
 import { initials } from "../../lib/photo";
 import { onLink } from "../../lib/router";
 import "../../styles/events.css";
 import "../../styles/event-plan.css";
 
-export type EventTab = "plan" | "tables" | "signups" | "door" | "costs";
+export type EventTab = "signups" | "door" | "costs";
 
-/** One event, whichever page it's open on: its plan, tables, sign-ups, door, and costs with how it went. */
+/** One event, whichever page it's open on: its sign-ups, its door, and its costs with how it went. */
 export function EventTabs({ id, kind, at }: { id: string; kind: EventKind; at: EventTab }) {
+  const large = usePartOf().get(id);
   const tabs: [EventTab, string, string][] = [
-    ["plan", "Plan", `/events/${id}`], ["tables", "Tables", `/events/${id}/tables`], ["signups", "Sign-ups", `/event-signups/${id}`],
+    ["signups", "Sign-ups", `/event-signups/${id}`],
     // A volunteer event's own check-in keeps hours and reads passes; a dinner only needs who is here.
     ["door", "Check-in", kind === "volunteer" ? `/check-in/${id}` : `/events/${id}/door`], ["costs", "Costs and results", `/events/${id}/costs`],
   ];
   return (
-    <nav className="vtabs" aria-label="This event">
-      {tabs.map(([k, label, href]) => <a key={k} href={href} onClick={onLink} aria-current={k === at ? "page" : undefined}>{label}</a>)}
-    </nav>
+    <>
+      {large && <p className="le-part">Part of <a href={`/large-events/${large.id}`} onClick={onLink}>{large.name}</a>, with its plan and tables.</p>}
+      <nav className="vtabs" aria-label="This event">
+        {tabs.map(([k, label, href]) => <a key={k} href={href} onClick={onLink} aria-current={k === at ? "page" : undefined}>{label}</a>)}
+      </nav>
+    </>
   );
+}
+
+/** Which large event each event is part of. Empty while it loads, or if that can't be read. */
+export function usePartOf(): Map<string, { id: string; name: string }> {
+  const [of, setOf] = useState<Map<string, { id: string; name: string }>>(new Map());
+  useEffect(() => {
+    let live = true;
+    largeApi.list().then((d) => {
+      const names = new Map(d.items.map((x) => [x.id, x.name]));
+      if (live) setOf(new Map(d.inOne.flatMap(({ eventId, largeId }) => { const name = names.get(largeId); return name ? [[eventId, { id: largeId, name }] as const] : []; })));
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+  return of;
 }
 
 /** The people on this event's list who have a profile photo. Empty while it loads, or if photos can't be reached. */

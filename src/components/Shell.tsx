@@ -37,7 +37,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
   { id: "community", label: "Community", items: [
     { href: "/member-community", label: "Member community", route: "forum" },
     { href: "/volunteers", label: "Volunteers", route: "volunteers" },
-    { href: "/events", label: "Event planning", route: "events" },
+    { href: "/large-events", label: "Large events", route: "largeEvents" },
     { href: "/event-signups", label: "Event sign-ups", route: "eventSignups" },
     { href: "/check-in", label: "Event check-in", route: "checkin" },
     { href: "/app-events", label: "App events", route: "appEvents" },
@@ -74,14 +74,14 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
-  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", events: "Event planning", eventPlan: "Event planning", forum: "Member community",
+  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", largeEvents: "Large events", largeEvent: "Large event", eventPlan: "Event", forum: "Member community",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
   const page = route.name === "person" ? `person/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}`
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? `${route.name}/${route.id}`
-    : route.name === "eventPlan" ? `events/${route.id}/${route.view}`
+    : route.name === "eventPlan" ? `events/${route.id}/${route.view}` : route.name === "largeEvent" ? `large/${route.id}/${route.view}`
     : route.name === "mergePair" ? `merge/${route.keep}/${route.gone}` : route.name === "merge" ? `merge/${route.id}` : route.name;
   const shown = useRef(page);
 
@@ -100,11 +100,11 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   const BOARD: Route["name"][] = ["board", "boardCycle", "boardRoster", "boardRegister"];
   // Pages that sit inside another section: the team builder in Resiliency, one event and its scanner in Event check-in,
   // one application in Service Dog, giving histories and thank-yous in Development, one person and merging two records in People,
-  // one event or person in Event sign-ups, one event's plan in Event planning.
+  // one event or person in Event sign-ups, with its door and costs, and one large event in Large events.
   const current = BOARD.includes(route.name) ? "board" : route.name === "teams" ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
     : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development"
     : route.name === "person" || route.name === "mergePair" || route.name === "merge" ? "people"
-    : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? "eventSignups" : route.name === "eventPlan" ? "events"
+    : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" || route.name === "eventPlan" ? "eventSignups" : route.name === "largeEvent" ? "largeEvents"
     : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;
   const at = (n: Route["name"]) => (current === n ? "page" : undefined);
   // Someone on a track is offered their own track's pages (src/lib/tracks.ts). Salesforce decides what opens.

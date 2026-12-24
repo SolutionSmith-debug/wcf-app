@@ -201,7 +201,11 @@ eventSignups.post("/notes/:id/remove", requireAppWrite, async (c) => {
 
 const RATINGS = ["Great job", "Good job", "Had problems"];
 const TYPES = ["Food and meals", "Fundraisers and galas", "Golf and sports", "Service dog events", "Community outreach", "Setup and logistics"];
+/** Days from today to the made-up gala weekend: a Friday (0), Saturday (1) or Sunday (2) at least five weeks away. */
+const galaDay = (n: number) => 35 + ((5 - new Date(`${sampleDay(35)}T12:00:00Z`).getUTCDay() + 7) % 7) + n;
 export const SAMPLE_EVENTS = [
+  { id: "701SAMPLE000012AAA", kind: "event", name: "Sample Welcome Reception", get days() { return galaDay(0); } }, { id: "701SAMPLE000013AAA", kind: "fundraiser", name: "Sample Gala Dinner", get days() { return galaDay(1); } },
+  { id: "701SAMPLE000014AAA", kind: "event", name: "Sample Farewell Breakfast", get days() { return galaDay(2); } },
   { id: "701SAMPLE000011AAA", kind: "volunteer", name: "Sample Pantry Day", days: 0 }, { id: "701SAMPLE000008AAA", kind: "event", name: "Sample Thank-You Dinner", days: 0 },
   { id: "701SAMPLE000004AAA", kind: "fundraiser", name: "Sample Benefit Dinner", days: 60 }, { id: "701SAMPLE000002AAA", kind: "volunteer", name: "Sample Holiday Meals", days: 46 },
   { id: "701SAMPLE000005AAA", kind: "event", name: "Sample Partner Breakfast", days: 39 }, { id: "701SAMPLE000003AAA", kind: "event", name: "Sample Family Cookout", days: 32 }, { id: "701SAMPLE000001AAA", kind: "volunteer", name: "Sample Food Pantry", days: 18 },
@@ -218,6 +222,9 @@ export type SampleRow = { e: string; p: string; state: SignupState; hours?: numb
 export const SAMPLE_SIGNUPS: SampleRow[] = [
   ...["101", "102", "103"].map((n): SampleRow => ({ e: "701SAMPLE000011AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -4 })),
   ...["101", "102", "104", "107", "108", "109"].map((n, i): SampleRow => ({ e: "701SAMPLE000008AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -20 + i })),
+  ...["101", "102", "104", "107", "108", "109"].map((n, i): SampleRow => ({ e: "701SAMPLE000013AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -14 + i })),
+  ...["102", "104", "108"].map((n, i): SampleRow => ({ e: "701SAMPLE000012AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -10 + i })),
+  ...["104", "107"].map((n, i): SampleRow => ({ e: "701SAMPLE000014AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -9 + i })),
   { e: "701SAMPLE000008AAA", p: "003SAMPLE0000004", state: "canceled", since: -18 },
   { e: "701SAMPLE000001AAA", p: "003SAMPLE0000101", state: "signed_up", since: -3 }, { e: "701SAMPLE000001AAA", p: "003SAMPLE0000102", state: "signed_up", since: -2 },
   { e: "701SAMPLE000001AAA", p: "003SAMPLE0000103", state: "canceled", since: -6 }, { e: "701SAMPLE000001AAA", p: OWN, state: "signed_up", since: -1 },

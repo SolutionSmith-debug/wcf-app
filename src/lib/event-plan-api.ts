@@ -1,15 +1,16 @@
 // The staff calls for planning an event (worker/event-plan.ts).
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import type { EventPlan, PlanPart, PlanSave } from "./event-plan";
+import type { EventPlan, LargeDetails, LargeEvent, LargeList, LargeRemove, LargeSave, PlanPart, PlanSave } from "./event-plan";
 
-async function call<T>(event: string, path = "", init: RequestInit = {}): Promise<T> {
+async function ask<T>(url: string, init: RequestInit = {}): Promise<T> {
   try {
-    return await send<T>(`/api/event-plan/${encodeURIComponent(event)}${path}`, init);
+    return await send<T>(url, init);
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT, { detail: e.code }));
     throw e;
   }
 }
+const call = <T,>(event: string, path = "", init?: RequestInit) => ask<T>(`/api/event-plan/${encodeURIComponent(event)}${path}`, init);
 const post = (event: string, path: string, body: unknown) => call<EventPlan>(event, path, { method: "POST", body: JSON.stringify(body) });
 
 export const planApi = {
@@ -21,6 +22,20 @@ export const planApi = {
     call<EventPlan>(event, `/file?${new URLSearchParams({ name, ...(cost ? { cost } : {}) })}`, { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream" } }),
   photos: (event: string) => call<{ people: string[] }>(event, "/photos"),
 };
+const large = <T,>(path: string, body?: unknown) => ask<T>(`/api/large-events${path}`, body === undefined ? undefined : { method: "POST", body: JSON.stringify(body) });
+const one = (id: string) => `/${encodeURIComponent(id)}`;
+export const largeApi = {
+  list: () => large<LargeList>(""),
+  one: (id: string) => large<LargeEvent>(one(id)),
+  add: (d: LargeDetails) => large<LargeEvent>("", d),
+  save: (id: string, s: LargeSave) => large<LargeEvent>(`${one(id)}/save`, s),
+  remove: (id: string, what: Exclude<LargeRemove, "large">, row: string) => large<LargeEvent>(`${one(id)}/remove`, { what, id: row }),
+  /** Only one with nothing in it: Salesforce refuses the rest. */
+  drop: (id: string) => large<LargeList>(`${one(id)}/remove`, { what: "large" }),
+  addFile: (id: string, f: Blob, name: string, cost?: string) =>
+    ask<LargeEvent>(`/api/large-events${one(id)}/file?${new URLSearchParams({ name, ...(cost ? { cost } : {}) })}`, { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream" } }),
+};
+export const largeFileUrl = (id: string, f: string): string => `/api/large-events/${encodeURIComponent(id)}/file/${encodeURIComponent(f)}`;
 export const planFileUrl = (event: string, id: string): string => `/api/event-plan/${encodeURIComponent(event)}/file/${encodeURIComponent(id)}`;
 export const eventPhotoUrl = (event: string, person: string): string => `/api/event-plan/${encodeURIComponent(event)}/photo/${encodeURIComponent(person)}`;
 
@@ -39,6 +54,13 @@ export function planErrorText(e: unknown): string {
     case "bad_name": return "Give a name, up to 80 characters.";
     case "bad_item": return "Say what it was, in up to 120 characters.";
     case "bad_headline": case "bad_bio": case "bad_notes": case "bad_note": case "bad_vendor": return "That's too long. Shorten it and try again.";
+    case "bad_start": return "Pick the first day, within three years of today.";
+    case "bad_end": return "Pick a last day on or after the first, no more than a month later.";
+    case "bad_place": return "That place is too long. Shorten it and try again.";
+    case "in_another": return "That event is already part of another large event. Take it out there first.";
+    case "too_many": return "A large event can hold up to 30 events.";
+    case "not_empty": return "This can't be deleted while it has events, costs or pictures. Take those out first.";
+    case "not_large": return "Tables and plans are for events in a large event. Add this event to one first.";
     case "they_said_no": return "They chose to keep their card private in the app, so only they can change that.";
     case "no_card": return "WCF only has this guest's name, so nothing about them shows to other guests.";
     case "not_open": return "The door list opens the day before the event and closes the day after.";
