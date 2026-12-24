@@ -834,6 +834,7 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .sa-roles + .sa-fold { margin-top: 8px; }
 .sa-fold > summary { font-size: 15px; min-height: 44px; }
 .sa-fold > .sa-roles { padding: 0 0 10px 18px; }
+.sa-tick { margin: 0 0 6px 18px; padding-left: 8px; }
 .sa-held { margin-left: auto; font-weight: 400; color: var(--muted); text-align: right; }
 .sa-list p { margin: 10px 0 0; }
 /* Save stays on the screen while a person is open. On a phone it does once there is something to save. */
@@ -853,7 +854,7 @@ table.scores .muted.small { display: block; font-weight: 400; }
   .sa-bar { position: static; }
   .sa-bar.dirty { position: sticky; bottom: calc(60px + env(safe-area-inset-bottom)); box-shadow: 0 10px 0 var(--paper); }
   .sa-line .btn-red { flex: 1 1 100%; }
-  .sa-form :is(input, summary, button) { scroll-margin-bottom: 300px; }
+  .sa-form :is(input, summary, button) { scroll-margin-bottom: 360px; }
 }
 @media (max-height: 560px) { .sa-bar, .sa-bar.dirty { position: static; } }
 .sa-ref > summary { font-size: 16px; min-height: 44px; }

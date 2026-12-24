@@ -310,8 +310,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Super admins (`WCF_Super_Admin` permission set) give and take away WCF's own app roles at `/staff-access`. The rules live in
   `WCF_AppAccess` (Salesforce), not only in the app: listed roles only, never your own access, a reason every time, every
   change logged in `WCF_Access_Change__c`. A new app permission set goes in both role lists (a test compares them).
-- Several roles can be ticked, or all selected, and saved with one reason (Seth, Dec 23 2026): each is still checked, made and logged on its own.
-  Select all never ticks super admin, safety lead or deputy, Board Secretary or Chair, or a track.
+- Several roles can be ticked, or a group at a time, and saved with one reason (Seth, Dec 23 2026): each is still checked, made and logged on its own.
+  "Tick all" is by group: one for the everyday roles, one inside each private group. It never ticks super admin, safety lead or deputy, Board
+  Secretary or Chair, or a track. Safety responder and Score viewer (`alone`) are given in a save of their own, with their own reason.
 - One person's form asks for a track first, keeps the seven everyday roles in view and folds the rest by kind, with no descriptions beside
   the boxes (Seth, Dec 23 2026). A track and single roles save together; taking a track or app sign-in away stays a step of its own. A new
   role is `everyday` only if it opens nothing private. Roles marked `noTrack` are for staff on no track.
