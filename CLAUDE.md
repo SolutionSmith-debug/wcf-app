@@ -21,6 +21,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   every screen, pages can be pinned, links move inside their group, and groups move. Kept in that browser only, and the same notices say so.
   Nothing opens or moves by itself, except that the app folds a member's Resiliency group once when they finish. It never decides who may open
   a page. A new staff page is a line in `NAV` (`Shell.tsx`); a new member page also needs an area in `src/lib/member-menu.ts` (a test checks).
+  The member menu also fits where the person is (Seth, Dec 23 2026; `fits` in that file, `GET /api/member/place`): no Resiliency area for
+  someone not in Resiliency, weekly checks while a class runs or one is still open, Graduates once they finish. If that can't be read,
+  every page shows. It only shapes the menu. The course has no page of its own: it is "About the course" on My class (`AboutCourse.tsx`).
 - **Salesforce is the system of record.** D1 holds only sign-in data: staff sessions (tokens
   AES-GCM encrypted), one-time OAuth state, member accounts (hashed password, hashed email
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
