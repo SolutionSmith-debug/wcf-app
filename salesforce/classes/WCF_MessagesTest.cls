@@ -109,18 +109,25 @@ private class WCF_MessagesTest {
     @IsTest static void someoneInClassWritesToTheirClassOnly() {
         ready(true);
         for (String n : new List<String>{ 'Ann', 'Di', 'Ed', 'Flo' }) System.assertEquals(200, turn(n, true).get('_status'), n);
+        Test.startTest();
         Map<String, Object> l = lists('Di');
         System.assertEquals(true, l.get('member'));
         System.assertEquals(false, l.get('graduate'));
         System.assertEquals(new List<String>{ 'Ed' }, names('Di'));
         System.assertEquals(new List<String>(), names('Ann'), 'no graduate reaches someone still in class');
         for (String to : new List<String>{ 'Ann', 'Flo', 'Gus' }) System.assertEquals(404, write('Di', to, 'Hello').get('_status'), to);
-        Test.startTest();
         System.assertEquals(404, write('Ann', 'Di', 'Hello').get('_status'));
+        Test.stopTest();
+    }
+
+    @IsTest static void twoInOneClassWriteUntilOneLeavesIt() {
+        ready(true);
+        turn('Di', true); turn('Ed', true);
         System.assertEquals(200, write('Di', 'Ed', 'Hello').get('_status'));
         System.assertEquals(1, unread('Ed'));
         System.assertEquals('Hello', at(rows(lists('Ed'), 'talks'), 0).get('last'));
         System.assertEquals(200, write('Ed', 'Di', 'Hi Di').get('_status'));
+        Test.startTest();
         // Leaving the class takes the conversation away from both.
         update new Program_Enrollment__c(Id = [SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :who('Ed')].Id, Status__c = 'Withdrawn');
         System.assertEquals(0, rows(lists('Di'), 'talks').size());
