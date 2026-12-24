@@ -234,14 +234,15 @@ private class WCF_MemberTrainingTest {
         System.assertEquals('not_open', submit(a, 0, m0Right(), 409).get('error'), 'no second try while one waits');
 
         markWritten(a, 2);
-        WCF_Quiz_Attempt__c done = [SELECT Status__c, Points__c, Marked_At__c, Marked_By__c FROM WCF_Quiz_Attempt__c WHERE Contact__c = :a];
+        WCF_Quiz_Attempt__c done = [SELECT Status__c, Points__c, Marked_At__c, Submitted_At__c, Marked_By__c FROM WCF_Quiz_Attempt__c WHERE Contact__c = :a];
         System.assertEquals(WCF_Training.PASSED, done.Status__c);
         System.assertEquals(5, done.Points__c);
         System.assertNotEquals(null, done.Marked_At__c);
         WCF_Module_Progress__c pr = [SELECT Passed_On__c, Key__c FROM WCF_Module_Progress__c WHERE Contact__c = :a];
-        System.assertEquals([SELECT Submitted_At__c FROM WCF_Quiz_Attempt__c WHERE Contact__c = :a].Submitted_At__c.dateGmt(), pr.Passed_On__c);
+        System.assertEquals(done.Submitted_At__c.dateGmt(), pr.Passed_On__c);
         System.assertEquals(WCF_Training.progressKey(a, mod(0).Id), pr.Key__c);
 
+        Test.startTest();   // a second allowance of queries: this test makes many requests
         // Passed, but not done until the acknowledgment is signed.
         Map<String, Object> o = overview(a);
         System.assertEquals('open', card(o, 0).get('state'));
@@ -272,6 +273,7 @@ private class WCF_MemberTrainingTest {
         System.assertEquals(WHY, q2.get('explanation'));
         System.assertEquals('Eats, drinks, urinates, defecates.', q4.get('yours'));
         System.assertEquals(2, q4.get('got'));
+        Test.stopTest();
     }
 
     @IsTest static void aWrongWrittenMarkMeansNotPassedAndTheTopicsToReview() {
