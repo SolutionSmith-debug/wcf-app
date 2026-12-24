@@ -151,7 +151,7 @@ export type Route =
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
   /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. */
-  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; view?: ModuleView }
+  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; view?: ModuleView; command?: string }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -289,6 +289,9 @@ export function parse(loc: Location): Route {
   if (wk) return { name: "member", page: "checks", n: Number(wk[1]) };
   const we = /^\/member\/events\/([a-z0-9-]{1,20})$/.exec(p);
   if (we && EVENT_KEY.test(we[1])) return { name: "member", page: "events", event: we[1] };
+  // One command on the Practice log: how the dog does with it, and its lesson.
+  const cm = /^\/member\/practice\/([a-z0-9-]{1,60})$/.exec(p);
+  if (cm) return { name: "member", page: "practice", command: cm[1] };
   const ft = p.startsWith("/member/fitness/") ? FITNESS_TABS.find((t) => t.key !== "" && p === `/member/fitness/${t.key}`) : undefined;
   if (ft) return { name: "member", page: "fitness", tab: ft.key };
   // The course has no page of its own since Dec 23 2026: My class holds it. Old links and bookmarks still work.

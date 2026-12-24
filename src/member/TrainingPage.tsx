@@ -202,7 +202,7 @@ function ModulePage({ n, view, onEnd }: { n: number; view?: ModuleView; onEnd: (
               {/* Every part stays on the page, so answers typed in the quiz are still there after another look at the slides. */}
               <div hidden={on !== "lesson"}>
                 {d.lesson ? (
-                  <LessonView lesson={d.lesson} n={n} open={slidesOpen(slides, seen, sent)} onSeen={onSeen} onQuiz={m.passed ? undefined : () => goTo(n, "quiz")} after={<Reading d={d} n={n} />} />
+                  <LessonView lesson={d.lesson} href={`/member/training/${n}`} open={slidesOpen(slides, seen, sent)} onSeen={onSeen} onQuiz={m.passed ? undefined : () => goTo(n, "quiz")} after={<Reading d={d} n={n} />} />
                 ) : (
                   <>
                     <Reading d={d} n={n} />

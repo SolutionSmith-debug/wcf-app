@@ -15,7 +15,13 @@ import {
   AMOUNT_MAX, DUE_FOR_MAX, NAME_MAX, NOTE_MAX, VENDOR_MAX, categoriesFor, dueReminders, dueWhat, isAmount, isDay,
   type DueRecord, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptTotals, type UploadKind,
 } from "../src/lib/handler";
-import { MINUTES_MAX, REMOVE_DAYS, SKILLS_MAX, SKILL_MAX_LEN, type PracticeLog, type PracticeSession } from "../src/lib/practice";
+import {
+  MINUTES_MAX, REMOVE_DAYS, SKILLS_MAX, SKILL_MAX_LEN, isPercent, type CommandInfo, type CommandLevel, type PracticeDog, type PracticeLog, type PracticeSession,
+} from "../src/lib/practice";
+import { SAMPLE_COMMANDS, SAMPLE_LESSON, SAMPLE_LEVELS } from "./practice-sample";
+import { MAX_MODULE } from "./training";
+import { shapeLesson } from "./training-lesson";
+import type { Lesson } from "./training-types";
 
 export const HANDLER_BASE = "/services/apexrest/wcfmemberhandler/v1";
 const REF_S = 12 * 3600;
@@ -365,7 +371,32 @@ async function shapeSession(env: Env, contactId: string, x: Record<string, unkno
 
 const cleanSkills = (x: unknown): string[] => (Array.isArray(x) ? x.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= SKILL_MAX_LEN).slice(0, 60) : []);
 
-/** Their practice sessions (the last 13 weeks, newest first) and the skills to choose from. */
+const isSkill = (x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= SKILL_MAX_LEN;
+const whole = (x: unknown, min: number, max: number): number | null => (typeof x === "number" && Number.isInteger(x) && x >= min && x <= max ? x : null);
+
+/** Salesforce's newest answer for a command comes first, so an older one left by a merge never wins. */
+export function cleanLevels(rows: unknown): Map<string, Record<string, CommandLevel>> {
+  const out = new Map<string, Record<string, CommandLevel>>();
+  for (const l of list(rows).slice(0, 2000)) {
+    if (typeof l.dogId !== "string" || !isSkill(l.skill) || !isPercent(l.percent) || !isDay(l.on)) continue;
+    const of = out.get(l.dogId) ?? Object.create(null) as Record<string, CommandLevel>;
+    of[l.skill] ??= { percent: l.percent, on: l.on };
+    out.set(l.dogId, of);
+  }
+  return out;
+}
+
+function cleanCommands(rows: unknown, skills: string[]): Record<string, CommandInfo> {
+  const out: Record<string, CommandInfo> = {};
+  for (const c of list(rows)) {
+    if (!isSkill(c.skill) || !skills.includes(c.skill)) continue;
+    const module = whole(c.module, 0, MAX_MODULE);
+    out[c.skill] = { lesson: c.lesson === true, module, part: module === null ? null : whole(c.part, 1, 200) };
+  }
+  return out;
+}
+
+/** Their practice sessions (the last 13 weeks, newest first), the skills to choose from, and how each dog does with each command. */
 export async function practiceLog(env: Env, contactId: string, mock: boolean): Promise<PracticeLog> {
   const raw = mock ? mockPractice(contactId) : own(await call(env, "/practice", { contact: contactId }), contactId);
   const names = new Map<string, string>();
@@ -375,7 +406,12 @@ export async function practiceLog(env: Env, contactId: string, mock: boolean): P
     const s = await shapeSession(env, contactId, x, names, mock);
     if (s) sessions.push(s);
   }
-  return { skills: cleanSkills(raw.skills), sessions };
+  const skills = cleanSkills(raw.skills), levels = cleanLevels(raw.levels);
+  const dogs: PracticeDog[] = [];
+  for (const [id, name] of names) {
+    if (SF_ID.test(id) || (mock && SAMPLE.test(id))) dogs.push({ ref: await makeRef(env, { p: "dog", c: contactId, i: id }), name, levels: levels.get(id) ?? {} });
+  }
+  return { skills, commands: cleanCommands(raw.commands, skills), dogs, sessions };
 }
 
 /** The fields of one practice session, already checked by the Worker. */
@@ -389,6 +425,22 @@ export async function addPractice(env: Env, contactId: string, f: PracticeFields
   const shaped = await shapeSession(env, contactId, obj(raw.session), names, mock);
   if (!shaped) throw new SalesforceError("upstream", "bad practice answer");
   return shaped;
+}
+
+/** Set how often a dog does a command when asked. The answer has to be about that dog, that command and that number. */
+export async function setLevel(env: Env, contactId: string, f: { dogId: string; skill: string; percent: number }, mock: boolean): Promise<CommandLevel> {
+  const raw = mock
+    ? mockSetLevel(contactId, f)
+    : own(await call(env, "/practice/level", {}, { type: "application/json", data: JSON.stringify({ contact: contactId, dog: f.dogId, skill: f.skill, percent: f.percent }) }), contactId);
+  const level = cleanLevels([raw.level]).get(f.dogId)?.[f.skill];
+  if (!level || level.percent !== f.percent) throw new SalesforceError("upstream", "bad level answer");
+  return level;
+}
+
+/** A command's own lesson, or null while WCF doesn't show one. */
+export async function commandLesson(env: Env, contactId: string, skill: string, mock: boolean): Promise<Lesson | null> {
+  const raw = mock ? mockLesson(contactId, skill) : own(await call(env, "/practice/lesson", { contact: contactId, skill }), contactId);
+  return shapeLesson(raw.lesson);
 }
 
 export async function removePractice(env: Env, contactId: string, id: string, mock: boolean): Promise<void> {
@@ -497,7 +549,25 @@ function mockSessionRows(contactId: string): MockRow[] {
 }
 function mockPractice(contactId: string): Record<string, unknown> {
   const rows = [...mockSessionRows(contactId)].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdDate).localeCompare(String(a.createdDate)));
-  return { contactId, dogs: [SAMPLE_DOG], skills: MOCK_SKILLS, sessions: rows };
+  return { contactId, dogs: [SAMPLE_DOG], skills: MOCK_SKILLS, commands: SAMPLE_COMMANDS, levels: mockLevels(contactId), sessions: rows };
+}
+interface MockLevel { dogId: string; skill: string; percent: number; on: string }
+const mockLevelRows = new Map<string, MockLevel[]>();
+function mockLevels(contactId: string): MockLevel[] {
+  const rows = mockLevelRows.get(contactId) ?? SAMPLE_LEVELS.map(([skill, percent, back]) => ({ dogId: SAMPLE_DOG.id, skill, percent, on: mockDay(-back) }));
+  mockLevelRows.set(contactId, rows);
+  return rows;
+}
+function mockSetLevel(contactId: string, f: { dogId: string; skill: string; percent: number }): Record<string, unknown> {
+  if (f.dogId !== SAMPLE_DOG.id) throw new Refused("not_your_dog");
+  if (!MOCK_SKILLS.includes(f.skill)) throw new Refused("bad_request");
+  const level = { ...f, on: mockDay(0) };
+  mockLevelRows.set(contactId, [level, ...mockLevels(contactId).filter((l) => l.skill !== f.skill)]);
+  return { contactId, level };
+}
+function mockLesson(contactId: string, skill: string): Record<string, unknown> {
+  if (!MOCK_SKILLS.includes(skill)) throw new Refused("bad_request");
+  return { contactId, lesson: SAMPLE_COMMANDS.some((c) => c.skill === skill && c.lesson) ? SAMPLE_LESSON : null };
 }
 function mockAddPractice(contactId: string, f: PracticeFields): Record<string, unknown> {
   if (f.dogId !== SAMPLE_DOG.id) throw new Refused("not_your_dog");

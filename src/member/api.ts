@@ -4,7 +4,8 @@ import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { DogLessons } from "../lib/dog-lessons";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
 import type { FromWcf } from "../lib/reach";
-import type { PracticeLog, PracticeSession } from "../lib/practice";
+import type { CommandLevel, PracticeLog, PracticeSession } from "../lib/practice";
+import type { Lesson } from "../lib/training-types";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
@@ -148,6 +149,8 @@ export const memberApi = {
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
   practice: () => send<PracticeLog>("/api/member/handler/practice"),
   logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string }) => post<{ session: PracticeSession }>("/handler/practice", { ...v }),
+  setLevel: (v: { dog: string; skill: string; percent: number }) => post<{ level: CommandLevel }>("/handler/practice/level", { ...v }),
+  commandLesson: (skill: string) => send<{ lesson: Lesson | null }>(`/api/member/handler/practice/lesson/${encodeURIComponent(skill)}`),
   removePractice: (ref: string) => post<{ ok: true }>(`/handler/practice/${encodeURIComponent(ref)}/remove`),
   /** Fitness: refs come from the member's own page. */
   fitness: () => send<MemberFitness>("/api/member/fitness"),

@@ -12,6 +12,9 @@
  *   GET  /services/apexrest/wcfmemberhandler/v1/practice?contact=<Contact Id>  their practice sessions (last 13 weeks) and
  *                                                                              the skills to choose from
  *   POST /services/apexrest/wcfmemberhandler/v1/practice  {contact, dog, date, minutes, skills, note}   log a session
+ *                                                                              and each command's level and lesson
+ *   GET  /services/apexrest/wcfmemberhandler/v1/practice/lesson?contact=&skill=  one command's lesson, once WCF shows it
+ *   POST /services/apexrest/wcfmemberhandler/v1/practice/level  {contact, dog, skill, percent}   how often the dog does it
  *   POST /services/apexrest/wcfmemberhandler/v1/practice/remove  {contact, session}   only for 14 days after logging it
  *   GET  /services/apexrest/wcfmemberhandler/v1/due?day=<YYYY-MM-DD>            for the app's daily reminder run (no Contact):
  *                                                                              handlers with a dog record due again 30 or 7
@@ -26,6 +29,7 @@
  * A dog document can carry when the next one is due (Due_On__c) and what is due (Due_For__c); "me" returns each dog
  * record's dates so the app can show reminders (the newest record of a kind replaces older ones).
  * Practice sessions (WCF_Practice_Session__c) are the handler's own log; the skills are the active values of Skills__c.
+ * WCF_Command_Level__c holds the handler's own number for each dog and command; WCF_Command_Lesson__c what a command links to.
  * Contract mirrored in the app's worker/handler-data.ts.
  */
 @RestResource(urlMapping='/wcfmemberhandler/v1/*')
@@ -60,6 +64,7 @@ global without sharing class WCF_MemberHandler {
             if (r == 'uploads') { send(200, uploads(c)); return; }
             if (r == 'file') { sendFile(c, req.params.get('upload')); return; }
             if (r == 'practice') { send(200, practice(c)); return; }
+            if (r == 'practice/lesson') { send(200, commandLesson(c, req.params.get('skill'))); return; }
             throw fail(404, 'not_found');
         } catch (StopException s) {
             send(s.status, err(s.code));
@@ -84,6 +89,7 @@ global without sharing class WCF_MemberHandler {
             if (r == 'amend') { send(200, amend(c, b)); return; }
             if (r == 'remove') { send(200, remove(c, b.get('upload') instanceof String ? (String) b.get('upload') : null)); return; }
             if (r == 'practice') { send(200, addPractice(c, b)); return; }
+            if (r == 'practice/level') { send(200, setLevel(c, b)); return; }
             if (r == 'practice/remove') { send(200, removePractice(c, str(b.get('session')))); return; }
             throw fail(404, 'not_found');
         } catch (StopException s) {
@@ -341,7 +347,56 @@ global without sharing class WCF_MemberHandler {
         for (WCF_Practice_Session__c s : [SELECT Id, Dog__c, Practice_Date__c, Minutes__c, Skills__c, Handler_Note__c, CreatedDate FROM WCF_Practice_Session__c
                                           WHERE Handler__c = :cid AND Practice_Date__c >= :since ORDER BY Practice_Date__c DESC, CreatedDate DESC LIMIT 500])
             rows.add(practiceRow(s));
-        return new Map<String, Object>{ 'contactId' => cid, 'dogs' => dogList(placements(cid)), 'skills' => skillList(), 'sessions' => rows };
+        return new Map<String, Object>{ 'contactId' => cid, 'dogs' => dogList(placements(cid)), 'skills' => skillList(), 'commands' => commands(), 'levels' => levels(cid), 'sessions' => rows };
+    }
+
+    // =========================== commands: how each is going, and its lesson ===========================
+    static Map<String, Object> levelRow(WCF_Command_Level__c l) {
+        return new Map<String, Object>{ 'dogId' => l.Dog__c, 'skill' => l.Skill__c, 'percent' => l.Percent__c.intValue(), 'on' => String.valueOf(l.Set_On__c.date()) };
+    }
+
+    /** Newest first: when a merge leaves two for one command, the app takes the first. */
+    static List<Object> levels(Id cid) {
+        List<Object> out = new List<Object>();
+        for (WCF_Command_Level__c l : [SELECT Dog__c, Skill__c, Percent__c, Set_On__c FROM WCF_Command_Level__c
+                                       WHERE Handler__c = :cid AND Dog__c != null ORDER BY Set_On__c DESC, CreatedDate DESC LIMIT 1000])
+            out.add(levelRow(l));
+        return out;
+    }
+
+    static List<Object> commands() {
+        List<Object> out = new List<Object>();
+        for (WCF_Command_Lesson__c x : [SELECT Name, Show__c, Module_Number__c, Module_Part__c FROM WCF_Command_Lesson__c ORDER BY Name LIMIT 200])
+            out.add(new Map<String, Object>{
+                'skill' => x.Name, 'lesson' => x.Show__c, 'module' => x.Module_Number__c?.intValue(), 'part' => x.Module_Part__c?.intValue()
+            });
+        return out;
+    }
+
+    static Map<String, Object> commandLesson(Contact c, String skill) {
+        if (placements(c.Id).isEmpty()) throw fail(400, 'not_handler');
+        if (!skillList().contains(skill)) throw fail(400, 'bad_request');
+        List<WCF_Command_Lesson__c> xs = [SELECT Lesson__c FROM WCF_Command_Lesson__c WHERE Name = :skill AND Show__c = true LIMIT 1];
+        return new Map<String, Object>{ 'contactId' => c.Id, 'lesson' => xs.isEmpty() ? null : xs[0].Lesson__c };
+    }
+
+    /** The number for one of their dogs and one command on the list: whole, 0 to 100. Changes the newest record, or starts one. */
+    static Map<String, Object> setLevel(Contact c, Map<String, Object> b) {
+        Id cid = c.Id, dogId = idOf(str(b.get('dog')), Dog__c.SObjectType);
+        Boolean mine = false;
+        for (Placement__c p : placements(cid)) if (dogId != null && p.Dog__c == dogId) mine = true;
+        if (!mine) throw fail(400, 'not_your_dog');
+        String skill = str(b.get('skill'));
+        Integer percent = b.get('percent') instanceof Integer ? (Integer) b.get('percent') : null;
+        if (!skillList().contains(skill) || percent == null || percent < 0 || percent > 100) throw fail(400, 'bad_request');
+        List<WCF_Command_Level__c> ls = [SELECT Id FROM WCF_Command_Level__c WHERE Handler__c = :cid AND Dog__c = :dogId AND Skill__c = :skill
+                                         ORDER BY Set_On__c DESC, CreatedDate DESC LIMIT 1];
+        WCF_Command_Level__c l = ls.isEmpty() ? new WCF_Command_Level__c(Handler__c = cid, Dog__c = dogId, Skill__c = skill) : ls[0];
+        l.Percent__c = percent;
+        l.Set_On__c = System.now();
+        upsert l;
+        l = [SELECT Dog__c, Skill__c, Percent__c, Set_On__c FROM WCF_Command_Level__c WHERE Id = :l.Id];
+        return new Map<String, Object>{ 'contactId' => cid, 'level' => levelRow(l) };
     }
 
     /** One session: a dog on one of their open placements, a day in the last 30, 1 to 300 whole minutes, 1 to 12 known skills. */

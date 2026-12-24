@@ -19,8 +19,9 @@ import {
   type DueRecord, type StaffDue, type StaffUpload, type StaffUploads, type UploadKind,
 } from "../src/lib/handler";
 import {
-  MINUTES_MAX, PRACTICE_WEEKS, QUIET_DAYS, SKILLS_MAX, SKILL_MAX_LEN, practiceWeeks, topSkills, type StaffPractice, type StaffPracticeRow,
+  MINUTES_MAX, PRACTICE_WEEKS, QUIET_DAYS, SKILLS_MAX, SKILL_MAX_LEN, isPercent, practiceWeeks, topSkills, type StaffPractice, type StaffPracticeRow,
 } from "../src/lib/practice";
+import { SAMPLE_LEVELS } from "./practice-sample";
 
 export const handlerStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
 handlerStaff.use("*", requireSession);
@@ -112,7 +113,7 @@ export function cleanStaffPractice(x: unknown, weeks: number, today = etToday(),
     const handlerId = idOf(h.handlerId, sample), dogId = idOf(h.dogId, sample);
     if (!handlerId || !dogId || rows.has(`${handlerId}:${dogId}`)) continue;
     rows.set(`${handlerId}:${dogId}`, {
-      handlerId, handlerName: str(h.handlerName, 120) ?? "Handler", dogName: str(h.dogName, 80) ?? "Dog", weeks: [], lastOn: null, topSkills: [], recent: [], quiet: true, sessions: [],
+      handlerId, handlerName: str(h.handlerName, 120) ?? "Handler", dogName: str(h.dogName, 80) ?? "Dog", weeks: [], lastOn: null, topSkills: [], levels: [], recent: [], quiet: true, sessions: [],
     });
   }
   for (const s of list(o.sessions).slice(0, 5000)) {
@@ -122,6 +123,13 @@ export function cleanStaffPractice(x: unknown, weeks: number, today = etToday(),
     const skills = Array.isArray(s.skills) ? s.skills.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= SKILL_MAX_LEN).slice(0, SKILLS_MAX) : [];
     row.sessions.push({ date: s.date, minutes, skills, note: str(s.note, NOTE_MAX) });
   }
+  // Newest first, so an older answer for the same command (left by a merge) is passed over.
+  for (const l of list(o.levels).slice(0, 10_000)) {
+    const row = rows.get(`${String(l.handlerId)}:${String(l.dogId)}`), skill = str(l.skill, SKILL_MAX_LEN);
+    if (!row || !skill || !isPercent(l.percent) || !isDay(l.on) || row.levels.some((x) => x.skill === skill)) continue;
+    row.levels.push({ skill, percent: l.percent, on: l.on });
+  }
+  for (const r of rows.values()) r.levels.sort((a, b) => b.percent - a.percent || a.skill.localeCompare(b.skill));
   const quietFrom = new Date(Date.parse(`${today}T12:00:00Z`) - QUIET_DAYS * 86_400_000).toISOString().slice(0, 10);
   const out: StaffPracticeRow[] = [...rows.values()].map(({ sessions, ...r }) => {
     sessions.sort((a, b) => b.date.localeCompare(a.date));
@@ -160,6 +168,7 @@ function mockStaffPractice(): unknown {
       { handlerId: "003SAMPLE0000001", dogId: "a0XSAMPLE0000101", date: mockDay(-9), minutes: 40, skills: ["Public places", "Heel"], note: null },
       { handlerId: "003SAMPLE0000002", dogId: "a0XSAMPLE0000102", date: mockDay(-20), minutes: 30, skills: ["Place"], note: "Short one, it was hot" },
     ],
+    levels: SAMPLE_LEVELS.map(([skill, percent, back]) => ({ handlerId: "003SAMPLE0000001", dogId: "a0XSAMPLE0000101", skill, percent, on: mockDay(-back) })),
   };
 }
 

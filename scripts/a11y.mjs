@@ -1183,16 +1183,24 @@ const memberSteps = (t) => [
   }],
   ["/member/practice", async () => {
     await t.go("/member/practice");
-    await t.page.waitForSelector(".pick-skills");
+    await t.page.waitForSelector(".cmds");
     await t.page.waitForSelector(".week-lines");
   }],
   ["/member/practice (missing minutes, another day and a note)", async () => {
     await t.page.click("form button:has-text('Change')");
     await t.page.click("form button:has-text('Add a note')");
-    await t.page.click("form button:has-text('More skills')");
+    await t.page.click("form button:has-text('More commands')");
     if (await t.page.$(".list-more button")) await t.page.click(".list-more button");
     await t.page.click("form .btn-red");
     await t.page.waitForSelector("form [role=alert], form .error, form .notice-plain");
+  }],
+  ["/member/practice/sit (a command with its lesson)", async () => {
+    await t.go("/member/practice/sit");
+    await t.page.waitForSelector(".ls-slide");
+  }],
+  ["/member/practice/down (no lesson yet)", async () => {
+    await t.go("/member/practice/down");
+    await t.page.waitForSelector("#level-h");
   }],
   ["/member/dog (fixing a receipt)", async () => {
     await t.go("/member/dog");
