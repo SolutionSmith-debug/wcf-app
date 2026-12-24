@@ -2,9 +2,10 @@
 // Every person here is fictional. Nothing in this file is ever served from a real host.
 
 import { SalesforceError } from "./salesforce";
+import { phoneDigits } from "../src/lib/phone-digits";
 import { mayTake, type TrackKey } from "../src/lib/tracks";
 import type {
-  HomeData, IntakeData, K9Data, OutreachStatus, PersonData, ResiliencyData, SearchData, StaffData, SumDogApp, SumDogCheckin,
+  HomeData, IntakeData, K9Data, OutreachStatus, PersonData, ResiliencyData, SearchData, SearchRow, StaffData, SumDogApp, SumDogCheckin,
   SummaryData, SummaryDays, SummaryProgram, SumOutreach, SumPerson, SystemsData, Track, WorkData, WorkFilter, WorkItem,
 } from "./types";
 
@@ -152,14 +153,18 @@ export function mockPerson(id: string, track: TrackKey | null = null): PersonDat
   const hasDog = mine.some((o) => o.track === "k9");
   // A donor: nothing on file in a program.
   const none = id === "003SAMPLE0000031";
+  // The same days and steps as mockIntake, so the People list and a person's page agree.
+  const form = { "1": 12, "3": 21, "4": 1, "5": 5 }[id.slice(-1)] ?? 110;
+  const inClass = id.endsWith("2"), intake = inClass ? 100 : id.endsWith("1") ? 2 : id.endsWith("3") ? 15 : null;
   const tracks: PersonData["tracks"] = [
     {
-      key: "resiliency", label: "Resiliency Program", current: none ? "Not started" : id.endsWith("2") ? "In a cohort" : "Interest form only",
+      key: "resiliency", label: "Resiliency Program",
+      current: none ? "Not started" : inClass ? "In a cohort" : id.endsWith("1") ? "Awaiting Cohort" : id.endsWith("3") ? "Assessed" : "Intake Invited",
       steps: [
-        { label: "Interest form received", done: !none, date: none ? null : ymd(20), note: "" },
-        { label: "Invited to intake", done: !none, date: none ? null : ymd(20), note: "" },
-        { label: "Intake check-in completed", done: !none && (id.endsWith("2") || id.endsWith("1")), date: none ? null : id.endsWith("1") ? ymd(2) : id.endsWith("2") ? ymd(100) : null, note: "" },
-        { label: "Placed in a cohort", done: id.endsWith("2"), date: null, note: id.endsWith("2") ? "Cohort 3" : "" },
+        { label: "Interest form received", done: !none, date: none ? null : ymd(form), note: "" },
+        { label: "Invited to intake", done: !none, date: none ? null : ymd(form), note: "" },
+        { label: "Intake check-in completed", done: !none && intake !== null, date: none || intake === null ? null : ymd(intake), note: "" },
+        { label: "Placed in a cohort", done: inClass, date: null, note: inClass ? "Cohort 3" : "" },
         { label: "Course completed", done: false, date: null, note: "" },
         { label: "End-of-course check-in", done: false, date: null, note: "" },
         { label: "3-month check-in", done: false, date: null, note: "" },
@@ -260,18 +265,35 @@ export function mockIntake(): IntakeData {
       row("003SAMPLE0000005", "Intake Invited", 5, { possibleDuplicate: true }),
       row("003SAMPLE0000004", "Intake Invited", 1, { possibleDuplicate: false }),
     ]),
+    interested: block([]),
+    assessed: block([row("003SAMPLE0000003", "Assessed", 21)]),
     awaitingCohort: block([row("003SAMPLE0000001", "Awaiting Cohort", 12)]),
     newIntake: block([row("003SAMPLE0000001", "Intake completed", 2)]),
   };
 }
 
+/** The same order and rules as WCF_AppViews.search. */
 export function mockSearch(q: string): SearchData {
-  const t = q.trim().toLowerCase();
+  const t = q.trim().replace(/\s+/g, " ").toLowerCase(), digits = phoneDigits(t);
+  const words = t.split(/[^\p{L}\p{N}]+/u).filter(Boolean), number = /^[0-9 ()+./-]+$/.test(t);
+  /** Every word typed starts a part of it. */
+  const holds = (x: string) => { const parts = x.toLowerCase().split(/[^\p{L}\p{N}]+/u); return words.length > 0 && words.every((w) => parts.some((p) => p.startsWith(w))); };
+  const last = (n: string) => n.slice(n.indexOf(" ") + 1);
+  const rank = (p: (typeof PEOPLE)[string]): [number, SearchRow["by"]] | null => {
+    const phone = p.phone.replace(/\D/g, "");
+    if (number) return digits.length >= 2 && [0, 3, 6].some((i) => phone.startsWith(digits, i)) ? [4, "phone"] : null;
+    if (p.name.toLowerCase().startsWith(t)) return [1, "name"];
+    if (last(p.name).toLowerCase().startsWith(t)) return [2, "name"];
+    if (t.length < 2) return null;
+    return holds(p.name) ? [3, "name"] : holds(p.email) ? [5, "email"] : null;
+  };
   return {
     asOf: new Date().toISOString(), query: q.trim(),
     people: Object.entries(PEOPLE)
-      .filter(([, p]) => p.name.toLowerCase().includes(t) || p.email.toLowerCase().includes(t) || p.phone.replace(/\D/g, "").includes(t.replace(/\D/g, "") || "~"))
-      .map(([id, p]) => ({ id, name: p.name, email: p.email, place: `${p.city}, ${p.state}`, status: null })),
+      .flatMap(([id, p]) => { const r = rank(p); return r ? [{ id, p, at: r[0], by: r[1] }] : []; })
+      .sort((a, b) => a.at - b.at || (a.at === 1 ? a.p.name.localeCompare(b.p.name) : last(a.p.name).localeCompare(last(b.p.name)) || a.p.name.localeCompare(b.p.name)))
+      .slice(0, 25)
+      .map(({ id, p, by }) => ({ id, name: p.name, email: p.email, place: `${p.city}, ${p.state}`, status: null, by, phone: by === "phone" ? p.phone : null })),
   };
 }
 

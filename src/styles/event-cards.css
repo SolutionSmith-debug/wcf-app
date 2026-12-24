@@ -125,3 +125,6 @@
 /* The staff form's preview, at the width of the member page */
 .event-preview h3 { margin: 0 0 10px; }
 .event-preview .event-wrap { max-width: 640px; margin-bottom: 8px; }
+
+/* The two short questions after a sign-up */
+.about-you .field { margin-bottom: 14px; }

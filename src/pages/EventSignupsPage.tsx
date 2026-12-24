@@ -1,31 +1,25 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Facts, NoteForm, NoteRow, STATE_WORDS, factsFrom, hoursWords } from "../components/EventNotes";
-import { FirstRows } from "../components/FirstRows";
+import { EventTabs, usePartOf } from "../components/events/EventTabs";
 import { Section } from "../components/Section";
 import { signupsApi, signupsErrorText } from "../lib/event-signups-api";
-import { priorityTypes, type EventCounts, type PersonSignups, type SignupPerson, type SignupState, type TrackedPeople } from "../lib/event-signups";
+import { EVENT_KIND_WORDS as KIND, priorityTypes, type EventCounts, type PersonSignups, type SignupPerson, type SignupState } from "../lib/event-signups";
 import { fullDay, fullDays } from "../lib/format";
-import type { EventKind } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import "../styles/events.css";
 
-const KIND: Record<EventKind, string> = { volunteer: "Volunteer event", event: "Event", fundraiser: "Fundraiser" };
 const PersonLink = ({ id, name }: { id: string; name: string }) => <a className="plink" href={`/event-signups/person/${id}`} onClick={onLink}>{name}</a>;
 
-/** Event sign-ups: who signed up for which events, by event and by person, and staff notes on how it went. */
-export function EventSignupsPage({ tab }: { tab: "events" | "people" }) {
+/** Event sign-ups: who signed up for which events, and staff notes on how it went. Looking for a person is on Volunteers (Seth, Dec 23 2026: one place). */
+export function EventSignupsPage() {
   return (
     <>
       <div className="page-head">
         <h1>Event sign-ups</h1>
-        <p className="fresh">Who signed up for what, who came, and how it went. From Salesforce.</p>
+        <p className="fresh">Who signed up for what, who came, and how it went. From Salesforce. Looking for someone, or for who to ask? <a href="/volunteers" onClick={onLink}>Volunteers</a> has everyone in one list.</p>
       </div>
-      <nav className="vtabs" aria-label="Event sign-ups">
-        <a href="/event-signups" onClick={onLink} aria-current={tab === "events" ? "page" : undefined}>By event</a>
-        <a href="/event-signups?tab=people" onClick={onLink} aria-current={tab === "people" ? "page" : undefined}>By person</a>
-      </nav>
-      {tab === "events" ? <ByEvent /> : <ByPerson />}
+      <ByEvent />
     </>
   );
 }
@@ -51,13 +45,14 @@ function ByEvent() {
 }
 
 function EventTable({ events, past }: { events: EventCounts[]; past?: boolean }) {
+  const partOf = usePartOf();
   return (
     <table className="dtable">
       <thead><tr><th scope="col">Event</th><th scope="col">Date</th><th scope="col">Signed up</th>{past && <><th scope="col">Came</th><th scope="col">Hours</th></>}<th scope="col">Canceled</th></tr></thead>
       <tbody>
         {events.map((e) => (
           <tr key={e.id}>
-            <th scope="row" data-label="Event"><a href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a><span className="muted small"> · {KIND[e.kind]}</span></th>
+            <th scope="row" data-label="Event"><a href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a><span className="muted small"> · {KIND[e.kind]}{partOf.has(e.id) && ` · Part of ${partOf.get(e.id)!.name}`}</span></th>
             <td data-label="Date">{fullDays(e.start, e.end)}</td>
             <td data-label="Signed up">{e.signedUp}</td>
             {past && <><td data-label="Came">{e.came}{e.noShow > 0 && <span className="muted small"> · {e.noShow} didn&rsquo;t</span>}</td><td data-label="Hours">{e.hours || "None"}</td></>}
@@ -66,57 +61,6 @@ function EventTable({ events, past }: { events: EventCounts[]; past?: boolean })
         ))}
       </tbody>
     </table>
-  );
-}
-
-function ByPerson() {
-  const [text, setText] = useState("");
-  const [ask, setAsk] = useState<{ q: string; type: string | null }>({ q: "", type: null });
-  const { data: d, err } = useData<TrackedPeople>(() => signupsApi.people(ask.q, ask.type), `${ask.q}|${ask.type}`, { text: signupsErrorText });
-  // The chips stay while a new list loads.
-  const [types, setTypes] = useState<string[]>([]);
-  useEffect(() => { if (d) setTypes(d.types); }, [d]);
-  const id = useId();
-  const find = (e: FormEvent) => { e.preventDefault(); setAsk((a) => ({ ...a, q: text.trim() })); };
-  return (
-    <>
-      <form className="search" role="search" onSubmit={find}>
-        <label htmlFor={`${id}-q`}>Find someone by name</label>
-        <div className="search-row">
-          <input id={`${id}-q`} type="search" value={text} maxLength={60} autoComplete="off" onChange={(e) => { setText(e.target.value); if (!e.target.value) setAsk((a) => ({ ...a, q: "" })); }} />
-          <button type="submit" className="btn-line">Search</button>
-        </div>
-      </form>
-      {types.length > 0 && (
-        <div className="es-types">
-          <p id={`${id}-t`}><strong>Who to ask first for</strong></p>
-          <div className="chips wrap" role="group" aria-labelledby={`${id}-t`}>
-            <button type="button" className="chip" aria-pressed={ask.type === null} onClick={() => setAsk((a) => ({ ...a, type: null }))}>Everyone</button>
-            {types.map((t) => <button key={t} type="button" className="chip" aria-pressed={ask.type === t} onClick={() => setAsk((a) => ({ ...a, type: a.type === t ? null : t }))}>{t}</button>)}
-          </div>
-        </div>
-      )}
-      {err && <p className="error" role="alert">{err}</p>}
-      {!d && !err && <p className="empty">Loading…</p>}
-      {d && (
-        <Section id="es-people" title={ask.type ?? "Everyone"} count={d.people.length} hint={ask.type ? "People staff said to ask first, the ones with great jobs at the top." : "People who signed up for an event in the last two years, the latest first."}>
-          {d.people.length === 0 ? <p className="empty">{ask.type ? "No notes say to ask anyone first for these yet." : ask.q ? "Nobody by that name has signed up for an event." : "Nobody has signed up for an event yet."}</p> : (
-            <FirstRows key={ask.type ?? ""} rows={d.people} what="people">{(shown) => (
-              <ul className="rows">
-                {shown.map((p) => (
-                  <li key={p.personId} className="es-row">
-                    {p.own ? <span>{p.name} <span className="muted small">(you)</span></span> : <PersonLink id={p.personId} name={p.name} />}
-                    <span className="row-meta">{[`${p.events} ${p.events === 1 ? "event" : "events"}`, p.came > 0 && `came to ${p.came}`, p.hours > 0 && `${hoursWords(p.hours)} given`, p.last && `latest: ${p.last}, ${fullDay(p.lastDay)}`].filter(Boolean).join(" · ")}</span>
-                    <Facts f={p} />
-                  </li>
-                ))}
-              </ul>
-            )}</FirstRows>
-          )}
-          {d.more && <p className="hint">Only the first {d.people.length} people are listed. Search by name to find someone else.</p>}
-        </Section>
-      )}
-    </>
   );
 }
 
@@ -157,6 +101,7 @@ export function EventSignupsEventPage({ id }: { id: string }) {
         <h1 className="as-written">{e.name}</h1>
         <p className="fresh">{KIND[e.kind]} · {fullDays(e.start, e.end)}</p>
       </div>
+      <EventTabs id={e.id} kind={e.kind} at="signups" />
       <div className="ev-stats" role="group" aria-label="Sign-ups">
         <div className="ev-stat"><span className="ev-n">{n("signed_up") + n("came") + n("no_show")}</span><span className="ev-l">signed up</span></div>
         <div className="ev-stat"><span className="ev-n">{n("came")}</span><span className="ev-l">came</span></div>
@@ -164,7 +109,7 @@ export function EventSignupsEventPage({ id }: { id: string }) {
         <div className="ev-stat"><span className="ev-n">{n("canceled")}</span><span className="ev-l">canceled</span></div>
       </div>
       {e.kind === "volunteer" && <p><a href={`/check-in/${e.id}`} onClick={onLink}>Open this event&rsquo;s check-in list</a> to check people in or change hours.</p>}
-      {!over && <p><a href="/event-signups?tab=people" onClick={onLink}>Find people to ask first</a>, by what staff noted they&rsquo;re good for.</p>}
+      {!over && <p><a href="/volunteers" onClick={onLink}>Find people to ask first</a>, by what staff noted they&rsquo;re good for.</p>}
       {e.kind === "volunteer" && going.length > 0 && (
         <p>{agreed === 0 ? "None" : agreed} of the {going.length} {d.more ? "shown" : "who signed up"} {agreed === 1 ? "has" : "have"} agreed to WCF&rsquo;s volunteer policies and waiver in the app{agreed > 0 && ", with the date by their name"}.
           {agreed < going.length && " The website’s form asks people to agree too, but doesn’t save it on their record."}</p>
@@ -227,7 +172,7 @@ export function EventSignupsPersonPage({ id }: { id: string }) {
   };
   return (
     <>
-      <p className="back"><a href="/event-signups?tab=people" onClick={onLink}>Everyone</a></p>
+      <p className="back"><a href="/volunteers" onClick={onLink}>All volunteers</a></p>
       <div className="page-head">
         <h1 className="as-written">{p.name}</h1>
         <p className="fresh">{[p.hours > 0 ? `${hoursWords(p.hours)} given` : "No volunteer hours yet", p.agreedOn ? `agreed to the volunteer policies ${fullDay(p.agreedOn)}` : "no volunteer agreement saved"].join(" · ")}. <a href={`/person/${p.personId}`} onClick={onLink}>Open their record</a></p>

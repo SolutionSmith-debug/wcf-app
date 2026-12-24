@@ -10,6 +10,9 @@ import { ResiliencyPage } from "./pages/ResiliencyPage";
 import { TeamsPage } from "./pages/TeamsPage";
 import { NextClassPage } from "./pages/NextClassPage";
 import { ClassNotesPage } from "./pages/ClassNotesPage";
+import { RunClassPage } from "./pages/RunClassPage";
+import { ClassSlidesPage } from "./pages/ClassSlidesPage";
+import { PresentPage, SlideShowPage } from "./pages/PresentPage";
 import { FormTimePage } from "./pages/FormTimePage";
 import { ServiceDogPage } from "./pages/ServiceDogPage";
 import { HandlerPracticePage } from "./pages/HandlerPracticePage";
@@ -47,6 +50,8 @@ import { GivingDonorPage, GivingListPage, ThankYousPage } from "./pages/GivingPa
 import { GeographyPage } from "./pages/GeographyPage";
 import { CheckInListPage, CheckInEventPage } from "./pages/CheckInPage";
 import { VolunteersPage } from "./pages/VolunteersPage";
+import { EventPlanPage } from "./pages/EventPlanPage";
+import { LargeEventPage, LargeEventsPage } from "./pages/LargeEventsPage";
 import { WebsiteEventsPage } from "./pages/WebsiteEventsPage";
 import { AppEventsPage } from "./pages/AppEventsPage";
 import { EventSignupsEventPage, EventSignupsPage, EventSignupsPersonPage } from "./pages/EventSignupsPage";
@@ -60,16 +65,21 @@ const ScanPage = lazy(() => import("./pages/ScanPage"));
 export default function StaffPages({ session, route, onSignOut }: {
   session: SessionInfo; route: Exclude<Route, { name: "member" | "legal" | "login" }>; onSignOut: () => void;
 }) {
+  // The two windows of a slide show fill the screen: no menu, and nothing else that could end up on a Zoom call.
+  if (route.name === "present") return <PresentPage week={route.week} />;
+  if (route.name === "slideshow") return <SlideShowPage week={route.week} />;
   return (
     <Shell session={session} route={route} onSignOut={onSignOut}>
       {route.name === "home" && <HomePage name={session.user.name} org={session.org} />}
       {route.name === "work" && <WorkPage filter={route.filter} track={route.track} />}
       {route.name === "person" && <PersonPage id={route.id} />}
-      {route.name === "people" && <PeoplePage />}
+      {route.name === "people" && <PeoplePage stage={route.stage} />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
       {route.name === "nextClass" && <NextClassPage cohort={route.cohort} />}
       {route.name === "classNotes" && <ClassNotesPage key={route.cohort} cohort={route.cohort} />}
+      {route.name === "runClass" && <RunClassPage cohort={route.cohort} />}
+      {route.name === "classSlides" && <ClassSlidesPage key={route.week} week={route.week} />}
       {route.name === "formTime" && <FormTimePage />}
       {route.name === "dropoff" && <DropOffPage since={route.since} />}
       {route.name === "progress" && <ProgressPage group={route.group} area={route.area} point={route.point} />}
@@ -100,8 +110,8 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "alerts" && <AlertsPage area={route.area} />}
       {route.name === "alertSettings" && <AlertSettingsPage />}
       {route.name === "development" && <DevelopmentPage view={route.view} period={route.period} />}
-      {route.name === "giving" && <><DevelopmentHead view="giving" /><GivingListPage key={route.year} year={route.year} /></>}
-      {route.name === "givingDonor" && <><DevelopmentHead view="giving" /><GivingDonorPage key={route.id} id={route.id} /></>}
+      {route.name === "giving" && <><DevelopmentHead view="giving" /><GivingListPage year={route.year} /></>}
+      {route.name === "givingDonor" && <GivingDonorPage key={route.id} id={route.id} />}
       {route.name === "thankYous" && <><DevelopmentHead view="thanks" /><ThankYousPage /></>}
       {route.name === "geography" && <GeographyPage show={route.show} level={route.level} months={route.months} />}
       {route.name === "checkin" && <CheckInListPage />}
@@ -110,9 +120,12 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "volunteers" && <VolunteersPage {...route} />}
       {route.name === "websiteEvents" && <WebsiteEventsPage />}
       {route.name === "appEvents" && <AppEventsPage />}
-      {route.name === "eventSignups" && <EventSignupsPage tab={route.tab} />}
+      {route.name === "eventSignups" && <EventSignupsPage />}
       {route.name === "eventSignupsEvent" && <EventSignupsEventPage id={route.id} />}
       {route.name === "eventSignupsPerson" && <EventSignupsPersonPage id={route.id} />}
+      {route.name === "largeEvents" && <LargeEventsPage />}
+      {route.name === "largeEvent" && <LargeEventPage key={route.id} id={route.id} view={route.view} event={route.event} />}
+      {route.name === "eventPlan" && <EventPlanPage key={route.id} id={route.id} view={route.view} />}
       {route.name === "menu" && <MenuPage />}
       {route.name === "agents" && <AgentsPage connect={route.connect} />}
       {route.name === "connectAgent" && <ConnectAgentPage request={route.request} />}

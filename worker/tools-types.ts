@@ -1,10 +1,12 @@
 // Staff tools (quick search, "since you were last here", one timeline per person, service dog stage moves,
 // USPS address check): the shapes the app sends to the browser. Mirrored for the browser in src/lib/tools-types.ts.
 
+import type { SearchRow } from "./types";
+
 /** The quick search key (/ or Ctrl+K): people, cohorts and dogs by name. */
 export interface FindData {
   query: string;
-  people: { id: string; name: string; email: string | null; place: string | null; status: string | null }[];
+  people: SearchRow[];
   cohorts: { id: string; name: string; status: string | null; start: string | null }[];
   /** handlerId: the person the dog is with now (open or pending placement). Without one, salesforceUrl opens the dog in Salesforce. */
   dogs: { id: string; name: string; handlerId: string | null; handlerName: string | null; salesforceUrl: string | null }[];

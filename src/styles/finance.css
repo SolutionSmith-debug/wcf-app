@@ -9,6 +9,7 @@
 .fin-name { text-decoration: underline; text-decoration-color: var(--edge); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .fin-parts button[aria-pressed="true"] .fin-name { font-weight: 700; text-decoration: none; }
 .fin-parts b { font-size: 18px; }
+.fin-line-note { margin: 0; padding: 0 6px 10px 34px; font-size: 14px; color: var(--muted); }
 .fin-share { font-size: 14px; color: var(--muted); text-align: right; }
 .fin-read { margin: 0 0 4px; min-height: 24px; }
 .fin-wait { display: flex; gap: 12px; align-items: baseline; margin: 16px 0 0; }

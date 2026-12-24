@@ -1,0 +1,124 @@
+import type { ReactNode } from "react";
+import { onLink } from "../lib/router";
+import type { Step } from "../lib/steps";
+import type { MemberClass } from "../lib/types";
+import { memberApi, memberError } from "./api";
+import { dueText } from "./Attendance";
+import { Message, longDay, useAction } from "./parts";
+import { RateSession } from "./RateSession";
+import { dueWhen } from "./Reminders";
+
+type Session = NonNullable<MemberClass["cohort"]>["sessions"][number];
+
+/**
+ * My steps' one list of things to do, soonest first (src/lib/steps.ts decides what and in which order). `loading` holds it back until
+ * everything has answered, so nothing moves under a thumb. `unsure` = something couldn't be read: the list never says it's empty then.
+ */
+export function ToDo({ steps, rate, loading, unsure, onRetry }: { steps: Step[]; rate?: Session; loading: boolean; unsure: boolean; onRetry: () => void }) {
+  return (
+    <section className="panel" aria-labelledby="todo-h">
+      <div className="panel-head"><h2 id="todo-h">To do</h2></div>
+      {loading ? <p className="empty">Loading…</p> : (
+        <>
+          {unsure && <p className="error" role="alert">We couldn&rsquo;t check everything just now. <button type="button" className="link-btn" onClick={onRetry}>Try again</button></p>}
+          {steps.length === 0 && !unsure && <p className="empty">Nothing to do right now.</p>}
+          {steps.length > 0 && <ul className="to-do">{steps.map((s) => <Item key={keyOf(s)} s={s} rate={rate} />)}</ul>}
+        </>
+      )}
+    </section>
+  );
+}
+
+function keyOf(s: Step): string {
+  switch (s.kind) {
+    case "record": return `record-${s.record.dog}-${s.record.what}-${s.due}`;
+    case "makeup": return `makeup-${s.week}`;
+    case "checkin": return `checkin-${s.label}`;
+    default: return s.kind;
+  }
+}
+
+function Item({ s, rate }: { s: Step; rate?: Session }) {
+  switch (s.kind) {
+    case "record": {
+      const late = s.record.days < 0, name = `${s.record.dog}: ${s.record.what}`;
+      return (
+        <Row title={name} detail={dueWhen(s.record)} late={late}>
+          {late && <Go href={`/member/dog#record-h-${s.place}`} about={name}>Add the new record</Go>}
+        </Row>
+      );
+    }
+    case "makeup": return <Makeup s={s} />;
+    case "checkin": return (
+      <Row title={s.label} detail={s.due ? `Open. Due ${longDay(s.due)}` : "Open"}>
+        <Go href="/member/checkin" about={s.label}>Fill it in</Go>
+      </Row>
+    );
+    case "zoom": return (
+      <Row title="Test your Zoom" detail="Before your first class, on the device you’ll use. About two minutes.">
+        <Go href="/member/class#zoom-h" about="the Zoom test">Start</Go>
+      </Row>
+    );
+    case "quiz": {
+      const more = s.more > 0 ? ` ${s.more} more after it.` : "";
+      return (
+        <Row title={`Week ${s.week} quiz`} detail={s.needed ? `Ready.${more} Your certificate comes once your weekly checks are done.` : `Weekly check, ready.${more}`}>
+          <Go href={`/member/checks/${s.week}`} about={`the Week ${s.week} quiz`}>Start</Go>
+        </Row>
+      );
+    }
+    case "rate": return rate ? (
+      <li>
+        <div className="to-do-what"><strong>How was week {s.week}{s.title ? `, ${s.title}` : ""}?</strong><span>One tap. Your rating doesn&rsquo;t carry your name.</span></div>
+        <RateSession s={rate} asked />
+      </li>
+    ) : null;
+    case "module": {
+      const name = `Module ${s.n}: ${s.title}`;
+      return (
+        <Row title={name} detail={s.todo === "sign" ? "You passed. Sign the acknowledgment to finish it." : s.todo === "again" ? "The quiz is ready for another try." : "Your next training module."}>
+          <Go href={`/member/training/${s.n}${s.todo === "again" ? "?tab=quiz" : ""}`} about={name}>{s.todo === "sign" ? "Sign" : s.todo === "again" ? "Try again" : "Open"}</Go>
+        </Row>
+      );
+    }
+    case "photo": return (
+      <Row title="Add your photo" detail="So WCF staff and the people in your class know who you are.">
+        <Go href="/member/photo" about="your photo">Add</Go>
+      </Row>
+    );
+  }
+}
+
+function Row({ title, detail, late = false, children }: { title: string; detail: string; late?: boolean; children?: ReactNode }) {
+  return (
+    <li className={late ? "late" : undefined}>
+      <div className="to-do-what"><strong>{title}</strong><span>{detail}</span></div>
+      {children}
+    </li>
+  );
+}
+
+function Go({ href, about, children }: { href: string; about: string; children: string }) {
+  return <a className="btn-line" href={href} onClick={onLink}>{children}<span className="sr-only">, {about}</span></a>;
+}
+
+/** The link to a make-up is only ever in email, so the button sends that email again. */
+function Makeup({ s }: { s: Extract<Step, { kind: "makeup" }> }) {
+  const { busy, msg, run } = useAction(memberError);
+  const until = dueText(s.until);
+  const detail = [
+    until ? `Open until ${until}.` : "Open now.",
+    s.required && "Finishing it keeps your place in this class.",
+    s.watchedEnough && "You’ve watched the session. The worksheet is still to do.",
+  ].filter(Boolean).join(" ");
+  return (
+    <li>
+      <div className="to-do-what"><strong>Week {s.week} make-up</strong><span>{detail}</span></div>
+      <button type="button" className="btn-line" disabled={busy}
+        onClick={() => void run(() => memberApi.makeupLink(s.week), "We emailed your make-up link. Check your inbox and spam folder.")}>
+        {busy ? "Sending…" : "Email me my link"}<span className="sr-only"> for the Week {s.week} make-up</span>
+      </button>
+      <Message msg={msg} />
+    </li>
+  );
+}

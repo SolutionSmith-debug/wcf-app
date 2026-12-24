@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Who is in charge of what at an event, who to call, and who to call in an emergency.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <externalSharingModel>ControlledByParent</externalSharingModel>
+    <label>Event Role</label>
+    <nameField>
+        <displayFormat>EROLE-{00000}</displayFormat>
+        <label>Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Event Roles</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

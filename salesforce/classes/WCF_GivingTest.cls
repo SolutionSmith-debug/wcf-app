@@ -122,6 +122,7 @@ private class WCF_GivingTest {
         Opportunity company = new Opportunity(Name = 'Helping Company Donation', RecordTypeId = rts.get('Donation').getRecordTypeId(), AccountId = [SELECT Id FROM Account WHERE Name = 'Helping Company'].Id,
             npsp__Primary_Contact__c = who('Giver').Id, StageName = 'Closed Won', Amount = 2000, CloseDate = dayOf(4, 1), npe01__Do_Not_Automatically_Create_Payment__c = true);
         os.add(company);
+        os.add(gift('Other', 'Bea Other', 40, Date.newInstance(Y - 3, 2, 1)));
         insert os;
         insert new List<npe01__OppPayment__c>{
             paid(os[1].Id, 100, dayOf(5, 1), true), paid(os[1].Id, 200, Date.newInstance(Y, 1, 1), true),
@@ -156,7 +157,7 @@ private class WCF_GivingTest {
         System.assertEquals(new List<Object>{ 'Helping Company', 'Ann Giver', 'Bea Other' }, pluck(d.get('donors'), 'name'));
         System.assertEquals(450, (Decimal) Decimal.valueOf(String.valueOf(m(l(d.get('donors'))[1]).get('total'))));
         System.assertEquals(2, m(l(d.get('donors'))[1]).get('waiting'), 'the golf team and the blank amount');
-        System.assertEquals(new Set<Object>{ 'Ann Giver Golf Team', 'Ann Giver Donation blank' }, new Set<Object>(pluck(d.get('toCheck'), 'record')));
+        System.assertEquals(new List<Object>{ 'Bea Other', 'Ann Giver Donation blank', 'Ann Giver Golf Team' }, pluck(d.get('toCheck'), 'record'), 'every year, oldest first');
     }
 
     @IsTest static void takesRefundsOff() {
@@ -206,7 +207,7 @@ private class WCF_GivingTest {
         Test.startTest();
         Map<String, Object> d = call(dev(), 'GET', 'donor', new Map<String, String>{ 'id' => who('Giver').Id }, null);
         System.assertEquals(0, l(d.get('gifts')).size(), 'waits for staff');
-        System.assertEquals(new Map<String, Object>{ 'count' => 1, 'year' => Y - 1 }, toCheck(dev()));
+        System.assertEquals(new Map<String, Object>{ 'count' => 1 }, toCheck(dev()));
         System.assertEquals(true, m(l(d.get('records'))[0]).get('asks'));
         System.assertEquals('bad_value', call(dev(), 'POST', 'answer', null, new Map<String, Object>{ 'id' => o.Id, 'what' => 'Part gift' }).get('error'));
         System.assertEquals('bad_value', call(dev(), 'POST', 'answer', null, new Map<String, Object>{ 'id' => o.Id, 'what' => 'Gift', 'value' => 5 }).get('error'));
@@ -214,7 +215,7 @@ private class WCF_GivingTest {
         System.assertEquals(400, call(dev(), 'POST', 'answer', null, new Map<String, Object>{ 'id' => o.Id, 'what' => 'Gift', 'Amount' => 9 }).get('_status'));
         System.assertEquals(400, call(dev(), 'POST', 'answer', null, new Map<String, Object>{ 'id' => who('Giver').Id, 'what' => 'Gift' }).get('_status'));
         System.assertEquals(200, call(dev(), 'POST', 'answer', null, new Map<String, Object>{ 'id' => o.Id, 'what' => 'Part gift', 'value' => 120.5 }).get('_status'));
-        System.assertEquals(new Map<String, Object>{ 'count' => 0, 'year' => Y }, toCheck(dev()));
+        System.assertEquals(new Map<String, Object>{ 'count' => 0 }, toCheck(dev()));
         Map<String, Object> line = m(l(call(dev(), 'GET', 'donor', new Map<String, String>{ 'id' => who('Giver').Id }, null).get('gifts'))[0]);
         System.assertEquals(true, line.get('part'));
         System.assertEquals(120.5, (Decimal) Decimal.valueOf(String.valueOf(line.get('value'))));

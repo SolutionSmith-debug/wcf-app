@@ -1,7 +1,8 @@
 // Sample gifts, donors and thank-yous for localhost (DEV_MOCK=1). Everyone here is made up. Changes last while the dev
 // server runs. The answers have the shapes WCF_AppGiving and WCF_MemberGiving send, before the Worker cleans them.
 
-import { todayEt, addDays } from "./development";
+import { addDays } from "../src/lib/time";
+import { todayEt } from "./member-data";
 
 /** A refusal the way Salesforce would give it. */
 export class MockNo extends Error {
@@ -26,6 +27,7 @@ function start() {
   });
   const gifts = [
     gift("003SAMPLE0000001", `${y - 1}-06-11`, 75),
+    gift("003SAMPLE0000011", `${y - 1}-11-08`, 350, { record: "Jesse Example Dinner Table", campaign: "Sample Gala", what: "check", asks: true }),
     gift("003SAMPLE0000001", `${y}-01-01`, 250),
     gift("003SAMPLE0000001", addDays(today, -40) < `${y}-01-01` ? `${y}-01-01` : addDays(today, -40), 50, { kind: "Recurring gift" }),
     gift("003SAMPLE0000001", `${y}-01-02`, 0, { kind: "In-Kind Gift", goods: true, description: "Two dog crates and a case of training treats" }),
@@ -73,6 +75,13 @@ export function mockMemberGiving(contactId: string): Row {
   return { contactId, name: d?.name ?? "Dana Sample", address: d?.address ?? [], gifts: d ? shown(contactId) : [] };
 }
 
+const toSort = (): Row[] => s.gifts.filter((g) => g.asks).sort((a, b) => String(a.on).localeCompare(String(b.on)));
+/** What the Development overview says is waiting: the same payments and thank-yous these pages list. */
+export const sampleWaiting = () => ({
+  unsorted: { count: toSort().length, amount: toSort().reduce((t, g) => t + (g.amount as number), 0) },
+  thanksToDo: s.thanks.filter((t) => t.status === "To do" || t.status === "Could not send").length,
+});
+
 const thanksData = (): Row => ({
   asOf: new Date().toISOString(), settledDays: 30,
   toDo: s.thanks.filter((t) => t.status === "To do" || t.status === "Could not send").map((t) => ({ ...t, ...who(t.donorId), address: donors[String(t.donorId)]?.address ?? [] })),
@@ -88,7 +97,7 @@ export async function mockGiving(method: "GET" | "POST", path: string, q: Record
       const theirs = mine.filter((g) => g.donorId === id), ok = theirs.filter((g) => !g.asks && (counts(g) || g.goods));
       return { id, name: donors[id].name, org: donors[id].org, gifts: ok.length, waiting: theirs.filter((g) => g.asks).length, total: ok.reduce((t, g) => t + (g.amount as number) - (g.value as number), 0) };
     }).filter((d) => d.gifts || d.waiting).sort((x, y) => y.total - x.total);
-    return { asOf: now, today, year: Number(q.year), donors: rows, toCheck: mine.filter((g) => g.asks).map(full), truncated: false };
+    return { asOf: now, today, year: Number(q.year), donors: rows, toCheck: toSort().map(full), truncated: false };
   }
   if (method === "GET" && path === "donor") {
     const d = donors[q.id];

@@ -1,0 +1,73 @@
+/* My steps: one list of things to do, today's practice, where they are, and short lines for the rest. */
+.to-do { list-style: none; margin: 0; padding: 0; }
+.to-do li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.to-do li:first-child { padding-top: 4px; }
+.to-do li:last-child { border-bottom: 0; padding-bottom: 0; }
+/* Late: a red bar, and the words say it too. */
+.to-do li.late { border-left: var(--bar) solid #DB0000; padding: 10px 0 10px 12px; }
+/* A short button stays beside its line on a phone; a long one goes under it. */
+.to-do-what { flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.to-do-what span { font-size: 15px; color: var(--soft); }
+.to-do :is(.rate, .notice-ok, .error, [role="status"]) { flex: 1 0 100%; margin: 0; }
+
+.today-dog .pick-label { margin: 12px 0 6px; font-size: 15px; font-weight: 700; }
+.pick-skills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pick-skills .link-btn { min-height: 44px; padding: 0 4px; }
+.today-dog .chip { min-height: 44px; }
+.today-dog .quick { display: grid; grid-template-columns: repeat(6, minmax(0, 64px)); }
+.today-dog .quick .chip { padding: 6px 0; }
+.today-dog .btn-red.block { margin: 14px 0 8px; }
+
+.link-line { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 20px; }
+.link-line a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.apply-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 16px 0; }
+.apply-line .hint { margin: 0; }
+.track + .track, .track-done + .track { border-top: 1px solid var(--line); padding-top: 12px; }
+.track h3, .every-step h3 { margin: 0 0 8px; }
+.track-done { margin: 0 0 12px; }
+.every-step h3 { margin-top: 12px; }
+.coming-small { font-size: 15px; color: #EBEBEB; }
+
+.ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 16px 0; }
+.ask .hint { margin: 0; }
+
+.event-lines { list-style: none; margin: 0; padding: 0; }
+.event-lines li { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 0 10px; align-items: baseline; }
+.event-lines a { display: inline-block; padding: 10px 0; overflow-wrap: anywhere; }
+.event-lines .going { font-size: 15px; color: var(--soft); }
+
+/* A graduate's top box: the certificate's red corner, on black. */
+.finish { position: relative; overflow: hidden; padding: 20px 18px 10px; }
+.finish-corner { position: absolute; top: 0; right: 0; width: 72px; height: 72px; background: #DB0000; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.finish-mark { display: block; height: 40px; width: auto; margin-bottom: 12px; }
+.finish h2 { max-width: 15em; padding-right: 40px; color: #fff; font-size: clamp(22px, 6vw, 28px); font-weight: 700; letter-spacing: .02em; line-height: 1.15; }
+.finish .link-line { margin-top: 12px; border-top: 1px solid #3A3A3A; padding-top: 4px; }
+
+/* One slim line for a chore. */
+.strip { display: flex; align-items: center; gap: 14px; margin: 16px 0; padding: 6px 14px; background: #0D0D0D; color: #fff; border: 1px solid #3A3A3A; border-radius: var(--r3); }
+.strip span:first-child { flex: 1; }
+.strip a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: #fff; font-weight: 700; }
+
+/* The Practice log's commands: a box to tick, the name (its lesson), and how often the dog does it when asked. */
+.cmds { list-style: none; margin: 8px 0 4px; padding: 0; border-top: 1px solid var(--line); }
+.cmds > li { display: grid; grid-template-columns: 44px minmax(0, 11em) minmax(0, 1fr); align-items: center; border-bottom: 1px solid var(--line); padding: 4px 0; }
+.cmd-check { display: grid; place-items: center start; min-height: 44px; margin: 0; cursor: pointer; }
+.cmd-check input { width: 24px; height: 24px; min-height: 0; margin: 0; accent-color: var(--ink); }
+.cmd-name { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; font-weight: 700; }
+.cmd-level { display: grid; grid-template-columns: minmax(60px, 1fr) 4em 7em; align-items: center; gap: 0 12px; }
+.cmd-level input[type="range"] { width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--ink); }
+.cmd-pct { font-weight: 700; white-space: nowrap; text-align: right; }
+.cmd-prof { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.cmd-prof[data-on] { color: var(--ink); font-weight: 700; }
+.cmd-prof svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.cmd-prof[data-on] rect { fill: var(--ink); stroke: var(--ink); }
+.cmd-prof path { stroke: var(--paper); stroke-width: 2.5; }
+.cmd-saved { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
+.cmd-saved:empty { display: none; }
+.cmd-one { max-width: 560px; margin-bottom: 12px; }
+@media (max-width: 640px) {
+  .cmds > li { grid-template-columns: 44px minmax(0, 1fr); padding: 6px 0; }
+  .cmds .cmd-level { grid-column: 1 / -1; }
+  .cmd-level { grid-template-columns: minmax(60px, 1fr) auto auto; gap: 0 10px; }
+}

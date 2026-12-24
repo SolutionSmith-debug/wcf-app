@@ -1,9 +1,10 @@
 import { api } from "../lib/api";
 import { shortDate } from "../lib/format";
-import { QUIET_DAYS, minutesText, type StaffPracticeRow } from "../lib/practice";
+import { PROFICIENT, QUIET_DAYS, minutesText, type StaffPracticeRow } from "../lib/practice";
 import { PRACTICE_SPANS, navigate, type PracticeSpan } from "../lib/router";
 import { useData } from "../lib/useData";
 import { PersonLink, Section } from "../components/Section";
+import { Filter } from "../components/Filter";
 
 /**
  * Service Dog: what handlers log in the member app's Practice log, so trainers see real numbers between visits.
@@ -16,15 +17,15 @@ export function HandlerPracticePage({ weeks }: { weeks: PracticeSpan }) {
     <>
       <div className="page-head">
         <h1>Handler practice</h1>
-        <p className="fresh">Minutes and skills handlers log in the member app. Weeks start on Monday.</p>
+        <p className="fresh">Minutes, skills and how each command is going, as handlers log them in the member app. Weeks start on Monday.</p>
       </div>
-      <div className="chips" role="group" aria-label="How many weeks">
+      <Filter label="Period">
         {PRACTICE_SPANS.map((w) => (
           <button key={w} type="button" className="chip" aria-pressed={weeks === w} onClick={() => navigate(w === 8 ? "/service-dog/practice" : `/service-dog/practice?weeks=${w}`)}>
             {w} weeks
           </button>
         ))}
-      </div>
+      </Filter>
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
@@ -56,6 +57,11 @@ function Row({ r, weeks }: { r: StaffPracticeRow; weeks: number }) {
         {" · "}{r.lastOn ? <>last logged {shortDate(r.lastOn)}</> : "never logged"}
       </p>
       {r.topSkills.length > 0 && <p className="sent-meta">Most practiced: {r.topSkills.join(", ")}</p>}
+      {r.levels.length > 0 && (
+        <p className="sent-meta">
+          Handler says, when asked: {r.levels.map((l) => (l.percent === PROFICIENT ? `${l.skill} 100% (proficient)` : `${l.skill} ${l.percent}%`)).join(", ")}
+        </p>
+      )}
       {(total > 0 || r.recent.length > 0) && (
         <details className="more">
           <summary>Week by week and latest sessions<span className="sr-only"> for {r.handlerName} and {r.dogName}</span></summary>

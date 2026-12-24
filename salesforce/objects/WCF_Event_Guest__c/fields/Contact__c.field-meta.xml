@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Contact__c</fullName>
+    <description>Who the guest is. Blank for someone WCF only has a name for, like a guest of a guest.</description>
+    <label>Person</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>Event Seats</relationshipLabel>
+    <relationshipName>WCF_Event_Seats</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

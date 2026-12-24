@@ -3,11 +3,13 @@ import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { DogLessons } from "../lib/dog-lessons";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
-import type { PracticeLog, PracticeSession } from "../lib/practice";
+import type { CommandLevel, PracticeLog, PracticeSession } from "../lib/practice";
+import type { Lesson } from "../lib/training-types";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
-import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberPlace, type MemberVolunteering } from "../lib/member-events";
+import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberPlace, type MemberVolunteering, type StillToAsk } from "../lib/member-events";
+import type { MyCard, MyTable } from "../lib/event-plan";
 import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
@@ -32,6 +34,9 @@ export const peerPhotoUrl = (ref: string) => `/api/member/photo/of/${encodeURICo
 
 /** The photo on a community post, by the ref the post came with. */
 export const postPhotoUrl = (ref: string) => `/api/member/forum/photo/${encodeURIComponent(ref)}`;
+
+/** The photo of someone at their table who chose to show it. */
+export const tablePhotoUrl = (ref: string) => `/api/member/table/photo/${encodeURIComponent(ref)}`;
 
 /** A sponsor listing's photos and videos, by the refs its list came with. */
 export const sponsorMedia = (l: Sponsorship): ShownMedia[] => l.media.map(({ ref, ...m }) => {
@@ -63,6 +68,7 @@ export const memberApi = {
   myClass: () => send<MemberClass>("/api/member/class"),
   course: () => send<MemberCourse>("/api/member/course"),
   attendance: () => send<MemberAttendance>("/api/member/attendance"),
+  makeupLink: (week: number) => post<{ week: number; sent: true }>("/makeup-link", { week }),
   shop: () => send<MemberShop>("/api/member/shop"),
   shopCheckout: (items: CartItem[]) => post<{ url: string | null }>("/shop/checkout", { items }),
   classDates: () => send<ClassDates>("/api/member/class-dates"),
@@ -87,6 +93,11 @@ export const memberApi = {
   events: () => send<MemberEvents>("/api/member/events"),
   /** agree = they just ticked the box for the volunteer policies on this page. */
   signUp: (ref: string, going: boolean, agree = false) => post<{ event: MemberEvent }>("/events", { event: ref, going, ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
+  /** After signing up, if they like: how they heard about WCF, and their state. */
+  aboutMe: (ref: string, heard: string | null, state: string | null) => post<StillToAsk>("/events/about", { event: ref, heard, state }),
+  /** Their own table at an event, and their card for the others there. */
+  tables: () => send<{ tables: MyTable[] }>("/api/member/table"),
+  saveCard: (ref: string, card: MyCard) => post<{ table: MyTable }>("/table/card", { event: ref, ...card }),
   volunteering: () => send<MemberVolunteering>("/api/member/volunteering"),
   offer: (skills: string[], zip: string | null, agree: boolean) =>
     post<MemberVolunteering>("/volunteering", { skills, ...(zip ? { zip } : {}), ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
@@ -134,6 +145,8 @@ export const memberApi = {
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
   practice: () => send<PracticeLog>("/api/member/handler/practice"),
   logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string }) => post<{ session: PracticeSession }>("/handler/practice", { ...v }),
+  setLevel: (v: { dog: string; skill: string; percent: number }) => post<{ level: CommandLevel }>("/handler/practice/level", { ...v }),
+  commandLesson: (skill: string) => send<{ lesson: Lesson | null }>(`/api/member/handler/practice/lesson/${encodeURIComponent(skill)}`),
   removePractice: (ref: string) => post<{ ok: true }>(`/handler/practice/${encodeURIComponent(ref)}/remove`),
   /** Fitness: refs come from the member's own page. */
   fitness: () => send<MemberFitness>("/api/member/fitness"),
@@ -235,6 +248,8 @@ export function memberError(e: unknown): string {
     case "not_set_up": return "Member accounts aren't open yet.";
     case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
     case "too_late": return "Ratings close a week after each session.";
+    case "no_makeup": return "That make-up isn't open any more. Reload the page to see where it stands.";
+    case "no_email": return "WCF doesn't have an email address for you. Email info@warriorschoice.org and we'll fix that.";
     case "no_class": return "You're not in a class right now, so there's nothing to rate.";
     case "incomplete": return "Some questions don't have an answer yet. Answer every question, then send again.";
     case "bad_answer": return "Some answers couldn't be read. Check each question has one choice picked, and written answers are under 4,000 characters.";

@@ -5,7 +5,6 @@
 //   GET  /                 every event from the last year on, with its counts
 //   GET  /event/:id        one event and everyone on its list
 //   GET  /person/:id       one person's events, volunteer agreement and notes
-//   POST /people           {q, type}: people who signed up in the last two years, by name and by the kind of event to ask them for
 //   POST /notes            {personId, eventId, rating, types, text}: add a note
 //   POST /notes/:id/remove take a note off the app (Salesforce keeps it, marked Removed)
 //
@@ -16,6 +15,7 @@
 
 import { Hono } from "hono";
 import { useMock } from "./data";
+import { mockVolunteer } from "./events-mock";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
 import { details, isCampaignId, kindOf, line, list, sampleDay, ymd } from "./member-events";
 import { todayEt } from "./member-data";
@@ -24,7 +24,7 @@ import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import {
   NOTE_MAX, SIGNUP_STATES, type EventCounts, type EventNote, type NoteFacts, type NoteInput, type PersonEvent, type PersonSignups, type SignupEvent, type SignupEvents,
-  type SignupPerson, type SignupState, type TrackedEvent, type TrackedPeople, type TrackedPerson,
+  type SignupPerson, type SignupState, type TrackedEvent,
 } from "../src/lib/event-signups";
 
 const BASE = "/services/apexrest/wcfeventsignups/v1";
@@ -70,7 +70,7 @@ const idOf = (x: unknown, prefix: string): string | null => (typeof x === "strin
 
 const choicesOf = (o: Record<string, unknown>) => ({ ratings: words(o.ratings), types: words(o.types) });
 /** Nothing about notes on the staff member's own row, whatever Salesforce sent. */
-const factsOf = (o: Record<string, unknown>): NoteFacts =>
+export const factsOf = (o: Record<string, unknown>): NoteFacts =>
   (o.own === true ? { notes: 0, great: 0, problems: 0, types: [] } : { notes: int(o.notes), great: int(o.great), problems: int(o.problems), types: words(o.types) });
 
 function shapeEvent(o: Record<string, unknown>): TrackedEvent | null {
@@ -84,10 +84,6 @@ function shapeCounts(o: Record<string, unknown>): EventCounts | null {
 function shapeSignup(o: Record<string, unknown>): SignupPerson | null {
   const id = idOf(o.personId, "003"), state = stateOf(o.state);
   return id && state ? { personId: id, name: line(o.name, 120) || "Name not shared", state, since: ymd(o.since), hours: hoursOrNull(o.hours), agreedOn: ymd(o.agreedOn), own: o.own === true, ...factsOf(o) } : null;
-}
-function shapeTracked(o: Record<string, unknown>): TrackedPerson | null {
-  const id = idOf(o.personId, "003");
-  return id ? { personId: id, name: line(o.name, 120) || "Name not shared", events: int(o.events), came: int(o.came), hours: hoursOf(o.hours), last: line(o.last, 120) || null, lastDay: ymd(o.lastDay), own: o.own === true, ...factsOf(o) } : null;
 }
 function shapePersonEvent(o: Record<string, unknown>): PersonEvent | null {
   const e = shapeEvent(o), state = stateOf(o.state);
@@ -142,20 +138,6 @@ eventSignups.get("/event/:id", async (c) => {
   }
 });
 
-/** A POST so that a name someone searched for is never in a web address or a log. */
-eventSignups.post("/people", requireAppWrite, async (c) => {
-  const b = await jsonObject(c);
-  if (!b || Object.keys(b).some((k) => k !== "q" && k !== "type") || (b.q !== undefined && typeof b.q !== "string") || (b.type !== undefined && b.type !== null && typeof b.type !== "string"))
-    return c.json({ error: "bad_request" }, 400);
-  const q = line(b.q, 60), type = line(b.type, 80) || null;
-  try {
-    const o = obj(mock(c) ? samplePeople(q, type) : await tell(c, "/people", { q: q || null, type }));
-    return c.json({ people: list(o.people).slice(0, 200).map(shapeTracked).filter((x) => x !== null), more: o.more === true, types: words(o.types) } satisfies TrackedPeople);
-  } catch (e) {
-    return fail(c, e);
-  }
-});
-
 eventSignups.get("/person/:id", async (c) => {
   const id = c.req.param("id");
   if (!personId(c, id)) return c.json({ error: "bad_request" }, 400);
@@ -201,19 +183,31 @@ eventSignups.post("/notes/:id/remove", requireAppWrite, async (c) => {
 
 const RATINGS = ["Great job", "Good job", "Had problems"];
 const TYPES = ["Food and meals", "Fundraisers and galas", "Golf and sports", "Service dog events", "Community outreach", "Setup and logistics"];
-const SAMPLE_EVENTS = [
+/** Days from today to the made-up gala weekend: a Friday (0), Saturday (1) or Sunday (2) at least five weeks away. */
+const galaDay = (n: number) => 35 + ((5 - new Date(`${sampleDay(35)}T12:00:00Z`).getUTCDay() + 7) % 7) + n;
+export const SAMPLE_EVENTS = [
+  { id: "701SAMPLE000012AAA", kind: "event", name: "Sample Welcome Reception", get days() { return galaDay(0); } }, { id: "701SAMPLE000013AAA", kind: "fundraiser", name: "Sample Gala Dinner", get days() { return galaDay(1); } },
+  { id: "701SAMPLE000014AAA", kind: "event", name: "Sample Farewell Breakfast", get days() { return galaDay(2); } },
+  { id: "701SAMPLE000011AAA", kind: "volunteer", name: "Sample Pantry Day", days: 0 }, { id: "701SAMPLE000008AAA", kind: "event", name: "Sample Thank-You Dinner", days: 0 },
   { id: "701SAMPLE000004AAA", kind: "fundraiser", name: "Sample Benefit Dinner", days: 60 }, { id: "701SAMPLE000002AAA", kind: "volunteer", name: "Sample Holiday Meals", days: 46 },
   { id: "701SAMPLE000005AAA", kind: "event", name: "Sample Partner Breakfast", days: 39 }, { id: "701SAMPLE000003AAA", kind: "event", name: "Sample Family Cookout", days: 32 }, { id: "701SAMPLE000001AAA", kind: "volunteer", name: "Sample Food Pantry", days: 18 },
   { id: "701SAMPLE000006AAA", kind: "volunteer", name: "Sample Park Cleanup", days: -12 }, { id: "701SAMPLE000007AAA", kind: "event", name: "Sample Golf Morning", days: -58 },
 ];
-const SAMPLE_PEOPLE = [
+export const SAMPLE_PEOPLE = [
   { id: "003SAMPLE0000101", name: "Avery Sample", hours: 14.5, agreed: -20 }, { id: "003SAMPLE0000102", name: "Blake Example", hours: 6, agreed: -9 },
   { id: "003SAMPLE0000103", name: "Casey Testperson", hours: 0, agreed: null }, { id: "003SAMPLE0000104", name: "Devon Madeup", hours: 22, agreed: -64 },
-  { id: "003SAMPLE0000004", name: "Alicia Moreno", hours: 5.5, agreed: -41 }, { id: "003SAMPLE0000199", name: "Sample Staff", hours: 2, agreed: -30 },
+  { id: "003SAMPLE0000107", name: "Gray Sample", hours: 0, agreed: null }, { id: "003SAMPLE0000108", name: "Harper Example", hours: 0, agreed: null },
+  { id: "003SAMPLE0000109", name: "Indigo Testperson", hours: 0, agreed: null }, { id: "003SAMPLE0000004", name: "Alicia Moreno", hours: 5.5, agreed: -41 }, { id: "003SAMPLE0000199", name: "Sample Staff", hours: 2, agreed: -30 },
 ];
 const OWN = "003SAMPLE0000199";
-type SampleRow = { e: string; p: string; state: SignupState; hours?: number; since: number };
-const SAMPLE_SIGNUPS: SampleRow[] = [
+export type SampleRow = { e: string; p: string; state: SignupState; hours?: number; since: number };
+export const SAMPLE_SIGNUPS: SampleRow[] = [
+  ...["101", "102", "103"].map((n): SampleRow => ({ e: "701SAMPLE000011AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -4 })),
+  ...["101", "102", "104", "107", "108", "109"].map((n, i): SampleRow => ({ e: "701SAMPLE000008AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -20 + i })),
+  ...["101", "102", "104", "107", "108", "109"].map((n, i): SampleRow => ({ e: "701SAMPLE000013AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -14 + i })),
+  ...["102", "104", "108"].map((n, i): SampleRow => ({ e: "701SAMPLE000012AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -10 + i })),
+  ...["104", "107"].map((n, i): SampleRow => ({ e: "701SAMPLE000014AAA", p: `003SAMPLE0000${n}`, state: "signed_up", since: -9 + i })),
+  { e: "701SAMPLE000008AAA", p: "003SAMPLE0000004", state: "canceled", since: -18 },
   { e: "701SAMPLE000001AAA", p: "003SAMPLE0000101", state: "signed_up", since: -3 }, { e: "701SAMPLE000001AAA", p: "003SAMPLE0000102", state: "signed_up", since: -2 },
   { e: "701SAMPLE000001AAA", p: "003SAMPLE0000103", state: "canceled", since: -6 }, { e: "701SAMPLE000001AAA", p: OWN, state: "signed_up", since: -1 },
   { e: "701SAMPLE000003AAA", p: "003SAMPLE0000004", state: "signed_up", since: -1 }, { e: "701SAMPLE000003AAA", p: "003SAMPLE0000103", state: "invited", since: -8 },
@@ -235,9 +229,9 @@ const sampleFacts = (p: string) => {
   const ns = p === OWN ? [] : notesNow().filter((n) => n.p === p);
   return { notes: ns.length, great: ns.filter((n) => n.rating === RATINGS[0]).length, problems: ns.filter((n) => n.rating === RATINGS[2]).length, types: TYPES.filter((t) => ns.some((n) => n.types.includes(t))) };
 };
-const sampleEv = (e: (typeof SAMPLE_EVENTS)[number]) => ({ id: e.id, kind: e.kind, name: e.name, start: sampleDay(e.days), end: null });
+export const sampleEv = (e: (typeof SAMPLE_EVENTS)[number]) => ({ id: e.id, kind: e.kind, name: e.name, start: sampleDay(e.days), end: null });
 function sampleEvents() {
-  return { events: SAMPLE_EVENTS.map((e) => {
+  return { events: [...SAMPLE_EVENTS].sort((a, b) => b.days - a.days).map((e) => {
     const rows = SAMPLE_SIGNUPS.filter((s) => s.e === e.id), n = (...st: SignupState[]) => rows.filter((s) => st.includes(s.state)).length;
     return { ...sampleEv(e), signedUp: n("signed_up", "came", "no_show"), came: n("came"), noShow: n("no_show"), canceled: n("canceled"), hours: rows.reduce((a, s) => a + (s.hours ?? 0), 0) };
   }) };
@@ -250,16 +244,17 @@ function sampleEvent(id: string) {
     return { personId: p.id, name: p.name, state: s.state, since: sampleDay(s.since), hours: s.hours ?? null, agreedOn: p.agreed === null ? null : sampleDay(p.agreed), own: p.id === OWN, ...sampleFacts(p.id) };
   }) };
 }
-function samplePeople(q: string, type: string | null) {
+/** For the Volunteers page's People list (worker/events-mock.ts). */
+export const SAMPLE_TYPES = TYPES;
+export function samplePeople() {
   const last = (p: string) => SAMPLE_SIGNUPS.filter((s) => s.p === p && s.state !== "canceled" && s.state !== "invited").map((s) => SAMPLE_EVENTS.find((e) => e.id === s.e)!).sort((a, b) => b.days - a.days);
-  const rows = SAMPLE_PEOPLE.map((p) => ({ personId: p.id, name: p.name, events: last(p.id).length, came: SAMPLE_SIGNUPS.filter((s) => s.p === p.id && s.state === "came").length, hours: p.hours,
-    last: last(p.id)[0]?.name ?? null, lastDay: last(p.id)[0] ? sampleDay(last(p.id)[0].days) : null, own: p.id === OWN, ...sampleFacts(p.id) }));
-  return { types: TYPES, people: rows.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()) && (!type || p.types.includes(type)))
-    .sort((a, b) => (type ? b.great - a.great : 0) || String(b.lastDay).localeCompare(String(a.lastDay))) };
+  return SAMPLE_PEOPLE.map((p) => ({ id: p.id, name: p.name, events: last(p.id).length, came: SAMPLE_SIGNUPS.filter((s) => s.p === p.id && s.state === "came").length, hours: p.hours,
+    lastEvent: last(p.id)[0]?.name ?? null, lastEventDay: last(p.id)[0] ? sampleDay(last(p.id)[0].days) : null, own: p.id === OWN, ...sampleFacts(p.id) }));
 }
 function samplePerson(id: string) {
   if (id === OWN) throw new SalesforceError("forbidden", OWN_RECORD);
-  const p = SAMPLE_PEOPLE.find((x) => x.id === id);
+  // Anyone on the People list opens, also a volunteer with no sign-ups yet.
+  const v = mockVolunteer(id), p = SAMPLE_PEOPLE.find((x) => x.id === id) ?? (v && { ...v, agreed: null });
   if (!p) throw missing();
   return {
     personId: id, name: p.name, hours: p.hours, agreedOn: p.agreed === null ? null : sampleDay(p.agreed), agreedVersion: p.agreed === null ? null : "2026-12-23", ratings: RATINGS, types: TYPES,

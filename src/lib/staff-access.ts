@@ -61,7 +61,7 @@ export const ROLES = {
   WCF_Score_Viewer: { title: "Score viewer", what: "See assessment score totals, one person at a time. Every look is logged. WCF approved this for one person: anyone else needs a written need and their own approval.", area: "safety", sensitive: true, alone: true },
   WCF_Spending_Admin: { title: "Spending", what: "See the money WCF received (totals only) and everyone's logged time, and see and set what each person's hour costs. That shows pay, so keep it to very few people.", area: "admin", sensitive: true },
   WCF_Alerts_Admin: { title: "Alerts and reports settings", what: "Choose which alerts staff get and who receives the report emails.", area: "admin", sensitive: true },
-  WCF_Form_Errors: { title: "Form problems", what: "See website form answers that didn't reach Salesforce, in My work, Alerts and Systems & Governance.", area: "admin", sensitive: true, noTrack: true },
+  WCF_Form_Errors: { title: "Form problems", what: "See website form answers that didn't reach Salesforce, in Everything waiting, Alerts and Systems & Governance.", area: "admin", sensitive: true, noTrack: true },
   WCF_Approvals_Admin: { title: "Approvals table", what: "Keep the table of who approves each kind of staff request. Set by WCF leadership.", area: "admin", sensitive: true },
   WCF_Board_Secretary: { title: "Board Secretary", what: "Keep the roster and register, issue and close board reviews, and record outcomes.", area: "board", sensitive: true, notWith: "WCF_Board_Chair" },
   WCF_Board_Chair: { title: "Board Chair", what: "Read every review, note and conflict disclosure, and sign off the release check.", area: "board", sensitive: true, notWith: "WCF_Board_Secretary" },

@@ -6,10 +6,11 @@ import { change, count, devErrorText, money, monthLabel, plural, receivedApi } f
 import {
   LEFT_OUT, SOURCES, periodMonths, sum, totals, type LeftOut, type Period, type Received, type Source,
 } from "../lib/finance";
+import { useMyTrack } from "../lib/my-track";
 import { onLink, restate } from "../lib/router";
 import type { SpendingMonths } from "../lib/time";
+import { financeTab, type FinanceView } from "../lib/tracks";
 import { useData } from "../lib/useData";
-import { NotSorted } from "../components/Giving";
 import { Section } from "../components/Section";
 import { YearSoFar } from "../components/YearSoFar";
 import { PartMark, StackedColumns, type Part } from "../components/charts/StackedColumns";
@@ -18,6 +19,8 @@ import { BooksView } from "./BooksPage";
 import { FundTrackerView } from "./FundTrackerPage";
 import { SpendingView } from "./SpendingPage";
 import { StripeBooksView } from "./StripeBooksPage";
+import { Filter } from "../components/Filter";
+import { PageTabs } from "../components/PageTabs";
 
 /** What the chart splits money into. The shop and application fees share a line, so there are never more than five. */
 type PartKey = Exclude<Source, "shop" | "fees"> | "other";
@@ -30,16 +33,17 @@ const PARTS: (Part & { key: PartKey; sources: Source[] })[] = [
 ];
 export const isPart = (x: string | null): x is PartKey => PARTS.some((p) => p.key === x);
 
-const LEFT_TEXT: Record<LeftOut, (n: number, amount: number) => string> = {
-  refunded: (n, a) => `${money(a)} given back on ${plural(n, "payment")}. It is already taken off the totals.`,
-  disputed: (n, a) => `${plural(n, "payment")} the donor's bank is disputing, ${money(a)}. Counted again if WCF wins.`,
-  unconfirmed: (n, a) => `${plural(n, "website gift")} Stripe hasn't confirmed, ${money(a)}. Counted once it does.`,
-  not_paid: (n) => `${plural(n, "record")} marked won with no payment received.`,
-  no_amount: (n) => `${plural(n, "record")} marked won with no amount filled in.`,
-  goods: (n) => `${plural(n, "gift")} of goods or services. WCF doesn't put a price on these.`,
+/** What follows the figure at the start of each line, which is not said again. */
+const LEFT_TEXT: Record<LeftOut, (n: number) => string> = {
+  refunded: (n) => `given back on ${plural(n, "payment")}, already taken off.`,
+  disputed: (n) => `on ${plural(n, "payment")} the donor's bank is disputing. Counted again if WCF wins.`,
+  unconfirmed: (n) => `on ${plural(n, "website gift")} Stripe hasn't confirmed. Counted once it does.`,
+  not_paid: (n) => `${n === 1 ? "record" : "records"} marked won with no payment received.`,
+  no_amount: (n) => `${n === 1 ? "record" : "records"} marked won with no amount filled in.`,
+  goods: (n) => `${n === 1 ? "gift" : "gifts"} of goods or services. WCF doesn't put a price on these.`,
 };
 
-const VIEWS = {
+const VIEWS: Record<FinanceView, { href: string; tab: string; what: string }> = {
   received: { href: "/finance", tab: "Money received", what: "Money that came in, from Salesforce and the website shop." },
   use: { href: "/finance/use", tab: "Use of funds", what: "What donors sponsored, and how WCF used its money." },
   spending: { href: "/finance/spending", tab: "Spending", what: "What it costs to run WCF, from QuickBooks." },
@@ -48,16 +52,17 @@ const VIEWS = {
 };
 
 /** Finances: money received (Development or Spending role), use of funds (super admins and the Donor pages role), spending and staff time (Spending role). Seth, Dec 23 2026. */
-export function FinancesPage(props: { view: keyof typeof VIEWS; period: Period; source: string | null; months: SpendingMonths }) {
+export function FinancesPage(props: { view: FinanceView; period: Period; source: string | null; months: SpendingMonths }) {
+  const track = useMyTrack();
+  const views = (Object.keys(VIEWS) as FinanceView[]).filter((v) => v === props.view || financeTab(track, v));
   return (
     <>
       <div className="page-head">
         <h1>Finances</h1>
         <p className="fresh">{VIEWS[props.view].what}</p>
       </div>
-      <nav className="chips" aria-label="Finances pages">
-        {Object.entries(VIEWS).map(([k, v]) => <a key={k} href={v.href} onClick={onLink} className="chip chip-link" aria-current={props.view === k ? "page" : undefined}>{v.tab}</a>)}
-      </nav>
+      <PageTabs className="wrap" label="Finances pages" tabs={views.map((v) => ({ href: VIEWS[v].href, label: VIEWS[v].tab, on: props.view === v }))} />
+      <p className="tabs-note">Each tab is counted its own way, from its own records. Don&rsquo;t add them together or compare them.</p>
       {props.view === "received" && <MoneyReceived period={props.period} source={props.source} />}
       {props.view === "use" && <FundTrackerView />}
       {props.view === "spending" && <BooksView period={props.period} picked={props.source} />}
@@ -117,17 +122,22 @@ function Display({ d, period, source }: { d: Received; period: Period; source: s
   const waiting = of(["unsorted"]);
   const campaigns = totals(d.campaigns, months).slice(0, 10);
   const left = totals(d.notCounted, months);
+  const shop = of(["shop"]).amount, fees = of(["fees"]).amount;
+  const lineNote: Partial<Record<PartKey, string>> = {
+    events: "Likely event money, such as golf teams and tickets, counts here until staff say it was a gift.",
+    other: [shop > 0 && `${money(shop)} of website shop orders, with shipping`, fees > 0 && `${money(fees)} of service dog application fees`].filter(Boolean).join(" and ") + ".",
+  };
 
   return (
     <>
-      <div className="fin-pick chips" role="group" aria-label="Which period">
+      <Filter label="Period" className="fin-pick">
         {periods.map((p) => <button key={p.key} type="button" className="chip" aria-pressed={p.key === now.key} onClick={() => go({ period: p.key })}>{p.label}</button>)}
-      </div>
+      </Filter>
       {d.truncated && <p className="notice-plain" role="status">There are more payments than Salesforce sends at once, so these totals are short.</p>}
       {d.shop === "down" && <p className="notice-plain" role="status">The website shop didn&rsquo;t answer, so its sales aren&rsquo;t in these totals. Try again later.</p>}
       {d.shop === "short" && <p className="notice-plain" role="status">The website shop has more orders than the app reads at once, so its sales here are short.</p>}
 
-      <Slab label="In short" figure={money(all.amount)} text={now.key === "12m" ? "received in the last 12 months" : now.key === String(thisYear) ? `received in ${thisYear} so far` : `received in ${now.key}`}
+      <Slab label="In short" figure={money(all.amount)} text={`received in ${now.key === "12m" ? "the last 12 months" : now.key === String(thisYear) ? `${thisYear} so far` : now.key}, from Salesforce${d.shop === "off" || d.shop === "down" ? "" : " and the website shop"}`}
         facts={[
           { figure: money(given), text: <>from gifts and grants, {share(given)} of it</> },
           { figure: money(monthTotal(thisMonth)), text: <>in {monthLabel(thisMonth, true)} so far</> },
@@ -146,6 +156,7 @@ function Display({ d, period, source }: { d: Received; period: Period; source: s
                   <b>{money(p.amount)}</b>
                   <span className="fin-share">{share(p.amount)}</span>
                 </button>
+                {lineNote[p.key] && <p className="fin-line-note">{lineNote[p.key]}</p>}
               </li>
             ))}
           </ul>
@@ -159,7 +170,14 @@ function Display({ d, period, source }: { d: Received; period: Period; source: s
               summary={`Money received by month, ${now.label.toLowerCase()}, split by where it came from. ${money(all.amount)} in all, most in ${monthLabel(best, true)}.`} />
           </div>
         </div>
-        <NotSorted amount={waiting.amount} payments={waiting.count} link={d.canSort} lead="isn’t sorted yet.">so it is kept apart.</NotSorted>
+        {waiting.count > 0 && (
+          <p className="fin-wait"><i className="part p-open" aria-hidden="true" />{" "}
+            <span>
+              <b>{money(waiting.amount)} isn&rsquo;t sorted yet.</b> Nobody has said if {waiting.count === 1 ? "this payment was a gift" : `these ${count(waiting.count)} payments were gifts`} or something else, so it is kept apart.
+              {d.canSort && <> <a href="/development/giving#giving-check" onClick={onLink}>Open payments to sort</a></>}
+            </span>
+          </p>
+        )}
         <AsTable caption={`Money received by month and source, ${now.label.toLowerCase()}`} head={["Month", ...parts.map((p) => p.name), "Total"]}
           rows={[...months].reverse().map((m) => ({ key: m, cells: [monthLabel(m, true), ...parts.map((p) => money(cells(p.key, m))), <b key="t">{money(monthTotal(m))}</b>] }))} />
       </Section>
@@ -175,19 +193,18 @@ function Display({ d, period, source }: { d: Received; period: Period; source: s
         <Section id="fin-left" title="Left out of the totals" hint="Records in Salesforce that brought in no money, and money given back.">
           {left.length === 0 ? <p className="empty">Nothing in this period.</p> : (
             <ul className="fin-left">
-              {LEFT_OUT.flatMap((k) => { const l = left.find((x) => x.name === k); return l ? [<li key={k}><b>{k === "refunded" || k === "disputed" || k === "unconfirmed" ? money(l.amount) : count(l.count)}</b> <span>{LEFT_TEXT[k](l.count, l.amount)}</span></li>] : []; })}
+              {LEFT_OUT.flatMap((k) => { const l = left.find((x) => x.name === k); return l ? [<li key={k}><b>{k === "refunded" || k === "disputed" || k === "unconfirmed" ? money(l.amount) : count(l.count)}</b> <span>{LEFT_TEXT[k](l.count)}</span></li>] : []; })}
             </ul>
           )}
         </Section>
       </div>
 
-      <Section id="fin-notes" title="Reading these figures">
+      <Section id="fin-notes" title="How these are counted" fold="Only money that came in counts, on the day it was paid.">
         <ul className="fin-notes">
-          <li>Only money that came in counts, on the day it was paid. Pledges and unpaid installments don&rsquo;t.</li>
+          <li>Pledges and unpaid installments don&rsquo;t count.</li>
           <li>Amounts are before card processing fees, so WCF&rsquo;s bank deposits are a little lower.</li>
           <li>Refunds count once they are recorded in Salesforce. A refund made only in Stripe isn&rsquo;t taken off yet.</li>
-          <li>Likely event money, such as golf teams and tickets, counts as Events until staff say it was a gift. The Development page leaves it out until then, so more waits to be sorted there.</li>
-          {parts.some((p) => p.key === "other") && <li>Shop and fees is {of(["shop"]).amount > 0 && <>{money(of(["shop"]).amount)} of website shop orders, with shipping</>}{of(["shop"]).amount > 0 && of(["fees"]).amount > 0 && " and "}{of(["fees"]).amount > 0 && <>{money(of(["fees"]).amount)} of service dog application fees</>}.</li>}
+          <li>Development leaves likely event money out until staff say what it was, so more waits to be sorted there.</li>
           {d.shop === "off" && <li>The website shop isn&rsquo;t connected, so its sales aren&rsquo;t here.</li>}
           <li>This is for watching how the year is going. WCF&rsquo;s books in QuickBooks are the record for taxes and audits.</li>
         </ul>

@@ -40,7 +40,7 @@ function TodoRow({ item: i }: { item: TodoItem }) {
         {i.detail && <span className="work-meta">{i.detail}</span>}
       </div>
       <div className="todo-when">
-        {i.late && <span className="tag-overdue">{i.due ? "Overdue" : "Late"}</span>}
+        {i.late && <span className="tag-overdue">Late</span>}
         {i.due ? <span className="age">Due {dueDate(i.due)}</span> : i.since && <span className="age">{waiting(i.since)}</span>}
       </div>
     </li>

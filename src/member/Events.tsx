@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DateTile, EventCardFace, EventPicture, EventTags, when } from "../components/events/EventFace";
 import { Icon } from "../components/Icon";
 import { ApiError } from "../lib/api";
 import { CONTACT_EMAIL } from "../legal/links";
-import { VOLUNTEER_TERMS, directionsUrl, eventKeys, type MemberEvent } from "../lib/member-events";
+import { HEARD_ABOUT, VOLUNTEER_TERMS, directionsUrl, eventKeys, type MemberEvent, type StillToAsk } from "../lib/member-events";
 import { onLink } from "../lib/router";
+import { US_STATES } from "../lib/us-states";
 import { eventCalendarUrl, memberApi, memberError } from "./api";
 import { Check, Message, OutLink, useAction, useMemberRead } from "./parts";
+import { MyTables } from "./MyTable";
 
 /** The events WCF shows in the app, with one tap to sign up or cancel. Only their own sign-ups: never who else is going. */
 export function useEvents(onEnd: (why: string) => void) {
@@ -15,7 +17,10 @@ export function useEvents(onEnd: (why: string) => void) {
   const [agreed, setAgreed] = useState(false);
   // The event whose card asks for the volunteer policies: only the first time someone signs up to help.
   const [asking, setAsking] = useState<string | null>(null);
-  useEffect(() => { if (r.data) { setEvents(r.data.events); setAgreed(r.data.agreed); } }, [r.data]);
+  // The two questions WCF asks once, after a sign-up: which are left, and the sign-up they'd go on.
+  const [ask, setAsk] = useState<StillToAsk>({ askHeard: false, askState: false });
+  const [askOn, setAskOn] = useState<MemberEvent | null>(null);
+  useEffect(() => { if (r.data) { setEvents(r.data.events); setAgreed(r.data.agreed); setAsk({ askHeard: r.data.askHeard, askState: r.data.askState }); } }, [r.data]);
   const act = useAction(memberError);
   const send = (e: MemberEvent, going: boolean, agree: boolean) => void act.run(async () => {
     try {
@@ -23,6 +28,7 @@ export function useEvents(onEnd: (why: string) => void) {
       setEvents((list) => list?.map((x) => (x.ref === e.ref ? event : x)) ?? null);
       if (agree) setAgreed(true);
       setAsking(null);
+      setAskOn(going ? event : null);
     } catch (x) {
       if (x instanceof ApiError && x.code === "agree_first") { setAgreed(false); setAsking(e.ref); }
       throw x;
@@ -33,8 +39,12 @@ export function useEvents(onEnd: (why: string) => void) {
     act.setMsg(null);
     setAsking(e.ref);
   };
+  const about = (heard: string | null, state: string | null) => void act.run(async () => {
+    setAsk(await memberApi.aboutMe(askOn!.ref, heard, state));
+    setAskOn(null);
+  }, "Thank you. That helps WCF reach more people.");
   const keys = useMemo(() => eventKeys(events ?? []), [events]);
-  return { events, pageOf: (e: MemberEvent) => `/member/events/${keys.get(e.ref)}`, problem: r.problem, retry: r.retry, tap, busy: act.busy, msg: act.msg, asking, agree: (e: MemberEvent) => send(e, true, true), notNow: () => setAsking(null), clear: () => act.setMsg(null) };
+  return { events, pageOf: (e: MemberEvent) => `/member/events/${keys.get(e.ref)}`, problem: r.problem, retry: r.retry, tap, busy: act.busy, msg: act.msg, asking, agree: (e: MemberEvent) => send(e, true, true), notNow: () => setAsking(null), clear: () => { act.setMsg(null); setAskOn(null); }, ask, askOn: ask.askHeard || ask.askState ? askOn : null, about, noAbout: () => setAskOn(null) };
 }
 export type Events = ReturnType<typeof useEvents>;
 
@@ -67,6 +77,31 @@ function AgreeFirst({ e, busy, onAgree, onNotNow }: { e: MemberEvent; busy: bool
         <button type="submit" className="btn-red" disabled={busy}>{busy ? "Signing up…" : "Agree and sign up"}<span className="sr-only"> for {e.name}</span></button>
         <button type="button" className="link-btn" onClick={onNotNow}>Not now</button>
       </p>
+    </form>
+  );
+}
+
+/** After a sign-up, once: how they heard about WCF, and their state. Nothing here is required. */
+export function AboutYou({ ev }: { ev: Events }) {
+  const [heard, setHeard] = useState(""), [state, setState] = useState(""), id = useId();
+  if (!ev.askOn) return null;
+  return (
+    <form className="panel about-you" aria-labelledby={`${id}-h`} onSubmit={(x) => { x.preventDefault(); if (heard || state) ev.about(heard || null, state || null); }}>
+      <div className="panel-head"><h2 id={`${id}-h`}>{ev.ask.askHeard && ev.ask.askState ? "Two quick questions" : "One quick question"}</h2></div>
+      <p>You&rsquo;re signed up either way. Your answer helps WCF know how people find us.</p>
+      {ev.ask.askHeard && (
+        <div className="field">
+          <label htmlFor={`${id}-heard`}>How did you hear about WCF?</label>
+          <select id={`${id}-heard`} value={heard} onChange={(x) => setHeard(x.target.value)}><option value="">Choose one</option>{HEARD_ABOUT.map((x) => <option key={x}>{x}</option>)}</select>
+        </div>
+      )}
+      {ev.ask.askState && (
+        <div className="field">
+          <label htmlFor={`${id}-state`}>What state do you live in?</label>
+          <select id={`${id}-state`} value={state} autoComplete="address-level1" onChange={(x) => setState(x.target.value)}><option value="">Choose one</option>{US_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select>
+        </div>
+      )}
+      <p className="event-do"><button type="submit" className="btn-line" disabled={ev.busy || !(heard || state)}>Send</button><button type="button" className="link-btn" onClick={ev.noAbout}>Skip</button></p>
     </form>
   );
 }
@@ -157,7 +192,7 @@ export function EventsPage({ show, onEnd }: { show?: string; onEnd: (why: string
     from.current = show;
     if (was && !show) (document.querySelector<HTMLElement>(`.event-more[href="/member/events/${was}"]`) ?? document.getElementById("main"))?.focus();
   }, [show]);
-  if (show) return <EventPage path={`/member/events/${show}`} ev={ev} />;
+  if (show) return <EventPage path={`/member/events/${show}`} ev={ev} onEnd={onEnd} />;
   const groups: { id: string; title: string; hint?: string; events: MemberEvent[] }[] = [
     { id: "featured", title: "Featured", events: all.filter((e) => e.featured) },
     { id: "help", title: "Volunteer with us", hint: "One tap signs you up, and you can cancel here too.", events: all.filter((e) => !e.featured && e.kind === "volunteer") },
@@ -168,6 +203,8 @@ export function EventsPage({ show, onEnd }: { show?: string; onEnd: (why: string
       <h1>Events</h1>
       <p className="lede-sub">What&rsquo;s coming up at Warriors Choice Foundation. Come along, or lend a hand.</p>
       <Message msg={ev.msg} />
+      <AboutYou ev={ev} />
+      <MyTables onEnd={onEnd} />
       <EventsState ev={ev} none="No events are open right now. New ones will show here." />
       {groups.filter((g) => g.events.length > 0).map((g) => (
         <section key={g.id} className="event-group" aria-labelledby={`ev-${g.id}`}>
@@ -182,7 +219,7 @@ export function EventsPage({ show, onEnd }: { show?: string; onEnd: (why: string
 }
 
 /** Everything about one event. Only what staff filled in shows: nothing here is made up to fill a gap. */
-function EventPage({ path, ev }: { path: string; ev: Events }) {
+function EventPage({ path, ev, onEnd }: { path: string; ev: Events; onEnd: (why: string) => void }) {
   const e = ev.events?.find((x) => ev.pageOf(x) === path);
   const head = useRef<HTMLHeadingElement>(null);
   // The list and this page share a menu entry, so nothing else tells a screen reader that the page changed.
@@ -213,6 +250,8 @@ function EventPage({ path, ev }: { path: string; ev: Events }) {
           <Message msg={ev.msg} />
           <EventActions e={e} ev={ev} main />
         </div>
+        <AboutYou ev={ev} />
+        {e.going && <MyTables onEnd={onEnd} only={e} />}
         <dl className="event-facts">
           {facts.filter(([, x]) => x).map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}
         </dl>
@@ -230,17 +269,26 @@ function EventPage({ path, ev }: { path: string; ev: Events }) {
   );
 }
 
-/** A few of them on My steps, for people in a program: WCF's events are theirs too. Nothing when there's nothing on. */
+/** A few of them on My steps, one short line each: WCF's events are for people in a program too. Nothing when there's nothing on. */
 export function EventsPeek({ onEnd }: { onEnd: (why: string) => void }) {
-  const r = useMemberRead(memberApi.events, onEnd);
-  const all = r.data?.events ?? [], keys = eventKeys(all);
-  const events = [...all].sort((a, b) => Number(b.featured) - Number(a.featured)).slice(0, 3);
-  if (events.length === 0) return null;
+  const all = useMemberRead(memberApi.events, onEnd).data?.events ?? [], keys = eventKeys(all);
+  // The featured ones get a line first, then the soonest. They read in the order of their days.
+  const show = new Set([...all].sort((a, b) => Number(b.featured) - Number(a.featured)).slice(0, 3));
+  if (show.size === 0) return null;
   return (
     <section className="panel" aria-labelledby="peek-h">
-      <div className="panel-head"><h2 id="peek-h">WCF events</h2></div>
-      <EventRows events={events} pageOf={(e) => `/member/events/${keys.get(e.ref)}`} />
-      <p><a href="/member/events" onClick={onLink}>See all events</a></p>
+      <div className="panel-head"><h2 id="peek-h">WCF events</h2><a href="/member/events" onClick={onLink}>See all<span className="sr-only"> events</span></a></div>
+      <ul className="event-lines">
+        {all.filter((e) => show.has(e)).map((e) => (
+          <li key={e.ref}>
+            <span>{e.start ? monthDay(e.start) : ""}</span>
+            <span><a href={`/member/events/${keys.get(e.ref)}`} onClick={onLink}>{e.name}</a>{e.going && <span className="going"> <span aria-hidden="true">✓ </span>You&rsquo;re signed up</span>}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
+
+/** "Jan 10" */
+const monthDay = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });

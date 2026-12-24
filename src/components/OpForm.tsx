@@ -52,6 +52,8 @@ export function OpForm<T>(props: {
   red?: boolean;
   /** Fields and button on one line (one short field). */
   inline?: boolean;
+  /** How to word a refusal (refusalText by default). */
+  text?: (e: unknown) => string;
 }) {
   const base = useId();
   const init = (props.initial ?? {}) as Record<string, unknown>;
@@ -85,7 +87,7 @@ export function OpForm<T>(props: {
       announce(props.done ?? "Saved.");
       props.onDone?.(r);
     } catch (x) {
-      setMsg({ ok: false, text: refusalText(x) });
+      setMsg({ ok: false, text: (props.text ?? refusalText)(x) });
     } finally {
       setBusy(false);
     }

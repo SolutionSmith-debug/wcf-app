@@ -13,7 +13,7 @@ import { Hono } from "hono";
 import { useMock } from "./data";
 import { readPass } from "./event-pass";
 import {
-  mockAddHours, mockEvent, mockEventWrite, mockEvents, mockHoursAll, mockLog, mockMap, mockVolunteers, mockWalkIn, type MockAnswer,
+  mockAddHours, mockEvent, mockEventWrite, mockEvents, mockHoursAll, mockLog, mockMap, mockPeople, mockWalkIn, type MockAnswer,
 } from "./events-mock";
 import { CHECKIN_METHODS, type CheckInMethod, type EventDetail, type EventInfo, type EventPerson, type EventsList, type EventSummary, type HoursLog, type VolunteerMap, type VolunteerMatches, type VolunteerOptions } from "../src/lib/events-types";
 import { inArea, isAreaId } from "../src/lib/volunteer-areas";
@@ -21,13 +21,15 @@ import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, typ
 import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
+import { line } from "./member-events";
+import { factsOf } from "./event-signups";
 import { countAreas, placedIn } from "./volunteer-map";
 
 const BASE = "/services/apexrest/wcfevents/v1";
 
 // ── checking what comes in ───────────────────────────────────────────────────
 
-const MOCK_ID = /^(003|701)SAMPLE[0-9]{7}$/;
+const MOCK_ID = /^(003SAMPLE[0-9]{7}|701SAMPLE[0-9]{6}AAA)$/;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 /** Skill, group and availability names: letters, digits and the punctuation the Salesforce values use. */
@@ -73,13 +75,12 @@ export function cleanPhone(x: unknown): string | null | false {
   return d.length >= 10 && d.length <= 15 ? d : false;
 }
 
-/** "a;b;c" from the query string: up to 40 choices, each a plain name. Null when anything else was sent. */
-export function choices(raw: string | undefined): string[] | null {
-  if (raw === undefined || raw === "") return [];
-  if (raw.length > 2000) return null;
-  const list = raw.split(";").map((s) => s.trim()).filter(Boolean);
-  return list.length <= 40 && list.every((s) => CHOICE.test(s)) ? list : null;
+/** Skills, groups or free times picked on the page: up to 40 plain names. Null when anything else was sent. */
+export function picked(raw: unknown): string[] | null {
+  if (raw === undefined) return [];
+  return Array.isArray(raw) && raw.length <= 40 && raw.every((s): s is string => typeof s === "string" && CHOICE.test(s)) ? raw : null;
 }
+const optional = (x: unknown) => x === undefined || x === null || typeof x === "string";
 
 // ── shaping what comes back ──────────────────────────────────────────────────
 
@@ -161,15 +162,16 @@ function shapeOptions(x: unknown): VolunteerOptions {
   };
 }
 
-/** `area`: only the matches in that area. Everyone's rough place becomes an area here, and only the area goes on. */
-export function shapeVolunteers(raw: unknown, area: string | null = null): VolunteerMatches {
+/** `area`: only the people in that area. Everyone's rough place becomes an area here, and only the area goes on. */
+export function shapePeople(raw: unknown, area: string | null = null): VolunteerMatches {
   const o = obj(raw) ?? {};
-  const found = list(o.people, ROSTER).flatMap((p) => {
+  const found = list(o.people, ROSTER * 2).flatMap((p) => {
     const id = sid(p.id), name = str(p.name, 121), at = placedIn(p.place);
     return id && name ? [{
       id, name, skills: strs(p.skills, 40), groups: strs(p.groups, 10), availability: strs(p.availability, 10), status: str(p.status, 40),
       hours: num(p.hours) ?? 0, lastDay: ymd(p.lastDay), matched: int(p.matched), matchedGroups: int(p.matchedGroups),
       area: at?.area ?? null, areaBy: at?.by ?? null,
+      events: int(p.events), came: int(p.came), lastEvent: str(p.lastEvent, 120), lastEventDay: ymd(p.lastEventDay), own: p.own === true, ...factsOf(p),
     }] : [];
   });
   const at = new Map<string, number>();
@@ -177,7 +179,7 @@ export function shapeVolunteers(raw: unknown, area: string | null = null): Volun
   const here = area ? found.filter((p) => p.area !== null && inArea(p.area, area)) : found;
   const people = here.slice(0, SHOWN);
   return {
-    asOf: iso(o.asOf), total: int(o.total), shown: people.length, more: o.more === true || here.length > people.length, people,
+    asOf: iso(o.asOf), total: here.length, shown: people.length, more: o.more === true || here.length > people.length, people, types: strs(o.types, 50),
     options: shapeOptions(o.options), areas: [...at].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n || a.id.localeCompare(b.id)),
   };
 }
@@ -350,20 +352,19 @@ volunteersStaff.get("/map", async (c) => {
   }
 });
 
-/** Volunteers who have the skills (or skill groups) asked for, best match first, in one area if asked. No contact details. */
-volunteersStaff.get("/", async (c) => {
-  const u = new URL(c.req.url);
-  for (const k of u.searchParams.keys()) if (!["skills", "groups", "availability", "area"].includes(k)) return c.json({ error: "bad_request" }, 400);
-  const skills = choices(c.req.query("skills")), groups = choices(c.req.query("groups")), availability = choices(c.req.query("availability"));
-  const area = c.req.query("area") || null;
+const ASK = ["q", "type", "skills", "groups", "availability", "area"];
+/**
+ * Who to ask: volunteers and everyone who signed up for an event, by name, skill, free time, area and what staff noted to ask
+ * them first for. No contact details and no note text. A POST so that a name someone searched for is never in a web address.
+ */
+volunteersStaff.post("/people", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  if (!b || Object.keys(b).some((k) => !ASK.includes(k)) || !optional(b.q) || !optional(b.type) || !optional(b.area)) return c.json({ error: "bad_request" }, 400);
+  const skills = picked(b.skills), groups = picked(b.groups), availability = picked(b.availability), area = (b.area as string | null | undefined) || null;
   if (!skills || !groups || !availability || (area !== null && !isAreaId(area))) return c.json({ error: "bad_request" }, 400);
+  const ask = { q: line(b.q, 60) || null, type: line(b.type, 80) || null, skills, groups, availability };
   try {
-    if (mock(c)) return c.json(shapeVolunteers(mockVolunteers(skills, groups, availability), area));
-    const q: Record<string, string> = { place: "1" };
-    if (skills.length) q.skills = skills.join(";");
-    if (groups.length) q.groups = groups.join(";");
-    if (availability.length) q.availability = availability.join(";");
-    return c.json(shapeVolunteers(await sf(c, "GET", "/volunteers", q), area));
+    return c.json(shapePeople(mock(c) ? mockPeople(ask) : await sf(c, "POST", "/people", undefined, ask), area));
   } catch (e) {
     return handleSfError(c, e);
   }

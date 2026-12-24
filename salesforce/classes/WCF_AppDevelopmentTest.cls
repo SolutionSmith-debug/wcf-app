@@ -129,7 +129,7 @@ private class WCF_AppDevelopmentTest {
             System.assertEquals(100, ((Decimal) recent.get('amount')).intValue());
             System.assertEquals(new List<Object>{ 'Ann Donor' }, pluck(g.get('recentGifts'), 'donor'));
             System.assertEquals(12, l(g.get('months')).size());
-            System.assert((Integer) g.get('thanksWaiting') >= 1);
+            System.assertEquals(0, g.get('thanksToDo'), 'the thank-you list, not every gift nobody marked thanked');
             Map<String, Object> waiting = m(g.get('unsorted'));
             System.assertEquals(2, waiting.get('count'), 'the golf team and the record that doesn\'t say wait for staff');
             System.assertEquals(675, ((Decimal) waiting.get('amount')).intValue());

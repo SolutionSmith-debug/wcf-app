@@ -7,7 +7,7 @@
 //
 // The code proves the address is theirs, not who they are: people share one. So Salesforce decides which Contact it can
 // be (Apex WCF_MemberSignup): a new one, or the single Contact with that address and name that is in no program. In any
-// other case nothing opens, and a person at WCF looks first (People & Intake > Accounts to approve). The page then says
+// other case nothing opens, and a person at WCF looks first (People > Accounts to approve). The page then says
 // only that WCF will finish the account, never why. An account that opens is the same as any other member account.
 //
 // Off unless SUPPORTER_SIGNUP is "1" and the member Salesforce connection is up. While real email is on, it also needs

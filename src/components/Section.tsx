@@ -1,24 +1,62 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { onLink } from "../lib/router";
 
+interface SectionProps {
+  id: string; title: string; count?: number; available?: boolean; hint?: string; closed?: string;
+  /** Folds the panel shut, with this one line still showing under its title. A link to #<id> opens it. */
+  fold?: ReactNode;
+  children: ReactNode;
+}
+
 /** A titled panel with a count, and a plain "no access" message when Salesforce didn't share the data. */
-export function Section(props: { id: string; title: string; count?: number; available?: boolean; hint?: string; closed?: string; children: ReactNode }) {
+export function Section(props: SectionProps) {
   const { id, title, count, available = true } = props;
-  // A link can end in #<section>: My work opens a page at the list where the work is.
+  const box = useRef<HTMLDetailsElement>(null);
+  // A link can end in #<section>: Home opens a page at the list where the work is.
   useEffect(() => {
-    if (location.hash === `#${id}`) document.getElementById(id)?.scrollIntoView({ block: "start" });
+    if (location.hash !== `#${id}`) return;
+    if (box.current) box.current.open = true;
+    document.getElementById(id)?.scrollIntoView({ block: "start" });
   }, [id]);
-  return (
-    <section className="panel" aria-labelledby={id}>
-      <div className="panel-head">
-        <h2 id={id}>{title}{count !== undefined && available && <span className="head-count"> ({count})</span>}</h2>
-      </div>
+  const head = <h2 id={id}>{title}{count !== undefined && available && <span className="head-count"> ({count})</span>}</h2>;
+  const body = (
+    <>
       {props.hint && <p className="hint">{props.hint}</p>}
       {available ? props.children : <p className="empty">{props.closed ?? "Your Salesforce access doesn\u2019t include this list."}</p>}
+    </>
+  );
+  if (props.fold && available) {
+    return (
+      <details ref={box} className="panel fold">
+        <summary><span className="fold-head">{head}<span className="fold-said">{props.fold}</span></span></summary>
+        <div className="fold-body">{body}</div>
+      </details>
+    );
+  }
+  return (
+    <section className="panel" aria-labelledby={id}>
+      <div className="panel-head">{head}</div>
+      {body}
     </section>
   );
 }
 
-export function PersonLink({ id, name }: { id: string | null; name: string }) {
+/** A link to a panel on the same page. A folded one opens first. */
+export function JumpTo({ id, children }: { id: string; children: ReactNode }) {
+  const go = (e: React.MouseEvent) => {
+    const head = document.getElementById(id);
+    if (!head) return;
+    e.preventDefault();
+    const box = head.closest("details");
+    if (box) box.open = true;
+    const stop = box?.querySelector("summary") ?? head;
+    if (stop === head) head.tabIndex = -1;
+    stop.focus({ preventScroll: true });
+    head.scrollIntoView({ block: "start" });
+  };
+  return <a href={`#${id}`} onClick={go}>{children}</a>;
+}
+
+export function PersonLink({ id, name }: { id: string | null; name: ReactNode }) {
   return id ? <a href={`/person/${id}`} className="plink" onClick={onLink}>{name}</a> : <span>{name}</span>;
 }

@@ -67,6 +67,7 @@ public inherited sharing class WCF_Giving {
         public String description;
         public Boolean recurring = false;
         public String campaign;
+        public Id campaignId;
         public String problem;
         /** Paid by card on the website: its receipt already thanks the donor. */
         public Boolean website = false;
@@ -76,6 +77,11 @@ public inherited sharing class WCF_Giving {
         public Boolean counts() { return problem == null && !inKind && amount > 0 && (what == GIFT || what == PART); }
         /** The part that was a gift. */
         public Decimal giftPart() { return Math.max(0, amount - value); }
+        /** Staff still have to say what it was, or fill in what is missing. */
+        public Boolean asks() {
+            if (what == CHECK) return problem == null || problem == NO_AMOUNT;
+            return what != NOT_GIFT && problem == NO_AMOUNT;
+        }
         public String donorKey() { return org ? (String) accountId : (String) contactId; }
         public Integer year() { return receivedOn.year(); }
         /** Oldest first. */
@@ -89,7 +95,7 @@ public inherited sharing class WCF_Giving {
     // ── reading ─────────────────────────────────────────────────────────────
 
     public static final String FIELDS = 'Id, Name, Amount, CloseDate, IsWon, RecordType.DeveloperName, RecordType.Name, '
-        + 'Campaign.Name, Campaign.RecordType.DeveloperName, AccountId, Account.Name, Account.RecordType.DeveloperName, '
+        + 'CampaignId, Campaign.Name, Campaign.RecordType.DeveloperName, AccountId, Account.Name, Account.RecordType.DeveloperName, '
         + 'npsp__Primary_Contact__c, npsp__Primary_Contact__r.Name, npe03__Recurring_Donation__c, npsp__Acknowledgment_Status__c, '
         + 'Giving_History__c, Value_In_Return__c, npsp__Fair_Market_Value__c, npsp__In_Kind_Description__c, Stripe_Payment_Intent_ID__c, Stripe_Charge_ID__c, '
         + '(SELECT npe01__Payment_Amount__c, npe01__Payment_Date__c, npe01__Paid__c, npe01__Written_Off__c FROM npe01__OppPayment__r ORDER BY npe01__Payment_Date__c)';
@@ -121,6 +127,25 @@ public inherited sharing class WCF_Giving {
             found.put(o.Id, o);
         List<Line> out = new List<Line>();
         for (Line l : lines(found.values())) if (l.receivedOn >= fromDay && l.receivedOn <= toDay) out.add(l);
+        out.sort();
+        return out;
+    }
+
+    /**
+     * "Payments to sort": every payment that waits for staff, whatever its year, oldest first. The query leaves out records
+     * already settled, so they don't use up the most one answer holds; asks() has the last word.
+     */
+    public static List<Line> waiting(AccessLevel mode) {
+        List<Line> out = new List<Line>();
+        for (Line l : lines(read('(Giving_History__c = null OR Giving_History__c = :part OR Amount = null OR Amount <= 0)',
+                new Map<String, Object>{ 'part' => PART }, mode))) if (l.asks()) out.add(l);
+        out.sort();
+        return out;
+    }
+
+    /** Everything saved against one event's campaign, oldest first, with what still needs an answer. */
+    public static List<Line> ofCampaigns(Set<Id> campaigns, AccessLevel mode) {
+        List<Line> out = lines(read('CampaignId IN :campaigns', new Map<String, Object>{ 'campaigns' => campaigns }, mode));
         out.sort();
         return out;
     }
@@ -217,6 +242,7 @@ public inherited sharing class WCF_Giving {
         l.kind = l.recurring ? 'Recurring gift' : (type == null || type == 'Donation' ? 'Gift' : o.RecordType.Name);
         l.description = l.inKind && o.npsp__In_Kind_Description__c != null ? o.npsp__In_Kind_Description__c.stripHtmlTags().normalizeSpace().left(300) : null;
         l.campaign = o.Campaign == null ? null : o.Campaign.Name;
+        l.campaignId = o.CampaignId;
         l.website = back.tracked || String.isNotBlank(o.Stripe_Payment_Intent_ID__c) || String.isNotBlank(o.Stripe_Charge_ID__c);
         l.doNotThank = o.npsp__Acknowledgment_Status__c == 'Do Not Acknowledge';
         l.what = whatIs(o, back.tracked);

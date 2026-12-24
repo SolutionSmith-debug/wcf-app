@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Job__c</fullName>
+    <description>What they do or who they are, like Check-in table or Venue manager.</description>
+    <label>Job</label>
+    <length>80</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

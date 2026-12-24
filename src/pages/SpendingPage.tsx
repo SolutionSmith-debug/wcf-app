@@ -1,13 +1,17 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, api, timeErrorText } from "../lib/api";
 import { dueDate, timeOfDay, todayEt } from "../lib/format";
-import { navigate, onLink } from "../lib/router";
+import { navigate } from "../lib/router";
 import {
   FUNCTIONS, FUNCTION_HINT, MAX_HOURLY, PROGRAM_LABEL, SPENDING_MONTHS, addDays, dollars, hours, monthlyPace, shares, shownMonths, total,
   type Fn, type RateRow, type Spending, type SpendingMonths,
 } from "../lib/time";
 import { FirstRows } from "../components/FirstRows";
-import { Section } from "../components/Section";
+import { JumpTo, Section } from "../components/Section";
+import { StackedColumns, type Part } from "../components/charts/StackedColumns";
+import { AsTable, Slab } from "../components/charts/parts";
+import { money, monthLabel } from "../lib/development-api";
+import { Filter } from "../components/Filter";
 
 const monthName = (ym: string) => new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC", month: "short", year: "numeric" });
 
@@ -20,15 +24,15 @@ export function SpendingView({ months }: { months: SpendingMonths }) {
   return (
     <>
       {!forbidden && (
-        <div className="fin-pick chips" role="group" aria-label="How far back">
+        <Filter label="Period" className="fin-pick">
           {SPENDING_MONTHS.map((m) => (
             <button key={m} type="button" className="chip" aria-pressed={months === m} onClick={() => navigate(`/finance/staff-time?months=${m}`)}>Last {m} months</button>
           ))}
-        </div>
+        </Filter>
       )}
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
-      {d && <Report d={d} onRates={reload} />}
+      {d && <Report d={d} period={months} onRates={reload} />}
     </>
   );
 }
@@ -56,37 +60,38 @@ function useSpending(months: SpendingMonths) {
   return { data, err, forbidden, reload: () => setN((x) => x + 1) };
 }
 
-function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
+/** Totals read in whole dollars; only an hourly cost needs its cents. */
+const whole = Math.round;
+const PARTS: Part[] = [{ key: "Program services", name: "Program services", tone: 1 }, { key: "Management and general", name: "Management and general", tone: 3 }, { key: "Fundraising", name: "Fundraising", tone: 4 }];
+
+function Report({ d, period, onRates }: { d: Spending; period: SpendingMonths; onRates: () => void }) {
   const all = total(d.months);
   const pace = monthlyPace(d.months, d.from, d.to);
   const share = shares(d.months);
   const byFn = (f: Fn) => total(d.months.filter((r) => r.fn === f));
   const missing = d.people.filter((p) => p.uncostedMinutes > 0);
-  const months = shownMonths(d.months, d.from, d.to).reverse();
+  const months = shownMonths(d.months, d.from, d.to);
+  const cost = (m: string, f: Fn) => whole(total(d.months.filter((r) => r.month === m && r.fn === f)).cost);
+  const costed = d.rates.filter((r) => r.current !== null).length;
   return (
     <>
       {d.truncated && <p className="notice-plain" role="status">There is more time in this period than Salesforce sends at once, so these totals are short. Pick a shorter period.</p>}
-      <section aria-labelledby="sp-sum">
-        <h2 id="sp-sum" className="sr-only">Summary</h2>
-        <dl className="facts sp-facts">
-          <div><dt>Staff hours</dt><dd>{hours(all.minutes)}</dd></div>
-          <div><dt>Staff cost</dt><dd>{dollars(all.cost)}</dd></div>
-          <div><dt>Hours with no hourly cost</dt><dd>{hours(all.uncostedMinutes)}</dd></div>
-          <div><dt>Monthly pace</dt><dd>{pace === null ? "Not yet" : dollars(pace.perMonth)}</dd></div>
-        </dl>
-        <p className="hint">
-          Staff time and what it costs, from everyone&rsquo;s My time, since the start of {monthName(d.from.slice(0, 7))}. It isn&rsquo;t added to Spending, because QuickBooks already counts pay. Updated {timeOfDay(d.asOf)}.{" "}
-          <button type="button" className="link-btn" onClick={onRates}>Refresh</button>{" "}
-          {pace === null
-            ? "The monthly pace shows once a whole month of time has been logged."
-            : <>Monthly pace = the average of {pace.months === 1 ? "the last whole month" : `the last ${pace.months === 2 ? "two" : "three"} whole months`} of logged time. At that pace, staff time costs about {dollars(pace.perMonth * 6)} over the next 6 months, {dollars(pace.perMonth * 12)} over 12 and {dollars(pace.perMonth * 18)} over 18.</>}
+      <Slab label="In short" figure={money(whole(all.cost))} text={`staff time cost, last ${period} months, from logged hours`}
+        facts={[
+          { figure: hours(all.minutes), text: "hours logged" },
+          pace === null ? { figure: "Not yet", text: "a monthly pace. It shows once a whole month has been logged" }
+            : { figure: money(whole(pace.perMonth)), text: <>a month, the average of {pace.months === 1 ? "the last whole month" : `the last ${pace.months === 2 ? "two" : "three"} whole months`}</> },
+          { figure: hours(all.uncostedMinutes), text: "hours with no hourly cost yet, so not in the figure" },
+        ]} />
+      <p>It isn&rsquo;t added to Spending, because QuickBooks already counts pay.</p>
+      <p className="fresh">
+        From everyone&rsquo;s My time since the start of {monthName(d.from.slice(0, 7))}. Updated {timeOfDay(d.asOf)}. <button type="button" className="link-btn" onClick={onRates}>Refresh</button>
+      </p>
+      {missing.length > 0 && (
+        <p className="notice-plain">
+          {missing.length === 1 ? "1 person has" : `${missing.length} people have`} time with no hourly cost on file, so it isn&rsquo;t in the cost: {missing.map((p) => p.name).join(", ")}. <JumpTo id="sp-rates">Set hourly costs</JumpTo>
         </p>
-        {missing.length > 0 && (
-          <p className="notice-plain">
-            {missing.length === 1 ? "1 person has" : `${missing.length} people have`} time with no hourly cost on file, so it isn&rsquo;t in the cost: {missing.map((p) => p.name).join(", ")}. Set it under Hourly costs below.
-          </p>
-        )}
-      </section>
+      )}
 
       <Section id="sp-fn" title="Where the cost goes" hint="The three groups Form 990 splits a charity's costs into. Activities fall into them on their own; the program decides for staff training and other.">
         <table className="dtable">
@@ -98,7 +103,7 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
                 <tr key={f}>
                   <th scope="row" data-label="Group">{f}<span className="muted small"> · {FUNCTION_HINT[f]}</span></th>
                   <td data-label="Hours">{hours(t.minutes)}</td>
-                  <td data-label="Cost">{dollars(t.cost)}</td>
+                  <td data-label="Cost">{money(whole(t.cost))}</td>
                   <td data-label="Share of cost">{all.cost > 0 ? `${share[f]}%` : "–"}</td>
                 </tr>
               );
@@ -107,30 +112,19 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
         </table>
       </Section>
 
-      <Section id="sp-month" title="By month" hint="Newest first, from the first month with logged time. The current month is so far.">
+      <Section id="sp-month" title="By month" hint="From the first month with logged time. The current month is so far.">
         {months.length === 0 ? <p className="empty">No time logged in this period.</p> : (
-          <table className="dtable">
-            <thead>
-              <tr><th scope="col">Month</th><th scope="col">Hours</th><th scope="col">Program services</th><th scope="col">Management and general</th><th scope="col">Fundraising</th><th scope="col">Total cost</th></tr>
-            </thead>
-            <tbody>
-              {months.map((m) => {
-                const rows = d.months.filter((r) => r.month === m);
-                const t = total(rows);
-                const c = (f: Fn) => dollars(total(rows.filter((r) => r.fn === f)).cost);
-                return (
-                  <tr key={m}>
-                    <th scope="row" data-label="Month">{monthName(m)}</th>
-                    <td data-label="Hours">{hours(t.minutes)}</td>
-                    <td data-label="Program services">{c("Program services")}</td>
-                    <td data-label="Management and general">{c("Management and general")}</td>
-                    <td data-label="Fundraising">{c("Fundraising")}</td>
-                    <td data-label="Total cost"><strong>{dollars(t.cost)}</strong></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <>
+            {pace && <p className="giv-read">At this pace, staff time costs about <b>{money(whole(pace.perMonth * 6))}</b> over the next 6 months, {money(whole(pace.perMonth * 12))} over 12 and {money(whole(pace.perMonth * 18))} over 18.</p>}
+            <StackedColumns legend places={months.map((m) => ({ key: m, long: monthLabel(m, true), short: monthLabel(m).slice(0, 3), tiny: monthLabel(m).slice(0, 1) }))}
+              parts={PARTS} value={(f, i) => cost(months[i], f as Fn)} format={money}
+              summary={`What staff time cost by month, in three groups. ${money(whole(all.cost))} in all.`} />
+            <AsTable caption="Staff time by month" head={["Month", "Hours", ...FUNCTIONS, "Total cost"]}
+              rows={[...months].reverse().map((m) => {
+                const t = total(d.months.filter((r) => r.month === m));
+                return { key: m, cells: [monthLabel(m, true), hours(t.minutes), ...FUNCTIONS.map((f) => money(cost(m, f))), <b key="t">{money(whole(t.cost))}</b>] };
+              })} />
+          </>
         )}
       </Section>
 
@@ -146,7 +140,7 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
                     <td data-label="Program">{PROGRAM_LABEL[g.program]}</td>
                     <td data-label="Group">{g.fn}</td>
                     <td data-label="Hours">{hours(g.minutes)}</td>
-                    <td data-label="Cost">{dollars(g.cost)}{g.uncostedMinutes > 0 && <span className="muted small"> + {hours(g.uncostedMinutes)} h with no cost</span>}</td>
+                    <td data-label="Cost">{money(whole(g.cost))}{g.uncostedMinutes > 0 && <span className="muted small"> + {hours(g.uncostedMinutes)} h with no cost</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -164,7 +158,7 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
                 <tr key={p.userId}>
                   <th scope="row" data-label="Staff member">{p.name}</th>
                   <td data-label="Hours">{hours(p.minutes)}</td>
-                  <td data-label="Cost">{dollars(p.cost)}</td>
+                  <td data-label="Cost">{money(whole(p.cost))}</td>
                   <td data-label="Hours with no cost">{p.uncostedMinutes > 0 ? hours(p.uncostedMinutes) : "–"}</td>
                 </tr>
               ))}
@@ -173,7 +167,7 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
         )}
       </Section>
 
-      <Section id="sp-rates" title="Hourly costs" count={d.rates.length}
+      <Section id="sp-rates" title="Hourly costs" fold={d.rates.length === 0 ? "No staff with app access yet." : `${costed} of ${d.rates.length} staff have one.`}
         hint="What one hour of each person's time costs WCF: pay plus employer taxes and benefits. Only super admins see these. A new cost applies from its start day; time before that keeps the old one.">
         {d.rates.length === 0 ? <p className="empty">No staff with app access yet.</p> : (
           <ul className="sent">
@@ -181,8 +175,6 @@ function Report({ d, onRates }: { d: Spending; onRates: () => void }) {
           </ul>
         )}
       </Section>
-
-      <p className="hint"><a href="/time" onClick={onLink}>Log your own time</a></p>
     </>
   );
 }

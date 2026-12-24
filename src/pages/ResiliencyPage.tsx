@@ -8,6 +8,7 @@ import { Attendance } from "../components/Attendance";
 import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
 import { FormTimeLink } from "./FormTimePage";
+import { Filter } from "../components/Filter";
 
 /** Resiliency: every cohort with seats, open high-risk follow-ups, attendance and make-ups, and outstanding check-ins. No scores. */
 export function ResiliencyPage({ cohort }: { cohort: string | null }) {
@@ -36,13 +37,13 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
           <FormTimeLink />
         </p>
       )}
-      <div className="chips" role="group" aria-label="Choose a cohort">
+      <Filter label="Class">
         {[...current, ...finished].map((c) => (
           <button key={c.id} type="button" className="chip" aria-pressed={picked?.id === c.id} onClick={() => navigate(`/resiliency?cohort=${c.id}`)}>
             {c.name}{c.finished ? " (finished)" : ""}
           </button>
         ))}
-      </div>
+      </Filter>
 
       {picked ? <CohortDetail c={picked} d={{ rosters: d.rosters, zoom: d.zoomTests, checkins: d.checkins, risk: d.riskAvailable, ratings: d.ratingsAvailable }} /> : <p className="empty">No cohorts yet.</p>}
 
@@ -103,6 +104,7 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; zoom: boolea
           {d.risk && <div><dt>High-risk closed</dt><dd>{c.closedRisk}</dd></div>}
           <div><dt>Check-ins outstanding</dt><dd>{c.checkins.length}{lateCheckins > 0 && ` (${lateCheckins} late)`}</dd></div>
         </dl>
+        {d.rosters && !c.finished && <p className="form-actions"><a className="btn-red" href={`/resiliency/run?cohort=${encodeURIComponent(c.id)}`} onClick={onLink}>Run this class</a><span className="hint-inline">Zoom, the slides for each week, and what&rsquo;s left after class.</span></p>}
       </section>
 
       {d.rosters && (

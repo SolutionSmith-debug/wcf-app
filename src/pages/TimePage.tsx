@@ -8,6 +8,7 @@ import {
 } from "../lib/time";
 import { useData } from "../lib/useData";
 import { Section } from "../components/Section";
+import { Filter } from "../components/Filter";
 
 /** My time: every staff member logs their own time. Saved in Salesforce under their own user. */
 export function TimePage({ week }: { week: string | null }) {
@@ -267,11 +268,11 @@ function Week({ data, from, thisWeek, go, onEdit, onChange }: {
   const title = from === thisWeek ? "This week" : `Week of ${dueDate(from)}`;
   return (
     <Section id="week" title={title} hint={`${dueDate(from)} to ${dueDate(addDays(from, 6))}. You can change or delete your time for ${data.lockDays} days.`}>
-      <div className="chips" role="group" aria-label="Which week">
+      <Filter label="Week">
         <button type="button" className="chip" onClick={() => go(addDays(from, -7))}>Earlier week</button>
         <button type="button" className="chip" aria-pressed={from === thisWeek} onClick={() => go(thisWeek)}>This week</button>
         {from < thisWeek && <button type="button" className="chip" onClick={() => go(addDays(from, 7))}>Later week</button>}
-      </div>
+      </Filter>
       {msg && <p className="error" role="alert">{msg}</p>}
       {data.entries.length === 0 ? <p className="empty">No time logged this week.</p> : (
         <>
