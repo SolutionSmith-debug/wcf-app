@@ -2,14 +2,14 @@
  * WCF_MemberForum: the member's side of the community in the WCF web app (rules in WCF_Forum).
  *
  *   GET  /services/apexrest/wcfmemberforum/v1/feed?contact=<Contact Id>
- *        Whether the community is open, whether posts are being taken, the member's class and graduates spaces with the
+ *        Whether the community is open, whether posts are being taken, the member's class and graduates spaces and the board with the
  *        newest threads, and for a graduate the topics and the groups (which they have joined, and how many are in each).
  *   GET  /services/apexrest/wcfmemberforum/v1/new?contact=<Contact Id>
  *        How many replies and conversations are new to them (WCF_ForumNews).
  *   GET  /services/apexrest/wcfmemberforum/v1/photo?contact=<Contact Id>&post=<Post Id>    the photo on a post they can see
  *   POST /services/apexrest/wcfmemberforum/v1/page    {"contact","kind","cohort"|"group","topic","before":{"at","id"}}
  *        One of the member's spaces, or one topic in the graduates' space: the newest threads, or the ones before a place.
- *   POST /services/apexrest/wcfmemberforum/v1/post    {"contact","kind","cohort"|"group","topic","text","photo","alt"}
+ *   POST /services/apexrest/wcfmemberforum/v1/post    {"contact","kind","cohort"|"group","topic","text","photo","alt","workout"}   workout = one of their own (WCF_MemberWorkouts): the post keeps a copy
  *   POST /services/apexrest/wcfmemberforum/v1/photo?contact=<Contact Id>    body = the JPEG for the post being written. The app
  *        sends it just before `post`, in the same request of the member's. Not on any record until then.
  *   POST /services/apexrest/wcfmemberforum/v1/reply   {"contact","post","text"}
@@ -27,7 +27,8 @@
  *
  * What a member never gets: an Id of another person, a last name, who reported or moderated a post, why a post was
  * held or taken down, a watch-phrase match, or another member's waiting or hidden post. WCF's own posts say "WCF" and
- * never the staff member's name.
+ * never the staff member's name. On the board (kind "board") nothing about a writer is sent at all: no name, photo or
+ * handle, and the day instead of the time ("nameless"; the reasons are at the top of WCF_Forum).
  *
  * Called only by the "WCF App Member Service" user (permission set WCF_Member_Service grants this class and no object),
  * so it runs without sharing on purpose. The app sends the Contact Id of the signed-in member's own session and checks
@@ -208,18 +209,22 @@ global without sharing class WCF_MemberForum {
         Set<Id> topIds = new Map<Id, WCF_Community_Post__c>(tops).keySet();
         List<WCF_Community_Post__c> under = tops.isEmpty() ? new List<WCF_Community_Post__c>() :
             [SELECT Id, Parent__c, Author__c, Author__r.FirstName, Author__r.LastName, Staff_Author__c, Body__c, Status__c, CreatedDate, Shown_On__c,
-                Space__c, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Last_Activity__c FROM WCF_Community_Post__c WHERE Parent__c IN :topIds AND (Status__c = :WCF_Forum.SHOWN OR Author__c = :cid)
+                Space__c, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Workout__c, Last_Activity__c FROM WCF_Community_Post__c WHERE Parent__c IN :topIds AND (Status__c = :WCF_Forum.SHOWN OR Author__c = :cid)
                 ORDER BY CreatedDate ASC, Id ASC LIMIT :WCF_Forum.MAX_REPLIES];
 
         Set<Id> writers = new Set<Id>();
         for (WCF_Community_Post__c p : tops) if (p.Author__c != null && p.Author__c != cid) writers.add(p.Author__c);
         for (WCF_Community_Post__c p : under) if (p.Author__c != null && p.Author__c != cid) writers.add(p.Author__c);
         Set<Id> listed = WCF_Forum.showing(cid, s.kind, s.key, writers);
-        Map<Id, Id> photos = WCF_MemberPhoto.photosFor(listed);
+        Boolean board = s.kind == 'board';
+        Map<Id, Id> photos = board ? new Map<Id, Id>() : WCF_MemberPhoto.photosFor(listed);
+        WCF_Community_Member__c me = board ? WCF_Forum.choices(cid) : null;
+        DateTime seen = me == null ? null : me.Seen_On__c;
 
         Map<Id, List<Object>> replies = new Map<Id, List<Object>>();
         for (WCF_Community_Post__c r : under) {
             Map<String, Object> v = view(r, cid, listed, photos);
+            if (board) v.put('fresh', isNew(r, v, seen));
             if (v.get('state') == 'gone') continue;
             if (!replies.containsKey(r.Parent__c)) replies.put(r.Parent__c, new List<Object>());
             replies.get(r.Parent__c).add(v);
@@ -227,6 +232,7 @@ global without sharing class WCF_MemberForum {
         List<Object> posts = new List<Object>();
         for (WCF_Community_Post__c t : tops) {
             Map<String, Object> v = view(t, cid, listed, photos);
+            if (board) v.put('fresh', isNew(t, v, seen));
             List<Object> mine = replies.containsKey(t.Id) ? replies.get(t.Id) : new List<Object>();
             if (v.get('state') == 'gone' && mine.isEmpty()) continue;
             v.put('replies', mine);
@@ -235,29 +241,35 @@ global without sharing class WCF_MemberForum {
         return new Map<String, Object>{ 'posts' => posts, 'more' => more };
     }
 
+    /** On the board the times stay here, so the "New" mark is worked out here too. */
+    static Boolean isNew(WCF_Community_Post__c p, Map<String, Object> v, DateTime seen) {
+        return seen != null && v.get('state') == 'shown' && v.get('mine') == false && p.Shown_On__c != null && p.Shown_On__c > seen;
+    }
+
     static final String FIELDS = 'Id, Parent__c, Author__c, Author__r.FirstName, Author__r.LastName, Staff_Author__c, Body__c, Status__c, CreatedDate, Shown_On__c, '
-        + 'Space__c, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Last_Activity__c';
+        + 'Space__c, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Workout__c, Last_Activity__c';
 
     /** One post or reply as this member sees it. Nothing of a post that reads "gone" is sent but its Id and time. */
     static Map<String, Object> view(WCF_Community_Post__c p, Id cid, Set<Id> listed, Map<Id, Id> photos) {
         Boolean mine = p.Author__c != null && p.Author__c == cid;
-        Boolean wcf = p.Author__c == null;
+        Boolean wcf = WCF_Forum.byWcf(p), board = p.Space__c == WCF_Forum.BOARD;
         String state = 'gone';
-        if (p.Status__c == WCF_Forum.SHOWN) state = mine || wcf || listed.contains(p.Author__c) ? 'shown' : 'gone';
+        if (p.Status__c == WCF_Forum.SHOWN) state = mine || wcf || board || listed.contains(p.Author__c) ? 'shown' : 'gone';
         else if (mine && p.Status__c == WCF_Forum.WAITING) state = 'waiting';
         else if (mine && p.Status__c == WCF_Forum.HIDDEN) state = 'hidden';
-        Map<String, Object> who = state == 'gone' || wcf ? null : WCF_Forum.person(p.Author__r);
-        if (who == null && !wcf) state = 'gone';
+        Map<String, Object> who = state == 'gone' || wcf || board ? null : WCF_Forum.person(p.Author__r);
+        if (who == null && !wcf && !board) state = 'gone';
         return new Map<String, Object>{
             'id' => p.Id, 'state' => state, 'mine' => mine && state != 'gone', 'wcf' => wcf && state != 'gone',
+            'nameless' => board && !wcf && state != 'gone',
             'first' => who == null ? null : who.get('first'), 'initial' => who == null ? null : who.get('initial'),
             // The member's own photo is the one they already have on screen: no File Id is sent for it.
-            'photo' => state == 'gone' || mine || wcf ? null : photos.get(p.Author__c),
+            'photo' => state == 'gone' || mine || wcf || board ? null : photos.get(p.Author__c),
             // For the app only, which turns it into a sealed ref ("Message", "Block"): graduates know each other here.
-            'person' => state == 'gone' || mine || wcf || p.Space__c == WCF_Forum.CLASS_SPACE ? null : p.Author__c,
+            'person' => state == 'gone' || mine || wcf || board || p.Space__c == WCF_Forum.CLASS_SPACE ? null : p.Author__c,
             'topic' => state == 'gone' || p.Space__c != WCF_Forum.GRADUATES || p.Group__c == null ? null : p.Group__r.Name,
-            'picture' => state != 'gone' && p.Photo__c != null, 'alt' => state == 'gone' || p.Photo__c == null ? null : p.Photo_Alt__c,
-            'text' => state == 'gone' ? null : p.Body__c, 'at' => WCF_Forum.stamp(p.CreatedDate), 'shownOn' => state == 'gone' ? null : WCF_Forum.stamp(p.Shown_On__c)
+            'picture' => state != 'gone' && p.Photo__c != null, 'alt' => state == 'gone' || p.Photo__c == null ? null : p.Photo_Alt__c, 'workout' => state == 'gone' ? null : p.Workout__c,
+            'text' => state == 'gone' ? null : p.Body__c, 'at' => board ? WCF_Forum.dayStamp(p.CreatedDate) : WCF_Forum.stamp(p.CreatedDate), 'shownOn' => state == 'gone' || board ? null : WCF_Forum.stamp(p.Shown_On__c)
         };
     }
 
@@ -289,6 +301,8 @@ global without sharing class WCF_MemberForum {
         String text = WCF_Forum.clean(b.get('text'), WCF_Forum.POST_MAX);
         if (text == null) throw WCF_Forum.stop(400, 'bad_text');
         if (b.get('topic') != null && s.kind != 'graduates') throw WCF_Forum.stop(400, 'bad_request');
+        // Words only on the board: a photo, a topic or a workout could give its writer away.
+        if (s.kind == 'board' && (b.get('photo') != null || b.get('alt') != null || b.get('workout') != null)) throw WCF_Forum.stop(400, 'bad_request');
         Id topic = WCF_Forum.topicFrom(b.get('topic'));
         Id photoId;
         String alt;
@@ -300,7 +314,7 @@ global without sharing class WCF_MemberForum {
                 alt = alt.normalizeSpace();
             }
         }
-        WCF_Community_Post__c p = WCF_Forum.fresh(cid, s, null, text, WCF_Forum.config(), topic, photoId, alt);
+        WCF_Community_Post__c p = WCF_Forum.fresh(cid, s, null, text, WCF_Forum.config(), topic, photoId, alt, WCF_Forum.shared(cid, b.get('workout')));
         Map<String, Object> out = saved(cid, p);
         if (photoId != null) {
             insert new ContentDocumentLink(ContentDocumentId = photoId, LinkedEntityId = p.Id, ShareType = 'V');
@@ -365,7 +379,7 @@ global without sharing class WCF_MemberForum {
         String text = WCF_Forum.clean(b.get('text'), WCF_Forum.REPLY_MAX);
         if (text == null) throw WCF_Forum.stop(400, 'bad_text');
         WCF_Forum.Space s = new WCF_Forum.Space(WCF_Forum.kindOf(target.Space__c), WCF_Forum.keyOf(target), null);
-        WCF_Community_Post__c fresh = WCF_Forum.fresh(cid, s, threadId, text, WCF_Forum.config(), null, null, null);
+        WCF_Community_Post__c fresh = WCF_Forum.fresh(cid, s, threadId, text, WCF_Forum.config(), null, null, null, null);
         Map<String, Object> out = saved(cid, fresh);
         if (fresh.Status__c == WCF_Forum.SHOWN) WCF_Forum.touch(threadId);
         out.put('thread', threadId);
@@ -385,7 +399,7 @@ global without sharing class WCF_MemberForum {
 
     /**
      * A post or reply that shows to this member right now: in one of their spaces, shown, and written by WCF or by
-     * someone still on that space's list (or by the member). Anything else is "not found".
+     * someone still on that space's list (or by the member). On the board, whoever wrote it. Anything else is "not found".
      */
     static WCF_Community_Post__c shownTo(Id cid, Id postId) {
         if (postId == null) throw WCF_Forum.stop(400, 'bad_request');
@@ -412,7 +426,7 @@ global without sharing class WCF_MemberForum {
         WCF_Community_Post__c p = shownTo(cid, WCF_Forum.postId(b.get('post')));
         if (p.Parent__c != null) shownTo(cid, p.Parent__c);
         if (p.Author__c == cid) throw WCF_Forum.stop(409, 'own_post');
-        if (p.Author__c == null) throw WCF_Forum.stop(409, 'wcf_post');
+        if (WCF_Forum.byWcf(p)) throw WCF_Forum.stop(409, 'wcf_post');
         if ([SELECT COUNT() FROM WCF_Community_Report__c WHERE Post__c = :p.Id AND Reporter__c = :cid] == 0) {
             insert new WCF_Community_Report__c(Post__c = p.Id, Reporter__c = cid, Reason__c = reason, Status__c = WCF_Forum.REPORT_OPEN);
             Integer need = WCF_Forum.config().reportsToHide;

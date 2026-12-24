@@ -7,11 +7,12 @@
  *   GET  /services/apexrest/wcfappforum/v1/photo?post=<Post Id>                               moderators: a post's photo
  *   POST /services/apexrest/wcfappforum/v1/space     {"kind","cohort"|"group","before":{"at","id"}}  moderators: read one space
  *   POST /services/apexrest/wcfappforum/v1/decide    {"post","action":"show"|"hide","reason"} moderators
+ *   POST /services/apexrest/wcfappforum/v1/writer    {"post"}                                 moderators: who wrote a post on the board
  *   POST /services/apexrest/wcfappforum/v1/message   {"message","action":"leave"|"hide","reason"}    moderators: a reported message
  *   POST /services/apexrest/wcfappforum/v1/say       {"kind","cohort"|"group","topic","parent","text"}  moderators: post as WCF
  *   POST /services/apexrest/wcfappforum/v1/group     {"id","kind":"topic"|"group","name","about","active"} moderators: add or change one
  *   POST /services/apexrest/wcfappforum/v1/settings  {"open","posting","reviewFirst","holdWatched","supportNote","messages",
- *                                                     "photos","reviewPhotos","emailNotices","reportsToHide","watchPhrases"}  super admins
+ *                                                     "photos","reviewPhotos","emailNotices","board","reportsToHide","watchPhrases"}  super admins
  *
  * WHO. Moderators hold the custom permission WCF_Community_Moderator; settings are changed only by a super admin
  * (WCF_Super_Admin). Neither role gives the other. Everyone else gets 403. Nobody is named in code.
@@ -23,6 +24,9 @@
  * PRIVATE MESSAGES reach a moderator only when one of the two people reported one: that message and the CONTEXT ones
  * before it, never the rest of the conversation, and never one the moderator is part of. There is no way here to look
  * a conversation up. The two people are told all of this before they can write.
+ *
+ * POSTS ON THE BOARD come without their writer ("nameless"), in the waiting list and in the space, so nobody meets the name
+ * by reading along. A moderator who needs it asks for that one post (writer), and the app writes down that they looked.
  *
  * The community can be opened only while at least one active app user moderates it (409 no_moderator).
  *
@@ -70,14 +74,14 @@ global with sharing class WCF_AppForum {
             Boolean sup = isSuper();
             if (!mod && !sup) { WCF_Forum.send(403, WCF_Forum.err('not_allowed')); return; }
             String r = route(req.requestURI);
-            if (!new Set<String>{ 'space', 'decide', 'message', 'say', 'group', 'settings' }.contains(r) || !req.params.isEmpty()) {
+            if (!new Set<String>{ 'space', 'decide', 'writer', 'message', 'say', 'group', 'settings' }.contains(r) || !req.params.isEmpty()) {
                 WCF_Forum.send(404, WCF_Forum.err('not_found')); return;
             }
             if (r == 'settings' ? !sup : !mod) { WCF_Forum.send(403, WCF_Forum.err('not_allowed')); return; }
             Map<String, Object> b = WCF_Forum.body(req);
             if (b == null) { WCF_Forum.send(400, WCF_Forum.err('bad_request')); return; }
             sp = Database.setSavepoint();
-            WCF_Forum.send(200, r == 'space' ? space(b) : r == 'decide' ? decide(b) : r == 'message' ? message(b) : r == 'say' ? say(b) : r == 'group' ? topicOrGroup(b) : settings(b));
+            WCF_Forum.send(200, r == 'space' ? space(b) : r == 'decide' ? decide(b) : r == 'writer' ? writer(b) : r == 'message' ? message(b) : r == 'say' ? say(b) : r == 'group' ? topicOrGroup(b) : settings(b));
         } catch (WCF_Forum.StopException s) {
             if (sp != null) Database.rollback(sp);
             WCF_Forum.send(s.status, WCF_Forum.err(s.code));
@@ -105,7 +109,7 @@ global with sharing class WCF_AppForum {
             'asOf' => WCF_Forum.stamp(System.now()), 'canSet' => isSuper(), 'moderator' => mod,
             'settings' => new Map<String, Object>{
                 'open' => cfg.open, 'posting' => cfg.posting, 'reviewFirst' => cfg.reviewFirst, 'holdWatched' => cfg.holdWatched,
-                'supportNote' => cfg.supportNote, 'messages' => cfg.messages, 'photos' => cfg.photos, 'reviewPhotos' => cfg.reviewPhotos, 'emailNotices' => cfg.emailNotices, 'reportsToHide' => cfg.reportsToHide, 'watchPhrases' => cfg.phrases
+                'supportNote' => cfg.supportNote, 'messages' => cfg.messages, 'photos' => cfg.photos, 'reviewPhotos' => cfg.reviewPhotos, 'emailNotices' => cfg.emailNotices, 'board' => cfg.board, 'reportsToHide' => cfg.reportsToHide, 'watchPhrases' => cfg.phrases
             },
             'builtIn' => !cfg.saved, 'changedBy' => cfg.changedBy, 'changedOn' => WCF_Forum.stamp(cfg.changedOn),
             'moderators' => names, 'queue' => new List<Object>(), 'own' => 0, 'spaces' => new List<Object>(),
@@ -122,7 +126,7 @@ global with sharing class WCF_AppForum {
 
     /** A super admin saves all the settings at once. Opening needs somebody to moderate. */
     static Map<String, Object> settings(Map<String, Object> b) {
-        only(b, new Set<String>{ 'open', 'posting', 'reviewFirst', 'holdWatched', 'supportNote', 'messages', 'photos', 'reviewPhotos', 'emailNotices', 'reportsToHide', 'watchPhrases' });
+        only(b, new Set<String>{ 'open', 'posting', 'reviewFirst', 'holdWatched', 'supportNote', 'messages', 'photos', 'reviewPhotos', 'emailNotices', 'board', 'reportsToHide', 'watchPhrases' });
         WCF_Forum.Config c = new WCF_Forum.Config();
         c.open = flag(b, 'open');
         c.posting = flag(b, 'posting');
@@ -133,6 +137,7 @@ global with sharing class WCF_AppForum {
         c.photos = flag(b, 'photos');
         c.reviewPhotos = flag(b, 'reviewPhotos');
         c.emailNotices = flag(b, 'emailNotices');
+        c.board = flag(b, 'board');
         Object n = b.get('reportsToHide');
         if (!(n instanceof Integer) || (Integer) n < 0 || (Integer) n > WCF_Forum.REPORTS_MAX) throw WCF_Forum.stop(400, 'bad_request');
         c.reportsToHide = (Integer) n;
@@ -158,7 +163,7 @@ global with sharing class WCF_AppForum {
 
     static WCF_Forum.Space spaceOf(Map<String, Object> b) {
         WCF_Forum.Space s = WCF_Forum.asked(b);
-        if (s.kind != 'graduates') {
+        if (s.kind == 'class' || s.kind == 'group') {
             s.name = s.kind == 'class' ? SYS.cohortName(s.key) : SYS.groupName(s.key);
             if (s.name == null) throw WCF_Forum.stop(404, 'not_found');
         }
@@ -193,6 +198,14 @@ global with sharing class WCF_AppForum {
         String reason = raw instanceof String ? WCF_Forum.HIDE_REASONS.get((String) raw) : null;
         if (action == 'hide' ? reason == null : raw != null) throw WCF_Forum.stop(400, 'bad_request');
         return new Map<String, Object>{ 'ok' => true, 'post' => SYS.decide(postId, action == 'show', reason) };
+    }
+
+    /** Who wrote one post on the board. Every other post already carries its writer's name. */
+    static Map<String, Object> writer(Map<String, Object> b) {
+        only(b, new Set<String>{ 'post' });
+        Id postId = WCF_Forum.postId(b.get('post'));
+        if (postId == null) throw WCF_Forum.stop(400, 'bad_request');
+        return new Map<String, Object>{ 'ok' => true, 'post' => postId, 'author' => SYS.writer(postId) };
     }
 
     /** A message a member reported: leave it, or take it down. The reports on it are closed either way. */
@@ -236,7 +249,7 @@ global with sharing class WCF_AppForum {
 
     /** Posts and reports, read and written in system mode. Every caller above has checked the signed-in user's role first. */
     @TestVisible without sharing class Records {
-        final String FIELDS = 'Id, Name, Parent__c, Parent__r.Body__c, Author__c, Author__r.Name, Staff_Author__r.Name, Space__c, Cohort__c, Cohort__r.Name, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, '
+        final String FIELDS = 'Id, Name, Parent__c, Parent__r.Body__c, Author__c, Author__r.Name, Staff_Author__c, Staff_Author__r.Name, Space__c, Cohort__c, Cohort__r.Name, Group__c, Group__r.Name, Photo__c, Photo_Alt__c, Workout__c, '
             + 'Body__c, Status__c, Held_For__c, Watch_Match__c, CreatedDate, Last_Activity__c, Decision__c, Decided_By__r.Name, Decided_On__c, Hidden_Reason__c';
 
         void save(WCF_Forum.Config c) { WCF_Forum.save(c); }
@@ -301,9 +314,9 @@ global with sharing class WCF_AppForum {
             Integer own = 0;
             if (!reps.isEmpty()) {
                 for (WCF_Community_Message__c m : [SELECT Id, Name, Conversation__c, Conversation__r.Person_A__c, Conversation__r.Person_B__c, Conversation__r.Person_A__r.Name,
-                        Conversation__r.Person_B__r.Name, Sender__c, Body__c, Status__c, CreatedDate FROM WCF_Community_Message__c WHERE Id IN :reps.keySet() ORDER BY CreatedDate ASC LIMIT 30]) {
+                        Conversation__r.Person_B__r.Name, Sender__c, Body__c, Workout__c, Status__c, CreatedDate FROM WCF_Community_Message__c WHERE Id IN :reps.keySet() ORDER BY CreatedDate ASC LIMIT 30]) {
                     if (WCF_AppSafety.isOwn(m.Conversation__r.Person_A__c) || WCF_AppSafety.isOwn(m.Conversation__r.Person_B__c)) { own++; continue; }
-                    List<WCF_Community_Message__c> near = [SELECT Id, Sender__c, Body__c, Status__c, CreatedDate FROM WCF_Community_Message__c
+                    List<WCF_Community_Message__c> near = [SELECT Id, Sender__c, Body__c, Workout__c, Status__c, CreatedDate FROM WCF_Community_Message__c
                         WHERE Conversation__c = :m.Conversation__c AND Id != :m.Id AND CreatedDate <= :m.CreatedDate ORDER BY CreatedDate DESC, Id DESC LIMIT :CONTEXT];
                     List<Object> before = new List<Object>();
                     for (Integer i = near.size() - 1; i >= 0; i--) before.add(line(near[i], m));
@@ -318,7 +331,7 @@ global with sharing class WCF_AppForum {
         Map<String, Object> line(WCF_Community_Message__c x, WCF_Community_Message__c m) {
             Boolean a = x.Sender__c == m.Conversation__r.Person_A__c;
             return new Map<String, Object>{ 'from' => x.Sender__c == null ? null : new Map<String, Object>{ 'personId' => x.Sender__c,
-                'name' => a ? m.Conversation__r.Person_A__r.Name : m.Conversation__r.Person_B__r.Name }, 'text' => x.Body__c, 'at' => WCF_Forum.stamp(x.CreatedDate),
+                'name' => a ? m.Conversation__r.Person_A__r.Name : m.Conversation__r.Person_B__r.Name }, 'text' => x.Body__c, 'workout' => x.Workout__c, 'at' => WCF_Forum.stamp(x.CreatedDate),
                 'status' => x.Status__c == null ? null : x.Status__c.toLowerCase() };
         }
 
@@ -372,17 +385,26 @@ global with sharing class WCF_AppForum {
             out.put('own', own);
         }
 
-        /** The graduates' space and every class space: classes that aren't finished, and any class with posts. */
+        /** The member who wrote a post on the board; null when their record has since been deleted. Never the moderator's own. */
+        Map<String, Object> writer(Id postId) {
+            List<WCF_Community_Post__c> ps = [SELECT Author__c, Author__r.Name, Staff_Author__c, Space__c FROM WCF_Community_Post__c WHERE Id = :postId AND Space__c = :WCF_Forum.BOARD];
+            if (ps.isEmpty() || WCF_Forum.byWcf(ps[0])) throw WCF_Forum.stop(404, 'not_found');
+            if (WCF_AppSafety.isOwn(ps[0].Author__c)) throw WCF_Forum.stop(403, 'own_record');
+            return ps[0].Author__c == null ? null : new Map<String, Object>{ 'personId' => ps[0].Author__c, 'name' => ps[0].Author__r.Name };
+        }
+
+        /** The graduates' space, the board (when it is on or has posts) and every class space: classes that aren't finished, and any class with posts. */
         List<Object> spaces() {
             Map<Id, Integer> counts = new Map<Id, Integer>();
             Map<Id, DateTime> latest = new Map<Id, DateTime>();
-            Integer grads = 0;
-            DateTime gradsLatest;
+            Integer grads = 0, onBoard = 0;
+            DateTime gradsLatest, boardLatest;
             for (AggregateResult a : [SELECT Space__c s, Cohort__c c, Group__c g, COUNT(Id) n, MAX(CreatedDate) t FROM WCF_Community_Post__c
                     WHERE Status__c != :WCF_Forum.REMOVED GROUP BY Space__c, Cohort__c, Group__c LIMIT 1000]) {
                 DateTime t = (DateTime) a.get('t');
                 // In the graduates' space the group is only a post's topic.
                 if ((String) a.get('s') == WCF_Forum.GRADUATES) { grads += (Integer) a.get('n'); if (gradsLatest == null || t > gradsLatest) gradsLatest = t; continue; }
+                if ((String) a.get('s') == WCF_Forum.BOARD) { onBoard += (Integer) a.get('n'); if (boardLatest == null || t > boardLatest) boardLatest = t; continue; }
                 Id c = (Id) a.get((String) a.get('s') == WCF_Forum.GROUP_SPACE ? 'g' : 'c');
                 if (c == null) continue;
                 counts.put(c, (Integer) a.get('n'));
@@ -390,6 +412,8 @@ global with sharing class WCF_AppForum {
             }
             List<Object> out = new List<Object>();
             out.add(new Map<String, Object>{ 'kind' => 'graduates', 'cohort' => null, 'group' => null, 'name' => null, 'posts' => grads, 'lastPostOn' => WCF_Forum.stamp(gradsLatest) });
+            if (onBoard > 0 || WCF_Forum.config().board)
+                out.add(new Map<String, Object>{ 'kind' => 'board', 'cohort' => null, 'group' => null, 'name' => null, 'posts' => onBoard, 'lastPostOn' => WCF_Forum.stamp(boardLatest) });
             Set<Id> withPosts = counts.keySet();
             for (WCF_Community_Group__c g : [SELECT Id, Name FROM WCF_Community_Group__c WHERE Kind__c = :WCF_Forum.GROUP_KIND AND (Active__c = true OR Id IN :withPosts) ORDER BY Name LIMIT :SPACES_MAX])
                 out.add(new Map<String, Object>{ 'kind' => 'group', 'cohort' => null, 'group' => g.Id, 'name' => g.Name,
@@ -495,9 +519,9 @@ global with sharing class WCF_AppForum {
             return view(p, reports(new Set<Id>{ postId }).get(postId));
         }
 
-        /** One post as a moderator sees it. On their own post as a participant: the words, and nothing about its handling. */
+        /** One post as a moderator sees it. A member's post on the board: without the name (writer gives it). On their own post as a participant: the words, and nothing about its handling. */
         Map<String, Object> view(WCF_Community_Post__c p, List<Object> reps) {
-            Boolean own = WCF_AppSafety.isOwn(p.Author__c);
+            Boolean own = WCF_AppSafety.isOwn(p.Author__c), nameless = p.Space__c == WCF_Forum.BOARD && p.Staff_Author__c == null;
             String thread = p.Parent__r == null || p.Parent__r.Body__c == null ? null : p.Parent__r.Body__c.left(EXCERPT);
             Map<String, Object> decided = own || p.Decision__c == null ? null : new Map<String, Object>{
                 'action' => p.Decision__c == 'Shown' ? 'show' : 'hide', 'by' => p.Decided_By__r == null ? null : p.Decided_By__r.Name,
@@ -507,8 +531,8 @@ global with sharing class WCF_AppForum {
                 'id' => p.Id, 'ref' => p.Name, 'kind' => WCF_Forum.kindOf(p.Space__c), 'cohort' => p.Cohort__c,
                 'group' => p.Space__c == WCF_Forum.GROUP_SPACE ? p.Group__c : null, 'topic' => p.Space__c == WCF_Forum.GRADUATES && p.Group__r != null ? p.Group__r.Name : null,
                 'space' => p.Space__c == WCF_Forum.GROUP_SPACE ? (p.Group__r == null ? null : p.Group__r.Name) : p.Cohort__r == null ? null : p.Cohort__r.Name,
-                'picture' => p.Photo__c != null, 'alt' => p.Photo_Alt__c, 'replyTo' => p.Parent__c, 'replyToText' => thread,
-                'author' => p.Author__c == null ? null : new Map<String, Object>{ 'personId' => p.Author__c, 'name' => p.Author__r.Name },
+                'picture' => p.Photo__c != null, 'alt' => p.Photo_Alt__c, 'workout' => p.Workout__c, 'replyTo' => p.Parent__c, 'replyToText' => thread,
+                'nameless' => nameless, 'author' => p.Author__c == null || nameless ? null : new Map<String, Object>{ 'personId' => p.Author__c, 'name' => p.Author__r.Name },
                 'postedBy' => p.Author__c != null || p.Staff_Author__r == null ? null : p.Staff_Author__r.Name,
                 'text' => p.Body__c, 'at' => WCF_Forum.stamp(p.CreatedDate), 'status' => p.Status__c == null ? null : p.Status__c.toLowerCase(),
                 'heldFor' => own ? null : p.Held_For__c == WCF_Forum.HELD_WATCH ? 'watch' : p.Held_For__c == WCF_Forum.HELD_REPORTED ? 'reported'

@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { MAX_MISSES, REASON_MAX, missWords, nextInLine, type MissedPerson, type MissRule, type NextClass, type NextPerson, type SeatChange } from "../lib/class-plan";
 import { classApi, classErrorText } from "../lib/class-plan-api";
 import { fullDay, fullDays, shortDate, timeOfDay } from "../lib/format";
-import { navigate, onLink } from "../lib/router";
+import { navigate } from "../lib/router";
 import { useData } from "../lib/useData";
 import { FirstRows } from "../components/FirstRows";
 import { Said } from "../components/Said";
@@ -44,7 +44,6 @@ export function NextClassPage({ cohort }: { cohort: string | null }) {
 
   return (
     <>
-      <p className="back"><a href="/resiliency" onClick={onLink}>Resiliency</a></p>
       <div className="page-head">
         <h1>Next class</h1>
         <p className="fresh">Who is expected, who is waiting, and who has missed sessions.{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>

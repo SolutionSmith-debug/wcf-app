@@ -111,7 +111,7 @@ export function PresentPage({ week }: { week: number }) {
             <section aria-label="On screen now">
               <SlideView slide={now} n={at + 1} src={src} label={`On screen now: slide ${at + 1} of ${slides.length}`} />
               <p className="present-moves">
-                <button type="button" className="btn-line" disabled={at === 0} onClick={() => move(-1)}>Back</button>
+                <button type="button" className="btn-back quiet" disabled={at === 0} onClick={() => move(-1)}>Back</button>
                 <label><span className="sr-only">Go to a slide</span>
                   <select value={at} onChange={(e) => setAt(Number(e.target.value))}>{slides.map((s, i) => <option key={i} value={i}>{i + 1} of {slides.length}{s.title && `: ${s.title.slice(0, 60)}`}</option>)}</select>
                 </label>

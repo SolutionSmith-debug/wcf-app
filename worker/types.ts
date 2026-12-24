@@ -68,7 +68,7 @@ export interface Env {
    * their objects are in that org. It still stays closed to members until a WCF super admin opens it.
    */
   MEMBER_COMMUNITY?: string;
-  /** "1" = the member's Fitness page is in the app (worker/fitness.ts). Only once WCF_MemberFitness, WCF_AppFitness and their objects are in that org. */
+  /** "1" = the member's Fitness page is in the app (worker/fitness.ts). Only once WCF_MemberFitness, WCF_MemberWorkouts, WCF_AppFitness and their objects are in that org. */
   MEMBER_FITNESS?: string;
   /** Where members email a workout they want added to Fitness: WCF Admin. Set in wrangler.local.jsonc, never committed. Unset = WCF's info address. */
   WORKOUT_MAIL?: string;

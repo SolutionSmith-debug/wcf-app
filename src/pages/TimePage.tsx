@@ -293,7 +293,7 @@ function Week({ data, from, thisWeek, go, onEdit, onChange }: {
                     <td data-label="Change">
                       {locked ? <span className="muted small">Locked</span> : confirming === e.id ? (
                         <span className="row-actions">
-                          <button type="button" className="link-btn" disabled={busy === e.id} onClick={() => void remove(e)}>Yes, delete<span className="sr-only"> {what}</span></button>
+                          <button type="button" className="btn-stop" disabled={busy === e.id} onClick={() => void remove(e)}>Yes, delete<span className="sr-only"> {what}</span></button>
                           <button type="button" className="link-btn" onClick={() => setConfirming(null)}>Keep it</button>
                         </span>
                       ) : (

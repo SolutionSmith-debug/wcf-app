@@ -7,6 +7,8 @@
 // and again wherever they write one. How WCF handles a worrying message is still open with A.J.: nothing here may promise
 // that anyone is watching, or when anyone will answer.
 
+import type { BuiltWorkout } from "./member-workouts";
+
 export const MESSAGE_MAX = 1000;
 /** Messages shown at a time, the newest first to load. */
 export const MESSAGE_PAGE = 50;
@@ -62,6 +64,8 @@ export interface MessageItem {
   /** Their own, taken down by WCF. They are told only that. */
   hidden: boolean;
   text: string; at: string;
+  /** A workout its sender built and sent with it (member-workouts.ts). */
+  workout: BuiltWorkout | null;
   /** This member has reported it. */
   reported: boolean;
 }

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { eventErrorText, eventsApi } from "../lib/events-api";
 import { MAX_PASS, PASS_PREFIX, type EventDetail } from "../lib/events-types";
 import { timeOfDay } from "../lib/format";
-import { onLink } from "../lib/router";
 import { Face, useEventPhotos } from "../components/events/EventTabs";
 import { eventDay } from "./CheckInPage";
 import "../styles/events.css";
@@ -152,7 +151,6 @@ export default function ScanPage({ id }: { id: string }) {
 
   return (
     <>
-      <p className="back"><a href={`/check-in/${id}`} onClick={onLink}>Back to the list</a></p>
       <div className="page-head">
         <h1 className="no-dot">Scan passes<span className="h-dot" aria-hidden="true">.</span>{e && <><span className="sr-only">: </span><span className="scan-ev">{e.name}</span></>}</h1>
         {e && <p className="fresh">{eventDay(e.start, e.end)} · {e.checkedIn} checked in of {e.signedUp} signed up</p>}

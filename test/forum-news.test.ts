@@ -104,9 +104,9 @@ describe("what the app and Salesforce must agree on", () => {
 });
 
 describe("small parts of the pages", () => {
-  const post = (over: Partial<ForumPost>): ForumPost => ({ ref: "a", name: "Ann E.", photo: null, person: null, wcf: false, mine: true, state: "shown", text: "Mine", at: "2026-12-23T15:00:00Z", shownOn: null, topic: "Work", picture: "p", alt: "A dog", replies: [], ...over });
+  const post = (over: Partial<ForumPost>): ForumPost => ({ ref: "a", name: "Ann E.", photo: null, person: null, wcf: false, mine: true, state: "shown", text: "Mine", at: "2026-12-23T15:00:00Z", shownOn: null, topic: "Work", picture: "p", alt: "A dog", workout: null, replies: [], ...over });
   it("a post taken back goes, and leaves only an empty place while others' answers show under it", () => {
-    const { replies: _r, topic: _t, picture: _p, alt: _a, ...reply } = post({ ref: "r", mine: false, text: "Answer" });
+    const { replies: _r, topic: _t, picture: _p, alt: _a, workout: _w, ...reply } = post({ ref: "r", mine: false, text: "Answer" });
     expect(takenBack([post({}), post({ ref: "b" })], "a").map((p) => p.ref)).toEqual(["b"]);
     expect(takenBack([post({ replies: [reply] })], "a")).toMatchObject([{ state: "gone", text: null, name: null, picture: null, alt: null, topic: null, replies: [{ text: "Answer" }] }]);
     expect(takenBack([post({ replies: [reply] })], "r")).toMatchObject([{ state: "shown", replies: [] }]);

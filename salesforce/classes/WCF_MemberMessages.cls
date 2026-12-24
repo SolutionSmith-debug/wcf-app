@@ -6,7 +6,7 @@
  *        Whether messages are on here, the member's own choice, their conversations, who they can write to, who they blocked.
  *   POST /services/apexrest/wcfmembermessages/v1/turn    {"contact","on","version"}      take messages, or stop
  *   POST /services/apexrest/wcfmembermessages/v1/open    {"contact","version","talk"|"person","before":{"at","id"}}   read one conversation
- *   POST /services/apexrest/wcfmembermessages/v1/send    {"contact","version","talk"|"person","text"}
+ *   POST /services/apexrest/wcfmembermessages/v1/send    {"contact","version","talk"|"person","text","workout"}   workout = one of their own: the message keeps a copy
  *   POST /services/apexrest/wcfmembermessages/v1/report  {"contact","message","reason"}
  *   POST /services/apexrest/wcfmembermessages/v1/remove  {"contact","message"}           take back their own
  *   POST /services/apexrest/wcfmembermessages/v1/block   {"contact","person","on"}
@@ -235,7 +235,7 @@ global without sharing class WCF_MemberMessages {
         Id talkId = c.Id;
         Integer take = PAGE + 1;
         String shown = WCF_Forum.SHOWN, hidden = WCF_Forum.HIDDEN;
-        List<WCF_Community_Message__c> ms = Database.query('SELECT Id, Sender__c, Body__c, Status__c, CreatedDate FROM WCF_Community_Message__c WHERE Conversation__c = :talkId '
+        List<WCF_Community_Message__c> ms = Database.query('SELECT Id, Sender__c, Body__c, Workout__c, Status__c, CreatedDate FROM WCF_Community_Message__c WHERE Conversation__c = :talkId '
             + 'AND (Status__c = :shown OR (Status__c = :hidden AND Sender__c = :cid))'
             + (raw == null ? '' : ' AND (CreatedDate < :beforeAt OR (CreatedDate = :beforeAt AND Id < :last))') + ' ORDER BY CreatedDate DESC, Id DESC LIMIT :take');
         if (ms.size() > PAGE) {
@@ -260,7 +260,7 @@ global without sharing class WCF_MemberMessages {
 
     /** One message as this member sees it. A hidden one is their own, taken down by WCF, and they are not told why. */
     static Map<String, Object> view(WCF_Community_Message__c m, Id cid, Set<Id> reported) {
-        return new Map<String, Object>{ 'id' => m.Id, 'mine' => m.Sender__c == cid, 'hidden' => m.Status__c == WCF_Forum.HIDDEN, 'text' => m.Body__c,
+        return new Map<String, Object>{ 'id' => m.Id, 'mine' => m.Sender__c == cid, 'hidden' => m.Status__c == WCF_Forum.HIDDEN, 'text' => m.Body__c, 'workout' => m.Workout__c,
             'reported' => reported.contains(m.Id), 'at' => WCF_Forum.stamp(m.CreatedDate) };
     }
 
@@ -289,6 +289,7 @@ global without sharing class WCF_MemberMessages {
         if (st != 'ok') throw WCF_Forum.stop(409, st == 'off' ? 'not_taking' : 'wait_reply');
         String text = WCF_Forum.clean(b.get('text'), TEXT_MAX);
         if (text == null) throw WCF_Forum.stop(400, 'bad_text');
+        String workout = WCF_Forum.shared(cid, b.get('workout'));
         DateTime since = System.now().addDays(-1);
         if ([SELECT COUNT() FROM WCF_Community_Message__c WHERE Sender__c = :cid AND CreatedDate > :since] >= DAILY_MAX) throw WCF_Forum.stop(409, 'slow_down');
         if (c == null) {
@@ -297,16 +298,16 @@ global without sharing class WCF_MemberMessages {
             c = new WCF_Community_Conversation__c(Person_A__c = cid, Person_B__c = o);
             insert c;
         }
-        WCF_Community_Message__c m = new WCF_Community_Message__c(Conversation__c = c.Id, Sender__c = cid, Body__c = text, Status__c = WCF_Forum.SHOWN);
+        WCF_Community_Message__c m = new WCF_Community_Message__c(Conversation__c = c.Id, Sender__c = cid, Body__c = text, Workout__c = workout, Status__c = WCF_Forum.SHOWN);
         insert m;
         c.Last_Message_On__c = System.now();
         if (c.Person_A__c == cid) c.Read_By_A__c = c.Last_Message_On__c; else c.Read_By_B__c = c.Last_Message_On__c;
         update c;
         WCF_Forum.Config cfg = WCF_Forum.config();
-        m = [SELECT Id, Sender__c, Body__c, Status__c, CreatedDate FROM WCF_Community_Message__c WHERE Id = :m.Id];
+        m = [SELECT Id, Sender__c, Body__c, Workout__c, Status__c, CreatedDate FROM WCF_Community_Message__c WHERE Id = :m.Id];
         // The writer alone may see the crisis lines after a message that matched a watch phrase. Nobody else is told.
         return new Map<String, Object>{ 'talk' => c.Id, 'message' => view(m, cid, new Set<Id>()), 'state' => state(cid, o, c),
-            'support' => cfg.supportNote && WCF_Forum.watched(text, cfg.phrases) };
+            'support' => cfg.supportNote && (WCF_Forum.watched(text, cfg.phrases) || (workout != null && WCF_Forum.watched(workout, cfg.phrases))) };
     }
 
     // =========================== report, take back, block, on and off ===========================

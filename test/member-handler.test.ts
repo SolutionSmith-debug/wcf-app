@@ -30,7 +30,7 @@ describe("who is a handler", () => {
     const a = await member(e, CONTACT_A, "ann@example.org");
     const h = await (await a.go("/api/member/handler")).json<{ handler: boolean; dogs: { ref: string; name: string }[] }>();
     expect(h.handler).toBe(true);
-    expect(h.dogs.map((d) => Object.keys(d).sort())).toEqual([["name", "ref"]]);
+    expect(h.dogs.map((d) => Object.keys(d).sort())).toEqual([["name", "photo", "ref"]]);
     expect(h.dogs[0].name).toBe("Ranger");
     expect(JSON.stringify(h)).not.toMatch(/a0X|DOG|leak|003WK/);
   });

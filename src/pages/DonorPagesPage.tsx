@@ -12,7 +12,7 @@ import {
 import {
   donorPagesError, getFunds, getSponsors, listingMedia, photoUrl, publishReport, removePhoto, removeReport, saveListing, savePhoto, saveReport, takeDownReport, turnListing,
 } from "../lib/donor-pages-api";
-import { etTime, money, shortDate } from "../lib/format";
+import { etTime, money, shortDate, yesClass } from "../lib/format";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import { PhotoPicker, type Picked } from "../member/PhotoPicker";
@@ -97,7 +97,7 @@ function Ask({ text, yes, busy, onYes, onNo, children }: { text: string; yes: st
       <p className="dp-tight">{text}</p>
       {children}
       <div className="row-actions">
-        <button type="button" className="btn-line" disabled={busy} onClick={onYes}>{busy ? "Saving…" : yes}</button>
+        <button type="button" className={yesClass(yes)} disabled={busy} onClick={onYes}>{busy ? "Saving…" : yes}</button>
         <button type="button" className="link-btn" onClick={onNo}>Cancel</button>
       </div>
     </div>

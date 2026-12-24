@@ -7,6 +7,7 @@ import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
 import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 import { liftAddress, type LiftPlace } from "./lifting";
+import { mineAddress, type MinePlace } from "./member-workouts";
 import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { EVENT_KEY } from "./member-events";
 import { stageOf, type StageKey } from "./intake";
@@ -151,8 +152,8 @@ export type Route =
   | { name: "connectAgent"; request: string }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
-  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. */
-  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; view?: ModuleView; command?: string }
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. */
+  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -291,6 +292,8 @@ export function parse(loc: Location): Route {
   if (wk) return { name: "member", page: "checks", n: Number(wk[1]) };
   const we = /^\/member\/events\/([a-z0-9-]{1,20})$/.exec(p);
   if (we && EVENT_KEY.test(we[1])) return { name: "member", page: "events", event: we[1] };
+  const mine = mineAddress(p);
+  if (mine) return { name: "member", page: "fitness", tab: "mine", mine };
   // One command on the Practice log: how the dog does with it, and its lesson.
   const cm = /^\/member\/practice\/([a-z0-9-]{1,60})$/.exec(p);
   if (cm) return { name: "member", page: "practice", command: cm[1] };
@@ -316,10 +319,48 @@ export function parse(loc: Location): Route {
   return { name: "notfound" };
 }
 
-export function navigate(to: string): void {
+/** Where the Back button goes: the page this one was opened from, and how many steps back in the browser it is. */
+export type CameFrom = { from: string; steps: number };
+
+const at = (path: string): Route => {
+  const u = new URL(path, "https://app.invalid");
+  return parse({ pathname: u.pathname, search: u.search } as Location);
+};
+/** The next day or the next exercise is one more look at the same page, so Back goes up to the program or the day. */
+const liftKey = (l: LiftPlace): string => (l.at ? `${l.at.program}/${l.at.slot ? "exercise" : l.at.day ? "day" : ""}` : l.exercise ? "how-to" : "exercises");
+const mineKey = (m: MinePlace): string => (m.build ? `build/${m.workout ?? ""}` : m.workout ? `mine/${m.workout}/${m.slot ? "exercise" : ""}` : "");
+/** Tabs and filters of one page share a key, so Back leaves the page instead of stepping through them. */
+function pageKey(r: Route): string {
+  switch (r.name) {
+    case "member": return `member/${r.page}/${r.n ?? ""}/${r.event ?? ""}/${r.command ?? ""}/${r.lift ? liftKey(r.lift) : r.mine ? mineKey(r.mine) : ""}`;
+    case "work": return r.filter ? "work/follow-ups" : "work";
+    case "development": case "giving": case "thankYous": return "development";
+    case "eventSignupsEvent": case "eventPlan": case "checkinEvent": return `event/${r.id}`;
+    default: return "id" in r ? `${r.name}/${r.id}` : "cohort" in r && r.name === "classNotes" ? `${r.name}/${r.cohort}` : r.name;
+  }
+}
+/** Pages nobody should be sent back to: signing in, joining, a notice, and the page that allows an AI agent. */
+const noReturn = (r: Route) => r.name === "login" || r.name === "legal" || r.name === "connectAgent" || r.name === "notfound"
+  || (r.name === "member" && (r.page === "signin" || r.page === "reset" || r.page === "join" || r.page === "signup" || r.page === "hours"));
+
+/** What the browser remembers with this page, if it was opened from another page of the app. */
+export function readCameFrom(state: unknown = history.state): CameFrom | null {
+  const s = state as Partial<CameFrom> | null;
+  return s && typeof s.from === "string" && /^\/(?!\/)/.test(s.from) && Number.isInteger(s.steps) && s.steps! > 0 ? { from: s.from, steps: s.steps! } : null;
+}
+export function nextCameFrom(here: string, to: string, now: CameFrom | null): CameFrom | null {
+  const a = at(here), b = at(to);
+  if (pageKey(a) === pageKey(b)) return now && { from: now.from, steps: now.steps + 1 };
+  if (noReturn(a) || (b.name !== "legal" && (a.name === "member") !== (b.name === "member"))) return null;
+  return { from: here, steps: 1 };
+}
+const cameFrom = (to: string) => nextCameFrom(location.pathname + location.search, to, readCameFrom());
+export const routeAt = at;
+
+/** up: a step up to the page this one belongs to. That page then doesn't offer to go "back" down again. */
+export function navigate(to: string, up = false): void {
   if (to === location.pathname + location.search) return;
-  // Where they came from, for the back link on a person's page (src/lib/back.ts). Only in this tab's history.
-  history.pushState({ from: location.pathname + location.search }, "", to);
+  history.pushState(up ? null : cameFrom(to), "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo(0, 0);
 }
@@ -342,10 +383,13 @@ export function useRoute(): Route {
 }
 
 /** Same-origin link that navigates without a reload. Modifier-clicks open normally. */
-export function onLink(e: React.MouseEvent<HTMLAnchorElement>): void {
+export const onLink = (e: React.MouseEvent<HTMLAnchorElement>): void => follow(e, false);
+/** The same for a link up to the page this one belongs to (see navigate). */
+export const onLinkUp = (e: React.MouseEvent<HTMLAnchorElement>): void => follow(e, true);
+function follow(e: React.MouseEvent<HTMLAnchorElement>, up: boolean): void {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const href = e.currentTarget.getAttribute("href");
   if (!href || !href.startsWith("/")) return;
   e.preventDefault();
-  navigate(href);
+  navigate(href, up);
 }

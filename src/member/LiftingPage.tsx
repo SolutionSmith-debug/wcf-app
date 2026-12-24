@@ -7,20 +7,19 @@ import { BACK_DAYS, NO_WORDS, type Effort } from "../lib/fitness";
 import { shortDate, titleClass, todayEt } from "../lib/format";
 import {
   LIFT_MAX, exerciseHref, findExercise, liftAt, liftsOf, nextDay, programHref, readPlan, sameName, setsOk, setsText, slugOf, timed,
-  type ExercisePage, type Lift, type LiftAt, type LiftPlace, type LiftSet, type MemberLifting, type PlanRow, type PlanWeek, type ProgramText,
+  type ExercisePage, type Lift, type LiftPlace, type LiftSet, type MemberLifting, type PlanRow, type PlanWeek, type ProgramText,
 } from "../lib/lifting";
-import { onLink } from "../lib/router";
+import { onLink, onLinkUp } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 
 type Program = ProgramText & { weeks: PlanWeek[] };
 interface World { mail: string; programs: Program[]; exercises: ExercisePage[]; lifts: Lift[] }
 type SetLifts = (f: (all: Lift[]) => Lift[]) => void;
-/** What "Add it to my log" starts the log form from. */
+/** What "Add it to my log" starts the log form from. ref "" = a workout of their own, which the log keeps no link to. */
 export type LiftDone = Pick<ProgramText, "ref" | "title" | "activity" | "minutes">;
 
 const daysAgo = (n: number) => new Date(Date.parse(`${todayEt()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
-const HOME = "/member/fitness/programs";
 
 function liftError(e: unknown): string {
   if (e instanceof ApiError) {
@@ -67,10 +66,8 @@ export function LiftingPage({ place, tabs, onDid, onEnd }: { place: LiftPlace | 
   return row ? <DayExercise key={programHref(p.title, at.week, at.day, at.slot)} {...here} slot={at.slot!} row={row} setLifts={setLifts} /> : <OneDay {...here} onDid={onDid} />;
 }
 
-const Back = ({ href, children }: { href: string; children: ReactNode }) => <p className="back"><a href={href} onClick={onLink}>{children}</a></p>;
 const Gone = ({ what }: { what: string }) => (
   <>
-    <Back href={HOME}>All programs</Back>
     <h1>Not here any more</h1>
     <p>WCF may have changed or taken down this {what}. What you logged is still yours, on the page of each exercise.</p>
   </>
@@ -111,7 +108,7 @@ function Programs({ w }: { w: World }) {
     </>
   );
 }
-const Private = () => <p className="hint">Your reps and weight are only for you. Staff don&rsquo;t see them in the app, even if you share your log.</p>;
+export const Private = () => <p className="hint">Your reps and weight are only for you. Staff don&rsquo;t see them in the app, even if you share your log.</p>;
 
 // ── one program ──────────────────────────────────────────────────────────────
 
@@ -125,7 +122,6 @@ function OneProgram({ p, w, setLifts }: { p: Program; w: World; setLifts: SetLif
   const id = useId();
   return (
     <>
-      <Back href={HOME}>All programs</Back>
       <h1 className={titleClass(p.title)}>{p.title}</h1>
       <p className="lede-sub">{p.about}</p>
       <section className="panel" aria-labelledby={`${id}-next`}>
@@ -177,7 +173,7 @@ function Restart({ p, setLifts, onDone }: { p: Program; setLifts: SetLifts; onDo
       <div className="row-actions">
         {!sure ? <button type="button" className="btn-line" onClick={() => setSure(true)}>Start this program over</button> : (
           <>
-            <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => {
+            <button type="button" className="btn-stop" disabled={a.busy} onClick={() => void a.run(async () => {
               await memberApi.restartProgram(p.ref);
               setLifts((all) => all.map((l) => (l.program === p.ref ? { ...l, now: false } : l)));
               onDone();
@@ -201,7 +197,6 @@ function OneDay({ p, w, week, day, onDid }: Here & { onDid: (p: LiftDone) => voi
   const go = (x: { week: number; day: number } | undefined, label: string) => x && <a className="btn-line" href={programHref(p.title, x.week, x.day)} onClick={onLink}>{label}</a>;
   return (
     <>
-      <Back href={programHref(p.title)}>{p.title}</Back>
       <h1 className={titleClass(d.name)}>{d.name}</h1>
       <p className="lede-sub">Week {week}, day {day}. Open an exercise to see how it&rsquo;s done and write down your sets.</p>
       <section className="panel" aria-label="Exercises">
@@ -231,10 +226,17 @@ function DayExercise({ p, w, week, day, slot, row, setLifts }: Here & { slot: nu
   const d = p.weeks[week - 1]!.days[day - 1]!, x = findExercise(w.exercises, row.exercise), sec = timed(row.reps);
   const now = liftAt(w.lifts, p.ref, week, day, slot, row.exercise);
   const before = liftsOf(w.lifts, x ?? { title: row.exercise, also: [] }).filter((l) => l !== now), next = d.rows[slot];
+  const at = { program: p.ref, week, day, slot, exercise: row.exercise };
+  const keep = async (sets: LiftSet[], date: string) => {
+    await memberApi.saveLift({ ...at, date, sets });
+    setLifts((all) => {
+      const old = liftAt(all, p.ref, week, day, slot, row.exercise), rest = all.filter((l) => l !== old);
+      return sets.length ? [{ ...at, now: true, date, sets }, ...rest].sort((x, y) => y.date.localeCompare(x.date)) : rest;
+    });
+  };
   const facts: [string, ReactNode][] = [["Sets", row.sets], ["Reps", row.reps], ["How hard", row.hard], ["Rest", row.rest]];
   return (
     <>
-      <Back href={programHref(p.title, week, day)}>{d.name}</Back>
       <h1 className={titleClass(row.exercise)}>{row.exercise}</h1>
       <p className="lede-sub">{p.title}, week {week}, day {day}. Exercise {slot} of {d.rows.length}.</p>
       <section className="panel" aria-labelledby="sets-h">
@@ -243,12 +245,12 @@ function DayExercise({ p, w, week, day, slot, row, setLifts }: Here & { slot: nu
         {row.note && <p>{row.note}</p>}
         {row.pair && <p>{d.rows.filter((r) => r.pair?.[0] === row.pair![0] && r !== row).map((r) => r.exercise).join(" and ")}: do {row.sets === 1 ? "it" : "a set"} back to back with this one.</p>}
         {before[0] && <p><strong>Last time</strong>, {longDay(before[0].date)}: {setsText(before[0].sets, sec)}{sameName(before[0].exercise) !== sameName(row.exercise) && ` (${before[0].exercise})`}</p>}
-        <SetForm at={{ program: p.ref, week, day, slot }} row={row} sec={sec} now={now} last={before[0]} setLifts={setLifts} />
+        <SetForm row={row} sec={sec} now={now} last={before[0]} keep={keep} />
         <HardWords weeks={[{ days: [{ name: "", rows: [row] }] }]} />
       </section>
       <div className="row-actions">
         {next ? <a className="btn-line" href={programHref(p.title, week, day, slot + 1)} onClick={onLink}>Next: {next.exercise}</a>
-          : <a className="btn-line" href={programHref(p.title, week, day)} onClick={onLink}>Back to the whole day</a>}
+          : <a className="btn-line" href={programHref(p.title, week, day)} onClick={onLinkUp}>Back to the whole day</a>}
       </div>
       {x && <section className="panel" aria-label={`How to do it: ${x.title}`}>{sameName(x.title) !== sameName(row.exercise) && <p>This is a kind of <strong>{x.title.toLowerCase()}</strong>.</p>}<HowTo x={x} /></section>}
       {!x && <p className="notice-plain">WCF hasn&rsquo;t written this one up yet. Ask someone who knows it to show you before you add weight.</p>}
@@ -263,27 +265,26 @@ const count = (s: string): number => (/^\d{1,4}(\.\d+)?$/.test(s.trim()) ? Numbe
 /** Empty and 0 both mean no weight added. */
 const poundsOf = (s: string): number | null => (/^\s*0*\s*$/.test(s) ? null : count(s));
 
-function SetForm({ at, row, sec, now, last, setLifts }: { at: LiftAt & { week: number; day: number; slot: number }; row: PlanRow; sec: boolean; now: Lift | undefined; last: Lift | undefined; setLifts: SetLifts }) {
+/**
+ * The sets of one exercise. keep saves them (none = take them back). onDay: this line can be done on many days, so choosing
+ * a day shows that day's.
+ */
+export function SetForm({ row, sec, now, last, day, onDay, keep }: {
+  row: { sets: number }; sec: boolean; now: Pick<Lift, "date" | "sets"> | undefined; last: Pick<Lift, "sets"> | undefined; day?: string; onDay?: (d: string) => void; keep: (sets: LiftSet[], date: string) => Promise<void>;
+}) {
   const id = useId(), unit = sec ? "Seconds" : "Reps";
   const empty = (n: number) => Array.from({ length: n }, () => ({ reps: "", pounds: "" }));
   const start = Array.from({ length: Math.max(row.sets, now?.sets.length ?? 0) }, (_, k) => ({ reps: now?.sets[k] ? String(now.sets[k].reps) : "", pounds: now?.sets[k]?.pounds ? String(now.sets[k].pounds) : "" }));
-  const [rows, setRows] = useState(start), [date, setDate] = useState(now?.date ?? todayEt()), [sure, setSure] = useState(false);
+  const [rows, setRows] = useState(start), [date, setDate] = useState(now?.date ?? day ?? todayEt()), [sure, setSure] = useState(false);
   const a = useAction(liftError);
   const set = (k: number, part: "reps" | "pounds", v: string) => setRows((all) => all.map((r, i) => (i === k ? { ...r, [part]: v } : r)));
-  const keep = async (sets: LiftSet[]) => {
-    await memberApi.saveLift({ program: at.program, week: at.week, day: at.day, slot: at.slot, exercise: row.exercise, date, sets });
-    setLifts((all) => {
-      const old = liftAt(all, at.program, at.week, at.day, at.slot, row.exercise), rest = all.filter((l) => l !== old);
-      return sets.length ? [{ program: at.program, now: true, week: at.week, day: at.day, slot: at.slot, exercise: row.exercise, date, sets }, ...rest].sort((x, y) => y.date.localeCompare(x.date)) : rest;
-    });
-  };
   const save = (e: FormEvent) => {
     e.preventDefault();
     const used = rows.filter((r) => r.reps.trim() || r.pounds.trim());
     const sets = used.map((r) => ({ reps: count(r.reps), pounds: poundsOf(r.pounds) }));
     if (!sets.length) return a.setMsg({ ok: false, text: `Type the ${unit.toLowerCase()} for at least one set.` });
     if (!setsOk(sets)) return a.setMsg({ ok: false, text: `Check each set: ${unit.toLowerCase()} as a whole number, and weight up to ${LIFT_MAX.pounds.toLocaleString("en-US")} pounds in steps of half a pound. Leave the weight empty if you used none.` });
-    void a.run(() => keep(sets), `Saved: ${setsText(sets, sec)}.`);
+    void a.run(() => keep(sets, date), `Saved: ${setsText(sets, sec)}.`);
   };
   return (
     <form className="stack lift-form" onSubmit={save} noValidate>
@@ -305,18 +306,18 @@ function SetForm({ at, row, sec, now, last, setLifts }: { at: LiftAt & { week: n
       </div>
       <div className="field">
         <label htmlFor={`${id}-d`}>Day you did it</label>
-        <input id={`${id}-d`} type="date" required min={daysAgo(BACK_DAYS)} max={todayEt()} value={date} onChange={(e) => setDate(e.target.value || todayEt())} />
+        <input id={`${id}-d`} type="date" required min={daysAgo(BACK_DAYS)} max={todayEt()} value={date} onChange={(e) => { const d = e.target.value || todayEt(); setDate(d); onDay?.(d); }} />
       </div>
       <div className="row-actions">
         <button type="submit" className="btn-red" disabled={a.busy}>{a.busy ? "Saving…" : now ? "Save changes" : "Save my sets"}</button>
         {now && (!sure ? <button type="button" className="link-btn" onClick={() => setSure(true)}>Take these back</button>
-          : <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => { await keep([]); setRows(empty(row.sets)); setSure(false); }, "Taken back. Nothing is logged here now.")}>Yes, take them back</button>)}
+          : <button type="button" className="btn-stop" disabled={a.busy} onClick={() => void a.run(async () => { await keep([], date); setRows(empty(row.sets)); setSure(false); }, "Taken back. Nothing is logged here now.")}>Yes, take them back</button>)}
       </div>
     </form>
   );
 }
 
-function History({ lifts, title, sec }: { lifts: Lift[]; title: string; sec: boolean }) {
+export function History({ lifts, title, sec }: { lifts: Lift[]; title: string; sec: boolean }) {
   const { shown, more } = useFirst(lifts, "times", 10);
   if (!lifts.length) return null;
   return (
@@ -348,7 +349,6 @@ function AllExercises({ w }: { w: World }) {
   const { shown, more } = useFirst(hits, "exercises", 25);
   return (
     <>
-      <Back href={HOME}>All programs</Back>
       <h1>Exercises</h1>
       <p className="lede-sub">How to do each one, with a video.</p>
       <div className="field"><label htmlFor={id}>Find an exercise</label><input id={id} type="search" autoComplete="off" maxLength={60} value={find} onChange={(e) => setFind(e.target.value)} /></div>
@@ -364,7 +364,6 @@ function OneExercise({ x, w }: { x: ExercisePage; w: World }) {
   const sec = w.programs.some((p) => p.weeks.some((k) => k.days.some((d) => d.rows.some((r) => timed(r.reps) && findExercise([x], r.exercise)))));
   return (
     <>
-      <Back href="/member/fitness/exercises">All exercises</Back>
       <h1 className={titleClass(x.title)}>{x.title}</h1>
       <section className="panel" aria-label="How to do it"><HowTo x={x} /></section>
       <History lifts={liftsOf(w.lifts, x)} title={x.title} sec={sec} />

@@ -163,7 +163,7 @@ global without sharing class WCF_MemberFitness {
         String exercise = WCF_Fitness.text(b.get('exercise'), 80), sets = WCF_Fitness.text(b.get('sets'), 255);
         Date d = WCF_Fitness.dayOf(b.get('date')), today = WCF_Fitness.today();
         if (exercise == null || p.Plan__c == null || !p.Plan__c.containsIgnoreCase(exercise) || d > today || d < today.addDays(-BACK_DAYS)
-            || (sets != null && !Pattern.matches('[1-9]\\d{0,2}x(\\d{1,4}(\\.5)?)?(,[1-9]\\d{0,2}x(\\d{1,4}(\\.5)?)?){0,9}', sets))) throw WCF_Fitness.stop(400, 'bad_details');
+            || (sets != null && !Pattern.matches(WCF_Fitness.SETS, sets))) throw WCF_Fitness.stop(400, 'bad_details');
         // The person's own record is held, so two saves at once can't leave two lines.
         List<Contact> held = [SELECT Id FROM Contact WHERE Id = :cid FOR UPDATE];
         List<WCF_Lift_Log__c> had = [SELECT Id FROM WCF_Lift_Log__c WHERE Member__c = :cid AND Item__c = :p.Id AND Past__c = false AND Week__c = :week AND Day__c = :day

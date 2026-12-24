@@ -122,3 +122,6 @@ export function fullDay(ymd: string | null): string {
 }
 /** "December 1, 2026", or "December 1, 2026 to December 31, 2026" for something that runs longer than a day. */
 export const fullDays = (start: string, end: string | null): string => (end && end !== start ? `${fullDay(start)} to ${fullDay(end)}` : fullDay(start));
+
+/** The button that says yes: solid ink with a cross when it deletes or takes something away, the plain frame when it doesn't. */
+export const yesClass = (label: string): string => (/^(yes, )?(delete|remove|take)\b/i.test(label) ? "btn-stop" : "btn-line");

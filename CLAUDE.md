@@ -18,6 +18,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Search answers as you type (Seth, Dec 23 2026), with no Search button: names from the 1st letter, email and phone from the 2nd. Looking someone up in
   Salesforce uses `src/components/PersonFind.tsx`; anything else that asks a server uses `src/lib/useLiveSearch.ts`. The text goes in a POST body, never an
   address. `WCF_AppViews.search` matches the start of a name, email part or phone part. Agents keep a 2-character minimum.
+- Buttons (Seth, Dec 24 2026: "make all of our buttons different. Branded."): one set, described at "BUTTONS" in `src/styles/app.css`, with the cut corners and
+  the arrow of WCF's mark. Use its classes and never restyle a button on a page. `.btn-stop` is only the last step of taking something away.
+- The red Back button (Seth, Dec 24 2026) is drawn by the frames (`src/components/BackButton.tsx`), so a page never adds its own. It returns to the page this
+  one was opened from; opened from a link, to its parent in `src/lib/back.ts`. A new page inside another needs its line there.
 - Side menus (Seth, Dec 23 2026): both can be hidden with "Hide menu" (`src/lib/useMenuHidden.ts`, `MenuFold`), remembered in that browser only;
   the cookies and member privacy notices say so. Phones keep their own menus.
 - Both menus are the person's own (Seth, Dec 23 2026; `src/components/OwnMenu.tsx`, `src/lib/own-menu.ts`): every group starts folded on
@@ -145,6 +149,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   name (`/member/practice/<command>`, `src/member/CommandPage.tsx`) and a slider for how often the dog does it when asked. 100 ticks Proficient. The
   slider saves by itself, apart from any session. It is the handler's word, never a trainer's sign-off, and staff pages say so. A command without a
   lesson says so: never fill one in. Lessons are in Salesforce only and show once WCF ticks Show to Handlers.
+- A command's page opens with what it means, the module part about it and a YouTube video (Seth, Dec 23 2026; working dogs first, then Malinois and
+  Shepherds). The app always says WCF didn't make the video. A.J. approves each pair (`About_Approved__c`); before that they show only where
+  `handlersMayLook`, marked as a draft. The texts are in Salesforce only, never a training method nobody at WCF wrote.
 - My dog: three choices, one form open at a time, the file asked for first. A due record's button opens the record form with the same kind and "What's due":
   a reminder ends only when both match. `#train-h`, `#receipt-h`, `#record-h` and `#record-h-2` (the second one due) open a form.
 - Training: tabs Modules and 3D dog (only where drafts may be seen; the 3D dog has no menu line). `src/lib/training-next.ts` says what's next.
@@ -152,6 +159,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   on the slides, and then you get to the quizzes at the end"): it opens on the slides, one at a time in order, the written part under each. The
   quiz opens after the last slide and Sign after passing. Once a quiz was sent, every slide and the next try are open. How many slides were
   seen stays in that browser (`src/member/slides-kept.ts`; the notices say so), so it is a guide, not proof: the quiz is what checks.
+- A dog has one photo (Seth, Dec 23 2026: "The dogs should have pictures too"; `worker/dog-photo.ts`, `src/components/DogPhoto.tsx`, Apex `WCF_DogPhoto`): a
+  Salesforce File on the Dog, not R2. Its handler changes it on My dog; staff who look after handlers' uploads do on Handler practice, by a sealed ref. It
+  stays with the dog, so it must never show a person.
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
 ## Volunteer and donor accounts (Seth, Dec 23 2026)
@@ -237,6 +247,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Topics, groups, photos, private messages and reply notices (Seth, Dec 23 2026: "different topics and groups"): each is off until a super
   admin switches it on. A topic is a label on a Graduates post; a group is joined and left freely, and only moderators add or close either.
   Members see how many are in a group, never who. One photo a post: a Salesforce File, not R2, held for a moderator unless the setting says not to.
+- Posting without a name (Seth, Dec 24 2026: "an anonymous submission board ... The back office should still be able to see who posts"): the "No names" space
+  (`board` in code), for everyone in a class and every graduate, off until a super admin switches it on. Other members get the words and the day: never a name, photo,
+  time, topic, workout or any handle to the writer. Blocking someone, or a writer leaving, changes nothing there: a post that went away would say whose it was.
+  Moderators see these posts without the name; "Show who wrote it" gets it for one post, and each look is logged (the post, never the name). That WCF
+  staff can see it is in the member terms and privacy notice (Seth, Dec 24 2026). Never call it anonymous, or say WCF can't see who wrote.
 - Private messages (`/member/messages`, `worker/messages.ts`, Apex `WCF_MemberMessages`): graduates only, both have to agree to
   `MESSAGE_TERMS` (`src/lib/messages.ts`; new words = a new version = asked again). One message until the other person answers. Nobody
   is told they were blocked. WCF reads a message only when someone in it reports it: that one and the five before it. Members
@@ -263,6 +278,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   member's only: never shown to staff, even when the log is shared. A video loads from YouTube only once someone presses play, and the notices say so.
   Programs staff bring stay in Salesforce, never in this repo; the ones in `worker/lifting-starter.ts` were written for it.
 - "email wcf-admin if you want your specific workout uploaded" (Seth, Dec 23 2026): the Programs page says so. The address is the var `WORKOUT_MAIL`, never in this repo.
+- My workouts (Seth, Dec 23 2026: "a workout builder for each person where they can share it with other users or in posts"): `/member/fitness/mine` and
+  `/build` (`worker/workouts.ts`, `src/lib/member-workouts.ts`, `src/member/MyWorkoutsPage.tsx`, Apex `WCF_MemberWorkouts`). Nobody else sees one until
+  its owner puts it on a community post or a private message, one at a time. Salesforce copies the plan onto it (`Workout__c`): never reps or weight they
+  logged, and only the writer's own workout. The rules of that post or message then decide who sees it, and watch phrases, holding, reports and
+  moderators cover the workout too. A reader can save a copy as their own. Never a list of everyone's workouts, or a count of who saved one.
 - A quiet or lighter log is a reason to say hello, never a sign of how someone is: no follow-up is made from it, and member copy never says WCF watches it.
 - Leaderboards (Seth, Dec 24 2026: "a 1 rep max and leaderboard for squat, bench, deadlift, and time to run. Valid proof must be submitted to the
   Warriors Choice team before"): `/member/fitness/leaderboard`, `/fitness?tab=leaderboard` (`worker/leaderboard.ts`, `leaderboard-staff.ts`, `proof-store.ts`, Apex

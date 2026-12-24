@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Board__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>People in a class and graduates share a space where a post shows to other members without its writer's name. Moderators can see who wrote it.</description>
+    <label>Posts Without A Name</label>
+    <trackHistory>true</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

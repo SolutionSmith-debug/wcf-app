@@ -46,6 +46,7 @@ import { forumStaff } from "./forum-staff";
 import { fitness } from "./fitness";
 import { leaderboard } from "./leaderboard";
 import { leaderboardStaff } from "./leaderboard-staff";
+import { workouts } from "./workouts";
 import { fitnessStaff } from "./fitness-staff";
 import { messages } from "./messages";
 import { nearby } from "./nearby";
@@ -504,6 +505,8 @@ member.route("/messages", messages);
 member.route("/fitness", fitness);
 // The classes' and graduates' leaderboards on the Fitness page (leaderboard.ts). Off with it.
 member.route("/leaderboard", leaderboard);
+// Workouts they build themselves (workouts.ts), behind the same switch.
+member.route("/workouts", workouts);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
 member.route("/nearby", nearby);
 // Their own volunteer pass for event check-in (member-pass.ts).

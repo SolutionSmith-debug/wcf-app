@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { commandSlug, hasLevel, type CommandLevel, type PracticeLog } from "../lib/practice";
+import { commandSlug, hasLevel, videoUrl, type CommandInfo, type CommandLevel, type PracticeLog } from "../lib/practice";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
 import { LevelSlider } from "./CommandRow";
@@ -11,22 +11,18 @@ export function CommandPage({ slug, log, onLevel, onEnd }: {
   slug: string; log: PracticeLog; onLevel: (dog: string, skill: string, level: CommandLevel) => void; onEnd: (why: string) => void;
 }) {
   const skill = log.skills.find((k) => commandSlug(k) === slug);
-  const back = <p className="back"><a href="/member/practice" onClick={onLink}>Practice log</a></p>;
-  if (!skill) return <>{back}<h1>Practice log</h1><p className="notice-plain">That command isn&rsquo;t on WCF&rsquo;s list any more.</p></>;
+  if (!skill) return <><h1>Practice log</h1><p className="notice-plain">That command isn&rsquo;t on WCF&rsquo;s list any more.</p></>;
   const info = log.commands[skill];
   const times = log.sessions.filter((s) => s.skills.includes(skill));
   return (
     <>
-      {back}
       <h1>{skill}</h1>
-      {info?.lesson ? <CommandLesson skill={skill} slug={slug} onEnd={onEnd} /> : (
+      {info && <Guide info={info} />}
+      {info?.lesson ? <CommandLesson skill={skill} slug={slug} onEnd={onEnd} /> : !info?.about && !info?.video && typeof info?.module !== "number" && (
         <section className="panel" aria-labelledby="lesson-h">
           <div className="panel-head"><h2 id="lesson-h">Lesson</h2></div>
           <p>WCF hasn&rsquo;t added a lesson for this one yet. Until then, ask your trainer to show you.</p>
         </section>
-      )}
-      {typeof info?.module === "number" && (
-        <p><a href={`/member/training/${info.module}${info.part ? `?part=${info.part}` : ""}`} onClick={onLink}>See what Module {info.module} says about it</a></p>
       )}
       <section className="panel" aria-labelledby="level-h">
         <div className="panel-head"><h2 id="level-h">How it&rsquo;s going</h2></div>
@@ -44,6 +40,28 @@ export function CommandPage({ slug, log, onLevel, onEnd }: {
         <p>{times.length === 0 ? "Not practiced in the last 13 weeks." : `Practiced ${times.length === 1 ? "once" : `${times.length} times`} in the last 13 weeks, last on ${longDay(times[0].date)}.`}</p>
       </section>
     </>
+  );
+}
+
+/** What the command means, where WCF's training covers it, and a video to watch. */
+function Guide({ info }: { info: CommandInfo }) {
+  const { about, video, module, part } = info;
+  if (!about && !video && module === null) return null;
+  return (
+    <section className="panel" aria-labelledby="about-h">
+      <div className="panel-head"><h2 id="about-h">{about ? "What it means" : "Learn more"}</h2></div>
+      {info.draft && <p className="notice-plain">Draft. WCF&rsquo;s trainer hasn&rsquo;t approved this yet.</p>}
+      {about && <p>{about}</p>}
+      {module !== null && (
+        <p><a href={`/member/training/${module}${part ? `?part=${part}` : ""}`} onClick={onLink}>See what Module {module} says about it</a></p>
+      )}
+      {video && (
+        <>
+          <p><a href={videoUrl(video)} target="_blank" rel="noopener noreferrer">Watch on YouTube: {video.title}<span className="sr-only"> (opens in a new tab)</span></a></p>
+          <p className="hint">By {video.by}. WCF didn&rsquo;t make this video. If it differs from what your trainer showed you, do it your trainer&rsquo;s way.</p>
+        </>
+      )}
+    </section>
   );
 }
 

@@ -3,7 +3,7 @@ import { CONTACT_EMAIL } from "../legal/links";
 import { Icon } from "../components/Icon";
 import { PageTabs } from "../components/PageTabs";
 import { monthDay } from "../lib/format";
-import { navigate, onLink, type ModuleView } from "../lib/router";
+import { navigate, onLink, onLinkUp, type ModuleView } from "../lib/router";
 import { slidesOpen } from "../lib/slides-seen";
 import { canDoNow, nextModule, signLeft } from "../lib/training-next";
 import type { QuizAnswers, QuizQuestion, ReviewItem, TrainingCard, TrainingModule, TrainingTry } from "../lib/training-types";
@@ -182,7 +182,6 @@ function ModulePage({ n, view, onEnd }: { n: number; view?: ModuleView; onEnd: (
   const on = (asked === "sign" && !(signs && signOpen)) || (asked === "quiz" && !quizOpen) ? "lesson" : asked;
   return (
     <>
-      <p className="back"><a href="/member/training" onClick={onLink}>All modules</a></p>
       <h1>Module {n}</h1>
       {!d && !r.problem && <p className="empty">Loading…</p>}
       <Problem problem={r.problem} retry={r.retry} what="this module" />
@@ -226,7 +225,7 @@ function ModulePage({ n, view, onEnd }: { n: number; view?: ModuleView; onEnd: (
                     <section className="panel" aria-labelledby="sign-h">
                       <div className="panel-head"><h2 id="sign-h" tabIndex={-1}>Acknowledgment</h2></div>
                       <p>{d.ackSignedOn ? `You signed the acknowledgment on ${longDay(d.ackSignedOn, true)}.` : "The acknowledgment for this module isn’t ready yet."}</p>
-                      {m.state === "done" && <p><a className="btn-line" href="/member/training" onClick={onLink}>See your next module</a></p>}
+                      {m.state === "done" && <p><a className="btn-line" href="/member/training" onClick={onLinkUp}>See your next module</a></p>}
                     </section>
                   )}
                 </div>

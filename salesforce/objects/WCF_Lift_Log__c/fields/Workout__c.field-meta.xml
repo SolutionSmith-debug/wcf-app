@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Workout__c</fullName>
+    <description>The workout of their own these sets were logged for, when it is not a program.</description>
+    <label>Own Workout</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Member_Workout__c</referenceTo>
+    <relationshipLabel>Lift Logs</relationshipLabel>
+    <relationshipName>WCF_Lift_Logs</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>
