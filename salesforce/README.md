@@ -730,8 +730,11 @@ Anyone can have an account, not only people in a program, and people in a progra
   one event of the three record types, never a Private one. `GET plan`, `photos`, `photo`, `file`; `POST save` (`what`: notes, shown, table, role,
   cost, income, seat, card, here), `remove` and `file` (a receipt on a cost, or a picture). Money in needs the Development or Spending
   role as well. Someone seated by staff joins the event's campaign. "Here" sets the campaign member to Completed, except at a
-  volunteer event, which has its own check-in with hours.
-- `objects/WCF_Event_Plan__c` (one per campaign) with `WCF_Event_Table__c`, `WCF_Event_Guest__c`, `WCF_Event_Role__c`, `WCF_Event_Cost__c` and `WCF_Event_Income__c` under
+  volunteer event, which has its own check-in with hours. Notes, jobs, tables and guest cards are refused (`not_large`) unless the event is part of a large one.
+- `classes/WCF_AppLargeEvent.cls` (tested in `WCF_AppEventPlanTest`) — `/services/apexrest/wcflargeevent/v1/*`, same access: large events such as the gala weekend. `GET list`, `one`,
+  `file`; `POST save` (`what`: large, event, notes, role, cost, income), `remove`, `file`. A large event is a `WCF_Event_Plan__c` with a `Title__c` and no campaign; the plans of the events in it
+  point to it with `Part_Of__c`. Taking an event out hides its tables from guests and keeps everything else. One can be deleted only while it is empty.
+- `objects/WCF_Event_Plan__c` (one per campaign, and one for each large event) with `WCF_Event_Table__c`, `WCF_Event_Guest__c`, `WCF_Event_Role__c`, `WCF_Event_Cost__c` and `WCF_Event_Income__c` under
   it. A cost or income taken off is marked `Removed__c`, never deleted. Receipts and pictures are Salesforce Files. The kinds of cost come from the
   `Category__c` picklist, so WCF can change them in Setup.
 - `classes/WCF_MemberTable.cls` — `/services/apexrest/wcfmembertable/v1/*`, for the member service user: a guest's own table once staff show tables,

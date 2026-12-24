@@ -120,7 +120,7 @@ export const receivedAll = (d: LargeEvent): PlanMoney["received"] =>
   Object.fromEntries(MONEY_KINDS.map((k) => [k, (d.money?.events ?? []).reduce((a, x) => a + cents(x.received[k]), 0) / 100])) as PlanMoney["received"];
 /** One line for each event in it, and one for what is for all of it. came is null for staff who don't see Finances. */
 export function largeSplit(d: LargeEvent): { eventId: string | null; name: string; cost: number; came: number | null }[] {
-  return [...d.events.map((x) => ({ eventId: x.event.id as string | null, name: x.event.name })), { eventId: null, name: "The whole event" }].map((x) => {
+  return [...d.events.map((x) => ({ eventId: x.event.id as string | null, name: x.event.name })), { eventId: null, name: "Shared by all of them" }].map((x) => {
     const mine = <T extends Belongs>(l: T[]) => l.filter((r) => r.eventId === x.eventId), got = d.money?.events.find((e) => e.eventId === x.eventId);
     return { ...x, cost: sum(mine(d.costs)), came: d.money ? ((got ? sorted(got.received) : 0) + cents(sum(mine(d.money.typed)))) / 100 : null };
   });

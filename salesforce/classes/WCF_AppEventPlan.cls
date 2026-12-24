@@ -64,9 +64,9 @@ global with sharing class WCF_AppEventPlan {
         try {
             String r = route(req.requestURI);
             if (r == 'file') {
-                Campaign on = eventOf(req.params.get('event'));
-                addFile(planFor(on), req, 'event');
-                send(200, plan(on));
+                Campaign onList = eventOf(req.params.get('event'));
+                addFile(planFor(onList), req, 'event');
+                send(200, plan(onList));
                 return;
             }
             if ((r != 'save' && r != 'remove') || !req.params.isEmpty()) throw fail(404, 'not_found');

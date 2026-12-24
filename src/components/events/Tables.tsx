@@ -128,7 +128,7 @@ export function AddGuest({ t }: { t: Tools }) {
           {found.data.people.slice(0, 25).map((x) => (
             <li key={x.id} className="ep-row">
               <div><strong>{x.name}</strong><span className="row-meta">{x.place}</span></div>
-              {here.has(x.id) ? <span className="row-meta">Already on this event</span> : <button type="button" className="btn-line" disabled={t.busy} onClick={() => t.tap({ what: "seat", personId: x.id, tableId: null, seat: null }, `${x.name} is on the event. Give them a table under "No table yet".`)}>Add<span className="sr-only"> {x.name}</span></button>}
+              {here.has(x.id) ? <span className="row-meta">Already on this event</span> : <button type="button" className="btn-line" disabled={t.busy} onClick={() => t.tap({ what: "seat", personId: x.id, tableId: null, seat: null }, `${x.name} is on the event.${t.p.large ? " Give them a table under \"No table yet\"." : ""}`)}>Add<span className="sr-only"> {x.name}</span></button>}
             </li>
           ))}
         </ul>

@@ -147,11 +147,11 @@ function PlanTab({ b }: { b: Big }) {
       </Section>
       <Section id="le-charge" title="Who's in charge of what" count={roles("In charge").length}>
         {roles("In charge").length === 0 && <p className="empty">Nobody is down for anything yet.</p>}
-        <ul className="rows">{roles("In charge").map((r) => <RoleRow key={r.id} t={b.of(r.eventId)} r={r} where={b.where(r.eventId)} />)}</ul>
+        <ul className="rows">{roles("In charge").map((r) => <RoleRow key={r.id} t={b.of(r.eventId)} r={r} where={r.eventId ? b.where(r.eventId) : undefined} />)}</ul>
         <AddRole b={b} kind="In charge" label="Add a job" />
       </Section>
       <Section id="le-contacts" title="People to call" count={roles("Contact").length} hint="The venue, the caterer, whoever else you may need on the day.">
-        <ul className="rows">{roles("Contact").map((r) => <RoleRow key={r.id} t={b.of(r.eventId)} r={r} where={b.where(r.eventId)} />)}</ul>
+        <ul className="rows">{roles("Contact").map((r) => <RoleRow key={r.id} t={b.of(r.eventId)} r={r} where={r.eventId ? b.where(r.eventId) : undefined} />)}</ul>
         <AddRole b={b} kind="Contact" label="Add a contact" />
       </Section>
       <Notes t={b.of(null)} notes={d.notes} />

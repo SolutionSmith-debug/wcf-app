@@ -238,7 +238,7 @@ describe("Large events for staff", () => {
   it("adds the whole weekend up, and splits it by event", () => {
     const d = shapeLarge(weekend(), BIG);
     expect(largeBottom(d)).toMatchObject({ cost: 1299.75, payments: 1400, typed: 80, unsorted: 75, came: 1480, left: 180.25, costEach: null });
-    expect(largeSplit(d)).toEqual([{ eventId: EV, name: "Benefit Dinner", cost: 1200.5, came: 1400 }, { eventId: EV2, name: "Breakfast", cost: 0, came: 0 }, { eventId: null, name: "The whole event", cost: 99.25, came: 80 }]);
+    expect(largeSplit(d)).toEqual([{ eventId: EV, name: "Benefit Dinner", cost: 1200.5, came: 1400 }, { eventId: EV2, name: "Breakfast", cost: 0, came: 0 }, { eventId: null, name: "Shared by all of them", cost: 99.25, came: 80 }]);
     expect(largeBottom({ ...d, money: null })).toBeNull();
     expect(largeSplit({ ...d, money: null }).every((x) => x.came === null)).toBe(true);
   });

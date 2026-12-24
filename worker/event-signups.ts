@@ -249,7 +249,7 @@ const sampleFacts = (p: string) => {
 };
 export const sampleEv = (e: (typeof SAMPLE_EVENTS)[number]) => ({ id: e.id, kind: e.kind, name: e.name, start: sampleDay(e.days), end: null });
 function sampleEvents() {
-  return { events: SAMPLE_EVENTS.map((e) => {
+  return { events: [...SAMPLE_EVENTS].sort((a, b) => b.days - a.days).map((e) => {
     const rows = SAMPLE_SIGNUPS.filter((s) => s.e === e.id), n = (...st: SignupState[]) => rows.filter((s) => st.includes(s.state)).length;
     return { ...sampleEv(e), signedUp: n("signed_up", "came", "no_show"), came: n("came"), noShow: n("no_show"), canceled: n("canceled"), hours: rows.reduce((a, s) => a + (s.hours ?? 0), 0) };
   }) };

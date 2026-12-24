@@ -131,7 +131,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             went, with no health, program or family details. You can&rsquo;t see or write notes about yourself, and AI agents get none of it.
           </li>
           <li>
-            The Event planning pages keep an event&rsquo;s plan in Salesforce: who does what and who to call, tables and seats, a few words
+            The Large events and event pages keep their plans in Salesforce: who does what and who to call, tables and seats, a few words
             about each guest, costs with their receipts, and pictures. Staff with that role see all of it, with guests&rsquo; profile
             photos. Other guests see someone&rsquo;s words or photo only after that person says yes, so tick that box only when they told
             you. What came in shows only to staff with the Development or Spending role, as totals. AI agents get none of it.
