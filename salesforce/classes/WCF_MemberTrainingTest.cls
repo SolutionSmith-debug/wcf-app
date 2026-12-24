@@ -253,7 +253,7 @@ private class WCF_MemberTrainingTest {
         System.assertEquals('changed', post('ack', new Map<String, Object>{ 'contact' => a, 'n' => 0, 'name' => 'Hana Train', 'version' => 'v0' }, 409).get('error'));
         System.assertEquals('not_open', post('ack', new Map<String, Object>{ 'contact' => a, 'n' => 1, 'name' => 'Hana Train', 'version' => 'v1' }, 409).get('error'));
         Map<String, Object> s = post('ack', new Map<String, Object>{ 'contact' => a, 'n' => 0, 'name' => '  Hana   Train ', 'version' => 'v1' }, 200);
-        System.assertEquals(String.valueOf(Date.today()), s.get('signedOn'));
+        System.assertEquals(System.now().format('yyyy-MM-dd', 'America/New_York'), s.get('signedOn'), 'the day in Florida, also in the evening');
         System.assertEquals('Hana Train', [SELECT Ack_Name__c FROM WCF_Module_Progress__c WHERE Contact__c = :a].Ack_Name__c);
 
         o = overview(a);
