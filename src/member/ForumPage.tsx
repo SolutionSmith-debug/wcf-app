@@ -119,9 +119,9 @@ function Community({ d, reload, onEnd }: { d: MemberForum; reload: () => void; o
         </p>
       )}
       {tabs.length > 1 && (
-        <div className="chips forum-tabs" role="group" aria-label="Choose a space">
+        <div className="vtabs" role="group" aria-label="Choose a space">
           {tabs.map((t) => (
-            <button key={t.tab} type="button" className="chip" aria-pressed={t.tab === view.tab} onClick={() => go(t.tab)}>
+            <button key={t.tab} type="button" aria-pressed={t.tab === view.tab} onClick={() => go(t.tab)}>
               {t.label}{t.fresh && <span className="forum-dot"><span className="sr-only"> (new)</span></span>}
             </button>
           ))}

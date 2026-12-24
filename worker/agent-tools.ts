@@ -54,7 +54,7 @@ export const TOOLS: ToolDef[] = [
   read("dashboard_home", "Dashboard home",
     "Counts of the signed-in staff member's open work by kind, and the most urgent open work items (outreach records)."),
   read("list_work", "List open work",
-    "Open follow-ups (outreach records): the Follow-ups part of My work, not its other lists. Filters: all, mine (assigned to me), unassigned, overdue, interest (new Resiliency interest), calls (people who asked WCF to call them), k9 (service dog), community (website and partner inquiries, volunteers).",
+    "Open follow-ups (outreach records): the follow-ups on the staff Home page, not its other lists. Filters: all, mine (assigned to me), unassigned, overdue, interest (new Resiliency interest), calls (people who asked WCF to call them), k9 (service dog), community (website and partner inquiries, volunteers).",
     {
       type: "object", additionalProperties: false,
       properties: { filter: { type: "string", enum: AGENT_FILTERS, default: "all", description: "Which list" } },
@@ -63,7 +63,7 @@ export const TOOLS: ToolDef[] = [
     "One person's page: name, contact details, where they are in each program (steps and dates), and their outreach history with its log lines. Use an id from another tool.",
     { type: "object", additionalProperties: false, required: ["personId"], properties: { personId: idProp("Salesforce Contact Id") } }),
   read("find_people", "Find people",
-    "Search people by part of a name, an email address or a phone number (2 to 80 characters).",
+    "Search people by the start of a first or last name, an email address or a phone number (2 to 80 characters).",
     { type: "object", additionalProperties: false, required: ["query"], properties: { query: { type: "string", minLength: 2, maxLength: 80 } } }),
   read("intake_overview", "People and intake",
     "Where new people are between the interest form and a cohort: new interest, invited to intake, awaiting a cohort, new intakes in the last 14 days."),
@@ -270,7 +270,10 @@ export async function runTool(src: DataSource, name: string, rawArgs: unknown, m
     case "find_people": {
       const q = typeof a.query === "string" ? a.query.replace(/[\u0000-\u001F\u007F]/g, " ").trim() : "";
       if (q.length < 2 || q.length > 80 || extra(["query"])) return fail("query must be 2 to 80 characters.");
-      try { return ok((await src.search(q)) as unknown as Record<string, unknown>); } catch (e) { return sfFail(e, null); }
+      try {
+        const f = await src.search(q);
+        return ok({ asOf: f.asOf, query: f.query, people: f.people.map(({ id, name: who, email, place, status }) => ({ id, name: who, email, place, status })) });
+      } catch (e) { return sfFail(e, null); }
     }
     case "intake_overview": {
       try { return ok((await src.intake()) as unknown as Record<string, unknown>); } catch (e) { return sfFail(e, null); }

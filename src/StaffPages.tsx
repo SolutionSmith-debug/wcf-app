@@ -37,6 +37,7 @@ import { BoardRosterPage } from "./pages/BoardRosterPage";
 import { BoardRegisterPage } from "./pages/BoardRegisterPage";
 import { TimePage } from "./pages/TimePage";
 import { FinancesPage } from "./pages/FinancesPage";
+import { ShopProductsPage } from "./pages/ShopProductsPage";
 import { StorePage } from "./pages/StorePage";
 import { DropOffPage } from "./pages/DropOffPage";
 import { ProgressPage } from "./pages/ProgressPage";
@@ -49,6 +50,8 @@ import { GivingDonorPage, GivingListPage, ThankYousPage } from "./pages/GivingPa
 import { GeographyPage } from "./pages/GeographyPage";
 import { CheckInListPage, CheckInEventPage } from "./pages/CheckInPage";
 import { VolunteersPage } from "./pages/VolunteersPage";
+import { EventPlanPage } from "./pages/EventPlanPage";
+import { LargeEventPage, LargeEventsPage } from "./pages/LargeEventsPage";
 import { WebsiteEventsPage } from "./pages/WebsiteEventsPage";
 import { AppEventsPage } from "./pages/AppEventsPage";
 import { EventSignupsEventPage, EventSignupsPage, EventSignupsPersonPage } from "./pages/EventSignupsPage";
@@ -102,7 +105,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "boardRegister" && <BoardRegisterPage />}
       {route.name === "time" && <TimePage week={route.week} />}
       {route.name === "finance" && <FinancesPage view={route.view} period={route.period} source={route.source} months={route.months} />}
-      {route.name === "store" && <StorePage />}
+      {route.name === "store" && (route.tab === "products" ? <ShopProductsPage /> : <StorePage />)}
       {route.name === "forum" && <CommunityReviewPage />}
       {route.name === "alerts" && <AlertsPage area={route.area} />}
       {route.name === "alertSettings" && <AlertSettingsPage />}
@@ -120,6 +123,9 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "eventSignups" && <EventSignupsPage tab={route.tab} />}
       {route.name === "eventSignupsEvent" && <EventSignupsEventPage id={route.id} />}
       {route.name === "eventSignupsPerson" && <EventSignupsPersonPage id={route.id} />}
+      {route.name === "largeEvents" && <LargeEventsPage />}
+      {route.name === "largeEvent" && <LargeEventPage key={route.id} id={route.id} view={route.view} event={route.event} />}
+      {route.name === "eventPlan" && <EventPlanPage key={route.id} id={route.id} view={route.view} />}
       {route.name === "menu" && <MenuPage />}
       {route.name === "agents" && <AgentsPage connect={route.connect} />}
       {route.name === "connectAgent" && <ConnectAgentPage request={route.request} />}

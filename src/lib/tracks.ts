@@ -10,7 +10,7 @@ export const TRACK_LABEL: Record<TrackKey, string> = { resiliency: "Resiliency",
 
 /** Custom permissions that open a page of their own. Keep in step with WCF_AppApi.MENU_ROLES. */
 export const MENU_ROLES = [
-  "WCF_Weekly_Checks", "WCF_Participant_Progress", "WCF_Store_Orders", "WCF_Website_Events", "WCF_Community_Moderator", "WCF_Fitness_Viewer", "WCF_Donor_Pages", "WCF_Development", "WCF_Spending_Admin",
+  "WCF_Weekly_Checks", "WCF_Participant_Progress", "WCF_Store_Orders", "WCF_Shop_Manager", "WCF_Website_Events", "WCF_Community_Moderator", "WCF_Fitness_Viewer", "WCF_Donor_Pages", "WCF_Development", "WCF_Spending_Admin",
   "WCF_Board_Secretary", "WCF_Board_Chair", "WCF_Board_Responder", "WCF_Super_Admin",
 ] as const;
 export type MenuRole = (typeof MENU_ROLES)[number];
@@ -32,11 +32,11 @@ const EVERYONE = ["home", "work", "alerts", "summary", "people", "time", "approv
 const PAGES: Record<TrackKey, string[]> = {
   resiliency: ["resiliency", "dropoff", "weeklyChecks"],
   k9: ["k9", "dropoff", "handlerUploads", "handlerPractice", "training", "dogLessons"],
-  community: ["checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare"],
+  community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare"],
 };
 /** Pages that come with a role held on top of the track. */
 const BY_ROLE: Partial<Record<MenuRole, string[]>> = {
-  WCF_Weekly_Checks: ["weeklyChecks"], WCF_Participant_Progress: ["progress"], WCF_Store_Orders: ["store"], WCF_Website_Events: ["websiteEvents", "appEvents"], WCF_Community_Moderator: ["forum"], WCF_Fitness_Viewer: ["fitness"],
+  WCF_Weekly_Checks: ["weeklyChecks"], WCF_Participant_Progress: ["progress"], WCF_Store_Orders: ["store"], WCF_Shop_Manager: ["store"], WCF_Website_Events: ["websiteEvents", "appEvents"], WCF_Community_Moderator: ["forum"], WCF_Fitness_Viewer: ["fitness"],
   WCF_Donor_Pages: ["donorPages", "sponsorShare"], WCF_Development: ["development", "geography", "finance", "sponsorShare"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess", "donorPages"],
   WCF_Board_Secretary: ["board"], WCF_Board_Chair: ["board"], WCF_Board_Responder: ["board"],
 };
@@ -64,7 +64,7 @@ export const sinceLine = (track: TrackKey | null, key: string): boolean => !trac
 /** The program a track's Summaries page opens on, the only one it can read. */
 export const TRACK_SUMMARY: Record<TrackKey, "resiliency" | "service-dog" | "community"> = { resiliency: "resiliency", k9: "service-dog", community: "community" };
 
-/** The My work filters worth offering. A track whose follow-ups are all of one kind needs no filter for that kind. */
+/** The follow-up filters worth offering. A track whose follow-ups are all of one kind needs no filter for that kind. */
 export function workFilter(m: MyTrack, filter: string): boolean {
   if (!m.track || ["all", "mine", "unassigned", "overdue"].includes(filter)) return true;
   return filter === "risk" ? m.flags : m.track === "resiliency" && (filter === "interest" || filter === "calls");

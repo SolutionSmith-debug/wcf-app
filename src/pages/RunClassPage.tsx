@@ -1,3 +1,4 @@
+import { Filter } from "../components/Filter";
 import "../styles/run-class.css";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
@@ -35,9 +36,9 @@ export function RunClassPage({ cohort }: { cohort: string | null }) {
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && d.classes.length > 1 && (
-        <div className="chips" role="group" aria-label="Choose a class">
+        <Filter label="Class">
           {d.classes.map((k) => <button key={k.id} type="button" className="chip" aria-pressed={c?.id === k.id} onClick={() => navigate(`/resiliency/run?cohort=${k.id}`)}>{k.name}</button>)}
-        </div>
+        </Filter>
       )}
       {d && !c && <div className="panel"><p className="empty">No class is planned or running right now. The slides for each week are below, ready for the next one.</p></div>}
       {d && c && <Tonight key={`t${c.id}`} d={d} id={c.id} night={next} now={now} />}

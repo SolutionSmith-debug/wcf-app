@@ -1,3 +1,4 @@
+import { Filter } from "../components/Filter";
 import "../styles/run-class.css";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { shortDate, timeOfDay } from "../lib/format";
@@ -97,9 +98,9 @@ export function ClassSlidesPage({ week }: { week: number }) {
         <h1>Week {week} slides</h1>
         <p className="fresh">Every class uses these.{deck?.savedOn && <> Last changed {shortDate(deck.savedOn)}, {timeOfDay(deck.savedOn)}{deck.by && ` by ${deck.by}`}.</>}</p>
       </div>
-      <div className="chips no-print" role="group" aria-label="Choose a week">
+      <Filter label="Week" className="no-print">
         {Array.from({ length: WEEKS }, (_, i) => i + 1).map((w) => <button key={w} type="button" className="chip" aria-pressed={w === week} onClick={() => navigate(`/resiliency/slides?week=${w}`)}>Week {w}{drafts.has(w) && w !== week ? " (not saved)" : ""}</button>)}
-      </div>
+      </Filter>
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (

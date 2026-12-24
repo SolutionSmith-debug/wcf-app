@@ -6,7 +6,8 @@ import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import { EventCardFace } from "../components/events/EventFace";
 import { Section } from "../components/Section";
-import { Picture } from "./WebsiteEventsPage";
+import { Picture, eventError } from "./WebsiteEventsPage";
+import { LINK_BUTTON, type EventInput } from "../lib/website-events";
 
 function problemText(e: unknown): string {
   if (!(e instanceof ApiError)) return errorText(e);
@@ -151,16 +152,23 @@ function EventForm({ e, today, pictures, onCancel, onSaved }: { e: AppEvent | nu
   const set = <K extends keyof AppEventInput>(k: K, x: AppEventInput[K]) => setV((o) => ({ ...o, [k]: x }));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // A new event can go on warriorschoice.org in the same step (Seth, Dec 23 2026), once that connection is set up.
+  const { data: site } = useData(async () => (e || !pictures ? null : api.websiteEvents()), "website-for-new-event");
+  const canPost = site !== null && site.canManage && site.mode !== "off";
+  const [web, setWeb] = useState(false);
   const top = useRef<HTMLHeadingElement>(null);
   useEffect(() => top.current?.focus(), []);
 
   const submit = async (ev: FormEvent) => {
     ev.preventDefault();
     setProblem(null);
+    const post = canPost && web, gap = post ? websiteGap(v) : null;
+    if (gap) return setProblem(gap);
     setBusy(true);
     try {
       const link = v.link.trim();
-      await api.saveAppEvent(e?.id ?? null, { ...v, endDate: v.endDate || null, link, button: link ? v.button ?? "Learn more" : null });
+      const { event } = await api.saveAppEvent(e?.id ?? null, { ...v, endDate: v.endDate || null, link, button: link ? v.button ?? "Learn more" : null });
+      if (post) return onSaved(await postToSite(event));
       onSaved(e ? "Saved." : v.listing === "Hidden" ? "Saved. It isn't in the app yet." : `${v.title.trim()} is in the app now.`);
     } catch (x) {
       setProblem(problemText(x));
@@ -172,7 +180,7 @@ function EventForm({ e, today, pictures, onCancel, onSaved }: { e: AppEvent | nu
     <form className="panel ev-form" onSubmit={(x) => void submit(x)} aria-labelledby={f("h")}>
       <div className="panel-head"><h2 id={f("h")} ref={top} tabIndex={-1}>{e ? "Change event" : "Add an event"}</h2></div>
       {e ? <p className="hint">A new date also changes the campaign in Salesforce. If the event is on warriorschoice.org too, change it there as well.</p>
-        : <p className="hint">This makes a campaign in Salesforce. To put an event on warriorschoice.org too, start from Website events: its sign-up campaign shows here by itself.</p>}
+        : <p className="hint">This makes a campaign in Salesforce, where sign-ups are kept.</p>}
       <div className="ev-fields">
         {!e && (
           <div className="field">
@@ -259,6 +267,14 @@ function EventForm({ e, today, pictures, onCancel, onSaved }: { e: AppEvent | nu
         ))}
       </fieldset>
 
+      {canPost && (
+        <fieldset>
+          <legend>On warriorschoice.org</legend>
+          <label className="check"><input type="checkbox" checked={web} onChange={(x) => setWeb(x.target.checked)} /> Put it on the website too</label>
+          <p className="hint">{site.mode === "test" ? "The website connection is still in test mode, so this goes to a private test list. Visitors won't see it." : "Visitors see it on the home page and the events page right away."} It needs a time, a place, details and a picture{v.kind !== "volunteer" && ", and a link for its button"}. Later changes are made under Website events.</p>
+        </fieldset>
+      )}
+
       <Preview v={v} />
 
       {problem && <p className="error" role="alert">{problem}</p>}
@@ -268,6 +284,26 @@ function EventForm({ e, today, pictures, onCancel, onSaved }: { e: AppEvent | nu
       </div>
     </form>
   );
+}
+
+/** What the website's event card can't do without. Checked before anything is saved. */
+function websiteGap(v: AppEventInput): string | null {
+  const gaps = [!v.time.trim() && "a time", !v.place.trim() && "a place", !v.details.trim() && "details", !v.image && "a picture", v.kind !== "volunteer" && !v.link.trim() && "a link for its button"].filter((x): x is string => Boolean(x));
+  return gaps.length ? `The website needs ${gaps.length > 1 ? `${gaps.slice(0, -1).join(", ")} and ${gaps[gaps.length - 1]}` : gaps[0]}. Add that, or leave the event off the website for now.` : null;
+}
+
+/** The event is saved by now, so a website that says no never loses it: staff are told where each part stands. */
+async function postToSite(e: AppEvent): Promise<string> {
+  const event: EventInput = {
+    date: e.date, time: e.time, title: e.title, description: e.details, place: e.place, image: e.image, mapAddress: e.address, mapUrl: "",
+    ...(e.kind === "volunteer" ? { button: "signup", link: "", buttonText: "", campaign: { kind: "existing", id: e.id } } : { button: "link", link: e.link, buttonText: e.button ?? LINK_BUTTON, campaign: null }),
+  };
+  try {
+    const d = await api.saveWebsiteEvent((await api.websiteEvents()).version, "upcoming", undefined, event);
+    return d.mode === "test" ? `${e.title} is saved, and on the website's private test list. Visitors can't see it yet.` : `${e.title} is saved, and on the website.`;
+  } catch (x) {
+    return `${e.title} is saved here, but it isn't on the website. ${eventError(x)} Add it there from Website events.`;
+  }
 }
 
 /** The card as people will see it. Nothing on it can be pressed here. */

@@ -7,12 +7,14 @@ import type { PracticeLog, PracticeSession } from "../lib/practice";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
-import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberPlace, type MemberVolunteering } from "../lib/member-events";
+import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberPlace, type MemberVolunteering, type StillToAsk } from "../lib/member-events";
+import type { MyCard, MyTable } from "../lib/event-plan";
 import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { MemberAttendance } from "../lib/attendance-types";
+import type { CartItem, MemberShop } from "../lib/shop";
 import type { GivingHistory } from "../lib/giving";
 import type { ClassDates } from "../lib/class-dates";
 import type { FormTimeSend } from "../lib/form-time";
@@ -31,6 +33,9 @@ export const peerPhotoUrl = (ref: string) => `/api/member/photo/of/${encodeURICo
 
 /** The photo on a community post, by the ref the post came with. */
 export const postPhotoUrl = (ref: string) => `/api/member/forum/photo/${encodeURIComponent(ref)}`;
+
+/** The photo of someone at their table who chose to show it. */
+export const tablePhotoUrl = (ref: string) => `/api/member/table/photo/${encodeURIComponent(ref)}`;
 
 /** A sponsor listing's photos and videos, by the refs its list came with. */
 export const sponsorMedia = (l: Sponsorship): ShownMedia[] => l.media.map(({ ref, ...m }) => {
@@ -62,6 +67,9 @@ export const memberApi = {
   myClass: () => send<MemberClass>("/api/member/class"),
   course: () => send<MemberCourse>("/api/member/course"),
   attendance: () => send<MemberAttendance>("/api/member/attendance"),
+  makeupLink: (week: number) => post<{ week: number; sent: true }>("/makeup-link", { week }),
+  shop: () => send<MemberShop>("/api/member/shop"),
+  shopCheckout: (items: CartItem[]) => post<{ url: string | null }>("/shop/checkout", { items }),
   classDates: () => send<ClassDates>("/api/member/class-dates"),
   /** Both null: any time works. */
   pickDates: (from: string | null, to: string | null) => post<ClassDates>("/class-dates", { from, to }),
@@ -84,6 +92,11 @@ export const memberApi = {
   events: () => send<MemberEvents>("/api/member/events"),
   /** agree = they just ticked the box for the volunteer policies on this page. */
   signUp: (ref: string, going: boolean, agree = false) => post<{ event: MemberEvent }>("/events", { event: ref, going, ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
+  /** After signing up, if they like: how they heard about WCF, and their state. */
+  aboutMe: (ref: string, heard: string | null, state: string | null) => post<StillToAsk>("/events/about", { event: ref, heard, state }),
+  /** Their own table at an event, and their card for the others there. */
+  tables: () => send<{ tables: MyTable[] }>("/api/member/table"),
+  saveCard: (ref: string, card: MyCard) => post<{ table: MyTable }>("/table/card", { event: ref, ...card }),
   volunteering: () => send<MemberVolunteering>("/api/member/volunteering"),
   offer: (skills: string[], zip: string | null, agree: boolean) =>
     post<MemberVolunteering>("/volunteering", { skills, ...(zip ? { zip } : {}), ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
@@ -188,6 +201,9 @@ function waitText(seconds: unknown): string {
 export function memberError(e: unknown): string {
   if (!(e instanceof ApiError)) return "We can't reach WCF right now. Check your internet connection and try again.";
   switch (e.code) {
+    case "not_available": return "Something in your cart just sold out, or there aren't that many left. We've updated the shop below.";
+    case "shop_closed": return "The shop is closed right now. Try again later.";
+    case "shop_unavailable": return "The shop didn't answer. Wait a minute and try again.";
     case "bad_signin": return "That email address and password don't match. Check both, or choose \"Forgot your password?\"";
     case "bad_code": return "That code isn't right. Check the latest email from WCF and type the 6 digits again.";
     case "code_expired": return "That code has run out. Choose \"Send the code again\" for a new one.";
@@ -229,6 +245,8 @@ export function memberError(e: unknown): string {
     case "not_set_up": return "Member accounts aren't open yet.";
     case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
     case "too_late": return "Ratings close a week after each session.";
+    case "no_makeup": return "That make-up isn't open any more. Reload the page to see where it stands.";
+    case "no_email": return "WCF doesn't have an email address for you. Email info@warriorschoice.org and we'll fix that.";
     case "no_class": return "You're not in a class right now, so there's nothing to rate.";
     case "incomplete": return "Some questions don't have an answer yet. Answer every question, then send again.";
     case "bad_answer": return "Some answers couldn't be read. Check each question has one choice picked, and written answers are under 4,000 characters.";

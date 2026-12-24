@@ -1,8 +1,8 @@
 import type { DueReminder } from "../lib/handler";
-import { onLink } from "../lib/router";
 import { longDay } from "./parts";
 
-function when(r: DueReminder): string {
+/** When a record is due, in words. */
+export function dueWhen(r: DueReminder): string {
   if (r.days > 1) return `Due ${longDay(r.dueOn)}, in ${r.days} days`;
   if (r.days === 1) return `Due tomorrow, ${longDay(r.dueOn)}`;
   if (r.days === 0) return "Due today";
@@ -11,10 +11,10 @@ function when(r: DueReminder): string {
 }
 
 /**
- * Dog records coming due (30 days ahead) or past due, from the next due dates handlers give with their records.
- * On My steps it links to My dog, where the new record is added; a newer record of the same kind ends the reminder.
+ * On My dog: dog records coming due (30 days ahead) or past due, from the next due dates handlers give with their records.
+ * A newer record of the same kind ends the reminder. My steps lists the same ones under To do.
  */
-export function DueReminders({ items, link = false }: { items: DueReminder[] | undefined; link?: boolean }) {
+export function DueReminders({ items }: { items: DueReminder[] | undefined }) {
   if (!items?.length) return null;
   const past = items.some((r) => r.days < 0);
   return (
@@ -24,14 +24,11 @@ export function DueReminders({ items, link = false }: { items: DueReminder[] | u
         {items.map((r) => (
           <li key={`${r.dog}-${r.what}-${r.dueOn}`} className={r.days < 0 ? "past" : undefined}>
             <strong>{r.dog}: {r.what}</strong>
-            <span>{when(r)}</span>
+            <span>{dueWhen(r)}</span>
           </li>
         ))}
       </ul>
-      <p className="hint">{link
-        ? "When you have the new record, add it on My dog with the date the next one is due. The reminder then goes away."
-        : "When you have the new record, add it below with the date the next one is due. The reminder then goes away."}</p>
-      {link && <p><a href="/member/dog" onClick={onLink} className="btn-line">Go to My dog</a></p>}
+      <p className="hint">When you have the new record, add it below with the date the next one is due. The reminder then goes away.</p>
     </section>
   );
 }

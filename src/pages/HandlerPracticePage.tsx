@@ -4,6 +4,7 @@ import { QUIET_DAYS, minutesText, type StaffPracticeRow } from "../lib/practice"
 import { PRACTICE_SPANS, navigate, type PracticeSpan } from "../lib/router";
 import { useData } from "../lib/useData";
 import { PersonLink, Section } from "../components/Section";
+import { Filter } from "../components/Filter";
 
 /**
  * Service Dog: what handlers log in the member app's Practice log, so trainers see real numbers between visits.
@@ -18,13 +19,13 @@ export function HandlerPracticePage({ weeks }: { weeks: PracticeSpan }) {
         <h1>Handler practice</h1>
         <p className="fresh">Minutes and skills handlers log in the member app. Weeks start on Monday.</p>
       </div>
-      <div className="chips" role="group" aria-label="How many weeks">
+      <Filter label="Period">
         {PRACTICE_SPANS.map((w) => (
           <button key={w} type="button" className="chip" aria-pressed={weeks === w} onClick={() => navigate(w === 8 ? "/service-dog/practice" : `/service-dog/practice?weeks=${w}`)}>
             {w} weeks
           </button>
         ))}
-      </div>
+      </Filter>
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (

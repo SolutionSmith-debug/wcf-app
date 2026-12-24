@@ -14,7 +14,7 @@
 
 import { Hono } from "hono";
 import { accountStatus } from "./accounts";
-import { cleanK9, cleanSearch, useMock } from "./data";
+import { SEARCHABLE, cleanK9, cleanSearch, useMock } from "./data";
 import { handleSfError, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
 import { mockK9, mockMoveStage, mockPerson, mockSearch } from "./mock";
 import { mockMyTrack, myTrack } from "./my-track";
@@ -185,11 +185,12 @@ const SAMPLE_DOGS = [
 ];
 function mockFind(q: string): FindData {
   const t = q.toLowerCase();
-  return cleanFind({
-    query: q, people: mockSearch(q).people,
-    cohorts: SAMPLE_COHORTS.filter((c) => c.name.toLowerCase().includes(t)),
-    dogs: SAMPLE_DOGS.filter((d) => d.name.toLowerCase().includes(t)), hidden: [],
-  }, "https://example.invalid");
+  const holds = (name: string) => (t.length === 1 ? name.toLowerCase().startsWith(t) : name.toLowerCase().includes(t));
+  // Sample people have made-up ids that the check on real ones drops, so they are added after it.
+  return { ...cleanFind({
+    query: q,
+    cohorts: SAMPLE_COHORTS.filter((c) => holds(c.name)), dogs: SAMPLE_DOGS.filter((d) => holds(d.name)), hidden: [],
+  }, "https://example.invalid"), people: mockSearch(q).people.slice(0, 8) };
 }
 
 /** Only the lines that are this track's news. On no track: all of them. */
@@ -291,7 +292,7 @@ tools.post("/find", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   if (!b || typeof b.q !== "string" || Object.keys(b).length !== 1) return c.json({ error: "bad_query" }, 400);
   const q = b.q.replace(/[\u0000-\u001F\u007F]/g, " ").trim();
-  if (q.length < 2 || q.length > 80) return c.json({ error: "bad_query" }, 400);
+  if (!SEARCHABLE.test(q) || q.length > 80) return c.json({ error: "bad_query" }, 400);
   if (useMock(c.env, c.req.url)) return c.json(mockFind(q));
   const s = c.get("session");
   try {
