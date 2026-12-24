@@ -51,7 +51,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   each contact with its references. The reviewer role may read the health answers (Seth, Dec 23 2026); they load only when asked for and each
   look is logged. Answers, reference names, notes and outcomes never go in the audit log. Agents never get the review page or its counts.
 - Handler training lessons (`/member/training/<n>`, `src/member/Lesson.tsx`, `worker/training-lesson.ts`; Seth, Dec 23 2026: "The quizzes are
-  only to check the knowledge that they learned"): slides in order with their notes, then the files, then the quiz. The text is WCF's
+  only to check the knowledge that they learned"): slides in order, each with its written part, then the files, then the quiz. The text is WCF's
   licensed material: only in Salesforce (`Lesson__c`), never in this repo (the sample lesson is invented). A passage the October 2026
   review found unsafe or wrong is held back and says so until A.J. approves it, and a medical one until a vet does too.
 - `DEV_MOCK=1` serves fictional sample data, honoured only on localhost.
@@ -133,8 +133,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Practice log: today unless they press Change, recent skills first (`src/member/SkillPills.tsx`, also on My steps), the note folded, three sessions shown.
 - My dog: three choices, one form open at a time, the file asked for first. A due record's button opens the record form with the same kind and "What's due":
   a reminder ends only when both match. `#train-h`, `#receipt-h`, `#record-h` and `#record-h-2` (the second one due) open a form.
-- Training: tabs Modules and 3D dog (only where drafts may be seen; the 3D dog has no menu line). A module has tabs Lesson, Quiz and Sign, and
-  opens on Lesson, or Sign when that is all that's left. The quiz is never locked behind the lesson. `src/lib/training-next.ts` says what's next.
+- Training: tabs Modules and 3D dog (only where drafts may be seen; the 3D dog has no menu line). `src/lib/training-next.ts` says what's next.
+- A module is one path (Seth, Dec 23 2026: "You should have to go through the slides supplemented with the module written portion, but focused
+  on the slides, and then you get to the quizzes at the end"): it opens on the slides, one at a time in order, the written part under each. The
+  quiz opens after the last slide and Sign after passing. Once a quiz was sent, every slide and the next try are open. How many slides were
+  seen stays in that browser (`src/member/slides-kept.ts`; the notices say so), so it is a guide, not proof: the quiz is what checks.
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
 ## Volunteer and donor accounts (Seth, Dec 23 2026)

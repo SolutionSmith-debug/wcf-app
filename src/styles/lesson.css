@@ -1,22 +1,25 @@
-/* A training module's lesson (src/member/Lesson.tsx): one slide at a time, its notes under it. */
-.ls-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 16px; }
+/* A training module's lesson (src/member/Lesson.tsx): one slide at a time, its written part under it. */
+.ls-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
 .ls-pick label { font-weight: 700; }
 .ls-pick select { flex: 1 1 240px; }
 .lesson h3 { scroll-margin-top: 84px; outline-offset: 6px; }
 .last-try { border-left: var(--bar) solid var(--edge); padding-left: 12px; margin: 0 0 12px; }
 .last-try p { margin: 0 0 4px; }
 
+/* How far through the slides. */
+.ls-bar { height: 6px; margin-bottom: 12px; border-radius: 3px; background: var(--chip); overflow: hidden; }
+.ls-bar span { display: block; height: 100%; background: var(--ink); }
+
 /* The slide keeps the deck's black in light and dark. */
-.ls-slide { background: #0D0D0D; color: #fff; border: 1px solid var(--line); border-top: 6px solid #DB0000; border-radius: var(--r3); padding: clamp(18px, 4vw, 32px); }
-.ls-slide h3, .ls-part h3 { font-size: clamp(22px, 15px + 1.8vw, 30px); line-height: 1.15; margin: 0; }
+.ls-slide { background: #0D0D0D; color: #fff; border: 1px solid var(--line); border-top: 6px solid #DB0000; border-radius: var(--r3); padding: clamp(20px, 5vw, 48px); min-height: clamp(260px, 44vw, 420px); display: flex; flex-direction: column; justify-content: center; }
+.ls-slide h3 { font-size: clamp(26px, 16px + 2.6vw, 40px); line-height: 1.15; margin: 0; }
 .ls-kicker { margin: 0 0 6px; font-size: 14px; font-weight: 700; letter-spacing: .06em; color: #D6D7D8; }
-.ls-slide ul { margin: 16px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 18px; line-height: 1.4; }
+.ls-slide ul { margin: 16px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 12px; font-size: clamp(18px, 15px + .8vw, 22px); line-height: 1.4; }
 .ls-slide li::marker { color: #D6D7D8; }
 .ls-slide .ls-bold { font-weight: 700; }
 .ls-slide .ls-in { margin-left: 20px; }
 .ls-slide-tag { font-weight: 700; }
 .ls-slide-note { display: block; margin-top: 4px; padding-left: 10px; border-left: 3px solid #fff; font-size: 16px; font-weight: 400; color: #EBEBEB; }
-.ls-part { border-left: 6px solid #DB0000; padding: 4px 0 4px 14px; }
 
 .ls-notes { max-width: 72ch; margin-top: 20px; overflow-wrap: anywhere; }
 .ls-notes-head { margin: 0 0 8px; color: var(--muted); font-size: 14px; font-weight: 700; }
@@ -46,8 +49,21 @@
   .ls-table td:not(:first-child)::before { content: attr(data-head) ": "; color: var(--muted); }
 }
 
-.ls-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ls-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.ls-nav-end { justify-content: flex-end; }
 .ls-nav > * { flex: 0 1 180px; }
 .packet { display: flex; flex-direction: column; gap: 2px; margin: 0; padding-top: 14px; border-top: 1px solid var(--line); }
 .packet a { align-self: flex-start; font-weight: 700; }
 .quiz-form { outline: none; }
+
+/* A module's parts in order: slides, quiz, signing. */
+.mod-path ol { display: flex; gap: 4px; margin: 0 0 16px; padding: 0; list-style: none; box-shadow: inset 0 -1px 0 var(--line); }
+.mod-path li { flex: 0 1 180px; }
+.mod-path li > * { display: flex; flex-direction: column; justify-content: center; gap: 1px; height: 100%; min-height: 58px; padding: 8px 12px; border-bottom: var(--bar) solid transparent; color: var(--soft); font-size: 16px; line-height: 1.25; text-decoration: none; }
+.mod-path b { font-weight: 400; }
+.mod-path a:hover { color: var(--ink); border-bottom-color: var(--edge); }
+.mod-path a[aria-current] { color: var(--ink); border-bottom-color: #DB0000; }
+.mod-path a[aria-current] b { font-weight: 700; }
+.mod-path a:focus-visible { outline-offset: -3px; }
+.mod-path .tab-state { display: flex; align-items: center; gap: 4px; }
+.mod-path svg { flex: none; }

@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CONTACT_EMAIL } from "../legal/links";
 import { Icon } from "../components/Icon";
 import { PageTabs } from "../components/PageTabs";
 import { monthDay } from "../lib/format";
 import { navigate, onLink, type ModuleView } from "../lib/router";
+import { slidesOpen } from "../lib/slides-seen";
 import { canDoNow, nextModule, signLeft } from "../lib/training-next";
 import type { QuizAnswers, QuizQuestion, ReviewItem, TrainingCard, TrainingModule, TrainingTry } from "../lib/training-types";
 import { memberApi, memberError } from "./api";
 import { LessonView } from "./Lesson";
+import { keepSlidesSeen, slidesSeen } from "./slides-kept";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 
 /** "Tuesday, December 22 at 3:00 PM ET". */
@@ -35,7 +37,7 @@ const passMarkText = (m: TrainingCard) => (m.passMark >= 100 ? "Every answer mus
 const sizeUp = (m: TrainingCard) => [m.questions ? `${m.questions} questions` : null, m.minutes ? `about ${m.minutes} minutes` : null].filter(Boolean).join(", ");
 
 /**
- * Training: every module, in order, and where the handler stands in each. A module has tabs for its lesson, its quiz and signing.
+ * Training: every module, in order, and where the handler stands in each. A module is one path: its slides, then its quiz, then signing.
  * drafts: the 3D dog's draft lessons can be seen here (worker/dog-lessons.ts), so Training has a tab for them.
  */
 export function TrainingPage({ n, view, drafts, onEnd }: { n?: number; view?: ModuleView; drafts: boolean; onEnd: (why: string) => void }) {
@@ -123,10 +125,27 @@ function ModuleList({ drafts, onEnd }: { drafts: boolean; onEnd: (why: string) =
   );
 }
 
-/** A tab's second line: where they stand in it. */
-const tabLabel = (name: string, state: string) => <>{name}<span className="tab-state">{state}</span></>;
+interface PathStep { view: ModuleView; name: string; state: string; open: boolean }
 
-function quizTab(d: TrainingModule): string {
+/** The parts of a module in order, under its title. One that isn't open yet has a lock, and says what opens it. */
+function ModulePath({ n, on, steps }: { n: number; on: ModuleView; steps: PathStep[] }) {
+  return (
+    <nav className="mod-path" aria-label={`Module ${n}`}>
+      <ol>
+        {steps.map((s, i) => {
+          const text = <><b>{i + 1}. {s.name}</b><span className="tab-state">{!s.open && <Icon name="lock" size={14} />}{s.state}</span></>;
+          return (
+            <li key={s.view}>
+              {s.open ? <a href={`/member/training/${n}?tab=${s.view}`} onClick={onLink} aria-current={on === s.view ? "step" : undefined}>{text}</a> : <span className="mod-path-off">{text}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function quizState(d: TrainingModule): string {
   const m = d.module;
   if (m.passed) return "Passed";
   if (m.state === "waiting") return "Being marked";
@@ -135,7 +154,7 @@ function quizTab(d: TrainingModule): string {
   return m.questions ? `${m.questions} questions` : "Not ready";
 }
 
-/** Opens another tab of the module and moves to its heading: the button that was pressed is gone with the tab it was in. */
+/** Opens another part of the module and moves to its heading: the button that was pressed is gone with the part it was in. */
 function goTo(n: number, view: ModuleView) {
   navigate(`/member/training/${n}?tab=${view}`);
   requestAnimationFrame(() => document.getElementById(`${view}-h`)?.focus({ preventScroll: true }));
@@ -145,14 +164,22 @@ function ModulePage({ n, view, onEnd }: { n: number; view?: ModuleView; onEnd: (
   const get = useCallback(() => memberApi.trainingModule(n), [n]);
   const r = useMemberRead(get, onEnd);
   const [result, setResult] = useState<TrainingTry | null>(null);
-  // Picked once, so signing or passing doesn't move them to another tab.
+  // Picked once, so signing or passing doesn't move them to another part.
   const first = useRef<ModuleView | null>(null);
   const d = r.data;
   const m = d?.module;
   const signs = !!d && (d.module.ackNeeded || !!d.ack || !!d.ackSignedOn);
+  const [seen, setSeen] = useState(() => slidesSeen(n));
+  const onSeen = useCallback((count: number) => setSeen((x) => Math.max(x, count)), []);
+  const slides = d?.lesson?.steps.length ?? 0;
+  // Once a quiz was sent, the slides are done: they can look at any of them, and another try doesn't start with all of them again.
+  const sent = !!m && !!d && (m.passed || m.state === "waiting" || d.tries.length > 0);
+  const quizOpen = sent || seen >= slides;
+  const signOpen = !!m && !!d && (m.passed || !!d.ackSignedOn || m.questions === 0);
+  useEffect(() => { if (slides) keepSlidesSeen(n, sent ? 0 : Math.min(seen, slides)); }, [n, sent, seen, slides]);
   if (d && !first.current) first.current = signs && signLeft(d.module) ? "sign" : "lesson";
-  const on = view && (view !== "sign" || signs) ? view : first.current ?? "lesson";
-  const tab = (v: ModuleView, label: ReactNode) => ({ href: `/member/training/${n}?tab=${v}`, label, on: on === v });
+  const asked = view ?? first.current ?? "lesson";
+  const on = (asked === "sign" && !(signs && signOpen)) || (asked === "quiz" && !quizOpen) ? "lesson" : asked;
   return (
     <>
       <p className="back"><a href="/member/training" onClick={onLink}>All modules</a></p>
@@ -162,20 +189,20 @@ function ModulePage({ n, view, onEnd }: { n: number; view?: ModuleView; onEnd: (
       {d && m && (
         <>
           <p className="lede">{m.title}</p>
-          {m.summary && <p className="wrap">{m.summary}</p>}
+          {m.summary && (!d.lesson || m.state === "locked") && <p className="wrap">{m.summary}</p>}
           {m.state === "locked" ? (
             <p className="notice-plain">This module opens once you finish Module {m.lockedBy ?? 0}. Your trainer can also open it for you.</p>
           ) : (
             <>
-              <PageTabs label={`Module ${n}`} className="state-tabs" tabs={[
-                tab("lesson", tabLabel("Lesson", d.lesson ? `${d.lesson.steps.length} parts` : d.files.length ? "To read" : "Not ready")),
-                tab("quiz", tabLabel("Quiz", quizTab(d))),
-                ...(signs ? [tab("sign", tabLabel("Sign", d.ackSignedOn ? `Signed ${monthDay(d.ackSignedOn)}` : "Needed"))] : []),
+              <ModulePath n={n} on={on} steps={[
+                { view: "lesson", name: d.lesson ? "Slides" : "Reading", open: true, state: !d.lesson ? (d.files.length ? "To read" : "Not ready") : quizOpen ? "All seen" : `${slidesOpen(slides, seen, false)} of ${slides} seen` },
+                { view: "quiz", name: "Quiz", open: quizOpen, state: quizOpen ? quizState(d) : "After the slides" },
+                ...(signs ? [{ view: "sign" as const, name: "Sign", open: signOpen, state: d.ackSignedOn ? `Signed ${monthDay(d.ackSignedOn)}` : signOpen ? "Needed" : "After you pass" }] : []),
               ]} />
-              {/* Every tab stays on the page, so answers typed in the quiz are still there after a look at the lesson. */}
+              {/* Every part stays on the page, so answers typed in the quiz are still there after another look at the slides. */}
               <div hidden={on !== "lesson"}>
                 {d.lesson ? (
-                  <LessonView lesson={d.lesson} n={n} onQuiz={m.passed ? undefined : () => goTo(n, "quiz")} after={<Reading d={d} n={n} />} />
+                  <LessonView lesson={d.lesson} n={n} open={slidesOpen(slides, seen, sent)} onSeen={onSeen} onQuiz={m.passed ? undefined : () => goTo(n, "quiz")} after={<Reading d={d} n={n} />} />
                 ) : (
                   <>
                     <Reading d={d} n={n} />
@@ -183,7 +210,7 @@ function ModulePage({ n, view, onEnd }: { n: number; view?: ModuleView; onEnd: (
                   </>
                 )}
               </div>
-              <div hidden={on !== "quiz"}>
+              {quizOpen && <div hidden={on !== "quiz"}>
                 {result && <ResultBox t={result} onSign={signs && !d.ackSignedOn ? () => goTo(n, "sign") : undefined} />}
                 {d.canTry && d.quiz ? (
                   <Quiz n={n} m={m} last={d.tries[0]} questions={d.quiz} onDone={(t) => { setResult(t); r.retry(); }} />
@@ -192,8 +219,8 @@ function ModulePage({ n, view, onEnd }: { n: number; view?: ModuleView; onEnd: (
                 )}
                 {d.tries.length > 0 && <Tries tries={d.tries} />}
                 {d.review && d.review.length > 0 && <Review items={d.review} />}
-              </div>
-              {signs && (
+              </div>}
+              {signs && signOpen && (
                 <div hidden={on !== "sign"}>
                   {d.ack ? <Acknowledgment n={n} ack={d.ack} onSigned={r.retry} /> : (
                     <section className="panel" aria-labelledby="sign-h">
@@ -216,7 +243,7 @@ function ModulePage({ n, view, onEnd }: { n: number; view?: ModuleView; onEnd: (
 function LastTry({ t }: { t: TrainingTry }) {
   return (
     <div className="last-try">
-      <p><strong>Last try: {t.points} of {t.possible} points, {t.needed} needed.</strong> {t.toReview.length > 0 && "Before you try again, go over these parts of the lesson:"}</p>
+      <p><strong>Last try: {t.points} of {t.possible} points, {t.needed} needed.</strong> {t.toReview.length > 0 && "Before you try again, go over these again:"}</p>
       {t.toReview.length > 0 && <ul className="plain-list">{t.toReview.map((s) => <li key={s}>{s}</li>)}</ul>}
     </div>
   );
@@ -236,7 +263,7 @@ function Reading({ d, n }: { d: TrainingModule; n: number }) {
         <p className="empty">Your trainer will share the reading for this module.</p>
       ) : (
         <>
-          <p>{d.lesson ? "The same material as the lesson, as files." : d.module.passed ? "Keep these for when you need them." : "Read these before you take the quiz."}</p>
+          <p>{d.lesson ? "The same material as the slides, as files." : d.module.passed ? "Keep these for when you need them." : "Read these before you take the quiz."}</p>
           <ul className="rows">
             {d.files.map((f) => (
               <li key={f.f}>
@@ -340,7 +367,7 @@ function Quiz({ n, m, last, questions, onDone }: { n: number; m: TrainingCard; l
       {questions.some((q) => q.type === "written") && <p className="hint">Your trainer marks the written answers, so those results take a little longer.</p>}
       {!started && (
         <>
-          <p>Your answers are saved only when you send them, so go through the lesson first.</p>
+          <p>Your answers are saved only when you send them, so finish it in one go.</p>
           <button type="button" className="btn-red" onClick={() => setStarted(true)}>Start the quiz</button>
         </>
       )}

@@ -1094,15 +1094,15 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".ls-held");
   }],
   ["/member/training/1 (lesson, a table)", async () => {
-    await t.page.click(".ls-nav .btn-red");
+    await t.page.click(".ls-nav .btn-red >> nth=0");
     await t.page.waitForSelector(".ls-table");
   }],
   ["/member/training/1 (lesson, its last part with the files)", async () => {
-    await t.page.click(".ls-nav .btn-red");
+    await t.page.click(".ls-nav .btn-red >> nth=0");
     await t.page.waitForSelector("#read-h");
   }],
   ["/member/training/1 (quiz)", async () => {
-    await t.page.click(".ls-nav .btn-red:has-text('Go to the quiz')");
+    await t.page.click(".ls-nav .btn-red:has-text('Go to the quiz') >> nth=0");
     await t.page.click("button:has-text('Start the quiz')");
     await t.page.waitForSelector(".quiz");
   }],

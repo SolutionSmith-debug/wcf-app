@@ -375,6 +375,11 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             It is never sent to WCF. &ldquo;Back to WCF&rsquo;s order&rdquo; clears the pins and the order, and clearing this site&rsquo;s data in the browser clears all of it.
           </li>
           <li>
+            <strong>Training slides.</strong> If you train as a dog handler, the browser remembers how many slides of a module you have
+            seen on that device, so the module goes on where you stopped and its quiz opens after the last slide. It is never sent to WCF,
+            and it is cleared when you send that quiz.
+          </li>
+          <li>
             <strong>The bot check.</strong> When WCF switches on its bot check, the create-account and new-password pages show
             Cloudflare Turnstile in a small frame from Cloudflare. That frame may keep its own strictly necessary item for the check.
             It isn&rsquo;t used for advertising. See the members&rsquo; <a href="/member/privacy">privacy notice</a>.
@@ -720,12 +725,13 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             advertising, and it never sees your email address, code or password.
           </li>
         </ul>
-        <h2>Text size, read-aloud and the menu</h2>
+        <h2>What your browser remembers, and read-aloud</h2>
         <p>
           The text size you choose, whether you leave &ldquo;Reading help&rdquo; open, and whether you hide the menu are kept in your
           browser on that device, not sent to WCF. So is how you lay the menu out: the groups you leave open, the pages you pin, the
           order you choose, and that the app folded the Resiliency group for you when you finished. Anyone who uses the same
-          browser sees the menu the same way. &ldquo;Read this page aloud&rdquo; uses
+          browser sees the menu the same way. If you train as a dog handler, your browser also remembers how many slides of a module
+          you have seen, until you send its quiz. &ldquo;Read this page aloud&rdquo; uses
           a voice that runs on your own phone or computer, so the words on the page aren&rsquo;t sent anywhere. If your device has no
           voice of its own, the button doesn&rsquo;t appear.
         </p>
