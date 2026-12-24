@@ -1,5 +1,5 @@
 /**
- * WCF_AppViews: the section pages of the WCF web app (People & Intake, Resiliency, Service Dog,
+ * WCF_AppViews: the section pages of the WCF web app (People, Resiliency, Service Dog,
  * Systems & Governance), called through WCF_AppApi AS THE SIGNED-IN STAFF USER.
  *
  * "with sharing" + USER_MODE queries: each person sees only what Salesforce lets them see. Each
@@ -19,7 +19,7 @@ public with sharing class WCF_AppViews {
     /** People no longer looking for a place: never listed as new interest or a new intake (as in the daily summary). */
     public static final Set<String> NOT_LOOKING = new Set<String>{ 'Declined', 'Disqualified', 'Removed' };
 
-    // ── People & Intake ──────────────────────────────────────────────────────
+    // ── People ──────────────────────────────────────────────────────
 
     public static Map<String, Object> intake() {
         Date today = WCF_AppApi.todayEt();
@@ -37,7 +37,7 @@ public with sharing class WCF_AppViews {
 
         try {
             List<Contact> invited = [SELECT Id, Name, FirstName, LastName, Interest_Date__c FROM Contact
-                WHERE Interest_Status__c = 'Intake Invited' WITH USER_MODE ORDER BY Interest_Date__c LIMIT :MAX_ROWS];
+                WHERE Interest_Status__c = 'Intake Invited' WITH USER_MODE ORDER BY Interest_Date__c ASC NULLS LAST LIMIT :MAX_ROWS];
             Set<Id> dup = possibleDuplicates(invited);
             List<Object> rows = new List<Object>();
             for (Contact c : invited) {
@@ -48,13 +48,17 @@ public with sharing class WCF_AppViews {
             out.put('invited', block(rows));
         } catch (Exception e) { out.put('invited', unavailable()); }
 
-        try {
-            List<Object> rows = new List<Object>();
-            for (Contact c : [SELECT Id, Name, Interest_Date__c FROM Contact WHERE Interest_Status__c = 'Awaiting Cohort'
-                    WITH USER_MODE ORDER BY Interest_Date__c LIMIT :MAX_ROWS])
-                rows.add(personRow(c.Id, c.Name, c.Interest_Date__c, today, 'Awaiting Cohort'));
-            out.put('awaitingCohort', block(rows));
-        } catch (Exception e) { out.put('awaitingCohort', unavailable()); }
+        // Everyone at one step, longest wait first. "Interested" and "Assessed" are people between two steps: nothing else lists them.
+        for (List<String> step : new List<List<String>>{ new List<String>{ 'interested', 'Interested' }, new List<String>{ 'assessed', 'Assessed' }, new List<String>{ 'awaitingCohort', 'Awaiting Cohort' } }) {
+            String status = step[1];
+            try {
+                List<Object> rows = new List<Object>();
+                for (Contact c : [SELECT Id, Name, Interest_Date__c FROM Contact WHERE Interest_Status__c = :status
+                        WITH USER_MODE ORDER BY Interest_Date__c ASC NULLS LAST LIMIT :MAX_ROWS])
+                    rows.add(personRow(c.Id, c.Name, c.Interest_Date__c, today, status));
+                out.put(step[0], block(rows));
+            } catch (Exception e) { out.put(step[0], unavailable()); }
+        }
 
         try {
             DateTime sinceDt = WCF_AppReports.midnightEt(since);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { onLink, type Route } from "../lib/router";
-import { TRACK_LABEL, offered, pageLabel, type MyTrack } from "../lib/tracks";
+import { TRACK_LABEL, offered, type MyTrack } from "../lib/tracks";
 import type { SessionInfo } from "../lib/types";
 import { LegalFooter } from "./LegalFooter";
 import { ANNOUNCER_ID } from "../lib/announce";
@@ -26,7 +26,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/time", label: "My time", route: "time" },
   ] },
   { id: "programs", label: "Programs", items: [
-    { href: "/people", label: "People & Intake", route: "people" },
+    { href: "/people", label: "People", route: "people" },
     { href: "/resiliency", label: "Resiliency", route: "resiliency" },
     { href: "/drop-off", label: "Where people drop off", route: "dropoff" },
     { href: "/progress", label: "Participant progress", route: "progress" },
@@ -67,7 +67,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
 const PAGES = NAV.flatMap((g) => g.items);
 /** The menu for this person: on a track, only the pages it offers, and no group left empty. */
 export const menuFor = (mine: MyTrack): typeof NAV =>
-  NAV.map((g) => ({ ...g, items: g.items.filter((x) => offered(mine, x.route)).map((x) => ({ ...x, label: pageLabel(mine, x.route, x.label) })) })).filter((g) => g.items.length > 0);
+  NAV.map((g) => ({ ...g, items: g.items.filter((x) => offered(mine, x.route)) })).filter((g) => g.items.length > 0);
 /** The menu as OwnMenu takes it. Every link there is, and the ones this person is offered. */
 const asGroups = (nav: typeof NAV): MenuGroup[] => nav.map((g) => ({ ...g, items: g.items.map((x) => ({ id: x.route, href: x.href, label: x.label })) }));
 export const EVERY_PAGE = asGroups(NAV);
@@ -77,7 +77,7 @@ const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) =
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", runClass: "Run a class", classSlides: "Class slides", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
+  home: "Home", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", runClass: "Run a class", classSlides: "Class slides", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",

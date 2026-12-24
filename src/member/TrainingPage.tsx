@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CONTACT_EMAIL } from "../legal/links";
-import { onLink } from "../lib/router";
+import { Icon } from "../components/Icon";
+import { PageTabs } from "../components/PageTabs";
+import { monthDay } from "../lib/format";
+import { navigate, onLink, type ModuleView } from "../lib/router";
+import { slidesOpen } from "../lib/slides-seen";
+import { canDoNow, nextModule, signLeft } from "../lib/training-next";
 import type { QuizAnswers, QuizQuestion, ReviewItem, TrainingCard, TrainingModule, TrainingTry } from "../lib/training-types";
 import { memberApi, memberError } from "./api";
 import { LessonView } from "./Lesson";
+import { keepSlidesSeen, slidesSeen } from "./slides-kept";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 
 /** "Tuesday, December 22 at 3:00 PM ET". */
@@ -21,16 +27,31 @@ function stateText(m: TrainingCard): string {
   if (m.state === "done") return "Done";
   if (m.state === "locked") return m.lockedBy !== null ? `Opens after Module ${m.lockedBy}` : "Not open yet";
   if (m.state === "waiting") return "Your trainer is marking your written answers";
-  if (m.passed && m.ackNeeded && !m.ackSigned) return "Passed. Sign the acknowledgment to finish";
+  if (signLeft(m)) return "Passed. Sign the acknowledgment to finish";
   if (m.retakeAt) return `You can take the quiz again ${whenEt(m.retakeAt)}`;
-  return m.lastTry ? "Ready for another try" : "Ready to start";
+  return m.lastTry ? "Try the quiz again" : "Start here";
 }
 
 const passMarkText = (m: TrainingCard) => (m.passMark >= 100 ? "Every answer must be right to pass" : `Pass mark ${m.passMark}%`);
 
-/** Training: every module, in order, and where the handler stands in each. */
-export function TrainingPage({ n, onEnd }: { n?: number; onEnd: (why: string) => void }) {
-  return n === undefined ? <ModuleList onEnd={onEnd} /> : <ModulePage key={n} n={n} onEnd={onEnd} />;
+const sizeUp = (m: TrainingCard) => [m.questions ? `${m.questions} questions` : null, m.minutes ? `about ${m.minutes} minutes` : null].filter(Boolean).join(", ");
+
+/**
+ * Training: every module, in order, and where the handler stands in each. A module is one path: its slides, then its quiz, then signing.
+ * drafts: the 3D dog's draft lessons can be seen here (worker/dog-lessons.ts), so Training has a tab for them.
+ */
+export function TrainingPage({ n, view, drafts, onEnd }: { n?: number; view?: ModuleView; drafts: boolean; onEnd: (why: string) => void }) {
+  return n === undefined ? <ModuleList drafts={drafts} onEnd={onEnd} /> : <ModulePage key={n} n={n} view={view} onEnd={onEnd} />;
+}
+
+/** Training's two tabs, where the 3D dog's drafts can be seen. Without them Training is the modules alone. */
+export function TrainingTabs({ on }: { on: "modules" | "dog" }) {
+  return (
+    <PageTabs label="Training" tabs={[
+      { href: "/member/training", label: "Modules", on: on === "modules" },
+      { href: "/member/dog-lessons", label: "3D dog (draft)", on: on === "dog" },
+    ]} />
+  );
 }
 
 function Problem({ problem, retry, what }: { problem: "off" | "down" | null; retry: () => void; what: string }) {
@@ -39,13 +60,29 @@ function Problem({ problem, retry, what }: { problem: "off" | "down" | null; ret
   return null;
 }
 
-function ModuleList({ onEnd }: { onEnd: (why: string) => void }) {
+/** The one thing to do next, in the black box. */
+function NextForYou({ m }: { m: TrainingCard }) {
+  const t = m.lastTry?.status === "not-passed" ? m.lastTry : null;
+  return (
+    <section className="coming" aria-labelledby="next-h">
+      <h2 id="next-h">Next for you</h2>
+      <p className="coming-what">Module {m.number}: {m.title}</p>
+      <p>{stateText(m)}{canDoNow(m) && !signLeft(m) && sizeUp(m) ? ` · ${sizeUp(m)}` : ""}</p>
+      {t && canDoNow(m) && <p className="coming-small">Last try: {t.points} of {t.possible} points, {t.needed} needed.</p>}
+      <a className="btn-red" href={`/member/training/${m.number}`} onClick={onLink}>Open Module {m.number}</a>
+    </section>
+  );
+}
+
+function ModuleList({ drafts, onEnd }: { drafts: boolean; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.training, onEnd);
   const t = r.data;
   const done = t?.modules.filter((m) => m.state === "done").length ?? 0;
+  const next = t ? nextModule(t.modules) : null;
   return (
     <>
       <h1>Training</h1>
+      {drafts && t?.handler && <TrainingTabs on="modules" />}
       {!t && !r.problem && <p className="empty">Loading…</p>}
       <Problem problem={r.problem} retry={r.retry} what="your training" />
       {t && !t.handler && (
@@ -54,38 +91,33 @@ function ModuleList({ onEnd }: { onEnd: (why: string) => void }) {
       {t?.handler && t.modules.length === 0 && <p className="notice-plain">Your modules aren&rsquo;t ready yet. They&rsquo;ll show here soon.</p>}
       {t?.handler && t.modules.length > 0 && (
         <>
-          <p>Work through the modules in order. Module 0 is about safety and always comes first. Each module has a lesson to go through, then a short quiz to check what you learned.</p>
+          {next && <NextForYou m={next} />}
+          {done === t.modules.length && <p className="notice-ok">You&rsquo;ve finished every module. Open any of them to go over it again.</p>}
           <section className="panel" aria-labelledby="mods-h">
             <div className="panel-head">
-              <h2 id="mods-h">Modules</h2>
+              <h2 id="mods-h">All modules</h2>
               <span className="progress">{done} of {t.modules.length} done</span>
             </div>
-            <ol className="mods">
+            <p>Module 0 is about safety and comes first. Each one has a lesson, then a short quiz to check what you learned.</p>
+            <ol className="mods train-mods">
               {t.modules.map((m) => (
-                <li key={m.number} className={`mod mod-${m.state}`}>
-                  <span className="mod-mark" aria-hidden="true">{m.state === "done" ? "✓" : ""}</span>
+                <li key={m.number} className={`mod mod-${m.state}${m === next && canDoNow(m) ? " mod-now" : ""}`}>
+                  <span className="mod-mark" aria-hidden="true">{m.state === "done" ? "✓" : m.state === "locked" ? <Icon name="lock" size={18} /> : ""}</span>
                   <span className="mod-num">Module {m.number}</span>
                   <span className="mod-title">
                     {m.state === "locked" ? m.title : <a href={`/member/training/${m.number}`} onClick={onLink}>{m.title}</a>}
                   </span>
                   <span className="mod-state">{stateText(m)}</span>
-                  <span className="mod-meta">
-                    {[m.questions ? `${m.questions} questions` : null, m.minutes ? `about ${m.minutes} minutes` : null].filter(Boolean).join(", ")}
-                  </span>
                 </li>
               ))}
             </ol>
-          </section>
-          {t.packet && (
-            <section className="panel" aria-labelledby="packet-h">
-              <div className="panel-head"><h2 id="packet-h">Everything in one file</h2></div>
-              <p>All the modules in one PDF, to print or read offline. It also has the quiz questions, without the answers.</p>
+            {t.packet && (
               <p className="packet">
-                <a className="btn-line" href={`/api/member/training/0/file/${t.packet.f}`} download>Download the full packet</a>
-                <span className="row-meta">PDF, {size(t.packet.bytes)}</span>
+                <a href={`/api/member/training/0/file/${t.packet.f}`} download>Download the full packet</a>
+                <span className="row-meta">PDF, {size(t.packet.bytes)}. Every module in one file, with the quiz questions but not the answers.</span>
               </p>
-            </section>
-          )}
+            )}
+          </section>
           <p className="hint after">Questions about the material? Ask your trainer, or email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
         </>
       )}
@@ -93,12 +125,61 @@ function ModuleList({ onEnd }: { onEnd: (why: string) => void }) {
   );
 }
 
-function ModulePage({ n, onEnd }: { n: number; onEnd: (why: string) => void }) {
+interface PathStep { view: ModuleView; name: string; state: string; open: boolean }
+
+/** The parts of a module in order, under its title. One that isn't open yet has a lock, and says what opens it. */
+function ModulePath({ n, on, steps }: { n: number; on: ModuleView; steps: PathStep[] }) {
+  return (
+    <nav className="mod-path" aria-label={`Module ${n}`}>
+      <ol>
+        {steps.map((s, i) => {
+          const text = <><b>{i + 1}. {s.name}</b><span className="tab-state">{!s.open && <Icon name="lock" size={14} />}{s.state}</span></>;
+          return (
+            <li key={s.view}>
+              {s.open ? <a href={`/member/training/${n}?tab=${s.view}`} onClick={onLink} aria-current={on === s.view ? "step" : undefined}>{text}</a> : <span className="mod-path-off">{text}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function quizState(d: TrainingModule): string {
+  const m = d.module;
+  if (m.passed) return "Passed";
+  if (m.state === "waiting") return "Being marked";
+  if (m.retakeAt) return `Again ${monthDay(dayOf(m.retakeAt)!)}`;
+  if (m.lastTry) return "Try again";
+  return m.questions ? `${m.questions} questions` : "Not ready";
+}
+
+/** Opens another part of the module and moves to its heading: the button that was pressed is gone with the part it was in. */
+function goTo(n: number, view: ModuleView) {
+  navigate(`/member/training/${n}?tab=${view}`);
+  requestAnimationFrame(() => document.getElementById(`${view}-h`)?.focus({ preventScroll: true }));
+}
+
+function ModulePage({ n, view, onEnd }: { n: number; view?: ModuleView; onEnd: (why: string) => void }) {
   const get = useCallback(() => memberApi.trainingModule(n), [n]);
   const r = useMemberRead(get, onEnd);
   const [result, setResult] = useState<TrainingTry | null>(null);
+  // Picked once, so signing or passing doesn't move them to another part.
+  const first = useRef<ModuleView | null>(null);
   const d = r.data;
   const m = d?.module;
+  const signs = !!d && (d.module.ackNeeded || !!d.ack || !!d.ackSignedOn);
+  const [seen, setSeen] = useState(() => slidesSeen(n));
+  const onSeen = useCallback((count: number) => setSeen((x) => Math.max(x, count)), []);
+  const slides = d?.lesson?.steps.length ?? 0;
+  // Once a quiz was sent, the slides are done: they can look at any of them, and another try doesn't start with all of them again.
+  const sent = !!m && !!d && (m.passed || m.state === "waiting" || d.tries.length > 0);
+  const quizOpen = sent || seen >= slides;
+  const signOpen = !!m && !!d && (m.passed || !!d.ackSignedOn || m.questions === 0);
+  useEffect(() => { if (slides) keepSlidesSeen(n, sent ? 0 : Math.min(seen, slides)); }, [n, sent, seen, slides]);
+  if (d && !first.current) first.current = signs && signLeft(d.module) ? "sign" : "lesson";
+  const asked = view ?? first.current ?? "lesson";
+  const on = (asked === "sign" && !(signs && signOpen)) || (asked === "quiz" && !quizOpen) ? "lesson" : asked;
   return (
     <>
       <p className="back"><a href="/member/training" onClick={onLink}>All modules</a></p>
@@ -108,29 +189,63 @@ function ModulePage({ n, onEnd }: { n: number; onEnd: (why: string) => void }) {
       {d && m && (
         <>
           <p className="lede">{m.title}</p>
-          <p className="lede-sub">{stateText(m)}</p>
-          {m.summary && <p className="wrap">{m.summary}</p>}
-          {result && <ResultBox t={result} m={m} />}
+          {m.summary && (!d.lesson || m.state === "locked") && <p className="wrap">{m.summary}</p>}
           {m.state === "locked" ? (
             <p className="notice-plain">This module opens once you finish Module {m.lockedBy ?? 0}. Your trainer can also open it for you.</p>
           ) : (
             <>
-              {d.lesson && <LessonView lesson={d.lesson} n={n} toQuiz={d.canTry && !!d.quiz} />}
-              <Reading d={d} n={n} />
-              {d.ack && <Acknowledgment n={n} ack={d.ack} onSigned={r.retry} />}
-              {d.ackSignedOn && <p className="notice-ok">You signed the acknowledgment on {longDay(d.ackSignedOn, true)}.</p>}
-              {d.canTry && d.quiz ? (
-                <Quiz n={n} m={m} questions={d.quiz} onDone={(t) => { setResult(t); r.retry(); }} />
-              ) : (
-                !result && <QuizStatus m={m} />
+              <ModulePath n={n} on={on} steps={[
+                { view: "lesson", name: d.lesson ? "Slides" : "Reading", open: true, state: !d.lesson ? (d.files.length ? "To read" : "Not ready") : quizOpen ? "All seen" : `${slidesOpen(slides, seen, false)} of ${slides} seen` },
+                { view: "quiz", name: "Quiz", open: quizOpen, state: quizOpen ? quizState(d) : "After the slides" },
+                ...(signs ? [{ view: "sign" as const, name: "Sign", open: signOpen, state: d.ackSignedOn ? `Signed ${monthDay(d.ackSignedOn)}` : signOpen ? "Needed" : "After you pass" }] : []),
+              ]} />
+              {/* Every part stays on the page, so answers typed in the quiz are still there after another look at the slides. */}
+              <div hidden={on !== "lesson"}>
+                {d.lesson ? (
+                  <LessonView lesson={d.lesson} href={`/member/training/${n}`} open={slidesOpen(slides, seen, sent)} onSeen={onSeen} onQuiz={m.passed ? undefined : () => goTo(n, "quiz")} after={<Reading d={d} n={n} />} />
+                ) : (
+                  <>
+                    <Reading d={d} n={n} />
+                    {!m.passed && <button type="button" className="btn-red" onClick={() => goTo(n, "quiz")}>Go to the quiz</button>}
+                  </>
+                )}
+              </div>
+              {quizOpen && <div hidden={on !== "quiz"}>
+                {result && <ResultBox t={result} onSign={signs && !d.ackSignedOn ? () => goTo(n, "sign") : undefined} />}
+                {d.canTry && d.quiz ? (
+                  <Quiz n={n} m={m} last={d.tries[0]} questions={d.quiz} onDone={(t) => { setResult(t); r.retry(); }} />
+                ) : (
+                  !result && <QuizStatus m={m} last={d.tries[0]} />
+                )}
+                {d.tries.length > 0 && <Tries tries={d.tries} />}
+                {d.review && d.review.length > 0 && <Review items={d.review} />}
+              </div>}
+              {signs && signOpen && (
+                <div hidden={on !== "sign"}>
+                  {d.ack ? <Acknowledgment n={n} ack={d.ack} onSigned={r.retry} /> : (
+                    <section className="panel" aria-labelledby="sign-h">
+                      <div className="panel-head"><h2 id="sign-h" tabIndex={-1}>Acknowledgment</h2></div>
+                      <p>{d.ackSignedOn ? `You signed the acknowledgment on ${longDay(d.ackSignedOn, true)}.` : "The acknowledgment for this module isn’t ready yet."}</p>
+                      {m.state === "done" && <p><a className="btn-line" href="/member/training" onClick={onLink}>See your next module</a></p>}
+                    </section>
+                  )}
+                </div>
               )}
-              {d.tries.length > 0 && <Tries tries={d.tries} />}
-              {d.review && d.review.length > 0 && <Review items={d.review} />}
             </>
           )}
         </>
       )}
     </>
+  );
+}
+
+/** What to go over before another try. */
+function LastTry({ t }: { t: TrainingTry }) {
+  return (
+    <div className="last-try">
+      <p><strong>Last try: {t.points} of {t.possible} points, {t.needed} needed.</strong> {t.toReview.length > 0 && "Before you try again, go over these again:"}</p>
+      {t.toReview.length > 0 && <ul className="plain-list">{t.toReview.map((s) => <li key={s}>{s}</li>)}</ul>}
+    </div>
   );
 }
 
@@ -148,7 +263,7 @@ function Reading({ d, n }: { d: TrainingModule; n: number }) {
         <p className="empty">Your trainer will share the reading for this module.</p>
       ) : (
         <>
-          <p>{d.lesson ? "The same material as the lesson, as files." : d.module.passed ? "Keep these for when you need them." : "Read these before you take the quiz."}</p>
+          <p>{d.lesson ? "The same material as the slides, as files." : d.module.passed ? "Keep these for when you need them." : "Read these before you take the quiz."}</p>
           <ul className="rows">
             {d.files.map((f) => (
               <li key={f.f}>
@@ -183,8 +298,8 @@ function Acknowledgment({ n, ack, onSigned }: { n: number; ack: { text: string; 
     });
   };
   return (
-    <section className="panel" aria-labelledby="ack-h">
-      <div className="panel-head"><h2 id="ack-h">Acknowledgment</h2></div>
+    <section className="panel" aria-labelledby="sign-h">
+      <div className="panel-head"><h2 id="sign-h" tabIndex={-1}>Acknowledgment</h2></div>
       <p>Read this, then type your name to sign it. {n === 0 ? "Module 1 opens once you pass the quiz and sign." : ""}</p>
       <div className="ack-text">{ack.text}</div>
       <form className="stack" onSubmit={sign} noValidate>
@@ -199,22 +314,23 @@ function Acknowledgment({ n, ack, onSigned }: { n: number; ack: { text: string; 
   );
 }
 
-function QuizStatus({ m }: { m: TrainingCard }) {
+function QuizStatus({ m, last }: { m: TrainingCard; last?: TrainingTry }) {
   let text: string;
   if (m.passed) text = "You passed this quiz. Your answers, with the right ones, are below.";
   else if (m.state === "waiting") text = "Your trainer is marking your written answers. Your result will show here.";
-  else if (m.retakeAt) text = `You can take the quiz again ${whenEt(m.retakeAt)}. Use the time to go over the lesson.`;
+  else if (m.retakeAt) text = `You can take the quiz again ${whenEt(m.retakeAt)}.`;
   else if (m.questions === 0) text = "The quiz for this module isn't ready yet.";
   else text = "The quiz isn't open right now.";
   return (
     <section className="panel" aria-labelledby="quiz-h">
-      <div className="panel-head"><h2 id="quiz-h">Quiz</h2></div>
+      <div className="panel-head"><h2 id="quiz-h" tabIndex={-1}>Quiz</h2></div>
+      {m.retakeAt && last?.status === "not-passed" && <LastTry t={last} />}
       <p>{text}</p>
     </section>
   );
 }
 
-function Quiz({ n, m, questions, onDone }: { n: number; m: TrainingCard; questions: QuizQuestion[]; onDone: (t: TrainingTry) => void }) {
+function Quiz({ n, m, last, questions, onDone }: { n: number; m: TrainingCard; last?: TrainingTry; questions: QuizQuestion[]; onDone: (t: TrainingTry) => void }) {
   const [answers, setAnswers] = useState<QuizAnswers>({});
   const [missing, setMissing] = useState<number[]>([]);
   const [started, setStarted] = useState(false);
@@ -246,11 +362,12 @@ function Quiz({ n, m, questions, onDone }: { n: number; m: TrainingCard; questio
         <h2 id="quiz-h" tabIndex={-1}>Quiz</h2>
         <span className="progress">{questions.length} questions, {total} points</span>
       </div>
+      {last?.status === "not-passed" && <LastTry t={last} />}
       <p>{passMarkText(m)}. {m.passMark < 100 ? `You need ${Math.ceil((total * m.passMark) / 100)} of ${total} points.` : ""} If you don&rsquo;t pass, you can try again a day later.</p>
       {questions.some((q) => q.type === "written") && <p className="hint">Your trainer marks the written answers, so those results take a little longer.</p>}
       {!started && (
         <>
-          <p>The quiz checks what you learned in this module. Go through the lesson first.</p>
+          <p>Your answers are saved only when you send them, so finish it in one go.</p>
           <button type="button" className="btn-red" onClick={() => setStarted(true)}>Start the quiz</button>
         </>
       )}
@@ -305,13 +422,13 @@ export function Question({ q, index, count, value, missing, onChange }: { q: Qui
 
 function tryLine(t: TrainingTry): string {
   const pts = `${t.points} of ${t.possible} points`;
-  if (t.status === "passed") return `Passed, ${pts}`;
-  if (t.status === "to-mark") return `Waiting for your trainer. ${t.points} of ${t.possible} points so far, before the written answers`;
-  return `Not passed, ${pts} (${t.needed} needed)`;
+  if (t.status === "passed") return pts;
+  if (t.status === "to-mark") return `${pts} so far, before the written answers`;
+  return `${pts}, ${t.needed} needed`;
 }
 
 /** What just happened, read out and moved to. */
-function ResultBox({ t, m }: { t: TrainingTry; m: TrainingCard }) {
+function ResultBox({ t, onSign }: { t: TrainingTry; onSign?: () => void }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => { ref.current?.focus(); }, [t]);
   return (
@@ -320,33 +437,24 @@ function ResultBox({ t, m }: { t: TrainingTry; m: TrainingCard }) {
       {t.status === "passed" && (
         <p>
           You got {t.points} of {t.possible} points.{" "}
-          {m.ackNeeded && !m.ackSigned ? "Sign the acknowledgment on this page to finish the module." : "The right answers are below."}
+          {onSign ? "Sign the acknowledgment to finish the module." : "The right answers are below."}
         </p>
       )}
+      {t.status === "passed" && onSign && <button type="button" className="btn-red" onClick={onSign}>Go to Sign</button>}
       {t.status === "to-mark" && (
         <p>Your trainer will mark your written answers. So far you have {t.points} of {t.possible} points from the other questions, and you need {t.needed}. Your result will show on this page.</p>
       )}
       {t.status === "not-passed" && (
         <>
-          <p>You got {t.points} of {t.possible} points. You need {t.needed} to pass. You can try again in a day.</p>
-          {t.toReview.length > 0 && <ToReview topics={t.toReview} />}
+          <p>You can try again in a day.</p>
+          <LastTry t={t} />
         </>
       )}
     </section>
   );
 }
 
-function ToReview({ topics }: { topics: string[] }) {
-  return (
-    <>
-      <p>Go over these parts of the lesson before your next try:</p>
-      <ul className="plain-list">{topics.map((s) => <li key={s}>{s}</li>)}</ul>
-    </>
-  );
-}
-
 function Tries({ tries }: { tries: TrainingTry[] }) {
-  const last = tries[0];
   return (
     <section className="panel" aria-labelledby="tries-h">
       <div className="panel-head"><h2 id="tries-h">Your tries</h2><span className="progress">{tries.length === 5 ? "Latest 5" : tries.length}</span></div>
@@ -359,7 +467,6 @@ function Tries({ tries }: { tries: TrainingTry[] }) {
           </li>
         ))}
       </ul>
-      {last.status === "not-passed" && last.toReview.length > 0 && <ToReview topics={last.toReview} />}
     </section>
   );
 }

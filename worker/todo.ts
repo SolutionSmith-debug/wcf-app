@@ -9,6 +9,7 @@
 // Never a score, a note, a request's or board item's wording, a post's words or an amount. Read only: nothing is logged.
 // Staff members' AI agents never get this list: worker/agent-tools.ts reads follow-ups only.
 
+import { THANKS_KIND_TEXT } from "../src/lib/giving";
 import { Hono } from "hono";
 import { eventOf } from "../src/lib/leaderboard";
 import { TODO_AREAS, byUrgency, type TodoArea, type TodoData, type TodoItem, type TodoShop, type TodoTrack } from "../src/lib/todo";
@@ -37,7 +38,6 @@ const REQUEST: Record<string, string> = {
   message: "Group message", claim: "Program or marketing claim", k9cost: "Service dog operating cost", export: "Personal-data export",
   merge: "Record merge", system: "System change",
 };
-const THANKS: Record<string, string> = { "Gift to mail": "Gift to mail", "Personal thank-you": "Personal thank-you", Email: "Thank-you email" };
 
 /** What a row says: its area adds the rest. null = nothing worth showing. */
 type Said = Partial<Omit<TodoItem, "area" | "id">> & { title: string };
@@ -70,10 +70,9 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   leaderboard: (r) => ({ title: line(r.who, 60) || "A graduate", detail: `${eventOf(r.event)?.label ?? "Leaderboard"}: look at the proof, then approve it or send it back` }),
   grants: (r) => ({ title: line(r.who, 160) || "A grant", detail: [line(r.what, 120), line(r.kind, 60)].filter((x, i, a) => x && (i === 0 || x.toLowerCase() !== a[0].toLowerCase())).join(" · ") || null }),
   recurring: (r) => ({ title: line(r.who, 160) || "Unknown donor", detail: r.kind === "failed" ? `Payment failed ${count(r.n) < 2 ? "once" : `${count(r.n)} times`}` : r.kind === "paused" ? "Paused" : "Lapsed" }),
-  thanks: (r) => ({ title: line(r.who, 160) || "Unknown donor", detail: r.failed === true ? "The thank-you email didn’t go out" : THANKS[line(r.kind, 40)] ?? "Thank-you" }),
+  thanks: (r) => ({ title: line(r.who, 160) || "Unknown donor", detail: r.failed === true ? "The thank-you email didn’t go out" : (THANKS_KIND_TEXT as Record<string, string>)[line(r.kind, 40)] ?? "Thank-you" }),
   giftCheck: (r) => ({
     title: some(count(r.n), "payment", "payments"), detail: "Say whether each one was a gift", n: count(r.n),
-    href: `/development/giving${count(r.year) >= 2000 && count(r.year) < 2100 ? `?year=${count(r.year)}` : ""}`,
   }),
 };
 const cycle = (id: string | null) => (id ? { href: `/board/cycle/${id}` } : {});
@@ -249,7 +248,7 @@ function mockLists() {
         { id: "a0XSAMPLE0000761", who: "Sample Donor Three", kind: "Gift to mail", failed: false, since: d(-3) },
         { id: "a0XSAMPLE0000762", who: "Sample Donor Four", kind: "Email", failed: true, since: d(-1) },
       ],
-      giftCheck: [{ id: "giftCheck", n: 2, year: new Date().getFullYear() }],
+      giftCheck: [{ id: "giftCheck", n: 4 }],
     },
   };
 }

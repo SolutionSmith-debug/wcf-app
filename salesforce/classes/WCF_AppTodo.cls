@@ -353,7 +353,7 @@ global with sharing class WCF_AppTodo {
         Map<String, Object> m = (Map<String, Object>) got;
         Object n = m.get('count');
         if (!(n instanceof Integer) || (Integer) n < 1) return new List<Object>();
-        return new List<Object>{ new Map<String, Object>{ 'id' => 'giftCheck', 'n' => n, 'year' => m.get('year') } };
+        return new List<Object>{ new Map<String, Object>{ 'id' => 'giftCheck', 'n' => n } };
     }
 
     // =========================== helpers ===========================

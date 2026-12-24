@@ -21,7 +21,7 @@ interface AreaInfo { track: TodoTrack; label: string; one: string; many: string;
 /** Each kind of work: its track, what it is called (as a heading, and after a number), and the page where it is done. In the order shown when nothing is late. */
 const AREAS = {
   followups: { track: "resiliency", label: "Follow-ups", one: "follow-up", many: "follow-ups", page: "All follow-ups", href: "/work?filter=all" },
-  accounts: { track: "resiliency", label: "App accounts to approve", one: "app account to approve", many: "app accounts to approve", page: "People & Intake", href: "/people#accounts" },
+  accounts: { track: "resiliency", label: "App accounts to approve", one: "app account to approve", many: "app accounts to approve", page: "People", href: "/people#accounts" },
   recordings: { track: "resiliency", label: "Make-up recordings to approve", one: "make-up recording to approve", many: "make-up recordings to approve", page: "Resiliency", href: "/resiliency" },
   weeklyChecks: { track: "resiliency", label: "Weekly checks to approve", one: "weekly check to approve", many: "weekly checks to approve", page: "Weekly checks", href: "/weekly-checks" },
   leaderboard: { track: "resiliency", label: "Leaderboard results to check", one: "leaderboard result to check", many: "leaderboard results to check", page: "Member fitness", href: "/fitness?tab=leaderboard" },
@@ -37,7 +37,7 @@ const AREAS = {
   grants: { track: "fundraising", label: "Grant reports due", one: "grant report due", many: "grant reports due", page: "Grants", href: "/development/grants#gr-due" },
   recurring: { track: "fundraising", label: "Recurring gifts to check", one: "recurring gift to check", many: "recurring gifts to check", page: "Development", href: "/development#dev-recurring" },
   thanks: { track: "fundraising", label: "Donor thank-yous", one: "donor to thank", many: "donors to thank", page: "Thank-yous", href: "/development/thank-yous" },
-  giftCheck: { track: "fundraising", label: "Payments to sort", one: "payment to sort", many: "payments to sort", page: "Giving", href: "/development/giving" },
+  giftCheck: { track: "fundraising", label: "Payments to sort", one: "payment to sort", many: "payments to sort", page: "Giving", href: "/development/giving#giving-check" },
   approvals: { track: "leadership", label: "Approvals to decide", one: "approval to decide", many: "approvals to decide", page: "Approvals", href: "/approvals" },
   approved: { track: "leadership", label: "Your approved requests", one: "approved request to carry out", many: "approved requests to carry out", page: "Approvals", href: "/approvals?show=mine" },
   boardActions: { track: "leadership", label: "Board actions to finish", one: "board action to finish", many: "board actions to finish", page: "Board review", href: "/board" },

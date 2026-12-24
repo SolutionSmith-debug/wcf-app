@@ -10,6 +10,7 @@ const SHAPES = {
   home: <path d="M3 11.5 12 3l9 8.5M5.5 9.5V21h13V9.5" />,
   check: <path d="M4 4h16v16H4zM8 12.5l3 3 5.5-6.5" />,
   people: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20.5c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c2 .8 3 2.7 3 5.7" /></>,
+  lock: <path d="M5 11h14v10H5zM8 11V7.5a4 4 0 0 1 8 0V11" />,
   more: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />,
   speaker: <path d="M3.5 9.5v5H8l5 4v-13l-5 4H3.5ZM16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />,
   stop: <path d="M6 6h12v12H6z" />,

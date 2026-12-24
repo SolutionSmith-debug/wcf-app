@@ -153,14 +153,18 @@ export function mockPerson(id: string, track: TrackKey | null = null): PersonDat
   const hasDog = mine.some((o) => o.track === "k9");
   // A donor: nothing on file in a program.
   const none = id === "003SAMPLE0000031";
+  // The same days and steps as mockIntake, so the People list and a person's page agree.
+  const form = { "1": 12, "3": 21, "4": 1, "5": 5 }[id.slice(-1)] ?? 110;
+  const inClass = id.endsWith("2"), intake = inClass ? 100 : id.endsWith("1") ? 2 : id.endsWith("3") ? 15 : null;
   const tracks: PersonData["tracks"] = [
     {
-      key: "resiliency", label: "Resiliency Program", current: none ? "Not started" : id.endsWith("2") ? "In a cohort" : "Interest form only",
+      key: "resiliency", label: "Resiliency Program",
+      current: none ? "Not started" : inClass ? "In a cohort" : id.endsWith("1") ? "Awaiting Cohort" : id.endsWith("3") ? "Assessed" : "Intake Invited",
       steps: [
-        { label: "Interest form received", done: !none, date: none ? null : ymd(20), note: "" },
-        { label: "Invited to intake", done: !none, date: none ? null : ymd(20), note: "" },
-        { label: "Intake check-in completed", done: !none && (id.endsWith("2") || id.endsWith("1")), date: none ? null : id.endsWith("1") ? ymd(2) : id.endsWith("2") ? ymd(100) : null, note: "" },
-        { label: "Placed in a cohort", done: id.endsWith("2"), date: null, note: id.endsWith("2") ? "Cohort 3" : "" },
+        { label: "Interest form received", done: !none, date: none ? null : ymd(form), note: "" },
+        { label: "Invited to intake", done: !none, date: none ? null : ymd(form), note: "" },
+        { label: "Intake check-in completed", done: !none && intake !== null, date: none || intake === null ? null : ymd(intake), note: "" },
+        { label: "Placed in a cohort", done: inClass, date: null, note: inClass ? "Cohort 3" : "" },
         { label: "Course completed", done: false, date: null, note: "" },
         { label: "End-of-course check-in", done: false, date: null, note: "" },
         { label: "3-month check-in", done: false, date: null, note: "" },
@@ -261,6 +265,8 @@ export function mockIntake(): IntakeData {
       row("003SAMPLE0000005", "Intake Invited", 5, { possibleDuplicate: true }),
       row("003SAMPLE0000004", "Intake Invited", 1, { possibleDuplicate: false }),
     ]),
+    interested: block([]),
+    assessed: block([row("003SAMPLE0000003", "Assessed", 21)]),
     awaitingCohort: block([row("003SAMPLE0000001", "Awaiting Cohort", 12)]),
     newIntake: block([row("003SAMPLE0000001", "Intake completed", 2)]),
   };

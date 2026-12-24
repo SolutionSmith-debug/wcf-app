@@ -1,11 +1,12 @@
 import { useEffect, useId, useState } from "react";
 import type { HandlerInfo } from "../lib/handler";
-import { minutesText, recentSkills, type PracticeLog } from "../lib/practice";
+import { minutesText, type PracticeLog } from "../lib/practice";
 import { todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
 import { memberApi } from "./api";
 import { QUICK_MINUTES, practiceError } from "./PracticePage";
 import { Message, useAction, useMemberRead } from "./parts";
+import { SkillPills } from "./SkillPills";
 
 /** How many skills show before "More skills": the ones they worked on last. */
 const FIRST_SKILLS = 4;
@@ -19,7 +20,6 @@ export function QuickPractice({ info, onEnd }: { info: HandlerInfo; onEnd: (why:
   const [dog, setDog] = useState(dogs[0]?.ref ?? "");
   const [minutes, setMinutes] = useState<number | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
-  const [all, setAll] = useState(false);
   const a = useAction(practiceError);
   const dogId = useId(), minId = useId(), skillId = useId();
   if (dogs.length === 0) return null;
@@ -28,9 +28,6 @@ export function QuickPractice({ info, onEnd }: { info: HandlerInfo; onEnd: (why:
   const name = dogs.length === 1 ? dogs[0].name : "your dogs";
   const done = log?.sessions.filter((s) => s.date === today).reduce((n, s) => n + s.minutes, 0) ?? 0;
   const skills = log?.skills ?? [];
-  const first = recentSkills(skills, log?.sessions ?? [], FIRST_SKILLS);
-  const shown = all || skills.length <= FIRST_SKILLS + 1 ? skills : skills.filter((k) => first.includes(k));
-  const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
 
   const save = () => {
     if (minutes === null) return a.setMsg({ ok: false, text: "Pick how many minutes you practiced." });
@@ -40,7 +37,6 @@ export function QuickPractice({ info, onEnd }: { info: HandlerInfo; onEnd: (why:
       setLog((l) => (l ? { ...l, sessions: [session, ...l.sessions] } : l));
       setMinutes(null);
       setPicked([]);
-      setAll(false);
     }, `Logged ${minutesText(minutes)}. Nice work!`);
   };
 
@@ -69,12 +65,9 @@ export function QuickPractice({ info, onEnd }: { info: HandlerInfo; onEnd: (why:
             ))}
           </div>
           <p className="pick-label" id={skillId}>What you worked on</p>
-          <div className="pick-skills" role="group" aria-labelledby={skillId}>
-            {shown.map((k) => <button key={k} type="button" className="chip" aria-pressed={picked.includes(k)} onClick={() => toggle(k)}>{k}</button>)}
-            {shown.length < skills.length && <button type="button" className="link-btn" onClick={() => setAll(true)}>More skills</button>}
-          </div>
+          <SkillPills key={log.sessions.length} skills={skills} sessions={log.sessions} first={FIRST_SKILLS} picked={picked} onChange={setPicked} labelledBy={skillId} />
           <button type="button" className="btn-red block" disabled={a.busy} onClick={save}>{a.busy ? "Saving…" : "Log practice"}</button>
-          <Message msg={a.msg} />
+          <Message msg={a.msg} near />
         </>
       )}
       <ul className="link-line">
