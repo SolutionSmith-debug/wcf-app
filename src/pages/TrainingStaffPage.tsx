@@ -4,6 +4,7 @@ import { ago, timeOfDay } from "../lib/format";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 import type { ModuleState, TrainingHandler, TrainingOverview, TrainingTryDetail, TrainingTryRow } from "../lib/training-types";
+import { HandlerTrainingTabs } from "../components/HandlerTrainingTabs";
 import { PersonLink, Section } from "../components/Section";
 
 const STATE_LABEL: Record<ModuleState, string> = { done: "Done", waiting: "To mark", open: "Open", locked: "Locked" };
@@ -19,11 +20,12 @@ export function TrainingStaffPage() {
       <p className="fresh">Quizzes waiting for a trainer, and each handler&rsquo;s modules.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>
   );
-  if (err) return <>{head}<p className="error" role="alert">{err}</p></>;
-  if (!d) return <>{head}<p className="empty">Loading…</p></>;
+  if (err) return <>{head}<HandlerTrainingTabs on="modules" /><p className="error" role="alert">{err}</p></>;
+  if (!d) return <>{head}<HandlerTrainingTabs on="modules" /><p className="empty">Loading…</p></>;
   return (
     <>
       {head}
+      <HandlerTrainingTabs on="modules" />
       <Section id="to-mark" title="Written answers to mark" count={d.toMark.length} hint="Oldest first. A handler can't retake a quiz while its written answers wait.">
         <div role="status">{said && <p className="ok">{said}</p>}</div>
         {d.toMark.length === 0 ? <p className="empty">Nothing waiting.</p> : (

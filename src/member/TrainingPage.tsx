@@ -38,18 +38,19 @@ const sizeUp = (m: TrainingCard) => [m.questions ? `${m.questions} questions` : 
 
 /**
  * Training: every module, in order, and where the handler stands in each. A module is one path: its slides, then its quiz, then signing.
- * drafts: the 3D dog's draft lessons can be seen here (worker/dog-lessons.ts), so Training has a tab for them.
+ * drafts: the 3D dog's draft lessons can be seen here (worker/dog-lessons.ts), so they get a tab too.
  */
 export function TrainingPage({ n, view, drafts, onEnd }: { n?: number; view?: ModuleView; drafts: boolean; onEnd: (why: string) => void }) {
   return n === undefined ? <ModuleList drafts={drafts} onEnd={onEnd} /> : <ModulePage key={n} n={n} view={view} onEnd={onEnd} />;
 }
 
-/** Training's two tabs, where the 3D dog's drafts can be seen. Without them Training is the modules alone. */
-export function TrainingTabs({ on }: { on: "modules" | "dog" }) {
+/** Training's tabs, for a dog handler. The 3D dog has one only where its drafts can be seen. */
+export function TrainingTabs({ on, drafts }: { on: "modules" | "one" | "dog"; drafts: boolean }) {
   return (
     <PageTabs label="Training" tabs={[
       { href: "/member/training", label: "Modules", on: on === "modules" },
-      { href: "/member/dog-lessons", label: "3D dog (draft)", on: on === "dog" },
+      { href: "/member/one-on-one", label: "One-on-one", on: on === "one" },
+      ...(drafts ? [{ href: "/member/dog-lessons", label: "3D dog (draft)", on: on === "dog" }] : []),
     ]} />
   );
 }
@@ -82,7 +83,7 @@ function ModuleList({ drafts, onEnd }: { drafts: boolean; onEnd: (why: string) =
   return (
     <>
       <h1>Training</h1>
-      {drafts && t?.handler && <TrainingTabs on="modules" />}
+      {t?.handler && <TrainingTabs on="modules" drafts={drafts} />}
       {!t && !r.problem && <p className="empty">Loading…</p>}
       <Problem problem={r.problem} retry={r.retry} what="your training" />
       {t && !t.handler && (

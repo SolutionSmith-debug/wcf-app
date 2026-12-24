@@ -307,6 +307,10 @@ function salesforce() {
       return a ? json(a) : json({ error: "not_found" }, 404);
     }
     if (u.pathname.startsWith("/services/apexrest/wcfmember/v1/class-dates/")) return datesFake(u, init);
+    if (u.pathname.startsWith("/services/apexrest/wcfmembertrainsession/v1/")) {
+      const contact = u.searchParams.get("contact") ?? (JSON.parse(String(init?.body)) as { contact: string }).contact, x = contact.slice(-1);
+      return json({ contactId: contact, dogs: [{ id: `a0XWK0000000DOG${x}${x}${x}`, name: `Dog ${x}` }], topics: ["Heel"], sessions: [{ id: `a0XWK00000OS${x.repeat(6)}`, dogId: `a0XWK0000000DOG${x}${x}${x}`, status: "Asked", topics: ["Heel"], ask: `For ${contact}`.replace(/003WK0+/, ""), trainer: "LEAK" }] });
+    }
     if (u.pathname === "/services/apexrest/wcfmember/v1/form-time/add") {
       const b = JSON.parse(String(init?.body)) as Record<string, unknown>;
       times.push(b);
@@ -515,6 +519,22 @@ describe("a member sees their own record and nothing else", () => {
         .toEqual(p === "/graduates" ? [CONTACT_A, CONTACT_B] : [CONTACT_A]);
     expect((await new Browser(e).go("/api/member/classmates")).status).toBe(401);
     expect((await new Browser(e).go("/api/member/graduates")).status).toBe(401);
+  });
+
+  it("one-on-one training: a handler sees their own, and someone else's session or dog is refused", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    type Mine = { dogs: { ref: string; name: string }[]; sessions: { ref: string; ask: string }[] };
+    const his = await (await b.go("/api/member/training-sessions")).json<Mine>(), raw = await (await a.go("/api/member/training-sessions")).text(), hers = JSON.parse(raw) as Mine;
+    expect([hers.dogs[0].name, hers.sessions.map((s) => s.ask)]).toEqual(["Dog A", ["For AAAAAA"]]);
+    expect(raw).not.toMatch(/LEAK|003WK|a0XWK|BBB/);
+    const from = `/api/member/training-sessions/${his.sessions[0].ref}`;
+    expect((await a.post(`${from}/cancel`, {})).status).toBe(404);
+    expect((await a.post(`${from}/seen`, {})).status).toBe(404);
+    expect((await a.post(`${from}/time`, { days: [], times: [] })).status).toBe(404);
+    expect((await a.post("/api/member/training-sessions", { dog: his.dogs[0].ref, topics: ["Heel"], ask: "", days: [], times: [] })).status).toBe(400);
+    expect((await a.go(`/api/member/training-sessions?contact=${CONTACT_B}`)).status).toBe(400);
+    expect(seen.some((s) => s.url.includes("wcfmembertrainsession") && s.method === "POST")).toBe(false);
   });
 
   it("class dates: a member sees and changes their own, and names nobody", async () => {

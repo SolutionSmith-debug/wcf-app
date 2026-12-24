@@ -77,6 +77,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>WCF_AppTrainingSessions</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>WCF_AppWeeklyChecks</apexClass>
         <enabled>true</enabled>
     </classAccesses>

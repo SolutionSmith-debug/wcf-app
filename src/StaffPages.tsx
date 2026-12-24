@@ -23,6 +23,8 @@ import { StaffAccessPage } from "./pages/StaffAccessPage";
 import { MenuPage } from "./pages/MenuPage";
 import { AgentsPage } from "./pages/AgentsPage";
 import { ConnectAgentPage } from "./pages/ConnectAgentPage";
+import { TrainingSessionPage } from "./pages/TrainingSessionPage";
+import { TrainingSessionsPage } from "./pages/TrainingSessionsPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
 import { DogLessonsPage } from "./pages/DogLessonsPage";
 import { DonorPagesPage } from "./pages/DonorPagesPage";
@@ -91,6 +93,8 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "systems" && <SystemsPage />}
       {route.name === "staffAccess" && <StaffAccessPage />}
       {route.name === "training" && <TrainingStaffPage />}
+      {route.name === "trainingSessions" && <TrainingSessionsPage />}
+      {route.name === "trainingSession" && <TrainingSessionPage key={route.id} id={route.id} />}
       {route.name === "dogLessons" && <DogLessonsPage />}
       {route.name === "donorPages" && <DonorPagesPage tab={route.tab} />}
       {route.name === "sponsorShare" && <SponsorSharePage />}

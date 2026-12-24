@@ -23,6 +23,7 @@ import type { MemberAttendance } from "../lib/attendance-types";
 import type { CartItem, MemberShop } from "../lib/shop";
 import type { GivingHistory } from "../lib/giving";
 import type { ClassDates } from "../lib/class-dates";
+import type { MemberTrainingSessions, SessionAsk } from "../lib/training-sessions";
 import type { FormTimeSend } from "../lib/form-time";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
@@ -76,6 +77,11 @@ export const memberApi = {
   makeupLink: (week: number) => post<{ week: number; sent: true }>("/makeup-link", { week }),
   shop: () => send<MemberShop>("/api/member/shop"),
   shopCheckout: (items: CartItem[]) => post<{ url: string | null }>("/shop/checkout", { items }),
+  trainingSessions: () => send<MemberTrainingSessions>("/api/member/training-sessions"),
+  askSession: (v: SessionAsk) => post<MemberTrainingSessions>("/training-sessions", { ...v }),
+  sessionTime: (ref: string, v: { days: string[]; times: string[] }) => post<MemberTrainingSessions>(`/training-sessions/${encodeURIComponent(ref)}/time`, v),
+  cancelSession: (ref: string) => post<MemberTrainingSessions>(`/training-sessions/${encodeURIComponent(ref)}/cancel`),
+  sessionSeen: (ref: string) => post<MemberTrainingSessions>(`/training-sessions/${encodeURIComponent(ref)}/seen`),
   classDates: () => send<ClassDates>("/api/member/class-dates"),
   /** Both null: any time works. */
   pickDates: (from: string | null, to: string | null) => post<ClassDates>("/class-dates", { from, to }),

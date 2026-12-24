@@ -29,6 +29,7 @@ const AREAS = {
   leaderboard: { track: "resiliency", label: "Leaderboard results to check", one: "leaderboard result to check", many: "leaderboard results to check", page: "Member fitness", href: "/fitness?tab=leaderboard" },
   binders: { track: "resiliency", label: "Binders to mail", one: "binder to mail", many: "binders to mail", page: "Resiliency", href: "/resiliency#binders" },
   quizzes: { track: "k9", label: "Quiz answers to mark", one: "quiz answer to mark", many: "quiz answers to mark", page: "Handler training", href: "/training#to-mark" },
+  sessions: { track: "k9", label: "One-on-one sessions", one: "one-on-one session to set or write up", many: "one-on-one sessions to set or write up", page: "One-on-one sessions", href: "/training/one-on-one" },
   dogRecords: { track: "k9", label: "Dog records due", one: "dog record due", many: "dog records due", page: "Handler uploads", href: "/service-dog/uploads#due" },
   uploads: { track: "k9", label: "Handler uploads to look at", one: "handler upload to look at", many: "handler uploads to look at", page: "Handler uploads", href: "/service-dog/uploads#uploads" },
   posts: { track: "community", label: "Community posts to read", one: "community post to read", many: "community posts to read", page: "Member community", href: "/member-community" },

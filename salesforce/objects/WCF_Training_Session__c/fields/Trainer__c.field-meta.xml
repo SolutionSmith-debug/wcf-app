@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Trainer__c</fullName>
+    <description>Who takes the session. The handler's pages never show the name.</description>
+    <label>Trainer</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Training_Sessions</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

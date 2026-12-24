@@ -3,6 +3,7 @@
 // No browser or Worker globals here.
 
 import type { DueReminder } from "./handler";
+import { newNotes, sessionOver, type MemberTrainingSession } from "./training-sessions";
 import { canDoNow, nextModule, signLeft } from "./training-next";
 import type { TrainingCard } from "./training-types";
 
@@ -18,6 +19,9 @@ export type Step =
   | { kind: "rate"; due: null; week: number; title: string | null }
   /** A dog handler's next module: open its lesson, try the quiz again, or sign. */
   | { kind: "module"; due: null; n: number; title: string; todo: "start" | "again" | "sign" }
+  /** A one-on-one training session that is set, and a trainer's notes they haven't read. */
+  | { kind: "session"; due: string; at: string; dog: string }
+  | { kind: "notes"; due: null; dog: string; at: string | null }
   | { kind: "photo"; due: null };
 
 export interface StepsFrom {
@@ -29,6 +33,7 @@ export interface StepsFrom {
   checkins?: { label: string; due: string | null; state: string }[];
   checks?: { inClass: boolean; finished: boolean; required: boolean; weeks: { week: number; open: boolean; done: boolean }[] } | null;
   modules?: TrainingCard[];
+  sessions?: MemberTrainingSession[];
   needsZoom?: boolean;
   rate?: { week: number; title: string | null };
   /** True only when WCF was asked and has no photo of them. */
@@ -53,6 +58,8 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
     if (m?.state === "open") steps.push({ kind: "makeup", due: dayEt(m.due), week, until: m.due, required: m.required, watchedEnough: m.watchedEnough });
   }
   for (const c of from.checkins ?? []) if (c.state === "open") steps.push({ kind: "checkin", due: c.due, label: c.label });
+  for (const s of from.sessions ?? []) if (s.state === "set" && s.startsAt && !sessionOver(s)) steps.push({ kind: "session", due: dayEt(s.startsAt)!, at: s.startsAt, dog: s.dog });
+  for (const s of newNotes(from.sessions ?? [])) steps.push({ kind: "notes", due: null, dog: s.dog, at: s.startsAt });
   if (from.needsZoom) steps.push({ kind: "zoom", due: null });
   if (from.checks?.inClass) {
     const ready = from.checks.weeks.filter((w) => w.open && !w.done);

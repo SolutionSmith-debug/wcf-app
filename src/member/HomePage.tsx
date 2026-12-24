@@ -4,6 +4,7 @@ import { dogJourney, resiliencyJourney, type DogStage, type Journey, type ResSta
 import { askRating } from "../lib/rating";
 import { onLink } from "../lib/router";
 import { memberSteps, opensWithFinish } from "../lib/steps";
+import type { MemberTrainingSessions } from "../lib/training-sessions";
 import type { MemberTraining } from "../lib/training-types";
 import type { HandlerInfo } from "../lib/handler";
 import { foldOnce } from "../lib/own-menu";
@@ -42,6 +43,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const photo = useMemberRead(memberApi.photoStatus, onEnd);
   const wrote = useMemberRead(memberApi.fromWcf, onEnd);
   const training = useMemberRead(dog?.handler ? memberApi.training : noTraining, onEnd);
+  const oneOnOne = useMemberRead(dog?.handler ? memberApi.trainingSessions : noSessions, onEnd);
   const modules = training.data?.handler ? training.data.modules : [];
   const count = modules.length ? { done: modules.filter((m) => m.state === "done").length, total: modules.length } : null;
   const data = home.data, k = mine.data?.cohort ?? null;
@@ -56,11 +58,12 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     checkins: mine.data?.checkins,
     checks: checks.data,
     modules,
+    sessions: oneOnOne.data?.sessions,
     needsZoom: mine.data ? needsZoomTest(mine.data) : false,
     rate,
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
-  const reads = [mine, att, checks, photo, training, wrote];
+  const reads = [mine, att, checks, photo, training, oneOnOne, wrote];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);
@@ -77,7 +80,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
       {finish ? <Finish cert={cert.data} community={community} onEnd={onEnd} /> : <ComingUp k={k} binder={settled && binderNeeded(cert.data)} />}
       {dog?.handler && <QuickPractice info={dog} onEnd={onEnd} />}
       {home.problem !== "off" && (
-        <ToDo steps={steps} rate={rate} loading={reads.some((r) => !r.data && !r.problem) || (!dog && !dogDown) || (dog?.handler === true && training.data === NOT_A_HANDLER && !training.problem)}
+        <ToDo steps={steps} rate={rate} loading={reads.some((r) => !r.data && !r.problem) || (!dog && !dogDown) || (dog?.handler === true && ((training.data === NOT_A_HANDLER && !training.problem) || (oneOnOne.data === NO_SESSIONS && !oneOnOne.problem)))}
           unsure={dogDown || reads.some((r) => r.problem === "down")}
           onRetry={() => { for (const r of reads) if (r.problem === "down") r.retry(); if (dogDown) onDogRetry(); }} />
       )}
@@ -138,9 +141,11 @@ function WhereYouAre({ tracks, training }: { tracks: Track[]; training: Training
   );
 }
 
-/** Training is asked only for dog handlers. */
+/** Training and one-on-one sessions are asked only for dog handlers. */
 const NOT_A_HANDLER: MemberTraining = { handler: false, modules: [], packet: null };
 const noTraining = () => Promise.resolve(NOT_A_HANDLER);
+const NO_SESSIONS: MemberTrainingSessions = { topics: [], dogs: [], sessions: [] };
+const noSessions = () => Promise.resolve(NO_SESSIONS);
 
 /** The one black box: class today with its Zoom button, else the next class, and the binder address when WCF needs it. */
 function ComingUp({ k, binder }: { k: Cohort | null; binder: boolean }) {

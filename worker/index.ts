@@ -55,6 +55,8 @@ import { photo } from "./photo";
 import { sweepProofs } from "./proof-store";
 import { storageDaily } from "./storage-budget";
 import { dueRemindersDaily } from "./reminders";
+import { trainingSessions } from "./training-sessions";
+import { trainingSessionsStaff } from "./training-sessions-staff";
 import { trainingStaff } from "./training-staff";
 import { dogFiles, dogLessons, isDogPath } from "./dog-lessons";
 import { weeklyChecks } from "./weekly-checks";
@@ -488,6 +490,8 @@ member.route("/checkin", checkin);
 // When they can start a class, and the place held for them (class-dates.ts). How long a form took (form-time.ts).
 member.route("/class-dates", classDates);
 member.route("/form-time", formTimeMember);
+// One-on-one training for dog handlers: asking for a session, and the trainer's notes (training-sessions.ts).
+member.route("/training-sessions", trainingSessions);
 // Profile photos: their own, and those of the people whose names they see (photo.ts).
 member.route("/photo", photo);
 // WCF events and volunteering for every account, and whether WCF has them in a program (member-events.ts).
@@ -528,6 +532,8 @@ app.route("/api/governance", governance);
 app.route("/api/staff-access", staffAccess);
 // Handler training: what trainers mark, and where each handler stands.
 app.route("/api/training", trainingStaff);
+// One-on-one training: setting a time, and the notes a handler gets after it.
+app.route("/api/training-sessions", trainingSessionsStaff);
 // The 3D dog: guided anatomy and first aid lessons, staff only until a vet has approved them (dog-lessons.ts).
 app.route("/api/dog-lessons", dogLessons);
 // The Resiliency weekly checks: questions and participants' scores (Weekly checks role only).

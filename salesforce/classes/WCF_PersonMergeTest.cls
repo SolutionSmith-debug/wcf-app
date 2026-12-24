@@ -85,6 +85,7 @@ private class WCF_PersonMergeTest {
         // Volunteer work outside an event, waiting for WCF.
         WCF_VolunteerHours.log(g.Id, WCF_VolunteerHours.read(new Map<String, Object>{ 'day' => String.valueOf(WCF_AppApi.todayEt()), 'hours' => 2, 'kind' => 'Something else', 'place' => 'In the community', 'details' => 'Helped out' }, 365));
         insert new WCF_Class_Note__c(Contact__c = g.Id, Took_Part__c = 'Took part');
+        insert new WCF_Training_Session__c(Handler__c = g.Id, Status__c = 'Asked', Ask__c = 'Help with heel');
         insert new WCF_Form_Time__c(Contact__c = g.Id, Form__c = 'Baseline', Seconds__c = 300);
         WCF_CohortSeats.systemOffer = true; // a seat offer without a class: the seat rules aren't what is tested here
         insert new WCF_Seat_Offer__c(Contact__c = g.Id, Status__c = 'Declined');
@@ -122,7 +123,7 @@ private class WCF_PersonMergeTest {
             (SELECT Id, CampaignId FROM CampaignMembers), (SELECT Id FROM npe4__Relationships__r WHERE npe4__RelatedContact__c = :x.get('kin')) FROM Contact WHERE Id = :person];
         Contact more = [SELECT (SELECT Id FROM WCF_Community_Posts__r), (SELECT Id FROM WCF_Community_Memberships__r), (SELECT Id FROM WCF_Community_Choices__r), (SELECT Id FROM WCF_Conversations_A__r),
             (SELECT Id FROM WCF_Conversations_B__r), (SELECT Id FROM WCF_Community_Messages__r), (SELECT Id FROM WCF_Community_Blocks__r), (SELECT Id FROM WCF_Community_Blocked__r),
-            (SELECT Id FROM WCF_Class_Notes__r), (SELECT Id FROM WCF_Form_Times__r), (SELECT Id FROM Seat_Offers__r),
+            (SELECT Id FROM WCF_Class_Notes__r), (SELECT Id FROM WCF_Form_Times__r), (SELECT Id FROM WCF_Training_Sessions__r), (SELECT Id FROM Seat_Offers__r),
             (SELECT Id FROM WCF_Workout_Logs__r), (SELECT Id FROM WCF_Challenge_Entries__r), (SELECT Id FROM WCF_Lift_Logs__r), (SELECT Id FROM WCF_Fitness_Choices__r), (SELECT Id FROM WCF_Leader_Results__r), (SELECT Id FROM WCF_Member_Workouts__r), (SELECT Id FROM WCF_Staff_Messages__r) FROM Contact WHERE Id = :person];
         Map<String, String> same = new Map<String, String>{ 'task' => 'Tasks', 'check' => 'Assessment_Results__r', 'program' => 'WCF_Programs__r', 'class' => 'Program_Enrollments__r',
             'time' => 'WCF_Time_Entries__r', 'agreed' => 'WCF_Volunteer_Agreements__r', 'said' => 'WCF_Event_Notes__r', 'seat' => 'WCF_Event_Seats__r', 'gift' => 'npsp__Opportunities__r' };
@@ -131,7 +132,7 @@ private class WCF_PersonMergeTest {
             System.assertEquals(1, kids(them, what).size(), stage + ' ' + what);
         for (String what : new List<String>{ 'WCF_Community_Posts__r', 'WCF_Community_Memberships__r', 'WCF_Community_Choices__r', 'WCF_Conversations_A__r',
                 'WCF_Conversations_B__r', 'WCF_Community_Messages__r', 'WCF_Community_Blocks__r', 'WCF_Community_Blocked__r',
-                'WCF_Class_Notes__r', 'WCF_Form_Times__r', 'Seat_Offers__r',
+                'WCF_Class_Notes__r', 'WCF_Form_Times__r', 'WCF_Training_Sessions__r', 'Seat_Offers__r',
                 'WCF_Workout_Logs__r', 'WCF_Challenge_Entries__r', 'WCF_Lift_Logs__r', 'WCF_Fitness_Choices__r', 'WCF_Leader_Results__r', 'WCF_Member_Workouts__r', 'WCF_Staff_Messages__r' })
             System.assertEquals(1, kids(more, what).size(), stage + ' ' + what);
         for (String which : new List<String>{ 'only', 'both' }) {
