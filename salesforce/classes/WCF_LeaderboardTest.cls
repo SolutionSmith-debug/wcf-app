@@ -54,7 +54,7 @@ private class WCF_LeaderboardTest {
         System.assertEquals(0, size(board(two, 200), 'rows'), 'nobody sees a waiting one');
         System.assertEquals('Waiting', ((Map<String, Object>) ((List<Object>) board(one, 200).get('mine'))[0]).get('state'));
         System.runAs(admin()) {
-            Map<String, Object> list = call('GET', '/wcfleaders/v1/list', null, null, 200), row = (Map<String, Object>) ((List<Object>) list.get('waiting'))[0];
+            Map<String, Object> got = call('GET', '/wcfleaders/v1/list', null, null, 200), row = (Map<String, Object>) ((List<Object>) got.get('waiting'))[0];
             System.assertEquals('Ann', row.get('first'));
             System.assertEquals('Z', row.get('initial'));
             System.assertEquals(KEY, call('GET', '/wcfleaders/v1/proof', new Map<String, String>{ 'id' => (String) row.get('id') }, null, 200).get('key'));
@@ -168,9 +168,10 @@ private class WCF_LeaderboardTest {
 
     @IsTest static void onlyAnAdminDecidesAndItShowsInMyWork() {
         post(result(who('One'), 'squat', 225), 200);
+        Id sent = only().Id;
         System.runAs(WCF_AppTestRoles.account('leadplain', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP })) {
             call('GET', '/wcfleaders/v1/list', null, null, 403);
-            staff('approve', only().Id, null, 403);
+            staff('approve', sent, null, 403);
         }
         System.runAs(admin()) {
             List<Object> rows = (List<Object>) ((Map<String, Object>) WCF_AppTodo.everything().get('areas')).get('leaderboard');
@@ -188,9 +189,9 @@ private class WCF_LeaderboardTest {
         WCF_AppSafety.reset();
         System.runAs(a) {
             System.assert(WCF_AppSafety.isOwn(one), 'the test person is the admin');
-            Map<String, Object> list = call('GET', '/wcfleaders/v1/list', null, null, 200);
-            System.assertEquals(0, size(list, 'waiting'));
-            System.assertEquals(1, list.get('own'));
+            Map<String, Object> got = call('GET', '/wcfleaders/v1/list', null, null, 200);
+            System.assertEquals(0, size(got, 'waiting'));
+            System.assertEquals(1, got.get('own'));
             staff('approve', only().Id, null, 404);
         }
     }

@@ -286,7 +286,7 @@ global with sharing class WCF_AppTodo {
         return rows;
     }
 
-    /** Results graduates sent for the leaderboard (WCF_AppLeaderboard). Who and since when, never the number. For any admin. */
+    /** Results members sent for the leaderboard (WCF_AppLeaderboard). Who and since when, never the number. For any admin. */
     static List<Object> leaderboard() {
         if (!WCF_AppLeaderboard.allowed()) return null;
         List<Object> rows = new List<Object>();
