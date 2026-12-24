@@ -181,6 +181,34 @@ Staff with `WCF_Volunteer_Staff` see on **Event sign-ups** who signed up for whi
 policies, and add notes on how each person did and what kinds of event to ask them to first. The kinds are the `Prioritize_For__c` values in
 Salesforce. When WCF changes its volunteer policies page, change `VOLUNTEER_TERMS.version` in `src/lib/member-events.ts`.
 
+## Ads and website results
+Super admins and the community relations track see what WCF's ads cost and brought in, and visits to the website, at
+**Community > Ads and website results** (`/ads`, `worker/marketing.ts`). It only reads and saves nothing. Each source fills in
+by itself once its settings are there; until then the page says it isn't connected. Nothing changes in Salesforce.
+
+WCF does every step with a sign-in or a key.
+1. Google Cloud (console.cloud.google.com), signed in as WCF Admin: one project. Turn on the **Google Analytics Data API** and
+   the **Google Ads API**, and on the Ads API's page ask for Explorer access. No developer token: Google retired those.
+2. In that project: IAM & Admin > Service Accounts > create one with no roles, then Keys > Add key > JSON. If Google refuses to
+   make a key, the organization blocks them (policy `iam.disableServiceAccountKeyCreation`).
+3. Google Analytics > Admin > Property access management: add the service account's address as **Viewer**.
+4. Google Ads > Admin > Access and security: add the same address as **Read only**, on the regular account and on the Ad Grant
+   account. This is what keeps it to reading, because Google has no read-only permission for the Ads API itself.
+5. Meta: an app in WCF's business portfolio with the Marketing API, and a system user who may only view the ad account's
+   performance. Make its token with **ads_read** and nothing else. If the token has an end date, the page says so when it stops.
+6. Cloudflare: `wrangler secret put GOOGLE_REPORTS_KEY` (the whole JSON file; then delete the file) and
+   `wrangler secret put META_ADS_TOKEN`.
+
+| Setting (in `wrangler.local.jsonc`) | What it is |
+|---|---|
+| `GA_PROPERTY` | the Analytics property's number (not the `G-` id) |
+| `GOOGLE_ADS_ACCOUNT`, `GOOGLE_GRANT_ACCOUNT` | the customer number at the top of each Google Ads account |
+| `GOOGLE_ADS_MANAGER` | only if both are reached through a manager account: its number |
+| `META_ADS_ACCOUNT` | the ad account's number in Meta Ads Manager |
+
+`GOOGLE_ADS_ACCOUNT` is money WCF pays; the Ad Grant is free advertising and is never added to it. Google and Meta each retire
+a version of their API about once a year: the versions are in `reports` in `worker/marketing.ts`.
+
 ## Spending from QuickBooks
 Super admins for spending (`WCF_Spending_Admin`) see what WCF spent on **Finances > Spending**: by month and by account,
 from the Profit and Loss report in QuickBooks Online. The app reads the report when the page opens and saves none of it.
