@@ -29,6 +29,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `classes/WCF_MemberHandler.cls` + `WCF_MemberHandlerTest.cls` — `/services/apexrest/wcfmemberhandler/v1/*`
     for the member service user (`without sharing`, Contact always from the app's session). A handler is
     the Recipient on a Pending or Active Placement that has a dog.
+    `expenses` gives every receipt dated in a year or quarter for the handler's own tax report; it needs no open
+    Placement, and says `more` instead of sending a short list. Deploy it before the Worker that asks for it.
   - `classes/WCF_AppHandler.cls` + `WCF_AppHandlerTest.cls` — `/services/apexrest/wcfapphandler/v1/*` for the
     staff "Handler uploads" page (`with sharing`, USER_MODE; only the "seen" mark is made past sharing, because uploads
     are Private and staff own none).

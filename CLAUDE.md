@@ -162,6 +162,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `handlersMayLook`, marked as a draft. The texts are in Salesforce only, never a training method nobody at WCF wrote.
 - My dog: three choices, one form open at a time, the file asked for first. A due record's button opens the record form with the same kind and "What's due":
   a reminder ends only when both match. `#train-h`, `#receipt-h`, `#record-h` and `#record-h-2` (the second one due) open a form.
+- Report for your taxes on My dog (Seth and A.J., Dec 24 2026; `worker/expense-pdf.ts`): the handler's own receipts for a year or a quarter as a PDF, made when
+  asked and never kept. It never says a cost can be deducted, and no report is made if a receipt would be missing. Check its IRS wording each January.
 - Training: tabs Modules and 3D dog (only where drafts may be seen; the 3D dog has no menu line). `src/lib/training-next.ts` says what's next.
 - A module is one path (Seth, Dec 23 2026: "You should have to go through the slides supplemented with the module written portion, but focused
   on the slides, and then you get to the quizzes at the end"): it opens on the slides, one at a time in order, the written part under each. The
