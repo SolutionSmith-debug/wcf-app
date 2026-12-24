@@ -223,7 +223,7 @@ section.notice-plain > p { margin: 0 0 12px; }
 .tab-state { font-size: 14px; font-weight: 400; color: var(--soft); }
 .tabs-note { margin: -4px 0 16px; font-size: 14px; color: var(--muted); }
 @media (max-width: 560px) {
-  .vtabs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 8px; scrollbar-width: none; }
+  .vtabs:not(.wrap) { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 8px; scrollbar-width: none; }
   .vtabs::-webkit-scrollbar { display: none; }
 }
 
@@ -273,6 +273,16 @@ details > summary { cursor: pointer; font-size: 14px; font-weight: 700; min-heig
 details > summary::-webkit-details-marker { display: none; }
 details > summary::before { content: "+"; display: inline-flex; justify-content: center; width: .9em; font-size: 1.2em; line-height: 1; font-weight: 700; flex: none; }
 details[open] > summary::before { content: "\2212"; }
+/* A folded panel: its title, and the one line it is there to say. */
+.panel.fold { padding: 0; }
+.fold + .fold { margin-top: -8px; }
+.fold > summary { align-items: flex-start; gap: 10px; padding: 14px 20px; font-weight: 400; }
+.fold > summary::before { font-size: 24px; line-height: 26px; }
+.fold > summary:hover h2 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.fold-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+.fold-head h2 { margin: 0; }
+.fold-said { font-size: 16px; font-weight: 700; }
+.fold-body { margin: 0 20px; padding: 12px 0 20px; border-top: 1px solid var(--line); }
 :is(.member, .legal) details > summary { font-size: 16px; min-height: 44px; }
 .log { margin: 6px 0; padding-left: 18px; font-size: 14px; color: var(--soft); }
 .log li { margin: 2px 0; overflow-wrap: anywhere; }

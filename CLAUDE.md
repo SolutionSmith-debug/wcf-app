@@ -79,7 +79,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   unsure waits for staff and is never shown to the donor, put on the yearly PDF or thanked. Development permission set only
   on the staff side; super admins change the thank-you rules, and with no rule on, nothing goes out. Never promise an item
   for a gift, never put a value on donated goods, and never email a thank-you for a payment the website receipt covers.
-  The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
+  "Payments to sort" is one list of every year (`WCF_Giving.waiting`): the overview, `/work` and the page count that same list. The overview's
+  thank-you count is the Thank-yous list's. The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
 - Store orders (`worker/store.ts`, Apex `WCF_AppStore`): WCF Store Orders permission set only. The website shop is read
   only through WCF's own add-on on the site (`website/app-orders.php`, `worker/shop.ts`; secret `SHOP_ORDERS_KEY`, var
   `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The one write is the
@@ -317,6 +318,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/drop-off` (`worker/path.ts`, Apex `WCF_AppPath`): how many people get from the interest form to the end of a class, days between,
   follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves (on a track:
   their own program's parts). Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
+- A panel that isn't the point of its page folds (`Section`'s `fold`: its one sentence stays in view); link to it with `JumpTo` or `#id`.
 - Views of one page are tabs with a red bar (`src/components/PageTabs.tsx`); choices that narrow a list are round and have a label (`Filter.tsx`).
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
 

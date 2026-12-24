@@ -110,8 +110,8 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "alerts" && <AlertsPage area={route.area} />}
       {route.name === "alertSettings" && <AlertSettingsPage />}
       {route.name === "development" && <DevelopmentPage view={route.view} period={route.period} />}
-      {route.name === "giving" && <><DevelopmentHead view="giving" /><GivingListPage key={route.year} year={route.year} /></>}
-      {route.name === "givingDonor" && <><DevelopmentHead view="giving" /><GivingDonorPage key={route.id} id={route.id} /></>}
+      {route.name === "giving" && <><DevelopmentHead view="giving" /><GivingListPage year={route.year} /></>}
+      {route.name === "givingDonor" && <GivingDonorPage key={route.id} id={route.id} />}
       {route.name === "thankYous" && <><DevelopmentHead view="thanks" /><ThankYousPage /></>}
       {route.name === "geography" && <GeographyPage show={route.show} level={route.level} months={route.months} />}
       {route.name === "checkin" && <CheckInListPage />}
