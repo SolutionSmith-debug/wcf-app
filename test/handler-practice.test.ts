@@ -76,7 +76,7 @@ describe("reminders on My dog and My steps", () => {
     await sendForm(e, a, record(dog, { due: plus(20), dueFor: "Rabies shot" }), PDF, "r.pdf");
     await sendForm(e, a, record(dog, { category: "License or registration", date: plus(-10), due: plus(355) }), PDF, "l.pdf");
     let h = await (await a.go("/api/member/handler")).json<{ reminders: unknown[] }>();
-    expect(h.reminders).toEqual([{ dog: "Ranger", what: "Rabies shot", dueOn: plus(20), days: 20 }]);
+    expect(h.reminders).toEqual([{ dog: "Ranger", what: "Rabies shot", category: "Vaccination record", dueFor: "Rabies shot", dueOn: plus(20), days: 20 }]);
     expect(JSON.stringify(h)).not.toMatch(/leak|a0X|003WK/);
     // The new rabies record, due in three years.
     await sendForm(e, a, record(dog, { date: today(), due: addYears(today(), 3), dueFor: "Rabies shot" }), PDF, "r2.pdf");

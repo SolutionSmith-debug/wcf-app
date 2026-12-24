@@ -1,15 +1,18 @@
 import { DogLessonList } from "../components/DogLessonList";
+import { lessonGroups } from "../lib/dog-lessons";
 import type { HandlerInfo } from "../lib/handler";
 import { memberApi } from "./api";
 import { useMemberRead } from "./parts";
+import { TrainingTabs } from "./TrainingPage";
 
 type Props = { info: HandlerInfo | null; open: boolean; onEnd: (why: string) => void };
 
-/** The 3D dog for handlers: dog anatomy and first aid, as drafts, only where members are made up (worker/dog-lessons.ts). */
+/** Training's 3D dog tab, for handlers: dog anatomy and first aid, as drafts, only where members are made up (worker/dog-lessons.ts). */
 export function DogLessonsPage({ info, open, onEnd }: Props) {
   return (
     <>
-      <h1>3D dog lessons</h1>
+      <h1>Training</h1>
+      {open && info?.handler && <TrainingTabs on="dog" />}
       {!open ? <p className="notice-plain">These lessons aren&rsquo;t ready yet.</p>
         : !info ? <p className="empty">Loading…</p>
         : !info.handler ? <p className="notice-plain">These lessons open once you&rsquo;re matched with a service dog.</p>
@@ -31,12 +34,15 @@ function Lessons({ onEnd }: { onEnd: (why: string) => void }) {
       {r.problem && <p className="error" role="alert">We can&rsquo;t show the lessons right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>}
       {d && !d.ready && <p className="notice-plain">The 3D dog isn&rsquo;t on this copy of the app yet.</p>}
       {d?.ready && (
-        <section className="panel" aria-labelledby="lessons-h">
-          <div className="panel-head"><h2 id="lessons-h">Lessons</h2></div>
-          <p>The dog is a large download, so the first time takes longer.</p>
-          <DogLessonList lessons={d.lessons} forMember />
-          <p><a href="/dog3d/?for=member">Explore the 3D dog</a></p>
-        </section>
+        <>
+          <p className="link-line"><a className="btn-line" href="/dog3d/?for=member">Explore the 3D dog</a> <span className="hint">It&rsquo;s a large download, so the first time takes longer.</span></p>
+          {lessonGroups(d.lessons).map((g, i) => (
+            <section key={g.title} className="panel" aria-labelledby={`lessons-${i}`}>
+              <div className="panel-head"><h2 id={`lessons-${i}`}>{g.title}</h2><span className="progress">{g.lessons.length} lesson{g.lessons.length === 1 ? "" : "s"}</span></div>
+              <DogLessonList lessons={g.lessons} forMember />
+            </section>
+          ))}
+        </>
       )}
     </>
   );

@@ -21,9 +21,9 @@ export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" |
  * a volunteer or donor who isn't never sees them, and their first page is "Home" instead of "My steps".
  * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
  * community is switched on (the session's communityOpen), fitnessOnly the same for the Fitness page (fitnessOpen),
- * draftOnly pages show only where drafts may be seen (dogLessonsOpen), and shopOnly where the members' shop is (shopOpen).
+ * and shopOnly where the members' shop is (shopOpen).
  */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; draftOnly?: boolean; shopOnly?: boolean }[] = [
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; shopOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
   { page: "checkin", href: "/member/checkin", label: "Check-in", programOnly: true },
@@ -41,9 +41,12 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Practice log", programOnly: true, handlerOnly: true },
   { page: "training", href: "/member/training", label: "Training", programOnly: true, handlerOnly: true },
-  { page: "dogLessons", href: "/member/dog-lessons", label: "3D dog lessons", programOnly: true, handlerOnly: true, draftOnly: true },
   { page: "account", href: "/member/account", label: "Account" },
 ];
+
+/** A training module's tabs. Without one in the address the page picks: Sign when that is all that's left, else Lesson. */
+export const MODULE_VIEWS = ["lesson", "quiz", "sign"] as const;
+export type ModuleView = (typeof MODULE_VIEWS)[number];
 
 /** Weeks a trainer can look back on the practice page. */
 export const PRACTICE_SPANS = [4, 8, 13] as const;
@@ -148,7 +151,7 @@ export type Route =
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
   /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. */
-  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab }
+  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; view?: ModuleView }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -276,7 +279,12 @@ export function parse(loc: Location): Route {
   if (p === "/member/apply") return { name: "member", page: "apply" };
   if (p === "/member/signin" || p === "/member/reset") return { name: "member", page: p === "/member/signin" ? "signin" : "reset" };
   const tm = /^\/member\/training\/(\d{1,2})$/.exec(p);
-  if (tm && Number(tm[1]) <= 19) return { name: "member", page: "training", n: Number(tm[1]) };
+  if (tm && Number(tm[1]) <= 19) {
+    const view = MODULE_VIEWS.find((v) => v === q.get("tab")) ?? (q.has("part") ? "lesson" : undefined);
+    return { name: "member", page: "training", n: Number(tm[1]), view };
+  }
+  // Not in the menu: a tab of Training. The 3D dog's own page links back to this address.
+  if (p === "/member/dog-lessons") return { name: "member", page: "dogLessons" };
   const wk = /^\/member\/checks\/([1-7])$/.exec(p);
   if (wk) return { name: "member", page: "checks", n: Number(wk[1]) };
   const we = /^\/member\/events\/([a-z0-9-]{1,20})$/.exec(p);
