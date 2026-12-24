@@ -145,6 +145,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   name (`/member/practice/<command>`, `src/member/CommandPage.tsx`) and a slider for how often the dog does it when asked. 100 ticks Proficient. The
   slider saves by itself, apart from any session. It is the handler's word, never a trainer's sign-off, and staff pages say so. A command without a
   lesson says so: never fill one in. Lessons are in Salesforce only and show once WCF ticks Show to Handlers.
+- A command's page opens with what it means, the module part about it and a YouTube video (Seth, Dec 23 2026; working dogs first, then Malinois and
+  Shepherds). The app always says WCF didn't make the video. A.J. approves each pair (`About_Approved__c`); before that they show only where
+  `handlersMayLook`, marked as a draft. The texts are in Salesforce only, never a training method nobody at WCF wrote.
 - My dog: three choices, one form open at a time, the file asked for first. A due record's button opens the record form with the same kind and "What's due":
   a reminder ends only when both match. `#train-h`, `#receipt-h`, `#record-h` and `#record-h-2` (the second one due) open a form.
 - Training: tabs Modules and 3D dog (only where drafts may be seen; the 3D dog has no menu line). `src/lib/training-next.ts` says what's next.
@@ -152,6 +155,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   on the slides, and then you get to the quizzes at the end"): it opens on the slides, one at a time in order, the written part under each. The
   quiz opens after the last slide and Sign after passing. Once a quiz was sent, every slide and the next try are open. How many slides were
   seen stays in that browser (`src/member/slides-kept.ts`; the notices say so), so it is a guide, not proof: the quiz is what checks.
+- A dog has one photo (Seth, Dec 23 2026: "The dogs should have pictures too"; `worker/dog-photo.ts`, `src/components/DogPhoto.tsx`, Apex `WCF_DogPhoto`): a
+  Salesforce File on the Dog, not R2. Its handler changes it on My dog; staff who look after handlers' uploads do on Handler practice, by a sealed ref. It
+  stays with the dog, so it must never show a person.
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
 ## Volunteer and donor accounts (Seth, Dec 23 2026)

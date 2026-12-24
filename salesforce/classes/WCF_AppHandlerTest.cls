@@ -53,6 +53,25 @@ private class WCF_AppHandlerTest {
     }
 
     @IsTest
+    static void staffAddADogsPhoto() {
+        Id dogId = [SELECT Id FROM Dog__c WHERE Name = 'ZZTEST Ranger'].Id;
+        Map<String, String> q = new Map<String, String>{ 'dog' => dogId };
+        System.runAs(staff()) {
+            System.assertEquals(404, call('GET', 'dog-photo', q, null).get('_status'));
+            System.assertEquals('bad_file', call('POST', 'dog-photo', q, 'not a picture').get('error'));
+            System.assertEquals(400, call('GET', 'dog-photo', new Map<String, String>{ 'dog' => UserInfo.getUserId() }, null).get('_status'));
+            RestContext.request.requestBody = EncodingUtil.base64Decode('/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==');
+            RestContext.request.requestURI = '/services/apexrest/wcfapphandler/v1/dog-photo';
+            RestContext.request.httpMethod = 'POST';
+            RestContext.request.params.put('dog', dogId);
+            RestContext.response = new RestResponse();
+            WCF_AppHandler.doPost();
+            System.assertEquals(200, RestContext.response.statusCode, RestContext.response.responseBody?.toString());
+        }
+        System.assertNotEquals(null, WCF_DogPhoto.photoOf(dogId));
+    }
+
+    @IsTest
     static void seenTakesItOffTheNewList() {
         System.runAs(staff()) {
             Id rid = [SELECT Id FROM WCF_Handler_Upload__c WHERE Kind__c = 'Receipt'].Id;

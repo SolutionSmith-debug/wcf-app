@@ -10,12 +10,14 @@ import { Hono } from "hono";
 import { open, seal } from "./crypto";
 import { useMock } from "./data";
 import { handlersMayLook, lessonList } from "./dog-lessons";
+import { DogPhotoNo, dogPhoto, saveDogPhoto, sentPhoto } from "./dog-photo";
 import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import {
   MemberServiceOff, Refused, addPractice, amendUpload, createUpload, etToday, handlerInfo, handlerUploads, isStorageKey, newStorageKey, openDogRef,
   commandLesson, openPracticeRef, openUploadRef, practiceLog, removePractice, removeUpload, setLevel, uploadFile, type UploadFields,
 } from "./handler-data";
 import { cleanFileName, fileHeaders, serveStored, sniff, storedHead } from "./media";
+import { PHOTO_CHANGE_LIMIT, picture } from "./photo-data";
 import { log, noInput, requireMember, wait } from "./member";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { checkStorageAlert, released, reserve, roomForPhoto, storageUse, stored, takeOps, unreserve } from "./storage-budget";
@@ -116,6 +118,43 @@ function details(kind: UploadKind, b: Record<string, unknown>): Details | null {
 }
 
 const flag = (x: unknown) => x === true || x === "1" || x === "true";
+
+/** Each picture is one Salesforce call. */
+const PHOTO_READ_LIMIT: Limit = { free: 600, capS: 600 };
+
+/** Their dog's photo. Salesforce checks again that the dog is placed with them. */
+handler.get("/dog/:ref/photo", noInput, async (c) => {
+  const m = c.get("member");
+  const dog = await openDogRef(c.env, m.contactId, c.req.param("ref"));
+  if (!dog) return c.json({ error: "not_found" }, 404);
+  const wait_s = await slowDown(c.env, "dog-photo-read", m.memberId, PHOTO_READ_LIMIT);
+  if (wait_s) return wait(c, wait_s);
+  try {
+    const bytes = await dogPhoto(c.env, m.contactId, dog.id, mock(c));
+    return bytes ? picture(bytes) : c.json({ error: "no_photo" }, 404);
+  } catch (e) {
+    return trouble(c, "dog_photo", e);
+  }
+});
+
+/** A new photo of their dog, in place of any it had. The body is the JPEG itself. */
+handler.post("/dog/:ref/photo", noInput, requireAppWrite, async (c) => {
+  const m = c.get("member");
+  const dog = await openDogRef(c.env, m.contactId, c.req.param("ref"));
+  if (!dog) return c.json({ error: "bad_dog" }, 400);
+  const jpeg = await sentPhoto(c.req.raw);
+  if (typeof jpeg === "string") return c.json({ error: jpeg }, jpeg === "too_big" ? 413 : 400);
+  const wait_s = await slowDown(c.env, "dog-photo", m.memberId, PHOTO_CHANGE_LIMIT);
+  if (wait_s) return wait(c, wait_s);
+  try {
+    await saveDogPhoto(c.env, m.contactId, dog.id, jpeg, mock(c));
+    await log(c, "handler.dog_photo", m.contactId, "ok");
+    return c.json({ photo: true });
+  } catch (e) {
+    await log(c, "handler.dog_photo", m.contactId, "error");
+    return e instanceof DogPhotoNo ? c.json({ error: e.code }, 400) : trouble(c, "dog_photo", e);
+  }
+});
 
 // ── what the member is and what they sent ────────────────────────────────────
 
@@ -414,7 +453,7 @@ handler.post("/uploads/:ref/remove", noInput, requireAppWrite, async (c) => {
 /** Their practice sessions (the last 13 weeks) and the skills to choose from. */
 handler.get("/practice", noInput, async (c) => {
   try {
-    return c.json(await practiceLog(c.env, c.get("member").contactId, mock(c)));
+    return c.json(await practiceLog(c.env, c.get("member").contactId, mock(c), handlersMayLook(c.env, c.req.url)));
   } catch (e) {
     return trouble(c, "practice", e);
   }

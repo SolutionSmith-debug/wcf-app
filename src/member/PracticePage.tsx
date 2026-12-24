@@ -3,7 +3,8 @@ import { useFirst } from "../components/FirstRows";
 import { CONTACT_EMAIL } from "../legal/links";
 import { ApiError } from "../lib/api";
 import { monthDay, todayEt } from "../lib/format";
-import { NOTE_MAX, type HandlerInfo } from "../lib/handler";
+import { NOTE_MAX, type HandlerDog, type HandlerInfo } from "../lib/handler";
+import { DogFace, memberDogPhoto } from "../components/DogPhoto";
 import {
   BACK_DAYS, MINUTES_MAX, PRACTICE_WEEKS, REMOVE_DAYS, minutesText, practiceWeeks, recentSkills, type CommandLevel, type PracticeDog, type PracticeLog, type PracticeSession,
   type PracticeWeek,
@@ -39,10 +40,10 @@ export function PracticePage({ info, command, onEnd }: { info: HandlerInfo | nul
       </>
     );
   }
-  return <Practice names={info.dogs.map((d) => d.name).join(" and ")} command={command} onEnd={onEnd} />;
+  return <Practice dogs={info.dogs} command={command} onEnd={onEnd} />;
 }
 
-function Practice({ names, command, onEnd }: { names: string; command?: string; onEnd: (why: string) => void }) {
+function Practice({ dogs, command, onEnd }: { dogs: HandlerDog[]; command?: string; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.practice, onEnd);
   const [log, setLog] = useState<PracticeLog | null>(null);
   useEffect(() => { if (r.data) setLog(r.data); }, [r.data]);
@@ -55,7 +56,7 @@ function Practice({ names, command, onEnd }: { names: string; command?: string; 
       {/* The log stays on the page, so minutes and ticks are still there after a look at a lesson. */}
       <div hidden={!!command && !!log}>
         <h1>Practice log</h1>
-        <p className="lede">{names}</p>
+        <ul className="dog-names">{dogs.map((d) => <li key={d.ref}><DogFace src={d.photo ? memberDogPhoto(d.ref) : null} name={d.name} /><span className="lede">{d.name}</span></li>)}</ul>
         <p className="lede-sub">Log each time you practice. Your trainer sees your minutes each week, the skills you worked on and how each command is going.</p>
         {!log && !r.problem && <p className="empty">Loading…</p>}
         {r.problem && (

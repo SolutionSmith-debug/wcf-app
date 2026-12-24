@@ -4,6 +4,7 @@ import { PROFICIENT, QUIET_DAYS, minutesText, type StaffPracticeRow } from "../l
 import { PRACTICE_SPANS, navigate, type PracticeSpan } from "../lib/router";
 import { useData } from "../lib/useData";
 import { PersonLink, Section } from "../components/Section";
+import { DogPhoto, staffDogPhoto } from "../components/DogPhoto";
 import { Filter } from "../components/Filter";
 
 /**
@@ -49,9 +50,10 @@ function Row({ r, weeks }: { r: StaffPracticeRow; weeks: number }) {
   return (
     <li>
       <p className="sent-head">
-        <strong><PersonLink id={r.handlerId} name={r.handlerName} /></strong> · {r.dogName}
+        <strong><PersonLink id={r.handlerId} name={r.handlerName} /></strong>
         {r.quiet && <span className="tag">Nothing logged in {QUIET_DAYS}+ days</span>}
       </p>
+      <DogPhoto url={staffDogPhoto(r.dogRef)} name={r.dogName} has={r.dogPhoto} staff />
       <p className="sent-meta">
         This week {minutesText(now?.minutes ?? 0)} · last week {minutesText(last?.minutes ?? 0)} · about {minutesText(Math.round(total / weeks))} a week over {weeks} weeks
         {" · "}{r.lastOn ? <>last logged {shortDate(r.lastOn)}</> : "never logged"}

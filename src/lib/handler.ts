@@ -42,7 +42,7 @@ export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/heic"] as const;
 export const VIDEO_TYPES = ["video/mp4", "video/quicktime"] as const;
 
 /** One of the handler's dogs. ref is an opaque handle for this member only, never a Salesforce id. */
-export interface HandlerDog { ref: string; name: string }
+export interface HandlerDog { ref: string; name: string; /** Whether the dog has a photo (GET /api/member/handler/dog/<ref>/photo). */ photo: boolean }
 
 /**
  * GET /api/member/handler. handler is false for anyone without a pending or active placement.

@@ -18,6 +18,7 @@ import {
 import {
   MINUTES_MAX, REMOVE_DAYS, SKILLS_MAX, SKILL_MAX_LEN, isPercent, type CommandInfo, type CommandLevel, type PracticeDog, type PracticeLog, type PracticeSession,
 } from "../src/lib/practice";
+import { mockHasPhoto } from "./dog-photo";
 import { SAMPLE_COMMANDS, SAMPLE_LESSON, SAMPLE_LEVELS } from "./practice-sample";
 import { MAX_MODULE } from "./training";
 import { shapeLesson } from "./training-lesson";
@@ -119,16 +120,16 @@ export class Refused extends Error {
 /** Today's day in Eastern time (WCF's day), YYYY-MM-DD. */
 export const etToday = (at = Date.now()): string => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
-interface Me { handler: boolean; dogs: { id: string; name: string }[]; reminders: DueReminder[] }
+interface Me { handler: boolean; dogs: { id: string; name: string; photo: boolean }[]; reminders: DueReminder[] }
 
 /** Salesforce's "me" answer, re-shaped: their dogs (with Salesforce ids, never sent to the browser) and their reminders today. */
 async function me(env: Env, contactId: string, mock: boolean, today = etToday()): Promise<Me> {
   const raw = mock ? mockMe(contactId) : own(await call(env, "/me", { contact: contactId }), contactId);
-  const dogs: { id: string; name: string }[] = [];
+  const dogs: { id: string; name: string; photo: boolean }[] = [];
   for (const d of list(raw.dogs).slice(0, 10)) {
     const id = typeof d.id === "string" && (SF_ID.test(d.id) || (mock && SAMPLE.test(d.id))) ? d.id : null;
     const name = str(d.name, 80);
-    if (id && name) dogs.push({ id, name });
+    if (id && name) dogs.push({ id, name, photo: d.photo === true });
   }
   const handler = raw.handler === true && dogs.length > 0;
   const names = new Map(dogs.map((d) => [d.id, d.name]));
@@ -149,7 +150,7 @@ async function me(env: Env, contactId: string, mock: boolean, today = etToday())
 export async function handlerInfo(env: Env, contactId: string, mock: boolean): Promise<HandlerInfo> {
   const m = await me(env, contactId, mock);
   const dogs: HandlerDog[] = [];
-  for (const d of m.dogs) dogs.push({ ref: await makeRef(env, { p: "dog", c: contactId, i: d.id }), name: d.name });
+  for (const d of m.dogs) dogs.push({ ref: await makeRef(env, { p: "dog", c: contactId, i: d.id }), name: d.name, photo: d.photo });
   return m.handler ? { handler: true, dogs, reminders: m.reminders } : { handler: false, dogs };
 }
 
@@ -386,21 +387,30 @@ export function cleanLevels(rows: unknown): Map<string, Record<string, CommandLe
   return out;
 }
 
-function cleanCommands(rows: unknown, skills: string[]): Record<string, CommandInfo> {
+/** Descriptions and videos nobody has approved are left out, unless drafts may be seen (handlersMayLook). */
+export function cleanCommands(rows: unknown, skills: string[], drafts: boolean): Record<string, CommandInfo> {
   const out: Record<string, CommandInfo> = {};
   for (const c of list(rows)) {
     if (!isSkill(c.skill) || !skills.includes(c.skill)) continue;
     const module = whole(c.module, 0, MAX_MODULE);
-    out[c.skill] = { lesson: c.lesson === true, module, part: module === null ? null : whole(c.part, 1, 200) };
+    out[c.skill] = { lesson: c.lesson === true, module, part: module === null ? null : whole(c.part, 1, 200), about: null, video: null, draft: false };
+    if (c.approved !== true && !drafts) continue;
+    const about = str(c.about, 1000), title = str(c.videoTitle, 150), by = str(c.videoBy, 80);
+    const video = typeof c.videoId === "string" && /^[\w-]{11}$/.test(c.videoId) && title && by ? { id: c.videoId, title, by } : null;
+    out[c.skill] = { ...out[c.skill], about, video, draft: c.approved !== true && !!(about || video) };
   }
   return out;
 }
 
 /** Their practice sessions (the last 13 weeks, newest first), the skills to choose from, and how each dog does with each command. */
-export async function practiceLog(env: Env, contactId: string, mock: boolean): Promise<PracticeLog> {
+export async function practiceLog(env: Env, contactId: string, mock: boolean, drafts = false): Promise<PracticeLog> {
   const raw = mock ? mockPractice(contactId) : own(await call(env, "/practice", { contact: contactId }), contactId);
-  const names = new Map<string, string>();
-  for (const d of list(raw.dogs)) if (typeof d.id === "string" && typeof d.name === "string") names.set(d.id, d.name.slice(0, 80));
+  const names = new Map<string, string>(), photos = new Set<string>();
+  for (const d of list(raw.dogs)) {
+    if (typeof d.id !== "string" || typeof d.name !== "string") continue;
+    names.set(d.id, d.name.slice(0, 80));
+    if (d.photo === true) photos.add(d.id);
+  }
   const sessions: PracticeSession[] = [];
   for (const x of list(raw.sessions).slice(0, 500)) {
     const s = await shapeSession(env, contactId, x, names, mock);
@@ -409,9 +419,9 @@ export async function practiceLog(env: Env, contactId: string, mock: boolean): P
   const skills = cleanSkills(raw.skills), levels = cleanLevels(raw.levels);
   const dogs: PracticeDog[] = [];
   for (const [id, name] of names) {
-    if (SF_ID.test(id) || (mock && SAMPLE.test(id))) dogs.push({ ref: await makeRef(env, { p: "dog", c: contactId, i: id }), name, levels: levels.get(id) ?? {} });
+    if (SF_ID.test(id) || (mock && SAMPLE.test(id))) dogs.push({ ref: await makeRef(env, { p: "dog", c: contactId, i: id }), name, photo: photos.has(id), levels: levels.get(id) ?? {} });
   }
-  return { skills, commands: cleanCommands(raw.commands, skills), dogs, sessions };
+  return { skills, commands: cleanCommands(raw.commands, skills, drafts), dogs, sessions };
 }
 
 /** The fields of one practice session, already checked by the Worker. */
@@ -454,7 +464,7 @@ export { MemberServiceOff };
 
 // ── sample data (localhost with DEV_MOCK=1 only) ─────────────────────────────
 
-const SAMPLE_DOG = { id: "a0XSAMPLE0000101", name: "Ranger" };
+const SAMPLE_DOG = { id: "a0XSAMPLE0000101", name: "Ranger", get photo() { return mockHasPhoto("a0XSAMPLE0000101"); } };
 interface MockRow extends Record<string, unknown> { id: string }
 const mockStore = new Map<string, MockRow[]>();
 const mockFiles = new Map<string, Uint8Array>();
