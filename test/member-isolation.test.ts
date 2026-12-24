@@ -2074,6 +2074,23 @@ describe("a dog handler's uploads are theirs alone", () => {
     expect((await a.post(`/api/member/handler/practice/${s.ref}/remove`)).status).toBe(502);
   });
 
+  it("command levels: set and read for the session's Contact and their own dog only", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const dogA = await dogOf(a), dogB = await dogOf(b);
+    expect((await a.post("/api/member/handler/practice/level", { dog: dogA, skill: "Sit", percent: 80 })).status).toBe(200);
+    const asked = fake.asked.length;
+    expect((await b.post("/api/member/handler/practice/level", { dog: dogA, skill: "Sit", percent: 5 })).body).toEqual({ error: "bad_dog" });
+    expect((await b.post("/api/member/handler/practice/level", { dog: dogB, skill: "Sit", percent: 5, contact: CONTACT_A })).status).toBe(400);
+    expect(fake.asked.length).toBe(asked);
+    expect((await (await b.go("/api/member/handler/practice")).json<{ dogs: { levels: unknown }[] }>()).dogs.map((d) => d.levels)).toEqual([{}]);
+    expect(fake.levels.map((l) => [l.contact, l.percent])).toEqual([[CONTACT_A, 80]]);
+    // An answer about someone else is refused.
+    fake.lie = CONTACT_B;
+    expect((await a.post("/api/member/handler/practice/level", { dog: dogA, skill: "Sit", percent: 5 })).status).toBe(502);
+    expect((await a.go("/api/member/handler/practice/lesson/Sit")).status).toBe(502);
+  });
+
   it("reminders come only from the member's own records, for the dogs they have now", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
@@ -2096,7 +2113,8 @@ describe("a dog handler's uploads are theirs alone", () => {
     const pr = (await a.post("/api/member/handler/practice", { dog, date: today(), minutes: 20, skills: ["Sit"], note: "" })).body.session as { ref: string };
     const routes: [string, string][] = [["GET", ""], ["GET", "/uploads"], ["POST", "/file"], ["POST", "/media/start"], ["PUT", "/media/part/1"], ["POST", "/media/finish"],
       ["POST", "/media/abort"], ["GET", `/uploads/${up.ref}/file`], ["POST", `/uploads/${up.ref}/amend`], ["POST", `/uploads/${up.ref}/remove`],
-      ["GET", "/practice"], ["POST", "/practice"], ["POST", `/practice/${pr.ref}/remove`]];
+      ["GET", "/practice"], ["POST", "/practice"], ["POST", `/practice/${pr.ref}/remove`],
+      ["POST", "/practice/level"], ["GET", "/practice/lesson/Sit"]];
     const asked = fake.asked.length;
     for (const [method, p] of routes) {
       expect((await a.go(`/api/member/handler${p}?contact=${CONTACT_B}`, { method, body: method === "GET" ? undefined : {} })).status, `${method} ${p}`).toBe(400);

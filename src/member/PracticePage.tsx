@@ -3,13 +3,15 @@ import { useFirst } from "../components/FirstRows";
 import { CONTACT_EMAIL } from "../legal/links";
 import { ApiError } from "../lib/api";
 import { monthDay, todayEt } from "../lib/format";
-import { NOTE_MAX, type HandlerDog, type HandlerInfo } from "../lib/handler";
+import { NOTE_MAX, type HandlerInfo } from "../lib/handler";
 import {
-  BACK_DAYS, MINUTES_MAX, PRACTICE_WEEKS, REMOVE_DAYS, minutesText, practiceWeeks, type PracticeLog, type PracticeSession, type PracticeWeek,
+  BACK_DAYS, MINUTES_MAX, PRACTICE_WEEKS, REMOVE_DAYS, minutesText, practiceWeeks, recentSkills, type CommandLevel, type PracticeDog, type PracticeLog, type PracticeSession,
+  type PracticeWeek,
 } from "../lib/practice";
 import { memberApi, memberError } from "./api";
+import { CommandPage } from "./CommandPage";
+import { CommandRow } from "./CommandRow";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
-import { SkillPills } from "./SkillPills";
 
 const daysAgo = (n: number) => new Date(Date.parse(`${todayEt()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 export const QUICK_MINUTES = [10, 15, 20, 30, 45, 60];
@@ -24,9 +26,10 @@ export function practiceError(e: unknown): string {
 
 /**
  * "Practice log": dog handlers log each practice with their dog (the day, minutes, skills, a note) and see their weeks.
- * Trainers see the same weekly numbers on the staff side. The skills come from Salesforce, so WCF can change them.
+ * Each command opens its lesson and has a slider for how often the dog does it when asked (Seth, Dec 23 2026).
+ * Trainers see the same weekly numbers and levels on the staff side. The skills come from Salesforce, so WCF can change them.
  */
-export function PracticePage({ info, onEnd }: { info: HandlerInfo | null; onEnd: (why: string) => void }) {
+export function PracticePage({ info, command, onEnd }: { info: HandlerInfo | null; command?: string; onEnd: (why: string) => void }) {
   if (!info) return <><h1>Practice log</h1><p className="empty">Loading…</p></>;
   if (!info.handler) {
     return (
@@ -36,40 +39,46 @@ export function PracticePage({ info, onEnd }: { info: HandlerInfo | null; onEnd:
       </>
     );
   }
-  return <Practice dogs={info.dogs} onEnd={onEnd} />;
+  return <Practice names={info.dogs.map((d) => d.name).join(" and ")} command={command} onEnd={onEnd} />;
 }
 
-function Practice({ dogs, onEnd }: { dogs: HandlerDog[]; onEnd: (why: string) => void }) {
+function Practice({ names, command, onEnd }: { names: string; command?: string; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.practice, onEnd);
   const [log, setLog] = useState<PracticeLog | null>(null);
   useEffect(() => { if (r.data) setLog(r.data); }, [r.data]);
   const weeks = log ? practiceWeeks(log.sessions, todayEt()) : [];
-  const names = dogs.map((d) => d.name).join(" and ");
+  const setLevel = (dog: string, skill: string, level: CommandLevel) =>
+    setLog((l) => (l ? { ...l, dogs: l.dogs.map((d) => (d.ref === dog ? { ...d, levels: { ...d.levels, [skill]: level } } : d)) } : l));
   return (
     <>
-      <h1>Practice log</h1>
-      <p className="lede">{names}</p>
-      <p className="lede-sub">Log each time you practice. Your trainer sees your minutes each week and the skills you worked on.</p>
-      {!log && !r.problem && <p className="empty">Loading…</p>}
-      {r.problem && (
-        <p className="error" role="alert">We can&rsquo;t show your practice log right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
-      )}
-      {log && (
-        <>
-          <LogForm dogs={dogs} skills={log.skills} sessions={log.sessions} onAdded={(s) => setLog((l) => (l ? { ...l, sessions: newestFirst([s, ...l.sessions]) } : l))} />
-          <Weeks weeks={weeks} />
-          <Recent sessions={log.sessions} onRemoved={(ref) => setLog((l) => (l ? { ...l, sessions: l.sessions.filter((s) => s.ref !== ref) } : l))} />
-        </>
-      )}
+      {command && log && <CommandPage key={command} slug={command} log={log} onLevel={setLevel} onEnd={onEnd} />}
+      {/* The log stays on the page, so minutes and ticks are still there after a look at a lesson. */}
+      <div hidden={!!command && !!log}>
+        <h1>Practice log</h1>
+        <p className="lede">{names}</p>
+        <p className="lede-sub">Log each time you practice. Your trainer sees your minutes each week, the skills you worked on and how each command is going.</p>
+        {!log && !r.problem && <p className="empty">Loading…</p>}
+        {r.problem && (
+          <p className="error" role="alert">We can&rsquo;t show your practice log right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
+        )}
+        {log && (
+          <>
+            <LogForm log={log} onLevel={setLevel} onAdded={(s) => setLog((l) => (l ? { ...l, sessions: newestFirst([s, ...l.sessions]) } : l))} />
+            <Weeks weeks={weeks} />
+            <Recent sessions={log.sessions} onRemoved={(ref) => setLog((l) => (l ? { ...l, sessions: l.sessions.filter((s) => s.ref !== ref) } : l))} />
+          </>
+        )}
+      </div>
     </>
   );
 }
 
-/** How many skills show before "More skills", and how many sessions before "Show all". */
+/** How many commands show before "More commands", and how many sessions before "Show all". */
 const FIRST_SKILLS = 6;
 const FIRST_SESSIONS = 3;
 
-function LogForm({ dogs, skills, sessions, onAdded }: { dogs: HandlerDog[]; skills: string[]; sessions: PracticeSession[]; onAdded: (s: PracticeSession) => void }) {
+function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: string, skill: string, level: CommandLevel) => void; onAdded: (s: PracticeSession) => void }) {
+  const { dogs, skills } = log;
   const [dog, setDog] = useState(dogs[0]?.ref ?? "");
   // null = today, also when the page was left open past midnight.
   const [other, setOther] = useState<string | null>(null);
@@ -130,7 +139,8 @@ function LogForm({ dogs, skills, sessions, onAdded }: { dogs: HandlerDog[]; skil
         </div>
         <div className="field">
           <p className="pick-label" id={skillsId}>What you worked on</p>
-          <SkillPills key={sessions.length} skills={skills} sessions={sessions} first={FIRST_SKILLS} picked={picked} onChange={setPicked} labelledBy={skillsId} />
+          <p className="hint">Tick what you practiced. Press a name for its lesson. Slide to how often {dogs.find((d) => d.ref === dog)?.name ?? "your dog"} does it when you ask: that saves by itself, and 100% ticks Proficient.</p>
+          <Commands log={log} dog={dogs.find((d) => d.ref === dog)} picked={picked} onChange={setPicked} onLevel={onLevel} labelledBy={skillsId} />
         </div>
         {note === null ? (
           <p className="day-line"><button type="button" className="link-btn" onClick={() => setNote("")}>Add a note for your trainer</button></p>
@@ -145,6 +155,27 @@ function LogForm({ dogs, skills, sessions, onAdded }: { dogs: HandlerDog[]; skil
         <Message msg={a.msg} near />
       </form>
     </section>
+  );
+}
+
+/** The commands practiced last, and "More commands" for the rest. The order holds while they are on the page, so no row moves under a finger. */
+function Commands({ log, dog, picked, onChange, onLevel, labelledBy }: {
+  log: PracticeLog; dog: PracticeDog | undefined; picked: string[]; onChange: (p: string[]) => void; onLevel: (dog: string, skill: string, level: CommandLevel) => void; labelledBy: string;
+}) {
+  const [all, setAll] = useState(false);
+  const [top] = useState(() => recentSkills(log.skills, log.sessions, FIRST_SKILLS));
+  if (!dog) return null;
+  const shown = all ? [...top, ...log.skills.filter((k) => !top.includes(k))] : top;
+  return (
+    <>
+      <ul className="cmds" aria-labelledby={labelledBy}>
+        {shown.map((k) => (
+          <CommandRow key={k} dog={dog} skill={k} picked={picked.includes(k)} onSaved={(l) => onLevel(dog.ref, k, l)}
+            onPick={(on) => onChange(on ? [...picked, k] : picked.filter((x) => x !== k))} />
+        ))}
+      </ul>
+      {shown.length < log.skills.length && <button type="button" className="link-btn" onClick={() => setAll(true)}>More commands ({log.skills.length - shown.length})</button>}
+    </>
   );
 }
 

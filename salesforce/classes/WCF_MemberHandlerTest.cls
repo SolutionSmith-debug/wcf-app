@@ -286,6 +286,59 @@ private class WCF_MemberHandlerTest {
     }
 
     @IsTest
+    static void commandLevelsAreTheirOwnAndKeepTheNewest() {
+        Contact a = person('Handler A'), b = person('Handler B');
+        Id dogId = dog('ZZTEST Ranger').Id;
+        String skill = WCF_MemberHandler.skillList()[1];
+        Map<String, Object> f = new Map<String, Object>{ 'contact' => a.Id, 'dog' => dogId, 'skill' => skill, 'percent' => 60 };
+        Map<String, Object> r = post('practice/level', f);
+        System.assertEquals(200, r.get('_status'), r);
+        System.assertEquals('60', String.valueOf(((Map<String, Object>) r.get('level')).get('percent')));
+        f.put('percent', 100);
+        System.assertEquals(200, post('practice/level', f).get('_status'));
+        System.assertEquals(100, [SELECT Percent__c FROM WCF_Command_Level__c].Percent__c, 'one record, changed');
+
+        for (Object bad : new List<Object>{ 101, -1, 12.5, '50', null }) {
+            f.put('percent', bad);
+            System.assertEquals(400, post('practice/level', f).get('_status'), bad);
+        }
+        f.put('percent', 10);
+        f.put('skill', 'Juggling');
+        System.assertEquals('bad_request', post('practice/level', f).get('error'));
+        f.put('skill', skill);
+        f.put('contact', b.Id);
+        System.assertEquals('not_your_dog', post('practice/level', f).get('error'));
+
+        // Two for one command, as a merge can leave: the newest comes first.
+        insert new WCF_Command_Level__c(Handler__c = a.Id, Dog__c = dogId, Skill__c = skill, Percent__c = 5, Set_On__c = System.now().addDays(-9));
+        List<Object> levels = (List<Object>) call('GET', 'practice', new Map<String, String>{ 'contact' => a.Id }, null).get('levels');
+        System.assertEquals(2, levels.size());
+        System.assertEquals('100', String.valueOf(((Map<String, Object>) levels[0]).get('percent')));
+        System.assertEquals(0, ((List<Object>) call('GET', 'practice', new Map<String, String>{ 'contact' => b.Id }, null).get('levels')).size());
+    }
+
+    @IsTest
+    static void aCommandLessonShowsOnlyOnceWcfShowsIt() {
+        Contact a = person('Handler A'), n = person('Not Handler');
+        String skill = WCF_MemberHandler.skillList()[1];
+        WCF_Command_Lesson__c x = new WCF_Command_Lesson__c(Name = skill, Lesson__c = '{"v":1,"steps":[]}', Module_Number__c = 4, Module_Part__c = 2);
+        delete [SELECT Id FROM WCF_Command_Lesson__c];
+        insert x;
+        Map<String, String> q = new Map<String, String>{ 'contact' => a.Id, 'skill' => skill };
+        Map<String, Object> hidden = call('GET', 'practice/lesson', q, null);
+        System.assertEquals(200, hidden.get('_status'), hidden);
+        System.assertEquals(null, hidden.get('lesson'));
+        x.Show__c = true;
+        update x;
+        System.assertEquals('{"v":1,"steps":[]}', call('GET', 'practice/lesson', q, null).get('lesson'));
+        Map<String, Object> c = (Map<String, Object>) ((List<Object>) call('GET', 'practice', new Map<String, String>{ 'contact' => a.Id }, null).get('commands'))[0];
+        System.assertEquals(true, c.get('lesson'));
+        System.assertEquals('4', String.valueOf(c.get('module')));
+        System.assertEquals(400, call('GET', 'practice/lesson', new Map<String, String>{ 'contact' => a.Id, 'skill' => 'Juggling' }, null).get('_status'));
+        System.assertEquals('not_handler', call('GET', 'practice/lesson', new Map<String, String>{ 'contact' => n.Id, 'skill' => skill }, null).get('error'));
+    }
+
+    @IsTest
     static void unknownRoutesAndBadBodies() {
         System.assertEquals(404, call('GET', 'nothing', new Map<String, String>{ 'contact' => person('Handler A').Id }, null).get('_status'));
         System.assertEquals(400, call('POST', 'amend', null, Blob.valueOf('not json')).get('_status'));

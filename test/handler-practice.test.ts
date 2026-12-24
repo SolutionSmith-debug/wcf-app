@@ -7,7 +7,8 @@ import { APP, Browser, CONTACT_A, CONTACT_B, mails } from "./member-helpers";
 import { CONTACT_C, DOG_A, PDF, SF, SKILLS, fake, member, receiptFields, resetFake, salesforce, sendForm, today, JPEG } from "./handler-fake";
 import { dueRemindersDaily } from "../worker/reminders";
 import { addYears, daysBetween, dueReminders, dueWhat, type DueRecord } from "../src/lib/handler";
-import { minutesText, practiceWeeks, topSkills, weekStart } from "../src/lib/practice";
+import { commandSlug, hasLevel, minutesText, practiceWeeks, topSkills, weekStart, type PracticeLog } from "../src/lib/practice";
+import { cleanStaffPractice } from "../worker/handler-staff";
 
 const e = makeEnv({ DEV_MOCK: "0", APP_ORIGIN: APP, SF_MEMBER_URL: SF, SF_MEMBER_CLIENT_ID: "svc-id", SF_MEMBER_CLIENT_SECRET: "svc-secret" });
 
@@ -185,6 +186,65 @@ describe("practice log", () => {
     const c = await member(e, CONTACT_C, "cy@example.org");
     expect((await c.post("/api/member/handler/practice", { dog: "x", date: today(), minutes: 10, skills: ["Sit"], note: "" })).status).toBe(400);
     expect(fake.sessions).toHaveLength(0);
+  });
+});
+
+describe("commands on the practice log", () => {
+  const logOf = async (b: Browser) => (await b.go("/api/member/handler/practice")).json<PracticeLog>();
+
+  it("the slider saves for one dog and one command, apart from any session", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const [dog] = (await logOf(a)).dogs;
+    expect(dog).toMatchObject({ name: "Ranger", levels: {} });
+    expect(await a.post("/api/member/handler/practice/level", { dog: dog.ref, skill: "Sit", percent: 60 })).toEqual({ status: 200, body: { level: { percent: 60, on: today() } } });
+    expect((await a.post("/api/member/handler/practice/level", { dog: dog.ref, skill: "Sit", percent: 100 })).status).toBe(200);
+    const log = await logOf(a);
+    expect(log.dogs[0].levels).toEqual({ Sit: { percent: 100, on: today() } });
+    expect(log.sessions).toEqual([]);
+    expect(JSON.stringify(log)).not.toMatch(/leak|a0X|003WK/);
+    const audit = await env.DB.prepare("SELECT action, detail FROM audit_log WHERE action LIKE 'handler.practice%'").all();
+    expect(audit.results).toHaveLength(2);
+    expect(JSON.stringify(audit.results)).not.toMatch(/Sit|60|100/);
+  });
+
+  it("takes a whole number from 0 to 100, a command a dog is asked to do, and nothing else", async () => {
+    salesforce();
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    const good = { dog: await dogRef(a), skill: "Sit", percent: 0 };
+    for (const over of [{ percent: 101 }, { percent: -1 }, { percent: 12.5 }, { percent: "50" }, { percent: null }, { skill: "" }, { skill: "Other" }, { skill: "x".repeat(61) }, { skill: 1 }]) {
+      expect((await a.post("/api/member/handler/practice/level", { ...good, ...over })).body, JSON.stringify(over)).toEqual({ error: "bad_details" });
+    }
+    expect((await a.post("/api/member/handler/practice/level", { ...good, contact: CONTACT_B })).body).toEqual({ error: "bad_request" });
+    expect((await a.post("/api/member/handler/practice/level", { ...good, skill: "Juggling" })).status).toBe(400);
+    expect(fake.levels).toEqual([]);
+    expect((await a.post("/api/member/handler/practice/level", good)).status).toBe(200);
+  });
+
+  it("says which commands have a lesson, and opens one", async () => {
+    salesforce();
+    fake.commands = [{ skill: "Sit", lesson: true, module: 4, part: 2, note: "leak" }, { skill: "Down", lesson: false, module: 99, part: 1 }, { skill: "Juggling", lesson: true }];
+    fake.lessons.Sit = JSON.stringify({ v: 1, steps: [{ slide: 1, title: "Sample", lines: [], notes: [] }] });
+    const a = await member(e, CONTACT_A, "ann@example.org");
+    expect((await logOf(a)).commands).toEqual({ Sit: { lesson: true, module: 4, part: 2 }, Down: { lesson: false, module: null, part: null } });
+    const sit = await (await a.go("/api/member/handler/practice/lesson/Sit")).json<{ lesson: { steps: { title: string }[] } }>();
+    expect(sit.lesson.steps.map((s) => s.title)).toEqual(["Sample"]);
+    expect(await (await a.go("/api/member/handler/practice/lesson/Down")).json()).toEqual({ lesson: null });
+  });
+
+  it("every command has an address of its own", () => {
+    expect(["Stay or wait", "Loose-leash walking", "Sit"].map(commandSlug)).toEqual(["stay-or-wait", "loose-leash-walking", "sit"]);
+    expect(new Set(SKILLS.map(commandSlug)).size).toBe(SKILLS.length);
+    expect(["Sit", "Public places", "Other"].map(hasLevel)).toEqual([true, false, false]);
+  });
+
+  it("staff see the handler's newest number for each command, highest first", () => {
+    const h = "003WK0000000AAAAAA", d = DOG_A, l = (skill: unknown, percent: unknown, on = "2026-12-01") => ({ handlerId: h, dogId: d, skill, percent, on, note: "leak" });
+    const { rows } = cleanStaffPractice({
+      handlers: [{ handlerId: h, handlerName: "Ann", dogId: d, dogName: "Ranger" }], sessions: [],
+      levels: [l("Down", 40), l("Sit", 100), l("Sit", 5, "2026-11-01"), l("Heel", 140), l(null, 5), { ...l("Heel", 10), handlerId: "003WK0000000ZZZZZZ" }],
+    }, 4);
+    expect(rows[0].levels).toEqual([{ skill: "Sit", percent: 100, on: "2026-12-01" }, { skill: "Down", percent: 40, on: "2026-12-01" }]);
   });
 });
 

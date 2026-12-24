@@ -36,3 +36,26 @@
 .event-lines li { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 0 10px; align-items: baseline; }
 .event-lines a { display: inline-block; padding: 10px 0; overflow-wrap: anywhere; }
 .event-lines .going { font-size: 15px; color: var(--soft); }
+
+/* The Practice log's commands: a box to tick, the name (its lesson), and how often the dog does it when asked. */
+.cmds { list-style: none; margin: 8px 0 4px; padding: 0; border-top: 1px solid var(--line); }
+.cmds > li { display: grid; grid-template-columns: 44px minmax(0, 11em) minmax(0, 1fr); align-items: center; border-bottom: 1px solid var(--line); padding: 4px 0; }
+.cmd-check { display: grid; place-items: center start; min-height: 44px; margin: 0; cursor: pointer; }
+.cmd-check input { width: 24px; height: 24px; min-height: 0; margin: 0; accent-color: var(--ink); }
+.cmd-name { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; font-weight: 700; }
+.cmd-level { display: grid; grid-template-columns: minmax(60px, 1fr) 4em 7em; align-items: center; gap: 0 12px; }
+.cmd-level input[type="range"] { width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--ink); }
+.cmd-pct { font-weight: 700; white-space: nowrap; text-align: right; }
+.cmd-prof { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.cmd-prof[data-on] { color: var(--ink); font-weight: 700; }
+.cmd-prof svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.cmd-prof[data-on] rect { fill: var(--ink); stroke: var(--ink); }
+.cmd-prof path { stroke: var(--paper); stroke-width: 2.5; }
+.cmd-saved { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
+.cmd-saved:empty { display: none; }
+.cmd-one { max-width: 560px; margin-bottom: 12px; }
+@media (max-width: 640px) {
+  .cmds > li { grid-template-columns: 44px minmax(0, 1fr); padding: 6px 0; }
+  .cmds .cmd-level { grid-column: 1 / -1; }
+  .cmd-level { grid-template-columns: minmax(60px, 1fr) auto auto; gap: 0 10px; }
+}
