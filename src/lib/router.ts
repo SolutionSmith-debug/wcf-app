@@ -30,7 +30,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
   { page: "checkin", href: "/member/checkin", label: "Check-in", programOnly: true },
   { page: "checks", href: "/member/checks", label: "Weekly checks", programOnly: true },
-  { page: "graduates", href: "/member/graduates", label: "Graduates", programOnly: true },
+  { page: "graduates", href: "/member/alumni", label: "Alumni", programOnly: true },
   { page: "community", href: "/member/community", label: "Community", programOnly: true, communityOnly: true },
   { page: "fitness", href: "/member/fitness", label: "Fitness", fitnessOnly: true },
   { page: "events", href: "/member/events", label: "Events" },
@@ -302,12 +302,14 @@ export function parse(loc: Location): Route {
   const lift = liftAddress(p);
   if (lift) return { name: "member", page: "fitness", tab: "programs", lift };
   // The course has no page of its own since Dec 23 2026: My class holds it. Old links and bookmarks still work.
+  // What the Alumni page was called until Dec 24 2026.
+  if (p === "/member/graduates") return { name: "member", page: "graduates" };
   if (p === "/member/course") return { name: "member", page: "class" };
   // Not in the menu: reached from My class and My steps once there is a certificate.
   if (p === "/member/certificate") return { name: "member", page: "certificate" };
   // Not in the menu: reached straight after creating an account, and from My steps and Account.
   if (p === "/member/photo") return { name: "member", page: "photo" };
-  // Not in the menu: reached from Community, Graduates and My steps.
+  // Not in the menu: reached from Community, Alumni and My steps.
   if (p === "/member/messages") return { name: "member", page: "messages" };
   // Not in the menu: reached from Volunteer, and from Home before an event.
   if (p === "/member/from-wcf") return { name: "member", page: "fromWcf" };

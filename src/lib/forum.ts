@@ -32,10 +32,55 @@ export const GROUPS_MAX = 60;
  * admin switches it on. Nothing a member is sent there may help them work out who wrote something: no name, photo or
  * handle, the day and not the time, words only, and no difference when they block someone (WCF_Forum has the reasons).
  * The member terms and privacy notice say WCF staff can see who posted: no page may suggest they can't.
+ *
+ * "wcf" ("From WCF") and "standard" ("The standard": how a dog should do each thing) are written by WCF only, for everyone in a
+ * class and everyone who has finished (Seth and A.J., Dec 24 2026). Nobody replies there: an answer would show people's names
+ * to classes they aren't in. Each shows once WCF has posted in it.
  */
-export const SPACE_KINDS = ["class", "graduates", "group", "board"] as const;
+export const SPACE_KINDS = ["class", "graduates", "group", "board", "wcf", "standard"] as const;
 export type SpaceKind = (typeof SPACE_KINDS)[number];
+/** There is one of it, so it needs no Id: every space but a class and a group. */
+export const isOnlyOne = (k: unknown): k is Exclude<SpaceKind, "class" | "group"> => isSpaceKind(k) && k !== "class" && k !== "group";
+/** Only WCF writes there. */
+export const isWcfOnly = (k: SpaceKind): k is "wcf" | "standard" => k === "wcf" || k === "standard";
+/** What members and staff read for the spaces there is one of. The list of everyone who has finished is "Alumni" (A.J., Dec 24 2026); the code says graduates. */
+export const SPACE_NAMES: Record<Exclude<SpaceKind, "class" | "group">, string> = { graduates: "Alumni", board: "No names", wcf: "From WCF", standard: "The standard" };
 export const isSpaceKind = (x: unknown): x is SpaceKind => typeof x === "string" && (SPACE_KINDS as readonly string[]).includes(x);
+
+/**
+ * What a post from WCF can carry besides its words. A spotlight is a person or a dog for one month; a reward is something a person
+ * earned and what WCF sent them. Staff decide both: nothing counts workouts or reads anyone's log. The limits are WCF_ForumFeatures'
+ * too (a test compares them).
+ */
+export const FEATURES = ["spotlight", "reward"] as const;
+export type Feature = (typeof FEATURES)[number];
+export const TITLE_MAX = 80;
+export const DOG_MAX = 60;
+export const GIFT_MAX = 120;
+export const isMonth = (x: unknown): x is string => typeof x === "string" && /^20\d\d-(0[1-9]|1[0-2])$/.test(x);
+/** The month it is now, Eastern: "2026-12". */
+export const monthNow = (at = new Date()): string => at.toLocaleDateString("en-CA", { timeZone: "America/New_York" }).slice(0, 7);
+/** "December 2026" from "2026-12". */
+export const monthName = (ym: string): string => new Date(`${ym}-15T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", year: "numeric" });
+
+/**
+ * What goes with a post from WCF, as staff send it. about = a person's Salesforce Id: they are asked first, and the post shows
+ * only once they say yes. alt = what the photo, or the video, shows.
+ */
+export interface WcfExtras { title: string | null; feature: Feature | null; month: string | null; about: string | null; dog: string | null; gift: string | null; alt: string | null }
+/** Why what goes with a post can't be sent, or null when it can: the same rules as WCF_ForumFeatures.fill. file = it has a photo or a video. */
+export function extrasProblem(kind: SpaceKind, x: WcfExtras, file: boolean): string | null {
+  if (kind === "board" && (file || Object.values(x).some((v) => v !== null))) return "Posts here are words only.";
+  if (x.feature && kind !== "wcf") return "A spotlight or a reward goes in From WCF.";
+  if ((x.feature || kind === "standard") && !x.title) return "Give it a title.";
+  if ((x.feature === "spotlight") !== (x.month !== null) || (x.month !== null && !isMonth(x.month))) return "Choose the month.";
+  if (x.feature === "spotlight" && !x.about && !x.dog) return "Choose the person, write the dog's name, or both.";
+  if (x.feature === "reward" && !x.about) return "Choose who earned it.";
+  if (x.feature === "reward" ? !x.gift : x.gift !== null) return "Say what WCF sent them.";
+  if (!x.feature && (x.about || x.dog)) return "Choose a spotlight or a reward first.";
+  if (file !== (x.alt !== null)) return file ? "Say what the photo or video shows." : "Choose the photo or video again.";
+  return null;
+}
 
 /**
  * What a member can say about someone else's post. The value is what Salesforce stores; the label is what the member
@@ -111,8 +156,16 @@ export interface ForumReply {
   nameless?: boolean;
   fresh?: boolean;
 }
+/** What a post from WCF carries, as members see it. about = the person's first name and last initial; aboutMe = it is about the reader. */
+export interface PostCard {
+  title: string | null; feature: Feature | null; month: string | null; about: string | null; aboutMe: boolean; dog: string | null; gift: string | null;
+  /** A handle for its video, or null. The post's photo is the picture shown before it plays. */
+  video: string | null;
+}
 export interface ForumPost extends ForumReply {
   replies: ForumReply[];
+  /** Only on a post from WCF that has something besides its words. */
+  card: PostCard | null;
   /** The topic it was posted under (the graduates' space only). */
   topic: string | null;
   /** A handle for its photo, or null; alt = what the writer says is in it. */
@@ -126,7 +179,7 @@ export interface ForumSpace {
   /** An opaque handle for this member only. */
   ref: string;
   kind: SpaceKind;
-  /** The class's or the group's name; null for the graduates' space and the board. */
+  /** The class's or the group's name; null for the rest. */
   name: string | null;
   posts: ForumPost[];
   /** A handle for the next page of older threads, or null when there are none. */
@@ -142,17 +195,17 @@ export interface ForumGroup { ref: string; name: string; about: string | null; j
  * a post can carry one; messages = classmates, and graduates, can send each other private messages (src/lib/messages.ts). A member in no
  * class who hasn't finished has no spaces. topics and groups are for graduates. since = when this member last opened the
  * Community page, or null the first time. notices = whether they get the "something new" email, or null when WCF
- * doesn't send it.
+ * doesn't send it. asks = posts from WCF about this member that wait for their yes: nobody else sees one before that.
  */
 export interface MemberForum {
-  open: boolean; posting: boolean; photos: boolean; messages: boolean;
+  open: boolean; posting: boolean; photos: boolean; messages: boolean; asks: ForumPost[];
   spaces: ForumSpace[]; topics: ForumTopic[]; groups: ForumGroup[]; since: string | null; notices: { on: boolean } | null;
 }
 /** Something someone else wrote that started showing after this member last looked. */
 export const isFresh = (p: ForumReply, since: string | null): boolean => !p.mine && (p.fresh === true || (p.shownOn !== null && since !== null && p.shownOn > since));
 
-/** GET /api/member/forum/new: replies in threads they are part of, and conversations with something unread. */
-export interface ForumNew { replies: number; messages: number }
+/** GET /api/member/forum/new: replies in threads they are part of, conversations with something unread, and posts about them that wait for their yes. */
+export interface ForumNew { replies: number; messages: number; asks: number }
 
 /** After a post or reply. support = show the support note (a setting WCF controls; never says why). */
 export interface ForumPosted { post: ForumPost | ForumReply; support: boolean }
@@ -163,16 +216,24 @@ export const STAFF_STATUSES = ["waiting", "shown", "hidden", "removed"] as const
 /** waiting = a moderator hasn't decided; removed = its writer took it back. */
 export type StaffPostStatus = (typeof STAFF_STATUSES)[number];
 export const isStaffStatus = (x: unknown): x is StaffPostStatus => typeof x === "string" && (STAFF_STATUSES as readonly string[]).includes(x);
-/** Why a post is waiting: every post is read first, it matched a watch phrase, members reported it, or it has a photo. */
-export const HELD_FOR = ["review", "watch", "reported", "photo"] as const;
+/** Why a post is waiting: every post is read first, it matched a watch phrase, members reported it, it has a photo, or WCF's post is about someone who hasn't said yes. */
+export const HELD_FOR = ["review", "watch", "reported", "photo", "yes"] as const;
 export type HeldFor = (typeof HELD_FOR)[number];
+
+/** What a post from WCF carries, as staff see it. answer = what the person it is about said, or null when it isn't about a person. */
+export interface StaffCard {
+  title: string | null; feature: Feature | null; month: string | null; about: { personId: string; name: string } | null; answer: "asked" | "yes" | "no" | null;
+  dog: string | null; gift: string | null; video: boolean;
+}
+/** A class coach a moderator named. listed = they switched on "open to contact" themself, so members see them. */
+export interface Coach { personId: string; name: string; listed: boolean }
 
 export interface StaffPost {
   id: string;
   /** POST-000123 */
   ref: string;
   kind: SpaceKind;
-  /** The class or the group it was posted in; both null for the graduates' space and the board. */
+  /** The class or the group it was posted in; both null for the rest. */
   cohortId: string | null;
   groupId: string | null;
   /** That class's or group's name. */
@@ -184,6 +245,8 @@ export interface StaffPost {
   alt: string | null;
   /** The workout on it. */
   workout: BuiltWorkout | null;
+  /** Only on a post from WCF that has something besides its words. */
+  card: StaffCard | null;
   /** The thread it replies to, with the start of its words, or null for a post that starts a thread. */
   replyTo: { id: string; text: string | null } | null;
   /** The member who wrote it, or null for a post made as WCF and for one on the board (nameless). */
@@ -272,7 +335,7 @@ export function cleanSettings(b: Record<string, unknown> | null): ForumSettings 
   return { ...(Object.fromEntries(SETTING_FLAGS.map((k) => [k, b[k]])) as Pick<ForumSettings, (typeof SETTING_FLAGS)[number]>), reportsToHide: n, watchPhrases: phrases };
 }
 
-/** Which space: a class by its Id, a group by its Id, or the graduates' space or the board. */
+/** Which space: a class by its Id, a group by its Id, or one of the rest by its kind alone. */
 export interface SpaceKey { kind: SpaceKind; cohortId: string | null; groupId: string | null }
 /** A space for a moderator to open. */
 export interface StaffSpace extends SpaceKey { name: string | null; posts: number; lastPostOn: string | null }
@@ -300,6 +363,7 @@ export interface ForumOverview {
   messages: StaffMessage[];
   /** Every topic and group, open ones first. */
   groups: StaffGroup[];
+  coaches: Coach[];
 }
 
 /** Where the next page of a space starts. */
@@ -325,6 +389,6 @@ export function takenBack(posts: ForumPost[], ref: string): ForumPost[] {
   return posts.flatMap((p) => {
     if (p.ref !== ref) return [{ ...p, replies: p.replies.filter((x) => x.ref !== ref) }];
     const replies = p.replies.filter((x) => x.state === "shown");
-    return replies.length ? [{ ...p, replies, state: "gone" as const, text: null, name: null, photo: null, mine: false, topic: null, picture: null, alt: null, workout: null, shownOn: null, fresh: false }] : [];
+    return replies.length ? [{ ...p, replies, state: "gone" as const, text: null, name: null, photo: null, mine: false, topic: null, picture: null, alt: null, workout: null, card: null, shownOn: null, fresh: false }] : [];
   });
 }

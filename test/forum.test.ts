@@ -51,7 +51,7 @@ describe("shaping and checking", () => {
     expect(p).toEqual({
       id: raw.id, ref: "POST-000001", kind: "class", cohortId: CLASS_A, groupId: null, space: "Class A", topic: null, nameless: false, picture: false, alt: null, workout: { title: "Garage day", rows: [{ exercise: "Plank", sets: 3, reps: "30 sec", rest: null, note: "My words" }] }, replyTo: { id: "a2PWK00000POST0002", text: "The thread" },
       author: { personId: CONTACT_A, name: "Ann Example" }, postedBy: null, text: "Words", at: "2026-12-23T15:00:00.000Z", status: "waiting", heldFor: "reported", watch: true,
-      reports: [{ reason: "safety", at: "2026-12-23T15:01:00.000Z" }], decided: { action: "hide", by: "Mo Moderator", on: "2026-12-23T15:02:00.000Z", reason: "private" }, own: false,
+      reports: [{ reason: "safety", at: "2026-12-23T15:01:00.000Z" }], decided: { action: "hide", by: "Mo Moderator", on: "2026-12-23T15:02:00.000Z", reason: "private" }, own: false, card: null,
     });
     expect(JSON.stringify(p)).not.toMatch(/leak|BBBBBB|27/);
     // Their own post as a participant: the words, and nothing about how it was handled.
@@ -425,7 +425,7 @@ describe("sample data (localhost)", () => {
 
     const f = await feed();
     expect(f).toMatchObject({ open: true, posting: true });
-    expect(f.spaces.map((s) => s.kind)).toEqual(["class", "graduates", "board"]);
+    expect(f.spaces.map((s) => s.kind)).toEqual(["class", "graduates", "board", "wcf", "standard"]);
     expect(JSON.stringify(f)).not.toMatch(/003SAMPLE|a0PSAMPLE|a0CSAMPLE|Sample Staff|Park|Nolan/);
     // Every post is read first in the sample settings: the new one waits, and its writer sees that.
     const r = await say("post", { space: f.spaces[0].ref, text: "A sample hello" });
@@ -450,7 +450,7 @@ describe("sample data (localhost)", () => {
     // A super admin closes it: members see that, and can't post.
     const closed = await say("settings", { ...o.settings, open: false }, staff, "/api/forum/");
     expect(closed.status).toBe(200);
-    expect(await feed()).toEqual({ open: false, posting: false, photos: false, messages: false, spaces: [], topics: [], groups: [], since: null, notices: null });
+    expect(await feed()).toEqual({ open: false, posting: false, photos: false, messages: false, spaces: [], asks: [], topics: [], groups: [], since: null, notices: null });
     expect([(await say("post", { space: f.spaces[0].ref, text: "Still there?" })).status]).toEqual([409]);
   });
 

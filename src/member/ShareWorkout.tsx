@@ -31,7 +31,7 @@ export function ShareWorkout({ w, community, onEnd }: { w: MyWorkout; community:
         <button type="button" className="btn-line" disabled={busy} onClick={() => void look()}>{busy ? "Loading…" : "Share this workout"}</button>
       </>
     );
-  } else if (!to.forum.spaces.length) body = <p>Sharing happens in the community, which is for people in a class and for graduates. This workout stays with you, and you can use and log it any time.</p>;
+  } else if (!to.forum.spaces.length) body = <p>Sharing happens in the community, which is for people in a class and for alumni. This workout stays with you, and you can use and log it any time.</p>;
   else body = <Send w={w} to={to} onEnd={onEnd} />;
   return (
     <section className="panel" aria-labelledby="share-h">
@@ -80,7 +80,7 @@ function Send({ w, to: { forum, messages }, onEnd }: { w: MyWorkout; to: Places;
               <option value="">Choose one</option>
               {forum.posting && (
                 <optgroup label="In a post">
-                  {forum.spaces.filter((s) => s.kind !== "board").map((s) => <option key={s.ref} value={`space:${s.ref}`}>{s.kind === "class" ? `Your class${s.name ? `: ${s.name}` : ""}` : "All graduates"}</option>)}
+                  {forum.spaces.filter((s) => s.kind === "class" || s.kind === "graduates").map((s) => <option key={s.ref} value={`space:${s.ref}`}>{s.kind === "class" ? `Your class${s.name ? `: ${s.name}` : ""}` : "All alumni"}</option>)}
                   {groups.map((g) => <option key={g.ref} value={`group:${g.ref}`}>Group: {g.name}</option>)}
                 </optgroup>
               )}
@@ -99,7 +99,7 @@ function Send({ w, to: { forum, messages }, onEnd }: { w: MyWorkout; to: Places;
           <button type="submit" className="btn-line" disabled={busy || !where || !text.trim() || left < 0}>{busy ? "Sending…" : kind === "person" ? "Send" : "Post"}</button>
         </form>
       )}
-      {!graduate && <p className="hint">Once you finish the course you can also share with every graduate.</p>}
+      {!graduate && <p className="hint">Once you finish the course you can also share with all alumni.</p>}
       {messages?.on && !messages.takes && <p className="hint">To send it to one person, <a href="/member/messages" onClick={onLink}>turn on private messages</a> first.</p>}
     </>
   );

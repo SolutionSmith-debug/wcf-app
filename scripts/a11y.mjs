@@ -647,6 +647,15 @@ const memberSteps = (t) => [
     await t.page.locator(".forum-kind", { hasText: "Groups" }).locator("button", { hasText: "Change" }).first().click();
     await t.page.waitForFunction(() => document.querySelectorAll(".forum-group-form").length === 2);
   }],
+  ["/community (writing a spotlight about a person, a coach being named)", async () => {
+    await t.page.locator('section[aria-labelledby="mc-coaches"] button', { hasText: "Name a coach" }).click();
+    await t.page.locator('section[aria-labelledby="mc-spaces"] li', { hasText: "From WCF" }).locator("button").first().click();
+    await t.page.waitForSelector(".wcf-post");
+    await t.page.locator(".wcf-post label", { hasText: "A spotlight for the month" }).click();
+    await t.page.waitForSelector(".wcf-post select");
+    await t.page.locator(".wcf-post button[type=submit]").click();
+    await t.page.waitForSelector(".wcf-post [role=alert]");
+  }],
   ["/member/reset (code step)", async () => {
     await t.go("/member/reset");
     await t.page.fill("input[name=email]", `a11y-${Math.random().toString(36).slice(2)}@example.org`);
@@ -1042,8 +1051,8 @@ const memberSteps = (t) => [
     await t.go("/member/pass");
     await t.page.waitForSelector(".pass-qr");
   }],
-  ["/member/graduates", async () => {
-    await t.go("/member/graduates");
+  ["/member/alumni", async () => {
+    await t.go("/member/alumni");
     await t.page.waitForSelector(".names");
   }],
   ["/member/events (someone in a program)", async () => {
@@ -1072,15 +1081,15 @@ const memberSteps = (t) => [
     // Posted, or (late in a run, when the sample member has used up its posts) the slow-down message.
     await t.page.waitForSelector("section .notice-ok, section .error");
   }],
-  ["/member/community (taking a post back, graduates' space)", async () => {
+  ["/member/community (taking a post back, alumni space)", async () => {
     const back = t.page.locator(".forum-entry button", { hasText: "Take back" }).first();
     if (await back.count()) { await back.click(); await t.page.waitForSelector(".forum-entry [role=group]"); }
-    const grads = t.page.locator(".vtabs button", { hasText: "Graduates" });
+    const grads = t.page.locator(".vtabs button", { hasText: "Alumni" });
     if (await grads.count()) await grads.click();
   }],
   ["/member/community (one topic, writing a post with a photo, about to block someone)", async () => {
     await t.go("/member/community");
-    await t.page.locator(".vtabs button", { hasText: "Graduates" }).click();
+    await t.page.locator(".vtabs button", { hasText: "Alumni" }).click();
     await t.page.selectOption(".forum-topic select", "Sleep");
     await t.page.waitForSelector(".forum-entry");
     await t.page.click(".forum-more summary");
@@ -1106,6 +1115,20 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".forum-threads .forum-photo");
     await t.page.click("text=Leave this group");
     await t.page.waitForSelector("section [role=group]");
+  }],
+  ["/member/community (a post about them, and From WCF)", async () => {
+    await t.go("/member/community");
+    await t.page.waitForSelector(".about-you");
+    await t.page.locator(".vtabs button", { hasText: "From WCF" }).click();
+    await t.page.waitForSelector(".forum-thread.is-feature");
+  }],
+  ["/member/community (The standard)", async () => {
+    await t.page.locator(".vtabs button", { hasText: "The standard" }).click();
+    await t.page.waitForSelector(".feature-title");
+  }],
+  ["/member/community (coaches and alumni open to contact)", async () => {
+    await t.page.locator(".vtabs button", { hasText: "Coaches" }).click();
+    await t.page.waitForSelector(".open-people li");
   }],
   ["/member/community (posts without names, a reply open)", async () => {
     await t.go("/member/community");

@@ -9,6 +9,8 @@ import type { TrainingCard } from "./training-types";
 /** One thing to do. Its due day is Eastern, YYYY-MM-DD; null = no date. */
 export type Step =
   | { kind: "message"; due: null; count: number }
+  /** WCF wrote about them for the community, and asks before showing it. */
+  | { kind: "about"; due: null; count: number }
   /** place: which reminder it is on My dog, from 1, so its button opens the form for that one. */
   | { kind: "record"; due: string; record: DueReminder; place: number }
   | { kind: "makeup"; due: string | null; week: number; until: string | null; required: boolean; watchedEnough: boolean }
@@ -23,6 +25,8 @@ export type Step =
 export interface StepsFrom {
   /** How many messages from WCF they haven't opened. */
   unread?: number;
+  /** How many posts about them wait for their yes. */
+  aboutYou?: number;
   /** Dog records due again within 30 days, or past due. */
   reminders?: DueReminder[];
   nights?: { week: number; makeup: { state: string; due: string | null; required: boolean; watchedEnough: boolean } | null }[];
@@ -61,6 +65,7 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
   if (from.rate) steps.push({ kind: "rate", due: null, week: from.rate.week, title: from.rate.title });
   const next = nextModule(from.modules ?? []);
   if (next && canDoNow(next)) steps.push({ kind: "module", due: null, n: next.number, title: next.title, todo: signLeft(next) ? "sign" : next.lastTry ? "again" : "start" });
+  if (from.aboutYou) steps.push({ kind: "about", due: null, count: from.aboutYou });
   if (from.needsPhoto) steps.push({ kind: "photo", due: null });
 
   const soon = new Date(Date.parse(`${today}T12:00:00Z`) + SOON_DAYS * 86_400_000).toISOString().slice(0, 10);

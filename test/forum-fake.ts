@@ -14,10 +14,12 @@ export const MOD = "Mo Moderator";
 interface Person { first: string; last: string; classId: string | null; graduate: boolean; photo: string | null }
 interface Post {
   /** group = the group it is in, or the topic of a post in the graduates' space. */
-  id: string; kind: "class" | "graduates" | "group" | "board"; cohort: string | null; group: string | null; parent: string | null; author: string | null; text: string; at: string; activity: number;
+  id: string; kind: "class" | "graduates" | "group" | "board" | "wcf" | "standard"; cohort: string | null; group: string | null; parent: string | null; author: string | null; text: string; at: string; activity: number;
   status: "waiting" | "shown" | "hidden" | "removed"; heldFor: string | null; watch: boolean; shownOn: number | null;
   reports: { by: string; reason: string; open: boolean }[]; decided: Record<string, unknown> | null;
   picture: Uint8Array | null; alt: string | null; workout: string | null;
+  /** What a post from WCF carries. about = the Contact it is about; it shows to others only once answer is "yes". */
+  card: { title?: string; feature?: "spotlight" | "reward"; month?: string; about?: string; answer?: "asked" | "yes" | "no"; dog?: string; gift?: string; video?: string } | null;
 }
 interface Group { id: string; kind: "topic" | "group"; name: string; about: string | null; active: boolean }
 interface Choices { on: boolean; version: string | null; notices: boolean; seen: string | null }
@@ -35,6 +37,9 @@ export const ff = {
   /** "blocker>blocked". */
   blocks: new Set<string>(),
   choices: new Map<string, Choices>(),
+  /** Class coaches WCF named, and who said they are open to contact and what they can help with. */
+  coaches: new Set<string>(),
+  openTo: new Map<string, string[]>(),
   /** Photos sent and not yet on a post, by File Id. */
   photos: new Map<string, { by: string; bytes: Uint8Array }>(),
   /** What the hourly email run is told: who has something new, and the address Salesforce holds. */
@@ -56,6 +61,8 @@ export function resetForum() {
   ff.posts = [];
   ff.groups = [];
   for (const x of [ff.joined, ff.blocks, ff.choices, ff.photos]) x.clear();
+  ff.coaches.clear();
+  ff.openTo.clear();
   ff.due = [];
   ff.noticed = [];
   ff.settings = { ...SETTINGS };
@@ -87,7 +94,7 @@ export function seed(over: Partial<Post> & { kind: Post["kind"]; text: string })
   const t = Date.UTC(2026, 11, 20, 12, 0, 0) + ++ff.n * 60_000;
   const p: Post = {
     id: postId(ff.n), cohort: over.kind === "class" ? CLASS_A : null, group: null, parent: null, author: null, at: new Date(t).toISOString(), activity: t,
-    status: "shown", heldFor: null, watch: false, shownOn: t, reports: [], decided: null, picture: null, alt: null, workout: null, ...over,
+    status: "shown", heldFor: null, watch: false, shownOn: t, reports: [], decided: null, picture: null, alt: null, workout: null, card: null, ...over,
   };
   ff.posts.push(p);
   return p;
@@ -100,7 +107,8 @@ const spacesOf = (id: string) => {
     ...(p.graduate ? [{ kind: "graduates" as const, cohort: null, group: null, name: null }] : []),
     ...(p.graduate ? ff.groups.filter((g) => g.kind === "group" && g.active && ff.joined.has(`${id}>${g.id}`)).map((g) => ({ kind: "group" as const, cohort: null, group: g.id, name: g.name })) : []),
   ] : [];
-  return own.length && ff.settings.board ? [...own, { kind: "board" as const, cohort: null, group: null, name: null }] : own;
+  const wrote = (["wcf", "standard"] as const).filter((k) => ff.posts.some((x) => x.kind === k && x.status === "shown"));
+  return own.length ? [...own, ...[...(ff.settings.board ? ["board" as const] : []), ...wrote].map((kind) => ({ kind, cohort: null, group: null, name: null }))] : own;
 };
 const inSpace = (id: string, kind: unknown, cohort: unknown, grp: unknown) => spacesOf(id).find((s) => s.kind === kind && s.cohort === (cohort ?? null) && s.group === (grp ?? null));
 /** The space a post is in: a topic is only a label on it. */
@@ -123,6 +131,9 @@ function view(p: Post, viewer: string): Record<string, unknown> {
     id: p.id, state, mine: mine && !gone, wcf: wcf && !gone, first: gone || wcf ? null : a?.first, initial: gone || wcf ? null : a?.last.slice(0, 1),
     photo: gone || mine || wcf ? null : a?.photo ?? null, text: gone ? null : p.text, at: p.at, shownOn: p.shownOn && state === "shown" ? new Date(p.shownOn).toISOString() : null,
     topic: gone || p.kind !== "graduates" ? null : ff.groups.find((g) => g.id === p.group)?.name ?? null, picture: !gone && p.picture !== null, alt: gone ? null : p.alt, workout: gone ? null : p.workout,
+    // Sent for every post here, a member's own too, to prove the app keeps it to WCF's.
+    title: p.card?.title ?? (wcf ? null : "LEAK title"), feature: p.card?.feature ?? null, month: p.card?.month ?? null, about: p.card?.about ? { first: ff.people.get(p.card.about)!.first, initial: ff.people.get(p.card.about)!.last.slice(0, 1), id: p.card.about } : null,
+    aboutMe: p.card?.about === viewer, dog: p.card?.dog ?? null, gift: p.card?.gift ?? null, video: Boolean(p.card?.video), answer: p.card?.answer,
     // On the board Salesforce sends no name, photo, person or time. All of it is sent here, to prove the app drops it.
     nameless: p.kind === "board" && !p.parent && !wcf && !gone, fresh: p.kind === "board" && !mine && !gone,
     // Sent for a class post too here, to prove the app gives nobody in a class a handle to anyone.
@@ -147,6 +158,9 @@ function threads(viewer: string, s: Place, topic: string | null, before: { at: n
   return { posts, more: tops.length > ff.page ? { at: page[page.length - 1].activity, id: page[page.length - 1].id } : null };
 }
 
+/** Posts from WCF about this member that wait for their yes. */
+const asksOf = (id: string) => ff.posts.filter((p) => p.card?.about === id && p.card.answer === "asked" && p.status === "waiting");
+
 const no = (code: string, status = 404) => json({ error: code }, status);
 
 const sizeOf = (g: Group) => [...ff.joined].filter((j) => j.endsWith(`>${g.id}`)).length;
@@ -162,12 +176,17 @@ export async function forumFake(u: URL, init?: RequestInit): Promise<Response> {
   if (route.startsWith("GET ")) {
     const id = u.searchParams.get("contact") ?? "", post = u.searchParams.get("post");
     ff.calls.push({ route, body: { contact: id, ...(post ? { post } : {}) } });
-    if (params !== (route === "GET photo" ? "contact,post" : "contact") || !ff.people.has(id)) return no("not_found");
-    if (route === "GET new") return json({ contactId: ff.answerAs ?? id, replies: 2, messages: 1, from: ["Bo Example"], posts: ["LEAK"] });
+    if (params !== (route === "GET photo" ? "contact,post" : route === "GET video" ? "contact,post" : "contact") || !ff.people.has(id)) return no("not_found");
+    if (route === "GET new") return json({ contactId: ff.answerAs ?? id, replies: 2, messages: 1, asks: asksOf(id).length, from: ["Bo Example"], posts: ["LEAK"] });
     if (route === "GET photo") {
       const p = ff.posts.find((x) => x.id === post);
       const v = p?.picture && inSpace(id, ...placeOf(p)) ? view(p, id) : null;
       return v?.picture ? new Response(p!.picture, { headers: { "Content-Type": "image/jpeg", "X-WCF-Contact": ff.answerAs ?? id } }) : no("not_found");
+    }
+    if (route === "GET video") {
+      const p = ff.posts.find((x) => x.id === post);
+      const mayPlay = p?.card?.video && (inSpace(id, ...placeOf(p)) && p.status === "shown" || asksOf(id).includes(p));
+      return mayPlay ? json({ contactId: ff.answerAs ?? id, key: p.card!.video, type: "video/mp4" }) : no("not_found");
     }
     if (route !== "GET feed") return no("not_found");
     const { settings } = ff, me = ff.people.get(id)!, mine = settings.open ? spacesOf(id) : [];
@@ -176,6 +195,7 @@ export async function forumFake(u: URL, init?: RequestInit): Promise<Response> {
     const inUse = (kind: Group["kind"]) => ff.groups.filter((g) => g.kind === kind && g.active);
     return json({
       contactId: ff.answerAs ?? id, open: settings.open, posting: settings.open && settings.posting && ff.staff.moderators.length > 0, photos: settings.photos, messages: settings.messages, spaces,
+      asks: settings.open ? asksOf(id).map((p) => ({ ...view({ ...p, status: "shown" }, id), state: "waiting", shownOn: null, replies: [] })) : [],
       topics: me.graduate ? inUse("topic").map((g) => ({ ...g, createdBy: MOD })) : [],
       groups: me.graduate ? inUse("group").map((g) => ({ ...g, joined: ff.joined.has(`${id}>${g.id}`), members: sizeOf(g), fresh: true, who: ["Bo Example"] })) : [],
       since: choicesOf(id).seen, notices: settings.emailNotices ? { on: choicesOf(id).notices, email: "leak@example.org" } : null, watchPhrases: settings.watchPhrases,
@@ -226,7 +246,7 @@ export async function forumFake(u: URL, init?: RequestInit): Promise<Response> {
     }
     case "POST post": {
       const s = inSpace(id, b.kind, b.cohort, b.group);
-      if (!s) return no("not_found");
+      if (!s || s.kind === "wcf" || s.kind === "standard") return no("not_found");
       if (!posting) return no("paused", 409);
       if (b.topic && (s.kind !== "graduates" || !topicOf(b.topic))) return no("no_topic", 409);
       const pic = b.photo ? ff.photos.get(String(b.photo)) : undefined;
@@ -264,6 +284,13 @@ export async function forumFake(u: URL, init?: RequestInit): Promise<Response> {
       if (b.in) ff.joined.add(`${id}>${g.id}`); else ff.joined.delete(`${id}>${g.id}`);
       return json({ contactId: who, group: g.id, joined: b.in, members: sizeOf(g), who: ["Bo Example"] });
     }
+    case "POST about": {
+      const p = ff.posts.find((x) => x.id === b.post && x.card?.about === id && (x.card.answer === "asked" || (x.card.answer === "yes" && b.yes === false)));
+      if (!p) return no("not_found");
+      p.card!.answer = b.yes ? "yes" : "no";
+      Object.assign(p, b.yes ? { status: "shown", heldFor: null, shownOn: Date.now() } : { status: "hidden", heldFor: null });
+      return json({ contactId: who, yes: b.yes });
+    }
     case "POST seen":
       choicesOf(id).seen = new Date().toISOString();
       return json({ contactId: who, ok: true });
@@ -277,7 +304,7 @@ export async function forumFake(u: URL, init?: RequestInit): Promise<Response> {
 
 // ── the staff class ──────────────────────────────────────────────────────────
 
-const HELD: Record<string, string> = { "Review first": "review", "Watch phrase": "watch", Reported: "reported", Photo: "photo" };
+const HELD: Record<string, string> = { "Review first": "review", "Watch phrase": "watch", Reported: "reported", Photo: "photo", Yes: "yes" };
 function staffView(p: Post): Record<string, unknown> {
   const a = p.author ? ff.people.get(p.author) : undefined;
   const own = p.author !== null && p.author === ff.staff.ownContact;
@@ -289,9 +316,12 @@ function staffView(p: Post): Record<string, unknown> {
     replyTo: p.parent, replyToText: parent?.text ?? null, nameless: p.kind === "board" && p.author !== null, author: a ? { personId: p.author, name: `${a.first} ${a.last}`, email: "leak@example.org" } : null,
     postedBy: a ? null : MOD, text: p.text, at: p.at, status: p.status, heldFor: p.heldFor ? HELD[p.heldFor] : null, watch: p.watch,
     reports: p.reports.filter((r) => r.open).map((r) => ({ reason: r.reason, at: p.at, reporter: r.by, reporterName: "Leak Name" })), decided: p.decided, own,
+    title: p.card?.title ?? null, feature: p.card?.feature ?? null, month: p.card?.month ?? null, dog: p.card?.dog ?? null, gift: p.card?.gift ?? null, video: Boolean(p.card?.video), videoKey: p.card?.video,
+    about: p.card?.about ? { personId: p.card.about, name: `${ff.people.get(p.card.about)!.first} ${ff.people.get(p.card.about)!.last}`, email: "leak@example.org" } : null, answer: p.card?.answer ?? null,
     score: 27, flag: "High-Risk Result",
   };
 }
+const staffCoaches = () => [...ff.coaches].map((id) => ({ personId: id, name: `${ff.people.get(id)!.first} ${ff.people.get(id)!.last}`, listed: ff.openTo.has(id), help: ff.openTo.get(id), email: "leak@example.org" }));
 const staffGroups = () => ff.groups.map((g) => ({ ...g, posts: ff.posts.filter((p) => p.group === g.id).length, members: g.kind === "group" ? sizeOf(g) : 0, who: ["Leak Name"] }));
 function overview(): Record<string, unknown> {
   const queue = ff.posts.filter((p) => p.status === "waiting" || (p.status === "shown" && p.reports.some((r) => r.open)));
@@ -299,7 +329,7 @@ function overview(): Record<string, unknown> {
     asOf: "2026-12-23T15:00:00Z", canSet: ff.staff.superAdmin, moderator: ff.staff.moderator, settings: ff.settings, builtIn: false, changedBy: "Pat Boss", changedOn: "2026-12-22T15:00:00Z",
     moderators: ff.staff.moderators, moderatorIds: ["005WK0000000LEAKAA"],
     queue: ff.staff.moderator ? queue.map(staffView) : [], own: 0,
-    messages: ff.staff.moderator ? reportedMessages() : [], groups: ff.staff.moderator ? staffGroups() : [],
+    messages: ff.staff.moderator ? reportedMessages() : [], groups: ff.staff.moderator ? staffGroups() : [], coaches: ff.staff.moderator ? staffCoaches() : [],
     spaces: ff.staff.moderator ? [{ kind: "graduates", cohort: null, name: null, posts: 2, lastPostOn: "2026-12-22T15:00:00Z" }, { kind: "class", cohort: CLASS_A, name: "Class A", posts: 3, lastPostOn: null, facilitator: "Leak Name" }] : [],
   };
 }
@@ -312,6 +342,15 @@ export function staffForumFake(u: URL, init?: RequestInit): Response {
     if (!ff.staff.moderator) return no("not_allowed", 403);
     return p?.picture ? new Response(p.picture, { headers: { "Content-Type": "image/jpeg", "X-WCF-Contact": ff.answerAs ?? post } }) : no("not_found");
   }
+  if (route === "GET video") {
+    const post = u.searchParams.get("post") ?? "", p = ff.posts.find((x) => x.id === post);
+    ff.calls.push({ route, body: { post } });
+    return ff.staff.moderator && p?.card?.video ? json({ key: p.card.video, type: "video/mp4" }) : no("not_found");
+  }
+  if (route === "POST photo") {
+    ff.calls.push({ route, body: {} });
+    return ff.staff.moderator ? json({ photo: fileId(1) }) : no("not_allowed", 403);
+  }
   const b = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
   ff.calls.push({ route, body: b });
   const { moderator, superAdmin } = ff.staff;
@@ -319,6 +358,7 @@ export function staffForumFake(u: URL, init?: RequestInit): Response {
   if (!moderator && !superAdmin) return no("not_allowed", 403);
   if (route === "GET overview") return json(overview());
   if (route === "POST settings" ? !superAdmin : !moderator) return no("not_allowed", 403);
+  if (ff.refuse && route !== "POST space") return no(ff.refuse, 409);
   switch (route) {
     case "POST settings": {
       if (b.open === true && ff.staff.moderators.length === 0) return no("no_moderator", 409);
@@ -341,6 +381,7 @@ export function staffForumFake(u: URL, init?: RequestInit): Response {
       if (!p) return no("not_found");
       if (p.author && p.author === ff.staff.ownContact) return no("own_record", 403);
       if (p.status === "removed") return no("gone", 409);
+      if (b.action === "show" && p.card?.answer && p.card.answer !== "yes") return no("needs_yes", 409);
       p.status = b.action === "show" ? "shown" : "hidden";
       p.heldFor = null;
       p.shownOn ??= b.action === "show" ? Date.now() : null;
@@ -370,10 +411,29 @@ export function staffForumFake(u: URL, init?: RequestInit): Response {
       Object.assign(g, { name: b.name, about: b.about, active: b.active });
       return json({ ok: true, groups: staffGroups() });
     }
+    case "POST coach": {
+      const id = String(b.person);
+      if (id === ff.staff.ownContact) return no("own_record", 403);
+      if (!ff.people.has(id)) return no("not_member", 409);
+      if (b.on) ff.coaches.add(id); else ff.coaches.delete(id);
+      return json({ ok: true, coaches: staffCoaches() });
+    }
+    case "POST unvideo": {
+      const p = ff.posts.find((x) => x.id === b.post), key = p?.card?.video;
+      if (!key) return no("not_found");
+      delete p.card!.video;
+      return json({ ok: true, key });
+    }
     case "POST say": {
       const on = b.parent ? ff.posts.find((x) => x.id === b.parent) : null;
       if (b.parent && !on) return no("not_found");
-      const p = seed({ kind: (on?.kind ?? b.kind) as Post["kind"], cohort: on ? on.cohort : ((b.cohort as string | null) ?? null), group: on ? on.group : ((b.group ?? b.topic ?? null) as string | null), parent: on ? on.parent ?? on.id : null, author: null, text: String(b.text) });
+      const about = b.about as string | undefined, has = ["title", "feature", "month", "dog", "gift", "about", "video"].some((k) => b[k] !== undefined);
+      if (about && about === ff.staff.ownContact) return no("own_record", 403);
+      if (about && !ff.people.has(about)) return no("not_member", 409);
+      const p = seed({
+        ...(about ? { status: "waiting" as const, heldFor: "Yes", shownOn: null } : {}), picture: b.photo ? new Uint8Array([1]) : null, alt: (b.alt as string | undefined) ?? null,
+        card: has ? { title: b.title as string, feature: b.feature as "spotlight", month: b.month as string, about, answer: about ? "asked" : undefined, dog: b.dog as string, gift: b.gift as string, video: b.video as string } : null,
+         kind: (on?.kind ?? b.kind) as Post["kind"], cohort: on ? on.cohort : ((b.cohort as string | null) ?? null), group: on ? on.group : ((b.group ?? b.topic ?? null) as string | null), parent: on ? on.parent ?? on.id : null, author: null, text: String(b.text) });
       return json({ ok: true, post: staffView(p) });
     }
     default:
