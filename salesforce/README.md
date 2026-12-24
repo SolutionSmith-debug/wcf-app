@@ -276,7 +276,7 @@ Sandbox first; Production only with Seth's go. Read only: nothing in this class 
   over `WCF_AppApi`'s), `with sharing`, USER_MODE. Only staff with the `WCF_Development` custom permission get an
   answer (403 `not_allowed` otherwise). `GET overview` (gifts received, sorted by `WCF_Giving`: totals, months, kinds,
   campaigns and recent gifts; who gave in the last 12 months: new and returning donors, gift sizes, the ten who gave the
-  most; what nobody has sorted yet, apart from every total; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
+  most; every payment to sort, whatever its year, apart from every total; how many wait on the Thank-yous list; recurring donations; lapsed donors), `GET signups` (newsletter sign-ups as
   counts from Mailchimp's daily list totals, `/lists/{id}/activity`, through the existing `WCF_MailchimpApi` and
   `MailChimp_API` named credential; reads no member records, so never an address),
   `GET geography?months=12|24` (donors by state, and by 5-digit ZIP for the app's server to turn into counties),
@@ -370,7 +370,7 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   gifts, never a record Id, a campaign or a payment that waits for an answer.
 - `classes/WCF_AppGiving.cls` — `/wcfapp/v1/giving/*` for `WCF_Development` holders: donors by year, one donor, the answer
   to "is this a gift?", the thank-you list, and the rules (changed by `WCF_Super_Admin` only). Other classes can ask it by
-  name how many payments wait for an answer (`Callable`, action `toCheck`).
+  name how many payments wait for an answer, whatever their year (`Callable`, action `toCheck`).
 - `classes/WCF_Thanks.cls` + `WCF_ThanksScheduler.cls` — once a day, looks at new gifts against `objects/WCF_Thanks_Rule__c` and
   makes `objects/WCF_Donor_Thanks__c`: something to mail, a call or a note, or an email from info@. A rule looks only at
   gifts received after it was switched on, and there are no rules until a super admin adds one, so deploying sends nothing.

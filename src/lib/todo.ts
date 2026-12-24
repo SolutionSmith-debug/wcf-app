@@ -36,7 +36,7 @@ const AREAS = {
   grants: { track: "fundraising", label: "Grant reports due", one: "grant report due", many: "grant reports due", page: "Grants", href: "/development/grants#gr-due" },
   recurring: { track: "fundraising", label: "Recurring gifts to check", one: "recurring gift to check", many: "recurring gifts to check", page: "Development", href: "/development#dev-recurring" },
   thanks: { track: "fundraising", label: "Donor thank-yous", one: "donor to thank", many: "donors to thank", page: "Thank-yous", href: "/development/thank-yous" },
-  giftCheck: { track: "fundraising", label: "Payments to sort", one: "payment to sort", many: "payments to sort", page: "Giving", href: "/development/giving" },
+  giftCheck: { track: "fundraising", label: "Payments to sort", one: "payment to sort", many: "payments to sort", page: "Giving", href: "/development/giving#giving-check" },
   approvals: { track: "leadership", label: "Approvals to decide", one: "approval to decide", many: "approvals to decide", page: "Approvals", href: "/approvals" },
   approved: { track: "leadership", label: "Your approved requests", one: "approved request to carry out", many: "approved requests to carry out", page: "Approvals", href: "/approvals?show=mine" },
   boardActions: { track: "leadership", label: "Board actions to finish", one: "board action to finish", many: "board actions to finish", page: "Board review", href: "/board" },

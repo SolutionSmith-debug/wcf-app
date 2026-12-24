@@ -3,10 +3,10 @@
 .dev-facts { margin: 8px 0 12px; }
 .facts dd.fact-sub { font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
 .dev-h3 { font-size: 16px; margin: 20px 0 4px; }
+.dev-more { font-size: 20px; margin: 28px 0 0; }
 .dev-two { display: grid; gap: 0 16px; }
 @media (min-width: 900px) { .dev-two { grid-template-columns: 1fr 1fr; } }
 .dev-two > .panel { min-width: 0; }
-.late { font-weight: 700; }
 .dev-stages { margin-top: 12px; }
 .dev-stages li { gap: 2px; }
 .dev-stages .stage-n { font-size: 28px; font-weight: 700; line-height: 1; }
@@ -49,11 +49,15 @@
 .swatch.geo-5 { background: var(--geo-5); }
 
 /* The funder report: counts only, ready to print. */
+.fr-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 24px; }
+.fr-head h2 { flex: 1 1 320px; }
 .funder-report h2 { font-size: 24px; font-weight: 700; letter-spacing: .03em; margin: 0; }
 .funder-report h3 { font-size: 18px; margin: 22px 0 8px; }
 .fr-period { color: var(--muted); margin: 4px 0 0; }
 .fr-facts dd { font-size: 32px; }
 .fr-note { margin-top: 20px; }
+
+.gift-day { white-space: nowrap; }
 
 @media print {
   .skip, header.top, .redbar, nav.side, nav.tabs, .no-print, .legal-foot { display: none !important; }
