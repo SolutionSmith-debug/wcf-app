@@ -278,6 +278,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Nothing worked out for fewer than 5 people. Time is a hint to talk to someone, never a score.
 - The role is `WCF_Class_Staff`. Never an agent tool, no export. The audit log gets the step and record: never a note, a reason or a time.
 
+## Running a class (Seth, Dec 23 2026: the instructor "can quickly and easily set up the Zoom, edit their uploaded slides for each week, all that")
+- `/resiliency/run` (`worker/run-class.ts`, Apex `WCF_AppRunClass`, the `WCF_Class_Staff` role): tonight's class, its Zoom, the seven weeks and what's left after
+  each. `/resiliency/slides?week=N` edits a week's slides, `/resiliency/present` shows them. One set a week, used by every class.
+- Only Salesforce calls Zoom. "Set up Zoom" makes the meeting and Zoom emails each person their link: always say so first. The host link lets its holder run
+  the meeting: asked for only on a class night, sent straight to Zoom, never logged or kept. Changing class dates stays in Salesforce, because it emails everyone.
+- Slides are WCF's course material: in Salesforce only (`WCF_Class_Deck__c`), never in this repo (the samples are about a hike). A save adds a version, never changes one.
+- A PowerPoint is read in the browser (`src/lib/pptx.ts`) and never uploaded. The window shared on Zoom never gets the speaker notes.
+- Never an agent tool, nothing for members. The audit log gets the class or week and the step: never the words or the link.
+
 ## One person, one record (Seth, Dec 23 2026)
 - Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
   only with a "Record merge" request another admin approved (any admin; Seth, Dec 23 2026), never one's own record. A shared name alone is never enough when either record

@@ -918,6 +918,18 @@ Built on the seat offers for Resiliency classes. Nothing is scheduled and the mi
   `WCF_Member_Service`: deploy that set only from the newest main.
 - Deploy order: fields and objects, the classes, the permission sets, the track group, then the tests.
 
+## Running a class (Seth, Dec 23 2026)
+One place for whoever holds the weekly Resiliency class: start it on Zoom, set its Zoom up, change each week's slides.
+- `classes/WCF_AppRunClass.cls` (`/wcfapp/v1/run-class/*`): `class`, `zoom`, `start`, `slides`, `picture`. Same role as class planning.
+- **Slides:** `WCF_Class_Deck__c` (one a week, `Key__c` W1 to W7) with a `WCF_Class_Deck_Version__c` for every save, newest in use. Pictures are Files on the
+  deck. Load real course material in the app, never through this repo.
+- **Zoom:** uses the Zoom classes already in the org (`WCF_ZoomApi`, `WCF_ZoomCohortProvisioner`, `WCF_ZoomSeriesSync`; not in this repo). `zoom` runs the
+  provisioner, which makes the series and has Zoom email everyone enrolled without a link. `start` reads the meeting and passes on its host link, from two
+  hours before a class until an hour after it ends. `WCF_Class_Staff` therefore opens the external credential `Zoom_S2S` (principal `WCF_Zoom_Principal`).
+- **The sandbox's Zoom credential reaches WCF's real Zoom account.** Test only with a class nobody real is enrolled in, and delete the meeting after.
+- Deploy order: the two objects, `WCF_AppRunClass`, the permission set `WCF_Class_Staff`, the track group, then `WCF_AppRunClassTest` and `WCF_AppTracksWorkTest`.
+- Check live once: that the host link opens the meeting as host without asking for a Zoom sign-in.
+
 ## Staff time and Spending
 Seth, Dec 21 2026: staff log the time they spend (outreach or any other task) so WCF can see what its work
 costs; super admins see that cost over 6, 12 or 18 months. Cost tracking only: no payroll rules, no weekly
