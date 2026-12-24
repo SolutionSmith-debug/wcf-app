@@ -15,7 +15,10 @@ if (gone.length) console.log(`Removed from the repository. Remove by hand in Let
 // A class or trigger is one thing in two files; the sf command finds the other half.
 const files = [...new Set(changed.map((f) => (/\.(cls|trigger)-meta\.xml$/.test(f) ? f.replace("-meta.xml", "") : f)))].filter((f) => existsSync(f));
 const nameOf = (f) => basename(f).split(".")[0];
-const names = [...new Set(files.flatMap((f) => [nameOf(f), ...(/^salesforce\/objects\/([^/]+)\//.exec(f)?.slice(1) ?? [])]))];
+// A field counts as its object: many objects have a Status__c, and a test of another one says nothing about this change. On a
+// standard object it is the other way round, because nearly every test makes a Contact.
+const namesOf = (f) => { const object = /^salesforce\/objects\/([^/]+)\//.exec(f)?.[1]; return object?.endsWith("__c") ? object : nameOf(f); };
+const names = [...new Set(files.map(namesOf))];
 const dir = "salesforce/classes", tests = readdirSync(dir).filter((f) => f.endsWith(".cls")).filter((f) => {
   const text = readFileSync(`${dir}/${f}`, "utf8");
   return /@isTest\b/i.test(text) && /\btestMethod\b|@isTest\s+(\(.*?\)\s*)?(private |public )?static/i.test(text)
