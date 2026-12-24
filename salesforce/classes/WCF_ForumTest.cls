@@ -110,14 +110,17 @@ private class WCF_ForumTest {
         System.assertEquals(WCF_Forum.HIDE_REASONS.size(), Schema.SObjectType.WCF_Community_Post__c.fields.Hidden_Reason__c.getPicklistValues().size());
     }
 
+    static List<String> kinds(List<WCF_Forum.Space> spaces) {
+        List<String> out = new List<String>();
+        for (WCF_Forum.Space s : spaces) out.add(s.kind);
+        return out;
+    }
     @IsTest static void spacesFollowTheClassAndGraduateLists() {
         List<WCF_Forum.Space> one = WCF_Forum.spacesFor(who('ForumOne'));
-        System.assertEquals(1, one.size());
-        System.assertEquals('class', one[0].kind);
+        System.assertEquals(new List<String>{ 'class', 'wcf', 'standard' }, kinds(one), 'their class, and the two WCF writes in');
         System.assertEquals(cohort('Forum Class A'), one[0].key);
         List<WCF_Forum.Space> grad = WCF_Forum.spacesFor(who('ForumGrad'));
-        System.assertEquals(2, grad.size(), 'a graduate has their class and the graduates space');
-        System.assertEquals('graduates', grad[1].kind);
+        System.assertEquals(new List<String>{ 'class', 'graduates', 'wcf', 'standard' }, kinds(grad), 'a graduate has the graduates space too');
         System.assert(WCF_Forum.spacesFor(who('ForumOut')).isEmpty(), 'taken out of the program: no space');
         System.assert(WCF_Forum.spacesFor(who('ForumNoClass')).isEmpty(), 'not in a class: no space');
         System.assertEquals(null, WCF_Forum.spaceFor(who('ForumOne'), 'class', cohort('Forum Class B')), 'someone else\'s class');
@@ -196,7 +199,9 @@ private class WCF_ForumTest {
         System.assertEquals('Ann', v.get('first'));
         System.assertEquals('F', v.get('initial'));
         System.assertEquals(false, v.get('mine'));
-        System.assertEquals(new Set<String>{ 'id', 'state', 'mine', 'wcf', 'first', 'initial', 'photo', 'text', 'at', 'replies', 'person', 'topic', 'picture', 'alt', 'workout', 'shownOn', 'nameless' }, v.keySet());
+        System.assertEquals(new Set<String>{ 'id', 'state', 'mine', 'wcf', 'first', 'initial', 'photo', 'text', 'at', 'replies', 'person', 'topic', 'picture', 'alt', 'workout', 'shownOn', 'nameless',
+            'title', 'feature', 'month', 'about', 'aboutMe', 'dog', 'gift', 'video' }, v.keySet());
+        for (String k : new List<String>{ 'title', 'feature', 'month', 'about', 'dog', 'gift' }) System.assertEquals(null, v.get(k), 'only a post from WCF carries ' + k);
         System.assertNotEquals(null, v.get('person'), 'for the app only: Message and Block');
         System.assert(!JSON.serialize(f).contains('ForumOne'), 'never a last name');
     }
@@ -719,12 +724,13 @@ private class WCF_ForumTest {
         Id di = who('ForumGrad'), ed = who('ForumGradToo');
         Id g = made(mod, 'group', 'Walkers');
         for (Id cid : new List<Id>{ di, ed }) member('group', new Map<String, Object>{ 'contact' => cid, 'group' => g, 'in' => true });
-        Test.startTest();
         member('seen', new Map<String, Object>{ 'contact' => di });
         WCF_Community_Member__c row = [SELECT Id FROM WCF_Community_Member__c WHERE Member__c = :di];
         row.Seen_On__c = System.now().addHours(-1);
         update row;
         System.assertEquals(false, at((List<Object>) feed(di).get('groups'), 0).get('fresh'));
+        // Four whole feeds are more than one request may read: these are separate requests in the app.
+        Test.startTest();
         member('post', new Map<String, Object>{ 'contact' => ed, 'kind' => 'group', 'group' => g, 'text' => 'Saturday walk' });
         System.assertEquals(true, at((List<Object>) feed(di).get('groups'), 0).get('fresh'));
         System.assertEquals(false, at((List<Object>) feed(ed).get('groups'), 0).get('fresh'), 'their own post is not news');
