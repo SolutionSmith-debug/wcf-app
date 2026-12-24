@@ -100,7 +100,7 @@ jobs:
           mapfile -t args < letterfix-args.txt
           [ "$SEND" = 1 ] || args+=(--dry-run)
           ok=0; sf project deploy start --target-org letterfix --wait 40 --concise "${args[@]}" > "$RUNNER_TEMP/sf.txt" 2>&1 || ok=$?
-          sed -E 's/[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+/(address)/g; s/\b[0-9A-Za-z]{5}0{4}[0-9A-Za-z]{6}([0-9A-Za-z]{3})?\b/(id)/g' "$RUNNER_TEMP/sf.txt" | tail -n 80
+          sed -E 's/[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+/(address)/g; s/\b[0-9A-Za-z]{5}0{4}[0-9A-Za-z]{6}([0-9A-Za-z]{3})?\b/(id)/g' "$RUNNER_TEMP/sf.txt" | tail -n 300
           exit "$ok"
 
       - name: Database changes, then the site

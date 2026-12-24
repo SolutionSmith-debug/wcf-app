@@ -437,7 +437,7 @@ private class WCF_MemberApiTest {
         req.params.put('filter', 'calls');
         RestContext.request = req;
         RestContext.response = new RestResponse();
-        WCF_AppApi.doGet();
+        System.runAs(WCF_AppTestRoles.staff('calls', new List<String>{ WCF_AppTestRoles.APP })) { WCF_AppApi.doGet(); }
         List<Object> items = (List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString())).get('items');
         System.assertEquals(1, items.size());
         System.assertEquals('resiliency', ((Map<String, Object>) items[0]).get('track'));
