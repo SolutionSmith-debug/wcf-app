@@ -6,7 +6,7 @@ import { call, cookieFrom, makeEnv } from "./helpers";
 import { json, outside, type Seen } from "./member-helpers";
 import { cleanNote } from "../worker/event-signups";
 import { TOOLS } from "../worker/agent-tools";
-import type { PersonSignups, SignupEvent, SignupEvents, TrackedPeople } from "../src/lib/event-signups";
+import type { PersonSignups, SignupEvent, SignupEvents } from "../src/lib/event-signups";
 import perms from "../salesforce/permissionsets/WCF_Volunteer_Staff.permissionset-meta.xml?raw";
 
 const APP = "https://app.warriorschoice.org", SF = "https://example--sandbox.sandbox.my.salesforce.com";
@@ -47,7 +47,6 @@ beforeEach(async () => {
     event: () => json({ event, ratings: RATINGS, types: TYPES, more: false, people: [
       { personId: ANN, name: "Ann Example", state: "came", since: "2026-12-20", hours: 3, agreedOn: "2026-12-23", own: false, ...facts },
       { personId: ME, name: "Pat Staff", state: "signed_up", since: "2026-12-21", hours: null, agreedOn: null, own: true, ...facts }, { personId: "nobody", state: "came" }, { personId: ANN, state: "gone" }] }),
-    people: () => json({ types: TYPES, more: true, people: [{ personId: ANN, name: "Ann Example", events: 3, came: 2, hours: 5.5, last: "Pantry Day", lastDay: "2027-01-09", own: false, ...facts }] }),
     person: () => json(person()),
     note: () => json(person()),
     remove: () => json(person({ notes: [] })),
@@ -78,15 +77,9 @@ describe("Event sign-ups for staff", () => {
     expect(seen.filter((s) => s.url.includes(BASE)).every((s) => s.auth === "Bearer access-1")).toBe(true);
   });
 
-  it("finds people by name or by what to ask them first for, and a name is never in an address", async () => {
-    const seen = world(), cookie = await signIn();
-    const d = await (await post(cookie, "/people", { q: "  Ann  ", type: "Food and meals" })).json<TrackedPeople>();
-    expect(d).toEqual({ types: TYPES, more: true, people: [{ personId: ANN, name: "Ann Example", events: 3, came: 2, hours: 5.5, last: "Pantry Day", lastDay: "2027-01-09", own: false, notes: 2, great: 1, problems: 0, types: ["Food and meals"] }] });
-    expect((await post(cookie, "/people", {})).status).toBe(200);
-    const asked = seen.filter((s) => s.url.includes(`${BASE}/people`));
-    expect(asked.map((s) => [s.method, JSON.parse(s.body!) as unknown])).toEqual([["POST", { q: "Ann", type: "Food and meals" }], ["POST", { q: null, type: null }]]);
-    expect(seen.some((s) => /Ann/.test(s.url))).toBe(false);
-    for (const bad of [{ q: 7 }, { type: ["x"] }, { q: "Ann", contact: ANN }, [], "x"]) expect((await post(cookie, "/people", bad)).status, JSON.stringify(bad)).toBe(400);
+  it("has no list of people of its own any more: that is Volunteers' People list", async () => {
+    world();
+    expect((await post(await signIn(), "/people", { q: "Ann" })).status).toBe(404);
   });
 
   it("adds and removes a note, and the activity log holds whose record it was and nothing about the note", async () => {
@@ -132,7 +125,6 @@ describe("Event sign-ups for staff", () => {
     for (const k of Object.keys(answers)) answers[k] = () => json([{ errorCode: "FORBIDDEN" }], 403);
     expect(await (await get(cookie)).json()).toMatchObject({ canSee: false, events: [] });
     for (const path of [`/event/${EV}`, `/person/${ANN}`]) expect(await (await get(cookie, path)).json(), path).toEqual({ error: "forbidden" });
-    expect((await post(cookie, "/people", {})).status).toBe(403);
     expect((await post(cookie, "/notes", note())).status).toBe(403);
   });
 
@@ -143,7 +135,6 @@ describe("Event sign-ups for staff", () => {
     expect([(await get(cookie, `/person/${ANN}`)).status, (await post(cookie, "/notes", note())).status, (await get(cookie, `/event/${EV}`)).status]).toEqual([502, 502, 502]);
     const before = seen.length;
     expect((await post(cookie, "/notes", note(), false)).status).toBe(403);
-    expect((await post(cookie, "/people", {}, false)).status).toBe(403);
     for (const path of ["", `/event/${EV}`, `/person/${ANN}`]) expect((await get("", path)).status).toBe(401);
     expect((await post("", "/notes", note())).status).toBe(401);
     expect(seen).toHaveLength(before);

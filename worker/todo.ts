@@ -11,6 +11,7 @@
 
 import { THANKS_KIND_TEXT } from "../src/lib/giving";
 import { Hono } from "hono";
+import { eventOf } from "../src/lib/leaderboard";
 import { TODO_AREAS, byUrgency, type TodoArea, type TodoData, type TodoItem, type TodoShop, type TodoTrack } from "../src/lib/todo";
 import { useMock } from "./data";
 import { handleSfError, isSfId, requireSession, sfAnswer, source, type C } from "./guard";
@@ -66,6 +67,7 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
     href: `/check-in/${encodeURIComponent(line(r.id, 18))}`,
   }),
   hoursToApprove: (r) => ({ title: line(r.who, 160) || "A volunteer", detail: "Logged hours for work outside an event" }),
+  leaderboard: (r) => ({ title: line(r.who, 60) || "A graduate", detail: `${eventOf(r.event)?.label ?? "Leaderboard"}: look at the proof, then approve it or send it back` }),
   grants: (r) => ({ title: line(r.who, 160) || "A grant", detail: [line(r.what, 120), line(r.kind, 60)].filter((x, i, a) => x && (i === 0 || x.toLowerCase() !== a[0].toLowerCase())).join(" · ") || null }),
   recurring: (r) => ({ title: line(r.who, 160) || "Unknown donor", detail: r.kind === "failed" ? `Payment failed ${count(r.n) < 2 ? "once" : `${count(r.n)} times`}` : r.kind === "paused" ? "Paused" : "Lapsed" }),
   thanks: (r) => ({ title: line(r.who, 160) || "Unknown donor", detail: r.failed === true ? "The thank-you email didn’t go out" : (THANKS_KIND_TEXT as Record<string, string>)[line(r.kind, 40)] ?? "Thank-you" }),
@@ -236,6 +238,7 @@ function mockLists() {
       posts: [{ n: 2, since: d(0) }],
       volunteerHours: [{ id: "701SAMPLE000006AAA", event: "Sample pantry day", n: 3, since: d(-4) }],
       hoursToApprove: [{ id: "a1HSAMPLE000501", who: "Casey Testperson", since: d(-5) }, { id: "a1HSAMPLE000502", who: "Emery Fictional", since: d(-3) }, { id: "a1HSAMPLE000503", who: "Devon Madeup", since: d(-1) }],
+      leaderboard: [{ id: "a1RSAMPLE000101", who: "Marcus B.", event: "deadlift", since: d(-2) }, { id: "a1RSAMPLE000102", who: "Dana W.", event: "run1", since: d(-1) }],
       grants: [
         { id: "a0XSAMPLE0000741", who: "Sample Community Foundation", what: "Interim report", kind: "Interim Report", due: d(-3) },
         { id: "a0XSAMPLE0000742", who: "Example Family Fund", what: "Final report", kind: "Final Report", due: d(18) },

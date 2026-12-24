@@ -1,6 +1,6 @@
 // The staff calls for event sign-ups and notes (worker/event-signups.ts).
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import type { NoteInput, PersonSignups, SignupEvent, SignupEvents, TrackedPeople } from "./event-signups";
+import type { NoteInput, PersonSignups, SignupEvent, SignupEvents } from "./event-signups";
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   try {
@@ -14,7 +14,6 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 export const signupsApi = {
   events: () => call<SignupEvents>(""),
   event: (id: string) => call<SignupEvent>(`/event/${encodeURIComponent(id)}`),
-  people: (q: string, type: string | null) => call<TrackedPeople>("/people", { q, type }),
   person: (id: string) => call<PersonSignups>(`/person/${encodeURIComponent(id)}`),
   addNote: (n: NoteInput) => call<PersonSignups>("/notes", n),
   removeNote: (id: string) => call<PersonSignups>(`/notes/${encodeURIComponent(id)}/remove`, {}),

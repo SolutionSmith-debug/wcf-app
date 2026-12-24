@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../lib/api";
 import { navigate, type MemberPage, type ModuleView } from "../lib/router";
 import type { FitnessTab } from "../lib/fitness";
+import type { LiftPlace } from "../lib/lifting";
 import type { HandlerInfo } from "../lib/handler";
 import type { MemberSessionInfo } from "../lib/types";
 import type { MemberMe } from "../lib/member-events";
@@ -42,7 +43,7 @@ import { ChecksPage } from "./knowledge/ChecksPage";
 type State = { kind: "loading" } | { kind: "out"; ended: string | null } | { kind: "in"; session: MemberSessionInfo };
 
 /** The member side: its own sign-in, its own pages. */
-export default function MemberApp({ page, n, event, tab, view, command }: { page: MemberPage; n?: number; event?: string; tab?: FitnessTab; view?: ModuleView; command?: string }) {
+export default function MemberApp({ page, n, event, tab, lift, view, command }: { page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; view?: ModuleView; command?: string }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   const refresh = useCallback(async () => {
@@ -73,7 +74,7 @@ export default function MemberApp({ page, n, event, tab, view, command }: { page
   if (state.kind === "out") return <SignIn ended={state.ended} onIn={onIn} />;
   if (page === "signin") return <GoHome />;
   if (page === "apply") return <Apply session={state.session} onEnd={end} refresh={refresh} />;
-  return <SignedIn page={page} n={n} event={event} tab={tab} view={view} command={command} session={state.session} onEnd={end} refresh={refresh} />;
+  return <SignedIn page={page} n={n} event={event} tab={tab} lift={lift} view={view} command={command} session={state.session} onEnd={end} refresh={refresh} />;
 }
 
 function GoHome() {
@@ -89,7 +90,7 @@ const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "givin
 const NO_DOG: HandlerInfo = { handler: false, dogs: [] };
 
 /** The signed-in pages share one frame, menu, sign-out warning and notices banner. */
-function SignedIn({ page, n, event, tab, view, command, session, onEnd, refresh }: { page: SignedInPage; n?: number; event?: string; tab?: FitnessTab; view?: ModuleView; command?: string; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
+function SignedIn({ page, n, event, tab, lift, view, command, session, onEnd, refresh }: { page: SignedInPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; view?: ModuleView; command?: string; session: MemberSessionInfo; onEnd: (why: string) => void; refresh: () => Promise<void> }) {
   const a = useAction(memberError);
   const { minutesLeft, stay } = useStaySignedIn(session.idleSeconds, onEnd);
   const signOut = useCallback(() => void a.run(async () => { await memberApi.signOut(); onEnd("out"); }), [a, onEnd]);
@@ -119,15 +120,15 @@ function SignedIn({ page, n, event, tab, view, command, session, onEnd, refresh 
       {waiting || lost || dogDown ? (who.down || dogDown ? (
         <p className="error" role="alert">We can&rsquo;t show this page right now. <button type="button" className="link-btn" onClick={() => { if (who.down) who.retry(); if (dogDown) dog.retry(); }}>Try again</button></p>
       ) : <p className="empty">Loading…</p>) : (
-        <Pages page={page} n={n} event={event} tab={tab} view={view} command={command} session={session} onEnd={onEnd} me={who.me} handler={handler} setHandler={setHandler} dog={dog} />
+        <Pages page={page} n={n} event={event} tab={tab} lift={lift} view={view} command={command} session={session} onEnd={onEnd} me={who.me} handler={handler} setHandler={setHandler} dog={dog} />
       )}
       {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
     </MemberFrame>
   );
 }
 
-function Pages({ page, n, event, tab, view, command, session, onEnd, me, handler, setHandler, dog }: {
-  page: SignedInPage; n?: number; event?: string; tab?: FitnessTab; view?: ModuleView; command?: string; session: MemberSessionInfo; onEnd: (why: string) => void; me: MemberMe | null; handler: HandlerInfo | null; setHandler: (h: HandlerInfo) => void; dog: { problem: "off" | "down" | null; retry: () => void };
+function Pages({ page, n, event, tab, lift, view, command, session, onEnd, me, handler, setHandler, dog }: {
+  page: SignedInPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; view?: ModuleView; command?: string; session: MemberSessionInfo; onEnd: (why: string) => void; me: MemberMe | null; handler: HandlerInfo | null; setHandler: (h: HandlerInfo) => void; dog: { problem: "off" | "down" | null; retry: () => void };
 }) {
   const supporter = me?.program === false;
   return (
@@ -149,7 +150,7 @@ function Pages({ page, n, event, tab, view, command, session, onEnd, me, handler
       {page === "fromWcf" && <FromWcfPage onEnd={onEnd} program={me?.program === true} />}
       {page === "dog" && <DogPage info={handler} onEnd={onEnd} onChanged={setHandler} />}
       {page === "practice" && <PracticePage info={handler} command={command} onEnd={onEnd} />}
-      {page === "fitness" && <FitnessPage tab={tab ?? ""} onEnd={onEnd} />}
+      {page === "fitness" && <FitnessPage tab={tab ?? ""} lift={lift} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} view={view} drafts={session.dogLessonsOpen} onEnd={onEnd} />}
       {page === "dogLessons" && <DogLessonsPage info={handler} open={session.dogLessonsOpen} onEnd={onEnd} />}
       {page === "account" && <AccountPage onEnd={onEnd} supporter={supporter} />}

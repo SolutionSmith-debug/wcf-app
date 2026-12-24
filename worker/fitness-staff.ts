@@ -1,6 +1,6 @@
 // The staff page "Member fitness": /api/fitness/* (Seth and A.J., Dec 23 2026).
 //
-//   GET  /items                        every workout, challenge and recipe, drafts included (any admin)
+//   GET  /items                        every workout, challenge, recipe, lifting program and exercise, drafts included (any admin)
 //   POST /items                        a new one, or {id, version, ...} to change one
 //   POST /items/:id/show | hide | remove   {version}
 //   GET  /shared                       members who turned sharing on: days and minutes a week (Shared workout logs role)
@@ -24,6 +24,7 @@ import {
   EFFORTS, FITNESS_KINDS, GOAL_TYPES, MINUTES_MAX, SHARED_WEEKS, SHARE_TERMS, fitnessWeeks, isFitnessRefusal, itemProblems, sharedChange, sharedFrom,
   type FitnessRefusal, type FitnessWords, type SharedLog, type SharedLogs, type StaffFitness, type StaffFitnessItem,
 } from "../src/lib/fitness";
+import { tidyPlan } from "../src/lib/lifting";
 
 export const fitnessStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
 fitnessStaff.use("*", requireSession, async (c, next) => {
@@ -32,7 +33,8 @@ fitnessStaff.use("*", requireSession, async (c, next) => {
 });
 
 const BASE = "/services/apexrest/wcffitness/v1";
-const BODY_LIMIT = 40_000;
+/** A long lifting program is the biggest thing saved here (PLAN_MAX), and its lines grow a little as JSON. */
+const BODY_LIMIT = 160_000;
 const isId = (x: unknown): x is string => typeof x === "string" && isSfId(x);
 const isVersion = (x: unknown): x is string => typeof x === "string" && /^[A-Za-z0-9]{8,64}$/.test(x);
 const iso = (x: unknown): string | null => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(x) ? x : null);
@@ -65,19 +67,23 @@ export function shapeShared(raw: unknown): SharedLogs {
 const text = (x: unknown): string | null | undefined => (x === null ? null : typeof x === "string" ? oneLine(x) || null : undefined);
 const number = (x: unknown): number | null | undefined => (x === null || typeof x === "number" ? x : undefined);
 const rows = (x: unknown): string[] | undefined => (Array.isArray(x) && x.length <= 100 && x.every((s) => typeof s === "string") ? x.map(oneLine).filter(Boolean) : undefined);
-const KEYS = ["kind", "title", "about", "activity", "minutes", "level", "needs", "steps", "serves", "goalType", "goal", "starts", "ends"];
+const KEYS = ["kind", "title", "about", "activity", "minutes", "level", "needs", "steps", "serves", "goalType", "goal", "starts", "ends", "plan", "watch", "swap", "video", "also"];
 
 /** What was typed, tidied and checked. Null when it can't be saved. */
 export function cleanItem(b: Record<string, unknown>): FitnessWords | null {
   const kind = FITNESS_KINDS.find((k) => k === b.kind), title = text(b.title), about = text(b.about), activity = text(b.activity), needs = rows(b.needs), steps = rows(b.steps);
-  const minutes = number(b.minutes), serves = number(b.serves), goal = number(b.goal), level = b.level === null ? null : EFFORTS.find((x) => x === b.level);
-  const goalType = b.goalType === null ? null : GOAL_TYPES.find((x) => x === b.goalType), starts = b.starts === null || isDay(b.starts) ? b.starts : undefined, ends = b.ends === null || isDay(b.ends) ? b.ends : undefined;
-  if (!kind || !title || !about || activity === undefined || !needs || !steps || minutes === undefined || serves === undefined || goal === undefined || level === undefined || goalType === undefined || starts === undefined || ends === undefined) return null;
-  const c = kind === "Challenge", w = kind === "Workout", r = kind === "Recipe";
+  const minutes = number(b.minutes), serves = number(b.serves), goal = number(b.goal), level = b.level === null ? null : EFFORTS.find((l) => l === b.level);
+  // A page from before lifting programs doesn't send these five.
+  const watch = rows(b.watch ?? []), also = rows(b.also ?? []), swap = text(b.swap ?? null), video = text(b.video ?? null), plan = b.plan === undefined || b.plan === null ? null : typeof b.plan === "string" ? tidyPlan(b.plan) : undefined;
+  const goalType = b.goalType === null ? null : GOAL_TYPES.find((g) => g === b.goalType), starts = b.starts === null || isDay(b.starts) ? b.starts : undefined, ends = b.ends === null || isDay(b.ends) ? b.ends : undefined;
+  if (!kind || !title || !about || activity === undefined || !needs || !steps || minutes === undefined || serves === undefined || goal === undefined || level === undefined || goalType === undefined || starts === undefined || ends === undefined ||
+    !watch || !also || swap === undefined || video === undefined || plan === undefined) return null;
+  const c = kind === "Challenge", w = kind === "Workout", r = kind === "Recipe", p = kind === "Program", x = kind === "Exercise";
   // Only what belongs to its kind is kept.
   const i: FitnessWords = {
-    kind, title, about, activity: r ? null : activity, minutes: c ? null : minutes, level: w ? level : null, needs: c ? [] : needs, steps: c ? [] : steps, serves: r ? serves : null,
+    kind, title, about, activity: r || x ? null : activity, minutes: c || x ? null : minutes, level: w || p ? level : null, needs: c ? [] : needs, steps: c ? [] : steps, serves: r ? serves : null,
     goalType: c ? goalType : null, goal: c ? goal : null, starts: c ? starts : null, ends: c ? ends : null,
+    plan: p ? plan : null, watch: x ? watch : [], swap: x ? swap : null, video: x ? video : null, also: x ? also : [],
   };
   return itemProblems(i).length ? null : i;
 }

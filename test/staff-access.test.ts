@@ -8,10 +8,13 @@ import { seal } from "../worker/crypto";
 import { readOutbox } from "../worker/mail";
 import { checkBatch, checkChange, cleanStaffAccess } from "../worker/staff-access";
 import {
-  APP_ROLE, BATCH_MAX, REFUSALS, ROLE_NAMES, TRACK_NAMES, boxBlocked, changesOf, cleanReason, draftBlocked, drafted, formStays, groupChanges, offTrack, roleInfo, runSteps, selectAll, stepsOf, trackBlocked,
+  APP_ROLE, AREAS, BATCH_MAX, REFUSALS, ROLE_NAMES, TRACK_NAMES, aloneIn, boxBlocked, changesOf, cleanReason, draftBlocked, drafted, formStays, groupChanges, hasTickAll, inArea, notAlone, offTrack, oneSave, roleInfo, runSteps, stepsOf, tickAll, trackBlocked,
   trackInfo, whyNot, withTrack,
-  type AccessStep, type BatchAnswer, type RoleName, type StaffAccessData, type TrackName,
+  type AccessStep, type Area, type BatchAnswer, type Picks, type RoleName, type StaffAccessData, type StaffPerson, type TrackName,
 } from "../src/lib/staff-access";
+
+/** Every group's tick-all, one after the other. */
+const tickEvery = (d: StaffAccessData, p: StaffPerson, picks: Picks): Picks => (Object.keys(AREAS) as Area[]).reduce((now, a) => tickAll(d, p, now, a), picks);
 
 const APP = "https://app.warriorschoice.org";
 const LOCAL = "http://localhost:5173";
@@ -114,7 +117,7 @@ describe("shaping and checking", () => {
       const mixed = { ...onIt, trackSettled: false, roles: [...onIt.roles, { name: r, via: null }] };
       expect([whyNot(d, mixed, track, true), whyNot(d, mixed, r, false)]).toEqual([null, null]);
     }
-    const picked = changesOf(onIt, selectAll(d, onIt, {})).map((c) => c.role);
+    const picked = changesOf(onIt, tickEvery(d, onIt, {})).map((c) => c.role);
     expect([picked.length > 0, picked.filter((r) => off.includes(r))]).toEqual([true, []]);
   });
 
@@ -155,17 +158,48 @@ describe("several roles at once", () => {
     return { d, lee: d.people[1] };
   };
 
-  it("select all ticks everything that can be given, except super admin and either-or pairs", () => {
+  it("ticking every group ticks all that can be given, except super admin, either-or pairs and roles saved on their own", () => {
     const { d, lee } = setUp();
-    const given = changesOf(lee, selectAll(d, lee, {})).map((c) => c.role);
+    const given = changesOf(lee, tickEvery(d, lee, {})).map((c) => c.role);
     expect(ROLE_NAMES.filter((r) => !given.includes(r)).sort())
-      .toEqual(["WCF_App_User", "WCF_Board_Chair", "WCF_Board_Secretary", "WCF_Safety_Deputy", "WCF_Safety_Lead", "WCF_Super_Admin"]);
+      .toEqual(["WCF_App_User", "WCF_Board_Chair", "WCF_Board_Secretary", "WCF_Safety_Deputy", "WCF_Safety_Lead", "WCF_Safety_Responder", "WCF_Score_Viewer", "WCF_Super_Admin"]);
     // What was ticked by hand stays, and never ends up next to its opposite.
-    const mine = changesOf(lee, selectAll(d, lee, { WCF_Safety_Deputy: true, WCF_Super_Admin: true })).map((c) => c.role);
+    const mine = changesOf(lee, tickEvery(d, lee, { WCF_Safety_Deputy: true, WCF_Super_Admin: true })).map((c) => c.role);
     expect(mine).toEqual(expect.arrayContaining(["WCF_Safety_Deputy", "WCF_Super_Admin"]));
     expect(mine).not.toContain("WCF_Safety_Lead");
-    expect(changesOf(lee, selectAll({ ...d, notReady: ["WCF_Development"] }, lee, {})).some((c) => c.role === "WCF_Development")).toBe(false);
-    expect(changesOf(lee, selectAll({ ...d, me: lee.userId }, lee, {}))).toEqual([]);
+    expect(changesOf(lee, tickEvery({ ...d, notReady: ["WCF_Development"] }, lee, {})).some((c) => c.role === "WCF_Development")).toBe(false);
+    expect(changesOf(lee, tickEvery({ ...d, me: lee.userId }, lee, {}))).toEqual([]);
+  });
+
+  it("ticks one group at a time, so a private role is always a second press", () => {
+    const { d, lee } = setUp();
+    const given = (a: Area) => changesOf(lee, tickAll(d, lee, {}, a)).map((c) => c.role);
+    expect(given("everyday")).toEqual(inArea("everyday").filter((r) => r !== APP_ROLE));
+    expect(given("everyday").filter((r) => roleInfo(r).sensitive)).toEqual([]);
+    expect(given("private")).toEqual(inArea("private"));
+    expect([given("safety"), given("super")]).toEqual([[], []]);
+    expect((Object.keys(AREAS) as Area[]).filter(hasTickAll)).toEqual(["everyday", "private", "admin"]);
+    // A role unticked in another group stays unticked.
+    expect(tickAll(d, lee, { WCF_Development: false }, "everyday").WCF_Development).toBe(false);
+  });
+
+  it("keeps Safety responder and Score viewer in a save of their own", () => {
+    const { d, lee } = setUp();
+    expect(ROLE_NAMES.filter((r) => roleInfo(r).alone)).toEqual(["WCF_Safety_Responder", "WCF_Score_Viewer"]);
+    const free = (picks: Picks, r: RoleName, track?: TrackName) => !notAlone(lee, { track, picks }, r);
+    expect([free({}, "WCF_Score_Viewer"), free({ WCF_Store_Orders: true }, "WCF_Score_Viewer"), free({}, "WCF_Score_Viewer", "WCF_Canine_Track")]).toEqual([true, false, false]);
+    expect([free({ WCF_Score_Viewer: true }, "WCF_Store_Orders"), free({ WCF_Score_Viewer: true }, "WCF_Safety_Responder"), free({ WCF_Score_Viewer: true }, "WCF_Score_Viewer")]).toEqual([false, false, true]);
+    // App sign-in comes along when they don't have it. Taking one away can go with other changes.
+    const alone = stepsOf({ ...lee, roles: [] }, { picks: { WCF_Score_Viewer: true } });
+    expect([alone.length, aloneIn(alone), oneSave(alone)]).toEqual([2, "WCF_Score_Viewer", true]);
+    const { lee: has } = setUp(["WCF_App_User", "WCF_Score_Viewer"]);
+    expect(notAlone(has, { picks: { WCF_Store_Orders: true } }, "WCF_Score_Viewer")).toBe(false);
+    expect(notAlone(has, { picks: { WCF_Score_Viewer: false } }, "WCF_Store_Orders")).toBe(false);
+    expect(boxBlocked(d, lee, {}, "WCF_Score_Viewer")).toBeNull();
+    // The Worker refuses the mix too, whatever the page sent.
+    const send = (...roles: RoleName[]) => checkBatch({ userId: LEE, changes: roles.map((role) => ({ role, give: true })), reason: "Sample reason, long enough." }, () => true);
+    expect([send("WCF_Score_Viewer", "WCF_Store_Orders"), send("WCF_Score_Viewer", "WCF_Safety_Responder")]).toEqual(["bad_request", "bad_request"]);
+    expect([typeof send("WCF_App_User", "WCF_Score_Viewer"), typeof send("WCF_Safety_Responder")]).toEqual(["object", "object"]);
   });
 
   it("brings app sign-in first, takes roles away before giving, and skips what already holds", () => {
@@ -246,9 +280,9 @@ describe("a track and single roles in one save", () => {
     expect(trackBlocked(d, lee, {}, K9)).toBe("opens_more");
     expect(trackBlocked(d, lee, { [DOGS]: false }, K9)).toBeNull();
     const draft = { track: K9, picks: { [DOGS]: false } };
-    // Unticked for the track: it can't be ticked back, by hand or by Select all.
+    // Unticked for the track: it can't be ticked back, by hand or by a tick-all.
     expect(draftBlocked(d, lee, draft, DOGS)).toBe("on_track");
-    const all = say(stepsOf(lee, { track: K9, picks: selectAll(d, drafted(lee, draft), draft.picks) }));
+    const all = say(stepsOf(lee, { track: K9, picks: tickEvery(d, drafted(lee, draft), draft.picks) }));
     expect(all.slice(0, 2)).toEqual([`-${DOGS}`, `+${K9}`]);
     expect(all.filter((x) => x.includes("Resiliency_Zoom") || x.includes("Form_Errors") || x.includes("Super_Admin"))).toEqual([]);
     const { lee: plain } = setUp([APP_ROLE]);
@@ -366,7 +400,7 @@ describe("as the signed-in person", () => {
 
   const batch = (changes: unknown, over: Record<string, unknown> = {}, write = true) =>
     call(e, `${APP}/api/staff-access/batch`, { method: "POST", write, cookie, body: JSON.stringify({ userId: LEE, changes, reason: WHY, ...over }) });
-  const three = ["WCF_Volunteer_Staff", "WCF_Score_Viewer", "WCF_Development"].map((role) => ({ role, give: true }));
+  const three = ["WCF_Volunteer_Staff", "WCF_Donor_Pages", "WCF_Development"].map((role) => ({ role, give: true }));
 
   it("makes several changes one by one, each written down, with one email", async () => {
     const r = await batch([{ role: "WCF_Safety_Deputy", give: false }, ...three]);
@@ -376,10 +410,10 @@ describe("as the signed-in person", () => {
     expect([b.stopped, b.data!.people.length]).toEqual([false, 2]);
     expect(apexCalls()).toEqual([...Array(4).fill(["request", "apply"]).flat(), "access"]);
     expect(JSON.parse(seen[2].body!)).toEqual({ userId: LEE, role: "WCF_Volunteer_Staff", give: true, reason: WHY });
-    expect((await logs()).map((l) => [l.action, l.detail])).toEqual([["access.take", "Safety deputy"], ["access.give", "Event check-in and volunteers"], ["access.give", "Score viewer"], ["access.give", "Development"]]);
+    expect((await logs()).map((l) => [l.action, l.detail])).toEqual([["access.take", "Safety deputy"], ["access.give", "Event check-in and volunteers"], ["access.give", "Donor pages"], ["access.give", "Development"]]);
     const mail = await readOutbox(e);
     expect(mail.length).toBe(1);
-    expect(mail[0].text).toContain("Pat Boss gave these roles to Lee Other: Score viewer, Development. Pat Boss took away this role from Lee Other: Safety deputy.");
+    expect(mail[0].text).toContain("Pat Boss gave these roles to Lee Other: Donor pages, Development. Pat Boss took away this role from Lee Other: Safety deputy.");
     expect(mail[0].text).not.toContain(WHY);
   });
 

@@ -534,20 +534,28 @@ placed service dog, at each check-in point.
 - Deploy order: the custom permission, `WCF_AppProgress`, the permission set, `WCF_AppProgressTest`, then the changed
   `WCF_AppAccess` (its role list) with `WCF_AppAccessTest`.
 
-## Fitness page: workout log, workouts, challenges, recipes (Seth and A.J., Dec 23 2026)
+## Fitness page: workout log, workouts, challenges, recipes, lifting programs (Seth and A.J., Dec 23 2026)
 
 - `objects/WCF_Workout_Log__c`: one workout a member logged. `WCF_Challenge_Entry__c`: a member joined a challenge.
   `WCF_Fitness_Choice__c`: whether they share their log, from which day, and the version of the words they agreed to.
-  `WCF_Fitness_Item__c`: a workout, challenge or recipe. All Private, and no profile or permission set opens them.
+  `WCF_Fitness_Item__c`: a workout, challenge, recipe, lifting program (its tables are lines of text in `Plan__c`) or exercise page (`Video__c` is a
+  YouTube video id). `WCF_Lift_Log__c`: the sets a member logged for one line of a program (`Sets__c` is "8x95,8x95,7x": reps x pounds, no pounds =
+  no weight; `Past__c` = from before they started the program over). All Private, and no profile or permission set opens them.
 - The activities a member can pick are the active values of `WCF_Workout_Log__c.Activity__c`: change them there.
 - `classes/WCF_Fitness.cls`: shared rules. Not a REST class, so it needs no class access.
 - `classes/WCF_MemberFitness.cls`: `/services/apexrest/wcfmemberfitness/v1/*`, run by the member service user (`WCF_Member_Service`).
 - `classes/WCF_AppFitness.cls`: `/services/apexrest/wcffitness/v1/*`, run as the staff member (class access in `WCF_App_User`). `items`, `save`, `show`,
   `hide` and `remove` are for any admin (`WCF_Admins`). `shared` is only for the `WCF_Fitness_Viewer` custom permission
   (permission set `WCF_Fitness_Viewer`): days and minutes of members who share, from the day they turned it on.
+- Nobody on staff gets a member's sets from these classes, shared log or not. A program or exercise that is hidden is out of the member's answer; their sets stay.
+- Leaderboard (Seth, Dec 24 2026): `objects/WCF_Leader_Result__c` is one result a member sent: Waiting, Posted or Sent back. Private, opened by no profile or permission
+  set. `Proof_Key__c` names the proof file in the app's storage, and is emptied when someone decides. `classes/WCF_Leaderboard.cls` has the events and who shows (not a REST
+  class). `WCF_MemberLeaderboard` (`/wcfmemberleaders/v1/*`, class access in `WCF_Member_Service`): someone in a class is on that class's leaderboard only, and on the graduates' once they
+  finish; which one is worked out each time from their enrollment, never stored. `WCF_AppLeaderboard` (`/wcfleaders/v1/*`, class access
+  in `WCF_App_User`): any admin, never for their own result. `WCF_LeaderboardTest` covers all three.
 - Merging two records keeps both logs. If the two disagree about sharing, the log is not shared until the member turns it on again.
-- To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest` and
-  `WCF_PersonMergeTest`, then set `MEMBER_FITNESS` to "1" on the Worker.
+- To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest`,
+  `WCF_LeaderboardTest` and `WCF_PersonMergeTest`, then set `MEMBER_FITNESS` to "1" on the Worker, and `WORKOUT_MAIL` to the address members send their own workouts to.
 
 ## Staff access: a super admin gives and takes away app roles (Seth, Dec 22 2026)
 The app's Staff access page. A super admin gives or takes away WCF's own app roles for other staff, with a reason.
@@ -990,7 +998,10 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   (Scan, Tap, Walk-in, Entered, and Logged for work outside an event, below).
 - `classes/WCF_AppEvents.cls` — `/services/apexrest/wcfevents/v1/*`, with sharing, run as the staff member:
   `events`, `event`, POST `checkin`, `undo`, `checkout`, `hours`, `hoursall`, `walkin`, GET/POST `log`, and
-  `volunteers` (skills from `GW_Volunteers__Volunteer_Skills__c`, groups from `WCF_VolunteerSkills`). Sends names,
+  `volunteers` (skills from `GW_Volunteers__Volunteer_Skills__c`, groups from `WCF_VolunteerSkills`), and POST `people`: active volunteers and
+  everyone who signed up for an event in the last two years in one list, with their events and what staff notes add up to
+  (`WCF_AppEventSignups` counts both; inactive people by name only). The Volunteers page asks `people`; `volunteers` and
+  `wcfeventsignups/v1/people` can go once no live site uses them. Deploy both classes and their tests together. Sends names,
   sign-up status, times and hours only: never an email, phone number or note. A staff member can't check themselves
   in or give themselves hours (`WCF_AppSafety.isOwn`). Walk-ins match an existing Contact only when the email (or
   mobile) AND last name agree; an address someone else uses sends staff back to search.

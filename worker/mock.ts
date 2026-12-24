@@ -495,18 +495,20 @@ export function mockSystems(): SystemsData {
   };
 }
 
-/** A member's own home page. */
-/** Shaped like WCF_MemberApi /home, before the Worker re-shapes it. */
+/** A sample member who has finished the course (GET /api/member/sample/graduate). */
+export const SAMPLE_GRADUATE = "003SAMPLE0000004";
+/** A member's own home page. Shaped like WCF_MemberApi /home, before the Worker re-shapes it. */
 export function mockMemberHome(contactId: string): Record<string, unknown> {
   const step = (label: string, done: boolean, date: string | null = null) => ({ label, done, date });
+  const graduate = contactId === SAMPLE_GRADUATE;
   return {
     contactId,
-    firstName: contactId.endsWith("2") ? "Dana" : "Sample",
+    firstName: contactId.endsWith("2") ? "Dana" : graduate ? "Alicia" : "Sample",
     tracks: [
       {
-        key: "resiliency", stage: contactId.endsWith("2") ? "waiting" : "class", followUps: [],
+        key: "resiliency", stage: contactId.endsWith("2") ? "waiting" : graduate ? "finished" : "class", followUps: [],
         steps: [step("Interest form received", true, "2026-12-01"), step("Intake check-in", true, "2026-12-04"), step("Placed in a cohort", !contactId.endsWith("2"), "2026-12-15"),
-          step("Course completed", false), step("3-month check-in", false), step("6-month check-in", false)],
+          step("Course completed", graduate, graduate ? "2026-12-16" : null), step("3-month check-in", false), step("6-month check-in", false)],
       },
       {
         key: "k9", stage: "review",

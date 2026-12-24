@@ -29,6 +29,7 @@ import { MAKEUP_WEEKS, emailMakeupLink, memberAttendance } from "./member-attend
 import { programOnly } from "./member-me";
 import { certificatePdf } from "./certificate-pdf";
 import { givingFile, memberGiving, pdfYear } from "./giving";
+import { SAMPLE_GRADUATE } from "./mock";
 import { cleanAddress, memberCertificate, memberProgress, saveBinderAddress } from "./postclass";
 import { MAX_MODULE, TrainingNo, cleanAnswers, cleanName, cleanVersion, memberModule, memberTraining, memberTrainingFile, signAck, submitQuiz } from "./training";
 import { CheckNo, cleanLetters, isVersion, memberCheck, memberChecks, sendCheck, weekNumber } from "./knowledge";
@@ -339,6 +340,8 @@ const sampleSignIn = (id: string, contactId: string, email: string) => async (c:
 member.get("/sample", sampleSignIn("sample", "003SAMPLE0000001", "sample.member@example.org"));
 /** Someone waiting for a class, with a place held for them (class-dates.ts). */
 member.get("/sample/waiting", sampleSignIn("sample-waiting", "003SAMPLE0000002", "sample.waiting@example.org"));
+/** Someone who has finished the course: they see the graduates' leaderboard, not a class's. */
+member.get("/sample/graduate", sampleSignIn("sample-graduate", SAMPLE_GRADUATE, "sample.graduate@example.org"));
 /** A volunteer or donor who isn't in a program (member-me.ts). */
 member.get("/sample/supporter", sampleSignIn("sample-supporter", "003SAMPLE0000009", "sample.supporter@example.org"));
 

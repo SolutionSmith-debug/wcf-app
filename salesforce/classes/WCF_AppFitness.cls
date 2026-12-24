@@ -1,19 +1,20 @@
 /**
  * WCF_AppFitness: the staff page "Member fitness" of the WCF web app (Seth and A.J., Dec 23 2026).
  *
- *   GET  /services/apexrest/wcffitness/v1/items            every workout, challenge and recipe, drafts included
+ *   GET  /services/apexrest/wcffitness/v1/items            every workout, challenge, recipe, lifting program and exercise, drafts included
  *   POST /services/apexrest/wcffitness/v1/save             {"id","version", ...}   a new one (id null), or a change
  *   POST /services/apexrest/wcffitness/v1/show | hide      {"id","version"}        members see it, or stop seeing it
  *   POST /services/apexrest/wcffitness/v1/remove           {"id","version"}        only a hidden one nobody joined or logged
  *   GET  /services/apexrest/wcffitness/v1/shared?version=  members who share: the day and minutes of each workout
  *
- * WHO. Workouts, challenges and recipes: any admin (WCF_Admins; Seth, Dec 23 2026: "Any admin should be able to approve
+ * WHO. Workouts, challenges, recipes, programs and exercises: any admin (WCF_Admins; Seth, Dec 23 2026: "Any admin should be able to approve
  * basic things"). Shared logs: only holders of the WCF_Fitness_Viewer custom permission (permission set
  * WCF_Fitness_Viewer), whether or not they are an admin.
  *
  * WHAT A VIEWER GETS (Seth, Dec 23 2026: "chosen staff see days and minutes, never the member's notes"). Only members
  * who turned sharing on and agreed to the words the app shows today, only workouts from the day they turned it on, and
- * only the day and the minutes. The kind of workout, how hard it felt and the note are never read here. Nobody sees
+ * only the day and the minutes. The kind of workout, how hard it felt and the note are never read here. The sets they log in a
+ * lifting program are never read here at all, only whether a program has any. Nobody sees
  * their own log as a participant (WCF_AppSafety).
  *
  * Nobody has access to the fitness objects, so the inner class Records reads and writes them past sharing, only after the
@@ -27,7 +28,8 @@ global with sharing class WCF_AppFitness {
     public static final String VIEWER = 'WCF_Fitness_Viewer';
     /** Weeks of shared workouts a viewer sees, this week included. The same as SHARED_WEEKS in src/lib/fitness.ts. */
     static final Integer WEEKS = 8;
-    static final Integer ITEMS_MAX = 300;
+    static final Integer ITEMS_MAX = 380, PROGRAMS_MAX = 20, PLAN_MAX = 120000;
+    static final Set<String> KINDS = new Set<String>{ WCF_Fitness.WORKOUT, WCF_Fitness.CHALLENGE, WCF_Fitness.RECIPE, WCF_Fitness.PROGRAM, WCF_Fitness.EXERCISE };
     static final Set<String> LEVELS = new Set<String>{ 'Easy', 'Medium', 'Hard' }, GOALS = new Set<String>{ 'Workouts', 'Minutes', 'Days' };
     static final String BASE = '/wcffitness/v1/';
 
@@ -62,7 +64,7 @@ global with sharing class WCF_AppFitness {
 
     // =========================== workouts, challenges and recipes ===========================
     static Map<String, Object> items() {
-        List<WCF_Fitness_Item__c> all = WCF_Fitness.items(false);
+        List<WCF_Fitness_Item__c> all = WCF_Fitness.items(false, KINDS);
         Set<Id> used = used(new Map<Id, WCF_Fitness_Item__c>(all).keySet());
         List<Object> out = new List<Object>();
         for (WCF_Fitness_Item__c i : all) out.add(view(i, used.contains(i.Id)));
@@ -89,7 +91,7 @@ global with sharing class WCF_AppFitness {
     static Set<Id> used(Set<Id> ids) { return REC.used(ids); }
 
     static WCF_Fitness_Item__c load(Id iid) {
-        if (iid != null) for (WCF_Fitness_Item__c i : WCF_Fitness.items(false)) if (i.Id == iid) return i;
+        if (iid != null) for (WCF_Fitness_Item__c i : WCF_Fitness.items(false, KINDS)) if (i.Id == iid) return i;
         throw WCF_Fitness.stop(404, 'not_found');
     }
     /** The one named, held for this change, as long as nobody has changed it since. */
@@ -104,16 +106,19 @@ global with sharing class WCF_AppFitness {
     static Map<String, Object> save(Map<String, Object> b) {
         WCF_Fitness_Item__c was = b.get('id') == null ? null : hold(b);
         String kind = WCF_Fitness.text(b.get('kind'), 20);
-        if (!new Set<String>{ WCF_Fitness.WORKOUT, WCF_Fitness.CHALLENGE, WCF_Fitness.RECIPE }.contains(kind) || (was != null && was.Kind__c != kind)) throw WCF_Fitness.stop(400, 'bad_details');
-        if (was == null && REC.count() >= ITEMS_MAX) throw WCF_Fitness.stop(409, 'full');
-        Boolean w = kind == WCF_Fitness.WORKOUT, c = kind == WCF_Fitness.CHALLENGE, r = kind == WCF_Fitness.RECIPE;
+        if (!KINDS.contains(kind) || (was != null && was.Kind__c != kind)) throw WCF_Fitness.stop(400, 'bad_details');
+        if (was == null && (REC.count(KINDS) >= ITEMS_MAX || (kind == WCF_Fitness.PROGRAM && REC.count(new Set<String>{ kind }) >= PROGRAMS_MAX))) throw WCF_Fitness.stop(409, 'full');
+        Boolean w = kind == WCF_Fitness.WORKOUT, p = kind == WCF_Fitness.PROGRAM, x = kind == WCF_Fitness.EXERCISE, c = kind == WCF_Fitness.CHALLENGE, r = kind == WCF_Fitness.RECIPE;
         WCF_Fitness_Item__c i = new WCF_Fitness_Item__c(Id = was == null ? null : was.Id, Kind__c = kind, Title__c = WCF_Fitness.text(b.get('title'), 80),
-            About__c = WCF_Fitness.text(b.get('about'), 300), Activity__c = r ? null : WCF_Fitness.text(b.get('activity'), 60),
-            Minutes__c = c ? null : WCF_Fitness.whole(b.get('minutes'), 1, 300), Level__c = w ? WCF_Fitness.text(b.get('level'), 10) : null,
+            About__c = WCF_Fitness.text(b.get('about'), 300), Activity__c = r || x ? null : WCF_Fitness.text(b.get('activity'), 60),
+            Minutes__c = c || x ? null : WCF_Fitness.whole(b.get('minutes'), 1, 300), Level__c = w || p ? WCF_Fitness.text(b.get('level'), 10) : null,
             Needs__c = c ? null : joined(b.get('needs'), 120), Steps__c = c ? null : joined(b.get('steps'), 400), Serves__c = r ? WCF_Fitness.whole(b.get('serves'), 1, 50) : null,
             Goal_Type__c = c ? WCF_Fitness.text(b.get('goalType'), 20) : null, Goal__c = c ? WCF_Fitness.whole(b.get('goal'), 1, 10000) : null,
-            Starts_On__c = c ? WCF_Fitness.dayOf(b.get('starts')) : null, Ends_On__c = c ? WCF_Fitness.dayOf(b.get('ends')) : null);
-        Boolean ok = i.Title__c != null && i.About__c != null && (w ? LEVELS.contains(i.Level__c) && i.Activity__c != null : true) && (c || i.Steps__c != null) && (!r || i.Needs__c != null)
+            Starts_On__c = c ? WCF_Fitness.dayOf(b.get('starts')) : null, Ends_On__c = c ? WCF_Fitness.dayOf(b.get('ends')) : null,
+            Plan__c = p ? WCF_Fitness.text(b.get('plan'), PLAN_MAX) : null, Watch__c = x ? joined(b.get('watch'), 400) : null, Swap__c = x ? WCF_Fitness.text(b.get('swap'), 250) : null,
+            Video__c = x ? WCF_Fitness.text(b.get('video'), 11) : null, Also_Called__c = x ? joined(b.get('also'), 70) : null);
+        Boolean ok = i.Title__c != null && i.About__c != null && (w || p ? LEVELS.contains(i.Level__c) && i.Activity__c != null : true) && (!p || i.Plan__c != null)
+            && (i.Video__c == null || Pattern.matches('[A-Za-z0-9_-]{11}', i.Video__c)) && (c || i.Steps__c != null) && (!r || i.Needs__c != null)
             && (!c || (GOALS.contains(i.Goal_Type__c) && i.Starts_On__c <= i.Ends_On__c && i.Starts_On__c.daysBetween(i.Ends_On__c) < 62));
         // An activity WCF has since switched off stays on what already has it.
         if (!ok || (i.Activity__c != null && !WCF_Fitness.activities().contains(i.Activity__c) && (was == null || was.Activity__c != i.Activity__c))) throw WCF_Fitness.stop(400, 'bad_details');
@@ -176,15 +181,16 @@ global with sharing class WCF_AppFitness {
 
     /** The fitness objects, which nobody has access to of their own. Reached only after the checks above. */
     without sharing class Records {
-        /** Challenges somebody joined and workouts somebody logged. */
+        /** Challenges somebody joined, and workouts and programs somebody logged. */
         Set<Id> used(Set<Id> ids) {
             Set<Id> out = new Set<Id>();
             for (AggregateResult a : [SELECT Item__c i FROM WCF_Challenge_Entry__c WHERE Item__c IN :ids GROUP BY Item__c]) out.add((Id) a.get('i'));
             for (AggregateResult a : [SELECT Item__c i FROM WCF_Workout_Log__c WHERE Item__c IN :ids GROUP BY Item__c]) out.add((Id) a.get('i'));
+            for (AggregateResult a : [SELECT Item__c i FROM WCF_Lift_Log__c WHERE Item__c IN :ids GROUP BY Item__c]) out.add((Id) a.get('i'));
             return out;
         }
         Boolean hold(Id iid) { return ![SELECT Id FROM WCF_Fitness_Item__c WHERE Id = :iid FOR UPDATE].isEmpty(); }
-        Integer count() { return [SELECT COUNT() FROM WCF_Fitness_Item__c]; }
+        Integer count(Set<String> kinds) { return [SELECT COUNT() FROM WCF_Fitness_Item__c WHERE Kind__c IN :kinds]; }
         void save(WCF_Fitness_Item__c i) { upsert i; }
         void drop(Id iid) { delete new WCF_Fitness_Item__c(Id = iid); }
         List<WCF_Fitness_Choice__c> choices() {
