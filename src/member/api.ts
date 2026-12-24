@@ -1,6 +1,7 @@
 import { ApiError, send } from "../lib/api";
 import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
+import type { DogLessons } from "../lib/dog-lessons";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
 import type { PracticeLog, PracticeSession } from "../lib/practice";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
@@ -11,6 +12,7 @@ import type { MyCard, MyTable } from "../lib/event-plan";
 import type { MemberImpact, MemberSponsor } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
+import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { MemberAttendance } from "../lib/attendance-types";
 import type { GivingHistory } from "../lib/giving";
 import type { ClassDates } from "../lib/class-dates";
@@ -126,12 +128,19 @@ export const memberApi = {
   check: (week: number) => send<MemberCheck>(`/api/member/checks/${week}`),
   sendCheck: (week: number, version: string | null, answers: CheckAnswers) => post<CheckSent>(`/checks/${week}`, { version, answers }),
   handler: () => send<HandlerInfo>("/api/member/handler"),
+  dogLessons: () => send<DogLessons>("/api/member/handler/dog-lessons"),
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
   practice: () => send<PracticeLog>("/api/member/handler/practice"),
   logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string }) => post<{ session: PracticeSession }>("/handler/practice", { ...v }),
   removePractice: (ref: string) => post<{ ok: true }>(`/handler/practice/${encodeURIComponent(ref)}/remove`),
+  /** Fitness: refs come from the member's own page. */
+  fitness: () => send<MemberFitness>("/api/member/fitness"),
+  logWorkout: (v: WorkoutInput) => post<{ entry: LoggedWorkout }>("/fitness/log", { ...v }),
+  removeWorkout: (entry: string) => post<{ ok: true }>("/fitness/log/remove", { entry }),
+  joinChallenge: (challenge: string, join: boolean) => post<{ joined: boolean }>("/fitness/challenge", { challenge, join }),
+  shareFitness: (on: boolean) => post<FitnessShare>("/fitness/share", on ? { on, version: SHARE_TERMS.version } : { on }),
   certificate: () => send<MemberCertificate>("/api/member/certificate"),
   progress: () => send<MemberProgress>("/api/member/progress"),
   binderAddress: (a: BinderAddress) => post<MemberCertificate>("/binder-address", { ...a }),

@@ -4,10 +4,9 @@ import { SKILL_GROUPS, VOLUNTEER_TERMS, skillLabel, type MemberVolunteering } fr
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { EventsState, MyEvents, PoliciesCheck, useEvents } from "./Events";
+import { HoursBook } from "./Hours";
+import { accountHours } from "./hours-api";
 import { Check, Message, OutLink, fullDate, useAction, useMemberRead } from "./parts";
-
-/** "3 hours", "1 hour", "2.5 hours". */
-export const hoursText = (n: number): string => `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${n === 1 ? "hour" : "hours"}`;
 
 /** "Volunteer": what they've signed up to help with, their pass, their hours, and how they'd like to help. */
 export function VolunteerPage({ onEnd }: { onEnd: (why: string) => void }) {
@@ -20,7 +19,7 @@ export function VolunteerPage({ onEnd }: { onEnd: (why: string) => void }) {
       <Shifts onEnd={onEnd} />
       {!v && !r.problem && <p className="empty">Loading…</p>}
       {r.problem === "down" && <p className="error" role="alert">We can&rsquo;t show your volunteering right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>}
-      {v && v.hours > 0 && <Hours v={v} />}
+      <HoursBook from={accountHours} onEnd={onEnd} />
       {v && <Offer v={v} onSaved={setV} />}
     </>
   );
@@ -46,21 +45,6 @@ function Shifts({ onEnd }: { onEnd: (why: string) => void }) {
       )}
       {mine.length > 0 && <MyEvents events={mine} ev={ev} />}
       <p>At the event, show your pass and staff scan it to check you in. <a href="/member/pass" onClick={onLink}>Open your volunteer pass</a></p>
-    </section>
-  );
-}
-
-/** Their own hours, as WCF counted them. */
-function Hours({ v }: { v: MemberVolunteering }) {
-  return (
-    <section className="panel" aria-labelledby="hours-h">
-      <div className="panel-head"><h2 id="hours-h">Your hours</h2></div>
-      <p className="lede">{hoursText(v.hours)}</p>
-      <p className="lede-sub">Thank you.{v.hoursThisYear !== v.hours && ` ${hoursText(v.hoursThisYear)} this year.`}</p>
-      <ul className="hours-list">
-        {v.past.map((p, i) => <li key={i}><span>{p.name ?? "Volunteering"}{p.day && <span className="row-meta"> {fullDate(p.day)}</span>}</span><span>{hoursText(p.hours)}</span></li>)}
-      </ul>
-      <p className="hint">Something missing? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </section>
   );
 }

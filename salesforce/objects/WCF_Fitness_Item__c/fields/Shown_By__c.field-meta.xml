@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Shown_By__c</fullName>
+    <description>The admin who last showed it to members.</description>
+    <label>Shown By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Fitness Items Shown</relationshipLabel>
+    <relationshipName>WCF_Fitness_Items_Shown</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

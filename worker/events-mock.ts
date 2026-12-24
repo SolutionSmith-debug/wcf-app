@@ -3,13 +3,14 @@
 
 import { mockSearch } from "./mock";
 import type { CheckInMethod, EventDetail, EventPerson, EventsList, EventSummary, HoursLog, VolunteerOptions } from "../src/lib/events-types";
+import type { WorkEntry } from "../src/lib/volunteer-hours";
 
 type Ev = { id: string; name: string; offset: number | null; about: string; skills: string[]; shiftHours: number | null };
 /** Roughly where, as Salesforce sends it to the Worker: worker/volunteer-map.ts turns it into an area. */
 type Place = { zip?: string; state?: string; ac?: string; abroad?: boolean };
 type Person = { id: string; first: string; last: string; skills: string[]; availability: string[]; status: string | null; hours: number; lastDay: string | null; place?: Place };
 type Signup = { eventId: string; contactId: string; status: string };
-type Hours = { id: string; eventId: string; contactId: string; day: string; hours: number | null; inAt: string | null; outAt: string | null; method: CheckInMethod; createdAt: number };
+type Hours = { id: string; eventId: string; contactId: string; day: string; hours: number | null; inAt: string | null; outAt: string | null; method: CheckInMethod; createdAt: number; work?: WorkEntry };
 
 const EVENTS: Ev[] = [
   { id: "701SAMPLE000011AAA", name: "Sample Pantry Day", offset: 0, about: "Sample event, 12-3 PM, sample community center.", skills: ["Event Support and Logistics"], shiftHours: 3 },
@@ -240,6 +241,16 @@ export function mockAddHours(contactId: string, eventId: string, day: string, h:
   return mockLog();
 }
 
+/** Approved work outside an event (hours-mock.ts), so it counts in the log like any other hours. */
+export function mockOutsideHours(contactId: string, work: WorkEntry, method: "Logged" | "Entered"): void {
+  hours.push({ id: `a1HSAMPLE${String(++seq + 100).padStart(7, "0")}`, eventId: "", contactId, day: work.day, hours: work.hours, inAt: null, outAt: null, method, createdAt: Date.now(), work });
+}
+export const mockName = (id: string): string | null => { const p = personOf(id); return p ? nameOf(p) : null; };
+/** One person's hours, newest first, as WCF_MemberHours sends them. */
+export const mockPersonHours = (id: string): Record<string, unknown>[] =>
+  hours.filter((h) => h.contactId === id && h.hours !== null).sort((a, b) => b.day.localeCompare(a.day))
+    .map((h) => ({ event: findEv(h.eventId)?.name ?? null, ...h.work, day: h.day, hours: h.hours }));
+
 export function mockLog(): HoursLog {
   const t = todayEt(), yearAgo = addDays(t, -365), monthAgo = addDays(t, -30), since = addDays(t, -90);
   const done = hours.filter((h) => h.day >= yearAgo && h.day <= t);
@@ -256,7 +267,7 @@ export function mockLog(): HoursLog {
       .map(([id, n]) => ({ personId: id, name: personOf(id) ? nameOf(personOf(id)!) : null, hours: n })),
     rows: hours.filter((h) => h.day >= since).sort((a, b) => b.day.localeCompare(a.day) || b.createdAt - a.createdAt).map((h) => ({
       id: h.id, personId: h.contactId, name: personOf(h.contactId) ? nameOf(personOf(h.contactId)!) : null,
-      eventId: h.eventId, event: findEv(h.eventId)?.name ?? null, day: h.day, hours: h.hours, method: h.method,
+      eventId: h.work ? null : h.eventId, event: h.work?.kind ?? findEv(h.eventId)?.name ?? null, day: h.day, hours: h.hours, method: h.method,
     })),
     events: EVENTS.filter((e) => { const s = startOf(e); return s === null || (s <= t && s >= yearAgo); })
       .map((e) => ({ id: e.id, name: e.name, start: startOf(e) })),

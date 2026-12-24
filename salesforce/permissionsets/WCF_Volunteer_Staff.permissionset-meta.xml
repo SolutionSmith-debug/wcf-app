@@ -16,6 +16,10 @@
         <apexClass>WCF_AppEventSignups</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_AppHours</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <description>WCF web app event check-in, event sign-ups, volunteer hours and notes on volunteers (with WCF_App_User): check volunteers in and out, add walk-ins, find volunteers by skill. Updating campaign members also needs Marketing User or Campaign edit.</description>
     <fieldPermissions>
         <editable>false</editable>
@@ -130,6 +134,41 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>GW_Volunteers__Volunteer_Hours__c.GW_Volunteers__Volunteer_Shift__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>GW_Volunteers__Volunteer_Hours__c.Hours_Sent__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>GW_Volunteers__Volunteer_Hours__c.Reviewed_At__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>GW_Volunteers__Volunteer_Hours__c.Reviewed_By__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>GW_Volunteers__Volunteer_Hours__c.Submitted_At__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>GW_Volunteers__Volunteer_Hours__c.Work_Details__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>GW_Volunteers__Volunteer_Hours__c.Work_Kind__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>GW_Volunteers__Volunteer_Hours__c.Work_Place__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

@@ -43,6 +43,8 @@ import { signup } from "./signup";
 import { forum } from "./forum";
 import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
+import { fitness } from "./fitness";
+import { fitnessStaff } from "./fitness-staff";
 import { messages } from "./messages";
 import { nearby } from "./nearby";
 import { access } from "./member-access";
@@ -50,6 +52,7 @@ import { photo } from "./photo";
 import { storageDaily } from "./storage-budget";
 import { dueRemindersDaily } from "./reminders";
 import { trainingStaff } from "./training-staff";
+import { dogFiles, dogLessons, isDogPath } from "./dog-lessons";
 import { weeklyChecks } from "./weekly-checks";
 import { tools } from "./staff-tools";
 import { markDaily, mockWatch, readWatch, runWatch } from "./watch";
@@ -77,6 +80,9 @@ import { progress } from "./progress";
 import { dogReview } from "./dog-review";
 import { alerts } from "./alerts";
 import { eventsStaff, volunteersStaff } from "./events-staff";
+import { memberHours } from "./hours";
+import { hoursLink } from "./hours-link";
+import { hoursStaff } from "./hours-staff";
 import { memberPass } from "./member-pass";
 import { todo } from "./todo";
 import { websiteEvents } from "./website-events-routes";
@@ -480,10 +486,13 @@ member.route("/", memberEvents);
 member.route("/table", memberTable);
 // Volunteers and donors creating an account by themselves (signup.ts). Off unless SUPPORTER_SIGNUP is "1".
 member.route("/signup", signup);
+member.route("/hours", memberHours);
 // The member community: class and graduates spaces (forum.ts). Off unless MEMBER_COMMUNITY is "1".
 member.route("/forum", forum);
 // Private messages between two graduates (messages.ts). Off with the community, and until a super admin switches them on.
 member.route("/messages", messages);
+// Their workout log, and WCF's workouts, challenges and recipes (fitness.ts). Off unless MEMBER_FITNESS is "1".
+member.route("/fitness", fitness);
 // "Help near you": Vet Centers and VA health care near a ZIP code, from VA's directory (nearby.ts).
 member.route("/nearby", nearby);
 // Their own volunteer pass for event check-in (member-pass.ts).
@@ -501,10 +510,14 @@ app.route("/api/governance", governance);
 app.route("/api/staff-access", staffAccess);
 // Handler training: what trainers mark, and where each handler stands.
 app.route("/api/training", trainingStaff);
+// The 3D dog: guided anatomy and first aid lessons, staff only until a vet has approved them (dog-lessons.ts).
+app.route("/api/dog-lessons", dogLessons);
 // The Resiliency weekly checks: questions and participants' scores (Weekly checks role only).
 app.route("/api/weekly-checks", weeklyChecks);
 // What donors read: where the money goes, and what they can sponsor (Donor pages role only).
 app.route("/api/donor-pages", donorPages);
+// The Fitness page, staff side: what WCF shows (any admin), and logs members chose to share (Shared workout logs role only).
+app.route("/api/fitness", fitnessStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
 // Staff approvals (approvals.ts) and board and committee review, roster and governance register (board.ts).
@@ -552,6 +565,9 @@ app.route("/api/giving", giving);
 // Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
 app.route("/api/events", eventsStaff);
 app.route("/api/volunteers", volunteersStaff);
+// Hours for work outside an event: staff approve them, and a volunteer without an account logs them from a link.
+app.route("/api/volunteer-hours", hoursStaff);
+app.route("/api/hours-link", hoursLink);
 // Website events: post, take down and archive events on warriorschoice.org (website-events-routes.ts).
 app.route("/api/website-events", websiteEvents);
 // App events: which events the app shows to volunteers, donors and members (app-events.ts).
@@ -570,6 +586,9 @@ app.route("/", agentOAuth);
 app.route("/mcp", mcp);
 
 app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
+
+// The 3D app's own files, behind the staff sign-in. Before the static files below, which anyone can load.
+app.all("*", (c, next) => (isDogPath(c.req.url) ? dogFiles(c, next) : next()));
 
 // SPA + static assets
 app.get("*", async (c) => {

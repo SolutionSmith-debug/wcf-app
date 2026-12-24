@@ -282,17 +282,17 @@ global without sharing class WCF_MemberEvents {
 
     // =========================== the volunteer policies and waiver ===========================
     /** The last time this person agreed, or null. */
-    static WCF_Volunteer_Agreement__c agreement(Id cid) {
+    public static WCF_Volunteer_Agreement__c agreement(Id cid) {
         List<WCF_Volunteer_Agreement__c> xs = [SELECT Agreed_On__c, Version__c FROM WCF_Volunteer_Agreement__c WHERE Contact__c = :cid ORDER BY Agreed_On__c DESC, Name DESC LIMIT 1];
         return xs.isEmpty() ? null : xs[0];
     }
-    static Boolean termsOk(Map<String, Object> body) {
+    public static Boolean termsOk(Map<String, Object> body) {
         Object v = body.get('terms'), w = body.get('wording');
         return v instanceof String && Pattern.matches('[A-Za-z0-9.\\-]{1,20}', (String) v)
             && (w == null || (w instanceof String && !String.isBlank((String) w) && ((String) w).length() <= WORDING_MAX));
     }
     /** Whether they have agreed to the version in force: before now, or with this very request, which saves it. */
-    static Boolean agreed(Id cid, Map<String, Object> body, Id event) {
+    public static Boolean agreed(Id cid, Map<String, Object> body, Id event) {
         String version = (String) body.get('terms'), words = (String) body.get('wording');
         WCF_Volunteer_Agreement__c a = agreement(cid);
         if (a != null && a.Version__c == version) return true;
@@ -302,21 +302,21 @@ global without sharing class WCF_MemberEvents {
     }
 
     // =========================== volunteering ===========================
-    static Map<String, Object> volunteering(Id cid) {
+    @TestVisible static Map<String, Object> volunteering(Id cid) {
         List<Contact> cs = [SELECT Interested_in_Volunteering__c, GW_Volunteers__Volunteer_Skills__c, MailingStreet, MailingCity, MailingPostalCode FROM Contact WHERE Id = :cid];
         if (cs.isEmpty()) return null;
         Decimal total = 0, thisYear = 0;
         Integer year = WCF_AppApi.todayEt().year();
         List<Object> past = new List<Object>();
-        for (GW_Volunteers__Volunteer_Hours__c h : [SELECT GW_Volunteers__Hours_Worked__c, GW_Volunteers__Start_Date__c,
+        for (GW_Volunteers__Volunteer_Hours__c h : [SELECT GW_Volunteers__Hours_Worked__c, GW_Volunteers__Start_Date__c, Work_Kind__c,
                 GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.Name, GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.App_Title__c
                 FROM GW_Volunteers__Volunteer_Hours__c WHERE GW_Volunteers__Contact__c = :cid AND GW_Volunteers__Status__c = 'Completed'
-                AND GW_Volunteers__Hours_Worked__c > 0 ORDER BY GW_Volunteers__Start_Date__c DESC NULLS LAST LIMIT 2000]) {
+                AND GW_Volunteers__Hours_Worked__c > 0 AND GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.App_Listing__c != 'Private' ORDER BY GW_Volunteers__Start_Date__c DESC NULLS LAST LIMIT 2000]) {
             total += h.GW_Volunteers__Hours_Worked__c;
             if (h.GW_Volunteers__Start_Date__c != null && h.GW_Volunteers__Start_Date__c.year() == year) thisYear += h.GW_Volunteers__Hours_Worked__c;
             if (past.size() >= PAST_MAX) continue;
             Campaign c = h.GW_Volunteers__Volunteer_Job__r == null ? null : h.GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r;
-            past.add(new Map<String, Object>{ 'name' => c == null ? null : nameOf(c), 'day' => day(h.GW_Volunteers__Start_Date__c), 'hours' => h.GW_Volunteers__Hours_Worked__c });
+            past.add(new Map<String, Object>{ 'name' => h.Work_Kind__c != null ? h.Work_Kind__c : c == null ? null : nameOf(c), 'day' => day(h.GW_Volunteers__Start_Date__c), 'hours' => h.GW_Volunteers__Hours_Worked__c });
         }
         WCF_Volunteer_Agreement__c a = agreement(cid);
         return new Map<String, Object>{
@@ -380,7 +380,7 @@ global without sharing class WCF_MemberEvents {
     }
     public static Id contactId(String s) { return idOf(s, Contact.SObjectType); }
     public static Id campaignId(String s) { return idOf(s, Campaign.SObjectType); }
-    static Id idOf(String s, Schema.SObjectType t) {
+    public static Id idOf(String s, Schema.SObjectType t) {
         if (String.isBlank(s) || !Pattern.matches('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?', s)) return null;
         try {
             Id i = Id.valueOf(s);
@@ -388,7 +388,7 @@ global without sharing class WCF_MemberEvents {
         } catch (Exception e) { return null; }
     }
     public static String day(Date d) { return d == null ? null : String.valueOf(d); }
-    static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
+    public static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
     public static void send(Integer status, Object body) {
         RestResponse res = RestContext.response;
         if (res == null) return;

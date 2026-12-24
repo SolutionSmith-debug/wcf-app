@@ -24,7 +24,7 @@ describe("what the menu offers", () => {
 
   it("offers each track its own pages and not the others'", () => {
     const own: Record<TrackKey, string[]> = {
-      resiliency: ["resiliency", "weeklyChecks"], k9: ["k9", "handlerUploads", "handlerPractice", "training"], community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store"],
+      resiliency: ["resiliency", "weeklyChecks"], k9: ["k9", "handlerUploads", "handlerPractice", "training", "dogLessons"], community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store"],
     };
     for (const t of TRACK_KEYS) {
       for (const page of ["home", "work", "alerts", "time", "summary", "people"]) expect(offered(on(t), page)).toBe(true);

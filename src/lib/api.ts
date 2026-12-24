@@ -3,6 +3,7 @@ import type {
   AgentRequestView, AgentsData, AfterCourseData, BindersData, AccountStatus, TeamMove, TeamsData, HomeData, IntakeData, K9Data, PersonData, ResiliencyData, ReviewRow, SearchData, SessionInfo, StaffMember, SummaryData, SummaryDays, SummaryProgram, SystemsData, WorkData, WorkFilter, WorkItem, ScoresData
 } from "./types";
 import type { TrainingOverview, TrainingTryDetail } from "./training-types";
+import type { DogLessons } from "./dog-lessons";
 import type { StaffDue, StaffUploads } from "./handler";
 import type { ApprovalAsk, ApprovalQueue, ApprovalRequest } from "./approvals-types";
 import type { MergeAsk, MergeOne, MergePair, MergePerson } from "./merge-types";
@@ -80,6 +81,7 @@ export const api = {
   intake: () => req<IntakeData>("/api/intake"),
   people: (q: string) => req<SearchData>("/api/people", { method: "POST", body: JSON.stringify({ q }) }),
   resiliency: () => req<ResiliencyData>("/api/resiliency"),
+  dogLessons: () => req<DogLessons>("/api/dog-lessons"),
   training: () => req<TrainingOverview>("/api/training"),
   trainingTry: (id: string) => req<TrainingTryDetail>(`/api/training/try/${encodeURIComponent(id)}`),
   markTry: (id: string, points: number[]) => req<TrainingTryDetail>(`/api/training/try/${encodeURIComponent(id)}/mark`, { method: "POST", body: JSON.stringify({ points }) }),
