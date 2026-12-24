@@ -160,6 +160,18 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   event never shows. Nobody sees or writes notes about themselves; the person never sees one in the app. A note is taken off, never
   deleted. No email or phone in the answers, no export, never an agent tool. The audit log gets whose record, never the rating, kinds or words.
 
+- Everyday events stay simple (Seth, Dec 23 2026): an event has Sign-ups, Check-in, and Costs and results (`/events/<id>/door`, `/costs`,
+  `worker/event-plan.ts`, Apex `WCF_AppEventPlan`). Plans and tables are only for an event inside a large one; Salesforce refuses them elsewhere (`not_large`).
+- Large events (`/large-events`, `worker/large-event.ts`, Apex `WCF_AppLargeEvent`; Seth, Dec 23 2026: "our annual gala, where we manage a full
+  weekend of events"): several events under one plan, with who does what, who to call, tables for each event, and costs, receipts, pictures and
+  results for all of it. Each event keeps its own sign-ups, tables and costs; a row for the whole hangs on the large event.
+- Both: permission set `WCF_Volunteer_Staff`. A Private event never shows. What came in is totals only, for the Development or Spending role, by
+  `WCF_Giving`; nothing goes to QuickBooks. Never an agent tool. The audit log gets the event and which part changed: never names, words or amounts.
+- A guest's card (`/api/member/table`, `worker/member-table.ts`, Apex `WCF_MemberTable`): the others at a table see someone's words only when
+  that person said yes, and the photo only with its own yes. A yes is for one event, and new words from staff need a new one. A no given in the app
+  can't be changed by staff. Never say how many are at a table, or that someone chose not to share.
+- A new event can go on the website in the same step, from the App events form. Until go-live that is the private test list.
+
 ## Donor pages (Seth, Dec 23 2026: "where the funds go and how we use them", "sponsor specific dogs or events or things")
 - Donors: `/member/impact` and `/member/sponsor` (`worker/member-donor.ts`, Apex `WCF_MemberDonorPages`). Staff: `/donor-pages`
   (`worker/donor-pages.ts`, Apex `WCF_AppDonorPages`), super admins and the Donor pages role (`WCF_Donor_Pages`): they approve the

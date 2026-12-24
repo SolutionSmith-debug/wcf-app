@@ -47,6 +47,8 @@ import { GivingDonorPage, GivingListPage, ThankYousPage } from "./pages/GivingPa
 import { GeographyPage } from "./pages/GeographyPage";
 import { CheckInListPage, CheckInEventPage } from "./pages/CheckInPage";
 import { VolunteersPage } from "./pages/VolunteersPage";
+import { EventPlanPage } from "./pages/EventPlanPage";
+import { LargeEventPage, LargeEventsPage } from "./pages/LargeEventsPage";
 import { WebsiteEventsPage } from "./pages/WebsiteEventsPage";
 import { AppEventsPage } from "./pages/AppEventsPage";
 import { EventSignupsEventPage, EventSignupsPage, EventSignupsPersonPage } from "./pages/EventSignupsPage";
@@ -113,6 +115,9 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "eventSignups" && <EventSignupsPage tab={route.tab} />}
       {route.name === "eventSignupsEvent" && <EventSignupsEventPage id={route.id} />}
       {route.name === "eventSignupsPerson" && <EventSignupsPersonPage id={route.id} />}
+      {route.name === "largeEvents" && <LargeEventsPage />}
+      {route.name === "largeEvent" && <LargeEventPage key={route.id} id={route.id} view={route.view} event={route.event} />}
+      {route.name === "eventPlan" && <EventPlanPage key={route.id} id={route.id} view={route.view} />}
       {route.name === "menu" && <MenuPage />}
       {route.name === "agents" && <AgentsPage connect={route.connect} />}
       {route.name === "connectAgent" && <ConnectAgentPage request={route.request} />}

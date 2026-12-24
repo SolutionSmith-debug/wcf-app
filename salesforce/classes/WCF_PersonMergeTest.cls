@@ -78,6 +78,10 @@ private class WCF_PersonMergeTest {
         WCF_Volunteer_Agreement__c agreed = new WCF_Volunteer_Agreement__c(Contact__c = g.Id, Agreed_On__c = System.now(), Version__c = '2026-12-23', Wording__c = 'I agree.', Source__c = 'WCF app');
         WCF_Event_Note__c said = new WCF_Event_Note__c(Contact__c = g.Id, Campaign__c = only.Id, Rating__c = 'Good job');
         insert t; insert a; insert p; insert e; insert o; insert old; insert agreed; insert said;
+        WCF_Event_Plan__c plan = new WCF_Event_Plan__c(Campaign__c = only.Id);
+        insert plan;
+        WCF_Event_Guest__c seat = new WCF_Event_Guest__c(Event_Plan__c = plan.Id, Contact__c = g.Id, Sharing__c = 'Share', Bio__c = 'Hello');
+        insert seat;
         // Volunteer work outside an event, waiting for WCF.
         WCF_VolunteerHours.log(g.Id, WCF_VolunteerHours.read(new Map<String, Object>{ 'day' => String.valueOf(WCF_AppApi.todayEt()), 'hours' => 2, 'kind' => 'Something else', 'place' => 'In the community', 'details' => 'Helped out' }, 365));
         insert new WCF_Class_Note__c(Contact__c = g.Id, Took_Part__c = 'Took part');
@@ -104,12 +108,12 @@ private class WCF_PersonMergeTest {
         insert new npe4__Relationship__c(npe4__Contact__c = g.Id, npe4__RelatedContact__c = kin.Id, npe4__Type__c = 'Friend', npe4__Status__c = 'Current');
         insert new ContentVersion(Title = 'ZZTEST file', PathOnClient = 'zz.txt', VersionData = Blob.valueOf('x'), FirstPublishLocationId = g.Id);
         return new Map<String, Id>{ 'both' => both.Id, 'only' => only.Id, 'task' => t.Id, 'check' => a.Id, 'program' => p.Id, 'class' => e.Id, 'gift' => o.Id, 'time' => old.Id,
-            'agreed' => agreed.Id, 'said' => said.Id, 'kin' => kin.Id };
+            'agreed' => agreed.Id, 'said' => said.Id, 'seat' => seat.Id, 'kin' => kin.Id };
     }
     static void allOn(Map<String, Id> x, Id person, String stage) {
         // Two queries for everything that hangs on the person (one may name 20 kinds of record at most), so the 100 a test may use go to the merge.
         Contact them = [SELECT (SELECT Id FROM Tasks), (SELECT Id FROM Assessment_Results__r), (SELECT Id FROM WCF_Programs__r), (SELECT Id FROM Program_Enrollments__r),
-            (SELECT Id FROM WCF_Time_Entries__r), (SELECT Id FROM WCF_Volunteer_Agreements__r), (SELECT Id FROM WCF_Event_Notes__r), (SELECT Id FROM npsp__Opportunities__r),
+            (SELECT Id FROM WCF_Time_Entries__r), (SELECT Id FROM WCF_Volunteer_Agreements__r), (SELECT Id FROM WCF_Event_Notes__r), (SELECT Id FROM WCF_Event_Seats__r), (SELECT Id FROM npsp__Opportunities__r),
             (SELECT Id FROM GW_Volunteers__Volunteer_Hours__r WHERE Work_Details__c = 'Helped out'), (SELECT Id FROM Notes), (SELECT Id FROM Attachments),
             (SELECT Id, CampaignId FROM CampaignMembers), (SELECT Id FROM npe4__Relationships__r WHERE npe4__RelatedContact__c = :x.get('kin')) FROM Contact WHERE Id = :person];
         Contact more = [SELECT (SELECT Id FROM WCF_Community_Posts__r), (SELECT Id FROM WCF_Community_Memberships__r), (SELECT Id FROM WCF_Community_Choices__r), (SELECT Id FROM WCF_Conversations_A__r),
@@ -117,7 +121,7 @@ private class WCF_PersonMergeTest {
             (SELECT Id FROM WCF_Class_Notes__r), (SELECT Id FROM WCF_Form_Times__r), (SELECT Id FROM Seat_Offers__r),
             (SELECT Id FROM WCF_Workout_Logs__r), (SELECT Id FROM WCF_Challenge_Entries__r), (SELECT Id FROM WCF_Fitness_Choices__r) FROM Contact WHERE Id = :person];
         Map<String, String> same = new Map<String, String>{ 'task' => 'Tasks', 'check' => 'Assessment_Results__r', 'program' => 'WCF_Programs__r', 'class' => 'Program_Enrollments__r',
-            'time' => 'WCF_Time_Entries__r', 'agreed' => 'WCF_Volunteer_Agreements__r', 'said' => 'WCF_Event_Notes__r', 'gift' => 'npsp__Opportunities__r' };
+            'time' => 'WCF_Time_Entries__r', 'agreed' => 'WCF_Volunteer_Agreements__r', 'said' => 'WCF_Event_Notes__r', 'seat' => 'WCF_Event_Seats__r', 'gift' => 'npsp__Opportunities__r' };
         for (String what : same.keySet()) System.assert(new Map<Id, SObject>(kids(them, same.get(what))).containsKey(x.get(what)), stage + ' ' + what);
         for (String what : new List<String>{ 'GW_Volunteers__Volunteer_Hours__r', 'Notes', 'Attachments', 'npe4__Relationships__r' })
             System.assertEquals(1, kids(them, what).size(), stage + ' ' + what);
