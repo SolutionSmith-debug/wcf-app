@@ -37,6 +37,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
     { href: "/service-dog/practice", label: "Handler practice", route: "handlerPractice" },
     { href: "/training", label: "Handler training", route: "training" },
+    { href: "/dog-lessons", label: "3D dog lessons", route: "dogLessons" },
   ] },
   { id: "community", label: "Community", items: [
     { href: "/member-community", label: "Member community", route: "forum" },
@@ -50,6 +51,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/development", label: "Development", route: "development" },
     { href: "/donor-geography", label: "Donor Geography", route: "geography" },
     { href: "/donor-pages", label: "Donor pages", route: "donorPages" },
+    { href: "/sponsor-share", label: "Photos for sponsors", route: "sponsorShare" },
     { href: "/store", label: "Shop", route: "store" },
     { href: "/finance", label: "Finances", route: "finance" },
   ] },
@@ -76,12 +78,12 @@ const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) =
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
   home: "Home", work: "My work", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
-  summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", weeklyChecks: "Weekly checks", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
+  summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
-  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", fitness: "Member fitness", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", forum: "Member community",
+  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", sponsorShare: "Photos for sponsors", fitness: "Member fitness", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", forum: "Member community",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {

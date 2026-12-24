@@ -375,13 +375,16 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   as a user who may send from info@. The rules page says so when the job hasn't run for over a day.
 
 ## Donor pages: where the money goes, and sponsorships (Seth, Dec 23 2026)
-Donors signed in to the member side read published money figures and can sponsor one dog, event or item. Staff keep both on
+Donors signed in to the member side read published money figures and can sponsor one dog, program, event or item. Staff keep both on
 the app's Donor pages page, and see it added up at Finances > Use of funds.
 - `objects/WCF_Fund_Report__c` + `WCF_Fund_Line__c` — one period's spending in the three groups of WCF's tax return (Programs,
   Administration, Fundraising), with a sentence and named lines for each. Draft or Published. Publishing needs a note of who
   approved the figures; a published report is taken down before it is changed, and one donors have read is never deleted.
-- `objects/WCF_Sponsor_Listing__c` — one dog, event or item. Its number (`SP-0001`) is the code a gift carries. Draft, Open or
+- `objects/WCF_Sponsor_Listing__c` — one dog, program, event or item. Its number (`SP-0001`) is the code a gift carries. Draft, Open or
   Closed. Once someone has given, what the gift pays for, what happens if plans change, and which dog or event it is can't change.
+- `objects/WCF_Sponsor_Media__c` — one photo or video of what a listing's gifts pay for (at most 24 photos and 4 videos each). The
+  picture, or a video's still, is a File on the record. A video itself is in the app's storage (R2), so take it off in the app: deleting
+  the record here leaves the file behind.
 - `objects/WCF_Donation__c/fields/Sponsor_Code__c` — the listing's code on a website donation. A form's connector fills it from a
   hidden field once WCF adds one to the donation form (`WCF_Donation_Forms` can write it). Later monthly charges of the same gift are
   found through their Stripe subscription.
@@ -393,10 +396,11 @@ the app's Donor pages page, and see it added up at Finances > Use of funds.
   `WCF_Donor_Pages` or `WCF_Super_Admin` (Seth, Dec 23 2026: super admins and that role approve the figures, not any admin). Never
   says who gave or how many did. Finances > Use of funds reads it too.
 - `classes/WCF_MemberDonorPages.cls` — `/services/apexrest/wcfmemberdonor/v1/*`, read only, for the member service user. A closed or
-  stopped listing goes only to a Contact who gave to it, and never with the reason.
+  stopped listing goes only to a Contact who gave to it, and never with the reason. Also says which monthly gifts that Contact has
+  running: charged in the last 45 days, and not closed in Salesforce.
 - `customPermissions/WCF_Donor_Pages` + `permissionsets/WCF_Donor_Pages` — the "Donor pages" role in Staff access.
 - `classes/WCF_DonorPagesTest.cls` — tests (made-up donors, dogs and figures).
-- Deploy order: `WCF_MemberEvents` and the website donation tracker first; then the three objects, the field and the custom permission;
+- Deploy order: `WCF_MemberEvents` and the website donation tracker first; then the four objects, the field and the custom permission;
   then the classes and the test together with `WCF_AppAccess`; then permission sets `WCF_Donor_Pages`, `WCF_Donation_Forms`,
   `WCF_Donation_Tracker`, `WCF_Super_Admin` and (from the newest main only) `WCF_Member_Service`.
 - The app's settings `SPONSOR_FORM_DOG` and `SPONSOR_FORM_OTHER` (`wrangler.jsonc`) are the donation form's address ending in the hidden
@@ -797,8 +801,15 @@ Deploy order: objects (module, question, progress, try), `WCF_Training`, trigger
 2. Load the modules and questions as records (the quiz bank is WCF's licensed training material: never in this
    repo). Modules: Course "Handler Training", `Key__c` `HT-<number>`. Questions find their module through
    `Module__r.Key__c`; their `Key__c` is `<module>-<question>`, e.g. `0-24`.
-3. Attach each module's handbook chapter, slides and handouts as Files on the module record (PDF, PNG or JPG,
-   under 4 MB each). Handlers can open them once the module is open to them.
+3. Lessons: `WCF_Training_Module__c.Lesson__c` holds a module's slides and notes as JSON, `{"v":1,"steps":[{"slide":1,"kicker":"","title":"",
+   "lines":[{"t":"","b":true,"in":true,"note":""}],"notes":[…]}]}`. A step with `"slide":null` is a part of the chapter with no slide. A line
+   kept back is `{"t":"what it was about","held":true,"use":"what to do instead"}`. Kinds of note (`k`): `h` (`l` 1 to 4), `p`, `call`, `care`
+   (`t`), `ul`, `ol` (`items`), `table` (`head`, `rows`), `held` (`title`, `t`, `use`), `link` (`t`, `d`, `u`, https only). `worker/training-lesson.ts`
+   drops anything else. Load it as a whole from WCF's lesson builder (in the project's files, never this repo). A module with no
+   lesson still shows its files. Quiz answers and marking guides never go in it.
+   Then attach each module's handbook chapter, slides and handouts as Files on the module record (PDF, PNG or JPG,
+   under 4 MB each). Handlers can open them once the module is open to them. A PDF on Module 0 whose title starts "Full
+   training packet" is also offered on the Training page itself.
 4. Module 0's acknowledgment: fill `Ack_Text__c` and `Ack_Version__c`. Changing the version asks everyone to
    sign again before Module 1 opens.
 Trainers mark written answers in the app (Handler training page) or on the Quiz Try record in Salesforce.
