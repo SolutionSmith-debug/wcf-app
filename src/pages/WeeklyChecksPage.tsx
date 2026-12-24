@@ -2,7 +2,7 @@ import "../styles/events.css";
 import "../styles/weekly-checks.css";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { etTime, timeOfDay, todayEt } from "../lib/format";
-import { navigate, onLink } from "../lib/router";
+import { navigate } from "../lib/router";
 import { useData } from "../lib/useData";
 import type { CheckChoiceKey, CheckReview, CheckTry } from "../lib/knowledge-types";
 import { Section, PersonLink } from "../components/Section";
@@ -13,6 +13,7 @@ import {
 import {
   addQuestion, approveWeek, checksErrorText, getQuestions, getScores, getTries, hideWeek, saveQuestion, turnQuestion,
 } from "../lib/weekly-checks-api";
+import { PageTabs } from "../components/PageTabs";
 
 /**
  * Weekly checks (staff): the questions after each Resiliency session, and how participants did. Seth, Dec 23 2026:
@@ -30,10 +31,10 @@ export function WeeklyChecksPage({ tab, week, cohort }: { tab: "questions" | "sc
         <p className="fresh">The questions after each Resiliency session{editor && ", and how participants did"}.</p>
       </div>
       {editor && (
-        <nav className="vtabs" aria-label="Weekly checks">
-          <a href="/weekly-checks" onClick={onLink} aria-current={tab === "questions" ? "page" : undefined}>Questions</a>
-          <a href="/weekly-checks?tab=scores" onClick={onLink} aria-current={tab === "scores" ? "page" : undefined}>Scores</a>
-        </nav>
+        <PageTabs label="Weekly checks" tabs={[
+          { href: "/weekly-checks", label: "Questions", on: tab === "questions" },
+          { href: "/weekly-checks?tab=scores", label: "Scores", on: tab === "scores" },
+        ]} />
       )}
       {tab === "questions" ? <Questions picked={week} onRole={setEditor} /> : <Scores cohort={cohort} />}
     </>

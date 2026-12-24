@@ -12,6 +12,8 @@ import type {
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
+import { Filter } from "../components/Filter";
+import { PageTabs } from "../components/PageTabs";
 
 const PROGRAMS: { key: SummaryProgram; label: string; page: string | null }[] = [
   { key: "resiliency", label: "Resiliency", page: "/resiliency" },
@@ -39,15 +41,11 @@ export function SummaryPage(props: { program: SummaryProgram; days: SummaryDays 
           <button type="button" className="link-btn" onClick={reload}>Refresh</button>
         </p>
       </div>
-      {!track && <div className="chips" role="group" aria-label="Program">
-        {PROGRAMS.map((p) => (
-          <button key={p.key} type="button" className="chip" aria-pressed={p.key === program} onClick={() => navigate(url(p.key, days))}>{p.label}</button>
-        ))}
-      </div>}
-      <div className="chips period" role="group" aria-label="Period">
+      {!track && <PageTabs label="Program" tabs={PROGRAMS.map((p) => ({ href: url(p.key, days), label: p.label, on: p.key === program }))} />}
+      <Filter label="Period">
         <button type="button" className="chip" aria-pressed={days === 1} onClick={() => navigate(url(program, 1))}>Since yesterday</button>
         <button type="button" className="chip" aria-pressed={days === 7} onClick={() => navigate(url(program, 7))}>Last 7 days</button>
-      </div>
+      </Filter>
       {err && <p className="error" role="alert">{err}</p>}
       {d && <Body d={d} />}
       {d && at.page && <p className="hint">More detail is on the <a href={at.page} onClick={onLink}>{at.label} page</a>.</p>}

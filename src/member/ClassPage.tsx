@@ -3,6 +3,7 @@ import { AboutCourse } from "./AboutCourse";
 import { askRating } from "../lib/rating";
 import { onLink } from "../lib/router";
 import type { MemberClass } from "../lib/types";
+import { useAtHash } from "../lib/useAtHash";
 import { CALENDAR_URL, memberApi } from "./api";
 import { CallMe } from "./CallMe";
 import { CertificateNote, SinceYouStarted } from "./AfterCourse";
@@ -23,6 +24,7 @@ type Cohort = NonNullable<MemberClass["cohort"]>;
 export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.myClass, onEnd);
   const c = r.data;
+  useAtHash(c !== null);
   return (
     <>
       <h1>My class</h1>

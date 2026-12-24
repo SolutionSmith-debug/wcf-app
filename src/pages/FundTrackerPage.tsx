@@ -10,6 +10,7 @@ import { donorPagesError, getFunds, getSponsors } from "../lib/donor-pages-api";
 import { etTime, money } from "../lib/format";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
+import { Filter } from "../components/Filter";
 
 const KIND_MANY: Record<Kind, string> = { Dog: "Dogs", Program: "Programs", Event: "Events", Item: "Items" };
 const FIGURES = "/donor-pages", LISTINGS = "/donor-pages?tab=sponsor";
@@ -114,9 +115,9 @@ function Used({ reports }: { reports: StaffReport[] }) {
   return (
     <Section id="use-money" title="How WCF used its money" hint="From WCF&rsquo;s own final figures, such as its filed tax return. They cover whole years and count costs differently, so don&rsquo;t compare them with Money received or Spending.">
       {reports.length > 1 && (
-        <div className="chips" role="group" aria-label="Which figures">
+        <Filter label="Year">
           {reports.map((x) => <button key={x.id} type="button" className="chip" aria-pressed={x.id === r.id} onClick={() => setId(x.id)}>{x.period}{x.status === "Draft" && " (draft)"}</button>)}
-        </div>
+        </Filter>
       )}
       <p className="notice-plain" aria-live="polite">
         {r.status === "Published" ? <>Donors can read the {r.period} figures{r.publishedAt && <>, published {etTime(r.publishedAt)}</>}.{r.approval && <> Approval: {r.approval}</>}</>
