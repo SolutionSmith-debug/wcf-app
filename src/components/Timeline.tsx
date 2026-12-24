@@ -4,6 +4,7 @@ import { dueDate } from "../lib/format";
 import { onLink } from "../lib/router";
 import type { TimelineData, TimelineEvent, TimelineKind } from "../lib/tools-types";
 import { useData } from "../lib/useData";
+import { Filter } from "./Filter";
 
 const KIND_LABEL: Record<TimelineKind, string> = {
   form: "Forms and records", checkin: "Check-ins", class: "Class", dog: "Service dog", outreach: "Follow-ups", email: "Emails sent",
@@ -55,12 +56,12 @@ export function Timeline({ personId }: { personId: string }) {
             <p className="tl-now">{data.current.map((c) => <span key={c.label + c.value}><strong>{c.label}:</strong> {c.value}</span>)}</p>
           )}
           {kinds.length > 1 && (
-            <div className="chips" role="group" aria-label="Show">
+            <Filter label="Show">
               <button type="button" className="chip" aria-pressed={kind === "all"} onClick={() => setKind("all")}>Everything</button>
               {kinds.map((k) => (
                 <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>
               ))}
-            </div>
+            </Filter>
           )}
           {upcoming.length > 0 && (
             <>

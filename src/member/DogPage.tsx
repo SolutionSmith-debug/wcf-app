@@ -5,6 +5,7 @@ import {
   DOCUMENT_CATEGORIES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, RECEIPT_CATEGORIES, VENDOR_MAX,
   addYears, money, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
 } from "../lib/handler";
+import { useAtHash } from "../lib/useAtHash";
 import { memberApi, memberError } from "./api";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 import { DueReminders } from "./Reminders";
@@ -46,6 +47,7 @@ function HandlerPages({ info, onEnd, onChanged }: { info: HandlerInfo; onEnd: (w
     if (onChanged) memberApi.handler().then(onChanged).catch(() => undefined);
   }, [r, onChanged]);
   const names = dogs.map((d) => d.name).join(" and ");
+  useAtHash();
   return (
     <>
       <h1>My dog</h1>

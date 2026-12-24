@@ -104,6 +104,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
   wording, or anyone else's rows: the one thing read about the rest of the class is which nights have any row.
   Needs the org's existing Zoom/make-up objects and `WCF_Makeup` only. Deploy the class and its test, then add the
   class to `WCF_Member_Service`.
+- `classes/WCF_MemberMakeupLink.cls` + `WCF_MemberMakeupLinkTest.cls` — `POST /services/apexrest/wcfmember/v1/makeup-link/send`: "Email me my
+  link" on My steps. Sends a member's own open make-up email again through `WCF_Makeup.email` (which lives in the org, not here), with leadership
+  copied as the first time. The link never comes back to the app, and nothing on the make-up changes.
 - Resiliency check-ins in the app (the intake and every follow-up), writing the same Assessment Result as the
   website Forms 13 and 33:
   - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:
@@ -192,7 +195,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
   repository. `src/lib/form.ts` describes its shape. The app keeps the application closed until the Worker variable
   `MEMBER_APPLY` is "1"; set it only after all of the above is in that org.
-- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberMakeupLink`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
   `WCF_MemberForum`, `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberPostClass`, `WCF_MemberSignup`,
   `WCF_MemberTraining`) and nothing else. For the
   service user only.
@@ -914,6 +917,18 @@ Built on the seat offers for Resiliency classes. Nothing is scheduled and the mi
 - **Who:** `permissionsets/WCF_Class_Staff` ("Class planning" on Staff access; also in the Resiliency track). The member classes are in
   `WCF_Member_Service`: deploy that set only from the newest main.
 - Deploy order: fields and objects, the classes, the permission sets, the track group, then the tests.
+
+## Running a class (Seth, Dec 23 2026)
+One place for whoever holds the weekly Resiliency class: start it on Zoom, set its Zoom up, change each week's slides.
+- `classes/WCF_AppRunClass.cls` (`/wcfapp/v1/run-class/*`): `class`, `zoom`, `start`, `slides`, `picture`. Same role as class planning.
+- **Slides:** `WCF_Class_Deck__c` (one a week, `Key__c` W1 to W7) with a `WCF_Class_Deck_Version__c` for every save, newest in use. Pictures are Files on the
+  deck. Load real course material in the app, never through this repo.
+- **Zoom:** uses the Zoom classes already in the org (`WCF_ZoomApi`, `WCF_ZoomCohortProvisioner`, `WCF_ZoomSeriesSync`; not in this repo). `zoom` runs the
+  provisioner, which makes the series and has Zoom email everyone enrolled without a link. `start` reads the meeting and passes on its host link, from two
+  hours before a class until an hour after it ends. `WCF_Class_Staff` therefore opens the external credential `Zoom_S2S` (principal `WCF_Zoom_Principal`).
+- **The sandbox's Zoom credential reaches WCF's real Zoom account.** Test only with a class nobody real is enrolled in, and delete the meeting after.
+- Deploy order: the two objects, `WCF_AppRunClass`, the permission set `WCF_Class_Staff`, the track group, then `WCF_AppRunClassTest` and `WCF_AppTracksWorkTest`.
+- Check live once: that the host link opens the meeting as host without asking for a Zoom sign-in.
 
 ## Staff time and Spending
 Seth, Dec 21 2026: staff log the time they spend (outreach or any other task) so WCF can see what its work

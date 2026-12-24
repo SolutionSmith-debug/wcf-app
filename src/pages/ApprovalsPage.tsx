@@ -6,6 +6,7 @@ import { navigate, onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import { ASK_LIMITS, REQUIRED, type ApprovalAsk, type ApprovalQueue, type ApprovalRequest, type ApprovalRule, type ApprovalType, type Blocked } from "../lib/approvals-types";
 import { Section } from "../components/Section";
+import { Filter } from "../components/Filter";
 
 const TYPE_LABEL: Record<ApprovalType, string> = {
   message: "Group message", claim: "Program or marketing claim", k9cost: "Service dog operating cost", export: "Personal-data export",
@@ -61,11 +62,11 @@ export function ApprovalsPage({ show }: { show: "waiting" | "mine" | "all" }) {
   return (
     <>
       {head}
-      <div className="chips period" role="group" aria-label="Which requests">
+      <Filter label="Show">
         {tab("waiting", "Waiting for me", waiting.length)}
         {tab("mine", "I asked", mine.length)}
         {tab("all", "All I can see", d.requests.length)}
-      </div>
+      </Filter>
       <div className="row-actions">
         <button type="button" className="btn-red" aria-expanded={asking} onClick={() => setAsking((x) => !x)}>{asking ? "Close the form" : "Ask for approval"}</button>
       </div>

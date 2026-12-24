@@ -131,6 +131,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   row is remembered in that browser, like the text size, and the cookies, privacy and accessibility notices say so. The
   notices a member's pages link to (theirs, cookies, accessibility) have the button too (`src/pages/LegalPage.tsx`).
 
+## My steps (Seth, Dec 23 2026)
+- One order: what's coming up (a graduate's page opens with the finish, `Finish.tsx`; a dog handler's doesn't), practice for a dog handler (`QuickPractice.tsx`), one To do list, then where they are. Anything a member has to do is
+  a line in `src/lib/steps.ts`, soonest first, never a block of its own. If a read fails the list says so, never "nothing to do".
+- "Email me my link" (`POST /api/member/makeup-link`, Apex `WCF_MemberMakeupLink`) sends a member's own open make-up email again. The link is
+  never in the app or its answers; the route takes the week only.
+
 ## Volunteer and donor accounts (Seth, Dec 23 2026)
 - "a volunteer and donor user experience that isn't necessarily resiliency program focused"; people in a program volunteer, give and
   see events from the same account. Anyone can create an account "after an emailed code" (`/signup`, `worker/signup.ts`, Apex
@@ -267,6 +273,15 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Nothing worked out for fewer than 5 people. Time is a hint to talk to someone, never a score.
 - The role is `WCF_Class_Staff`. Never an agent tool, no export. The audit log gets the step and record: never a note, a reason or a time.
 
+## Running a class (Seth, Dec 23 2026: the instructor "can quickly and easily set up the Zoom, edit their uploaded slides for each week, all that")
+- `/resiliency/run` (`worker/run-class.ts`, Apex `WCF_AppRunClass`, the `WCF_Class_Staff` role): tonight's class, its Zoom, the seven weeks and what's left after
+  each. `/resiliency/slides?week=N` edits a week's slides, `/resiliency/present` shows them. One set a week, used by every class.
+- Only Salesforce calls Zoom. "Set up Zoom" makes the meeting and Zoom emails each person their link: always say so first. The host link lets its holder run
+  the meeting: asked for only on a class night, sent straight to Zoom, never logged or kept. Changing class dates stays in Salesforce, because it emails everyone.
+- Slides are WCF's course material: in Salesforce only (`WCF_Class_Deck__c`), never in this repo (the samples are about a hike). A save adds a version, never changes one.
+- A PowerPoint is read in the browser (`src/lib/pptx.ts`) and never uploaded. The window shared on Zoom never gets the speaker notes.
+- Never an agent tool, nothing for members. The audit log gets the class or week and the step: never the words or the link.
+
 ## One person, one record (Seth, Dec 23 2026)
 - Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
   only with a "Record merge" request another admin approved (any admin; Seth, Dec 23 2026), never one's own record. A shared name alone is never enough when either record
@@ -298,6 +313,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/drop-off` (`worker/path.ts`, Apex `WCF_AppPath`): how many people get from the interest form to the end of a class, days between,
   follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves (on a track:
   their own program's parts). Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
+- Views of one page are tabs with a red bar (`src/components/PageTabs.tsx`); choices that narrow a list are round and have a label (`Filter.tsx`).
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
 
 ## 3D dog lessons (Seth, Dec 23 2026)
@@ -315,10 +331,12 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Member-facing copy never calls WCF crisis care or monitored, and never promises a response time while
   `COVERAGE_VERIFIED` in `src/legal/coverage.ts` is false. Crisis lines show 988 press 1, text 838255 and 911.
 
-## My work, the staff to-do list (Seth, Dec 23 2026)
-- `/work` (`worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
+## Home and everything waiting on staff (Seth, Dec 23 2026)
+- Home opens on who needs a call today: high-risk results (responders only), people who asked for a call, and anything late (`needsToday`). Every one
+  shows, never shortened. The rest is one line for each kind of work, by track (`restByTrack`), linked to its page. My work has no menu line of its own.
+- `/work` ("Everything waiting"; `worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
   track (Resiliency, Service dog, Community relations, Fundraising, Leadership), not by named staff. `/work?filter=…` is the
-  follow-ups alone. A new kind of work gets its area in both `todo.ts` files and `WCF_AppTodo`.
+  follow-ups alone. A new kind of work gets its area in both `todo.ts` files (with its words for Home) and `WCF_AppTodo`.
 - Each area keeps its own access rule. A list someone may not work in is left out; one that breaks is named on the page and
   never blanks the rest. Rows link to the page where the work is done and have no buttons of their own.
 - Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.

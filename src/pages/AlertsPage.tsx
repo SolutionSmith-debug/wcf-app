@@ -4,6 +4,7 @@ import { alertsApi } from "../lib/alerts-api";
 import { errorText } from "../lib/api";
 import { addDays, shortDate, timeOfDay, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
+import { Filter } from "../components/Filter";
 
 function dayLabel(on: string): string {
   const today = todayEt();
@@ -91,14 +92,14 @@ export function AlertsPage({ area: start }: { area: string | null }) {
       {feed.superAdmin && <p><a href="/alerts/settings" onClick={onLink}>Alerts and reports settings</a> (who gets which alerts and report emails)</p>}
 
       {areas.length > 1 && (
-        <div className="chips" role="group" aria-label="Show alerts for">
+        <Filter label="About">
           <button type="button" className="chip" aria-pressed={area === null} onClick={() => setArea(null)}>All ({open.length})</button>
           {areas.map((a) => (
             <button key={a} type="button" className="chip" aria-pressed={area === a} onClick={() => setArea(a)}>
               {a} ({open.filter((i) => i.area === a).length})
             </button>
           ))}
-        </div>
+        </Filter>
       )}
 
       <div aria-live="polite">

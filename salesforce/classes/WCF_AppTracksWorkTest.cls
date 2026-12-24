@@ -61,6 +61,7 @@ private class WCF_AppTracksWorkTest {
             else if (p.path.startsWith('postclass/')) WCF_AppPostClass.doPost();
             else if (p.path.startsWith('teams/')) WCF_AppTeams.doPost();
             else if (p.path.startsWith('next-class/')) WCF_AppNextClass.doPost();
+            else if (p.path.startsWith('run-class/')) WCF_AppRunClass.doPost();
             else if (p.path.startsWith('class-notes/')) WCF_AppClassNotes.doPost();
             else WCF_AppTools.doPost();
         }
@@ -115,6 +116,7 @@ private class WCF_AppTracksWorkTest {
         for (WCF_Seat_Offer__c o : [SELECT Id, Contact__c FROM WCF_Seat_Offer__c WHERE Cohort__c = :next.Id]) held.put(o.Contact__c, o.Id);
         onlyFor(RES, WCF_AppTestRoles.onTrack('resclass', RES), new List<Press>{
             new Press('wcfapp', 'class-notes/add', new Map<String, Object>{ 'cohort' => now, 'person' => who('TrackWork'), 'tookPart' => null, 'text' => 'Asked good questions' }),
+            new Press('wcfapp', 'run-class/slides', new Map<String, Object>{ 'week' => 1, 'base' => null, 'title' => 'ZZTEST', 'count' => 0, 'slides' => '[]' }),
             new Press('wcfapp', 'next-class/keep', new Map<String, Object>{ 'enrollment' => seat, 'keep' => true }),
             new Press('wcfapp', 'next-class/change', new Map<String, Object>{ 'cohort' => next.Id, 'out' => held.get(cs[0].Id), 'person' => cs[2].Id, 'reason' => 'Said yes by phone' }),
             new Press('wcfapp', 'next-class/confirm', new Map<String, Object>{ 'offer' => held.get(cs[1].Id) })

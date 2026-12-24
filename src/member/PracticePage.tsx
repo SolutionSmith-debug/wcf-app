@@ -10,11 +10,11 @@ import { Message, longDay, useAction, useMemberRead } from "./parts";
 
 const todayEt = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const daysAgo = (n: number) => new Date(Date.parse(`${todayEt()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
-const QUICK_MINUTES = [10, 15, 20, 30, 45, 60];
+export const QUICK_MINUTES = [10, 15, 20, 30, 45, 60];
 const newestFirst = (list: PracticeSession[]) => [...list].sort((x, y) => y.date.localeCompare(x.date) || y.loggedAt.localeCompare(x.loggedAt));
 
 /** What to say when a session can't be logged. */
-function practiceError(e: unknown): string {
+export function practiceError(e: unknown): string {
   if (e instanceof ApiError && e.code === "bad_details") return `Check the details: a day in the last ${BACK_DAYS} days, minutes from 1 to ${MINUTES_MAX}, and at least one skill.`;
   if (e instanceof ApiError && e.code === "too_old") return `Sessions can be taken back for ${REMOVE_DAYS} days after you log them. Email WCF if this one needs to go.`;
   return memberError(e);
