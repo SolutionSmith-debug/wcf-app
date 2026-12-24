@@ -118,6 +118,19 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             of the conversation. Each time reported messages show to a moderator, that is logged.
           </li>
         </ul>
+        <h2>Volunteer hours for work outside an event</h2>
+        <ul>
+          <li>
+            Super admins and community relations staff see the hours volunteers log for work outside an event: who, the day, how
+            long, the kind of work, where, and what they wrote. They approve, change or leave out each entry, and can add hours
+            themselves. Salesforce keeps who decided and when, and the hours as first sent. You can&rsquo;t do this for your own hours.
+          </li>
+          <li>
+            A volunteer&rsquo;s link opens that person&rsquo;s hours and certificate without a sign-in for 90 days, and can&rsquo;t be switched
+            off sooner. Send it only to them. The activity log records that you made or emailed a link, made a certificate or decided on
+            hours, and for whom, never the hours or what was done. AI agents get none of it.
+          </li>
+        </ul>
         <h2>Planning classes, class notes and time on forms</h2>
         <ul>
           <li>
@@ -416,7 +429,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>You see your own information. Other members see only your first name, last initial and photo: the people in your class (with your team), and, once you finish the course, other graduates. If you aren&rsquo;t in a program, no other member sees anything about you.</li>
           <li>If you create an account without an invitation, WCF adds you to its Salesforce with your name and email address, or matches you to the record it already has.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
-          <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event or offer to volunteer, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
+          <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event, offer to volunteer or log volunteer hours, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
           <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name.</li>
           <li>If you finish the course and turn on private messages, only you and the person you write to see them in the app, unless one of you reports a message to WCF.</li>
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts, dog records and your practice log in Salesforce, training photos and videos in this website's storage.</li>
@@ -432,7 +445,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, picked class dates or answered for a place in a class (not the dates), rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, picked class dates or answered for a place in a class (not the dates), rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), offered to volunteer (not your skills), sent or took back volunteer hours (not the hours or what you did), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>If you create an account without an invitation</h2>
@@ -555,8 +568,15 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             WCF holds about you, email <Mail />.
           </li>
           <li>
-            <strong>Your volunteer hours</strong>: the Volunteer page shows the hours WCF has recorded for you in Salesforce. Only you
-            and WCF staff see them.
+            <strong>Your volunteer hours</strong>: the Volunteer page shows the hours WCF has recorded for you in Salesforce, and you can send
+            WCF hours for work outside an event: the day, how long, the kind of work, where, and what you did. WCF staff who look
+            after volunteers approve them, change them or leave them out. Only you and WCF staff see them. Your certificate of service hours is
+            made when you download it, and goes to nobody else unless you or WCF, for you, pass it on.
+          </li>
+          <li>
+            <strong>Your own link for volunteer hours</strong>: WCF can send you a link that opens your hours and certificate without an
+            account. It shows your first name, those hours and nothing else about you, and works for 90 days. Anyone who has the
+            link can see and send hours as you, so keep it to yourself.
           </li>
           <li>
             <strong>Donating</strong> happens on WCF&rsquo;s donation page, not here. This website never sees your card.
@@ -736,7 +756,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Events and volunteering</h2>
         <p>
           Signing up for an event tells WCF you plan to come. If you can't, cancel here so someone else can have the
-          spot. Events can change or be called off. When you volunteer, WCF&rsquo;s volunteer policies apply, including its
+          spot. Events can change or be called off. Log only hours you gave yourself: WCF checks them before they count. When you volunteer, WCF&rsquo;s volunteer policies apply, including its
           confidentiality policy and liability waiver. They are
           on <a href="https://warriorschoice.org/volunteer/" target="_blank" rel="noopener">WCF&rsquo;s website<span className="sr-only"> (opens in a new tab)</span></a>.
         </p>

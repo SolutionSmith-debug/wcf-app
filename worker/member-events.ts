@@ -108,11 +108,11 @@ async function withRef(env: Env, contactId: string, e: Shaped): Promise<MemberEv
 }
 
 /** They've agreed to the volunteer policies as they stand today, not to an older version. */
-const agreedNow = (raw: Record<string, unknown>): boolean => raw.agreedVersion === VOLUNTEER_TERMS.version;
+export const agreedNow = (raw: Record<string, unknown>): boolean => raw.agreedVersion === VOLUNTEER_TERMS.version;
 /** The browser says which version it showed; anything else (an old page left open) has to be shown again. */
-const agreeOk = (x: unknown): boolean => x === undefined || x === VOLUNTEER_TERMS.version;
+export const agreeOk = (x: unknown): boolean => x === undefined || x === VOLUNTEER_TERMS.version;
 /** What Salesforce saves when they agree: the words beside the box, and where the policies were. */
-const termsFor = (agree: boolean) =>
+export const termsFor = (agree: boolean) =>
   ({ terms: VOLUNTEER_TERMS.version, ...(agree ? { wording: `${VOLUNTEER_TERMS.wording} (${VOLUNTEER_TERMS.url}, version ${VOLUNTEER_TERMS.version})` } : {}) });
 
 const hoursOf = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) && x > 0 ? Math.min(Math.round(x * 100) / 100, 100_000) : 0);
