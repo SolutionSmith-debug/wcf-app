@@ -46,7 +46,7 @@ function useMedia(query: string): boolean {
  * `narrow` is for the sign-in, join and new-password forms: a shorter line, so the fields aren't stretched.
  * Text size and read-aloud open from the "Reading help" button in the header, on every screen.
  */
-export function MemberFrame({ title, onSignOut, sample, shared = false, menu, handler = false, community = false, fitness = false, program = true, narrow = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; shared?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; fitness?: boolean; program?: boolean; narrow?: boolean; children: ReactNode }) {
+export function MemberFrame({ title, onSignOut, sample, shared = false, menu, handler = false, community = false, fitness = false, drafts = false, program = true, narrow = false, children }: { title: string; onSignOut?: () => void; sample?: boolean; shared?: boolean; menu?: MemberPage; handler?: boolean; community?: boolean; fitness?: boolean; drafts?: boolean; program?: boolean; narrow?: boolean; children: ReactNode }) {
   const shown = useRef(menu);
   useEffect(() => {
     // Neutral on purpose: titles end up in browser history on shared devices.
@@ -82,7 +82,7 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
     document.addEventListener("pointerdown", press);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", press); };
   }, [open]);
-  const pages = MEMBER_MENU.filter((x) => (!x.programOnly || program) && (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu) && (!x.fitnessOnly || fitness || x.page === menu));
+  const pages = MEMBER_MENU.filter((x) => (!x.programOnly || program) && (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu) && (!x.fitnessOnly || fitness || x.page === menu) && (!x.draftOnly || drafts || x.page === menu));
   const labelOf = (x: (typeof MEMBER_MENU)[number]) => (x.page === "home" && !program ? "Home" : x.label);
   const now = pages.find((x) => x.page === menu), here = now ? labelOf(now) : title;
   return (

@@ -21,3 +21,6 @@ worker-configuration.d.ts
 
 # Receipt reader files, copied from node_modules by vite.config.ts
 public/ocr/
+
+# The 3D dog (lessons awaiting a vet, and later a bought model): never in this public repository. README "3D dog lessons".
+public/dog3d/

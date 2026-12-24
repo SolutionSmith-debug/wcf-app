@@ -263,6 +263,13 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Views of one page are tabs with a red bar (`src/components/PageTabs.tsx`); choices that narrow a list are round and have a label (`Filter.tsx`).
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
 
+## 3D dog lessons (Seth, Dec 23 2026)
+- Staff `/dog-lessons`, handlers `/member/dog-lessons`, and the dog itself `/dog3d/*` (`worker/dog-lessons.ts`). Every lesson says it is a
+  draft until a vet approves the text. "make it visible to the handler side as well, so I can see it from the shared login" (Seth, Dec 23
+  2026): handlers see drafts only where members are made up (`handlersMayLook`: sample data or a Salesforce sandbox). Never open that to real
+  members before a vet approves. The 3D app shows the crisis lines when `for=member` and keeps nothing in the browser. The 3D files live in `public/dog3d/` (gitignored) on the deploying computer:
+  never commit them, the lesson text, or a bought dog model.
+
 ## Safety and scores (A.J.'s review, Dec 21 2026; working plan, may change)
 - Roles by permission set only (`salesforce/README.md`, "Safety roles"), never names in code or this repo.
 - High-risk flags: responders only. Scores: the score viewer only, view only (totals and categories, never answers,
