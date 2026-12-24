@@ -288,15 +288,12 @@ public without sharing class WCF_Training {
         syncPassed(people, mods);
     }
 
-    /** The day it happened, as in Florida: in the evening it is already the next day in UTC. */
-    public static Date day(Datetime t) { return Date.valueOf(t.format('yyyy-MM-dd', 'America/New_York')); }
-
     public static void syncPassed(Set<Id> people, Set<Id> mods) {
         Map<String, Date> firstPass = new Map<String, Date>();
         for (WCF_Quiz_Attempt__c t : [SELECT Contact__c, Module__c, Submitted_At__c FROM WCF_Quiz_Attempt__c
                 WHERE Contact__c IN :people AND Module__c IN :mods AND Status__c = :PASSED ORDER BY Submitted_At__c ASC]) {
             String k = t.Contact__c + '|' + t.Module__c;
-            if (!firstPass.containsKey(k)) firstPass.put(k, day(t.Submitted_At__c == null ? System.now() : t.Submitted_At__c));
+            if (!firstPass.containsKey(k)) firstPass.put(k, t.Submitted_At__c == null ? Date.today() : t.Submitted_At__c.dateGmt());
         }
         Map<Id, WCF_Training_Module__c> ms = new Map<Id, WCF_Training_Module__c>([SELECT Id, Number__c FROM WCF_Training_Module__c
             WHERE Id IN :mods AND (Course__c = :COURSE OR Course__c = null)]);
