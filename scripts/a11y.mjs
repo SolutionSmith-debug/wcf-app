@@ -12,7 +12,7 @@ const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/
 const COLORS = ["light", "dark"].filter((c) => !process.env.A11Y_COLOR || c === process.env.A11Y_COLOR);
 if (!COLORS.length) throw new Error("A11Y_COLOR is light or dark");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/member/signin", "/member/reset", "/join", "/signup", "/member/privacy", "/member/terms"];
+const PUBLIC = ["/login", "/privacy", "/terms", "/cookies", "/accessibility", "/member/signin", "/member/reset", "/join", "/signup", "/member/privacy", "/member/terms", "/hours"];
 
 const browser = await chromium.launch();
 let failures = 0;
@@ -589,18 +589,33 @@ const memberSteps = (t) => [
     await t.go("/member/volunteer");
     await t.page.waitForSelector("fieldset.skills, .skill-list");
     if (await t.page.$("fieldset.skills")) {
+      const offer = t.page.locator("form", { has: t.page.locator("fieldset.skills") });
       await t.page.locator("fieldset.skills label", { hasText: "Grant Writing" }).click();
       const zip = t.page.locator("input[name=postal-code]");
       if (await zip.count()) {
         await zip.fill("12");
-        await t.page.click("form button[type=submit]");
+        await offer.locator("button[type=submit]").click();
         await t.page.waitForSelector("section .error");
         await zip.fill("33458");
       }
-      if (await t.page.locator(".policies label").count()) await t.page.click(".policies label");
-      await t.page.click("form button[type=submit]");
+      if (await offer.locator(".policies label").count()) await offer.locator(".policies label").click();
+      await offer.locator("button[type=submit]").click();
       await t.page.waitForSelector(".skill-list, section .error");
     }
+  }],
+  ["/member/volunteer (hours sent with nothing filled in, then waiting)", async () => {
+    await t.go("/member/volunteer");
+    const log = t.page.locator("form", { has: t.page.locator(".work-fields") });
+    await log.waitFor();
+    await log.locator("button[type=submit]").click();
+    await t.page.waitForSelector("section .error");
+    await log.locator("select").nth(0).selectOption({ index: 1 });
+    await log.locator("select").nth(1).selectOption({ index: 1 });
+    await log.locator("input[type=number]").fill("1.5");
+    await log.locator("textarea").fill(`Sample: wrote posts ${Date.now()}`);
+    if (await log.locator(".policies label").count()) await log.locator(".policies label").click();
+    await log.locator("button[type=submit]").click();
+    await t.page.waitForSelector(".hours-list button, section .error");
   }],
   ["/member/account (a volunteer or donor)", async () => {
     await t.go("/member/account");
@@ -753,6 +768,27 @@ const memberSteps = (t) => [
   ["/check-in/701SAMPLE0000001/scan (no camera)", async () => {
     await t.go("/check-in/701SAMPLE0000001/scan");
     await t.page.waitForSelector(".scan-box p, .scan-box .panel");
+  }],
+  ["/volunteers (changing hours, a volunteer's link and certificate)", async () => {
+    await t.go("/volunteers");
+    await t.page.waitForSelector(".work-rows");
+    const change = t.page.locator(".work-rows button", { hasText: "Change" }).first();
+    await change.click();
+    await t.page.locator(".work-rows button", { hasText: "Don\u2019t count" }).first().click();
+    const link = t.page.locator("section", { has: t.page.locator("#hours-link") });
+    await link.locator("input[type=search]").fill("Jordan");
+    await link.locator("form button[type=submit]").click();
+    await link.locator("button", { hasText: "Pick" }).first().click();
+    await link.locator("button", { hasText: "Copy the link" }).click();
+    await link.locator("#work-link").waitFor();
+  }],
+  ["/hours (a volunteer's own link)", async () => {
+    const url = await t.page.evaluate(async () => {
+      const r = await fetch("/api/volunteer-hours/link", { method: "POST", headers: { "Content-Type": "application/json", "X-WCF-App": "1" }, body: JSON.stringify({ contactId: "003SAMPLE0000101", email: false }) });
+      return new URL((await r.json()).url);
+    });
+    await t.go(url.pathname + url.hash);
+    await t.page.waitForSelector(".cert-pick");
   }],
   ["/volunteers?tab=find (skill picked)", async () => {
     await t.go("/volunteers?tab=find");

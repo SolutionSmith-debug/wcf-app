@@ -126,7 +126,7 @@ private class WCF_AppTodoTest {
         Map<String, Object> d = listFor(plain('todoplain'));
         Map<String, Object> areas = (Map<String, Object>) d.get('areas');
         System.assertEquals(new List<Object>(), d.get('failed'), JSON.serialize(d));
-        for (String k : new List<String>{ 'boardNotes', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads', 'posts', 'volunteerHours', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors' })
+        for (String k : new List<String>{ 'boardNotes', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads', 'posts', 'volunteerHours', 'hoursToApprove', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors' })
             System.assert(!areas.containsKey(k), k + ' should be left out: ' + JSON.serialize(d));
         System.assertEquals(0, rows(d, 'approvals').size());
     }
@@ -208,7 +208,7 @@ private class WCF_AppTodoTest {
         Map<String, Object> none = (Map<String, Object>) listFor(WCF_AppTestRoles.staff('todonodv', new List<String>{ WCF_AppTestRoles.APP })).get('areas');
         for (String k : new List<String>{ 'grants', 'recurring', 'thanks', 'giftCheck' }) System.assert(!none.containsKey(k), k);
         // Board items and volunteer check-ins belong to roles this person doesn't hold: left out, not broken.
-        for (String k : new List<String>{ 'boardActions', 'boardNotes', 'volunteerHours' }) System.assert(!none.containsKey(k), k);
+        for (String k : new List<String>{ 'boardActions', 'boardNotes', 'volunteerHours', 'hoursToApprove' }) System.assert(!none.containsKey(k), k);
     }
 
     @IsTest static void volunteersWithoutHoursWaitAfterTheEvent() {

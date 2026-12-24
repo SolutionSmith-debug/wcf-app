@@ -12,7 +12,7 @@ const INK = "#1A1A1A", DARK = "#0D0D0D", GREY = "#555555";
 interface Column { head: string; /** Left edge, or the right edge for a figure. */ x: number; figure?: boolean; width: number }
 
 /** A table that carries its headings onto each new page. A cell that is too long wraps. */
-function table(p: Pages, cols: Column[], rows: string[][], total?: string[]) {
+export function table(p: Pages, cols: Column[], rows: string[][], total?: string[]) {
   const size = 10, lead = size * 1.38;
   const heads = () => {
     p.y -= lead;
@@ -38,7 +38,7 @@ function table(p: Pages, cols: Column[], rows: string[][], total?: string[]) {
 }
 
 /** A paragraph that stays on one page. */
-function note(p: Pages, s: string, size = 10.5, color = INK, after = 6) {
+export function note(p: Pages, s: string, size = 10.5, color = INK, after = 6) {
   p.ensure(wrapText(s, "F1", size, WIDTH).length * size * 1.38);
   p.para(s, "F1", size, color, 0, after);
 }
