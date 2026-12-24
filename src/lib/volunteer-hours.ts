@@ -61,6 +61,16 @@ export const ENTRY_TEXT: Record<EntryProblem, string> = {
 /** Hours WCF has approved: an event's (name), or work outside one (kind, place, details). */
 export interface ApprovedHours { day: string | null; hours: number; event: string | null; kind: WorkKind | null; place: WorkPlace | null; details: string | null }
 
+/** The same with who signed for them, for the certificate itself. The pages never get the name. */
+export interface SignedHours extends ApprovedHours { signedBy: string | null; signedOn: string | null }
+
+export const SIGNATURE_MAX = 80;
+/** The name typed to sign for hours, tidied, or null when it isn't a name. WCF_VolunteerHours.signature checks the same. */
+export function cleanSignature(x: unknown): string | null {
+  const s = typeof x === "string" ? x.replace(/[\u0000-\u001F\u007F]+/g, " ").replace(/\s+/g, " ").trim() : "";
+  return s.length <= SIGNATURE_MAX && /\p{L}.*\p{L}/u.test(s) ? s : null;
+}
+
 /** ref: an opaque handle for this person only, to take the entry back. */
 export interface WaitingHours extends WorkEntry { ref: string }
 
@@ -76,9 +86,10 @@ export interface MyHours {
 
 /** An entry waiting for a super admin or community relations. own = it's the signed-in person's, so someone else decides. */
 export interface EntryToApprove extends WorkEntry { id: string; personId: string; name: string; sentOn: string | null; own: boolean }
-export interface HoursToApprove { today: string; waiting: EntryToApprove[]; more: boolean }
-/** One volunteer, for their link and certificate. Whether there is an email address, never the address. */
-export interface VolunteerHoursPerson { personId: string; name: string; hasEmail: boolean; approved: ApprovedHours[]; more: boolean }
+/** signer: the name to fill in the signature with. null on the shared community relations sign-in, where the person using it types theirs. */
+export interface HoursToApprove { today: string; signer: string | null; waiting: EntryToApprove[]; more: boolean }
+/** One volunteer, for their link and certificate. Whether there is an email address, never the address. unsigned: approved hours nobody has signed for. */
+export interface VolunteerHoursPerson { personId: string; name: string; hasEmail: boolean; approved: ApprovedHours[]; unsigned: { entries: number; hours: number }; more: boolean }
 
 // ── the certificate ──────────────────────────────────────────────────────────
 
@@ -92,7 +103,7 @@ export function periodDays(period: unknown): { from: string | null; to: string |
 }
 
 /** The approved hours in a period, oldest first. Hours without a day count only towards "all". */
-export function hoursIn(approved: readonly ApprovedHours[], period: string): ApprovedHours[] {
+export function hoursIn<T extends ApprovedHours>(approved: readonly T[], period: string): T[] {
   const p = periodDays(period);
   if (!p) return [];
   return approved.filter((h) => (p.from === null || (h.day !== null && h.day >= p.from)) && (p.to === null || (h.day !== null && h.day <= p.to)))

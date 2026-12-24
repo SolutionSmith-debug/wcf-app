@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Signed_Account__c</fullName>
+    <description>The Salesforce sign-in the signature was typed on. Community relations share one, so the name is typed there.</description>
+    <label>Signed From Account</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WCF_Hours_Signed</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

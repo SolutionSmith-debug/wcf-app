@@ -10,6 +10,11 @@
 .work-ask { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .work-link { margin: 14px 0; }
 
+/* The name typed to sign for hours, over a line like a paper form's. */
+.sign { max-width: 420px; margin: 4px 0 14px; }
+.sign .sign-name { font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 24px; border-width: 0 0 2px; border-radius: 0; }
+.to-sign { max-width: 520px; margin-bottom: 18px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+
 .cert-pick { max-width: 420px; }
 .cert-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; margin-top: 12px; }
 

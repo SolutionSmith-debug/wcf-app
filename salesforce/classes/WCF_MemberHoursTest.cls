@@ -88,7 +88,7 @@ private class WCF_MemberHoursTest {
             GW_Volunteers__Status__c = 'Completed', GW_Volunteers__Start_Date__c = WCF_AppApi.todayEt().addDays(-20), GW_Volunteers__Hours_Worked__c = 3));
         insert hs;
         String id = (String) first(send('POST', 'log', null, entry(p, 'Ran the newsletter')), 'waiting').get('id');
-        WCF_VolunteerHours.approve(id, WCF_VolunteerHours.read(entry(p, 'Ran the newsletter'), 365));
+        WCF_VolunteerHours.approve(id, WCF_VolunteerHours.read(entry(p, 'Ran the newsletter'), 365), 'Robin Sample');
         Map<String, Object> a = mine(p);
         System.assertEquals(2, n(a, 'approved'), 'a Private event\'s hours are never listed: ' + JSON.serialize(a));
         System.assertEquals('Marketing and social media', first(a, 'approved').get('kind'));

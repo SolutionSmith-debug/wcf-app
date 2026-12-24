@@ -65,16 +65,16 @@ public without sharing class WCF_VolunteerHours {
         insert h;
         tidy();
     }
-    /** Hours staff enter themselves: approved from the start. */
-    public static void add(Id person, Entry e) {
+    /** Hours staff enter themselves: approved and signed for from the start. */
+    public static void add(Id person, Entry e, String signature) {
         GW_Volunteers__Volunteer_Hours__c h = fill(new GW_Volunteers__Volunteer_Hours__c(GW_Volunteers__Contact__c = person, GW_Volunteers__Volunteer_Job__c = jobId(),
             GW_Volunteers__Number_of_Volunteers__c = 1, Check_In_Method__c = ENTERED, Reviewed_At__c = System.now(), Reviewed_By__c = UserInfo.getUserId()), e, APPROVED);
-        insert h;
+        insert signed(h, signature);
         tidy();
     }
-    /** Approves a waiting entry as it is now written. Hours_Sent__c keeps the hours the volunteer sent. */
-    public static void approve(Id entryId, Entry e) {
-        update fill(new GW_Volunteers__Volunteer_Hours__c(Id = entryId, Reviewed_At__c = System.now(), Reviewed_By__c = UserInfo.getUserId()), e, APPROVED);
+    /** Approves and signs for a waiting entry as it is now written. Hours_Sent__c keeps the hours the volunteer sent. */
+    public static void approve(Id entryId, Entry e, String signature) {
+        update signed(fill(new GW_Volunteers__Volunteer_Hours__c(Id = entryId, Reviewed_At__c = System.now(), Reviewed_By__c = UserInfo.getUserId()), e, APPROVED), signature);
         tidy();
     }
     public static void leaveOut(Id entryId) {
@@ -86,6 +86,28 @@ public without sharing class WCF_VolunteerHours {
         delete new GW_Volunteers__Volunteer_Hours__c(Id = entryId);
         tidy();
     }
+    /** Signs for everything approved that nobody has signed for: hours from an event, and any from before signatures. Says how many. */
+    public static Integer signFor(Id person, String signature) {
+        List<GW_Volunteers__Volunteer_Hours__c> hs = [SELECT Id FROM GW_Volunteers__Volunteer_Hours__c WHERE GW_Volunteers__Contact__c = :person AND GW_Volunteers__Status__c = :APPROVED
+            AND GW_Volunteers__Hours_Worked__c > 0 AND Signed_By__c = null AND GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.App_Listing__c != 'Private'
+            ORDER BY GW_Volunteers__Start_Date__c DESC NULLS LAST, CreatedDate DESC LIMIT :MAX_APPROVED FOR UPDATE];
+        for (GW_Volunteers__Volunteer_Hours__c h : hs) signed(h, signature);
+        if (!hs.isEmpty()) { update hs; tidy(); }
+        return hs.size();
+    }
+    static GW_Volunteers__Volunteer_Hours__c signed(GW_Volunteers__Volunteer_Hours__c h, String signature) {
+        h.Signed_By__c = signature;
+        h.Signed_On__c = WCF_AppApi.todayEt();
+        h.Signed_Account__c = UserInfo.getUserId();
+        return h;
+    }
+    /** The name typed to sign. Letters are needed: a tick or a dash is not a name. */
+    public static String signature(Object raw) {
+        String s = WCF_AppEvents.clean(raw, 80);
+        if (s == null || !Pattern.matches('.*\\p{L}.*\\p{L}.*', s)) throw new BadEntryException('bad_signature');
+        return s;
+    }
+
     static GW_Volunteers__Volunteer_Hours__c fill(GW_Volunteers__Volunteer_Hours__c h, Entry e, String status) {
         h.GW_Volunteers__Status__c = status;
         h.GW_Volunteers__Start_Date__c = e.onDay;
@@ -110,7 +132,7 @@ public without sharing class WCF_VolunteerHours {
     public static Map<String, Object> approvedFor(Id person) {
         List<Object> rows = new List<Object>();
         Boolean more = false;
-        for (GW_Volunteers__Volunteer_Hours__c h : [SELECT GW_Volunteers__Hours_Worked__c, GW_Volunteers__Start_Date__c, Work_Kind__c, Work_Place__c, Work_Details__c,
+        for (GW_Volunteers__Volunteer_Hours__c h : [SELECT GW_Volunteers__Hours_Worked__c, GW_Volunteers__Start_Date__c, Work_Kind__c, Work_Place__c, Work_Details__c, Signed_By__c, Signed_On__c,
                 GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.Name, GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.App_Title__c
                 FROM GW_Volunteers__Volunteer_Hours__c WHERE GW_Volunteers__Contact__c = :person AND GW_Volunteers__Status__c = :APPROVED AND GW_Volunteers__Hours_Worked__c > 0
                 AND GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.App_Listing__c != 'Private'
@@ -119,6 +141,8 @@ public without sharing class WCF_VolunteerHours {
             Campaign c = h.GW_Volunteers__Volunteer_Job__r?.GW_Volunteers__Campaign__r;
             Map<String, Object> row = toMap(h);
             row.put('event', h.Work_Kind__c != null || c == null ? null : WCF_MemberEvents.nameOf(c));
+            row.put('signedBy', h.Signed_By__c);
+            row.put('signedOn', h.Signed_On__c == null ? null : String.valueOf(h.Signed_On__c));
             rows.add(row);
         }
         return new Map<String, Object>{ 'approved' => rows, 'more' => more };
