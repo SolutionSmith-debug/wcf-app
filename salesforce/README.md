@@ -50,7 +50,14 @@ Sandbox (LetterFix) first; Production only after sign-off.
     the handler's note. Private sharing. Member routes `GET practice`, `POST practice`, `POST practice/remove`
     (the handler's own, for 14 days); staff `GET practice?weeks=1..26` (the "Handler practice" page).
     `WCF_Handler_Uploads` gives staff read and View All on it.
-  - Deploy order for these: the two fields and the Practice Session object, the classes, the tests, then
+  - Commands on the practice log (Seth, Dec 23 2026): `objects/WCF_Command_Level__c` holds how often a handler says a dog does
+    a command when asked (0 to 100, 100 is proficient), one record for each handler, dog and command, with history on the
+    number. `POST practice/level` sets it; staff see it on "Handler practice". `objects/WCF_Command_Lesson__c` is what a
+    command's name links to: a record named exactly as the command, with its lesson (the same JSON as a module's), Show to
+    Handlers once it's approved, and the module and part that are about it. A command with no record still opens a page that
+    says the lesson isn't there yet. `WCF_Training_Staff` adds and edits these. After a deploy, add Crate (module 0, part 20),
+    Public places (3, 11) and Handling and grooming (6, 2). Lesson text never goes in this repo.
+  - Deploy order for these: the two fields and the Practice Session, Command Level and Command Lesson objects, the classes, the tests, then
     `WCF_Handler_Uploads`.
 - `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`
   (a longer mapping, so it wins over `WCF_MemberApi`'s): after the course, one member's certificate (`certificate`:
@@ -178,13 +185,15 @@ Sandbox (LetterFix) first; Production only after sign-off.
   log. Runs as the staff member, and nobody opens their own application. `WCF_AppViews` counts contacted references for the board.
 - `objects/WCF_Reference_Contact__c` — one call, email or text with a reference. `WCF_ReferenceContactTrigger` +
   `WCF_ReferenceLog` copy the newest entry to `Contact_Status__c` and `Contact_Status_On__c` on the reference.
-  `WCF_Service_Dog_Reviewer` (in the org, not kept here) needs: read and create on this object, read and edit on
-  `Note__c`, and read on those two status fields. `WCF_App_User` needs the class.
+  `WCF_Service_Dog_Reviewer` has read and create on this object, read and edit on `Note__c`, and read on those two
+  status fields. `WCF_App_User` needs the class.
 - `objects/` — `WCF_App_Draft__c` (unsent applications), `WCF_Application_Health__c` (health and disability answers,
   apart from the application) and new fields on `WCF_Program__c` and `WCF_Reference__c`.
 - `permissionsets/WCF_Service_Dog_Health` — read the health answers. Service dog staff only.
-  The org's own `WCF_Service_Dog_Reviewer` set (not kept here) also reads them (Seth, Dec 23 2026): read on
-  `WCF_Application_Health__c` and every field this set reads. Copy that to Production with the rest.
+- `permissionsets/WCF_Service_Dog_Reviewer` — opens the Service Dog page and the application review, health answers included
+  (Seth, Dec 23 2026). For staff on no track. Kept here since Dec 23 2026: the version made by hand in the org could also read
+  participants' assessment scores on service dog records, which only the score viewer may see. This one can't, and
+  `test/staff-access.test.ts` checks it. Deploying it replaces the org's version, so compare the two first.
 - `objects/*/fieldSets/PDF_*` — which answers the staff report PDF prints. Deploying a field set replaces its list, so
   compare with the org first. Never add a health field: the PDF is emailed.
 - `layouts/` — the health record and reference pages. The program page also needs the 15 new fields (two "Service Dog
@@ -378,13 +387,16 @@ first; Production only with Seth's go. Needs NPSP, `WCF_AppDevelopment`, `WCF_Ap
   as a user who may send from info@. The rules page says so when the job hasn't run for over a day.
 
 ## Donor pages: where the money goes, and sponsorships (Seth, Dec 23 2026)
-Donors signed in to the member side read published money figures and can sponsor one dog, event or item. Staff keep both on
+Donors signed in to the member side read published money figures and can sponsor one dog, program, event or item. Staff keep both on
 the app's Donor pages page, and see it added up at Finances > Use of funds.
 - `objects/WCF_Fund_Report__c` + `WCF_Fund_Line__c` — one period's spending in the three groups of WCF's tax return (Programs,
   Administration, Fundraising), with a sentence and named lines for each. Draft or Published. Publishing needs a note of who
   approved the figures; a published report is taken down before it is changed, and one donors have read is never deleted.
-- `objects/WCF_Sponsor_Listing__c` — one dog, event or item. Its number (`SP-0001`) is the code a gift carries. Draft, Open or
+- `objects/WCF_Sponsor_Listing__c` — one dog, program, event or item. Its number (`SP-0001`) is the code a gift carries. Draft, Open or
   Closed. Once someone has given, what the gift pays for, what happens if plans change, and which dog or event it is can't change.
+- `objects/WCF_Sponsor_Media__c` — one photo or video of what a listing's gifts pay for (at most 24 photos and 4 videos each). The
+  picture, or a video's still, is a File on the record. A video itself is in the app's storage (R2), so take it off in the app: deleting
+  the record here leaves the file behind.
 - `objects/WCF_Donation__c/fields/Sponsor_Code__c` — the listing's code on a website donation. A form's connector fills it from a
   hidden field once WCF adds one to the donation form (`WCF_Donation_Forms` can write it). Later monthly charges of the same gift are
   found through their Stripe subscription.
@@ -396,10 +408,11 @@ the app's Donor pages page, and see it added up at Finances > Use of funds.
   `WCF_Donor_Pages` or `WCF_Super_Admin` (Seth, Dec 23 2026: super admins and that role approve the figures, not any admin). Never
   says who gave or how many did. Finances > Use of funds reads it too.
 - `classes/WCF_MemberDonorPages.cls` — `/services/apexrest/wcfmemberdonor/v1/*`, read only, for the member service user. A closed or
-  stopped listing goes only to a Contact who gave to it, and never with the reason.
+  stopped listing goes only to a Contact who gave to it, and never with the reason. Also says which monthly gifts that Contact has
+  running: charged in the last 45 days, and not closed in Salesforce.
 - `customPermissions/WCF_Donor_Pages` + `permissionsets/WCF_Donor_Pages` — the "Donor pages" role in Staff access.
 - `classes/WCF_DonorPagesTest.cls` — tests (made-up donors, dogs and figures).
-- Deploy order: `WCF_MemberEvents` and the website donation tracker first; then the three objects, the field and the custom permission;
+- Deploy order: `WCF_MemberEvents` and the website donation tracker first; then the four objects, the field and the custom permission;
   then the classes and the test together with `WCF_AppAccess`; then permission sets `WCF_Donor_Pages`, `WCF_Donation_Forms`,
   `WCF_Donation_Tracker`, `WCF_Super_Admin` and (from the newest main only) `WCF_Member_Service`.
 - The app's settings `SPONSOR_FORM_DOG` and `SPONSOR_FORM_OTHER` (`wrangler.jsonc`) are the donation form's address ending in the hidden
@@ -418,7 +431,9 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
   `WCF_Store_Orders`. The Worker asks on every call, before it reads the shop or marks an order printed.
 - **WCF_Store_Orders** (permission set): that custom permission and the class. Give it to staff who print or ship orders;
   they see buyers' names, cities and order notes. It reads no Salesforce records.
-- **WCF_AppStoreTest**: runs as test users with and without the permission set.
+- **WCF_Shop_Manager** (permission set and custom permission; Seth, Dec 23 2026): `/store/manage`, asked before anyone sees or
+  changes the shop's products. A role of its own because it sets real prices: Store orders doesn't include it, and it is in no track.
+- **WCF_AppStoreTest**: runs as test users with and without each permission set.
 
 ## My work: everything waiting on one person (Seth, Dec 23 2026)
 - **WCF_AppTodo**: `GET /wcfapp/v1/todo/list` (a longer mapping, so it wins over `WCF_AppApi`). Approvals to decide, your
@@ -542,6 +557,10 @@ below stay in Salesforce Setup.
   - Only switched-on staff users can be given a role; never the integration users. Every role needs `WCF_App_User`
     first, and taking that away takes every other listed role with it.
   - One safety lead and one deputy at a time, never the same person. The Board Secretary and Chair are two people.
+  - Service dog applications, Class teams and Form problems (`NO_TRACK`) are for people on no track, because each opens more than
+    a track may see: they are refused to someone on a track, and a track is refused to someone who holds one. Before Dec 23 2026
+    they weren't on the page, so someone with every role still couldn't open the Service Dog page. `WCF_Resiliency_Zoom` and
+    `WCF_Form_Errors` are in the org and not kept here; an org without them shows them as not set up yet.
   - A role held through a permission set group is shown but changed in Setup.
   - `WCF_Board_Director` is left out on purpose: directors are not staff, and their sign-in stays off for now.
 - `objects/WCF_Access_Change__c` — the log: who, for whom, role, give or take away, reason, when, and how it ended
@@ -555,6 +574,8 @@ below stay in Salesforce Setup.
 - Deploy order: the object and its fields, the custom permission, `WCF_AppAccess`, `WCF_AppAccessTest`, the
   permission set, then `WCF_AppGovernance`. Assign the first super admin in Setup (with `WCF_App_User`); a second
   one is worth having, because nobody can fix their own access here.
+- The Dec 23 2026 change (three more roles): `permissionsets/WCF_Service_Dog_Reviewer`, then `WCF_AppAccess` with its test, then
+  the app. The app first would offer roles the class refuses as unknown.
 - Production: same order, after the sandbox test and Seth's go-ahead.
 
 ## Staff access by track (Seth, Dec 23 2026: "management for tracks" instead of named staff)
@@ -600,8 +621,8 @@ their profile allows, as before. Who is on which track is in Salesforce only, ne
   `WCF_Forum`, `WCF_AppAccess` and the trigger together, the tests, the safety permission sets, `WCF_App_User`. Then
   resave open follow-ups once so each gets its track, and last switch the restriction rules: old ones off, new ones on.
 - Production, one person at a time with Seth's yes for each: anyone who already has service dog access through
-  `WCF_Service_Dog_Reviewer` gets the canine track INSTEAD of it, in the same sitting as the rule switch. In LetterFix that
-  older set can also read assessment score fields on service dog records, which the track can't.
+  `WCF_Service_Dog_Reviewer` gets the canine track INSTEAD of it, in the same sitting as the rule switch. `WCF_AppAccess`
+  refuses the track until that set is taken away.
 
 ## Member community (Seth, Dec 20 2026: the community moves from Mighty Networks into the web app)
 Posts and replies between the people in a class, and between graduates. Built switched off: the app asks for none of
@@ -744,6 +765,23 @@ Anyone can have an account, not only people in a program, and people in a progra
   `App_Bring__c` and `App_Know__c` (parking, children, dogs). Blank ones don't show: the app never fills a gap. These five go in
   before `WCF_MemberEvents` and `WCF_AppPromote`, which read them.
 - **An invite-only event: set `App_Listing__c` to Private on its campaign.** It then can't be put in the app from the App events page.
+- `classes/WCF_AppEventPlan.cls` + test — `/services/apexrest/wcfeventplan/v1/*`, `with sharing`, USER_MODE, permission set `WCF_Volunteer_Staff`: planning
+  one event of the three record types, never a Private one. `GET plan`, `photos`, `photo`, `file`; `POST save` (`what`: notes, shown, table, role,
+  cost, income, seat, card, here), `remove` and `file` (a receipt on a cost, or a picture). Money in needs the Development or Spending
+  role as well. Someone seated by staff joins the event's campaign. "Here" sets the campaign member to Completed, except at a
+  volunteer event, which has its own check-in with hours. Notes, jobs, tables and guest cards are refused (`not_large`) unless the event is part of a large one.
+- `classes/WCF_AppLargeEvent.cls` (tested in `WCF_AppEventPlanTest`) — `/services/apexrest/wcflargeevent/v1/*`, same access: large events such as the gala weekend. `GET list`, `one`,
+  `file`; `POST save` (`what`: large, event, notes, role, cost, income), `remove`, `file`. A large event is a `WCF_Event_Plan__c` with a `Title__c` and no campaign; the plans of the events in it
+  point to it with `Part_Of__c`. Taking an event out hides its tables from guests and keeps everything else. One can be deleted only while it is empty.
+- `objects/WCF_Event_Plan__c` (one per campaign, and one for each large event) with `WCF_Event_Table__c`, `WCF_Event_Guest__c`, `WCF_Event_Role__c`, `WCF_Event_Cost__c` and `WCF_Event_Income__c` under
+  it. A cost or income taken off is marked `Removed__c`, never deleted. Receipts and pictures are Salesforce Files. The kinds of cost come from the
+  `Category__c` picklist, so WCF can change them in Setup.
+- `classes/WCF_MemberTable.cls` — `/services/apexrest/wcfmembertable/v1/*`, for the member service user: a guest's own table once staff show tables,
+  their card, and the cards and photos of people at that table who said yes. Checked again on every photo.
+- `CampaignMember.Heard_About_WCF__c` and `Home_State__c` — two questions the app asks once after a sign-up (`POST about` in `WCF_MemberEvents`). The website's
+  own sign-up form doesn't ask them yet. The first is a restricted picklist: its values are also `HEARD_ABOUT` in `src/lib/member-events.ts`.
+- Event planning goes in as one deployment: its objects and fields, the classes above with `WCF_Giving` and `WCF_AppEventSignups`, then the permission sets `WCF_Volunteer_Staff`,
+  `WCF_Development`, `WCF_Spending_Admin` and `WCF_Member_Service`.
 - Deploy order: the fields, the two objects, `WCF_MemberEvents` + test, `WCF_AppEventSignups` + test (its test needs `WCF_Volunteer_Staff`), `WCF_MemberSignup` + test, `WCF_AppPromote` + test, then permission sets
   `WCF_Member_Service`, `WCF_Website_Events` and `WCF_Volunteer_Staff`, then the app, then `SUPPORTER_SIGNUP`. `WCF_MemberCommunity` + test can be deleted once
   the app that calls `WCF_MemberEvents` is live. Before Production, check the org's flows, triggers and duplicate rules on
@@ -798,8 +836,15 @@ Deploy order: objects (module, question, progress, try), `WCF_Training`, trigger
 2. Load the modules and questions as records (the quiz bank is WCF's licensed training material: never in this
    repo). Modules: Course "Handler Training", `Key__c` `HT-<number>`. Questions find their module through
    `Module__r.Key__c`; their `Key__c` is `<module>-<question>`, e.g. `0-24`.
-3. Attach each module's handbook chapter, slides and handouts as Files on the module record (PDF, PNG or JPG,
-   under 4 MB each). Handlers can open them once the module is open to them.
+3. Lessons: `WCF_Training_Module__c.Lesson__c` holds a module's slides and notes as JSON, `{"v":1,"steps":[{"slide":1,"kicker":"","title":"",
+   "lines":[{"t":"","b":true,"in":true,"note":""}],"notes":[…]}]}`. A step with `"slide":null` is a part of the chapter with no slide. A line
+   kept back is `{"t":"what it was about","held":true,"use":"what to do instead"}`. Kinds of note (`k`): `h` (`l` 1 to 4), `p`, `call`, `care`
+   (`t`), `ul`, `ol` (`items`), `table` (`head`, `rows`), `held` (`title`, `t`, `use`), `link` (`t`, `d`, `u`, https only). `worker/training-lesson.ts`
+   drops anything else. Load it as a whole from WCF's lesson builder (in the project's files, never this repo). A module with no
+   lesson still shows its files. Quiz answers and marking guides never go in it.
+   Then attach each module's handbook chapter, slides and handouts as Files on the module record (PDF, PNG or JPG,
+   under 4 MB each). Handlers can open them once the module is open to them. A PDF on Module 0 whose title starts "Full
+   training packet" is also offered on the Training page itself.
 4. Module 0's acknowledgment: fill `Ack_Text__c` and `Ack_Version__c`. Changing the version asks everyone to
    sign again before Module 1 opens.
 Trainers mark written answers in the app (Handler training page) or on the Quiz Try record in Salesforce.
@@ -871,6 +916,18 @@ Built on the seat offers for Resiliency classes. Nothing is scheduled and the mi
 - **Who:** `permissionsets/WCF_Class_Staff` ("Class planning" on Staff access; also in the Resiliency track). The member classes are in
   `WCF_Member_Service`: deploy that set only from the newest main.
 - Deploy order: fields and objects, the classes, the permission sets, the track group, then the tests.
+
+## Running a class (Seth, Dec 23 2026)
+One place for whoever holds the weekly Resiliency class: start it on Zoom, set its Zoom up, change each week's slides.
+- `classes/WCF_AppRunClass.cls` (`/wcfapp/v1/run-class/*`): `class`, `zoom`, `start`, `slides`, `picture`. Same role as class planning.
+- **Slides:** `WCF_Class_Deck__c` (one a week, `Key__c` W1 to W7) with a `WCF_Class_Deck_Version__c` for every save, newest in use. Pictures are Files on the
+  deck. Load real course material in the app, never through this repo.
+- **Zoom:** uses the Zoom classes already in the org (`WCF_ZoomApi`, `WCF_ZoomCohortProvisioner`, `WCF_ZoomSeriesSync`; not in this repo). `zoom` runs the
+  provisioner, which makes the series and has Zoom email everyone enrolled without a link. `start` reads the meeting and passes on its host link, from two
+  hours before a class until an hour after it ends. `WCF_Class_Staff` therefore opens the external credential `Zoom_S2S` (principal `WCF_Zoom_Principal`).
+- **The sandbox's Zoom credential reaches WCF's real Zoom account.** Test only with a class nobody real is enrolled in, and delete the meeting after.
+- Deploy order: the two objects, `WCF_AppRunClass`, the permission set `WCF_Class_Staff`, the track group, then `WCF_AppRunClassTest` and `WCF_AppTracksWorkTest`.
+- Check live once: that the host link opens the meeting as host without asking for a Zoom sign-in.
 
 ## Staff time and Spending
 Seth, Dec 21 2026: staff log the time they spend (outreach or any other task) so WCF can see what its work

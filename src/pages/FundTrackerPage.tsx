@@ -12,7 +12,7 @@ import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import { Filter } from "../components/Filter";
 
-const KIND_MANY: Record<Kind, string> = { Dog: "Dogs", Event: "Events", Item: "Items" };
+const KIND_MANY: Record<Kind, string> = { Dog: "Dogs", Program: "Programs", Event: "Events", Item: "Items" };
 const FIGURES = "/donor-pages", LISTINGS = "/donor-pages?tab=sponsor";
 
 /**
@@ -66,7 +66,7 @@ function Waiting({ s, f }: { s: StaffSponsors | null; f: StaffFunds | null }) {
     const drafts = s.listings.filter((l) => l.status === "Draft");
     if (drafts.length === 1) items.push({ key: "drafts", what: drafts[0].title, why: "Still a draft. Donors can\u2019t see it until someone opens it to them.", href: LISTINGS, go: "Open sponsorships" });
     if (drafts.length > 1) items.push({ key: "drafts", what: `${drafts.length} sponsorships`, why: "Still drafts. Donors can\u2019t see them until someone opens them.", href: LISTINGS, go: "Open sponsorships" });
-    if (!s.forms.dog || !s.forms.other) items.push({ key: "form", what: "WCF\u2019s donation form", why: `It can\u2019t take a sponsorship${s.forms.dog ? " for an event or an item" : s.forms.other ? " for a dog" : ""} yet, so donors get a button that emails WCF instead.`, href: LISTINGS, go: "Open sponsorships" });
+    if (!s.forms.dog || !s.forms.other) items.push({ key: "form", what: "WCF\u2019s donation form", why: `It can\u2019t take a sponsorship${s.forms.dog ? " for a program, an event or an item" : s.forms.other ? " for a dog" : ""} yet, so donors get a button that emails WCF instead.`, href: LISTINGS, go: "Open sponsorships" });
   }
   if (items.length === 0) return null;
   return (
@@ -87,7 +87,7 @@ function Sponsored({ s }: { s: StaffSponsors }) {
   const t = sponsorTotals(s.listings);
   const { shown, more } = useFirst(t.offered, "sponsorships", 12);
   return (
-    <Section id="use-sponsors" title="Sponsorships" count={t.offered.length} hint="What donors gave toward each dog, event and item. Website gifts, less refunds and added card fees, plus the checks and cash staff typed in.">
+    <Section id="use-sponsors" title="Sponsorships" count={t.offered.length} hint="What donors gave toward each dog, program, event and item. Website gifts, less refunds and added card fees, plus the checks and cash staff typed in.">
       {t.offered.length === 0 ? <p className="empty">Nothing has been offered to donors yet. <a href={LISTINGS} onClick={onLink}>Add something to sponsor</a></p> : (
         <>
           {t.byKind.length > 1 && <p className="giv-read">{t.byKind.map((k, i) => <span key={k.kind}>{i > 0 && ", "}{i > 0 ? KIND_MANY[k.kind].toLowerCase() : KIND_MANY[k.kind]} <b>{money(k.given)}</b></span>)}.</p>}

@@ -1,18 +1,19 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Facts, NoteForm, NoteRow, STATE_WORDS, factsFrom, hoursWords } from "../components/EventNotes";
+import { EventTabs, usePartOf } from "../components/events/EventTabs";
 import { FirstRows } from "../components/FirstRows";
+import { Hit } from "../components/PersonFind";
 import { Section } from "../components/Section";
 import { signupsApi, signupsErrorText } from "../lib/event-signups-api";
-import { priorityTypes, type EventCounts, type PersonSignups, type SignupPerson, type SignupState, type TrackedPeople } from "../lib/event-signups";
+import { EVENT_KIND_WORDS as KIND, priorityTypes, type EventCounts, type PersonSignups, type SignupPerson, type SignupState, type TrackedPeople } from "../lib/event-signups";
 import { fullDay, fullDays } from "../lib/format";
-import type { EventKind } from "../lib/member-events";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
+import { useSettled } from "../lib/useLiveSearch";
 import "../styles/events.css";
 import { PageTabs } from "../components/PageTabs";
 
-const KIND: Record<EventKind, string> = { volunteer: "Volunteer event", event: "Event", fundraiser: "Fundraiser" };
-const PersonLink = ({ id, name }: { id: string; name: string }) => <a className="plink" href={`/event-signups/person/${id}`} onClick={onLink}>{name}</a>;
+const PersonLink = ({ id, name }: { id: string; name: ReactNode }) => <a className="plink" href={`/event-signups/person/${id}`} onClick={onLink}>{name}</a>;
 
 /** Event sign-ups: who signed up for which events, by event and by person, and staff notes on how it went. */
 export function EventSignupsPage({ tab }: { tab: "events" | "people" }) {
@@ -52,13 +53,14 @@ function ByEvent() {
 }
 
 function EventTable({ events, past }: { events: EventCounts[]; past?: boolean }) {
+  const partOf = usePartOf();
   return (
     <table className="dtable">
       <thead><tr><th scope="col">Event</th><th scope="col">Date</th><th scope="col">Signed up</th>{past && <><th scope="col">Came</th><th scope="col">Hours</th></>}<th scope="col">Canceled</th></tr></thead>
       <tbody>
         {events.map((e) => (
           <tr key={e.id}>
-            <th scope="row" data-label="Event"><a href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a><span className="muted small"> · {KIND[e.kind]}</span></th>
+            <th scope="row" data-label="Event"><a href={`/event-signups/${e.id}`} onClick={onLink}>{e.name}</a><span className="muted small"> · {KIND[e.kind]}{partOf.has(e.id) && ` · Part of ${partOf.get(e.id)!.name}`}</span></th>
             <td data-label="Date">{fullDays(e.start, e.end)}</td>
             <td data-label="Signed up">{e.signedUp}</td>
             {past && <><td data-label="Came">{e.came}{e.noShow > 0 && <span className="muted small"> · {e.noShow} didn&rsquo;t</span>}</td><td data-label="Hours">{e.hours || "None"}</td></>}
@@ -72,41 +74,47 @@ function EventTable({ events, past }: { events: EventCounts[]; past?: boolean })
 
 function ByPerson() {
   const [text, setText] = useState("");
-  const [ask, setAsk] = useState<{ q: string; type: string | null }>({ q: "", type: null });
-  const { data: d, err } = useData<TrackedPeople>(() => signupsApi.people(ask.q, ask.type), `${ask.q}|${ask.type}`, { text: signupsErrorText });
+  const [type, setType] = useState<string | null>(null);
+  // Names only on this list, so it answers from the first letter.
+  const { settled: q, now } = useSettled(text);
+  const { data, err } = useData<TrackedPeople>(() => signupsApi.people(q, type), `${q}|${type}`, { text: signupsErrorText });
+  // The last list stays while the next letter's loads, but never under another kind of event's name.
+  const [last, setLast] = useState<{ d: TrackedPeople; q: string; type: string | null } | null>(null);
+  useEffect(() => { if (data) setLast({ d: data, q, type }); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const kept = !err && last?.type === type ? last : null, d = data ?? kept?.d ?? null, named = data ? q : kept?.q ?? "";
   // The chips stay while a new list loads.
   const [types, setTypes] = useState<string[]>([]);
   useEffect(() => { if (d) setTypes(d.types); }, [d]);
   const id = useId();
-  const find = (e: FormEvent) => { e.preventDefault(); setAsk((a) => ({ ...a, q: text.trim() })); };
   return (
     <>
-      <form className="search" role="search" onSubmit={find}>
+      <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); now(); }}>
         <label htmlFor={`${id}-q`}>Find someone by name</label>
-        <div className="search-row">
-          <input id={`${id}-q`} type="search" value={text} maxLength={60} autoComplete="off" onChange={(e) => { setText(e.target.value); if (!e.target.value) setAsk((a) => ({ ...a, q: "" })); }} />
-          <button type="submit" className="btn-line">Search</button>
+        <div className="search-row find-row">
+          <input id={`${id}-q`} type="search" value={text} maxLength={60} autoComplete="off" spellCheck={false} aria-describedby={`${id}-hint`} onChange={(e) => setText(e.target.value)} />
         </div>
+        <p id={`${id}-hint`} className="hint">The list narrows as you type.</p>
+        <p className="sr-only" role="status">{d && named ? `${d.people.length} ${d.people.length === 1 ? "person" : "people"} for “${named}”` : ""}</p>
       </form>
       {types.length > 0 && (
         <div className="es-types">
           <p id={`${id}-t`}><strong>Who to ask first for</strong></p>
           <div className="chips wrap" role="group" aria-labelledby={`${id}-t`}>
-            <button type="button" className="chip" aria-pressed={ask.type === null} onClick={() => setAsk((a) => ({ ...a, type: null }))}>Everyone</button>
-            {types.map((t) => <button key={t} type="button" className="chip" aria-pressed={ask.type === t} onClick={() => setAsk((a) => ({ ...a, type: a.type === t ? null : t }))}>{t}</button>)}
+            <button type="button" className="chip" aria-pressed={type === null} onClick={() => setType(null)}>Everyone</button>
+            {types.map((t) => <button key={t} type="button" className="chip" aria-pressed={type === t} onClick={() => setType(type === t ? null : t)}>{t}</button>)}
           </div>
         </div>
       )}
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
-        <Section id="es-people" title={ask.type ?? "Everyone"} count={d.people.length} hint={ask.type ? "People staff said to ask first, the ones with great jobs at the top." : "People who signed up for an event in the last two years, the latest first."}>
-          {d.people.length === 0 ? <p className="empty">{ask.type ? "No notes say to ask anyone first for these yet." : ask.q ? "Nobody by that name has signed up for an event." : "Nobody has signed up for an event yet."}</p> : (
-            <FirstRows key={ask.type ?? ""} rows={d.people} what="people">{(shown) => (
+        <Section id="es-people" title={type ?? "Everyone"} count={d.people.length} hint={type ? "People staff said to ask first, the ones with great jobs at the top." : "People who signed up for an event in the last two years, the latest first."}>
+          {d.people.length === 0 ? <p className="empty">{type ? "No notes say to ask anyone first for these yet." : named ? "Nobody by that name has signed up for an event." : "Nobody has signed up for an event yet."}</p> : (
+            <FirstRows key={type ?? ""} rows={d.people} what="people">{(shown) => (
               <ul className="rows">
                 {shown.map((p) => (
                   <li key={p.personId} className="es-row">
-                    {p.own ? <span>{p.name} <span className="muted small">(you)</span></span> : <PersonLink id={p.personId} name={p.name} />}
+                    {p.own ? <span>{p.name} <span className="muted small">(you)</span></span> : <PersonLink id={p.personId} name={<Hit text={p.name} q={named} />} />}
                     <span className="row-meta">{[`${p.events} ${p.events === 1 ? "event" : "events"}`, p.came > 0 && `came to ${p.came}`, p.hours > 0 && `${hoursWords(p.hours)} given`, p.last && `latest: ${p.last}, ${fullDay(p.lastDay)}`].filter(Boolean).join(" · ")}</span>
                     <Facts f={p} />
                   </li>
@@ -158,6 +166,7 @@ export function EventSignupsEventPage({ id }: { id: string }) {
         <h1 className="as-written">{e.name}</h1>
         <p className="fresh">{KIND[e.kind]} · {fullDays(e.start, e.end)}</p>
       </div>
+      <EventTabs id={e.id} kind={e.kind} at="signups" />
       <div className="ev-stats" role="group" aria-label="Sign-ups">
         <div className="ev-stat"><span className="ev-n">{n("signed_up") + n("came") + n("no_show")}</span><span className="ev-l">signed up</span></div>
         <div className="ev-stat"><span className="ev-n">{n("came")}</span><span className="ev-l">came</span></div>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Table__c</fullName>
+    <description>Where they sit. Blank = not seated yet.</description>
+    <label>Table</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Event_Table__c</referenceTo>
+    <relationshipLabel>Guests</relationshipLabel>
+    <relationshipName>WCF_Event_Guests</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

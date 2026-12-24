@@ -234,7 +234,7 @@ function mockLists() {
       quizzes: [{ id: "a0XSAMPLE0000731", who: "Sample Handler", module: "Reading your dog", since: d(-3) }],
       uploads: [{ n: 4, since: d(-5) }],
       posts: [{ n: 2, since: d(0) }],
-      volunteerHours: [{ id: "701SAMPLE0000003", event: "Sample pantry day", n: 3, since: d(-4) }],
+      volunteerHours: [{ id: "701SAMPLE000006AAA", event: "Sample pantry day", n: 3, since: d(-4) }],
       hoursToApprove: [{ id: "a1HSAMPLE000501", who: "Casey Testperson", since: d(-5) }, { id: "a1HSAMPLE000502", who: "Emery Fictional", since: d(-3) }, { id: "a1HSAMPLE000503", who: "Devon Madeup", since: d(-1) }],
       grants: [
         { id: "a0XSAMPLE0000741", who: "Sample Community Foundation", what: "Interim report", kind: "Interim Report", due: d(-3) },

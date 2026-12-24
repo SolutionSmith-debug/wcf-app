@@ -29,8 +29,27 @@ export interface PracticeSession {
   canRemove: boolean;
 }
 
-/** GET /api/member/handler/practice: the skills to choose from (set in Salesforce) and the last 13 weeks. */
-export interface PracticeLog { skills: string[]; sessions: PracticeSession[] }
+/** How often the dog does a command when it's asked, as the handler set it: 0 to 100, and 100 is proficient. on is the day they set it. */
+export interface CommandLevel { percent: number; on: string }
+export interface PracticeDog { ref: string; name: string; levels: Record<string, CommandLevel> }
+/** What a command's name leads to: its own lesson once WCF shows one, and a part of a training module that is about it. */
+export interface CommandInfo { lesson: boolean; module: number | null; part: number | null }
+
+/** GET /api/member/handler/practice: the skills to choose from (set in Salesforce), their dogs with each command's level, and the last 13 weeks. */
+export interface PracticeLog { skills: string[]; commands: Record<string, CommandInfo>; dogs: PracticeDog[]; sessions: PracticeSession[] }
+
+export const PROFICIENT = 100;
+/** The slider moves this much at a time. */
+export const LEVEL_STEP = 5;
+export const isPercent = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= PROFICIENT;
+
+/** On the practice list but nothing a dog is asked to do, so "how often when asked" means nothing. A skill WCF adds later gets a slider. */
+const NOT_ASKED = ["Public places", "Handling and grooming", "Other"];
+export const hasLevel = (skill: string): boolean => !NOT_ASKED.includes(skill);
+
+/** A command's own address: /member/practice/stay-or-wait. */
+export const commandSlug = (skill: string): string => skill.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const commandHref = (skill: string): string => `/member/practice/${commandSlug(skill)}`;
 
 export interface PracticeWeek {
   /** The Monday the week starts on. */
@@ -89,6 +108,8 @@ export interface StaffPracticeRow {
   weeks: PracticeWeek[];
   lastOn: string | null;
   topSkills: string[];
+  /** What the handler says, highest first. Not a trainer's judgement. */
+  levels: { skill: string; percent: number; on: string }[];
   recent: { date: string; minutes: number; skills: string[]; note: string | null }[];
   /** Nothing logged for QUIET_DAYS or more. */
   quiet: boolean;

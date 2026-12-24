@@ -37,11 +37,11 @@ async function signIn({ page, go }) {
   const person = await page.$eval('a[href^="/person/"]', (a) => a.getAttribute("href"));
   await go("/board");
   const reviews = await page.$$eval('a[href^="/board/cycle/"]', (as) => [...new Set(as.map((a) => a.getAttribute("href")))]);
-  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?track=k9", "/work?track=leadership", "/work?filter=all", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/person/003SAMPLE0000004", "/person/003SAMPLE0000005", "/person/003SAMPLE0000031", "/merge/003SAMPLE0000005/003SAMPLE0000031", "/merge/003SAMPLE0000031/003SAMPLE0000005", "/merge/a0XSAMPLE0009001", "/merge/a0XSAMPLE0009002", "/merge/a0XSAMPLE0009003", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/next", "/resiliency/next?cohort=a0YSAMPLE000006", "/resiliency/notes?cohort=a0YSAMPLE000005", "/resiliency/time", "/drop-off", "/drop-off?since=d90", "/progress", "/progress?cohort=a0YSAMPLE000003&area=mspss&point=d30", "/progress?cohort=a0YSAMPLE000005", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/dog-lessons", "/fitness", "/fitness?tab=challenges", "/fitness?tab=recipes", "/fitness?tab=shared", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", "/finance/use", `/finance?period=${new Date().getFullYear() - 1}&source=events`, "/finance/spending", `/finance/spending?period=${new Date().getFullYear()}&account=Insurance`, "/finance/stripe", "/finance/staff-time", "/finance/staff-time?months=18", "/store", "/member-community", "/website-events", "/app-events", "/donor-pages", "/donor-pages?tab=sponsor", "/event-signups", "/event-signups?tab=people", "/event-signups/701SAMPLE000006AAA", "/event-signups/person/003SAMPLE0000104", "/event-signups/person/003SAMPLE0000199", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE0000003", "/volunteers", "/volunteers?tab=find", "/volunteers?tab=map", "/volunteers?tab=map&where=us&area=GA", "/volunteers?tab=map&group=Tech+and+Operations&area=FL-daytona", "/volunteers?tab=find&area=FL-palm-beach&skill=Grant+Writing", "/development", "/development/grants", "/development/report?period=12m", "/development/giving", "/development/giving?year=2025", "/development/giving/003SAMPLE0000011", "/development/giving/001SAMPLE0000013", "/development/thank-yous", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
+  return [...reviews, "/approvals", "/approvals?show=mine", "/approvals?show=all", "/board", "/board/roster", "/board/register", "/", "/work", "/work?track=k9", "/work?track=leadership", "/work?filter=all", "/work?filter=mine", "/work?filter=calls", person, "/person/003SAMPLE0000002", "/person/003SAMPLE0000004", "/person/003SAMPLE0000005", "/person/003SAMPLE0000031", "/merge/003SAMPLE0000005/003SAMPLE0000031", "/merge/003SAMPLE0000031/003SAMPLE0000005", "/merge/a0XSAMPLE0009001", "/merge/a0XSAMPLE0009002", "/merge/a0XSAMPLE0009003", "/people", "/resiliency", "/resiliency?cohort=a0YSAMPLE000003", "/resiliency/teams?cohort=a0YSAMPLE000004", "/resiliency/next", "/resiliency/next?cohort=a0YSAMPLE000006", "/resiliency/notes?cohort=a0YSAMPLE000005", "/resiliency/time", "/resiliency/run", "/resiliency/run?cohort=a0YSAMPLE000005", "/resiliency/run?cohort=a0YSAMPLE000004", "/resiliency/run?cohort=a0YSAMPLE000006", "/resiliency/slides?week=1", "/resiliency/slides?week=7", "/resiliency/present?week=1", "/resiliency/slideshow?week=1", "/drop-off", "/drop-off?since=d90", "/progress", "/progress?cohort=a0YSAMPLE000003&area=mspss&point=d30", "/progress?cohort=a0YSAMPLE000005", "/resiliency/teams?cohort=a0YSAMPLE000003", "/service-dog", "/service-dog/uploads", "/service-dog/uploads?show=all", "/service-dog/practice", "/service-dog/practice?weeks=13", "/summary", "/summary/resiliency?days=7", "/summary/service-dog?days=7", "/summary/community?days=7", "/systems", "/staff-access", "/training", "/dog-lessons", "/fitness", "/fitness?tab=workouts", "/fitness?tab=challenges", "/fitness?tab=recipes", "/fitness?tab=shared", "/weekly-checks", "/weekly-checks?week=3", "/weekly-checks?tab=scores", "/weekly-checks?tab=scores&cohort=a0YSAMPLE000003", "/time", "/time?week=2026-01-05", "/finance", "/finance/use", `/finance?period=${new Date().getFullYear() - 1}&source=events`, "/finance/spending", `/finance/spending?period=${new Date().getFullYear()}&account=Insurance`, "/finance/stripe", "/finance/staff-time", "/finance/staff-time?months=18", "/store", "/store/products", "/member-community", "/website-events", "/app-events", "/donor-pages", "/donor-pages?tab=sponsor", "/large-events", "/large-events/a6PSAMPLE000001", "/large-events/a6PSAMPLE000001/tables", "/large-events/a6PSAMPLE000001/costs", "/large-events/a6PSAMPLE000002", "/event-signups/701SAMPLE000013AAA", "/events/701SAMPLE000008AAA/door", "/events/701SAMPLE000008AAA/costs", "/events/701SAMPLE000007AAA/costs", "/sponsor-share", "/event-signups", "/event-signups?tab=people", "/event-signups/701SAMPLE000006AAA", "/event-signups/person/003SAMPLE0000104", "/event-signups/person/003SAMPLE0000199", "/menu", "/agents", "/agents?connect=other_user", "/check-in", "/check-in/701SAMPLE000006AAA", "/volunteers", "/volunteers?tab=approve", "/volunteers?tab=find", "/volunteers?tab=map", "/volunteers?tab=map&where=us&area=GA", "/volunteers?tab=map&group=Tech+and+Operations&area=FL-daytona", "/volunteers?tab=find&area=FL-palm-beach&skill=Grant+Writing", "/development", "/development/grants", "/development/report?period=12m", "/development/giving", "/development/giving?year=2025", "/development/giving/003SAMPLE0000011", "/development/giving/001SAMPLE0000013", "/development/thank-yous", "/donor-geography", "/donor-geography?show=shop&level=county&months=24", "/alerts", "/alerts?area=Resiliency", "/alerts/settings"];
 }
 
 /** Choose a made-up picture, drawn in the page: a landscape, so it has to be framed square. */
-async function pickPhoto(page) {
+async function pickPhoto(page, shows = ".photo-controls input[type=range]") {
   const b64 = await page.evaluate(() => {
     const c = document.createElement("canvas");
     c.width = 640;
@@ -56,7 +56,7 @@ async function pickPhoto(page) {
     return c.toDataURL("image/jpeg", 0.9).split(",")[1];
   });
   await page.setInputFiles("input[type=file]", { name: "me.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") });
-  await page.waitForSelector(".photo-controls input[type=range]");
+  await page.waitForSelector(shows);
 }
 
 /** Hides the menu beside the page (or shows it again). The button keeps the focus. A phone's width has no such button. */
@@ -155,6 +155,24 @@ const memberSteps = (t) => [
     await t.page.keyboard.type("sample");
     await t.page.waitForSelector("dialog.find .find-group");
   }],
+  ["/people (results while you type, no button)", async () => {
+    await t.go("/people");
+    await t.page.fill("#q", "o");
+    await t.page.waitForSelector("#q-results .hit, .rows .hit");
+    if (await t.page.locator("form.search button").count()) fail("the Search button is back");
+    if (/[?#]/.test(t.page.url())) fail("the search text reached the address");
+  }],
+  ["/check-in (walk-in search by phone)", async () => {
+    await t.go("/check-in/701SAMPLE000011AAA");
+    await t.page.fill("#walkin-q", "55");
+    await t.page.waitForSelector("#walkin-q >> xpath=ancestor::section//li");
+  }],
+  ["/large-events (adding someone to a table, while you type)", async () => {
+    await t.go("/large-events/a6PSAMPLE000001/tables");
+    const add = t.page.locator("section", { has: t.page.locator("#ep-add") });
+    await add.locator("input[type=search]").fill("jo");
+    await add.locator("li .hit").first().waitFor();
+  }],
   ["/people (menu hidden, and still hidden on the next page)", async () => {
     await t.go("/");
     await foldMenu(t.page, "hidden");
@@ -248,6 +266,17 @@ const memberSteps = (t) => [
     await t.page.locator("button", { hasText: "Publish to donors" }).click();
     await t.page.waitForSelector(".dp-list [role=alert]");
   }],
+  ["/store/products (adding a product, with problems)", async () => {
+    await t.go("/store/products");
+    await t.page.click("button:has-text('Add a product')");
+    await t.page.click(".shop-form button[type=submit]");
+    await t.page.waitForSelector(".shop-form .error");
+  }],
+  ["/store/products (changing one with sizes)", async () => {
+    await t.go("/store/products");
+    await t.page.locator(".shop-rows > li", { hasText: "Hoodie" }).getByRole("button", { name: /Change/ }).click();
+    await t.page.waitForSelector(".shop-form .shop-offer");
+  }],
   ["/donor-pages (adding an event to sponsor, with problems; donors' view open)", async () => {
     await t.go("/donor-pages?tab=sponsor");
     await t.page.click("text=Add something to sponsor");
@@ -259,9 +288,29 @@ const memberSteps = (t) => [
   }],
   ["/donor-pages (framing a photo of a dog)", async () => {
     await t.go("/donor-pages?tab=sponsor");
-    await t.page.locator(".dp-list button", { hasText: /photo/ }).first().click();
+    await t.page.locator(".dp-list button", { hasText: /main photo/ }).first().click();
     await t.page.waitForSelector("input[type=file]");
     await pickPhoto(t.page);
+  }],
+  ["/donor-pages (adding a photo of what gifts pay for)", async () => {
+    await t.go("/donor-pages?tab=sponsor");
+    const row = t.page.locator(".dp-list > li").first();
+    await row.locator("button", { hasText: /hotos and videos/ }).click();
+    await pickPhoto(t.page, ".sp-picked");
+    await row.locator(".sp-add input:not([type=file])").fill("New gear");
+    await row.locator(".sp-add button[type=submit]").click();
+    await t.page.waitForSelector(".sp-manage .sp-shot");
+    await row.locator(".sp-manage button", { hasText: "Take off" }).first().click();
+    await row.locator(".dp-preview summary").click();
+    await t.page.waitForSelector(".sp-gallery .sp-shot");
+  }],
+  ["/sponsor-share (a photo, box not ticked)", async () => {
+    await t.go("/sponsor-share");
+    await t.page.getByLabel("Sponsor", { exact: true }).fill("Sample Hardware Co.");
+    await t.page.getByLabel("Event", { exact: true }).fill("Winter Pantry Day");
+    await pickPhoto(t.page, ".share-photos img");
+    await t.page.click("button:has-text('Download photos')");
+    await t.page.waitForSelector(".error");
   }],
   ["/event-signups (a note, nothing filled in, staff)", async () => {
     await t.go("/event-signups/701SAMPLE000006AAA");
@@ -316,8 +365,8 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".wc-try");
     await t.page.$$eval("details.wc-try", (ds) => ds.forEach((d) => { d.open = true; }));
   }],
-  ["/fitness (a new workout with problems)", async () => {
-    await t.go("/fitness");
+  ["/fitness?tab=workouts (a new workout with problems)", async () => {
+    await t.go("/fitness?tab=workouts");
     await t.page.click("button:has-text('Add a workout')");
     await t.page.click(".fit-form button[type=submit]");
     await t.page.waitForSelector(".fit-form [role=alert]");
@@ -468,19 +517,21 @@ const memberSteps = (t) => [
   }],
   ["/staff-access (giving a private role, no reason yet)", async () => {
     await t.go("/staff-access");
-    await t.page.click('details.grant:has-text("Riley Sample") summary');
-    await t.page.locator('details.grant:has-text("Riley Sample")').getByLabel("Development", { exact: true }).check();
-    await t.page.click(".sa-form button[type=submit]");
-    await t.page.waitForSelector(".sa-form [role=alert]");
+    const riley = t.page.locator('details.grant:has-text("Riley Sample")');
+    await riley.locator("> summary").click();
+    await riley.locator(".sa-fold > summary", { hasText: "Money" }).click();
+    await riley.getByLabel("Development", { exact: true }).check();
+    await riley.locator(".sa-bar.dirty").waitFor();
   }],
   ["/staff-access (a role given, every person open)", async () => {
     // The passes share one sample store: whichever way weekly checks stands, change it.
     await t.go("/staff-access");
     const riley = t.page.locator('details.grant:has-text("Riley Sample")');
-    await riley.locator("summary").click();
+    await riley.locator("> summary").click();
+    await riley.locator(".sa-fold > summary", { hasText: "Private program" }).click();
     await riley.getByLabel("Weekly checks", { exact: true }).click();
-    await t.page.fill(".sa-form textarea", "Sample: helps with Resiliency classes.");
-    await t.page.click(".sa-form button[type=submit]");
+    await riley.locator(".sa-bar input").fill("Sample: helps with Resiliency classes.");
+    await riley.locator(".sa-bar button[type=submit]").click();
     // Done, or refused because another pass did the same thing first (said in the form, or at the top if the form is gone).
     await t.page.waitForSelector(".sa-result, [role=alert]");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
@@ -488,26 +539,28 @@ const memberSteps = (t) => [
   ["/staff-access (select all, not saved)", async () => {
     await t.go("/staff-access");
     const riley = t.page.locator('details.grant:has-text("Riley Sample")');
-    await riley.locator("summary").click();
+    await riley.locator("> summary").click();
     await riley.locator("button", { hasText: "Select all" }).click();
-    await t.page.waitForSelector(".sa-form");
+    await t.page.waitForSelector(".sa-list");
+    await t.page.$$eval("details.sa-fold", (ds) => ds.forEach((x) => { x.open = true; }));
   }],
   ["/staff-access (choosing a track)", async () => {
     await t.go("/staff-access");
     const riley = t.page.locator('details.grant:has-text("Riley Sample")');
-    await riley.locator("summary").click();
-    await riley.locator(".sa-give .btn-line", { hasText: "Canine operations" }).click();
-    await t.page.waitForSelector(".sa-form");
+    await riley.locator("> summary").click();
+    await riley.getByLabel("Canine operations", { exact: true }).check();
+    await riley.locator(".sa-bar.dirty").waitFor();
   }],
   ["/staff-access (a track given or taken away)", async () => {
     // Shared by the passes, like the role above: whichever way it stands, change it.
     await t.go("/staff-access");
     const jordan = t.page.locator('details.grant:has-text("Jordan Sample")');
-    await jordan.locator("summary").click();
-    if (await jordan.locator(".sa-track").count()) await jordan.locator(".sa-track .btn-line").click();
-    else await jordan.locator(".sa-give .btn-line", { hasText: "Community relations" }).click();
-    await t.page.fill(".sa-form textarea", "Sample: runs events and volunteers.");
-    await t.page.click(".sa-form button[type=submit]");
+    await jordan.locator("> summary").click();
+    const community = jordan.getByLabel("Community relations", { exact: true });
+    if (await community.isChecked()) await jordan.getByLabel("No track", { exact: true }).check();
+    else await community.check();
+    await jordan.locator(".sa-bar input").fill("Sample: runs events and volunteers.");
+    await jordan.locator(".sa-bar button[type=submit]").click();
     // Done, or refused because another pass changed Jordan first (said in the form, or at the top if the form is gone).
     await t.page.waitForSelector(".sa-result, [role=alert]");
     await t.page.$$eval("details.grant", (ds) => ds.forEach((x) => { x.open = true; }));
@@ -572,6 +625,30 @@ const memberSteps = (t) => [
     await t.page.click("form button[type=submit]");
     await t.page.waitForSelector("h1:has-text('Almost there')");
     await t.page.unroute("**/api/member/signup/finish");
+  }],
+  ["/large-events (every form on the plan open)", async () => {
+    await t.go("/large-events/a6PSAMPLE000001");
+    for (const b of ["Change these", "Add an event", "Add an emergency contact", "Add a job", "Add a contact"]) await t.page.click(`text=${b}`);
+    await t.page.waitForSelector(".ep-edit option:has-text('Sample Benefit Dinner')", { state: "attached" });
+  }],
+  ["/large-events (a guest's card and table, staff)", async () => {
+    await t.go("/large-events/a6PSAMPLE000001/tables");
+    const g = t.page.locator(".ep-guest");
+    await g.nth(0).locator("button", { hasText: "Their card" }).click();
+    await g.nth(1).locator("button", { hasText: "Move" }).click();
+    await t.page.waitForSelector(".ep-guest textarea");
+  }],
+  ["/large-events (a cost being added)", async () => {
+    await t.go("/large-events/a6PSAMPLE000001/costs");
+    await t.page.click("text=Add a cost without a receipt");
+    await t.page.waitForSelector(".ep-edit form");
+  }],
+  ["/member/events (their table, and their card being written)", async () => {
+    await t.go("/api/member/sample");
+    await t.go("/member/events");
+    await t.page.locator("button", { hasText: /my card/ }).click();
+    await t.page.locator("form label.check").first().click();
+    await t.page.waitForSelector("form textarea");
   }],
   ["/member/class (a place held for someone waiting)", async () => {
     await t.go("/api/member/sample/waiting");
@@ -678,6 +755,15 @@ const memberSteps = (t) => [
     await t.go("/member/sponsor");
     await t.page.waitForSelector(".sp-card .sp-mine");
   }],
+  ["/member/shop (things in the cart)", async () => {
+    await t.go("/member/shop");
+    for (const name of ["Hoodie", "Coin"]) await t.page.locator(".shop-card", { hasText: name }).getByRole("button").click();
+    await t.page.waitForSelector(".shop-lines li:nth-child(2)");
+  }],
+  ["/member/shop (checking out with sample data)", async () => {
+    await t.page.click(".shop-cart .btn-red");
+    await t.page.waitForSelector(".shop-cart .error");
+  }],
   ["/member/events (largest text)", async () => {
     await t.go("/member/events");
     await t.page.waitForSelector(".event-cards");
@@ -696,6 +782,11 @@ const memberSteps = (t) => [
   ["/member/sponsor (largest text)", async () => {
     await t.go("/member/sponsor");
     await t.page.waitForSelector(".member[data-text='3'] .sp-card");
+  }],
+  ["/member/shop (largest text)", async () => {
+    await t.go("/member/shop");
+    await t.page.locator(".shop-card").first().getByRole("button").click();
+    await t.page.waitForSelector(".member[data-text='3'] .shop-lines li");
   }],
   ["/member (home, largest text)", async () => {
     await t.go("/member");
@@ -810,12 +901,12 @@ const memberSteps = (t) => [
     await t.go("/member/giving");
     await t.page.waitForSelector(".giving-total");
   }],
-  ["/member/course", async () => {
-    await t.go("/member/course");
-    await t.page.waitForSelector(".weeks");
+  ["/member/class (about the course open)", async () => {
+    await t.go("/member/class");
+    await t.page.click("summary:has(#about-h)");
   }],
-  ["/check-in/701SAMPLE0000001 (checked in, hours open, walk-in error)", async () => {
-    await t.go("/check-in/701SAMPLE0000001");
+  ["/check-in/701SAMPLE000011AAA (checked in, hours open, walk-in error)", async () => {
+    await t.go("/check-in/701SAMPLE000011AAA");
     await t.page.waitForSelector(".vol-list");
     const tap = t.page.locator(".vol-acts .btn-red").first();
     if (await tap.count()) { await tap.click(); await t.page.waitForSelector(".said .ok, [role=alert]"); }
@@ -824,23 +915,26 @@ const memberSteps = (t) => [
     await t.page.click(".walkin-form button[type=submit]");
     await t.page.waitForSelector("[role=alert]");
   }],
-  ["/check-in/701SAMPLE0000001/scan (no camera)", async () => {
-    await t.go("/check-in/701SAMPLE0000001/scan");
+  ["/check-in/701SAMPLE000011AAA/scan (no camera)", async () => {
+    await t.go("/check-in/701SAMPLE000011AAA/scan");
     await t.page.waitForSelector(".scan-box p, .scan-box .panel");
   }],
-  ["/volunteers (changing hours, a volunteer's link and certificate)", async () => {
-    await t.go("/volunteers");
+  ["/volunteers?tab=approve (changing hours)", async () => {
+    await t.go("/volunteers?tab=approve");
     await t.page.waitForSelector(".work-rows");
     const change = t.page.locator(".work-rows button", { hasText: "Change" }).first();
     await change.click();
     await t.page.locator(".work-rows button", { hasText: "Don\u2019t count" }).first().click();
-    const link = t.page.locator("section", { has: t.page.locator("#hours-link") });
-    await link.locator("input[type=search]").fill("Jordan");
-    await link.locator("form button[type=submit]").click();
-    await link.locator("button", { hasText: "Pick" }).first().click();
-    await link.locator("button", { hasText: "Copy the link" }).click();
-    await link.locator("#work-link").waitFor();
   }],
+  ...[["Add event hours", "#hours-event"], ["Add other work", ".work-fields"], ["Send their link", "#work-link"], ["Make a certificate", ".cert-pick"]].map(([job, shows]) => [`/volunteers (one volunteer: ${job.toLowerCase()})`, async () => {
+    await t.go("/volunteers");
+    const one = t.page.locator("section", { has: t.page.locator("#one-volunteer") });
+    await one.locator("input[type=search]").fill("Jordan");
+    await one.locator("button", { hasText: "Pick" }).first().click();
+    await one.locator(".chip", { hasText: job }).click();
+    if (shows === "#work-link") await one.locator("button", { hasText: "Copy the link" }).click();
+    await one.locator(shows).waitFor();
+  }]),
   ["/hours (a volunteer's own link)", async () => {
     const url = await t.page.evaluate(async () => {
       const r = await fetch("/api/volunteer-hours/link", { method: "POST", headers: { "Content-Type": "application/json", "X-WCF-App": "1" }, body: JSON.stringify({ contactId: "003SAMPLE0000101", email: false }) });
@@ -1023,6 +1117,16 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".sent");
     await t.page.waitForSelector(".due-list");
   }],
+  ["/member/dog (sending a photo)", async () => {
+    await t.page.click(".choices-3 button:has-text('Send a photo')");
+    await t.page.setInputFiles("input[type=file][multiple]", { name: "practice.png", mimeType: "image/png", buffer: Buffer.from("sample") });
+    await t.page.waitForSelector("button:has-text('Send photo or video')");
+  }],
+  ["/member/dog (the new record for one that is due)", async () => {
+    await t.page.click(".due-list button");
+    await t.page.setInputFiles("div:not([hidden]) > section[aria-labelledby=record-h] input[type=file]", { name: "record.png", mimeType: "image/png", buffer: Buffer.from("sample") });
+    await t.page.waitForSelector("section[aria-labelledby=record-h] .due-fields");
+  }],
   ["/member/dog (fixing a record's next due date)", async () => {
     await t.go("/member/dog");
     await t.page.waitForSelector(".sent");
@@ -1052,12 +1156,24 @@ const memberSteps = (t) => [
   }],
   ["/member/practice", async () => {
     await t.go("/member/practice");
-    await t.page.waitForSelector(".skill-grid");
-    await t.page.waitForSelector(".weeks");
+    await t.page.waitForSelector(".cmds");
+    await t.page.waitForSelector(".week-lines");
   }],
-  ["/member/practice (missing minutes)", async () => {
+  ["/member/practice (missing minutes, another day and a note)", async () => {
+    await t.page.click("form button:has-text('Change')");
+    await t.page.click("form button:has-text('Add a note')");
+    await t.page.click("form button:has-text('More commands')");
+    if (await t.page.$(".list-more button")) await t.page.click(".list-more button");
     await t.page.click("form .btn-red");
     await t.page.waitForSelector("form [role=alert], form .error, form .notice-plain");
+  }],
+  ["/member/practice/sit (a command with its lesson)", async () => {
+    await t.go("/member/practice/sit");
+    await t.page.waitForSelector(".ls-slide");
+  }],
+  ["/member/practice/down (no lesson yet)", async () => {
+    await t.go("/member/practice/down");
+    await t.page.waitForSelector("#level-h");
   }],
   ["/member/dog (fixing a receipt)", async () => {
     await t.go("/member/dog");
@@ -1075,15 +1191,32 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".mods");
   }],
   ["/member/training/0 (passed, with answers)", async () => {
-    await t.go("/member/training/0");
-    await t.page.waitForSelector(".review");
+    await t.go("/member/training/0?tab=quiz");
+    await t.page.waitForSelector(".review", { state: "visible" });
+  }],
+  ["/member/training/0 (signed)", async () => {
+    await t.go("/member/training/0?tab=sign");
+    await t.page.waitForSelector("#sign-h", { state: "visible" });
+  }],
+  ["/member/training/1 (lesson, every kind of note)", async () => {
+    await t.go("/member/training/1?part=2");
+    await t.page.waitForSelector(".ls-held");
+  }],
+  ["/member/training/1 (lesson, a table)", async () => {
+    await t.page.click(".ls-nav .btn-red >> nth=0");
+    await t.page.waitForSelector(".ls-table");
+  }],
+  ["/member/training/1 (lesson, its last part with the files)", async () => {
+    await t.page.click(".ls-nav .btn-red >> nth=0");
+    await t.page.waitForSelector("#read-h");
   }],
   ["/member/training/1 (quiz)", async () => {
-    await t.go("/member/training/1");
+    await t.page.click(".ls-nav .btn-red:has-text('Go to the quiz') >> nth=0");
+    await t.page.click("button:has-text('Start the quiz')");
     await t.page.waitForSelector(".quiz");
   }],
   ["/member/training/1 (unanswered)", async () => {
-    await t.page.click(".quiz ~ button[type=submit], form .btn-red");
+    await t.page.click(".quiz ~ button[type=submit]");
     await t.page.waitForSelector(".q-missing");
   }],
   ["/member/training/2 (locked)", async () => {
@@ -1139,7 +1272,7 @@ const memberSteps = (t) => [
   ["/member/class (menu arranging, a group open, a page pinned)", async () => {
     await t.go("/member/class");
     if (t.page.viewportSize().width < 1000) await t.page.click(".menu-btn");
-    await arrangeMenu(t.page, ".member-nav", "Resiliency", "The course");
+    await arrangeMenu(t.page, ".member-nav", "Resiliency", "Weekly checks");
   }],
   ["/member/account (largest text)", async () => {
     await t.go("/member/account");

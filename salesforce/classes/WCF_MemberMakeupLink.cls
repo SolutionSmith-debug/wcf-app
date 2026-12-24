@@ -18,6 +18,9 @@
 global without sharing class WCF_MemberMakeupLink {
     /** Weeks 1 to 6 have a make-up (WCF_Makeup.createRows). */
     static final Integer LAST_WEEK = 6;
+    /** Tests keep the email here instead of sending it: a sandbox may have email switched off. */
+    @TestVisible static List<Messaging.SingleEmailMessage> testSent = new List<Messaging.SingleEmailMessage>();
+    @TestVisible static String testError;
 
     @HttpPost
     global static void doPost() {
@@ -49,9 +52,22 @@ global without sharing class WCF_MemberMakeupLink {
         if (String.isBlank(a.Enrollment__r.Contact__r.Email)) return 'no_email';
         // Someone who missed an earlier class too reads different words about what happens if this one isn't finished.
         Boolean repeat = a.Makeup_Required__c == true && WCF_ResiliencyOps.priorNoShowContacts(new Set<Id>{ cid }, a.Enrollment__r.Cohort__c).contains(cid);
-        List<Messaging.SendEmailResult> r = Messaging.sendEmail(
-            new List<Messaging.SingleEmailMessage>{ WCF_Makeup.email(a.Makeup_Video__r, a, false, repeat) }, false);
-        return r[0].isSuccess() ? null : 'not_sent';
+        String problem = deliver(WCF_Makeup.email(a.Makeup_Video__r, a, false, repeat));
+        if (problem == null) return null;
+        System.debug(LoggingLevel.ERROR, 'WCF_MemberMakeupLink not sent: ' + problem);
+        return 'not_sent';
+    }
+
+    /** null when Salesforce took it, else why not. */
+    static String deliver(Messaging.SingleEmailMessage m) {
+        if (Test.isRunningTest()) {
+            if (testError == null) testSent.add(m);
+            return testError;
+        }
+        try {
+            Messaging.SendEmailResult r = Messaging.sendEmail(new List<Messaging.SingleEmailMessage>{ m }, false)[0];
+            return r.isSuccess() ? null : r.getErrors()[0].getMessage();
+        } catch (Exception e) { return e.getMessage(); }
     }
 
     static Attendance__c openMakeup(Id cid, Integer week, DateTime now) {

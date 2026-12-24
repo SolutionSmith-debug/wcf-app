@@ -4,12 +4,13 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { FundUse } from "../components/FundUse";
 import { Section } from "../components/Section";
 import { SponsorCard } from "../components/SponsorCard";
+import { SponsorMedia } from "../components/SponsorMedia";
 import {
   FUND_MAX, KINDS, LISTING_MAX, PARTS, PART_MEANS, PART_NAME, STOPPED, listingProblems, oneLine, percentOf, prose, readMoney, reportProblems, totalOf,
   type FundReport, type Kind, type ListingInput, type Part, type ReportInput, type StaffListing, type StaffReport, type StaffSponsors,
 } from "../lib/donor-pages";
 import {
-  donorPagesError, getFunds, getSponsors, photoUrl, publishReport, removePhoto, removeReport, saveListing, savePhoto, saveReport, takeDownReport, turnListing,
+  donorPagesError, getFunds, getSponsors, listingMedia, photoUrl, publishReport, removePhoto, removeReport, saveListing, savePhoto, saveReport, takeDownReport, turnListing,
 } from "../lib/donor-pages-api";
 import { etTime, money, shortDate } from "../lib/format";
 import { onLink } from "../lib/router";
@@ -62,7 +63,7 @@ function useChange(reload: () => void) {
       reload();   // show how things stand now, whatever happened
     }
   };
-  return { busy, msg, clear: () => setMsg(null), run };
+  return { busy, msg, clear: () => setMsg(null), run, reload };
 }
 type Change = ReturnType<typeof useChange>;
 
@@ -316,8 +317,8 @@ function Lines({ part, p, id, onChange, newKey }: { part: Part; p: TypedPart; id
 
 // ── sponsorships ─────────────────────────────────────────────────────────────
 
-const KIND: Record<Kind, string> = { Dog: "A dog", Event: "An event", Item: "Something WCF needs" };
-const TAG: Record<Kind, string> = { Dog: "Dog", Event: "Event", Item: "Item" };
+const KIND: Record<Kind, string> = { Dog: "A dog", Program: "A program", Event: "An event", Item: "Something WCF needs" };
+const TAG: Record<Kind, string> = { Dog: "Dog", Program: "Program", Event: "Event", Item: "Item" };
 
 function Sponsors() {
   const { data: d, err, reload } = useData(getSponsors, "donor-sponsors", { keep: true, text: donorPagesError });
@@ -332,7 +333,7 @@ function Sponsors() {
     return bad;
   };
   const rows = (list: StaffListing[]) => <ul className="dp-list">{list.map((l) => <li key={l.id}><Listing l={l} change={change} onEdit={() => { change.clear(); setEdit(l.id); }} /></li>)}</ul>;
-  const off = !d.forms.dog && !d.forms.other ? "a sponsorship" : !d.forms.dog ? "a sponsorship for a dog" : !d.forms.other ? "a sponsorship for an event or an item" : null;
+  const off = !d.forms.dog && !d.forms.other ? "a sponsorship" : !d.forms.dog ? "a sponsorship for a dog" : !d.forms.other ? "a sponsorship for a program, an event or an item" : null;
   return (
     <>
       {err && <p className="error" role="alert">{err}</p>}
@@ -355,7 +356,7 @@ function Sponsors() {
 }
 
 function Listing({ l, change, onEdit }: { l: StaffListing; change: Change; onEdit: () => void }) {
-  const [ask, setAsk] = useState<"open" | "close" | "photo" | null>(null);
+  const [ask, setAsk] = useState<"open" | "close" | "photo" | "media" | null>(null);
   // Goes in the picture's address, so a new picture isn't mistaken for the last one.
   const [v, setV] = useState(() => Date.now());
   const name = <span className="sr-only"> {l.title}</span>;
@@ -368,7 +369,7 @@ function Listing({ l, change, onEdit }: { l: StaffListing; change: Change; onEdi
       {l.status === "Open" && l.stopped && <p className="notice-plain">{STOPPED[l.stopped]}</p>}
       <details className="dp-preview">
         <summary>See it as donors do<span className="sr-only">: {l.title}</span></summary>
-        <div className="panel"><SponsorCard l={l} photo={l.photo ? photoUrl(l, v) : null} /></div>
+        <div className="panel"><SponsorCard l={l} photo={l.photo ? photoUrl(l, v) : null} media={listingMedia(l)} closed={l.status === "Closed"} /></div>
       </details>
       {ask === "open" ? (
         <Ask text={`Donors will see ${l.title} and can sponsor it. Once someone gives, what a gift pays for and what happens if plans change can't be changed.`} yes="Open to donors" busy={change.busy} onNo={() => setAsk(null)}
@@ -378,10 +379,13 @@ function Listing({ l, change, onEdit }: { l: StaffListing; change: Change; onEdi
           onYes={() => void go(() => turnListing(l, "close"), `${l.title} is closed.`)} />
       ) : ask === "photo" ? (
         <Photo l={l} busy={change.busy} onCancel={() => setAsk(null)} onSave={(jpeg) => go(() => savePhoto(l, jpeg), `The photo of ${l.title} is saved.`)} onRemove={() => go(() => removePhoto(l), `The photo of ${l.title} is gone.`)} />
+      ) : ask === "media" ? (
+        <SponsorMedia l={l} onDone={() => setAsk(null)} onChanged={change.reload} />
       ) : (
         <div className="row-actions">
           <button type="button" className="btn-line" onClick={onEdit}>Edit{name}</button>
-          <button type="button" className="btn-line" onClick={() => { change.clear(); setAsk("photo"); }}>{l.photo ? "Change photo" : "Add a photo"}{name}</button>
+          <button type="button" className="btn-line" onClick={() => { change.clear(); setAsk("photo"); }}>{l.photo ? "Change main photo" : "Add a main photo"}{name}</button>
+          <button type="button" className="btn-line" onClick={() => { change.clear(); setAsk("media"); }}>{l.media.length > 0 ? `Photos and videos (${l.media.length})` : "Add photos and videos"}{name}</button>
           {l.status === "Open" ? <button type="button" className="btn-line" onClick={() => setAsk("close")}>Close{name}</button>
             : <button type="button" className="btn-line" onClick={() => setAsk("open")}>{l.status === "Closed" ? "Open again" : "Open to donors"}{name}</button>}
         </div>
@@ -417,6 +421,7 @@ function Photo({ l, busy, onSave, onRemove, onCancel }: { l: StaffListing; busy:
 
 const FALLBACK: Record<Kind, string> = {
   Dog: "WCF uses the gift for the other dogs in the program.",
+  Program: "If the program changes, or raises more than it needs, WCF uses the gift for its other programs for veterans and first responders.",
   Event: "If the event can't go ahead, or raises more than it needs, WCF uses the gift for its other events for veterans and first responders.",
   Item: "If WCF can't buy it, or raises more than it needs, WCF uses the gift for its programs.",
 };
@@ -507,7 +512,7 @@ function ListingForm({ l, d, onSave, onCancel }: { l: StaffListing | null; d: St
       </div>
       <div className="field">
         <label htmlFor={f("purpose")}>What a gift pays for</label>
-        <input id={f("purpose")} value={v.purpose} maxLength={LISTING_MAX.purpose} disabled={locked} placeholder={v.kind === "Dog" ? "Food, vet care, equipment and training" : ""} onChange={(e) => set("purpose", e.target.value)} />
+        <input id={f("purpose")} value={v.purpose} maxLength={LISTING_MAX.purpose} disabled={locked} placeholder={v.kind === "Dog" ? "Food, vet care, equipment and training" : v.kind === "Program" ? "Instructors, workbooks and class materials" : ""} onChange={(e) => set("purpose", e.target.value)} />
       </div>
       <div className="field">
         <label htmlFor={f("fallback")}>What happens if plans change</label>

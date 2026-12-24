@@ -57,6 +57,6 @@ export function JumpTo({ id, children }: { id: string; children: ReactNode }) {
   return <a href={`#${id}`} onClick={go}>{children}</a>;
 }
 
-export function PersonLink({ id, name }: { id: string | null; name: string }) {
+export function PersonLink({ id, name }: { id: string | null; name: ReactNode }) {
   return id ? <a href={`/person/${id}`} className="plink" onClick={onLink}>{name}</a> : <span>{name}</span>;
 }

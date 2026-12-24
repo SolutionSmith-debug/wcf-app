@@ -32,7 +32,7 @@ const AREAS = {
   signups: { track: "community", label: "Volunteer and donor accounts to approve", one: "volunteer or donor account to approve", many: "volunteer and donor accounts to approve", page: "People", href: "/people#accounts" },
   orders: { track: "community", label: "Shop orders", one: "shop order", many: "shop orders", page: "Store orders", href: "/store" },
   volunteerHours: { track: "community", label: "Volunteer hours to add", one: "volunteer without hours yet", many: "volunteers without hours yet", page: "Event check-in", href: "/check-in" },
-  hoursToApprove: { track: "community", label: "Volunteer hours to approve", one: "entry of volunteer hours to approve", many: "entries of volunteer hours to approve", page: "Volunteers", href: "/volunteers#hours-waiting" },
+  hoursToApprove: { track: "community", label: "Volunteer hours to approve", one: "entry of volunteer hours to approve", many: "entries of volunteer hours to approve", page: "Volunteers", href: "/volunteers?tab=approve" },
   grants: { track: "fundraising", label: "Grant reports due", one: "grant report due", many: "grant reports due", page: "Grants", href: "/development/grants#gr-due" },
   recurring: { track: "fundraising", label: "Recurring gifts to check", one: "recurring gift to check", many: "recurring gifts to check", page: "Development", href: "/development#dev-recurring" },
   thanks: { track: "fundraising", label: "Donor thank-yous", one: "donor to thank", many: "donors to thank", page: "Thank-yous", href: "/development/thank-yous" },
