@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Coach__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>A moderator named this person a class coach on the app's Member community page.</description>
+    <label>Class Coach</label>
+    <trackHistory>true</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

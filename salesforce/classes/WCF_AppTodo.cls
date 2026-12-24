@@ -361,11 +361,11 @@ global with sharing class WCF_AppTodo {
     static final Records SYS = new Records();
     /** Community posts are private records: counted in system mode, only after the moderator check in rowsFor. */
     without sharing class Records {
-        /** Posts waiting to be read, shown ones a member reported, and reported private messages. A moderator's own, as a participant, are left out. */
+        /** Posts waiting to be read (one waiting for the yes of the person it is about isn't staff's to do), shown ones a member reported, and reported private messages. A moderator's own, as a participant, are left out. */
         List<Object> posts() {
             Map<Id, DateTime> at = new Map<Id, DateTime>();
             for (WCF_Community_Post__c p : [SELECT Id, Author__c, CreatedDate FROM WCF_Community_Post__c WHERE Status__c = :WCF_Forum.WAITING
-                    ORDER BY CreatedDate ASC LIMIT 1000]) if (!WCF_AppSafety.isOwn(p.Author__c)) at.put(p.Id, p.CreatedDate);
+                    AND (Held_For__c = null OR Held_For__c != :WCF_Forum.HELD_YES) ORDER BY CreatedDate ASC LIMIT 1000]) if (!WCF_AppSafety.isOwn(p.Author__c)) at.put(p.Id, p.CreatedDate);
             for (WCF_Community_Report__c r : [SELECT Post__c, Post__r.Author__c, CreatedDate FROM WCF_Community_Report__c
                     WHERE Status__c = :WCF_Forum.REPORT_OPEN AND Post__r.Status__c = :WCF_Forum.SHOWN ORDER BY CreatedDate ASC LIMIT 1000])
                 if (!at.containsKey(r.Post__c) && !WCF_AppSafety.isOwn(r.Post__r.Author__c)) at.put(r.Post__c, r.CreatedDate);

@@ -4,6 +4,8 @@
  *
  *   GET  /services/apexrest/wcfmembermessages/v1/list?contact=<Contact Id>
  *        Whether messages are on here, the member's own choice, their conversations, who they can write to, who they blocked.
+ *   GET  /services/apexrest/wcfmembermessages/v1/contacts?contact=<Contact Id>    coaches and alumni open to being contacted (WCF_ForumContacts)
+ *   POST /services/apexrest/wcfmembermessages/v1/listed  {"contact","on","help","version"}    be on that list, or come off it
  *   POST /services/apexrest/wcfmembermessages/v1/turn    {"contact","on","version"}      take messages, or stop
  *   POST /services/apexrest/wcfmembermessages/v1/open    {"contact","version","talk"|"person","before":{"at","id"}}   read one conversation
  *   POST /services/apexrest/wcfmembermessages/v1/send    {"contact","version","talk"|"person","text","workout"}   workout = one of their own: the message keeps a copy
@@ -14,6 +16,8 @@
  * WHO. Two people in the same class, or two graduates (Seth, Dec 24 2026, opened to classmates: "Private messages open to
  * people still in a class, with the same turn-on step, reports and blocking graduates have"), and only two who have both
  * read how messages work and turned them on. Nobody outside a class or the graduates has messages (circles below).
+ * One exception (Seth and A.J., Dec 24 2026): a coach or a graduate who said they are open to being contacted can be written to by
+ * anyone in a class or finished, and that conversation then goes on between the two.
  * Someone who hasn't, who switched them off, who left the program or who blocked this member all read the same to them:
  * not in the list, and "not_taking" (409) on a message. Nobody is told they were blocked.
  *
@@ -41,11 +45,12 @@ global without sharing class WCF_MemberMessages {
     global static void doGet() {
         RestRequest req = RestContext.request;
         try {
-            if (route(req.requestURI) != 'list') { WCF_Forum.send(404, WCF_Forum.err('not_found')); return; }
+            String r = route(req.requestURI);
+            if (r != 'list' && r != 'contacts') { WCF_Forum.send(404, WCF_Forum.err('not_found')); return; }
             Id cid = WCF_Forum.contactId(req.params.get('contact'));
             if (cid == null || req.params.size() != 1) { WCF_Forum.send(400, WCF_Forum.err('bad_request')); return; }
             if (WCF_Forum.takenOut(cid) == null) { WCF_Forum.send(404, WCF_Forum.err('not_found')); return; }
-            WCF_Forum.send(200, lists(cid));
+            WCF_Forum.send(200, r == 'list' ? lists(cid) : WCF_ForumContacts.listFor(cid));
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_MemberMessages GET ' + e.getTypeName() + ': ' + e.getMessage());
             WCF_Forum.send(500, WCF_Forum.err('server_error'));
@@ -58,7 +63,7 @@ global without sharing class WCF_MemberMessages {
         Savepoint sp;
         try {
             String r = route(req.requestURI);
-            if (!new Set<String>{ 'turn', 'open', 'send', 'report', 'remove', 'block' }.contains(r) || !req.params.isEmpty()) {
+            if (!new Set<String>{ 'turn', 'open', 'send', 'report', 'remove', 'block', 'listed' }.contains(r) || !req.params.isEmpty()) {
                 WCF_Forum.send(404, WCF_Forum.err('not_found')); return;
             }
             Map<String, Object> b = WCF_Forum.body(req);
@@ -66,10 +71,10 @@ global without sharing class WCF_MemberMessages {
             if (cid == null) { WCF_Forum.send(400, WCF_Forum.err('bad_request')); return; }
             if (!allowed(cid)) { WCF_Forum.send(404, WCF_Forum.err('not_found')); return; }
             // Blocking works even while messages are switched off: it also hides the person's posts.
-            if (r == 'block' ? !WCF_Forum.config().open : !isOn()) { WCF_Forum.send(409, WCF_Forum.err('closed')); return; }
+            if (r == 'block' || (r == 'listed' && b.get('on') == false) ? !WCF_Forum.config().open : !isOn()) { WCF_Forum.send(409, WCF_Forum.err('closed')); return; }
             sp = Database.setSavepoint();
             Map<String, Object> out = r == 'turn' ? turn(cid, b) : r == 'open' ? open(cid, b) : r == 'send' ? write(cid, b)
-                : r == 'report' ? report(cid, b) : r == 'remove' ? remove(cid, b) : block(cid, b);
+                : r == 'report' ? report(cid, b) : r == 'remove' ? remove(cid, b) : r == 'listed' ? WCF_ForumContacts.choose(cid, b) : block(cid, b);
             out.put('contactId', cid);
             WCF_Forum.send(200, out);
         } catch (WCF_Forum.StopException s) {
@@ -118,7 +123,7 @@ global without sharing class WCF_MemberMessages {
         return false;
     }
     static Boolean allowed(Id cid) { return circles(new Set<Id>{ cid }).containsKey(cid); }
-    /** Of these people, the ones in this member's class or, once this member has finished, the other graduates. */
+    /** Of these people, the ones in this member's class or, once this member has finished, the other graduates; then anyone open to being contacted, and whoever they already write with because one of them was. */
     static Set<Id> peers(Id cid, Set<Id> others) {
         Set<Id> out = new Set<Id>(), both = new Set<Id>(others);
         both.remove(null);
@@ -127,7 +132,11 @@ global without sharing class WCF_MemberMessages {
         Set<Id> asked = new Set<Id>(both);
         both.add(cid);
         Map<Id, Set<String>> all = circles(both);
-        for (Id o : asked) if (meet(all, cid, o)) out.add(o);
+        if (!all.containsKey(cid)) return out;
+        Set<Id> rest = new Set<Id>();
+        for (Id o : asked) if (meet(all, cid, o)) out.add(o); else if (all.containsKey(o)) rest.add(o);
+        out.addAll(WCF_ForumContacts.open(rest, all));
+        out.addAll(WCF_ForumContacts.begun(cid, rest));
         return out;
     }
     /** The same, without anyone this member blocked: whose conversation shows. */
@@ -155,12 +164,12 @@ global without sharing class WCF_MemberMessages {
     }
 
     /** This member has messages on, and agreed to the words as they are today. */
-    static Boolean takes(Id cid, Object version) {
+    public static Boolean takes(Id cid, Object version) {
         WCF_Community_Member__c me = WCF_Forum.choices(cid);
         return me != null && me.Messages_On__c && version instanceof String && me.Agreed_Version__c == (String) version;
     }
 
-    static Map<String, Object> card(Contact c, Map<Id, Id> photos) {
+    public static Map<String, Object> card(Contact c, Map<Id, Id> photos) {
         Map<String, Object> out = WCF_Forum.person(c);
         if (out == null) return null;
         out.put('person', c.Id);
@@ -227,7 +236,7 @@ global without sharing class WCF_MemberMessages {
 
     // =========================== one conversation ===========================
 
-    static final String FIELDS = 'Id, Person_A__c, Person_B__c, Read_By_A__c, Read_By_B__c, Last_Message_On__c';
+    static final String FIELDS = 'Id, Person_A__c, Person_B__c, Read_By_A__c, Read_By_B__c, Last_Message_On__c, Open_Contact__c';
     static Id other(WCF_Community_Conversation__c c, Id cid) {
         Id o = c.Person_A__c == cid ? c.Person_B__c : c.Person_A__c;
         return o == cid ? null : o; // two records of one person, merged
@@ -342,11 +351,13 @@ global without sharing class WCF_MemberMessages {
         if (c == null) {
             // Person A is whoever started it.
             if ([SELECT COUNT() FROM WCF_Community_Conversation__c WHERE Person_A__c = :cid AND CreatedDate > :since] >= NEW_DAILY_MAX) throw WCF_Forum.stop(409, 'slow_down');
-            c = new WCF_Community_Conversation__c(Person_A__c = cid, Person_B__c = o);
+            c = new WCF_Community_Conversation__c(Person_A__c = cid, Person_B__c = o, Open_Contact__c = false);
             insert c;
         }
         WCF_Community_Message__c m = new WCF_Community_Message__c(Conversation__c = c.Id, Sender__c = cid, Body__c = text, Workout__c = workout, Status__c = WCF_Forum.SHOWN);
         insert m;
+        // They share no class, so one of them is on the list of people open to being contacted: from here the two can go on writing.
+        if (!c.Open_Contact__c && !meet(circles(both), cid, o)) c.Open_Contact__c = true;
         c.Last_Message_On__c = System.now();
         if (c.Person_A__c == cid) c.Read_By_A__c = c.Last_Message_On__c; else c.Read_By_B__c = c.Last_Message_On__c;
         update c;

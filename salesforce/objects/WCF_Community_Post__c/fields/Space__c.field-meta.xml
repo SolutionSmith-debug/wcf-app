@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Space__c</fullName>
-    <description>Class = the people in one class (Cohort). Graduates = everyone who has finished the course. Group = the graduates who joined one group (Topic Or Group). Board = posts that show to members without their writer's name.</description>
+    <description>Class = the people in one class (Cohort). Graduates = everyone who has finished the course. Group = the graduates who joined one group (Topic Or Group). Board = posts that show to members without their writer's name. WCF and Standard = posts from WCF that everyone in a class and every graduate can read and only WCF writes: news and spotlights, and how a dog should do each thing.</description>
     <label>Space</label>
     <required>false</required>
     <type>Picklist</type>
@@ -28,6 +28,16 @@
                 <fullName>Board</fullName>
                 <default>false</default>
                 <label>Board</label>
+            </value>
+            <value>
+                <fullName>WCF</fullName>
+                <default>false</default>
+                <label>WCF</label>
+            </value>
+            <value>
+                <fullName>Standard</fullName>
+                <default>false</default>
+                <label>Standard</label>
             </value>
         </valueSetDefinition>
     </valueSet>

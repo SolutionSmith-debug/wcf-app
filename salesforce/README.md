@@ -692,13 +692,25 @@ both are settings here, not code, and nothing below is a promise to anyone.
   handle or time of day, and blocking someone or a writer leaving changes nothing they see. Moderators get these posts without the name and ask for
   it one post at a time (`POST writer`), which the app logs. To add it to an org that has the community: the field and the picklist value first,
   then `WCF_Forum`, `WCF_MemberForum`, `WCF_ForumNews`, `WCF_AppForum` and `WCF_ForumTest` together; run `WCF_ForumTest`, `WCF_MessagesTest`.
+- Alumni, posts from WCF and rewards (Seth and A.J., Dec 24 2026). Members read "Alumni" where Salesforce still says Graduates.
+  - Two spaces only WCF writes in, `WCF` and `Standard` in `Space__c`, for everyone in a class and every graduate. Members see each once
+    it has a post, and can't reply or report there.
+  - A post from WCF can carry a title, a photo, a video (`Video__c` is a key in the app's private storage, never a link) and a feature: a Spotlight for a
+    month, or a Reward with what WCF sent. One about a person (`About__c`) waits as "Their yes" until they say yes in the app, and only that shows it.
+    `classes/WCF_ForumFeatures.cls` has the rules. Nothing here counts workouts: staff decide every reward.
+  - `WCF_Community_Member__c` gains Open To Being Contacted (their own switch), Can Help With and Class Coach (a moderator names them).
+    `classes/WCF_ForumContacts.cls` decides who is listed. `WCF_Community_Conversation__c.Open_Contact__c` marks a conversation that began that way.
+  - To add it to an org that has the community: the new fields and the new values of `Space__c` and `Held_For__c` first, then `WCF_Forum`, `WCF_ForumFeatures`,
+    `WCF_ForumContacts`, `WCF_MemberForum`, `WCF_MemberMessages`, `WCF_ForumNews`, `WCF_AppForum`, `WCF_AppTodo`, `WCF_MemberApi` and the tests together, before the app.
+    No permission set changes: the new classes are only called by ones the app already reaches. Run `WCF_ForumTest`, `WCF_MessagesTest`,
+    `WCF_PersonMergeTest`, `WCF_MemberApiTest`, `WCF_MemberPhotoTest`, `WCF_AppTodoTest`.
 - `classes/WCF_Forum.cls` — the rules both sides share: the settings, who is in a space (the same lists as
   `WCF_MemberApi`'s classmates and graduates; a test fails if they drift apart), cleaning a post's text, and watch
   phrases. A watch phrase match only puts the post in front of a moderator (and comes first in their list). It never
   creates an outreach, a flag or any record about the person: a trained person reading the post decides what happens.
 - `classes/WCF_MemberForum.cls` — `/services/apexrest/wcfmemberforum/v1/*` for the member service user (`without
   sharing`; the Contact always comes from the app's session): `GET feed`, `new`, `photo`, `POST page`, `post`,
-  `photo`, `reply`, `report`, `remove`, `group` (join or leave), `seen`, `notices`. A member reaches only their own class's space and, once finished, the graduates' space. Others appear as
+  `photo`, `reply`, `report`, `remove`, `group` (join or leave), `about` (their yes or no to a post about them), `seen`, `notices`. A member reaches only their own class's space and, once finished, the graduates' space. Others appear as
   first name and last initial. Nobody can post while the community is closed, posting is paused, or nobody holds the
   moderator role. 40 posts a day at most per member.
 - `classes/WCF_MemberMessages.cls` — `/services/apexrest/wcfmembermessages/v1/*` for the same service user: the lists, `turn`
@@ -719,7 +731,7 @@ both are settings here, not code, and nothing below is a promise to anyone.
   app's Staff access page (it is in `WCF_AppAccess.ROLES`), never named in this repo.
 - `permissionsets/WCF_Member_Service` gains `WCF_MemberForum` and `WCF_MemberMessages`; `WCF_Super_Admin` gains `WCF_AppForum`.
 - `classes/WCF_ForumTest.cls`, `WCF_MessagesTest.cls` — tests, with made-up people.
-- Deploy order: the nine objects and their fields, the custom permission, `WCF_Forum`, `WCF_MemberForum`,
+- Deploy order: the nine objects and their fields, the custom permission, `WCF_Forum`, `WCF_ForumFeatures`, `WCF_ForumContacts`, `WCF_MemberForum`,
   `WCF_MemberMessages`, `WCF_ForumNews`, `WCF_AppForum`, `WCF_AppTodo`, `WCF_MemberPhoto`, the tests, the changed `WCF_AppAccess`, then the three permission sets. Only then set the app's
   `MEMBER_COMMUNITY` var to "1".
 - Before members are moved over (A.J., Dec 21 2026): a transition date, named moderators with their hours, and a test
