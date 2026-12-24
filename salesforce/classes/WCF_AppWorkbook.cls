@@ -131,7 +131,7 @@ global with sharing class WCF_AppWorkbook {
     }
     static Map<String, Object> question(WCF_Workbook_Entry__c e, Map<String, String> titles, Map<Id, Contact> people) {
         Map<String, Object> v = row(e, titles, people);
-        v.putAll(new Map<String, Object>{ 'answered' => e.Answered__c, 'answer' => e.Answer__c, 'answeredBy' => e.Answered_By__r.Name, 'answeredOn' => WCF_Workbook.day(e.Answered_On__c), 'faq' => e.Faq__c });
+        v.putAll(new Map<String, Object>{ 'answered' => e.Answered__c, 'answer' => e.Answer__c, 'answeredBy' => e.Answered__c ? e.Answered_By__r.Name : null, 'answeredOn' => WCF_Workbook.day(e.Answered_On__c), 'faq' => e.Faq__c });
         return v;
     }
 

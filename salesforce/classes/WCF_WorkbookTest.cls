@@ -114,7 +114,9 @@ private class WCF_WorkbookTest {
         again.put('entry', note);
         System.assertEquals('new words', ((Map<String, Object>) save(again, 200).get('entry')).get('text'));
         call('POST', '/wcfmemberworkbook/v1/remove', null, new Map<String, Object>{ 'contact' => ann, 'entry' => note }, 200);
-        System.assertEquals(0, [SELECT COUNT() FROM WCF_Workbook_Entry__c ALL ROWS], 'gone for good');
+        // In a test the emptied row still counts under ALL ROWS, so this asks whether it could be brought back.
+        System.assertEquals(0, [SELECT COUNT() FROM WCF_Workbook_Entry__c]);
+        System.assert(!Database.undelete((Id) note, false).isSuccess(), 'gone for good');
     }
 
     @IsTest static void onePromptOneAnswerUnlessItRepeats() {

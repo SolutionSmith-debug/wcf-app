@@ -179,6 +179,20 @@ private class WCF_PersonMergeTest {
         System.assertEquals(2, [SELECT COUNT() FROM Contact WHERE Id IN (:k, :g)]);
     }
 
+    /** On its own, so the 100 queries a test may use are there for the whole merge and undo below. */
+    @IsTest
+    static void aMergeRunsOnceAndOnlyTheOneWhoAskedUndoesIt() {
+        Id k = keep().Id, g = gone().Id;
+        Id mid = (Id) ask(k, g, new Map<String, Object>{ 'email' => 'gone' }).get('id');
+        approve(mid);
+        Test.startTest();
+        System.assertEquals('merged', post('Asker', 'run', new Map<String, Object>{ 'id' => mid }).get('state'));
+        System.assertEquals('already_done', post('Asker', 'run', new Map<String, Object>{ 'id' => mid }).get('error'));
+        System.assertEquals('not_yours', post('Other', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' }).get('error'));
+        System.assertEquals('reason_required', post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'oops' }).get('error'));
+        Test.stopTest();
+    }
+
     @IsTest
     static void mergesThenPutsThePersonBack() {
         Id k = keep().Id, g = gone().Id, home = gone().AccountId;
@@ -205,14 +219,11 @@ private class WCF_PersonMergeTest {
         WCF_Merge__c m = [SELECT Copy__c, Rows__c, Request__r.Status__c, Request__r.Done_Evidence__c FROM WCF_Merge__c WHERE Id = :mid];
         System.assert(m.Copy__c.contains('zeke.one@example.org') && m.Copy__c.contains('Second note') && m.Rows__c.contains(x.get('task')), 'a copy from before');
         System.assertEquals('Done', m.Request__r.Status__c);
-        System.assertEquals('already_done', post('Asker', 'run', new Map<String, Object>{ 'id' => mid }).get('error'));
 
         // Life goes on, then someone notices they were two people.
         update new Contact(Id = k, HomePhone = '555-010-9999');
         Task later = new Task(WhoId = k, Subject = 'After the merge', Status = 'Completed');
         insert later;
-        System.assertEquals('not_yours', post('Other', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' }).get('error'));
-        System.assertEquals('reason_required', post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'oops' }).get('error'));
         r = post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' });
         Test.stopTest();
         System.assertEquals(200, r.get('_status'), String.valueOf(r));
