@@ -194,14 +194,15 @@ global with sharing class WCF_AppEventSignups {
         List<String> all = choices(WCF_Event_Note__c.Prioritize_For__c);
         if (type != null && !all.contains(type)) type = null;
         Set<String> types = WCF_MemberEvents.KINDS.keySet();
-        String named = q == null ? null : '%' + q.replaceAll('([\\\\%_])', '\\\\$1') + '%';
+        // One letter finds first and last names that start with it; more find any part of a name.
+        String named = q == null ? null : (q.length() == 1 ? '' : '%') + WCF_AppViews.startsWith(q);
         Date since = WCF_AppApi.todayEt().addDays(-PEOPLE_DAYS);
         Set<Id> asked = new Set<Id>();
         if (type != null) for (WCF_Event_Note__c n : [SELECT Contact__c FROM WCF_Event_Note__c WHERE Removed__c = false AND Prioritize_For__c INCLUDES (:type) WITH USER_MODE LIMIT 5000]) asked.add(n.Contact__c);
         Map<Id, Volunteer> found = new Map<Id, Volunteer>();
         List<CampaignMember> ms = Database.query('SELECT ContactId, Contact.Name, Contact.GW_Volunteers__Volunteer_Hours__c, Status, CampaignId, Campaign.Name, '
                 + 'Campaign.App_Title__c, Campaign.StartDate FROM CampaignMember WHERE ContactId != null AND ' + ON_LISTED_EVENT + 'AND Campaign.StartDate >= :since '
-                + (named == null ? '' : 'AND Contact.Name LIKE :named ') + (type == null ? '' : 'AND ContactId IN :asked ')
+                + (named == null ? '' : 'AND (Contact.Name LIKE :named OR Contact.LastName LIKE :named) ') + (type == null ? '' : 'AND ContactId IN :asked ')
                 + 'ORDER BY Campaign.StartDate DESC LIMIT 10000', AccessLevel.USER_MODE);
         Set<Id> ids = new Set<Id>();
         for (CampaignMember m : ms) ids.add(m.CampaignId);
@@ -224,7 +225,7 @@ global with sharing class WCF_AppEventSignups {
         }
         // Someone with a note who hasn't signed up for anything lately is still someone to ask.
         if (type != null) for (Contact c : (List<Contact>) Database.query('SELECT Id, Name, GW_Volunteers__Volunteer_Hours__c FROM Contact WHERE Id IN :asked '
-                + (named == null ? '' : 'AND Name LIKE :named ') + 'LIMIT 1000', AccessLevel.USER_MODE)) {
+                + (named == null ? '' : 'AND (Name LIKE :named OR LastName LIKE :named) ') + 'LIMIT 1000', AccessLevel.USER_MODE)) {
             if (found.containsKey(c.Id)) continue;
             Volunteer v = new Volunteer();
             v.person = c.Id;

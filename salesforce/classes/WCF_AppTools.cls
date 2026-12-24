@@ -3,8 +3,8 @@
  * USER_MODE: each person sees and changes only what their own profile, permission sets and sharing allow. A part the
  * user can't read is left out (and named in "hidden"), never the whole answer.
  *
- *   POST /services/apexrest/wcfapp/v1/tools/find      {"q":"<2-80 chars>"}
- *        The quick search key: people (the same search as People & Intake), cohorts and dogs by name.
+ *   POST /services/apexrest/wcfapp/v1/tools/find      {"q":"<1-80 chars>"}
+ *        The quick search key: people (the same search as People & Intake), cohorts and dogs by name (one letter: names starting with it).
  *   GET  /services/apexrest/wcfapp/v1/tools/since?at=<yyyy-MM-ddTHH:mm:ssZ>
  *        What changed since the user was last in the app (the app keeps that time): counts, a few names.
  *   GET  /services/apexrest/wcfapp/v1/tools/timeline?id=<Contact Id>
@@ -115,13 +115,13 @@ global with sharing class WCF_AppTools {
 
     // =========================== quick search ===========================
 
-    /** People (WCF_AppViews.search), cohorts and dogs whose name holds the text. Null when the text is too short. */
+    /** People (WCF_AppViews.search), cohorts and dogs whose name holds the text (one letter: starts with it). Null when there is nothing to look for. */
     public static Map<String, Object> quickFind(String q) {
         Map<String, Object> people = WCF_AppViews.search(q);
         if (people == null) return null;
         String term = q.trim();
         // A name fragment only: LIKE's own wildcards are taken literally.
-        String likeTerm = '%' + term.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%';
+        String likeTerm = (term.length() == 1 ? '' : '%') + WCF_AppViews.startsWith(term);
         Map<String, Object> out = new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'query' => term, 'people' => people.get('people') };
         List<String> hidden = new List<String>();
 

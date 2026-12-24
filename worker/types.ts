@@ -470,10 +470,15 @@ export interface IntakeData {
   newIntake: Block<PersonRow>;
 }
 
+/** by: what matched, a name, the email or a phone number. phone: the number that matched, only when one did. */
+export interface SearchRow {
+  id: string; name: string; email: string | null; place: string | null; status: string | null;
+  by: "name" | "email" | "phone"; phone: string | null;
+}
 export interface SearchData {
   asOf: string;
   query: string;
-  people: { id: string; name: string; email: string | null; place: string | null; status: string | null }[];
+  people: SearchRow[];
 }
 
 export interface RiskRow {
