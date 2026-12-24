@@ -83,6 +83,11 @@ export interface MemberEvents { events: MemberEvent[]; agreed: boolean }
 
 /** GET /api/member/me. program = WCF has them in a program, now or before: only then do the program pages show. */
 export interface MemberMe { firstName: string | null; program: boolean }
+/**
+ * GET /api/member/place, for their menu. resiliency = WCF has them in the Resiliency Program, from the interest form on;
+ * finished = they finished the course; checks = weekly checks are part of a class that is running, or one is still open to them.
+ */
+export interface MemberPlace { resiliency: boolean; finished: boolean; checks: boolean }
 
 /**
  * GET /api/member/volunteering. offered = they've said they'd like to volunteer; skills = the ones they picked; then their own
