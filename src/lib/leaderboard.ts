@@ -85,7 +85,7 @@ export const LEADER_TERMS = {
   version: "2026-12-24",
   points: [
     "WCF staff look at your proof first. Nothing goes on the leaderboard until they approve it.",
-    "Other graduates then see your first name, last initial, photo, result and the day you did it.",
+    "Other graduates then see your first name, last initial, photo, result, the day you did it and the list you picked.",
     "Only WCF staff see your proof. It's deleted once they decide.",
     "You can take your result off any time.",
   ],

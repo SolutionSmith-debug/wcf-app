@@ -15,6 +15,9 @@ import { DOG_A, JPEG, MP4, PDF, cookie, fake, handlerFake, putPart, receiptField
 import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, resetForum, seed } from "./forum-fake";
 import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
+import { LEADER_BASE, leaderFake, leaderId, lf, resetLeaders } from "./leader-fake";
+import { testMp4 } from "./mp4-fake";
+import { LEADER_TERMS, PROOF_VIDEO_BYTES, type MemberLeaders } from "../src/lib/leaderboard";
 import { SHARE_TERMS } from "../src/lib/fitness";
 import { MESSAGES_PATH, messagesFake, mf, resetMessages, talk } from "./messages-fake";
 import { HOURS_PATH, ENTRY, WAIT_A, WAIT_B, hf, hoursFake, resetHours } from "./hours-fake";
@@ -366,6 +369,8 @@ function salesforce() {
     if (u.pathname.startsWith(MESSAGES_PATH)) return messagesFake(u, init);
     // The Fitness page (WCF_MemberFitness).
     if (u.pathname.startsWith(`${FITNESS_BASE}/`)) return fitnessFake(u, init);
+    // The graduates' leaderboard (WCF_MemberLeaderboard).
+    if (u.pathname.startsWith(`${LEADER_BASE}/`)) return leaderFake(u, init);
     // Where the money goes, and sponsorships (WCF_MemberDonorPages).
     if (u.pathname.startsWith(DONOR_PATH)) return donorFake(u, init);
     // A Resiliency check-in (WCF_MemberCheckin).
@@ -3612,6 +3617,138 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     shares[CONTACT_A].version = "older words";
     expect((await page(a)).share).toEqual({ on: false, since: null });
     expect((await a.post(`${F}/share`, { on: false })).body).toEqual({ on: false, since: null });
+  });
+});
+
+describe("the graduates' leaderboard: only graduates, only their own to change, and nothing shown before WCF approves it", () => {
+  const ef: Env = { ...e, MEMBER_FITNESS: "1" }, L = "/api/member/leaderboard", today = todayEt();
+  const good = { event: "run1", list: "Women", mark: 431, date: today, version: LEADER_TERMS.version }, jpeg = btoa(String.fromCharCode(...testJpeg(640, 480, { exif: "GPS leak" })));
+  const back = (days: number) => new Date(Date.parse(`${today}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+  const row = (member: string, event: string, mark: number, state = "Posted", more: Record<string, unknown> = {}) => ({ id: leaderId(), member, event, list: "Women", mark, date: today, state, reason: null, key: null, ...more });
+  const board = async (b: Browser) => (await b.go(L)).json<MemberLeaders>();
+  const files = async () => (await ef.MEDIA!.list({ prefix: "proof/" })).objects.map((o) => o.key);
+  const logged = async () => (await env.DB.prepare("SELECT record_id, outcome, detail FROM audit_log WHERE action = 'member.leaderboard' ORDER BY id").all()).results;
+  const piece = (b: Browser, token: string, bytes: Uint8Array) => call(ef, `${APP}${L}/video/part/1`, {
+    method: "PUT", write: true, cookie: [...b.jar].map(([k, v]) => `${k}=${v}`).join("; "), body: bytes, headers: { "X-Upload": token, "Content-Length": String(bytes.length) },
+  });
+  const film = async (b: Browser, video: Uint8Array, over: Record<string, unknown> = {}) => {
+    const start = await b.post(`${L}/video/start`, { ...good, event: "squat", mark: 205, type: "video/mp4", size: video.length, ...over });
+    if (start.status !== 200) return start;
+    const token = String(start.body.token), { etag } = await (await piece(b, token, video)).json<{ etag: string }>();
+    return b.post(`${L}/video/finish`, { token, parts: [{ n: 1, etag }] });
+  };
+  beforeEach(async () => {
+    resetLeaders();
+    lf.graduates = new Set([CONTACT_A, CONTACT_B]);
+    await env.DB.batch(["media_objects", "media_reserved", "media_ops"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+    for (const k of await files()) await ef.MEDIA!.delete(k);
+    salesforce();
+  });
+
+  it("needs a sign-in and the page switched on, and Salesforce says who is a graduate", async () => {
+    expect((await new Browser(ef).go(L)).status).toBe(401);
+    expect((await (await join(CONTACT_A, "ann@example.org")).go(L)).status).toBe(503);
+    lf.graduates.delete(CONTACT_B);
+    const b = await join(CONTACT_B, "bo@example.org", ef);
+    expect((await b.go(L)).status).toBe(403);
+    expect(await b.post(`${L}/photo`, { ...good, jpeg })).toEqual({ status: 403, body: { error: "graduates_only" } });
+    expect((await b.post(`${L}/video/start`, { ...good, type: "video/mp4", size: 100 })).status).toBe(403);
+    expect(await files()).toEqual([]);
+    part[CONTACT_B] = { ...part[CONTACT_B], program: false };
+    lf.sent = [];
+    expect((await b.go(L)).status).toBe(404);
+    expect(lf.sent).toEqual([]);
+  });
+
+  it("shows other graduates by first name and last initial, and nobody's waiting result but their own", async () => {
+    lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_B, "squat", 225), row(CONTACT_B, "run1", 400, "Waiting", { key: "proof/x" }), row(CONTACT_B, "bench", 111, "Sent back", { reason: "unclear" }), row(CONTACT_A, "run3", 1500, "Sent back", { reason: "number" })];
+    const a = await join(CONTACT_A, "ann@example.org", ef), r = await board(a);
+    expect(r.boards).toEqual([{ event: "squat", list: "Women", rows: [
+      { place: 1, name: "Bo E.", photo: expect.any(String), mark: 225, date: today, me: false }, { place: 2, name: "Ann E.", photo: null, mark: 205, date: today, me: true },
+    ] }]);
+    expect(r.mine.map((m) => [m.event, m.state, m.reason])).toEqual([["squat", "posted", null], ["run3", "back", "number"]]);
+    expect(JSON.stringify(r)).not.toMatch(/a5RWK|003WK|069WK|Example|Pat Staff|proof|400|111/);
+  });
+
+  it("refuses someone else's result, a made-up record, and anything that names a record or a person", async () => {
+    lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_B, "squat", 225)];
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    const own = (await board(a)).mine[0].ref, theirs = (await board(b)).mine[0].ref;
+    lf.sent = [];
+    for (const result of [theirs, lf.rows[1].id, null, 7]) expect((await a.post(`${L}/remove`, { result })).status).toBe(404);
+    for (const extra of [{ contact: CONTACT_B }, { contactId: CONTACT_B }, { member: CONTACT_B }, { key: "proof/x" }]) {
+      expect((await a.post(`${L}/remove`, { result: own, ...extra })).status).toBe(400);
+      expect((await a.post(`${L}/photo`, { ...good, jpeg, ...extra })).status).toBe(400);
+      expect((await a.post(`${L}/video/start`, { ...good, type: "video/mp4", size: 100, ...extra })).status).toBe(400);
+    }
+    expect((await a.go(`${L}?contact=${CONTACT_B}`)).status).toBe(400);
+    expect((await a.go(`${L}/remove`, { method: "POST", body: { result: own }, write: false })).status).toBe(403);
+    expect(lf.sent).toEqual([]);
+    expect((await a.post(`${L}/remove`, { result: own })).status).toBe(200);
+    expect(lf.sent).toEqual([{ route: "remove", contact: CONTACT_A, body: { contact: CONTACT_A, result: expect.any(String) } }]);
+    expect(lf.rows.map((r) => r.member)).toEqual([CONTACT_B]);
+  });
+
+  it("refuses an answer that is about someone else, and keeps no proof from it", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    lf.answerFor = CONTACT_B;
+    expect((await a.go(L)).status).toBe(502);
+    expect((await a.post(`${L}/photo`, { ...good, jpeg })).status).toBe(502);
+    expect(await files()).toEqual([]);
+  });
+
+  it("a picture waits for WCF without what the camera hid, and goes when the member takes the result back", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    expect(await a.post(`${L}/photo`, { ...good, jpeg })).toEqual({ status: 200, body: { ok: true } });
+    const [key] = await files(), sent = lf.sent.find((s) => s.route === "send")!;
+    expect(sent.body).toEqual({ contact: CONTACT_A, ...good, key, type: "image/jpeg" });
+    expect(new TextDecoder("latin1").decode(await (await ef.MEDIA!.get(key))!.arrayBuffer())).not.toContain("GPS leak");
+    const r = await board(a);
+    expect([r.boards, r.mine.map((m) => m.state)]).toEqual([[], ["waiting"]]);
+    expect((await a.post(`${L}/remove`, { result: r.mine[0].ref })).status).toBe(200);
+    expect(await files()).toEqual([]);
+    const rows = await logged();
+    expect(rows).toEqual([{ record_id: CONTACT_A, outcome: "ok", detail: "result sent" }, { record_id: CONTACT_A, outcome: "ok", detail: "result removed" }]);
+  });
+
+  it("a lift needs a video, whole and without the place it was taken", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    expect(await a.post(`${L}/photo`, { ...good, event: "squat", mark: 205, jpeg })).toEqual({ status: 400, body: { error: "needs_video" } });
+    expect(await film(a, testMp4({ hidden: true }))).toEqual({ status: 400, body: { error: "bad_video" } });
+    expect(await film(a, new TextEncoder().encode("this is not a video at all"))).toEqual({ status: 400, body: { error: "bad_video" } });
+    expect([await files(), lf.rows]).toEqual([[], []]);
+    expect(await film(a, testMp4({ pad: 5000 }))).toEqual({ status: 200, body: { ok: true } });
+    expect(lf.rows).toMatchObject([{ member: CONTACT_A, event: "squat", mark: 205, state: "Waiting", key: (await files())[0], type: "video/mp4" }]);
+  });
+
+  it("someone else can't add to or finish an upload, and stopping one keeps nothing", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef), video = testMp4();
+    const token = String((await a.post(`${L}/video/start`, { ...good, type: "video/mp4", size: video.length })).body.token);
+    expect((await piece(b, token, video)).status).toBe(400);
+    const { etag } = await (await piece(a, token, video)).json<{ etag: string }>();
+    expect((await b.post(`${L}/video/finish`, { token, parts: [{ n: 1, etag }] })).status).toBe(400);
+    expect((await b.post(`${L}/video/abort`, { token })).status).toBe(400);
+    expect((await a.post(`${L}/video/abort`, { token })).status).toBe(200);
+    expect((await a.post(`${L}/video/finish`, { token, parts: [{ n: 1, etag }] })).status).toBe(502);
+    expect([await files(), lf.rows]).toEqual([[], []]);
+  });
+
+  it("checks a result before anything is stored, and says why Salesforce said no", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    for (const bad of [{ event: "curl" }, { list: "Kids" }, { mark: 219 }, { mark: 3601 }, { mark: "431" }, { mark: 431.5 }, { date: back(91) }, { date: back(-1) }, { date: "2026-02-30" }])
+      expect(await a.post(`${L}/photo`, { ...good, jpeg, ...bad }), JSON.stringify(bad)).toEqual({ status: 400, body: { error: "bad_details" } });
+    expect((await a.post(`${L}/photo`, { ...good, jpeg, version: "2026-01-01" })).status).toBe(409);
+    expect((await a.post(`${L}/photo`, { ...good, jpeg: btoa("<svg>") })).status).toBe(400);
+    for (const [size, status] of [[0, 400], [1.5, 400], [PROOF_VIDEO_BYTES + 1, 413]]) expect((await a.post(`${L}/video/start`, { ...good, type: "video/mp4", size })).status).toBe(status);
+    expect((await a.post(`${L}/video/start`, { ...good, type: "video/webm", size: 5 })).status).toBe(400);
+    expect(lf.sent).toEqual([]);
+    for (const code of ["waiting", "not_better"]) {
+      lf.no = [409, code];
+      expect(await a.post(`${L}/photo`, { ...good, jpeg })).toEqual({ status: 409, body: { error: code } });
+    }
+    expect([await files(), await logged()]).toEqual([[], []]);
+    lf.no = null;
+    expect((await a.post(`${L}/photo`, { ...good, date: back(90), jpeg })).status).toBe(200);
   });
 });
 

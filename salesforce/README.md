@@ -532,9 +532,13 @@ placed service dog, at each check-in point.
   `hide` and `remove` are for any admin (`WCF_Admins`). `shared` is only for the `WCF_Fitness_Viewer` custom permission
   (permission set `WCF_Fitness_Viewer`): days and minutes of members who share, from the day they turned it on.
 - Nobody on staff gets a member's sets from these classes, shared log or not. A program or exercise that is hidden is out of the member's answer; their sets stay.
+- Leaderboard (Seth, Dec 24 2026): `objects/WCF_Leader_Result__c` is one result a graduate sent: Waiting, Posted or Sent back. Private, opened by no profile or permission
+  set. `Proof_Key__c` names the proof file in the app's storage, and is emptied when someone decides. `classes/WCF_Leaderboard.cls` has the events and who shows (not a REST
+  class). `WCF_MemberLeaderboard` (`/wcfmemberleaders/v1/*`, class access in `WCF_Member_Service`): graduates only. `WCF_AppLeaderboard` (`/wcfleaders/v1/*`, class access
+  in `WCF_App_User`): any admin, never for their own result. `WCF_LeaderboardTest` covers all three.
 - Merging two records keeps both logs. If the two disagree about sharing, the log is not shared until the member turns it on again.
-- To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest` and
-  `WCF_PersonMergeTest`, then set `MEMBER_FITNESS` to "1" on the Worker, and `WORKOUT_MAIL` to the address members send their own workouts to.
+- To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest`,
+  `WCF_LeaderboardTest` and `WCF_PersonMergeTest`, then set `MEMBER_FITNESS` to "1" on the Worker, and `WORKOUT_MAIL` to the address members send their own workouts to.
 
 ## Staff access: a super admin gives and takes away app roles (Seth, Dec 22 2026)
 The app's Staff access page. A super admin gives or takes away WCF's own app roles for other staff, with a reason.

@@ -24,7 +24,7 @@ const rows: Row[] = [
   make(2, "squat", "Women", 205, 14), make(4, "squat", "Women", 185, 40), make(3, "bench", "Men", 285, 22), make(5, "bench", "Men", 225, 30), make(6, "bench", "Women", 115, 18),
   make(5, "deadlift", "Men", 405, 28), make(4, "deadlift", "Women", 265, 16), make(7, "run880", "Men", 158, 25), make(5, "run1", "Men", 401, 15), make(7, "run1", "Men", 388, 6), make(4, "run1", "Women", 471, 35),
   make(7, "run3", "Men", 1322, 11), make(2, "run3", "Women", 1504, 19), make(5, "murph", "Men", 2890, 44), make(6, "murph", "Women", 3315, 41), make(3, "murphvest", "Men", 3154, 44), make(3, "usmcpft", "Men", 271, 26), make(4, "aft", "Women", 438, 33),
-  make(1, "run1", "Men", 415, 8, "Sent back", "unclear"),
+  make(4, "run3", "Women", 1650, 8, "Sent back", "unclear"),
 ];
 
 const view = ({ id, event, list, mark, date }: Row) => ({ id, event, list, mark, date });

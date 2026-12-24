@@ -33,7 +33,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           members with an app account it keeps only what signing in needs (see
           the <a href="/member/privacy">member notice</a>). Members' applications, saved drafts and
           uploads go to Salesforce too. One exception: training photos and videos that dog
-          handlers send, and videos staff add to a sponsorship, are kept in the app's own file storage at Cloudflare, because
+          handlers send, videos staff add to a sponsorship, and the proof graduates send for the leaderboard, are kept in the app's own file storage at Cloudflare, because
           videos are too large for Salesforce. Salesforce holds a record of each one, and that record decides who can play it.
           What you can see is decided by your Salesforce user, its profile and its permission sets.
         </p>
@@ -66,7 +66,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             or take away a colleague's role in the app, post, change, move or take
             down a website event, change, publish or take down what donors read about WCF&rsquo;s money, open, change or close
             something donors can sponsor (which one, never the words or amounts), add, change, show, hide or delete a workout, challenge,
-            recipe, lifting program or exercise for members (which one, never the words), open the workout logs members share (never whose, or the numbers), add a picture to the website, add or change a
+            recipe, lifting program or exercise for members (which one, never the words), open the workout logs members share (never whose, or the numbers), open the proof a graduate sent for the leaderboard, approve it, send it back or take it off (which one, never the event, the number or the reason), add a picture to the website, add or change a
             shop product (which one and which details, never the words or prices), mark a shop order
             printed or undo that, say whether a payment was a gift, add, finish, skip or put back a donor&rsquo;s thank-you, change
             when thank-yous are made (never the donor&rsquo;s name, an amount or the message), make a donor&rsquo;s giving history as
@@ -239,7 +239,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Services this app uses</h2>
         <ul>
           <li><strong>Salesforce</strong>: WCF's system of record and the sign-in provider.</li>
-          <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos and the videos on sponsorships.</li>
+          <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos, the videos on sponsorships, and leaderboard proof until someone decides on it.</li>
           <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): shop totals on the Development page, orders and their printed mark on the Store orders page, and products on the Shop products page.</li>
           <li><strong>Mailchimp</strong> (WCF&rsquo;s newsletter): sign-up counts, read through Salesforce.</li>
           <li>
@@ -454,6 +454,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name.</li>
           <li>If you finish the course and turn on private messages, only you and the person you write to see them in the app, unless one of you reports a message to WCF.</li>
           <li>If you log workouts, only you see them in the app. Your reps and weight stay yours even then. If you choose to share, the WCF staff chosen for it see how many days and minutes you work out each week. Sharing starts off.</li>
+          <li>If you finish the course, you can send a result to the graduates&rsquo; leaderboard. WCF staff look at your proof first. Other graduates see your result only once WCF approves it, and you can take it off any time.</li>
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts, dog records and your practice log in Salesforce, training photos and videos in this website's storage.</li>
           <li>If you help at a WCF event, staff can scan your volunteer pass to check you in. That records in WCF's Salesforce that you came and your volunteer hours. The pass is a code made by this website: it shows no name, email address or ID.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
@@ -467,7 +468,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, picked class dates or answered for a place in a class (not the dates), rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), said how you heard about WCF or your state (not the answer), saved your card for an event table (not the words), offered to volunteer (not your skills), sent or took back volunteer hours (not the hours or what you did), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you logged or took back a workout or your sets, started a lifting program over, joined or left a challenge, or turned sharing your workout log on or off (never what you did, for how long, how much you lifted, or which challenge or program), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, picked class dates or answered for a place in a class (not the dates), rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), said how you heard about WCF or your state (not the answer), saved your card for an event table (not the words), offered to volunteer (not your skills), sent or took back volunteer hours (not the hours or what you did), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you logged or took back a workout or your sets, started a lifting program over, joined or left a challenge, or turned sharing your workout log on or off (never what you did, for how long, how much you lifted, or which challenge or program), when you sent a result to the leaderboard or took one off (not which event, or the result), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>If you create an account without an invitation</h2>
@@ -706,6 +707,17 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Exercise videos</strong> are on YouTube and made by people outside WCF. Nothing loads from YouTube until you press play. See &ldquo;YouTube&rdquo; below.</li>
           <li><strong>Salesforce administrators</strong> run the system the log is kept in, so they could reach it there, for example if the law requires it.</li>
         </ul>
+        <h2>The graduates&rsquo; leaderboard</h2>
+        <p>
+          If you finished the Resiliency Program, you can send your best lifts, run times and fitness test scores to a leaderboard
+          on the Fitness page. It&rsquo;s your choice each time, and it is separate from your workout log: nothing in your log ever goes there.
+        </p>
+        <ul>
+          <li><strong>What you send</strong>: the event, your result, the day, whether it goes on the women&rsquo;s or men&rsquo;s list, and a photo or video as proof. The result goes into WCF&rsquo;s Salesforce with your record.</li>
+          <li><strong>Your proof</strong>: it is stored for WCF by Cloudflare, in this website&rsquo;s own storage. Only WCF staff can open it. The hidden details of where a photo or video was taken are left out before it&rsquo;s sent. It is deleted when WCF approves the result or sends it back, or when you take the result back.</li>
+          <li><strong>Who sees your result</strong>: WCF staff, and once they approve it, other graduates of the program. They see your first name, last initial, photo, result, the day, and which list it&rsquo;s on. No one else does.</li>
+          <li><strong>Taking it off</strong>: use Remove beside your result, any time. It comes off the leaderboard right away and is deleted from Salesforce.</li>
+        </ul>
         <h2>If you care for a WCF dog</h2>
         <p>
           On the My dog page you can send training photos and videos, receipts for what your dog costs, and your
@@ -800,6 +812,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           In a crisis, <a href="tel:988">call 988</a> and press 1, or <a href="sms:838255">text 838255</a>,
           for the Veterans Crisis Line, day or night. This website doesn't give medical advice. Asking WCF to call you isn't crisis care:
           WCF calls back during business hours. Workouts, lifting programs and recipes here are general ideas, not medical advice: talk with your doctor before you start something new.
+          The leaderboard is for fitness and fun. It isn&rsquo;t an official score or record from any military service, and WCF can turn down a result or take one off.
         </p>
         <h2>Your account</h2>
         <ul>

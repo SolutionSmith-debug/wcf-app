@@ -105,9 +105,9 @@ function Waiting({ r, busy, run }: { r: StaffResult; busy: boolean; run: Run }) 
 function Posted({ r, busy, run }: { r: StaffResult; busy: boolean; run: Run }) {
   const [sure, setSure] = useState(false);
   return (
-    <>
-      <h3 className="dp-name"><PersonLink id={r.personId} name={r.name} />: {what(r)}</h3>
-      <p className="row-meta">{r.list} · {shortDate(r.date)}</p>
+    <div className="lead-row">
+      <div><h3 className="dp-name"><PersonLink id={r.personId} name={r.name} />: {what(r)}</h3>
+      <p className="row-meta">{r.list} · {shortDate(r.date)}</p></div>
       <div className="row-actions">
         {!sure ? <button type="button" className="link-btn" onClick={() => setSure(true)}>Take off<span className="sr-only">: {r.name}, {what(r)}</span></button> : (
           <>
@@ -116,6 +116,6 @@ function Posted({ r, busy, run }: { r: StaffResult; busy: boolean; run: Run }) {
           </>
         )}
       </div>
-    </>
+    </div>
   );
 }
