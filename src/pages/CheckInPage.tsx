@@ -66,7 +66,7 @@ export function CheckInListPage() {
           <Section id="recent" title="Last two weeks" count={past.length} hint="Fill in hours for anyone who was checked in without them.">
             {past.length ? list(past) : <p className="empty">No volunteer events in the last two weeks.</p>}
           </Section>
-          <p className="hint">Events are Salesforce campaigns of the Volunteers type. Hours for other days, and finding volunteers by skill, are on the <a href="/volunteers" onClick={onLink}>Volunteers</a> page.</p>
+          <p className="hint">Events are Salesforce campaigns of the Volunteers type. Add hours for other days on <a href="/volunteers?tab=hours" onClick={onLink}>Volunteers, Hours</a>, and find people to ask on <a href="/volunteers" onClick={onLink}>Volunteers, People</a>.</p>
         </>
       )}
     </>

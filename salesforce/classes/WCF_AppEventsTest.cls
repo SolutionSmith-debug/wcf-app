@@ -258,6 +258,66 @@ private class WCF_AppEventsTest {
         }
     }
 
+    @IsTest static void onePeopleListWithEventsAndWhatNotesSay() {
+        String kind = WCF_Event_Note__c.Prioritize_For__c.getDescribe().getPicklistValues()[0].getValue();
+        Id ava = who('ZZTESTVolOne'), ben = who('ZZTESTVolTwo');
+        // Someone who only signed up for an event, someone only a note names, and someone marked Inactive.
+        List<Contact> more = new List<Contact>{ new Contact(FirstName = 'Eve', LastName = 'ZZTESTVolEvent', HomePhone = '(561) 555-0142'), new Contact(FirstName = 'Nia', LastName = 'ZZTESTVolNote'),
+            new Contact(FirstName = 'Ida', LastName = 'ZZTESTVolGone', GW_Volunteers__Volunteer_Status__c = 'Inactive', GW_Volunteers__Volunteer_Skills__c = 'Event Planning') };
+        insert more;
+        Campaign c = new Campaign(Name = 'ZZTEST People Day', RecordTypeId = Schema.SObjectType.Campaign.getRecordTypeInfosByDeveloperName().get('Volunteers_Campaign').getRecordTypeId(),
+            StartDate = WCF_AppEvents.todayEt().addDays(-4), IsActive = true);
+        Campaign secret = new Campaign(Name = 'ZZTEST Invite only', RecordTypeId = c.RecordTypeId, StartDate = c.StartDate, IsActive = true, App_Listing__c = 'Private');
+        insert new List<Campaign>{ c, secret };
+        WCF_MemberEvents.haveStatuses(c.Id);
+        WCF_MemberEvents.haveStatuses(secret.Id);
+        insert new List<CampaignMember>{ new CampaignMember(CampaignId = c.Id, ContactId = more[0].Id, Status = 'Completed'),
+            new CampaignMember(CampaignId = secret.Id, ContactId = ben, Status = 'Completed') };
+        insert new List<WCF_Event_Note__c>{ new WCF_Event_Note__c(Contact__c = ben, Rating__c = 'Great job', Prioritize_For__c = kind, Note__c = 'ZZTEST private words'),
+            new WCF_Event_Note__c(Contact__c = more[1].Id, Prioritize_For__c = kind), new WCF_Event_Note__c(Contact__c = ava, Rating__c = 'Had problems') };
+        System.runAs(staff()) {
+            Map<Id, Map<String, Object>> all = byId(call('POST', 'people', null, new Map<String, Object>(), 200));
+            System.assert(all.keySet().containsAll(new Set<Id>{ ava, ben, more[0].Id }), 'volunteers and people who came to an event');
+            System.assert(!all.containsKey(more[2].Id), 'inactive only by name');
+            System.assertEquals(1, num(all.get(more[0].Id).get('came')));
+            System.assertEquals('ZZTEST People Day', all.get(more[0].Id).get('lastEvent'));
+            System.assertEquals(new Map<String, Object>{ 'ac' => '561' }, (Map<String, Object>) all.get(more[0].Id).get('place'));
+            System.assertEquals(1, num(all.get(ben).get('events')), 'a private event is never counted');
+            System.assertEquals(0, num(all.get(ben).get('came')));
+            System.assertEquals(1, num(all.get(ava).get('problems')));
+
+            Map<String, Object> o = call('POST', 'people', null, new Map<String, Object>{ 'type' => kind }, 200);
+            System.assertEquals(new Set<Id>{ ben, more[1].Id }, byId(o).keySet(), 'only who the notes say to ask first');
+            System.assertEquals(ben, (Id) ((Map<String, Object>) ((List<Object>) o.get('people'))[0]).get('id'), 'great jobs first');
+            System.assert(!JSON.serialize(o).contains('private words') && !JSON.serialize(o).contains('0142'), 'no note text and no phone number');
+
+            System.assertEquals(new Set<Id>{ more[2].Id }, byId(call('POST', 'people', null, new Map<String, Object>{ 'q' => 'ZZTESTVolGone' }, 200)).keySet());
+            System.assertEquals(new Set<Id>{ ava }, byId(call('POST', 'people', null, new Map<String, Object>{ 'q' => 'ZZTESTVolOne', 'skills' => new List<String>{ 'Grant Writing' } }, 200)).keySet());
+            System.assertEquals(0, byId(call('POST', 'people', null, new Map<String, Object>{ 'q' => 'ZZTESTVolEvent', 'skills' => new List<String>{ 'Grant Writing' } }, 200)).size());
+            System.assertEquals(0, byId(call('POST', 'people', null, new Map<String, Object>{ 'q' => '%' }, 200)).size(), 'a wildcard is just a character');
+        }
+    }
+
+    @IsTest static void peopleListSaysNothingAboutYourOwnNotes() {
+        User u = staff();
+        Id ava = who('ZZTESTVolOne');
+        String kind = WCF_Event_Note__c.Prioritize_For__c.getDescribe().getPicklistValues()[0].getValue();
+        update new Contact(Id = ava, WCF_Staff_User__c = u.Id);
+        insert new WCF_Event_Note__c(Contact__c = ava, Rating__c = 'Had problems', Prioritize_For__c = kind);
+        WCF_AppSafety.reset();
+        System.runAs(u) {
+            Map<String, Object> row = byId(call('POST', 'people', null, new Map<String, Object>(), 200)).get(ava);
+            System.assertEquals(true, row.get('own'));
+            System.assertEquals(0, num(row.get('notes')), 'not even that there is one');
+            System.assertEquals(0, byId(call('POST', 'people', null, new Map<String, Object>{ 'type' => kind }, 200)).size());
+        }
+    }
+    static Map<Id, Map<String, Object>> byId(Map<String, Object> answer) {
+        Map<Id, Map<String, Object>> out = new Map<Id, Map<String, Object>>();
+        for (Object x : (List<Object>) answer.get('people')) out.put((Id) ((Map<String, Object>) x).get('id'), (Map<String, Object>) x);
+        return out;
+    }
+
     @IsTest static void mapsSkillsByRoughPlaceWithoutNamesOrAddresses() {
         update new List<Contact>{
             new Contact(Id = who('ZZTESTVolOne'), MailingStreet = '1 ZZTEST Secret Street', MailingCity = 'Jupiter', MailingState = 'FL',

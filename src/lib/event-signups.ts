@@ -29,9 +29,6 @@ export interface NoteChoices { ratings: string[]; types: string[] }
 export interface SignupEvents { canSee: boolean; today: string; events: EventCounts[] }
 export interface SignupEvent extends NoteChoices { today: string; event: TrackedEvent; people: SignupPerson[]; more: boolean }
 
-export interface TrackedPerson extends NoteFacts { personId: string; name: string; events: number; came: number; hours: number; last: string | null; lastDay: string | null; own: boolean }
-export interface TrackedPeople { people: TrackedPerson[]; more: boolean; types: string[] }
-
 export interface EventNote { id: string; eventId: string | null; rating: string | null; types: string[]; text: string | null; on: string | null; by: string | null }
 export interface PersonEvent { id: string; kind: EventKind; name: string; start: string; state: SignupState; since: string | null; hours: number | null }
 export interface PersonSignups extends NoteChoices {

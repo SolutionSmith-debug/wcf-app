@@ -1,6 +1,7 @@
 // Made-up events, volunteers and hours for local sample-data mode (DEV_MOCK=1 on localhost). Nobody here is real.
 // Behaves like WCF_AppEvents closely enough to click through every screen; nothing is saved anywhere.
 
+import { SAMPLE_TYPES, samplePeople } from "./event-signups";
 import { mockSearch } from "./mock";
 import type { CheckInMethod, EventDetail, EventPerson, EventsList, EventSummary, HoursLog, VolunteerOptions } from "../src/lib/events-types";
 import type { WorkEntry } from "../src/lib/volunteer-hours";
@@ -283,18 +284,31 @@ export function mockMap() {
   return { asOf: new Date().toISOString(), rows: all.map((p) => ({ skills: p.skills, groups: groupsOf(p), place: p.place ?? {} })), more: false, options: mockOptions() };
 }
 
+export const mockVolunteer = (id: string) => {
+  const p = everyone().find((x) => x.id === id);
+  return p ? { id, name: nameOf(p), hours: p.hours } : null;
+};
+
 /** As Salesforce answers, everyone found and their rough places; the route turns places into areas and cuts the list. */
-export function mockVolunteers(skills: string[], groups: string[], availability: string[]) {
-  const wantS = new Set(skills), wantG = new Set(groups), wantA = new Set(availability);
-  const filtered = wantS.size > 0 || wantG.size > 0;
-  const found = everyone().filter(isVolunteer).flatMap((p) => {
-    const g = groupsOf(p);
+export function mockPeople({ q, type, skills, groups, availability }: { q: string | null; type: string | null; skills: string[]; groups: string[]; availability: string[] }) {
+  const wantS = new Set(skills), wantG = new Set(groups), wantA = new Set(availability), t = q?.toLowerCase() ?? "";
+  const named = (n: string) => (t.length === 1 ? n.toLowerCase().split(" ").some((w) => w.startsWith(t)) : n.toLowerCase().includes(t));
+  const onEvents = new Map(samplePeople().map((p) => [p.id, p]));
+  const volunteers = everyone().filter((p) => isVolunteer(p) || (t && p.status === "Inactive"));
+  const only = [...onEvents.values()].filter((p) => !everyone().some((v) => v.id === p.id)).map((p): Person => {
+    const [first, ...rest] = p.name.split(" ");
+    return { id: p.id, first, last: rest.join(" "), skills: [], availability: [], status: null, hours: p.hours, lastDay: null };
+  });
+  const people = [...volunteers, ...only].flatMap((p) => {
+    const g = groupsOf(p), e = onEvents.get(p.id);
     const hitS = p.skills.filter((s) => wantS.has(s)).length, hitG = g.filter((x) => wantG.has(x)).length;
-    if (filtered && hitS + hitG === 0) return [];
+    if (!named(nameOf(p)) || (wantS.size + wantG.size > 0 && hitS + hitG === 0)) return [];
     if (wantA.size > 0 && p.availability.length > 0 && !p.availability.some((a) => wantA.has(a))) return [];
+    if (type && (!e || e.own || !e.types.includes(type))) return [];
     const total = p.hours + hours.filter((h) => h.contactId === p.id).reduce((n, h) => n + (h.hours ?? 0), 0);
-    return [{ id: p.id, name: nameOf(p), skills: p.skills, groups: g, availability: p.availability, status: p.status, hours: total,
+    return [{ events: 0, came: 0, lastEvent: null, lastEventDay: null, own: false, notes: 0, great: 0, problems: 0, types: [], ...e,
+      id: p.id, name: nameOf(p), skills: p.skills, groups: g, availability: p.availability, status: p.status, hours: total,
       lastDay: hours.filter((h) => h.contactId === p.id).map((h) => h.day).sort().pop() ?? p.lastDay, matched: hitS, matchedGroups: hitG, place: p.place ?? {} }];
-  }).sort((a, b) => b.matched - a.matched || b.matchedGroups - a.matchedGroups || b.hours - a.hours || a.name.localeCompare(b.name));
-  return { asOf: new Date().toISOString(), total: everyone().length, shown: found.length, more: false, people: found, options: mockOptions() };
+  }).sort((a, b) => (type ? Math.sign(b.great) - Math.sign(a.great) : 0) || b.matched - a.matched || b.matchedGroups - a.matchedGroups || b.hours - a.hours || a.name.localeCompare(b.name));
+  return { asOf: new Date().toISOString(), total: people.length, shown: people.length, more: false, people, options: mockOptions(), types: SAMPLE_TYPES };
 }

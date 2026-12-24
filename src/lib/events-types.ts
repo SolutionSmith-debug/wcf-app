@@ -3,6 +3,8 @@
 // email, phone number, note or program. No browser or Worker globals here.
 
 /** How the hours were recorded: a scanned pass, a tapped name, someone who hadn't signed up, or added afterwards. */
+import type { NoteFacts } from "./event-signups";
+
 export type CheckInMethod = "Scan" | "Tap" | "Walk-in" | "Entered" | "Logged";
 export const CHECKIN_METHODS: readonly CheckInMethod[] = ["Scan", "Tap", "Walk-in", "Entered", "Logged"];
 
@@ -104,11 +106,25 @@ export interface Volunteer {
   areaBy: "address" | "phone" | null;
 }
 
+/** Someone on the People list: a volunteer, or anyone who signed up for an event. What staff notes add up to, never the notes. */
+export interface VolunteerPerson extends Volunteer, NoteFacts {
+  /** Events in the last two years, and how many they came to. */
+  events: number;
+  came: number;
+  lastEvent: string | null;
+  lastEventDay: string | null;
+  /** The signed-in staff member themselves: they never see whether there is a note about them. */
+  own: boolean;
+}
+
 export interface VolunteerOptions {
   skills: { skill: string; group: string | null }[];
   groups: string[];
   availability: string[];
 }
+
+/** What the People list is narrowed by. q: part of a name. type: the kind of event to ask them first for. */
+export interface PeopleAsk { q: string; type: string | null; skills: string[]; groups: string[]; availability: string[]; area: string | null }
 
 export interface VolunteerMatches {
   asOf: string | null;
@@ -116,8 +132,10 @@ export interface VolunteerMatches {
   total: number;
   shown: number;
   more: boolean;
-  people: Volunteer[];
+  people: VolunteerPerson[];
   options: VolunteerOptions;
+  /** The kinds of event staff can say to ask someone first for. */
+  types: string[];
   /** Where the matches are, most first, before the area asked for is applied. Empty when Salesforce didn't say. */
   areas: { id: string; n: number }[];
 }
