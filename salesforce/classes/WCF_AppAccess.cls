@@ -51,12 +51,12 @@ global with sharing class WCF_AppAccess {
     /** The only permission sets this class ever assigns or removes. Never add one that isn't the app's own. */
     public static final List<String> ROLES = new List<String>{
         APP,
-        'WCF_Checkin_Staff', 'WCF_Weekly_Checks_Staff', 'WCF_Class_Staff', 'WCF_Training_Staff', 'WCF_Handler_Uploads', 'WCF_Volunteer_Staff',
-        'WCF_Website_Events', 'WCF_Store_Orders', 'WCF_Shop_Manager', 'WCF_Participant_Progress', 'WCF_Community_Moderator', 'WCF_Fitness_Viewer', 'WCF_Service_Dog_Health',
-        'WCF_Development',
+        'WCF_Checkin_Staff', 'WCF_Weekly_Checks_Staff', 'WCF_Class_Staff', 'WCF_Resiliency_Zoom', 'WCF_Training_Staff', 'WCF_Handler_Uploads',
+        'WCF_Volunteer_Staff', 'WCF_Website_Events', 'WCF_Store_Orders', 'WCF_Shop_Manager', 'WCF_Participant_Progress', 'WCF_Community_Moderator', 'WCF_Fitness_Viewer',
+        'WCF_Service_Dog_Reviewer', 'WCF_Service_Dog_Health', 'WCF_Development',
         'WCF_Donor_Pages', 'WCF_App_Agent',
         'WCF_Safety_Lead', 'WCF_Safety_Deputy', 'WCF_Safety_Responder', 'WCF_Score_Viewer',
-        'WCF_Spending_Admin', 'WCF_Alerts_Admin', 'WCF_Approvals_Admin',
+        'WCF_Spending_Admin', 'WCF_Alerts_Admin', 'WCF_Form_Errors', 'WCF_Approvals_Admin',
         'WCF_Board_Secretary', 'WCF_Board_Chair', 'WCF_Board_Responder',
         PERM
     };
@@ -71,6 +71,11 @@ global with sharing class WCF_AppAccess {
         'WCF_Volunteer_Staff', 'WCF_Website_Events', 'WCF_Store_Orders'
     };
     static final String TRACK_PROFILE = 'Minimum Access';
+    /**
+     * For people on no track. Each opens a whole program's records, or every form's, and a track already brings its own
+     * program's pages: on top of one, these would open what the page says stays closed.
+     */
+    public static final Set<String> NO_TRACK = new Set<String>{ 'WCF_Service_Dog_Reviewer', 'WCF_Resiliency_Zoom', 'WCF_Form_Errors' };
     /** Held by one person at a time. */
     public static final Set<String> ONE_PERSON = new Set<String>{ 'WCF_Safety_Lead', 'WCF_Safety_Deputy' };
     /** Never both held by the same person: each one is the check on the other. */
@@ -360,6 +365,7 @@ global with sharing class WCF_AppAccess {
             if (mine.containsKey(role)) return 'no_change';
             if (us[0].IsActive != true) return 'person_off';
             if (role != APP && !mine.containsKey(APP)) return 'needs_app';
+            if (NO_TRACK.contains(role) && !tracksOf(userId).isEmpty()) return 'on_track';
             if (!powerful(new List<PermissionSet>{ p }).isEmpty()) return 'role_has_power';
             if (NOT_WITH.containsKey(role) && mine.containsKey(NOT_WITH.get(role))) return 'role_conflict';
             if (ONE_PERSON.contains(role)) {
@@ -381,6 +387,9 @@ global with sharing class WCF_AppAccess {
             if (!sound(g)) return 'track_changed';
             if (!u.Profile.Name.startsWith(TRACK_PROFILE)) return 'track_profile';
             for (String t : mine) if (t != track) return 'one_track';
+            if (!mine.isEmpty()) return null;   // already on it, put there in Setup: finishing it opens nothing new
+            Map<String, String> own = held(sets()).get(u.Id);
+            if (own != null) for (String r : NO_TRACK) if (own.containsKey(r)) return 'opens_more';
             return null;
         }
         Boolean throughTrack(Id userId, String role) {
