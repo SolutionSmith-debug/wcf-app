@@ -4,7 +4,7 @@
 
 import { isSampleSupporter } from "./member-me";
 import {
-  type DogChoice, type EventChoice, type FundPart, type ListingInput, type Refusal, type ReportInput, type Stopped,
+  MEDIA_MAX, type DogChoice, type EventChoice, type MediaKind, type FundPart, type ListingInput, type Refusal, type ReportInput, type Stopped,
 } from "../src/lib/donor-pages";
 
 export class SampleStop extends Error {
@@ -104,9 +104,41 @@ const listings: Listing[] = [
     story: "Ten vests, so each dog in training has one that fits.", purpose: "Ten service-dog-in-training vests" }),
   listing(5, { kind: "Dog", title: "Ridge", dog: MATCHED.id, goal: 6000, online: 3100, supporter: 75, news: "Ridge finished his training. Thank you for helping him get there.", newsOn: ymd(Date.now() - 12 * DAY),
     story: "Ridge is steady, serious and very good at finding his own leash.", purpose: "Ridge's food, vet care, equipment and training" }),
+  listing(7, { kind: "Program", title: "Resiliency Program", goal: 12000, online: 8240, other: 1500, fallback: "WCF uses the gift for its other programs for veterans and first responders.", news: "The winter class starts in January, and every seat is taken.", newsOn: ymd(Date.now() - 2 * DAY),
+    story: "Seven weeks of evening classes for veterans and first responders. Taking part is free.", purpose: "Instructors, workbooks and class materials" }),
   listing(6, { kind: "Item", title: "A whelping kit", status: "Draft", fallback: null, openedAt: null, openedBy: null, story: "Everything needed for the first two weeks with a new litter." }),
 ];
 const photos = new Map<string, Uint8Array>();
+
+// Photos and videos of what gifts pay for. The sample starts with none: add some on the staff page.
+interface Media { id: string; listing: string; kind: MediaKind; caption: string; on: string; key: string | null; type: string | null; jpeg: Uint8Array }
+const media: Media[] = [];
+const findMedia = (id: string) => media.find((m) => m.id === id);
+const mediaOf = (l: Listing, donor: boolean) => media.filter((m) => m.listing === l.id)
+  .map(({ id, kind, caption, on, key, type }) => ({ id, kind, caption, on, ...(donor ? { key, type } : {}) }));
+
+export function sampleMediaRoom(listing: string, kind: MediaKind = "video"): unknown {
+  if (!listings.some((l) => l.id === listing)) throw new SampleStop("not_found");
+  if (media.filter((m) => m.listing === listing && m.kind === kind).length >= (kind === "photo" ? MEDIA_MAX.photos : MEDIA_MAX.videos)) throw new SampleStop("media_full");
+  return { room: true };
+}
+export function sampleMediaAdd(m: Pick<Media, "listing" | "kind" | "caption" | "key" | "type">, jpeg: Uint8Array): unknown {
+  sampleMediaRoom(m.listing, m.kind);
+  media.unshift({ listing: m.listing, kind: m.kind, caption: m.caption, key: m.key, type: m.type, id: `a0MSAMPLE${String(Date.now() % 1e6).padStart(6, "0")}`, on: ymd(Date.now()), jpeg });
+  return { listing: staffView(listings.find((l) => l.id === m.listing)!) };
+}
+export const sampleMediaPhoto = (id: string): Uint8Array | null => findMedia(id)?.jpeg ?? null;
+export function sampleMediaVideo(id: string): unknown {
+  const m = findMedia(id);
+  if (!m?.key) throw new SampleStop("not_found");
+  return { key: m.key, type: m.type };
+}
+export function sampleMediaRemove(id: string): unknown {
+  const m = findMedia(id);
+  if (!m) throw new SampleStop("not_found");
+  media.splice(media.indexOf(m), 1);
+  return { listing: staffView(listings.find((l) => l.id === m.listing)!), key: m.key };
+}
 
 const toward = (l: Listing) => l.online + (l.other ?? 0);
 const given = (l: Listing) => l.online > 0 || (l.other ?? 0) > 0;
@@ -125,7 +157,7 @@ function view(l: Listing) {
   };
 }
 const staffView = (l: Listing) => ({
-  ...view(l), id: l.id, version: listingVersion(l), status: l.status, stopped: stopped(l), locked: given(l), other: l.other, dogId: l.dog, dogName: [...DOGS, MATCHED].find((x) => x.id === l.dog)?.name ?? null,
+  ...view(l), media: mediaOf(l, false), id: l.id, version: listingVersion(l), status: l.status, stopped: stopped(l), locked: given(l), other: l.other, dogId: l.dog, dogName: [...DOGS, MATCHED].find((x) => x.id === l.dog)?.name ?? null,
   eventId: l.event, eventName: EVENTS.find((x) => x.id === l.event)?.name ?? null, openedAt: l.openedAt, openedBy: l.openedBy,
 });
 export const sampleSponsors = () => ({ asOf: iso(Date.now()), listings: listings.map(staffView), dogs: DOGS.map(({ id, name, sex, breed, stage }) => ({ id, name, sex, breed, stage })), events: EVENTS });
@@ -171,12 +203,14 @@ export function samplePhotoChange(id: string, jpeg: Uint8Array | null): void {
 export const sampleImpact = (contactId: string) => ({ contactId, reports: byDate().filter((r) => r.status === "Published").map(words) });
 /** The sample supporter has given to two of them; everyone else to none. */
 export function sampleSponsor(contactId: string): Record<string, unknown> {
+  // Six months of $25 for Juniper, and a second monthly gift for wherever it is needed.
+  const monthly = [{ amount: 25, since: ymd(Date.now() - 160 * DAY), last: ymd(Date.now() - 8 * DAY), given: 150, code: "SP-0001" }, { amount: 40, since: ymd(Date.now() - 70 * DAY), last: ymd(Date.now() - 9 * DAY), given: 120, code: null }];
   return {
-    contactId,
+    contactId, monthly: isSampleSupporter(contactId) ? monthly : [],
     listings: listings.filter((l) => l.status !== "Draft").flatMap((l) => {
       const mine = isSampleSupporter(contactId) ? l.supporter : 0, why = stopped(l), up = l.status === "Open";
       const state = up && !why ? "open" : up && why === "funded" ? "funded" : "closed";
-      return state === "closed" && !mine ? [] : [{ ...view(l), id: l.id, state, mine }];
+      return state === "closed" && !mine ? [] : [{ ...view(l), media: mediaOf(l, true), id: l.id, state, mine }];
     }),
   };
 }

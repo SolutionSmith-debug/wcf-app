@@ -118,6 +118,8 @@ export type Route =
   | { name: "appEvents" }
   /** What donors read: where the money goes, and what they can sponsor. */
   | { name: "donorPages"; tab: "money" | "sponsor" }
+  /** Photos and a caption for a sponsor to post. */
+  | { name: "sponsorShare" }
   /** What WCF shows on the member's Fitness page, and the logs members share. */
   | { name: "fitness"; tab: FitnessKind | "shared" | "first" }
   /** Who signed up for which events, one event's list, and one person's events and staff notes. */
@@ -226,6 +228,7 @@ export function parse(loc: Location): Route {
   }
   if (p === "/website-events") return { name: "websiteEvents" };
   if (p === "/app-events") return { name: "appEvents" };
+  if (p === "/sponsor-share") return { name: "sponsorShare" };
   if (p === "/donor-pages") return { name: "donorPages", tab: q.get("tab") === "sponsor" ? "sponsor" : "money" };
   if (p === "/fitness") {
     const t = q.get("tab");
