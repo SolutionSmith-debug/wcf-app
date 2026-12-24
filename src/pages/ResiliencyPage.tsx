@@ -7,6 +7,7 @@ import { Binders } from "../components/AfterCourse";
 import { Attendance } from "../components/Attendance";
 import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
+import { FormTimeLink } from "./FormTimePage";
 
 /** Resiliency: every cohort with seats, open high-risk follow-ups, attendance and make-ups, and outstanding check-ins. No scores. */
 export function ResiliencyPage({ cohort }: { cohort: string | null }) {
@@ -29,6 +30,12 @@ export function ResiliencyPage({ cohort }: { cohort: string | null }) {
   return (
     <>
       {head}
+      {d.rosters && (
+        <p className="row-actions">
+          <a className="btn-line" href="/resiliency/next" onClick={onLink}>Plan the next class</a>
+          <FormTimeLink />
+        </p>
+      )}
       <div className="chips" role="group" aria-label="Choose a cohort">
         {[...current, ...finished].map((c) => (
           <button key={c.id} type="button" className="chip" aria-pressed={picked?.id === c.id} onClick={() => navigate(`/resiliency?cohort=${c.id}`)}>
@@ -103,6 +110,14 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; zoom: boolea
           <div className="panel-head"><h2 id="teams-h">Teams</h2></div>
           <p className="hint">Team Alpha, Bravo and Charlie, and each team&rsquo;s Google Chat space.{c.finished ? "" : " Drag people between teams, then save."}</p>
           <a className="btn-line" href={`/resiliency/teams?cohort=${encodeURIComponent(c.id)}`} onClick={onLink}>{c.finished ? "See the teams" : "Build teams"}</a>
+        </section>
+      )}
+
+      {d.rosters && (
+        <section className="panel" aria-labelledby="cnotes-h">
+          <div className="panel-head"><h2 id="cnotes-h">Class notes</h2></div>
+          <p className="hint">How each person did, written by whoever runs the class. For staff with the Class planning role.</p>
+          <a className="btn-line" href={`/resiliency/notes?cohort=${encodeURIComponent(c.id)}`} onClick={onLink}>{planned ? "See class notes" : "Write class notes"}</a>
         </section>
       )}
 

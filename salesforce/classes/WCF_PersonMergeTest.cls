@@ -80,6 +80,11 @@ private class WCF_PersonMergeTest {
         insert t; insert a; insert p; insert e; insert o; insert old; insert agreed; insert said;
         // Volunteer work outside an event, waiting for WCF.
         WCF_VolunteerHours.log(g.Id, WCF_VolunteerHours.read(new Map<String, Object>{ 'day' => String.valueOf(WCF_AppApi.todayEt()), 'hours' => 2, 'kind' => 'Something else', 'place' => 'In the community', 'details' => 'Helped out' }, 365));
+        insert new WCF_Class_Note__c(Contact__c = g.Id, Took_Part__c = 'Took part');
+        insert new WCF_Form_Time__c(Contact__c = g.Id, Form__c = 'Baseline', Seconds__c = 300);
+        WCF_CohortSeats.systemOffer = true; // a seat offer without a class: the seat rules aren't what is tested here
+        insert new WCF_Seat_Offer__c(Contact__c = g.Id, Status__c = 'Declined');
+        WCF_CohortSeats.systemOffer = false;
         // The member community: a post, the groups they are in, their own choices, a conversation from either side, a message, and a block.
         WCF_Community_Group__c walkers = new WCF_Community_Group__c(Name = 'ZZTEST walkers', Kind__c = 'Group', Active__c = true);
         insert walkers;
@@ -105,11 +110,13 @@ private class WCF_PersonMergeTest {
         System.assertEquals(person, [SELECT Contact__c FROM WCF_Volunteer_Agreement__c WHERE Id = :x.get('agreed')].Contact__c, stage);
         System.assertEquals(person, [SELECT Contact__c FROM WCF_Event_Note__c WHERE Id = :x.get('said')].Contact__c, stage);
         System.assertEquals(person, [SELECT GW_Volunteers__Contact__c FROM GW_Volunteers__Volunteer_Hours__c WHERE Work_Details__c = 'Helped out'].GW_Volunteers__Contact__c, stage);
-        // One query for the community's records, so the 100 a test may use go to the merge.
+        // One query for the community's and the classes' records, so the 100 a test may use go to the merge.
         Contact them = [SELECT (SELECT Id FROM WCF_Community_Posts__r), (SELECT Id FROM WCF_Community_Memberships__r), (SELECT Id FROM WCF_Community_Choices__r), (SELECT Id FROM WCF_Conversations_A__r),
-            (SELECT Id FROM WCF_Conversations_B__r), (SELECT Id FROM WCF_Community_Messages__r), (SELECT Id FROM WCF_Community_Blocks__r), (SELECT Id FROM WCF_Community_Blocked__r) FROM Contact WHERE Id = :person];
+            (SELECT Id FROM WCF_Conversations_B__r), (SELECT Id FROM WCF_Community_Messages__r), (SELECT Id FROM WCF_Community_Blocks__r), (SELECT Id FROM WCF_Community_Blocked__r),
+            (SELECT Id FROM WCF_Class_Notes__r), (SELECT Id FROM WCF_Form_Times__r), (SELECT Id FROM Seat_Offers__r) FROM Contact WHERE Id = :person];
         for (String what : new List<String>{ 'WCF_Community_Posts__r', 'WCF_Community_Memberships__r', 'WCF_Community_Choices__r', 'WCF_Conversations_A__r',
-                'WCF_Conversations_B__r', 'WCF_Community_Messages__r', 'WCF_Community_Blocks__r', 'WCF_Community_Blocked__r' })
+                'WCF_Conversations_B__r', 'WCF_Community_Messages__r', 'WCF_Community_Blocks__r', 'WCF_Community_Blocked__r',
+                'WCF_Class_Notes__r', 'WCF_Form_Times__r', 'Seat_Offers__r' })
             System.assertEquals(1, them.getSObjects(what) == null ? 0 : them.getSObjects(what).size(), stage + ' ' + what);
         System.assertEquals(person, [SELECT npsp__Primary_Contact__c FROM Opportunity WHERE Id = :x.get('gift')].npsp__Primary_Contact__c, stage);
         System.assertEquals(1, [SELECT COUNT() FROM Note WHERE ParentId = :person], stage);

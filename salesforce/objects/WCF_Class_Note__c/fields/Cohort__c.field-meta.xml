@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Cohort__c</fullName>
+    <description>The class the note is from.</description>
+    <label>Class</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Cohort__c</referenceTo>
+    <relationshipLabel>Class Notes</relationshipLabel>
+    <relationshipName>WCF_Class_Notes</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

@@ -9,6 +9,7 @@ import {
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { Check, Message, useMemberRead } from "./parts";
+import { useFormTime } from "./useFormTime";
 
 type Open = Extract<MemberCheckin, { state: "open" }>;
 type Page = { kind: "consent" } | { kind: "about" } | { kind: "section"; section: CheckinSection } | { kind: "review" };
@@ -83,6 +84,8 @@ function CheckinForm({ c, onEnd, onDone, onGone }: { c: Open; onEnd: (why: strin
 
   const consent = c.consent;
   const page = pages[step];
+  // How long each part took, never an answer (the member privacy notice says so).
+  const time = useFormTime(c.wave, page.kind === "section" ? page.section.key : page.kind);
 
   /** Keep the answers so far. Quiet: a failed save never stops them, the next one carries everything. */
   const keep = useCallback(async (at: number): Promise<"ok" | "gone" | "failed"> => {
@@ -173,6 +176,7 @@ function CheckinForm({ c, onEnd, onDone, onGone }: { c: Open; onEnd: (why: strin
     try {
       await memberApi.saveCheckin("submit", { wave: c.wave, step, answers, intake: c.intake ? intake : null });
       dirty.current = false;
+      time.finish();
       onDone();
     } catch (e) {
       setBusy(false);

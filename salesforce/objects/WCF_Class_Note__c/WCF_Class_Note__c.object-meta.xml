@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A facilitator's note about how a participant did in a Resiliency class. Written on the WCF web app's Class notes page (WCF_AppClassNotes). Never shown to the participant in the app. Not a place for safety concerns, scores or health details.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Class Note</label>
+    <nameField>
+        <displayFormat>CNOTE-{00000}</displayFormat>
+        <label>Class Note Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Class Notes</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

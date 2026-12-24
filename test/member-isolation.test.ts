@@ -199,6 +199,28 @@ const givingRecord = (contactId: string, name: string, amount: number) => ({
   gifts: [{ on: "2026-03-05", kind: "Gift", amount, refunded: 0, part: false, value: 0, goods: false, description: null, id: "006WK0000000LEAKAA", record: "staff leak", campaign: "leak gala" }],
 });
 let giving: Record<string, unknown> = {};
+/** WCF_MemberClassDates per Contact, with things it should never send, and what WCF_MemberFormTime was sent. */
+let dates: Record<string, Record<string, unknown>> = {};
+let times: Record<string, unknown>[] = [];
+/** What Salesforce answers a change with, when it isn't the member's own record. */
+let datesAnswer: (() => Response) | null = null;
+const datesRecord = (contactId: string, start: string) => ({
+  contactId, state: "offered", from: "2027-01-05", to: "2027-04-01", start, dayTime: "Tuesdays, 7 PM", classes: [{ start, dayTime: "Tuesdays, 7 PM", name: "Class LEAK", seats: 4 }, { start: "soon" }],
+  rule: { misses: 2, inARow: false }, cohort: "Class LEAK", placeInLine: 7, offerId: "a5OWK0000000LEAKAA",
+});
+function datesFake(u: URL, init?: RequestInit): Response {
+  if ((init?.method ?? "GET") === "GET") {
+    const d = [...u.searchParams.keys()].join() === "contact" && u.pathname.endsWith("/mine") ? dates[u.searchParams.get("contact")!] : null;
+    return d ? json(d) : json({ error: "not_found" }, 404);
+  }
+  if (u.search) return json({ error: "bad_request" }, 400);
+  if (datesAnswer) return datesAnswer();
+  const b = JSON.parse(String(init?.body)) as { contact: string; from?: string | null; to?: string | null; start?: string; yes?: boolean }, d = dates[b.contact];
+  if (u.pathname.endsWith("/pick")) Object.assign(d, { from: b.from, to: b.to });
+  else if (b.start !== d.start) return json({ error: "changed" }, 409);
+  else Object.assign(d, u.pathname.endsWith("/answer") && b.yes ? { state: "booked" } : { state: "waiting" });
+  return json(d);
+}
 let tokens = 0;
 function salesforce() {
   tokens = 0;
@@ -236,6 +258,12 @@ function salesforce() {
       if ((init?.method ?? "GET") !== "GET" || [...u.searchParams.keys()].join() !== "contact") return json({ error: "bad_request" }, 400);
       const a = giving[u.searchParams.get("contact") ?? ""];
       return a ? json(a) : json({ error: "not_found" }, 404);
+    }
+    if (u.pathname.startsWith("/services/apexrest/wcfmember/v1/class-dates/")) return datesFake(u, init);
+    if (u.pathname === "/services/apexrest/wcfmember/v1/form-time/add") {
+      const b = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      times.push(b);
+      return json({ contactId: b.contact, ok: true });
     }
     if (u.pathname === "/services/apexrest/wcfmember/v1/call") {
       if ((init?.method ?? "GET") === "GET") {
@@ -331,6 +359,9 @@ beforeEach(async () => {
   certs = { [CONTACT_A]: certRecord(CONTACT_A, "Ann Example", "1 Ann St"), [CONTACT_B]: certRecord(CONTACT_B, "Bo Example", "2 Bo Rd") };
   attendance = { [CONTACT_A]: attRecord(CONTACT_A, true), [CONTACT_B]: attRecord(CONTACT_B, false) };
   giving = { [CONTACT_A]: givingRecord(CONTACT_A, "Ann", 41), [CONTACT_B]: givingRecord(CONTACT_B, "Bo", 73) };
+  dates = { [CONTACT_A]: datesRecord(CONTACT_A, "2027-02-02"), [CONTACT_B]: datesRecord(CONTACT_B, "2027-03-02") };
+  times = [];
+  datesAnswer = null;
   progress = { [CONTACT_A]: progressRecord(CONTACT_A), [CONTACT_B]: { contactId: CONTACT_B, items: [] } };
   binderAnswerFor = null;
   interest = []; interestPaged = false; people = {}; staffItems = []; staffDue = []; staffHandlers = []; staffSessions = [];
@@ -418,6 +449,65 @@ describe("a member sees their own record and nothing else", () => {
         .toEqual(p === "/graduates" ? [CONTACT_A, CONTACT_B] : [CONTACT_A]);
     expect((await new Browser(e).go("/api/member/classmates")).status).toBe(401);
     expect((await new Browser(e).go("/api/member/graduates")).status).toBe(401);
+  });
+
+  it("class dates: a member sees and changes their own, and names nobody", async () => {
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org");
+    const raw = await (await a.go("/api/member/class-dates")).text();
+    expect(JSON.parse(raw)).toEqual({ state: "offered", from: "2027-01-05", to: "2027-04-01", start: "2027-02-02", dayTime: "Tuesdays, 7 PM", classes: [{ start: "2027-02-02", dayTime: "Tuesdays, 7 PM" }], rule: { misses: 2, inARow: false } });
+    expect(raw).not.toMatch(/LEAK|003WK|placeInLine|seats/);
+    const day = todayEt();
+    for (const k of ["contact", "contactId", "id", "cohort"]) {
+      for (const [p, b] of [["", { from: null, to: null }], ["/answer", { start: "2027-02-02", yes: true }], ["/leave", { start: "2027-02-02" }]] as const) {
+        expect((await a.post(`/api/member/class-dates${p}`, { ...b, [k]: CONTACT_B })).status, `${p} ${k}`).toBe(400);
+        expect((await a.post(`/api/member/class-dates${p}?${k}=${CONTACT_B}`, b)).status, `${p} ?${k}`).toBe(400);
+      }
+      expect((await a.go(`/api/member/class-dates?${k}=${CONTACT_B}`)).status).toBe(400);
+    }
+    for (const b of [{ from: day, to: null }, { from: "2020-01-01", to: day }, { from: "2027-02-31", to: "2027-03-31" }, { from: day, to: "2099-01-01" }, { from: 5, to: day }]) expect((await a.post("/api/member/class-dates", b)).body, JSON.stringify(b)).toEqual({ error: "bad_dates" });
+    expect((await a.go(`/api/member/class-dates/${CONTACT_B}`)).status).toBe(404);
+    expect(seen.some((s) => s.url.includes("/class-dates/") && s.method === "POST")).toBe(false);
+    // Bo's class day, answered by Ann: refused, and hers is unchanged.
+    expect(await a.post("/api/member/class-dates/answer", { start: "2027-03-02", yes: true })).toEqual({ status: 409, body: { error: "class_changed" } });
+    expect((await a.post("/api/member/class-dates", { from: day, to: day })).body).toMatchObject({ from: day, to: day });
+    expect((await a.post("/api/member/class-dates/answer", { start: "2027-02-02", yes: true })).body).toMatchObject({ state: "booked", from: null, classes: [] });
+    expect((await a.post("/api/member/class-dates/leave", { start: "2027-02-02" })).body).toMatchObject({ state: "waiting", start: null });
+    const sent = seen.filter((s) => s.url.includes("/class-dates/") && s.method === "POST").map((s) => (JSON.parse(s.body!) as { contact: string }).contact);
+    expect(new Set(sent)).toEqual(new Set([CONTACT_A]));
+    expect(dates[CONTACT_B]).toEqual(datesRecord(CONTACT_B, "2027-03-02"));
+    // The activity log says which step, never the dates.
+    const rows = (await env.DB.prepare("SELECT action, outcome, detail FROM audit_log WHERE action LIKE 'member.class_dates%' ORDER BY id").all()).results;
+    expect(rows.map((r) => [r.action, r.outcome])).toEqual([["member.class_dates.yes", "denied"], ["member.class_dates.pick", "ok"], ["member.class_dates.yes", "ok"], ["member.class_dates.leave", "ok"]]);
+    expect(JSON.stringify(rows)).not.toContain(day);
+    // An answer about someone else is never shown.
+    dates[CONTACT_A] = datesRecord(CONTACT_B, "2027-03-02");
+    const wrong = await a.go("/api/member/class-dates");
+    expect([wrong.status, await wrong.text()]).toEqual([502, '{"error":"salesforce_unavailable"}']);
+    datesAnswer = () => json(datesRecord(CONTACT_B, "2027-03-02"));
+    expect((await a.post("/api/member/class-dates", { from: null, to: null })).status).toBe(502);
+  });
+
+  it("time on a form is saved for the session's Contact, and carries no answer", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), good = { form: "Baseline", parts: { pcl5: 42 }, done: false };
+    for (const k of ["contact", "contactId", "id"]) {
+      expect((await a.post("/api/member/form-time", { ...good, [k]: CONTACT_B })).status, k).toBe(400);
+      expect((await a.post(`/api/member/form-time?${k}=${CONTACT_B}`, good)).status, `?${k}`).toBe(400);
+    }
+    expect((await a.post("/api/member/form-time", { ...good, parts: { pcl5: "often" } })).status).toBe(400);
+    expect(times).toEqual([]);
+    expect(await a.post("/api/member/form-time", good)).toEqual({ status: 200, body: { ok: true } });
+    expect(times).toEqual([{ contact: CONTACT_A, ...good }]);
+    expect((await a.go("/api/member/form-time")).status).toBe(404);
+    // Someone in no program can't see check-ins or class dates, but anyone with an account may apply for a dog.
+    const s = await join(CONTACT_S, "sam@example.org");
+    expect((await s.go("/api/member/class-dates")).status).toBe(404);
+    expect((await s.post("/api/member/class-dates", { from: null, to: null })).status).toBe(404);
+    expect((await s.post("/api/member/form-time", good)).status).toBe(404);
+    expect((await s.post("/api/member/form-time", { ...good, form: "Service dog application" })).status).toBe(200);
+    const out = new Browser(e);
+    expect([(await out.go("/api/member/class-dates")).status, (await out.post("/api/member/class-dates", { from: null, to: null })).status, (await out.post("/api/member/form-time", good)).status]).toEqual([401, 401, 401]);
   });
 
   it("refuses every way of naming someone else's record", async () => {

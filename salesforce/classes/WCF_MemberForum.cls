@@ -37,13 +37,16 @@
 global without sharing class WCF_MemberForum {
     /** A backstop under the app's own slow-down: one member's new posts and replies in a day. */
     @TestVisible static final Integer DAILY_MAX = 40;
+    /** Minutes a photo may wait for its post. A post is saved seconds after its photo, and never more than ten minutes. */
+    @TestVisible static Integer SWEEP_AFTER = 30;
 
     @HttpGet
     global static void doGet() {
         RestRequest req = RestContext.request;
         try {
             String r = route(req.requestURI);
-            if (r == 'due' && req.params.isEmpty()) { WCF_Forum.send(200, WCF_ForumNews.due()); return; }
+            // The hourly run also clears away photos no post ever used, so none stays because nobody added another.
+            if (r == 'due' && req.params.isEmpty()) { WCF_Forum.send(200, WCF_ForumNews.due()); sweep(); return; }
             if (r != 'feed' && r != 'new' && r != 'photo') { WCF_Forum.send(404, WCF_Forum.err('not_found')); return; }
             Id cid = WCF_Forum.contactId(req.params.get('contact'));
             if (cid == null || req.params.size() != (r == 'photo' ? 2 : 1)) { WCF_Forum.send(400, WCF_Forum.err('bad_request')); return; }
@@ -299,7 +302,10 @@ global without sharing class WCF_MemberForum {
         }
         WCF_Community_Post__c p = WCF_Forum.fresh(cid, s, null, text, WCF_Forum.config(), topic, photoId, alt);
         Map<String, Object> out = saved(cid, p);
-        if (photoId != null) insert new ContentDocumentLink(ContentDocumentId = photoId, LinkedEntityId = p.Id, ShareType = 'V');
+        if (photoId != null) {
+            insert new ContentDocumentLink(ContentDocumentId = photoId, LinkedEntityId = p.Id, ShareType = 'V');
+            update new ContentDocument(Id = photoId, Title = WCF_Forum.PHOTO_TITLE);
+        }
         return out;
     }
 
@@ -311,24 +317,32 @@ global without sharing class WCF_MemberForum {
         if (body == null || body.size() == 0 || !EncodingUtil.base64Encode(body).startsWith('/9j/')) throw WCF_Forum.stop(400, 'bad_file'); // FF D8 FF: a JPEG
         if (body.size() > WCF_MemberPhoto.MAX_BYTES) throw WCF_Forum.stop(400, 'too_big');
         sweep();
-        ContentVersion v = new ContentVersion(Title = WCF_Forum.PHOTO_TITLE, PathOnClient = 'community-photo.jpg', VersionData = body,
+        ContentVersion v = new ContentVersion(Title = WCF_Forum.LOOSE_TITLE, PathOnClient = 'community-photo.jpg', VersionData = body,
             Description = 'On a post in the member community. Delete it to take the picture off the post.');
         insert v;
         return new Map<String, Object>{ 'photo' => [SELECT ContentDocumentId FROM ContentVersion WHERE Id = :v.Id].ContentDocumentId };
     }
 
-    /** Photos kept for a post that was then never saved: gone for good. */
+    /**
+     * Photos kept for a post that was then never saved, however long ago: gone for good. A photo loses LOOSE_TITLE in the
+     * same step that puts it on a post, and the posts are asked too before anything is deleted. A File that can't be
+     * cleared now is tried again by the next run: it never stops a member's photo or the hourly email.
+     */
     static void sweep() {
-        DateTime late = System.now().addMinutes(-30), early = System.now().addDays(-3);
-        Map<Id, ContentDocument> old = new Map<Id, ContentDocument>([SELECT Id FROM ContentDocument WHERE Title = :WCF_Forum.PHOTO_TITLE
-            AND OwnerId = :UserInfo.getUserId() AND CreatedDate < :late AND CreatedDate > :early ORDER BY CreatedDate LIMIT 200]);
-        if (old.isEmpty()) return;
-        Set<String> ids = new Set<String>();
-        for (Id i : old.keySet()) ids.add(i);
-        for (WCF_Community_Post__c p : [SELECT Photo__c FROM WCF_Community_Post__c WHERE Photo__c IN :ids]) old.remove((Id) p.Photo__c);
-        if (old.isEmpty()) return;
-        delete old.values();
-        Database.emptyRecycleBin(old.values());
+        try {
+            DateTime late = System.now().addMinutes(-SWEEP_AFTER);
+            Map<Id, ContentDocument> old = new Map<Id, ContentDocument>([SELECT Id FROM ContentDocument WHERE Title = :WCF_Forum.LOOSE_TITLE
+                AND OwnerId = :UserInfo.getUserId() AND CreatedDate < :late ORDER BY CreatedDate LIMIT 200]);
+            if (old.isEmpty()) return;
+            Set<String> ids = new Set<String>();
+            for (Id i : old.keySet()) ids.add(i);
+            for (WCF_Community_Post__c p : [SELECT Photo__c FROM WCF_Community_Post__c WHERE Photo__c IN :ids]) old.remove((Id) p.Photo__c);
+            if (old.isEmpty()) return;
+            delete old.values();
+            Database.emptyRecycleBin(old.values());
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_MemberForum sweep ' + e.getTypeName() + ': ' + e.getMessage());
+        }
     }
 
     /** A File this class kept a moment ago that is on no record yet. Any other File Id is refused. */
@@ -336,7 +350,7 @@ global without sharing class WCF_MemberForum {
         if (docId == null) throw WCF_Forum.stop(400, 'bad_request');
         if (!WCF_Forum.config().photos) throw WCF_Forum.stop(409, 'no_photos');
         DateTime since = System.now().addMinutes(-10);
-        if ([SELECT COUNT() FROM ContentDocument WHERE Id = :docId AND Title = :WCF_Forum.PHOTO_TITLE AND CreatedDate > :since AND OwnerId = :UserInfo.getUserId()] == 0
+        if ([SELECT COUNT() FROM ContentDocument WHERE Id = :docId AND Title = :WCF_Forum.LOOSE_TITLE AND CreatedDate > :since AND OwnerId = :UserInfo.getUserId()] == 0
             || [SELECT COUNT() FROM ContentDocumentLink WHERE ContentDocumentId = :docId] > 1
             || [SELECT COUNT() FROM WCF_Community_Post__c WHERE Photo__c = :String.valueOf(docId)] > 0) throw WCF_Forum.stop(404, 'not_found');
         return docId;
