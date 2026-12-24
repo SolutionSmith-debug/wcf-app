@@ -909,6 +909,18 @@ Deploy order: objects (module, question, progress, try), `WCF_Training`, trigger
    sign again before Module 1 opens.
 Trainers mark written answers in the app (Handler training page) or on the Quiz Try record in Salesforce.
 
+## Emergency patch: a dog's page, insurance and training record (Seth and A.J., Dec 24 2026)
+
+- `objects/WCF_Dog_Emergency__c`: one a handler and dog. What the handler typed, which parts they show (`Shows__c`), the patch's code, whether the page is
+  up (`Page_On__c`), the words they agreed to, how often it was opened, and their insurance. Private, and no permission set opens it: only Salesforce
+  admins see it. To take a page down for someone, an admin unticks Page On.
+- `classes/WCF_MemberDogTag.cls` (`/services/apexrest/wcfmemberdogtag/v1/*`), called by the member service user (`WCF_Member_Service`). `open` and `photo` answer
+  whoever has the patch, and only with the parts the handler ticked.
+- The training record reads `Evaluation__c` (a plain Pass only), `Training_Record__c`, the handler's modules, practice, and dog records.
+- Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_MemberDogTag`, then `WCF_MemberDogTagTest` and `WCF_PersonMergeTest`. Then give `WCF_Member_Service`
+  access to the class `WCF_MemberDogTag` (one record; don't deploy the whole permission set). No records to load.
+- The app's switch is `DOG_EMERGENCY`. Settle the final web address before anyone prints a patch: the address is in the code.
+
 ## Resiliency weekly checks
 3 to 5 questions after each of the seven sessions, with the right answer and why. Seth, Dec 21 2026: required to
 finish the course; members see "3 of 4 right". Done = every question of the week answered once, any score;

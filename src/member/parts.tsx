@@ -18,7 +18,7 @@ import type { MemberPlace } from "../lib/member-events";
 import { memberMenu } from "../lib/useOwnMenu";
 
 /** What the Back button calls the pages that aren't in the menu. */
-const UNLISTED: Partial<Record<MemberPage, string>> = { certificate: "certificate", photo: "photo", messages: "messages", fromWcf: "messages from WCF", pass: "volunteer pass", dogLessons: "3D dog lessons" };
+const UNLISTED: Partial<Record<MemberPage, string>> = { certificate: "certificate", photo: "photo", messages: "messages", fromWcf: "messages from WCF", pass: "volunteer pass", dogLessons: "3D dog lessons", dogTag: "emergency patch" };
 /** Every member page in its area, whoever it is for. */
 const EVERY_MEMBER_PAGE = memberGroups(MEMBER_MENU);
 /** How much each text size enlarges the page (the same numbers as the zoom rules in app.css). */

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import qrcode from "qrcode-generator";
 import { send } from "../lib/api";
+import { qrPath } from "../lib/qr";
 import { useMemberRead } from "./parts";
 import "../styles/events.css";
 
@@ -8,16 +8,7 @@ const getPass = () => send<{ pass: string }>("/api/member/pass");
 
 /** The QR code as one SVG path: black squares on white, with the quiet zone scanners need, in light and dark mode. */
 function Qr({ text }: { text: string }) {
-  const { n, d } = useMemo(() => {
-    const q = qrcode(0, "M");
-    q.addData(text, "Byte");
-    q.make();
-    const n = q.getModuleCount();
-    let d = "";
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
-    return { n, d };
-  }, [text]);
-  const size = n + 8;
+  const { size, d } = useMemo(() => qrPath(text), [text]);
   return (
     <svg className="pass-qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Your volunteer pass QR code" shapeRendering="crispEdges">
       <rect width={size} height={size} fill="#FFFFFF" />

@@ -88,7 +88,7 @@ const str = (x: unknown, max: number): string | null => (typeof x === "string" &
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
 
 /** Salesforce's answer, refused unless it names the signed-in member. */
-function own(raw: unknown, contactId: string): Record<string, unknown> {
+export function own(raw: unknown, contactId: string): Record<string, unknown> {
   const o = obj(raw);
   if (!isRecordId(o.contactId) || o.contactId !== contactId) {
     console.error("member_record_mismatch");
@@ -522,6 +522,20 @@ function mockRows(contactId: string): MockRow[] {
 /** A day this many days from today (sample data only). */
 function mockDay(n: number): string {
   return new Date(Date.parse(`${etToday()}T12:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** One made-up handler's whole training record, for the sample data of worker/dog-tag-data.ts. Someone without a dog has none. */
+export function sampleRecord(contactId: string): Record<string, unknown> {
+  if (isSampleSupporter(contactId)) return {};
+  return {
+    dogId: SAMPLE_DOG.id, handler: "Alex Example", dogName: SAMPLE_DOG.name, breed: "Belgian Malinois", sex: "Male", born: mockDay(-1100), microchip: "000000000000000", programId: "SAMPLE-01", placedOn: mockDay(-120),
+    passed: [{ kind: "Public Access Test", test: "Sample public access test", passedOn: mockDay(-130), until: null }, { kind: "Temperament", test: null, passedOn: mockDay(-400), until: null }],
+    training: [{ kind: "Task Training", earned: null, earnedOn: null, until: null, startedOn: mockDay(-300), endedOn: mockDay(-150), hours: 120 }],
+    modules: [{ n: 0, title: "Safety first (sample)", passedOn: mockDay(-110), signedOn: mockDay(-110) }, { n: 1, title: "Leash and heel (sample)", passedOn: mockDay(-80), signedOn: null }],
+    papers: mockRows(contactId).filter((r) => r.kind === "Dog document").map((r) => ({ kind: r.category, what: r.dueFor, dated: r.takenOn, due: r.dueOn })),
+    sessions: mockSessionRows(contactId).map((s) => ({ day: s.date, minutes: s.minutes, skills: s.skills })), more: false,
+    levels: mockLevels(contactId).map((l) => ({ skill: l.skill, percent: l.percent, setOn: l.on })),
+  };
 }
 
 function mockTotals(rows: MockRow[]) {

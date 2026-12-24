@@ -18,7 +18,7 @@ import { TODO_TRACKS, type TodoTrack } from "./todo";
 /** The member (participant) side has its own sign-in and shares no page with staff. */
 export type EventView = "door" | "costs";
 export type LargeView = "plan" | "tables" | "costs";
-export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "practice" | "fitness" | "leaderboard" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "practice" | "fitness" | "leaderboard" | "training" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -156,6 +156,8 @@ export type Route =
   | { name: "agents"; connect: string | null }
   /** The allow page an agent sends the staff member to (worker/agent-oauth.ts). */
   | { name: "connectAgent"; request: string }
+  /** What someone sees after scanning the code on a dog's vest patch. No sign-in. The code comes after the #. */
+  | { name: "tag" }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
   /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. */
@@ -281,6 +283,7 @@ export function parse(loc: Location): Route {
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };
   if (p === "/member/privacy" || p === "/member/terms") return { name: "legal", doc: p === "/member/privacy" ? "member-privacy" : "member-terms" };
   if (p === "/join") return { name: "member", page: "join" };
+  if (p === "/tag") return { name: "tag" };
   // A volunteer or donor creating an account without an invitation.
   if (p === "/signup") return { name: "member", page: "signup" };
   // A volunteer's own link for logging hours. Who it is for comes after the #, so it never reaches a server log.
@@ -295,6 +298,8 @@ export function parse(loc: Location): Route {
   }
   // Not in the menu: a tab of Training. The 3D dog's own page links back to this address.
   if (p === "/member/dog-lessons") return { name: "member", page: "dogLessons" };
+  // Not in the menu: reached from My dog.
+  if (p === "/member/dog-emergency") return { name: "member", page: "dogTag" };
   const wk = /^\/member\/checks\/([1-7])$/.exec(p);
   if (wk) return { name: "member", page: "checks", n: Number(wk[1]) };
   const we = /^\/member\/events\/([a-z0-9-]{1,20})$/.exec(p);
@@ -352,7 +357,7 @@ function pageKey(r: Route): string {
   }
 }
 /** Pages nobody should be sent back to: signing in, joining, a notice, and the page that allows an AI agent. */
-const noReturn = (r: Route) => r.name === "login" || r.name === "legal" || r.name === "connectAgent" || r.name === "notfound"
+const noReturn = (r: Route) => r.name === "tag" || r.name === "login" || r.name === "legal" || r.name === "connectAgent" || r.name === "notfound"
   || (r.name === "member" && (r.page === "signin" || r.page === "reset" || r.page === "join" || r.page === "signup" || r.page === "hours"));
 
 /** What the browser remembers with this page, if it was opened from another page of the app. */

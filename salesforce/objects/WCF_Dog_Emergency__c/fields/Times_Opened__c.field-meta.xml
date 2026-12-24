@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Times_Opened__c</fullName>
+    <description>How many times this patch code was opened. A count only: nothing about who opened it or where.</description>
+    <label>Times Opened</label>
+    <defaultValue>0</defaultValue>
+    <precision>9</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>
