@@ -196,7 +196,7 @@ private class WCF_ForumTest {
         System.assertEquals('Ann', v.get('first'));
         System.assertEquals('F', v.get('initial'));
         System.assertEquals(false, v.get('mine'));
-        System.assertEquals(new Set<String>{ 'id', 'state', 'mine', 'wcf', 'first', 'initial', 'photo', 'text', 'at', 'replies', 'person', 'topic', 'picture', 'alt', 'workout', 'shownOn' }, v.keySet());
+        System.assertEquals(new Set<String>{ 'id', 'state', 'mine', 'nameless', 'wcf', 'first', 'initial', 'photo', 'text', 'at', 'replies', 'person', 'topic', 'picture', 'alt', 'workout', 'shownOn' }, v.keySet());
         System.assertEquals(null, v.get('person'), 'nobody writes to a classmate: only graduates have private messages');
         System.assert(!JSON.serialize(f).contains('ForumOne'), 'never a last name');
     }
