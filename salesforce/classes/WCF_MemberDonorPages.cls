@@ -4,8 +4,9 @@
  *
  *   GET /services/apexrest/wcfmemberdonor/v1/funds?contact=<Contact Id>                 how WCF used its money (published reports)
  *   GET /services/apexrest/wcfmemberdonor/v1/sponsors?contact=<Contact Id>              what can be sponsored, and what this donor
- *                                                                                      sponsored before
+ *                                                                                      sponsored before; and their monthly gifts
  *   GET /services/apexrest/wcfmemberdonor/v1/photo?contact=<Contact Id>&listing=<Id>    one listing's photo (the JPEG)
+ *   GET /services/apexrest/wcfmemberdonor/v1/media?contact=<Contact Id>&media=<Id>      a photo of what its gifts pay for, or a video's still
  *
  * Called only by the "WCF App Member Service" user (permission set WCF_Member_Service grants this class and no object), so
  * it runs without sharing on purpose. The app sends the Contact Id of the signed-in person's own session and checks it
@@ -21,11 +22,12 @@ global without sharing class WCF_MemberDonorPages {
         try {
             String r = req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfmemberdonor/v1/').removeEnd('/');
             Id cid = toId(req.params.get('contact'), Contact.SObjectType);
-            if (cid == null || req.params.size() != (r == 'photo' ? 2 : 1)) { send(400, err('bad_request')); return; }
+            if (cid == null || req.params.size() != (r == 'photo' || r == 'media' ? 2 : 1)) { send(400, err('bad_request')); return; }
             if ([SELECT COUNT() FROM Contact WHERE Id = :cid] == 0) { send(404, err('not_found')); return; }
             if (r == 'funds') send(200, funds(cid));
             else if (r == 'sponsors') send(200, sponsors(cid));
             else if (r == 'photo') photo(cid, toId(req.params.get('listing'), WCF_Sponsor_Listing__c.SObjectType));
+            else if (r == 'media') media(cid, toId(req.params.get('media'), WCF_Sponsor_Media__c.SObjectType));
             else send(404, err('not_found'));
         } catch (Exception e) {
             System.debug(LoggingLevel.ERROR, 'WCF_MemberDonorPages ' + e.getTypeName() + ': ' + e.getMessage());
@@ -61,11 +63,22 @@ global without sharing class WCF_MemberDonorPages {
     }
 
     static Map<String, Object> sponsors(Id cid) {
-        return new Map<String, Object>{ 'contactId' => cid, 'listings' => visible(cid).values() };
+        Map<Id, Map<String, Object>> found = visible(cid);
+        Map<Id, List<Object>> shown = WCF_DonorPages.media(found.keySet(), true);
+        for (Id l : found.keySet()) found.get(l).put('media', shown.get(l));
+        return new Map<String, Object>{ 'contactId' => cid, 'listings' => found.values(), 'monthly' => WCF_DonorPages.monthly(cid) };
     }
 
     static void photo(Id cid, Id listing) {
-        Blob jpeg = listing != null && visible(cid).containsKey(listing) ? WCF_DonorPages.photo(listing) : null;
+        picture(cid, listing, listing);
+    }
+    static void media(Id cid, Id shown) {
+        List<WCF_Sponsor_Media__c> m = [SELECT Id, Listing__c FROM WCF_Sponsor_Media__c WHERE Id = :shown];
+        picture(cid, m.isEmpty() ? null : m[0].Listing__c, shown);
+    }
+    /** The picture on `record`, as long as this person may see the listing it belongs to. */
+    static void picture(Id cid, Id listing, Id record) {
+        Blob jpeg = listing != null && visible(cid).containsKey(listing) ? WCF_DonorPages.photo(record) : null;
         if (jpeg == null) { send(404, err('not_found')); return; }
         RestResponse res = RestContext.response;
         res.statusCode = 200;

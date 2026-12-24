@@ -59,6 +59,7 @@ import { approvals } from "./approvals";
 import { merges } from "./merge";
 import { board } from "./board";
 import { teams } from "./teams";
+import { donorMedia } from "./donor-media";
 import { nextClass } from "./next-class";
 import { formTimeMember, formTimeStaff } from "./form-time";
 import { donorPages } from "./donor-pages";
@@ -102,9 +103,10 @@ const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 // copy (the ITS template's 2026-06-08 hotfix). Typekit is allowed for the Proxima Nova kit.
 // challenges.cloudflare.com is Turnstile, the bot check on creating an account and choosing a new password: its
 // script and its frame (Cloudflare's CSP guidance). The pages load it only while the check is switched on.
+// media-src blob: is a video staff just chose on their own device, played there to make its still (src/lib/video-still.ts).
 const CSP =
   "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; " +
-  "connect-src 'self'; media-src 'self'; " +
+  "connect-src 'self'; media-src 'self' blob:; " +
   "style-src 'self' 'unsafe-inline' https://use.typekit.net https://p.typekit.net; " +
   "font-src 'self' https://use.typekit.net; img-src 'self' data:; manifest-src 'self'; " +
   "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
@@ -510,6 +512,7 @@ app.route("/api/dog-lessons", dogLessons);
 // The Resiliency weekly checks: questions and participants' scores (Weekly checks role only).
 app.route("/api/weekly-checks", weeklyChecks);
 // What donors read: where the money goes, and what they can sponsor (Donor pages role only).
+app.route("/api/donor-pages/media", donorMedia);
 app.route("/api/donor-pages", donorPages);
 // The Fitness page, staff side: what WCF shows (any admin), and logs members chose to share (Shared workout logs role only).
 app.route("/api/fitness", fitnessStaff);

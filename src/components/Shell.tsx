@@ -50,6 +50,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/development", label: "Development", route: "development" },
     { href: "/donor-geography", label: "Donor Geography", route: "geography" },
     { href: "/donor-pages", label: "Donor pages", route: "donorPages" },
+    { href: "/sponsor-share", label: "Photos for sponsors", route: "sponsorShare" },
     { href: "/store", label: "Store orders", route: "store" },
     { href: "/finance", label: "Finances", route: "finance" },
   ] },
@@ -81,7 +82,7 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
-  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", fitness: "Member fitness", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", forum: "Member community",
+  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", sponsorShare: "Photos for sponsors", fitness: "Member fitness", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", forum: "Member community",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {

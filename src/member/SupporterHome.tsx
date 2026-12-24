@@ -28,7 +28,7 @@ export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: stri
       <PhotoReminder onEnd={onEnd} />
       <Promoted ev={ev} show={show} />
       <Helping onEnd={onEnd} />
-      <GivingPanel />
+      <GivingPanel onEnd={onEnd} />
       <section className="panel" aria-labelledby="programs-h">
         <div className="panel-head"><h2 id="programs-h">WCF&rsquo;s programs</h2></div>
         <p>Are you a veteran or first responder? WCF&rsquo;s programs start with the seven-week Resiliency Program. <OutLink href={RESILIENCY}>Read about it on WCF&rsquo;s website</OutLink></p>

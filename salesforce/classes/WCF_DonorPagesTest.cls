@@ -168,7 +168,7 @@ private class WCF_DonorPagesTest {
             System.assertEquals('Open', l.get('status'));
             Map<String, Object> v = first(donor('sponsors', c.Id));
             System.assertEquals('open', v.get('state'));
-            System.assertEquals(new Set<String>{ 'code', 'kind', 'title', 'story', 'purpose', 'fallback', 'goal', 'raised', 'ends', 'news', 'newsOn', 'photo', 'dog', 'event', 'id', 'state', 'mine' }, v.keySet());
+            System.assertEquals(new Set<String>{ 'code', 'kind', 'title', 'story', 'purpose', 'fallback', 'goal', 'raised', 'ends', 'news', 'newsOn', 'photo', 'dog', 'event', 'media', 'id', 'state', 'mine' }, v.keySet());
             System.assertEquals(new Set<String>{ 'sex', 'breed', 'born', 'stage' }, obj(v.get('dog')).keySet());
             // The same dog can't be open twice.
             Map<String, Object> again = listing('Dog', 'Scout again');
@@ -196,9 +196,11 @@ private class WCF_DonorPagesTest {
         WCF_Donation__c firstCharge = gift('ZZT-FA-1', code, 'Processed', 26.08, c.Id);
         firstCharge.Covered_Processing_Fee__c = 1.08;
         firstCharge.Stripe_Subscription_ID__c = 'sub_zztest_1';
+        firstCharge.Processed_On__c = System.now().addDays(-31);
         WCF_Donation__c later = gift('ZZT-INV-1', null, 'Processed', 26.08, c.Id);
         later.Covered_Processing_Fee__c = 1.08;
         later.Stripe_Subscription_ID__c = 'sub_zztest_1';
+        later.Processed_On__c = System.now().addDays(-1);
         WCF_Donation__c part = gift('ZZT-FA-2', code, 'Partly refunded', 100, other.Id);
         part.Refunded_Amount__c = 40;
         insert new List<WCF_Donation__c>{ firstCharge, later, part, gift('ZZT-FA-3', code, 'Failed', 500, c.Id), gift('ZZT-FA-4', code, 'Committed', 500, c.Id),
@@ -206,6 +208,12 @@ private class WCF_DonorPagesTest {
         Map<String, Object> v = first(donor('sponsors', c.Id));
         System.assertEquals(110, v.get('raised'), '25 + 25 + 60, without added fees, refunds, declines or gifts for something else');
         System.assertEquals(52.16, v.get('mine'), 'their own two charges, as on their receipts');
+        // The monthly gift, and only to the person who gives it.
+        List<Object> every = rows(donor('sponsors', c.Id), 'monthly');
+        System.assertEquals(1, every.size());
+        System.assertEquals(code, obj(every[0]).get('code'), 'the code is on the first charge only');
+        System.assertEquals(52.16, obj(every[0]).get('given'));
+        System.assertEquals(0, rows(donor('sponsors', other.Id), 'monthly').size());
         System.runAs(u) {
             // What donors were told can't change once a gift is in. The rest can.
             Map<String, Object> now = first(run('GET', STAFF, 'sponsors', null, null));
@@ -290,6 +298,82 @@ private class WCF_DonorPagesTest {
         System.assertEquals(404, run('GET', DONOR, 'photo', ask, null).get('_status'), 'only of a listing this person may see');
         System.runAs(editor()) {
             System.assertEquals(200, run('POST', STAFF, 'photo/remove', new Map<String, String>{ 'id' => (String) l.get('id') }, Blob.valueOf('')).get('_status'));
+        }
+    }
+
+    /** A monthly gift that stopped is not called running. */
+    @IsTest static void aMonthlyGiftThatStopped() {
+        Contact c = person('Stopped');
+        WCF_Donation__c old = gift('ZZT-FA-OLD', null, 'Processed', 25, c.Id), back = gift('ZZT-FA-BACK', null, 'Refunded', 25, c.Id), now = gift('ZZT-FA-NOW', null, 'Processed', 40, c.Id);
+        old.Stripe_Subscription_ID__c = 'sub_zztest_old';
+        old.Processed_On__c = System.now().addDays(-60);
+        back.Stripe_Subscription_ID__c = 'sub_zztest_back';
+        back.Processed_On__c = System.now().addDays(-2);
+        now.Stripe_Subscription_ID__c = 'sub_zztest_now';
+        now.Processed_On__c = System.now().addDays(-2);
+        insert new List<WCF_Donation__c>{ old, back, now };
+        List<Object> every = rows(donor('sponsors', c.Id), 'monthly');
+        System.assertEquals(1, every.size());
+        System.assertEquals(40, obj(every[0]).get('amount'));
+        System.assertEquals(null, obj(every[0]).get('code'), 'for wherever WCF needs it');
+    }
+
+    @IsTest static void photosAndVideosOfWhatGiftsPayFor() {
+        Contact c = person('Gallery');
+        String jpeg = '/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==', key = 'sponsor/0123abcd-0123-4abc-8def-0123456789ab';
+        String lid, video;
+        System.runAs(editor()) {
+            Map<String, Object> l = obj(post('sponsors/save', listing('Program', 'Sample classes')).get('listing'));
+            lid = (String) l.get('id');
+            System.assertEquals('Program', l.get('kind'));
+            System.assertEquals(200, post('sponsors/open', id(l)).get('_status'));
+            Map<String, Object> photo = new Map<String, Object>{ 'listing' => lid, 'kind' => 'photo', 'caption' => 'New workbooks', 'jpeg' => jpeg };
+            System.assertEquals(200, post('media/save', photo).get('_status'));
+            System.assertEquals(200, run('GET', STAFF, 'media/room', new Map<String, String>{ 'listing' => lid }, null).get('_status'));
+            Map<String, Object> clip = new Map<String, Object>{ 'listing' => lid, 'kind' => 'video', 'caption' => 'First class', 'jpeg' => jpeg, 'key' => key, 'type' => 'video/mp4', 'size' => 5000 };
+            List<Object> shown = rows(obj(post('media/save', clip).get('listing')), 'media');
+            System.assertEquals(2, shown.size());
+            for (Object o : shown) {
+                System.assertEquals(new Set<String>{ 'id', 'kind', 'caption', 'on' }, obj(o).keySet());
+                if (obj(o).get('kind') == 'video') video = (String) obj(o).get('id');
+            }
+            System.assertEquals(key, run('GET', STAFF, 'media/video', new Map<String, String>{ 'id' => video }, null).get('key'));
+            System.assertEquals(200, run('GET', STAFF, 'media', new Map<String, String>{ 'id' => video }, null).get('_status'));
+            for (Map<String, Object> bad : new List<Map<String, Object>>{ new Map<String, Object>{ 'caption' => ' ' }, new Map<String, Object>{ 'kind' => 'file' }, new Map<String, Object>{ 'key' => 'handler/x' },
+                    new Map<String, Object>{ 'type' => 'text/html' }, new Map<String, Object>{ 'jpeg' => 'R0lGODlh' } }) {
+                Map<String, Object> x = clip.clone();
+                x.putAll(bad);
+                System.assertEquals(400, post('media/save', x).get('_status'), JSON.serialize(bad));
+            }
+        }
+        System.assertEquals(key, videoOf(donor('sponsors', c.Id)).get('key'), 'the app needs to know where it is');
+        Map<String, String> ask = new Map<String, String>{ 'contact' => c.Id, 'media' => video };
+        System.assertEquals(200, run('GET', DONOR, 'media', ask, null).get('_status'));
+        System.assertEquals((String) c.Id, RestContext.response.headers.get('X-WCF-Contact'));
+        update new WCF_Sponsor_Listing__c(Id = (Id) lid, Status__c = 'Closed');
+        System.assertEquals(404, run('GET', DONOR, 'media', ask, null).get('_status'), 'only of a listing this person may see');
+        System.runAs(editor()) {
+            Map<String, Object> gone = post('media/remove', new Map<String, Object>{ 'id' => video });
+            System.assertEquals(key, gone.get('key'));
+            System.assertEquals(1, rows(obj(gone.get('listing')), 'media').size());
+        }
+    }
+    static Map<String, Object> videoOf(Map<String, Object> answer) {
+        for (Object o : rows(first(answer), 'media')) if (obj(o).get('kind') == 'video') return obj(o);
+        return new Map<String, Object>();
+    }
+
+    @IsTest static void onlySoManyVideos() {
+        System.runAs(editor()) {
+            String lid = (String) obj(post('sponsors/save', listing('Item', 'Kennel fans')).get('listing')).get('id');
+            List<WCF_Sponsor_Media__c> four = new List<WCF_Sponsor_Media__c>();
+            for (Integer i = 0; i < 4; i++) four.add(new WCF_Sponsor_Media__c(Listing__c = (Id) lid, Kind__c = 'Video', Caption__c = 'Clip'));
+            insert four;
+            System.assertEquals('media_full', run('GET', STAFF, 'media/room', new Map<String, String>{ 'listing' => lid }, null).get('error'));
+        }
+        System.runAs(WCF_AppTestRoles.staff('plain2', new List<String>{ WCF_AppTestRoles.APP })) {
+            System.assertEquals(403, post('media/save', new Map<String, Object>()).get('_status'));
+            System.assertEquals(403, run('GET', STAFF, 'media', new Map<String, String>{ 'id' => 'x' }, null).get('_status'));
         }
     }
 
