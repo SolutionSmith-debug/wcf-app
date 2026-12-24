@@ -88,9 +88,11 @@ public without sharing class WCF_VolunteerHours {
     }
     /** Signs for everything approved that nobody has signed for: hours from an event, and any from before signatures. Says how many. */
     public static Integer signFor(Id person, String signature) {
-        List<GW_Volunteers__Volunteer_Hours__c> hs = [SELECT Id FROM GW_Volunteers__Volunteer_Hours__c WHERE GW_Volunteers__Contact__c = :person AND GW_Volunteers__Status__c = :APPROVED
+        List<GW_Volunteers__Volunteer_Hours__c> found = [SELECT Id FROM GW_Volunteers__Volunteer_Hours__c WHERE GW_Volunteers__Contact__c = :person AND GW_Volunteers__Status__c = :APPROVED
             AND GW_Volunteers__Hours_Worked__c > 0 AND Signed_By__c = null AND GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.App_Listing__c != 'Private'
-            ORDER BY GW_Volunteers__Start_Date__c DESC NULLS LAST, CreatedDate DESC LIMIT :MAX_APPROVED FOR UPDATE];
+            ORDER BY GW_Volunteers__Start_Date__c DESC NULLS LAST, CreatedDate DESC LIMIT :MAX_APPROVED];
+        // Locked and looked at again: two people signing at once never replace each other's name (a locking query can't sort).
+        List<GW_Volunteers__Volunteer_Hours__c> hs = [SELECT Id FROM GW_Volunteers__Volunteer_Hours__c WHERE Id IN :found AND GW_Volunteers__Status__c = :APPROVED AND Signed_By__c = null FOR UPDATE];
         for (GW_Volunteers__Volunteer_Hours__c h : hs) signed(h, signature);
         if (!hs.isEmpty()) { update hs; tidy(); }
         return hs.size();
