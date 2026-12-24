@@ -18,9 +18,9 @@ global with sharing class WCF_AppStore {
     @HttpGet
     global static void doGet() {
         String uri = RestContext.request.requestURI;
-        Boolean manage = uri != null && uri.endsWith('/store/manage');
-        if (!FeatureManagement.checkPermission(manage ? MANAGE : PERMISSION)) { send(403, new Map<String, Object>{ 'error' => 'not_allowed' }); return; }
-        if (uri == null || !(manage || uri.endsWith('/store/access'))) { send(404, new Map<String, Object>{ 'error' => 'not_found' }); return; }
+        Boolean forProducts = uri != null && uri.endsWith('/store/manage');
+        if (!FeatureManagement.checkPermission(forProducts ? MANAGE : PERMISSION)) { send(403, new Map<String, Object>{ 'error' => 'not_allowed' }); return; }
+        if (uri == null || !(forProducts || uri.endsWith('/store/access'))) { send(404, new Map<String, Object>{ 'error' => 'not_found' }); return; }
         send(200, new Map<String, Object>{ 'allowed' => true });
     }
 
