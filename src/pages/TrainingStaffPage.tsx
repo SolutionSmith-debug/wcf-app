@@ -6,6 +6,7 @@ import { useKeepPlace } from "../lib/useKeepPlace";
 import type { ModuleState, TrainingHandler, TrainingOverview, TrainingTryDetail, TrainingTryRow } from "../lib/training-types";
 import { HandlerTrainingTabs } from "../components/HandlerTrainingTabs";
 import { PersonLink, Section } from "../components/Section";
+import { onLink } from "../lib/router";
 
 const STATE_LABEL: Record<ModuleState, string> = { done: "Done", waiting: "To mark", open: "Open", locked: "Locked" };
 
@@ -18,6 +19,7 @@ export function TrainingStaffPage() {
     <div className="page-head">
       <h1>Handler training</h1>
       <p className="fresh">Quizzes waiting for a trainer, and each handler&rsquo;s modules.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+      <p><a className="go" href="/workbook?side=dogs" onClick={onLink}>What handlers ask in their lessons</a></p>
     </div>
   );
   if (err) return <>{head}<HandlerTrainingTabs on="modules" /><p className="error" role="alert">{err}</p></>;

@@ -60,6 +60,8 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   }),
   weeklyChecks: (r) => ({ title: some(count(r.n), "week", "weeks"), detail: "Read the questions, then approve them", n: count(r.n) }),
   quizzes: (r) => ({ title: line(r.who, 160) || "Unknown person", detail: line(r.module, 160) || null }),
+  classQuestions: (r) => counted(r, "question nobody has answered", "questions nobody has answered"),
+  dogQuestions: (r) => counted(r, "question nobody has answered", "questions nobody has answered"),
   uploads: (r) => counted(r, "upload nobody has looked at", "uploads nobody has looked at"),
   sessions: (r) => ({
     title: line(r.who, 160) || "A handler", detail: [line(r.dog, 80), r.todo === "notes" ? "Write the notes and share them" : "Asked for a session: set a time"].filter(Boolean).join(" · "),
@@ -219,7 +221,7 @@ todo.get("/shop", async (c) => {
 function mockTodo(track: TrackKey | null): unknown {
   const all = mockLists();
   if (!track) return all;
-  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "binders"], k9: ["quizzes", "sessions", "uploads", "heats"], community: ["volunteerHours", "hoursToApprove"] };
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "classQuestions", "binders"], k9: ["quizzes", "dogQuestions", "sessions", "uploads", "heats"], community: ["volunteerHours", "hoursToApprove"] };
   return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["approvals", "approved", ...open[track]].includes(a))) };
 }
 function mockLists() {
@@ -242,6 +244,8 @@ function mockLists() {
       recordings: [{ id: "a0XSAMPLE0000721", cohortId: "a0YSAMPLE000005", cohort: "Cohort 5 (sample, in progress)", week: 3, since: d(-1) }],
       weeklyChecks: [{ n: 2 }],
       quizzes: [{ id: "a0XSAMPLE0000731", who: "Sample Handler", module: "Reading your dog", since: d(-3) }],
+      classQuestions: [{ n: 3, since: d(-3) }],
+      dogQuestions: [{ n: 2, since: d(-2) }],
       uploads: [{ n: 4, since: d(-5) }],
       sessions: [{ id: "a0XSAMPLE0009005", who: "Marcus Bell", dog: "Scout", todo: "notes", since: d(-1) }, { id: "a0XSAMPLE0009004", who: "Tom Okafor", dog: "Atlas", todo: "time", since: d(-6) }, { id: "a0XSAMPLE0009003", who: "Dana Whitfield", dog: "Juniper", todo: "time", since: d(-2) }],
       heats: [{ id: "a0XSAMPLE0009101", dogId: "a0XSAMPLE0009001", dog: "Luna (sample dog)", who: "Sample Handler", since: d(-1) }],

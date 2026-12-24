@@ -1,0 +1,39 @@
+/* The workbook in the lessons: what members write (src/member/Workbook.tsx), and what staff read (src/pages/WorkbookPage.tsx). */
+.book-write { margin: 0 0 16px; }
+.book-write .chip { min-height: 44px; }
+.book-about { margin: 16px 0 8px; font-weight: 700; }
+.book-box { margin-top: 16px; }
+.book-list, .book-prompts { list-style: none; margin: 0; padding: 0; }
+.book-entry { padding: 14px 0; border-top: 1px solid var(--line); }
+.book-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0 0 4px; color: var(--muted); font-size: 14px; }
+.book-meta strong { color: var(--ink); font-size: 16px; }
+.book-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; }
+.book-do { display: flex; gap: 4px 20px; margin: 6px 0 0; }
+.book-do .link-btn { min-height: 44px; }
+.book-answer { margin-top: 12px; padding: 10px 14px; background: var(--chip); border-left: var(--bar) solid var(--ink); border-radius: 0 var(--r2) var(--r2) 0; }
+.book-prompt { padding: 16px 0; border-top: 1px solid var(--line); }
+.book-prompts > :first-child, .book-list:first-child > :first-child { border-top: 0; padding-top: 0; }
+.book-prompt h3 { margin: 0 0 6px; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+.book-prompt .book-list { margin-top: 12px; }
+.book-help { margin: 0 0 8px; max-width: 72ch; color: var(--soft); }
+
+.book-all summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; min-height: 44px; cursor: pointer; }
+.book-all summary h2 { margin: 0; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.book-part { margin-top: 20px; }
+.book-section { margin: 0 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); font-size: 18px; font-weight: 700; }
+
+/* Weeks 1 to 7. A tick = something is written there. */
+.book-weeks { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; }
+.book-weeks .chip { min-width: 44px; min-height: 44px; padding: 6px 12px; font-size: 18px; font-weight: 700; }
+
+/* Staff side. */
+.book-q { margin: 0 0 6px; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+.book-topic { margin: 0 0 4px; font-weight: 700; }
+.book-count { color: var(--ink); font-size: 20px; }
+.book-counts { display: flex; flex-wrap: wrap; gap: 4px 20px; list-style: none; margin: 0 0 16px; padding: 0; }
+.book-counts b { font-size: 20px; }
+.book-entry .row-actions { margin-top: 12px; }
+.book-add { margin: 16px 0; }
+.book-box .field + .field, .book-box .field + .check { margin-top: 16px; }
+.book-box .row-actions { margin-top: 16px; }
+.fold-body > .book-list > :first-child, .panel-head + .book-list > :first-child { border-top: 0; padding-top: 0; }

@@ -25,7 +25,7 @@
 global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
-        'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads', 'sessions', 'heats',
+        'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats',
         'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
@@ -101,6 +101,8 @@ global with sharing class WCF_AppTodo {
         if (k == 'volunteerHours') return volunteerHours();
         if (k == 'hoursToApprove') return hoursToApprove();
         if (k == 'leaderboard') return leaderboard();
+        if (k == 'classQuestions') return questions('Class');
+        if (k == 'dogQuestions') return questions('Dogs');
         if (k == 'grants') return grants();
         if (k == 'recurring') return recurring();
         if (k == 'thanks') return thanks();
@@ -325,6 +327,12 @@ global with sharing class WCF_AppTodo {
             rows.add(new Map<String, Object>{ 'id' => r.get('id'), 'who' => r.get('first') + (initial == null ? '' : ' ' + initial + '.'), 'event' => r.get('event'), 'since' => r.get('sentOn') });
         }
         return rows;
+    }
+
+    /** Questions members asked in a lesson's workbook that nobody has answered (WCF_AppWorkbook). How many and since when, never the words. */
+    static List<Object> questions(String side) {
+        List<DateTime> at = WCF_AppWorkbook.waiting(side);
+        return at == null ? null : tally(at);
     }
 
     // =========================== fundraising (WCF Development permission set only) ===========================

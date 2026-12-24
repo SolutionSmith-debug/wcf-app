@@ -109,6 +109,8 @@ export type Route =
   /** The 3D dog's lessons, for trainers. Each opens the 3D app, a page of its own at /dog3d/. */
   | { name: "dogLessons" }
   /** The Resiliency weekly checks: the questions of one week, or one class's scores. */
+  /** What members ask and say in their lessons. side: the class or the dog training alone. */
+  | { name: "workbook"; tab: "questions" | "said" | "faq" | "prompts"; side: "class" | "dogs" | null }
   | { name: "weeklyChecks"; tab: "questions" | "scores"; week: number | null; cohort: string | null }
   | { name: "approvals"; show: "mine" | "all" | "waiting" }
   | { name: "board" }
@@ -166,7 +168,7 @@ export type Route =
   | { name: "tag" }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
-  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. */
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. */
   | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string }
   | { name: "notfound" };
 
@@ -213,6 +215,10 @@ export function parse(loc: Location): Route {
   const ts = /^\/training\/one-on-one\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (ts) return { name: "trainingSession", id: ts[1] };
   if (p === "/dog-lessons") return { name: "dogLessons" };
+  if (p === "/workbook") {
+    const t = q.get("tab"), s = q.get("side");
+    return { name: "workbook", tab: t === "said" || t === "faq" || t === "prompts" ? t : "questions", side: s === "class" || s === "dogs" ? s : null };
+  }
   if (p === "/weekly-checks") {
     const w = q.get("week"), k = q.get("cohort");
     return {
@@ -318,6 +324,9 @@ export function parse(loc: Location): Route {
   if (p === "/member/dog-emergency") return { name: "member", page: "dogTag" };
   const wk = /^\/member\/checks\/([1-7])$/.exec(p);
   if (wk) return { name: "member", page: "checks", n: Number(wk[1]) };
+  // One week of the workbook, a page of My class.
+  const wb = /^\/member\/class\/workbook\/([1-7])$/.exec(p);
+  if (wb) return { name: "member", page: "class", n: Number(wb[1]) };
   const we = /^\/member\/events\/([a-z0-9-]{1,20})$/.exec(p);
   if (we && EVENT_KEY.test(we[1])) return { name: "member", page: "events", event: we[1] };
   const mine = mineAddress(p);

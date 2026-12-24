@@ -6,12 +6,15 @@ import type { DueReminder } from "./handler";
 import { newNotes, sessionOver, type MemberTrainingSession } from "./training-sessions";
 import { canDoNow, nextModule, signLeft } from "./training-next";
 import type { TrainingCard } from "./training-types";
+import type { Side, WorkbookPlace } from "./workbook";
 
 /** One thing to do. Its due day is Eastern, YYYY-MM-DD; null = no date. */
 export type Step =
   | { kind: "message"; due: null; count: number }
   /** WCF wrote about them for the community, and asks before showing it. */
   | { kind: "about"; due: null; count: number }
+  /** WCF answered something they asked in a lesson. */
+  | { kind: "answer"; due: null; side: Side; n: number; count: number }
   /** place: which reminder it is on My dog, from 1, so its button opens the form for that one. */
   | { kind: "record"; due: string; record: DueReminder; place: number }
   | { kind: "makeup"; due: string | null; week: number; until: string | null; required: boolean; watchedEnough: boolean }
@@ -31,6 +34,8 @@ export interface StepsFrom {
   unread?: number;
   /** How many posts about them wait for their yes. */
   aboutYou?: number;
+  /** Where they wrote in their workbook, with answers they haven't opened. */
+  workbook?: WorkbookPlace[];
   /** Dog records due again within 30 days, or past due. */
   reminders?: DueReminder[];
   nights?: { week: number; makeup: { state: string; due: string | null; required: boolean; watchedEnough: boolean } | null }[];
@@ -53,10 +58,11 @@ function dayEt(iso: string | null): string | null {
 /** Something due this many days ahead or sooner comes before the things with no date. */
 const SOON_DAYS = 14;
 
-/** A message from WCF first. Then late and due soon, by day; then things with no date; then what is due later. The photo waits until last. */
+/** A message or an answer from WCF first. Then late and due soon, by day; then things with no date; then what is due later. The photo waits until last. */
 export function memberSteps(from: StepsFrom, today: string): Step[] {
   const steps: Step[] = [];
   if (from.unread) steps.push({ kind: "message", due: null, count: from.unread });
+  for (const p of from.workbook ?? []) if (p.news) steps.push({ kind: "answer", due: null, side: p.side, n: p.n, count: p.news });
   for (const [i, record] of (from.reminders ?? []).entries()) steps.push({ kind: "record", due: record.dueOn, record, place: i + 1 });
   for (const { week, makeup: m } of from.nights ?? []) {
     if (m?.state === "open") steps.push({ kind: "makeup", due: dayEt(m.due), week, until: m.due, required: m.required, watchedEnough: m.watchedEnough });
@@ -76,7 +82,7 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
   if (from.needsPhoto) steps.push({ kind: "photo", due: null });
 
   const soon = new Date(Date.parse(`${today}T12:00:00Z`) + SOON_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const place = (s: Step) => (s.kind === "message" ? -1 : s.kind === "photo" ? 3 : s.due === null ? 1 : s.due <= soon ? 0 : 2);
+  const place = (s: Step) => (s.kind === "message" || s.kind === "answer" ? -1 : s.kind === "photo" ? 3 : s.due === null ? 1 : s.due <= soon ? 0 : 2);
   return steps.sort((a, b) => place(a) - place(b) || (a.due ?? "").localeCompare(b.due ?? ""));
 }
 

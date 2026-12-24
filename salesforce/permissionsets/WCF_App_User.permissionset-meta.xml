@@ -88,6 +88,10 @@
         <apexClass>WCF_AppWeeklyChecks</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_AppWorkbook</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <description>WCF web app sign-in and Apex endpoints, own time log and alerts-done list (private), staff approvals (asking, and deciding those Decision Authority names). No program records: those come with a track, the user's profile and other permission sets.</description>
     <fieldPermissions>
         <editable>true</editable>

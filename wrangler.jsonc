@@ -84,6 +84,9 @@
     // needed. Set it only once WCF_MemberDogTag and WCF_Dog_Emergency__c are in that org. A printed patch keeps the web
     // address it was made with, so none should be printed before the app's address is final.
     "DOG_EMERGENCY": "0",
+    // "1" = notes, questions and thoughts in the class and dog lessons. Set it only once WCF_Workbook, WCF_MemberWorkbook,
+    // WCF_AppWorkbook and their three objects are in that org.
+    "MEMBER_WORKBOOK": "0",
     // Where members email a workout they want WCF to add: WCF Admin, set in wrangler.local.jsonc. Blank = WCF's info address.
     "WORKOUT_MAIL": "",
     // "1" = anyone can create a volunteer or donor account at /signup, with a code emailed to them (Seth, Dec 23 2026).

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A question or exercise WCF puts in the workbook of a lesson in the WCF web app. Written on the app&apos;s Workbook questions page. WCF course material: it lives only here. No profile or permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Workbook Prompt</label>
+    <nameField>
+        <displayFormat>WBP-{000000}</displayFormat>
+        <label>Workbook Prompt Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Workbook Prompts</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

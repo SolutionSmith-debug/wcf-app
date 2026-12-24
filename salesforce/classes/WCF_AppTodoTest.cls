@@ -139,7 +139,7 @@ private class WCF_AppTodoTest {
         Map<String, Object> d = listFor(plain('todoplain'));
         Map<String, Object> areas = (Map<String, Object>) d.get('areas');
         System.assertEquals(new List<Object>(), d.get('failed'), JSON.serialize(d));
-        for (String k : new List<String>{ 'boardNotes', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads', 'sessions', 'heats', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors' })
+        for (String k : new List<String>{ 'boardNotes', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats', 'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck', 'formErrors' })
             System.assert(!areas.containsKey(k), k + ' should be left out: ' + JSON.serialize(d));
         System.assertEquals(0, rows(d, 'approvals').size());
     }

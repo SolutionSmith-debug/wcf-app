@@ -85,6 +85,8 @@ export interface Env {
   MEMBER_FITNESS?: string;
   /** "1" = dogs' emergency pages, opened by the code on a vest patch (worker/dog-tag.ts). Only once WCF_MemberDogTag and WCF_Dog_Emergency__c are in that org. */
   DOG_EMERGENCY?: string;
+  /** "1" = members can write in the lessons (worker/workbook.ts). Only once WCF_Workbook, WCF_MemberWorkbook, WCF_AppWorkbook and their objects are in that org. */
+  MEMBER_WORKBOOK?: string;
   /** Where members email a workout they want added to Fitness: WCF Admin. Set in wrangler.local.jsonc, never committed. Unset = WCF's info address. */
   WORKOUT_MAIL?: string;
   /** The Contact Id of the one made-up member whose sign-in is shared, on a sandbox only (worker/shared-account.ts). A secret, not a var. */

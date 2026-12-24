@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { onLink } from "../lib/router";
 import type { Step } from "../lib/steps";
 import type { MemberClass } from "../lib/types";
+import { lessonHref, lessonName } from "../lib/workbook";
 import { memberApi, memberError } from "./api";
 import { dueText } from "./Attendance";
 import { Message, longDay, useAction } from "./parts";
@@ -34,6 +35,7 @@ function keyOf(s: Step): string {
   switch (s.kind) {
     case "record": return `record-${s.record.dog}-${s.record.what}-${s.due}`;
     case "makeup": return `makeup-${s.week}`;
+    case "answer": return `answer-${s.side}-${s.n}`;
     case "checkin": return `checkin-${s.label}`;
     case "session": case "notes": return `${s.kind}-${s.dog}-${s.at}`;
     default: return s.kind;
@@ -50,6 +52,11 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
     case "about": return (
       <Row title={s.count === 1 ? "Read what WCF would like to post about you" : `Read ${s.count} posts WCF would like to share about you`} detail="Nobody in the community sees it unless you say yes.">
         <Go href="/member/community" about="what WCF wrote about you">Read</Go>
+      </Row>
+    );
+    case "answer": return (
+      <Row title={s.count === 1 ? "WCF answered your question" : `WCF answered ${s.count} of your questions`} detail={`In your ${lessonName(s.side, s.n)} workbook.`}>
+        <Go href={`${lessonHref(s.side, s.n)}${s.side === "dogs" ? "#book-h" : ""}`} about={`in ${lessonName(s.side, s.n)}`}>Read</Go>
       </Row>
     );
     case "record": {

@@ -593,6 +593,15 @@ placed service dog, at each check-in point.
 - To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest`,
   `WCF_LeaderboardTest` and `WCF_PersonMergeTest`, then set `MEMBER_FITNESS` to "1" on the Worker, and `WORKOUT_MAIL` to the address members send their own workouts to.
 
+## The workbook in the lessons (Seth and A.J., Dec 24 2026)
+- `objects/WCF_Workbook_Entry__c` is one thing a member wrote: Note, Question, Thought or Answer. Private, opened by no profile or permission set. `Shared__c` says whether WCF reads it and
+  never changes once written. `WCF_Workbook_Prompt__c` is a question or exercise WCF puts in a lesson; `WCF_Workbook_Faq__c` a question WCF keeps getting, for staff only.
+- `classes/WCF_Workbook.cls` has the rules both sides share (not a REST class). `WCF_MemberWorkbook` (`/wcfmemberworkbook/v1/*`, class access in `WCF_Member_Service`) answers for the
+  signed-in member. `WCF_AppWorkbook` (`/wcfworkbook/v1/*`, class access in `WCF_App_User`): the class side for `WCF_Class_Staff`, the dogs' side for the Handler training role, prompts for any admin.
+  `WCF_WorkbookTest` covers all three.
+- To turn it on in an org: deploy the three objects, then the classes with `WCF_MemberKnowledge` and `WCF_AppTodo`, give the two REST classes their class access, run `WCF_WorkbookTest`, `WCF_AppTodoTest`
+  and `WCF_PersonMergeTest`, load WCF's prompts (kept outside this repo), then set `MEMBER_WORKBOOK` to "1" on the Worker.
+
 ## Staff access: a super admin gives and takes away app roles (Seth, Dec 22 2026)
 The app's Staff access page. A super admin gives or takes away WCF's own app roles for other staff, with a reason.
 It is not a general permission manager: profiles, Salesforce admin powers, new users and anything not on the list

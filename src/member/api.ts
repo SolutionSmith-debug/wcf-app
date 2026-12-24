@@ -19,6 +19,7 @@ import type { Help, MemberContacts } from "../lib/contacts";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import type { MemberLeaders, ResultInput } from "../lib/leaderboard";
 import { sendInPieces } from "./upload";
+import type { EntryInput, EntrySaved, MemberWorkbook, Side, WorkbookPage } from "../lib/workbook";
 import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { LiftInput, MemberLifting } from "../lib/lifting";
 import type { BuiltLiftInput, BuiltWorkout, MyWorkout, MyWorkouts } from "../lib/member-workouts";
@@ -181,6 +182,12 @@ export const memberApi = {
   setLevel: (v: { dog: string; skill: string; percent: number }) => post<{ level: CommandLevel }>("/handler/practice/level", { ...v }),
   commandLesson: (skill: string) => send<{ lesson: Lesson | null }>(`/api/member/handler/practice/lesson/${encodeURIComponent(skill)}`),
   removePractice: (ref: string) => post<{ ok: true }>(`/handler/practice/${encodeURIComponent(ref)}/remove`),
+  /** The workbook in the lessons: refs come from the page it answered with. */
+  workbook: () => send<MemberWorkbook>("/api/member/workbook"),
+  workbookPage: (side: Side, n: number) => send<WorkbookPage>(`/api/member/workbook/${side}/${n}`),
+  workbookSave: (v: EntryInput) => post<EntrySaved>("/workbook/save", { ...v }),
+  workbookRemove: (entry: string) => post<{ ok: true }>("/workbook/remove", { entry }),
+  workbookSeen: (side: Side, n: number) => post<{ ok: true }>("/workbook/seen", { side, n }),
   /** Fitness: refs come from the member's own page. */
   fitness: () => send<MemberFitness>("/api/member/fitness"),
   logWorkout: (v: WorkoutInput) => post<{ entry: LoggedWorkout }>("/fitness/log", { ...v }),

@@ -48,6 +48,8 @@ import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
 import { forumVideo } from "./forum-video";
 import { fitness } from "./fitness";
+import { workbook } from "./workbook";
+import { workbookStaff } from "./workbook-staff";
 import { leaderboard } from "./leaderboard";
 import { leaderboardStaff } from "./leaderboard-staff";
 import { workouts } from "./workouts";
@@ -517,6 +519,8 @@ member.route("/forum", forum);
 member.route("/messages", messages);
 // Their workout log, and WCF's workouts, challenges and recipes (fitness.ts). Off unless MEMBER_FITNESS is "1".
 member.route("/fitness", fitness);
+// Notes, questions and thoughts in the class and dog lessons (workbook.ts). Off unless MEMBER_WORKBOOK is "1".
+member.route("/workbook", workbook);
 // The leaderboard on the Fitness page (leaderboard.ts). Off with it.
 member.route("/leaderboard", leaderboard);
 // Workouts they build themselves (workouts.ts), behind the same switch.
@@ -555,6 +559,8 @@ app.route("/api/donor-pages/media", donorMedia);
 app.route("/api/donor-pages", donorPages);
 // The Fitness page, staff side: what WCF shows (any admin), and logs members chose to share (Shared workout logs role only).
 app.route("/api/fitness", fitnessStaff);
+// What members ask and say in the lessons, with the questions WCF keeps getting. Never a private note.
+app.route("/api/workbook", workbookStaff);
 app.route("/api/leaderboard", leaderboardStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);

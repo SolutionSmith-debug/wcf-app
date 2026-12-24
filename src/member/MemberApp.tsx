@@ -140,13 +140,13 @@ function Pages({ page, n, event, tab, lift, mine, view, command, athlete, sessio
   return (
     <>
       {page === "home" && (supporter ? <SupporterHome firstName={me.firstName} onEnd={onEnd} applyOpen={session.applyOpen} />
-        : <HomePage onEnd={onEnd} dog={handler} dogDown={!handler && dog.problem === "down"} onDogRetry={dog.retry} applyOpen={session.applyOpen} community={session.communityOpen} />)}
+        : <HomePage onEnd={onEnd} dog={handler} dogDown={!handler && dog.problem === "down"} onDogRetry={dog.retry} applyOpen={session.applyOpen} community={session.communityOpen} book={session.workbookOpen} />)}
       {page === "events" && <EventsPage show={event} onEnd={onEnd} />}
       {page === "volunteer" && <VolunteerPage onEnd={onEnd} />}
       {page === "impact" && <ImpactPage onEnd={onEnd} />}
       {page === "sponsor" && <SponsorPage onEnd={onEnd} />}
       {page === "shop" && <ShopPage onEnd={onEnd} />}
-      {page === "class" && <ClassPage onEnd={onEnd} />}
+      {page === "class" && <ClassPage week={n} book={session.workbookOpen} onEnd={onEnd} />}
       {page === "checkin" && <CheckinPage onEnd={onEnd} />}
       {page === "checks" && <ChecksPage week={n} onEnd={onEnd} />}
       {page === "graduates" && <GraduatesPage onEnd={onEnd} community={session.communityOpen} />}
@@ -158,7 +158,7 @@ function Pages({ page, n, event, tab, lift, mine, view, command, athlete, sessio
       {page === "dogHealth" && <DogHealthPage info={handler} onEnd={onEnd} />}
       {page === "practice" && <PracticePage info={handler} command={command} onEnd={onEnd} />}
       {page === "fitness" && <FitnessPage tab={tab ?? ""} athlete={athlete} lift={lift} mine={mine} community={session.communityOpen} onEnd={onEnd} />}
-      {page === "training" && <TrainingPage n={n} view={view} drafts={session.dogLessonsOpen} onEnd={onEnd} />}
+      {page === "training" && <TrainingPage n={n} view={view} drafts={session.dogLessonsOpen} book={session.workbookOpen} onEnd={onEnd} />}
       {page === "oneOnOne" && <OneOnOnePage info={handler} drafts={session.dogLessonsOpen} onEnd={onEnd} />}
       {page === "dogLessons" && <DogLessonsPage info={handler} open={session.dogLessonsOpen} onEnd={onEnd} />}
       {page === "dogTag" && <DogTagPage open={session.tagOpen} onEnd={onEnd} />}

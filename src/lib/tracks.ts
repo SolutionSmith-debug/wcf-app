@@ -30,8 +30,8 @@ export const mayTake = (track: TrackKey | null, reason: string): boolean => !tra
 /** Pages everyone has, and the ones each track adds. By route name; a page left out here is simply not offered. */
 const EVERYONE = ["home", "work", "alerts", "summary", "people", "time", "approvals", "agents"];
 const PAGES: Record<TrackKey, string[]> = {
-  resiliency: ["resiliency", "dropoff", "weeklyChecks"],
-  k9: ["k9", "dropoff", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "trainingSession", "dogLessons"],
+  resiliency: ["resiliency", "dropoff", "weeklyChecks", "workbook"],
+  k9: ["k9", "dropoff", "dogs", "handlerUploads", "handlerPractice", "training", "trainingSessions", "trainingSession", "workbook", "dogLessons"],
   community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare", "marketing"],
 };
 /** Pages that come with a role held on top of the track. */

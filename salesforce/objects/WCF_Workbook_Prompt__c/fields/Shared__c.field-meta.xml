@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Shared__c</fullName>
+    <description>On = staff see the answers with the name, and the box says so. Off = only the member sees them. A change never opens answers already written.</description>
+    <label>WCF Reads the Answers</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>
