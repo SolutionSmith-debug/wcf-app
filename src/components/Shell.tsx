@@ -68,7 +68,7 @@ const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) =
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "My work", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
+  home: "Home", work: "My work", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", weeklyChecks: "Weekly checks", time: "My time", finance: "Finances", store: "Store orders", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
@@ -101,7 +101,7 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   // Pages that sit inside another section: the team builder in Resiliency, one event and its scanner in Event check-in,
   // one application in Service Dog, giving histories and thank-yous in Development, one person and merging two records in People,
   // one event or person in Event sign-ups, with its door and costs, and one large event in Large events.
-  const current = BOARD.includes(route.name) ? "board" : route.name === "teams" ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
+  const current = BOARD.includes(route.name) ? "board" : ["teams", "nextClass", "classNotes", "formTime"].includes(route.name) ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
     : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development"
     : route.name === "person" || route.name === "mergePair" || route.name === "merge" ? "people"
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" || route.name === "eventPlan" ? "eventSignups" : route.name === "largeEvent" ? "largeEvents"

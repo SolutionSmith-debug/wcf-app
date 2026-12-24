@@ -118,6 +118,24 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             of the conversation. Each time reported messages show to a moderator, that is logged.
           </li>
         </ul>
+        <h2>Planning classes, class notes and time on forms</h2>
+        <ul>
+          <li>
+            The Next class page shows who has a place in a Resiliency class, who is waiting, the dates they can start and the sessions
+            someone missed. It shows only to staff with the Class planning role. Salesforce keeps who made each change, and the
+            reason when someone goes ahead of a person who has waited longer.
+          </li>
+          <li>
+            Those staff can add a note about how someone took part in a class. Notes are saved in Salesforce with who wrote them and
+            when. A removed note leaves the app, and Salesforce keeps it, marked as removed. The person can&rsquo;t see it in the app but can
+            ask WCF what it holds about them, so leave out health and family details. You can&rsquo;t see or write notes about yourself.
+          </li>
+          <li>
+            The Time on forms page shows how long people usually take on each part of a check-in or service dog application, and who went
+            through one in less than a third of the usual time. It never shows an answer, and works nothing out for fewer than 5
+            people. The app doesn&rsquo;t time staff. AI agents get none of these pages.
+          </li>
+        </ul>
         <h2>Event sign-ups and notes about volunteers</h2>
         <ul>
           <li>
@@ -405,7 +423,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>If you care for a WCF dog, what you send about your dog is kept for WCF: receipts, dog records and your practice log in Salesforce, training photos and videos in this website's storage.</li>
           <li>If you help at a WCF event, staff can scan your volunteer pass to check you in. That records in WCF's Salesforce that you came and your volunteer hours. The pass is a code made by this website: it shows no name, email address or ID.</li>
           <li>We never store your password in a form anyone can read, including us.</li>
-          <li>No ads, no tracking, and we never sell your information.</li>
+          <li>No ads and no advertising or analytics trackers, and we never sell your information. We do record how long you spend on a check-in or an application (see &ldquo;What you send WCF from here&rdquo;).</li>
         </ul>
         <h2>What your account keeps</h2>
         <ul>
@@ -415,7 +433,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li><strong>Dates</strong>: when you created the account, last signed in and last changed your password, and which version of this notice you accepted.</li>
           <li><strong>Devices you signed in on</strong>, as random codes, for 90 days after you last used them, each with a rough name such as &ldquo;Safari on iPhone&rdquo; so you can tell them apart on your Account page. We don&rsquo;t keep the device&rsquo;s full details, its internet address or where it was.</li>
           <li><strong>Passkeys, if you add one</strong>: the public half of the key, when it was added and last used, and the rough name of the device it was added on. The private half, and your face or fingerprint, never leave your device. The passkey knows your account by a random code, not your name, email address or record ID. A new password, or signing out on every device, removes them all.</li>
-          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), said how you heard about WCF or your state (not the answer), saved your card for an event table (not the words), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
+          <li><strong>An activity log</strong>: when your account was created, signed in to, signed out of or had its password changed, when you sent or deleted an application, when you asked for a call, picked class dates or answered for a place in a class (not the dates), rated a session (not the rating), saved a mailing address (not the address), added or changed your photo (not the photo), said Zoom works, signed up for or cancelled an event (not which one), said how you heard about WCF or your state (not the answer), saved your card for an event table (not the words), offered to volunteer (not your skills), added, removed or signed in with a passkey or signed out one of your devices, when you saved or handed in a check-in and which one (never your answers), when you logged or took back a practice session (not what you logged), when you posted, replied, reported a post or took one back in the community (never the words), joined or left a group (not which one), turned private messages or the community email on or off, sent, reported or took back a private message, or blocked or unblocked someone (never the words, or who), and when we sent you a reminder or told you something is new (not what it was about), with your record's ID. Never your name, email address or answers. Entries are deleted after 12 months.</li>
           <li><strong>Counts of recent tries</strong>, so someone guessing passwords is slowed down, and so a stuck button can't send the same request over and over. These use your email address, internet address or account, scrambled one way, and are deleted within two days.</li>
         </ul>
         <h2>If you create an account without an invitation</h2>
@@ -467,6 +485,17 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             crisis care.
           </li>
           <li>
+            <strong>Your class dates</strong>: the days you say you can start a class, and your answer when we hold a place for you, are
+            saved to your record in Salesforce. WCF staff who plan classes see them. If you miss more sessions than the class
+            allows, your place may move to the next class; My class tells you the number while that rule is on, and we email you if it happens.
+          </li>
+          <li>
+            <strong>Time on check-ins and applications</strong>: while you fill in a check-in or a service dog application here, we count how many
+            seconds each part is open and in use, and save that to your record in Salesforce. WCF staff who work with your
+            program use it to see whether a form is too long, and whether someone may have gone through one too fast for the answers to be a true picture. It never
+            includes what you typed or picked, and nothing is decided by it alone.
+          </li>
+          <li>
             <strong>Session ratings</strong> are kept in Salesforce with the week, your rating, your class and a scrambled code made from
             your account, so tapping again changes the same rating. Your name and record ID are not kept with it, and the code can&rsquo;t
             be traced back to you without this website&rsquo;s secret key. Staff see each week&rsquo;s average and how many people
@@ -490,6 +519,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             <strong>Weekly checks</strong>: your answers and how many you got right are saved to your record in Salesforce, with
             the questions as you were asked them. WCF staff who run the weekly checks can see them. If your class asks for every weekly check, your certificate waits
             until they are all done.
+          </li>
+          <li>
+            <strong>Notes from your class</strong>: WCF staff who run your class can add notes to your record about how you took part. They are
+            kept in Salesforce, and only staff with that role see them in this app. To ask what WCF holds about you, email <Mail />.
           </li>
           <li>
             <strong>&ldquo;Test your Zoom&rdquo;</strong>: when you tap &ldquo;It worked&rdquo;, the date is saved with your place in your

@@ -202,6 +202,17 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never an agent tool, no export. The audit log gets the class, person, question or week: never the words, answers or scores.
 - Question text is WCF's course material: in Salesforce only, never in this repo (sample questions are invented).
 
+## Classes: dates, the next class, notes, time on forms (Seth and A.J., Dec 23 2026)
+- `/resiliency/next` (`worker/next-class.ts`, Apex `WCF_AppNextClass`): who is expected, who waits, who missed sessions. `WCF_CohortSeats` alone
+  decides who is offered a seat: longest wait first, whose dates fit. Staff may go out of order with a reason. Taking someone out sends no email.
+- `WCF_ClassRules` alone says what a missed session is. The rule (2 missed, in a row or not, on or off) is a setting a super admin
+  changes, never code. It starts off. Being moved to the next class is never worded as a decline.
+- `/resiliency/notes` (`worker/class-notes.ts`): how each person did. Staff only: never shown to the person, nobody sees notes about themselves.
+- Members pick dates and answer a held place on My class (`worker/class-dates.ts`). They never see a class name, who else waits, or their place in line.
+- Time on forms (`worker/form-time.ts`, `/resiliency/time`): seconds and part names only, never an answer, and the member privacy notice says so.
+  Nothing worked out for fewer than 5 people. Time is a hint to talk to someone, never a score.
+- The role is `WCF_Class_Staff`. Never an agent tool, no export. The audit log gets the step and record: never a note, a reason or a time.
+
 ## One person, one record (Seth, Dec 23 2026)
 - Merging duplicates (`/merge/*`, `worker/merge.ts`, Apex `WCF_AppMerge` → `WCF_PersonMerge`): one pair at a time, never in bulk,
   only with a "Record merge" request another admin approved (any admin; Seth, Dec 23 2026), never one's own record. A shared name alone is never enough when either record
