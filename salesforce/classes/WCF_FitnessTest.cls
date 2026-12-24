@@ -237,6 +237,14 @@ private class WCF_FitnessTest {
             System.assertEquals(new List<Object>{ 'ZZ other' }, saved.get('also'));
             System.assertEquals(null, saved.get('minutes'));
             System.assert(!saved.containsKey('plan'));
+            e.put('activity', 'Strength');
+            staff('save', e, 400);
+            e.put('activity', 'Bands');
+            e.put('id', saved.get('id'));
+            e.put('version', saved.get('version'));
+            System.assertEquals('Bands', staff('save', e, 200).get('activity'));
+            e.put('id', null);
+            e.put('version', null);
             e.put('video', 'https://x');
             staff('save', e, 400);
             Map<String, Object> bare = programInput();

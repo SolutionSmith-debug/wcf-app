@@ -9,7 +9,7 @@ import { NO_WORDS, type FitnessWords } from "../src/lib/fitness";
 
 const list = (s: string): string[] => (s ? s.split("|") : []);
 /** name, video, what it is, what they need, steps, what to watch for, an easier option, other names. Lists are split at |. */
-const page = (title: string, video: string, about: string, needs: string, steps: string, watch: string, swap: string, also = ""): FitnessWords =>
+export const page = (title: string, video: string, about: string, needs: string, steps: string, watch: string, swap: string, also = ""): FitnessWords =>
   ({ ...NO_WORDS, kind: "Exercise", title, video, about, needs: list(needs), steps: list(steps), watch: list(watch), swap, also: list(also) });
 
 const RACK = "A rack with safety bars|A barbell and plates|Collars";
@@ -103,9 +103,9 @@ export const STARTER_EXERCISES: FitnessWords[] = [
   page("Hip abduction", "Nw09BzZPyVs", "Push your knees apart against pads. Works the outside of your hips.", "A hip abduction machine",
     "Sit tall with the pads against the outside of your knees.|Push your knees apart.|Hold for a second, then come back slowly.",
     "Don't let the weights slam.|Use a weight you can hold open.", "Lateral band walk.", "Machine seated hip abduction|Seated hip abduction"),
-  page("Lateral band walk", "6eoK_yxY8Ak", "Step sideways with a band around your legs. Wakes up the outside of your hips.", "A loop band",
+  { ...page("Lateral band walk", "6eoK_yxY8Ak", "Step sideways with a band around your legs. Wakes up the outside of your hips.", "A loop band",
     "Put the band just above your knees or around your ankles.|Bend your knees a little and stand tall.|Step to one side, then bring the other foot halfway in.|Go one way, then back.",
-    "Keep the band tight between steps.|Don't rock your body side to side.", "Put the band higher up, or use a lighter one.", "Banded lateral walk or hip abduction|Banded lateral walk"),
+    "Keep the band tight between steps.|Don't rock your body side to side.", "Put the band higher up, or use a lighter one.", "Banded lateral walk or hip abduction|Banded lateral walk"), activity: "Bands" },
   // ── chest and shoulders ──
   page("Bench press", "lWFknlOTbyM", "Press a barbell up from your chest, lying on a bench. Works chest, shoulders and triceps.", "A bench in a rack with safety bars|A barbell and plates|Someone to spot you when it's heavy",
     "Lie with your eyes under the bar and your feet flat.|Pull your shoulder blades back and down.|Take the bar out over your shoulders.|Lower it to the middle of your chest, elbows at about 45 degrees.|Press it back up over your shoulders.",
@@ -249,9 +249,9 @@ export const STARTER_EXERCISES: FitnessWords[] = [
   page("Bent-over reverse fly", "3MKmYlhxgOo", "Bend forward and open light dumbbells out to the sides. Works the back of your shoulders.", "Two light dumbbells",
     "Bend at the hips with a flat back and let the weights hang.|Open your arms out to shoulder height.|Lower slowly.",
     "Lead with your elbows.|Rest your forehead on a bench if your back gets tired.", "Band pull-apart.", "Bent over reverse dumbbell flye|Dumbbell bent over lateral raise"),
-  page("Band pull-apart", "bYsgk9SrJ48", "Pull a band apart in front of your chest. Good any day, almost anywhere.", "A light band",
+  { ...page("Band pull-apart", "bYsgk9SrJ48", "Pull a band apart in front of your chest. Good any day, almost anywhere.", "A light band",
     "Hold the band in front of you at shoulder height, hands apart.|Pull it apart until it touches your chest.|Come back slowly.",
-    "Keep your ribs down.|If you shrug, use a lighter band.", "Hold your hands farther apart to make it easier."),
+    "Keep your ribs down.|If you shrug, use a lighter band.", "Hold your hands farther apart to make it easier."), activity: "Bands" },
   page("Shrug", "g6qbq4Lf1FI", "Lift your shoulders straight up with a weight in your hands. Works the top of your back.", "Dumbbells or a barbell",
     "Stand tall with the weight at arm's length.|Lift your shoulders toward your ears.|Hold for a second.|Lower slowly.",
     "Don't roll your shoulders.|Don't bend your elbows. For the wide kind, take the bar with your hands far apart.", "Do it seated with light weights.", "Dumbbell shrug|Snatch grip barbell shrug|Barbell shrug"),
@@ -335,16 +335,16 @@ export const STARTER_EXERCISES: FitnessWords[] = [
   page("Farmer's carry", "z7E_YU9P1jU", "Pick up two weights and walk. Works grip, shoulders and trunk.", "Two dumbbells or kettlebells|Clear floor to walk on",
     "Stand between the weights and pick them up with a flat back.|Stand tall with your shoulders down.|Walk with short, steady steps.|Put them down the way you picked them up.",
     "Put them down before your grip gives out.|Don't lean to one side.", "Carry one bag in each hand around the house."),
-  page("Pallof press", "n8ZZG9gElhs", "Press a band or cable straight out while it tries to turn you. Works your trunk.", "A band on a door anchor, or a cable machine",
+  { ...page("Pallof press", "n8ZZG9gElhs", "Press a band or cable straight out while it tries to turn you. Works your trunk.", "A band on a door anchor, or a cable machine",
     "Stand side-on to the anchor and hold the handle at your chest.|Step away until it pulls.|Press straight out and hold for 2 seconds.|Bring it back. Do all the reps, then change sides.",
-    "Your hips and shoulders don't turn.|Step closer if you can't hold still.", "Do it seated, with a lighter band."),
+    "Your hips and shoulders don't turn.|Step closer if you can't hold still.", "Do it seated, with a lighter band."), activity: "Bands" },
   // ── seated ──
-  page("Seated band row", "ovn27-bSHj4", "Pull a band toward you, sitting down. Works your back and arms.", "A sturdy chair or your wheelchair, brakes on|A band",
+  { ...page("Seated band row", "ovn27-bSHj4", "Pull a band toward you, sitting down. Works your back and arms.", "A sturdy chair or your wheelchair, brakes on|A band",
     "Loop the band around your feet or something that can't move.|Sit tall with your arms out in front.|Pull your elbows back.|Let the band out slowly.",
-    "Check the band for tears first.|Don't lean back.", "Use a lighter band."),
-  page("Seated band chest press", "5uRa53nVJhk", "Press a band away from your chest, sitting down.", "A sturdy chair or your wheelchair, brakes on|A band",
+    "Check the band for tears first.|Don't lean back.", "Use a lighter band."), activity: "Bands" },
+  { ...page("Seated band chest press", "5uRa53nVJhk", "Press a band away from your chest, sitting down.", "A sturdy chair or your wheelchair, brakes on|A band",
     "Pass the band behind your back, under your arms.|Hold the ends at your chest.|Press out until your arms are straight.|Come back slowly.",
-    "Keep your shoulders down.|Sit tall, away from the back of the chair if you can.", "Press one arm at a time."),
+    "Keep your shoulders down.|Sit tall, away from the back of the chair if you can.", "Press one arm at a time."), activity: "Bands" },
   page("Seated march", "VbG4zaSjY1U", "Lift one knee at a time, sitting tall. Works hips and trunk, and gets your blood moving.", "A sturdy chair",
     "Sit toward the front of the chair with your feet flat.|Lift one knee.|Lower it with control and lift the other.",
     "Don't lean back.|Hold the seat for balance.", "Lift your heels only. If your legs don't lift, march with your arms."),

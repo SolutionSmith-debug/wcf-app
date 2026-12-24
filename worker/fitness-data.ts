@@ -5,7 +5,7 @@ import { line, list, obj } from "./donor-data";
 import { SalesforceError } from "./salesforce";
 import type { Env } from "./types";
 import { isDay } from "../src/lib/donor-pages";
-import { EFFORTS, FITNESS_KINDS, GOAL_TYPES, ITEM_MAX, type FitnessWords } from "../src/lib/fitness";
+import { EFFORTS, FITNESS_KINDS, GOAL_TYPES, ITEM_MAX, areaOf, type FitnessWords } from "../src/lib/fitness";
 import { PLAN_MAX, isVideo, readPlan, tidyPlan } from "../src/lib/lifting";
 
 /**
@@ -32,7 +32,7 @@ export function shapeItem(raw: unknown): FitnessWords | null {
   if (!kind || !title) return null;
   const c = kind === "Challenge", x = kind === "Exercise";
   const i: FitnessWords = {
-    kind, title, about: line(o.about, ITEM_MAX.about) ?? "", activity: kind === "Recipe" || x ? null : line(o.activity, 60),
+    kind, title, about: line(o.about, ITEM_MAX.about) ?? "", activity: x ? areaOf(o.activity) : kind === "Recipe" ? null : line(o.activity, 60),
     minutes: c || x ? null : wholeIn(o.minutes, ITEM_MAX.minutes), level: kind === "Workout" || kind === "Program" ? EFFORTS.find((l) => l === o.level) ?? null : null,
     needs: c ? [] : lines(o.needs, ITEM_MAX.need), steps: c ? [] : lines(o.steps, ITEM_MAX.step), serves: kind === "Recipe" ? wholeIn(o.serves, ITEM_MAX.serves) : null,
     goalType: c ? GOAL_TYPES.find((g) => g === o.goalType) ?? null : null, goal: c ? wholeIn(o.goal, ITEM_MAX.goal) : null,

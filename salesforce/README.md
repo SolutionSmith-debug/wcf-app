@@ -573,7 +573,7 @@ placed service dog, at each check-in point.
   `WCF_MemberMessages`, `WCF_AppForum` together, then run `WCF_MemberWorkoutsTest`, `WCF_ForumTest`, `WCF_MessagesTest`, `WCF_FitnessTest` and `WCF_PersonMergeTest`.
 - Nobody on staff gets a member's sets from these classes, shared log or not. A program or exercise that is hidden is out of the member's answer; their sets stay.
 - Leaderboard (Seth, Dec 24 2026): `objects/WCF_Leader_Result__c` is one result a member sent: Waiting, Posted or Sent back. Private, opened by no profile or permission
-  set. `Proof_Key__c` names the proof file in the app's storage, and is emptied when someone decides. `classes/WCF_Leaderboard.cls` has the events and who shows (not a REST
+  set. `Proof_Key__c` names the proof file in the app's storage, and is emptied when someone decides, unless the member chose to show the video of a posted result (`Show_Video__c`). `classes/WCF_Leaderboard.cls` has the events and who shows (not a REST
   class). `WCF_MemberLeaderboard` (`/wcfmemberleaders/v1/*`, class access in `WCF_Member_Service`): one leaderboard for everyone with an account, except someone
   taken out of the program (Seth, Dec 24 2026). `WCF_AppLeaderboard` (`/wcfleaders/v1/*`, class access
   in `WCF_App_User`): any admin, never for their own result. `WCF_LeaderboardTest` covers all three.

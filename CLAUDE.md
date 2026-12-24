@@ -41,7 +41,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
   last-visit times ("since you were last here"), the QuickBooks connection's encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
 - R2 (`MEDIA`) holds dog handlers' training photos and videos, the videos on sponsorships, and proof
-  for the leaderboard until someone decides on it, only (too big for Salesforce). Each has a
+  for the leaderboard until someone decides on it (or while its member shows the video), only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` or `WCF_Sponsor_Media__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
   R2 must stay inside Cloudflare's free allowance (Seth, Dec 21 2026): every R2 call counts through
@@ -298,7 +298,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   included (Seth, Dec 24 2026: "our leaderboard are visible to everyone"; it replaced one for each class). It never says who is in a program. Someone taken out of
   the program isn't on it and doesn't see it (`WCF_Leaderboard.mayUse`). Whoever sees the name sees the photo (`isOn`). Nothing shows to anyone else until an admin has opened the
   proof and approved it, never their own. Others see first name, last initial, photo, result, day and list. The workout log never feeds it. The proof sits in R2
-  only until someone decides or the member takes it back. A result sent back carries a picked reason, never who decided.
+  until someone decides or the member takes it back. A result sent back carries a picked reason, never who decided.
+- It has its own menu line and is the second tab of Fitness (Seth and A.J., Dec 24 2026: it was hard to find). A name opens that person's results page
+  (`/member/fitness/leaderboard/<code>`); the code is made for each viewer, never an Id. Showing the video there is the member's own choice, for one result
+  at a time, off unless they check it (`Show_Video__c`): then the file stays until they stop, the result comes off or a better one replaces it. Photos
+  never show. Staff look for other people and private things before approving one. Videos shown share `SHOWN_VIDEO_BYTES` of the storage.
+- Stretch and bands (Seth and A.J., Dec 24 2026; `/member/fitness/stretch`): exercises with an area (`EXERCISE_AREAS`, kept as `Activity__c`) are listed by
+  Stretching, Range of motion or Bands. General exercise, never someone's therapy plan or a treatment. The starting set is `worker/stretch-exercises.ts`.
+- Not built, only talked about: blood work, body scans, a 3D person. Don't add them without Seth.
 - The events, limits and rules are `LEADER_EVENTS` (`src/lib/leaderboard.ts`); `WCF_Leaderboard` has the same list and a test compares them. Each service's test names
   its source and the day it was checked, and always says it isn't an official score. The workout cards for them are `worker/service-workouts.ts`.
 - Never an agent tool, no export. The audit log gets the step only: never what was done, minutes, notes or whose log was looked at.

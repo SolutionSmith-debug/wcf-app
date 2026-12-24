@@ -7,6 +7,9 @@
  * visible to everyone"; before that a class saw only itself). It never says who is in a program. Someone taken out of the
  * program or who has died is on nobody's screen, and someone taken out sees none of it, as on every other list of members.
  *
+ * The video (Seth and A.J., Dec 24 2026): a member may choose, for each result, to show it to everyone with an account. Then its
+ * file is kept once an admin approves, until the member stops showing it, the result comes off or a better one takes its place.
+ *
  * Runs without sharing: nobody has access to WCF_Leader_Result__c, so the two REST classes decide who gets an answer.
  */
 public without sharing class WCF_Leaderboard {
@@ -18,6 +21,10 @@ public without sharing class WCF_Leaderboard {
         'squat' => new List<Object>{ 'pounds', 1, 1500 },
         'bench' => new List<Object>{ 'pounds', 1, 1500 },
         'deadlift' => new List<Object>{ 'pounds', 1, 1500 },
+        'clean' => new List<Object>{ 'pounds', 1, 1500 },
+        'cleanpress' => new List<Object>{ 'pounds', 1, 1500 },
+        'cleanjerk' => new List<Object>{ 'pounds', 1, 1500 },
+        'snatch' => new List<Object>{ 'pounds', 1, 1500 },
         'run880' => new List<Object>{ 'time', 100, 1800 },
         'run1' => new List<Object>{ 'time', 220, 3600 },
         'run3' => new List<Object>{ 'time', 720, 7200 },
@@ -50,7 +57,7 @@ public without sharing class WCF_Leaderboard {
     /** What the leaderboard shows: each person's best posted result for each event and list. */
     public static List<WCF_Leader_Result__c> board() {
         Map<String, WCF_Leader_Result__c> best = new Map<String, WCF_Leader_Result__c>();
-        for (WCF_Leader_Result__c r : [SELECT Id, Member__c, Member__r.FirstName, Member__r.LastName, Event__c, List__c, Mark__c, Done_On__c
+        for (WCF_Leader_Result__c r : [SELECT Id, Member__c, Member__r.FirstName, Member__r.LastName, Event__c, List__c, Mark__c, Done_On__c, Show_Video__c, Proof_Key__c, Proof_Type__c
                 FROM WCF_Leader_Result__c WHERE State__c = :POSTED AND Member__c != null AND Member__r.npsp__Deceased__c = false
                 AND (Member__r.Interest_Status__c = null OR Member__r.Interest_Status__c NOT IN :WCF_Forum.GONE) ORDER BY Done_On__c, Id LIMIT 5000]) {
             if (!isEvent(r.Event__c)) continue;
@@ -60,6 +67,10 @@ public without sharing class WCF_Leaderboard {
         }
         return best.values();
     }
+
+    /** Whether everyone may play this one's video: it is posted, its member chose to show it, and it is still stored. */
+    public static Boolean playable(WCF_Leader_Result__c r) { return r.Show_Video__c && r.Proof_Key__c != null && isVideo(r.Proof_Type__c); }
+    public static Boolean isVideo(String type) { return type == 'video/mp4' || type == 'video/quicktime'; }
 
     public static Map<String, Object> view(WCF_Leader_Result__c r) {
         return new Map<String, Object>{ 'id' => r.Id, 'event' => r.Event__c, 'list' => r.List__c, 'mark' => r.Mark__c == null ? null : r.Mark__c.intValue(), 'date' => WCF_Fitness.day(r.Done_On__c) };

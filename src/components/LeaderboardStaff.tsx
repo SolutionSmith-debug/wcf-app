@@ -50,7 +50,7 @@ export function LeaderboardStaff() {
     <>
       {err && <p className="error" role="alert">{err}</p>}
       {msg && <p ref={box} tabIndex={-1} className={msg.ok ? "notice-ok" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
-      <Section id="lead-wait" title="Waiting for you to check" count={d.waiting.length} hint="Nobody else sees a result until you approve it. Then every member does, volunteers and donors included. The proof is deleted once you decide.">
+      <Section id="lead-wait" title="Waiting for you to check" count={d.waiting.length} hint="Nobody else sees a result until you approve it. Then every member does, volunteers and donors included. The proof is deleted once you decide, unless the member chose to show their video.">
         {d.own > 0 && <p className="notice-plain">You have a result of your own waiting. Another admin has to check it.</p>}
         {d.waiting.length === 0 ? <p className="empty">Nothing is waiting.</p> : <ul className="dp-list">{d.waiting.map((r) => <li key={r.id}><Waiting r={r} busy={busy} run={run} /></li>)}</ul>}
       </Section>
@@ -70,6 +70,7 @@ function Waiting({ r, busy, run }: { r: StaffResult; busy: boolean; run: Run }) 
     <>
       <h3 className="dp-name"><PersonLink id={r.personId} name={r.name} />: {what(r)}</h3>
       <p className="row-meta">{r.list} · Done {shortDate(r.date)}{r.sentOn && ` · Sent ${etTime(r.sentOn)}`}</p>
+      {r.shows && <p className="notice-plain">{r.name} chose to show this video to every member. Before you approve, watch all of it: nobody else&rsquo;s face, no children, and nothing private in view. If it shows any, send it back.</p>}
       {open && (
         <>
           <ul className="tips">{e.rules.map((x) => <li key={x}>{x}</li>)}</ul>
@@ -103,12 +104,13 @@ function Waiting({ r, busy, run }: { r: StaffResult; busy: boolean; run: Run }) 
 }
 
 function Posted({ r, busy, run }: { r: StaffResult; busy: boolean; run: Run }) {
-  const [sure, setSure] = useState(false);
+  const [sure, setSure] = useState(false), [open, setOpen] = useState(false);
   return (
     <div className="lead-row">
       <div><h3 className="dp-name"><PersonLink id={r.personId} name={r.name} />: {what(r)}</h3>
-      <p className="row-meta">{r.list} · {shortDate(r.date)}</p></div>
+      <p className="row-meta">{r.list} · {shortDate(r.date)}{r.shows && " · Members can watch the video"}</p></div>
       <div className="row-actions">
+        {r.shows && !open && <button type="button" className="link-btn" onClick={() => setOpen(true)}>Watch the video<span className="sr-only">: {r.name}, {what(r)}</span></button>}
         {!sure ? <button type="button" className="link-btn" onClick={() => setSure(true)}>Take off<span className="sr-only">: {r.name}, {what(r)}</span></button> : (
           <>
             <button type="button" className="btn-stop" disabled={busy} onClick={() => run(r, "down", `Taken off. ${r.name} can see that it was.`)}>Yes, take it off</button>
@@ -116,6 +118,7 @@ function Posted({ r, busy, run }: { r: StaffResult; busy: boolean; run: Run }) {
           </>
         )}
       </div>
+      {open && <video className="lead-proof" src={`/api/leaderboard/${encodeURIComponent(r.id)}/proof`} controls playsInline preload="metadata" aria-label={`Video from ${r.name}: ${what(r)}`} />}
     </div>
   );
 }

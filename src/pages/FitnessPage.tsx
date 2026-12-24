@@ -11,7 +11,7 @@ import { plural } from "../lib/development-api";
 import { PersonLink, Section } from "../components/Section";
 import { oneLine } from "../lib/donor-pages";
 import {
-  EFFORTS, GOAL_TYPES, ITEM_MAX, NO_WORDS, QUIET_DAYS, SHARED_WEEKS, daysText, itemProblems,
+  EFFORTS, EXERCISE_AREAS, areaOf, GOAL_TYPES, ITEM_MAX, NO_WORDS, QUIET_DAYS, SHARED_WEEKS, daysText, itemProblems,
   type Effort, type FitnessKind, type FitnessWords, type GoalType, type SharedLog, type StaffFitnessItem,
 } from "../lib/fitness";
 import { fitnessError, getItems, getShared, saveItem, sharedError, turnItem } from "../lib/fitness-api";
@@ -129,7 +129,7 @@ function Item({ i, pages, busy, run, onEdit }: { i: StaffFitnessItem; pages: Sta
     <>
       <h3 className="dp-name">{i.title}{over && <> <span className="tag">Ended</span></>}</h3>
       <p className="row-meta">
-        {i.kind === "Exercise" ? i.about.replace(/\.$/, "") : i.kind === "Program" ? `${plural(readPlan(i.plan ?? "").weeks.length, "week")}, about ${i.minutes} minutes a day` : i.kind === "Challenge" ? `${shortDate(i.starts)} to ${shortDate(i.ends)}` : `${i.minutes} minutes${i.activity ? `, ${i.activity}` : ""}`}
+        {i.kind === "Exercise" ? `${areaOf(i.activity) ? `${i.activity}. ` : ""}${i.about.replace(/\.$/, "")}` : i.kind === "Program" ? `${plural(readPlan(i.plan ?? "").weeks.length, "week")}, about ${i.minutes} minutes a day` : i.kind === "Challenge" ? `${shortDate(i.starts)} to ${shortDate(i.ends)}` : `${i.minutes} minutes${i.activity ? `, ${i.activity}` : ""}`}
         {i.shown && i.shownOn && <>. Shown{i.shownBy && ` by ${i.shownBy}`}, {etTime(i.shownOn)}</>}
         {i.used && (i.kind === "Challenge" ? ". Someone has joined, so its goal and dates are locked" : i.kind !== "Recipe" ? ". Someone has logged it" : "")}
       </p>
@@ -178,7 +178,7 @@ function ItemForm({ kind, i, activities, others, pages, onSave, onCancel }: {
   const count = (s: string) => (/^\d{1,6}$/.test(s.replace(/,/g, "").trim()) ? Number(s.replace(/,/g, "")) : null);
   const rows = (s: string) => s.split("\n").map(oneLine).filter(Boolean);
   const read: FitnessWords = {
-    ...NO_WORDS, kind, title: oneLine(v.title), about: oneLine(v.about), activity: r || x ? null : v.activity || null, minutes: c || x ? null : count(v.minutes), level: w || p ? (v.level as Effort) || null : null,
+    ...NO_WORDS, kind, title: oneLine(v.title), about: oneLine(v.about), activity: r ? null : v.activity || null, minutes: c || x ? null : count(v.minutes), level: w || p ? (v.level as Effort) || null : null,
     needs: c ? [] : rows(v.needs), steps: c ? [] : rows(v.steps), serves: r ? count(v.serves) : null,
     goalType: c ? (v.goalType as GoalType) : null, goal: c ? count(v.goal) : null, starts: c ? v.starts || null : null, ends: c ? v.ends || null : null,
     plan: p ? v.plan : null, watch: x ? rows(v.watch) : [], swap: x ? oneLine(v.swap) || null : null, video: x && v.video.trim() ? videoOf(v.video) ?? "?" : null, also: x ? rows(v.also) : [],
@@ -218,6 +218,16 @@ function ItemForm({ kind, i, activities, others, pages, onSave, onCancel }: {
             <select id={f("a")} disabled={locked} value={v.activity} onChange={set("activity")}>
               <option value="">{c ? "Any workout" : "Choose one"}</option>
               {[...new Set([...activities, ...(i?.activity ? [i.activity] : [])])].map((x) => <option key={x}>{x}</option>)}
+            </select>
+          </div>
+        )}
+        {x && (
+          <div className="field">
+            <label htmlFor={f("a")}>Where members find it</label>
+            <p className="hint" id={f("ah")}>Every exercise is in the list of all exercises. Stretches, range of motion and band work can be on Stretch and bands too.</p>
+            <select id={f("a")} aria-describedby={f("ah")} value={v.activity} onChange={set("activity")}>
+              <option value="">All exercises only</option>
+              {EXERCISE_AREAS.map((k) => <option key={k} value={k}>Stretch and bands: {k}</option>)}
             </select>
           </div>
         )}

@@ -35,7 +35,7 @@ describe("the rules", () => {
   it("Salesforce has the same events, limits, lists, days and reasons", () => {
     const apex = [...APEX.matchAll(/'(\w+)' => new List<Object>\{ '(\w+)', (\d+), (\d+) \}/g)].map((m) => [m[1], m[2], Number(m[3]), Number(m[4])]);
     expect(apex).toEqual(LEADER_EVENTS.map((e) => [e.key, e.measure, e.least, e.most]));
-    expect(LEADER_EVENTS.filter((e) => e.proof === "video").map((e) => e.measure)).toEqual(["pounds", "pounds", "pounds"]);
+    expect(LEADER_EVENTS.filter((e) => e.proof === "video").map((e) => e.measure)).toEqual(Array(7).fill("pounds"));
     const words = (text: string, name: string) => [...text.match(new RegExp(`${name} = new Set<String>\\{([^}]*)\\}`))![1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
     expect(words(APEX, "LISTS")).toEqual([...LEADER_LISTS]);
     expect(Number(APEX.match(/BACK_DAYS = (\d+)/)![1])).toBe(LEADER_BACK_DAYS);
@@ -84,7 +84,7 @@ describe("staff check the proof before anything is posted", () => {
 
   it("lists what waits and what is posted, re-shaped, without where the proof is", async () => {
     const text = await (await get("")).text(), r = JSON.parse(text) as StaffLeaders;
-    expect(r.waiting).toEqual([{ id: R1, name: "Ann E.", personId: PERSON, event: "squat", list: "Women", mark: 205, date: "2026-12-20", proof: "video", sentOn: "2026-12-21T15:00:00Z" }]);
+    expect(r.waiting).toEqual([{ id: R1, name: "Ann E.", personId: PERSON, event: "squat", list: "Women", mark: 205, date: "2026-12-20", proof: "video", shows: false, sentOn: "2026-12-21T15:00:00Z" }]);
     expect(r.posted[0]).toMatchObject({ personId: null, proof: null });
     expect(r.own).toBe(1);
     expect(text).not.toMatch(/Leak|proof\//);
@@ -109,6 +109,14 @@ describe("staff check the proof before anything is posted", () => {
     }
     expect(seen.map((s) => JSON.parse(s.body!))).toEqual([{ id: R1, reason: null }, { id: R1, reason: "unclear" }, { id: R1, reason: null }]);
     expect(await logged()).toEqual([["fitness.leaderboard", R1, "ok", "result approved"], ["fitness.leaderboard", R1, "ok", "result sent back"], ["fitness.leaderboard", R1, "ok", "result taken off"]]);
+  });
+
+  it("keeps the video its member shows, and deletes the one it takes the place of", async () => {
+    const old = KEY.replace("ab", "cd");
+    await e.MEDIA!.put(old, "x");
+    answer = () => json({ done: true, key: null, old: [old, "sponsor/x", null] });
+    expect((await post(`/${R1}/approve`, {})).status).toBe(200);
+    expect([await e.MEDIA!.head(KEY), await e.MEDIA!.head(old)].map(Boolean)).toEqual([true, false]);
   });
 
   it("keeps the proof when Salesforce says no, for someone who isn't an admin or a result that changed", async () => {

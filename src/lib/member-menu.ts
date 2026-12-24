@@ -6,7 +6,7 @@ import type { MemberPlace } from "./member-events";
  * My dog comes first: only dog handlers have it, and it is their daily work. `also` changes a name when that page is there.
  */
 export const MEMBER_AREAS: { id: string; label: string | null; pages: string[]; also?: { page: string; label: string } }[] = [
-  { id: "top", label: null, pages: ["home", "fitness"] },
+  { id: "top", label: null, pages: ["home", "fitness", "leaderboard"] },
   { id: "dog", label: "My dog", pages: ["dog", "practice", "training"] },
   { id: "resiliency", label: "Resiliency", pages: ["class", "checks", "checkin"] },
   { id: "community", label: "Community", pages: ["community", "graduates"] },

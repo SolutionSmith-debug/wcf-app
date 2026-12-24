@@ -1254,6 +1254,16 @@ const memberSteps = (t) => [
     await t.go("/member/fitness/leaderboard");
     await t.page.waitForSelector(".lead-list");
   }],
+  ["/member/fitness/leaderboard/<who>", async () => {
+    await t.go("/member/fitness/leaderboard");
+    await t.page.click(".lead-who a >> nth=0");
+    await t.page.waitForSelector(".lead-results li");
+  }],
+  ["/member/fitness/stretch", async () => {
+    await t.go("/member/fitness/stretch");
+    await t.page.click("button:has-text('Bands')");
+    await t.page.waitForSelector("ul.sent li");
+  }],
   ["/member/fitness/leaderboard (a run, the form with problems)", async () => {
     await t.go("/member/fitness/leaderboard");
     await t.page.selectOption(".lead-pick select", "run1");

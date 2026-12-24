@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Proof_Key__c</fullName>
-    <description>Where the proof is in the app's storage. Blank once WCF has decided: the file is deleted then.</description>
+    <description>Where the proof is in the app's storage. Blank once WCF has decided, when the file is deleted, unless the member shows the video of a posted result.</description>
     <label>Proof Key</label>
     <length>60</length>
     <required>false</required>

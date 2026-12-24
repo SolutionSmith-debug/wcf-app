@@ -18,9 +18,9 @@ export type FitnessKind = (typeof FITNESS_KINDS)[number];
 export const GOAL_TYPES = ["Workouts", "Minutes", "Days"] as const;
 export type GoalType = (typeof GOAL_TYPES)[number];
 
-/** Pages of the Fitness section, in order. "" is the log itself. The leaderboard is one for every member (src/lib/leaderboard.ts). Programs also has a page for each program, day and exercise (src/lib/lifting.ts), and My workouts one for each workout and the builder (member-workouts.ts). */
+/** Pages of the Fitness section, in order. "" is the log itself. The leaderboard is one for every member (src/lib/leaderboard.ts), and has its own line in the menu too. Stretch and bands lists the exercises with an area (EXERCISE_AREAS). Programs also has a page for each program, day and exercise (src/lib/lifting.ts), and My workouts one for each workout and the builder (member-workouts.ts). */
 export const FITNESS_TABS = [
-  { key: "", label: "My log" }, { key: "mine", label: "My workouts" }, { key: "programs", label: "Programs" }, { key: "workouts", label: "Workouts" }, { key: "challenges", label: "Challenges" }, { key: "recipes", label: "Recipes" }, { key: "leaderboard", label: "Leaderboard" },
+  { key: "", label: "My log" }, { key: "leaderboard", label: "Leaderboard" }, { key: "programs", label: "Programs" }, { key: "workouts", label: "Workouts" }, { key: "stretch", label: "Stretch and bands" }, { key: "mine", label: "My workouts" }, { key: "challenges", label: "Challenges" }, { key: "recipes", label: "Recipes" },
 ] as const;
 export type FitnessTab = (typeof FITNESS_TABS)[number]["key"];
 
@@ -40,12 +40,17 @@ export const SHARE_TERMS = {
   ],
 } as const;
 
+/** Where an exercise is listed on Stretch and bands (Seth and A.J., Dec 24 2026). Kept as its activity; none = only with the lifting exercises. */
+export const EXERCISE_AREAS = ["Stretching", "Range of motion", "Bands"] as const;
+export type ExerciseArea = (typeof EXERCISE_AREAS)[number];
+export const areaOf = (x: unknown): ExerciseArea | null => EXERCISE_AREAS.find((a) => a === x) ?? null;
+
 /** One workout, challenge, recipe, lifting program or exercise, as WCF wrote it. */
 export interface FitnessWords {
   kind: FitnessKind;
   title: string;
   about: string;
-  /** Workout: what it is logged as. Challenge: the only activity that counts; null = any. */
+  /** Workout: what it is logged as. Challenge: the only activity that counts; null = any. Exercise: its area. */
   activity: string | null;
   minutes: number | null;
   level: Effort | null;

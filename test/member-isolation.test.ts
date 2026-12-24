@@ -17,7 +17,7 @@ import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, 
 import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
 import { LEADER_BASE, leaderFake, leaderId, lf, resetLeaders } from "./leader-fake";
 import { testMp4 } from "./mp4-fake";
-import { LEADER_TERMS, PROOF_VIDEO_BYTES, type MemberLeaders } from "../src/lib/leaderboard";
+import { LEADER_TERMS, PROOF_VIDEO_BYTES, type MemberLeaders, SHOWN_VIDEO_BYTES, WHO } from "../src/lib/leaderboard";
 import { WORKOUTS_BASE } from "../worker/workouts";
 import { resetWorkouts, wf, workout, workoutsFake } from "./workouts-fake";
 import { SHARE_TERMS } from "../src/lib/fitness";
@@ -3939,7 +3939,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
 
 describe("the leaderboard: every member sees the same one, each changes only their own, and nothing shows before WCF approves it", () => {
   const ef: Env = { ...e, MEMBER_FITNESS: "1" }, L = "/api/member/leaderboard", today = todayEt();
-  const good = { event: "run1", list: "Women", mark: 431, date: today, version: LEADER_TERMS.version }, jpeg = btoa(String.fromCharCode(...testJpeg(640, 480, { exif: "GPS leak" })));
+  const good = { event: "run1", list: "Women", mark: 431, date: today, show: false, version: LEADER_TERMS.version }, jpeg = btoa(String.fromCharCode(...testJpeg(640, 480, { exif: "GPS leak" })));
   const back = (days: number) => new Date(Date.parse(`${today}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
   const row = (member: string, event: string, mark: number, state = "Posted", more: Record<string, unknown> = {}) => ({ id: leaderId(), member, event, list: "Women", mark, date: today, state, reason: null, key: null, ...more });
   const board = async (b: Browser) => (await b.go(L)).json<MemberLeaders>();
@@ -3989,7 +3989,7 @@ describe("the leaderboard: every member sees the same one, each changes only the
     const a = await join(CONTACT_A, "ann@example.org", ef), r = await board(a);
     expect(r.open).toBe(true);
     expect(r.boards).toEqual([{ event: "squat", list: "Women", rows: [
-      { place: 1, name: "Bo E.", photo: expect.any(String), mark: 225, date: today, me: false }, { place: 2, name: "Ann E.", photo: null, mark: 205, date: today, me: true },
+      { place: 1, who: expect.stringMatching(WHO), name: "Bo E.", photo: expect.any(String), mark: 225, date: today, me: false, video: null }, { place: 2, who: expect.stringMatching(WHO), name: "Ann E.", photo: null, mark: 205, date: today, me: true, video: null },
     ] }]);
     expect(r.mine.map((m) => [m.event, m.state, m.reason])).toEqual([["squat", "posted", null], ["run3", "back", "number"]]);
     expect(JSON.stringify(r)).not.toMatch(/a0YWK|a5RWK|003WK|069WK|Example|Pat Staff|proof|400|111/);
@@ -4034,6 +4034,55 @@ describe("the leaderboard: every member sees the same one, each changes only the
     expect(await files()).toEqual([]);
     const rows = await logged();
     expect(rows).toEqual([{ record_id: CONTACT_A, outcome: "ok", detail: "result sent" }, { record_id: CONTACT_A, outcome: "ok", detail: "result removed" }]);
+  });
+
+  it("shows a video only when its member chose to, to whoever sees the leaderboard, and only its owner stops it", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef), video = testMp4({ pad: 200 });
+    expect((await a.post(`${L}/photo`, { ...good, show: true, jpeg })).status).toBe(400);
+    expect((await a.post(`${L}/video/start`, { ...good, show: "yes", type: "video/mp4", size: 100 })).status).toBe(400);
+    expect((await film(a, video, { show: true })).status).toBe(200);
+    const [r] = lf.rows, mine = (await board(a)).mine[0];
+    expect([r.show, mine.shows, mine.state, (await board(b)).boards]).toEqual([true, true, "waiting", []]);
+    r.state = "Posted";
+    const row = (await board(b)).boards[0].rows[0], play = (x: Browser, ref: string) => x.go(`${L}/video/${ref}`);
+    expect(row.video).toEqual(expect.any(String));
+    const got = await play(b, row.video!);
+    expect([got.status, got.headers.get("Content-Type"), (await got.arrayBuffer()).byteLength]).toEqual([200, "video/mp4", video.length]);
+    expect(got.headers.get("Cache-Control")).toMatch(/no-store|private/);
+    // The handle is the viewer's own, and it isn't one that can change the result.
+    expect((await play(a, row.video!)).status).toBe(404);
+    expect((await play(b, mine.ref)).status).toBe(404);
+    expect((await play(new Browser(ef), row.video!)).status).toBe(401);
+    for (const result of [row.video, mine.ref, r.id]) expect((await b.post(`${L}/hide`, { result })).status).toBe(404);
+    expect((await a.post(`${L}/hide`, { result: mine.ref, contact: CONTACT_B })).status).toBe(400);
+    // Someone taken out of the program neither shows nor watches.
+    lf.out.add(CONTACT_B);
+    expect((await play(b, row.video!)).status).toBe(403);
+    lf.out.clear();
+    lf.answerFor = CONTACT_A;
+    expect((await play(b, row.video!)).status).toBe(502);
+    lf.answerFor = null;
+    expect((await a.post(`${L}/hide`, { result: (await board(a)).mine[0].ref })).status).toBe(200);
+    expect([await files(), (await play(b, row.video!)).status, (await board(b)).boards[0].rows[0].video]).toEqual([[], 404, null]);
+    expect((await logged()).map((x) => x.detail)).toEqual(["result sent", "result video hidden"]);
+  });
+
+  it("gives each person one page code for each viewer, and never the same one to two viewers", async () => {
+    lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_A, "bench", 135), row(CONTACT_B, "squat", 225)];
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    const codes = (d: MemberLeaders, name: string) => [...new Set(d.boards.flatMap((x) => x.rows).filter((x) => x.name === name).map((x) => x.who))];
+    const forA = codes(await board(a), "Ann E."), again = codes(await board(a), "Ann E."), forB = codes(await board(b), "Ann E.");
+    expect([forA.length, forB.length]).toEqual([1, 1]);
+    expect(again).toEqual(forA);
+    expect(forB).not.toEqual(forA);
+    expect(codes(await board(b), "Bo E.")).not.toEqual(forB);
+  });
+
+  it("stops taking videos to show once their share of the storage is full, and still takes one for staff only", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    await env.DB.prepare("INSERT INTO media_objects (key, bytes, at) VALUES ('proof/full', ?, 1)").bind(SHOWN_VIDEO_BYTES).run();
+    expect(await film(a, testMp4(), { show: true })).toEqual({ status: 409, body: { error: "show_full" } });
+    expect((await film(a, testMp4())).status).toBe(200);
   });
 
   it("a lift needs a video, whole and without the place it was taken", async () => {
