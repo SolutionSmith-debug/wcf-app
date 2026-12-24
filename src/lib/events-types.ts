@@ -3,8 +3,8 @@
 // email, phone number, note or program. No browser or Worker globals here.
 
 /** How the hours were recorded: a scanned pass, a tapped name, someone who hadn't signed up, or added afterwards. */
-export type CheckInMethod = "Scan" | "Tap" | "Walk-in" | "Entered";
-export const CHECKIN_METHODS: readonly CheckInMethod[] = ["Scan", "Tap", "Walk-in", "Entered"];
+export type CheckInMethod = "Scan" | "Tap" | "Walk-in" | "Entered" | "Logged";
+export const CHECKIN_METHODS: readonly CheckInMethod[] = ["Scan", "Tap", "Walk-in", "Entered", "Logged"];
 
 /** A volunteer event (a Volunteers Campaign in Salesforce). */
 export interface EventSummary {

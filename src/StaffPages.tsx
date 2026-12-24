@@ -23,6 +23,7 @@ import { ConnectAgentPage } from "./pages/ConnectAgentPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
 import { DogLessonsPage } from "./pages/DogLessonsPage";
 import { DonorPagesPage } from "./pages/DonorPagesPage";
+import { FitnessPage } from "./pages/FitnessPage";
 import { WeeklyChecksPage } from "./pages/WeeklyChecksPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
 import { MergePage, MergePairPage } from "./pages/MergePage";
@@ -80,6 +81,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "training" && <TrainingStaffPage />}
       {route.name === "dogLessons" && <DogLessonsPage />}
       {route.name === "donorPages" && <DonorPagesPage tab={route.tab} />}
+      {route.name === "fitness" && <FitnessPage tab={route.tab} />}
       {route.name === "weeklyChecks" && <WeeklyChecksPage tab={route.tab} week={route.week} cohort={route.cohort} />}
       {route.name === "mergePair" && <MergePairPage keep={route.keep} gone={route.gone} />}
       {route.name === "merge" && <MergePage id={route.id} />}

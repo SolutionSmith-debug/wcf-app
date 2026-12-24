@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>May see how many days and minutes a week members work out, for members who turned sharing on in the WCF web app. Never their notes, the kind of workout, or a member who doesn&apos;t share (Seth, Dec 23 2026).</description>
+    <isLicensed>false</isLicensed>
+    <label>WCF Fitness Viewer</label>
+</CustomPermission>

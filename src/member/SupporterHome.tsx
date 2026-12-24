@@ -7,7 +7,7 @@ import { EventCards, EventsState, useEvents, type Events } from "./Events";
 import { GivingPanel } from "./GivingPanel";
 import { PhotoReminder } from "./PhotoReminder";
 import { Message, OutLink, useMemberRead } from "./parts";
-import { hoursText } from "./Volunteer";
+import { sayHours } from "../lib/volunteer-hours";
 
 const RESILIENCY = "https://warriorschoice.org/resiliency-program/";
 
@@ -73,7 +73,7 @@ function Helping({ onEnd }: { onEnd: (why: string) => void }) {
   return (
     <section className="panel" aria-labelledby="help-h">
       <div className="panel-head"><h2 id="help-h">Volunteer</h2></div>
-      {v && v.hours > 0 && <p>You&rsquo;ve given <strong>{hoursText(v.hours)}</strong>. Thank you.</p>}
+      {v && v.hours > 0 && <p>You&rsquo;ve given <strong>{sayHours(v.hours)}</strong>. Thank you.</p>}
       {v?.offered ? <p>You&rsquo;ve offered to help, and WCF has your skills. <a href="/member/volunteer" onClick={onLink}>See or change them</a></p>
         : <p>Tell WCF what you&rsquo;re good at, and the volunteer team will be in touch. <a href="/member/volunteer" onClick={onLink}>Offer to help</a></p>}
     </section>

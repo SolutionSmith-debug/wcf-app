@@ -11,6 +11,7 @@ import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, ty
 import type { MemberImpact, MemberSponsor } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
+import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { MemberAttendance } from "../lib/attendance-types";
 import type { GivingHistory } from "../lib/giving";
 import type { ClassDates } from "../lib/class-dates";
@@ -125,6 +126,12 @@ export const memberApi = {
   practice: () => send<PracticeLog>("/api/member/handler/practice"),
   logPractice: (v: { dog: string; date: string; minutes: number; skills: string[]; note: string }) => post<{ session: PracticeSession }>("/handler/practice", { ...v }),
   removePractice: (ref: string) => post<{ ok: true }>(`/handler/practice/${encodeURIComponent(ref)}/remove`),
+  /** Fitness: refs come from the member's own page. */
+  fitness: () => send<MemberFitness>("/api/member/fitness"),
+  logWorkout: (v: WorkoutInput) => post<{ entry: LoggedWorkout }>("/fitness/log", { ...v }),
+  removeWorkout: (entry: string) => post<{ ok: true }>("/fitness/log/remove", { entry }),
+  joinChallenge: (challenge: string, join: boolean) => post<{ joined: boolean }>("/fitness/challenge", { challenge, join }),
+  shareFitness: (on: boolean) => post<FitnessShare>("/fitness/share", on ? { on, version: SHARE_TERMS.version } : { on }),
   certificate: () => send<MemberCertificate>("/api/member/certificate"),
   progress: () => send<MemberProgress>("/api/member/progress"),
   binderAddress: (a: BinderAddress) => post<MemberCertificate>("/binder-address", { ...a }),
