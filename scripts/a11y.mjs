@@ -443,7 +443,7 @@ const memberSteps = (t) => [
   }],
   ["/person (time after outreach)", async () => {
     await t.go("/auth/login?return=/");
-    const person = await t.page.$eval('.work a[href^="/person/"]', (a) => a.getAttribute("href"));
+    const person = await t.page.$eval('.today a[href^="/person/"]', (a) => a.getAttribute("href"));
     await t.go(person);
     await t.page.click(".outreach.open .radios label");
     await t.page.click(".outreach.open button[type=submit]");
@@ -786,8 +786,17 @@ const memberSteps = (t) => [
   }],
   ["/member", async () => {
     await t.go("/api/member/sample");
-    await t.page.waitForSelector(".steps");
     await t.page.waitForSelector(".journey");
+    await t.page.waitForSelector(".to-do li");
+  }],
+  ["/member (practice logged, every step, the call form and a make-up email asked for)", async () => {
+    await t.page.click("text=More skills");
+    await t.page.click(".today-dog .btn-red"); // no minutes picked: says so
+    await t.page.waitForSelector(".today-dog .error");
+    await t.page.click(".every-step summary");
+    if (await t.page.locator(".ask button").count()) await t.page.click(".ask button");
+    await t.page.click("text=Email me my link");
+    await t.page.waitForSelector(".to-do [role=status], .to-do [role=alert]"); // the passes share one member, who can ask only so often
   }],
   ["/member/apply (first part)", async () => {
     // Start over: every pass shares the sample member and application, which an earlier run may have
@@ -866,6 +875,9 @@ const memberSteps = (t) => [
   }],
   ["/member (asked for a call)", async () => {
     await t.go("/member");
+    // One button until it is pressed; the form (or that they already asked) then shows in its place.
+    await t.page.waitForSelector(".ask, .callme");
+    if (await t.page.locator(".ask button").count()) await t.page.click(".ask button");
     await t.page.waitForSelector(".callme");
     const ask = t.page.locator(".callme button[type=submit]");
     if (await ask.count()) {
@@ -964,12 +976,12 @@ const memberSteps = (t) => [
   ["/member/community (taking a post back, graduates' space)", async () => {
     const back = t.page.locator(".forum-entry button", { hasText: "Take back" }).first();
     if (await back.count()) { await back.click(); await t.page.waitForSelector(".forum-entry [role=group]"); }
-    const grads = t.page.locator(".chip", { hasText: "Graduates" });
+    const grads = t.page.locator(".vtabs button", { hasText: "Graduates" });
     if (await grads.count()) await grads.click();
   }],
   ["/member/community (one topic, writing a post with a photo, about to block someone)", async () => {
     await t.go("/member/community");
-    await t.page.locator(".chip", { hasText: "Graduates" }).click();
+    await t.page.locator(".vtabs button", { hasText: "Graduates" }).click();
     await t.page.selectOption(".forum-topic select", "Sleep");
     await t.page.waitForSelector(".forum-entry");
     await t.page.click(".forum-more summary");
@@ -987,7 +999,7 @@ const memberSteps = (t) => [
   }],
   ["/member/community (the groups)", async () => {
     await t.go("/member/community");
-    await t.page.locator(".chip", { hasText: "Groups" }).click();
+    await t.page.locator(".vtabs button", { hasText: "Groups" }).click();
     await t.page.waitForSelector(".forum-groups");
   }],
   ["/member/community (one group, with a photo, about to leave)", async () => {
@@ -1239,7 +1251,7 @@ const memberSteps = (t) => [
   }],
   ["/member (largest text)", async () => {
     await t.go("/member");
-    await t.page.waitForSelector(".member[data-text='3'] .steps");
+    await t.page.waitForSelector(".member[data-text='3'] .to-do");
     await t.page.click(".reading-help button:has-text('Standard')");
     await t.page.waitForSelector(".member[data-text='1']");
   }],
@@ -1255,7 +1267,7 @@ const memberSteps = (t) => [
   ["/member (sign-out warning)", async () => {
     await t.page.clock.install();
     await t.go("/member");
-    await t.page.waitForSelector(".steps");
+    await t.page.waitForSelector(".to-do");
     await t.page.clock.fastForward("26:00");
     await t.page.waitForSelector("dialog[open]");
   }],

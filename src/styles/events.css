@@ -41,10 +41,6 @@
 .scan-said.is-no p { font-size: 18px; font-weight: 700; border-left: 6px solid #DB0000; padding: 10px 14px; background: var(--paper); }
 
 /* Volunteers page */
-.vtabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
-.vtabs a { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 16px; --cut: 8px; --w: 1.5px; --face: var(--paper); --frame: var(--edge); color: var(--ink); font-size: 15px; text-decoration: none; }
-.vtabs a:hover { --face: var(--chip); }
-.vtabs a[aria-current="page"], .vtabs a[aria-current="page"]:hover { --face: var(--ink); --frame: var(--ink); color: var(--paper); }
 .vfilter fieldset { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
 .vfilter legend { font-weight: 700; margin-bottom: 6px; padding: 0; }
 .vfilter details { margin: 0 0 14px; }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CONTACT_EMAIL } from "../legal/links";
 import type { CallAbout, CallWhen, MemberCall } from "../lib/types";
 import { memberApi, memberError } from "./api";
@@ -23,16 +23,28 @@ const PROMISE = "Someone from WCF will call you, usually within 2 business days.
 /**
  * "Ask WCF to call me": opens a call request in staff My Work. Two fixed choices and nothing typed, on purpose: this is not crisis
  * care, and a crisis must never be written into a box no one is watching. So the crisis line is repeated right beside the button.
+ * folded = My steps: one button, which opens the same form in its place.
  */
-export function CallMe({ onEnd }: { onEnd: (why: string) => void }) {
+export function CallMe({ onEnd, folded = false }: { onEnd: (why: string) => void; folded?: boolean }) {
   const r = useMemberRead(memberApi.call, onEnd);
   const [state, setState] = useState<MemberCall | null>(null);
   useEffect(() => { if (r.data) setState(r.data); }, [r.data]);
   const id = useId();
+  const [open, setOpen] = useState(!folded);
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (folded && open) head.current?.focus(); }, [folded, open]);
   if (r.problem === "off") return null;
+  if (!open && !state?.waiting && r.problem !== "down") {
+    return (
+      <p className="ask">
+        <button type="button" className="btn-line" onClick={() => setOpen(true)}>Ask WCF to call me</button>
+        <span className="hint">This is not for a crisis.</span>
+      </p>
+    );
+  }
   return (
     <section className="panel callme" aria-labelledby={`${id}-h`}>
-      <div className="panel-head"><h2 id={`${id}-h`}>Talk to someone at WCF</h2></div>
+      <div className="panel-head"><h2 id={`${id}-h`} ref={head} tabIndex={-1}>Talk to someone at WCF</h2></div>
       {!state && !r.problem && <p className="empty">Loading…</p>}
       {r.problem === "down" && <p>To talk to someone at WCF, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
       {state && <CallBody state={state} onAsked={setState} />}

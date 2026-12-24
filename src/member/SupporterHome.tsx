@@ -25,7 +25,7 @@ export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: stri
     <>
       <h1>{firstName ? `Hello, ${firstName}` : "Hello"}</h1>
       {next && <Next e={next} page={ev.pageOf(next)} />}
-      <PhotoReminder onEnd={onEnd} supporter />
+      <PhotoReminder onEnd={onEnd} />
       <Promoted ev={ev} show={show} />
       <Helping onEnd={onEnd} />
       <GivingPanel onEnd={onEnd} />

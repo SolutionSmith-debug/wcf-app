@@ -220,23 +220,3 @@ function Review({ items }: { items: CheckReview[] }) {
     </section>
   );
 }
-
-/** A line on My steps: how many weekly checks are done, and the one to do next. Nothing when they aren't in a class. */
-export function ChecksNote({ onEnd }: { onEnd: (why: string) => void }) {
-  const r = useMemberRead(memberApi.checks, onEnd);
-  const c = r.data;
-  if (!c?.inClass || c.total === 0) return null;
-  const next = c.weeks.find((w) => w.open && !w.done);
-  return (
-    <section className="panel" aria-labelledby="checks-note-h">
-      <div className="panel-head">
-        <h2 id="checks-note-h">Weekly checks</h2>
-        <span className="progress">{c.done} of {c.total} done</span>
-      </div>
-      {next && <p>Week {next.week}&rsquo;s check is ready: {next.title}.</p>}
-      {!next && c.done < c.total && <p>Each check opens on the day of its session.</p>}
-      {c.required && c.finished && c.done < c.total && <p>Do the rest to complete the course. Your certificate comes once they&rsquo;re done.</p>}
-      <p><a href={next ? `/member/checks/${next.week}` : "/member/checks"} onClick={onLink}>{next ? `Take the Week ${next.week} check` : "See your weekly checks"}</a></p>
-    </section>
-  );
-}

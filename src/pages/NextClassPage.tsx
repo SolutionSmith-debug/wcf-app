@@ -8,6 +8,7 @@ import { useData } from "../lib/useData";
 import { FirstRows } from "../components/FirstRows";
 import { Said } from "../components/Said";
 import { PersonLink, Section } from "../components/Section";
+import { Filter } from "../components/Filter";
 
 /**
  * Next class (Seth and A.J., Dec 23 2026: "I'd like to look at that list so that we can bump off, move people into the
@@ -52,9 +53,9 @@ export function NextClassPage({ cohort }: { cohort: string | null }) {
       {d && (
         <>
           {d.classes.length > 1 && (
-            <div className="chips" role="group" aria-label="Choose a class">
+            <Filter label="Class">
               {d.classes.map((c) => <button key={c.id} type="button" className="chip" aria-pressed={d.cohort?.id === c.id} onClick={() => navigate(`/resiliency/next?cohort=${c.id}`)}>{c.name}</button>)}
-            </div>
+            </Filter>
           )}
           <Said text={said} />
           {problem && <p className="error" role="alert">{problem}</p>}

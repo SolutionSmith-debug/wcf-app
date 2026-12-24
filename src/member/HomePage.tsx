@@ -1,92 +1,135 @@
 import { useEffect, useState } from "react";
-import { shortDate, titleClass } from "../lib/format";
-import { dogJourney, resiliencyJourney, type DogStage, type ResStage, type TrainingCount } from "../lib/journey";
+import { shortDate, titleClass, todayEt } from "../lib/format";
+import { dogJourney, resiliencyJourney, type DogStage, type Journey, type ResStage, type TrainingCount } from "../lib/journey";
 import { askRating } from "../lib/rating";
 import { onLink } from "../lib/router";
+import { memberSteps, opensWithFinish } from "../lib/steps";
+import type { HandlerInfo } from "../lib/handler";
 import { foldOnce } from "../lib/own-menu";
 import { memberMenu } from "../lib/useOwnMenu";
-import type { DueReminder } from "../lib/handler";
 import type { MemberClass, MemberHome } from "../lib/types";
+import "../styles/member-home.css";
 import { binderNeeded } from "./AfterCourse";
-import { dueText, nightOf, openMakeup } from "./Attendance";
-import type { MyNight } from "../lib/attendance-types";
+import { nightOf } from "./Attendance";
 import { memberApi } from "./api";
 import { CallMe } from "./CallMe";
 import { CommunityNews } from "./CommunityNews";
 import { OutLink, longDay, useMemberRead } from "./parts";
 import { JourneyBar } from "./Journey";
-import { ChecksNote } from "./knowledge/ChecksPage";
-import { RateSession } from "./RateSession";
 import { needsZoomTest } from "./ZoomTest";
-import { DueReminders } from "./Reminders";
 import { EventsPeek } from "./Events";
-import { PhotoReminder } from "./PhotoReminder";
+import { Finish } from "./Finish";
+import { QuickPractice } from "./QuickPractice";
+import { ToDo } from "./ToDo";
+
+type Cohort = NonNullable<MemberClass["cohort"]>;
 
 /**
- * "My steps": where they are in each program, and what's coming up next.
- * reminders: a dog handler's records coming due (from the handler check the menu already makes).
+ * "My steps": what's coming up (for a graduate, that they finished), practice for a dog handler, one list of things to do, then where they are in each program.
+ * dog: the handler check the menu already makes (null while it loads, or when it couldn't be read: dogDown).
  * applyOpen: the service dog application can be opened here.
  * community: the member community is switched on here, so there may be something new in it.
  */
-export function HomePage({ onEnd, handler, reminders, applyOpen, community }: { onEnd: (why: string) => void; handler: boolean; reminders?: DueReminder[]; applyOpen: boolean; community: boolean }) {
+export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community }: {
+  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; community: boolean;
+}) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
   const cert = useMemberRead(memberApi.certificate, onEnd);
   const att = useMemberRead(memberApi.attendance, onEnd);
-  const training = useTrainingCount(handler);
-  const data = home.data;
+  const checks = useMemberRead(memberApi.checks, onEnd);
+  const photo = useMemberRead(memberApi.photoStatus, onEnd);
+  const training = useTrainingCount(dog?.handler === true);
+  const data = home.data, k = mine.data?.cohort ?? null;
+
+  const sessions = k?.sessions ?? [];
+  const rate = att.data || att.problem ? sessions.filter((s) => s.rating === null && askRating(s, nightOf(att.data, s))).at(-1) : undefined;
+  const steps = memberSteps({
+    reminders: dog?.reminders,
+    // Only make-ups for the class My class is showing, while it is still going.
+    nights: k && k.state !== "finished" ? sessions.flatMap((s) => nightOf(att.data, s) ?? []) : [],
+    checkins: mine.data?.checkins,
+    checks: checks.data,
+    needsZoom: mine.data ? needsZoomTest(mine.data) : false,
+    rate,
+    needsPhoto: photo.data?.photo === false,
+  }, todayEt());
+  const reads = [mine, att, checks, photo];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);
+  // Which box is on top waits for what decides it, so one never swaps for the other.
+  const settled = [home, mine, cert].every((r) => r.data || r.problem) && (dog !== null || dogDown);
+  const finish = settled && opensWithFinish({
+    finished: data?.tracks.some((t) => t.key === "resiliency" && t.stage === "finished") ?? false,
+    inClass: k !== null && k.state !== "finished", handler: dog?.handler === true,
+  });
+
   return (
     <>
       <h1 className={titleClass(data?.firstName)}>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
-      {mine.data && <ComingUp c={mine.data} binder={binderNeeded(cert.data)} makeup={openMakeup(att.data, mine.data.cohort?.state === "finished" ? [] : mine.data.cohort?.sessions ?? [])}
-        rate={att.data || att.problem ? mine.data.cohort?.sessions.filter((s) => s.rating === null && askRating(s, nightOf(att.data, s))).at(-1) : undefined} />}
-      <DueReminders items={reminders} link />
+      {finish ? <Finish cert={cert.data} community={community} onEnd={onEnd} /> : <ComingUp k={k} binder={settled && binderNeeded(cert.data)} />}
+      {dog?.handler && <QuickPractice info={dog} onEnd={onEnd} />}
+      {home.problem !== "off" && (
+        <ToDo steps={steps} rate={rate} loading={reads.some((r) => !r.data && !r.problem) || (!dog && !dogDown)}
+          unsure={dogDown || reads.some((r) => r.problem === "down")}
+          onRetry={() => { for (const r of reads) if (r.problem === "down") r.retry(); if (dogDown) onDogRetry(); }} />
+      )}
+      {applyOpen && data && !data.tracks.some((t) => t.key === "k9") && (
+        <p className="apply-line"><a className="btn-line" href="/member/apply" onClick={onLink}>Apply for a service dog</a> <span className="hint">Fill it in a little at a time. We save your answers as you go.</span></p>
+      )}
       {community && <CommunityNews onEnd={onEnd} />}
-      <PhotoReminder onEnd={onEnd} />
-      <ChecksNote onEnd={onEnd} />
       {!data && !home.problem && <p className="empty">Loading…</p>}
       {home.problem === "off" && <p className="notice-plain">Your account is ready. Your program steps will show here soon.</p>}
       {home.problem === "down" && (
         <p className="error" role="alert">We can&rsquo;t show your steps right now. <button type="button" className="link-btn" onClick={home.retry}>Try again</button></p>
       )}
       {data && data.tracks.length === 0 && <p className="notice-plain">There&rsquo;s nothing to show here yet. WCF will be in touch with your next step.</p>}
-      {data?.tracks.map((t) => (
-        <section key={t.key} className="panel" aria-labelledby={`t-${t.key}`}>
-          <div className="panel-head">
-            <h2 id={`t-${t.key}`}>{t.label}</h2>
-          </div>
-          <TrackJourney t={t} training={training} />
-          <ol className="steps" aria-label="Your steps">
-            {t.steps.map((s, k) => (
-              <li key={k} className={s.done ? "done" : "todo"}>
-                <span className="mark" aria-hidden="true">{s.done ? "✓" : ""}</span>
-                <span className="step-label">{s.label}<span className="sr-only">{s.done ? " (done)" : " (not yet)"}</span></span>
-                <span className="step-note">{shortDate(s.date)}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))}
+      {data && data.tracks.length > 0 && <WhereYouAre tracks={data.tracks} training={training} />}
+      {(data || home.problem === "down") && <CallMe onEnd={onEnd} folded />}
       <EventsPeek onEnd={onEnd} />
-      {applyOpen && data && !data.tracks.some((t) => t.key === "k9") && (
-        <section className="panel" aria-labelledby="apply">
-          <div className="panel-head"><h2 id="apply">Apply for a service dog</h2></div>
-          <p>Fill it in a little at a time. We save your answers as you go.</p>
-          <a className="btn-red" href="/member/apply" onClick={onLink}>Start or continue</a>
-        </section>
-      )}
-      {(data || home.problem === "down") && <CallMe onEnd={onEnd} />}
     </>
   );
 }
 
-/** The bar for one program. Nothing when Salesforce didn't say where they are (the steps below still show). */
-function TrackJourney({ t, training }: { t: MemberHome["tracks"][number]; training: TrainingCount | null }) {
-  const j = t.key === "resiliency" ? resiliencyJourney(t.stage as ResStage | null, t.followUps) : dogJourney(t.stage as DogStage | null, training);
-  return j ? <JourneyBar j={j} /> : null;
+type Track = MemberHome["tracks"][number];
+const journeyOf = (t: Track, training: TrainingCount | null): Journey | null =>
+  t.key === "resiliency" ? resiliencyJourney(t.stage as ResStage | null, t.followUps) : dogJourney(t.stage as DogStage | null, training);
+
+/** A bar for each program, one line for a program that's finished, and every step with its date one press away. */
+function WhereYouAre({ tracks, training }: { tracks: Track[]; training: TrainingCount | null }) {
+  const all = tracks.map((t) => ({ t, j: journeyOf(t, training) }));
+  const several = tracks.length > 1;
+  return (
+    <section className="panel" aria-labelledby="where-h">
+      <div className="panel-head"><h2 id="where-h">Where you are</h2></div>
+      {all.map(({ t, j }) => (j && j.now === null ? (
+        <p key={t.key} className="track-done"><strong>{t.label}:</strong> every step is done. {j.link && <a href={j.link.href} onClick={onLink}>{j.link.text}</a>}</p>
+      ) : (
+        <div key={t.key} className="track">
+          <h3>{t.label}</h3>
+          {j && <JourneyBar j={j} />}
+        </div>
+      )))}
+      <details className="every-step">
+        <summary>See every step</summary>
+        {tracks.map((t) => (
+          <div key={t.key}>
+            {several && <h3>{t.label}</h3>}
+            <ol className="steps" aria-label={`${t.label}: every step`}>
+              {t.steps.map((s, n) => (
+                <li key={n} className={s.done ? "done" : "todo"}>
+                  <span className="mark" aria-hidden="true">{s.done ? "✓" : ""}</span>
+                  <span className="step-label">{s.label}<span className="sr-only">{s.done ? " (done)" : " (not yet)"}</span></span>
+                  <span className="step-note">{shortDate(s.date)}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </details>
+    </section>
+  );
 }
 
 /** A handler's modules done of all, for the bar's Training stop. Asked only for handlers; trouble just leaves the stop out. */
@@ -103,61 +146,31 @@ function useTrainingCount(handler: boolean): TrainingCount | null {
   return count;
 }
 
-/**
- * One box: a class today, else the next class, a make-up that's open, a check-in that's open, the latest session still
- * waiting for their rating, and the binder address when WCF needs it. Nothing when there's nothing soon.
- */
-function ComingUp({ c, binder, makeup, rate }: { c: MemberClass; binder: boolean; makeup?: MyNight; rate?: NonNullable<MemberClass["cohort"]>["sessions"][number] }) {
-  const k = c.cohort;
-  const today = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "today" && !s.canRate) : undefined;
-  const next = k && k.state !== "finished" ? k.sessions.find((s) => s.when === "next") : undefined;
-  const open = c.checkins.find((x) => x.state === "open");
-  const zoom = needsZoomTest(c);
-  const due = dueText(makeup?.makeup?.due ?? null);
-  if (!today && !next && !open && !rate && !binder && !zoom && !makeup) return null;
+/** The one black box: class today with its Zoom button, else the next class, and the binder address when WCF needs it. */
+function ComingUp({ k, binder }: { k: Cohort | null; binder: boolean }) {
+  const on = k && k.state !== "finished" ? k.sessions : [];
+  const today = on.find((s) => s.when === "today" && !s.canRate), next = on.find((s) => s.when === "next");
+  const s = today ?? next;
+  if (!s && !binder) return null;
   return (
     <section className="coming" aria-labelledby="coming-h">
       <h2 id="coming-h">Coming up</h2>
-      {today && k && (
+      {k && s && (
         <>
-          <p className="coming-what">Class today: Week {today.week}{today.title ? `, ${today.title}` : ""}</p>
-          {k.time && <p>{k.time}, on Zoom.</p>}
-          {k.joinUrl ? <OutLink href={k.joinUrl} className="btn-red" what="opens Zoom in a new tab">Join on Zoom</OutLink>
-            : <p>Use the personal link Zoom emailed you.</p>}
+          <p className="coming-what">{today ? "Class today" : `Next class: ${longDay(s.date)}`}</p>
+          <p>Week {s.week}{s.title ? `, ${s.title}` : ""}.{k.time ? ` ${k.time}, on Zoom.` : ""}</p>
+          {!today ? <p><a href="/member/class" onClick={onLink}>See your class</a></p>
+            : k.joinUrl ? (
+              <>
+                <OutLink href={k.joinUrl} className="btn-red" what="opens Zoom in a new tab">Join on Zoom</OutLink>
+                <p className="coming-small">This link is yours alone. Please don&rsquo;t share it.</p>
+              </>
+            ) : <p>Use the personal link Zoom emailed you.</p>}
         </>
-      )}
-      {!today && next && k && (
-        <>
-          <p className="coming-what">Next class: {longDay(next.date)}</p>
-          <p>Week {next.week}{next.title ? `, ${next.title}` : ""}{k.time ? `. ${k.time}, on Zoom.` : "."}</p>
-          <p><a href="/member/class" onClick={onLink}>See your class</a></p>
-        </>
-      )}
-      {makeup && (
-        <p className={today || next ? "coming-also" : "coming-what"}>
-          Your Week {makeup.week} make-up is open{due ? ` until ${due}` : ""}. Use the link WCF emailed you. <a href="/member/class" onClick={onLink}>See your class</a>
-        </p>
-      )}
-      {zoom && (
-        <p className={today || next || makeup ? "coming-also" : "coming-what"}>
-          Before your first class, test Zoom on the device you&rsquo;ll use. It takes about two minutes. <a href="/member/class" onClick={onLink}>Test your Zoom</a>
-        </p>
-      )}
-      {open && (
-        <p className={today || next || makeup || zoom ? "coming-also" : "coming-what"}>
-          Your {open.label.toLowerCase()} is open. <a href="/member/checkin" onClick={onLink}>Fill it in now</a>
-        </p>
-      )}
-      {rate && (
-        <div className={today || next || makeup || zoom || open ? "coming-also" : undefined}>
-          <p className={today || next || makeup || zoom || open ? undefined : "coming-what"}>How was week {rate.week}{rate.title ? `, ${rate.title}` : ""}?</p>
-          <p>One tap. Your rating doesn&rsquo;t carry your name.</p>
-          <RateSession s={rate} dark />
-        </div>
       )}
       {binder && (
         <>
-          <p className={today || next || makeup || zoom || open || rate ? "coming-also" : "coming-what"}>Your certificate is ready. We need your mailing address to send your printed binder.</p>
+          <p className={s ? "coming-also" : "coming-what"}>Your certificate is ready. We need your mailing address to send your printed binder.</p>
           <p><a href="/member/certificate" onClick={onLink}>Confirm your address</a></p>
         </>
       )}

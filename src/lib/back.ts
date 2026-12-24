@@ -14,7 +14,6 @@ export const staffBackLabel = (r: Route, titles: Partial<Record<Route["name"], s
 export function staffParent(r: Route): Parent | null {
   switch (r.name) {
     case "home": case "menu": case "login": case "legal": case "member": return null;
-    case "work": return r.filter ? { href: "/work", label: "My work" } : HOME;
     case "person": case "mergePair": case "merge": return { href: "/people", label: "People" };
     case "teams": case "classNotes": return { href: `/resiliency?cohort=${encodeURIComponent(r.cohort)}`, label: "the class" };
     case "nextClass": case "formTime": return { href: "/resiliency", label: "Resiliency" };

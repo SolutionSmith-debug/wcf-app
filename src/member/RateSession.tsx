@@ -12,8 +12,9 @@ const RATINGS: Rating[] = [1, 2, 3, 4, 5];
 /**
  * One tap: how a session went. Tapping again changes it. Shown from the end of a session for a week after.
  * The rating carries no name (the app sends a one-way key, never the member), which the hint says once per page.
+ * asked = the words beside it already ask the question.
  */
-export function RateSession({ s, onRated, dark = false }: { s: Session; onRated?: (week: number, rating: Rating) => void; dark?: boolean }) {
+export function RateSession({ s, onRated, asked = false }: { s: Session; onRated?: (week: number, rating: Rating) => void; asked?: boolean }) {
   const [mine, setMine] = useState<Rating | null>(s.rating);
   const { busy, msg, run } = useAction(memberError);
   if (!s.canRate) return mine ? <p className="rate-done">You rated this session: {RATING_WORDS[mine]}</p> : null;
@@ -23,9 +24,9 @@ export function RateSession({ s, onRated, dark = false }: { s: Session; onRated?
     onRated?.(s.week, r);
   }, `Thanks. You rated week ${s.week}: ${RATING_WORDS[r]}.`);
   return (
-    <div className={dark ? "rate rate-dark" : "rate"}>
+    <div className="rate">
       <div role="group" aria-label={`How was week ${s.week}?`} className="rate-group">
-        <span className="rate-q" aria-hidden="true">{mine ? "Your rating" : "How was it?"}</span>
+        {(mine || !asked) && <span className="rate-q" aria-hidden="true">{mine ? "Your rating" : "How was it?"}</span>}
         <div className="rate-btns">
           {RATINGS.map((r) => (
             <button key={r} type="button" className="rate-btn" aria-pressed={mine === r} disabled={busy} onClick={() => pick(r)}>

@@ -265,17 +265,26 @@ function EventPage({ path, ev, onEnd }: { path: string; ev: Events; onEnd: (why:
   );
 }
 
-/** A few of them on My steps, for people in a program: WCF's events are theirs too. Nothing when there's nothing on. */
+/** A few of them on My steps, one short line each: WCF's events are for people in a program too. Nothing when there's nothing on. */
 export function EventsPeek({ onEnd }: { onEnd: (why: string) => void }) {
-  const r = useMemberRead(memberApi.events, onEnd);
-  const all = r.data?.events ?? [], keys = eventKeys(all);
-  const events = [...all].sort((a, b) => Number(b.featured) - Number(a.featured)).slice(0, 3);
-  if (events.length === 0) return null;
+  const all = useMemberRead(memberApi.events, onEnd).data?.events ?? [], keys = eventKeys(all);
+  // The featured ones get a line first, then the soonest. They read in the order of their days.
+  const show = new Set([...all].sort((a, b) => Number(b.featured) - Number(a.featured)).slice(0, 3));
+  if (show.size === 0) return null;
   return (
     <section className="panel" aria-labelledby="peek-h">
-      <div className="panel-head"><h2 id="peek-h">WCF events</h2></div>
-      <EventRows events={events} pageOf={(e) => `/member/events/${keys.get(e.ref)}`} />
-      <p><a href="/member/events" onClick={onLink}>See all events</a></p>
+      <div className="panel-head"><h2 id="peek-h">WCF events</h2><a href="/member/events" onClick={onLink}>See all<span className="sr-only"> events</span></a></div>
+      <ul className="event-lines">
+        {all.filter((e) => show.has(e)).map((e) => (
+          <li key={e.ref}>
+            <span>{e.start ? monthDay(e.start) : ""}</span>
+            <span><a href={`/member/events/${keys.get(e.ref)}`} onClick={onLink}>{e.name}</a>{e.going && <span className="going"> <span aria-hidden="true">✓ </span>You&rsquo;re signed up</span>}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
+
+/** "Jan 10" */
+const monthDay = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });

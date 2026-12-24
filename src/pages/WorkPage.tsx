@@ -10,8 +10,9 @@ import { useTodo } from "../lib/useTodo";
 import type { WorkData, WorkFilter } from "../lib/types";
 import { TodoGroupView } from "../components/TodoList";
 import { WorkList } from "../components/WorkList";
+import { Filter } from "../components/Filter";
 
-/** My work: everything waiting on this person by track, or (from Home's tiles) the follow-ups alone, everyone's included. */
+/** Everything waiting on this person by track (Home shows the short version), or (from Home's tiles) the follow-ups alone, everyone's included. */
 export function WorkPage({ filter, track }: { filter: string | null; track: TodoTrack | null }) {
   return filter === null ? <TodoPage track={track} /> : <FollowUps filter={filter} />;
 }
@@ -33,14 +34,14 @@ function TodoPage({ track }: { track: TodoTrack | null }) {
   return (
     <>
       <div className="page-head">
-        <h1>My work</h1>
+        <h1>Everything waiting</h1>
         <p className="fresh">
-          {d ? <>Everything waiting on you, by track. Updated {timeOfDay(d.asOf)}. </> : err ? null : "Loading… "}
+          {d ? <>On you, by track. Updated {timeOfDay(d.asOf)}. </> : err ? null : "Loading… "}
           <button type="button" className="link-btn" onClick={reload}>Refresh</button>
         </p>
       </div>
       {d && (chips.length > 1 || track) && (
-        <div className="chips" role="group" aria-label="Choose a track">
+        <Filter label="Track">
           <button type="button" className="chip" aria-pressed={track === null} onClick={() => navigate("/work")}>
             {d.tracks.length > 0 ? "Yours" : "Everything"} ({yours})
           </button>
@@ -49,7 +50,7 @@ function TodoPage({ track }: { track: TodoTrack | null }) {
               {t.label} ({t.count})
             </button>
           ))}
-        </div>
+        </Filter>
       )}
       {err && <p className="error" role="alert">{err}</p>}
       {d?.listFailed && <p className="error" role="alert">Only follow-ups, dog records and app accounts could be checked just now. Refresh to try the rest again.</p>}
@@ -59,7 +60,7 @@ function TodoPage({ track }: { track: TodoTrack | null }) {
         <section key={s.track} className="panel todo-track" aria-labelledby={`track-${s.track}`}>
           <div className="panel-head">
             <h2 id={`track-${s.track}`}>{s.label}<span className="head-count"> ({s.count})</span></h2>
-            {s.late > 0 && <span className="tag-overdue">{s.late} overdue</span>}
+            {s.late > 0 && <span className="tag-overdue">{s.late} late</span>}
           </div>
           {s.groups.map((g) => <TodoGroupView key={g.area} group={g} first={track ? 20 : 5} />)}
           {s.withOthers > 0 && (
@@ -85,7 +86,7 @@ const FILTERS: { key: WorkFilter; label: string }[] = [
   { key: "all", label: "All open" },
   { key: "mine", label: "Mine" },
   { key: "unassigned", label: "Unassigned" },
-  { key: "overdue", label: "Overdue" },
+  { key: "overdue", label: "Late" },
   { key: "risk", label: "High-risk" },
   { key: "calls", label: "Asked for a call" },
   { key: "interest", label: "New interest" },
@@ -113,13 +114,13 @@ function FollowUps({ filter }: { filter: string }) {
         <h1>Follow-ups</h1>
         <p className="fresh">{mine.track ? `Open ${TRACK_LABEL[mine.track]} follow-ups` : "Open outreach across every track"}, yours and everyone else&rsquo;s, most urgent first.{data && <> Updated {timeOfDay(data.asOf)}.</>}</p>
       </div>
-      <div className="chips" role="group" aria-label="Filter follow-ups">
+      <Filter label="Show">
         {FILTERS.filter((x) => x.key === f || workFilter(mine, x.key)).map((x) => (
           <button key={x.key} type="button" aria-pressed={x.key === f} className="chip" onClick={() => navigate(`/work?filter=${x.key}`)}>
             {x.label}
           </button>
         ))}
-      </div>
+      </Filter>
       {err && <p className="error" role="alert">{err}</p>}
       <section className="panel" aria-busy={!data && !err}>
         {data ? <WorkList items={data.items} empty="Nothing open in this view." /> : !err && <p className="empty">Loading…</p>}

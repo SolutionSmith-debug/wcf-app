@@ -50,7 +50,7 @@ async function savedToken(env: Env): Promise<string | null> {
 export class MemberRefused extends Error {
   constructor(public code: string) { super(code); }
 }
-const REFUSALS = ["not_yet", "too_late", "no_class"];
+const REFUSALS = ["not_yet", "too_late", "no_class", "no_makeup", "no_email"];
 
 /** One call as the service user, with one fresh sign-in if the saved one has ended. */
 export async function serviceCall(env: Env, path: string, query: Record<string, string> = {}, body?: { type: string; data: string | Uint8Array }, timeoutMs = TIMEOUT_MS): Promise<Response> {

@@ -11,6 +11,7 @@ import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import { useSettled } from "../lib/useLiveSearch";
 import "../styles/events.css";
+import { PageTabs } from "../components/PageTabs";
 
 const PersonLink = ({ id, name }: { id: string; name: ReactNode }) => <a className="plink" href={`/event-signups/person/${id}`} onClick={onLink}>{name}</a>;
 
@@ -22,10 +23,10 @@ export function EventSignupsPage({ tab }: { tab: "events" | "people" }) {
         <h1>Event sign-ups</h1>
         <p className="fresh">Who signed up for what, who came, and how it went. From Salesforce.</p>
       </div>
-      <nav className="vtabs" aria-label="Event sign-ups">
-        <a href="/event-signups" onClick={onLink} aria-current={tab === "events" ? "page" : undefined}>By event</a>
-        <a href="/event-signups?tab=people" onClick={onLink} aria-current={tab === "people" ? "page" : undefined}>By person</a>
-      </nav>
+      <PageTabs label="Event sign-ups" tabs={[
+        { href: "/event-signups", label: "By event", on: tab === "events" },
+        { href: "/event-signups?tab=people", label: "By person", on: tab === "people" },
+      ]} />
       {tab === "events" ? <ByEvent /> : <ByPerson />}
     </>
   );

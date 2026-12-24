@@ -104,6 +104,9 @@ Sandbox (LetterFix) first; Production only after sign-off.
   wording, or anyone else's rows: the one thing read about the rest of the class is which nights have any row.
   Needs the org's existing Zoom/make-up objects and `WCF_Makeup` only. Deploy the class and its test, then add the
   class to `WCF_Member_Service`.
+- `classes/WCF_MemberMakeupLink.cls` + `WCF_MemberMakeupLinkTest.cls` — `POST /services/apexrest/wcfmember/v1/makeup-link/send`: "Email me my
+  link" on My steps. Sends a member's own open make-up email again through `WCF_Makeup.email` (which lives in the org, not here), with leadership
+  copied as the first time. The link never comes back to the app, and nothing on the make-up changes.
 - Resiliency check-ins in the app (the intake and every follow-up), writing the same Assessment Result as the
   website Forms 13 and 33:
   - `classes/WCF_MemberCheckin.cls` — `/services/apexrest/wcfmembercheckin/v1/*` for the member service user:
@@ -192,7 +195,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
   repository. `src/lib/form.ts` describes its shape. The app keeps the application closed until the Worker variable
   `MEMBER_APPLY` is "1"; set it only after all of the above is in that org.
-- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberMakeupLink`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
   `WCF_MemberForum`, `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberPostClass`, `WCF_MemberSignup`,
   `WCF_MemberTraining`) and nothing else. For the
   service user only.

@@ -69,6 +69,12 @@ export function topSkills(sessions: { skills: string[] }[], n = 3): string[] {
   return [...count].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k);
 }
 
+/** The skills worked on most lately (sessions newest first) that are still on the list, then the list's own first ones, up to n. */
+export function recentSkills(skills: string[], sessions: { skills: string[] }[], n: number): string[] {
+  const lately = sessions.flatMap((s) => s.skills).filter((k) => skills.includes(k));
+  return [...new Set([...lately, ...skills])].slice(0, n);
+}
+
 /** "1 hr 5 min", "45 min", "0 min". */
 export function minutesText(n: number): string {
   const h = Math.floor(n / 60), m = n % 60;

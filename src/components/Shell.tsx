@@ -23,7 +23,6 @@ type NavItem = { href: string; label: string; route: Route["name"] };
 export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
   { id: "top", label: null, items: [
     { href: "/", label: "Home", route: "home" },
-    { href: "/work", label: "My work", route: "work" },
     { href: "/alerts", label: "Alerts", route: "alerts" },
     { href: "/summary", label: "Summaries", route: "summary" },
     { href: "/time", label: "My time", route: "time" },
@@ -76,11 +75,11 @@ const asGroups = (nav: typeof NAV): MenuGroup[] => nav.map((g) => ({ ...g, items
 export const EVERY_PAGE = asGroups(NAV);
 export const ownGroups = (mine: MyTrack): MenuGroup[] => asGroups(menuFor(mine));
 /** Pages reached from the phone's More tab: everything without a tab of its own (Alerts has the bell). */
-const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) => r !== "home" && r !== "work" && r !== "people" && r !== "alerts"));
+const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) => r !== "home" && r !== "approvals" && r !== "people" && r !== "alerts"));
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "My work", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
+  home: "Home", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People & Intake", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
@@ -112,12 +111,12 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
   const BOARD: Route["name"][] = ["board", "boardCycle", "boardRoster", "boardRegister"];
   // Pages that sit inside another section: the team builder in Resiliency, one event and its scanner in Event check-in,
   // one application in Service Dog, giving histories and thank-yous in Development, one person and merging two records in People,
-  // one event or person in Event sign-ups, with its door and costs, and one large event in Large events.
+  // one event or person in Event sign-ups, with its door and costs, and one large event in Large events. The full list of work opens from Home.
   const current = BOARD.includes(route.name) ? "board" : ["teams", "nextClass", "classNotes", "formTime"].includes(route.name) ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
     : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development"
     : route.name === "person" || route.name === "mergePair" || route.name === "merge" ? "people"
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" || route.name === "eventPlan" ? "eventSignups" : route.name === "largeEvent" ? "largeEvents"
-    : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;
+    : route.name === "work" ? "home" : route.name === "alertSettings" ? "alerts" : route.name === "connectAgent" ? "agents" : route.name;
   const at = (n: Route["name"]) => (current === n ? "page" : undefined);
   // Someone on a track is offered their own track's pages (src/lib/tracks.ts). Salesforce decides what opens.
   const mine = session.mine;
@@ -165,8 +164,8 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
       </div>
       <nav className="tabs" aria-label="Main">
         <a href="/" onClick={onLink} aria-current={at("home")}><Icon name="home" size={22} />Home</a>
-        <a href="/work" onClick={onLink} aria-current={at("work")}><Icon name="work" size={22} />My work</a>
         <a href="/people" onClick={onLink} aria-current={at("people")}><Icon name="people" size={22} />People</a>
+        <a href="/approvals" onClick={onLink} aria-current={at("approvals")}><Icon name="check" size={22} />Approvals</a>
         <a href="/menu" onClick={onLink} aria-current={route.name === "menu" || UNDER_MORE.has(current) ? "page" : undefined}><Icon name="more" size={22} />More</a>
       </nav>
     </div>

@@ -8,6 +8,7 @@ import {
 } from "../lib/time";
 import { FirstRows } from "../components/FirstRows";
 import { Section } from "../components/Section";
+import { Filter } from "../components/Filter";
 
 const monthName = (ym: string) => new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC", month: "short", year: "numeric" });
 
@@ -20,11 +21,11 @@ export function SpendingView({ months }: { months: SpendingMonths }) {
   return (
     <>
       {!forbidden && (
-        <div className="fin-pick chips" role="group" aria-label="How far back">
+        <Filter label="Period" className="fin-pick">
           {SPENDING_MONTHS.map((m) => (
             <button key={m} type="button" className="chip" aria-pressed={months === m} onClick={() => navigate(`/finance/staff-time?months=${m}`)}>Last {m} months</button>
           ))}
-        </div>
+        </Filter>
       )}
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
