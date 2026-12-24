@@ -1,9 +1,12 @@
 // A made-up Fitness page for local development with DEV_MOCK=1 (localhost only). Both sides work from the same lists, so
 // what a sample staff member shows is what the sample member sees. The workouts, challenges and recipes are invented here:
-// they are not WCF's.
+// they are not WCF's. Murph and the services' tests are the app's own cards (service-workouts.ts). The lifting programs and exercise pages are the app's own starting set (lifting-starter.ts).
 
 import { todayEt } from "./member-data";
-import { SHARE_TERMS, type FitnessWords } from "../src/lib/fitness";
+import { STARTER_EXERCISES, STARTER_PROGRAMS } from "./lifting-starter";
+import { SERVICE_WORKOUTS } from "./service-workouts";
+import { NO_WORDS, SHARE_TERMS, type FitnessWords } from "../src/lib/fitness";
+import { readPlan } from "../src/lib/lifting";
 
 export class SampleStop extends Error {
   constructor(readonly status: 400 | 404 | 409, readonly code: string) {
@@ -18,10 +21,9 @@ const ACTIVITIES = ["Walking", "Running", "Rucking", "Biking", "Swimming", "Stre
 interface Item extends FitnessWords { id: string; shown: boolean; shownOn: string | null; shownBy: string | null; edits: number }
 interface Entry { id: string; member: string; date: string; activity: string; minutes: number; effort: string | null; note: string | null; workout: string | null }
 
-const NONE = { activity: null, minutes: null, level: null, needs: [], steps: [], serves: null, goalType: null, goal: null, starts: null, ends: null };
 let n = 0;
 const make = (i: Partial<FitnessWords> & Pick<FitnessWords, "kind" | "title" | "about">, shown = true): Item =>
-  ({ ...NONE, ...i, id: `a1FSAMPLE${String(++n).padStart(6, "0")}`, shown, shownOn: shown ? new Date(Date.now() - 9 * DAY).toISOString() : null, shownBy: shown ? "Sample Coordinator" : null, edits: 0 });
+  ({ ...NO_WORDS, ...i, id: `a1FSAMPLE${String(++n).padStart(6, "0")}`, shown, shownOn: shown ? new Date(Date.now() - 9 * DAY).toISOString() : null, shownBy: shown ? "Sample Coordinator" : null, edits: 0 });
 
 const items: Item[] = [
   make({
@@ -48,6 +50,8 @@ const items: Item[] = [
     steps: ["Stir the oats, milk and yogurt together in a jar.", "Put it in the fridge overnight.", "Add the berries in the morning."],
   }),
   make({ kind: "Workout", title: "Hill Repeats", about: "Short climbs with an easy walk back down.", activity: "Running", minutes: 30, level: "Hard", steps: ["Warm up for 8 minutes.", "Go uphill for 1 minute, walk back down. Do that 8 times.", "Cool down for 6 minutes."] }, false),
+  ...SERVICE_WORKOUTS.map((w) => make(w)),
+  ...STARTER_PROGRAMS.map((p) => make(p)), ...STARTER_EXERCISES.map((x) => make(x)),
 ];
 const [TWENTY, RUCK] = items, TWELVE = items[3], FALL = items[5];
 
@@ -61,30 +65,57 @@ const add = (member: string, back: number, activity: string, minutes: number, ef
   [11, "Biking", 40, "Medium"], [15, "Walking", 30], [17, "Strength", 25], [19, "Running", 20, "Hard"], [22, "Walking", 45], [24, "Rucking", 50], [29, "Walking", 30], [31, "Swimming", 30], [36, "Walking", 25], [38, "Strength", 20], [43, "Walking", 40], [50, "Biking", 35],
 ] as [number, string, number, string?, string?, string?][]).forEach(([b, a, m, e, t, w]) => add(JORDAN, b, a, m, e ?? null, t ?? null, w ?? null));
 
+interface LiftRow { member: string; program: string; past: boolean; week: number; day: number; slot: number; exercise: string; date: string; sets: string }
+/** The sample member is in week 2 of the first program: week 1 done, and part of day 1 of week 2. */
+const lifts: LiftRow[] = (() => {
+  const p = items.find((i) => i.kind === "Program")!, weeks = readPlan(p.plan!).weeks, load = [65, 45, 20, 15, 0, 10];
+  return [[1, 1, 9], [1, 2, 7], [1, 3, 4], [2, 1, 1]].flatMap(([week, d, back]) => weeks[week! - 1]!.days[d! - 1]!.rows.slice(0, week === 2 ? 2 : 9).map((r, k) => {
+    const lb = (load[k] ?? 0) + (week === 2 ? 5 : 0), reps = Number(/\d+/.exec(r.reps)?.[0] ?? 8);
+    return { member: JORDAN, program: p.id, past: false, week: week!, day: d!, slot: k + 1, exercise: r.exercise, date: day(back!), sets: Array.from({ length: r.sets }, (_, n) => `${n === r.sets - 1 ? Math.max(1, reps - 1) : reps}x${load[k] ? lb : ""}`).join(",") };
+  }));
+})();
+
 const joined = new Map<string, Set<string>>([[JORDAN, new Set([TWELVE.id, FALL.id])]]);
 const shares = new Map<string, string>();   // who shares, and since when
 
-const words = (i: Item) => ({ id: i.id, ...Object.fromEntries((["kind", "title", "about", "activity", "minutes", "level", "needs", "steps", "serves", "goalType", "goal", "starts", "ends"] as const).map((k) => [k, i[k]])) });
+const words = (i: Item) => ({ id: i.id, ...Object.fromEntries((["kind", "title", "about", "activity", "minutes", "level", "needs", "steps", "serves", "goalType", "goal", "starts", "ends", "plan", "watch", "swap", "video", "also"] as const).map((k) => [k, i[k]])) });
 const live = (i: Item) => i.shown && (i.kind !== "Challenge" || i.ends! >= day(14));
+const LIFTING = ["Program", "Exercise"];
 const row = (e: Entry) => ({ ...e, workout: items.find((i) => i.id === e.workout)?.title ?? null });
 const sharing = (m: string) => ({ shares: shares.has(m), since: shares.get(m) ?? null, version: shares.has(m) ? SHARE_TERMS.version : null });
 
 export function sampleMemberFitness(path: string, me: string, b: Record<string, unknown>): Record<string, unknown> {
-  const mine = joined.get(me) ?? new Set<string>(), item = (id: unknown, kind: string) => {
-    const i = items.find((x) => x.id === id && x.kind === kind && live(x));
+  const mine = joined.get(me) ?? new Set<string>(), item = (id: unknown, ...kinds: string[]) => {
+    const i = items.find((x) => x.id === id && kinds.includes(x.kind) && live(x));
     if (!i) throw new SampleStop(404, "not_found");
     return i;
   };
   if (path === "/mine") {
     return {
-      contactId: me, activities: ACTIVITIES, ...sharing(me), items: items.filter(live).map((i) => ({ ...words(i), joined: mine.has(i.id) })),
+      contactId: me, activities: ACTIVITIES, ...sharing(me), items: items.filter((i) => live(i) && !LIFTING.includes(i.kind)).map((i) => ({ ...words(i), joined: mine.has(i.id) })),
       log: entries.filter((e) => e.member === me && e.date >= day(91)).sort((x, y) => y.date.localeCompare(x.date) || y.id.localeCompare(x.id)).map(row),
     };
+  }
+  if (path === "/programs") {
+    return { contactId: me, items: items.filter((i) => live(i) && LIFTING.includes(i.kind)).map(words), lifts: lifts.filter((l) => l.member === me).sort((x, y) => y.date.localeCompare(x.date)) };
+  }
+  if (path === "/lift") {
+    const p = item(b.program, "Program"), same = (l: LiftRow) => l.member === me && l.program === p.id && !l.past && l.week === b.week && l.day === b.day && l.slot === b.slot && l.exercise === b.exercise;
+    if (!p.plan!.includes(b.exercise as string)) throw new SampleStop(400, "bad_details");
+    const at = lifts.findIndex(same);
+    if (at >= 0) lifts.splice(at, 1);
+    if (b.sets !== null) lifts.push({ member: me, program: p.id, past: false, week: b.week as number, day: b.day as number, slot: b.slot as number, exercise: b.exercise as string, date: b.date as string, sets: b.sets as string });
+    return { contactId: me, saved: b.sets !== null };
+  }
+  if (path === "/lift/restart") {
+    const p = item(b.program, "Program");
+    for (const l of lifts) if (l.member === me && l.program === p.id) l.past = true;
+    return { contactId: me, restarted: true };
   }
   if (path === "/log") {
     if (!ACTIVITIES.includes(b.activity as string)) throw new SampleStop(400, "bad_details");
     if (entries.filter((e) => e.member === me && e.date === b.date).length >= 5) throw new SampleStop(409, "day_full");
-    const w = b.workout === null ? null : item(b.workout, "Workout").id;
+    const w = b.workout === null ? null : item(b.workout, "Workout", "Program").id;
     const e = add(me, 0, b.activity as string, b.minutes as number, b.effort as string | null, b.note as string | null, w);
     e.date = b.date as string;
     return { contactId: me, entry: row(e) };
@@ -110,7 +141,7 @@ export function sampleMemberFitness(path: string, me: string, b: Record<string, 
 
 // ── staff ────────────────────────────────────────────────────────────────────
 
-const used = (i: Item) => [...joined.values()].some((s) => s.has(i.id)) || entries.some((e) => e.workout === i.id);
+const used = (i: Item) => [...joined.values()].some((s) => s.has(i.id)) || entries.some((e) => e.workout === i.id) || lifts.some((l) => l.program === i.id);
 const version = (i: Item) => `sample${i.id.slice(9)}v${i.edits}`;
 const view = (i: Item) => ({ ...words(i), version: version(i), shown: i.shown, shownOn: i.shownOn, shownBy: i.shownBy, used: used(i) });
 export const sampleStaffItems = () => ({ activities: ACTIVITIES, items: items.map(view) });
@@ -118,7 +149,7 @@ export const sampleStaffItems = () => ({ activities: ACTIVITIES, items: items.ma
 export function sampleStaffChange(path: string, d: Record<string, unknown>, by: string): Record<string, unknown> {
   const { id, version: seen, ...w } = d;
   if (path === "/save" && id === null) {
-    if (items.length >= 300) throw new SampleStop(409, "full");
+    if (items.length >= 380) throw new SampleStop(409, "full");
     items.unshift(make(w as unknown as FitnessWords, false));
     return view(items[0]);
   }

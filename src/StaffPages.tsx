@@ -73,7 +73,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "home" && <HomePage name={session.user.name} org={session.org} />}
       {route.name === "work" && <WorkPage filter={route.filter} track={route.track} />}
       {route.name === "person" && <PersonPage id={route.id} />}
-      {route.name === "people" && <PeoplePage />}
+      {route.name === "people" && <PeoplePage stage={route.stage} />}
       {route.name === "resiliency" && <ResiliencyPage cohort={route.cohort} />}
       {route.name === "teams" && <TeamsPage cohort={route.cohort} />}
       {route.name === "nextClass" && <NextClassPage cohort={route.cohort} />}
@@ -110,8 +110,8 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "alerts" && <AlertsPage area={route.area} />}
       {route.name === "alertSettings" && <AlertSettingsPage />}
       {route.name === "development" && <DevelopmentPage view={route.view} period={route.period} />}
-      {route.name === "giving" && <><DevelopmentHead view="giving" /><GivingListPage key={route.year} year={route.year} /></>}
-      {route.name === "givingDonor" && <><DevelopmentHead view="giving" /><GivingDonorPage key={route.id} id={route.id} /></>}
+      {route.name === "giving" && <><DevelopmentHead view="giving" /><GivingListPage year={route.year} /></>}
+      {route.name === "givingDonor" && <GivingDonorPage key={route.id} id={route.id} />}
       {route.name === "thankYous" && <><DevelopmentHead view="thanks" /><ThankYousPage /></>}
       {route.name === "geography" && <GeographyPage show={route.show} level={route.level} months={route.months} />}
       {route.name === "checkin" && <CheckInListPage />}
@@ -120,7 +120,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "volunteers" && <VolunteersPage {...route} />}
       {route.name === "websiteEvents" && <WebsiteEventsPage />}
       {route.name === "appEvents" && <AppEventsPage />}
-      {route.name === "eventSignups" && <EventSignupsPage tab={route.tab} />}
+      {route.name === "eventSignups" && <EventSignupsPage />}
       {route.name === "eventSignupsEvent" && <EventSignupsEventPage id={route.id} />}
       {route.name === "eventSignupsPerson" && <EventSignupsPersonPage id={route.id} />}
       {route.name === "largeEvents" && <LargeEventsPage />}

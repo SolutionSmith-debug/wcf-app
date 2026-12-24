@@ -1,6 +1,6 @@
 // Event check-in and volunteer hours: the staff pages' calls. Same sign-in and error handling as src/lib/api.ts.
 import { ApiError, SIGNED_OUT_EVENT, errorText, send } from "./api";
-import type { EventDetail, EventsList, HoursLog, VolunteerMap, VolunteerMatches } from "./events-types";
+import type { EventDetail, EventsList, HoursLog, PeopleAsk, VolunteerMap, VolunteerMatches } from "./events-types";
 
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
@@ -29,15 +29,8 @@ export const eventsApi = {
   hoursLog: () => req<HoursLog>("/api/volunteers/hours"),
   addHours: (contactId: string, eventId: string, day: string, hours: number) => post<HoursLog>("/api/volunteers/hours", { contactId, eventId, day, hours }),
   map: () => req<VolunteerMap>("/api/volunteers/map"),
-  find: (skills: string[], groups: string[], availability: string[], area: string | null = null) => {
-    const q = new URLSearchParams();
-    if (skills.length) q.set("skills", skills.join(";"));
-    if (groups.length) q.set("groups", groups.join(";"));
-    if (availability.length) q.set("availability", availability.join(";"));
-    if (area) q.set("area", area);
-    const s = q.toString();
-    return req<VolunteerMatches>(`/api/volunteers${s ? `?${s}` : ""}`);
-  },
+  /** A POST, so that a name someone searched for is never in a web address or a log. */
+  people: (ask: PeopleAsk) => post<VolunteerMatches>("/api/volunteers/people", ask),
 };
 
 /** Plain words for what went wrong with a check-in or hours change. */

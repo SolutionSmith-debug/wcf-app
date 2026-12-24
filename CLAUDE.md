@@ -32,7 +32,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
   last-visit times ("since you were last here"), the QuickBooks connection's encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
-- R2 (`MEDIA`) holds dog handlers' training photos and videos, and the videos on sponsorships, only (too big for Salesforce). Each has a
+- R2 (`MEDIA`) holds dog handlers' training photos and videos, the videos on sponsorships, and proof
+  for the leaderboard until someone decides on it, only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` or `WCF_Sponsor_Media__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
   R2 must stay inside Cloudflare's free allowance (Seth, Dec 21 2026): every R2 call counts through
@@ -79,7 +80,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   unsure waits for staff and is never shown to the donor, put on the yearly PDF or thanked. Development permission set only
   on the staff side; super admins change the thank-you rules, and with no rule on, nothing goes out. Never promise an item
   for a gift, never put a value on donated goods, and never email a thank-you for a payment the website receipt covers.
-  The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
+  "Payments to sort" is one list of every year (`WCF_Giving.waiting`): the overview, `/work` and the page count that same list. The overview's
+  thank-you count is the Thank-yous list's. The attorney's tax paragraph changes only when WCF says so. Agents get none of it; the log gets the step and record only.
 - Store orders (`worker/store.ts`, Apex `WCF_AppStore`): WCF Store Orders permission set only. The website shop is read
   only through WCF's own add-on on the site (`website/app-orders.php`, `worker/shop.ts`; secret `SHOP_ORDERS_KEY`, var
   `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The one write is the
@@ -164,7 +166,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WCF_MemberSignup`). Off unless `SUPPORTER_SIGNUP` is "1"; with real email on it also needs Turnstile. Every address gets the same answer.
 - The code proves an address, not a person: people share one. An account opens a new Contact, or the only Contact with that address and
   name that is in no program. An invited address opens the invited Contact only if the name typed is theirs. Anything else waits under
-  People & Intake > Accounts to approve, and the page says only that WCF will finish it. "Any admin in the web app should be able to
+  People > Accounts to approve, and the page says only that WCF will finish it. "Any admin in the web app should be able to
   approve a donor account" (Seth, Dec 23 2026): every staff member sees these and can approve one, whatever their track.
 - "In a program" is decided by `WCF_MemberEvents.inProgram` (`/api/member/me`). Supporters never see or reach program, class, dog or health
   content: a page is `programOnly` in `MEMBER_MENU`, and a route that would answer someone with no records takes the `programOnly` middleware.
@@ -186,7 +188,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   counted, never why or by whom. The link (`/hours#…`, 90 days) opens those hours and nothing else, and never signs anyone in; its token
   stays after the # and in request bodies. The certificate carries no signature until WCF says whose. The log gets whose record and the step only. Never an agent tool.
 - Event sign-ups, staff side (`/event-signups`, `worker/event-signups.ts`, Apex `WCF_AppEventSignups`, permission set `WCF_Volunteer_Staff`):
-  who signed up for which events, and notes on how each person did and what to ask them first for (`WCF_Event_Note__c`). A Private
+  who signed up for which events, and notes on how each person did and what to ask them first for (`WCF_Event_Note__c`). "Who should
+  I ask?" has one place, the People list `/volunteers` opens on (`src/components/volunteers/PeopleList.tsx`, `WCF_AppEvents` people). A Private
   event never shows. Nobody sees or writes notes about themselves; the person never sees one in the app. A note is taken off, never
   deleted. No email or phone in the answers, no export, never an agent tool. The audit log gets whose record, never the rating, kinds or words.
 
@@ -259,8 +262,23 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   (`WCF_Fitness_Viewer`) sees days and minutes a week from that day on: never a note, the kind of workout or how hard it felt, never their own.
   They get that tab first (Seth, Dec 23 2026).
 - Any admin writes the workouts, challenges and recipes; nothing shows until an admin shows it. A challenge's goal and dates are locked once someone joins.
-- Members see only their own progress: never who else joined, or how many. No calories, weight, streaks or rankings.
+- Members see only their own progress: never who else joined, or how many. No calories, weight, streaks or rankings, except the leaderboard below.
+- Lifting programs (Seth, Dec 23 2026: "a weekly warrior lifting program", with links in the tables to record "reps and weight", "explanations and a
+  YouTube video"): `/member/fitness/programs/<name>/<week>/<day>/<line>`, `src/lib/lifting.ts`, `src/member/LiftingPage.tsx`. A program's tables are lines
+  of text staff type (`PLAN_HELP`), and an exercise in them opens the exercise page with that name or one of its other names. Reps and weight are the
+  member's only: never shown to staff, even when the log is shared. A video loads from YouTube only once someone presses play, and the notices say so.
+  Programs staff bring stay in Salesforce, never in this repo; the ones in `worker/lifting-starter.ts` were written for it.
+- "email wcf-admin if you want your specific workout uploaded" (Seth, Dec 23 2026): the Programs page says so. The address is the var `WORKOUT_MAIL`, never in this repo.
 - A quiet or lighter log is a reason to say hello, never a sign of how someone is: no follow-up is made from it, and member copy never says WCF watches it.
+- Leaderboards (Seth, Dec 24 2026: "a 1 rep max and leaderboard for squat, bench, deadlift, and time to run. Valid proof must be submitted to the
+  Warriors Choice team before"): `/member/fitness/leaderboard`, `/fitness?tab=leaderboard` (`worker/leaderboard.ts`, `leaderboard-staff.ts`, `proof-store.ts`, Apex
+  `WCF_Leaderboard`, `WCF_MemberLeaderboard`, `WCF_AppLeaderboard`). "Available to the cohorts just inside of the cohorts, and then after they
+  graduate, they join the graduate network": a class sees only itself, graduates see graduates, and a result moves by itself when its member finishes. Salesforce
+  works out which every time (`WCF_Leaderboard.placeOf`). Nothing shows to anyone else until an admin has opened the
+  proof and approved it, never their own. Others see first name, last initial, photo, result, day and list. The workout log never feeds it. The proof sits in R2
+  only until someone decides or the member takes it back. A result sent back carries a picked reason, never who decided.
+- The events, limits and rules are `LEADER_EVENTS` (`src/lib/leaderboard.ts`); `WCF_Leaderboard` has the same list and a test compares them. Each service's test names
+  its source and the day it was checked, and always says it isn't an official score. The workout cards for them are `worker/service-workouts.ts`.
 - Never an agent tool, no export. The audit log gets the step only: never what was done, minutes, notes or whose log was looked at.
 
 ## Weekly checks, staff side (Seth, Dec 23 2026)
@@ -323,6 +341,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/drop-off` (`worker/path.ts`, Apex `WCF_AppPath`): how many people get from the interest form to the end of a class, days between,
   follow-up speed, class seats, check-ins answered, dog application stages. Anyone with the staff app, as themselves (on a track:
   their own program's parts). Counts and days only, nothing worked out for under 5; never scores, reasons, staff names, or the high-risk and check-in follow-ups. Not an agent tool.
+- A panel that isn't the point of its page folds (`Section`'s `fold`: its one sentence stays in view); link to it with `JumpTo` or `#id`.
 - Views of one page are tabs with a red bar (`src/components/PageTabs.tsx`); choices that narrow a list are round and have a label (`Filter.tsx`).
 - Staff charts share one set of parts: `src/components/charts/` with `src/styles/charts.css`. Use those before writing a new one.
 
@@ -347,6 +366,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - `/work` ("Everything waiting"; `worker/todo.ts`, `src/lib/todo.ts`, Apex `WCF_AppTodo`): everything waiting on the signed-in person, grouped by
   track (Resiliency, Service dog, Community relations, Fundraising, Leadership), not by named staff. `/work?filter=…` is the
   follow-ups alone. A new kind of work gets its area in both `todo.ts` files (with its words for Home) and `WCF_AppTodo`.
+- A person's page (`/person/:id`; Seth, Dec 23 2026) opens on their open follow-ups, high-risk first, each with one button, "Record what happened".
+  Then where they stand, said once (`src/lib/standing.ts`: the stage from the timeline, the steps folded), then the timeline. A panel with nothing
+  in it isn't shown. Staff read plain words for Salesforce's values (`src/lib/followups.ts`), and the form says whether saving closes the follow-up: keep that true.
+- People (`/people`) is one list by step between the interest form and a class (`src/lib/intake.ts`), each person once, longest wait first.
+  A new intake status needs a step there and a block in `WCF_AppViews.intake`, or the people on it are in no list.
 - Each area keeps its own access rule. A list someone may not work in is left out; one that breaks is named on the page and
   never blanks the rest. Rows link to the page where the work is done and have no buttons of their own.
 - Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.
@@ -364,8 +388,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Super admins (`WCF_Super_Admin` permission set) give and take away WCF's own app roles at `/staff-access`. The rules live in
   `WCF_AppAccess` (Salesforce), not only in the app: listed roles only, never your own access, a reason every time, every
   change logged in `WCF_Access_Change__c`. A new app permission set goes in both role lists (a test compares them).
-- Several roles can be ticked, or all selected, and saved with one reason (Seth, Dec 23 2026): each is still checked, made and logged on its own.
-  Select all never ticks super admin, safety lead or deputy, Board Secretary or Chair, or a track.
+- Several roles can be ticked, or a group at a time, and saved with one reason (Seth, Dec 23 2026): each is still checked, made and logged on its own.
+  "Tick all" is by group: one for the everyday roles, one inside each private group. It never ticks super admin, safety lead or deputy, Board
+  Secretary or Chair, or a track. Safety responder and Score viewer (`alone`) are given in a save of their own, with their own reason.
 - One person's form asks for a track first, keeps the seven everyday roles in view and folds the rest by kind, with no descriptions beside
   the boxes (Seth, Dec 23 2026). A track and single roles save together; taking a track or app sign-in away stays a step of its own. A new
   role is `everyday` only if it opens nothing private. Roles marked `noTrack` are for staff on no track.

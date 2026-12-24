@@ -72,8 +72,10 @@
 .vm-big { font-size: 17px; line-height: 1.35; }
 .vm-big b { display: block; font-size: 56px; line-height: 1; letter-spacing: -.01em; }
 .vm-skills { margin: 14px 0 0; }
-.vm-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 0 16px; align-items: start; }
-.vm-two .meters li { grid-template-columns: 148px minmax(0, 1fr) 32px; }
+.vm-fold summary { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.vm-fold summary h2 { margin: 0; }
+.vm-fold summary::before { content: "+"; font-weight: 700; width: 1em; }
+.vm-fold[open] summary::before { content: "\2212"; }
 .vm-tags { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; list-style: none; }
 .vol-where { max-width: 360px; margin: 0 0 14px; }
 @media (max-width: 860px) {

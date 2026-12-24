@@ -14,7 +14,10 @@ import { checkinFake, ck, resetCheckins } from "./checkin-fake";
 import { DOG_A, JPEG, MP4, PDF, cookie, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today } from "./handler-fake";
 import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, resetForum, seed } from "./forum-fake";
-import { FITNESS_BASE } from "../worker/fitness";
+import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
+import { LEADER_BASE, leaderFake, leaderId, lf, resetLeaders } from "./leader-fake";
+import { testMp4 } from "./mp4-fake";
+import { LEADER_TERMS, PROOF_VIDEO_BYTES, type MemberLeaders } from "../src/lib/leaderboard";
 import { SHARE_TERMS } from "../src/lib/fitness";
 import { MESSAGES_PATH, messagesFake, mf, resetMessages, talk } from "./messages-fake";
 import { HOURS_PATH, ENTRY, WAIT_A, WAIT_B, hf, hoursFake, resetHours } from "./hours-fake";
@@ -370,6 +373,8 @@ function salesforce() {
     if (u.pathname.startsWith(MESSAGES_PATH)) return messagesFake(u, init);
     // The Fitness page (WCF_MemberFitness).
     if (u.pathname.startsWith(`${FITNESS_BASE}/`)) return fitnessFake(u, init);
+    // The graduates' leaderboard (WCF_MemberLeaderboard).
+    if (u.pathname.startsWith(`${LEADER_BASE}/`)) return leaderFake(u, init);
     // Where the money goes, and sponsorships (WCF_MemberDonorPages).
     if (u.pathname.startsWith(DONOR_PATH)) return donorFake(u, init);
     // A Resiliency check-in (WCF_MemberCheckin).
@@ -2781,7 +2786,8 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect((JSON.parse(theirs) as Feed).spaces.map((s) => s.kind)).toEqual(["class", "graduates"]);
     expect(theirs).toMatch(/Class B words/);
     expect(theirs).toMatch(/Graduate words/);
-    expect(theirs).not.toMatch(/Class A|From WCF|Ann/);
+    // The whole name or "Ann's", not bare letters: a sealed ref is random and can spell Ann.
+    expect(theirs).not.toMatch(/Class A|From WCF|Ann E|Ann's/);
     expect(sent("GET feed")).toEqual([{ contact: CONTACT_A }, { contact: CONTACT_B }]);
     // The page takes no input: nothing in the address can name someone else.
     for (const k of ["contact", "contactId", "space", "cohort"]) expect((await a.go(`${F}?${k}=${CONTACT_B}`)).status, k).toBe(400);
@@ -3521,7 +3527,7 @@ describe("Their table at an event: their own seat and card, and only the people 
 
 describe("the Fitness page: a member reaches only their own workout log", () => {
   const ef: Env = { ...e, MEMBER_FITNESS: "1" };
-  const F = "/api/member/fitness", LOG_A = "a5LWK0000000L1AAAA", LOG_B = "a5LWK0000000L2AAAA", WORKOUT = "a5IWK0000000W1AAAA", CHALLENGE = "a5IWK0000000C1AAAA";
+  const F = "/api/member/fitness", LOG_A = "a5LWK0000000L1AAAA", LOG_B = "a5LWK0000000L2AAAA", WORKOUT = "a5IWK0000000W1AAAA", CHALLENGE = "a5IWK0000000C1AAAA", PROGRAM = "a5IWK0000000P1AAAA";
   type Page = { activities: string[]; log: (Record<string, unknown> & { ref: string })[]; items: (Record<string, unknown> & { ref: string; kind: string })[]; share: { on: boolean; since: string | null } };
   const today = todayEt();
   let calls: { route: string; contact: string; body: Record<string, unknown> }[] = [];
@@ -3535,6 +3541,10 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     calls.push({ route, contact, body: b });
     if (route === "mine") return json({ contactId, activities: ["Walking", "Strength"], log: [row(own, contact === CONTACT_A ? "ann's note" : "bo's note")], ...(shares[contact] ?? { shares: false, since: null, version: null }),
       items: [item(WORKOUT, "Workout", { minutes: 20, level: "Easy", activity: "Strength" }), item(CHALLENGE, "Challenge", { goalType: "Days", goal: 5, starts: today, ends: today }), item(WORKOUT, "Challenge", {})] });
+    if (route === "programs") return json({ contactId, items: [item(PROGRAM, "Program", { plan: "Week 1\nDay 1: Lower\nBack squat | 3 | 5", level: "Easy", minutes: 40 }), item(WORKOUT, "Exercise", { video: "abcdefghijk", also: ["Squat"] }), item(CHALLENGE, "Program", { plan: "not a plan" })],
+      lifts: [{ id: own, program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: contact === CONTACT_A ? "5x111" : "5x222", past: false, memberName: "Ann Example" }, { id: own, program: CHALLENGE, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: "8x", past: true }, { program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: "lots" }] });
+    if (route === "lift") return json({ contactId, saved: b.sets !== null });
+    if (route === "lift/restart") return json({ contactId, restarted: true });
     if (route === "log") return json({ contactId, entry: { ...row(own, String(b.note)), minutes: b.minutes } });
     if (route === "log/remove") return b.entry === own ? json({ contactId, removed: true }) : json({ error: "not_found" }, 404);
     if (route === "challenge") return json({ contactId, joined: b.join });
@@ -3552,11 +3562,14 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     const a = await join(CONTACT_A, "ann@example.org");
     expect((await (await a.go("/api/member/session")).json<{ fitnessOpen: boolean }>()).fitnessOpen).toBe(false);
     expect((await a.go(F)).status).toBe(503);
-    for (const p of ["log", "log/remove", "challenge", "share"]) expect((await a.post(`${F}/${p}`, good)).status, p).toBe(503);
+    expect((await a.go(`${F}/programs`)).status).toBe(503);
+    for (const p of ["log", "log/remove", "challenge", "share", "lift", "lift/restart"]) expect((await a.post(`${F}/${p}`, good)).status, p).toBe(503);
     expect((await new Browser(ef).go(F)).status).toBe(401);
     part[CONTACT_B] = { ...part[CONTACT_B], program: false };
     const b = await join(CONTACT_B, "bo@example.org", ef);
     expect((await b.go(F)).status).toBe(404);
+    expect((await b.go(`${F}/programs`)).status).toBe(404);
+    expect((await b.post(`${F}/lift/restart`, { program: "x" })).status).toBe(404);
     expect((await b.post(`${F}/share`, { on: true, version: SHARE_TERMS.version })).status).toBe(404);
     expect(calls).toEqual([]);
   });
@@ -3599,6 +3612,48 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect((await a.post(`${F}/share`, { on: true, version: SHARE_TERMS.version })).status).toBe(502);
   });
 
+  it("shows only their own sets, and refuses a program ref made for someone else or anything that names a record or a person", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    type Lifts = { mail: string; programs: { ref: string; title: string }[]; exercises: { title: string }[]; lifts: Record<string, unknown>[] };
+    const read = async (x: Browser) => (await x.go(`${F}/programs`)).json<Lifts>(), pa = await read(a), pb = await read(b), ref = pa.programs[0].ref;
+    expect([pa.programs.length, pa.exercises.length]).toEqual([1, 1]); // the plan nobody can read is left out
+    expect(pa.mail).toBe("info@warriorschoice.org");
+    for (const [set, says] of [["workouts@example.org", "workouts@example.org"], ["a@example.org?bcc=b@example.org", "info@warriorschoice.org"]]) {
+      const x = await shapeLifting({ ...ef, WORKOUT_MAIL: set }, CONTACT_A, {});
+      expect(x.mail).toBe(says);
+    }
+    expect(pa.lifts).toEqual([{ program: ref, now: true, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: [{ reps: 5, pounds: 111 }] }, { program: null, now: false, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: [{ reps: 8, pounds: null }] }]);
+    expect(JSON.stringify(pa)).not.toMatch(/222|a5[LI]WK|003WK|005WK|Pat Staff|Ann Example|used/);
+    expect(JSON.stringify(pb)).not.toContain("111");
+    calls = [];
+    const set = { program: ref, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: [{ reps: 5, pounds: 137.5 }] };
+    for (const program of [pb.programs[0].ref, PROGRAM, null, 7]) {
+      expect((await a.post(`${F}/lift`, { ...set, program })).status).toBe(404);
+      expect((await a.post(`${F}/lift/restart`, { program })).status).toBe(404);
+    }
+    for (const extra of [{ contact: CONTACT_B }, { id: LOG_B }, { member: CONTACT_B }]) {
+      expect((await a.post(`${F}/lift`, { ...set, ...extra })).status).toBe(400);
+      expect((await a.post(`${F}/lift/restart`, { program: ref, ...extra })).status).toBe(400);
+    }
+    expect((await a.go(`${F}/programs?contact=${CONTACT_B}`)).status).toBe(400);
+    for (const bad of [{ week: 0 }, { week: 17 }, { day: 8 }, { slot: 16 }, { slot: "1" }, { exercise: " " }, { date: "2026-02-30" }, { sets: null }, { sets: Array(11).fill(set.sets[0]) }, { sets: [{ reps: 0, pounds: 5 }] }, { sets: [{ reps: 5, pounds: 1501 }] }, { sets: [{ reps: 5, pounds: 5, note: "x" }] }])
+      expect((await a.post(`${F}/lift`, { ...set, ...bad })).status, JSON.stringify(bad)).toBe(400);
+    expect(calls).toEqual([]);
+    expect((await a.post(`${F}/lift`, set)).status).toBe(200);
+    expect((await a.post(`${F}/lift`, { ...set, sets: [] })).status).toBe(200);
+    expect((await a.post(`${F}/lift/restart`, { program: ref })).status).toBe(200);
+    const sent = { contact: CONTACT_A, program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today };
+    expect(calls.map((x) => x.body)).toEqual([{ ...sent, sets: "5x137.5" }, { ...sent, sets: null }, { contact: CONTACT_A, program: PROGRAM }]);
+    const rows = (await env.DB.prepare("SELECT sf_user_id, actor_name, action, record_id, outcome, detail FROM audit_log WHERE action = 'member.fitness'").all()).results;
+    expect(rows).toHaveLength(3);
+    expect(JSON.stringify(rows)).not.toMatch(/137|squat|a5IWK/i);
+    answerFor = CONTACT_B;
+    expect((await a.go(`${F}/programs`)).status).toBe(502);
+    expect((await a.post(`${F}/lift`, set)).status).toBe(502);
+    expect((await a.post(`${F}/lift/restart`, { program: ref })).status).toBe(502);
+  });
+
   it("checks a workout before it is sent, and writes down only that something was logged", async () => {
     world();
     const a = await join(CONTACT_A, "ann@example.org", ef);
@@ -3607,7 +3662,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
       expect((await a.post(`${F}/log`, { ...good, ...bad })).status, JSON.stringify(bad)).toBe(400);
     expect(calls).toEqual([]);
     expect((await a.post(`${F}/log`, { ...good, minutes: 47, note: "knee felt fine" })).status).toBe(200);
-    const rows = (await env.DB.prepare("SELECT * FROM audit_log WHERE action = 'member.fitness'").all()).results;
+    const rows = (await env.DB.prepare("SELECT sf_user_id, actor_name, action, record_id, outcome, detail FROM audit_log WHERE action = 'member.fitness'").all()).results;
     expect(rows).toHaveLength(1);
     // The row's own number and time are left out: they hold a 47 now and then.
     expect(JSON.stringify({ ...rows[0], id: 0, at: 0 })).not.toMatch(/47|knee|Walking/);
@@ -3624,6 +3679,144 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     shares[CONTACT_A].version = "older words";
     expect((await page(a)).share).toEqual({ on: false, since: null });
     expect((await a.post(`${F}/share`, { on: false })).body).toEqual({ on: false, since: null });
+  });
+});
+
+describe("the leaderboard: a class sees only itself, each member changes only their own, and nothing shows before WCF approves it", () => {
+  const ef: Env = { ...e, MEMBER_FITNESS: "1" }, L = "/api/member/leaderboard", today = todayEt();
+  const good = { event: "run1", list: "Women", mark: 431, date: today, version: LEADER_TERMS.version }, jpeg = btoa(String.fromCharCode(...testJpeg(640, 480, { exif: "GPS leak" })));
+  const back = (days: number) => new Date(Date.parse(`${today}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+  const row = (member: string, event: string, mark: number, state = "Posted", more: Record<string, unknown> = {}) => ({ id: leaderId(), member, event, list: "Women", mark, date: today, state, reason: null, key: null, ...more });
+  const board = async (b: Browser) => (await b.go(L)).json<MemberLeaders>();
+  const files = async () => (await ef.MEDIA!.list({ prefix: "proof/" })).objects.map((o) => o.key);
+  const logged = async () => (await env.DB.prepare("SELECT record_id, outcome, detail FROM audit_log WHERE action = 'member.leaderboard' ORDER BY id").all()).results;
+  const piece = (b: Browser, token: string, bytes: Uint8Array) => call(ef, `${APP}${L}/video/part/1`, {
+    method: "PUT", write: true, cookie: [...b.jar].map(([k, v]) => `${k}=${v}`).join("; "), body: bytes, headers: { "X-Upload": token, "Content-Length": String(bytes.length) },
+  });
+  const film = async (b: Browser, video: Uint8Array, over: Record<string, unknown> = {}) => {
+    const start = await b.post(`${L}/video/start`, { ...good, event: "squat", mark: 205, type: "video/mp4", size: video.length, ...over });
+    if (start.status !== 200) return start;
+    const token = String(start.body.token), { etag } = await (await piece(b, token, video)).json<{ etag: string }>();
+    return b.post(`${L}/video/finish`, { token, parts: [{ n: 1, etag }] });
+  };
+  beforeEach(async () => {
+    resetLeaders();
+    lf.on = { [CONTACT_A]: "graduates", [CONTACT_B]: "graduates" };
+    await env.DB.batch(["media_objects", "media_reserved", "media_ops"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+    for (const k of await files()) await ef.MEDIA!.delete(k);
+    salesforce();
+  });
+
+  it("needs a sign-in and the page switched on, and Salesforce says whose leaderboard they are on", async () => {
+    expect((await new Browser(ef).go(L)).status).toBe(401);
+    expect((await (await join(CONTACT_A, "ann@example.org")).go(L)).status).toBe(503);
+    delete lf.on[CONTACT_B];
+    lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_B, "squat", 225)];
+    const b = await join(CONTACT_B, "bo@example.org", ef), none = await board(b);
+    expect([none.place, none.boards, none.mine.length]).toEqual([null, [], 1]);
+    lf.on = { [CONTACT_A]: "Cohort 9", [CONTACT_B]: "Cohort 10" };
+    const alone = await board(b);
+    expect([alone.place, alone.boards.map((x) => x.rows.map((y) => y.mark))]).toEqual(["class", [[225]]]);
+    delete lf.on[CONTACT_B];
+    expect(await b.post(`${L}/photo`, { ...good, jpeg })).toEqual({ status: 403, body: { error: "no_board" } });
+    expect((await b.post(`${L}/video/start`, { ...good, type: "video/mp4", size: 100 })).status).toBe(403);
+    expect(await files()).toEqual([]);
+    part[CONTACT_B] = { ...part[CONTACT_B], program: false };
+    lf.sent = [];
+    expect((await b.go(L)).status).toBe(404);
+    expect(lf.sent).toEqual([]);
+  });
+
+  it("shows other graduates by first name and last initial, and nobody's waiting result but their own", async () => {
+    lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_B, "squat", 225), row(CONTACT_B, "run1", 400, "Waiting", { key: "proof/x" }), row(CONTACT_B, "bench", 111, "Sent back", { reason: "unclear" }), row(CONTACT_A, "run3", 1500, "Sent back", { reason: "number" })];
+    const a = await join(CONTACT_A, "ann@example.org", ef), r = await board(a);
+    expect(r.place).toBe("graduates");
+    expect(r.boards).toEqual([{ event: "squat", list: "Women", rows: [
+      { place: 1, name: "Bo E.", photo: expect.any(String), mark: 225, date: today, me: false }, { place: 2, name: "Ann E.", photo: null, mark: 205, date: today, me: true },
+    ] }]);
+    expect(r.mine.map((m) => [m.event, m.state, m.reason])).toEqual([["squat", "posted", null], ["run3", "back", "number"]]);
+    expect(JSON.stringify(r)).not.toMatch(/a0YWK|a5RWK|003WK|069WK|Example|Pat Staff|proof|400|111/);
+  });
+
+  it("refuses someone else's result, a made-up record, and anything that names a record or a person", async () => {
+    lf.rows = [row(CONTACT_A, "squat", 205), row(CONTACT_B, "squat", 225)];
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    const own = (await board(a)).mine[0].ref, theirs = (await board(b)).mine[0].ref;
+    lf.sent = [];
+    for (const result of [theirs, lf.rows[1].id, null, 7]) expect((await a.post(`${L}/remove`, { result })).status).toBe(404);
+    for (const extra of [{ contact: CONTACT_B }, { contactId: CONTACT_B }, { member: CONTACT_B }, { key: "proof/x" }]) {
+      expect((await a.post(`${L}/remove`, { result: own, ...extra })).status).toBe(400);
+      expect((await a.post(`${L}/photo`, { ...good, jpeg, ...extra })).status).toBe(400);
+      expect((await a.post(`${L}/video/start`, { ...good, type: "video/mp4", size: 100, ...extra })).status).toBe(400);
+    }
+    expect((await a.go(`${L}?contact=${CONTACT_B}`)).status).toBe(400);
+    expect((await a.go(`${L}/remove`, { method: "POST", body: { result: own }, write: false })).status).toBe(403);
+    expect(lf.sent).toEqual([]);
+    expect((await a.post(`${L}/remove`, { result: own })).status).toBe(200);
+    expect(lf.sent).toEqual([{ route: "remove", contact: CONTACT_A, body: { contact: CONTACT_A, result: expect.any(String) } }]);
+    expect(lf.rows.map((r) => r.member)).toEqual([CONTACT_B]);
+  });
+
+  it("refuses an answer that is about someone else, and keeps no proof from it", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    lf.answerFor = CONTACT_B;
+    expect((await a.go(L)).status).toBe(502);
+    expect((await a.post(`${L}/photo`, { ...good, jpeg })).status).toBe(502);
+    expect(await files()).toEqual([]);
+  });
+
+  it("a picture waits for WCF without what the camera hid, and goes when the member takes the result back", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    expect(await a.post(`${L}/photo`, { ...good, jpeg })).toEqual({ status: 200, body: { ok: true } });
+    const [key] = await files(), sent = lf.sent.find((s) => s.route === "send")!;
+    expect(sent.body).toEqual({ contact: CONTACT_A, ...good, key, type: "image/jpeg" });
+    expect(new TextDecoder("latin1").decode(await (await ef.MEDIA!.get(key))!.arrayBuffer())).not.toContain("GPS leak");
+    const r = await board(a);
+    expect([r.boards, r.mine.map((m) => m.state)]).toEqual([[], ["waiting"]]);
+    expect((await a.post(`${L}/remove`, { result: r.mine[0].ref })).status).toBe(200);
+    expect(await files()).toEqual([]);
+    const rows = await logged();
+    expect(rows).toEqual([{ record_id: CONTACT_A, outcome: "ok", detail: "result sent" }, { record_id: CONTACT_A, outcome: "ok", detail: "result removed" }]);
+  });
+
+  it("a lift needs a video, whole and without the place it was taken", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    expect(await a.post(`${L}/photo`, { ...good, event: "squat", mark: 205, jpeg })).toEqual({ status: 400, body: { error: "needs_video" } });
+    expect(await film(a, testMp4({ hidden: true }))).toEqual({ status: 400, body: { error: "bad_video" } });
+    expect(await film(a, new TextEncoder().encode("this is not a video at all"))).toEqual({ status: 400, body: { error: "bad_video" } });
+    expect([await files(), lf.rows]).toEqual([[], []]);
+    expect(await film(a, testMp4({ pad: 5000 }))).toEqual({ status: 200, body: { ok: true } });
+    expect(lf.rows).toMatchObject([{ member: CONTACT_A, event: "squat", mark: 205, state: "Waiting", key: (await files())[0], type: "video/mp4" }]);
+  });
+
+  it("someone else can't add to or finish an upload, and stopping one keeps nothing", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef), video = testMp4();
+    const token = String((await a.post(`${L}/video/start`, { ...good, type: "video/mp4", size: video.length })).body.token);
+    expect((await piece(b, token, video)).status).toBe(400);
+    const { etag } = await (await piece(a, token, video)).json<{ etag: string }>();
+    expect((await b.post(`${L}/video/finish`, { token, parts: [{ n: 1, etag }] })).status).toBe(400);
+    expect((await b.post(`${L}/video/abort`, { token })).status).toBe(400);
+    expect((await a.post(`${L}/video/abort`, { token })).status).toBe(200);
+    expect((await a.post(`${L}/video/finish`, { token, parts: [{ n: 1, etag }] })).status).toBe(502);
+    expect([await files(), lf.rows]).toEqual([[], []]);
+  });
+
+  it("checks a result before anything is stored, and says why Salesforce said no", async () => {
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    for (const bad of [{ event: "curl" }, { list: "Kids" }, { mark: 219 }, { mark: 3601 }, { mark: "431" }, { mark: 431.5 }, { date: back(91) }, { date: back(-1) }, { date: "2026-02-30" }])
+      expect(await a.post(`${L}/photo`, { ...good, jpeg, ...bad }), JSON.stringify(bad)).toEqual({ status: 400, body: { error: "bad_details" } });
+    expect((await a.post(`${L}/photo`, { ...good, jpeg, version: "2026-01-01" })).status).toBe(409);
+    expect((await a.post(`${L}/photo`, { ...good, jpeg: btoa("<svg>") })).status).toBe(400);
+    for (const [size, status] of [[0, 400], [1.5, 400], [PROOF_VIDEO_BYTES + 1, 413]]) expect((await a.post(`${L}/video/start`, { ...good, type: "video/mp4", size })).status).toBe(status);
+    expect((await a.post(`${L}/video/start`, { ...good, type: "video/webm", size: 5 })).status).toBe(400);
+    expect(lf.sent).toEqual([]);
+    for (const code of ["waiting", "not_better"]) {
+      lf.no = [409, code];
+      expect(await a.post(`${L}/photo`, { ...good, jpeg })).toEqual({ status: 409, body: { error: code } });
+    }
+    expect([await files(), await logged()]).toEqual([[], []]);
+    lf.no = null;
+    expect((await a.post(`${L}/photo`, { ...good, date: back(90), jpeg })).status).toBe(200);
   });
 });
 

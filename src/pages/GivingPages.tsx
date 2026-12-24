@@ -1,16 +1,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { GivingYearView } from "../components/GivingYearView";
 import { FirstRows } from "../components/FirstRows";
+import { DevelopmentHead } from "./DevelopmentPage";
 import { Section } from "../components/Section";
 import { money, plural } from "../lib/development-api";
 import { fullDay, shortDate, timeOfDay } from "../lib/format";
 import {
-  RULE_MAX, SKIP_REASONS, THANKS_KINDS, THANKS_WHENS, TOKEN_ITEM, exact, givingYear, givingYears, historyFile, ruleWhen, yearOf,
-  type DonorData, type GiftAnswer, type GiftRecord, type RuleInput, type RulesData, type SkipReason, type ThanksData, type ThanksKind,
+  RULE_MAX, SKIP_REASONS, THANKS_KINDS, THANKS_KIND_TEXT, THANKS_WHENS, TOKEN_ITEM, exact, givingYear, givingYears, historyFile, ruleWhen, yearOf,
+  type DonorData, type DonorsData, type GiftAnswer, type GiftRecord, type RuleInput, type RulesData, type SkipReason, type ThanksData, type ThanksKind,
   type ThanksRule, type ThanksSettled, type ThanksToDo, type ThanksWhen,
 } from "../lib/giving";
 import { donorPdf, givingApi, givingErrorText } from "../lib/giving-api";
-import { navigate, onLink } from "../lib/router";
+import { onLink, restate } from "../lib/router";
 import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 
@@ -40,37 +41,43 @@ const DonorLink = ({ id, name }: { id: string | null; name: string }) =>
 export function GivingListPage({ year }: { year: number | null }) {
   const now = new Date().getFullYear();
   const y = year ?? now;
-  const { data: d, err, reload } = useData(() => givingApi.donors(y), String(y), { keep: true, text: givingErrorText });
-  // The year someone answered a question in: its list stays on the page when the last one is done, to say so.
-  const [answered, setAnswered] = useState<number | null>(null);
+  const { data, err, reload } = useData(() => givingApi.donors(y), String(y), { keep: true, text: givingErrorText });
+  // Another year: what is on screen stays until the new list arrives, so the year box isn't pulled away from under the person.
+  const last = useRef<DonorsData | null>(null);
+  if (data) last.current = data;
+  const d = data ?? last.current;
+  // Once someone has answered one, the list stays on the page when the last one is done, to say so.
+  const [answered, setAnswered] = useState(false);
   const [find, setFind] = useState("");
   const id = useId();
   const shown = d?.donors.filter((x) => x.name.toLowerCase().includes(find.trim().toLowerCase())) ?? [];
   return (
     <>
-      <form className="inline-form giving-pick" onSubmit={(e) => e.preventDefault()}>
-        <label htmlFor={`${id}-y`}>Year</label>
-        <select id={`${id}-y`} value={y} onChange={(e) => navigate(`/development/giving?year=${e.target.value}`)}>
-          {Array.from({ length: Math.max(1, now - FIRST_YEAR + 1) }, (_, k) => now - k).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
-      </form>
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
-      {d?.truncated && <p className="notice-plain" role="status">There are more gifts than Salesforce sends at once, so this list is short.</p>}
-      {d && (d.toCheck.length > 0 || answered === y) && (
-        <Section key={y} id="giving-check" title="Is this a gift?" count={d.toCheck.length}
-          hint="Salesforce saves event tickets and registrations as donations too. These payments could be either, so donors don’t see them and nobody is thanked for them until you say.">
-          <GiftList rows={d.toCheck} who onSaved={() => { setAnswered(y); reload(); }} />
+      {d?.truncated && <p className="notice-plain" role="status">There are more gifts than Salesforce sends at once, so these lists are short.</p>}
+      {d && (d.toCheck.length > 0 || answered) && (
+        <Section id="giving-check" title="Payments to sort" count={d.toCheck.length}
+          hint="Gift or not? Salesforce saves event tickets as donations too. Donors don’t see these and nobody is thanked until you say. Every year is here, oldest first.">
+          <GiftList rows={d.toCheck} who onSaved={() => { setAnswered(true); reload(); }} />
         </Section>
       )}
       {d && (
         <Section id="giving-donors" title={`Donors in ${d.year}`} count={d.donors.length} hint="Money received, less anything given back and the value of anything the donor got in return.">
-          {d.donors.length === 0 ? <p className="empty">No gifts on record for {d.year}.</p> : (
-            <>
-              <div className="inline-form giving-pick">
+          <div className="inline-form giving-pick">
+            <label htmlFor={`${id}-y`}>Year</label>
+            <select id={`${id}-y`} value={y} onChange={(e) => restate(`/development/giving?year=${e.target.value}`)}>
+              {Array.from({ length: Math.max(1, now - FIRST_YEAR + 1) }, (_, k) => now - k).map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+            {d.donors.length > 0 && (
+              <>
                 <label htmlFor={`${id}-f`}>Find a donor</label>
                 <input id={`${id}-f`} type="search" value={find} autoComplete="off" onChange={(e) => setFind(e.target.value)} />
-              </div>
+              </>
+            )}
+          </div>
+          {d.donors.length === 0 ? <p className="empty">No gifts on record for {d.year}.</p> : (
+            <>
               <p className="sr-only" role="status">{find.trim() ? `${plural(shown.length, "donor")} found` : ""}</p>
               {shown.length === 0 ? <p className="empty">No donor by that name in {d.year}.</p> : (
                 <FirstRows rows={shown} what="donors">
@@ -81,7 +88,7 @@ export function GivingListPage({ year }: { year: number | null }) {
                         {some.map((x) => (
                           <tr key={x.id}>
                             <th scope="row" data-label="Donor"><DonorLink id={x.id} name={x.name} />{x.org && <span className="muted small"> · organization</span>}</th>
-                            <td data-label="Gifts">{x.gifts}{x.waiting > 0 && <span className="muted small"> · {x.waiting} to check</span>}</td>
+                            <td data-label="Gifts">{x.gifts}{x.waiting > 0 && <span className="muted small"> · {x.waiting} to sort</span>}</td>
                             <td data-label="Given" className="fig">{money(x.total)}</td>
                             <td data-label="Giving history">{x.gifts > 0
                               ? <a href={donorPdf(x.id, d.year)} download={historyFile(d.year)}>Download<span className="sr-only"> {d.year} for {x.name} (PDF)</span></a>
@@ -108,8 +115,10 @@ const PROBLEM: Record<NonNullable<GiftRecord["problem"]>, string> = {
 };
 const SAID: Record<GiftAnswer, string> = { Gift: "Gift", "Part gift": "Part gift", "Not a gift": "Not a gift" };
 
-/** Payments with what the app takes them to be, and the three answers. who: name the donor on each. */
-/** Payments to answer one after another: the answer is said here, and the next payment (or the same one, changed) takes the focus. */
+/**
+ * Payments with what the app takes them to be, and the three answers. who: name the donor on each.
+ * Payments to answer one after another: the answer is said here, and the next payment (or the same one, changed) takes the focus.
+ */
 function GiftList({ rows, who, onSaved }: { rows: GiftRecord[]; who?: boolean; onSaved: () => void }) {
   const [said, setSaid] = useState("");
   const { list, used } = useKeepPlace<HTMLUListElement>(rows);
@@ -201,13 +210,13 @@ export function GivingDonorPage({ id }: { id: string }) {
   const saved = (text: string) => { setMsg({ ok: true, text }); reload(); };
   return (
     <>
+      <DevelopmentHead view="giving" title={d ? d.name || "Unknown donor" : "Giving history"} />
       <p><a href="/development/giving" onClick={onLink}>Back to giving histories</a></p>
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>
-          <section className="panel" aria-labelledby="donor-h">
-            <div className="panel-head"><h2 id="donor-h">{d.name || "Unknown donor"}</h2></div>
+          <section className="panel" aria-label="Who they are">
             <p className="row-meta">{d.org ? "Organization" : "Person"}{d.url && <> · <Sf href={d.url}>Open in Salesforce</Sf></>}</p>
             {d.address.length > 0 ? <address className="addr">{d.address.map((l, i) => <span key={i}>{l}<br /></span>)}</address> : <p className="hint">No mailing address in Salesforce.</p>}
           </section>
@@ -263,14 +272,15 @@ function AddThanks({ donor, name, onAdded }: { donor: string; name: string; onAd
     }
   };
   return (
-    <Section id="donor-thank" title="Add a thank-you" hint="Goes on the thank-you list for someone to do.">
+    <Section id="donor-thank" title="Add a thank-you" >
+      <p className="hint">Adds them to <a href="/development/thank-yous" onClick={onLink}>Thank-yous</a> for someone to do.</p>
       <form className="stack rule-form" onSubmit={(e) => void add(e)}>
         {err && <p className="error" role="alert">{err}</p>}
         <div className="field">
           <label htmlFor={`${id}-k`}>What</label>
           <select id={`${id}-k`} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
             <option value="Personal thank-you">Personal thank-you (a call or a note)</option>
-            <option value="Gift to mail">Gift to mail</option>
+            <option value="Gift to mail">{THANKS_KIND_TEXT["Gift to mail"]}</option>
           </select>
         </div>
         {kind === "Gift to mail" && (
@@ -308,8 +318,8 @@ export function ThankYousPage() {
     }
   };
   const mail = d?.toDo.filter((t) => t.kind === "Gift to mail") ?? [], own = d?.toDo.filter((t) => t.kind !== "Gift to mail") ?? [];
-  const pack = new Map<string, number>();
-  for (const t of mail) if (t.item) pack.set(t.item, (pack.get(t.item) ?? 0) + 1);
+  const pack = new Map<string, number>(), held = mail.filter(toFix).length;
+  for (const t of mail) if (t.item && !toFix(t)) pack.set(t.item, (pack.get(t.item) ?? 0) + 1);
   return (
     <>
       <p className="fresh">
@@ -321,10 +331,13 @@ export function ThankYousPage() {
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (
         <>
-          <Section id="thanks-mail" title="Gifts to mail" count={mail.length}>
+          <Section id="thanks-mail" title="Thank-you items to mail" count={mail.length}>
             {mail.length === 0 ? <p className="empty">Nothing to mail.</p> : (
               <>
-                <p>To pack: {[...pack].map(([item, n]) => `${n} × ${item}`).join(", ")}.</p>
+                <p>
+                  {pack.size > 0 && <>To pack: {[...pack].map(([item, n]) => `${n} × ${item}`).join(", ")}. </>}
+                  {held > 0 && <>{pack.size > 0 ? `${held} more ${held === 1 ? "needs" : "need"}` : held === 1 ? "This one needs" : "These need"} a look before mailing.</>}
+                </p>
                 <ul className="gift-list">{mail.map((t) => <ToDo key={t.id} t={t} busy={busy} step={step} />)}</ul>
               </>
             )}
@@ -344,26 +357,40 @@ export function ThankYousPage() {
 
 type Step = (work: () => Promise<ThanksData>, text: string, undo?: string) => Promise<void>;
 
+/** Something to put right before this one is done: the gift may not count any more, or there is nowhere to mail it. */
+const toFix = (t: ThanksToDo): boolean => t.warning || (t.kind === "Gift to mail" && t.address.length === 0);
+
 function ToDo({ t, busy, step }: { t: ThanksToDo; busy: boolean; step: Step }) {
   const [skipping, setSkipping] = useState(false);
   const [reason, setReason] = useState<SkipReason>("Already thanked");
   const [tracking, setTracking] = useState("");
   const id = useId();
-  const mail = t.kind === "Gift to mail";
+  const mail = t.kind === "Gift to mail", noAddress = mail && t.address.length === 0;
+  // The fix leads until it is done, or someone says to go ahead without it.
+  const [anyway, setAnyway] = useState(false);
+  const fix = toFix(t) && !anyway;
   return (
     <li>
       <h3><DonorLink id={t.donorId} name={t.donor} />{mail && t.item && <span>{t.item}</span>}</h3>
+      {t.warning && <p className="field-error">Check first: this gift was given back, or no longer counts as a gift.</p>}
+      {noAddress && <p className="field-error">No mailing address in Salesforce. Add it there, then refresh this page.</p>}
       <p className="row-meta">
         {[t.reason, t.giftOn && `received ${fullDay(t.giftOn)}`, `on the list since ${shortDate(t.on)}`].filter(Boolean).join(" · ")}
       </p>
       {t.problem && <p className="row-meta">{t.failed ? "The email didn’t go: " : ""}{t.problem}</p>}
-      {t.warning && <p className="field-error">Check first: this gift was given back, or no longer counts as a gift.</p>}
-      {mail && (t.address.length > 0
-        ? <address className="addr">{t.org && t.attention && <>{t.attention}<br /></>}{t.donor}<br />{t.address.map((l, i) => <span key={i}>{l}<br /></span>)}</address>
-        : <p className="row-meta"><strong>No mailing address in Salesforce.</strong> Add it there, then refresh.</p>)}
+      {mail && !noAddress && (
+        <address className="addr">{t.org && t.attention && <>{t.attention}<br /></>}{t.donor}<br />{t.address.map((l, i) => <span key={i}>{l}<br /></span>)}</address>
+      )}
       {!mail && t.attention && <p className="row-meta">Contact: {t.attention}</p>}
       {/* The keys matter: without them React turns this Skip button into the other form's Skip while it is being clicked, and skips without asking why. */}
-      {!skipping ? (
+      {!skipping && fix && (
+        <div className="row-actions">
+          {t.donorId && <a className="btn-line" href={`/development/giving/${t.donorId}`} onClick={onLink}>{t.warning ? "Check the gift" : "Open the donor"}<span className="sr-only">: {t.donor}</span></a>}
+          <button type="button" className="link-btn" disabled={busy} onClick={() => setSkipping(true)}>Skip<span className="sr-only"> {t.donor}</span></button>
+          <button type="button" className="link-btn" disabled={busy} onClick={() => setAnyway(true)}>{mail ? "Mail it anyway" : "Thank them anyway"}<span className="sr-only">: {t.donor}</span></button>
+        </div>
+      )}
+      {!skipping && !fix && (
         <form key="do" className="inline-form" onSubmit={(e) => { e.preventDefault(); void step(() => givingApi.done(t.id, mail ? tracking : ""), mail ? `Marked mailed to ${t.donor}.` : `${t.donor} marked thanked.`, t.id); }}>
           {mail && (
             <>
@@ -374,7 +401,8 @@ function ToDo({ t, busy, step }: { t: ThanksToDo; busy: boolean; step: Step }) {
           <button type="submit" className="btn-line" disabled={busy}>{mail ? "Mark mailed" : "Mark thanked"}<span className="sr-only">: {t.donor}</span></button>
           <button type="button" className="link-btn" disabled={busy} onClick={() => setSkipping(true)}>Skip<span className="sr-only"> {t.donor}</span></button>
         </form>
-      ) : (
+      )}
+      {skipping && (
         <form key="skip" className="inline-form" onSubmit={(e) => { e.preventDefault(); void step(() => givingApi.skip(t.id, reason), `Skipped ${t.donor}.`, t.id); }}>
           <label htmlFor={`${id}-r`}>Why skip it?</label>
           <select id={`${id}-r`} autoFocus value={reason} onChange={(e) => setReason(e.target.value as SkipReason)}>{SKIP_REASONS.map((r) => <option key={r}>{r}</option>)}</select>
@@ -394,7 +422,7 @@ function Settled({ rows, busy, step }: { rows: ThanksSettled[]; busy: boolean; s
         {rows.map((t) => (
           <tr key={t.id}>
             <th scope="row" data-label="Donor"><DonorLink id={t.donorId} name={t.donor} /></th>
-            <td data-label="What">{t.item ?? t.kind}</td>
+            <td data-label="What">{t.item ?? THANKS_KIND_TEXT[t.kind]}</td>
             <td data-label="For">{t.reason}</td>
             <td data-label="How it ended">
               {t.skipped ? "Skipped" : t.kind === "Email" ? "Emailed" : t.kind === "Gift to mail" ? "Mailed" : "Thanked"}
@@ -421,6 +449,13 @@ function late(r: ThanksRule): boolean {
   return r.active && last !== null && Date.now() - Date.parse(last) > JOB_LATE_HOURS * 3_600_000;
 }
 
+/** The rules in one line, for the folded panel. */
+function rulesState(rules: ThanksRule[]): string {
+  const on = rules.filter((r) => r.active).length;
+  if (rules.some(late)) return "The daily check hasn\u2019t run since yesterday. Open this to see what to do.";
+  return on === 0 ? "No rule is on, so nothing goes out by itself." : `${plural(on, "rule")} on, ${rules.length - on} off.`;
+}
+
 function Rules() {
   const { data, err } = useData(() => givingApi.rules(), "rules", { text: givingErrorText });
   const [fresh, setFresh] = useState<RulesData | null>(null);
@@ -429,7 +464,7 @@ function Rules() {
   const [msg, setMsg] = useState<Msg>(null);
   const saved = (x: RulesData, text: string) => { setFresh(x); setEdit(null); setMsg({ ok: true, text }); };
   return (
-    <Section id="thanks-rules" title="Automatic thank-yous" count={d?.rules.length}
+    <Section id="thanks-rules" title="Automatic thank-yous" fold={d ? rulesState(d.rules) : err ? "Couldn\u2019t be read just now." : "Loading…"}
       hint="Each rule looks at new gifts once a day. A payment made by card on the website already gets a receipt that says thank you, so it never gets a second email for the same gift.">
       <Result msg={msg} />
       {err && <p className="error" role="alert">{err}</p>}

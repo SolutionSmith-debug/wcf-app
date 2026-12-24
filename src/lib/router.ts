@@ -6,8 +6,10 @@ import { WINDOWS, type WindowKey } from "./path";
 import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
 import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
+import { liftAddress, type LiftPlace } from "./lifting";
 import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { EVENT_KEY } from "./member-events";
+import { stageOf, type StageKey } from "./intake";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
@@ -51,12 +53,12 @@ export type ModuleView = (typeof MODULE_VIEWS)[number];
 export const PRACTICE_SPANS = [4, 8, 13] as const;
 export type PracticeSpan = (typeof PRACTICE_SPANS)[number];
 
-export interface VolunteersView { tab: "hours" | "approve" | "map" | "find"; where: "fl" | "us"; group: string | null; skill: string | null; area: string | null }
+export interface VolunteersView { tab: "people" | "hours" | "approve" | "map"; where: "fl" | "us"; group: string | null; skill: string | null; area: string | null }
 
 /** The address of a Volunteers tab with these picked. */
 export function volunteersHref(v: Partial<VolunteersView>): string {
   const q = new URLSearchParams();
-  if (v.tab && v.tab !== "hours") q.set("tab", v.tab);
+  if (v.tab && v.tab !== "people") q.set("tab", v.tab);
   if (v.where === "us") q.set("where", "us");
   for (const k of ["group", "skill", "area"] as const) if (v[k]) q.set(k, v[k]);
   return `/volunteers${q.size ? `?${q}` : ""}`;
@@ -70,7 +72,8 @@ export type Route =
   /** Two records of one person side by side (keep stays), and one merge from the request to undoing it. */
   | { name: "mergePair"; keep: string; gone: string }
   | { name: "merge"; id: string }
-  | { name: "people" }
+  /** stage: the People list narrowed to one step between the interest form and a class. */
+  | { name: "people"; stage: StageKey | null }
   | { name: "resiliency"; cohort: string | null }
   | { name: "teams"; cohort: string }
   | { name: "nextClass"; cohort: string | null }
@@ -121,7 +124,7 @@ export type Route =
   | { name: "checkin" }
   | { name: "checkinEvent"; id: string }
   | { name: "checkinScan"; id: string }
-  /** map: volunteers and their skills by area; the skill and area picked there carry over to the "find" list. */
+  /** map: volunteers and their skills by area; the skill and area picked there carry over to the People list. */
   | ({ name: "volunteers" } & VolunteersView)
   | { name: "websiteEvents" }
   /** Which events the member app shows, and what it says about them. */
@@ -131,9 +134,9 @@ export type Route =
   /** Photos and a caption for a sponsor to post. */
   | { name: "sponsorShare" }
   /** What WCF shows on the member's Fitness page, and the logs members share. */
-  | { name: "fitness"; tab: FitnessKind | "shared" | "first" }
+  | { name: "fitness"; tab: FitnessKind | "shared" | "leaderboard" | "first" }
   /** Who signed up for which events, one event's list, and one person's events and staff notes. */
-  | { name: "eventSignups"; tab: "events" | "people" }
+  | { name: "eventSignups" }
   | { name: "eventSignupsEvent"; id: string }
   | { name: "eventSignupsPerson"; id: string }
   /** Large events such as the gala: the list, then one with its plan, its tables (event: whose) and its costs. */
@@ -148,8 +151,8 @@ export type Route =
   | { name: "connectAgent"; request: string }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
-  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. */
-  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; view?: ModuleView; command?: string }
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. */
+  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; view?: ModuleView; command?: string }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -157,7 +160,7 @@ export function parse(loc: Location): Route {
   const q = new URLSearchParams(loc.search);
   if (p === "/") return { name: "home" };
   if (p === "/work") return { name: "work", filter: q.get("filter"), track: TODO_TRACKS.find((t) => t.key === q.get("track"))?.key ?? null };
-  if (p === "/people") return { name: "people" };
+  if (p === "/people") return { name: "people", stage: stageOf(q.get("stage")) };
   const mg = /^\/merge\/([A-Za-z0-9]{15,18})(?:\/([A-Za-z0-9]{15,18}))?$/.exec(p);
   if (mg) return mg[2] ? { name: "mergePair", keep: mg[1], gone: mg[2] } : { name: "merge", id: mg[1] };
   if (p === "/resiliency") return { name: "resiliency", cohort: q.get("cohort") };
@@ -242,7 +245,7 @@ export function parse(loc: Location): Route {
   if (p === "/volunteers") {
     const tab = q.get("tab"), area = q.get("area");
     return {
-      name: "volunteers", tab: tab === "find" || tab === "map" || tab === "approve" ? tab : "hours", where: q.get("where") === "us" ? "us" : "fl",
+      name: "volunteers", tab: tab === "hours" || tab === "map" || tab === "approve" ? tab : "people", where: q.get("where") === "us" ? "us" : "fl",
       group: q.get("group")?.slice(0, 80) || null, skill: q.get("skill")?.slice(0, 80) || null, area: area && isAreaId(area) ? area : null,
     };
   }
@@ -252,9 +255,10 @@ export function parse(loc: Location): Route {
   if (p === "/donor-pages") return { name: "donorPages", tab: q.get("tab") === "sponsor" ? "sponsor" : "money" };
   if (p === "/fitness") {
     const t = q.get("tab");
-    return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "shared" ? "shared" : t === "workouts" ? "Workout" : "first" };
+    return { name: "fitness", tab: t === "challenges" ? "Challenge" : t === "recipes" ? "Recipe" : t === "programs" ? "Program" : t === "exercises" ? "Exercise" : t === "shared" || t === "leaderboard" ? t : t === "workouts" ? "Workout" : "first" };
   }
-  if (p === "/event-signups") return { name: "eventSignups", tab: q.get("tab") === "people" ? "people" : "events" };
+  // "By person" is the People list on Volunteers now; links to it still work.
+  if (p === "/event-signups") return q.get("tab") === "people" ? { name: "volunteers", tab: "people", where: "fl", group: null, skill: null, area: null } : { name: "eventSignups" };
   const es = /^\/event-signups\/(person\/)?([A-Za-z0-9]{15,18})$/.exec(p);
   if (es) return es[1] ? { name: "eventSignupsPerson", id: es[2] } : { name: "eventSignupsEvent", id: es[2] };
   if (p === "/large-events") return { name: "largeEvents" };
@@ -292,6 +296,8 @@ export function parse(loc: Location): Route {
   if (cm) return { name: "member", page: "practice", command: cm[1] };
   const ft = p.startsWith("/member/fitness/") ? FITNESS_TABS.find((t) => t.key !== "" && p === `/member/fitness/${t.key}`) : undefined;
   if (ft) return { name: "member", page: "fitness", tab: ft.key };
+  const lift = liftAddress(p);
+  if (lift) return { name: "member", page: "fitness", tab: "programs", lift };
   // The course has no page of its own since Dec 23 2026: My class holds it. Old links and bookmarks still work.
   if (p === "/member/course") return { name: "member", page: "class" };
   // Not in the menu: reached from My class and My steps once there is a certificate.
@@ -311,7 +317,8 @@ export function parse(loc: Location): Route {
 
 export function navigate(to: string): void {
   if (to === location.pathname + location.search) return;
-  history.pushState(null, "", to);
+  // Where they came from, for the back link on a person's page (src/lib/back.ts). Only in this tab's history.
+  history.pushState({ from: location.pathname + location.search }, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo(0, 0);
 }
@@ -319,7 +326,7 @@ export function navigate(to: string): void {
 /** The same page showing something else (a filter): the address follows, without a new step for the Back button or a jump to the top. */
 export function restate(to: string): void {
   if (to === location.pathname + location.search) return;
-  history.replaceState(null, "", to);
+  history.replaceState(history.state, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 

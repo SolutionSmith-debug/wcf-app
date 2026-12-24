@@ -109,7 +109,7 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
       {low.length > 0 && <p className="notice-plain" role="status">{low.join(" and ")} may not be finished in QuickBooks yet, so the real {low.length === 1 ? "total is" : "totals are"} probably higher.{against ? <> The comparison with last year stops at {monthLabel(against.through, true)}.</> : ""}</p>}
       {all.length === 0 ? <p className="empty">QuickBooks has no spending in this period.</p> : (
         <>
-          <Slab label="In short" figure={money(total)} text={now.key === "12m" ? "spent in the last 12 months" : now.key === String(thisYear) ? `spent in ${thisYear} so far` : `spent in ${now.key}`}
+          <Slab label="In short" figure={money(total)} text={`spent in ${now.key === "12m" ? "the last 12 months" : now.key === String(thisYear) ? `${thisYear} so far` : now.key}, from QuickBooks`}
             facts={[
               { figure: money(all[0].amount), text: <>on {all[0].name}, {share(all[0].amount)} of it</> },
               { figure: money(Math.abs(sum([cameIn, -total]))), text: cameIn >= total ? "more came in than went out, by the books" : "more went out than came in, by the books" },
@@ -138,7 +138,7 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
             </div>
             {unsorted > 0 && (
               <p className="fin-wait"><i className="part p-open" aria-hidden="true" />{" "}
-                <span><b>{money(unsorted)} isn&rsquo;t sorted yet.</b> It is in QuickBooks under an account that means nobody has said what it was for.</span></p>
+                <span><b>{money(unsorted)} has no category in QuickBooks yet.</b> It is there under an account that means nobody has said what it was for.</span></p>
             )}
             <AsTable caption={`Spending by month and account, ${now.label.toLowerCase()}`} head={["Month", ...parts.map((p) => p.name), "Total"]}
               rows={[...months].reverse().map((m) => ({ key: m, cells: [monthLabel(m, true), ...parts.map((p) => money(cell(p.key, m))), <b key="t">{money(inMonth(d.spent, m))}</b>] }))} />
@@ -159,7 +159,7 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
         </>
       )}
 
-      <Section id="bk-notes" title="Reading these figures">
+      <Section id="bk-notes" title="How these are counted" fold="From the Profit and Loss report in QuickBooks.">
         <ul className="fin-notes">
           <li>These come from QuickBooks&rsquo; Profit and Loss report{d.basis === "cash" ? ", on a cash basis: money counts on the day it was paid" : d.basis === "accrual" ? ", on an accrual basis: a bill counts on its own date, paid or not" : ""}.</li>
           <li>The newest months are often unfinished. Spending shows here once it has been entered and sorted in QuickBooks, so {[...low, monthLabel(thisMonth, true)].join(" and ")} may look low.</li>
