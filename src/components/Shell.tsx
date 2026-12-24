@@ -35,6 +35,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/weekly-checks", label: "Weekly checks", route: "weeklyChecks" },
     { href: "/fitness", label: "Member fitness", route: "fitness" },
     { href: "/service-dog", label: "Service Dog", route: "k9" },
+    { href: "/service-dog/dogs", label: "Dogs", route: "dogs" },
     { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
     { href: "/service-dog/practice", label: "Handler practice", route: "handlerPractice" },
     { href: "/training", label: "Handler training", route: "training" },
@@ -79,7 +80,7 @@ const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) =
 
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
-  home: "Home", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", runClass: "Run a class", classSlides: "Class slides", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
+  home: "Home", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", runClass: "Run a class", classSlides: "Class slides", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", dogs: "Dogs", dog: "One dog", handlerUploads: "Handler uploads",
   summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
@@ -90,7 +91,7 @@ const TITLES: Partial<Record<Route["name"], string>> = {
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {
   const { session, route } = props;
-  const page = route.name === "person" ? `person/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}`
+  const page = route.name === "person" ? `person/${route.id}` : route.name === "boardCycle" ? `board/${route.id}` : route.name === "checkinEvent" ? `checkin/${route.id}` : route.name === "dogReview" ? `application/${route.id}` : route.name === "dog" ? `dog/${route.id}` : route.name === "givingDonor" ? `giving/${route.id}`
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" ? `${route.name}/${route.id}`
     : route.name === "eventPlan" ? `events/${route.id}/${route.view}` : route.name === "largeEvent" ? `large/${route.id}/${route.view}`
     : route.name === "mergePair" ? `merge/${route.keep}/${route.gone}` : route.name === "merge" ? `merge/${route.id}` : route.name;
@@ -110,9 +111,9 @@ export function Shell(props: { session: SessionInfo; route: Route; onSignOut: ()
 
   const BOARD: Route["name"][] = ["board", "boardCycle", "boardRoster", "boardRegister"];
   // Pages that sit inside another section: the team builder and running a class in Resiliency, one event and its scanner in Event check-in,
-  // one application in Service Dog, giving histories and thank-yous in Development, one person and merging two records in People,
+  // one application in Service Dog, one dog in Dogs, giving histories and thank-yous in Development, one person and merging two records in People,
   // one event or person in Event sign-ups, with its door and costs, and one large event in Large events. The full list of work opens from Home.
-  const current = BOARD.includes(route.name) ? "board" : ["teams", "nextClass", "classNotes", "formTime", "runClass", "classSlides"].includes(route.name) ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
+  const current = BOARD.includes(route.name) ? "board" : ["teams", "nextClass", "classNotes", "formTime", "runClass", "classSlides"].includes(route.name) ? "resiliency" : route.name === "dogReview" ? "k9" : route.name === "dog" ? "dogs" : route.name === "checkinEvent" || route.name === "checkinScan" ? "checkin"
     : route.name === "giving" || route.name === "givingDonor" || route.name === "thankYous" ? "development"
     : route.name === "person" || route.name === "mergePair" || route.name === "merge" ? "people"
     : route.name === "eventSignupsEvent" || route.name === "eventSignupsPerson" || route.name === "eventPlan" ? "eventSignups" : route.name === "largeEvent" ? "largeEvents"

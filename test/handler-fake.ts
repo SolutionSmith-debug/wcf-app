@@ -23,7 +23,14 @@ export interface FakeSession { id: string; contact: string; dogId: string; date:
 export interface FakeLevel { contact: string; dogId: string; skill: string; percent: number; on: string }
 export const SKILLS = ["Focus and name", "Sit", "Down", "Recall", "Heel", "Settle", "Other"];
 
+export interface FakeHeat { id: string; contact: string; dogId: string; on: string; signs: string[]; note: string | null; seen: boolean }
+const HEALTH = "/services/apexrest/wcfmemberdoghealth/v1/";
+
 export const fake = {
+  heats: [] as FakeHeat[],
+  tests: {} as Record<string, unknown>,
+  /** When set, a change to a heat or lab result is refused with this. */
+  healthNo: null as string | null,
   dogs: {} as Record<string, { id: string; name: string }[]>,
   uploads: [] as FakeUpload[],
   sessions: [] as FakeSession[],
@@ -46,6 +53,9 @@ export const fake = {
 
 export function resetFake(): void {
   fake.dogs = { [CONTACT_A]: [{ id: DOG_A, name: "Ranger" }], [CONTACT_B]: [{ id: DOG_B, name: "Scout" }], [CONTACT_C]: [] };
+  fake.heats = [];
+  fake.tests = {};
+  fake.healthNo = null;
   fake.uploads = [];
   fake.sessions = [];
   fake.levels = [];
@@ -67,6 +77,26 @@ const row = (u: FakeUpload) => ({
   // things the Worker must never pass on
   staffNote: "staff leak", seenBy: "Pat Staff", contact: u.contact,
 });
+
+/** Answers WCF_MemberDogHealth calls, or undefined for anything else. */
+export function dogHealthFake(u: URL, init?: RequestInit): Response | undefined {
+  if (!u.pathname.startsWith(HEALTH)) return undefined;
+  const route = u.pathname.slice(HEALTH.length);
+  const b = init?.method === "POST" ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
+  const contact = String(b?.contact ?? u.searchParams.get("contact"));
+  fake.asked.push(`${route}:${contact}`);
+  const dogs = fake.dogs[contact];
+  if (!dogs) return json({ error: "not_found" }, 404);
+  if (b && fake.healthNo) return json({ error: fake.healthNo }, 400);
+  if (route === "heat") fake.heats.push({ id: `a0XWK00000HEAT${++fake.seq}AAA`, contact, dogId: String(b!.dog), on: String(b!.on), signs: b!.signs as string[], note: b!.note as string | null, seen: false });
+  if (route === "heat/remove") fake.heats = fake.heats.filter((h) => h.id !== b!.heat || h.contact !== contact);
+  if (route === "tests") fake.tests[String(b!.upload)] = b!.tests;
+  return json({
+    contactId: fake.lie ?? contact, handler: dogs.length > 0, dogs: dogs.map((d) => ({ ...d, sex: "Female", microchip: "leak" })),
+    heats: fake.heats.filter((h) => dogs.some((d) => d.id === h.dogId)).map((h) => ({ ...h, contact: undefined, mine: h.contact === contact, handlerName: "Name leak" })),
+    papers: fake.uploads.filter((x) => x.contact === contact && x.kind === "Dog document").map((x) => ({ ...row(x), tests: fake.tests[x.id] ?? [] })),
+  });
+}
 
 /** Answers WCF_MemberHandler calls, or undefined for anything else. */
 export async function handlerFake(u: URL, init?: RequestInit): Promise<Response | undefined> {

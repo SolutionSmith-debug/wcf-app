@@ -38,7 +38,7 @@ global without sharing class WCF_MemberHandler {
     static final Set<String> OPEN = new Set<String>{ 'Pending', 'Active' };
     static final Set<String> KINDS = new Set<String>{ 'Training photo', 'Training video', 'Receipt', 'Dog document' };
     static final Set<String> RECEIPT_CATS = new Set<String>{ 'Food', 'Vet care', 'Medicine', 'Gear', 'Grooming', 'Training', 'Boarding', 'Other' };
-    static final Set<String> DOC_CATS = new Set<String>{ 'Vet visit', 'Vaccination record', 'Medication or prescription', 'License or registration', 'Insurance', 'Other' };
+    static final Set<String> DOC_CATS = new Set<String>{ 'Vet visit', 'Vaccination record', 'Medication or prescription', 'License or registration', 'Insurance', 'Lab result', 'Travel form', 'Other' };
     static final Set<String> FILE_TYPES = new Set<String>{ 'application/pdf', 'image/jpeg', 'image/png', 'image/heic' };
     static final Set<String> MEDIA_TYPES = new Set<String>{ 'image/jpeg', 'image/png', 'image/heic', 'video/mp4', 'video/quicktime' };
     static final Map<String, String> EXT = new Map<String, String>{
@@ -52,7 +52,7 @@ global without sharing class WCF_MemberHandler {
     static final List<Integer> EMAIL_DAYS = new List<Integer>{ 30, 7, -1 };
 
     public class StopException extends Exception { public Integer status; public String code; }
-    static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; s.code = code; return s; }
+    public static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; s.code = code; return s; }
 
     @HttpGet
     global static void doGet() {
@@ -116,7 +116,7 @@ global without sharing class WCF_MemberHandler {
     }
 
     // =========================== who and which dogs ===========================
-    static Contact who(String raw) {
+    public static Contact who(String raw) {
         Id cid = idOf(raw, Contact.SObjectType);
         if (cid == null) throw fail(400, 'bad_id');
         List<Contact> cs = [SELECT Id FROM Contact WHERE Id = :cid];
@@ -125,7 +125,7 @@ global without sharing class WCF_MemberHandler {
     }
 
     /** The open placements that make this person a handler, newest first. */
-    static List<Placement__c> placements(Id cid) {
+    public static List<Placement__c> placements(Id cid) {
         return [SELECT Id, Dog__c, Dog__r.Name FROM Placement__c
                 WHERE Recipient__c = :cid AND Placement_Status__c IN :OPEN AND Dog__c != null
                 ORDER BY Placement_Date__c DESC NULLS LAST, CreatedDate DESC LIMIT 10];
@@ -145,7 +145,7 @@ global without sharing class WCF_MemberHandler {
     }
 
     /** The dog named, only while it is placed with this person. */
-    static Id theirDog(Id cid, String raw) {
+    public static Id theirDog(Id cid, String raw) {
         Id dogId = idOf(raw, Dog__c.SObjectType);
         for (Placement__c p : placements(cid)) if (dogId != null && p.Dog__c == dogId) return dogId;
         throw fail(400, 'not_your_dog');

@@ -1,0 +1,191 @@
+// Staff: every dog, one dog's page and its family. /api/dogs/*.
+//   GET  /                        the list, who has each dog now, and the days of each female's heats
+//   GET  /:id                     one dog: facts, handlers, heats, papers with lab results, family
+//   POST /:id/heat                {on, signs, note}   a heat staff saw or were told about
+//   POST /:id/parents             {sire, dam}         the parents of the dog's whole litter (null = not known)
+//   POST /heat/:heatId/seen       it leaves Everything waiting
+//   POST /heat/:heatId/remove     only one that staff added
+//
+// Runs as the signed-in staff user through the Apex class WCF_AppDogs, so their permission sets decide what they see and
+// whether they may change anything. A dog is named by its Salesforce Id in the address, like a person's page. The activity
+// log gets the step and the record: never a sign, a note, a result or a name. AI agents have no tool for any of this.
+
+import { Hono } from "hono";
+import { useMock } from "./data";
+import { heatFrom, oneLine, signsIn, testsIn } from "./dog-health";
+import { mockDog, mockDogChange, mockDogs, SampleDogNo } from "./dogs-sample";
+import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, validId, type C } from "./guard";
+import { etToday } from "./handler-data";
+import { docUrl, sealDog } from "./handler-staff";
+import { SalesforceError, apex } from "./salesforce";
+import { audit } from "./session";
+import type { Env, Vars } from "./types";
+import {
+  HEAT_NOTE_MAX, isDogNo, type DogFacts, type DogFamily, type DogList, type DogParent, type DogProfile, type Kin,
+} from "../src/lib/dog-health";
+import { DOCUMENT_CATEGORIES, DUE_FOR_MAX, NOTE_MAX, isDay } from "../src/lib/handler";
+
+export const DOGS_BASE = "/services/apexrest/wcfappdogs/v1";
+
+const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
+const list = (x: unknown, max = 2000): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((i) => i && typeof i === "object" && !Array.isArray(i)).slice(0, max) : []);
+const day = (x: unknown): string | null => (isDay(x) ? x : null);
+const idOf = (x: unknown): string | null => (typeof x === "string" && (isSfId(x) || isSampleId(x)) ? x : null);
+
+// ── reading ──────────────────────────────────────────────────────────────────
+
+function facts(x: unknown): DogFacts | null {
+  const o = obj(x), id = idOf(o.id);
+  return id ? {
+    id, name: oneLine(o.name, 80) ?? "Dog", sex: o.sex === "Male" || o.sex === "Female" ? o.sex : null, status: oneLine(o.status, 60), breed: oneLine(o.breed, 80), bornOn: day(o.bornOn),
+  } : null;
+}
+
+export function shapeDogs(raw: unknown): DogList {
+  const o = obj(raw);
+  return {
+    mayChange: o.mayChange === true,
+    dogs: list(o.dogs).flatMap((d) => {
+      const f = facts(d);
+      return f ? [{
+        ...f, handlerId: idOf(d.handlerId), handlerName: oneLine(d.handlerName, 120), litter: oneLine(d.litter, 80),
+        heats: f.sex === "Male" ? [] : list(d.heats, 100).flatMap((h) => (isDay(h.on) ? [{ on: h.on, seen: h.seen === true }] : [])),
+      }] : [];
+    }),
+  };
+}
+
+const KINS: Kin[] = ["littermate", "full", "half"];
+function family(x: unknown): DogFamily {
+  const o = obj(x), litter = obj(o.litter), litterName = oneLine(litter.name, 80);
+  const parent = (p: unknown): DogParent | null => {
+    const f = facts(p);
+    return f && { ...f, sire: facts(obj(p).sire), dam: facts(obj(p).dam) };
+  };
+  return {
+    litter: litterName ? { name: litterName, bornOn: day(litter.bornOn) } : null,
+    sire: parent(o.sire),
+    dam: parent(o.dam),
+    siblings: list(o.siblings, 300).flatMap((s) => {
+      const f = facts(s), kin = KINS.find((k) => k === s.kin);
+      return f && kin ? [{ ...f, kin }] : [];
+    }),
+    puppies: list(o.puppies, 300).flatMap((p) => {
+      const f = facts(p);
+      return f ? [{ ...f, withId: idOf(p.withId), withName: oneLine(p.withName, 80) }] : [];
+    }),
+    grandpuppies: list(o.grandpuppies, 300).flatMap((p) => facts(p) ?? []),
+  };
+}
+
+/** One dog, without the photo ref: only a route can make that, for the person asking. */
+export function shapeDog(raw: unknown, instanceUrl: string): Omit<DogProfile, "photoRef"> & { photo: boolean } {
+  const o = obj(raw), f = facts(o);
+  if (!f) throw new SalesforceError("upstream", "no dog in the answer");
+  return {
+    ...f,
+    photo: o.photo === true,
+    chip: oneLine(o.chip, 40),
+    programId: oneLine(o.programId, 40),
+    handlers: list(o.handlers, 20).flatMap((h) => {
+      const personId = idOf(h.personId);
+      return personId ? [{ personId, name: oneLine(h.name, 120) ?? "Handler", status: oneLine(h.status, 40), on: day(h.on), now: h.now === true }] : [];
+    }),
+    heats: f.sex === "Male" ? [] : list(o.heats, 100).flatMap((h) => {
+      const id = idOf(h.id);
+      return id && isDay(h.on) ? [{ id, on: h.on, signs: signsIn(h.signs), note: oneLine(h.note, HEAT_NOTE_MAX), seen: h.seen === true, byHandler: oneLine(h.byHandler, 120), byStaff: h.byStaff === true }] : [];
+    }),
+    papers: list(o.papers, 200).flatMap((p) => {
+      const id = idOf(p.id);
+      return id ? [{
+        id, category: DOCUMENT_CATEGORIES.find((k) => k === p.category) ?? "Other", date: day(p.takenOn), dueOn: day(p.dueOn), dueFor: oneLine(p.dueFor, DUE_FOR_MAX), note: oneLine(p.note, NOTE_MAX),
+        handlerName: oneLine(p.handlerName, 120), fileUrl: docUrl(p.documentId, instanceUrl), tests: testsIn(p.tests),
+      }] : [];
+    }),
+    family: family(o.family),
+    mayChange: o.mayChange === true,
+  };
+}
+
+// ── routes ───────────────────────────────────────────────────────────────────
+
+export const dogs = new Hono<{ Bindings: Env; Variables: Vars }>();
+dogs.use("*", requireSession);
+
+async function profile(c: C, raw: unknown): Promise<DogProfile> {
+  const { photo, ...d } = shapeDog(raw, c.get("session").instanceUrl);
+  return { ...d, photoRef: photo ? await sealDog(c, d.id) : null };
+}
+/** Salesforce must answer for the dog that was asked for. */
+function same(a: string, b: string): void {
+  if (a.slice(0, 15) !== b.slice(0, 15)) throw new SalesforceError("upstream", "answered for another record");
+}
+function trouble(c: C, e: unknown) {
+  const no = e instanceof SampleDogNo ? e.code : e instanceof SalesforceError && e.code === "bad_request" ? e.apexCode : null;
+  return isDogNo(no) ? c.json({ error: no }, 400) : handleSfError(c, e);
+}
+
+dogs.get("/", async (c) => {
+  try {
+    return c.json(shapeDogs(useMock(c.env, c.req.url) ? mockDogs() : await apex<unknown>(c.env, c.get("session"), "GET", "/dogs", undefined, undefined, DOGS_BASE)));
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+
+dogs.get("/:id", async (c) => {
+  const id = c.req.param("id");
+  if (!validId(c, id)) return c.json({ error: "bad_request" }, 400);
+  try {
+    const mock = useMock(c.env, c.req.url);
+    const raw = mock ? mockDog(id) : await apex<unknown>(c.env, c.get("session"), "GET", "/dog", { id }, undefined, DOGS_BASE);
+    if (!raw) return c.json({ error: "not_found" }, 404);
+    const d = await profile(c, raw);
+    same(d.id, id);
+    return c.json(d);
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+
+/** One change. The answer is the dog as it now stands. recordId is what the activity log names. */
+async function change(c: C, action: string, path: string, recordId: string, body: Record<string, unknown>, dogId?: string) {
+  const s = c.get("session");
+  const log = (outcome: "ok" | "denied" | "error") => audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action, recordId, outcome });
+  try {
+    const raw = useMock(c.env, c.req.url) ? mockDogChange(path, body) : await apex<unknown>(c.env, s, "POST", path, undefined, body, DOGS_BASE);
+    const d = await profile(c, raw);
+    if (dogId) same(d.id, dogId);
+    await log("ok");
+    return c.json(d);
+  } catch (e) {
+    await log(e instanceof SalesforceError && e.code === "forbidden" ? "denied" : "error");
+    return trouble(c, e);
+  }
+}
+const onlyKeys = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> => b !== null && Object.keys(b).every((k) => keys.includes(k));
+
+dogs.post("/heat/:heatId/seen", requireAppWrite, async (c) => {
+  const heat = c.req.param("heatId");
+  return validId(c, heat) ? change(c, "dog.heat_seen", "/heat/seen", heat, { heat }) : c.json({ error: "bad_request" }, 400);
+});
+dogs.post("/heat/:heatId/remove", requireAppWrite, async (c) => {
+  const heat = c.req.param("heatId");
+  return validId(c, heat) ? change(c, "dog.heat_removed", "/heat/remove", heat, { heat }) : c.json({ error: "bad_request" }, 400);
+});
+
+dogs.post("/:id/heat", requireAppWrite, async (c) => {
+  const id = c.req.param("id"), b = await jsonObject(c);
+  if (!validId(c, id) || !onlyKeys(b, ["on", "signs", "note"])) return c.json({ error: "bad_request" }, 400);
+  const h = heatFrom(b, etToday());
+  return h ? change(c, "dog.heat_added", "/heat", id, { dog: id, ...h }, id) : c.json({ error: "bad_details" }, 400);
+});
+
+dogs.post("/:id/parents", requireAppWrite, async (c) => {
+  const id = c.req.param("id"), b = await jsonObject(c);
+  if (!validId(c, id) || !onlyKeys(b, ["sire", "dam"])) return c.json({ error: "bad_request" }, 400);
+  const ok = (x: unknown) => x === null || (typeof x === "string" && validId(c, x));
+  if (!ok(b.sire) || !ok(b.dam)) return c.json({ error: "bad_request" }, 400);
+  if (b.sire !== null && b.sire === b.dam) return c.json({ error: "same_dog" }, 400);
+  return change(c, "dog.parents", "/parents", id, { dog: id, sire: b.sire, dam: b.dam }, id);
+});

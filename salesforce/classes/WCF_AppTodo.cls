@@ -25,7 +25,7 @@
 global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
-        'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads',
+        'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads', 'heats',
         'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
@@ -95,6 +95,7 @@ global with sharing class WCF_AppTodo {
         if (k == 'weeklyChecks') return weeklyChecks();
         if (k == 'quizzes') return quizzes();
         if (k == 'uploads') return uploads();
+        if (k == 'heats') return heats();
         if (k == 'posts') return FeatureManagement.checkPermission(WCF_Forum.PERM) ? SYS.posts() : null;
         if (k == 'volunteerHours') return volunteerHours();
         if (k == 'hoursToApprove') return hoursToApprove();
@@ -247,6 +248,18 @@ global with sharing class WCF_AppTodo {
         for (WCF_Handler_Upload__c u : [SELECT Handler__c, CreatedDate FROM WCF_Handler_Upload__c WHERE Seen_By_Staff__c = false
                 WITH USER_MODE ORDER BY CreatedDate ASC LIMIT 1000]) if (!WCF_AppSafety.isOwn(u.Handler__c)) at.add(u.CreatedDate);
         return tally(at);
+    }
+
+    /** Dogs whose handler marked a heat that no one on staff has marked seen. The dog and the day, never the note. */
+    static List<Object> heats() {
+        if (!WCF_AppDogs.mayChange()) return null;
+        List<Object> rows = new List<Object>();
+        for (WCF_Dog_Heat__c h : [SELECT Id, Dog__c, Dog__r.Name, Handler__c, Handler__r.Name, First_Signs_On__c FROM WCF_Dog_Heat__c WHERE Seen_By_Staff__c = false AND Dog__c != null
+                WITH USER_MODE ORDER BY First_Signs_On__c ASC LIMIT :MAX_ROWS]) {
+            if (WCF_AppSafety.isOwn(h.Handler__c)) continue;
+            rows.add(new Map<String, Object>{ 'id' => h.Id, 'dogId' => h.Dog__c, 'dog' => h.Dog__r.Name, 'who' => h.Handler__r == null ? null : h.Handler__r.Name, 'since' => ymd(h.First_Signs_On__c) });
+        }
+        return rows;
     }
 
     // =========================== community relations ===========================

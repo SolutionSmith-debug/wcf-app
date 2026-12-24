@@ -15,6 +15,8 @@ import { ClassSlidesPage } from "./pages/ClassSlidesPage";
 import { PresentPage, SlideShowPage } from "./pages/PresentPage";
 import { FormTimePage } from "./pages/FormTimePage";
 import { ServiceDogPage } from "./pages/ServiceDogPage";
+import { DogsPage } from "./pages/DogsPage";
+import { DogProfilePage } from "./pages/DogProfilePage";
 import { HandlerPracticePage } from "./pages/HandlerPracticePage";
 import { HandlerUploadsPage } from "./pages/HandlerUploadsPage";
 import { SummaryPage } from "./pages/SummaryPage";
@@ -85,6 +87,8 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "progress" && <ProgressPage group={route.group} area={route.area} point={route.point} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
       {route.name === "dogReview" && <DogReviewPage key={route.id} id={route.id} />}
+      {route.name === "dogs" && <DogsPage tab={route.tab} />}
+      {route.name === "dog" && <DogProfilePage key={route.id} id={route.id} />}
       {route.name === "handlerUploads" && <HandlerUploadsPage show={route.show} />}
       {route.name === "handlerPractice" && <HandlerPracticePage weeks={route.weeks} />}
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}

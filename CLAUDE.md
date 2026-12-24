@@ -162,6 +162,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A dog has one photo (Seth, Dec 23 2026: "The dogs should have pictures too"; `worker/dog-photo.ts`, `src/components/DogPhoto.tsx`, Apex `WCF_DogPhoto`): a
   Salesforce File on the Dog, not R2. Its handler changes it on My dog; staff who look after handlers' uploads do on Handler practice, by a sealed ref. It
   stays with the dog, so it must never show a person.
+- Heats, labs and travel (Seth and A.J., Dec 24 2026): the handler's "Health and travel" (`/member/dog-health`, `worker/dog-health.ts`, Apex `WCF_MemberDogHealth`) has no
+  menu line: My dog links to it. Files still go in through My dog's record form. Staff: `/service-dog/dogs` (`worker/dogs.ts`, Apex `WCF_AppDogs`), with a heat calendar and a
+  page for each dog with its family. The expected date is worked out only in `src/lib/dog-health.ts`, shown 2 and 3 weeks either side, always called an estimate. No
+  accepted or "normal" lab value anywhere until WCF brings them, and the app never says what a result means. A dog's parents are its litter's, so changing
+  them changes the whole litter. Someone who has a dog later sees the days of its heats only. Never an agent tool. The log gets the step and record, never a sign, note or result.
 - Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
 
 ## Volunteer and donor accounts (Seth, Dec 23 2026)

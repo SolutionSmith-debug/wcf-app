@@ -61,6 +61,16 @@ Sandbox (LetterFix) first; Production only after sign-off.
     Video Approved is ticked, and in a sandbox before that, marked as a draft.
   - A dog's photo: `classes/WCF_DogPhoto.cls` (no route; `WCF_MemberHandler` and `WCF_AppHandler` call it at `dog-photo`). A File titled
     "Dog photo (WCF app)" on the Dog. Deploy it before those two classes. Delete the File to take a photo down.
+  - Heats, lab results and family (Seth and A.J., Dec 24 2026): `objects/WCF_Dog_Heat__c` is one heat a handler or staff marked: the dog,
+    who marked it, the day of the first signs, what was seen, a note, and whether staff have seen it. `objects/WCF_Dog_Test__c` is one
+    line of a lab result, under its upload: what was tested for and what the paper says. No accepted values anywhere until WCF brings
+    them. Two new values in `Category__c`: Lab result and Travel form. `classes/WCF_DogHealth.cls` holds the rules both sides share (one heat
+    in six weeks, none for a male dog). `WCF_MemberDogHealth` (`/services/apexrest/wcfmemberdoghealth/v1/*`) is the member service user's:
+    a handler's own dogs, heats and papers. `WCF_AppDogs` (`/services/apexrest/wcfappdogs/v1/*`) is the staff Dogs pages: every dog, one
+    dog with its handlers, heats, papers and family. The family comes from the litters: a dog's parents are its litter's Sire and Dam, so
+    setting them sets them for the whole litter. Whoever may mark a heat seen (`WCF_Handler_Uploads`) may add heats and set parents.
+    Deploy order: the two objects and the Category values, `WCF_MemberHandler`, `WCF_DogHealth`, `WCF_MemberDogHealth`, `WCF_AppDogs`,
+    `WCF_AppTodo`, `WCF_BoardShare`, the tests, `WCF_Handler_Uploads`, then class access for the two routes.
   - Deploy order for these: the two fields and the Practice Session, Command Level and Command Lesson objects, the classes, the tests, then
     `WCF_Handler_Uploads`.
 - `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`
@@ -206,7 +216,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
   repository. `src/lib/form.ts` describes its shape. The app keeps the application closed until the Worker variable
   `MEMBER_APPLY` is "1"; set it only after all of the above is in that org.
-- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberMakeupLink`, `WCF_MemberFromWcf`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberDogHealth`, `WCF_MemberMakeupLink`, `WCF_MemberFromWcf`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
   `WCF_MemberForum`, `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberPostClass`, `WCF_MemberSignup`,
   `WCF_MemberTraining`) and nothing else. For the
   service user only.

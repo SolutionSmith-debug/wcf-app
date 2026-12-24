@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One heat cycle of a female dog: the first day someone saw signs of it. Marked by the dog&apos;s handler in the WCF web app, or by staff on the dog&apos;s page. The app works out the dates around it and an estimate of the next one; nothing worked out is stored here.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Dog Heat</label>
+    <nameField>
+        <displayFormat>HEAT-{00000}</displayFormat>
+        <label>Dog Heat Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Dog Heats</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

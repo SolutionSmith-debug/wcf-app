@@ -70,6 +70,16 @@
                 <label>Insurance</label>
             </value>
             <value>
+                <fullName>Lab result</fullName>
+                <default>false</default>
+                <label>Lab result</label>
+            </value>
+            <value>
+                <fullName>Travel form</fullName>
+                <default>false</default>
+                <label>Travel form</label>
+            </value>
+            <value>
                 <fullName>Other</fullName>
                 <default>false</default>
                 <label>Other</label>

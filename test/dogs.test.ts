@@ -1,0 +1,199 @@
+// The Dogs pages and "Health and travel": how the next heat is worked out, what staff get and may change, and what is refused.
+import { env } from "cloudflare:test";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { call, cookieFrom, makeEnv } from "./helpers";
+import { json, outside } from "./member-helpers";
+import { heatFrom, testsIn } from "../worker/dog-health";
+import { shapeDog, shapeDogs } from "../worker/dogs";
+import { USUAL_GAP, heatNow, nextHeat, plusDays, type DogList, type DogProfile, type MemberDogHealth } from "../src/lib/dog-health";
+
+const APP = "https://app.warriorschoice.org", LOCAL = "http://localhost:5173";
+const ORG = "00DWK000000TEST1AA", STAFF = "005WK000000TEST1AA", SF = "https://example--sandbox.sandbox.my.salesforce.com";
+const DOG = "a0XWK0000000DOGAAA", DAD = "a0XWK0000000DADAAA", MOM = "a0XWK0000000MOMAAA", HEAT = "a0XWK00000HEAT1AAA";
+const E = () => makeEnv({ DEV_MOCK: "0", SF_ORG_ID: ORG });
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+
+describe("when the next heat is expected", () => {
+  it("two weeks, then three, either side of the usual gap while only one is marked", () => {
+    const n = nextHeat(["2026-01-01"])!;
+    expect([n.own, n.gap]).toEqual([false, USUAL_GAP]);
+    expect(n.span).toEqual({ day: "2026-08-02", nearFrom: "2026-07-19", nearTo: "2026-08-16", wideFrom: "2026-07-12", wideTo: "2026-08-23" });
+    expect(nextHeat([])).toBeNull();
+  });
+
+  it("the dog's own average once there are two, whatever order they come in, leaving out a missed one", () => {
+    expect(nextHeat(["2026-07-01", "2026-01-02"])).toMatchObject({ own: true, gap: 180, span: { day: "2026-12-28" } });
+    // Two years with nothing marked is not her pattern.
+    expect(nextHeat(["2024-01-01", "2026-01-01"])).toMatchObject({ own: false, gap: USUAL_GAP });
+    expect(nextHeat(["2024-01-01", "2026-01-01", "2026-07-20"])).toMatchObject({ own: true, gap: 200 });
+  });
+
+  it("says where a dog is today, and never calls a passed estimate a heat", () => {
+    expect(heatNow([], "2026-01-01")).toEqual({ state: "none" });
+    expect(heatNow(["2026-01-01"], "2026-01-01")).toMatchObject({ state: "in", dayNumber: 1 });
+    expect(heatNow(["2026-01-01"], "2026-01-22")).toMatchObject({ state: "in", dayNumber: 22 });
+    expect(heatNow(["2026-01-01"], "2026-01-23").state).toBe("later");
+    expect(heatNow(["2026-01-01"], "2026-07-12").state).toBe("soon");
+    expect(heatNow(["2026-01-01"], "2026-08-24").state).toBe("past");
+  });
+});
+
+describe("what someone sends", () => {
+  it("a heat: a real day up to today, signs from the list, a short note", () => {
+    const ok = { on: "2026-12-01", signs: ["Bleeding"], note: "  two\nlines " };
+    expect(heatFrom(ok, "2026-12-24")).toEqual({ on: "2026-12-01", signs: ["Bleeding"], note: "two lines" });
+    for (const bad of [{ on: "2026-12-25" }, { on: "2026-02-30" }, { on: "1990-01-01" }, { on: null }, { signs: ["Limping"] }, { signs: "Bleeding" }, { note: "x".repeat(501) }, { note: 5 }])
+      expect(heatFrom({ ...ok, ...bad }, "2026-12-24"), JSON.stringify(bad)).toBeNull();
+  });
+  it("lab lines: a name each, at most 40", () => {
+    expect(testsIn([{ test: " Heartworm ", result: "Negative", normal: "leak" }, { test: "", result: "x" }, "no"])).toEqual([{ test: "Heartworm", result: "Negative" }]);
+    expect(testsIn(Array.from({ length: 60 }, () => ({ test: "a" })))).toHaveLength(40);
+  });
+});
+
+const fact = (id: string, name: string, sex: string) => ({ id, name, sex, status: "Retired", breed: null, bornOn: "2020-02-02", ownerPhone: "leak" });
+const dog = (over: Record<string, unknown> = {}) => ({
+  ...fact(DOG, "Luna", "Female"), photo: true, chip: "985", programId: "D-1", mayChange: true, secret: "leak",
+  handlers: [{ personId: "003WK000000TESTAAA", name: "Ann Example", status: "Active", on: "2026-01-01", now: true, email: "leak@example.org" }, { personId: "bad", name: "leak" }],
+  heats: [{ id: HEAT, on: "2026-12-01", signs: ["Bleeding", "leak"], note: "n", seen: false, byHandler: "Ann Example", byStaff: false }],
+  papers: [{ id: "a0XWK000000PAPERAA", category: "Lab result", takenOn: "2026-11-01", documentId: "069WK00000TEST1AAA", tests: [{ test: "Heartworm", result: "Negative" }] }],
+  family: {
+    litter: { name: "Litter A", bornOn: "2020-02-02" }, sire: { ...fact(DAD, "Duke", "Male"), sire: null, dam: fact(MOM, "Freya", "Female") }, dam: null,
+    siblings: [{ ...fact(MOM, "Sage", "Female"), kin: "littermate" }, { ...fact(DAD, "Odd", "Male"), kin: "cousin" }], puppies: [{ ...fact(DAD, "Pip", "Male"), withId: MOM, withName: "Atlas" }], grandpuppies: [],
+  },
+  ...over,
+});
+
+describe("what staff get", () => {
+  it("only the known fields, and no heats for a male dog", () => {
+    const d = shapeDog(dog(), SF);
+    expect(JSON.stringify(d)).not.toContain("leak");
+    expect(d.handlers).toHaveLength(1);
+    expect(d.heats[0].signs).toEqual(["Bleeding"]);
+    expect(d.papers[0].fileUrl).toBe(`${SF}/lightning/r/ContentDocument/069WK00000TEST1AAA/view`);
+    expect(d.family.siblings.map((s) => s.name)).toEqual(["Sage"]);
+    expect(d.family.sire?.dam?.name).toBe("Freya");
+    expect(shapeDog(dog({ sex: "Male" }), SF).heats).toEqual([]);
+    expect(shapeDogs({ dogs: [{ ...fact(DAD, "Duke", "Male"), heats: [{ on: "2026-01-01" }] }, { id: "bad" }] })).toMatchObject({ mayChange: false, dogs: [{ name: "Duke", heats: [] }] });
+  });
+});
+
+let sent: { path: string; body: unknown }[] = [];
+async function signIn(answer: () => Response) {
+  sent = [];
+  outside((u, init) => {
+    if (u.href === "https://test.salesforce.com/services/oauth2/token")
+      return json({ access_token: "access-1", refresh_token: "refresh-1", instance_url: SF, id: `https://test.salesforce.com/id/${ORG}/${STAFF}` });
+    if (u.href.startsWith("https://test.salesforce.com/id/")) return json({ user_id: STAFF, organization_id: ORG, display_name: "Pat Staff", active: true });
+    if (u.pathname.includes("/wcfappdogs/v1/")) {
+      sent.push({ path: u.pathname.split("/v1")[1] + u.search, body: init?.body ? JSON.parse(String(init.body)) : null });
+      return answer();
+    }
+    return json({ error: "unexpected" }, 500);
+  });
+  const start = await call(E(), `${APP}/auth/login`);
+  const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+  return cookieFrom(await call(E(), `${APP}/auth/callback?code=abc&state=${encodeURIComponent(state)}`));
+}
+const post = (cookie: string, path: string, b: unknown = {}, write = true) => call(E(), `${APP}/api/dogs/${path}`, { cookie, write, method: "POST", body: JSON.stringify(b) });
+const logged = async () => (await env.DB.prepare("SELECT action, record_id, outcome, detail FROM audit_log WHERE action LIKE 'dog.%' ORDER BY id").all<Record<string, unknown>>()).results;
+
+afterEach(async () => { vi.restoreAllMocks(); await env.DB.prepare("DELETE FROM audit_log").run(); });
+
+describe("the staff routes", () => {
+  it("need a sign-in, and the app's own header to change anything", async () => {
+    expect((await call(E(), `${APP}/api/dogs`)).status).toBe(401);
+    const ck = await signIn(() => json(dog()));
+    expect((await post(ck, `heat/${HEAT}/seen`, {}, false)).status).toBe(403);
+    expect(sent).toEqual([]);
+  });
+
+  it("answer for the dog asked for, with a photo ref and no other dog's record", async () => {
+    let answer: unknown = dog();
+    const ck = await signIn(() => json(answer));
+    const d = await (await call(E(), `${APP}/api/dogs/${DOG}`, { cookie: ck })).json<DogProfile & { photo?: boolean }>();
+    expect([d.id, typeof d.photoRef, d.photo]).toEqual([DOG, "string", undefined]);
+    answer = { ...dog(), id: DAD };
+    expect((await call(E(), `${APP}/api/dogs/${DOG}`, { cookie: ck })).status).toBe(502);
+    expect((await call(E(), `${APP}/api/dogs/not-an-id`, { cookie: ck })).status).toBe(400);
+  });
+
+  it("send each change on, and log the step and the record only", async () => {
+    const ck = await signIn(() => json(dog()));
+    expect((await post(ck, `${DOG}/heat`, { on: today(), signs: ["Swelling"], note: "private words" })).status).toBe(200);
+    expect((await post(ck, `heat/${HEAT}/seen`)).status).toBe(200);
+    expect((await post(ck, `heat/${HEAT}/remove`)).status).toBe(200);
+    expect((await post(ck, `${DOG}/parents`, { sire: DAD, dam: null })).status).toBe(200);
+    expect(sent).toEqual([
+      { path: "/heat", body: { dog: DOG, on: today(), signs: ["Swelling"], note: "private words" } },
+      { path: "/heat/seen", body: { heat: HEAT } },
+      { path: "/heat/remove", body: { heat: HEAT } },
+      { path: "/parents", body: { dog: DOG, sire: DAD, dam: null } },
+    ]);
+    const rows = await logged();
+    expect(rows.map((r) => [r.action, r.record_id, r.outcome])).toEqual([
+      ["dog.heat_added", DOG, "ok"], ["dog.heat_seen", HEAT, "ok"], ["dog.heat_removed", HEAT, "ok"], ["dog.parents", DOG, "ok"],
+    ]);
+    expect(JSON.stringify(rows)).not.toMatch(/private|Swelling/);
+  });
+
+  it("refuse what can't be right before Salesforce hears of it", async () => {
+    const ck = await signIn(() => json(dog()));
+    expect((await post(ck, `${DOG}/heat`, { on: plusDays(today(), 1), signs: [], note: "" })).status).toBe(400);
+    expect((await post(ck, `${DOG}/heat`, { on: today(), signs: [], note: "", seen: true })).status).toBe(400);
+    expect((await post(ck, `${DOG}/parents`, { sire: DAD })).status).toBe(400);
+    expect((await post(ck, `${DOG}/parents`, { sire: "x", dam: null })).status).toBe(400);
+    expect(await (await post(ck, `${DOG}/parents`, { sire: DAD, dam: DAD })).json()).toEqual({ error: "same_dog" });
+    expect(sent).toEqual([]);
+  });
+
+  it("pass on a reason staff can act on, and nothing else Salesforce says", async () => {
+    let no = "own_family";
+    const ck = await signIn(() => json({ error: no }, 400));
+    expect(await (await post(ck, `${DOG}/parents`, { sire: DAD, dam: MOM })).json()).toEqual({ error: "own_family" });
+    no = "some_inner_detail";
+    expect(await (await post(ck, `${DOG}/parents`, { sire: DAD, dam: MOM })).json()).toEqual({ error: "rejected" });
+    expect((await logged()).every((r) => r.outcome === "error")).toBe(true);
+  });
+});
+
+describe("sample dogs, on localhost", () => {
+  it("follow the same rules: one heat in six weeks, no dog its own ancestor", async () => {
+    const e = makeEnv({ DEV_MOCK: "1" });
+    const cookie = cookieFrom(await call(e, `${LOCAL}/auth/login?return=/`));
+    const get = async <T>(path: string) => (await call(e, `${LOCAL}/api/dogs${path}`, { cookie })).json<T>();
+    const send = (path: string, b: unknown) => call(e, `${LOCAL}/api/dogs/${path}`, { cookie, write: true, method: "POST", body: JSON.stringify(b) });
+    const all = await get<DogList>("");
+    const by = Object.fromEntries(all.dogs.map((d) => [d.name, d]));
+    const luna = await get<DogProfile>(`/${by.Luna.id}`);
+    expect(luna.family.sire?.name).toBe("Duke");
+    expect(luna.family.dam?.sire?.name).toBe("Titan");
+    expect(luna.family.siblings.map((s) => [s.name, s.kin])).toEqual([["Bear", "littermate"], ["Sage", "littermate"], ["Rex", "half"]]);
+    expect(luna.family.puppies.map((p) => [p.name, p.withName])).toEqual([["Juniper", "Atlas"], ["Cooper", "Atlas"]]);
+    expect(await (await send(`${by.Luna.id}/heat`, { on: today(), signs: [], note: "" })).json()).toEqual({ error: "already_marked" });
+    expect(await (await send(`${by.Duke.id}/heat`, { on: today(), signs: [], note: "" })).json()).toEqual({ error: "male_dog" });
+    expect(await (await send(`${by.Luna.id}/parents`, { sire: by.Cooper.id, dam: null })).json()).toEqual({ error: "own_family" });
+    expect((await send(`${by.Scout.id}/parents`, { sire: by.Atlas.id, dam: by.Willow.id })).status).toBe(200);
+    expect((await get<DogProfile>(`/${by.Atlas.id}`)).family.puppies.map((p) => p.name)).toContain("Scout");
+  });
+
+  it("and the sample handler marks a heat, takes it back, and says what a lab result tested", async () => {
+    const e = makeEnv({ DEV_MOCK: "1" });
+    const set = (await call(e, `${LOCAL}/api/member/sample`)).headers as unknown as { getSetCookie(): string[] };
+    const cookie = set.getSetCookie().map((x) => x.split(";")[0]).join("; ");
+    const send = async (path: string, b: unknown) => {
+      const r = await call(e, `${LOCAL}/api/member/dog-health${path}`, { cookie, write: true, method: "POST", body: JSON.stringify(b) });
+      return { status: r.status, d: await r.json<MemberDogHealth & { error?: string }>() };
+    };
+    const first = await (await call(e, `${LOCAL}/api/member/dog-health`, { cookie })).json<MemberDogHealth>();
+    expect(first.dogs.map((d) => [d.name, d.heats.map((h) => h.canRemove)])).toEqual([["Ranger", [false, false]]]);
+    const marked = await send("/heat", { dog: first.dogs[0].ref, on: today(), signs: ["Swelling"], note: "" });
+    expect(marked.d.dogs[0].heats[0]).toMatchObject({ on: today(), signs: ["Swelling"], canRemove: true });
+    expect((await send("/heat", { dog: first.dogs[0].ref, on: today(), signs: [], note: "" })).d).toEqual({ error: "already_marked" });
+    expect((await send("/heat/remove", { heat: marked.d.dogs[0].heats[0].ref })).d.dogs[0].heats).toHaveLength(2);
+    const lab = first.dogs[0].papers.find((p) => p.category === "Lab result")!;
+    const tested = await send("/tests", { paper: lab.ref, tests: [{ test: "Giardia", result: null }] });
+    expect(tested.d.dogs[0].papers.find((p) => p.category === "Lab result")!.tests).toEqual([{ test: "Giardia", result: null }]);
+    expect((await send("/tests", { paper: lab.ref, tests: [{ test: "Giardia", result: null, normal: "x" }] })).status).toBe(400);
+  });
+});

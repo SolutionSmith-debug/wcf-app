@@ -82,7 +82,7 @@ export function cleanStaffUploads(x: unknown, instanceUrl: string): StaffUploads
 }
 
 const DOC_ID = /^069[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$/;
-const docUrl = (x: unknown, instanceUrl: string) => (typeof x === "string" && DOC_ID.test(x) ? new URL(`/lightning/r/ContentDocument/${x}/view`, instanceUrl).href : null);
+export const docUrl = (x: unknown, instanceUrl: string) => (typeof x === "string" && DOC_ID.test(x) ? new URL(`/lightning/r/ContentDocument/${x}/view`, instanceUrl).href : null);
 
 /** A Salesforce id (or, for sample data on localhost, a sample id). */
 const idOf = (x: unknown, sample: boolean): string | null => (typeof x === "string" && (isSfId(x) || (sample && isSampleId(x))) ? x : null);
@@ -230,14 +230,14 @@ handlerStaff.get("/due", async (c) => {
   }
 });
 
-/** A dog's Salesforce Id never reaches the browser: staff get a ref that opens that dog's photo, for them alone. */
+/** Staff get a ref that opens one dog's photo, for them alone. Also on a dog's own page (dogs.ts). */
 interface DogTicket { p: "staffdog"; u: string; i: string; x: number }
 const DOG_REF_S = 12 * 3600;
+export const sealDog = (c: C, id: string): Promise<string> =>
+  seal(c.env.TOKEN_ENC_KEY, JSON.stringify({ p: "staffdog", u: c.get("session").sfUserId, i: id, x: now() + DOG_REF_S } satisfies DogTicket));
 const sealDogs = async (c: C, d: StaffPractice): Promise<StaffPractice> => ({
   ...d,
-  rows: await Promise.all(d.rows.map(async (r) => ({
-    ...r, dogRef: await seal(c.env.TOKEN_ENC_KEY, JSON.stringify({ p: "staffdog", u: c.get("session").sfUserId, i: r.dogRef, x: now() + DOG_REF_S } satisfies DogTicket)),
-  }))),
+  rows: await Promise.all(d.rows.map(async (r) => ({ ...r, dogRef: await sealDog(c, r.dogRef) }))),
 });
 async function openDog(c: C): Promise<string | null> {
   const ref = c.req.param("ref") ?? "";

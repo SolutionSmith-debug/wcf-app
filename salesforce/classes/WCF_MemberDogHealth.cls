@@ -1,0 +1,131 @@
+/**
+ * WCF_MemberDogHealth: a dog handler's "Health and travel" page in the WCF web app.
+ *
+ *   GET  /services/apexrest/wcfmemberdoghealth/v1/health?contact=<Contact Id>   their dogs, each dog's heats, and the shots,
+ *                                                                               licenses, lab results and travel forms they sent
+ *   POST /services/apexrest/wcfmemberdoghealth/v1/heat         {contact, dog, on, signs, note}   first signs of a heat
+ *   POST /services/apexrest/wcfmemberdoghealth/v1/heat/remove  {contact, heat}    their own, until staff have seen it
+ *   POST /services/apexrest/wcfmemberdoghealth/v1/tests        {contact, upload, tests: [{test, result}]}   what a lab result
+ *                                                                               they sent was tested for (replaces the list)
+ *
+ * The same rules as WCF_MemberHandler, whose refs and uploads it works with: run by the one member service user (permission
+ * set WCF_Member_Service), "without sharing" on purpose, the Contact from the member's own session, only dogs on a Pending
+ * or Active placement, and every answer names the Contact it is for. A heat another handler or staff marked shows its day
+ * only, never who marked it or the note. Papers are the ones this person sent. No accepted or normal lab values anywhere.
+ * Contract mirrored in the app's worker/dog-health.ts.
+ */
+@RestResource(urlMapping='/wcfmemberdoghealth/v1/*')
+global without sharing class WCF_MemberDogHealth {
+    public static final Integer TESTS_MAX = 40, TEXT_MAX = 80;
+    static final Set<String> PAPERS = new Set<String>{ 'Vaccination record', 'License or registration', 'Lab result', 'Travel form' };
+
+    @HttpGet
+    global static void doGet() {
+        RestRequest req = RestContext.request;
+        try {
+            if (route(req) != 'health') throw WCF_MemberHandler.fail(404, 'not_found');
+            send(200, health(WCF_MemberHandler.who(req.params.get('contact')).Id));
+        } catch (WCF_MemberHandler.StopException s) {
+            send(s.status, err(s.code));
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'WCF_MemberDogHealth ' + e.getTypeName() + ': ' + e.getMessage());
+            send(500, err('server_error'));
+        }
+    }
+
+    @HttpPost
+    global static void doPost() {
+        RestRequest req = RestContext.request;
+        Savepoint sp = Database.setSavepoint();
+        try {
+            Map<String, Object> b = body(req);
+            Id cid = WCF_MemberHandler.who(str(b.get('contact'))).Id;
+            String r = route(req);
+            if (r == 'heat') WCF_DogHealth.addHeat(WCF_MemberHandler.theirDog(cid, str(b.get('dog'))), cid, str(b.get('on')), b.get('signs'), str(b.get('note')));
+            else if (r == 'heat/remove') removeHeat(cid, b.get('heat'));
+            else if (r == 'tests') saveTests(cid, b);
+            else throw WCF_MemberHandler.fail(404, 'not_found');
+            send(200, health(cid));
+        } catch (WCF_MemberHandler.StopException s) {
+            Database.rollback(sp);
+            send(s.status, err(s.code));
+        } catch (WCF_DogHealth.NoException n) {
+            Database.rollback(sp);
+            send(400, err(n.code));
+        } catch (Exception e) {
+            Database.rollback(sp);
+            System.debug(LoggingLevel.ERROR, 'WCF_MemberDogHealth ' + e.getTypeName() + ': ' + e.getMessage());
+            send(500, err('server_error'));
+        }
+    }
+
+    static Map<String, Object> health(Id cid) {
+        Set<Id> dogIds = new Set<Id>();
+        for (Placement__c p : WCF_MemberHandler.placements(cid)) dogIds.add(p.Dog__c);
+        List<Object> dogs = new List<Object>(), heats = new List<Object>(), papers = new List<Object>();
+        for (Dog__c d : [SELECT Id, Name, Sex__c FROM Dog__c WHERE Id IN :dogIds ORDER BY Name])
+            dogs.add(new Map<String, Object>{ 'id' => d.Id, 'name' => String.isBlank(d.Name) ? 'Your dog' : d.Name, 'sex' => d.Sex__c });
+        for (WCF_Dog_Heat__c h : [SELECT Id, Dog__c, Handler__c, First_Signs_On__c, Signs__c, Note__c, Seen_By_Staff__c FROM WCF_Dog_Heat__c
+                WHERE Dog__c IN :dogIds ORDER BY First_Signs_On__c DESC LIMIT 200]) {
+            Boolean mine = h.Handler__c == cid;
+            heats.add(new Map<String, Object>{ 'id' => h.Id, 'dogId' => h.Dog__c, 'on' => WCF_DogHealth.ymd(h.First_Signs_On__c), 'mine' => mine,
+                'signs' => mine ? WCF_DogHealth.parts(h.Signs__c) : new List<String>(), 'note' => mine ? h.Note__c : null, 'seen' => h.Seen_By_Staff__c });
+        }
+        for (WCF_Handler_Upload__c u : [SELECT Id, Dog__c, Category__c, Taken_On__c, Due_On__c, Due_For__c, File_Name__c, CreatedDate,
+                (SELECT Tested_For__c, Result__c FROM WCF_Dog_Tests__r ORDER BY Line__c, Name) FROM WCF_Handler_Upload__c
+                WHERE Handler__c = :cid AND Dog__c IN :dogIds AND Kind__c = 'Dog document' AND Category__c IN :PAPERS
+                ORDER BY Taken_On__c DESC NULLS LAST, CreatedDate DESC LIMIT 200])
+            papers.add(new Map<String, Object>{ 'id' => u.Id, 'dogId' => u.Dog__c, 'category' => u.Category__c, 'takenOn' => WCF_DogHealth.ymd(u.Taken_On__c),
+                'dueOn' => WCF_DogHealth.ymd(u.Due_On__c), 'dueFor' => u.Due_For__c, 'fileName' => u.File_Name__c, 'tests' => WCF_DogHealth.tests(u.WCF_Dog_Tests__r) });
+        return new Map<String, Object>{ 'contactId' => cid, 'handler' => !dogIds.isEmpty(), 'dogs' => dogs, 'heats' => heats, 'papers' => papers };
+    }
+
+    /** Their own mark, for a dog they have now, until staff have seen it. */
+    static void removeHeat(Id cid, Object raw) {
+        Id hid = WCF_DogHealth.idOf(raw, WCF_Dog_Heat__c.SObjectType);
+        List<WCF_Dog_Heat__c> hs = [SELECT Id, Seen_By_Staff__c FROM WCF_Dog_Heat__c WHERE Id = :hid AND Handler__c = :cid];
+        if (hid == null || hs.isEmpty()) throw WCF_MemberHandler.fail(404, 'not_found');
+        if (hs[0].Seen_By_Staff__c) throw WCF_MemberHandler.fail(400, 'already_seen');
+        WCF_DogHealth.removeHeat(hs[0].Id);
+    }
+
+    /** The lines on one lab result they sent. The whole list is replaced, so taking a line off the page takes it off here. */
+    static void saveTests(Id cid, Map<String, Object> b) {
+        Id uid = WCF_DogHealth.idOf(b.get('upload'), WCF_Handler_Upload__c.SObjectType);
+        List<WCF_Handler_Upload__c> us = [SELECT Id, Category__c FROM WCF_Handler_Upload__c WHERE Id = :uid AND Handler__c = :cid AND Kind__c = 'Dog document' FOR UPDATE];
+        if (uid == null || us.isEmpty()) throw WCF_MemberHandler.fail(404, 'not_found');
+        if (us[0].Category__c != 'Lab result' || !(b.get('tests') instanceof List<Object>)) throw WCF_MemberHandler.fail(400, 'bad_request');
+        List<Object> rows = (List<Object>) b.get('tests');
+        if (rows.size() > TESTS_MAX) throw WCF_MemberHandler.fail(400, 'bad_request');
+        List<WCF_Dog_Test__c> fresh = new List<WCF_Dog_Test__c>();
+        for (Object o : rows) {
+            Map<String, Object> t = o instanceof Map<String, Object> ? (Map<String, Object>) o : new Map<String, Object>();
+            String name = str(t.get('test')), result = str(t.get('result'));
+            if (String.isBlank(name) || name.length() > TEXT_MAX || (result != null && result.length() > TEXT_MAX)) throw WCF_MemberHandler.fail(400, 'bad_request');
+            fresh.add(new WCF_Dog_Test__c(Upload__c = uid, Tested_For__c = name.trim(), Result__c = String.isBlank(result) ? null : result.trim(), Line__c = fresh.size() + 1));
+        }
+        delete [SELECT Id FROM WCF_Dog_Test__c WHERE Upload__c = :uid];
+        insert fresh;
+    }
+
+    static String str(Object o) { return o instanceof String ? (String) o : null; }
+    static Map<String, Object> body(RestRequest req) {
+        try {
+            Object o = JSON.deserializeUntyped(req.requestBody == null ? '' : req.requestBody.toString());
+            if (o instanceof Map<String, Object>) return (Map<String, Object>) o;
+        } catch (Exception e) { throw WCF_MemberHandler.fail(400, 'bad_request'); }
+        throw WCF_MemberHandler.fail(400, 'bad_request');
+    }
+    static String route(RestRequest req) {
+        return req.requestURI == null ? '' : req.requestURI.substringBefore('?').substringAfter('/wcfmemberdoghealth/v1/').removeEnd('/').toLowerCase();
+    }
+    static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
+    static void send(Integer status, Object o) {
+        RestResponse res = RestContext.response;
+        if (res == null) return;
+        res.statusCode = status;
+        res.addHeader('Content-Type', 'application/json');
+        res.addHeader('Cache-Control', 'no-store');
+        res.responseBody = Blob.valueOf(JSON.serialize(o));
+    }
+}

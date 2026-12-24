@@ -18,6 +18,7 @@ import { CheckinPage } from "./CheckinPage";
 import { CertificatePage } from "./CertificatePage";
 import { ClassPage } from "./ClassPage";
 import { DogLessonsPage } from "./DogLessonsPage";
+import { DogHealthPage } from "./DogHealthPage";
 import { DogPage } from "./DogPage";
 import { FitnessPage } from "./FitnessPage";
 import { EventsPage } from "./Events";
@@ -83,8 +84,8 @@ function GoHome() {
   return <div className="boot" aria-busy="true" />;
 }
 
-const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", messages: "Messages", fromWcf: "Messages from WCF", dog: "My dog", practice: "Practice log", fitness: "Fitness", training: "Training", dogLessons: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor", shop: "Shop" };
-type SignedInPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop";
+const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", messages: "Messages", fromWcf: "Messages from WCF", dog: "My dog", dogHealth: "Health and travel", practice: "Practice log", fitness: "Fitness", training: "Training", dogLessons: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor", shop: "Shop" };
+type SignedInPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop";
 /** Pages every account has. The rest are for people WCF has in a program. */
 const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "shop", "help", "fitness", "account", "photo", "pass", "fromWcf"];
 
@@ -100,7 +101,7 @@ function SignedIn({ page, n, event, tab, lift, mine, view, command, session, onE
   const dog = useMemberRead(memberApi.handler, onEnd);
   const [changed, setHandler] = useState<HandlerInfo | null>(null);
   const handler = changed ?? dog.data ?? (dog.problem === "off" ? NO_DOG : null);
-  const dogDown = !handler && dog.problem === "down" && (page === "dog" || page === "practice" || page === "dogLessons");
+  const dogDown = !handler && dog.problem === "down" && (page === "dog" || page === "dogHealth" || page === "practice" || page === "dogLessons");
 
   // The next person to sign in here starts with an empty cart.
   useEffect(() => forgetCart, []);
@@ -115,7 +116,7 @@ function SignedIn({ page, n, event, tab, lift, mine, view, command, session, onE
   const waiting = !who.me && (page === "home" || !EVERYONE.includes(page));
 
   return (
-    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" ? "training" : page} handler={handler?.handler === true} community={session.communityOpen} fitness={session.fitnessOpen} shop={session.shopOpen} program={who.me?.program === true} place={place}>
+    <MemberFrame title={page === "home" && supporter ? "Home" : TITLES[page]} onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu={page === "dogLessons" ? "training" : page === "dogHealth" ? "dog" : page} handler={handler?.handler === true} community={session.communityOpen} fitness={session.fitnessOpen} shop={session.shopOpen} program={who.me?.program === true} place={place}>
       {session.noticesChanged && <NoticesChanged refresh={refresh} />}
       <Message msg={a.msg} />
       {waiting || lost || dogDown ? (who.down || dogDown ? (
@@ -150,6 +151,7 @@ function Pages({ page, n, event, tab, lift, mine, view, command, session, onEnd,
       {page === "messages" && <MessagesPage onEnd={onEnd} fitness={session.fitnessOpen} />}
       {page === "fromWcf" && <FromWcfPage onEnd={onEnd} program={me?.program === true} />}
       {page === "dog" && <DogPage info={handler} onEnd={onEnd} onChanged={setHandler} />}
+      {page === "dogHealth" && <DogHealthPage info={handler} onEnd={onEnd} />}
       {page === "practice" && <PracticePage info={handler} command={command} onEnd={onEnd} />}
       {page === "fitness" && <FitnessPage tab={tab ?? ""} lift={lift} mine={mine} community={session.communityOpen} onEnd={onEnd} />}
       {page === "training" && <TrainingPage n={n} view={view} drafts={session.dogLessonsOpen} onEnd={onEnd} />}
