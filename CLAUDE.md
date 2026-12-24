@@ -15,6 +15,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   only; the member side and the notices' text load apart too (`test/downloads.test.ts` checks it), so shared code takes WCF's name
   and links from `src/legal/links.ts`, never `content.tsx`. A list that can grow past 25 rows uses `src/components/FirstRows.tsx`,
   never for high-risk follow-ups or anything someone has to act on today.
+- Search answers as you type (Seth, Dec 23 2026), with no Search button: names from the 1st letter, email and phone from the 2nd. Looking someone up in
+  Salesforce uses `src/components/PersonFind.tsx`; anything else that asks a server uses `src/lib/useLiveSearch.ts`. The text goes in a POST body, never an
+  address. `WCF_AppViews.search` matches the start of a name, email part or phone part. Agents keep a 2-character minimum.
 - Side menus (Seth, Dec 23 2026): both can be hidden with "Hide menu" (`src/lib/useMenuHidden.ts`, `MenuFold`), remembered in that browser only;
   the cookies and member privacy notices say so. Phones keep their own menus.
 - Both menus are the person's own (Seth, Dec 23 2026; `src/components/OwnMenu.tsx`, `src/lib/own-menu.ts`): every group starts folded on

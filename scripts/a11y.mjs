@@ -155,6 +155,24 @@ const memberSteps = (t) => [
     await t.page.keyboard.type("sample");
     await t.page.waitForSelector("dialog.find .find-group");
   }],
+  ["/people (results while you type, no button)", async () => {
+    await t.go("/people");
+    await t.page.fill("#q", "o");
+    await t.page.waitForSelector("#q-results .hit, .rows .hit");
+    if (await t.page.locator("form.search button").count()) fail("the Search button is back");
+    if (/[?#]/.test(t.page.url())) fail("the search text reached the address");
+  }],
+  ["/check-in (walk-in search by phone)", async () => {
+    await t.go("/check-in/701SAMPLE000011AAA");
+    await t.page.fill("#walkin-q", "55");
+    await t.page.waitForSelector("#walkin-q >> xpath=ancestor::section//li");
+  }],
+  ["/large-events (adding someone to a table, while you type)", async () => {
+    await t.go("/large-events/a6PSAMPLE000001/tables");
+    const add = t.page.locator("section", { has: t.page.locator("#ep-add") });
+    await add.locator("input[type=search]").fill("jo");
+    await add.locator("li .hit").first().waitFor();
+  }],
   ["/people (menu hidden, and still hidden on the next page)", async () => {
     await t.go("/");
     await foldMenu(t.page, "hidden");
@@ -889,7 +907,6 @@ const memberSteps = (t) => [
     await t.go("/volunteers");
     const one = t.page.locator("section", { has: t.page.locator("#one-volunteer") });
     await one.locator("input[type=search]").fill("Jordan");
-    await one.locator("form button[type=submit]").first().click();
     await one.locator("button", { hasText: "Pick" }).first().click();
     await one.locator(".chip", { hasText: job }).click();
     if (shows === "#work-link") await one.locator("button", { hasText: "Copy the link" }).click();

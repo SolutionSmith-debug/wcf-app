@@ -81,14 +81,25 @@ private class WCF_AppToolsTest {
         Test.setFixedSearchResults(new List<Id>{ contactOf('ToolsAnn') });
         Map<String, Object> r = call('POST', 'find', null, new Map<String, Object>{ 'q' => 'Tools' });
         System.assertEquals(200, r.get('_status'));
-        System.assertEquals(1, ((List<Object>) r.get('people')).size());
+        // Everyone whose last name starts with it, once each, though the index answers with one of them too.
+        List<Object> people = (List<Object>) r.get('people');
+        System.assertEquals([SELECT COUNT() FROM Contact WHERE LastName LIKE 'Tools%'], people.size());
+        Set<Object> ids = new Set<Object>();
+        for (Object o : people) {
+            System.assert(((String) ((Map<String, Object>) o).get('name')).contains(' Tools'), String.valueOf(o));
+            ids.add(((Map<String, Object>) o).get('id'));
+        }
+        System.assertEquals(people.size(), ids.size());
         Map<String, Object> cohort = (Map<String, Object>) ((List<Object>) r.get('cohorts'))[0];
         System.assertEquals('Tools Test Cohort', cohort.get('name'));
         Map<String, Object> dog = (Map<String, Object>) ((List<Object>) r.get('dogs'))[0];
         System.assertEquals('ZZTEST Toolsdog', dog.get('name'));
         System.assertEquals('Zz ToolsDan', dog.get('handlerName'));
         System.assertEquals(contactOf('ToolsDan'), (Id) dog.get('handlerId'));
-        System.assertEquals(400, call('POST', 'find', null, new Map<String, Object>{ 'q' => 'a' }).get('_status'));
+        // One letter: names that start with it, so not "ZZTEST Toolsdog" for a T.
+        Map<String, Object> t = call('POST', 'find', null, new Map<String, Object>{ 'q' => 't' });
+        System.assertEquals('Tools Test Cohort', ((Map<String, Object>) ((List<Object>) t.get('cohorts'))[0]).get('name'));
+        for (Object o : (List<Object>) t.get('dogs')) System.assertNotEquals('ZZTEST Toolsdog', ((Map<String, Object>) o).get('name'));
         System.assertEquals(400, call('POST', 'find', null, new Map<String, Object>{ 'q' => '%%' }).get('_status'));
         System.assertEquals(400, call('POST', 'find', null, new Map<String, Object>()).get('_status'));
         // A wildcard is taken literally: "%" matches no cohort named "Tools...".

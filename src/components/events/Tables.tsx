@@ -1,9 +1,8 @@
-import { useId, useState, type FormEvent } from "react";
-import { api, errorText } from "../../lib/api";
+import { useId, useState } from "react";
 import { planErrorText } from "../../lib/event-plan-api";
 import { PLAN_MAX as MAX, atTable, type PlanGuest, type PlanPerson, type PlanSave, type PlanTable } from "../../lib/event-plan";
-import type { SearchData } from "../../lib/types";
 import { OpForm, type Field } from "../OpForm";
+import { PersonFind, whyFound } from "../PersonFind";
 import { Section } from "../Section";
 import { Face } from "./EventTabs";
 import { Adder, Remove } from "./PlanParts";
@@ -106,33 +105,17 @@ function Guest({ t, g }: { t: Tools; g: PlanGuest | PlanPerson }) {
 
 /** Someone who didn't sign up: found in Salesforce first, so nobody gets a second record, or only a name. */
 export function AddGuest({ t }: { t: Tools }) {
-  const [text, setText] = useState("");
-  const [found, setFound] = useState<{ q: string; data: SearchData | null; err: string | null } | null>(null);
   const id = useId(), here = new Set([...t.p.guests.map((g) => g.personId), ...t.p.people.map((x) => x.personId)]);
-  const search = (e: FormEvent) => {
-    e.preventDefault();
-    const q = text.trim();
-    if (q.length < 2) return setFound({ q, data: null, err: "Type at least 2 letters to search." });
-    api.people(q).then((data) => setFound({ q, data, err: null })).catch((x) => setFound({ q, data: null, err: errorText(x) }));
-  };
   return (
     <Section id="ep-add" title="Add someone" hint="Someone added from Salesforce joins the event's sign-up list too.">
-      <form className="search" role="search" onSubmit={search}>
-        <label htmlFor={id}>Find a person</label>
-        <div className="search-row"><input id={id} type="search" value={text} maxLength={80} autoComplete="off" placeholder="Name, email or phone" onChange={(e) => setText(e.target.value)} /><button type="submit" className="btn-line">Search</button></div>
-      </form>
-      {found?.err && <p className="error" role="alert">{found.err}</p>}
-      {found?.data?.people.length === 0 && <p className="empty">No one found for &ldquo;{found.q}&rdquo;. Add just their name below.</p>}
-      {found?.data && found.data.people.length > 0 && (
-        <ul className="rows">
-          {found.data.people.slice(0, 25).map((x) => (
-            <li key={x.id} className="ep-row">
-              <div><strong>{x.name}</strong><span className="row-meta">{x.place}</span></div>
-              {here.has(x.id) ? <span className="row-meta">Already on this event</span> : <button type="button" className="btn-line" disabled={t.busy} onClick={() => t.tap({ what: "seat", personId: x.id, tableId: null, seat: null }, `${x.name} is on the event.${t.p.large ? " Give them a table under \"No table yet\"." : ""}`)}>Add<span className="sr-only"> {x.name}</span></button>}
-            </li>
-          ))}
-        </ul>
-      )}
+      <PersonFind id={id} label="Find a person" none="Add just their name below." rowClass="ep-row">
+        {(x, name) => (
+          <>
+            <div><strong>{name}</strong><span className="row-meta">{[whyFound(x), x.place].filter(Boolean).join(" · ")}</span></div>
+            {here.has(x.id) ? <span className="row-meta">Already on this event</span> : <button type="button" className="btn-line" disabled={t.busy} onClick={() => t.tap({ what: "seat", personId: x.id, tableId: null, seat: null }, `${x.name} is on the event.${t.p.large ? " Give them a table under \"No table yet\"." : ""}`)}>Add<span className="sr-only"> {x.name}</span></button>}
+          </>
+        )}
+      </PersonFind>
       <Adder label="Add only a name">{(close) => <OpForm fields={[{ name: "name", label: "Guest's name", kind: "text", max: MAX.name, required: true, hint: "A plus-one, for example. Nothing about them shows to other guests." }]} submit="Add guest" text={planErrorText} onDone={close} run={(b) => t.save({ what: "seat", ...b, tableId: null, seat: null } as PlanSave).then(() => undefined)} />}</Adder>
     </Section>
   );
