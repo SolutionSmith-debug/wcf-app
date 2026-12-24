@@ -186,6 +186,22 @@ const memberSteps = (t) => [
     await t.go(t.page.viewportSize().width < 1000 ? "/menu" : "/service-dog");
     if (!(await t.page.locator(".om-pins a").count())) fail("the pinned page didn't stay pinned on the next page");
   }],
+  ["/person (a follow-up's form, its owner and the steps open)", async () => {
+    await t.go("/person/003SAMPLE0000003");
+    await t.page.click("text=Record what happened");
+    await t.page.click(".follow-up .update .radios label:nth-child(2)");
+    await t.page.waitForSelector("text=change its date instead");
+    await t.page.click(".fu-owner button[aria-expanded]");
+    // Pressed in the page: on a small phone the summary can sit under the bottom menu while the page is still settling.
+    await t.page.$eval(".program summary", (el) => el.click());
+    await t.page.waitForSelector(".program[open] .steps");
+  }],
+  ["/people (one step picked)", async () => {
+    await t.go("/people");
+    await t.page.click(".chip:has-text('Invited to intake')");
+    if (!t.page.url().endsWith("?stage=invited")) fail("the step picked isn't in the address");
+    if (await t.page.locator(".stage-rows > li").count() !== 2) fail("the People list isn't narrowed to one step");
+  }],
   ["/person (timeline, filtered)", async () => {
     await t.go("/person/003SAMPLE0000002");
     await t.page.waitForSelector(".timeline .tl-row");
