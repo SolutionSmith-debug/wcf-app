@@ -903,7 +903,7 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   (adding a Campaign Member for a walk-in), and V4S keeps the Contact's hour totals. Undo (within 12 hours) deletes a
   check-in made at the door, or puts a converted sign-up back to Confirmed.
 - New fields on Volunteer Hours: `Checked_In_At__c`, `Checked_Out_At__c` (date/time) and `Check_In_Method__c`
-  (Scan, Tap, Walk-in, Entered).
+  (Scan, Tap, Walk-in, Entered, and Logged for work outside an event, below).
 - `classes/WCF_AppEvents.cls` — `/services/apexrest/wcfevents/v1/*`, with sharing, run as the staff member:
   `events`, `event`, POST `checkin`, `undo`, `checkout`, `hours`, `hoursall`, `walkin`, GET/POST `log`, and
   `volunteers` (skills from `GW_Volunteers__Volunteer_Skills__c`, groups from `WCF_VolunteerSkills`). Sends names,
@@ -922,6 +922,25 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   Salesforce.
 Deploy: the three fields, `WCF_AppEvents`, the test, then the permission set. Needs `WCF_VolunteerSkills`,
 `WCF_AppSafety` and `WCF_AppApi` already there.
+
+### Work outside an event (Seth and A.J., Dec 23 2026)
+A volunteer logs hours for work that wasn't at an event, a super admin or community relations approves, changes or leaves
+them out (or enters them), and approved hours go on a certificate for the volunteer or their employer.
+- An entry is a Volunteer Hours record with `Work_Kind__c` filled in. Status Prospect = waiting (it counts nowhere),
+  Completed = approved, Canceled = not counted. Never "Web Sign Up": V4S has its own emails for that status.
+- Entries hang on one standing campaign, "Volunteer work outside events" (record type `Volunteers_Campaign`, no date, not
+  active, `App_Listing__c` Hidden), with one job. `WCF_VolunteerHours` makes both the first time and finds them by name, so
+  don't rename them. V4S puts everyone with hours on a campaign's member list; the class takes them off again, so this
+  work never shows as an event sign-up in the community relations reports.
+- Fields: `Work_Kind__c`, `Work_Place__c` (the app keeps the same lists, `src/lib/volunteer-hours.ts`), `Work_Details__c`,
+  `Submitted_At__c`, `Hours_Sent__c` (the hours as the volunteer sent them), `Reviewed_At__c`, `Reviewed_By__c`.
+- `classes/WCF_VolunteerHours.cls` — the rules. `classes/WCF_MemberHours.cls` + test — `/wcfmemberhours/v1/*`, for the member
+  service user: `mine`, POST `log`, `undo`. `classes/WCF_AppHours.cls` + test — `/wcfhours/v1/*`, for staff: `waiting`, `person`, POST
+  `approve`, `decline`, `add`. Needs `WCF_Super_Admin` or the community relations track, and `WCF_Volunteer_Staff`; never one's own hours.
+- `WCF_AppEvents` lists this work by its kind, `WCF_MemberEvents` too, and `WCF_AppTodo` has the area `hoursToApprove`.
+- Hours at a Private event are never on a volunteer's page or certificate.
+- Deploy order: the fields and the new `Check_In_Method__c` value, the three classes with `WCF_AppEvents`, `WCF_MemberEvents`, `WCF_AppTodo` and
+  the tests in one go, then `WCF_Volunteer_Staff` and `WCF_Member_Service`, then the app.
 
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.

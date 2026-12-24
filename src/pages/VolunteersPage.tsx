@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { eventErrorText, eventsApi } from "../lib/events-api";
 import type { HoursLog, VolunteerMatches, VolunteerOptions } from "../lib/events-types";
 import { addDays, dueDate, shortDate, timeOfDay, todayEt } from "../lib/format";
 import { onLink, volunteersHref, type VolunteersView } from "../lib/router";
 import { NOWHERE, areaName, stateOf } from "../lib/volunteer-areas";
 import { FirstRows } from "../components/FirstRows";
-import { PersonFind, whyFound } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
+import { PersonPicker, type Picked } from "../components/volunteers/PersonPicker";
 import { SkillsMap } from "../components/volunteers/SkillsMap";
+import { WorkHours } from "../components/volunteers/WorkHours";
 import { HoursForm, hoursText } from "./CheckInPage";
 import "../styles/events.css";
 
@@ -40,6 +41,8 @@ function Hours() {
     eventsApi.hoursLog().then((x) => live && setLog(x)).catch((e) => live && setErr(eventErrorText(e)));
     return () => { live = false; };
   }, []);
+  // Hours approved below count here. If it can't reload, the figures stay as they were.
+  const reload = useCallback(() => { eventsApi.hoursLog().then(setLog).catch(() => undefined); }, []);
 
   if (err) return <p className="error" role="alert">{err}</p>;
   if (!log) return <p className="empty">Loading hours…</p>;
@@ -54,6 +57,7 @@ function Hours() {
         {t.hoursToFill > 0 && <div className="ev-stat"><span className="ev-n">{t.hoursToFill}</span><span className="ev-l">check-ins without hours</span></div>}
       </div>
 
+      <WorkHours onChanged={reload} />
       <AddHours log={log} onSaved={setLog} />
 
       <Section id="top" title="Most hours in the last 12 months" count={log.top.length}>
@@ -66,7 +70,7 @@ function Hours() {
         )}
       </Section>
 
-      <Section id="recent-hours" title="Hours in the last 90 days" count={log.rows.length} hint="Newest first. Change hours on the event's check-in list.">
+      <Section id="recent-hours" title="Hours in the last 90 days" count={log.rows.length} hint="Newest first. Change an event's hours on its check-in list.">
         {log.rows.length === 0 ? <p className="empty">No hours in the last 90 days.</p> : (
           <FirstRows rows={log.rows} what="entries">
             {(shown) => (
@@ -90,12 +94,12 @@ function Hours() {
 }
 
 const num = (n: number) => (Math.round(n * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 });
-const howText = (m: string | null) => (m === "Scan" ? "pass scanned" : m === "Tap" ? "checked in" : m === "Walk-in" ? "walk-in" : m === "Entered" ? "added afterwards" : null);
+const howText = (m: string | null) => (m === "Scan" ? "pass scanned" : m === "Tap" ? "checked in" : m === "Walk-in" ? "walk-in" : m === "Entered" ? "added afterwards" : m === "Logged" ? "logged by the volunteer" : null);
 
 /** Hours someone gave on a past day: find the person, pick the event and day, give the hours. */
 function AddHours({ log, onSaved }: { log: HoursLog; onSaved: (l: HoursLog) => void }) {
   const today = log.today ?? todayEt();
-  const [who, setWho] = useState<{ id: string; name: string } | null>(null);
+  const [who, setWho] = useState<Picked | null>(null);
   const [eventId, setEventId] = useState("");
   const [day, setDay] = useState(today);
   const [busy, setBusy] = useState(false);
@@ -126,19 +130,8 @@ function AddHours({ log, onSaved }: { log: HoursLog; onSaved: (l: HoursLog) => v
   };
 
   return (
-    <Section id="add-hours" title="Add hours afterwards" hint="For someone who helped but wasn't checked in at the door.">
-      {who ? (
-        <p className="picked">Volunteer: <strong>{who.name}</strong> <button type="button" className="link-btn" onClick={() => setWho(null)}>Change</button></p>
-      ) : (
-        <PersonFind id="hours-q" label="Find the volunteer" none="Add new volunteers in Salesforce, or as a walk-in at an event." rowClass="vol-row">
-          {(p, name) => (
-            <>
-              <div className="vol-who"><span className="vol-name">{name}</span><span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span></div>
-              <div className="vol-acts"><button type="button" className="btn-line" aria-label={`Pick ${p.name}`} onClick={() => setWho({ id: p.id, name: p.name })}>Pick</button></div>
-            </>
-          )}
-        </PersonFind>
-      )}
+    <Section id="add-hours" title="Add hours for an event" hint="For someone who helped at an event but wasn't checked in at the door.">
+      <PersonPicker who={who} forWhat="to add event hours" onPick={setWho} />
       <div className="walkin-grid">
         <div className="field">
           <label htmlFor="hours-event">Event</label>

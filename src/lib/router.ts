@@ -10,7 +10,7 @@ import { EVENT_KEY } from "./member-events";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -231,6 +231,8 @@ export function parse(loc: Location): Route {
   if (p === "/join") return { name: "member", page: "join" };
   // A volunteer or donor creating an account without an invitation.
   if (p === "/signup") return { name: "member", page: "signup" };
+  // A volunteer's own link for logging hours. Who it is for comes after the #, so it never reaches a server log.
+  if (p === "/hours") return { name: "member", page: "hours" };
   if (p === "/member") return { name: "member", page: "home" };
   if (p === "/member/apply") return { name: "member", page: "apply" };
   if (p === "/member/signin" || p === "/member/reset") return { name: "member", page: p === "/member/signin" ? "signin" : "reset" };

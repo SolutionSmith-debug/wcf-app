@@ -33,9 +33,10 @@ export const whyFound = (p: SearchRow): string | null => (p.by === "email" ? "em
 /**
  * Find a person, answering while you type: every staff page that looks someone up in Salesforce uses this one.
  * children draws a row (inside its <li>); name is the person's name with the match marked, q what the answer is for.
+ * named tells the searches on one page apart for a screen reader.
  */
 export function PersonFind(props: {
-  id: string; label: string; none: string; rowClass?: string; titled?: boolean;
+  id: string; label: string; none: string; named?: string; rowClass?: string; titled?: boolean;
   children: (p: SearchRow, name: ReactNode, q: string) => ReactNode;
 }) {
   const { id, none } = props;
@@ -53,7 +54,7 @@ export function PersonFind(props: {
   const status = <p className="find-count" role="status">{said}</p>;
   return (
     <>
-      <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); now(); }}>
+      <form className="search" role="search" aria-label={props.named} onSubmit={(e) => { e.preventDefault(); now(); }}>
         <label htmlFor={id}>{props.label}</label>
         <div className="search-row find-row">
           <input id={id} type="search" value={text} maxLength={80} autoComplete="off" spellCheck={false} placeholder="Name, email or phone"
