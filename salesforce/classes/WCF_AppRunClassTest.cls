@@ -27,7 +27,8 @@ private class WCF_AppRunClassTest {
         tonight.Zoom_Meeting_ID__c = '91234567890';
         Cohort__c later = make('ZZTEST Run Later', Date.today().addDays(40), Time.newInstance(19, 0, 0, 0));
         later.Status__c = 'Planned';
-        Cohort__c bare = new Cohort__c(Name = 'ZZTEST Run Bare', Status__c = 'Planned', Start_Date__c = Date.today().addDays(90), Session_1_Date__c = Date.today().addDays(90), Session_2_Date__c = Date.today().addDays(98));
+        // The time and length are blanked on purpose: a new class gets the usual ones by itself.
+        Cohort__c bare = new Cohort__c(Name = 'ZZTEST Run Bare', Session_Start_Time__c = null, Session_Length_Minutes__c = null, Status__c = 'Planned', Start_Date__c = Date.today().addDays(90), Session_1_Date__c = Date.today().addDays(90), Session_2_Date__c = Date.today().addDays(98));
         insert new List<Cohort__c>{ tonight, later, bare };
         Contact p = new Contact(FirstName = 'Ava', LastName = 'ZZTESTRun');
         insert p;
@@ -131,7 +132,7 @@ private class WCF_AppRunClassTest {
             String id = (String) ((Map<String, Object>) JSON.deserializeUntyped(r.responseBody.toString())).get('id');
             r = raw('GET', 'picture', new Map<String, String>{ 'id' => id }, null);
             System.assertEquals(200, r.statusCode);
-            System.assertEquals(jpeg, r.responseBody);
+            System.assertEquals(EncodingUtil.convertToHex(jpeg), EncodingUtil.convertToHex(r.responseBody));
             System.assertEquals(400, raw('POST', 'picture', new Map<String, String>{ 'week' => '1' }, Blob.valueOf('x'.repeat(300))).statusCode);
             ContentVersion other = new ContentVersion(Title = 'ZZTEST other', PathOnClient = 'o.jpg', VersionData = jpeg);
             insert other;
