@@ -1,6 +1,7 @@
 import { CONTACT_EMAIL } from "../legal/links";
 import { onLink } from "../lib/router";
 import type { MemberCertificate, MemberProgress } from "../lib/types";
+import { useAtHash } from "../lib/useAtHash";
 import { memberApi } from "./api";
 import { fullDate, useMemberRead } from "./parts";
 
@@ -28,6 +29,8 @@ export const binderNeeded = (c: MemberCertificate | null): boolean => Boolean(c?
 export function SinceYouStarted({ onEnd }: { onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.progress, onEnd);
   const items = r.data?.items ?? [];
+  // It arrives after the rest of the page, so a link to it waits for it here.
+  useAtHash(items.length > 0 && location.hash === "#since-h");
   if (items.length === 0) return null;
   const hard = items.some((i) => i.result !== "improved");
   return (

@@ -1,7 +1,7 @@
 // The To do list on My steps: what goes on it, and in which order.
 import { describe, expect, it } from "vitest";
 import { recentSkills } from "../src/lib/practice";
-import { memberSteps, type StepsFrom } from "../src/lib/steps";
+import { memberSteps, opensWithFinish, type StepsFrom } from "../src/lib/steps";
 
 const TODAY = "2026-12-24";
 const record = (dog: string, what: string, dueOn: string, days: number) => ({ dog, what, dueOn, days });
@@ -58,5 +58,15 @@ describe("the skills offered first when logging practice", () => {
   });
   it("never offers a skill WCF has taken off the list", () => {
     expect(recentSkills(skills, [{ skills: ["Old skill", "Down"] }], 2)).toEqual(["Down", "Focus and name"]);
+  });
+});
+
+describe("the finish at the top of My steps", () => {
+  it("is for someone who finished, not one in a class again, and not a dog handler", () => {
+    const who = { finished: true, inClass: false, handler: false };
+    expect(opensWithFinish(who)).toBe(true);
+    expect(opensWithFinish({ ...who, finished: false })).toBe(false);
+    expect(opensWithFinish({ ...who, inClass: true })).toBe(false);
+    expect(opensWithFinish({ ...who, handler: true })).toBe(false);
   });
 });

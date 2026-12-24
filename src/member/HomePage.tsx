@@ -3,7 +3,7 @@ import { shortDate, titleClass, todayEt } from "../lib/format";
 import { dogJourney, resiliencyJourney, type DogStage, type Journey, type ResStage, type TrainingCount } from "../lib/journey";
 import { askRating } from "../lib/rating";
 import { onLink } from "../lib/router";
-import { memberSteps } from "../lib/steps";
+import { memberSteps, opensWithFinish } from "../lib/steps";
 import type { HandlerInfo } from "../lib/handler";
 import { foldOnce } from "../lib/own-menu";
 import { memberMenu } from "../lib/useOwnMenu";
@@ -18,13 +18,14 @@ import { OutLink, longDay, useMemberRead } from "./parts";
 import { JourneyBar } from "./Journey";
 import { needsZoomTest } from "./ZoomTest";
 import { EventsPeek } from "./Events";
+import { Finish } from "./Finish";
 import { QuickPractice } from "./QuickPractice";
 import { ToDo } from "./ToDo";
 
 type Cohort = NonNullable<MemberClass["cohort"]>;
 
 /**
- * "My steps": what's coming up, practice for a dog handler, one list of things to do, then where they are in each program.
+ * "My steps": what's coming up (for a graduate, that they finished), practice for a dog handler, one list of things to do, then where they are in each program.
  * dog: the handler check the menu already makes (null while it loads, or when it couldn't be read: dogDown).
  * applyOpen: the service dog application can be opened here.
  * community: the member community is switched on here, so there may be something new in it.
@@ -57,10 +58,17 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);
+  // Which box is on top waits for what decides it, so one never swaps for the other.
+  const settled = [home, mine, cert].every((r) => r.data || r.problem) && (dog !== null || dogDown);
+  const finish = settled && opensWithFinish({
+    finished: data?.tracks.some((t) => t.key === "resiliency" && t.stage === "finished") ?? false,
+    inClass: k !== null && k.state !== "finished", handler: dog?.handler === true,
+  });
+
   return (
     <>
       <h1 className={titleClass(data?.firstName)}>{data?.firstName ? `Hello, ${data.firstName}` : "Hello"}</h1>
-      <ComingUp k={k} binder={binderNeeded(cert.data)} />
+      {finish ? <Finish cert={cert.data} community={community} onEnd={onEnd} /> : <ComingUp k={k} binder={settled && binderNeeded(cert.data)} />}
       {dog?.handler && <QuickPractice info={dog} onEnd={onEnd} />}
       {home.problem !== "off" && (
         <ToDo steps={steps} rate={rate} loading={reads.some((r) => !r.data && !r.problem) || (!dog && !dogDown)}
