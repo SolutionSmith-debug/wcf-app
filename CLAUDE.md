@@ -192,6 +192,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - A log is the member's own. "The member can choose to share": sharing starts off, the words they agree to are `SHARE_TERMS` (new words = a
   new version = staff see nobody who agreed to the old ones), and off takes it away at once. Then the Shared workout logs role
   (`WCF_Fitness_Viewer`) sees days and minutes a week from that day on: never a note, the kind of workout or how hard it felt, never their own.
+  They get that tab first (Seth, Dec 23 2026).
 - Any admin writes the workouts, challenges and recipes; nothing shows until an admin shows it. A challenge's goal and dates are locked once someone joins.
 - Members see only their own progress: never who else joined, or how many. No calories, weight, streaks or rankings.
 - A quiet or lighter log is a reason to say hello, never a sign of how someone is: no follow-up is made from it, and member copy never says WCF watches it.

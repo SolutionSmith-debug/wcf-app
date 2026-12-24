@@ -12,20 +12,26 @@ import {
 } from "../lib/fitness";
 import { fitnessError, getItems, getShared, saveItem, sharedError, turnItem } from "../lib/fitness-api";
 import { etTime, shortDate, todayEt } from "../lib/format";
+import { useMyTrack } from "../lib/my-track";
 import { minutesText } from "../lib/practice";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 
-const TABS: { key: FitnessKind | "shared"; href: string; label: string }[] = [
-  { key: "Workout", href: "/fitness", label: "Workouts" }, { key: "Challenge", href: "/fitness?tab=challenges", label: "Challenges" },
-  { key: "Recipe", href: "/fitness?tab=recipes", label: "Recipes" }, { key: "shared", href: "/fitness?tab=shared", label: "Shared logs" },
+type Tab = { key: FitnessKind | "shared"; href: string; label: string };
+const SHARED: Tab = { key: "shared", href: "/fitness?tab=shared", label: "Shared logs" };
+const WRITTEN: Tab[] = [
+  { key: "Workout", href: "/fitness?tab=workouts", label: "Workouts" }, { key: "Challenge", href: "/fitness?tab=challenges", label: "Challenges" },
+  { key: "Recipe", href: "/fitness?tab=recipes", label: "Recipes" },
 ];
 
 /**
  * Member fitness (staff; Seth and A.J., Dec 23 2026): any admin writes the workouts, challenges and recipes members see.
  * Shared logs are for the Shared workout logs role only, and show days and minutes of members who turned sharing on.
+ * Whoever holds that role gets Shared logs first and opens on it (Seth, Dec 23 2026); for everyone else it stays last.
  */
-export function FitnessPage({ tab }: { tab: FitnessKind | "shared" }) {
+export function FitnessPage({ tab: asked }: { tab: FitnessKind | "shared" | "first" }) {
+  const tabs = useMyTrack().roles.includes("WCF_Fitness_Viewer") ? [SHARED, ...WRITTEN] : [...WRITTEN, SHARED];
+  const tab = asked === "first" ? tabs[0]!.key : asked;
   return (
     <>
       <div className="page-head">
@@ -33,7 +39,7 @@ export function FitnessPage({ tab }: { tab: FitnessKind | "shared" }) {
         <p className="fresh">The workouts, challenges and recipes on the member&rsquo;s Fitness page.</p>
       </div>
       <nav className="vtabs" aria-label="Member fitness">
-        {TABS.map((t) => <a key={t.key} href={t.href} onClick={onLink} aria-current={t.key === tab ? "page" : undefined}>{t.label}</a>)}
+        {tabs.map((t) => <a key={t.key} href={t.href} onClick={onLink} aria-current={t.key === tab ? "page" : undefined}>{t.label}</a>)}
       </nav>
       {tab === "shared" ? <Shared /> : <Items key={tab} kind={tab} />}
     </>
