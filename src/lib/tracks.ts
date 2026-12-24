@@ -64,7 +64,7 @@ export const sinceLine = (track: TrackKey | null, key: string): boolean => !trac
 /** The program a track's Summaries page opens on, the only one it can read. */
 export const TRACK_SUMMARY: Record<TrackKey, "resiliency" | "service-dog" | "community"> = { resiliency: "resiliency", k9: "service-dog", community: "community" };
 
-/** The My work filters worth offering. A track whose follow-ups are all of one kind needs no filter for that kind. */
+/** The follow-up filters worth offering. A track whose follow-ups are all of one kind needs no filter for that kind. */
 export function workFilter(m: MyTrack, filter: string): boolean {
   if (!m.track || ["all", "mine", "unassigned", "overdue"].includes(filter)) return true;
   return filter === "risk" ? m.flags : m.track === "resiliency" && (filter === "interest" || filter === "calls");

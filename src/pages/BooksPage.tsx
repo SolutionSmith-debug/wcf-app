@@ -12,6 +12,7 @@ import { YearSoFar } from "../components/YearSoFar";
 import { LineChart, domainFor } from "../components/charts/LineChart";
 import { PartMark, StackedColumns, type Part } from "../components/charts/StackedColumns";
 import { AsTable, Slab } from "../components/charts/parts";
+import { Filter } from "../components/Filter";
 
 /** Finances, Spending: what QuickBooks says was spent. Super admins for spending only. Totals by account, never one payment. */
 export function BooksView({ period, picked }: { period: Period; picked: string | null }) {
@@ -101,9 +102,9 @@ function Display({ d, period, picked: asked }: { d: Books; period: Period; picke
 
   return (
     <>
-      <div className="fin-pick chips" role="group" aria-label="Which period">
+      <Filter label="Period" className="fin-pick">
         {periods.map((p) => <button key={p.key} type="button" className="chip" aria-pressed={p.key === now.key} onClick={() => go({ period: p.key })}>{p.label}</button>)}
-      </div>
+      </Filter>
       {!d.addsUp && <p className="notice-plain" role="status">These figures don&rsquo;t add up to QuickBooks&rsquo; own total, so part of the report wasn&rsquo;t read. Use the Profit and Loss report in QuickBooks until this is fixed.</p>}
       {low.length > 0 && <p className="notice-plain" role="status">{low.join(" and ")} may not be finished in QuickBooks yet, so the real {low.length === 1 ? "total is" : "totals are"} probably higher.{against ? <> The comparison with last year stops at {monthLabel(against.through, true)}.</> : ""}</p>}
       {all.length === 0 ? <p className="empty">QuickBooks has no spending in this period.</p> : (

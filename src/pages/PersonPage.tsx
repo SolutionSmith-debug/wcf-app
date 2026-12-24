@@ -14,6 +14,9 @@ import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 /** What Salesforce calls the Resiliency Program for someone with nothing on file in it (WCF_TrackChecklist.RES_NONE). */
 const NOT_STARTED = "Not started";
 
+/** The end of a link to one follow-up on this page. */
+const FOLLOW_UP = /^#follow-up-[A-Za-z0-9]{15,18}$/;
+
 export function PersonPage({ id }: { id: string }) {
   const [data, setData] = useState<PersonData | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -23,6 +26,10 @@ export function PersonPage({ id }: { id: string }) {
   useEffect(() => {
     api.staff().then((r) => setStaff(r.staff)).catch(() => setStaff([]));
   }, []);
+
+  // Opened from Home's list (#<follow-up>): the follow-up comes first, ready to record. It stays there after saving.
+  const [first, setFirst] = useState(false);
+  useEffect(() => setFirst(FOLLOW_UP.test(location.hash)), [id]);
 
   const load = () => {
     setErr(null);
@@ -45,6 +52,16 @@ export function PersonPage({ id }: { id: string }) {
   // An account waiting for approval comes first; otherwise the app account is the last thing on the page.
   const account = data.account && <AppAccount personId={p.id} name={p.name} email={p.email} account={data.account} />;
   const approve = data.account?.state === "review";
+
+  const outreach = (
+    <section className="panel" aria-labelledby="out">
+      <div className="panel-head"><h2 id="out">Outreach</h2></div>
+      {data.outreach.length === 0 && <p className="empty">No outreach on file.</p>}
+      {data.outreach.map((o) => (
+        <OutreachCard key={o.id} o={o} staff={staff} onSaved={load} />
+      ))}
+    </section>
+  );
 
   return (
     <>
@@ -74,6 +91,8 @@ export function PersonPage({ id }: { id: string }) {
       {noProgram && <p>Nothing on file in the Resiliency Program.</p>}
 
       {approve && account}
+
+      {first && outreach}
 
       {tracks.length > 0 && (
         <div className="checklists">
@@ -110,13 +129,7 @@ export function PersonPage({ id }: { id: string }) {
 
       {data.canViewScores && <ScoresPanel personId={p.id} />}
 
-      <section className="panel" aria-labelledby="out">
-        <div className="panel-head"><h2 id="out">Outreach</h2></div>
-        {data.outreach.length === 0 && <p className="empty">No outreach on file.</p>}
-        {data.outreach.map((o) => (
-          <OutreachCard key={o.id} o={o} staff={staff} onSaved={load} />
-        ))}
-      </section>
+      {!first && outreach}
 
       {!approve && account}
     </>
@@ -125,9 +138,15 @@ export function PersonPage({ id }: { id: string }) {
 
 function OutreachCard({ o, staff, onSaved }: { o: OutreachEntry; staff: StaffMember[] | null; onSaved: () => void }) {
   const { busy, save, result } = useRecordOutreach(o.id, onSaved);
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (location.hash !== `#follow-up-${o.id}`) return;
+    card.current?.scrollIntoView({ block: "start" });
+    card.current?.focus({ preventScroll: true });
+  }, [o.id]);
 
   return (
-    <article className={`outreach${o.open ? " open" : ""}`}>
+    <article ref={card} id={`follow-up-${o.id}`} tabIndex={-1} aria-label={`${o.reason}, ${o.ref}`} className={`outreach${o.open ? " open" : ""}`}>
       <header>
         <strong>{o.reason}</strong> <span className="muted">{o.ref}</span>
         <span className={`status${o.open ? " is-open" : ""}`}>{o.status}</span>

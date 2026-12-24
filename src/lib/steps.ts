@@ -1,0 +1,57 @@
+// The "To do" list on My steps: everything a member can act on, in one list, in the order it is due.
+// What is on the list is worked out here; the page says it in words and gives each its button.
+// No browser or Worker globals here.
+
+import type { DueReminder } from "./handler";
+
+/** One thing to do. Its due day is Eastern, YYYY-MM-DD; null = no date. */
+export type Step =
+  | { kind: "record"; due: string; record: DueReminder }
+  | { kind: "makeup"; due: string | null; week: number; until: string | null; required: boolean; watchedEnough: boolean }
+  | { kind: "checkin"; due: string | null; label: string }
+  | { kind: "zoom"; due: null }
+  | { kind: "quiz"; due: null; week: number; more: number; needed: boolean }
+  | { kind: "rate"; due: null; week: number; title: string | null }
+  | { kind: "photo"; due: null };
+
+export interface StepsFrom {
+  /** Dog records due again within 30 days, or past due. */
+  reminders?: DueReminder[];
+  nights?: { week: number; makeup: { state: string; due: string | null; required: boolean; watchedEnough: boolean } | null }[];
+  checkins?: { label: string; due: string | null; state: string }[];
+  checks?: { inClass: boolean; finished: boolean; required: boolean; weeks: { week: number; open: boolean; done: boolean }[] } | null;
+  needsZoom?: boolean;
+  rate?: { week: number; title: string | null };
+  /** True only when WCF was asked and has no photo of them. */
+  needsPhoto?: boolean;
+}
+
+/** The Eastern day a moment falls on. */
+function dayEt(iso: string | null): string | null {
+  const t = iso === null ? NaN : Date.parse(iso);
+  return Number.isNaN(t) ? null : new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+}
+
+/** Something due this many days ahead or sooner comes before the things with no date. */
+const SOON_DAYS = 14;
+
+/** Late and due soon first, by day; then things with no date; then what is due later. The photo waits until last. */
+export function memberSteps(from: StepsFrom, today: string): Step[] {
+  const steps: Step[] = [];
+  for (const record of from.reminders ?? []) steps.push({ kind: "record", due: record.dueOn, record });
+  for (const { week, makeup: m } of from.nights ?? []) {
+    if (m?.state === "open") steps.push({ kind: "makeup", due: dayEt(m.due), week, until: m.due, required: m.required, watchedEnough: m.watchedEnough });
+  }
+  for (const c of from.checkins ?? []) if (c.state === "open") steps.push({ kind: "checkin", due: c.due, label: c.label });
+  if (from.needsZoom) steps.push({ kind: "zoom", due: null });
+  if (from.checks?.inClass) {
+    const ready = from.checks.weeks.filter((w) => w.open && !w.done);
+    if (ready[0]) steps.push({ kind: "quiz", due: null, week: ready[0].week, more: ready.length - 1, needed: from.checks.required && from.checks.finished });
+  }
+  if (from.rate) steps.push({ kind: "rate", due: null, week: from.rate.week, title: from.rate.title });
+  if (from.needsPhoto) steps.push({ kind: "photo", due: null });
+
+  const soon = new Date(Date.parse(`${today}T12:00:00Z`) + SOON_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const place = (s: Step) => (s.kind === "photo" ? 3 : s.due === null ? 1 : s.due <= soon ? 0 : 2);
+  return steps.sort((a, b) => place(a) - place(b) || (a.due ?? "").localeCompare(b.due ?? ""));
+}

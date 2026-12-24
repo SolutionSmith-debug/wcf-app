@@ -112,7 +112,7 @@ function SignedIn({ page, n, event, tab, session, onEnd, refresh }: { page: Sign
       {waiting || lost || dogDown ? (who.down || dogDown ? (
         <p className="error" role="alert">We can&rsquo;t show this page right now. <button type="button" className="link-btn" onClick={() => { if (who.down) who.retry(); if (dogDown) dog.retry(); }}>Try again</button></p>
       ) : <p className="empty">Loading…</p>) : (
-        <Pages page={page} n={n} event={event} tab={tab} session={session} onEnd={onEnd} me={who.me} handler={handler} setHandler={setHandler} />
+        <Pages page={page} n={n} event={event} tab={tab} session={session} onEnd={onEnd} me={who.me} handler={handler} setHandler={setHandler} dog={dog} />
       )}
       {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
     </MemberFrame>
@@ -126,14 +126,14 @@ function useMe(onEnd: (why: string) => void) {
   return { me: r.data ?? (r.problem === "off" ? off : null), down: r.problem === "down", retry: r.retry };
 }
 
-function Pages({ page, n, event, tab, session, onEnd, me, handler, setHandler }: {
-  page: SignedInPage; n?: number; event?: string; tab?: FitnessTab; session: MemberSessionInfo; onEnd: (why: string) => void; me: MemberMe | null; handler: HandlerInfo | null; setHandler: (h: HandlerInfo) => void;
+function Pages({ page, n, event, tab, session, onEnd, me, handler, setHandler, dog }: {
+  page: SignedInPage; n?: number; event?: string; tab?: FitnessTab; session: MemberSessionInfo; onEnd: (why: string) => void; me: MemberMe | null; handler: HandlerInfo | null; setHandler: (h: HandlerInfo) => void; dog: { problem: "off" | "down" | null; retry: () => void };
 }) {
   const supporter = me?.program === false;
   return (
     <>
       {page === "home" && (supporter ? <SupporterHome firstName={me.firstName} onEnd={onEnd} applyOpen={session.applyOpen} />
-        : <HomePage onEnd={onEnd} handler={handler?.handler === true} reminders={handler?.reminders} applyOpen={session.applyOpen} community={session.communityOpen} />)}
+        : <HomePage onEnd={onEnd} dog={handler} dogDown={!handler && dog.problem === "down"} onDogRetry={dog.retry} applyOpen={session.applyOpen} community={session.communityOpen} />)}
       {page === "events" && <EventsPage show={event} onEnd={onEnd} />}
       {page === "volunteer" && <VolunteerPage onEnd={onEnd} />}
       {page === "impact" && <ImpactPage onEnd={onEnd} />}

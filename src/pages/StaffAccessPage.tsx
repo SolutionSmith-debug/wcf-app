@@ -129,7 +129,7 @@ export function StaffAccessPage() {
             })}
           </tbody>
         </table>
-        <p className="hint">Every track also gets Home, My work and Alerts for its own follow-ups, and can find any person and their contact details. High-risk follow-ups, scores, money and board roles are never part of a track.</p>
+        <p className="hint">Every track also gets Home and Alerts for its own follow-ups, and can find any person and their contact details. High-risk follow-ups, scores, money and board roles are never part of a track.</p>
       </Section>
 
       <Section id="sa-key" title="Private and powerful roles" hint="Who holds each one now. Give these to as few people as possible.">

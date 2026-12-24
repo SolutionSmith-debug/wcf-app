@@ -4,6 +4,7 @@ import "../styles/fitness.css";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { FirstRows } from "../components/FirstRows";
 import { FitnessCard } from "../components/FitnessCard";
+import { PageTabs } from "../components/PageTabs";
 import { PersonLink, Section } from "../components/Section";
 import { oneLine } from "../lib/donor-pages";
 import {
@@ -13,7 +14,6 @@ import {
 import { fitnessError, getItems, getShared, saveItem, sharedError, turnItem } from "../lib/fitness-api";
 import { etTime, shortDate, todayEt } from "../lib/format";
 import { minutesText } from "../lib/practice";
-import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 
 const TABS: { key: FitnessKind | "shared"; href: string; label: string }[] = [
@@ -32,9 +32,7 @@ export function FitnessPage({ tab }: { tab: FitnessKind | "shared" }) {
         <h1>Member fitness</h1>
         <p className="fresh">The workouts, challenges and recipes on the member&rsquo;s Fitness page.</p>
       </div>
-      <nav className="vtabs" aria-label="Member fitness">
-        {TABS.map((t) => <a key={t.key} href={t.href} onClick={onLink} aria-current={t.key === tab ? "page" : undefined}>{t.label}</a>)}
-      </nav>
+      <PageTabs label="Member fitness" tabs={TABS.map((t) => ({ href: t.href, label: t.label, on: t.key === tab }))} />
       {tab === "shared" ? <Shared /> : <Items key={tab} kind={tab} />}
     </>
   );

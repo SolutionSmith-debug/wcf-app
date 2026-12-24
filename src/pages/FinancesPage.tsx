@@ -6,7 +6,7 @@ import { change, count, devErrorText, money, monthLabel, plural, receivedApi } f
 import {
   LEFT_OUT, SOURCES, periodMonths, sum, totals, type LeftOut, type Period, type Received, type Source,
 } from "../lib/finance";
-import { onLink, restate } from "../lib/router";
+import { restate } from "../lib/router";
 import type { SpendingMonths } from "../lib/time";
 import { useData } from "../lib/useData";
 import { NotSorted } from "../components/Giving";
@@ -18,6 +18,8 @@ import { BooksView } from "./BooksPage";
 import { FundTrackerView } from "./FundTrackerPage";
 import { SpendingView } from "./SpendingPage";
 import { StripeBooksView } from "./StripeBooksPage";
+import { Filter } from "../components/Filter";
+import { PageTabs } from "../components/PageTabs";
 
 /** What the chart splits money into. The shop and application fees share a line, so there are never more than five. */
 type PartKey = Exclude<Source, "shop" | "fees"> | "other";
@@ -55,9 +57,8 @@ export function FinancesPage(props: { view: keyof typeof VIEWS; period: Period; 
         <h1>Finances</h1>
         <p className="fresh">{VIEWS[props.view].what}</p>
       </div>
-      <nav className="chips" aria-label="Finances pages">
-        {Object.entries(VIEWS).map(([k, v]) => <a key={k} href={v.href} onClick={onLink} className="chip chip-link" aria-current={props.view === k ? "page" : undefined}>{v.tab}</a>)}
-      </nav>
+      <PageTabs label="Finances pages" tabs={Object.entries(VIEWS).map(([k, v]) => ({ href: v.href, label: v.tab, on: props.view === k }))} />
+      <p className="tabs-note">Each tab is counted its own way, from its own records. Don&rsquo;t add them together or compare them.</p>
       {props.view === "received" && <MoneyReceived period={props.period} source={props.source} />}
       {props.view === "use" && <FundTrackerView />}
       {props.view === "spending" && <BooksView period={props.period} picked={props.source} />}
@@ -120,9 +121,9 @@ function Display({ d, period, source }: { d: Received; period: Period; source: s
 
   return (
     <>
-      <div className="fin-pick chips" role="group" aria-label="Which period">
+      <Filter label="Period" className="fin-pick">
         {periods.map((p) => <button key={p.key} type="button" className="chip" aria-pressed={p.key === now.key} onClick={() => go({ period: p.key })}>{p.label}</button>)}
-      </div>
+      </Filter>
       {d.truncated && <p className="notice-plain" role="status">There are more payments than Salesforce sends at once, so these totals are short.</p>}
       {d.shop === "down" && <p className="notice-plain" role="status">The website shop didn&rsquo;t answer, so its sales aren&rsquo;t in these totals. Try again later.</p>}
       {d.shop === "short" && <p className="notice-plain" role="status">The website shop has more orders than the app reads at once, so its sales here are short.</p>}

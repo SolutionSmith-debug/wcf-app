@@ -16,6 +16,7 @@ import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 import { PhotoPicker, type Picked } from "../member/PhotoPicker";
 import { toJpeg } from "../member/photo-crop";
+import { PageTabs } from "../components/PageTabs";
 
 /**
  * Donor pages (staff): what donors read when they sign in. Seth, Dec 23 2026: "a display that shows where the funds go
@@ -29,10 +30,10 @@ export function DonorPagesPage({ tab }: { tab: "money" | "sponsor" }) {
         <h1>Donor pages</h1>
         <p className="fresh">What donors read when they sign in: where the money goes, and what they can sponsor. <a href="/finance/use" onClick={onLink}>See it added up in Finances</a></p>
       </div>
-      <nav className="vtabs" aria-label="Donor pages">
-        <a href="/donor-pages" onClick={onLink} aria-current={tab === "money" ? "page" : undefined}>Where the money goes</a>
-        <a href="/donor-pages?tab=sponsor" onClick={onLink} aria-current={tab === "sponsor" ? "page" : undefined}>Sponsorships</a>
-      </nav>
+      <PageTabs label="Donor pages" tabs={[
+        { href: "/donor-pages", label: "Where the money goes", on: tab === "money" },
+        { href: "/donor-pages?tab=sponsor", label: "Sponsorships", on: tab === "sponsor" },
+      ]} />
       {tab === "money" ? <Funds /> : <Sponsors />}
     </>
   );

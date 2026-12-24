@@ -54,11 +54,3 @@ function MakeupNote({ m }: { m: MyMakeup }) {
 export function nightOf(a: MemberAttendance | null, s: { week: number; date: string }): MyNight | undefined {
   return a?.nights.find((n) => n.week === s.week && n.date === s.date);
 }
-
-/** The open make-up that is due first, among the sessions of the class the page is showing. */
-export function openMakeup(a: MemberAttendance | null, sessions: { week: number; date: string }[]): MyNight | undefined {
-  return sessions.flatMap((s) => {
-    const n = nightOf(a, s);
-    return n?.makeup?.state === "open" ? [n] : [];
-  }).sort((x, y) => (x.makeup!.due ?? "9").localeCompare(y.makeup!.due ?? "9"))[0];
-}
