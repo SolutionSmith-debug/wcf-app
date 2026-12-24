@@ -15,6 +15,7 @@ import { Duplicates } from "../components/Duplicates";
 import { EventNotesPanel } from "../components/EventNotes";
 import { ScoresPanel } from "../components/ScoresPanel";
 import { Timeline } from "../components/Timeline";
+import { ReachOut } from "../components/ReachOut";
 import { OutreachForm, useRecordOutreach } from "../components/RecordOutreach";
 
 /** What Salesforce calls the Resiliency Program for someone with nothing on file in it (WCF_TrackChecklist.RES_NONE). */
@@ -76,7 +77,7 @@ export function PersonPage({ id }: { id: string }) {
       {now.length > 0 && (
         <section className="panel" aria-labelledby="follow-ups">
           <div className="panel-head"><h2 id="follow-ups">Open follow-ups</h2></div>
-          {now.map((o) => <FollowUp key={o.id} o={o} staff={staff} main={o.id === main} onSaved={() => saved(o.id)} />)}
+          {now.map((o) => <FollowUp key={o.id} o={o} name={p.name} phone={p.phone} staff={staff} main={o.id === main} onSaved={() => saved(o.id)} />)}
         </section>
       )}
 
@@ -152,8 +153,9 @@ function History({ log }: { log: string[] }) {
 }
 
 /** One open follow-up: what it is, who has it, and one button. main: the most urgent one, whose button is the page's red one. */
-function FollowUp({ o, staff, main, onSaved }: { o: OutreachEntry; staff: StaffMember[] | null; main: boolean; onSaved: () => void }) {
+function FollowUp({ o, name, phone, staff, main, onSaved }: { o: OutreachEntry; name: string; phone: string | null; staff: StaffMember[] | null; main: boolean; onSaved: () => void }) {
   const [open, setOpen] = useState(() => o.open && asked() === o.id);
+  const [start, setStart] = useState("");
   const { busy, save, result, saved } = useRecordOutreach(o.id, () => { setOpen(false); onSaved(); });
   const card = useRef<HTMLElement>(null);
   // Opened from a list at this follow-up: go to it. Its form is open already and has the focus. The first one is in view, under the name.
@@ -168,16 +170,18 @@ function FollowUp({ o, staff, main, onSaved }: { o: OutreachEntry; staff: StaffM
         <div>
           <h3>{reasonWords(o.reason)} {isLate(o) && <span className="tag-overdue">Late</span>}</h3>
           <p className="row-meta">
-            {[sentence(statusWords(o.status, o.open)), `opened ${ago(o.openedOn)}`, o.lastUpdateBy && `last update by ${o.lastUpdateBy}, ${ago(o.lastUpdateOn)}`].filter(Boolean).join(" · ")} <span className="ref">{o.ref}</span>
+            {[sentence(statusWords(o.status, o.open, o.lastUpdateBy !== null)), `opened ${ago(o.openedOn)}`, o.lastUpdateBy && `last update by ${o.lastUpdateBy}, ${ago(o.lastUpdateOn)}`].filter(Boolean).join(" · ")} <span className="ref">{o.ref}</span>
           </p>
         </div>
         {o.open && (
-          <button type="button" className={main && !open ? "btn-red" : "btn-line"} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" className={main && !open ? "btn-red" : "btn-line"} aria-expanded={open} onClick={() => { setStart(""); setOpen(!open); }}>
             {open ? "Close" : saved ? "Record something else" : "Record what happened"}<span className="sr-only">: {reasonWords(o.reason)}, {o.ref}</span>
           </button>
         )}
       </div>
-      {o.open && open && <OutreachForm id={o.id} reason={o.reason} busy={busy} onSave={save} />}
+      {/* Their number and address are at the top of the page. */}
+      {o.open && <ReachOut to={{ id: o.id, reason: o.reason, name, phone, email: null }} contact={false} onReached={() => { setStart("Contacted"); setOpen(true); }} onTried={onSaved} />}
+      {o.open && open && <OutreachForm id={o.id} reason={o.reason} busy={busy} onSave={save} start={start} key={start} />}
       {/* Outside the form: saving closes the form, but the result must still show. */}
       {result}
       {o.open && <OwnerAndDate o={o} staff={staff} onSaved={onSaved} />}

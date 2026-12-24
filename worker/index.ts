@@ -80,6 +80,7 @@ import { memberShop, shopStaff } from "./shop-control";
 import { store } from "./store";
 import { path } from "./path";
 import { progress } from "./progress";
+import { reach } from "./reach";
 import { dogReview } from "./dog-review";
 import { alerts } from "./alerts";
 import { eventsStaff, volunteersStaff } from "./events-staff";
@@ -508,6 +509,8 @@ member.route("/sponsor", sponsor);
 member.route("/shop", memberShop);
 member.route("/", access);
 app.route("/api/member", member);
+// Messaging someone, or logging a call, from a follow-up.
+app.route("/api/outreach", reach);
 app.route("/api/handler-uploads", handlerStaff);
 app.route("/api/accounts", accounts);
 // Systems & Governance for Salesforce admins: limits and storage meters, the quarterly access review (governance.ts).

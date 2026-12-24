@@ -57,7 +57,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             permission, and is then deleted.
           </li>
           <li>
-            <strong>An activity log</strong>: when you sign in or out, save an update, log or change your time, invite someone to
+            <strong>An activity log</strong>: when you sign in or out, save an update, message someone or log a call from a follow-up (which follow-up, how, and whether it went, never the words), log or change your time, invite someone to
             create an account, open or mark seen a dog handler's upload, open a person's assessment scores, open the Participant progress page, open a class's
             weekly check scores or a person's weekly check answers, change, approve or hide weekly check questions (which week,
             never the words, answers or scores), move a service
@@ -447,6 +447,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           <li>If you create an account without an invitation, WCF adds you to its Salesforce with your name and email address, or matches you to the record it already has.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event, offer to volunteer or log volunteer hours, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
+          <li>WCF staff can write to you here. Their messages are kept with your record in WCF&rsquo;s Salesforce, and no other member sees them.</li>
           <li>If you post in the community, the people in that space see what you wrote beside your first name, last initial and photo, and WCF staff who look after the community can read it with your full name.</li>
           <li>If you finish the course and turn on private messages, only you and the person you write to see them in the app, unless one of you reports a message to WCF.</li>
           <li>If you log workouts, only you see them in the app. If you choose to share, the WCF staff chosen for it see how many days and minutes you work out each week. Sharing starts off.</li>
@@ -722,7 +723,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           changed or a passkey was added. If you care for a WCF dog and give a dog record a next due date, we also email a reminder
           that something in your account is due, without saying what. If you use the community, WCF may email you that something
           new is in your account when someone answers you or sends you a message: at most one until you&rsquo;ve been back, and you
-          can switch it off on the Community page. These emails don't name a program, your
+          can switch it off on the Community page. If WCF staff write to you in your account, we email you that there is a
+          message, without saying what it&rsquo;s about. Staff can also write to your email address directly. These emails don't name a program, your
           dog or your records, in case someone else sees your phone. If you send
           an application, WCF's Salesforce emails you that it arrived and about your next steps, and
           those emails do name the program. Account email

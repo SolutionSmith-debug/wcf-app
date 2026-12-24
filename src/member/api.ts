@@ -3,6 +3,7 @@ import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { DogLessons } from "../lib/dog-lessons";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
+import type { FromWcf } from "../lib/reach";
 import type { PracticeLog, PracticeSession } from "../lib/practice";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
@@ -113,6 +114,9 @@ export const memberApi = {
   forumNew: () => send<ForumNew>("/api/member/forum/new"),
   forumSeen: () => post<{ ok: true }>("/forum/seen"),
   forumNotices: (on: boolean) => post<{ on: boolean }>("/forum/notices", { on }),
+  /** What WCF staff wrote to them, and "I've been shown everything up to this one". */
+  fromWcf: () => send<FromWcf>("/api/member/from-wcf"),
+  fromWcfRead: (to: string) => post<FromWcf>("/from-wcf/read", { to }),
   /** Private messages between graduates. Refs come from the member's own list, a post, or an open conversation. */
   messages: () => send<MemberMessages>("/api/member/messages"),
   messagesOn: () => post<{ takes: boolean }>("/messages/turn", { on: true, version: MESSAGE_TERMS.version }),

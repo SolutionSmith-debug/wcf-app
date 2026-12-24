@@ -15,8 +15,12 @@ const CLOSED_STATUSES: Record<string, string> = { Contacted: "reached them", "Un
 
 export const HIGH_RISK = "High-Risk Result";
 export const reasonWords = (reason: string): string => REASONS[reason] ?? reason;
-/** open: a high-risk follow-up stays open after "Contacted"; every other one is finished by it. */
-export const statusWords = (status: string, open: boolean): string => (open ? OPEN_STATUSES : CLOSED_STATUSES)[status] ?? status.toLowerCase();
+/**
+ * open: a high-risk follow-up stays open after "Contacted"; every other one is finished by it.
+ * tried: someone has already logged something on it, such as a message or a voicemail, without reaching them.
+ */
+export const statusWords = (status: string, open: boolean, tried = false): string =>
+  (open && tried && status === "Pending Outreach" ? "not reached yet" : (open ? OPEN_STATUSES : CLOSED_STATUSES)[status]) ?? status.toLowerCase();
 
 /** What can be recorded: the value Salesforce saves, and what staff press. */
 export const OUTCOMES = [

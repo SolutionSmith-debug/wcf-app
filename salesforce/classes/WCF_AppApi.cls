@@ -147,19 +147,19 @@ global with sharing class WCF_AppApi {
 
     // ── assign / follow-up ────────────────────────────────────────────────────
 
-    static Boolean canEdit(Id oid) {
+    public static Boolean canEdit(Id oid) {
         List<UserRecordAccess> acc = [SELECT RecordId, HasEditAccess FROM UserRecordAccess
             WHERE UserId = :UserInfo.getUserId() AND RecordId = :oid];
         return !acc.isEmpty() && acc[0].HasEditAccess;
     }
 
     /** Loads the row as the user (object + field read check). Null if not visible. */
-    static WCF_Outreach__c loadAsUser(Id oid) {
+    public static WCF_Outreach__c loadAsUser(Id oid) {
         List<WCF_Outreach__c> rows = Database.query(OFIELDS + 'WHERE Id = :oid LIMIT 1', AccessLevel.USER_MODE);
         return rows.isEmpty() ? null : rows[0];
     }
 
-    static String withLine(String log, String line) {
+    public static String withLine(String log, String line) {
         String out = String.isBlank(log) ? line : log + '\n' + line;
         return out.length() > 32000 ? out.right(32000) : out;
     }
@@ -220,7 +220,7 @@ global with sharing class WCF_AppApi {
     }
 
     /** Their own record, or a flag they don't hold the role for: answered here, true when refused. */
-    static Boolean refused(WCF_Outreach__c o) {
+    public static Boolean refused(WCF_Outreach__c o) {
         if (WCF_AppSafety.isOwn(o.Contact__c)) { send(403, err('own_record')); return true; }
         if (WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) { send(403, err('forbidden')); return true; }
         return false;
@@ -314,11 +314,12 @@ global with sharing class WCF_AppApi {
         return 'Reply to the inquiry';
     }
 
-    static Map<String, Object> item(WCF_Outreach__c o) {
+    public static Map<String, Object> item(WCF_Outreach__c o) {
         return new Map<String, Object>{
             'id' => o.Id, 'ref' => o.Name, 'reason' => o.Reason__c, 'track' => track(o.Reason__c), 'status' => o.Status__c,
             'priority' => priority(o.Reason__c), 'personId' => o.Contact__c,
             'personName' => o.Contact__r == null ? leadName(o.Id) : o.Contact__r.Name,
+            'phone' => reach(o.Id).phone, 'email' => reach(o.Id).email,
             'openedOn' => iso(o.Opened_On__c), 'lastUpdateOn' => iso(o.Last_Update_On__c), 'lastUpdateBy' => o.Last_Update_By__c,
             'ageDays' => ageDays(o), 'overdue' => overdue(o), 'nextAction' => nextAction(o),
             'assignedToId' => o.Assigned_To__c, 'assignedToName' => o.Assigned_To__r == null ? null : o.Assigned_To__r.Name,
@@ -344,12 +345,46 @@ global with sharing class WCF_AppApi {
         return leadNames.get(outreachId);
     }
 
+    /**
+     * How to reach each person: the number and address on their Contact or Lead (Seth, Dec 23 2026: "we should be able to see
+     * their phone number, email"). Read apart from the list and as the signed-in person, so someone whose Salesforce access
+     * leaves these fields out still gets their work list, without them.
+     */
+    public class Reach { public String phone; public String email; }
+    static Map<Id, Reach> reaches = new Map<Id, Reach>();
+    static void loadReach(Set<Id> ids) {
+        for (Id i : ids) if (!reaches.containsKey(i)) reaches.put(i, new Reach());
+        try {
+            for (WCF_Outreach__c o : [SELECT Id, Contact__r.Email, Contact__r.MobilePhone, Contact__r.Phone FROM WCF_Outreach__c WHERE Id IN :ids AND Contact__c != null WITH USER_MODE])
+                if (o.Contact__r != null) keep(o.Id, o.Contact__r.MobilePhone, o.Contact__r.Phone, o.Contact__r.Email);
+        } catch (Exception e) { System.debug(LoggingLevel.WARN, 'WCF_AppApi reach ' + e.getTypeName()); }
+        Boolean leads = false;
+        for (Id i : ids) if (reaches.get(i).phone == null && reaches.get(i).email == null) leads = true;
+        if (!leads) return;
+        try {
+            for (WCF_Outreach__c o : [SELECT Id, Lead__r.Email, Lead__r.MobilePhone, Lead__r.Phone FROM WCF_Outreach__c WHERE Id IN :ids AND Contact__c = null AND Lead__c != null WITH USER_MODE])
+                if (o.Lead__r != null) keep(o.Id, o.Lead__r.MobilePhone, o.Lead__r.Phone, o.Lead__r.Email);
+        } catch (Exception e) { System.debug(LoggingLevel.WARN, 'WCF_AppApi lead reach ' + e.getTypeName()); }
+    }
+    static void keep(Id outreachId, String mobile, String phone, String email) {
+        Reach r = reaches.get(outreachId);
+        r.phone = String.isNotBlank(mobile) ? mobile : (String.isBlank(phone) ? null : phone);
+        r.email = String.isBlank(email) ? null : email;
+    }
+    public static Reach reach(Id outreachId) {
+        if (!reaches.containsKey(outreachId)) loadReach(new Set<Id>{ outreachId });
+        return reaches.get(outreachId);
+    }
+
     /** Filtered + sorted: priority, then overdue first, then oldest first. */
     static List<Map<String, Object>> items(List<WCF_Outreach__c> rows, String f, Integer max) {
         List<ItemSort> s = new List<ItemSort>();
         Set<Id> noContact = new Set<Id>();
         for (WCF_Outreach__c o : rows) if (o.Contact__c == null) noContact.add(o.Id);
         if (!noContact.isEmpty()) loadLeadNames(noContact);
+        Set<Id> shown = new Set<Id>();
+        for (WCF_Outreach__c o : rows) if (!WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) shown.add(o.Id);
+        if (!shown.isEmpty()) loadReach(shown);
         for (WCF_Outreach__c o : rows) {
             if (WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) continue;   // flags for responders only; never their own case
             String t = track(o.Reason__c);
@@ -451,7 +486,7 @@ global with sharing class WCF_AppApi {
         return u.substringAfter('/wcfapp/v1/').removeEnd('/').toLowerCase();
     }
 
-    @TestVisible static Id toId(String s, Schema.SObjectType t) {
+    public static Id toId(String s, Schema.SObjectType t) {
         if (String.isBlank(s) || !Pattern.matches('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?', s)) return null;
         try {
             Id i = Id.valueOf(s);
@@ -461,9 +496,9 @@ global with sharing class WCF_AppApi {
 
     public static String iso(DateTime t) { return t == null ? null : t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\''); }
     public static String nowIso() { return iso(System.now()); }
-    static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
+    public static Map<String, Object> err(String code) { return new Map<String, Object>{ 'error' => code }; }
 
-    static void send(Integer status, Object body) {
+    public static void send(Integer status, Object body) {
         RestResponse res = RestContext.response;
         if (res == null) return;
         res.statusCode = status;

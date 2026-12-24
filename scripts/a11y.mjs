@@ -956,6 +956,27 @@ const memberSteps = (t) => [
     await t.page.click(".vfilter .chip >> nth=0");
     await t.page.waitForSelector("#matches");
   }],
+  ["/work (writing a message from a follow-up)", async () => {
+    await t.go("/work?filter=all");
+    await t.page.locator(".work-row .reach button", { hasText: "Message" }).first().click();
+    await t.page.locator(".reach-form textarea").fill("Your assessment is back.");
+    await t.page.waitForSelector(".reach-form .field-error");
+  }],
+  ["/ (how did the call go, on a row that is a link)", async () => {
+    await t.go("/");
+    await t.page.locator(".today-row .reach button", { hasText: "Log a call" }).first().click();
+    await t.page.waitForSelector(".reach-form");
+  }],
+  ["/person (a voicemail logged)", async () => {
+    await t.go("/person/003SAMPLE0000001");
+    await t.page.locator(".reach button", { hasText: "Log a call" }).first().click();
+    await t.page.locator(".reach button", { hasText: "Left a voicemail" }).click();
+    await t.page.waitForSelector(".reach .ok");
+  }],
+  ["/member/from-wcf", async () => {
+    await t.go("/member/from-wcf");
+    await t.page.waitForSelector(".from-wcf");
+  }],
   ["/member/pass", async () => {
     await t.go("/member/pass");
     await t.page.waitForSelector(".pass-qr");

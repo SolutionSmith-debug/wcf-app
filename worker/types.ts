@@ -344,6 +344,8 @@ export interface WorkItem {
   assignedToName: string | null;
   mine: boolean;                 // assigned to the signed-in user
   followUpOn: string | null;     // YYYY-MM-DD; when set it replaces the age-based overdue rule
+  phone: string | null;          // how to reach them, when this staff member's Salesforce access includes it
+  email: string | null;
 }
 
 export interface Tile {

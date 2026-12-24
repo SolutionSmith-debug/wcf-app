@@ -24,6 +24,7 @@ export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: stri
   return (
     <>
       <h1>{firstName ? `Hello, ${firstName}` : "Hello"}</h1>
+      <NewMessage onEnd={onEnd} />
       {next && <Next e={next} page={ev.pageOf(next)} />}
       <PhotoReminder onEnd={onEnd} />
       <Promoted ev={ev} show={show} />
@@ -36,6 +37,18 @@ export function SupporterHome({ firstName, onEnd, applyOpen }: { firstName: stri
       </section>
       <p className="hint">Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </>
+  );
+}
+
+/** Only when WCF wrote to them and they haven't read it. Otherwise their messages are on Account. */
+function NewMessage({ onEnd }: { onEnd: (why: string) => void }) {
+  const { data } = useMemberRead(memberApi.fromWcf, onEnd);
+  if (!data?.unread) return null;
+  return (
+    <section className="panel" aria-labelledby="wrote-h">
+      <div className="panel-head"><h2 id="wrote-h">WCF wrote to you</h2></div>
+      <p><a className="btn-red" href="/member/from-wcf" onClick={onLink}>{data.unread === 1 ? "Read your message" : `Read your ${data.unread} messages`}</a></p>
+    </section>
   );
 }
 

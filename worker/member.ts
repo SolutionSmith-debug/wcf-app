@@ -24,6 +24,7 @@ import {
   MemberRefused, MemberServiceOff, askForCall, classCalendar, memberCall, memberClass, memberClassmates, memberCourse, memberGraduates, memberHome, rateSession,
   zoomTested,
 } from "./member-data";
+import { fromWcf, isMessageTime, readFromWcf } from "./member-from-wcf";
 import { MAKEUP_WEEKS, emailMakeupLink, memberAttendance } from "./member-attendance";
 import { programOnly } from "./member-me";
 import { certificatePdf } from "./certificate-pdf";
@@ -382,6 +383,14 @@ member.get("/home", requireMember, noInput, (c) => read(c, "home", (id, mock) =>
 member.get("/class", requireMember, noInput, (c) => read(c, "class", (id, mock) => memberClass(c.env, id, mock)));
 /** Their own attendance: the sessions they were at, joined part of or missed, and where a make-up stands. Never anyone else's. */
 member.get("/attendance", requireMember, noInput, (c) => read(c, "attendance", (id, mock) => memberAttendance(c.env, id, mock)));
+/** What WCF wrote to them in the app. One way: they answer by email or by asking for a call. */
+member.get("/from-wcf", requireMember, noInput, (c) => read(c, "from_wcf", (id, mock) => fromWcf(c.env, id, mock)));
+/** They were shown everything up to this time. The shared test account leaves a message new for the next person to see. */
+member.post("/from-wcf/read", requireMember, notShared, requireAppWrite, noInput, async (c) => {
+  const b = await jsonObject(c), to = b?.to;
+  if (!b || Object.keys(b).length !== 1 || !isMessageTime(to)) return c.json({ error: "bad_request" }, 400);
+  return read(c, "from_wcf_read", (id, mock) => readFromWcf(c.env, id, to, mock));
+});
 /** Each one is an email to the member with a copy to WCF, so asking over and over slows down soon. */
 const LINK_LIMIT = { free: 2, capS: 6 * 3600 };
 /** "Email me my link": their own open make-up, emailed again. The link itself never comes to the app. */

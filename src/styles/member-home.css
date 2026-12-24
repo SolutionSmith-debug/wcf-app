@@ -48,3 +48,8 @@
 .strip { display: flex; align-items: center; gap: 14px; margin: 16px 0; padding: 6px 14px; background: #0D0D0D; color: #fff; border: 1px solid #3A3A3A; border-radius: var(--r3); }
 .strip span:first-child { flex: 1; }
 .strip a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: #fff; font-weight: 700; }
+
+/* Messages from WCF (/member/from-wcf). */
+.from-wcf { list-style: none; margin: 0; padding: 0; }
+.from-wcf-day { margin: 0 0 6px; font-weight: 700; }
+.from-wcf-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }

@@ -72,6 +72,7 @@ private class WCF_AppTracksWorkTest {
         else if (p.api == 'wcfapptime') WCF_AppTime.doPost();
         else if (p.api == 'wcfapprovals') WCF_AppApprovals.doPost();
         else if (p.api == 'wcfalerts') WCF_AppAlerts.doPost();
+        else if (p.api == 'wcfappreach') WCF_AppReach.doPost();
         return RestContext.response.statusCode;
     }
     static String said() { return RestContext.response.responseBody.toString(); }
@@ -211,6 +212,30 @@ private class WCF_AppTracksWorkTest {
             String alert = (String) ((Map<String, Object>) ((List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(said())).get('items'))[0]).get('key');
             System.assertEquals(200, send(new Press('wcfalerts', 'done', new Map<String, Object>{ 'keys' => new List<Object>{ alert } })), g + ' ' + said());
         }
+    }
+
+    /** Messaging someone from a follow-up, and logging a call that didn't get through: each track on its own follow-ups only. */
+    @IsTest static void everyTrackReachesItsOwnPeople() {
+        Map<String, String> reason = new Map<String, String>{ RES => 'Call Request', DOG => 'Service Dog Application', CR => 'Website Inquiry' };
+        Map<String, Id> own = new Map<String, Id>();
+        for (String g : reason.keySet()) {
+            WCF_Outreach__c o = new WCF_Outreach__c(Contact__c = who('TrackWork'), Reason__c = reason.get(g), Status__c = 'Pending Outreach', Opened_On__c = System.now());
+            insert o;
+            own.put(g, o.Id);
+        }
+        Test.startTest();
+        for (String g : own.keySet()) System.runAs(WCF_AppTestRoles.onTrack('reach', g)) {
+            for (String x : own.keySet()) {
+                Integer got = send(new Press('wcfappreach', 'call', new Map<String, Object>{ 'id' => own.get(x), 'result' => 'no_answer', 'note' => 'zz' }));
+                if (x == g) System.assertEquals(200, got, g + ' ' + said()); else System.assert(got == 403 || got == 404, g + ' must not log a call for ' + x);
+            }
+            System.assertEquals(200, send(new Press('wcfappreach', 'start', new Map<String, Object>{ 'id' => own.get(g), 'way' => 'email', 'text' => 'zz hello', 'key' => 'zzzzzzzz-zzzz-zzzz' })), g + ' ' + said());
+            Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(said());
+            System.assertEquals('zz.trackwork@example.org', m.get('email'));
+            System.assertEquals(200, send(new Press('wcfappreach', 'done', new Map<String, Object>{ 'message' => m.get('message'), 'result' => 'sent' })), g + ' ' + said());
+        }
+        for (WCF_Outreach__c o : [SELECT Status__c, Log__c FROM WCF_Outreach__c WHERE Id IN :own.values()])
+            System.assert(o.Status__c == 'Pending Outreach' && o.Log__c.contains('Sent an email: zz hello') && o.Log__c.contains('Called, no answer: zz'), o.Log__c);
     }
 
     /** The Approvals page opens for every track, with their own request only and nothing for them to decide. */

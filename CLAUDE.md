@@ -336,6 +336,19 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never in a row: scores, notes, answers, a request's or board item's wording, a post's words, a buyer's name or an amount.
 - Never an agent tool: agents get follow-ups only.
 
+## Reaching someone from a follow-up (Seth, Dec 23 2026: "message the user directly and automatically log an outreach")
+- Every open follow-up, wherever it is listed, shows the phone and email with Message and Log a call (`src/components/ReachOut.tsx`, `worker/reach.ts`,
+  Apex `WCF_AppReach`). Only someone who may work that follow-up gets them. Five messages a person a day.
+- A message or a missed call is a try: it is logged on the follow-up by itself and never changes its status. Reaching someone is still "Record what happened".
+- Salesforce keeps the message (`WCF_Staff_Message__c`), then it goes out, then it is logged. The same press never sends twice, and when it
+  can't be known whether one went out, staff are told to look, not to send again.
+- An email never says why: a fixed subject, no program, no staff name, answers to info@. Except on a public inquiry, one naming something in
+  `privateWords` (`src/lib/reach.ts`) is refused. Someone marked do not contact, or who opted out of email, is never written to.
+- In the app it is "Messages from WCF" (`/member/from-wcf`, `worker/member-from-wcf.ts`, Apex `WCF_MemberFromWcf`): one way, everyone with an
+  account, no menu line; a new one is first under To do. Never who wrote it or what it was about. Its email says only that there is one.
+- No texting: WCF has no texting service, and adding one is Seth's call. Never an agent tool: agents' lists leave out the phone and email.
+  The activity log gets the follow-up, the way and the result: never the words, the address or a call's note.
+
 ## Staff members' AI agents (Seth, Dec 21 2026: any agent a permitted staff member approves)
 - `/mcp` (`worker/mcp.ts`, `agent-oauth.ts`, `agent-store.ts`, `agent-tools.ts`): who may connect is the `WCF_App_Agent`
   permission set only. An agent acts as its staff member with its own Salesforce keys, for 12 hours at most.

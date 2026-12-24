@@ -40,6 +40,11 @@ function keyOf(s: Step): string {
 
 function Item({ s, rate }: { s: Step; rate?: Session }) {
   switch (s.kind) {
+    case "message": return (
+      <Row title={s.count === 1 ? "Read your message from WCF" : `Read your ${s.count} messages from WCF`} detail="WCF wrote to you.">
+        <Go href="/member/from-wcf" about="from WCF">Read</Go>
+      </Row>
+    );
     case "record": {
       const late = s.record.days < 0, name = `${s.record.dog}: ${s.record.what}`;
       return (

@@ -169,6 +169,8 @@ export function cleanItem(x: unknown): WorkItem {
     assignedToName: strOrNull(o.assignedToName, 120),
     mine: o.mine === true,
     followUpOn: ymdOrNull(o.followUpOn),
+    phone: strOrNull(o.phone, 40),
+    email: strOrNull(o.email, 254),
   };
 }
 
