@@ -239,7 +239,8 @@ private class WCF_MemberTrainingTest {
         System.assertEquals(5, done.Points__c);
         System.assertNotEquals(null, done.Marked_At__c);
         WCF_Module_Progress__c pr = [SELECT Passed_On__c, Key__c FROM WCF_Module_Progress__c WHERE Contact__c = :a];
-        System.assertEquals(Date.today(), pr.Passed_On__c);
+        System.assertEquals(WCF_Training.day(System.now()), pr.Passed_On__c);
+        System.assertEquals(Date.newInstance(2026, 12, 23), WCF_Training.day(Datetime.newInstanceGmt(2026, 12, 24, 1, 0, 0)), 'the day in Florida, also in the evening');
         System.assertEquals(WCF_Training.progressKey(a, mod(0).Id), pr.Key__c);
 
         // Passed, but not done until the acknowledgment is signed.
@@ -253,7 +254,7 @@ private class WCF_MemberTrainingTest {
         System.assertEquals('changed', post('ack', new Map<String, Object>{ 'contact' => a, 'n' => 0, 'name' => 'Hana Train', 'version' => 'v0' }, 409).get('error'));
         System.assertEquals('not_open', post('ack', new Map<String, Object>{ 'contact' => a, 'n' => 1, 'name' => 'Hana Train', 'version' => 'v1' }, 409).get('error'));
         Map<String, Object> s = post('ack', new Map<String, Object>{ 'contact' => a, 'n' => 0, 'name' => '  Hana   Train ', 'version' => 'v1' }, 200);
-        System.assertEquals(System.now().format('yyyy-MM-dd', 'America/New_York'), s.get('signedOn'), 'the day in Florida, also in the evening');
+        System.assertEquals(String.valueOf(WCF_Training.day(System.now())), s.get('signedOn'));
         System.assertEquals('Hana Train', [SELECT Ack_Name__c FROM WCF_Module_Progress__c WHERE Contact__c = :a].Ack_Name__c);
 
         o = overview(a);
