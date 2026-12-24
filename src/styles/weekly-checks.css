@@ -28,7 +28,7 @@
 
 .wc-class { max-width: 420px; }
 .wc-table td, .wc-table th { vertical-align: top; }
-.dtable td .wc-score { display: inline-block; min-height: 24px; font-size: 16px; font-weight: 700; padding: 0; white-space: nowrap; }
+.dtable td .wc-score { display: inline-block; min-height: 28px; font-size: 16px; font-weight: 700; padding: 2px 10px; white-space: nowrap; }
 .wc-sub { display: block; font-size: 13px; color: var(--muted); }
 .wc-table tfoot th, .wc-table tfoot td { border-top: 2px solid var(--ink); border-bottom: 0; }
 .wc-try { padding: 10px 0; border-bottom: 1px solid var(--line); }

@@ -64,7 +64,7 @@ export function Video({ id, title }: { id: string; title: string }) {
       ) : (
         <button type="button" onClick={() => setOn(true)}><span className="lift-play" aria-hidden="true" /><span>Play the video<span className="sr-only">: {title}</span></span></button>
       )}
-      <p className="hint">Made by someone outside WCF. Playing it here connects you to YouTube, which can see your internet address. <a href={watchUrl(id)} target="_blank" rel="noopener noreferrer">Open on YouTube<span className="sr-only">: {title} (opens in a new tab)</span></a></p>
+      <p className="hint">Made by someone outside WCF. Playing it here connects you to YouTube, which can see your internet address. <a className="link-btn" href={watchUrl(id)} target="_blank" rel="noopener noreferrer">Open on YouTube<span className="sr-only">: {title} (opens in a new tab)</span></a></p>
     </div>
   );
 }

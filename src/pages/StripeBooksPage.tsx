@@ -130,7 +130,7 @@ function Left({ x, stripe, busy, err, onDone }: { x: LeftOver; stripe: string; b
   return (
     <li>
       <b>{day}</b> <span>{x.why}.</span>
-      <a href={`${stripe}${x.payment}`} target="_blank" rel="noopener noreferrer" aria-label={`Open in Stripe, payment from ${day}, in a new tab`}>Open in Stripe</a>
+      <a className="link-btn" href={`${stripe}${x.payment}`} target="_blank" rel="noopener noreferrer" aria-label={`Open in Stripe, payment from ${day}, in a new tab`}>Open in Stripe</a>
       <button type="button" className="btn-line rec" disabled={busy} onClick={onDone} aria-label={`Mark as sorted, payment from ${day}`}>Mark as sorted</button>
       {err && <p className="error" role="alert">{err}</p>}
     </li>

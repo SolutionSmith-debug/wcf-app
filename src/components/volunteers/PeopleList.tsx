@@ -126,7 +126,7 @@ function Row({ p, q }: { p: VolunteerPerson; q: string }) {
         <Facts f={p} />
       </div>
       {can && <p>{can}</p>}
-      <p className="muted">{did}{!p.own && <> &middot; <a href={`/event-signups/person/${p.id}`} onClick={onLink}>Events and notes<span className="sr-only"> for {p.name}</span></a></>}</p>
+      <p className="muted">{did}{!p.own && <> &middot; <a className="link-btn" href={`/event-signups/person/${p.id}`} onClick={onLink}>Events and notes<span className="sr-only"> for {p.name}</span></a></>}</p>
     </li>
   );
 }

@@ -66,7 +66,7 @@ function TodoPage({ track }: { track: TodoTrack | null }) {
           {s.groups.map((g) => <TodoGroupView key={g.area} group={g} first={track ? 20 : 5} />)}
           {s.withOthers > 0 && (
             <p className="count">
-              {s.withOthers} more follow-up{s.withOthers === 1 ? " is" : "s are"} with other staff. <a href="/work?filter=all" onClick={onLink}>See all follow-ups</a>
+              {s.withOthers} more follow-up{s.withOthers === 1 ? " is" : "s are"} with other staff. <a className="link-btn" href="/work?filter=all" onClick={onLink}>See all follow-ups</a>
             </p>
           )}
         </section>

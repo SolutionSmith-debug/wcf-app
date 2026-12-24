@@ -89,7 +89,7 @@ function Report({ d, period, onRates }: { d: Spending; period: SpendingMonths; o
       </p>
       {missing.length > 0 && (
         <p className="notice-plain">
-          {missing.length === 1 ? "1 person has" : `${missing.length} people have`} time with no hourly cost on file, so it isn&rsquo;t in the cost: {missing.map((p) => p.name).join(", ")}. <JumpTo id="sp-rates">Set hourly costs</JumpTo>
+          {missing.length === 1 ? "1 person has" : `${missing.length} people have`} time with no hourly cost on file, so it isn&rsquo;t in the cost: {missing.map((p) => p.name).join(", ")}. <JumpTo className="link-btn" id="sp-rates">Set hourly costs</JumpTo>
         </p>
       )}
 

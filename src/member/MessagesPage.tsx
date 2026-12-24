@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../lib/api";
 import type { ReportReason } from "../lib/forum";
 import { MESSAGE_MAX, MESSAGE_TERMS, REPORT_CONTEXT, type MemberMessages, type MessageItem, type MessagePerson, type MessageTalk, type MessageThread } from "../lib/messages";
-import { onLink } from "../lib/router";
 import { useFirst } from "../components/FirstRows";
 import { memberApi, peerPhotoUrl } from "./api";
 import { BLOCK_WORDS, ReportForm, SupportNote, Sure, Write, messageError, takeWriteTo, useActs, when } from "./forum-parts";
@@ -32,7 +31,6 @@ export function MessagesPage({ onEnd, fitness }: { onEnd: (why: string) => void;
   const back = () => { setTo(null); r.retry(); };
   return (
     <>
-      <p><a href="/member/community" onClick={onLink}>Back to Community</a></p>
       <h1>Private messages</h1>
       {!d && !problem && <p className="empty">Loading…</p>}
       {problem === "off" && <p className="notice-plain">Private messages aren&rsquo;t switched on yet.</p>}

@@ -52,7 +52,7 @@ export function PoliciesCheck({ checked, onChange }: { checked: boolean; onChang
   return (
     <>
       <Check checked={checked} onChange={onChange}>{VOLUNTEER_TERMS.wording}</Check>
-      <p className="hint"><OutLink href={VOLUNTEER_TERMS.url}>Read the policies on WCF&rsquo;s website</OutLink></p>
+      <p className="hint"><OutLink className="go" href={VOLUNTEER_TERMS.url}>Read the policies on WCF&rsquo;s website</OutLink></p>
     </>
   );
 }
@@ -129,7 +129,7 @@ function EventActions({ e, ev, main = false, children }: { e: MemberEvent; ev: E
 }
 
 /** The whole card opens the event's page; its buttons still work on their own. */
-const More = ({ e, ev }: { e: MemberEvent; ev: Events }) => <a className="event-more" href={ev.pageOf(e)} onClick={onLink}>Details<span className="sr-only"> of {e.name}</span></a>;
+const More = ({ e, ev }: { e: MemberEvent; ev: Events }) => <a className="event-more" href={ev.pageOf(e)} onClick={onLink}><span className="go">Details<span className="sr-only"> of {e.name}</span></span></a>;
 
 /** Cards with a picture, two across where there is room. A featured event is one wide card in black. */
 export const EventCards = ({ events, ev }: { events: MemberEvent[]; ev: Events }) => (
@@ -152,7 +152,7 @@ export function EventRows({ events, pageOf, children }: { events: MemberEvent[];
         <li key={e.ref}>
           <DateTile e={e} />
           <div className="event-words">
-            <p className="event-row-name"><a href={pageOf(e)} onClick={onLink}>{e.name}</a></p>
+            <p className="event-row-name"><a className="go" href={pageOf(e)} onClick={onLink}>{e.name}</a></p>
             <p>{when(e)}</p>
             {e.place && <p>{e.place}</p>}
             {children ? children(e) : e.going && <p className="event-going"><span aria-hidden="true">✓ </span>You&rsquo;re signed up.</p>}
@@ -212,7 +212,7 @@ export function EventsPage({ show, onEnd }: { show?: string; onEnd: (why: string
           <EventCards events={g.events} ev={ev} />
         </section>
       ))}
-      {ev.events && <p>Want to do more? <a href="/member/volunteer" onClick={onLink}>Offer to volunteer</a></p>}
+      {ev.events && <p>Want to do more? <a className="go" href="/member/volunteer" onClick={onLink}>Offer to volunteer</a></p>}
     </>
   );
 }
@@ -232,8 +232,8 @@ function EventPage({ path, ev, onEnd }: { path: string; ev: Events; onEnd: (why:
   );
   const others = ev.events!.filter((x) => x.ref !== e.ref).slice(0, 3);
   const facts: [string, ReactNode][] = [
-    ["When", <><span className="event-line">{when(e)}</span><a href={eventCalendarUrl(e.ref)} download="wcf-event.ics">Add to my calendar</a></>],
-    ["Where", (e.place || e.address) && <>{[e.place, e.address].filter(Boolean).map((x) => <span key={x} className="event-line">{x}</span>)}{e.address && <OutLink href={directionsUrl(e.address)} what="Google Maps, opens in a new tab">Get directions</OutLink>}</>],
+    ["When", <><span className="event-line">{when(e)}</span><a className="go" href={eventCalendarUrl(e.ref)} download="wcf-event.ics">Add to my calendar</a></>],
+    ["Where", (e.place || e.address) && <>{[e.place, e.address].filter(Boolean).map((x) => <span key={x} className="event-line">{x}</span>)}{e.address && <OutLink className="go" href={directionsUrl(e.address)} what="Google Maps, opens in a new tab">Get directions</OutLink>}</>],
     ["Cost", e.cost], ["Who it’s for", e.who], ["What to bring or wear", e.bring], ["Good to know", e.know],
   ];
   return (
@@ -252,7 +252,7 @@ function EventPage({ path, ev, onEnd }: { path: string; ev: Events; onEnd: (why:
           {facts.filter(([, x]) => x).map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}
         </dl>
         {e.details && <section className="event-about" aria-labelledby="about-h"><h2 id="about-h">About this event</h2><p>{e.details}</p></section>}
-        {e.kind === "volunteer" && <p>When you arrive, show your pass and staff scan it to check you in. <a href="/member/pass" onClick={onLink}>Open your volunteer pass</a></p>}
+        {e.kind === "volunteer" && <p>When you arrive, show your pass and staff scan it to check you in. <a className="go" href="/member/pass" onClick={onLink}>Open your volunteer pass</a></p>}
         <p className="hint">Questions about this event? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
       </article>
       {others.length > 0 && (
@@ -278,7 +278,7 @@ export function EventsPeek({ onEnd }: { onEnd: (why: string) => void }) {
         {all.filter((e) => show.has(e)).map((e) => (
           <li key={e.ref}>
             <span>{e.start ? monthDay(e.start) : ""}</span>
-            <span><a href={`/member/events/${keys.get(e.ref)}`} onClick={onLink}>{e.name}</a>{e.going && <span className="going"> <span aria-hidden="true">✓ </span>You&rsquo;re signed up</span>}</span>
+            <span><a className="go" href={`/member/events/${keys.get(e.ref)}`} onClick={onLink}>{e.name}</a>{e.going && <span className="going"> <span aria-hidden="true">✓ </span>You&rsquo;re signed up</span>}</span>
           </li>
         ))}
       </ul>

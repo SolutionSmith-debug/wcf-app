@@ -20,7 +20,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   address. `WCF_AppViews.search` matches the start of a name, email part or phone part. Agents keep a 2-character minimum.
 - Buttons (Seth, Dec 24 2026: "make all of our buttons different. Branded."): one set, described at "BUTTONS" in `src/styles/app.css`, with the cut corners and
   the arrow of WCF's mark. Use its classes and never restyle a button on a page. `.btn-stop` is only the last step of taking something away.
-  A link that stands on its own is a `.go` (a thin frame and the arrow); one inside a sentence stays a plain link. Every choice in a row is a cut-corner
+  A link that stands on its own is a `.go` (a thin frame and the arrow), or in a tight row a `.link-btn` (small, no arrow): never a bare underline (Seth, Dec 24 2026:
+  "I don't want any basic links"). Only a link inside a sentence, a name that opens its record, and a phone number or email address stay plain. Every choice in a row is a cut-corner
   `.chip`: no ovals (Seth, Dec 24 2026: "switch those ovals out"). Dog pages have their own button, a Malinois from the front (`.dog-btn`, `DogHead.tsx`).
 - Marks (Seth, Dec 24 2026: "We should brand other pages as well"): each page's area has one line drawing (`src/lib/marks.ts`), in the menu, in a tile before the
   page's title (the frames put it there, so a page never adds its own) and on a main button through `Icon`. A new page needs its line there; a test checks the menus.
