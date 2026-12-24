@@ -76,7 +76,7 @@ function Promoted({ ev, show }: { ev: Events; show: MemberEvent[] }) {
       <AboutYou ev={ev} />
       <EventsState ev={ev} none="No events are open right now. New ones will show here." />
       {show.length > 0 && <EventCards events={show} ev={ev} />}
-      {ev.events && ev.events.length > show.length && <p><a href="/member/events" onClick={onLink}>See all {ev.events.length} events</a></p>}
+      {ev.events && ev.events.length > show.length && <p><a className="go" href="/member/events" onClick={onLink}>See all {ev.events.length} events</a></p>}
     </section>
   );
 }

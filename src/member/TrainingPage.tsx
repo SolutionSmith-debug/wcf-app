@@ -71,7 +71,7 @@ function NextForYou({ m }: { m: TrainingCard }) {
       <p className="coming-what">Module {m.number}: {m.title}</p>
       <p>{stateText(m)}{canDoNow(m) && !signLeft(m) && sizeUp(m) ? ` · ${sizeUp(m)}` : ""}</p>
       {t && canDoNow(m) && <p className="coming-small">Last try: {t.points} of {t.possible} points, {t.needed} needed.</p>}
-      <a className="btn-red" href={`/member/training/${m.number}`} onClick={onLink}>Open Module {m.number}</a>
+      <a className="btn-red" href={`/member/training/${m.number}`} onClick={onLink}><Icon name="malinois" />Open Module {m.number}</a>
     </section>
   );
 }
@@ -107,7 +107,7 @@ function ModuleList({ drafts, onEnd }: { drafts: boolean; onEnd: (why: string) =
                   <span className="mod-mark" aria-hidden="true">{m.state === "done" ? "✓" : m.state === "locked" ? <Icon name="lock" size={18} /> : ""}</span>
                   <span className="mod-num">Module {m.number}</span>
                   <span className="mod-title">
-                    {m.state === "locked" ? m.title : <a href={`/member/training/${m.number}`} onClick={onLink}>{m.title}</a>}
+                    {m.state === "locked" ? m.title : <a className="go" href={`/member/training/${m.number}`} onClick={onLink}>{m.title}</a>}
                   </span>
                   <span className="mod-state">{stateText(m)}</span>
                 </li>

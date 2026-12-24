@@ -26,7 +26,7 @@ export function CertificatePage({ onEnd }: { onEnd: (why: string) => void }) {
       {data && !c && (
         <>
           <p className="notice-plain">Your Certificate of Recognition will be here once you finish the course and WCF sends it to you.</p>
-          <p><a href="/member/class" onClick={onLink}>See your class</a></p>
+          <p><a className="go" href="/member/class" onClick={onLink}>See your class</a></p>
         </>
       )}
       {c && (

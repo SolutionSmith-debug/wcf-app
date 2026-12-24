@@ -55,7 +55,7 @@ export function ForumPage({ onEnd, fitness }: { onEnd: (why: string) => void; fi
       {d?.open && d.spaces.length === 0 && (
         <>
           <p className="notice-plain">The community is for people in a class and for graduates. Once you&rsquo;re in a class, your class&rsquo;s space will show here.</p>
-          <p><a href="/member" onClick={onLink}>See your steps</a></p>
+          <p><a className="go" href="/member" onClick={onLink}>See your steps</a></p>
         </>
       )}
       {d?.open && d.spaces.length > 0 && <Community d={d} reload={r.retry} onEnd={onEnd} fitness={fitness} />}
