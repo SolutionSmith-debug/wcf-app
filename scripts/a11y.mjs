@@ -1240,7 +1240,7 @@ const memberSteps = (t) => [
   ["/member/dog (sending a photo)", async () => {
     await t.go("/member/dog");
     await t.page.waitForSelector(".sent");
-    await t.page.click(".choices-3 button:has-text('Send a photo')");
+    await t.page.click(".dog-btns button:has-text('Send a photo')");
     await t.page.setInputFiles("input[type=file][multiple]", { name: "practice.png", mimeType: "image/png", buffer: Buffer.from("sample") });
     await t.page.waitForSelector("button:has-text('Send photo or video')");
   }],

@@ -24,7 +24,7 @@ export function ConnectAgentPage({ request }: { request: string }) {
       <p className="fresh">An AI agent asked to use this dashboard as you.</p>
     </div>
   );
-  const back = <p><a href="/agents" onClick={onLink}>Go to AI agents</a></p>;
+  const back = <p><a className="go" href="/agents" onClick={onLink}>Go to AI agents</a></p>;
   if (err) return <>{head}<p className="error" role="alert">{err}</p>{back}</>;
   if (!d) return <>{head}<p className="empty">Loading…</p></>;
 

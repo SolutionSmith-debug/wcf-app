@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DogPhoto, memberDogPhoto } from "../components/DogPhoto";
-import { Icon } from "../components/Icon";
+import { DogHead } from "../components/DogHead";
 import { CONTACT_EMAIL } from "../legal/links";
 import { ApiError } from "../lib/api";
 import {
@@ -87,11 +87,11 @@ function HandlerPages({ info, patch, onEnd, onChanged }: { info: HandlerInfo; pa
       <h1>My dog</h1>
       <div className="dog-photos">{dogs.map((d, i) => <DogPhoto key={`${d.name}-${i}`} url={memberDogPhoto(d.ref)} name={d.name} has={d.photo} onSaved={reload} />)}</div>
       <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
-      {patch && <p><a href="/member/dog-emergency" onClick={onLink}>Emergency patch, insurance and training record</a></p>}
+      {patch && <p><a className="go" href="/member/dog-emergency" onClick={onLink}>Emergency patch, insurance and training record</a></p>}
       <DueReminders items={info.reminders} onAdd={(due) => show("record", due)} />
-      <ul className="choices-3" aria-label="What do you want to do?">
+      <ul className="dog-btns" aria-label="What do you want to do?">
         {(Object.keys(CHOICES) as Choice[]).map((c) => (
-          <li key={c}><button type="button" aria-expanded={shown(c)} onClick={() => show(open === c ? null : c)}>{CHOICES[c].label}<Icon name={shown(c) ? "up" : "down"} size={18} /></button></li>
+          <li key={c}><button type="button" className="dog-btn" aria-expanded={shown(c)} onClick={() => show(open === c ? null : c)}><DogHead />{CHOICES[c].label}</button></li>
         ))}
       </ul>
       <div hidden={!shown("train")}>{mediaOpen ? <SendTraining dogs={dogs} onAdded={added} onSending={setSending} /> : <TrainingClosed />}</div>

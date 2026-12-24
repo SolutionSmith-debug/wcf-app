@@ -40,7 +40,7 @@ export function GraduatesPage({ onEnd, community }: { onEnd: (why: string) => vo
       {g && !g.graduate && (
         <>
           <p className="notice-plain">Once your class finishes, you&rsquo;ll see everyone who has finished the Resiliency Program here, and they&rsquo;ll see you.</p>
-          <p><a href="/member/class" onClick={onLink}>See your class</a></p>
+          <p><a className="go" href="/member/class" onClick={onLink}>See your class</a></p>
         </>
       )}
       {g?.graduate && (

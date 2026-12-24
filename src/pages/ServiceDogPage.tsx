@@ -112,7 +112,7 @@ function AppRow({ a, outreach, move, open }: { a: DogApp; outreach: boolean; mov
       <td data-label="Fee">{fee}</td>
       <td data-label="Outreach">{!outreach ? "–" : a.outreachStatus ? `${a.outreachStatus}${a.owner ? ` · ${a.owner}` : ""}` : "None yet"}</td>
       <td data-label="References">{referenceText(a.references)}{a.references !== null && a.references.concern > 0 && <> <span className="tag tag-miss">Concern</span></>}</td>
-      <td className="move-cell"><a href={`/service-dog/application/${a.id}`} onClick={onLink}>Review<span className="sr-only"> {a.name}&rsquo;s application</span></a></td>
+      <td className="move-cell"><a className="go" href={`/service-dog/application/${a.id}`} onClick={onLink}>Review<span className="sr-only"> {a.name}&rsquo;s application</span></a></td>
       {move !== undefined && (
         <td className="move-cell">
           {move && !open && <button type="button" className="btn-line" onClick={move}>Move stage<span className="sr-only">: {a.name}</span></button>}

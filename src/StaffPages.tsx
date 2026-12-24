@@ -132,7 +132,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "notfound" && (
         <div className="panel">
           <h1>Page not found</h1>
-          <p><a href="/" onClick={(e) => { e.preventDefault(); navigate("/"); }}>Go to Home</a></p>
+          <p><a className="go" href="/" onClick={(e) => { e.preventDefault(); navigate("/"); }}>Go to Home</a></p>
         </div>
       )}
     </Shell>

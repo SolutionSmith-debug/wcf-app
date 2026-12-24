@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useFirst } from "../components/FirstRows";
 import { Careful, DayTable, HowTo } from "../components/LiftViews";
+import { Icon } from "../components/Icon";
 import { titleClass, todayEt } from "../lib/format";
 import { LIFT_MAX, PLAN_MAX, findExercise, liftsOf, sameName, setsText, slugOf, timed, type LiftSet, type MemberLifting } from "../lib/lifting";
 import {
@@ -58,7 +59,7 @@ function List({ list }: { list: MyWorkout[] }) {
   return (
     <>
       <p className="lede-sub">Build a workout of your own, log what you lift, and share it if you want to. Only you see it until you share it.</p>
-      <p><a className="btn-red" href={BUILD_HREF} onClick={onLink}>Build a workout</a></p>
+      <p><a className="btn-red" href={BUILD_HREF} onClick={onLink}><Icon name="dumbbell" />Build a workout</a></p>
       {list.length === 0 && <p className="notice-plain">Nothing here yet. Build one, or save a copy of one another member shares.</p>}
       <ul className="fit-list">
         {shown.map((w) => (
@@ -67,6 +68,7 @@ function List({ list }: { list: MyWorkout[] }) {
               <header className="fit-face">
                 <p className="fit-num"><b>{w.rows.length}</b> {w.rows.length === 1 ? "exercise" : "exercises"}</p>
                 <div className="fit-name"><h2 className="fit-title">{w.title}</h2></div>
+                <span className="fit-mark"><Icon name="dumbbell" size={44} /></span>
               </header>
               <div className="fit-body">
                 <p>{w.rows.map((r) => r.exercise).join(", ")}</p>
@@ -99,10 +101,10 @@ function OneWorkout({ w, lifts, community, change, onDid, onEnd }: { w: MyWorkou
       <p className="lede-sub">Open an exercise to write down your sets.</p>
       <section className="panel" aria-label="Exercises">
         <DayTable day={asDay(w)} caption={w.title}
-          link={(r, slot) => <a href={builtHref(w.title, slot)} onClick={onLink}>{r.exercise}</a>}
+          link={(r, slot) => <a className="go" href={builtHref(w.title, slot)} onClick={onLink}>{r.exercise}</a>}
           logged={(r, slot) => {
             const l = builtLiftOn(lifts, w.ref, slot, r.exercise, today);
-            return l ? <strong>{setsText(l.sets, timed(r.reps))}</strong> : <a href={builtHref(w.title, slot)} onClick={onLink}>Log sets<span className="sr-only">: {r.exercise}</span></a>;
+            return l ? <strong>{setsText(l.sets, timed(r.reps))}</strong> : <a className="btn-line" href={builtHref(w.title, slot)} onClick={onLink}>Log sets<span className="sr-only">: {r.exercise}</span></a>;
           }} />
         <p className="hint">&ldquo;You did&rdquo; shows today&rsquo;s sets and starts empty each day. Earlier days are on each exercise.</p>
         <div className="row-actions"><a className="btn-line" href={editHref(w.title)} onClick={onLink}>Change this workout</a></div>
@@ -110,7 +112,7 @@ function OneWorkout({ w, lifts, community, change, onDid, onEnd }: { w: MyWorkou
       <section className="panel" aria-labelledby="done-h">
         <div className="panel-head"><h2 id="done-h">When you&rsquo;re done</h2></div>
         <p>Add the workout to your log, so it counts in your weeks and your challenges.</p>
-        <button type="button" className="btn-red" onClick={() => onDid({ ref: "", title: w.title, activity: "Strength", minutes: null })}>Add it to my log</button>
+        <button type="button" className="btn-red" onClick={() => onDid({ ref: "", title: w.title, activity: "Strength", minutes: null })}><Icon name="dumbbell" />Add it to my log</button>
       </section>
       <ShareWorkout w={w} community={community} onEnd={onEnd} />
       <Private />
