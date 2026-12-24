@@ -16,7 +16,7 @@
  *                                                WCF_App_Agent, from the WCF App Agent permission set), and for laying
  *                                                out their pages: the track they hold (WCF_AppTracks), which of
  *                                                MENU_ROLES they hold, and whether they see flagged follow-ups
- *   POST /services/apexrest/wcfapp/v1/people     {"q":"<2-80 chars>"}   name / email / phone search (read-only)
+ *   POST /services/apexrest/wcfapp/v1/people     {"q":"<1-80 chars>"}   name / email / phone search (read-only)
  *   POST /services/apexrest/wcfapp/v1/outreach   {"id":"<WCF_Outreach__c Id>","status":"Contacted","note":"..."}
  *   POST /services/apexrest/wcfapp/v1/assign     {"id":"<WCF_Outreach__c Id>","userId":"<User Id>"|null}   (claim = own Id)
  *   POST /services/apexrest/wcfapp/v1/followup   {"id":"<WCF_Outreach__c Id>","date":"YYYY-MM-DD"|null}

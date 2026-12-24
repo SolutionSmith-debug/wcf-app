@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { errorText } from "../lib/api";
-import type { SearchData } from "../lib/types";
 import { api } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
 import { useMyTrack } from "../lib/my-track";
@@ -10,31 +9,17 @@ import { useKeepPlace } from "../lib/useKeepPlace";
 import type { Block, PersonRow } from "../lib/types";
 import { REVIEW_REASON } from "../components/AppAccount";
 import { FirstRows } from "../components/FirstRows";
+import { Hit, PersonFind, PhoneHit } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
 
 /** People & Intake: find anyone, and see where new people are between the interest form and a cohort. */
 export function PeoplePage() {
-  const [text, setText] = useState("");
-  const [q, setQ] = useState("");
-  const [found, setFound] = useState<{ data: SearchData | null; err: string | null }>({ data: null, err: null });
   // Intake is the Resiliency track's work. Someone on another track finds people here, and anyone can approve a volunteer's or
   // donor's account (Seth, Dec 23 2026: "Any admin in the web app should be able to approve a donor account").
   const { track } = useMyTrack();
   const intakeToo = !track || track === "resiliency";
   const intake = useData(() => (intakeToo ? api.intake() : Promise.resolve(null)), "intake");
 
-  // The search text is sent in the request body and kept only in this page: never in the address.
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const t = text.trim();
-    setQ(t);
-    if (t.length < 2) {
-      setFound({ data: null, err: t ? "Type at least 2 letters or numbers to search." : null });
-      return;
-    }
-    setFound({ data: null, err: null });
-    api.people(t).then((data) => setFound({ data, err: null })).catch((err) => setFound({ data: null, err: errorText(err) }));
-  };
   const d = intake.data;
 
   return (
@@ -44,33 +29,18 @@ export function PeoplePage() {
         <p className="fresh">{intakeToo ? "From the interest form to a cohort." : "Find anyone WCF has a record for."}{d && <> Updated {timeOfDay(d.asOf)}.</>}</p>
       </div>
 
-      <form className="search" role="search" onSubmit={submit}>
-        <label htmlFor="q">Find a person</label>
-        <div className="search-row">
-          <input id="q" type="search" value={text} maxLength={80} autoComplete="off" placeholder="Name, email or phone" onChange={(e) => setText(e.target.value)} />
-          <button type="submit" className="btn-line">Search</button>
-        </div>
-      </form>
-
-      {q.length > 0 && q.length < 2 && found.err && <p className="error" role="alert">{found.err}</p>}
-      {q.length >= 2 && (
-        <Section id="results" title={`Results for "${q}"`} count={found.data?.people.length}>
-          {found.err && <p className="error" role="alert">{found.err}</p>}
-          {!found.data && !found.err && <p className="empty">Searching…</p>}
-          {found.data && found.data.people.length === 0 && <p className="empty">No one found. Try part of the name, or the email.</p>}
-          {found.data && found.data.people.length > 0 && (
-            <ul className="rows">
-              {found.data.people.map((p) => (
-                <li key={p.id}>
-                  <PersonLink id={p.id} name={p.name} />
-                  <span className="row-meta">{[p.email, p.place, p.status].filter(Boolean).join(" · ")}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {found.data && found.data.people.length === 25 && <p className="hint">Showing the first 25. Add more of the name to narrow it down.</p>}
-        </Section>
-      )}
+      <PersonFind id="q" label="Find a person" none="Try the start of the first or last name, or the email." titled>
+        {(p, name, q) => (
+          <>
+            <PersonLink id={p.id} name={name} />
+            <span className="row-meta">
+              {p.phone && <><PhoneHit phone={p.phone} q={q} /> · </>}
+              {p.email && (p.by === "email" ? <Hit text={p.email} q={q} /> : p.email)}{p.email && (p.place || p.status) && " · "}
+              {[p.place, p.status].filter(Boolean).join(" · ")}
+            </span>
+          </>
+        )}
+      </PersonFind>
 
       <AccountsToApprove signupsOnly={!intakeToo} />
       {intake.err && <p className="error" role="alert">{intake.err}</p>}
