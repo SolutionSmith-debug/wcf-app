@@ -1,13 +1,14 @@
 import { ApiError, send } from "../lib/api";
 import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
+import type { DogLessons } from "../lib/dog-lessons";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
 import type { PracticeLog, PracticeSession } from "../lib/practice";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
-import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberVolunteering } from "../lib/member-events";
-import type { MemberImpact, MemberSponsor } from "../lib/donor-pages";
+import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberPlace, type MemberVolunteering } from "../lib/member-events";
+import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
@@ -31,6 +32,11 @@ export const peerPhotoUrl = (ref: string) => `/api/member/photo/of/${encodeURICo
 /** The photo on a community post, by the ref the post came with. */
 export const postPhotoUrl = (ref: string) => `/api/member/forum/photo/${encodeURIComponent(ref)}`;
 
+/** A sponsor listing's photos and videos, by the refs its list came with. */
+export const sponsorMedia = (l: Sponsorship): ShownMedia[] => l.media.map(({ ref, ...m }) => {
+  const url = `/api/member/sponsor/media/${encodeURIComponent(ref)}`;
+  return { ...m, key: ref, picture: `${url}/photo`, video: m.kind === "video" ? `${url}/video` : null };
+});
 /** A sponsor listing's photo, by the ref its list came with. */
 export const listingPhotoUrl = (ref: string) => `/api/member/sponsor/photo/${encodeURIComponent(ref)}`;
 
@@ -74,6 +80,7 @@ export const memberApi = {
   zoomTested: () => post<{ zoomTestedOn: string }>("/zoom-tested"),
   /** First name, and whether WCF has them in a program: which pages they get. */
   me: () => send<MemberMe>("/api/member/me"),
+  place: () => send<MemberPlace>("/api/member/place"),
   events: () => send<MemberEvents>("/api/member/events"),
   /** agree = they just ticked the box for the volunteer policies on this page. */
   signUp: (ref: string, going: boolean, agree = false) => post<{ event: MemberEvent }>("/events", { event: ref, going, ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),
@@ -118,6 +125,7 @@ export const memberApi = {
   check: (week: number) => send<MemberCheck>(`/api/member/checks/${week}`),
   sendCheck: (week: number, version: string | null, answers: CheckAnswers) => post<CheckSent>(`/checks/${week}`, { version, answers }),
   handler: () => send<HandlerInfo>("/api/member/handler"),
+  dogLessons: () => send<DogLessons>("/api/member/handler/dog-lessons"),
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
