@@ -69,7 +69,7 @@ private class WCF_AppTracksTest {
             RES => new Set<String>{ 'New Interest', 'Call Request' }, DOG => new Set<String>{ 'Service Dog Application' },
             CR => new Set<String>{ 'Website Inquiry', 'Volunteer Application', 'Partnership Inquiry' } };
         Map<String, Set<String>> tiles = new Map<String, Set<String>>{
-            RES => new Set<String>{ 'mine', 'overdue', 'calls', 'interest' }, DOG => new Set<String>{ 'mine', 'overdue', 'k9' }, CR => new Set<String>{ 'mine', 'overdue', 'community' } };
+            RES => new Set<String>{ 'mine', 'overdue', 'unreached', 'calls', 'interest' }, DOG => new Set<String>{ 'mine', 'overdue', 'unreached', 'k9' }, CR => new Set<String>{ 'mine', 'overdue', 'unreached', 'community' } };
         for (String g : want.keySet()) {
             User u = WCF_AppTestRoles.onTrack('only', g);
             Map<String, Object> work = call(u, 'GET', 'work', null, null);
