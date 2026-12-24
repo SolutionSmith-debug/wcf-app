@@ -45,11 +45,11 @@ describe("shaping and checking", () => {
       id: "a2PWK00000POST0001", ref: "POST-000001", kind: "class", cohort: CLASS_A, space: "Class A", replyTo: "a2PWK00000POST0002", replyToText: "The thread",
       author: { personId: CONTACT_A, name: "Ann Example", email: "leak@example.org" }, postedBy: "Should not show", text: "Words", at: "2026-12-23T15:00:00Z", status: "waiting",
       heldFor: "reported", watch: true, reports: [{ reason: "safety", at: "2026-12-23T15:01:00Z", reporter: CONTACT_B }, { reason: "made up" }],
-      decided: { action: "hide", by: "Mo Moderator", on: "2026-12-23T15:02:00Z", reason: "private", note: "leak" }, own: false, score: 27,
+      decided: { action: "hide", by: "Mo Moderator", on: "2026-12-23T15:02:00Z", reason: "private", note: "leak" }, own: false, score: 27, workout: "Garage day\nPlank | 3 | 30 sec |  | My words",
     };
     const p = cleanStaffPost(raw)!;
     expect(p).toEqual({
-      id: raw.id, ref: "POST-000001", kind: "class", cohortId: CLASS_A, groupId: null, space: "Class A", topic: null, picture: false, alt: null, replyTo: { id: "a2PWK00000POST0002", text: "The thread" },
+      id: raw.id, ref: "POST-000001", kind: "class", cohortId: CLASS_A, groupId: null, space: "Class A", topic: null, picture: false, alt: null, workout: { title: "Garage day", rows: [{ exercise: "Plank", sets: 3, reps: "30 sec", rest: null, note: "My words" }] }, replyTo: { id: "a2PWK00000POST0002", text: "The thread" },
       author: { personId: CONTACT_A, name: "Ann Example" }, postedBy: null, text: "Words", at: "2026-12-23T15:00:00.000Z", status: "waiting", heldFor: "reported", watch: true,
       reports: [{ reason: "safety", at: "2026-12-23T15:01:00.000Z" }], decided: { action: "hide", by: "Mo Moderator", on: "2026-12-23T15:02:00.000Z", reason: "private" }, own: false,
     });
@@ -91,7 +91,7 @@ describe("shaping and checking", () => {
     const line = (n: number) => ({ from: { personId: CONTACT_A, name: "Ann Example", email: "leak@example.org" }, text: `Line ${n}`, at: "2026-12-23T15:00:00Z", status: "shown" });
     const raw = { id: "a2MWK00000MESG0009", ref: "MSG-9", talk: "a2TWK00000TALK0001", ...line(9), before: [1, 2, 3, 4, 5, 6, 7, 8].map(line), after: [line(10)], reports: [{ reason: "safety", at: "2026-12-23T15:05:00Z", reporter: CONTACT_B }] };
     const m = cleanStaffMessage(raw)!;
-    expect(Object.keys(m).sort()).toEqual(["at", "before", "from", "id", "ref", "reports", "status", "text"]);
+    expect(Object.keys(m).sort()).toEqual(["at", "before", "from", "id", "ref", "reports", "status", "text", "workout"]);
     expect(m.before.map((x) => x.text)).toEqual(["Line 4", "Line 5", "Line 6", "Line 7", "Line 8"]);
     expect(JSON.stringify(m)).not.toMatch(/leak@|BBBBBB|a2TWK|Line 10|Line 3/);
     for (const bad of [null, { ...raw, reports: [] }, { ...raw, reports: [{ reason: "made up" }] }, { ...raw, id: "x" }, { ...raw, status: "flagged" }]) expect(cleanStaffMessage(bad)).toBeNull();
@@ -274,10 +274,11 @@ describe("as the signed-in staff member", () => {
     expect(await logs()).toEqual([]); // nothing was seen, so there is nothing to write down
     const m = mf.messages[2];
     m.reports.push({ by: CONTACT_A, reason: "unkind", open: true });
+    m.workout = "Garage day\nPlank | 3 | 30 sec |  | My words"; // the moderator reads that too: its name and notes are the writer's words
     const raw = await (await get()).text(), d = JSON.parse(raw) as ForumOverview;
     expect(d.messages).toEqual([{
-      id: m.id, ref: "MSG-0003", from: { personId: CONTACT_B, name: "Bo Example" }, text: "Unkind words", at: expect.any(String), status: "shown", reports: [{ reason: "unkind", at: expect.any(String) }],
-      before: [{ from: { personId: CONTACT_A, name: "Ann Example" }, text: "Hi Bo", at: expect.any(String), status: "shown" }, { from: { personId: CONTACT_B, name: "Bo Example" }, text: "Hello yourself", at: expect.any(String), status: "shown" }],
+      id: m.id, ref: "MSG-0003", from: { personId: CONTACT_B, name: "Bo Example" }, text: "Unkind words", workout: { title: "Garage day", rows: [{ exercise: "Plank", sets: 3, reps: "30 sec", rest: null, note: "My words" }] }, at: expect.any(String), status: "shown", reports: [{ reason: "unkind", at: expect.any(String) }],
+      before: [{ from: { personId: CONTACT_A, name: "Ann Example" }, text: "Hi Bo", workout: null, at: expect.any(String), status: "shown" }, { from: { personId: CONTACT_B, name: "Bo Example" }, text: "Hello yourself", workout: null, at: expect.any(String), status: "shown" }],
     }]);
     expect(raw).not.toMatch(LEAKS);
     expect(raw).not.toMatch(/Please stop|Nobody reported|a2TWK/);

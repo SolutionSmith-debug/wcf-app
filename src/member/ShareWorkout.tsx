@@ -58,7 +58,7 @@ function Send({ w, to: { forum, messages }, onEnd }: { w: MyWorkout; to: Places;
       const s = await memberApi.sendMessage({ person: ref! }, text, w.ref);
       setSupport(s.support);
       setWhere("");
-      return `Sent to ${person?.name ?? "them"}.`;
+      return `Sent to ${(person?.name ?? "them").replace(/\.$/, "")}.`;
     }
     const space = kind === "group" ? (await memberApi.forumOpen({ group: ref! })).ref : ref!;
     const p = await memberApi.forumPost(space, text, { workout: w.ref });
@@ -96,7 +96,7 @@ function Send({ w, to: { forum, messages }, onEnd }: { w: MyWorkout; to: Places;
                 : "Everyone in that space sees your post with your first name and last initial, and WCF staff can read it."} They see the exercises, sets, reps, rest and notes, and can save a copy to keep. Nothing you logged goes with it.
             </p>
           </div>
-          <button type="submit" className="btn-red" disabled={busy || !where || !text.trim() || left < 0}>{busy ? "Sending…" : kind === "person" ? "Send" : "Post"}</button>
+          <button type="submit" className="btn-line" disabled={busy || !where || !text.trim() || left < 0}>{busy ? "Sending…" : kind === "person" ? "Send" : "Post"}</button>
         </form>
       )}
       {!graduate && <p className="hint">Once you finish the course you can also share with other graduates.</p>}

@@ -15,6 +15,8 @@ import { DOG_A, JPEG, MP4, PDF, cookie, fake, handlerFake, putPart, receiptField
 import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, resetForum, seed } from "./forum-fake";
 import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
+import { WORKOUTS_BASE } from "../worker/workouts";
+import { resetWorkouts, wf, workout, workoutsFake } from "./workouts-fake";
 import { SHARE_TERMS } from "../src/lib/fitness";
 import { MESSAGES_PATH, messagesFake, mf, resetMessages, talk } from "./messages-fake";
 import { HOURS_PATH, ENTRY, WAIT_A, WAIT_B, hf, hoursFake, resetHours } from "./hours-fake";
@@ -356,6 +358,7 @@ function salesforce() {
     if (u.pathname.startsWith(MESSAGES_PATH)) return messagesFake(u, init);
     // The Fitness page (WCF_MemberFitness).
     if (u.pathname.startsWith(`${FITNESS_BASE}/`)) return fitnessFake(u, init);
+    if (u.pathname.startsWith(`${WORKOUTS_BASE}/`)) return workoutsFake(u, init);
     // Where the money goes, and sponsorships (WCF_MemberDonorPages).
     if (u.pathname.startsWith(DONOR_PATH)) return donorFake(u, init);
     // A Resiliency check-in (WCF_MemberCheckin).
@@ -2653,7 +2656,7 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect(f).toMatchObject({ open: true, posting: true });
     expect(f.spaces.map((s) => [s.kind, s.name, Object.keys(s).sort()])).toEqual([["class", "Class A", ["kind", "more", "name", "posts", "ref"]]]);
     const [wcf, post] = f.spaces[0].posts;
-    expect(Object.keys(post).sort()).toEqual(["alt", "at", "mine", "name", "person", "photo", "picture", "ref", "replies", "shownOn", "state", "text", "topic", "wcf"]);
+    expect(Object.keys(post).sort()).toEqual(["alt", "at", "mine", "name", "person", "photo", "picture", "ref", "replies", "shownOn", "state", "text", "topic", "wcf", "workout"]);
     // In a class nobody gets a handle to anyone: messages and blocking are for graduates.
     expect(post).toMatchObject({ name: "Cy E.", person: null, mine: false, wcf: false, state: "shown", text: "Class A words\n\nfrom Cy" });
     expect(String(post.photo)).toMatch(/^[A-Za-z0-9_-]{20,}$/);
@@ -3047,7 +3050,7 @@ describe("the member community: a member reaches only their own spaces, and noth
       const bo = (await list(a)).people[0].ref;
       const r = await a.post(`${M}/send`, { person: bo, text: "  Hi Bo\r\n\r\n\r\n\r\nzz watch phrase\u0007 " });
       expect(r.status).toBe(200);
-      expect(r.body).toEqual({ talk: expect.any(String), state: "wait", support: true, message: { ref: expect.any(String), mine: true, hidden: false, text: "Hi Bo\n\nzz watch phrase", at: expect.any(String), reported: false } });
+      expect(r.body).toEqual({ talk: expect.any(String), state: "wait", support: true, message: { ref: expect.any(String), mine: true, hidden: false, text: "Hi Bo\n\nzz watch phrase", at: expect.any(String), reported: false, workout: null } });
       expect(asked("POST send")).toEqual([{ contact: CONTACT_A, person: CONTACT_B, text: "Hi Bo\n\nzz watch phrase", version: V }]);
       expect(await a.post(`${M}/send`, { talk: r.body.talk, text: "Are you there?" })).toEqual({ status: 409, body: { error: "wait_reply" } });
       for (const text of ["", " \n ", 7, null, "x".repeat(1001)]) expect(await a.post(`${M}/send`, { talk: r.body.talk, text }), String(text).slice(0, 9)).toEqual({ status: 400, body: { error: "bad_text" } });
@@ -3401,6 +3404,115 @@ describe("Their table at an event: their own seat and card, and only the people 
     vi.restoreAllMocks();
     outside((u) => (u.pathname === "/services/oauth2/token" ? json({ access_token: "svc-x" }) : json({ contactId: CONTACT_A, table: { event: EV1, name: "Pantry Day", table: "Table 1", sharing: "share" } })));
     expect((await a.go(card, { method: "POST", body: cardOf(ref) })).status).toBe(502);
+  });
+});
+
+describe("workouts members build: their own only, until they share one", () => {
+  const ew: Env = { ...e, MEMBER_FITNESS: "1", MEMBER_COMMUNITY: "1" };
+  const W = "/api/member/workouts", F = "/api/member/forum", M = "/api/member/messages", today = todayEt();
+  const PLAN = "Goblet squat | 3 | 10 | 1 min | Slow\nPlank | 3 | 30 sec |  | ", ROWS = [{ exercise: "Goblet squat", sets: 3, reps: "10", rest: "1 min", note: "Slow" }, { exercise: "Plank", sets: 3, reps: "30 sec", rest: null, note: null }];
+  type Page = { workouts: { ref: string; title: string; rows: unknown[] }[]; lifts: Record<string, unknown>[] };
+  const page = async (b: Browser) => (await b.go(W)).json<Page>();
+  const sets = (w: string) => ({ workout: w, slot: 1, exercise: "Goblet squat", date: today, sets: [{ reps: 10, pounds: 777 }] });
+  const both = async () => {
+    salesforce();
+    return [await join(CONTACT_A, "ann@example.org", ew), await join(CONTACT_B, "bo@example.org", ew)] as const;
+  };
+
+  beforeEach(() => {
+    resetWorkouts();
+    for (const [c, first] of [[CONTACT_A, "Ann"], [CONTACT_B, "Bo"]] as const) {
+      part[c] = { ...part[c], program: true };
+      ff.people.set(c, { first, last: "Example", classId: CLASS_A, graduate: true, photo: null });
+      const w = workout(c, `${first} day`, PLAN);
+      wf.lifts.push({ member: c, workout: w.id, slot: 1, exercise: "Goblet squat", date: today, sets: c === CONTACT_A ? "10x111" : "10x222", memberName: "Leak Name" });
+    }
+  });
+
+  it("isn't in the app unless Fitness is switched on, and never for someone who isn't in a program", async () => {
+    salesforce();
+    const off = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org", ew);
+    expect((await off.go(W)).status).toBe(503);
+    for (const p of ["save", "remove", "lift"]) expect((await off.post(`${W}/${p}`, {})).status, p).toBe(503);
+    expect((await new Browser(ew).go(W)).status).toBe(401);
+    part[CONTACT_B] = { ...part[CONTACT_B], program: false };
+    expect((await b.go(W)).status).toBe(404);
+    expect((await b.post(`${W}/save`, { workout: null, title: "Mine", rows: ROWS })).status).toBe(404);
+    expect(wf.calls).toEqual([]);
+  });
+
+  it("shows only their own, with no Id and nothing about who else has a copy", async () => {
+    const [a] = await both(), p = await page(a), raw = JSON.stringify(p);
+    expect(p.workouts).toEqual([{ ref: expect.any(String), title: "Ann day", rows: ROWS }]);
+    expect(p.lifts).toEqual([{ workout: p.workouts[0].ref, slot: 1, exercise: "Goblet squat", date: today, sets: [{ reps: 10, pounds: 111 }] }]);
+    expect(raw).not.toMatch(/a6WWK|003WK|Leak|sharedWith|Bo day|222/);
+    // Two records merged into one can hold one name twice: each still has an address of its own.
+    workout(CONTACT_A, "Ann Day!", PLAN);
+    expect((await page(a)).workouts.map((w) => w.title)).toEqual(["Ann day", "Ann Day! (2)"]);
+    wf.answerAs = CONTACT_B;
+    expect((await a.go(W)).status).toBe(502);
+    expect((await a.post(`${W}/save`, { workout: null, title: "Mine", rows: ROWS })).status).toBe(502);
+  });
+
+  it("refuses someone else's workout, a made-up record, and anything that names a record or a person", async () => {
+    const [a, b] = await both(), mine = (await page(a)).workouts[0].ref, theirs = (await page(b)).workouts[0].ref;
+    wf.calls = [];
+    for (const w of [theirs, wf.rows[1].id, wf.rows[0].id, 7]) {
+      expect((await a.post(`${W}/save`, { workout: w, title: "Mine now", rows: ROWS })).status).toBe(404);
+      expect((await a.post(`${W}/remove`, { workout: w })).status).toBe(404);
+      expect((await a.post(`${W}/lift`, sets(w as string))).status).toBe(404);
+    }
+    for (const extra of [{ contact: CONTACT_B }, { member: CONTACT_B }, { id: wf.rows[1].id }]) {
+      expect((await a.post(`${W}/save`, { workout: null, title: "Mine", rows: ROWS, ...extra })).status).toBe(400);
+      expect((await a.post(`${W}/save`, { workout: null, title: "Mine", rows: [{ ...ROWS[0], ...extra }] })).status).toBe(400);
+      expect((await a.post(`${W}/remove`, { workout: mine, ...extra })).status).toBe(400);
+      expect((await a.post(`${W}/lift`, { ...sets(mine), ...extra })).status).toBe(400);
+    }
+    for (const bad of [{ slot: 0 }, { slot: 16 }, { exercise: "" }, { date: "2020-01-01" }, { date: "x" }, { sets: null }, { sets: [{ reps: 0, pounds: 5 }] }]) expect((await a.post(`${W}/lift`, { ...sets(mine), ...bad })).status, JSON.stringify(bad)).toBe(400);
+    expect((await a.go(`${W}?contact=${CONTACT_B}`)).status).toBe(400);
+    expect((await a.go(`${W}/save`, { method: "POST", body: { workout: null, title: "Mine", rows: ROWS }, write: false })).status).toBe(403);
+    expect(wf.calls).toEqual([]);
+    const saved = await a.post(`${W}/save`, { workout: mine, title: "Garage", rows: ROWS });
+    expect([saved.status, saved.body]).toEqual([200, { workout: { ref: expect.any(String), title: "Garage", rows: ROWS } }]);
+    expect((await a.post(`${W}/lift`, sets((saved.body.workout as { ref: string }).ref))).status).toBe(200);
+    wf.refuse = "same_name";
+    expect(await a.post(`${W}/save`, { workout: null, title: "Garage", rows: ROWS })).toEqual({ status: 409, body: { error: "same_name" } });
+    wf.refuse = null;
+    expect((await a.post(`${W}/remove`, { workout: mine })).status).toBe(200);
+    expect(wf.calls.map((c) => [c.route, c.contact])).toEqual([["save", CONTACT_A], ["lift", CONTACT_A], ["save", CONTACT_A], ["remove", CONTACT_A]]);
+    expect(wf.calls[1].body).toEqual({ contact: CONTACT_A, workout: wf.calls[0].body.workout, slot: 1, exercise: "Goblet squat", date: today, sets: "10x777" });
+    expect(wf.rows.map((r) => r.title)).toEqual(["Bo day"]);
+    const log = JSON.stringify((await env.DB.prepare("SELECT * FROM audit_log").all()).results);
+    expect(log).toContain("own workout changed");
+    expect(log).not.toMatch(/Garage|squat|777|a6WWK/i);
+  });
+
+  it("shares only the writer's own, as a copy of the plan, on one post or one message", async () => {
+    const [a, b] = await both(), mine = (await page(a)).workouts[0].ref, theirs = (await page(b)).workouts[0].ref;
+    const spaces = async (x: Browser) => (await (await x.go(F)).json<{ spaces: { ref: string; posts: { workout: unknown; text: string }[] }[] }>()).spaces;
+    const space = (await spaces(a))[0].ref;
+    for (const w of [theirs, wf.rows[1].id, 7]) expect((await a.post(`${F}/post`, { space, text: "Try this", workout: w })).status).toBe(404);
+    expect((await a.post(`${F}/post`, { space, text: "Try this", workout: mine, plan: PLAN })).status).toBe(400);
+    expect(ff.posts).toEqual([]);
+    const r = await a.post(`${F}/post`, { space, text: "Try this", workout: mine });
+    expect(r.status).toBe(200);
+    expect(r.body.post).toMatchObject({ workout: { title: "Ann day", rows: ROWS } });
+    wf.rows[0].title = "Changed later";
+    const seen = (await spaces(b))[0].posts[0];
+    expect(seen.workout).toEqual({ title: "Ann day", rows: ROWS });
+    expect(JSON.stringify(seen)).not.toMatch(/a6WWK|111|pounds/); // the plan, never what Ann lifted
+    // Bo keeps a copy: it is Bo's, saved the way any workout is.
+    expect((await b.post(`${W}/save`, { workout: null, ...(seen.workout as object) })).status).toBe(200);
+    expect(wf.rows.at(-1)).toMatchObject({ member: CONTACT_B, title: "Ann day" });
+    // The same on a private message.
+    for (const c of [CONTACT_A, CONTACT_B]) Object.assign(choicesOf(c), { on: true, version: MESSAGE_TERMS.version });
+    const bo = (await (await a.go(M)).json<{ people: { ref: string }[] }>()).people[0].ref;
+    for (const w of [theirs, wf.rows[1].id]) expect((await a.post(`${M}/send`, { person: bo, text: "Try this", workout: w })).status).toBe(404);
+    expect(mf.messages).toEqual([]);
+    expect((await a.post(`${M}/send`, { person: bo, text: "Try this", workout: mine })).body.message).toMatchObject({ workout: { title: "Changed later", rows: ROWS } });
+    const talk = (await (await b.go(M)).json<{ talks: { talk: string }[] }>()).talks[0].talk;
+    expect((await b.post(`${M}/open`, { talk })).body.messages).toMatchObject([{ text: "Try this", workout: { title: "Changed later" } }]);
+    expect(JSON.stringify((await env.DB.prepare("SELECT * FROM audit_log").all()).results)).not.toMatch(/Ann day|Changed later|squat|Try this/i);
   });
 });
 

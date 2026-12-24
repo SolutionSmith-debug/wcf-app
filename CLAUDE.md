@@ -239,6 +239,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   member's only: never shown to staff, even when the log is shared. A video loads from YouTube only once someone presses play, and the notices say so.
   Programs staff bring stay in Salesforce, never in this repo; the ones in `worker/lifting-starter.ts` were written for it.
 - "email wcf-admin if you want your specific workout uploaded" (Seth, Dec 23 2026): the Programs page says so. The address is the var `WORKOUT_MAIL`, never in this repo.
+- My workouts (Seth, Dec 23 2026: "a workout builder for each person where they can share it with other users or in posts"): `/member/fitness/mine` and
+  `/build` (`worker/workouts.ts`, `src/lib/member-workouts.ts`, `src/member/MyWorkoutsPage.tsx`, Apex `WCF_MemberWorkouts`). Nobody else sees one until
+  its owner puts it on a community post or a private message, one at a time. Salesforce copies the plan onto it (`Workout__c`): never reps or weight they
+  logged, and only the writer's own workout. The rules of that post or message then decide who sees it, and watch phrases, holding, reports and
+  moderators cover the workout too. A reader can save a copy as their own. Never a list of everyone's workouts, or a count of who saved one.
 - A quiet or lighter log is a reason to say hello, never a sign of how someone is: no follow-up is made from it, and member copy never says WCF watches it.
 - Never an agent tool, no export. The audit log gets the step only: never what was done, minutes, notes or whose log was looked at.
 

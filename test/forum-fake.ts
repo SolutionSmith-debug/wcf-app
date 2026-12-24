@@ -3,6 +3,7 @@
 // never send, so the tests can prove the app drops them.
 import { json } from "./member-helpers";
 import { mf, reportedMessages } from "./messages-fake";
+import { copyOf } from "./workouts-fake";
 
 export const FORUM_PATH = "/services/apexrest/wcfmemberforum/v1/";
 export const STAFF_FORUM_PATH = "/services/apexrest/wcfappforum/v1/";
@@ -16,7 +17,7 @@ interface Post {
   id: string; kind: "class" | "graduates" | "group"; cohort: string | null; group: string | null; parent: string | null; author: string | null; text: string; at: string; activity: number;
   status: "waiting" | "shown" | "hidden" | "removed"; heldFor: string | null; watch: boolean; shownOn: number | null;
   reports: { by: string; reason: string; open: boolean }[]; decided: Record<string, unknown> | null;
-  picture: Uint8Array | null; alt: string | null;
+  picture: Uint8Array | null; alt: string | null; workout: string | null;
 }
 interface Group { id: string; kind: "topic" | "group"; name: string; about: string | null; active: boolean }
 interface Choices { on: boolean; version: string | null; notices: boolean; seen: string | null }
@@ -86,7 +87,7 @@ export function seed(over: Partial<Post> & { kind: Post["kind"]; text: string })
   const t = Date.UTC(2026, 11, 20, 12, 0, 0) + ++ff.n * 60_000;
   const p: Post = {
     id: postId(ff.n), cohort: over.kind === "class" ? CLASS_A : null, group: null, parent: null, author: null, at: new Date(t).toISOString(), activity: t,
-    status: "shown", heldFor: null, watch: false, shownOn: t, reports: [], decided: null, picture: null, alt: null, ...over,
+    status: "shown", heldFor: null, watch: false, shownOn: t, reports: [], decided: null, picture: null, alt: null, workout: null, ...over,
   };
   ff.posts.push(p);
   return p;
@@ -119,7 +120,7 @@ function view(p: Post, viewer: string): Record<string, unknown> {
   return {
     id: p.id, state, mine: mine && !gone, wcf: wcf && !gone, first: gone || wcf ? null : a?.first, initial: gone || wcf ? null : a?.last.slice(0, 1),
     photo: gone || mine || wcf ? null : a?.photo ?? null, text: gone ? null : p.text, at: p.at, shownOn: p.shownOn && state === "shown" ? new Date(p.shownOn).toISOString() : null,
-    topic: gone || p.kind !== "graduates" ? null : ff.groups.find((g) => g.id === p.group)?.name ?? null, picture: !gone && p.picture !== null, alt: gone ? null : p.alt,
+    topic: gone || p.kind !== "graduates" ? null : ff.groups.find((g) => g.id === p.group)?.name ?? null, picture: !gone && p.picture !== null, alt: gone ? null : p.alt, workout: gone ? null : p.workout,
     // Sent for a class post too here, to prove the app gives nobody in a class a handle to anyone.
     person: gone || mine || wcf ? null : p.author, photoFileId: p.picture ? "069WK0000000LEAKAA" : null,
     // Things Salesforce must never send. The app has to drop every one.
@@ -200,13 +201,13 @@ export async function forumFake(u: URL, init?: RequestInit): Promise<Response> {
     const p = ff.posts.find((x) => x.id === pid);
     return p && p.status === "shown" && inSpace(id, ...placeOf(p)) && (!p.author || p.author === id || listed(p, p.author, id)) ? p : null;
   };
-  const fresh = (s: Place, parent: Post | null, more: { topic?: string; photo?: Uint8Array; alt?: string } = {}) => {
+  const fresh = (s: Place, parent: Post | null, more: { topic?: string; photo?: Uint8Array; alt?: string; workout?: string | null } = {}) => {
     const text = String(b.text);
     const watch = ff.settings.watchPhrases.some((w) => ` ${text.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim()} `.includes(` ${w} `));
     const hold = watch && ff.settings.holdWatched, pic = Boolean(more.photo) && ff.settings.reviewPhotos, wait = ff.settings.reviewFirst || hold || pic;
     const p = seed({
       kind: s.kind as Post["kind"], cohort: s.cohort, group: s.group ?? more.topic ?? null, parent: parent?.id ?? null, author: id, text, status: wait ? "waiting" : "shown",
-      heldFor: !wait ? null : hold ? "Watch phrase" : pic ? "Photo" : "Review first", watch, picture: more.photo ?? null, alt: more.alt ?? null,
+      heldFor: !wait ? null : hold ? "Watch phrase" : pic ? "Photo" : "Review first", watch, picture: more.photo ?? null, alt: more.alt ?? null, workout: more.workout ?? null,
     });
     if (wait) p.shownOn = null;
     const v = view(p, id);
@@ -226,7 +227,9 @@ export async function forumFake(u: URL, init?: RequestInit): Promise<Response> {
       if (b.topic && (s.kind !== "graduates" || !topicOf(b.topic))) return no("no_topic", 409);
       const pic = b.photo ? ff.photos.get(String(b.photo)) : undefined;
       if (b.photo && pic?.by !== id) return no("bad_request", 400);
-      return fresh(s, null, { topic: b.topic as string | undefined, photo: pic?.bytes, alt: b.alt as string | undefined });
+      const plan = copyOf(id, b.workout);
+      if (plan === undefined) return no("not_found");
+      return fresh(s, null, { workout: plan, topic: b.topic as string | undefined, photo: pic?.bytes, alt: b.alt as string | undefined });
     }
     case "POST reply": {
       const on = shownTo(b.post);

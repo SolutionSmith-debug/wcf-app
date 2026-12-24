@@ -528,6 +528,11 @@ placed service dog, at each check-in point.
 - `classes/WCF_AppFitness.cls`: `/services/apexrest/wcffitness/v1/*`, run as the staff member (class access in `WCF_App_User`). `items`, `save`, `show`,
   `hide` and `remove` are for any admin (`WCF_Admins`). `shared` is only for the `WCF_Fitness_Viewer` custom permission
   (permission set `WCF_Fitness_Viewer`): days and minutes of members who share, from the day they turned it on.
+- `objects/WCF_Member_Workout__c`: a workout a member built (`Plan__c`: one line an exercise, "name | sets | reps | rest | note"). Sets logged for one are
+  `WCF_Lift_Log__c` rows with `Workout__c` filled in and no program. `classes/WCF_MemberWorkouts.cls`: `/services/apexrest/wcfmemberworkouts/v1/*`, run by
+  the member service user (class access in `WCF_Member_Service`). `WCF_Community_Post__c.Workout__c` and `WCF_Community_Message__c.Workout__c` hold the copy
+  that was shared. Deploy the object and the four fields first, then `WCF_Fitness`, `WCF_MemberWorkouts`, `WCF_Forum`, `WCF_MemberForum`,
+  `WCF_MemberMessages`, `WCF_AppForum` together, then run `WCF_MemberWorkoutsTest`, `WCF_ForumTest`, `WCF_MessagesTest`, `WCF_FitnessTest` and `WCF_PersonMergeTest`.
 - Nobody on staff gets a member's sets from these classes, shared log or not. A program or exercise that is hidden is out of the member's answer; their sets stay.
 - Merging two records keeps both logs. If the two disagree about sharing, the log is not shared until the member turns it on again.
 - To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest` and
