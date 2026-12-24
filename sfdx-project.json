@@ -1,0 +1,4 @@
+{
+  "packageDirectories": [{ "path": "salesforce", "default": true }],
+  "sourceApiVersion": "62.0"
+}

@@ -1,0 +1,16 @@
+{
+  // What is switched on at the dev site (wcf-app.warriorschoice.workers.dev, LetterFix sandbox). The automatic release puts
+  // these on top of wrangler.jsonc (scripts/dev-site-config.mjs). What each one does is explained there.
+  // Public: only on/off settings. Account ids, addresses and mailboxes are in the GitHub secret DEV_SITE_CONFIG.
+  "vars": {
+    "AGENTS": "1",
+    "MEMBER_COMMUNITY": "1",
+    "MEMBER_FITNESS": "1",
+    "INTEREST_INVITES": "1",
+    "BOARD_DIRECTOR_SIGNIN": "0",
+    "BOOKS_WRITE": "practice",
+    "MAIL_MODE": "outbox",
+    "MAIL_ALLOW": "",
+    "WP_EVENTS_LIVE": "0"
+  }
+}
