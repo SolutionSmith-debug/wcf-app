@@ -23,6 +23,8 @@ interface RoleInfo {
   single?: true;
   /** Never held together with this one. */
   notWith?: string;
+  /** For people on no track: a track brings its own program's pages, and this would open what it keeps closed. */
+  noTrack?: true;
 }
 
 export const APP_ROLE = "WCF_App_User";
@@ -35,6 +37,7 @@ export const ROLES = {
   WCF_Checkin_Staff: { title: "Check-ins", what: "Edit the wording members read in check-ins, and see check-ins that failed to save.", area: "programs" },
   WCF_Weekly_Checks_Staff: { title: "Weekly checks", what: "Edit the questions after each Resiliency session, and see each participant's weekly check scores and answers. Course quizzes only, never assessment scores. Any admin can approve a week without this.", area: "programs", sensitive: true },
   WCF_Class_Staff: { title: "Class planning", what: "See who is expected in the next Resiliency class and move people up or out, move someone who missed sessions, write notes on how each person did, and see how long people take on forms.", area: "programs", sensitive: true },
+  WCF_Resiliency_Zoom: { title: "Class teams", what: "Put people in teams for a Resiliency class, and see where each one stands in the team's Google Chat.", area: "programs", noTrack: true },
   WCF_Training_Staff: { title: "Handler training", what: "Mark handlers' written answers, open a module early, and keep the modules and questions up to date.", area: "programs" },
   WCF_Handler_Uploads: { title: "Handler uploads", what: "See what dog handlers send in (photos, videos, receipts, dog records) and mark it seen.", area: "programs" },
   WCF_Volunteer_Staff: { title: "Event check-in and volunteers", what: "Check volunteers in and out at events, see who signed up for what, record hours, find volunteers by skill, and read and write notes on how each person did.", area: "programs" },
@@ -42,6 +45,7 @@ export const ROLES = {
   WCF_Store_Orders: { title: "Store orders", what: "Follow website shop orders from paid to shipped and mark ornaments printed. Shows the name and city an order ships to.", area: "programs" },
   WCF_Participant_Progress: { title: "Participant progress", what: "See how check-in scores change on average, for everyone and by cohort. Never one person's scores, and nothing for fewer than 5 people.", area: "programs", sensitive: true },
   WCF_Community_Moderator: { title: "Community moderator", what: "Read members' community posts with their names, show or take down a post, and post as WCF. Members can only post while someone holds this. WCF decides who.", area: "programs", sensitive: true },
+  WCF_Service_Dog_Reviewer: { title: "Service dog applications", what: "Open the Service Dog page: every application with its files, references and health answers. Record each contact with a reference.", area: "programs", sensitive: true, noTrack: true },
   WCF_Service_Dog_Health: { title: "Service dog health answers", what: "Read the health and disability answers and family contacts on service dog applications. For the service dog team only.", area: "programs", sensitive: true },
   WCF_Development: { title: "Development", what: "See gifts, donors, grants and the donor map, make giving histories, say which payments are gifts, and work through thank-yous.", area: "admin", sensitive: true },
   WCF_Donor_Pages: { title: "Donor pages", what: "Publish what donors read: where the money goes, and the dogs, events and items they can sponsor. Also opens Use of funds in Finances. Shows totals only, never who gave. Figures need a named approval.", area: "admin", sensitive: true },
@@ -52,6 +56,7 @@ export const ROLES = {
   WCF_Score_Viewer: { title: "Score viewer", what: "See assessment score totals, one person at a time. Every look is logged. WCF approved this for one person: anyone else needs a written need and their own approval.", area: "safety", sensitive: true },
   WCF_Spending_Admin: { title: "Spending", what: "See the money WCF received (totals only) and everyone's logged time, and see and set what each person's hour costs. That shows pay, so keep it to very few people.", area: "admin", sensitive: true },
   WCF_Alerts_Admin: { title: "Alerts and reports settings", what: "Choose which alerts staff get and who receives the report emails.", area: "admin", sensitive: true },
+  WCF_Form_Errors: { title: "Form problems", what: "See website form answers that didn't reach Salesforce, in My work, Alerts and Systems & Governance.", area: "admin", sensitive: true, noTrack: true },
   WCF_Approvals_Admin: { title: "Approvals table", what: "Keep the table of who approves each kind of staff request. Set by WCF leadership.", area: "admin", sensitive: true },
   WCF_Board_Secretary: { title: "Board Secretary", what: "Keep the roster and register, issue and close board reviews, and record outcomes.", area: "board", sensitive: true, notWith: "WCF_Board_Chair" },
   WCF_Board_Chair: { title: "Board Chair", what: "Read every review, note and conflict disclosure, and sign off the release check.", area: "board", sensitive: true, notWith: "WCF_Board_Secretary" },
@@ -192,6 +197,8 @@ export const REFUSALS = {
   one_track: "A person is on one track at a time. Take their current track away first.",
   track_profile: "A track is only for someone on the Minimum Access profile in Salesforce. Their profile opens more than a track would, so it would limit nothing.",
   track_changed: "Someone changed this track in Salesforce Setup, so it can't be given from here. Ask a Salesforce admin to put it back.",
+  on_track: "This is for staff on no track. Their track already opens its own program's pages, and this would open what it keeps closed.",
+  opens_more: "They hold a role that is only for staff on no track (Class teams, Service dog applications or Form problems). Take that away first.",
   one_person: "Only one person holds this role at a time. Take it away from them first.",
   role_conflict: "The same person can't hold both of these roles, because each one checks the other.",
   change_gone: "That took too long to save, so nothing was changed. Try again.",
@@ -209,6 +216,9 @@ export const holders = (d: StaffAccessData, r: RoleName): StaffPerson[] => d.peo
 /** Roles that come with the track they are on, so they go with it and not one by one. */
 export const withTrack = (p: StaffPerson, r: RoleName): boolean => p.tracks.some((t) => trackInfo(t).roles.includes(r)) && p.roles.some((h) => h.name === r && h.via !== null);
 
+/** Roles they hold that a track would leave wide open, so those go before a track is given. */
+export const offTrack = (p: StaffPerson): RoleName[] => p.roles.map((h) => h.name).filter((r) => roleInfo(r).noTrack);
+
 /** Why a change can't be made, worked out before asking. The same rules, in the same order, as WCF_AppAccess.blocked. */
 export function whyNot(d: StaffAccessData, p: StaffPerson, role: AccessItem, give: boolean): Refusal | null {
   if (p.userId === d.me) return "own_access";
@@ -219,7 +229,8 @@ export function whyNot(d: StaffAccessData, p: StaffPerson, role: AccessItem, giv
     if (!p.active) return "person_off";
     if (d.tracksNotReady.includes(role)) return "role_missing";
     if (!p.trackFits) return "track_profile";
-    return p.tracks.some((t) => t !== role) ? "one_track" : null;
+    if (p.tracks.some((t) => t !== role)) return "one_track";
+    return !on && offTrack(p).length > 0 ? "opens_more" : null;
   }
   const mine = p.roles.find((h) => h.name === role);
   if (!give) return !mine ? "no_change" : !mine.via ? null : withTrack(p, role) ? "via_track" : "via_group";
@@ -228,6 +239,7 @@ export function whyNot(d: StaffAccessData, p: StaffPerson, role: AccessItem, giv
   if (role !== APP_ROLE && !holds(p, APP_ROLE)) return "needs_app";
   if (d.notReady.includes(role)) return "role_missing";
   const info = roleInfo(role);
+  if (info.noTrack && p.tracks.length > 0) return "on_track";
   if (info.notWith && isRole(info.notWith) && holds(p, info.notWith)) return "role_conflict";
   if (info.single && holders(d, role).length > 0) return "one_person";
   return null;

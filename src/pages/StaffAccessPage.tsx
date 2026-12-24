@@ -3,7 +3,7 @@ import { ago, timeOfDay } from "../lib/format";
 import { onLink } from "../lib/router";
 import {
   APP_ROLE, AREAS, REASON_MAX, REASON_MIN, REFUSALS, ROLE_NAMES, SUPER_ROLE, TRACK_NAMES, boxBlocked, changesOf, cleanReason, formStays, groupChanges, holders, holds,
-  isItem, isRefusal, itemTitle, roleInfo, selectAll, trackInfo, whyNot, withTrack,
+  isItem, isRefusal, itemTitle, offTrack, roleInfo, selectAll, trackInfo, whyNot, withTrack,
   type AccessChange, type AccessItem, type Area, type Picks, type RoleChange, type RoleName, type StaffAccessData, type StaffPerson, type TrackName,
 } from "../lib/staff-access";
 import { accessErrorText, changeAccess, changeRoles, getStaffAccess, resultErrorText } from "../lib/staff-access-api";
@@ -254,6 +254,8 @@ function GiveTrack({ d, p, change }: { d: StaffAccessData; p: StaffPerson; chang
   const [track, setTrack] = useState<TrackName | null>(null);
   if (p.tracks.length > 0) return null;
   if (!p.trackFits) return <p className="hint">No track: {p.name}&rsquo;s Salesforce profile{p.profile && <> ({p.profile})</>} already opens more than a track would.</p>;
+  const wide = offTrack(p);
+  if (wide.length > 0) return <p className="hint">No track while {p.name} has {wide.map((r) => roleInfo(r).title).join(", ")}: that opens more than a track would. Take it away first.</p>;
   const info = track ? trackInfo(track) : null;
   return (
     <div className="sa-give">
@@ -301,6 +303,7 @@ function RoleBoxes({ d, p, changeMany }: { d: StaffAccessData; p: StaffPerson; c
     if (no === "one_person") return `${holders(d, r)[0]?.name ?? "Someone else"} has it. One person at a time.`;
     if (no === "role_conflict") return `Can't be held together with ${itemTitle(roleInfo(r).notWith as RoleName)}.`;
     if (no === "via_track") return "Comes with the track.";
+    if (no === "on_track") return "Only for staff on no track: a track opens its own program's pages.";
     if (no === "via_group") return `Comes through the permission set group ${held?.via}. Change it in Salesforce Setup.`;
     return no ? `${(shortWhy[no] ?? "not available").replace(/^n/, "N")}.` : null;
   };
