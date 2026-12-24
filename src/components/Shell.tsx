@@ -49,6 +49,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/check-in", label: "Event check-in", route: "checkin" },
     { href: "/app-events", label: "App events", route: "appEvents" },
     { href: "/website-events", label: "Website events", route: "websiteEvents" },
+    { href: "/ads", label: "Ads and website results", route: "marketing" },
   ] },
   { id: "money", label: "Fundraising & finance", items: [
     { href: "/development", label: "Development", route: "development" },
@@ -86,7 +87,7 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
-  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", sponsorShare: "Photos for sponsors", fitness: "Member fitness", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", largeEvents: "Large events", largeEvent: "Large event", eventPlan: "Event", forum: "Member community",
+  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", marketing: "Ads and website results", donorPages: "Donor pages", sponsorShare: "Photos for sponsors", fitness: "Member fitness", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", largeEvents: "Large events", largeEvent: "Large event", eventPlan: "Event", forum: "Member community",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {

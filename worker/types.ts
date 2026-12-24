@@ -40,6 +40,19 @@ export interface Env {
   QBO_CLIENT_SECRET?: string;
   QBO_TEST_CLIENT_ID?: string;
   QBO_TEST_CLIENT_SECRET?: string;
+  /**
+   * Ads and website results (worker/marketing.ts). Each source says "not connected" until its own settings are here.
+   * GOOGLE_REPORTS_KEY (secret) is a Google service account's key file, as JSON, for an account with view-only access.
+   * META_ADS_TOKEN (secret) is a Meta system user's token with ads_read only. The rest are account numbers, digits only,
+   * set in wrangler.local.jsonc: the Analytics property, the paid and Ad Grant accounts, and the manager account if there is one.
+   */
+  GOOGLE_REPORTS_KEY?: string;
+  GA_PROPERTY?: string;
+  GOOGLE_ADS_ACCOUNT?: string;
+  GOOGLE_GRANT_ACCOUNT?: string;
+  GOOGLE_ADS_MANAGER?: string;
+  META_ADS_TOKEN?: string;
+  META_ADS_ACCOUNT?: string;
 
   // ── Member side. Without MEMBER_KEY the member routes answer "not set up yet". ──
   /** base64 32-byte key for the email, code and password hashes. Changing it ends every member account. */

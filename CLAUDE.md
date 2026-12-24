@@ -83,6 +83,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - QuickBooks (`worker/quickbooks.ts`; Seth, Dec 23 2026): this file is read only by our own rule, because Intuit has no read-only permission. One
   function there talks to QuickBooks: GET only, the Profit and Loss report and the company's name. Account names and monthly totals leave the
   Worker, nothing is saved, and the keys are encrypted in D1. The books aren't split by program: never show a split no record holds.
+- Ads and website results (`/ads`, `worker/marketing.ts`; Seth and A.J., Dec 24 2026): Meta ads, Google Ads, the Google Ad Grant and Google
+  Analytics, for super admins and the community relations track; if Salesforce can't say who someone is, the answer is no. It only reads: ads are
+  changed in Meta and Google. Totals and campaign names only, never a person or a page address. The Ad Grant is free advertising, never added to what
+  WCF spent, and none of it is added to Finances. Each source stands alone: one that fails says so. Nothing is saved. Never an agent tool.
 - Giving histories and thank-yous (`worker/giving.ts`, Apex `WCF_Giving`, `WCF_AppGiving`, `WCF_MemberGiving`, `WCF_Thanks`;
   Seth, Dec 23 2026): `WCF_Giving` alone decides what a gift is. Many Salesforce "donations" are event tickets, so anything
   unsure waits for staff and is never shown to the donor, put on the yearly PDF or thanked. Development permission set only

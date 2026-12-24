@@ -3,6 +3,7 @@ import type { LegalDoc } from "../legal/content";
 import { isPeriod } from "./finance";
 import type { SummaryDays, SummaryProgram } from "./types";
 import { WINDOWS, type WindowKey } from "./path";
+import { spanOf, type Span } from "./marketing";
 import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
 import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
@@ -131,6 +132,8 @@ export type Route =
   /** map: volunteers and their skills by area; the skill and area picked there carry over to the People list. */
   | ({ name: "volunteers" } & VolunteersView)
   | { name: "websiteEvents" }
+  /** What WCF's ads cost and brought in, and visits to the website. */
+  | { name: "marketing"; period: Span }
   /** Which events the member app shows, and what it says about them. */
   | { name: "appEvents" }
   /** What donors read: where the money goes, and what they can sponsor. */
@@ -254,6 +257,7 @@ export function parse(loc: Location): Route {
     };
   }
   if (p === "/website-events") return { name: "websiteEvents" };
+  if (p === "/ads") return { name: "marketing", period: spanOf(q.get("period")) };
   if (p === "/app-events") return { name: "appEvents" };
   if (p === "/sponsor-share") return { name: "sponsorShare" };
   if (p === "/donor-pages") return { name: "donorPages", tab: q.get("tab") === "sponsor" ? "sponsor" : "money" };
