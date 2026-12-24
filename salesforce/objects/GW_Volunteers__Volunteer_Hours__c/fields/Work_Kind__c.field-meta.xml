@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Work_Kind__c</fullName>
+    <description>Volunteer work outside an event, logged and approved in the WCF web app. Blank for hours at an event. The app keeps the same list.</description>
+    <label>Kind of Work</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Marketing and social media</fullName>
+                <default>false</default>
+                <label>Marketing and social media</label>
+            </value>
+            <value>
+                <fullName>Photos, video and design</fullName>
+                <default>false</default>
+                <label>Photos, video and design</label>
+            </value>
+            <value>
+                <fullName>Office and admin work</fullName>
+                <default>false</default>
+                <label>Office and admin work</label>
+            </value>
+            <value>
+                <fullName>Technology and websites</fullName>
+                <default>false</default>
+                <label>Technology and websites</label>
+            </value>
+            <value>
+                <fullName>Fundraising and outreach</fullName>
+                <default>false</default>
+                <label>Fundraising and outreach</label>
+            </value>
+            <value>
+                <fullName>Dog training and care</fullName>
+                <default>false</default>
+                <label>Dog training and care</label>
+            </value>
+            <value>
+                <fullName>Driving and deliveries</fullName>
+                <default>false</default>
+                <label>Driving and deliveries</label>
+            </value>
+            <value>
+                <fullName>Mentoring and peer support</fullName>
+                <default>false</default>
+                <label>Mentoring and peer support</label>
+            </value>
+            <value>
+                <fullName>Professional services</fullName>
+                <default>false</default>
+                <label>Professional services</label>
+            </value>
+            <value>
+                <fullName>Something else</fullName>
+                <default>false</default>
+                <label>Something else</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

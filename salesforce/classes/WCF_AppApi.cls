@@ -35,7 +35,7 @@ global with sharing class WCF_AppApi {
     /** Custom permission: may connect a personal AI agent to the web app (checked by the app at approval and every 5 minutes). */
     public static final String PERM_AGENT = 'WCF_App_Agent';
     /** Custom permissions that open a page of their own, so the app's menu can offer it to someone on a track. */
-    static final List<String> MENU_ROLES = new List<String>{ 'WCF_Weekly_Checks', 'WCF_Participant_Progress', 'WCF_Store_Orders', 'WCF_Shop_Manager', 'WCF_Website_Events', 'WCF_Community_Moderator',
+    static final List<String> MENU_ROLES = new List<String>{ 'WCF_Weekly_Checks', 'WCF_Participant_Progress', 'WCF_Store_Orders', 'WCF_Shop_Manager', 'WCF_Website_Events', 'WCF_Community_Moderator', 'WCF_Fitness_Viewer',
         'WCF_Donor_Pages', 'WCF_Development', 'WCF_Spending_Admin', 'WCF_Board_Secretary', 'WCF_Board_Chair', 'WCF_Board_Responder', 'WCF_Super_Admin' };
     public static final Set<String> COMMUNITY = new Set<String>{ 'Website Inquiry', 'Volunteer Application', 'Partnership Inquiry' };
     /** A member pressed "Ask WCF to call me" in the app (WCF_MemberApi). Not crisis care: the app shows the crisis line beside it. */

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Item__c</fullName>
+    <description>The WCF workout they did, if they logged it from one.</description>
+    <label>WCF Workout</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Fitness_Item__c</referenceTo>
+    <relationshipLabel>Workout Logs</relationshipLabel>
+    <relationshipName>WCF_Workout_Logs</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

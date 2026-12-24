@@ -1,0 +1,33 @@
+/* The Fitness page: a member's workout log, and WCF's workouts, challenges and recipes (/member/fitness, /fitness).
+   The card's face is black in light and dark; red carries only the big number. */
+
+.fit-list { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 16px; }
+.fit-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r3); overflow: hidden; }
+.fit-face { display: flex; flex-wrap: wrap; align-items: stretch; background: #0D0D0D; color: #fff; }
+.fit-face p { margin: 0; }
+.fit-num { flex: none; display: flex; flex-direction: column; justify-content: center; min-width: 104px; padding: 14px 16px; background: #DB0000; color: #fff; font-size: 15px; font-weight: 700; line-height: 1.2; }
+.fit-num b { display: block; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
+.fit-name { flex: 1 1 170px; padding: 14px 16px; align-self: center; }
+.fit-name p { margin-top: 4px; color: #D6D7D8; }
+.fit-face .fit-title { margin: 0; color: #fff; font-size: 22px; font-weight: 700; line-height: 1.15; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
+.fit-tag { display: inline-block; margin-top: 8px; padding: 3px 9px; border: 1px solid #fff; border-radius: var(--r1); font-size: 14px; font-weight: 700; }
+.fit-body { padding: 14px 16px 16px; }
+.fit-body > p { margin: 0 0 8px; }
+.fit-body .row-actions { margin-top: 12px; }
+.fit-how ul, .fit-how ol { margin: 4px 0 12px; padding-left: 24px; }
+.fit-how li { margin: 6px 0; overflow-wrap: anywhere; }
+.fit-sub { margin: 8px 0 0; font-weight: 700; }
+
+.fit-progress { margin: 10px 0 0; }
+.fit-progress p { margin: 8px 0 0; font-weight: 700; }
+.fit-bar { display: block; height: 14px; border: 1px solid var(--edge); border-radius: var(--r1); background: var(--chip); overflow: hidden; }
+.fit-bar i { display: block; height: 100%; background: #DB0000; }
+.fit-now { list-style: none; margin: 0; padding: 0; }
+.fit-now li + li { margin-top: 18px; }
+.fit-share ul { margin-bottom: 14px; }
+
+/* staff */
+.fit-weeks { width: 100%; max-width: 560px; }
+.fit-form textarea { width: 100%; padding: 10px 12px; }
+.fit-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px; }
+.fit-label { font-weight: 700; }

@@ -509,6 +509,21 @@ placed service dog, at each check-in point.
 - Deploy order: the custom permission, `WCF_AppProgress`, the permission set, `WCF_AppProgressTest`, then the changed
   `WCF_AppAccess` (its role list) with `WCF_AppAccessTest`.
 
+## Fitness page: workout log, workouts, challenges, recipes (Seth and A.J., Dec 23 2026)
+
+- `objects/WCF_Workout_Log__c`: one workout a member logged. `WCF_Challenge_Entry__c`: a member joined a challenge.
+  `WCF_Fitness_Choice__c`: whether they share their log, from which day, and the version of the words they agreed to.
+  `WCF_Fitness_Item__c`: a workout, challenge or recipe. All Private, and no profile or permission set opens them.
+- The activities a member can pick are the active values of `WCF_Workout_Log__c.Activity__c`: change them there.
+- `classes/WCF_Fitness.cls`: shared rules. Not a REST class, so it needs no class access.
+- `classes/WCF_MemberFitness.cls`: `/services/apexrest/wcfmemberfitness/v1/*`, run by the member service user (`WCF_Member_Service`).
+- `classes/WCF_AppFitness.cls`: `/services/apexrest/wcffitness/v1/*`, run as the staff member (class access in `WCF_App_User`). `items`, `save`, `show`,
+  `hide` and `remove` are for any admin (`WCF_Admins`). `shared` is only for the `WCF_Fitness_Viewer` custom permission
+  (permission set `WCF_Fitness_Viewer`): days and minutes of members who share, from the day they turned it on.
+- Merging two records keeps both logs. If the two disagree about sharing, the log is not shared until the member turns it on again.
+- To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest` and
+  `WCF_PersonMergeTest`, then set `MEMBER_FITNESS` to "1" on the Worker.
+
 ## Staff access: a super admin gives and takes away app roles (Seth, Dec 22 2026)
 The app's Staff access page. A super admin gives or takes away WCF's own app roles for other staff, with a reason.
 It is not a general permission manager: profiles, Salesforce admin powers, new users and anything not on the list
@@ -905,7 +920,7 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   (adding a Campaign Member for a walk-in), and V4S keeps the Contact's hour totals. Undo (within 12 hours) deletes a
   check-in made at the door, or puts a converted sign-up back to Confirmed.
 - New fields on Volunteer Hours: `Checked_In_At__c`, `Checked_Out_At__c` (date/time) and `Check_In_Method__c`
-  (Scan, Tap, Walk-in, Entered).
+  (Scan, Tap, Walk-in, Entered, and Logged for work outside an event, below).
 - `classes/WCF_AppEvents.cls` — `/services/apexrest/wcfevents/v1/*`, with sharing, run as the staff member:
   `events`, `event`, POST `checkin`, `undo`, `checkout`, `hours`, `hoursall`, `walkin`, GET/POST `log`, and
   `volunteers` (skills from `GW_Volunteers__Volunteer_Skills__c`, groups from `WCF_VolunteerSkills`). Sends names,
@@ -924,6 +939,25 @@ Salesforce (V4S, namespace `GW_Volunteers`), which WCF already has.
   Salesforce.
 Deploy: the three fields, `WCF_AppEvents`, the test, then the permission set. Needs `WCF_VolunteerSkills`,
 `WCF_AppSafety` and `WCF_AppApi` already there.
+
+### Work outside an event (Seth and A.J., Dec 23 2026)
+A volunteer logs hours for work that wasn't at an event, a super admin or community relations approves, changes or leaves
+them out (or enters them), and approved hours go on a certificate for the volunteer or their employer.
+- An entry is a Volunteer Hours record with `Work_Kind__c` filled in. Status Prospect = waiting (it counts nowhere),
+  Completed = approved, Canceled = not counted. Never "Web Sign Up": V4S has its own emails for that status.
+- Entries hang on one standing campaign, "Volunteer work outside events" (record type `Volunteers_Campaign`, no date, not
+  active, `App_Listing__c` Hidden), with one job. `WCF_VolunteerHours` makes both the first time and finds them by name, so
+  don't rename them. V4S puts everyone with hours on a campaign's member list; the class takes them off again, so this
+  work never shows as an event sign-up in the community relations reports.
+- Fields: `Work_Kind__c`, `Work_Place__c` (the app keeps the same lists, `src/lib/volunteer-hours.ts`), `Work_Details__c`,
+  `Submitted_At__c`, `Hours_Sent__c` (the hours as the volunteer sent them), `Reviewed_At__c`, `Reviewed_By__c`.
+- `classes/WCF_VolunteerHours.cls` — the rules. `classes/WCF_MemberHours.cls` + test — `/wcfmemberhours/v1/*`, for the member
+  service user: `mine`, POST `log`, `undo`. `classes/WCF_AppHours.cls` + test — `/wcfhours/v1/*`, for staff: `waiting`, `person`, POST
+  `approve`, `decline`, `add`. Needs `WCF_Super_Admin` or the community relations track, and `WCF_Volunteer_Staff`; never one's own hours.
+- `WCF_AppEvents` lists this work by its kind, `WCF_MemberEvents` too, and `WCF_AppTodo` has the area `hoursToApprove`.
+- Hours at a Private event are never on a volunteer's page or certificate.
+- Deploy order: the fields and the new `Check_In_Method__c` value, the three classes with `WCF_AppEvents`, `WCF_MemberEvents`, `WCF_AppTodo` and
+  the tests in one go, then `WCF_Volunteer_Staff` and `WCF_Member_Service`, then the app.
 
 ## Member service user (sandbox first)
 Members have no Salesforce login, so the app reads their steps as one integration user.
@@ -1017,7 +1051,7 @@ anyone editing records in Salesforce.
 
   | What | Who approves |
   | --- | --- |
-  | Group message, program or marketing claim, K9 operating cost, record merge, system change | Any admin. Over a cost limit, if the row has one: the board |
+  | Group message, program or marketing claim, K9 operating cost, record merge, system change, what the Fitness page shows | Any admin. Over a cost limit, if the row has one: the board |
   | A week of Resiliency check questions | Any admin, or the Weekly checks role (Resiliency track) |
   | Make-up recordings | Any Salesforce admin, or the Resiliency track |
   | A service dog application's stage | Any Salesforce admin, or the canine track |
