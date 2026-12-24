@@ -103,6 +103,7 @@ function CohortDetail({ c, d }: { c: Cohort; d: { rosters: boolean; zoom: boolea
           {d.risk && <div><dt>High-risk closed</dt><dd>{c.closedRisk}</dd></div>}
           <div><dt>Check-ins outstanding</dt><dd>{c.checkins.length}{lateCheckins > 0 && ` (${lateCheckins} late)`}</dd></div>
         </dl>
+        {d.rosters && !c.finished && <p className="form-actions"><a className="btn-red" href={`/resiliency/run?cohort=${encodeURIComponent(c.id)}`} onClick={onLink}>Run this class</a><span className="hint-inline">Zoom, the slides for each week, and what&rsquo;s left after class.</span></p>}
       </section>
 
       {d.rosters && (

@@ -57,6 +57,7 @@ import { merges } from "./merge";
 import { board } from "./board";
 import { teams } from "./teams";
 import { nextClass } from "./next-class";
+import { runClass } from "./run-class";
 import { formTimeMember, formTimeStaff } from "./form-time";
 import { donorPages } from "./donor-pages";
 import { development } from "./development";
@@ -515,6 +516,7 @@ app.route("/api/board", board);
 app.route("/api/teams", teams);
 // The next class: who is expected, swaps, missed sessions (next-class.ts), facilitators' notes (class-notes.ts), time on forms (form-time.ts).
 app.route("/api/next-class", nextClass);
+app.route("/api/run-class", runClass);
 app.route("/api/class-notes", classNotes);
 app.route("/api/form-time", formTimeStaff);
 // Quick search key, "since you were last here", one timeline per person, service dog stage moves, USPS check (staff-tools.ts).

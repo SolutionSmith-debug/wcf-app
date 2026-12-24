@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One save of a week's slides, with the speaker notes. Never changed after it is made, so any earlier one can be brought back. Course material: not for sharing outside WCF.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <externalSharingModel>ControlledByParent</externalSharingModel>
+    <label>Class Slides Version</label>
+    <nameField>
+        <displayFormat>V-{00000000}</displayFormat>
+        <label>Version Number</label>
+        <startingNumber>1</startingNumber>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Class Slides Versions</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>
