@@ -63,10 +63,10 @@ function Line({ l }: { l: LessonLine }) {
 /**
  * A lesson's slides (a module's, or a command's on the Practice log), one at a time and in order: the slide, Back and Next, then its written part. Only slides already seen can be
  * picked from the list. The slide is in the address, so a reload keeps the place.
- * href: the page they are on. open: how many they may open. onSeen: they moved on to one more. after: what shows under the last slide.
+ * href: the page they are on. open: how many they may open. onSeen: they moved on to one more. under: what shows under each slide. after: what shows under the last one.
  */
-export function LessonView({ lesson, href, open, onSeen, onQuiz, after }: {
-  lesson: Lesson; href: string; open: number; onSeen?: (count: number) => void; onQuiz?: () => void; after?: ReactNode;
+export function LessonView({ lesson, href, open, onSeen, onQuiz, under, after }: {
+  lesson: Lesson; href: string; open: number; onSeen?: (count: number) => void; onQuiz?: () => void; under?: (slide: { n: number; title: string }) => ReactNode; after?: ReactNode;
 }) {
   const { steps } = lesson;
   const [at, setAt] = useState(() => startSlide(steps.length, open, Number(new URLSearchParams(location.search).get("part"))));
@@ -125,6 +125,7 @@ export function LessonView({ lesson, href, open, onSeen, onQuiz, after }: {
           </div>
         )}
       </section>
+      {under?.({ n: at + 1, title: s.title })}
       {last && after}
     </>
   );

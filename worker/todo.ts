@@ -60,6 +60,8 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
   }),
   weeklyChecks: (r) => ({ title: some(count(r.n), "week", "weeks"), detail: "Read the questions, then approve them", n: count(r.n) }),
   quizzes: (r) => ({ title: line(r.who, 160) || "Unknown person", detail: line(r.module, 160) || null }),
+  classQuestions: (r) => counted(r, "question nobody has answered", "questions nobody has answered"),
+  dogQuestions: (r) => counted(r, "question nobody has answered", "questions nobody has answered"),
   uploads: (r) => counted(r, "upload nobody has looked at", "uploads nobody has looked at"),
   posts: (r) => counted(r, "post or message waiting for a moderator", "posts or messages waiting for a moderator"),
   volunteerHours: (r) => ({
@@ -211,7 +213,7 @@ todo.get("/shop", async (c) => {
 function mockTodo(track: TrackKey | null): unknown {
   const all = mockLists();
   if (!track) return all;
-  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "binders"], k9: ["quizzes", "uploads"], community: ["volunteerHours", "hoursToApprove"] };
+  const open: Record<TrackKey, TodoArea[]> = { resiliency: ["recordings", "weeklyChecks", "classQuestions", "binders"], k9: ["quizzes", "dogQuestions", "uploads"], community: ["volunteerHours", "hoursToApprove"] };
   return { ...all, tracks: [track], store: track === "community", areas: Object.fromEntries(Object.entries(all.areas).filter(([a]) => ["approvals", "approved", ...open[track]].includes(a))) };
 }
 function mockLists() {
@@ -234,6 +236,8 @@ function mockLists() {
       recordings: [{ id: "a0XSAMPLE0000721", cohortId: "a0YSAMPLE000005", cohort: "Cohort 5 (sample, in progress)", week: 3, since: d(-1) }],
       weeklyChecks: [{ n: 2 }],
       quizzes: [{ id: "a0XSAMPLE0000731", who: "Sample Handler", module: "Reading your dog", since: d(-3) }],
+      classQuestions: [{ n: 3, since: d(-3) }],
+      dogQuestions: [{ n: 2, since: d(-2) }],
       uploads: [{ n: 4, since: d(-5) }],
       posts: [{ n: 2, since: d(0) }],
       volunteerHours: [{ id: "701SAMPLE000006AAA", event: "Sample pantry day", n: 3, since: d(-4) }],

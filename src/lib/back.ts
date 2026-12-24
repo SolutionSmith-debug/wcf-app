@@ -57,6 +57,7 @@ export function memberRecord(r: Route): string | null {
   if (r.name !== "member") return null;
   if (r.page === "training" && r.n !== undefined) return `Module ${r.n}`;
   if (r.page === "checks" && r.n !== undefined) return `Week ${r.n}`;
+  if (r.page === "class" && r.n !== undefined) return `the Week ${r.n} workbook`;
   if (r.command !== undefined) return "the command";
   if (r.event !== undefined) return "the event";
   if (r.mine) return r.mine.build ? "the workout builder" : r.mine.slot ? "the exercise" : r.mine.workout ? "the workout" : "My workouts";
@@ -72,6 +73,7 @@ export function memberParent(r: Route, home: string): Parent | null {
     case "reset": case "signup": case "join": return { href: "/member/signin", label: "sign-in" };
     case "training": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/training", label: "all modules" };
     case "checks": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/checks", label: "all weeks" };
+    case "class": return r.n === undefined ? { href: "/member", label: home } : { href: "/member/class", label: "My class" };
     case "events": return r.event === undefined ? { href: "/member", label: home } : { href: "/member/events", label: "all events" };
     case "practice": return r.command === undefined ? { href: "/member", label: home } : { href: "/member/practice", label: "Practice log" };
     case "dogLessons": return { href: "/member/training", label: "Training" };

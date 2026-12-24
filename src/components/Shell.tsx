@@ -33,6 +33,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/drop-off", label: "Where people drop off", route: "dropoff" },
     { href: "/progress", label: "Participant progress", route: "progress" },
     { href: "/weekly-checks", label: "Weekly checks", route: "weeklyChecks" },
+    { href: "/workbook", label: "Workbook questions", route: "workbook" },
     { href: "/fitness", label: "Member fitness", route: "fitness" },
     { href: "/service-dog", label: "Service Dog", route: "k9" },
     { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
@@ -80,7 +81,7 @@ const UNDER_MORE = new Set<Route["name"]>(PAGES.map((x) => x.route).filter((r) =
 // No names in the title: it ends up in browser history on shared devices.
 const TITLES: Partial<Record<Route["name"], string>> = {
   home: "Home", work: "Everything waiting", person: "Person", mergePair: "Two records side by side", merge: "Record merge", people: "People", resiliency: "Resiliency", teams: "Resiliency teams", nextClass: "Next class", classNotes: "Class notes", runClass: "Run a class", classSlides: "Class slides", formTime: "Time on forms", k9: "Service Dog", dogReview: "Application review", handlerUploads: "Handler uploads",
-  summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
+  summary: "Summaries", systems: "Systems & Governance", staffAccess: "Staff access", training: "Handler training", dogLessons: "3D dog lessons", weeklyChecks: "Weekly checks", workbook: "Workbook questions", time: "My time", finance: "Finances", store: "Shop", menu: "Menu", agents: "AI agents", connectAgent: "Connect an AI agent", notfound: "Page not found",
   approvals: "Approvals", board: "Board review", boardCycle: "Board review", boardRoster: "Board roster", boardRegister: "Governance register",
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",

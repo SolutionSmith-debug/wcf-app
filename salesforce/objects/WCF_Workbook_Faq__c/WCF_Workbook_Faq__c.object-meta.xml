@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>A question members keep asking in the lessons, with the answer WCF agreed on. For staff only: members never see this list. No profile or permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Workbook Common Question</label>
+    <nameField>
+        <displayFormat>WBF-{000000}</displayFormat>
+        <label>Workbook Common Question Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Workbook Common Questions</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

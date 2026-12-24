@@ -162,7 +162,7 @@ global without sharing class WCF_MemberKnowledge {
      * The class whose checks to show: the same rule as WCF_MemberApi.current (an open class before a finished one,
      * then the latest; never a Withdrawn enrollment, because a removal reads like a decline).
      */
-    @TestVisible static Program_Enrollment__c current(Id cid) {
+    public static Program_Enrollment__c current(Id cid) {
         Program_Enrollment__c best;
         for (Program_Enrollment__c pe : [SELECT Id, Status__c, Cohort__c, Knowledge_Checks_Done__c, Cohort__r.Status__c,
                 Cohort__r.Knowledge_Checks_Required__c, Cohort__r.Session_1_Date__c, Cohort__r.Session_2_Date__c,

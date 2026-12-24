@@ -1,0 +1,59 @@
+/**
+ * WCF_Workbook: what the member side (WCF_MemberWorkbook) and the staff side (WCF_AppWorkbook) of the workbook in the
+ * lessons share (Seth and A.J., Dec 24 2026): notes, questions and thoughts members write in the Resiliency class and in
+ * the dog handlers' training. Not a REST class.
+ *
+ * THE LINE THAT NEVER MOVES. Shared__c is set once, when a member writes something, to what the box told them. Off = only
+ * the member reads it: WCF_AppWorkbook never selects those rows. Changing a prompt later never opens an old answer.
+ *
+ * Runs without sharing: nobody has access to these objects, so the two REST classes decide who gets an answer.
+ */
+public without sharing class WCF_Workbook {
+    /** As the app names them, and as Salesforce keeps them. */
+    public static final String CLASS_SIDE = 'class', DOGS = 'dogs';
+    public static final Map<String, String> STORED = new Map<String, String>{ CLASS_SIDE => 'Class', DOGS => 'Dogs' };
+    public static final String NOTE = 'Note', QUESTION = 'Question', THOUGHT = 'Thought', ANSWER = 'Answer';
+    /** The same lists and limits as src/lib/workbook.ts. */
+    public static final Set<String> TOPICS = new Set<String>{ 'What stood out', 'What was unclear', 'How I\'ll use this', 'What I\'d change', 'Something else' };
+    public static final Integer TEXT_MAX = 2000, SLIDE_MAX = 200, PROMPT_MAX = 400, HELP_MAX = 600, SECTION_MAX = 80, QUESTION_MAX = 300;
+
+    public static String side(String stored) { return stored == null ? null : stored.toLowerCase(); }
+    /** A side the app sent, as Salesforce keeps it. */
+    public static String sideIn(Object raw) {
+        String s = raw instanceof String ? STORED.get((String) raw) : null;
+        if (s == null) throw WCF_Fitness.stop(400, 'bad_details');
+        return s;
+    }
+    /** Weeks 1 to 7, modules 0 to 19. */
+    public static Integer lesson(String storedSide, Object raw) {
+        return storedSide == 'Class' ? WCF_Fitness.whole(raw, 1, 7) : WCF_Fitness.whole(raw, 0, 19);
+    }
+
+    /** The names of every week and module, by side and number: "Class-3". */
+    public static Map<String, String> titles() {
+        Map<String, String> out = new Map<String, String>();
+        for (WCF_Training_Module__c m : [SELECT Number__c, Title__c, Course__c FROM WCF_Training_Module__c WHERE Active__c = true AND Number__c != null
+                AND (Course__c = null OR Course__c IN (:WCF_Training.COURSE, :WCF_MemberKnowledge.COURSE)) LIMIT 60])
+            out.put(key(m.Course__c == WCF_MemberKnowledge.COURSE ? 'Class' : 'Dogs', m.Number__c), m.Title__c);
+        return out;
+    }
+    public static String key(String storedSide, Decimal n) { return storedSide + '-' + (n == null ? '' : String.valueOf(n.intValue())); }
+
+    public static List<WCF_Workbook_Prompt__c> prompts(Boolean shownOnly) {
+        List<WCF_Workbook_Prompt__c> out = new List<WCF_Workbook_Prompt__c>();
+        for (WCF_Workbook_Prompt__c p : [SELECT Id, Side__c, Number__c, Section__c, Text__c, Help__c, Shared__c, Again__c, Place__c, Shown__c FROM WCF_Workbook_Prompt__c
+                ORDER BY Place__c ASC NULLS LAST, CreatedDate ASC, Name ASC LIMIT 1000]) if (!shownOnly || p.Shown__c) out.add(p);
+        return out;
+    }
+    /** Whether a prompt belongs in this lesson: its side and number, or blank for every one. */
+    public static Boolean fits(WCF_Workbook_Prompt__c p, String storedSide, Integer n) {
+        return (p.Side__c == null || p.Side__c == storedSide) && (p.Number__c == null || p.Number__c == n);
+    }
+    public static Map<String, Object> view(WCF_Workbook_Prompt__c p) {
+        return new Map<String, Object>{ 'id' => p.Id, 'section' => p.Section__c, 'text' => p.Text__c, 'help' => p.Help__c, 'shared' => p.Shared__c, 'again' => p.Again__c };
+    }
+
+    public static Object whole(Decimal d) { return d == null ? null : (Object) d.intValue(); }
+    /** The Eastern day. */
+    public static String day(DateTime t) { return t == null ? null : t.format('yyyy-MM-dd', 'America/New_York'); }
+}

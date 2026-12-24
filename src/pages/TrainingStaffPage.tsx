@@ -5,6 +5,7 @@ import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 import type { ModuleState, TrainingHandler, TrainingOverview, TrainingTryDetail, TrainingTryRow } from "../lib/training-types";
 import { PersonLink, Section } from "../components/Section";
+import { onLink } from "../lib/router";
 
 const STATE_LABEL: Record<ModuleState, string> = { done: "Done", waiting: "To mark", open: "Open", locked: "Locked" };
 
@@ -16,7 +17,7 @@ export function TrainingStaffPage() {
   const head = (
     <div className="page-head">
       <h1>Handler training</h1>
-      <p className="fresh">Quizzes waiting for a trainer, and each handler&rsquo;s modules.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
+      <p className="fresh">Quizzes waiting for a trainer, and each handler&rsquo;s modules.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>} <a href="/workbook?side=dogs" onClick={onLink}>What handlers ask in their lessons</a></p>
     </div>
   );
   if (err) return <>{head}<p className="error" role="alert">{err}</p></>;

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>Something a member wrote in a lesson in the WCF web app: a note, a question, a thought or an answer to a workbook prompt. Shared off = the member&apos;s own: staff never see it in the app. No profile or permission set opens this object.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>false</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Workbook Entry</label>
+    <nameField>
+        <displayFormat>WBE-{000000}</displayFormat>
+        <label>Workbook Entry Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Workbook Entries</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

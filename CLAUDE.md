@@ -308,6 +308,16 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Never an agent tool, no export. The audit log gets the class, person, question or week: never the words, answers or scores.
 - Question text is WCF's course material: in Salesforce only, never in this repo (sample questions are invented).
 
+## Workbook in the lessons (Seth and A.J., Dec 24 2026: notes, questions and reactions right where people learn, gathered for the back office)
+- Members: `/member/class/workbook/<week>` and beside each week's slides and dog module (`src/member/Workbook.tsx`, `worker/workbook.ts`, Apex `WCF_MemberWorkbook`).
+  Off unless `MEMBER_WORKBOOK` is "1"; people in a program only. Staff: `/workbook` (`worker/workbook-staff.ts`, Apex `WCF_AppWorkbook`). Shared rules: `WCF_Workbook`, `src/lib/workbook.ts`.
+- A note is the member's alone: staff never see one, or that there is one. A question or a thought goes to WCF with the name. An answer to a prompt follows its prompt.
+  The box says which before anyone types, and it is fixed when written: changing a prompt never opens what was written before.
+- The class side is for the Class planning role, the dog side for the Handler training role, any admin keeps the prompts. Nobody sees or answers their own. A member never learns who answered.
+- "Questions we get" is staff only: no member route may give it. Staff put questions together by hand and thoughts are counted by the topic tapped: no AI (Seth).
+- Prompts are WCF's course material: in Salesforce only, never in this repo (the samples are invented). A prompt never asks someone to report that they need help now, because nobody is watching.
+- A watch phrase only shows the writer the crisis lines. Never an agent tool, no export. The audit log gets the step and record: never the words, the lesson or the topic.
+
 ## Classes: dates, the next class, notes, time on forms (Seth and A.J., Dec 23 2026)
 - `/resiliency/next` (`worker/next-class.ts`, Apex `WCF_AppNextClass`): who is expected, who waits, who missed sessions. `WCF_CohortSeats` alone
   decides who is offered a seat: longest wait first, whose dates fit. Staff may go out of order with a reason. Taking someone out sends no email.

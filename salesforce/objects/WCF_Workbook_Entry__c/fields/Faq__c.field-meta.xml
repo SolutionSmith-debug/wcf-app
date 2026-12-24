@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Faq__c</fullName>
+    <description>The question on the staff list that this one was put with.</description>
+    <label>Common Question</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>WCF_Workbook_Faq__c</referenceTo>
+    <relationshipLabel>Workbook Entries</relationshipLabel>
+    <relationshipName>WCF_Workbook_Entries</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

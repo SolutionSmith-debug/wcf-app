@@ -1,0 +1,201 @@
+// A made-up workbook for local development with DEV_MOCK=1 (localhost only). Both sides work from the same lists, so a
+// question the sample member asks is one the sample staff member can answer. Every prompt, name and word here is invented:
+// WCF's own prompts are course material and live in Salesforce only.
+
+import { mockTraining } from "./training-mock";
+import { list } from "./donor-data";
+import { isLesson, type EntryKind, type Side } from "../src/lib/workbook";
+
+export class SampleStop extends Error {
+  constructor(readonly status: 400 | 404 | 409, readonly code: string) {
+    super(code);
+  }
+}
+
+const JORDAN = "003SAMPLE0000001";
+const PEOPLE: Record<string, string> = { [JORDAN]: "Jordan Reyes", "003SAMPLE0000002": "Dana Whitfield", "003SAMPLE0000003": "Marcus Bell", "003SAMPLE0000004": "Alicia Moreno" };
+const back = (days: number): string => new Date(Date.now() - days * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const TITLES: Record<string, string> = { "class-1": "Packing for the walk", "class-2": "Reading the map", "class-3": "Weather and pace" };
+
+interface Prompt { id: string; side: Side | null; n: number | null; section: string | null; text: string; help: string | null; shared: boolean; again: boolean; order: number; shown: boolean; edits: number }
+interface Entry {
+  id: string; member: string; side: Side; n: number; slide: { n: number; title: string } | null; kind: EntryKind; topic: string | null; prompt: string | null; asked: string | null; text: string;
+  shared: boolean; on: string; answered: boolean; answer: string | null; answeredBy: string | null; answeredOn: string | null; seen: boolean; faq: string | null;
+}
+interface Common { id: string; side: Side | null; question: string; answer: string | null }
+
+const next = { p: 0, e: 0, f: 0 };
+const id = (k: "p" | "e" | "f"): string => `${{ p: "a1P", e: "a1W", f: "a1Q" }[k]}SAMPLE${String(++next[k]).padStart(6, "0")}`;
+const prompt = (p: Partial<Prompt> & Pick<Prompt, "text">): Prompt => ({ id: id("p"), side: null, n: null, section: null, help: null, shared: false, again: false, order: next.p * 10, shown: true, edits: 0, ...p });
+const prompts: Prompt[] = [
+  prompt({ side: "class", n: 3, section: "Before you set out", text: "Which part of the trail do you expect to be hardest?" }),
+  prompt({ side: "class", n: 3, section: "Before you set out", text: "Who will know where you are?", help: "One name is enough." }),
+  prompt({ side: "class", section: "Trail words", text: "Turnaround time: what does it mean to you?", help: "The time you head back, whether or not you reached the top.", shared: true }),
+  prompt({ side: "class", section: "Check-in with your hiking partner", text: "How did the last few days go?", help: "Where you are. What you noticed. What you need. What you’ll do next.", again: true }),
+  prompt({ side: "dogs", section: "Trail words", text: "Turnaround time: what does it mean for you and your dog?", help: "The time you head back, whether or not you reached the top.", shared: true }),
+  prompt({ side: "dogs", n: 1, section: "Make a plan", text: "Where will the two of you practice this week?" }),
+  prompt({ side: "dogs", text: "A draft nobody sees yet.", shown: false }),
+];
+
+const commons: Common[] = [
+  { id: id("f"), side: "class", question: "What if I miss a week?", answer: "Watch the recording, then answer that week’s questions. It counts the same." },
+  { id: id("f"), side: "dogs", question: "How long should one practice be?", answer: "Five minutes, a few times a day. Stop while it’s still going well." },
+  { id: id("f"), side: null, question: "Can my family read along?", answer: null },
+];
+
+const entries: Entry[] = [];
+const add = (member: string, side: Side, n: number, days: number, kind: EntryKind, text: string, more: Partial<Entry> = {}): Entry => {
+  const e: Entry = {
+    id: id("e"), member, side, n, slide: null, kind, topic: null, prompt: null, asked: null, text, shared: kind !== "Note", on: back(days),
+    answered: false, answer: null, answeredBy: null, answeredOn: null, seen: false, faq: null, ...more,
+  };
+  entries.push(e);
+  return e;
+};
+const [, DANA, MARCUS, ALICIA] = Object.keys(PEOPLE) as [string, string, string, string];
+const told = (answer: string | null, days: number, seen = true): Partial<Entry> => ({ answered: true, answer, answeredBy: "Sample Coordinator", answeredOn: back(days), seen });
+const answers = (p: Prompt): Partial<Entry> => ({ prompt: p.id, asked: p.text, shared: p.shared });
+add(JORDAN, "class", 3, 4, "Note", "Leave earlier than I think I need to.");
+add(JORDAN, "class", 3, 3, "Question", "What do I do if the weather turns halfway?", told("Head back at the turnaround time you picked, whatever the summit looks like. We’ll go over it in the next class.", 1, false));
+add(JORDAN, "class", 3, 3, "Answer", "The last climb. My knee talks to me there.", answers(prompts[0]!));
+add(JORDAN, "class", 2, 9, "Thought", "The part about marking where you are before you need to.", { topic: "What stood out" });
+add(JORDAN, "dogs", 1, 2, "Note", "Kitchen first, then the yard.", { slide: { n: 1, title: "Start where it’s quiet" } });
+add(DANA, "class", 3, 5, "Question", "Do I have to finish the whole loop?");
+add(MARCUS, "class", 2, 3, "Question", "I couldn’t come last week. Can I still catch up?", { faq: commons[0]!.id });
+add(ALICIA, "class", 1, 2, "Question", "Is there a recording if I miss one?");
+add(DANA, "class", 1, 16, "Question", "What happens if I’m away for a week?", { ...told(commons[0]!.answer, 15), faq: commons[0]!.id });
+add(MARCUS, "class", 3, 12, "Question", "Can my wife read this with me?", { ...told(null, 10), faq: commons[2]!.id });
+add(DANA, "dogs", 1, 4, "Question", "He loses interest after a few minutes. Is that normal?", { slide: { n: 2, title: "Short and often" } });
+add(ALICIA, "dogs", 0, 1, "Question", "How many times a day is too many?", { faq: commons[1]!.id });
+add(MARCUS, "dogs", 1, 20, "Question", "How long should we practice?", { ...told(commons[1]!.answer, 18), faq: commons[1]!.id });
+add(DANA, "class", 3, 4, "Thought", "I read the page on pace twice and still wasn’t sure.", { topic: "What was unclear" });
+add(MARCUS, "class", 3, 4, "Thought", "Picking the time to turn around before leaving home.", { topic: "What stood out" });
+add(ALICIA, "class", 3, 3, "Thought", "Going to try it on Saturday’s walk with my brother.", { topic: "How I'll use this" });
+add(ALICIA, "class", 3, 2, "Thought", "Slowing down is allowed.", { topic: "What stood out" });
+add(DANA, "class", 3, 2, "Answer", "Knowing when to stop, even when I could keep going.", answers(prompts[2]!));
+add(MARCUS, "dogs", 1, 6, "Thought", "Shorter videos would help.", { topic: "What I'd change" });
+add(DANA, "dogs", 1, 5, "Answer", "When her ears go flat, we’re done for the day.", answers(prompts[4]!));
+
+// ── member side ──────────────────────────────────────────────────────────────
+
+const stateOf = (cid: string, n: number) => list(mockTraining(cid).modules, 20).find((m) => m.number === n);
+const titleOf = (side: Side, n: number): string | null => {
+  const t = side === "class" ? TITLES[`class-${n}`] : stateOf(JORDAN, n)?.title;
+  return typeof t === "string" ? t : null;
+};
+/** The same phrase as the sample community's (forum-sample.ts). */
+const watched = (s: string): boolean => /sample watch phrase/i.test(s);
+
+export function sampleMemberWorkbook(path: string, contactId: string, b: Record<string, unknown>): Record<string, unknown> {
+  const mine = entries.filter((e) => e.member === contactId), out = (x: Record<string, unknown>) => ({ contactId, ...x });
+  const row = (e: Entry) => ({ ...e, fresh: e.answered && !e.seen });
+  const own = (): Entry => {
+    const e = mine.find((x) => x.id === b.entry);
+    if (!e) throw new SampleStop(404, "not_found");
+    return e;
+  };
+  if (path === "/all") {
+    const places = new Map<string, { side: Side; n: number; written: number; news: number }>();
+    for (const e of mine) {
+      const p = places.get(`${e.side}-${e.n}`) ?? { side: e.side, n: e.n, written: 0, news: 0 };
+      p.written += 1;
+      if (e.answered && !e.seen) p.news += 1;
+      places.set(`${e.side}-${e.n}`, p);
+    }
+    return out({ places: [...places.values()] });
+  }
+  if (path === "/remove") {
+    entries.splice(entries.indexOf(own()), 1);
+    return out({ removed: true });
+  }
+  const side = b.side as Side, n = b.n as number;
+  if (!isLesson(side, n) || (side === "dogs" && (stateOf(contactId, n)?.state ?? "locked") === "locked")) throw new SampleStop(404, "not_found");
+  const here = prompts.filter((p) => p.shown && (p.side === null || p.side === side) && (p.n === null || p.n === n)).sort((x, y) => x.order - y.order);
+  if (path === "/lesson") return out({ side, n, title: titleOf(side, n), prompts: here, entries: mine.filter((e) => e.side === side && e.n === n).reverse().map(row) });
+  if (path === "/seen") {
+    for (const e of mine) if (e.side === side && e.n === n && e.answered) e.seen = true;
+    return out({ seen: 1 });
+  }
+  if (path !== "/save") throw new SampleStop(404, "not_found");
+  const words = b.text as string, kind = b.kind as EntryKind;
+  if (b.entry !== null) {
+    const e = own();
+    if (e.kind !== kind || e.shared !== b.shared || e.side !== side || e.n !== n) throw new SampleStop(400, "bad_details");
+    if (e.answered) throw new SampleStop(409, "answered");
+    Object.assign(e, { text: words, topic: b.topic });
+    return out({ entry: row(e), support: watched(words) });
+  }
+  const p = b.prompt === null ? null : here.find((x) => x.id === b.prompt);
+  if (p === undefined) throw new SampleStop(404, "not_found");
+  if (p && !p.again && mine.some((e) => e.prompt === p.id && e.side === side && e.n === n)) throw new SampleStop(409, "changed");
+  if ((p ? p.shared : kind !== "Note") !== b.shared) throw new SampleStop(409, "changed");
+  const e = add(contactId, side, n, 0, kind, words, { topic: b.topic as string | null, slide: b.slide as Entry["slide"], ...(p ? answers(p) : {}) });
+  return out({ entry: row(e), support: watched(words) });
+}
+
+// ── staff side ───────────────────────────────────────────────────────────────
+
+/** The signed-in sample staff member works on both sides. */
+export function sampleStaffWorkbook(path: string, b: Record<string, unknown> | null, me: string): Record<string, unknown> {
+  const sides: Side[] = ["class", "dogs"];
+  const row = (e: Entry) => ({ ...e, title: titleOf(e.side, e.n), personId: e.member, person: PEOPLE[e.member] ?? null });
+  const asked = entries.filter((e) => e.kind === "Question");
+  const faqs = () => commons.map((f) => {
+    const with_ = asked.filter((e) => e.faq === f.id);
+    return { ...f, asked: with_.length, lastOn: with_.map((e) => e.on).sort().at(-1) ?? null };
+  });
+  const view = (p: Prompt) => {
+    const all = entries.filter((e) => e.prompt === p.id);
+    return { ...p, version: `sample${String(p.edits).padStart(4, "0")}`, answers: all.filter((e) => e.shared).length, used: all.length > 0 };
+  };
+  const find = <T extends { id: string }>(all: T[], what: unknown): T => {
+    const x = all.find((y) => y.id === what);
+    if (!x) throw new SampleStop(404, "not_found");
+    return x;
+  };
+  if (path === "/questions") {
+    const open = asked.filter((e) => !e.answered).sort((x, y) => x.on.localeCompare(y.on)), done = asked.filter((e) => e.answered).sort((x, y) => (y.answeredOn ?? "").localeCompare(x.answeredOn ?? ""));
+    return { sides, questions: [...open, ...done].map(row), faqs: faqs(), more: false };
+  }
+  if (path === "/said") return { sides, said: entries.filter((e) => e.shared && e.kind !== "Question").sort((x, y) => y.on.localeCompare(x.on)).map(row), more: false };
+  if (path === "/prompts") return { sides, admin: true, prompts: [...prompts].sort((x, y) => x.order - y.order).map(view) };
+  if (!b) throw new SampleStop(404, "not_found");
+  if (path === "/answer") {
+    const e = find(asked, b.id);
+    if (e.answered !== b.change) throw new SampleStop(409, e.answered ? "answered" : "changed");
+    Object.assign(e, { answered: true, answer: b.answer, answeredBy: me, answeredOn: back(0), seen: false });
+    return { question: row(e), faqs: faqs() };
+  }
+  if (path === "/faq/link") {
+    const e = find(asked, b.id);
+    e.faq = b.faq === null ? null : find(commons, b.faq).id;
+    return { question: row(e), faqs: faqs() };
+  }
+  if (path === "/faq/save") {
+    const f = b.id === null ? { id: id("f"), side: null, question: "", answer: null } : find(commons, b.id);
+    Object.assign(f, { side: b.side, question: b.question, answer: b.answer });
+    if (b.id === null) commons.push(f);
+    if (b.link !== null) find(asked, b.link).faq = f.id;
+    return { id: f.id, faqs: faqs() };
+  }
+  if (path === "/faq/remove") {
+    commons.splice(commons.indexOf(find(commons, b.id)), 1);
+    for (const e of asked) if (e.faq === b.id) e.faq = null;
+    return { id: b.id, faqs: faqs() };
+  }
+  const { id: pid, version, ...words } = b;
+  if (path === "/prompts/save" && pid === null) {
+    const p = prompt({ ...(words as unknown as Prompt), shown: false });
+    prompts.push(p);
+    return view(p);
+  }
+  const p = find(prompts, pid);
+  if (view(p).version !== version) throw new SampleStop(409, "changed");
+  if (path === "/prompts/remove") {
+    if (view(p).used) throw new SampleStop(409, "used");
+    prompts.splice(prompts.indexOf(p), 1);
+    return { removed: true };
+  }
+  Object.assign(p, path === "/prompts/save" ? words : { shown: path === "/prompts/show" }, { edits: p.edits + 1 });
+  return view(p);
+}

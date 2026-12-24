@@ -704,6 +704,20 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           When you send an application, WCF's service dog staff get an email with a copy of it and your
           files. Your answers in the "Your Health and Disability" part are not in that email.
         </p>
+        <h2>Your workbook</h2>
+        <p>
+          If you&rsquo;re in the Resiliency class or caring for a WCF dog, you can write in the workbook beside each week&rsquo;s slides or each training module.
+          It&rsquo;s your choice what you write. It goes into WCF&rsquo;s Salesforce with your record, the lesson, the slide you were on and the day. This website doesn&rsquo;t keep a copy.
+        </p>
+        <ul>
+          <li><strong>Notes</strong> are private. No other member sees them, and WCF staff can&rsquo;t see them in this app.</li>
+          <li><strong>Questions and what you think of a lesson</strong> go to WCF with your name. The staff who run the class or the dog training read them, and can answer. An answer shows in your workbook. WCF also counts which questions come up most, so staff have good answers ready. Staff write that list in their own words, and members don&rsquo;t see it.</li>
+          <li><strong>Exercises and prompts</strong> say beside each one whether your answer is private or whether WCF reads it. If WCF changes that later, what you already wrote stays the way it was.</li>
+          <li><strong>Changing your mind</strong>: you can change or remove what you wrote. Removing it deletes it from Salesforce. Once WCF has answered a question you can&rsquo;t change it, but you can still remove it.</li>
+          <li><strong>It isn&rsquo;t for emergencies.</strong> A workbook is not watched. If certain words are in what you write, the page shows you the crisis lines, and no one is told.</li>
+          <li><strong>Salesforce administrators</strong> run the system the workbook is kept in, so they could reach it there, for example if the law requires it.</li>
+          <li><strong>AI agents</strong> used by WCF staff never get what you write in a workbook.</li>
+        </ul>
         <h2>Your workout log</h2>
         <p>
           Once WCF has opened the Fitness page, everyone with a WCF account can log workouts there, join challenges, follow a lifting program, build workouts and find workouts and recipes from WCF.

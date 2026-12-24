@@ -15,6 +15,7 @@ import { DOG_A, JPEG, MP4, PDF, cookie, fake, handlerFake, putPart, receiptField
 import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, resetForum, seed } from "./forum-fake";
 import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
+import { WORKBOOK_BASE } from "../worker/workbook";
 import { LEADER_BASE, leaderFake, leaderId, lf, resetLeaders } from "./leader-fake";
 import { testMp4 } from "./mp4-fake";
 import { LEADER_TERMS, PROOF_VIDEO_BYTES, type MemberLeaders } from "../src/lib/leaderboard";
@@ -383,6 +384,8 @@ function salesforce() {
     if (u.pathname.startsWith(MESSAGES_PATH)) return messagesFake(u, init);
     // The Fitness page (WCF_MemberFitness).
     if (u.pathname.startsWith(`${FITNESS_BASE}/`)) return fitnessFake(u, init);
+    // The workbook in the lessons (WCF_MemberWorkbook).
+    if (u.pathname.startsWith(`${WORKBOOK_BASE}/`)) return workbookFake(u, init);
     // The graduates' leaderboard (WCF_MemberLeaderboard).
     if (u.pathname.startsWith(`${LEADER_BASE}/`)) return leaderFake(u, init);
     if (u.pathname.startsWith(`${WORKOUTS_BASE}/`)) return workoutsFake(u, init);
@@ -396,6 +399,7 @@ function salesforce() {
   });
 }
 let fitnessFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
+let workbookFake: (u: URL, init?: RequestInit) => Response = () => json({ error: "not_found" }, 404);
 let staffItems: unknown[] = [];
 let staffDue: unknown[] = [], staffHandlers: unknown[] = [], staffSessions: unknown[] = [];
 /** Signed in with a new account. The photo it was made with is on the Contact; what the test itself asks about photos starts from here. */
@@ -3776,6 +3780,107 @@ describe("workouts members build: their own only, until they share one", () => {
     const talk = (await (await b.go(M)).json<{ talks: { talk: string }[] }>()).talks[0].talk;
     expect((await b.post(`${M}/open`, { talk })).body.messages).toMatchObject([{ text: "Try this", workout: { title: "Changed later" } }]);
     expect(JSON.stringify((await env.DB.prepare("SELECT * FROM audit_log").all()).results)).not.toMatch(/Ann day|Changed later|squat|Try this/i);
+  });
+});
+
+describe("the workbook: a member reaches only what they wrote", () => {
+  const ew: Env = { ...e, MEMBER_WORKBOOK: "1" };
+  const W = "/api/member/workbook", NOTE_A = "a5NWK0000000N1AAAA", NOTE_B = "a5NWK0000000N2AAAA", PROMPT = "a5QWK0000000P1AAAA";
+  type Page = { prompts: (Record<string, unknown> & { ref: string })[]; entries: (Record<string, unknown> & { ref: string })[] };
+  let calls: { route: string; contact: string; body: Record<string, unknown> }[] = [], answerFor: string | null = null, refuseWith: string | null = null;
+  const row = (id: string, more: Record<string, unknown> = {}) => ({
+    id, kind: "Question", topic: null, prompt: null, asked: null, slide: { n: 2, title: "A slide" }, text: id === NOTE_A ? "ann's words" : "bo's words", shared: true, on: "2026-12-20",
+    answered: true, answer: "An answer.", fresh: true, answeredBy: "Pat Staff", faq: "a5RWK0000000F1AAAA", memberName: "Ann Example", createdById: STAFF, ...more,
+  });
+  const fake = (u: URL, init?: RequestInit): Response => {
+    const get = (init?.method ?? "GET") === "GET", b = get ? {} : (JSON.parse(String(init?.body)) as Record<string, unknown>), contact = get ? u.searchParams.get("contact") ?? "" : String(b.contact);
+    const route = u.pathname.slice(WORKBOOK_BASE.length + 1), own = contact === CONTACT_A ? NOTE_A : NOTE_B, contactId = answerFor ?? contact;
+    calls.push({ route, contact, body: b });
+    if (refuseWith) return json({ error: refuseWith }, 409);
+    if (route === "all") return json({ contactId, places: [{ side: "class", n: 3, written: 1, news: 1, who: "Ann Example" }] });
+    if (route === "lesson") return json({
+      contactId, side: u.searchParams.get("side"), n: Number(u.searchParams.get("n")), title: "Weather", waiting: 4,
+      prompts: [{ id: PROMPT, section: null, text: "What does it mean to you?", help: null, shared: true, again: false, answers: 12 }],
+      entries: [row(own), row(own, { kind: "Answer", prompt: PROMPT, asked: "What does it mean to you?", answered: false, answer: null }), row(own, { kind: "Diary" })],
+    });
+    if (route === "save") return json({ contactId, entry: row(own, { kind: b.kind, topic: b.topic, text: b.text, shared: b.shared, answered: false, answer: null }), support: false });
+    if (route === "remove") return b.entry === own ? json({ contactId, removed: true }) : json({ error: "not_found" }, 404);
+    return json({ contactId, seen: 1 });
+  };
+  const world = () => { workbookFake = fake; salesforce(); };
+  const page = async (b: Browser) => (await b.go(`${W}/class/3`)).json<Page>();
+  const good = { side: "class", n: 3, kind: "Question", topic: null, prompt: null, entry: null, slide: null, text: "Can I come late?", shared: true };
+  const PATHS = ["save", "remove", "seen"];
+
+  beforeEach(() => { calls = []; answerFor = null; refuseWith = null; part[CONTACT_A] = { ...part[CONTACT_A], program: true }; part[CONTACT_B] = { ...part[CONTACT_B], program: true }; });
+
+  it("isn't in the app unless it is switched on, and a volunteer or donor never reaches it", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org");
+    expect((await (await a.go("/api/member/session")).json<{ workbookOpen: boolean }>()).workbookOpen).toBe(false);
+    for (const p of ["", "/class/3"]) expect((await a.go(`${W}${p}`)).status, p).toBe(503);
+    for (const p of PATHS) expect((await a.post(`${W}/${p}`, good)).status, p).toBe(503);
+    expect((await new Browser(ew).go(W)).status).toBe(401);
+    part[CONTACT_B] = { ...part[CONTACT_B], program: false };
+    const b = await join(CONTACT_B, "bo@example.org", ew);
+    for (const p of ["", "/class/3", "/dogs/1"]) expect((await b.go(`${W}${p}`)).status, p).toBe(404);
+    for (const p of PATHS) expect((await b.post(`${W}/${p}`, good)).status, p).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it("shows only their own words, with no Id, no staff name and nothing of the staff's list", async () => {
+    world();
+    const x = await join(CONTACT_A, "ann@example.org", ew), a = await page(x);
+    expect(a.entries.map((w) => w.text)).toEqual(["ann's words", "ann's words"]); // a kind nobody knows is left out
+    expect(Object.keys(a.entries[0]).sort()).toEqual(["answer", "answered", "asked", "fresh", "kind", "on", "prompt", "ref", "shared", "slide", "text", "topic"]);
+    expect(Object.keys(a.prompts[0]).sort()).toEqual(["again", "help", "ref", "section", "shared", "text"]);
+    expect(a.entries[1].prompt).toBe(a.prompts[0].ref);
+    expect(JSON.stringify(a)).not.toMatch(/a5[NQR]WK|003WK|005WK|Pat Staff|Ann Example|bo's|faq|answers|waiting/);
+    expect(await (await x.go(W)).json()).toEqual({ places: [{ side: "class", n: 3, written: 1, news: 1 }] });
+  });
+
+  it("refuses someone else's words, a made-up record, and anything that names a record or a person", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ew), b = await join(CONTACT_B, "bo@example.org", ew), pa = await page(a), pb = await page(b);
+    calls = [];
+    for (const entry of [pb.entries[0].ref, NOTE_B, pa.prompts[0].ref, null, 7]) {
+      expect((await a.post(`${W}/remove`, { entry })).status).toBe(404);
+      if (entry !== null) expect((await a.post(`${W}/save`, { ...good, entry })).status).toBe(404);
+    }
+    for (const prompt of [pb.prompts[0].ref, PROMPT, pa.entries[0].ref]) expect((await a.post(`${W}/save`, { ...good, kind: "Answer", prompt })).status).toBe(404);
+    for (const extra of [{ contact: CONTACT_B }, { contactId: CONTACT_B }, { id: NOTE_B }]) {
+      expect((await a.post(`${W}/save`, { ...good, ...extra })).status).toBe(400);
+      expect((await a.post(`${W}/remove`, { entry: pa.entries[0].ref, ...extra })).status).toBe(400);
+      expect((await a.post(`${W}/seen`, { side: "class", n: 3, ...extra })).status).toBe(400);
+    }
+    for (const p of ["", "/class/3"]) expect((await a.go(`${W}${p}?contact=${CONTACT_B}`)).status).toBe(400);
+    for (const p of ["class/0", "class/8", "dogs/20", "cats/1", "class/3x"]) expect((await a.go(`${W}/${p}`)).status, p).toBe(404);
+    for (const bad of [{ n: 8 }, { kind: "Diary" }, { topic: "What stood out" }, { kind: "Thought" }, { kind: "Answer" }, { text: " " }, { text: "x".repeat(2001) }, { slide: { n: 0, title: "" } }, { shared: null }])
+      expect((await a.post(`${W}/save`, { ...good, ...bad })).status, JSON.stringify(bad).slice(0, 60)).toBe(400);
+    expect(calls).toEqual([]);
+    expect((await a.post(`${W}/remove`, { entry: pa.entries[0].ref })).status).toBe(200);
+    expect(calls).toEqual([{ route: "remove", contact: CONTACT_A, body: { contact: CONTACT_A, entry: NOTE_A } }]);
+  });
+
+  it("refuses an answer that is about someone else, and says when WCF changed or answered something first", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ew);
+    answerFor = CONTACT_B;
+    for (const p of ["", "/class/3"]) expect((await a.go(`${W}${p}`)).status).toBe(502);
+    expect((await a.post(`${W}/save`, good)).status).toBe(502);
+    expect((await a.post(`${W}/seen`, { side: "class", n: 3 })).status).toBe(502);
+    answerFor = null;
+    refuseWith = "answered";
+    const r = await a.post(`${W}/save`, good);
+    expect([r.status, r.body.error]).toEqual([409, "workbook_answered"]);
+  });
+
+  it("logs the step and never the words", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ew);
+    for (const x of [good, { ...good, kind: "Note", shared: false }, { ...good, kind: "Thought", topic: "What stood out" }]) expect((await a.post(`${W}/save`, x)).status).toBe(200);
+    const { results } = await env.DB.prepare("SELECT detail FROM audit_log WHERE action = 'member.workbook'").all<{ detail: string }>();
+    expect(results.map((x) => x.detail)).toEqual(["question asked", "note saved", "thought sent"]);
   });
 });
 

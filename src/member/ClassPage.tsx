@@ -12,6 +12,7 @@ import { ClassDatesPanel } from "./ClassDates";
 import { Classmates } from "./Classmates";
 import { OutLink, longDay, useMemberRead } from "./parts";
 import { SessionRow } from "./SessionRow";
+import { WeekBookPage, WorkbookPanel } from "./Workbook";
 import { ZoomTest } from "./ZoomTest";
 
 type Cohort = NonNullable<MemberClass["cohort"]>;
@@ -20,8 +21,13 @@ type Cohort = NonNullable<MemberClass["cohort"]>;
  * "My class": their own dates, meeting time, Zoom link, team, classmates (first name and last initial), check-ins, and
  * their own attendance and make-ups under each session that has happened (held until Zoom attendance worked again,
  * which it has since Dec 22 2026). A night with no record is never shown as missed. Never the facilitator (a staff name).
+ * week: that week of their workbook instead. book: the workbook in the app is switched on here (worker/workbook.ts).
  */
-export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
+export function ClassPage({ week, book, onEnd }: { week?: number; book: boolean; onEnd: (why: string) => void }) {
+  return week === undefined ? <MyClass book={book} onEnd={onEnd} /> : <WeekBookPage key={week} week={week} onEnd={onEnd} />;
+}
+
+function MyClass({ book, onEnd }: { book: boolean; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.myClass, onEnd);
   const c = r.data;
   useAtHash(c !== null);
@@ -37,7 +43,7 @@ export function ClassPage({ onEnd }: { onEnd: (why: string) => void }) {
       {c && !c.cohort && (
         <p className="notice-plain">You&rsquo;re not in a class yet. Once you are, your class dates will show here.</p>
       )}
-      {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} onEnd={onEnd} />}
+      {c?.cohort && <CohortParts k={c.cohort} workbook={c.workbookUrl} book={book} onEnd={onEnd} />}
       {c && <AboutCourse open={!c.cohort} scheduled={(c.cohort?.sessions.length ?? 0) > 0} onEnd={onEnd} />}
       {c && c.checkins.length > 0 && <Checkins list={c.checkins} />}
       {c && <SinceYouStarted onEnd={onEnd} />}
@@ -53,7 +59,7 @@ function statusLine(k: Cohort): string {
   return k.startDate ? `Starts ${longDay(k.startDate)}` : "Starting soon";
 }
 
-function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | null; onEnd: (why: string) => void }) {
+function CohortParts({ k, workbook, book, onEnd }: { k: Cohort; workbook: string | null; book: boolean; onEnd: (why: string) => void }) {
   // Weekly checks only add a link per session; if they can't be read, My class shows without them.
   const checks = useMemberRead(memberApi.checks, onEnd).data;
   const checkOf = (week: number) => (checks?.inClass ? checks.weeks.find((w) => w.week === week) : undefined);
@@ -100,7 +106,7 @@ function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | nul
           <>
             {rateable && <p className="hint">After each session, tap how it went. Your rating doesn&rsquo;t carry your name.</p>}
             <ol className="sessions">
-              {k.sessions.map((s) => <SessionRow key={`${s.week}-${s.date}`} s={s} check={checkOf(s.week)} night={nightOf(att, s)} ask={ask(s)} />)}
+              {k.sessions.map((s) => <SessionRow key={`${s.week}-${s.date}`} s={s} check={checkOf(s.week)} night={nightOf(att, s)} ask={ask(s)} book={book} />)}
             </ol>
             {shown && <p className="hint att-hint">Attendance comes from Zoom. If a session here looks wrong, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>}
           </>
@@ -123,7 +129,9 @@ function CohortParts({ k, workbook, onEnd }: { k: Cohort; workbook: string | nul
 
       <Classmates team={k.team} finished={done} onEnd={onEnd} />
 
-      {workbook && (
+      {book ? (
+        <WorkbookPanel onEnd={onEnd} pdf={workbook && <p><OutLink href={workbook} what="PDF, opens in a new tab">Download the paper workbook</OutLink></p>} />
+      ) : workbook && (
         <section className="panel" aria-labelledby="book-h">
           <div className="panel-head"><h2 id="book-h">Workbook</h2></div>
           <p>Have your workbook handy for each session.</p>

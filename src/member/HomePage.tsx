@@ -5,6 +5,7 @@ import { askRating } from "../lib/rating";
 import { onLink } from "../lib/router";
 import { memberSteps, opensWithFinish } from "../lib/steps";
 import type { MemberTraining } from "../lib/training-types";
+import type { MemberWorkbook } from "../lib/workbook";
 import type { HandlerInfo } from "../lib/handler";
 import { foldOnce } from "../lib/own-menu";
 import { memberMenu } from "../lib/useOwnMenu";
@@ -30,9 +31,10 @@ type Cohort = NonNullable<MemberClass["cohort"]>;
  * dog: the handler check the menu already makes (null while it loads, or when it couldn't be read: dogDown).
  * applyOpen: the service dog application can be opened here.
  * community: the member community is switched on here, so there may be something new in it.
+ * book: the workbook in the lessons is switched on here, so WCF may have answered a question.
  */
-export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community }: {
-  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; community: boolean;
+export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community, book }: {
+  onEnd: (why: string) => void; dog: HandlerInfo | null; dogDown: boolean; onDogRetry: () => void; applyOpen: boolean; community: boolean; book: boolean;
 }) {
   const home = useMemberRead(memberApi.home, onEnd);
   const mine = useMemberRead(memberApi.myClass, onEnd);
@@ -41,6 +43,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const checks = useMemberRead(memberApi.checks, onEnd);
   const photo = useMemberRead(memberApi.photoStatus, onEnd);
   const wrote = useMemberRead(memberApi.fromWcf, onEnd);
+  const asked = useMemberRead(book ? memberApi.workbook : noWorkbook, onEnd);
   const training = useMemberRead(dog?.handler ? memberApi.training : noTraining, onEnd);
   const modules = training.data?.handler ? training.data.modules : [];
   const count = modules.length ? { done: modules.filter((m) => m.state === "done").length, total: modules.length } : null;
@@ -50,6 +53,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const rate = att.data || att.problem ? sessions.filter((s) => s.rating === null && askRating(s, nightOf(att.data, s))).at(-1) : undefined;
   const steps = memberSteps({
     unread: wrote.data?.unread,
+    workbook: asked.data?.places,
     reminders: dog?.reminders,
     // Only make-ups for the class My class is showing, while it is still going.
     nights: k && k.state !== "finished" ? sessions.flatMap((s) => nightOf(att.data, s) ?? []) : [],
@@ -60,7 +64,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     rate,
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
-  const reads = [mine, att, checks, photo, training, wrote];
+  const reads = [mine, att, checks, photo, training, wrote, asked];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);
@@ -138,8 +142,10 @@ function WhereYouAre({ tracks, training }: { tracks: Track[]; training: Training
   );
 }
 
-/** Training is asked only for dog handlers. */
+/** Asked only where the workbook is switched on, and training only for dog handlers. */
 const NOT_A_HANDLER: MemberTraining = { handler: false, modules: [], packet: null };
+const NO_WORKBOOK: MemberWorkbook = { places: [] };
+const noWorkbook = () => Promise.resolve(NO_WORKBOOK);
 const noTraining = () => Promise.resolve(NOT_A_HANDLER);
 
 /** The one black box: class today with its Zoom button, else the next class, and the binder address when WCF needs it. */

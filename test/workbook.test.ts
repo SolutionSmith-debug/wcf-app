@@ -1,0 +1,158 @@
+// The workbook in the lessons, staff side and shared rules. Salesforce (WCF_AppWorkbook) decides who gets an answer; these
+// tests cover what the Worker lets through, what it passes on, what the activity log gets and what it never does. The member
+// side's own-record tests are in member-isolation.test.ts.
+import { env } from "cloudflare:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { call, cookieFrom, makeEnv } from "./helpers";
+import { json, outside, type Seen } from "./member-helpers";
+import { TOOLS } from "../worker/agent-tools";
+import { cleanPrompt } from "../worker/workbook-staff";
+import { sampleMemberWorkbook, sampleStaffWorkbook } from "../worker/workbook-sample";
+import {
+  THOUGHT_TOPICS, bySection, isLesson, lessonsOf, promptProblems, saidByLesson, sharedFor,
+  type PromptWords, type StaffThought, type WorkbookPrompt,
+} from "../src/lib/workbook";
+
+const APP = "https://app.warriorschoice.org";
+const ORG = "00DWK000000TEST1AA", PAT = "005WK000000TEST1AA", SF = "https://example--sandbox.sandbox.my.salesforce.com", BASE = "/services/apexrest/wcfworkbook/v1";
+const Q = "a1WWK0000000Q1AAAA", F = "a1QWK0000000F1AAAA", P = "a1PWK0000000P1AAAA", V = "0123456789abcdef", PERSON = "003WK0000000AAAAAA";
+const WORDS: PromptWords = { side: "class", n: 3, section: "Trail words", text: "What does it mean to you?", help: null, shared: true, again: false, order: 10 };
+const sfQuestion = { id: Q, side: "class", n: 3, title: "Weather", slide: null, personId: PERSON, person: "Ann Example", text: "secret question", on: "2026-12-20", answered: false, answer: null, answeredBy: null, answeredOn: null, faq: null, createdById: PAT, shared: true };
+const sfFaq = { id: F, side: null, question: "What if I miss a week?", answer: "Watch it later.", asked: 2, lastOn: "2026-12-20", ownerId: PAT };
+const sfPrompt = { ...WORDS, id: P, version: V, shown: false, answers: 0, used: false, createdById: PAT };
+
+describe("the rules both sides use", () => {
+  it("keeps a note with its writer, sends a question or a thought to WCF, and lets the prompt decide for an answer", () => {
+    expect([sharedFor("Note", null), sharedFor("Question", null), sharedFor("Thought", null)]).toEqual([false, true, true]);
+    expect([sharedFor("Answer", { shared: true }), sharedFor("Answer", { shared: false }), sharedFor("Answer", null)]).toEqual([true, false, false]);
+  });
+
+  it("knows the weeks and the modules", () => {
+    expect([lessonsOf("class").length, lessonsOf("dogs").length]).toEqual([7, 20]);
+    expect([isLesson("class", 0), isLesson("class", 7), isLesson("dogs", 0), isLesson("dogs", 20), isLesson("class", "3")]).toEqual([false, true, true, false, false]);
+  });
+
+  it("groups prompts under their headings, and what people said by lesson with a count for each topic", () => {
+    const p = (ref: string, section: string | null): WorkbookPrompt => ({ ref, section, text: ref, help: null, shared: false, again: false });
+    expect(bySection([p("a", "One"), p("b", null), p("c", "One")]).map((s) => [s.section, s.prompts.length])).toEqual([["One", 2], [null, 1]]);
+    const t = (n: number, topic: StaffThought["topic"]): StaffThought => ({ id: `${n}`, side: "class", n, title: null, slide: null, personId: null, person: null, text: "x", on: "2026-12-20", kind: topic ? "Thought" : "Answer", topic, asked: null });
+    const g = saidByLesson([t(1, THOUGHT_TOPICS[0]), t(3, THOUGHT_TOPICS[1]), t(3, THOUGHT_TOPICS[0]), t(3, THOUGHT_TOPICS[0]), t(3, null)]);
+    expect(g.map((x) => [x.n, x.rows.length])).toEqual([[3, 4], [1, 1]]);
+    expect(g[0]!.topics).toEqual([{ topic: THOUGHT_TOPICS[0], count: 2 }, { topic: THOUGHT_TOPICS[1], count: 1 }]);
+  });
+
+  it("says what a prompt is missing", () => {
+    expect(promptProblems(WORDS)).toEqual([]);
+    for (const bad of [{ text: " " }, { side: null }, { n: 8 }, { order: 0 }, { order: Number.NaN }]) expect(promptProblems({ ...WORDS, ...bad }), JSON.stringify(bad)).toHaveLength(1);
+    expect(cleanPrompt({ ...WORDS, text: "  What does\nit mean? " })?.text).toBe("What does it mean?");
+    for (const bad of [{ shared: "yes" }, { text: "x".repeat(401) }, { n: "3" }, { side: "cats" }]) expect(cleanPrompt({ ...WORDS, ...bad }), JSON.stringify(bad)).toBeNull();
+  });
+});
+
+describe("the sample keeps the same rules as Salesforce", () => {
+  it("never puts a private note, or a private answer, in front of staff", () => {
+    const me = "003SAMPLE0000001", save = { side: "class", n: 5, topic: null, prompt: null, entry: null, slide: null };
+    sampleMemberWorkbook("/save", me, { ...save, kind: "Note", text: "zz private zz", shared: false });
+    sampleMemberWorkbook("/save", me, { ...save, kind: "Question", text: "zz asked zz", shared: true });
+    const staff = JSON.stringify([sampleStaffWorkbook("/questions", null, "Pat"), sampleStaffWorkbook("/said", null, "Pat")]);
+    expect(staff).toContain("zz asked zz");
+    expect(staff).not.toContain("zz private zz");
+    expect(() => sampleMemberWorkbook("/save", me, { ...save, kind: "Note", text: "x", shared: true })).toThrow("changed");
+  });
+});
+
+describe("the staff page", () => {
+  let e: ReturnType<typeof makeEnv>, cookie = "", seen: Seen[], answer: (path: string) => Response;
+  const get = (p: string) => call(e, `${APP}/api/workbook${p}`, { cookie });
+  const post = (p: string, body: unknown, write = true) => call(e, `${APP}/api/workbook${p}`, { cookie, write, method: "POST", body: JSON.stringify(body) });
+  const asked = () => seen.filter((s) => s.url.includes(BASE));
+  const logged = async () => (await env.DB.prepare("SELECT action, record_id, outcome, detail FROM audit_log WHERE action LIKE 'workbook.%'").all()).results;
+
+  beforeEach(async () => {
+    e = makeEnv();
+    await env.DB.batch(["sessions", "audit_log"].map((x) => env.DB.prepare(`DELETE FROM ${x}`)));
+    answer = (p) => {
+      if (p === "questions") return json({ sides: ["class", "cats"], questions: [sfQuestion, { ...sfQuestion, id: "nope" }], faqs: [sfFaq], more: false });
+      if (p === "said") return json({ sides: ["class"], said: [{ ...sfQuestion, kind: "Thought", topic: "What stood out", asked: null }, { ...sfQuestion, kind: "Note", text: "private" }], more: false });
+      if (p === "prompts") return json({ sides: ["class"], admin: true, prompts: [sfPrompt] });
+      if (p === "answer" || p === "faq/link") return json({ question: { ...sfQuestion, answered: true }, faqs: [sfFaq] });
+      if (p.startsWith("faq/")) return json({ id: F, faqs: [sfFaq] });
+      return p === "prompts/remove" ? json({ removed: true }) : json(sfPrompt);
+    };
+    seen = outside((u) => {
+      if (u.pathname.endsWith("/token")) return json({ access_token: "tok", refresh_token: "ref", instance_url: SF, id: `https://test.salesforce.com/id/${ORG}/${PAT}` });
+      if (u.pathname.startsWith("/id/")) return json({ user_id: PAT, organization_id: ORG, display_name: "Pat Staff", active: true });
+      return u.pathname.startsWith(`${BASE}/`) ? answer(u.pathname.slice(BASE.length + 1)) : undefined;
+    });
+    const start = await call(e, `${APP}/auth/login`);
+    cookie = cookieFrom(await call(e, `${APP}/auth/callback?code=c&state=${new URL(start.headers.get("location")!).searchParams.get("state")!}`));
+    seen.length = 0;
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("needs a sign-in, a write needs the app's header, and no list takes a question in its address", async () => {
+    for (const p of ["questions", "said", "prompts"]) {
+      expect((await call(e, `${APP}/api/workbook/${p}`)).status).toBe(401);
+      expect((await get(`/${p}?person=${PERSON}`)).status).toBe(400);
+    }
+    expect((await post(`/questions/${Q}/answer`, { answer: "x", change: false }, false)).status).toBe(403);
+    expect(asked()).toEqual([]);
+  });
+
+  it("passes on questions and thoughts re-shaped, and never a private note, even if Salesforce sent one", async () => {
+    const q = await (await get("/questions")).json<{ sides: string[]; questions: object[]; faqs: object[] }>();
+    expect(q.sides).toEqual(["class"]);
+    expect(q.questions).toHaveLength(1);
+    expect(Object.keys(q.questions[0]!).sort()).toEqual(["answer", "answered", "answeredBy", "answeredOn", "faq", "id", "n", "on", "person", "personId", "side", "slide", "text", "title"]);
+    expect(Object.keys(q.faqs[0]!).sort()).toEqual(["answer", "asked", "id", "lastOn", "question", "side"]);
+    const s = await (await get("/said")).text();
+    expect(s).toContain("What stood out");
+    expect(s).not.toMatch(/private|005WK/);
+    answer = () => json({ error: "forbidden" }, 403);
+    for (const p of ["/questions", "/said", "/prompts"]) expect((await get(p)).status).toBe(403);
+  });
+
+  it("answers a question, or marks it answered in person, and never logs the words", async () => {
+    expect((await post(`/questions/${Q}/answer`, { answer: " Secret answer. ", change: false })).status).toBe(200);
+    expect((await post(`/questions/${Q}/answer`, { answer: null, change: false })).status).toBe(200);
+    expect(asked().map((s) => JSON.parse(s.body!))).toEqual([{ id: Q, answer: "Secret answer.", change: false }, { id: Q, answer: null, change: false }]);
+    for (const bad of [{ answer: " ", change: false }, { answer: "x".repeat(2001), change: false }, { answer: "x" }, { answer: "x", change: false, person: PERSON }]) expect((await post(`/questions/${Q}/answer`, bad)).status).toBe(400);
+    expect((await post(`/questions/nope/answer`, { answer: "x", change: false })).status).toBe(400);
+    expect(asked()).toHaveLength(2);
+    const l = await logged();
+    expect(l).toEqual([{ action: "workbook.question", record_id: Q, outcome: "ok", detail: "answered" }, { action: "workbook.question", record_id: Q, outcome: "ok", detail: "answered in person" }]);
+    expect(JSON.stringify(l)).not.toMatch(/ecret|Ann/);
+  });
+
+  it("passes on Salesforce's no: their own question, or one somebody else answered first", async () => {
+    for (const code of ["own_record", "answered"]) {
+      answer = () => json({ error: code }, 409);
+      const r = await post(`/questions/${Q}/answer`, { answer: "x", change: false });
+      expect([r.status, (await r.json<{ error: string }>()).error]).toEqual([409, code]);
+    }
+    expect((await logged()).map((x) => x.outcome)).toEqual(["denied", "denied"]);
+  });
+
+  it("keeps the common questions, and puts a member's question with one", async () => {
+    const f = { id: null, side: "class", question: " What if\nI miss one? ", answer: null, link: Q };
+    expect((await post("/faq", f)).status).toBe(200);
+    expect((await post(`/questions/${Q}/faq`, { faq: F })).status).toBe(200);
+    expect((await post(`/faq/${F}/remove`, {})).status).toBe(200);
+    expect(asked().map((s) => JSON.parse(s.body!))).toEqual([{ ...f, question: "What if I miss one?" }, { id: Q, faq: F }, { id: F }]);
+    for (const bad of [{ ...f, question: "" }, { ...f, side: "cats" }, { ...f, link: "x" }, { ...f, contact: PERSON }]) expect((await post("/faq", bad)).status).toBe(400);
+    expect(JSON.stringify(await logged())).not.toContain("miss");
+  });
+
+  it("saves, shows, hides and deletes a prompt only as it was read", async () => {
+    expect((await post("/prompts", { id: null, version: null, ...WORDS })).status).toBe(200);
+    for (const act of ["show", "hide", "remove"]) expect((await post(`/prompts/${P}/${act}`, { version: V })).status).toBe(200);
+    expect((await post(`/prompts/${P}/burn`, { version: V })).status).toBe(404);
+    for (const bad of [{ id: P, version: null }, { shown: true }, { n: 9 }]) expect((await post("/prompts", { id: null, version: null, ...WORDS, ...bad })).status).toBe(400);
+    expect(asked()).toHaveLength(4);
+    expect((await logged()).map((x) => x.detail)).toEqual(["add", "show", "hide", "remove"]);
+  });
+
+  it("is never an agent tool", () => {
+    expect(JSON.stringify(TOOLS)).not.toMatch(/workbook/i);
+  });
+});
