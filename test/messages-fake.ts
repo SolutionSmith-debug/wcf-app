@@ -1,4 +1,5 @@
-// What WCF_MemberMessages in Salesforce would answer, for the app's tests: private messages between two graduates. The
+// What WCF_MemberMessages in Salesforce would answer, for the app's tests: private messages between two classmates or two
+// graduates. The
 // people, the blocks, the switches and each member's own choices are the community's (forum-fake.ts). It keeps the same
 // rules, and adds fields Salesforce must never send, so the tests can prove the app drops them.
 import { json } from "./member-helpers";
@@ -43,8 +44,11 @@ function write(t: Talk, from: string, text: string): Message {
 
 const no = (code: string, status = 404) => json({ error: code }, status);
 const graduate = (id: string) => ff.people.get(id)?.graduate === true;
+const classOf = (id: string) => ff.people.get(id)?.classId ?? null;
+const member = (id: string) => graduate(id) || classOf(id) !== null;
+const peers = (a: string, b: string) => a !== b && ((graduate(a) && graduate(b)) || (classOf(a) !== null && classOf(a) === classOf(b)));
 const blocked = (a: string, b: string) => ff.blocks.has(`${a}>${b}`) || ff.blocks.has(`${b}>${a}`);
-const reachable = (me: string, o: string) => graduate(o) && choicesOf(o).on && !blocked(me, o);
+const reachable = (me: string, o: string) => peers(me, o) && choicesOf(o).on && !blocked(me, o);
 const card = (id: string) => {
   const p = ff.people.get(id)!;
   return { person: id, first: p.first, initial: p.last.slice(0, 1), photo: p.photo, lastName: p.last, email: "leak@example.org" };
@@ -67,10 +71,10 @@ export function messagesFake(u: URL, init?: RequestInit): Response {
   const yes = (o: Record<string, unknown>) => json({ contactId: ff.answerAs ?? me, ...o });
   const mine = choicesOf(me);
   if (route === "GET list") {
-    const live = graduate(me) && ff.settings.open && ff.settings.messages;
-    const talks = mf.talks.filter((t) => t.a === me || t.b === me).filter((t) => !blocked(t.a, t.b));
+    const live = member(me) && ff.settings.open && ff.settings.messages;
+    const talks = mf.talks.filter((t) => t.a === me || t.b === me).filter((t) => peers(t.a, t.b) && !blocked(t.a, t.b));
     return yes({
-      graduate: graduate(me), on: live, takes: mine.on, version: mine.version,
+      member: member(me), graduate: graduate(me), on: live, takes: mine.on, version: mine.version,
       // Sent whatever this member's own choice is, to prove the app shows nothing until they have read the words.
       talks: talks.map((t) => {
         const last = inTalk(t).filter((m) => m.status === "shown").at(-1), read = t.a === me ? t.readA : t.readB;
@@ -80,7 +84,7 @@ export function messagesFake(u: URL, init?: RequestInit): Response {
       blocked: [...ff.blocks].filter((x) => x.startsWith(`${me}>`)).map((x) => card(x.split(">")[1])),
     });
   }
-  if (u.search || !graduate(me)) return no("not_found");
+  if (u.search || !member(me)) return no("not_found");
   if (route !== "POST block" && !(ff.settings.open && ff.settings.messages)) return no("closed", 409);
   if (mf.refuse) return no(mf.refuse, 409);
   if (route === "POST turn") {
@@ -89,7 +93,7 @@ export function messagesFake(u: URL, init?: RequestInit): Response {
   }
   if (route === "POST block") {
     const p = String(b.person);
-    if (!graduate(p) || p === me) return no("not_found");
+    if (!peers(me, p)) return no("not_found");
     if (b.on) ff.blocks.add(`${me}>${p}`); else ff.blocks.delete(`${me}>${p}`);
     return yes({ ok: true });
   }
@@ -110,7 +114,7 @@ export function messagesFake(u: URL, init?: RequestInit): Response {
   if (!mine.on || mine.version !== b.version) return no("off", 409);
   let t = mf.talks.find((x) => (b.talk ? x.id === b.talk : [x.a, x.b].includes(String(b.person))) && [x.a, x.b].includes(me));
   const o = t ? (t.a === me ? t.b : t.a) : String(b.person);
-  if ((b.talk && !t) || !graduate(o) || blocked(me, o)) return no("not_found");
+  if ((b.talk && !t) || !peers(me, o) || blocked(me, o)) return no("not_found");
   if (route === "POST open") {
     const before = b.before as { at: number; id: string } | undefined;
     const all = t ? inTalk(t).filter((m) => m.status === "shown" || (m.status === "hidden" && m.from === me)).filter((m) => !before || m.at < before.at) : [];

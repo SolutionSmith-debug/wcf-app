@@ -1,9 +1,9 @@
-// The staff side of the classes' and graduates' leaderboards: /api/leaderboard/* (Seth, Dec 24 2026: "Valid proof must be submitted to
+// The staff side of the leaderboard: /api/leaderboard/* (Seth, Dec 24 2026: "Valid proof must be submitted to
 // the Warriors Choice team before. Any leaderboard posting is approved").
 //
 //   GET  /                what waits, oldest first, and what is posted
 //   GET  /:id/proof       the picture or video, while the result waits
-//   POST /:id/approve     {}         their class sees it, or the graduates once they have finished
+//   POST /:id/approve     {}         every member with an account sees it
 //   POST /:id/back        {reason}   not posted; the member reads why (BACK_REASONS)
 //   POST /:id/down        {}         takes a posted one off
 //

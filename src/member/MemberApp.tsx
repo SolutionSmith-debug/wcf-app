@@ -86,7 +86,7 @@ function GoHome() {
 const TITLES: Record<SignedInPage, string> = { home: "My steps", class: "My class", checkin: "Check-in", checks: "Weekly checks", graduates: "Graduates", help: "Help near you", community: "Community", messages: "Messages", fromWcf: "Messages from WCF", dog: "My dog", practice: "Practice log", fitness: "Fitness", training: "Training", dogLessons: "Training", account: "Account", certificate: "Your certificate", photo: "Your photo", pass: "Volunteer pass", events: "Events", volunteer: "Volunteer", giving: "My giving", impact: "Where the money goes", sponsor: "Sponsor", shop: "Shop" };
 type SignedInPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop";
 /** Pages every account has. The rest are for people WCF has in a program. */
-const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "shop", "help", "account", "photo", "pass", "fromWcf"];
+const EVERYONE: readonly SignedInPage[] = ["home", "events", "volunteer", "giving", "impact", "sponsor", "shop", "help", "fitness", "account", "photo", "pass", "fromWcf"];
 
 const NO_DOG: HandlerInfo = { handler: false, dogs: [] };
 

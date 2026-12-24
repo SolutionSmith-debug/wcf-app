@@ -265,8 +265,8 @@ global without sharing class WCF_MemberForum {
             'first' => who == null ? null : who.get('first'), 'initial' => who == null ? null : who.get('initial'),
             // The member's own photo is the one they already have on screen: no File Id is sent for it.
             'photo' => state == 'gone' || mine || wcf || board ? null : photos.get(p.Author__c),
-            // For the app only, which turns it into a sealed ref ("Message", "Block"): graduates know each other here.
-            'person' => state == 'gone' || mine || wcf || board || p.Space__c == WCF_Forum.CLASS_SPACE ? null : p.Author__c,
+            // For the app only, which turns it into a sealed ref ("Message", "Block").
+            'person' => state == 'gone' || mine || wcf || board ? null : p.Author__c,
             'topic' => state == 'gone' || p.Space__c != WCF_Forum.GRADUATES || p.Group__c == null ? null : p.Group__r.Name,
             'picture' => state != 'gone' && p.Photo__c != null, 'alt' => state == 'gone' || p.Photo__c == null ? null : p.Photo_Alt__c, 'workout' => state == 'gone' ? null : p.Workout__c,
             'text' => state == 'gone' ? null : p.Body__c, 'at' => board ? WCF_Forum.dayStamp(p.CreatedDate) : WCF_Forum.stamp(p.CreatedDate), 'shownOn' => state == 'gone' || board ? null : WCF_Forum.stamp(p.Shown_On__c)

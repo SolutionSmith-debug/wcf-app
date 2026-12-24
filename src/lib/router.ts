@@ -32,7 +32,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "checks", href: "/member/checks", label: "Weekly checks", programOnly: true },
   { page: "graduates", href: "/member/graduates", label: "Graduates", programOnly: true },
   { page: "community", href: "/member/community", label: "Community", programOnly: true, communityOnly: true },
-  { page: "fitness", href: "/member/fitness", label: "Fitness", programOnly: true, fitnessOnly: true },
+  { page: "fitness", href: "/member/fitness", label: "Fitness", fitnessOnly: true },
   { page: "events", href: "/member/events", label: "Events" },
   { page: "volunteer", href: "/member/volunteer", label: "Volunteer" },
   { page: "giving", href: "/member/giving", label: "My giving" },

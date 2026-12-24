@@ -252,7 +252,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   time, topic, workout or any handle to the writer. Blocking someone, or a writer leaving, changes nothing there: a post that went away would say whose it was.
   Moderators see these posts without the name; "Show who wrote it" gets it for one post, and each look is logged (the post, never the name). That WCF
   staff can see it is in the member terms and privacy notice (Seth, Dec 24 2026). Never call it anonymous, or say WCF can't see who wrote.
-- Private messages (`/member/messages`, `worker/messages.ts`, Apex `WCF_MemberMessages`): graduates only, both have to agree to
+- Private messages (`/member/messages`, `worker/messages.ts`, Apex `WCF_MemberMessages`): two people in one class, or two graduates (Seth, Dec 24 2026: "Classmates too"), never volunteers or donors; both have to agree to
   `MESSAGE_TERMS` (`src/lib/messages.ts`; new words = a new version = asked again). One message until the other person answers. Nobody
   is told they were blocked. WCF reads a message only when someone in it reports it: that one and the five before it. Members
   are told so before they write. A watch phrase in a message only shows the writer the crisis lines; no moderator is told.
@@ -264,7 +264,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   post, reply, report, show, hide and its picked reason: never the words, the watch phrases, who reported or who wrote to whom.
 
 ## Fitness page (Seth and A.J., Dec 23 2026: built in instead of connecting Fitbit or similar)
-- Members: `/member/fitness` (`worker/fitness.ts`, Apex `WCF_MemberFitness`), for people in a program. Off unless `MEMBER_FITNESS` is "1".
+- Members: `/member/fitness` (`worker/fitness.ts`, Apex `WCF_MemberFitness`), for everyone with an account (Seth, Dec 24 2026; the community stays for classes and graduates). Off unless `MEMBER_FITNESS` is "1".
   Staff: `/fitness` (`worker/fitness-staff.ts`, Apex `WCF_AppFitness`). Rules both share: `WCF_Fitness`, `src/lib/fitness.ts`.
 - A log is the member's own. "The member can choose to share": sharing starts off, the words they agree to are `SHARE_TERMS` (new words = a
   new version = staff see nobody who agreed to the old ones), and off takes it away at once. Then the Shared workout logs role
@@ -284,11 +284,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   logged, and only the writer's own workout. The rules of that post or message then decide who sees it, and watch phrases, holding, reports and
   moderators cover the workout too. A reader can save a copy as their own. Never a list of everyone's workouts, or a count of who saved one.
 - A quiet or lighter log is a reason to say hello, never a sign of how someone is: no follow-up is made from it, and member copy never says WCF watches it.
-- Leaderboards (Seth, Dec 24 2026: "a 1 rep max and leaderboard for squat, bench, deadlift, and time to run. Valid proof must be submitted to the
+- Leaderboard (Seth, Dec 24 2026: "a 1 rep max and leaderboard for squat, bench, deadlift, and time to run. Valid proof must be submitted to the
   Warriors Choice team before"): `/member/fitness/leaderboard`, `/fitness?tab=leaderboard` (`worker/leaderboard.ts`, `leaderboard-staff.ts`, `proof-store.ts`, Apex
-  `WCF_Leaderboard`, `WCF_MemberLeaderboard`, `WCF_AppLeaderboard`). "Available to the cohorts just inside of the cohorts, and then after they
-  graduate, they join the graduate network": a class sees only itself, graduates see graduates, and a result moves by itself when its member finishes. Salesforce
-  works out which every time (`WCF_Leaderboard.placeOf`). Nothing shows to anyone else until an admin has opened the
+  `WCF_Leaderboard`, `WCF_MemberLeaderboard`, `WCF_AppLeaderboard`). One leaderboard for everyone with an account, volunteers and donors
+  included (Seth, Dec 24 2026: "our leaderboard are visible to everyone"; it replaced one for each class). It never says who is in a program. Someone taken out of
+  the program isn't on it and doesn't see it (`WCF_Leaderboard.mayUse`). Whoever sees the name sees the photo (`isOn`). Nothing shows to anyone else until an admin has opened the
   proof and approved it, never their own. Others see first name, last initial, photo, result, day and list. The workout log never feeds it. The proof sits in R2
   only until someone decides or the member takes it back. A result sent back carries a picked reason, never who decided.
 - The events, limits and rules are `LEADER_EVENTS` (`src/lib/leaderboard.ts`); `WCF_Leaderboard` has the same list and a test compares them. Each service's test names

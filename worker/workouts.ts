@@ -24,7 +24,6 @@ import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { firstDay, setsIn } from "./lifts-in";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, mustBeFor, serviceFetch, todayEt } from "./member-data";
-import { programOnly } from "./member-me";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
@@ -94,7 +93,7 @@ export const workouts = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 workouts.use("*", requireMember, noInput, async (c, next) => {
   if (!fitnessOpen(c.env, c.req.url)) return c.json({ error: "not_connected" }, 503);
   await next();
-}, programOnly);
+});
 
 const LIMIT: Limit = { free: 60, capS: 3600 };
 const LIFTS: Limit = { free: 300, capS: 3600 };

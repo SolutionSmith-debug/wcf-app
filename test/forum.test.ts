@@ -468,7 +468,7 @@ describe("sample data (localhost)", () => {
     expect((await go("member/forum/open", { group: open.ref })).status).toBe(200);
     const list = async () => (await go("member/messages")).json<MemberMessages>();
     const l = await list(), t = l.talks[0];
-    expect(l).toMatchObject({ graduate: true, on: true, takes: true });
+    expect(l).toMatchObject({ member: true, on: true, takes: true });
     const th = await (await go("member/messages/open", { talk: t.talk })).json<{ messages: { ref: string; mine: boolean; text: string }[] }>();
     // Taking back the one message that was waiting for an answer lets them write again.
     const talkTo = async (talk: string) => (await go("member/messages/open", { talk })).json<{ state: string; messages: { ref: string }[] }>();

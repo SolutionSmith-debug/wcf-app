@@ -27,11 +27,11 @@ export function ShareWorkout({ w, community, onEnd }: { w: MyWorkout; community:
   else if (!to) {
     body = (
       <>
-        <p>Put it in a community post, or send it to another graduate in a private message. Only the plan goes: never your reps, your weight or your log.</p>
+        <p>Put it in a community post, or send it to one person in a private message. Only the plan goes: never your reps, your weight or your log.</p>
         <button type="button" className="btn-line" disabled={busy} onClick={() => void look()}>{busy ? "Loading…" : "Share this workout"}</button>
       </>
     );
-  } else if (!to.forum.spaces.length) body = <p>Sharing is for people in a class and for graduates. Once you&rsquo;re in a class, you can share this with them here.</p>;
+  } else if (!to.forum.spaces.length) body = <p>Sharing happens in the community, which is for people in a class and for graduates. This workout stays with you, and you can use and log it any time.</p>;
   else body = <Send w={w} to={to} onEnd={onEnd} />;
   return (
     <section className="panel" aria-labelledby="share-h">
@@ -99,7 +99,7 @@ function Send({ w, to: { forum, messages }, onEnd }: { w: MyWorkout; to: Places;
           <button type="submit" className="btn-line" disabled={busy || !where || !text.trim() || left < 0}>{busy ? "Sending…" : kind === "person" ? "Send" : "Post"}</button>
         </form>
       )}
-      {!graduate && <p className="hint">Once you finish the course you can also share with other graduates.</p>}
+      {!graduate && <p className="hint">Once you finish the course you can also share with every graduate.</p>}
       {messages?.on && !messages.takes && <p className="hint">To send it to one person, <a href="/member/messages" onClick={onLink}>turn on private messages</a> first.</p>}
     </>
   );

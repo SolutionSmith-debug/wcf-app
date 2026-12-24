@@ -10,7 +10,7 @@
 //   POST /lift/restart {program: ref}                                            the tables start empty, their history stays
 //   POST /share        {on: true, version} or {on: false}    version = the words they just read (SHARE_TERMS)
 //
-// OFF unless MEMBER_FITNESS is "1". For people in a program only (programOnly).
+// OFF unless MEMBER_FITNESS is "1". For everyone with an account (Seth, Dec 24 2026; people in a program only before that).
 //
 // Reps and weight (Seth, Dec 23 2026: "record the data for the workout, such as reps and weight") are the member's own:
 // staff never get them, whether or not the member shares.
@@ -32,7 +32,6 @@ import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { firstDay, setsIn } from "./lifts-in";
 import { log, noInput, requireMember, wait } from "./member";
 import { MemberServiceOff, mustBeFor, serviceFetch, todayEt } from "./member-data";
-import { programOnly } from "./member-me";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
@@ -127,7 +126,7 @@ export const fitness = new Hono<{ Bindings: Env; Variables: MemberVars }>();
 fitness.use("*", requireMember, noInput, async (c, next) => {
   if (!fitnessOpen(c.env, c.req.url)) return c.json({ error: "not_connected" }, 503);
   await next();
-}, programOnly);
+});
 
 const LIMIT: Limit = { free: 60, capS: 3600 };
 const mock = (c: MC) => useMock(c.env, c.req.url);

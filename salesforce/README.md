@@ -559,8 +559,8 @@ placed service dog, at each check-in point.
 - Nobody on staff gets a member's sets from these classes, shared log or not. A program or exercise that is hidden is out of the member's answer; their sets stay.
 - Leaderboard (Seth, Dec 24 2026): `objects/WCF_Leader_Result__c` is one result a member sent: Waiting, Posted or Sent back. Private, opened by no profile or permission
   set. `Proof_Key__c` names the proof file in the app's storage, and is emptied when someone decides. `classes/WCF_Leaderboard.cls` has the events and who shows (not a REST
-  class). `WCF_MemberLeaderboard` (`/wcfmemberleaders/v1/*`, class access in `WCF_Member_Service`): someone in a class is on that class's leaderboard only, and on the graduates' once they
-  finish; which one is worked out each time from their enrollment, never stored. `WCF_AppLeaderboard` (`/wcfleaders/v1/*`, class access
+  class). `WCF_MemberLeaderboard` (`/wcfmemberleaders/v1/*`, class access in `WCF_Member_Service`): one leaderboard for everyone with an account, except someone
+  taken out of the program (Seth, Dec 24 2026). `WCF_AppLeaderboard` (`/wcfleaders/v1/*`, class access
   in `WCF_App_User`): any admin, never for their own result. `WCF_LeaderboardTest` covers all three.
 - Merging two records keeps both logs. If the two disagree about sharing, the log is not shared until the member turns it on again.
 - To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest`,
@@ -669,7 +669,7 @@ both are settings here, not code, and nothing below is a promise to anyone.
     join and leave). Closed, never deleted. `WCF_Community_Membership__c` — who has joined which group.
   - `objects/WCF_Community_Member__c` — one row per member: private messages on, the version of the message rules they
     agreed to and when, email notices on, and when they last looked, read and were emailed.
-  - `objects/WCF_Community_Conversation__c`, `WCF_Community_Message__c` — private messages between two graduates.
+  - `objects/WCF_Community_Conversation__c`, `WCF_Community_Message__c` — private messages between two classmates or two graduates.
     `WCF_Community_Block__c` — who blocked whom. Nobody is told they were blocked.
   - A post gains its topic or group, and one photo (a Salesforce File on the post) with its description. A report
     points at a post or a message. Every one of these is Private sharing, with no field access for anyone.

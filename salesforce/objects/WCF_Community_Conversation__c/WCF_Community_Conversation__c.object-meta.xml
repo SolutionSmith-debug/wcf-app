@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
     <deploymentStatus>Deployed</deploymentStatus>
-    <description>A private conversation between two graduates in the WCF web app. WCF staff see none of it in the app unless one of the two reports a message; then a moderator sees that message and the few before it. The two people are in no order.</description>
+    <description>A private conversation between two members in the WCF web app. WCF staff see none of it in the app unless one of the two reports a message; then a moderator sees that message and the few before it. The two people are in no order.</description>
     <enableActivities>false</enableActivities>
     <enableHistory>true</enableHistory>
     <enableReports>false</enableReports>

@@ -1,5 +1,5 @@
-// Private messages between two graduates: /api/member/messages/* (Seth, Dec 23 2026: "network with each other and
-// communicate laterally"). Data from the Apex class WCF_MemberMessages, run by the member service user:
+// Private messages between two classmates or two graduates: /api/member/messages/* (Seth, Dec 23 2026: "network with
+// each other and communicate laterally"; opened to people still in a class on Dec 24). Data from the Apex class WCF_MemberMessages, run by the member service user:
 //   GET  /          whether messages are on, their own choice, their conversations, who they can write to, who they blocked
 //   POST /turn      {on: true, version} or {on: false}     version = the words they just read (MESSAGE_TERMS)
 //   POST /open      {talk: ref}, {person: ref} or {more: ref}
@@ -9,7 +9,7 @@
 //   POST /block     {person: ref, on}
 //
 // OFF unless the community is (MEMBER_COMMUNITY) and a super admin has switched messages on. Salesforce decides who can
-// write to whom: two graduates who both turned messages on, and neither blocked the other.
+// write to whom: two people in one class, or two graduates, who both turned messages on, and neither blocked the other.
 //
 // Nobody at WCF reads a message in the app unless one of the two reports one (worker/forum-staff.ts): that message and
 // the few before it. So this file never logs or counts anything that would say who wrote to whom. The activity log gets
@@ -63,15 +63,15 @@ async function talkRow(env: Env, contactId: string, raw: Record<string, unknown>
 }
 
 export async function shapeMessages(env: Env, contactId: string, raw: Record<string, unknown>): Promise<MemberMessages> {
-  const graduate = raw.graduate === true, on = graduate && raw.on === true;
+  const member = raw.member === true, on = member && raw.on === true;
   // Someone who agreed to older words reads the new ones before they see or write anything more.
   const current = raw.version === MESSAGE_TERMS.version;
   const takes = on && raw.takes === true && current;
   return {
-    graduate, on, takes, again: on && raw.takes === true && !current,
+    member, on, takes, again: on && raw.takes === true && !current,
     talks: takes ? (await Promise.all(list(raw.talks).slice(0, 200).map((t) => talkRow(env, contactId, t)))).filter((t): t is MessageTalk => t !== null) : [],
     people: takes ? await people(env, contactId, raw.people, 2000) : [],
-    blocked: graduate ? await people(env, contactId, raw.blocked, 1000) : [],
+    blocked: member ? await people(env, contactId, raw.blocked, 1000) : [],
   };
 }
 

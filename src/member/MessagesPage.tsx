@@ -11,7 +11,7 @@ import { SharedWorkout } from "./SharedWorkout";
 import "../styles/forum.css";
 
 /**
- * Private messages between two graduates (Seth, Dec 23 2026). Reached from Community, Graduates and My steps.
+ * Private messages between two classmates or two graduates (Seth, Dec 23 and 24 2026). Reached from Community, Graduates and My steps.
  *
  * Before anyone writes one, they read how messages work (MESSAGE_TERMS) and turn them on. The box to write in says again
  * that WCF sees a message only if one of the two reports it, and what a moderator then sees. Nothing here says anyone is
@@ -39,17 +39,17 @@ export function MessagesPage({ onEnd, fitness }: { onEnd: (why: string) => void;
       {problem === "down" && (
         <p className="error" role="alert">We can&rsquo;t show your messages right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       )}
-      {d && !d.graduate && <p className="notice-plain">Private messages are between people who have finished the course. Once your class finishes, you&rsquo;ll find them here.</p>}
-      {d?.graduate && !d.on && <p className="notice-plain">Private messages aren&rsquo;t switched on right now.</p>}
+      {d && !d.member && <p className="notice-plain">Private messages are for people in a class and for graduates. Once you&rsquo;re in a class, you&rsquo;ll find them here.</p>}
+      {d?.member && !d.on && <p className="notice-plain">Private messages aren&rsquo;t switched on right now.</p>}
       {d?.on && !d.takes && <TurnOn again={d.again} onDone={r.retry} onEnd={onEnd} />}
       {d?.takes && to && <Conversation key={"talk" in to ? to.talk : to.person} to={to} fitness={fitness} onBack={back} onEnd={onEnd} />}
       {d?.takes && !to && <Inbox d={d} onOpen={setTo} onRefresh={r.retry} />}
-      {d?.graduate && !to && <Choices d={d} onChanged={r.retry} onEnd={onEnd} />}
+      {d?.member && !to && <Choices d={d} onChanged={r.retry} onEnd={onEnd} />}
     </>
   );
 }
 
-/** What a graduate reads first, and again whenever the words change. */
+/** What a member reads first, and again whenever the words change. */
 function TurnOn({ again, onDone, onEnd }: { again: boolean; onDone: () => void; onEnd: (why: string) => void }) {
   const { busy, msg, act } = useActs(messageError, onEnd);
   const on = () => act(async () => {
@@ -60,7 +60,7 @@ function TurnOn({ again, onDone, onEnd }: { again: boolean; onDone: () => void; 
     <section className="panel" aria-labelledby="how-h">
       <div className="panel-head"><h2 id="how-h">{again ? "How messages work has changed" : "Read this first"}</h2></div>
       <Message msg={msg} />
-      <p>{again ? "Please read it again before you see or write any more messages." : "You can write to another graduate, just the two of you. Here is how it works."}</p>
+      <p>{again ? "Please read it again before you see or write any more messages." : "You can write to one other person, just the two of you. Here is how it works."}</p>
       <ul className="forum-terms">{MESSAGE_TERMS.points.map((p) => <li key={p}>{p}</li>)}</ul>
       <p><button type="button" className="btn-red" disabled={busy} onClick={() => void on()}>{busy ? "Saving…" : again ? "I've read this. Keep messages on" : "I've read this. Turn on messages"}</button></p>
     </section>
@@ -100,21 +100,21 @@ function TalkRow({ t, onOpen }: { t: MessageTalk; onOpen: () => void }) {
   );
 }
 
-/** Graduates who have turned messages on, by first name, with a box to find one. */
+/** Classmates and, once they finish, graduates who have turned messages on, by first name, with a box to find one. */
 function PickPerson({ people, onOpen }: { people: MessagePerson[]; onOpen: (person: string) => void }) {
   const id = useId();
   const [find, setFind] = useState("");
   const words = find.trim().toLowerCase();
   const found = words ? people.filter((p) => p.name.toLowerCase().includes(words)) : people;
-  const { shown, more } = useFirst(found, "graduates", 12);
+  const { shown, more } = useFirst(found, "people", 12);
   return (
     <section className="panel" aria-labelledby="pick-h">
       <div className="panel-head"><h2 id="pick-h">Write to someone</h2></div>
-      <p className="hint">Graduates who have turned messages on. You can send one message, and more once they answer.</p>
-      {people.length === 0 && <p className="empty">No other graduate has turned messages on yet.</p>}
+      <p className="hint">People you can write to: they&rsquo;re in your class, or you&rsquo;ve both finished, and they&rsquo;ve turned messages on. You can send one message, and more once they answer.</p>
+      {people.length === 0 && <p className="empty">Nobody you can write to has turned messages on yet.</p>}
       {people.length > 8 && (
         <div className="field msg-find">
-          <label htmlFor={id}>Find a graduate</label>
+          <label htmlFor={id}>Find someone</label>
           <input id={id} type="search" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} />
         </div>
       )}

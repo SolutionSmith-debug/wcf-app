@@ -19,11 +19,11 @@ export function photoError(e: unknown): string {
 
 /** Who sees the photo. Said wherever one is asked for, before it is sent. supporter = they aren't in a program, so there is no class. */
 export const PhotoWho = ({ supporter = false }: { supporter?: boolean }) => supporter ? (
-  <p className="hint">It&rsquo;s saved to your record at WCF, where staff who work with you can see it. If you join the Resiliency Program later, your class will see it too.</p>
+  <p className="hint">It&rsquo;s saved to your record at WCF, where staff who work with you can see it. Other members see it only if you put a result on the leaderboard, or join the Resiliency Program later.</p>
 ) : (
   <p className="hint">
     The people in your class see it next to your first name and last initial and, once your class finishes, so do
-    other graduates. It&rsquo;s saved to your record at WCF, where staff who work with you can see it.
+    other graduates. If you put a result on the leaderboard, every member sees it there. It&rsquo;s saved to your record at WCF, where staff who work with you can see it.
   </p>
 );
 

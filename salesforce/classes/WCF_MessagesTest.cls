@@ -4,17 +4,20 @@ private class WCF_MessagesTest {
     @TestSetup
     static void data() {
         List<Contact> cs = new List<Contact>();
-        for (String n : new List<String>{ 'Ann', 'Bo', 'Cy', 'Di' }) cs.add(new Contact(FirstName = n, LastName = 'Talk' + n, Email = n.toLowerCase() + '@example.org'));
+        for (String n : new List<String>{ 'Ann', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus' }) cs.add(new Contact(FirstName = n, LastName = 'Talk' + n, Email = n.toLowerCase() + '@example.org'));
         insert cs;
         Cohort__c old = new Cohort__c(Name = 'Talk Class Old', Status__c = 'Active', Start_Date__c = Date.today().addDays(-200), Capacity__c = 12);
         Cohort__c now = new Cohort__c(Name = 'Talk Class Now', Status__c = 'Active', Start_Date__c = Date.today().addDays(-7), Capacity__c = 12);
-        insert new List<Cohort__c>{ old, now };
-        // Di is still in class: not a graduate.
+        Cohort__c other = new Cohort__c(Name = 'Talk Class Other', Status__c = 'Active', Start_Date__c = Date.today().addDays(-7), Capacity__c = 12);
+        insert new List<Cohort__c>{ old, now, other };
+        // Di and Ed are in class together, Flo is in another one, and Gus is in no program.
         insert new List<Program_Enrollment__c>{
             new Program_Enrollment__c(Contact__c = cs[0].Id, Cohort__c = old.Id, Status__c = 'Completed'),
             new Program_Enrollment__c(Contact__c = cs[1].Id, Cohort__c = old.Id, Status__c = 'Completed'),
             new Program_Enrollment__c(Contact__c = cs[2].Id, Cohort__c = old.Id, Status__c = 'Completed'),
-            new Program_Enrollment__c(Contact__c = cs[3].Id, Cohort__c = now.Id, Status__c = 'Active')
+            new Program_Enrollment__c(Contact__c = cs[3].Id, Cohort__c = now.Id, Status__c = 'Active'),
+            new Program_Enrollment__c(Contact__c = cs[4].Id, Cohort__c = now.Id, Status__c = 'Active'),
+            new Program_Enrollment__c(Contact__c = cs[5].Id, Cohort__c = other.Id, Status__c = 'Active')
         };
     }
 
@@ -97,12 +100,45 @@ private class WCF_MessagesTest {
         System.assert(worst <= 25, 'one request used ' + worst + ' queries');
     }
 
-    @IsTest static void someoneStillInClassHasNoneOfIt() {
+    static List<String> names(String n) {
+        List<String> out = new List<String>();
+        for (Object o : rows(lists(n), 'people')) out.add((String) ((Map<String, Object>) o).get('first'));
+        return out;
+    }
+
+    @IsTest static void someoneInClassWritesToTheirClassOnly() {
+        ready(true);
+        for (String n : new List<String>{ 'Ann', 'Di', 'Ed', 'Flo' }) System.assertEquals(200, turn(n, true).get('_status'), n);
+        Map<String, Object> l = lists('Di');
+        System.assertEquals(true, l.get('member'));
+        System.assertEquals(false, l.get('graduate'));
+        System.assertEquals(new List<String>{ 'Ed' }, names('Di'));
+        System.assertEquals(new List<String>(), names('Ann'), 'no graduate reaches someone still in class');
+        for (String to : new List<String>{ 'Ann', 'Flo', 'Gus' }) System.assertEquals(404, write('Di', to, 'Hello').get('_status'), to);
+        Test.startTest();
+        System.assertEquals(404, write('Ann', 'Di', 'Hello').get('_status'));
+        System.assertEquals(200, write('Di', 'Ed', 'Hello').get('_status'));
+        System.assertEquals(1, unread('Ed'));
+        System.assertEquals('Hello', at(rows(lists('Ed'), 'talks'), 0).get('last'));
+        System.assertEquals(200, write('Ed', 'Di', 'Hi Di').get('_status'));
+        // Leaving the class takes the conversation away from both.
+        update new Program_Enrollment__c(Id = [SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :who('Ed')].Id, Status__c = 'Withdrawn');
+        System.assertEquals(0, rows(lists('Di'), 'talks').size());
+        System.assertEquals(0, unread('Di'));
+        System.assertEquals(404, write('Di', 'Ed', 'Still there?').get('_status'));
+        System.assertEquals(404, call('Ed', 'open', new Map<String, Object>{ 'person' => who('Di') }).get('_status'));
+        Test.stopTest();
+    }
+
+    @IsTest static void someoneInNoProgramHasNoneOfIt() {
         ready(true);
         turn('Ann', true);
-        System.assertEquals(false, lists('Di').get('graduate'));
-        System.assertEquals(404, turn('Di', true).get('_status'));
-        System.assertEquals(404, write('Ann', 'Di', 'Hello').get('_status'));
+        System.assertEquals(false, lists('Gus').get('member'));
+        System.assertEquals(false, lists('Gus').get('on'));
+        System.assertEquals(404, turn('Gus', true).get('_status'));
+        System.assertEquals(404, write('Gus', 'Ann', 'Hello').get('_status'));
+        System.assertEquals(404, write('Ann', 'Gus', 'Hello').get('_status'));
+        System.assertEquals(404, call('Ann', 'block', new Map<String, Object>{ 'person' => who('Gus'), 'on' => true }).get('_status'));
     }
 
     @IsTest static void oneMessageUntilTheyAnswer() {
