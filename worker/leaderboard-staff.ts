@@ -2,13 +2,14 @@
 // the Warriors Choice team before. Any leaderboard posting is approved").
 //
 //   GET  /                what waits, oldest first, and what is posted
-//   GET  /:id/proof       the picture or video, while the result waits
+//   GET  /:id/proof       the picture or video, while the result waits, or the video a posted one shows
 //   POST /:id/approve     {}         every member with an account sees it
 //   POST /:id/back        {reason}   not posted; the member reads why (BACK_REASONS)
 //   POST /:id/down        {}         takes a posted one off
 //
 // The Apex class WCF_AppLeaderboard decides who gets an answer, as the signed-in person: any admin, never for their own
-// result. The proof is deleted as soon as someone decides. The activity log gets the result's record and the step, and each
+// result. The proof is deleted as soon as someone decides, except the video of an approved result whose member
+// chose to show it. The activity log gets the result's record and the step, and each
 // time a proof is opened: never the number, the event or the reason. No AI agent tool reads or writes this, and none may be added.
 
 import { Hono } from "hono";
@@ -45,7 +46,7 @@ export function shapeResults(raw: unknown): StaffResult[] {
     const e = eventOf(o.event), on = listIn(o.list);
     if (typeof o.id !== "string" || !e || !on || !markOk(e, o.mark) || !isDay(o.date)) return [];
     const personId = typeof o.member === "string" && (isSfId(o.member) || isSampleId(o.member)) ? o.member : null;
-    return [{ id: o.id, name: memberName(o) ?? "No name on record", personId, event: e.key, list: on, mark: o.mark, date: o.date, proof: isProofType(o.type) ? (o.type === "image/jpeg" ? "photo" : "video") : null, sentOn: iso(o.sentOn) }];
+    return [{ id: o.id, name: memberName(o) ?? "No name on record", personId, event: e.key, list: on, mark: o.mark, date: o.date, proof: isProofType(o.type) ? (o.type === "image/jpeg" ? "photo" : "video") : null, shows: o.shows === true, sentOn: iso(o.sentOn) }];
   });
 }
 
@@ -100,7 +101,7 @@ leaderboardStaff.post("/:id/:act{approve|back|down}", requireAppWrite, async (c)
   try {
     const r = await ask(c, () => sampleDecide(act, id, reason), () => apex(c.env, c.get("session"), "POST", `/${act}`, undefined, { id, reason }, BASE));
     if (r.done !== true) throw unreadable("the answer");
-    await dropProof(c.env, r.key);
+    for (const key of [r.key, ...(Array.isArray(r.old) ? r.old : [])]) await dropProof(c.env, key);
     await log(c, id, DID[act]);
     return c.json({ ok: true });
   } catch (e) {

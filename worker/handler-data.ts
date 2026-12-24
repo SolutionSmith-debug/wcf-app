@@ -13,7 +13,7 @@ import { now } from "./session";
 import type { Env } from "./types";
 import {
   AMOUNT_MAX, DUE_FOR_MAX, NAME_MAX, NOTE_MAX, VENDOR_MAX, categoriesFor, dueReminders, dueWhat, isAmount, isDay,
-  type DueRecord, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptTotals, type UploadKind,
+  type DueRecord, type DueReminder, type HandlerDog, type Expense, type ExpensePeriod, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptTotals, type UploadKind,
 } from "../src/lib/handler";
 import {
   MINUTES_MAX, REMOVE_DAYS, SKILLS_MAX, SKILL_MAX_LEN, isPercent, type CommandInfo, type CommandLevel, type PracticeDog, type PracticeLog, type PracticeSession,
@@ -34,11 +34,11 @@ const SF_ID = /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/;
 const SAMPLE = /^a0XSAMPLE[0-9]{7}$/;
 const KEY = /^handler\/[0-9a-f-]{36}$/;
 
-interface Ref { p: "dog" | "up" | "pr"; c: string; i: string; k?: string; t?: string; x: number }
+interface Ref { p: "dog" | "up" | "pr" | "os" | "ht"; c: string; i: string; k?: string; t?: string; x: number }
 export interface DogRef { id: string }
 export interface UploadRef { id: string; storageKey: string | null; type: string | null }
 
-async function makeRef(env: Env, r: Omit<Ref, "x">): Promise<string> {
+export async function makeRef(env: Env, r: Omit<Ref, "x">): Promise<string> {
   return seal(env.TOKEN_ENC_KEY, JSON.stringify({ ...r, x: now() + REF_S }));
 }
 
@@ -73,6 +73,20 @@ export async function openPracticeRef(env: Env, contactId: string, ref: unknown)
   return r ? { id: r.i } : null;
 }
 
+/** One-on-one training (worker/training-sessions.ts): a dog to ask about, and one of their own sessions. */
+export const sessionDogRef = (env: Env, contactId: string, dogId: string): Promise<string> => makeRef(env, { p: "dog", c: contactId, i: dogId });
+export const sessionRef = (env: Env, contactId: string, id: string): Promise<string> => makeRef(env, { p: "os", c: contactId, i: id });
+export async function openSessionRef(env: Env, contactId: string, ref: unknown): Promise<{ id: string } | null> {
+  const r = await readRef(env, "os", contactId, ref);
+  return r ? { id: r.i } : null;
+}
+
+/** A ref for a heat this member marked, or null (dog-health.ts). */
+export async function openHeatRef(env: Env, contactId: string, ref: unknown): Promise<{ id: string } | null> {
+  const r = await readRef(env, "ht", contactId, ref);
+  return r ? { id: r.i } : null;
+}
+
 /** A new key for a photo or video in app storage. It says nothing about who sent it. */
 export const newStorageKey = (): string => `handler/${crypto.randomUUID()}`;
 export const isStorageKey = (x: unknown): x is string => typeof x === "string" && KEY.test(x);
@@ -88,7 +102,7 @@ const str = (x: unknown, max: number): string | null => (typeof x === "string" &
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
 
 /** Salesforce's answer, refused unless it names the signed-in member. */
-function own(raw: unknown, contactId: string): Record<string, unknown> {
+export function own(raw: unknown, contactId: string): Record<string, unknown> {
   const o = obj(raw);
   if (!isRecordId(o.contactId) || o.contactId !== contactId) {
     console.error("member_record_mismatch");
@@ -180,15 +194,18 @@ const cents = (n: number) => Math.round(n * 100);
 export function receiptTotals(rows: Record<string, unknown>[], at = Date.now()): ReceiptTotals {
   const [year, month] = etYearMonth(at);
   const byCat = new Map<string, { total: number; count: number }>();
-  const byYear = new Map<number, { total: number; count: number }>();
+  const none = () => ({ total: 0, count: 0 });
+  const byYear = new Map<number, { total: number; count: number; quarters: { total: number; count: number }[] }>();
   let monthTotal = 0;
   for (const r of rows.slice(0, 2000)) {
     const y = num(r.year), m = num(r.month), amt = num(r.amount), count = num(r.count) ?? 0;
     if (y === null || amt === null || y < 2000 || y > 2100 || amt < 0 || amt > AMOUNT_MAX * 10_000) continue;
     const cat = str(r.category, 40);
-    const yr = byYear.get(y) ?? { total: 0, count: 0 };
+    const yr = byYear.get(y) ?? { ...none(), quarters: [none(), none(), none(), none()] };
     yr.total += cents(amt);
     yr.count += count;
+    const q = m === null ? undefined : yr.quarters[Math.ceil(m / 3) - 1];
+    if (q) { q.total += cents(amt); q.count += count; }
     byYear.set(y, yr);
     if (y !== year) continue;
     if (m === month) monthTotal += cents(amt);
@@ -198,14 +215,14 @@ export function receiptTotals(rows: Record<string, unknown>[], at = Date.now()):
     c.count += count;
     byCat.set(key, c);
   }
-  const yr = byYear.get(year) ?? { total: 0, count: 0 };
+  const yr = byYear.get(year) ?? none();
   return {
     year,
     yearTotal: yr.total / 100,
     yearCount: yr.count,
     monthTotal: monthTotal / 100,
     byCategory: [...byCat].map(([category, v]) => ({ category, total: v.total / 100, count: v.count })).sort((a, b) => b.total - a.total),
-    years: [...byYear].map(([y, v]) => ({ year: y, total: v.total / 100, count: v.count })).sort((a, b) => b.year - a.year),
+    years: [...byYear].map(([y, v]) => ({ year: y, total: v.total / 100, count: v.count, quarters: v.quarters.map((q) => ({ total: q.total / 100, count: q.count })) })).sort((a, b) => b.year - a.year),
   };
 }
 
@@ -253,6 +270,23 @@ export async function handlerUploads(env: Env, contactId: string, mock: boolean)
     if (s) uploads.push(s);
   }
   return { uploads, totals: receiptTotals(list(raw.totals)) };
+}
+
+/** Every receipt of theirs dated in the period, oldest first, and their name, for the report they give their tax preparer. */
+export async function handlerExpenses(env: Env, contactId: string, p: ExpensePeriod, mock: boolean): Promise<{ name: string; items: Expense[] }> {
+  const raw = mock ? mockExpenses(contactId, p) : own(await call(env, "/expenses", { contact: contactId, from: p.from, to: p.to }), contactId);
+  // A report with something missing would be wrong without saying so, so anything odd stops it.
+  if (raw.more === true || !Array.isArray(raw.items)) throw new SalesforceError("upstream", "expenses incomplete");
+  const items = list(raw.items).map((r): Expense => {
+    if (!isDay(r.date) || r.date < p.from || r.date > p.to || !isAmount(r.amount)) throw new SalesforceError("upstream", "bad expense");
+    const cat = str(r.category, 40);
+    return {
+      date: r.date, amount: r.amount, vendor: str(r.vendor, VENDOR_MAX), note: str(r.note, NOTE_MAX), dog: str(r.dog, 80),
+      category: cat && categoriesFor("receipt").includes(cat) ? cat : "Other",
+    };
+  });
+  if (items.length !== raw.items.length) throw new SalesforceError("upstream", "bad expense");
+  return { name: str(raw.name, 120) ?? "", items };
 }
 
 /** The fields a handler gives with an upload, already checked by the Worker. */
@@ -464,7 +498,7 @@ export { MemberServiceOff };
 
 // ── sample data (localhost with DEV_MOCK=1 only) ─────────────────────────────
 
-const SAMPLE_DOG = { id: "a0XSAMPLE0000101", name: "Ranger", get photo() { return mockHasPhoto("a0XSAMPLE0000101"); } };
+export const SAMPLE_DOG = { id: "a0XSAMPLE0000101", name: "Ranger", get photo() { return mockHasPhoto("a0XSAMPLE0000101"); } };
 interface MockRow extends Record<string, unknown> { id: string }
 const mockStore = new Map<string, MockRow[]>();
 const mockFiles = new Map<string, Uint8Array>();
@@ -476,14 +510,25 @@ function mockMe(contactId: string): Record<string, unknown> {
     .map((r) => ({ dogId: r.dogId, category: r.category, takenOn: r.takenOn, dueOn: r.dueOn ?? null, dueFor: r.dueFor ?? null, createdDate: r.createdDate }));
   return { contactId, handler: true, dogs: [SAMPLE_DOG], records };
 }
+/** Last year's, so a whole year is there to look at whatever day it is: years back, day, category, amount, store, note. */
+const SAMPLE_RECEIPTS: [number, string, string, number, string | null, string | null][] = [
+  [1, "02-11", "Vet care", 186.5, "Sample Animal Clinic", "Yearly exam and blood work"], [1, "03-20", "Food", 71.25, "Sample Pet Supply", null],
+  [1, "05-06", "Medicine", 94, "Sample Animal Clinic", "Heartworm and flea prevention"], [1, "08-14", "Gear", 58.75, null, "Harness"],
+  [1, "11-02", "Grooming", 65, "Sample Groomer", null], [1, "12-09", "Food", 71.25, "Sample Pet Supply", null],
+];
 function mockRows(contactId: string): MockRow[] {
   let rows = mockStore.get(contactId);
   if (!rows) {
     const y = etYearMonth()[0];
     rows = [
       { id: "a0XSAMPLE0000102", kind: "Receipt", dogId: SAMPLE_DOG.id, category: "Food", takenOn: `${y}-01-09`, amount: 64.99, vendor: "Sample Pet Supply", note: null, fileName: "receipt.jpg", fileType: "image/jpeg", fileSize: 18_000, createdDate: `${y}-01-09T15:00:00.000Z`, seen: true },
+      ...SAMPLE_RECEIPTS.map(([back, day, category, amount, vendor, note], i) => ({
+        id: `a0XSAMPLE${String(110 + i).padStart(7, "0")}`, kind: "Receipt", dogId: SAMPLE_DOG.id, category, takenOn: `${y - back}-${day}`, amount, vendor, note,
+        fileName: "receipt.jpg", fileType: "image/jpeg", fileSize: 18_000, createdDate: `${y - back}-${day}T15:00:00.000Z`, seen: true,
+      })),
       { id: "a0XSAMPLE0000103", kind: "Dog document", dogId: SAMPLE_DOG.id, category: "Vaccination record", takenOn: `${y}-01-05`, amount: null, vendor: null, note: "Rabies booster", fileName: "rabies.pdf", fileType: "application/pdf", fileSize: 52_000, createdDate: `${y}-01-05T15:00:00.000Z`, seen: false, dueOn: mockDay(20), dueFor: "Rabies" },
       { id: "a0XSAMPLE0000104", kind: "Dog document", dogId: SAMPLE_DOG.id, category: "License or registration", takenOn: `${y - 1}-02-01`, amount: null, vendor: null, note: null, fileName: "license.jpg", fileType: "image/jpeg", fileSize: 30_000, createdDate: `${y - 1}-02-01T15:00:00.000Z`, seen: true, dueOn: mockDay(-3), dueFor: "County license" },
+      { id: "a0XSAMPLE0000105", kind: "Dog document", dogId: SAMPLE_DOG.id, category: "Lab result", takenOn: `${y - 1}-11-12`, amount: null, vendor: null, note: null, fileName: "blood-test.pdf", fileType: "application/pdf", fileSize: 41_000, createdDate: `${y - 1}-11-12T15:00:00.000Z`, seen: true },
     ];
     mockStore.set(contactId, rows);
   }
@@ -493,6 +538,23 @@ function mockRows(contactId: string): MockRow[] {
 function mockDay(n: number): string {
   return new Date(Date.parse(`${etToday()}T12:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 }
+
+/** One made-up handler's whole training record, for the sample data of worker/dog-tag-data.ts. Someone without a dog has none. */
+export function sampleRecord(contactId: string): Record<string, unknown> {
+  if (isSampleSupporter(contactId)) return {};
+  return {
+    dogId: SAMPLE_DOG.id, handler: "Alex Example", dogName: SAMPLE_DOG.name, breed: "Belgian Malinois", sex: "Male", born: mockDay(-1100), microchip: "000000000000000", programId: "SAMPLE-01", placedOn: mockDay(-120),
+    passed: [{ kind: "Public Access Test", test: "Sample public access test", passedOn: mockDay(-130), until: null }, { kind: "Temperament", test: null, passedOn: mockDay(-400), until: null }],
+    training: [{ kind: "Task Training", earned: null, earnedOn: null, until: null, startedOn: mockDay(-300), endedOn: mockDay(-150), hours: 120 }],
+    modules: [{ n: 0, title: "Safety first (sample)", passedOn: mockDay(-110), signedOn: mockDay(-110) }, { n: 1, title: "Leash and heel (sample)", passedOn: mockDay(-80), signedOn: null }],
+    papers: mockRows(contactId).filter((r) => r.kind === "Dog document").map((r) => ({ kind: r.category, what: r.dueFor, dated: r.takenOn, due: r.dueOn })),
+    sessions: mockSessionRows(contactId).map((s) => ({ day: s.date, minutes: s.minutes, skills: s.skills })), more: false,
+    levels: mockLevels(contactId).map((l) => ({ skill: l.skill, percent: l.percent, setOn: l.on })),
+  };
+}
+
+/** The sample handler's dog records, for the "Health and travel" page (dog-health.ts). */
+export const mockPapers = (contactId: string) => (isSampleSupporter(contactId) ? [] : mockRows(contactId).filter((r) => r.kind === "Dog document"));
 
 function mockTotals(rows: MockRow[]) {
   const sums = new Map<string, { year: number; month: number; category: string; amount: number; count: number }>();
@@ -510,6 +572,12 @@ function mockTotals(rows: MockRow[]) {
 function mockUploads(contactId: string): Record<string, unknown> {
   const rows = mockRows(contactId);
   return { contactId, dogs: [SAMPLE_DOG], uploads: [...rows].reverse(), totals: mockTotals(rows) };
+}
+function mockExpenses(contactId: string, p: ExpensePeriod): Record<string, unknown> {
+  const items = mockRows(contactId).filter((r) => r.kind === "Receipt" && String(r.takenOn) >= p.from && String(r.takenOn) <= p.to)
+    .sort((a, b) => String(a.takenOn).localeCompare(String(b.takenOn)))
+    .map((r) => ({ date: r.takenOn, vendor: r.vendor, category: r.category, note: r.note, dog: SAMPLE_DOG.name, amount: r.amount }));
+  return { contactId, name: "Jordan Sample", items };
 }
 function mockCreate(contactId: string, f: UploadFields, storageKey: string | null, file: Uint8Array | null): Record<string, unknown> {
   const row: MockRow = {

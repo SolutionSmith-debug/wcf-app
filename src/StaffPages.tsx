@@ -15,6 +15,8 @@ import { ClassSlidesPage } from "./pages/ClassSlidesPage";
 import { PresentPage, SlideShowPage } from "./pages/PresentPage";
 import { FormTimePage } from "./pages/FormTimePage";
 import { ServiceDogPage } from "./pages/ServiceDogPage";
+import { DogsPage } from "./pages/DogsPage";
+import { DogProfilePage } from "./pages/DogProfilePage";
 import { HandlerPracticePage } from "./pages/HandlerPracticePage";
 import { HandlerUploadsPage } from "./pages/HandlerUploadsPage";
 import { SummaryPage } from "./pages/SummaryPage";
@@ -23,11 +25,14 @@ import { StaffAccessPage } from "./pages/StaffAccessPage";
 import { MenuPage } from "./pages/MenuPage";
 import { AgentsPage } from "./pages/AgentsPage";
 import { ConnectAgentPage } from "./pages/ConnectAgentPage";
+import { TrainingSessionPage } from "./pages/TrainingSessionPage";
+import { TrainingSessionsPage } from "./pages/TrainingSessionsPage";
 import { TrainingStaffPage } from "./pages/TrainingStaffPage";
 import { DogLessonsPage } from "./pages/DogLessonsPage";
 import { DonorPagesPage } from "./pages/DonorPagesPage";
 import { SponsorSharePage } from "./pages/SponsorSharePage";
 import { FitnessPage } from "./pages/FitnessPage";
+import { WorkbookPage } from "./pages/WorkbookPage";
 import { WeeklyChecksPage } from "./pages/WeeklyChecksPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
 import { MergePage, MergePairPage } from "./pages/MergePage";
@@ -53,6 +58,7 @@ import { VolunteersPage } from "./pages/VolunteersPage";
 import { EventPlanPage } from "./pages/EventPlanPage";
 import { LargeEventPage, LargeEventsPage } from "./pages/LargeEventsPage";
 import { WebsiteEventsPage } from "./pages/WebsiteEventsPage";
+import { MarketingPage } from "./pages/MarketingPage";
 import { AppEventsPage } from "./pages/AppEventsPage";
 import { EventSignupsEventPage, EventSignupsPage, EventSignupsPersonPage } from "./pages/EventSignupsPage";
 
@@ -85,16 +91,21 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "progress" && <ProgressPage group={route.group} area={route.area} point={route.point} />}
       {route.name === "k9" && <ServiceDogPage stage={route.stage} />}
       {route.name === "dogReview" && <DogReviewPage key={route.id} id={route.id} />}
+      {route.name === "dogs" && <DogsPage tab={route.tab} />}
+      {route.name === "dog" && <DogProfilePage key={route.id} id={route.id} />}
       {route.name === "handlerUploads" && <HandlerUploadsPage show={route.show} />}
       {route.name === "handlerPractice" && <HandlerPracticePage weeks={route.weeks} />}
       {route.name === "summary" && <SummaryPage program={route.program} days={route.days} />}
       {route.name === "systems" && <SystemsPage />}
       {route.name === "staffAccess" && <StaffAccessPage />}
       {route.name === "training" && <TrainingStaffPage />}
+      {route.name === "trainingSessions" && <TrainingSessionsPage />}
+      {route.name === "trainingSession" && <TrainingSessionPage key={route.id} id={route.id} />}
       {route.name === "dogLessons" && <DogLessonsPage />}
       {route.name === "donorPages" && <DonorPagesPage tab={route.tab} />}
       {route.name === "sponsorShare" && <SponsorSharePage />}
       {route.name === "fitness" && <FitnessPage tab={route.tab} />}
+      {route.name === "workbook" && <WorkbookPage tab={route.tab} side={route.side} />}
       {route.name === "weeklyChecks" && <WeeklyChecksPage tab={route.tab} week={route.week} cohort={route.cohort} />}
       {route.name === "mergePair" && <MergePairPage keep={route.keep} gone={route.gone} />}
       {route.name === "merge" && <MergePage id={route.id} />}
@@ -119,6 +130,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "checkinScan" && <Suspense fallback={<p className="empty">Opening the scanner…</p>}><ScanPage id={route.id} /></Suspense>}
       {route.name === "volunteers" && <VolunteersPage {...route} />}
       {route.name === "websiteEvents" && <WebsiteEventsPage />}
+      {route.name === "marketing" && <MarketingPage period={route.period} />}
       {route.name === "appEvents" && <AppEventsPage />}
       {route.name === "eventSignups" && <EventSignupsPage />}
       {route.name === "eventSignupsEvent" && <EventSignupsEventPage id={route.id} />}

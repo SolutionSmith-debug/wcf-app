@@ -4,7 +4,7 @@ import { useFirst } from "../components/FirstRows";
 import { Careful, DayTable, HardWords, HowTo } from "../components/LiftViews";
 import { Icon } from "../components/Icon";
 import { ApiError } from "../lib/api";
-import { BACK_DAYS, NO_WORDS, type Effort } from "../lib/fitness";
+import { BACK_DAYS, EXERCISE_AREAS, NO_WORDS, type Effort, type ExerciseArea } from "../lib/fitness";
 import { shortDate, titleClass, todayEt } from "../lib/format";
 import {
   LIFT_MAX, exerciseHref, findExercise, liftAt, liftsOf, nextDay, programHref, readPlan, sameName, setsOk, setsText, slugOf, timed,
@@ -34,9 +34,9 @@ function liftError(e: unknown): string {
  * Lifting programs (Seth, Dec 23 2026: "preset different workouts, such as a weekly warrior lifting program", with links
  * in the tables to record "reps and weight", an explanation and a YouTube video). Four depths, each with its own address:
  * all programs, one program, one day, and one exercise of that day. Reps and weight are the member's own: staff never
- * see them, even when a member shares their log.
+ * see them, even when a member shares their log. stretch: the Stretch and bands tab, which lists the same exercises by area.
  */
-export function LiftingPage({ place, tabs, onDid, onEnd }: { place: LiftPlace | undefined; tabs: ReactNode; onDid: (p: LiftDone) => void; onEnd: (why: string) => void }) {
+export function LiftingPage({ place, stretch, tabs, onDid, onEnd }: { place: LiftPlace | undefined; stretch?: boolean; tabs: ReactNode; onDid: (p: LiftDone) => void; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.lifting, onEnd);
   const [data, setData] = useState<MemberLifting | null>(null);
   useEffect(() => { if (r.data) setData(r.data); }, [r.data]);
@@ -52,6 +52,7 @@ export function LiftingPage({ place, tabs, onDid, onEnd }: { place: LiftPlace | 
     );
   }
   const w: World = { mail: data.mail, programs, exercises: data.exercises, lifts: data.lifts };
+  if (stretch) return <>{tabs}<Stretch w={w} onDid={onDid} /></>;
   if (place?.exercise !== undefined) {
     const x = w.exercises.find((e) => slugOf(e.title) === place.exercise);
     return x ? <OneExercise x={x} w={w} /> : place.exercise ? <Gone what="exercise" /> : <AllExercises w={w} />;
@@ -342,6 +343,41 @@ export function History({ lifts, title, sec }: { lifts: Lift[]; title: string; s
 }
 
 // ── exercises on their own ───────────────────────────────────────────────────
+
+const AREA_WORDS: Record<ExerciseArea, string> = {
+  Stretching: "Hold each one still and breathe. Best when you're warm, like after a walk or a workout.",
+  "Range of motion": "Move slowly through as much of the motion as feels comfortable.",
+  Bands: "Light and slow. Pick a band you can do 10 to 15 with, and check it for tears first.",
+};
+
+/** Stretches, range of motion and band work (Seth and A.J., Dec 24 2026). General exercise, never anyone's therapy plan. */
+function Stretch({ w, onDid }: { w: World; onDid: (p: LiftDone) => void }) {
+  const [area, setArea] = useState<ExerciseArea>("Stretching"), id = useId();
+  const all = useMemo(() => w.exercises.filter((x) => x.area === area).sort((a, b) => a.title.localeCompare(b.title)), [w.exercises, area]);
+  const { shown, more } = useFirst(all, "exercises", 25);
+  return (
+    <>
+      <p className="lede-sub">Stretches, range of motion and band exercises. Each has steps and a video.</p>
+      <div className="quick" role="group" aria-label="Choose a kind">
+        {EXERCISE_AREAS.map((x) => <button key={x} type="button" className="chip" aria-pressed={x === area} onClick={() => setArea(x)}>{x}</button>)}
+      </div>
+      <section className="panel" aria-labelledby={`${id}-h`}>
+        <div className="panel-head"><h2 id={`${id}-h`}>{area}</h2></div>
+        <p>{AREA_WORDS[area]}</p>
+        {all.length === 0 ? <p className="empty">Nothing here yet. New ones show here.</p>
+          : <ul className="sent">{shown.map((x) => <li key={x.title}><p><a className="go" href={exerciseHref(x.title)} onClick={onLink}>{x.title}</a></p><p className="sent-meta">{x.about}</p></li>)}</ul>}
+        {more}
+      </section>
+      <section className="panel" aria-labelledby={`${id}-done`}>
+        <div className="panel-head"><h2 id={`${id}-done`}>When you&rsquo;re done</h2></div>
+        <p>Add it to your log, so it counts in your weeks. You can also <a href="/member/fitness/build" onClick={onLink}>build a workout</a> with the ones you use most.</p>
+        <button type="button" className="btn-red" onClick={() => onDid({ ref: "", title: area === "Bands" ? "Band work" : area, activity: area === "Bands" ? "Strength" : "Stretching or yoga", minutes: 15 })}><Icon name="dumbbell" />Add it to my log</button>
+      </section>
+      <p className="hint">This is general exercise, not physical therapy or medical advice. If a doctor or therapist gave you exercises, do theirs. Stop for sharp pain, numbness or new weakness, and ask them about it.</p>
+      <Careful />
+    </>
+  );
+}
 
 function AllExercises({ w }: { w: World }) {
   const [find, setFind] = useState(""), id = useId(), q = sameName(find);

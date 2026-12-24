@@ -1,0 +1,238 @@
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { CONTACT_EMAIL } from "../legal/links";
+import { COMMON_TESTS, TESTS_MAX, TEST_TEXT_MAX, type DogTest, type MemberDogHealth, type MemberPaper } from "../lib/dog-health";
+import type { HandlerInfo } from "../lib/handler";
+import { shortDate, todayEt } from "../lib/format";
+import { onLink } from "../lib/router";
+import { Filter } from "../components/Filter";
+import { FirstRows } from "../components/FirstRows";
+import { HeatForm, HeatKey, HeatMonths, HeatStrip, dogError, heatWhy, heatWords } from "../components/HeatForm";
+import { memberApi, memberError } from "./api";
+import { Message, OutLink, useAction, useMemberRead } from "./parts";
+
+type Dog = MemberDogHealth["dogs"][number];
+type Change = (work: () => Promise<MemberDogHealth>, done: string, then?: () => void) => void;
+
+/**
+ * "Health and travel", reached from My dog: heats for a female dog, shots and licenses, lab results with what was tested,
+ * and travel papers. Files are added with My dog's record form. Nothing here says what a result means.
+ */
+export function DogHealthPage({ info, onEnd }: { info: HandlerInfo | null; onEnd: (why: string) => void }) {
+  if (!info) return <><h1>Health and travel</h1><p className="empty">Loading…</p></>;
+  if (!info.handler) {
+    return (
+      <>
+        <h1>Health and travel</h1>
+        <p className="notice-plain">This page is for service dog handlers. It opens once your dog is placed with you. Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
+      </>
+    );
+  }
+  return <Loaded onEnd={onEnd} />;
+}
+
+function Loaded({ onEnd }: { onEnd: (why: string) => void }) {
+  const r = useMemberRead(memberApi.dogHealth, onEnd);
+  const [d, setD] = useState<MemberDogHealth | null>(null);
+  useEffect(() => { if (r.data) setD(r.data); }, [r.data]);
+  const [at, setAt] = useState(0);
+  const a = useAction(dogError(memberError));
+  const change: Change = (work, done, then) => void a.run(async () => { setD(await work()); then?.(); }, done);
+  const dog = d?.dogs[at] ?? d?.dogs[0];
+  return (
+    <>
+      <h1>Health and travel</h1>
+      {r.problem && !d && <p className="error" role="alert">We can&rsquo;t show this right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>}
+      {!d && !r.problem && <p className="empty">Loading…</p>}
+      {d && d.dogs.length > 1 && (
+        <Filter label="Dog" wrap>
+          {d.dogs.map((x, i) => <button key={`${x.name}-${i}`} type="button" className="chip" aria-pressed={x === dog} onClick={() => { a.setMsg(null); setAt(i); }}>{x.name}</button>)}
+        </Filter>
+      )}
+      <Message msg={a.msg} near />
+      {dog && (
+        <div key={at}>
+          {!dog.male && <Heat dog={dog} busy={a.busy} change={change} />}
+          <Labs papers={dog.papers.filter((p) => p.category === "Lab result")} busy={a.busy} change={change} />
+          <Shots papers={dog.papers.filter((p) => p.category === "Vaccination record" || p.category === "License or registration")} />
+          <Travel dog={dog} />
+        </div>
+      )}
+    </>
+  );
+}
+
+const AddRecord = ({ children }: { children: string }) => <p className="row-actions"><a className="btn-line" href="/member/dog#record-h" onClick={onLink}>{children}</a></p>;
+const FileLink = ({ p }: { p: MemberPaper }) => <OutLink href={`/api/member/handler/uploads/${encodeURIComponent(p.ref)}/file`}>Open the file<span className="sr-only">: {p.dueFor ?? p.category}</span></OutLink>;
+
+// ── heats ────────────────────────────────────────────────────────────────────
+
+function Heat({ dog, busy, change }: { dog: Dog; busy: boolean; change: Change }) {
+  const [open, setOpen] = useState(false);
+  const days = dog.heats.map((h) => h.on), why = heatWhy(days);
+  return (
+    <section className="panel" aria-labelledby="heat-h">
+      <div className="panel-head"><h2 id="heat-h">{dog.name}&rsquo;s heats</h2></div>
+      <p className="heat-now"><strong>{heatWords(days)}</strong></p>
+      {why && <p className="hint">{why}</p>}
+      {days.length > 0 && <><HeatMonths /><HeatStrip days={days} /><HeatKey /></>}
+      {open
+        ? <HeatForm dog={dog.name} busy={busy} onCancel={() => setOpen(false)} onSave={(v) => change(() => memberApi.markHeat({ dog: dog.ref, ...v }), "Saved. WCF staff can see it too.", () => setOpen(false))} />
+        : <p className="row-actions"><button type="button" className="btn-red" onClick={() => setOpen(true)}>Mark the first signs</button></p>}
+      {dog.heats.length > 0 && (
+        <FirstRows rows={dog.heats} what="heats" first={6}>
+          {(shown) => (
+            <ul className="sent">
+              {shown.map((h) => (
+                <li key={h.on}>
+                  <p className="sent-head"><strong>First signs {shortDate(h.on)}</strong></p>
+                  {(h.signs.length > 0 || !h.mine) && <p className="sent-meta">{h.mine ? h.signs.join(", ") : "Marked by WCF or another handler"}</p>}
+                  {h.note && <p className="sent-note">{h.note}</p>}
+                  {h.canRemove && <button type="button" className="link-btn" disabled={busy} onClick={() => change(() => memberApi.removeHeat(h.ref), "Taken back.")}>Take it back<span className="sr-only">: first signs {shortDate(h.on)}</span></button>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </FirstRows>
+      )}
+      <p className="hint after">Worried about how your dog is doing? Call your vet.</p>
+    </section>
+  );
+}
+
+// ── lab results ──────────────────────────────────────────────────────────────
+
+function Labs({ papers, busy, change }: { papers: MemberPaper[]; busy: boolean; change: Change }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <section className="panel" aria-labelledby="labs-h">
+      <div className="panel-head"><h2 id="labs-h">Lab results</h2></div>
+      <p className="hint">Add the paper on My dog, then type what it was tested for. The app doesn&rsquo;t say what a result means: ask your vet.</p>
+      {papers.length === 0 ? <p className="empty">No lab results yet.</p> : (
+        <FirstRows rows={papers} what="lab results">
+          {(shown) => (
+            <ul className="sent">
+              {shown.map((p) => {
+                const day = p.date ? shortDate(p.date) : p.fileName;
+                return (
+                  <li key={p.fileName + p.date}>
+                    <p className="sent-head"><strong>{day}</strong> · <FileLink p={p} /></p>
+                    {open === p.ref ? (
+                      <TestsForm tests={p.tests} day={day} busy={busy} onCancel={() => setOpen(null)} onSave={(tests) => change(() => memberApi.labTests(p.ref, tests), "Saved.", () => setOpen(null))} />
+                    ) : (
+                      <>
+                        {p.tests.length > 0 && (
+                          <table className="dtable">
+                            <caption className="sr-only">Lab result, {day}</caption>
+                            <thead><tr><th scope="col">Tested for</th><th scope="col">Result on the paper</th></tr></thead>
+                            <tbody>{p.tests.map((t, i) => <tr key={`${t.test}-${i}`}><td data-label="Tested for">{t.test}</td><td data-label="Result on the paper">{t.result ?? "Not filled in"}</td></tr>)}</tbody>
+                          </table>
+                        )}
+                        <button type="button" className="link-btn" onClick={() => setOpen(p.ref)}>{p.tests.length ? "Change what was tested" : "Add what was tested"}<span className="sr-only">, {day}</span></button>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </FirstRows>
+      )}
+      <AddRecord>Add a lab result</AddRecord>
+    </section>
+  );
+}
+
+function TestsForm({ tests, day, busy, onSave, onCancel }: { tests: DogTest[]; day: string; busy: boolean; onSave: (t: DogTest[]) => void; onCancel: () => void }) {
+  const id = useId();
+  const blank = { test: "", result: "" };
+  const [rows, setRows] = useState(() => (tests.length ? tests.map((t) => ({ test: t.test, result: t.result ?? "" })) : [blank]));
+  const set = (i: number, v: Partial<typeof blank>) => setRows(rows.map((r, n) => (n === i ? { ...r, ...v } : r)));
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    onSave(rows.filter((r) => r.test.trim()).map((r) => ({ test: r.test.trim(), result: r.result.trim() || null })));
+  };
+  return (
+    <form className="stack" onSubmit={save} aria-label={`What was tested, ${day}`}>
+      <datalist id={`${id}-tests`}>{COMMON_TESTS.map((t) => <option key={t} value={t} />)}</datalist>
+      <div>
+        {rows.map((r, i) => (
+          <div className="test-row" key={i} role="group" aria-label={`Test ${i + 1}`}>
+            <div className="field"><label htmlFor={`${id}-t${i}`}>Tested for</label><input id={`${id}-t${i}`} type="text" list={`${id}-tests`} maxLength={TEST_TEXT_MAX} required={!!r.result.trim()} autoComplete="off" value={r.test} onChange={(e) => set(i, { test: e.target.value })} /></div>
+            <div className="field"><label htmlFor={`${id}-r${i}`}>Result on the paper</label><input id={`${id}-r${i}`} type="text" maxLength={TEST_TEXT_MAX} autoComplete="off" value={r.result} onChange={(e) => set(i, { result: e.target.value })} /></div>
+            <button type="button" className="link-btn" onClick={() => setRows(rows.length > 1 ? rows.filter((_, n) => n !== i) : [blank])}>Remove<span className="sr-only"> test {i + 1}</span></button>
+          </div>
+        ))}
+        {rows.length < TESTS_MAX && <button type="button" className="link-btn" onClick={() => setRows([...rows, blank])}>Add another test</button>}
+      </div>
+      <div className="row-actions">
+        <button type="submit" className="btn-red" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+        <button type="button" className="btn-line" disabled={busy} onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+// ── shots, licenses and travel ───────────────────────────────────────────────
+
+function PaperRows({ papers }: { papers: MemberPaper[] }) {
+  return (
+    <FirstRows rows={papers} what="records">
+      {(shown) => (
+        <ul className="sent">
+          {shown.map((p, i) => (
+            <li key={`${p.fileName}-${i}`}>
+              <p className="sent-head"><strong>{p.dueFor ?? p.category}</strong>{p.date && ` · ${shortDate(p.date)}`} · <FileLink p={p} /></p>
+              <p className="sent-meta">{p.dueFor && p.category}{p.dueFor && p.dueOn && " · "}{p.dueOn && `${p.dueOn < todayEt() ? "Was due" : "Next due"} ${shortDate(p.dueOn)}`}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </FirstRows>
+  );
+}
+
+function Shots({ papers }: { papers: MemberPaper[] }) {
+  return (
+    <section className="panel" aria-labelledby="shots-h">
+      <div className="panel-head"><h2 id="shots-h">Shots and licenses</h2></div>
+      {papers.length === 0 ? <p className="empty">No shot records or licenses yet.</p> : <PaperRows papers={papers} />}
+      <AddRecord>Add a shot record or license</AddRecord>
+    </section>
+  );
+}
+
+// The forms and what they ask for, read on transportation.gov and cdc.gov on Dec 24 2026.
+const DOT_FORM = "https://www.transportation.gov/sites/dot.gov/files/2024-09/Service%20Animal%20-%20Air%20Transportation%20Form%20FINAL%209.20.24.pdf";
+const DOT_RELIEF = "https://www.transportation.gov/individuals/aviation-consumer-protection/service-animals/Relief_Form";
+const CDC_DOGS = "https://www.cdc.gov/importation/dogs/dog-import-form-instructions.html";
+
+function Travel({ dog }: { dog: Dog }) {
+  const forms = dog.papers.filter((p) => p.category === "Travel form");
+  // The newest rabies record that says when the next one is due: the DOT form asks for both.
+  const rabies = dog.papers.filter((p) => p.category === "Vaccination record" && /rabies/i.test(p.dueFor ?? "")).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))[0];
+  return (
+    <section className="panel" aria-labelledby="travel-h">
+      <div className="panel-head"><h2 id="travel-h">Travel papers</h2></div>
+      <h3>Flying in the U.S.</h3>
+      <p>Airlines can ask for the U.S. Department of Transportation&rsquo;s service animal form. Check with your airline when you book, because they set how early they need it.</p>
+      <p>Have these ready:</p>
+      <ul>
+        <li>Your name, phone and email</li>
+        <li>{dog.name}&rsquo;s weight and a description</li>
+        <li>The date of the rabies shot and when it runs out.{rabies ? <> Your record says {rabies.date ? shortDate(rabies.date) : "no date"}{rabies.dueOn && <>, next due {shortDate(rabies.dueOn)}</>}. <FileLink p={rabies} /></> : " You haven't added a rabies record here."}</li>
+        <li>Your vet&rsquo;s name and phone</li>
+        <li>The name and phone of who trained {dog.name}</li>
+      </ul>
+      <p>You sign it yourself, and it has to be true.</p>
+      <p className="row-actions">
+        <OutLink className="btn-line" href={DOT_FORM}>Service animal form (PDF)</OutLink>
+        <OutLink className="btn-line" href={DOT_RELIEF}>Form for flights of 8 hours or more</OutLink>
+      </p>
+      <h3>Leaving the U.S.</h3>
+      <p>Each country has its own rules, and the CDC has rules for bringing a dog back into the U.S. Check both before you book. <OutLink href={CDC_DOGS}>CDC dog import form</OutLink></p>
+      <h3>Your copies</h3>
+      {forms.length === 0 ? <p className="empty">No travel papers yet.</p> : <PaperRows papers={forms} />}
+      <AddRecord>Add a travel paper</AddRecord>
+    </section>
+  );
+}

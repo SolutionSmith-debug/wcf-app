@@ -25,7 +25,7 @@
 global with sharing class WCF_AppTodo {
     /** Every area this class can answer for, in no special order: the app sorts them. */
     public static final List<String> AREAS = new List<String>{
-        'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'quizzes', 'uploads',
+        'approvals', 'approved', 'boardActions', 'boardNotes', 'formErrors', 'binders', 'recordings', 'weeklyChecks', 'classQuestions', 'quizzes', 'dogQuestions', 'uploads', 'sessions', 'heats',
         'posts', 'volunteerHours', 'hoursToApprove', 'leaderboard', 'grants', 'recurring', 'thanks', 'giftCheck'
     };
     /** The app's name for a track, and the custom permission of whoever manages it. */
@@ -95,10 +95,14 @@ global with sharing class WCF_AppTodo {
         if (k == 'weeklyChecks') return weeklyChecks();
         if (k == 'quizzes') return quizzes();
         if (k == 'uploads') return uploads();
+        if (k == 'sessions') return sessions();
+        if (k == 'heats') return heats();
         if (k == 'posts') return FeatureManagement.checkPermission(WCF_Forum.PERM) ? SYS.posts() : null;
         if (k == 'volunteerHours') return volunteerHours();
         if (k == 'hoursToApprove') return hoursToApprove();
         if (k == 'leaderboard') return leaderboard();
+        if (k == 'classQuestions') return questions('Class');
+        if (k == 'dogQuestions') return questions('Dogs');
         if (k == 'grants') return grants();
         if (k == 'recurring') return recurring();
         if (k == 'thanks') return thanks();
@@ -249,6 +253,33 @@ global with sharing class WCF_AppTodo {
         return tally(at);
     }
 
+    /** One-on-one training: asks waiting for a time, and sessions that have happened without notes for the handler yet. */
+    static List<Object> sessions() {
+        if (!WCF_AppTrainingSessions.allowed()) return null;
+        List<Object> rows = new List<Object>();
+        for (WCF_Training_Session__c s : [SELECT Id, Handler__c, Handler__r.Name, Dog__r.Name, Status__c, Starts_At__c, Minutes__c, CreatedDate FROM WCF_Training_Session__c
+                WHERE Handler__c != null AND (Status__c = :WCF_AppTrainingSessions.ASKED OR (Status__c = :WCF_AppTrainingSessions.SCHEDULED AND Starts_At__c < :System.now()))
+                WITH USER_MODE ORDER BY CreatedDate ASC LIMIT :MAX_ROWS]) {
+            Boolean asked = s.Status__c == WCF_AppTrainingSessions.ASKED;
+            if (WCF_AppSafety.isOwn(s.Handler__c) || (!asked && !WCF_AppTrainingSessions.over(s))) continue;
+            rows.add(new Map<String, Object>{ 'id' => s.Id, 'personId' => s.Handler__c, 'who' => s.Handler__r.Name, 'dog' => s.Dog__r == null ? null : s.Dog__r.Name,
+                'todo' => asked ? 'time' : 'notes', 'since' => day(asked ? s.CreatedDate : s.Starts_At__c) });
+        }
+        return rows;
+    }
+
+    /** Dogs whose handler marked a heat that no one on staff has marked seen. The dog and the day, never the note. */
+    static List<Object> heats() {
+        if (!WCF_AppDogs.mayChange()) return null;
+        List<Object> rows = new List<Object>();
+        for (WCF_Dog_Heat__c h : [SELECT Id, Dog__c, Dog__r.Name, Handler__c, Handler__r.Name, First_Signs_On__c FROM WCF_Dog_Heat__c WHERE Seen_By_Staff__c = false AND Dog__c != null
+                WITH USER_MODE ORDER BY First_Signs_On__c ASC LIMIT :MAX_ROWS]) {
+            if (WCF_AppSafety.isOwn(h.Handler__c)) continue;
+            rows.add(new Map<String, Object>{ 'id' => h.Id, 'dogId' => h.Dog__c, 'dog' => h.Dog__r.Name, 'who' => h.Handler__r == null ? null : h.Handler__r.Name, 'since' => ymd(h.First_Signs_On__c) });
+        }
+        return rows;
+    }
+
     // =========================== community relations ===========================
 
     /** Events that are over, with volunteers checked in and no hours given. One row per event. */
@@ -296,6 +327,12 @@ global with sharing class WCF_AppTodo {
             rows.add(new Map<String, Object>{ 'id' => r.get('id'), 'who' => r.get('first') + (initial == null ? '' : ' ' + initial + '.'), 'event' => r.get('event'), 'since' => r.get('sentOn') });
         }
         return rows;
+    }
+
+    /** Questions members asked in a lesson's workbook that nobody has answered (WCF_AppWorkbook). How many and since when, never the words. */
+    static List<Object> questions(String side) {
+        List<DateTime> at = WCF_AppWorkbook.waiting(side);
+        return at == null ? null : tally(at);
     }
 
     // =========================== fundraising (WCF Development permission set only) ===========================
@@ -361,11 +398,11 @@ global with sharing class WCF_AppTodo {
     static final Records SYS = new Records();
     /** Community posts are private records: counted in system mode, only after the moderator check in rowsFor. */
     without sharing class Records {
-        /** Posts waiting to be read, shown ones a member reported, and reported private messages. A moderator's own, as a participant, are left out. */
+        /** Posts waiting to be read (one waiting for the yes of the person it is about isn't staff's to do), shown ones a member reported, and reported private messages. A moderator's own, as a participant, are left out. */
         List<Object> posts() {
             Map<Id, DateTime> at = new Map<Id, DateTime>();
             for (WCF_Community_Post__c p : [SELECT Id, Author__c, CreatedDate FROM WCF_Community_Post__c WHERE Status__c = :WCF_Forum.WAITING
-                    ORDER BY CreatedDate ASC LIMIT 1000]) if (!WCF_AppSafety.isOwn(p.Author__c)) at.put(p.Id, p.CreatedDate);
+                    AND (Held_For__c = null OR Held_For__c != :WCF_Forum.HELD_YES) ORDER BY CreatedDate ASC LIMIT 1000]) if (!WCF_AppSafety.isOwn(p.Author__c)) at.put(p.Id, p.CreatedDate);
             for (WCF_Community_Report__c r : [SELECT Post__c, Post__r.Author__c, CreatedDate FROM WCF_Community_Report__c
                     WHERE Status__c = :WCF_Forum.REPORT_OPEN AND Post__r.Status__c = :WCF_Forum.SHOWN ORDER BY CreatedDate ASC LIMIT 1000])
                 if (!at.containsKey(r.Post__c) && !WCF_AppSafety.isOwn(r.Post__r.Author__c)) at.put(r.Post__c, r.CreatedDate);

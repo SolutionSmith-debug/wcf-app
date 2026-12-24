@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Seen_By_Staff__c</fullName>
+    <description>Staff have looked at it. The handler can no longer take it back.</description>
+    <label>Seen by Staff</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+    <trackHistory>false</trackHistory>
+</CustomField>

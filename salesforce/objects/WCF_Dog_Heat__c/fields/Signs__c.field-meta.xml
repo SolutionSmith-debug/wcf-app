@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Signs__c</fullName>
+    <description>What was seen. Optional.</description>
+    <label>Signs</label>
+    <required>false</required>
+    <type>MultiselectPicklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Bleeding</fullName>
+                <default>false</default>
+                <label>Bleeding</label>
+            </value>
+            <value>
+                <fullName>Swelling</fullName>
+                <default>false</default>
+                <label>Swelling</label>
+            </value>
+            <value>
+                <fullName>Male dogs interested</fullName>
+                <default>false</default>
+                <label>Male dogs interested</label>
+            </value>
+            <value>
+                <fullName>Acting differently</fullName>
+                <default>false</default>
+                <label>Acting differently</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+    <visibleLines>4</visibleLines>
+    <trackHistory>false</trackHistory>
+</CustomField>

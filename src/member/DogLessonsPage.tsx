@@ -12,7 +12,7 @@ export function DogLessonsPage({ info, open, onEnd }: Props) {
   return (
     <>
       <h1>Training</h1>
-      {open && info?.handler && <TrainingTabs on="dog" />}
+      {open && info?.handler && <TrainingTabs on="dog" drafts />}
       {!open ? <p className="notice-plain">These lessons aren&rsquo;t ready yet.</p>
         : !info ? <p className="empty">Loading…</p>
         : !info.handler ? <p className="notice-plain">These lessons open once you&rsquo;re matched with a service dog.</p>

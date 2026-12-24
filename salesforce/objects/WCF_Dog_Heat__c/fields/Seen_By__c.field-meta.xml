@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Seen_By__c</fullName>
+    <description>Who marked it seen, or added it.</description>
+    <label>Seen By</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Dog Heats Seen</relationshipLabel>
+    <relationshipName>WCF_Dog_Heats_Seen</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+    <trackHistory>false</trackHistory>
+</CustomField>

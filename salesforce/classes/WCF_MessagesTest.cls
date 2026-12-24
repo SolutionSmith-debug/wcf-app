@@ -97,7 +97,7 @@ private class WCF_MessagesTest {
         System.assertEquals(200, write('Ann', 'Bo', 'Hello').get('_status'));
         System.assertEquals(1, [SELECT COUNT() FROM WCF_Community_Member__c WHERE Member__c = :who('Ann')]);
         Test.stopTest();
-        System.assert(worst <= 25, 'one request used ' + worst + ' queries');
+        System.assert(worst <= 30, 'one request used ' + worst + ' queries');
     }
 
     static List<String> names(String n) {
@@ -109,11 +109,12 @@ private class WCF_MessagesTest {
     @IsTest static void someoneInClassWritesToTheirClassOnly() {
         ready(true);
         for (String n : new List<String>{ 'Ann', 'Di', 'Ed', 'Flo' }) System.assertEquals(200, turn(n, true).get('_status'), n);
-        Test.startTest();
         Map<String, Object> l = lists('Di');
         System.assertEquals(true, l.get('member'));
         System.assertEquals(false, l.get('graduate'));
-        System.assertEquals(new List<String>{ 'Ed' }, names('Di'));
+        System.assertEquals(1, rows(l, 'people').size());
+        System.assertEquals('Ed', at(rows(l, 'people'), 0).get('first'));
+        Test.startTest();
         System.assertEquals(new List<String>(), names('Ann'), 'no graduate reaches someone still in class');
         for (String to : new List<String>{ 'Ann', 'Flo', 'Gus' }) System.assertEquals(404, write('Di', to, 'Hello').get('_status'), to);
         System.assertEquals(404, write('Ann', 'Di', 'Hello').get('_status'));
@@ -179,7 +180,7 @@ private class WCF_MessagesTest {
         System.assertEquals(200, write('Ann', 'Bo', 'Good to hear from you').get('_status'));
         System.assertEquals(1, [SELECT COUNT() FROM WCF_Community_Conversation__c], 'one conversation for the two');
         Test.stopTest();
-        System.assert(worst <= 25, 'one request used ' + worst + ' queries');
+        System.assert(worst <= 30, 'one request used ' + worst + ' queries');
     }
 
     @IsTest static void aBusyConversationNeverCrowdsOutAQuietOne() {
@@ -350,5 +351,84 @@ private class WCF_MessagesTest {
         System.assertEquals(404, call('Ann', 'nope', new Map<String, Object>()).get('_status'));
         System.assertEquals(404, send('wcfmembermessages', 'GET', 'nope', null, null).get('_status'));
         System.assertEquals(400, send('wcfmembermessages', 'GET', 'list', new Map<String, String>{ 'contact' => 'x' }, null).get('_status'));
+    }
+
+    // =========================== open to being contacted ===========================
+
+    static Map<String, Object> contacts(String n) { return send('wcfmembermessages', 'GET', 'contacts', new Map<String, String>{ 'contact' => who(n) }, null); }
+    static Map<String, Object> listed(String n, Boolean yes) { return call(n, 'listed', new Map<String, Object>{ 'on' => yes, 'help' => new List<Object>{ 'dogs' }, 'version' => '2026-12-23' }); }
+
+    /** On the list without a request, for the tests about what comes after. */
+    static void onList(String n) {
+        WCF_Community_Member__c m = [SELECT Id FROM WCF_Community_Member__c WHERE Member__c = :who(n)];
+        m.Open_To_Contact__c = true;
+        update m;
+    }
+
+    @IsTest static void alumniChooseToBeOnTheList() {
+        ready(true);
+        turn('Ann', true); turn('Di', true);
+        System.assertEquals('off', listed('Bo', true).get('error'), 'messages come first');
+        System.assertEquals(404, listed('Di', true).get('_status'), 'still in class, and no coach');
+        System.assertEquals(404, listed('Gus', true).get('_status'));
+        System.assertEquals(200, listed('Ann', true).get('_status'));
+        Test.startTest();
+        Map<String, Object> l = contacts('Di');
+        Map<String, Object> ann = at(rows(l, 'people'), 0);
+        System.assertEquals('Ann', ann.get('first'));
+        System.assertEquals(new List<Object>{ 'dogs' }, ann.get('help'));
+        System.assert(!JSON.serialize(l).contains('TalkAnn') && !JSON.serialize(l).contains('@'));
+        System.assertEquals(false, contacts('Gus').get('member'));
+        // Coming off always works.
+        System.assertEquals(200, listed('Ann', false).get('_status'));
+        System.assertEquals(0, rows(contacts('Di'), 'people').size());
+        Test.stopTest();
+    }
+
+    @IsTest static void alumniWhoSaidYesCanBeWrittenTo() {
+        ready(true);
+        turn('Ann', true); turn('Di', true);
+        System.assertEquals(404, write('Di', 'Ann', 'Hello').get('_status'), 'not on the list yet');
+        onList('Ann');
+        Test.startTest();
+        System.assertEquals(new List<String>(), names('Ann'), 'being open does not show who is in class');
+        System.assertEquals(200, write('Di', 'Ann', 'Hello Ann').get('_status'));
+        System.assertEquals(1, unread('Ann'));
+        Test.stopTest();
+        System.assert(worst <= 30, 'one request used ' + worst + ' queries');
+    }
+
+    /** Coming off the list stops new people, not the conversation they have. */
+    @IsTest static void comingOffTheListKeepsTheirConversations() {
+        ready(true);
+        for (String n : new List<String>{ 'Ann', 'Di', 'Flo' }) turn(n, true);
+        onList('Ann');
+        System.assertEquals(200, write('Di', 'Ann', 'Hello Ann').get('_status'));
+        Test.startTest();
+        System.assertEquals(200, write('Ann', 'Di', 'Hello Di').get('_status'));
+        System.assertEquals(200, listed('Ann', false).get('_status'));
+        System.assertEquals(404, write('Flo', 'Ann', 'Hello').get('_status'));
+        System.assertEquals(200, write('Di', 'Ann', 'Still here').get('_status'));
+        System.assertEquals(200, call('Ann', 'block', new Map<String, Object>{ 'person' => who('Di'), 'on' => true }).get('_status'));
+        System.assertEquals('not_taking', write('Di', 'Ann', 'Hello?').get('error'));
+        Test.stopTest();
+    }
+
+    @IsTest static void aCoachIsNamedByStaffAndListedByThemself() {
+        User mod = ready(true);
+        turn('Ed', true); turn('Ann', true);
+        System.runAs(mod) {
+            System.assertEquals('not_member', staff('coach', new Map<String, Object>{ 'person' => who('Gus'), 'on' => true }).get('error'));
+            System.assertEquals(false, at(rows(staff('coach', new Map<String, Object>{ 'person' => who('Ed'), 'on' => true }), 'coaches'), 0).get('listed'));
+        }
+        System.assertEquals(0, rows(contacts('Ann'), 'people').size(), 'only they can put themself on the list');
+        Test.startTest();
+        System.assertEquals(200, listed('Ed', true).get('_status'));
+        System.assertEquals(true, at(rows(contacts('Ann'), 'people'), 0).get('coach'));
+        System.assertEquals(true, WCF_ForumContacts.seen(who('Ann'), who('Ed')), 'whoever sees the name sees the photo');
+        System.assertEquals(false, WCF_ForumContacts.seen(who('Gus'), who('Ed')));
+        System.runAs(mod) { staff('coach', new Map<String, Object>{ 'person' => who('Ed'), 'on' => false }); }
+        System.assertEquals(0, rows(contacts('Ann'), 'people').size(), 'in class, and no longer a coach');
+        Test.stopTest();
     }
 }

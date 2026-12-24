@@ -3,12 +3,18 @@
 // No browser or Worker globals here.
 
 import type { DueReminder } from "./handler";
+import { newNotes, sessionOver, type MemberTrainingSession } from "./training-sessions";
 import { canDoNow, nextModule, signLeft } from "./training-next";
 import type { TrainingCard } from "./training-types";
+import type { Side, WorkbookPlace } from "./workbook";
 
 /** One thing to do. Its due day is Eastern, YYYY-MM-DD; null = no date. */
 export type Step =
   | { kind: "message"; due: null; count: number }
+  /** WCF wrote about them for the community, and asks before showing it. */
+  | { kind: "about"; due: null; count: number }
+  /** WCF answered something they asked in a lesson. */
+  | { kind: "answer"; due: null; side: Side; n: number; count: number }
   /** place: which reminder it is on My dog, from 1, so its button opens the form for that one. */
   | { kind: "record"; due: string; record: DueReminder; place: number }
   | { kind: "makeup"; due: string | null; week: number; until: string | null; required: boolean; watchedEnough: boolean }
@@ -18,17 +24,25 @@ export type Step =
   | { kind: "rate"; due: null; week: number; title: string | null }
   /** A dog handler's next module: open its lesson, try the quiz again, or sign. */
   | { kind: "module"; due: null; n: number; title: string; todo: "start" | "again" | "sign" }
+  /** A one-on-one training session that is set, and a trainer's notes they haven't read. */
+  | { kind: "session"; due: string; at: string; dog: string }
+  | { kind: "notes"; due: null; dog: string; at: string | null }
   | { kind: "photo"; due: null };
 
 export interface StepsFrom {
   /** How many messages from WCF they haven't opened. */
   unread?: number;
+  /** How many posts about them wait for their yes. */
+  aboutYou?: number;
+  /** Where they wrote in their workbook, with answers they haven't opened. */
+  workbook?: WorkbookPlace[];
   /** Dog records due again within 30 days, or past due. */
   reminders?: DueReminder[];
   nights?: { week: number; makeup: { state: string; due: string | null; required: boolean; watchedEnough: boolean } | null }[];
   checkins?: { label: string; due: string | null; state: string }[];
   checks?: { inClass: boolean; finished: boolean; required: boolean; weeks: { week: number; open: boolean; done: boolean }[] } | null;
   modules?: TrainingCard[];
+  sessions?: MemberTrainingSession[];
   needsZoom?: boolean;
   rate?: { week: number; title: string | null };
   /** True only when WCF was asked and has no photo of them. */
@@ -44,15 +58,18 @@ function dayEt(iso: string | null): string | null {
 /** Something due this many days ahead or sooner comes before the things with no date. */
 const SOON_DAYS = 14;
 
-/** A message from WCF first. Then late and due soon, by day; then things with no date; then what is due later. The photo waits until last. */
+/** A message or an answer from WCF first. Then late and due soon, by day; then things with no date; then what is due later. The photo waits until last. */
 export function memberSteps(from: StepsFrom, today: string): Step[] {
   const steps: Step[] = [];
   if (from.unread) steps.push({ kind: "message", due: null, count: from.unread });
+  for (const p of from.workbook ?? []) if (p.news) steps.push({ kind: "answer", due: null, side: p.side, n: p.n, count: p.news });
   for (const [i, record] of (from.reminders ?? []).entries()) steps.push({ kind: "record", due: record.dueOn, record, place: i + 1 });
   for (const { week, makeup: m } of from.nights ?? []) {
     if (m?.state === "open") steps.push({ kind: "makeup", due: dayEt(m.due), week, until: m.due, required: m.required, watchedEnough: m.watchedEnough });
   }
   for (const c of from.checkins ?? []) if (c.state === "open") steps.push({ kind: "checkin", due: c.due, label: c.label });
+  for (const s of from.sessions ?? []) if (s.state === "set" && s.startsAt && !sessionOver(s)) steps.push({ kind: "session", due: dayEt(s.startsAt)!, at: s.startsAt, dog: s.dog });
+  for (const s of newNotes(from.sessions ?? [])) steps.push({ kind: "notes", due: null, dog: s.dog, at: s.startsAt });
   if (from.needsZoom) steps.push({ kind: "zoom", due: null });
   if (from.checks?.inClass) {
     const ready = from.checks.weeks.filter((w) => w.open && !w.done);
@@ -61,10 +78,11 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
   if (from.rate) steps.push({ kind: "rate", due: null, week: from.rate.week, title: from.rate.title });
   const next = nextModule(from.modules ?? []);
   if (next && canDoNow(next)) steps.push({ kind: "module", due: null, n: next.number, title: next.title, todo: signLeft(next) ? "sign" : next.lastTry ? "again" : "start" });
+  if (from.aboutYou) steps.push({ kind: "about", due: null, count: from.aboutYou });
   if (from.needsPhoto) steps.push({ kind: "photo", due: null });
 
   const soon = new Date(Date.parse(`${today}T12:00:00Z`) + SOON_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const place = (s: Step) => (s.kind === "message" ? -1 : s.kind === "photo" ? 3 : s.due === null ? 1 : s.due <= soon ? 0 : 2);
+  const place = (s: Step) => (s.kind === "message" || s.kind === "answer" ? -1 : s.kind === "photo" ? 3 : s.due === null ? 1 : s.due <= soon ? 0 : 2);
   return steps.sort((a, b) => place(a) - place(b) || (a.due ?? "").localeCompare(b.due ?? ""));
 }
 

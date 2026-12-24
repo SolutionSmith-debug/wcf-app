@@ -23,6 +23,11 @@
  * Moderators read and decide on it like any other post, without the name; WCF_AppForum gives them the name when they ask
  * for it, one post at a time, and the app logs that. The member terms and privacy notice say WCF staff can see it.
  *
+ * TWO SPACES ONLY WCF WRITES IN (Seth and A.J., Dec 24 2026), "From WCF" and "The standard", are for everyone in a class and
+ * everyone who has finished, and show once WCF has posted there. Spotlights, rewards, their photos and videos, and the
+ * person's own yes are in WCF_ForumFeatures. COACHES AND ALUMNI OPEN TO BEING CONTACTED are in WCF_ForumContacts.
+ * Members read "Alumni"; the space's kind and picklist value stay "graduates" and "Graduates".
+ *
  * TOPICS AND GROUPS (Seth, Dec 23 2026: "with different topics and groups") are WCF_Community_Group__c records that a
  * moderator adds, renames and closes in the app. PRIVATE MESSAGES are in WCF_MemberMessages, NEW-THINGS NOTICES in
  * WCF_ForumNews. Messages, photos and email notices are each off until a super admin switches them on.
@@ -45,9 +50,9 @@ public without sharing class WCF_Forum {
     public static final String SUPER_PERM = 'WCF_Super_Admin';
     public static final String KEY = 'community';
 
-    public static final String CLASS_SPACE = 'Class', GRADUATES = 'Graduates', GROUP_SPACE = 'Group', BOARD = 'Board';
+    public static final String CLASS_SPACE = 'Class', GRADUATES = 'Graduates', GROUP_SPACE = 'Group', BOARD = 'Board', WCF_SPACE = 'WCF', STANDARD = 'Standard';
     public static final String WAITING = 'Waiting', SHOWN = 'Shown', HIDDEN = 'Hidden', REMOVED = 'Removed';
-    public static final String HELD_REVIEW = 'Review first', HELD_WATCH = 'Watch phrase', HELD_REPORTED = 'Reported', HELD_PHOTO = 'Photo';
+    public static final String HELD_REVIEW = 'Review first', HELD_WATCH = 'Watch phrase', HELD_REPORTED = 'Reported', HELD_PHOTO = 'Photo', HELD_YES = 'Their yes';
     public static final String REPORT_OPEN = 'Open', REPORT_CLOSED = 'Closed';
 
     public static final String TOPIC = 'Topic', GROUP_KIND = 'Group';
@@ -229,26 +234,33 @@ public without sharing class WCF_Forum {
     // =========================== spaces ===========================
 
     public class Space {
-        /** 'class', 'graduates', 'group' or 'board'. */
+        /** 'class', 'graduates', 'group', 'board', 'wcf' or 'standard'. */
         public String kind;
-        /** The class (a Cohort) or the group; null for graduates and the board. */
+        /** The class (a Cohort) or the group; null for every other kind. */
         public Id key;
-        /** The class's or group's name; null for graduates and the board. */
+        /** The class's or group's name; null for every other kind. */
         public String name;
         public Space(String kind, Id key, String name) { this.kind = kind; this.key = key; this.name = name; }
-        public String picklist() { return kind == 'class' ? CLASS_SPACE : kind == 'group' ? GROUP_SPACE : kind == 'board' ? BOARD : GRADUATES; }
+        public String picklist() { return SPACE_NAMES.get(kind); }
+        /** Only WCF writes here. */
+        public Boolean wcfOnly() { return kind == 'wcf' || kind == 'standard'; }
         public Id cohortId() { return kind == 'class' ? key : null; }
         public Id groupId() { return kind == 'group' ? key : null; }
     }
-    public static String kindOf(String picklist) { return picklist == CLASS_SPACE ? 'class' : picklist == GROUP_SPACE ? 'group' : picklist == BOARD ? 'board' : 'graduates'; }
-    /** The class or group a post is in; null on the board and in the graduates' space (where Group__c is only its topic). */
+    /** The words a request uses for a space => the picklist's. */
+    static final Map<String, String> SPACE_NAMES = new Map<String, String>{ 'class' => CLASS_SPACE, 'graduates' => GRADUATES, 'group' => GROUP_SPACE, 'board' => BOARD, 'wcf' => WCF_SPACE, 'standard' => STANDARD };
+    public static String kindOf(String picklist) {
+        for (String k : SPACE_NAMES.keySet()) if (SPACE_NAMES.get(k) == picklist) return k;
+        return 'graduates';
+    }
+    /** The class or group a post is in; null everywhere else (in the graduates' space Group__c is only its topic). */
     public static Id keyOf(WCF_Community_Post__c p) { return p.Space__c == CLASS_SPACE ? p.Cohort__c : p.Space__c == GROUP_SPACE ? p.Group__c : null; }
     /** The words a request uses for a space, checked: the kind, and the class or group Id that goes with it. */
     public static Space asked(Map<String, Object> b) {
         String kind = b.get('kind') instanceof String ? (String) b.get('kind') : null;
         Object cohort = b.get('cohort'), grp = b.get('group');
         Id key = kind == 'class' ? cohortId(cohort) : kind == 'group' ? groupId(grp) : null;
-        if (!new Set<String>{ 'class', 'graduates', 'group', 'board' }.contains(kind) || (kind == 'graduates' || kind == 'board') != (key == null)
+        if (!SPACE_NAMES.containsKey(kind) || (kind != 'class' && kind != 'group') != (key == null)
             || (kind != 'class' && cohort != null) || (kind != 'group' && grp != null)) throw stop(400, 'bad_request');
         return new Space(kind, key, null);
     }
@@ -277,7 +289,7 @@ public without sharing class WCF_Forum {
         return best;
     }
 
-    /** The spaces this member is in today: their class (if they are in one), then graduates and the groups they joined (once they have finished), then the board (when it is on) for anyone in either. */
+    /** The spaces this member is in today: their class (if they are in one), then graduates and the groups they joined (once they have finished), then the two WCF writes in and the board (when it is on) for anyone in either. */
     public static List<Space> spacesFor(Id cid) {
         if (spacesOf.containsKey(cid)) return spacesOf.get(cid);
         List<Space> out = new List<Space>();
@@ -293,7 +305,11 @@ public without sharing class WCF_Forum {
                     WHERE Member__c = :cid AND Group__r.Active__c = true AND Group__r.Kind__c = :GROUP_KIND ORDER BY Group__r.Name LIMIT 200])
                 if (seen.add(m.Group__c)) out.add(new Space('group', m.Group__c, m.Group__r.Name));
         }
-        if (!out.isEmpty() && config().board) out.add(new Space('board', null, null));
+        if (!out.isEmpty()) {
+            out.add(new Space('wcf', null, null));
+            out.add(new Space('standard', null, null));
+            if (config().board) out.add(new Space('board', null, null));
+        }
         return out;
     }
 
@@ -406,7 +422,7 @@ public without sharing class WCF_Forum {
 
     /** One member's own choices (messages, email notices, when they last looked), or null before their first visit. The one changed last counts. */
     public static WCF_Community_Member__c choices(Id cid) {
-        List<WCF_Community_Member__c> rows = [SELECT Id, Member__c, Messages_On__c, Agreed_On__c, Agreed_Version__c, Email_Notices__c, Seen_On__c, Visited_On__c, Noticed_On__c
+        List<WCF_Community_Member__c> rows = [SELECT Id, Member__c, Messages_On__c, Agreed_On__c, Agreed_Version__c, Email_Notices__c, Seen_On__c, Visited_On__c, Noticed_On__c, Coach__c, Open_To_Contact__c, Help_With__c
             FROM WCF_Community_Member__c WHERE Member__c = :cid ORDER BY LastModifiedDate DESC, Id DESC LIMIT 1];
         return rows.isEmpty() ? null : rows[0];
     }
@@ -414,7 +430,7 @@ public without sharing class WCF_Forum {
     /** The same, ready to change and save: a new row for someone who has none. The email is on until they switch it off (and WCF has to have switched it on). */
     public static WCF_Community_Member__c myChoices(Id cid) {
         WCF_Community_Member__c c = choices(cid);
-        return c == null ? new WCF_Community_Member__c(Member__c = cid, Messages_On__c = false, Email_Notices__c = true) : c;
+        return c == null ? new WCF_Community_Member__c(Member__c = cid, Messages_On__c = false, Email_Notices__c = true, Coach__c = false, Open_To_Contact__c = false) : c;
     }
 
     /** A thread moves to the top of its space when something under it becomes shown. */

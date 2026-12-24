@@ -85,6 +85,7 @@ private class WCF_PersonMergeTest {
         // Volunteer work outside an event, waiting for WCF.
         WCF_VolunteerHours.log(g.Id, WCF_VolunteerHours.read(new Map<String, Object>{ 'day' => String.valueOf(WCF_AppApi.todayEt()), 'hours' => 2, 'kind' => 'Something else', 'place' => 'In the community', 'details' => 'Helped out' }, 365));
         insert new WCF_Class_Note__c(Contact__c = g.Id, Took_Part__c = 'Took part');
+        insert new WCF_Training_Session__c(Handler__c = g.Id, Status__c = 'Asked', Ask__c = 'Help with heel');
         insert new WCF_Form_Time__c(Contact__c = g.Id, Form__c = 'Baseline', Seconds__c = 300);
         WCF_CohortSeats.systemOffer = true; // a seat offer without a class: the seat rules aren't what is tested here
         insert new WCF_Seat_Offer__c(Contact__c = g.Id, Status__c = 'Declined');
@@ -95,6 +96,7 @@ private class WCF_PersonMergeTest {
         WCF_Community_Conversation__c talk = new WCF_Community_Conversation__c(Person_A__c = g.Id, Person_B__c = kin.Id), back = new WCF_Community_Conversation__c(Person_A__c = kin.Id, Person_B__c = g.Id);
         insert new List<WCF_Community_Conversation__c>{ talk, back };
         insert new List<SObject>{ new WCF_Community_Post__c(Author__c = g.Id, Space__c = 'Graduates', Body__c = 'Hello', Status__c = 'Shown'),
+            new WCF_Community_Post__c(About__c = g.Id, About_Answer__c = 'Yes', Space__c = 'WCF', Body__c = 'A good month', Status__c = 'Shown'),
             new WCF_Community_Membership__c(Group__c = walkers.Id, Member__c = g.Id), new WCF_Community_Member__c(Member__c = g.Id, Messages_On__c = true),
             new WCF_Community_Message__c(Conversation__c = talk.Id, Sender__c = g.Id, Body__c = 'Hello', Status__c = 'Shown') };
         insert new List<WCF_Community_Block__c>{ new WCF_Community_Block__c(Blocker__c = g.Id, Blocked__c = kin.Id), new WCF_Community_Block__c(Blocker__c = kin.Id, Blocked__c = g.Id) };
@@ -102,11 +104,16 @@ private class WCF_PersonMergeTest {
         WCF_Fitness_Item__c walk = new WCF_Fitness_Item__c(Kind__c = 'Challenge', Title__c = 'ZZTEST walk');
         insert walk;
         insert new List<SObject>{ new WCF_Workout_Log__c(Member__c = g.Id, Done_On__c = Date.today(), Activity__c = 'Walking', Minutes__c = 20),
-            new WCF_Challenge_Entry__c(Member__c = g.Id, Item__c = walk.Id), new WCF_Lift_Log__c(Member__c = g.Id, Week__c = 1, Day__c = 1, Slot__c = 1, Exercise__c = 'Goblet squat', Sets__c = '8x25'),
+            new WCF_Challenge_Entry__c(Member__c = g.Id, Item__c = walk.Id), new WCF_Workbook_Entry__c(Member__c = g.Id, Side__c = 'Class', Number__c = 1, Kind__c = 'Note', Body__c = 'A note'), new WCF_Lift_Log__c(Member__c = g.Id, Week__c = 1, Day__c = 1, Slot__c = 1, Exercise__c = 'Goblet squat', Sets__c = '8x25'),
             new WCF_Member_Workout__c(Member__c = g.Id, Title__c = 'ZZTEST own', Plan__c = 'Plank | 3 | 30 sec |  | '),
             new WCF_Fitness_Choice__c(Member__c = g.Id, Shares__c = true, Shared_From__c = Date.today(), Agreed_Version__c = '1') };
         insert new WCF_Leader_Result__c(Member__c = g.Id, Event__c = 'squat', List__c = 'Men', Mark__c = 225, Done_On__c = Date.today(), State__c = 'Posted');
+        // A heat they marked for a dog they had.
+        Dog__c dog = new Dog__c(Name = 'ZZTEST merge dog');
+        insert dog;
+        insert new WCF_Dog_Heat__c(Dog__c = dog.Id, Handler__c = g.Id, First_Signs_On__c = Date.today());
         insert new WCF_Staff_Message__c(Contact__c = g.Id, Way__c = 'App', State__c = 'Sent', Body__c = 'Hello');
+        insert new WCF_Dog_Emergency__c(Handler__c = g.Id, Care__c = 'Call my brother');
         insert new Note(ParentId = g.Id, Title = 'Old note', Body = 'hello');
         insert new Attachment(ParentId = g.Id, Name = 'old.txt', Body = Blob.valueOf('hello'));
         insert new npe4__Relationship__c(npe4__Contact__c = g.Id, npe4__RelatedContact__c = kin.Id, npe4__Type__c = 'Friend', npe4__Status__c = 'Current');
@@ -118,16 +125,16 @@ private class WCF_PersonMergeTest {
         // Two queries for everything that hangs on the person (one may name 20 kinds of record at most), so the 100 a test may use go to the merge.
         Contact them = [SELECT (SELECT Id FROM Tasks), (SELECT Id FROM Assessment_Results__r), (SELECT Id FROM WCF_Programs__r), (SELECT Id FROM Program_Enrollments__r),
             (SELECT Id FROM WCF_Time_Entries__r), (SELECT Id FROM WCF_Volunteer_Agreements__r), (SELECT Id FROM WCF_Event_Notes__r), (SELECT Id FROM WCF_Event_Seats__r), (SELECT Id FROM npsp__Opportunities__r),
-            (SELECT Id FROM GW_Volunteers__Volunteer_Hours__r WHERE Work_Details__c = 'Helped out'), (SELECT Id FROM Notes), (SELECT Id FROM Attachments),
+            (SELECT Id FROM GW_Volunteers__Volunteer_Hours__r WHERE Work_Details__c = 'Helped out'), (SELECT Id FROM Notes), (SELECT Id FROM Attachments), (SELECT Id FROM WCF_Training_Sessions__r), (SELECT Id FROM WCF_Dog_Emergency_Pages__r), (SELECT Id FROM WCF_Dog_Heats__r), (SELECT Id FROM WCF_Workbook_Entries__r),
             (SELECT Id, CampaignId FROM CampaignMembers), (SELECT Id FROM npe4__Relationships__r WHERE npe4__RelatedContact__c = :x.get('kin')) FROM Contact WHERE Id = :person];
-        Contact more = [SELECT (SELECT Id FROM WCF_Community_Posts__r), (SELECT Id FROM WCF_Community_Memberships__r), (SELECT Id FROM WCF_Community_Choices__r), (SELECT Id FROM WCF_Conversations_A__r),
+        Contact more = [SELECT (SELECT Id FROM WCF_Community_Posts__r), (SELECT Id FROM WCF_Community_Posts_About__r), (SELECT Id FROM WCF_Community_Memberships__r), (SELECT Id FROM WCF_Community_Choices__r), (SELECT Id FROM WCF_Conversations_A__r),
             (SELECT Id FROM WCF_Conversations_B__r), (SELECT Id FROM WCF_Community_Messages__r), (SELECT Id FROM WCF_Community_Blocks__r), (SELECT Id FROM WCF_Community_Blocked__r),
             (SELECT Id FROM WCF_Class_Notes__r), (SELECT Id FROM WCF_Form_Times__r), (SELECT Id FROM Seat_Offers__r),
             (SELECT Id FROM WCF_Workout_Logs__r), (SELECT Id FROM WCF_Challenge_Entries__r), (SELECT Id FROM WCF_Lift_Logs__r), (SELECT Id FROM WCF_Fitness_Choices__r), (SELECT Id FROM WCF_Leader_Results__r), (SELECT Id FROM WCF_Member_Workouts__r), (SELECT Id FROM WCF_Staff_Messages__r) FROM Contact WHERE Id = :person];
         Map<String, String> same = new Map<String, String>{ 'task' => 'Tasks', 'check' => 'Assessment_Results__r', 'program' => 'WCF_Programs__r', 'class' => 'Program_Enrollments__r',
             'time' => 'WCF_Time_Entries__r', 'agreed' => 'WCF_Volunteer_Agreements__r', 'said' => 'WCF_Event_Notes__r', 'seat' => 'WCF_Event_Seats__r', 'gift' => 'npsp__Opportunities__r' };
         for (String what : same.keySet()) System.assert(new Map<Id, SObject>(kids(them, same.get(what))).containsKey(x.get(what)), stage + ' ' + what);
-        for (String what : new List<String>{ 'GW_Volunteers__Volunteer_Hours__r', 'Notes', 'Attachments', 'npe4__Relationships__r' })
+        for (String what : new List<String>{ 'GW_Volunteers__Volunteer_Hours__r', 'Notes', 'Attachments', 'npe4__Relationships__r', 'WCF_Training_Sessions__r', 'WCF_Dog_Emergency_Pages__r', 'WCF_Dog_Heats__r', 'WCF_Workbook_Entries__r' })
             System.assertEquals(1, kids(them, what).size(), stage + ' ' + what);
         for (String what : new List<String>{ 'WCF_Community_Posts__r', 'WCF_Community_Memberships__r', 'WCF_Community_Choices__r', 'WCF_Conversations_A__r',
                 'WCF_Conversations_B__r', 'WCF_Community_Messages__r', 'WCF_Community_Blocks__r', 'WCF_Community_Blocked__r',
@@ -172,6 +179,20 @@ private class WCF_PersonMergeTest {
         System.assertEquals(2, [SELECT COUNT() FROM Contact WHERE Id IN (:k, :g)]);
     }
 
+    /** On its own, so the 100 queries a test may use are there for the whole merge and undo below. */
+    @IsTest
+    static void aMergeRunsOnceAndOnlyTheOneWhoAskedUndoesIt() {
+        Id k = keep().Id, g = gone().Id;
+        Id mid = (Id) ask(k, g, new Map<String, Object>{ 'email' => 'gone' }).get('id');
+        approve(mid);
+        Test.startTest();
+        System.assertEquals('merged', post('Asker', 'run', new Map<String, Object>{ 'id' => mid }).get('state'));
+        System.assertEquals('already_done', post('Asker', 'run', new Map<String, Object>{ 'id' => mid }).get('error'));
+        System.assertEquals('not_yours', post('Other', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' }).get('error'));
+        System.assertEquals('reason_required', post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'oops' }).get('error'));
+        Test.stopTest();
+    }
+
     @IsTest
     static void mergesThenPutsThePersonBack() {
         Id k = keep().Id, g = gone().Id, home = gone().AccountId;
@@ -198,14 +219,11 @@ private class WCF_PersonMergeTest {
         WCF_Merge__c m = [SELECT Copy__c, Rows__c, Request__r.Status__c, Request__r.Done_Evidence__c FROM WCF_Merge__c WHERE Id = :mid];
         System.assert(m.Copy__c.contains('zeke.one@example.org') && m.Copy__c.contains('Second note') && m.Rows__c.contains(x.get('task')), 'a copy from before');
         System.assertEquals('Done', m.Request__r.Status__c);
-        System.assertEquals('already_done', post('Asker', 'run', new Map<String, Object>{ 'id' => mid }).get('error'));
 
         // Life goes on, then someone notices they were two people.
         update new Contact(Id = k, HomePhone = '555-010-9999');
         Task later = new Task(WhoId = k, Subject = 'After the merge', Status = 'Completed');
         insert later;
-        System.assertEquals('not_yours', post('Other', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' }).get('error'));
-        System.assertEquals('reason_required', post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'oops' }).get('error'));
         r = post('Asker', 'undo', new Map<String, Object>{ 'id' => mid, 'reason' => 'They are two people after all' });
         Test.stopTest();
         System.assertEquals(200, r.get('_status'), String.valueOf(r));

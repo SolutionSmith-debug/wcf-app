@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Open_To_Contact__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>They said other members may see their name and send them a private message, even without a class in common. Starts off, and is theirs alone to switch.</description>
+    <label>Open To Being Contacted</label>
+    <trackHistory>true</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

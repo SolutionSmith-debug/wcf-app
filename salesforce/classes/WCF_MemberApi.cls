@@ -34,7 +34,8 @@
  * yet given by phone. Other members appear by first name and last initial only, never with an Id, email, phone or
  * address (Seth, Dec 21 2026: classmates see each other; graduates see every other graduate; no opt-out). The one Id
  * sent with them is their profile photo's File Id (WCF_MemberPhoto), which the app swaps for a ref of its own before
- * any browser sees the list (Seth, Dec 21 2026: whoever sees the name sees the photo). canSee() is the same rule,
+ * any browser sees the list (Seth, Dec 21 2026: whoever sees the name sees the photo). canSee() is the same rule
+ * (and the leaderboard's, and that of people open to being contacted),
  * asked about one person, for WCF_MemberPhoto to check before it sends anyone's photo.
  * Contract mirrored in the app's worker/member-data.ts and worker/interest.ts.
  *
@@ -521,7 +522,7 @@ global without sharing class WCF_MemberApi {
         Program_Enrollment__c me = current(viewer);
         if (me != null && IN_CLASS.contains(me.Status__c) && ![SELECT Id FROM Program_Enrollment__c
                 WHERE Cohort__c = :me.Cohort__c AND Contact__c = :other AND Status__c IN :IN_CLASS LIMIT 1].isEmpty()) return true;
-        return (finished(viewer) && finished(other)) || WCF_Leaderboard.isOn(other);
+        return (finished(viewer) && finished(other)) || WCF_Leaderboard.isOn(other) || WCF_ForumContacts.seen(viewer, other);
     }
 
     /** null = no such Contact; true = taken out of the program, so they see no one either. */

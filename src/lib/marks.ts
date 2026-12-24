@@ -36,7 +36,7 @@ export const groupMark = (id: string): MarkName | undefined => GROUP[id];
 
 /** Every member page. */
 const MEMBER: Record<string, MarkName> = {
-  home: "home", fitness: "dumbbell", dog: "malinois", practice: "malinois", training: "malinois", dogLessons: "malinois",
+  home: "home", fitness: "dumbbell", leaderboard: "bars", dog: "malinois", dogHealth: "malinois", practice: "malinois", training: "malinois", oneOnOne: "malinois", dogLessons: "malinois", dogTag: "malinois",
   class: "peak", checks: "clipboard", checkin: "clipboard", certificate: "peak", community: "chat", messages: "chat", fromWcf: "chat", graduates: "people",
   events: "calendar", pass: "calendar", volunteer: "heart", giving: "heart", sponsor: "heart", impact: "bars", shop: "bag", help: "help", account: "person", photo: "camera",
 };
@@ -46,10 +46,10 @@ export const memberMark = (page: string): MarkName | undefined => MEMBER[page];
 const STAFF: Record<string, MarkName> = {
   home: "home", work: "clipboard", alerts: "bell", alertSettings: "bell", summary: "page", time: "clock",
   people: "people", person: "person", mergePair: "people", merge: "people",
-  resiliency: "peak", teams: "peak", nextClass: "peak", classNotes: "peak", formTime: "clock", runClass: "peak", classSlides: "peak", dropoff: "bars", progress: "bars", weeklyChecks: "clipboard",
-  fitness: "dumbbell", k9: "malinois", dogReview: "malinois", handlerUploads: "malinois", handlerPractice: "malinois", training: "malinois", dogLessons: "malinois",
+  resiliency: "peak", teams: "peak", nextClass: "peak", classNotes: "peak", formTime: "clock", runClass: "peak", classSlides: "peak", dropoff: "bars", progress: "bars", weeklyChecks: "clipboard", workbook: "chat",
+  fitness: "dumbbell", k9: "malinois", dogReview: "malinois", handlerUploads: "malinois", handlerPractice: "malinois", training: "malinois", trainingSessions: "malinois", trainingSession: "malinois", dogLessons: "malinois", dogs: "malinois", dog: "malinois",
   forum: "chat", volunteers: "heart", largeEvents: "calendar", largeEvent: "calendar", eventSignups: "calendar", eventSignupsEvent: "calendar", eventSignupsPerson: "calendar",
-  eventPlan: "calendar", checkin: "clipboard", checkinEvent: "clipboard", checkinScan: "clipboard", appEvents: "calendar", websiteEvents: "calendar",
+  eventPlan: "calendar", checkin: "clipboard", checkinEvent: "clipboard", checkinScan: "clipboard", appEvents: "calendar", websiteEvents: "calendar", marketing: "bars",
   development: "heart", giving: "heart", givingDonor: "heart", thankYous: "heart", geography: "bars", donorPages: "heart", sponsorShare: "camera", store: "bag", finance: "bars",
   approvals: "clipboard", board: "columns", boardCycle: "columns", boardRoster: "columns", boardRegister: "columns", systems: "columns", staffAccess: "key", agents: "chat", connectAgent: "chat",
 };

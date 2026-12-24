@@ -1,0 +1,130 @@
+@IsTest
+private class WCF_AppDogsTest {
+    @TestSetup
+    static void data() {
+        Contact a = new Contact(FirstName = 'ZZTEST', LastName = 'Dog Handler');
+        insert a;
+        Dog__c gran = new Dog__c(Name = 'ZZTEST Gran', Sex__c = 'Female'), sire = new Dog__c(Name = 'ZZTEST Sire', Sex__c = 'Male'), dam = new Dog__c(Name = 'ZZTEST Dam', Sex__c = 'Female'),
+            dam2 = new Dog__c(Name = 'ZZTEST Dam Two', Sex__c = 'Female');
+        insert new List<Dog__c>{ gran, sire, dam, dam2 };
+        Litter__c one = new Litter__c(Name = 'ZZTEST One', Sire__c = sire.Id, Dam__c = dam.Id), two = new Litter__c(Name = 'ZZTEST Two', Sire__c = sire.Id, Dam__c = dam2.Id),
+            old = new Litter__c(Name = 'ZZTEST Old', Dam__c = gran.Id);
+        insert new List<Litter__c>{ one, two, old };
+        update new Dog__c(Id = dam.Id, Litter__c = old.Id);
+        Dog__c girl = new Dog__c(Name = 'ZZTEST Girl', Sex__c = 'Female', Litter__c = one.Id), brother = new Dog__c(Name = 'ZZTEST Brother', Sex__c = 'Male', Litter__c = one.Id),
+            half = new Dog__c(Name = 'ZZTEST Half', Sex__c = 'Male', Litter__c = two.Id), loner = new Dog__c(Name = 'ZZTEST Loner', Sex__c = 'Female');
+        insert new List<Dog__c>{ girl, brother, half, loner };
+        insert new Placement__c(Recipient__c = a.Id, Dog__c = girl.Id, Placement_Status__c = 'Active');
+        insert new WCF_Dog_Heat__c(Dog__c = girl.Id, Handler__c = a.Id, First_Signs_On__c = Date.today().addDays(-2), Signs__c = 'Bleeding', Note__c = 'Restless');
+        WCF_Handler_Upload__c lab = new WCF_Handler_Upload__c(Handler__c = a.Id, Dog__c = girl.Id, Kind__c = 'Dog document', Category__c = 'Lab result', Taken_On__c = Date.today(),
+            Stored_In__c = 'Salesforce Files', File_Type__c = 'application/pdf', File_Name__c = 'lab.pdf');
+        insert lab;
+        insert new WCF_Dog_Test__c(Upload__c = lab.Id, Tested_For__c = 'Heartworm', Result__c = 'Negative', Line__c = 1);
+    }
+    static User staff() { return WCF_AppTestRoles.staff('dogs', new List<String>{ WCF_AppTestRoles.APP, 'WCF_Handler_Uploads' }); }
+    static Id dogId(String name) { return [SELECT Id FROM Dog__c WHERE Name = :name].Id; }
+
+    static Map<String, Object> call(String method, String route, String id, Object body) {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfappdogs/v1/' + route;
+        req.httpMethod = method;
+        if (id != null) req.params.put('id', id);
+        if (body != null) req.requestBody = Blob.valueOf(body instanceof String ? (String) body : JSON.serialize(body));
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        if (method == 'GET') WCF_AppDogs.doGet(); else WCF_AppDogs.doPost();
+        Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        m.put('_status', RestContext.response.statusCode);
+        return m;
+    }
+    static Map<String, String> kinds(Object rows) {
+        Map<String, String> out = new Map<String, String>();
+        for (Object o : (List<Object>) rows) out.put((String) ((Map<String, Object>) o).get('name'), (String) ((Map<String, Object>) o).get('kin'));
+        return out;
+    }
+
+    @IsTest
+    static void theListAndOneDog() {
+        Id girl = dogId('ZZTEST Girl');
+        System.runAs(staff()) {
+            Map<String, Object> r = call('GET', 'dogs', null, null);
+            System.assertEquals(200, r.get('_status'), r);
+            System.assertEquals(true, r.get('mayChange'));
+            Map<String, Object> row;
+            for (Object o : (List<Object>) r.get('dogs')) if (((Map<String, Object>) o).get('id') == girl) row = (Map<String, Object>) o;
+            System.assertEquals('ZZTEST Dog Handler', row.get('handlerName'));
+            System.assertEquals('ZZTEST One', row.get('litter'));
+            System.assertEquals(1, ((List<Object>) row.get('heats')).size());
+
+            r = call('GET', 'dog', girl, null);
+            System.assertEquals(200, r.get('_status'), r);
+            Map<String, Object> heat = (Map<String, Object>) ((List<Object>) r.get('heats'))[0];
+            System.assertEquals('Restless', heat.get('note'));
+            System.assertEquals('ZZTEST Dog Handler', heat.get('byHandler'));
+            Map<String, Object> paper = (Map<String, Object>) ((List<Object>) r.get('papers'))[0];
+            System.assertEquals('Heartworm', ((Map<String, Object>) ((List<Object>) paper.get('tests'))[0]).get('test'));
+            Map<String, Object> family = (Map<String, Object>) r.get('family');
+            Map<String, Object> dam = (Map<String, Object>) family.get('dam');
+            System.assertEquals('ZZTEST Dam', dam.get('name'));
+            System.assertEquals('ZZTEST Gran', ((Map<String, Object>) dam.get('dam')).get('name'));
+            System.assertEquals(new Map<String, String>{ 'ZZTEST Brother' => 'littermate', 'ZZTEST Half' => 'half' }, kinds(family.get('siblings')));
+
+            family = (Map<String, Object>) call('GET', 'dog', dogId('ZZTEST Sire'), null).get('family');
+            System.assertEquals(3, ((List<Object>) family.get('puppies')).size());
+            family = (Map<String, Object>) call('GET', 'dog', dogId('ZZTEST Gran'), null).get('family');
+            System.assertEquals(2, ((List<Object>) family.get('grandpuppies')).size());
+            System.assertEquals(400, call('GET', 'dog', 'nope', null).get('_status'));
+            System.assertEquals(404, call('GET', 'other', null, null).get('_status'));
+        }
+    }
+
+    @IsTest
+    static void heatsAreSeenAddedAndTakenBack() {
+        Id girl = dogId('ZZTEST Girl'), loner = dogId('ZZTEST Loner');
+        Id theirs = [SELECT Id FROM WCF_Dog_Heat__c LIMIT 1].Id;
+        User u = staff();
+        System.runAs(u) {
+            System.assertEquals('handlers_mark', call('POST', 'heat/remove', null, new Map<String, Object>{ 'heat' => theirs }).get('error'));
+            Map<String, Object> r = call('POST', 'heat/seen', null, new Map<String, Object>{ 'heat' => theirs });
+            System.assertEquals(true, ((Map<String, Object>) ((List<Object>) r.get('heats'))[0]).get('seen'), r);
+            r = call('POST', 'heat', null, new Map<String, Object>{ 'dog' => loner, 'on' => String.valueOf(WCF_DogHealth.todayEt()), 'signs' => new List<String>{ 'Swelling' } });
+            Map<String, Object> mine = (Map<String, Object>) ((List<Object>) r.get('heats'))[0];
+            System.assertEquals(true, mine.get('byStaff'));
+            System.assertEquals(true, mine.get('seen'));
+            System.assertEquals(0, ((List<Object>) call('POST', 'heat/remove', null, new Map<String, Object>{ 'heat' => mine.get('id') }).get('heats')).size());
+            System.assertEquals('male_dog', call('POST', 'heat', null, new Map<String, Object>{ 'dog' => dogId('ZZTEST Sire'), 'on' => String.valueOf(WCF_DogHealth.todayEt()) }).get('error'));
+            System.assertEquals(404, call('POST', 'heat/seen', null, new Map<String, Object>{ 'heat' => mine.get('id') }).get('_status'));
+        }
+        System.assertEquals(u.Id, [SELECT Seen_By__c FROM WCF_Dog_Heat__c WHERE Id = :theirs].Seen_By__c);
+    }
+
+    @IsTest
+    static void parentsAreForTheWholeLitterAndNeverALoop() {
+        Id girl = dogId('ZZTEST Girl'), sire = dogId('ZZTEST Sire'), dam = dogId('ZZTEST Dam'), loner = dogId('ZZTEST Loner');
+        System.runAs(staff()) {
+            Map<String, Object> r = call('POST', 'parents', null, new Map<String, Object>{ 'dog' => loner, 'sire' => sire, 'dam' => dam });
+            System.assertEquals(200, r.get('_status'), r);
+            System.assertEquals(new Map<String, String>{ 'ZZTEST Girl' => 'full', 'ZZTEST Brother' => 'full', 'ZZTEST Half' => 'half' }, kinds(((Map<String, Object>) r.get('family')).get('siblings')));
+            r = call('POST', 'parents', null, new Map<String, Object>{ 'dog' => girl, 'sire' => sire, 'dam' => null });
+            System.assertEquals(null, ((Map<String, Object>) r.get('family')).get('dam'));
+            System.assertEquals('own_family', call('POST', 'parents', null, new Map<String, Object>{ 'dog' => girl, 'dam' => girl }).get('error'));
+            System.assertEquals('own_family', call('POST', 'parents', null, new Map<String, Object>{ 'dog' => sire, 'dam' => girl }).get('error'), 'a daughter');
+            System.assertEquals('wrong_sex', call('POST', 'parents', null, new Map<String, Object>{ 'dog' => girl, 'sire' => dam }).get('error'));
+            System.assertEquals('same_dog', call('POST', 'parents', null, new Map<String, Object>{ 'dog' => girl, 'sire' => sire, 'dam' => sire }).get('error'));
+            System.assertEquals(400, call('POST', 'parents', null, 'not json').get('_status'));
+            System.assertEquals(404, call('POST', 'other', null, new Map<String, Object>()).get('_status'));
+        }
+        System.assertEquals(null, [SELECT Litter__r.Dam__c FROM Dog__c WHERE Name = 'ZZTEST Brother'].Litter__r.Dam__c, 'the whole litter');
+    }
+
+    @IsTest
+    static void withoutTheRoleNothing() {
+        User u = WCF_AppTestRoles.account('dogsno', WCF_AppTestRoles.minimumAccess(), new List<String>{ WCF_AppTestRoles.APP });
+        Id girl = dogId('ZZTEST Girl');
+        System.runAs(u) {
+            System.assertEquals(403, call('GET', 'dogs', null, null).get('_status'));
+            System.assertEquals(403, call('GET', 'dog', girl, null).get('_status'));
+            System.assertEquals(403, call('POST', 'heat', null, new Map<String, Object>{ 'dog' => girl }).get('_status'));
+        }
+    }
+}

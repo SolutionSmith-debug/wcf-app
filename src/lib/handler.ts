@@ -8,7 +8,7 @@ export type UploadKind = (typeof UPLOAD_KINDS)[number];
 /** What a dog expense was for. Kept as separate fields so year-end forms can be built from them later. */
 export const RECEIPT_CATEGORIES = ["Food", "Vet care", "Medicine", "Gear", "Grooming", "Training", "Boarding", "Other"] as const;
 /** What a dog record is. */
-export const DOCUMENT_CATEGORIES = ["Vet visit", "Vaccination record", "Medication or prescription", "License or registration", "Insurance", "Other"] as const;
+export const DOCUMENT_CATEGORIES = ["Vet visit", "Vaccination record", "Medication or prescription", "License or registration", "Insurance", "Lab result", "Travel form", "Other"] as const;
 
 export const categoriesFor = (kind: UploadKind): readonly string[] =>
   kind === "receipt" ? RECEIPT_CATEGORIES : kind === "document" ? DOCUMENT_CATEGORIES : [];
@@ -93,8 +93,29 @@ export interface ReceiptTotals {
   monthTotal: number;
   byCategory: { category: string; total: number; count: number }[];
   /** Every year with receipts, newest first. */
-  years: { year: number; total: number; count: number }[];
+  years: YearOfReceipts[];
 }
+/** quarters: January to March first, always four. */
+export interface YearOfReceipts { year: number; total: number; count: number; quarters: { total: number; count: number }[] }
+
+/** One receipt on the expense report. */
+export interface Expense { date: string; vendor: string | null; category: string; note: string | null; dog: string | null; amount: number }
+
+/** The days an expense report covers: a calendar year ("2026") or a quarter of one ("2026-q3"). */
+export interface ExpensePeriod { key: string; year: number; quarter: number | null; from: string; to: string }
+export const QUARTERS = ["January to March", "April to June", "July to September", "October to December"] as const;
+
+export function expensePeriod(key: string): ExpensePeriod | null {
+  const m = /^(20\d{2})(?:-q([1-4]))?$/.exec(key);
+  if (!m) return null;
+  const quarter = m[2] ? Number(m[2]) : null, last = quarter ? quarter * 3 : 12;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return {
+    key, year: Number(m[1]), quarter, from: `${m[1]}-${two(quarter ? last - 2 : 1)}-01`,
+    to: `${m[1]}-${two(last)}-${new Date(Date.UTC(Number(m[1]), last, 0)).getUTCDate()}`,
+  };
+}
+export const expenseFile = (key: string): string => `WCF-Service-Dog-Expenses-${key.toUpperCase()}.pdf`;
 
 export interface HandlerUploads { uploads: HandlerUpload[]; totals: ReceiptTotals }
 

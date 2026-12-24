@@ -1,6 +1,7 @@
 import { onLink } from "../lib/router";
 import type { MemberGraduates } from "../lib/types";
 import { memberApi, peerPhotoUrl } from "./api";
+import { OpenContacts } from "./OpenContacts";
 import { Avatar, useMemberRead } from "./parts";
 
 /** "March 2026" from "2026-03". */
@@ -22,32 +23,34 @@ function byClass(list: Graduate[]): [string | null, Graduate[]][] {
 }
 
 /**
- * "Graduates": once a member has finished the course, everyone else who has, by first name and last initial, with their
+ * "Alumni" (A.J., Dec 24 2026; the code still says graduates): once a member has finished the course, everyone else who has, by first name and last initial, with their
  * photo if they added one. Seth, Dec 21 2026: after they are complete, members see everyone else who is complete, with
- * no opt-out, and whoever sees a name sees the photo. community = the member community is switched on here. Events and giving back have pages of their own, for everyone.
+ * no opt-out, and whoever sees a name sees the photo. Coaches and alumni who chose to be open to contact come first (OpenContacts). community = the member community is switched on here. Events and giving back have pages of their own, for everyone.
  */
 export function GraduatesPage({ onEnd, community }: { onEnd: (why: string) => void; community: boolean }) {
   const r = useMemberRead(memberApi.graduates, onEnd);
   const g = r.data;
   return (
     <>
-      <h1>Graduates</h1>
+      <h1>Alumni</h1>
       {!g && !r.problem && <p className="empty">Loading…</p>}
-      {r.problem === "off" && <p className="notice-plain">Your account is ready. Graduates will show here soon.</p>}
+      {r.problem === "off" && <p className="notice-plain">Your account is ready. Alumni will show here soon.</p>}
       {r.problem === "down" && (
-        <p className="error" role="alert">We can&rsquo;t show graduates right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
+        <p className="error" role="alert">We can&rsquo;t show alumni right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       )}
       {g && !g.graduate && (
         <>
           <p className="notice-plain">Once your class finishes, you&rsquo;ll see everyone who has finished the Resiliency Program here, and they&rsquo;ll see you.</p>
           <p><a className="go" href="/member/class" onClick={onLink}>See your class</a></p>
+          {community && <OpenContacts onEnd={onEnd} />}
         </>
       )}
       {g?.graduate && (
         <>
           <p className="lede">Everyone who has finished the Resiliency Program</p>
-          <p className="lede-sub">Other graduates see your first name, last initial, photo and when your class started, just as you see theirs. Please keep this list among graduates.</p>
+          <p className="lede-sub">Other alumni see your first name, last initial, photo and when your class started, just as you see theirs. Please keep this list among alumni.</p>
           {community && <p>Talk with them in <a href="/member/community" onClick={onLink}>Community</a>, or send someone a <a href="/member/messages" onClick={onLink}>private message</a>.</p>}
+          {community && <OpenContacts onEnd={onEnd} />}
           {g.graduates.length === 0 && <p className="empty">No one else yet. Others will show here as their classes finish.</p>}
           {byClass(g.graduates).map(([classOf, people], i) => (
             <section className="panel" key={classOf ?? "none"} aria-labelledby={`grad-${i}`}>
@@ -60,7 +63,7 @@ export function GraduatesPage({ onEnd, community }: { onEnd: (why: string) => vo
           ))}
           <section className="panel" aria-labelledby="back-h">
             <div className="panel-head"><h2 id="back-h">Give back</h2></div>
-            <p>Graduates can help other veterans and lend a hand at WCF events. <a href="/member/events" onClick={onLink}>See WCF events</a> or <a href="/member/volunteer" onClick={onLink}>offer to volunteer</a>.</p>
+            <p>Alumni can help other veterans and lend a hand at WCF events. <a href="/member/events" onClick={onLink}>See WCF events</a> or <a href="/member/volunteer" onClick={onLink}>offer to volunteer</a>.</p>
           </section>
         </>
       )}

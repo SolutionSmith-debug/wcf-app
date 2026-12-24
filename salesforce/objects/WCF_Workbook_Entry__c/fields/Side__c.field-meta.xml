@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Side__c</fullName>
+    <description>Class = the Resiliency class. Dogs = the dog handlers&apos; training modules.</description>
+    <label>Side</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Class</fullName>
+                <default>false</default>
+                <label>Class</label>
+            </value>
+            <value>
+                <fullName>Dogs</fullName>
+                <default>false</default>
+                <label>Dogs</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

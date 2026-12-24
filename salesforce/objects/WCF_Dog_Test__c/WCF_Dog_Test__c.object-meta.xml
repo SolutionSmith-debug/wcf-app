@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One line of a dog&apos;s lab result: what was tested for, and the result as the lab printed it. Hangs on the uploaded paper (WCF Handler Upload, category Lab result) and goes when the paper goes. No accepted or normal values are kept here: WCF is waiting for them from a lab.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Dog Test</label>
+    <nameField>
+        <displayFormat>TEST-{00000}</displayFormat>
+        <label>Dog Test Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Dog Tests</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

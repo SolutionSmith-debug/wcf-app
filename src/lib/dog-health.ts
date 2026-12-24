@@ -1,0 +1,125 @@
+// A dog's heats, lab results, travel papers and family. Shared by the Worker (worker/dog-health.ts, worker/dogs.ts) and
+// the pages, so both use the same rules. No browser or Worker globals here.
+//
+// Every date worked out here is an estimate for planning, never advice, and the pages say so. How often dogs come into heat:
+// about every 7 months on average, normally 4 to 13 (Merck Veterinary Manual, breeding management of bitches); bleeding usually
+// lasts 2 to 3 weeks (Cornell Riney Canine Health Center). Both read Dec 24 2026.
+//
+// No accepted or normal lab values live here or anywhere in the app until WCF brings them.
+
+const DAY_MS = 86_400_000;
+const at = (day: string) => Date.parse(`${day}T12:00:00Z`);
+export const plusDays = (day: string, n: number): string => new Date(at(day) + n * DAY_MS).toISOString().slice(0, 10);
+export const daysApart = (from: string, to: string): number => Math.round((at(to) - at(from)) / DAY_MS);
+
+/** Keep in step with WCF_Dog_Heat__c.Signs__c. */
+export const HEAT_SIGNS = ["Bleeding", "Swelling", "Male dogs interested", "Acting differently"] as const;
+export const HEAT_NOTE_MAX = 500;
+/** How far back a heat can be entered. */
+export const HEAT_BACK_YEARS = 20;
+export const TESTS_MAX = 40;
+export const TEST_TEXT_MAX = 80;
+
+/** Two weeks, then three weeks, on either side of a day. */
+export const NEAR_DAYS = 14;
+export const WIDE_DAYS = 21;
+/** Days between heats when a dog has no pattern of her own yet: about 7 months. */
+export const USUAL_GAP = 213;
+/** A gap outside this is a missed mark or a mistake, so it isn't counted in a dog's own pattern. */
+const GAP_MIN = 60, GAP_MAX = 600;
+
+export interface Span { day: string; nearFrom: string; nearTo: string; wideFrom: string; wideTo: string }
+export const spanAround = (day: string): Span => ({
+  day, nearFrom: plusDays(day, -NEAR_DAYS), nearTo: plusDays(day, NEAR_DAYS), wideFrom: plusDays(day, -WIDE_DAYS), wideTo: plusDays(day, WIDE_DAYS),
+});
+
+export interface NextHeat {
+  span: Span;
+  /** The gap it was counted with, and whether it is this dog's own average or the usual one. */
+  gap: number;
+  own: boolean;
+}
+/** The next heat, counted from the last one marked. null while none is marked. */
+export function nextHeat(days: string[]): NextHeat | null {
+  const sorted = [...new Set(days)].sort();
+  const last = sorted.at(-1);
+  if (!last) return null;
+  const gaps = sorted.slice(1).map((d, i) => daysApart(sorted[i], d)).filter((n) => n >= GAP_MIN && n <= GAP_MAX);
+  const own = gaps.length > 0;
+  const gap = own ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : USUAL_GAP;
+  return { span: spanAround(plusDays(last, gap)), gap, own };
+}
+
+/** Where a dog is today: in heat (day 1 is the day of the first signs), expected about now, later, or past the estimate with nothing marked. */
+export type HeatNow =
+  | { state: "none" }
+  | { state: "in"; since: string; dayNumber: number; until: string }
+  | { state: "soon" | "later" | "past"; next: NextHeat };
+export function heatNow(days: string[], today: string): HeatNow {
+  const last = [...days].sort().at(-1), next = nextHeat(days);
+  if (!last || !next) return { state: "none" };
+  const n = daysApart(last, today);
+  if (n >= 0 && n <= WIDE_DAYS) return { state: "in", since: last, dayNumber: n + 1, until: plusDays(last, WIDE_DAYS) };
+  return { state: today > next.span.wideTo ? "past" : today >= next.span.wideFrom ? "soon" : "later", next };
+}
+
+/** What a lab result can be for, offered while typing. Names only: any other name can be typed, and none has a "normal" value. */
+export const COMMON_TESTS = [
+  "Heartworm", "Lyme disease", "Ehrlichia", "Anaplasma", "Giardia", "Roundworm", "Hookworm", "Whipworm", "Brucellosis", "Rabies titer", "Distemper titer", "Parvovirus titer",
+  "Complete blood count", "Blood chemistry", "Thyroid (T4)", "Urinalysis", "Hip or elbow X-ray",
+];
+
+/** Dog records this page shows, as Salesforce names them. The rest stay on My dog. */
+export const PAPER_KINDS = ["Vaccination record", "License or registration", "Lab result", "Travel form"] as const;
+export type PaperKind = (typeof PAPER_KINDS)[number];
+
+export interface DogTest { test: string; result: string | null }
+
+// ── what a handler sees (GET /api/member/dog-health) ─────────────────────────
+
+export interface MemberHeat { ref: string; on: string; mine: boolean; signs: string[]; note: string | null; canRemove: boolean }
+export interface MemberPaper { ref: string; category: PaperKind; date: string | null; dueOn: string | null; dueFor: string | null; fileName: string; tests: DogTest[] }
+export interface MemberDogHealth { dogs: { ref: string; name: string; male: boolean; heats: MemberHeat[]; papers: MemberPaper[] }[] }
+
+// ── what staff see (GET /api/dogs, /api/dogs/<id>) ───────────────────────────
+
+export interface DogFacts { id: string; name: string; sex: "Male" | "Female" | null; status: string | null; breed: string | null; bornOn: string | null }
+export interface DogRow extends DogFacts { handlerId: string | null; handlerName: string | null; litter: string | null; heats: { on: string; seen: boolean }[] }
+export interface DogList { dogs: DogRow[]; mayChange: boolean }
+
+export type Kin = "littermate" | "full" | "half";
+export const KIN_WORDS: Record<Kin, string> = { littermate: "Littermate", full: "Same parents, another litter", half: "Shares one parent" };
+export interface DogParent extends DogFacts { sire: DogFacts | null; dam: DogFacts | null }
+export interface DogFamily {
+  litter: { name: string; bornOn: string | null } | null;
+  sire: DogParent | null;
+  dam: DogParent | null;
+  siblings: (DogFacts & { kin: Kin })[];
+  puppies: (DogFacts & { withId: string | null; withName: string | null })[];
+  grandpuppies: DogFacts[];
+}
+export interface StaffHeat { id: string; on: string; signs: string[]; note: string | null; seen: boolean; byHandler: string | null; byStaff: boolean }
+export interface StaffPaper { id: string; category: string; date: string | null; dueOn: string | null; dueFor: string | null; note: string | null; handlerName: string | null; fileUrl: string | null; tests: DogTest[] }
+export interface DogProfile extends DogFacts {
+  /** Opens this dog's photo for this staff member only. null = no photo. */
+  photoRef: string | null;
+  chip: string | null;
+  programId: string | null;
+  handlers: { personId: string; name: string; status: string | null; on: string | null; now: boolean }[];
+  heats: StaffHeat[];
+  papers: StaffPaper[];
+  family: DogFamily;
+  mayChange: boolean;
+}
+
+/** Why Salesforce said no, in plain words. */
+export const DOG_NO: Record<string, string> = {
+  male_dog: "This dog is male, so there is no heat to mark.",
+  already_marked: "A heat is already marked within six weeks of that day.",
+  handlers_mark: "The handler marked this one, so only they can take it back.",
+  already_seen: "WCF has already seen this one, so it stays. Email WCF if it's a mistake.",
+  same_dog: "Pick two different dogs.",
+  wrong_sex: "The father has to be a male dog and the mother a female.",
+  own_family: "That would make a dog its own ancestor. Check who you picked.",
+};
+export const isDogNo = (code: unknown): code is string => typeof code === "string" && Object.hasOwn(DOG_NO, code);

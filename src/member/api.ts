@@ -2,7 +2,9 @@ import { ApiError, send } from "../lib/api";
 import type { Answers, Problem } from "../lib/form";
 import type { CheckinSave, MemberCheckin } from "../lib/checkin";
 import type { DogLessons } from "../lib/dog-lessons";
+import type { DogTest, MemberDogHealth } from "../lib/dog-health";
 import type { HandlerInfo, HandlerUpload, HandlerUploads } from "../lib/handler";
+import type { DogInsurance, MemberTags, TagPart, TagText } from "../lib/dog-tag";
 import type { FromWcf } from "../lib/reach";
 import type { CommandLevel, PracticeLog, PracticeSession } from "../lib/practice";
 import type { Lesson } from "../lib/training-types";
@@ -13,9 +15,11 @@ import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, ty
 import type { MyCard, MyTable } from "../lib/event-plan";
 import type { MemberImpact, MemberSponsor, ShownMedia, Sponsorship } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
+import type { Help, MemberContacts } from "../lib/contacts";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import type { MemberLeaders, ResultInput } from "../lib/leaderboard";
 import { sendInPieces } from "./upload";
+import type { EntryInput, EntrySaved, MemberWorkbook, Side, WorkbookPage } from "../lib/workbook";
 import { SHARE_TERMS, type FitnessShare, type LoggedWorkout, type MemberFitness, type WorkoutInput } from "../lib/fitness";
 import type { LiftInput, MemberLifting } from "../lib/lifting";
 import type { BuiltLiftInput, BuiltWorkout, MyWorkout, MyWorkouts } from "../lib/member-workouts";
@@ -23,6 +27,7 @@ import type { MemberAttendance } from "../lib/attendance-types";
 import type { CartItem, MemberShop } from "../lib/shop";
 import type { GivingHistory } from "../lib/giving";
 import type { ClassDates } from "../lib/class-dates";
+import type { MemberTrainingSessions, SessionAsk } from "../lib/training-sessions";
 import type { FormTimeSend } from "../lib/form-time";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
@@ -35,10 +40,12 @@ export const eventCalendarUrl = (ref: string): string => `/api/member/events/${r
 /** Their own profile photo, as a picture to show (signed in by cookie). */
 export const MY_PHOTO_URL = "/api/member/photo";
 /** A classmate's or fellow graduate's photo, by the ref their list came with. */
+export const leaderVideoUrl = (ref: string) => `/api/member/leaderboard/video/${encodeURIComponent(ref)}`;
 export const peerPhotoUrl = (ref: string) => `/api/member/photo/of/${encodeURIComponent(ref)}`;
 
 /** The photo on a community post, by the ref the post came with. */
 export const postPhotoUrl = (ref: string) => `/api/member/forum/photo/${encodeURIComponent(ref)}`;
+export const postVideoUrl = (ref: string) => `/api/member/forum/video/${encodeURIComponent(ref)}`;
 
 /** The photo of someone at their table who chose to show it. */
 export const tablePhotoUrl = (ref: string) => `/api/member/table/photo/${encodeURIComponent(ref)}`;
@@ -76,6 +83,11 @@ export const memberApi = {
   makeupLink: (week: number) => post<{ week: number; sent: true }>("/makeup-link", { week }),
   shop: () => send<MemberShop>("/api/member/shop"),
   shopCheckout: (items: CartItem[]) => post<{ url: string | null }>("/shop/checkout", { items }),
+  trainingSessions: () => send<MemberTrainingSessions>("/api/member/training-sessions"),
+  askSession: (v: SessionAsk) => post<MemberTrainingSessions>("/training-sessions", { ...v }),
+  sessionTime: (ref: string, v: { days: string[]; times: string[] }) => post<MemberTrainingSessions>(`/training-sessions/${encodeURIComponent(ref)}/time`, v),
+  cancelSession: (ref: string) => post<MemberTrainingSessions>(`/training-sessions/${encodeURIComponent(ref)}/cancel`),
+  sessionSeen: (ref: string) => post<MemberTrainingSessions>(`/training-sessions/${encodeURIComponent(ref)}/seen`),
   classDates: () => send<ClassDates>("/api/member/class-dates"),
   /** Both null: any time works. */
   pickDates: (from: string | null, to: string | null) => post<ClassDates>("/class-dates", { from, to }),
@@ -117,6 +129,8 @@ export const memberApi = {
   forumRemove: (ref: string) => post<{ ok: true }>("/forum/remove", { post: ref }),
   forumGroup: (group: string, into: boolean) => post<{ joined: boolean; members: number }>("/forum/group", { group, in: into }),
   forumNew: () => send<ForumNew>("/api/member/forum/new"),
+  /** Their answer to a post from WCF about them. false also takes an earlier yes back. */
+  forumAbout: (ref: string, yes: boolean) => post<{ yes: boolean }>("/forum/about", { post: ref, yes }),
   forumSeen: () => post<{ ok: true }>("/forum/seen"),
   forumNotices: (on: boolean) => post<{ on: boolean }>("/forum/notices", { on }),
   /** What WCF staff wrote to them, and "I've been shown everything up to this one". */
@@ -124,6 +138,9 @@ export const memberApi = {
   fromWcfRead: (to: string) => post<FromWcf>("/from-wcf/read", { to }),
   /** Private messages between classmates or graduates. Refs come from the member's own list, a post, or an open conversation. */
   messages: () => send<MemberMessages>("/api/member/messages"),
+  /** Class coaches and alumni who are open to contact, and this member's own choice to be. */
+  contacts: () => send<MemberContacts>("/api/member/messages/contacts"),
+  openToContact: (on: boolean, help: Help[]) => post<{ open: boolean; help: Help[] }>("/messages/listed", { on, help }),
   messagesOn: () => post<{ takes: boolean }>("/messages/turn", { on: true, version: MESSAGE_TERMS.version }),
   messagesOff: () => post<{ takes: boolean }>("/messages/turn", { on: false }),
   openTalk: (what: { talk: string } | { person: string } | { more: string }) => post<MessageThread>("/messages/open", what),
@@ -147,7 +164,16 @@ export const memberApi = {
   check: (week: number) => send<MemberCheck>(`/api/member/checks/${week}`),
   sendCheck: (week: number, version: string | null, answers: CheckAnswers) => post<CheckSent>(`/checks/${week}`, { version, answers }),
   handler: () => send<HandlerInfo>("/api/member/handler"),
+  dogHealth: () => send<MemberDogHealth>("/api/member/dog-health"),
+  markHeat: (v: { dog: string; on: string; signs: string[]; note: string }) => post<MemberDogHealth>("/dog-health/heat", { ...v }),
+  removeHeat: (heat: string) => post<MemberDogHealth>("/dog-health/heat/remove", { heat }),
+  labTests: (paper: string, tests: DogTest[]) => post<MemberDogHealth>("/dog-health/tests", { paper, tests }),
   dogLessons: () => send<DogLessons>("/api/member/handler/dog-lessons"),
+  dogTags: () => send<MemberTags>("/api/member/dog-emergency"),
+  saveDogTag: (dog: string, shows: TagPart[], text: TagText) => post<MemberTags>("/dog-emergency/save", { dog, shows, ...text }),
+  startDogTag: (dog: string, agree: string) => post<MemberTags>("/dog-emergency/start", { dog, agree }),
+  changeDogTag: (what: "stop" | "lost", dog: string) => post<MemberTags>(`/dog-emergency/${what}`, { dog }),
+  saveDogInsurance: (dog: string, v: DogInsurance) => post<MemberTags>("/dog-emergency/insurance", { dog, ...v }),
   uploads: () => send<HandlerUploads>("/api/member/handler/uploads"),
   amendUpload: (ref: string, v: Record<string, unknown>) => post<{ upload: HandlerUpload }>(`/handler/uploads/${encodeURIComponent(ref)}/amend`, v),
   removeUpload: (ref: string) => post<{ ok: true }>(`/handler/uploads/${encodeURIComponent(ref)}/remove`),
@@ -156,6 +182,12 @@ export const memberApi = {
   setLevel: (v: { dog: string; skill: string; percent: number }) => post<{ level: CommandLevel }>("/handler/practice/level", { ...v }),
   commandLesson: (skill: string) => send<{ lesson: Lesson | null }>(`/api/member/handler/practice/lesson/${encodeURIComponent(skill)}`),
   removePractice: (ref: string) => post<{ ok: true }>(`/handler/practice/${encodeURIComponent(ref)}/remove`),
+  /** The workbook in the lessons: refs come from the page it answered with. */
+  workbook: () => send<MemberWorkbook>("/api/member/workbook"),
+  workbookPage: (side: Side, n: number) => send<WorkbookPage>(`/api/member/workbook/${side}/${n}`),
+  workbookSave: (v: EntryInput) => post<EntrySaved>("/workbook/save", { ...v }),
+  workbookRemove: (entry: string) => post<{ ok: true }>("/workbook/remove", { entry }),
+  workbookSeen: (side: Side, n: number) => post<{ ok: true }>("/workbook/seen", { side, n }),
   /** Fitness: refs come from the member's own page. */
   fitness: () => send<MemberFitness>("/api/member/fitness"),
   logWorkout: (v: WorkoutInput) => post<{ entry: LoggedWorkout }>("/fitness/log", { ...v }),
@@ -168,6 +200,7 @@ export const memberApi = {
   sendVideoProof: (v: ResultInput, video: Blob, type: string, onProgress: (sent: number, total: number) => void, signal: AbortSignal) =>
     sendInPieces<{ ok: true }>("/api/member/leaderboard/video", video, { ...v, type }, {}, onProgress, signal),
   removeResult: (result: string) => post<{ ok: true }>("/leaderboard/remove", { result }),
+  hideVideo: (result: string) => post<{ ok: true }>("/leaderboard/hide", { result }),
   /** Workouts they built. A saved copy of someone else's is saved as a new one of their own. */
   workouts: () => send<MyWorkouts>("/api/member/workouts"),
   saveWorkout: (workout: string | null, v: BuiltWorkout) => post<{ workout: MyWorkout }>("/workouts/save", { workout, title: v.title, rows: v.rows }),
@@ -282,6 +315,8 @@ export function memberError(e: unknown): string {
     case "bad_file": return "That file type can't be sent. Use a photo (JPG, PNG or HEIC), a PDF, or a video (MP4 or MOV).";
     case "no_file": return "Choose a file first.";
     case "bad_details": return "Check the details: pick what it is, a date that isn't in the future, and for a receipt an amount above $0.";
+    case "nothing_shown": return "Tick and fill in what to do with your dog, or who to call. Without one of them the page can't help anyone.";
+    case "bad_phone": return "Check the phone numbers. Use digits, like (555) 010-0101.";
     case "bad_dog": case "not_your_dog": return "That dog isn't on your account. Reload the page and try again.";
     case "not_handler": return "This page is for service dog handlers. If you have a WCF dog, email WCF and we'll fix your account.";
     case "too_old": return "That can't be taken back any more. Email WCF if it needs to go.";

@@ -1,0 +1,193 @@
+/**
+ * WCF_MemberWorkbook: the workbook in the lessons, on the member side of the WCF web app (Seth and A.J., Dec 24 2026).
+ *
+ *   GET  /services/apexrest/wcfmemberworkbook/v1/all?contact=<Contact Id>
+ *        Where this member has written, and answers from WCF they haven't opened. Counts only.
+ *   GET  /services/apexrest/wcfmemberworkbook/v1/lesson?contact=<Contact Id>&side=class|dogs&n=<number>
+ *        One week's or module's prompts, and everything this member wrote in it.
+ *   POST /services/apexrest/wcfmemberworkbook/v1/save   {"contact","side","n","kind","topic","prompt","entry","slide":{"n","title"},"text","shared"}
+ *   POST /services/apexrest/wcfmemberworkbook/v1/remove {"contact","entry"}      gone for good; their own only
+ *   POST /services/apexrest/wcfmemberworkbook/v1/seen   {"contact","side","n"}   the answers in this lesson are on their screen
+ *
+ * WHO. The class side: someone in a Resiliency class, or who finished one (WCF_MemberKnowledge.current). The dogs side:
+ * a dog handler, in a module that is open to them (WCF_Training). Anyone else gets "not found".
+ *
+ * WHO READS IT. A note is the member's own. A question or a thought goes to WCF with their name. An answer to a prompt
+ * goes by the prompt. The app sends what the box said, and a save where that is no longer true is refused, so nothing is
+ * ever read by WCF that the member was told was private (WCF_Workbook).
+ *
+ * A watch phrase (WCF_Forum's list) only tells the app to show the writer the crisis lines. Nothing is kept about it and
+ * nobody is told. Members never get a staff name, or whether anyone else asked the same thing.
+ *
+ * Called only by the "WCF App Member Service" user (permission set WCF_Member_Service), which can reach no object by
+ * itself, so it runs without sharing on purpose. The app takes the Contact from the signed-in member's own session and
+ * checks it on every answer. Contract mirrored in the app's worker/workbook.ts.
+ */
+@RestResource(urlMapping='/wcfmemberworkbook/v1/*')
+global without sharing class WCF_MemberWorkbook {
+    static final String BASE = '/wcfmemberworkbook/v1/';
+    /** Far more than anyone needs; it only stops a runaway. */
+    @TestVisible static Integer entriesMax = 1500;
+
+    @HttpGet
+    global static void doGet() {
+        RestRequest req = RestContext.request;
+        try {
+            String r = WCF_Fitness.route(req, BASE);
+            if (r != 'all' && r != 'lesson') throw WCF_Fitness.stop(404, 'not_found');
+            Id cid = who(req.params.get('contact'));
+            if (r == 'all') { WCF_Fitness.send(200, all(cid)); return; }
+            String n = req.params.get('n');
+            if (n == null || !Pattern.matches('\\d{1,2}', n)) throw WCF_Fitness.stop(400, 'bad_details');
+            String side = WCF_Workbook.sideIn(req.params.get('side'));
+            WCF_Fitness.send(200, lesson(cid, side, WCF_Workbook.lesson(side, Integer.valueOf(n))));
+        } catch (Exception e) { WCF_Fitness.failed('WCF_MemberWorkbook', e); }
+    }
+
+    @HttpPost
+    global static void doPost() {
+        RestRequest req = RestContext.request;
+        Savepoint sp = Database.setSavepoint();
+        try {
+            String r = WCF_Fitness.route(req, BASE);
+            Map<String, Object> b = WCF_Fitness.body(req);
+            Id cid = who(b.get('contact'));
+            Map<String, Object> out;
+            if (r == 'save') out = save(cid, b);
+            else if (r == 'remove') out = remove(cid, b);
+            else if (r == 'seen') out = seen(cid, b);
+            else throw WCF_Fitness.stop(404, 'not_found');
+            out.put('contactId', cid);
+            WCF_Fitness.send(200, out);
+        } catch (Exception e) {
+            Database.rollback(sp);
+            WCF_Fitness.failed('WCF_MemberWorkbook', e);
+        }
+    }
+
+    static Id who(Object raw) {
+        Id cid = WCF_Fitness.idOf(raw, Contact.SObjectType);
+        if (cid == null) throw WCF_Fitness.stop(400, 'bad_request');
+        if ([SELECT COUNT() FROM Contact WHERE Id = :cid] == 0) throw WCF_Fitness.stop(404, 'not_found');
+        return cid;
+    }
+
+    /** This lesson is open to them, or "not found". */
+    static void open(Id cid, String side, Integer n) {
+        if (side == 'Class') {
+            if (WCF_MemberKnowledge.current(cid) != null) return;
+        } else if (WCF_Training.isHandler(cid)) {
+            WCF_Training.Person p = WCF_Training.load(cid);
+            WCF_Training_Module__c m = p.byNumber.get(n);
+            if (m != null && p.state(m) != 'locked') return;
+        }
+        throw WCF_Fitness.stop(404, 'not_found');
+    }
+
+    static Map<String, Object> all(Id cid) {
+        Map<String, Map<String, Object>> places = new Map<String, Map<String, Object>>();
+        for (WCF_Workbook_Entry__c e : [SELECT Side__c, Number__c, Answered__c, Answer_Seen__c FROM WCF_Workbook_Entry__c WHERE Member__c = :cid ORDER BY Side__c, Number__c LIMIT 2000]) {
+            String k = WCF_Workbook.key(e.Side__c, e.Number__c);
+            if (!places.containsKey(k)) places.put(k, new Map<String, Object>{ 'side' => WCF_Workbook.side(e.Side__c), 'n' => WCF_Workbook.whole(e.Number__c), 'written' => 0, 'news' => 0 });
+            Map<String, Object> p = places.get(k);
+            p.put('written', (Integer) p.get('written') + 1);
+            if (e.Answered__c && !e.Answer_Seen__c) p.put('news', (Integer) p.get('news') + 1);
+        }
+        return new Map<String, Object>{ 'contactId' => cid, 'places' => places.values() };
+    }
+
+    static Map<String, Object> lesson(Id cid, String side, Integer n) {
+        open(cid, side, n);
+        List<Object> prompts = new List<Object>(), entries = new List<Object>();
+        for (WCF_Workbook_Prompt__c p : WCF_Workbook.prompts(true)) if (WCF_Workbook.fits(p, side, n)) prompts.add(WCF_Workbook.view(p));
+        for (WCF_Workbook_Entry__c e : [SELECT Id, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt__c, Prompt_Text__c, Body__c, Shared__c, Answered__c, Answer__c, Answer_Seen__c, CreatedDate
+                FROM WCF_Workbook_Entry__c WHERE Member__c = :cid AND Side__c = :side AND Number__c = :n ORDER BY CreatedDate DESC, Name DESC LIMIT 500]) entries.add(row(e));
+        return new Map<String, Object>{ 'contactId' => cid, 'side' => WCF_Workbook.side(side), 'n' => n, 'title' => WCF_Workbook.titles().get(WCF_Workbook.key(side, n)),
+            'prompts' => prompts, 'entries' => entries };
+    }
+
+    static Map<String, Object> row(WCF_Workbook_Entry__c e) {
+        return new Map<String, Object>{ 'id' => e.Id, 'kind' => e.Kind__c, 'topic' => e.Topic__c, 'prompt' => e.Prompt__c, 'asked' => e.Prompt_Text__c,
+            'slide' => e.Slide_Number__c == null ? null : new Map<String, Object>{ 'n' => e.Slide_Number__c.intValue(), 'title' => e.Slide_Title__c },
+            'text' => e.Body__c, 'shared' => e.Shared__c, 'on' => WCF_Workbook.day(e.CreatedDate), 'answered' => e.Answered__c, 'answer' => e.Answer__c,
+            'fresh' => e.Answered__c && !e.Answer_Seen__c };
+    }
+
+    // =========================== writing ===========================
+    static Map<String, Object> save(Id cid, Map<String, Object> b) {
+        String side = WCF_Workbook.sideIn(b.get('side'));
+        Integer n = WCF_Workbook.lesson(side, b.get('n'));
+        open(cid, side, n);
+        String kind = WCF_Fitness.text(b.get('kind'), 20), text = WCF_Fitness.text(b.get('text'), WCF_Workbook.TEXT_MAX), topic = WCF_Fitness.text(b.get('topic'), 40);
+        Boolean thought = kind == WCF_Workbook.THOUGHT, answer = kind == WCF_Workbook.ANSWER;
+        if (text == null || !(b.get('shared') instanceof Boolean) || !(thought || answer || kind == WCF_Workbook.NOTE || kind == WCF_Workbook.QUESTION)
+            || (thought ? !WCF_Workbook.TOPICS.contains(topic) : topic != null) || answer != (b.get('prompt') != null)) throw WCF_Fitness.stop(400, 'bad_details');
+        // One save at a time for one person, so a double press can't answer a prompt twice.
+        List<Contact> hold = [SELECT Id FROM Contact WHERE Id = :cid FOR UPDATE];
+        WCF_Workbook_Entry__c was = b.get('entry') == null ? null : own(cid, b.get('entry'));
+        if (was != null) return change(was, side, n, kind, topic, text, b);
+
+        WCF_Workbook_Entry__c e = new WCF_Workbook_Entry__c(Member__c = cid, Side__c = side, Number__c = n, Kind__c = kind, Topic__c = topic, Body__c = text, Shared__c = kind != WCF_Workbook.NOTE);
+        if (answer) {
+            WCF_Workbook_Prompt__c p = prompt(b.get('prompt'), side, n);
+            e.Prompt__c = p.Id;
+            e.Prompt_Text__c = p.Text__c;
+            e.Shared__c = p.Shared__c;
+            if (!p.Again__c && [SELECT COUNT() FROM WCF_Workbook_Entry__c WHERE Member__c = :cid AND Side__c = :side AND Number__c = :n AND Prompt__c = :p.Id] > 0) throw WCF_Fitness.stop(409, 'changed');
+        }
+        if (e.Shared__c != b.get('shared')) throw WCF_Fitness.stop(409, 'changed');   // the box said something else
+        if (b.get('slide') instanceof Map<String, Object>) {
+            Map<String, Object> s = (Map<String, Object>) b.get('slide');
+            e.Slide_Number__c = WCF_Fitness.whole(s.get('n'), 1, 200);
+            e.Slide_Title__c = WCF_Fitness.text(s.get('title'), WCF_Workbook.SLIDE_MAX);
+        }
+        if ([SELECT COUNT() FROM WCF_Workbook_Entry__c WHERE Member__c = :cid] >= entriesMax) throw WCF_Fitness.stop(409, 'full');
+        insert e;
+        return saved(e.Id, text);
+    }
+
+    /** New words in something they wrote. Who reads it stays as it was, and so does where it was written. */
+    static Map<String, Object> change(WCF_Workbook_Entry__c was, String side, Integer n, String kind, String topic, String text, Map<String, Object> b) {
+        if (was.Kind__c != kind || was.Side__c != side || was.Number__c != n || was.Shared__c != b.get('shared')) throw WCF_Fitness.stop(400, 'bad_details');
+        if (was.Answered__c) throw WCF_Fitness.stop(409, 'answered');   // the answer belongs to the words staff read
+        update new WCF_Workbook_Entry__c(Id = was.Id, Topic__c = topic, Body__c = text);
+        return saved(was.Id, text);
+    }
+
+    static Map<String, Object> saved(Id eid, String text) {
+        WCF_Workbook_Entry__c e = [SELECT Id, Slide_Number__c, Slide_Title__c, Kind__c, Topic__c, Prompt__c, Prompt_Text__c, Body__c, Shared__c, Answered__c, Answer__c, Answer_Seen__c, CreatedDate
+            FROM WCF_Workbook_Entry__c WHERE Id = :eid];
+        WCF_Forum.Config cfg = WCF_Forum.config();
+        return new Map<String, Object>{ 'entry' => row(e), 'support' => cfg.supportNote && WCF_Forum.watched(text, cfg.phrases) };
+    }
+
+    static WCF_Workbook_Prompt__c prompt(Object raw, String side, Integer n) {
+        Id pid = WCF_Fitness.idOf(raw, WCF_Workbook_Prompt__c.SObjectType);
+        if (pid != null) for (WCF_Workbook_Prompt__c p : WCF_Workbook.prompts(true)) if (p.Id == pid && WCF_Workbook.fits(p, side, n)) return p;
+        throw WCF_Fitness.stop(404, 'not_found');
+    }
+
+    /** One of their own. Someone else's reads the same as none at all. */
+    static WCF_Workbook_Entry__c own(Id cid, Object raw) {
+        Id eid = WCF_Fitness.idOf(raw, WCF_Workbook_Entry__c.SObjectType);
+        List<WCF_Workbook_Entry__c> es = [SELECT Id, Side__c, Number__c, Kind__c, Shared__c, Answered__c FROM WCF_Workbook_Entry__c WHERE Id = :eid AND Member__c = :cid];
+        if (eid == null || es.isEmpty()) throw WCF_Fitness.stop(404, 'not_found');
+        return es[0];
+    }
+
+    static Map<String, Object> remove(Id cid, Map<String, Object> b) {
+        WCF_Workbook_Entry__c e = own(cid, b.get('entry'));
+        delete e;
+        Database.emptyRecycleBin(e);
+        return new Map<String, Object>{ 'removed' => true };
+    }
+
+    static Map<String, Object> seen(Id cid, Map<String, Object> b) {
+        String side = WCF_Workbook.sideIn(b.get('side'));
+        Integer n = WCF_Workbook.lesson(side, b.get('n'));
+        List<WCF_Workbook_Entry__c> es = [SELECT Id FROM WCF_Workbook_Entry__c WHERE Member__c = :cid AND Side__c = :side AND Number__c = :n AND Answered__c = true AND Answer_Seen__c = false LIMIT 500];
+        for (WCF_Workbook_Entry__c e : es) e.Answer_Seen__c = true;
+        update es;
+        return new Map<String, Object>{ 'seen' => es.size() };
+    }
+}

@@ -21,6 +21,10 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>WCF_MemberDogHealth</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>WCF_MemberFormTime</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -42,6 +46,10 @@
     </classAccesses>
     <classAccesses>
         <apexClass>WCF_MemberWorkouts</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_MemberDogTag</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
@@ -93,7 +101,15 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>WCF_MemberTrainingSessions</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>WCF_MemberTable</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_MemberWorkbook</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <description>For the "WCF App Member Service" integration user only. Grants the member Apex classes listed here and nothing else: no objects, no fields, no reports. Never assign it to a person.</description>

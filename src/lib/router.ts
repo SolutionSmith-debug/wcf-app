@@ -3,11 +3,13 @@ import type { LegalDoc } from "../legal/content";
 import { isPeriod } from "./finance";
 import type { SummaryDays, SummaryProgram } from "./types";
 import { WINDOWS, type WindowKey } from "./path";
+import { spanOf, type Span } from "./marketing";
 import { AREAS, POINTS, type AreaKey, type PointKey } from "./progress";
 import { isAreaId } from "./volunteer-areas";
 import { OUTCOME_PERIODS, type GeoLevel, type GeoMonths, type GeoShow, type OutcomesPeriod } from "./development";
 import { liftAddress, type LiftPlace } from "./lifting";
 import { mineAddress, type MinePlace } from "./member-workouts";
+import { WHO } from "./leaderboard";
 import { FITNESS_TABS, type FitnessKind, type FitnessTab } from "./fitness";
 import { EVENT_KEY } from "./member-events";
 import { stageOf, type StageKey } from "./intake";
@@ -16,7 +18,7 @@ import { TODO_TRACKS, type TodoTrack } from "./todo";
 /** The member (participant) side has its own sign-in and shares no page with staff. */
 export type EventView = "door" | "costs";
 export type LargeView = "plan" | "tables" | "costs";
-export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "fromWcf" | "dog" | "dogHealth" | "practice" | "fitness" | "leaderboard" | "training" | "oneOnOne" | "dogLessons" | "dogTag" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -30,9 +32,11 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
   { page: "checkin", href: "/member/checkin", label: "Check-in", programOnly: true },
   { page: "checks", href: "/member/checks", label: "Weekly checks", programOnly: true },
-  { page: "graduates", href: "/member/graduates", label: "Graduates", programOnly: true },
+  { page: "graduates", href: "/member/alumni", label: "Alumni", programOnly: true },
   { page: "community", href: "/member/community", label: "Community", programOnly: true, communityOnly: true },
   { page: "fitness", href: "/member/fitness", label: "Fitness", fitnessOnly: true },
+  // A tab of Fitness with a menu line of its own (Seth and A.J., Dec 24 2026: people couldn't find it). Its pages are Fitness pages.
+  { page: "leaderboard", href: "/member/fitness/leaderboard", label: "Leaderboard", fitnessOnly: true },
   { page: "events", href: "/member/events", label: "Events" },
   { page: "volunteer", href: "/member/volunteer", label: "Volunteer" },
   { page: "giving", href: "/member/giving", label: "My giving" },
@@ -89,6 +93,9 @@ export type Route =
   /** Group averages of the check-in scores. group: null = everyone, or a cohort. */
   | { name: "progress"; group: string | null; area: AreaKey | null; point: PointKey }
   | { name: "k9"; stage: string | null }
+  /** Every dog, or the heat calendar; and one dog with its family. */
+  | { name: "dogs"; tab: "list" | "heat" }
+  | { name: "dog"; id: string }
   | { name: "handlerUploads"; show: "new" | "all" }
   | { name: "handlerPractice"; weeks: PracticeSpan }
   | { name: "summary"; program: SummaryProgram; days: SummaryDays }
@@ -96,9 +103,14 @@ export type Route =
   /** Super admins: who holds which of the app's roles. */
   | { name: "staffAccess" }
   | { name: "training" }
+  /** One-on-one training: every session, and one of them. */
+  | { name: "trainingSessions" }
+  | { name: "trainingSession"; id: string }
   /** The 3D dog's lessons, for trainers. Each opens the 3D app, a page of its own at /dog3d/. */
   | { name: "dogLessons" }
   /** The Resiliency weekly checks: the questions of one week, or one class's scores. */
+  /** What members ask and say in their lessons. side: the class or the dog training alone. */
+  | { name: "workbook"; tab: "questions" | "said" | "faq" | "prompts"; side: "class" | "dogs" | null }
   | { name: "weeklyChecks"; tab: "questions" | "scores"; week: number | null; cohort: string | null }
   | { name: "approvals"; show: "mine" | "all" | "waiting" }
   | { name: "board" }
@@ -128,6 +140,8 @@ export type Route =
   /** map: volunteers and their skills by area; the skill and area picked there carry over to the People list. */
   | ({ name: "volunteers" } & VolunteersView)
   | { name: "websiteEvents" }
+  /** What WCF's ads cost and brought in, and visits to the website. */
+  | { name: "marketing"; period: Span }
   /** Which events the member app shows, and what it says about them. */
   | { name: "appEvents" }
   /** What donors read: where the money goes, and what they can sponsor. */
@@ -150,10 +164,12 @@ export type Route =
   | { name: "agents"; connect: string | null }
   /** The allow page an agent sends the staff member to (worker/agent-oauth.ts). */
   | { name: "connectAgent"; request: string }
+  /** What someone sees after scanning the code on a dog's vest patch. No sign-in. The code comes after the #. */
+  | { name: "tag" }
   | { name: "login"; error: string | null }
   | { name: "legal"; doc: LegalDoc }
-  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. */
-  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string }
+  /** n: a training module on /member/training/<n>, or a week on /member/checks/<n> or /member/class/workbook/<n>. event: one event on /member/events/<its day>. tab: one page of Fitness. lift: a program, a day, or an exercise under it. mine: one of their own workouts. */
+  | { name: "member"; page: MemberPage; n?: number; event?: string; tab?: FitnessTab; lift?: LiftPlace; mine?: MinePlace; view?: ModuleView; command?: string; athlete?: string }
   | { name: "notfound" };
 
 export function parse(loc: Location): Route {
@@ -185,6 +201,9 @@ export function parse(loc: Location): Route {
   if (p === "/service-dog") return { name: "k9", stage: q.get("stage") };
   const da = /^\/service-dog\/application\/([A-Za-z0-9]{15,18})$/.exec(p);
   if (da) return { name: "dogReview", id: da[1] };
+  if (p === "/service-dog/dogs") return { name: "dogs", tab: q.get("tab") === "heat" ? "heat" : "list" };
+  const od = /^\/service-dog\/dogs\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (od) return { name: "dog", id: od[1] };
   if (p === "/service-dog/uploads") return { name: "handlerUploads", show: q.get("show") === "all" ? "all" : "new" };
   if (p === "/service-dog/practice") return { name: "handlerPractice", weeks: PRACTICE_SPANS.find((w) => String(w) === q.get("weeks")) ?? 8 };
   const sum = /^\/summary(?:\/(resiliency|service-dog|community))?$/.exec(p);
@@ -192,7 +211,14 @@ export function parse(loc: Location): Route {
   if (p === "/systems") return { name: "systems" };
   if (p === "/staff-access") return { name: "staffAccess" };
   if (p === "/training") return { name: "training" };
+  if (p === "/training/one-on-one") return { name: "trainingSessions" };
+  const ts = /^\/training\/one-on-one\/([A-Za-z0-9]{15,18})$/.exec(p);
+  if (ts) return { name: "trainingSession", id: ts[1] };
   if (p === "/dog-lessons") return { name: "dogLessons" };
+  if (p === "/workbook") {
+    const t = q.get("tab"), s = q.get("side");
+    return { name: "workbook", tab: t === "said" || t === "faq" || t === "prompts" ? t : "questions", side: s === "class" || s === "dogs" ? s : null };
+  }
   if (p === "/weekly-checks") {
     const w = q.get("week"), k = q.get("cohort");
     return {
@@ -251,6 +277,7 @@ export function parse(loc: Location): Route {
     };
   }
   if (p === "/website-events") return { name: "websiteEvents" };
+  if (p === "/ads") return { name: "marketing", period: spanOf(q.get("period")) };
   if (p === "/app-events") return { name: "appEvents" };
   if (p === "/sponsor-share") return { name: "sponsorShare" };
   if (p === "/donor-pages") return { name: "donorPages", tab: q.get("tab") === "sponsor" ? "sponsor" : "money" };
@@ -274,6 +301,7 @@ export function parse(loc: Location): Route {
   if (p === "/privacy" || p === "/terms" || p === "/cookies" || p === "/accessibility") return { name: "legal", doc: p.slice(1) as LegalDoc };
   if (p === "/member/privacy" || p === "/member/terms") return { name: "legal", doc: p === "/member/privacy" ? "member-privacy" : "member-terms" };
   if (p === "/join") return { name: "member", page: "join" };
+  if (p === "/tag") return { name: "tag" };
   // A volunteer or donor creating an account without an invitation.
   if (p === "/signup") return { name: "member", page: "signup" };
   // A volunteer's own link for logging hours. Who it is for comes after the #, so it never reaches a server log.
@@ -286,10 +314,19 @@ export function parse(loc: Location): Route {
     const view = MODULE_VIEWS.find((v) => v === q.get("tab")) ?? (q.has("part") ? "lesson" : undefined);
     return { name: "member", page: "training", n: Number(tm[1]), view };
   }
+  // Not in the menu: a tab of Training.
+  if (p === "/member/one-on-one") return { name: "member", page: "oneOnOne" };
+  // Not in the menu: reached from My dog.
+  if (p === "/member/dog-health") return { name: "member", page: "dogHealth" };
   // Not in the menu: a tab of Training. The 3D dog's own page links back to this address.
   if (p === "/member/dog-lessons") return { name: "member", page: "dogLessons" };
+  // Not in the menu: reached from My dog.
+  if (p === "/member/dog-emergency") return { name: "member", page: "dogTag" };
   const wk = /^\/member\/checks\/([1-7])$/.exec(p);
   if (wk) return { name: "member", page: "checks", n: Number(wk[1]) };
+  // One week of the workbook, a page of My class.
+  const wb = /^\/member\/class\/workbook\/([1-7])$/.exec(p);
+  if (wb) return { name: "member", page: "class", n: Number(wb[1]) };
   const we = /^\/member\/events\/([a-z0-9-]{1,20})$/.exec(p);
   if (we && EVENT_KEY.test(we[1])) return { name: "member", page: "events", event: we[1] };
   const mine = mineAddress(p);
@@ -297,17 +334,22 @@ export function parse(loc: Location): Route {
   // One command on the Practice log: how the dog does with it, and its lesson.
   const cm = /^\/member\/practice\/([a-z0-9-]{1,60})$/.exec(p);
   if (cm) return { name: "member", page: "practice", command: cm[1] };
+  // One person's results on the leaderboard.
+  const lw = /^\/member\/fitness\/leaderboard\/([^/]+)$/.exec(p);
+  if (lw && WHO.test(lw[1])) return { name: "member", page: "fitness", tab: "leaderboard", athlete: lw[1] };
   const ft = p.startsWith("/member/fitness/") ? FITNESS_TABS.find((t) => t.key !== "" && p === `/member/fitness/${t.key}`) : undefined;
   if (ft) return { name: "member", page: "fitness", tab: ft.key };
   const lift = liftAddress(p);
   if (lift) return { name: "member", page: "fitness", tab: "programs", lift };
   // The course has no page of its own since Dec 23 2026: My class holds it. Old links and bookmarks still work.
+  // What the Alumni page was called until Dec 24 2026.
+  if (p === "/member/graduates") return { name: "member", page: "graduates" };
   if (p === "/member/course") return { name: "member", page: "class" };
   // Not in the menu: reached from My class and My steps once there is a certificate.
   if (p === "/member/certificate") return { name: "member", page: "certificate" };
   // Not in the menu: reached straight after creating an account, and from My steps and Account.
   if (p === "/member/photo") return { name: "member", page: "photo" };
-  // Not in the menu: reached from Community, Graduates and My steps.
+  // Not in the menu: reached from Community, Alumni and My steps.
   if (p === "/member/messages") return { name: "member", page: "messages" };
   // Not in the menu: reached from Volunteer, and from Home before an event.
   if (p === "/member/from-wcf") return { name: "member", page: "fromWcf" };
@@ -332,7 +374,7 @@ const mineKey = (m: MinePlace): string => (m.build ? `build/${m.workout ?? ""}` 
 /** Tabs and filters of one page share a key, so Back leaves the page instead of stepping through them. */
 function pageKey(r: Route): string {
   switch (r.name) {
-    case "member": return `member/${r.page}/${r.n ?? ""}/${r.event ?? ""}/${r.command ?? ""}/${r.lift ? liftKey(r.lift) : r.mine ? mineKey(r.mine) : ""}`;
+    case "member": return `member/${r.page}/${r.n ?? ""}/${r.event ?? ""}/${r.command ?? ""}/${r.athlete ?? ""}/${r.lift ? liftKey(r.lift) : r.mine ? mineKey(r.mine) : ""}`;
     case "work": return r.filter ? "work/follow-ups" : "work";
     case "development": case "giving": case "thankYous": return "development";
     case "eventSignupsEvent": case "eventPlan": case "checkinEvent": return `event/${r.id}`;
@@ -340,7 +382,7 @@ function pageKey(r: Route): string {
   }
 }
 /** Pages nobody should be sent back to: signing in, joining, a notice, and the page that allows an AI agent. */
-const noReturn = (r: Route) => r.name === "login" || r.name === "legal" || r.name === "connectAgent" || r.name === "notfound"
+const noReturn = (r: Route) => r.name === "tag" || r.name === "login" || r.name === "legal" || r.name === "connectAgent" || r.name === "notfound"
   || (r.name === "member" && (r.page === "signin" || r.page === "reset" || r.page === "join" || r.page === "signup" || r.page === "hours"));
 
 /** What the browser remembers with this page, if it was opened from another page of the app. */

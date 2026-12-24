@@ -40,7 +40,7 @@ type Change = (f: (d: MemberFitness) => MemberFitness) => void;
  * "Fitness" (Seth and A.J., Dec 23 2026: "a workout log … branded types of workouts … challenges … recipes"). The log is
  * the member's own: nobody at WCF sees any of it unless they turn sharing on, and then only days and minutes a week.
  */
-export function FitnessPage({ tab, lift, mine, community, onEnd }: { tab: FitnessTab; lift?: LiftPlace; mine?: MinePlace; community: boolean; onEnd: (why: string) => void }) {
+export function FitnessPage({ tab, athlete, lift, mine, community, onEnd }: { tab: FitnessTab; athlete?: string; lift?: LiftPlace; mine?: MinePlace; community: boolean; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.fitness, onEnd);
   const [data, setData] = useState<MemberFitness | null>(null);
   useEffect(() => { if (r.data) setData(r.data); }, [r.data]);
@@ -56,7 +56,8 @@ export function FitnessPage({ tab, lift, mine, community, onEnd }: { tab: Fitnes
     </>
   );
   // Programs go deep, so they have their own page, their own data, and their own title below the first page.
-  if (tab === "leaderboard") return <LeaderboardPage tabs={top} onEnd={onEnd} />;
+  if (tab === "leaderboard") return <LeaderboardPage tabs={top} who={athlete} onEnd={onEnd} />;
+  if (tab === "stretch") return <LiftingPage place={undefined} stretch tabs={top} onDid={did} onEnd={onEnd} />;
   if (tab === "programs") return <LiftingPage place={lift} tabs={top} onDid={did} onEnd={onEnd} />;
   if (tab === "mine") return <MyWorkoutsPage place={mine ?? {}} tabs={top} community={community} onDid={did} onEnd={onEnd} />;
   return (

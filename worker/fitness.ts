@@ -37,7 +37,7 @@ import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
 import { CONTACT_EMAIL } from "../src/legal/links";
 import { isDay, prose } from "../src/lib/donor-pages";
-import { EFFORTS, MINUTES_MAX, NOTE_MAX, SHARE_TERMS, type FitnessItem, type FitnessShare, type LoggedWorkout, type MemberFitness } from "../src/lib/fitness";
+import { EFFORTS, MINUTES_MAX, NOTE_MAX, SHARE_TERMS, areaOf, type FitnessItem, type FitnessShare, type LoggedWorkout, type MemberFitness } from "../src/lib/fitness";
 import { LIFT_MAX, PLAN_MAX, packSets, unpackSets, type ExercisePage, type Lift, type MemberLifting, type ProgramText } from "../src/lib/lifting";
 
 export const FITNESS_BASE = "/services/apexrest/wcfmemberfitness/v1";
@@ -79,7 +79,7 @@ export async function shapeLifting(env: Env, contactId: string, raw: Record<stri
     const i = shapeItem(o);
     if (!i || !isId(o.id)) continue;
     const { title, about, activity, minutes, level, needs, steps, watch, swap, video, also } = i;
-    if (i.kind === "Exercise") exercises.push({ title, about, needs, steps, watch, swap, video, also });
+    if (i.kind === "Exercise") exercises.push({ area: areaOf(activity), title, about, needs, steps, watch, swap, video, also });
     if (i.kind !== "Program" || !i.plan) continue;
     const ref = await refTo(env, contactId, "fititem", o.id);
     refs.set(o.id, ref);

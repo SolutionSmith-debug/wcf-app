@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Days__c</fullName>
+    <description>Days of the week that suit the handler, such as Mon;Wed. Empty means any day.</description>
+    <label>Days That Suit</label>
+    <length>40</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

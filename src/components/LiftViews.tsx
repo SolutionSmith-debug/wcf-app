@@ -70,7 +70,7 @@ export function Video({ id, title }: { id: string; title: string }) {
 }
 
 /** How to do one exercise. level: the heading it sits under is one above. */
-export function HowTo({ x, level = 2 }: { x: ExercisePage; level?: 2 | 4 }) {
+export function HowTo({ x, level = 2 }: { x: Omit<ExercisePage, "area">; level?: 2 | 4 }) {
   const H = `h${level}` as const;
   const part = (title: string, rows: string[], ordered = false) => {
     const items = rows.map((r, k) => <li key={k}>{r}</li>);

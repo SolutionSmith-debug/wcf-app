@@ -2,11 +2,13 @@ import type { ReactNode } from "react";
 import { onLink } from "../lib/router";
 import type { Step } from "../lib/steps";
 import type { MemberClass } from "../lib/types";
+import { lessonHref, lessonName } from "../lib/workbook";
 import { memberApi, memberError } from "./api";
 import { dueText } from "./Attendance";
 import { Message, longDay, useAction } from "./parts";
 import { RateSession } from "./RateSession";
 import { dueWhen } from "./Reminders";
+import { whenEt } from "./TrainingPage";
 
 type Session = NonNullable<MemberClass["cohort"]>["sessions"][number];
 
@@ -33,7 +35,9 @@ function keyOf(s: Step): string {
   switch (s.kind) {
     case "record": return `record-${s.record.dog}-${s.record.what}-${s.due}`;
     case "makeup": return `makeup-${s.week}`;
+    case "answer": return `answer-${s.side}-${s.n}`;
     case "checkin": return `checkin-${s.label}`;
+    case "session": case "notes": return `${s.kind}-${s.dog}-${s.at}`;
     default: return s.kind;
   }
 }
@@ -43,6 +47,16 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
     case "message": return (
       <Row title={s.count === 1 ? "Read your message from WCF" : `Read your ${s.count} messages from WCF`} detail="WCF wrote to you.">
         <Go href="/member/from-wcf" about="from WCF">Read</Go>
+      </Row>
+    );
+    case "about": return (
+      <Row title={s.count === 1 ? "Read what WCF would like to post about you" : `Read ${s.count} posts WCF would like to share about you`} detail="Nobody in the community sees it unless you say yes.">
+        <Go href="/member/community" about="what WCF wrote about you">Read</Go>
+      </Row>
+    );
+    case "answer": return (
+      <Row title={s.count === 1 ? "WCF answered your question" : `WCF answered ${s.count} of your questions`} detail={`In your ${lessonName(s.side, s.n)} workbook.`}>
+        <Go href={`${lessonHref(s.side, s.n)}${s.side === "dogs" ? "#book-h" : ""}`} about={`in ${lessonName(s.side, s.n)}`}>Read</Go>
       </Row>
     );
     case "record": {
@@ -86,6 +100,16 @@ function Item({ s, rate }: { s: Step; rate?: Session }) {
         </Row>
       );
     }
+    case "session": return (
+      <Row title={`One-on-one training with ${s.dog}`} detail={`${whenEt(s.at)}, on Zoom. Have ${s.dog} with you.`}>
+        <Go href="/member/one-on-one" about={`one-on-one training with ${s.dog}`}>Open</Go>
+      </Row>
+    );
+    case "notes": return (
+      <Row title={`Read your trainer’s notes for ${s.dog}`} detail={s.at ? `From your session on ${whenEt(s.at).split(" at ")[0]}.` : "From your one-on-one session."}>
+        <Go href="/member/one-on-one#notes-h" about={`the notes for ${s.dog}`}>Read</Go>
+      </Row>
+    );
     case "photo": return (
       <Row title="Add your photo" detail="So WCF staff and the people in your class know who you are.">
         <Go href="/member/photo" about="your photo">Add</Go>

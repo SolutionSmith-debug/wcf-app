@@ -40,6 +40,19 @@ export interface Env {
   QBO_CLIENT_SECRET?: string;
   QBO_TEST_CLIENT_ID?: string;
   QBO_TEST_CLIENT_SECRET?: string;
+  /**
+   * Ads and website results (worker/marketing.ts). Each source says "not connected" until its own settings are here.
+   * GOOGLE_REPORTS_KEY (secret) is a Google service account's key file, as JSON, for an account with view-only access.
+   * META_ADS_TOKEN (secret) is a Meta system user's token with ads_read only. The rest are account numbers, digits only,
+   * set in wrangler.local.jsonc: the Analytics property, the paid and Ad Grant accounts, and the manager account if there is one.
+   */
+  GOOGLE_REPORTS_KEY?: string;
+  GA_PROPERTY?: string;
+  GOOGLE_ADS_ACCOUNT?: string;
+  GOOGLE_GRANT_ACCOUNT?: string;
+  GOOGLE_ADS_MANAGER?: string;
+  META_ADS_TOKEN?: string;
+  META_ADS_ACCOUNT?: string;
 
   // ── Member side. Without MEMBER_KEY the member routes answer "not set up yet". ──
   /** base64 32-byte key for the email, code and password hashes. Changing it ends every member account. */
@@ -70,6 +83,10 @@ export interface Env {
   MEMBER_COMMUNITY?: string;
   /** "1" = the member's Fitness page is in the app (worker/fitness.ts). Only once WCF_MemberFitness, WCF_MemberWorkouts, WCF_AppFitness and their objects are in that org. */
   MEMBER_FITNESS?: string;
+  /** "1" = dogs' emergency pages, opened by the code on a vest patch (worker/dog-tag.ts). Only once WCF_MemberDogTag and WCF_Dog_Emergency__c are in that org. */
+  DOG_EMERGENCY?: string;
+  /** "1" = members can write in the lessons (worker/workbook.ts). Only once WCF_Workbook, WCF_MemberWorkbook, WCF_AppWorkbook and their objects are in that org. */
+  MEMBER_WORKBOOK?: string;
   /** Where members email a workout they want added to Fitness: WCF Admin. Set in wrangler.local.jsonc, never committed. Unset = WCF's info address. */
   WORKOUT_MAIL?: string;
   /** The Contact Id of the one made-up member whose sign-in is shared, on a sandbox only (worker/shared-account.ts). A secret, not a var. */

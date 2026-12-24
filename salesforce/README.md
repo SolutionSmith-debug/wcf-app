@@ -29,6 +29,8 @@ Sandbox (LetterFix) first; Production only after sign-off.
   - `classes/WCF_MemberHandler.cls` + `WCF_MemberHandlerTest.cls` — `/services/apexrest/wcfmemberhandler/v1/*`
     for the member service user (`without sharing`, Contact always from the app's session). A handler is
     the Recipient on a Pending or Active Placement that has a dog.
+    `expenses` gives every receipt dated in a year or quarter for the handler's own tax report; it needs no open
+    Placement, and says `more` instead of sending a short list. Deploy it before the Worker that asks for it.
   - `classes/WCF_AppHandler.cls` + `WCF_AppHandlerTest.cls` — `/services/apexrest/wcfapphandler/v1/*` for the
     staff "Handler uploads" page (`with sharing`, USER_MODE; only the "seen" mark is made past sharing, because uploads
     are Private and staff own none).
@@ -61,6 +63,16 @@ Sandbox (LetterFix) first; Production only after sign-off.
     Video Approved is ticked, and in a sandbox before that, marked as a draft.
   - A dog's photo: `classes/WCF_DogPhoto.cls` (no route; `WCF_MemberHandler` and `WCF_AppHandler` call it at `dog-photo`). A File titled
     "Dog photo (WCF app)" on the Dog. Deploy it before those two classes. Delete the File to take a photo down.
+  - Heats, lab results and family (Seth and A.J., Dec 24 2026): `objects/WCF_Dog_Heat__c` is one heat a handler or staff marked: the dog,
+    who marked it, the day of the first signs, what was seen, a note, and whether staff have seen it. `objects/WCF_Dog_Test__c` is one
+    line of a lab result, under its upload: what was tested for and what the paper says. No accepted values anywhere until WCF brings
+    them. Two new values in `Category__c`: Lab result and Travel form. `classes/WCF_DogHealth.cls` holds the rules both sides share (one heat
+    in six weeks, none for a male dog). `WCF_MemberDogHealth` (`/services/apexrest/wcfmemberdoghealth/v1/*`) is the member service user's:
+    a handler's own dogs, heats and papers. `WCF_AppDogs` (`/services/apexrest/wcfappdogs/v1/*`) is the staff Dogs pages: every dog, one
+    dog with its handlers, heats, papers and family. The family comes from the litters: a dog's parents are its litter's Sire and Dam, so
+    setting them sets them for the whole litter. Whoever may mark a heat seen (`WCF_Handler_Uploads`) may add heats and set parents.
+    Deploy order: the two objects and the Category values, `WCF_MemberHandler`, `WCF_DogHealth`, `WCF_MemberDogHealth`, `WCF_AppDogs`,
+    `WCF_AppTodo`, `WCF_BoardShare`, the tests, `WCF_Handler_Uploads`, then class access for the two routes.
   - Deploy order for these: the two fields and the Practice Session, Command Level and Command Lesson objects, the classes, the tests, then
     `WCF_Handler_Uploads`.
 - `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`
@@ -206,7 +218,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
   repository. `src/lib/form.ts` describes its shape. The app keeps the application closed until the Worker variable
   `MEMBER_APPLY` is "1"; set it only after all of the above is in that org.
-- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberMakeupLink`, `WCF_MemberFromWcf`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberDogHealth`, `WCF_MemberMakeupLink`, `WCF_MemberFromWcf`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
   `WCF_MemberForum`, `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberPostClass`, `WCF_MemberSignup`,
   `WCF_MemberTraining`) and nothing else. For the
   service user only.
@@ -573,13 +585,22 @@ placed service dog, at each check-in point.
   `WCF_MemberMessages`, `WCF_AppForum` together, then run `WCF_MemberWorkoutsTest`, `WCF_ForumTest`, `WCF_MessagesTest`, `WCF_FitnessTest` and `WCF_PersonMergeTest`.
 - Nobody on staff gets a member's sets from these classes, shared log or not. A program or exercise that is hidden is out of the member's answer; their sets stay.
 - Leaderboard (Seth, Dec 24 2026): `objects/WCF_Leader_Result__c` is one result a member sent: Waiting, Posted or Sent back. Private, opened by no profile or permission
-  set. `Proof_Key__c` names the proof file in the app's storage, and is emptied when someone decides. `classes/WCF_Leaderboard.cls` has the events and who shows (not a REST
+  set. `Proof_Key__c` names the proof file in the app's storage, and is emptied when someone decides, unless the member chose to show the video of a posted result (`Show_Video__c`). `classes/WCF_Leaderboard.cls` has the events and who shows (not a REST
   class). `WCF_MemberLeaderboard` (`/wcfmemberleaders/v1/*`, class access in `WCF_Member_Service`): one leaderboard for everyone with an account, except someone
   taken out of the program (Seth, Dec 24 2026). `WCF_AppLeaderboard` (`/wcfleaders/v1/*`, class access
   in `WCF_App_User`): any admin, never for their own result. `WCF_LeaderboardTest` covers all three.
 - Merging two records keeps both logs. If the two disagree about sharing, the log is not shared until the member turns it on again.
 - To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest`,
   `WCF_LeaderboardTest` and `WCF_PersonMergeTest`, then set `MEMBER_FITNESS` to "1" on the Worker, and `WORKOUT_MAIL` to the address members send their own workouts to.
+
+## The workbook in the lessons (Seth and A.J., Dec 24 2026)
+- `objects/WCF_Workbook_Entry__c` is one thing a member wrote: Note, Question, Thought or Answer. Private, opened by no profile or permission set. `Shared__c` says whether WCF reads it and
+  never changes once written. `WCF_Workbook_Prompt__c` is a question or exercise WCF puts in a lesson; `WCF_Workbook_Faq__c` a question WCF keeps getting, for staff only.
+- `classes/WCF_Workbook.cls` has the rules both sides share (not a REST class). `WCF_MemberWorkbook` (`/wcfmemberworkbook/v1/*`, class access in `WCF_Member_Service`) answers for the
+  signed-in member. `WCF_AppWorkbook` (`/wcfworkbook/v1/*`, class access in `WCF_App_User`): the class side for `WCF_Class_Staff`, the dogs' side for the Handler training role, prompts for any admin.
+  `WCF_WorkbookTest` covers all three.
+- To turn it on in an org: deploy the three objects, then the classes with `WCF_MemberKnowledge` and `WCF_AppTodo`, give the two REST classes their class access, run `WCF_WorkbookTest`, `WCF_AppTodoTest`
+  and `WCF_PersonMergeTest`, load WCF's prompts (kept outside this repo), then set `MEMBER_WORKBOOK` to "1" on the Worker.
 
 ## Staff access: a super admin gives and takes away app roles (Seth, Dec 22 2026)
 The app's Staff access page. A super admin gives or takes away WCF's own app roles for other staff, with a reason.
@@ -693,13 +714,25 @@ both are settings here, not code, and nothing below is a promise to anyone.
   handle or time of day, and blocking someone or a writer leaving changes nothing they see. Moderators get these posts without the name and ask for
   it one post at a time (`POST writer`), which the app logs. To add it to an org that has the community: the field and the picklist value first,
   then `WCF_Forum`, `WCF_MemberForum`, `WCF_ForumNews`, `WCF_AppForum` and `WCF_ForumTest` together; run `WCF_ForumTest`, `WCF_MessagesTest`.
+- Alumni, posts from WCF and rewards (Seth and A.J., Dec 24 2026). Members read "Alumni" where Salesforce still says Graduates.
+  - Two spaces only WCF writes in, `WCF` and `Standard` in `Space__c`, for everyone in a class and every graduate. Members see each once
+    it has a post, and can't reply or report there.
+  - A post from WCF can carry a title, a photo, a video (`Video__c` is a key in the app's private storage, never a link) and a feature: a Spotlight for a
+    month, or a Reward with what WCF sent. One about a person (`About__c`) waits as "Their yes" until they say yes in the app, and only that shows it.
+    `classes/WCF_ForumFeatures.cls` has the rules. Nothing here counts workouts: staff decide every reward.
+  - `WCF_Community_Member__c` gains Open To Being Contacted (their own switch), Can Help With and Class Coach (a moderator names them).
+    `classes/WCF_ForumContacts.cls` decides who is listed. `WCF_Community_Conversation__c.Open_Contact__c` marks a conversation that began that way.
+  - To add it to an org that has the community: the new fields and the new values of `Space__c` and `Held_For__c` first, then `WCF_Forum`, `WCF_ForumFeatures`,
+    `WCF_ForumContacts`, `WCF_MemberForum`, `WCF_MemberMessages`, `WCF_ForumNews`, `WCF_AppForum`, `WCF_AppTodo`, `WCF_MemberApi` and the tests together, before the app.
+    No permission set changes: the new classes are only called by ones the app already reaches. Run `WCF_ForumTest`, `WCF_MessagesTest`,
+    `WCF_PersonMergeTest`, `WCF_MemberApiTest`, `WCF_MemberPhotoTest`, `WCF_AppTodoTest`.
 - `classes/WCF_Forum.cls` — the rules both sides share: the settings, who is in a space (the same lists as
   `WCF_MemberApi`'s classmates and graduates; a test fails if they drift apart), cleaning a post's text, and watch
   phrases. A watch phrase match only puts the post in front of a moderator (and comes first in their list). It never
   creates an outreach, a flag or any record about the person: a trained person reading the post decides what happens.
 - `classes/WCF_MemberForum.cls` — `/services/apexrest/wcfmemberforum/v1/*` for the member service user (`without
   sharing`; the Contact always comes from the app's session): `GET feed`, `new`, `photo`, `POST page`, `post`,
-  `photo`, `reply`, `report`, `remove`, `group` (join or leave), `seen`, `notices`. A member reaches only their own class's space and, once finished, the graduates' space. Others appear as
+  `photo`, `reply`, `report`, `remove`, `group` (join or leave), `about` (their yes or no to a post about them), `seen`, `notices`. A member reaches only their own class's space and, once finished, the graduates' space. Others appear as
   first name and last initial. Nobody can post while the community is closed, posting is paused, or nobody holds the
   moderator role. 40 posts a day at most per member.
 - `classes/WCF_MemberMessages.cls` — `/services/apexrest/wcfmembermessages/v1/*` for the same service user: the lists, `turn`
@@ -720,7 +753,7 @@ both are settings here, not code, and nothing below is a promise to anyone.
   app's Staff access page (it is in `WCF_AppAccess.ROLES`), never named in this repo.
 - `permissionsets/WCF_Member_Service` gains `WCF_MemberForum` and `WCF_MemberMessages`; `WCF_Super_Admin` gains `WCF_AppForum`.
 - `classes/WCF_ForumTest.cls`, `WCF_MessagesTest.cls` — tests, with made-up people.
-- Deploy order: the nine objects and their fields, the custom permission, `WCF_Forum`, `WCF_MemberForum`,
+- Deploy order: the nine objects and their fields, the custom permission, `WCF_Forum`, `WCF_ForumFeatures`, `WCF_ForumContacts`, `WCF_MemberForum`,
   `WCF_MemberMessages`, `WCF_ForumNews`, `WCF_AppForum`, `WCF_AppTodo`, `WCF_MemberPhoto`, the tests, the changed `WCF_AppAccess`, then the three permission sets. Only then set the app's
   `MEMBER_COMMUNITY` var to "1".
 - Before members are moved over (A.J., Dec 21 2026): a transition date, named moderators with their hours, and a test
@@ -894,6 +927,29 @@ Deploy order: objects (module, question, progress, try), `WCF_Training`, trigger
 4. Module 0's acknowledgment: fill `Ack_Text__c` and `Ack_Version__c`. Changing the version asks everyone to
    sign again before Module 1 opens.
 Trainers mark written answers in the app (Handler training page) or on the Quiz Try record in Salesforce.
+
+### One-on-one training sessions (Seth, Dec 24 2026)
+- `objects/WCF_Training_Session__c` ("One-on-One Session"): what a handler asked for, the time and Zoom link, the trainer's own notes and the
+  four parts the handler reads. Status: Asked, Scheduled, Done (shared), Cancelled. It follows the person through a merge and an undo.
+- `classes/WCF_MemberTrainingSessions.cls` (`/wcfmembertrainsession/v1/*`, in `WCF_Member_Service`): a handler's own sessions, asking for one, another
+  time, calling it off, and marking notes read. One open session a dog. Never the trainer's name or own notes.
+- `classes/WCF_AppTrainingSessions.cls` (`/wcfapp/v1/training-sessions/*`, in `WCF_App_User`): `with sharing` + USER_MODE, for whoever may edit
+  `Shared_On__c` (permission set `WCF_Training_Staff`). Nobody sees their own. A Zoom link that starts a meeting as its host is refused.
+- `WCF_AppTodo` has the area `sessions`: asks without a time, and sessions that are over without shared notes.
+- Deploy order: the object with its fields, the two classes with `WCF_AppTodo`, the tests (`WCF_TrainingSessionsTest`, `WCF_AppTodoTest`,
+  `WCF_PersonMergeTest`), then `WCF_Training_Staff` and the class access in `WCF_App_User` and `WCF_Member_Service`.
+
+## Emergency patch: a dog's page, insurance and training record (Seth and A.J., Dec 24 2026)
+
+- `objects/WCF_Dog_Emergency__c`: one a handler and dog. What the handler typed, which parts they show (`Shows__c`), the patch's code, whether the page is
+  up (`Page_On__c`), the words they agreed to, how often it was opened, and their insurance. Private, and no permission set opens it: only Salesforce
+  admins see it. To take a page down for someone, an admin unticks Page On.
+- `classes/WCF_MemberDogTag.cls` (`/services/apexrest/wcfmemberdogtag/v1/*`), called by the member service user (`WCF_Member_Service`). `open` and `photo` answer
+  whoever has the patch, and only with the parts the handler ticked.
+- The training record reads `Evaluation__c` (a plain Pass only), `Training_Record__c`, the handler's modules, practice, and dog records.
+- Deploy order: the object and its fields, `WCF_MemberHandler`, `WCF_MemberDogTag`, then `WCF_MemberDogTagTest` and `WCF_PersonMergeTest`. Then give `WCF_Member_Service`
+  access to the class `WCF_MemberDogTag` (one record; don't deploy the whole permission set). No records to load.
+- The app's switch is `DOG_EMERGENCY`. Settle the final web address before anyone prints a patch: the address is in the code.
 
 ## Resiliency weekly checks
 3 to 5 questions after each of the seven sessions, with the right answer and why. Seth, Dec 21 2026: required to

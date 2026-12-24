@@ -6,6 +6,8 @@
     "AGENTS": "1",
     "MEMBER_COMMUNITY": "1",
     "MEMBER_FITNESS": "1",
+    "DOG_EMERGENCY": "1",
+    "MEMBER_WORKBOOK": "1",
     "MEMBER_SHOP": "1",
     "INTEREST_INVITES": "1",
     "BOARD_DIRECTOR_SIGNIN": "0",

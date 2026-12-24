@@ -7,7 +7,9 @@
 //   POST /decide     {id, action: show | hide, reason}   moderators: show a post, or take it down with a reason
 //   POST /writer     {id}                                moderators: who wrote a post on the board, one at a time; each look is logged
 //   POST /message    {id, action: leave | hide, reason}  moderators: a reported private message
-//   POST /say        {kind, cohortId, groupId, topic, parent, text}   moderators: post or reply as WCF
+//   POST /say        {kind, cohortId, groupId, topic, parent, text}   moderators: post or reply as WCF, and with a post maybe a
+//                    title, a photo, and in "From WCF" a spotlight or a reward (WcfExtras). Videos: worker/forum-video.ts
+//   POST /coach      {id, on}                            moderators: name a class coach, or take that back
 //   POST /group      {id, kind, name, about, active}     moderators: add, change, close or reopen a topic or a group
 //   POST /settings   every setting at once (SETTING_KEYS)   super admins
 //
@@ -24,6 +26,9 @@
 // A POST ON THE BOARD comes without its writer (nameless): it was posted to show no name, and a moderator can read and decide
 // on it without one. When they need it they ask for that post alone, and the activity log says they looked: never the name.
 //
+// A POST ABOUT A PERSON waits until that person has said yes in the app (WCF_ForumFeatures). No moderator can show it without that:
+// this answers needs_yes.
+//
 // Salesforce never sends who reported a post, and a moderator can't decide on a post they wrote as a participant or a
 // conversation they are part of. The activity log gets the action and its code (show, hide and why, post or reply,
 // which settings are on): never a post's or message's words, a watch phrase, a group's name or a member's name. No AI agent tool reads or writes any of this, and none may be added.
@@ -33,15 +38,15 @@ import { useMock } from "./data";
 import { communityOpen } from "./forum-switch";
 import { samplePicture, sampleStaff, SampleStop } from "./forum-sample";
 import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
-import { SAMPLE_JPEG, picture, pictureFrom } from "./photo-data";
+import { SAMPLE_JPEG, isPhotoId, photoField, picture, pictureFrom } from "./photo-data";
 import { OWN_RECORD, SalesforceError, apex, apexFile } from "./salesforce";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import {
-  ABOUT_MAX, ALT_MAX, GROUP_NAME_MAX, HELD_FOR, PAGE, PHRASES_MAX, POST_MAX, REPLY_MAX, SETTING_FLAGS, cleanLine, cleanPhrase, cleanPostText, cleanSettings,
-  isHideReason, isReportReason, isSpaceKind, isStaffStatus, messageOrder, queueOrder,
-  type ForumOverview, type ForumSettings, type HideReason, type SpaceKey, type StaffCursor, type StaffGroup, type StaffMessage, type StaffMessageLine, type StaffPost,
-  type StaffSpace, type StaffSpaceData, type StaffThread,
+  ABOUT_MAX, ALT_MAX, DOG_MAX, FEATURES, GIFT_MAX, GROUP_NAME_MAX, HELD_FOR, PAGE, PHRASES_MAX, POST_MAX, REPLY_MAX, SETTING_FLAGS, TITLE_MAX, cleanLine, cleanPhrase, cleanPostText,
+  cleanSettings, extrasProblem, isHideReason, isMonth, isOnlyOne, isReportReason, isSpaceKind, isStaffStatus, messageOrder, queueOrder,
+  type Coach, type ForumOverview, type ForumSettings, type HideReason, type SpaceKey, type StaffCard, type StaffCursor, type StaffGroup, type StaffMessage, type StaffMessageLine, type StaffPost,
+  type StaffSpace, type StaffSpaceData, type StaffThread, type WcfExtras,
 } from "../src/lib/forum";
 import { readShared } from "../src/lib/member-workouts";
 import { MESSAGE_MAX, REPORT_CONTEXT } from "../src/lib/messages";
@@ -66,7 +71,7 @@ const iso = (x: unknown): string | null => (typeof x === "string" && x.length <=
 const count = (x: unknown): number => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? Math.min(x, 1_000_000) : 0);
 const isId = (x: unknown): x is string => typeof x === "string" && (isSfId(x) || isSampleId(x));
 const idOrNull = (x: unknown): string | null | undefined => (x === null || x === undefined ? null : isId(x) ? x : undefined);
-/** A space named by its kind and the one Id that goes with it: a class, a group, or neither for the graduates' space and the board. */
+/** A space named by its kind and the one Id that goes with it: a class, a group, or neither for the rest. */
 function spaceKey(kind: unknown, cohort: unknown, group: unknown): SpaceKey | null {
   const cohortId = idOrNull(cohort), groupId = idOrNull(group);
   if (!isSpaceKind(kind) || cohortId === undefined || groupId === undefined || (kind === "class") !== (cohortId !== null) || (kind === "group") !== (groupId !== null)) return null;
@@ -77,6 +82,16 @@ const personIn = (x: unknown) => {
   const a = obj(x);
   return isId(a.personId) ? { personId: a.personId, name: line(a.name, 120) ?? "Unnamed member" } : null;
 };
+
+const ANSWERS = ["asked", "yes", "no"] as const;
+/** What a post from WCF carries besides its words. */
+function cardOf(o: Record<string, unknown>): StaffCard | null {
+  const c: StaffCard = {
+    title: line(o.title, TITLE_MAX), feature: FEATURES.find((f) => f === o.feature) ?? null, month: isMonth(o.month) ? o.month : null, about: personIn(o.about),
+    answer: ANSWERS.find((a) => a === o.answer) ?? null, dog: line(o.dog, DOG_MAX), gift: line(o.gift, GIFT_MAX), video: o.video === true,
+  };
+  return Object.values(c).some(Boolean) ? c : null;
+}
 
 export function cleanStaffPost(x: unknown): StaffPost | null {
   const o = obj(x);
@@ -91,7 +106,7 @@ export function cleanStaffPost(x: unknown): StaffPost | null {
   const d = obj(o.decided);
   const action = d.action === "show" || d.action === "hide" ? d.action : null;
   return {
-    id: o.id, ref: line(o.ref, 20) ?? "", ...space, space: line(o.space, 120), topic: line(o.topic, GROUP_NAME_MAX), picture: hasPicture, alt: hasPicture ? line(o.alt, ALT_MAX) : null, workout: readShared(o.workout),
+    id: o.id, ref: line(o.ref, 20) ?? "", ...space, space: line(o.space, 120), topic: line(o.topic, GROUP_NAME_MAX), picture: hasPicture, alt: hasPicture ? line(o.alt, ALT_MAX) : null, workout: readShared(o.workout), card: author || !postedBy ? null : cardOf(o),
     replyTo: isId(o.replyTo) ? { id: o.replyTo, text: cleanPostText(o.replyToText, POST_MAX)?.slice(0, 300) ?? null } : null,
     author, nameless: board && !postedBy, postedBy: author ? null : postedBy, text, at, status: o.status,
     // Nothing about how their own post was handled reaches a moderator who is also a participant.
@@ -106,7 +121,7 @@ function cleanSpace(x: unknown): StaffSpace | null {
   const o = obj(x);
   const space = spaceKey(o.kind, o.cohort, o.group);
   if (!space) return null;
-  const name = space.kind === "graduates" || space.kind === "board" ? null : line(o.name, 120) ?? (space.kind === "class" ? "Unnamed class" : "Unnamed group");
+  const name = isOnlyOne(space.kind) ? null : line(o.name, 120) ?? (space.kind === "class" ? "Unnamed class" : "Unnamed group");
   return { ...space, name, posts: count(o.posts), lastPostOn: iso(o.lastPostOn) };
 }
 
@@ -143,6 +158,11 @@ function settingsFrom(x: unknown): ForumSettings {
   };
 }
 
+const cleanCoaches = (x: unknown): Coach[] => list(x).slice(0, 200).flatMap((r) => {
+  const p = personIn(r);
+  return p ? [{ ...p, listed: obj(r).listed === true }] : [];
+});
+
 export function cleanOverview(x: unknown): ForumOverview {
   const o = obj(x);
   const moderator = o.moderator === true;
@@ -154,7 +174,7 @@ export function cleanOverview(x: unknown): ForumOverview {
     own: moderator ? count(o.own) : 0,
     spaces: moderator ? list(o.spaces).slice(0, 200).map(cleanSpace).filter((s): s is StaffSpace => s !== null) : [],
     messages: moderator ? list(o.messages).slice(0, 200).map(cleanStaffMessage).filter((m): m is StaffMessage => m !== null).sort(messageOrder) : [],
-    groups: moderator ? cleanGroups(o.groups) : [],
+    groups: moderator ? cleanGroups(o.groups) : [], coaches: moderator ? cleanCoaches(o.coaches) : [],
   };
 }
 
@@ -174,7 +194,7 @@ export function cleanSpaceData(x: unknown, asked: SpaceKey): StaffSpaceData {
     const replies = list(obj(t).replies).slice(0, 2000).map(cleanStaffPost).filter((r): r is StaffPost => r !== null && sameSpace(r, asked));
     return [{ ...top, replies }];
   });
-  return { asOf: iso(o.asOf) ?? new Date().toISOString(), space: { ...asked, name: asked.kind === "graduates" || asked.kind === "board" ? null : line(obj(o.space).name, 120) }, threads, more: cursor(o.more) };
+  return { asOf: iso(o.asOf) ?? new Date().toISOString(), space: { ...asked, name: isOnlyOne(asked.kind) ? null : line(obj(o.space).name, 120) }, threads, more: cursor(o.more) };
 }
 
 // ── what the page may send ───────────────────────────────────────────────────
@@ -182,7 +202,7 @@ export function cleanSpaceData(x: unknown, asked: SpaceKey): StaffSpaceData {
 const keysIn = (b: Record<string, unknown>, allowed: string[]): boolean => Object.keys(b).every((k) => allowed.includes(k));
 
 /** A space named by the page, and what Salesforce calls it. */
-const spaceIn = (b: Record<string, unknown>): SpaceKey | null => spaceKey(b.kind, b.cohortId, b.groupId);
+export const spaceAsked = (b: Record<string, unknown>): SpaceKey | null => spaceKey(b.kind, b.cohortId, b.groupId);
 const spaceBody = (s: SpaceKey) => ({ kind: s.kind, ...(s.cohortId ? { cohort: s.cohortId } : {}), ...(s.groupId ? { group: s.groupId } : {}) });
 
 export interface Decision { id: string; action: "show" | "hide"; reason: HideReason | null }
@@ -207,7 +227,7 @@ export function checkGroup(b: Record<string, unknown> | null): { id: string | nu
 
 // ── Salesforce, or the sample community on localhost ─────────────────────────
 
-const REFUSALS = ["no_moderator", "gone", "same_name", "too_many", "no_topic"] as const;
+const REFUSALS = ["no_moderator", "gone", "same_name", "too_many", "no_topic", "needs_yes", "not_member"] as const;
 type Refusal = (typeof REFUSALS)[number];
 class Refused extends Error {
   constructor(readonly code: Refusal | "bad_text") {
@@ -215,10 +235,10 @@ class Refused extends Error {
   }
 }
 
-async function ask(c: C, method: "GET" | "POST", path: string, body?: Record<string, unknown>): Promise<unknown> {
+export async function ask(c: C, method: "GET" | "POST", path: string, body?: Record<string, unknown>, query?: Record<string, string>): Promise<unknown> {
   if (!useMock(c.env, c.req.url)) {
     try {
-      return await apex<unknown>(c.env, c.get("session"), method, path, undefined, body, BASE);
+      return await apex<unknown>(c.env, c.get("session"), method, path, query, body, BASE);
     } catch (e) {
       if (e instanceof SalesforceError) {
         if (e.message.endsWith("409") && REFUSALS.some((r) => r === e.apexCode)) throw new Refused(e.apexCode as Refusal);
@@ -228,7 +248,7 @@ async function ask(c: C, method: "GET" | "POST", path: string, body?: Record<str
     }
   }
   try {
-    return sampleStaff(path, body ?? {}, c.get("session").displayName);
+    return sampleStaff(path, body ?? query ?? {}, c.get("session").displayName);
   } catch (e) {
     if (!(e instanceof SampleStop)) throw e;
     if (e.status === 409 && REFUSALS.some((r) => r === e.code)) throw new Refused(e.code as Refusal);
@@ -236,18 +256,18 @@ async function ask(c: C, method: "GET" | "POST", path: string, body?: Record<str
   }
 }
 
-function trouble(c: C, e: unknown) {
+export function trouble(c: C, e: unknown) {
   if (e instanceof Refused) return c.json({ error: e.code }, e.code === "bad_text" ? 400 : 409);
   return handleSfError(c, e);
 }
 
-const log = (c: C, action: string, outcome: "ok" | "denied" | "error", recordId: string | null, detail: string) => {
+export const log = (c: C, action: string, outcome: "ok" | "denied" | "error", recordId: string | null, detail: string) => {
   const s = c.get("session");
   return audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action, recordId, outcome, detail });
 };
-const outcomeOf = (e: unknown): "denied" | "error" =>
+export const outcomeOf = (e: unknown): "denied" | "error" =>
   e instanceof Refused || (e instanceof SalesforceError && (e.code === "forbidden" || e.code === "not_found")) ? "denied" : "error";
-const whyOf = (e: unknown): string => (e instanceof Refused ? e.code : e instanceof SalesforceError ? (e.message === OWN_RECORD ? OWN_RECORD : e.code) : "error");
+export const whyOf = (e: unknown): string => (e instanceof Refused ? e.code : e instanceof SalesforceError ? (e.message === OWN_RECORD ? OWN_RECORD : e.code) : "error");
 
 // ── routes ───────────────────────────────────────────────────────────────────
 
@@ -277,7 +297,7 @@ forumStaff.get("/photo/:id", async (c) => {
 
 forumStaff.post("/space", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
-  const space = b && keysIn(b, ["kind", "cohortId", "groupId", "before"]) ? spaceIn(b) : null;
+  const space = b && keysIn(b, ["kind", "cohortId", "groupId", "before"]) ? spaceAsked(b) : null;
   const before = b?.before === undefined || b.before === null ? null : cursor(b.before);
   if (!b || !space || (b.before !== undefined && b.before !== null && !before)) return c.json({ error: "bad_request" }, 400);
   try {
@@ -350,25 +370,87 @@ forumStaff.post("/group", requireAppWrite, async (c) => {
   }
 });
 
+/** A post from WCF, ready to send: where, the words, what goes with them, and its photo (or its video's first picture). */
+export interface WcfPost { space: SpaceKey; topic: string | null; text: string; extras: WcfExtras; jpeg: Uint8Array | null }
+export const SAY_KEYS = ["kind", "cohortId", "groupId", "topic", "text", "title", "feature", "month", "about", "dog", "gift", "alt", "photo"];
+/** A post from WCF as the page sent it, or the code to answer with. */
+export function checkSay(b: Record<string, unknown>): WcfPost | string {
+  const topic = idOrNull(b.topic), space = spaceAsked(b), about = idOrNull(b.about), feature = b.feature ?? null, month = b.month ?? null;
+  if (!keysIn(b, SAY_KEYS) || !space || topic === undefined || about === undefined || (topic && space.kind !== "graduates")) return "bad_request";
+  const f = FEATURES.find((x) => x === feature) ?? null;
+  if ((feature !== null && !f) || (month !== null && !isMonth(month))) return "bad_request";
+  const text = cleanPostText(b.text, POST_MAX);
+  const words = (x: unknown, max: number) => (x === undefined || x === null ? null : cleanLine(x, max) ?? undefined);
+  const title = words(b.title, TITLE_MAX), dog = words(b.dog, DOG_MAX), gift = words(b.gift, GIFT_MAX), alt = words(b.alt, ALT_MAX);
+  if (!text || title === undefined || dog === undefined || gift === undefined || alt === undefined) return "bad_text";
+  const jpeg = b.photo === undefined ? null : photoField(b.photo);
+  if (typeof jpeg === "string") return jpeg === "photo_required" ? "no_file" : jpeg;
+  const extras: WcfExtras = { title, feature: f, month: month as string | null, about, dog, gift, alt };
+  return extrasProblem(space.kind, extras, jpeg !== null) ? "bad_request" : { space, topic, text, extras, jpeg };
+}
+
+/** Sends it: the photo first, on no record, and the post that follows takes it. One that is never taken is swept away in Salesforce. */
+export async function sayAsWcf(c: C, v: WcfPost, video?: { key: string; type: string; bytes: number }): Promise<StaffPost> {
+  let photo: string | null = null;
+  if (v.jpeg) {
+    const r = obj(useMock(c.env, c.req.url) ? await ask(c, "POST", "/photo") : await (await apexFile(c.env, c.get("session"), "POST", "/photo", {}, BASE, v.jpeg)).json());
+    if (!isPhotoId(r.photo)) throw new SalesforceError("upstream", "photo not saved");
+    photo = r.photo;
+  }
+  const extras = Object.fromEntries(Object.entries(v.extras).filter(([, x]) => x !== null));
+  const r = obj(await ask(c, "POST", "/say", {
+    ...spaceBody(v.space), ...(v.topic ? { topic: v.topic } : {}), text: v.text, ...extras, ...(photo ? { photo } : {}),
+    ...(video ? { video: video.key, videoType: video.type, videoBytes: video.bytes } : {}),
+  }));
+  const post = cleanStaffPost(r.post);
+  if (r.ok !== true || !post) throw new SalesforceError("upstream", "post answer did not match");
+  return post;
+}
+/** What the activity log says was posted: never the words, or who it is about. */
+export const sayWhat = (v: WcfPost, video = false): string => `${v.extras.feature ?? "post"}${video ? " with a video" : v.jpeg ? " with a photo" : ""}`;
+
 forumStaff.post("/say", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
-  if (!b || !keysIn(b, ["kind", "cohortId", "groupId", "topic", "parent", "text"])) return c.json({ error: "bad_request" }, 400);
-  const topic = idOrNull(b.topic);
-  const parent = b.parent === undefined || b.parent === null ? null : isId(b.parent) ? b.parent : undefined;
-  const space = parent ? null : spaceIn(b);
-  if (parent === undefined || topic === undefined || (parent ? ["kind", "cohortId", "groupId", "topic"].some((k) => b[k] !== undefined) : !space) || (topic && space?.kind !== "graduates"))
-    return c.json({ error: "bad_request" }, 400);
-  const text = cleanPostText(b.text, parent ? REPLY_MAX : POST_MAX);
-  if (!text) return c.json({ error: "bad_text" }, 400);
-  const what = parent ? "reply" : "post";
+  if (!b) return c.json({ error: "bad_request" }, 400);
+  if (b.parent !== undefined) {
+    if (!keysIn(b, ["parent", "text"]) || !isId(b.parent)) return c.json({ error: "bad_request" }, 400);
+    const parent = b.parent, text = cleanPostText(b.text, REPLY_MAX);
+    if (!text) return c.json({ error: "bad_text" }, 400);
+    try {
+      const r = obj(await ask(c, "POST", "/say", { parent, text }));
+      const post = cleanStaffPost(r.post);
+      if (r.ok !== true || !post) throw new SalesforceError("upstream", "post answer did not match");
+      await log(c, "forum.say", "ok", post.id, "reply"); // never the words
+      return c.json({ ok: true, post });
+    } catch (e) {
+      await log(c, "forum.say", outcomeOf(e), parent, `reply (${whyOf(e)})`);
+      return trouble(c, e);
+    }
+  }
+  const v = checkSay(b);
+  if (typeof v === "string") return c.json({ error: v }, 400);
   try {
-    const r = obj(await ask(c, "POST", "/say", parent ? { parent, text } : { ...spaceBody(space!), ...(topic ? { topic } : {}), text }));
-    const post = cleanStaffPost(r.post);
-    if (r.ok !== true || !post) throw new SalesforceError("upstream", "post answer did not match");
-    await log(c, "forum.say", "ok", post.id, what); // never the words
+    const post = await sayAsWcf(c, v);
+    await log(c, "forum.say", "ok", post.id, sayWhat(v));
     return c.json({ ok: true, post });
   } catch (e) {
-    await log(c, "forum.say", outcomeOf(e), parent, `${what} (${whyOf(e)})`);
+    await log(c, "forum.say", outcomeOf(e), null, `${sayWhat(v)} (${whyOf(e)})`);
+    return trouble(c, e);
+  }
+});
+
+/** {id, on}: names someone a class coach. It never lists them: only they can switch that on. */
+forumStaff.post("/coach", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  if (!b || !keysIn(b, ["id", "on"]) || !isId(b.id) || typeof b.on !== "boolean") return c.json({ error: "bad_request" }, 400);
+  const { id, on } = b, what = on ? "name a coach" : "take a coach off";
+  try {
+    const r = obj(await ask(c, "POST", "/coach", { person: id, on }));
+    if (r.ok !== true) throw new SalesforceError("upstream", "coach answer did not match");
+    await log(c, "forum.coach", "ok", id, what);
+    return c.json({ ok: true, coaches: cleanCoaches(r.coaches) });
+  } catch (e) {
+    await log(c, "forum.coach", outcomeOf(e), id, `${what} (${whyOf(e)})`);
     return trouble(c, e);
   }
 });

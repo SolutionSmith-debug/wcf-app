@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DogPhoto, memberDogPhoto } from "../components/DogPhoto";
+import { Filter } from "../components/Filter";
 import { DogHead } from "../components/DogHead";
 import { CONTACT_EMAIL } from "../legal/links";
 import { ApiError } from "../lib/api";
 import {
   DOCUMENT_CATEGORIES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, RECEIPT_CATEGORIES, VENDOR_MAX,
-  addYears, money, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
+  QUARTERS, addYears, expenseFile, expensePeriod, money, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
 } from "../lib/handler";
 import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
@@ -38,7 +39,7 @@ function fromHash(hash: string): { choice: Choice; place: number } | null {
  * Receipts are read on this device (no outside service) to fill in the date, amount, store and category, which the
  * handler checks before saving and can correct later.
  */
-export function DogPage({ info, onEnd, onChanged }: { info: HandlerInfo | null; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
+export function DogPage({ info, patch = false, onEnd, onChanged }: { info: HandlerInfo | null; patch?: boolean; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
   if (!info) return <><h1>My dog</h1><p className="empty">Loading…</p></>;
   if (!info.handler) {
     return (
@@ -48,10 +49,10 @@ export function DogPage({ info, onEnd, onChanged }: { info: HandlerInfo | null; 
       </>
     );
   }
-  return <HandlerPages info={info} onEnd={onEnd} onChanged={onChanged} />;
+  return <HandlerPages info={info} patch={patch} onEnd={onEnd} onChanged={onChanged} />;
 }
 
-function HandlerPages({ info, onEnd, onChanged }: { info: HandlerInfo; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
+function HandlerPages({ info, patch, onEnd, onChanged }: { info: HandlerInfo; patch: boolean; onEnd: (why: string) => void; onChanged?: (info: HandlerInfo) => void }) {
   const { dogs } = info;
   const mediaOpen = info.mediaOpen !== false;
   const r = useMemberRead(memberApi.uploads, onEnd);
@@ -87,6 +88,8 @@ function HandlerPages({ info, onEnd, onChanged }: { info: HandlerInfo; onEnd: (w
       <h1>My dog</h1>
       <div className="dog-photos">{dogs.map((d, i) => <DogPhoto key={`${d.name}-${i}`} url={memberDogPhoto(d.ref)} name={d.name} has={d.photo} onSaved={reload} />)}</div>
       <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
+      {patch && <p><a className="go" href="/member/dog-emergency" onClick={onLink}>Emergency patch, insurance and training record</a></p>}
+      <p><a href="/member/dog-health" onClick={onLink}>Health and travel</a>: heats, shots, lab results and travel papers.</p>
       <DueReminders items={info.reminders} onAdd={(due) => show("record", due)} />
       <ul className="dog-btns" aria-label="What do you want to do?">
         {(Object.keys(CHOICES) as Choice[]).map((c) => (
@@ -101,6 +104,7 @@ function HandlerPages({ info, onEnd, onChanged }: { info: HandlerInfo; onEnd: (w
         <p className="error" role="alert">We can&rsquo;t show what you&rsquo;ve sent right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       )}
       {list && <Totals t={list.totals} />}
+      {list && list.totals.years.length > 0 && <TaxReport t={list.totals} items={list.uploads} />}
       {list && <Sent items={list.uploads} onChanged={added} />}
       <p className="hint after">Photos and videos are kept in WCF&rsquo;s app storage. Receipts and records are kept in WCF&rsquo;s records under your name. Something wrong? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
     </>
@@ -412,7 +416,7 @@ function AddReceipt({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void
               <input id={amtId} type="text" inputMode="decimal" required aria-describedby={`${amtId}-h`} autoComplete="off" value={form.amount} onChange={(e) => set("amount")(e.target.value)} />
             </Field>
             <DateField label="Date on the receipt" value={form.date} onChange={set("date")} />
-            <Field label="Store or business" id={vendorId} hint="Optional.">
+            <Field label="Store or business" id={vendorId} hint="Optional, but the IRS can ask who you paid.">
               <input id={vendorId} type="text" maxLength={VENDOR_MAX} aria-describedby={`${vendorId}-h`} autoComplete="off" value={form.vendor} onChange={(e) => set("vendor")(e.target.value)} />
             </Field>
             <CategoryField label="What it was for" options={RECEIPT_CATEGORIES} value={form.category} onChange={set("category")} />
@@ -524,6 +528,42 @@ function Totals({ t }: { t: HandlerUploads["totals"] }) {
   );
 }
 
+/** The same receipts as a PDF for the handler's taxes: a whole year, or one quarter of it. Only what has receipts can be picked. */
+function TaxReport({ t, items }: { t: HandlerUploads["totals"]; items: HandlerUpload[] }) {
+  const [year, setYear] = useState(t.years[0].year);
+  const [quarter, setQuarter] = useState(0);
+  const y = t.years.find((x) => x.year === year) ?? t.years[0];
+  const q = quarter && y.quarters[quarter - 1].count ? quarter : 0;
+  const p = expensePeriod(q ? `${y.year}-q${q}` : String(y.year))!;
+  const sum = q ? y.quarters[q - 1] : y;
+  const noStore = items.filter((u) => u.kind === "receipt" && u.date && u.date >= p.from && u.date <= p.to && !u.vendor).length;
+  return (
+    <section className="panel" aria-labelledby="tax-h">
+      <div className="panel-head"><h2 id="tax-h">Report for your taxes</h2></div>
+      <p>A PDF of your dog expenses to keep or give your tax preparer. It lists each receipt with the store, what it was for, your note and the amount.</p>
+      {t.years.length > 1 && (
+        <Filter label="Year" wrap>
+          {t.years.map((x) => <button key={x.year} type="button" className="chip" aria-pressed={x.year === y.year} onClick={() => setYear(x.year)}>{x.year}</button>)}
+        </Filter>
+      )}
+      <Filter label="Covers" wrap>
+        <button type="button" className="chip" aria-pressed={q === 0} onClick={() => setQuarter(0)}>All of {y.year}</button>
+        {QUARTERS.map((name, i) => y.quarters[i].count > 0 && (
+          <button key={name} type="button" className="chip" aria-pressed={q === i + 1} onClick={() => setQuarter(i + 1)}>{name}</button>
+        ))}
+      </Filter>
+      <p aria-live="polite">{sum.count} receipt{sum.count === 1 ? "" : "s"}, {money(sum.total)}.</p>
+      {noStore > 0 && <p className="hint">{noStore === 1 ? "1 receipt has" : `${noStore} receipts have`} no store name. The IRS can ask who you paid, so add it with Fix details below.</p>}
+      <p className="after">
+        <a className="btn-red" href={`/api/member/handler/expenses/${p.key}.pdf`} download={expenseFile(p.key)}>
+          Download report<span className="sr-only">, {q ? `${QUARTERS[q - 1]} ` : ""}{y.year} (PDF)</span>
+        </a>
+      </p>
+      <p className="hint">{p.to >= todayEt() && "This period isn\u2019t over, so download it again when it is. "}WCF can&rsquo;t give tax advice. Ask your tax preparer what you can deduct.</p>
+    </section>
+  );
+}
+
 function Sent({ items, onChanged }: { items: HandlerUpload[]; onChanged: () => void }) {
   return (
     <section className="panel" aria-labelledby="sent-h">
@@ -606,7 +646,7 @@ function Amend({ u, onDone }: { u: HandlerUpload; onDone: (saved: boolean) => vo
       )}
       <DateField label={receipt ? "Date on the receipt" : "Date on the record"} value={date} onChange={setDate} />
       {receipt && (
-        <Field label="Store or business" id={vendorId} hint="Optional.">
+        <Field label="Store or business" id={vendorId} hint="Optional, but the IRS can ask who you paid.">
           <input id={vendorId} type="text" maxLength={VENDOR_MAX} aria-describedby={`${vendorId}-h`} autoComplete="off" value={vendor} onChange={(e) => setVendor(e.target.value)} />
         </Field>
       )}

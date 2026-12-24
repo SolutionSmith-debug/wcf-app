@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>About__c</fullName>
+    <description>The person a spotlight or reward from WCF is about. They see the post first and have to say yes before anyone else does.</description>
+    <label>About</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>Community Posts About Them</relationshipLabel>
+    <relationshipName>WCF_Community_Posts_About</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

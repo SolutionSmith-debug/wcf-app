@@ -43,6 +43,19 @@ describe("the Back button", () => {
     expect(memberParent(routeAt("/member"), "Home")).toBeNull();
   });
 
+  it("goes from the emergency patch to My dog, and a scanned patch leads nowhere", () => {
+    expect(memberParent(routeAt("/member/dog-emergency"), "My steps")).toEqual({ href: "/member/dog", label: "My dog" });
+    expect(routeAt("/tag")).toEqual({ name: "tag" });
+    expect(nextCameFrom("/tag", "/member", null)).toBeNull();
+  });
+
+  it("opens Workbook questions on the questions, and a week's workbook leads back to My class", () => {
+    expect(routeAt("/workbook")).toEqual({ name: "workbook", tab: "questions", side: null });
+    expect(routeAt("/workbook?tab=faq&side=dogs")).toEqual({ name: "workbook", tab: "faq", side: "dogs" });
+    expect(routeAt("/workbook?tab=x&side=x")).toEqual({ name: "workbook", tab: "questions", side: null });
+    expect(memberParent(routeAt("/member/class/workbook/3"), "My steps")?.href).toBe("/member/class");
+  });
+
   it("goes up from an exercise to its day, and from a day to its program, whatever was opened beside it", () => {
     const day = "/member/fitness/programs/strong/1/1";
     let came = nextCameFrom("/member/fitness/programs/strong", day, null);

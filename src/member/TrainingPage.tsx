@@ -10,6 +10,7 @@ import type { QuizAnswers, QuizQuestion, ReviewItem, TrainingCard, TrainingModul
 import { memberApi, memberError } from "./api";
 import { LessonView } from "./Lesson";
 import { keepSlidesSeen, slidesSeen } from "./slides-kept";
+import { ModuleBook, SlideNotes, WithBook, type Book } from "./Workbook";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 
 /** "Tuesday, December 22 at 3:00 PM ET". */
@@ -38,18 +39,20 @@ const sizeUp = (m: TrainingCard) => [m.questions ? `${m.questions} questions` : 
 
 /**
  * Training: every module, in order, and where the handler stands in each. A module is one path: its slides, then its quiz, then signing.
- * drafts: the 3D dog's draft lessons can be seen here (worker/dog-lessons.ts), so Training has a tab for them.
+ * drafts: the 3D dog's draft lessons can be seen here (worker/dog-lessons.ts), so they get a tab too.
+ * book: they can write in the lessons here (worker/workbook.ts).
  */
-export function TrainingPage({ n, view, drafts, onEnd }: { n?: number; view?: ModuleView; drafts: boolean; onEnd: (why: string) => void }) {
-  return n === undefined ? <ModuleList drafts={drafts} onEnd={onEnd} /> : <ModulePage key={n} n={n} view={view} onEnd={onEnd} />;
+export function TrainingPage({ n, view, drafts, book, onEnd }: { n?: number; view?: ModuleView; drafts: boolean; book: boolean; onEnd: (why: string) => void }) {
+  return n === undefined ? <ModuleList drafts={drafts} onEnd={onEnd} /> : <ModulePage key={n} n={n} view={view} book={book} onEnd={onEnd} />;
 }
 
-/** Training's two tabs, where the 3D dog's drafts can be seen. Without them Training is the modules alone. */
-export function TrainingTabs({ on }: { on: "modules" | "dog" }) {
+/** Training's tabs, for a dog handler. The 3D dog has one only where its drafts can be seen. */
+export function TrainingTabs({ on, drafts }: { on: "modules" | "one" | "dog"; drafts: boolean }) {
   return (
     <PageTabs label="Training" tabs={[
       { href: "/member/training", label: "Modules", on: on === "modules" },
-      { href: "/member/dog-lessons", label: "3D dog (draft)", on: on === "dog" },
+      { href: "/member/one-on-one", label: "One-on-one", on: on === "one" },
+      ...(drafts ? [{ href: "/member/dog-lessons", label: "3D dog (draft)", on: on === "dog" }] : []),
     ]} />
   );
 }
@@ -82,7 +85,7 @@ function ModuleList({ drafts, onEnd }: { drafts: boolean; onEnd: (why: string) =
   return (
     <>
       <h1>Training</h1>
-      {drafts && t?.handler && <TrainingTabs on="modules" />}
+      {t?.handler && <TrainingTabs on="modules" drafts={drafts} />}
       {!t && !r.problem && <p className="empty">Loading…</p>}
       <Problem problem={r.problem} retry={r.retry} what="your training" />
       {t && !t.handler && (
@@ -160,7 +163,7 @@ function goTo(n: number, view: ModuleView) {
   requestAnimationFrame(() => document.getElementById(`${view}-h`)?.focus({ preventScroll: true }));
 }
 
-function ModulePage({ n, view, onEnd }: { n: number; view?: ModuleView; onEnd: (why: string) => void }) {
+function ModulePage({ n, view, book, onEnd }: { n: number; view?: ModuleView; book: boolean; onEnd: (why: string) => void }) {
   const get = useCallback(() => memberApi.trainingModule(n), [n]);
   const r = useMemberRead(get, onEnd);
   const [result, setResult] = useState<TrainingTry | null>(null);
@@ -180,6 +183,20 @@ function ModulePage({ n, view, onEnd }: { n: number; view?: ModuleView; onEnd: (
   if (d && !first.current) first.current = signs && signLeft(d.module) ? "sign" : "lesson";
   const asked = view ?? first.current ?? "lesson";
   const on = (asked === "sign" && !(signs && signOpen)) || (asked === "quiz" && !quizOpen) ? "lesson" : asked;
+  const reading = (b: Book | null) => !d || !m ? null : (
+    <>
+      {d.lesson ? (
+        <LessonView lesson={d.lesson} href={`/member/training/${n}`} open={slidesOpen(slides, seen, sent)} onSeen={onSeen} onQuiz={m.passed ? undefined : () => goTo(n, "quiz")}
+          under={b ? (slide) => <SlideNotes key={slide.n} book={b} slide={slide} /> : undefined} after={<Reading d={d} n={n} />} />
+      ) : (
+        <>
+          <Reading d={d} n={n} />
+          {!m.passed && <button type="button" className="btn-red" onClick={() => goTo(n, "quiz")}>Go to the quiz</button>}
+        </>
+      )}
+      {b && <ModuleBook book={b} lesson={d.lesson !== null} />}
+    </>
+  );
   return (
     <>
       <h1>Module {n}</h1>
@@ -200,14 +217,7 @@ function ModulePage({ n, view, onEnd }: { n: number; view?: ModuleView; onEnd: (
               ]} />
               {/* Every part stays on the page, so answers typed in the quiz are still there after another look at the slides. */}
               <div hidden={on !== "lesson"}>
-                {d.lesson ? (
-                  <LessonView lesson={d.lesson} href={`/member/training/${n}`} open={slidesOpen(slides, seen, sent)} onSeen={onSeen} onQuiz={m.passed ? undefined : () => goTo(n, "quiz")} after={<Reading d={d} n={n} />} />
-                ) : (
-                  <>
-                    <Reading d={d} n={n} />
-                    {!m.passed && <button type="button" className="btn-red" onClick={() => goTo(n, "quiz")}>Go to the quiz</button>}
-                  </>
-                )}
+                {book ? <WithBook n={n} onEnd={onEnd}>{(b) => reading(b)}</WithBook> : reading(null)}
               </div>
               {quizOpen && <div hidden={on !== "quiz"}>
                 {result && <ResultBox t={result} onSign={signs && !d.ackSignedOn ? () => goTo(n, "sign") : undefined} />}

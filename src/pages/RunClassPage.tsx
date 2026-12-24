@@ -162,6 +162,7 @@ function Weeks({ d, next }: { d: RunClass; next: ClassNight | null }) {
                     {a?.recording && RECORDING[a.recording] && <a href={`/resiliency?cohort=${at}#attendance`} onClick={onLink}>{RECORDING[a.recording]}</a>}
                     <a href={`/resiliency/notes?cohort=${at}`} onClick={onLink}>Class notes<span className="sr-only"> for week {n.week}</span></a>
                     <a href={`/weekly-checks?tab=scores&cohort=${at}&week=${n.week}`} onClick={onLink}>Weekly check<span className="sr-only"> for week {n.week}</span></a>
+                    <a href="/workbook?side=class" onClick={onLink}>Workbook questions<span className="sr-only"> after week {n.week}</span></a>
                   </p>
                 )}
               </div>

@@ -1,0 +1,199 @@
+// The staff page "Workbook questions": /api/workbook/* (Seth and A.J., Dec 24 2026).
+//
+//   GET  /questions                 what members asked in the lessons, unanswered first, and the common questions
+//   GET  /said                      their thoughts, and answers to the prompts WCF reads
+//   GET  /prompts                   every prompt, drafts included
+//   POST /questions/:id/answer      {answer, change}      answer null = answered in person; change = it was answered before
+//   POST /questions/:id/faq         {faq}                 put it with a common question, or null to take it off
+//   POST /faq                       {id, side, question, answer, link}     link = the member question it was made from
+//   POST /faq/:id/remove            {}
+//   POST /prompts                   {id, version, ...}    any admin
+//   POST /prompts/:id/show | hide | remove   {version}    any admin
+//
+// The Apex class WCF_AppWorkbook decides who gets an answer, as the signed-in person: the Class planning role for the class,
+// the Handler training role for the dogs' side. It never sends a member's private note, and never says that there is one.
+// The common questions are for staff: no member route gives them (A.J. and Seth). The activity log gets the record and the step only:
+// never the words. No AI agent tool reads or writes any of this, no export, and none may be added.
+
+import { Hono } from "hono";
+import { useMock } from "./data";
+import { day, line, list, obj, text, unreadable } from "./donor-data";
+import { handleSfError, isSampleId, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
+import { SalesforceError, apex } from "./salesforce";
+import { audit } from "./session";
+import type { Env, Vars } from "./types";
+import { lessonIn, slideIn } from "./workbook-data";
+import { SampleStop, sampleStaffWorkbook } from "./workbook-sample";
+import { oneLine, prose } from "../src/lib/donor-pages";
+import {
+  SIDES, THOUGHT_TOPICS, WORKBOOK_MAX, byAsked, isLesson, isSide, isWorkbookRefusal, promptProblems,
+  type Faq, type PromptWords, type Side, type StaffEntry, type StaffPrompt, type StaffPrompts, type StaffQuestion, type StaffQuestions, type StaffSaid, type StaffThought, type WorkbookRefusal,
+} from "../src/lib/workbook";
+
+export const workbookStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
+workbookStaff.use("*", requireSession, async (c, next) => {
+  if (new URL(c.req.url).search !== "") return c.json({ error: "bad_request" }, 400);
+  await next();
+});
+
+const BASE = "/services/apexrest/wcfworkbook/v1";
+const isId = (x: unknown): x is string => typeof x === "string" && isSfId(x);
+const isVersion = (x: unknown): x is string => typeof x === "string" && /^[A-Za-z0-9]{8,64}$/.test(x);
+const count = (x: unknown): number => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : 0);
+const sidesIn = (x: unknown): Side[] => (Array.isArray(x) ? SIDES.filter((s) => x.includes(s)) : []);
+const sideOr = (x: unknown): Side | null => (isSide(x) ? x : null);
+
+function row(o: Record<string, unknown>): StaffEntry | null {
+  const at = lessonIn(o), words = text(o.text, WORKBOOK_MAX.text), on = day(o.on);
+  if (!isId(o.id) || !at || !words || !on) return null;
+  const personId = typeof o.personId === "string" && (isSfId(o.personId) || isSampleId(o.personId)) ? o.personId : null;
+  return { id: o.id, ...at, title: line(o.title, 160), slide: slideIn(o.slide), personId, person: personId ? line(o.person, 121) : null, text: words, on };
+}
+export function shapeQuestion(raw: unknown): StaffQuestion | null {
+  const o = obj(raw), r = row(o);
+  return r && { ...r, answered: o.answered === true, answer: text(o.answer, WORKBOOK_MAX.answer), answeredBy: line(o.answeredBy, 121), answeredOn: day(o.answeredOn), faq: isId(o.faq) ? o.faq : null };
+}
+export function shapeSaid(raw: unknown): StaffThought | null {
+  const o = obj(raw), r = row(o), kind = o.kind === "Thought" || o.kind === "Answer" ? o.kind : null;
+  return r && kind && { ...r, kind, topic: THOUGHT_TOPICS.find((t) => t === o.topic) ?? null, asked: line(o.asked, WORKBOOK_MAX.prompt) };
+}
+export const shapeFaqs = (raw: unknown): Faq[] => list(raw, 300).flatMap((o): Faq[] => {
+  const question = line(o.question, WORKBOOK_MAX.question);
+  return isId(o.id) && question ? [{ id: o.id, side: sideOr(o.side), question, answer: text(o.answer, WORKBOOK_MAX.answer), asked: count(o.asked), lastOn: day(o.lastOn) }] : [];
+}).sort(byAsked);
+export function shapePrompt(raw: unknown): StaffPrompt {
+  const o = obj(raw), words = line(o.text, WORKBOOK_MAX.prompt), side = sideOr(o.side);
+  if (!isId(o.id) || !isVersion(o.version) || !words) throw unreadable("a prompt");
+  return {
+    id: o.id, version: o.version, side, n: side && isLesson(side, o.n) ? o.n : null, section: line(o.section, WORKBOOK_MAX.section), text: words, help: text(o.help, WORKBOOK_MAX.help),
+    shared: o.shared === true, again: o.again === true, order: count(o.order) || 999, shown: o.shown === true, answers: count(o.answers), used: o.used === true,
+  };
+}
+
+// ── Salesforce, or the sample ────────────────────────────────────────────────
+
+class Refused extends Error {
+  constructor(readonly code: WorkbookRefusal) {
+    super(code);
+  }
+}
+async function ask(c: C, path: string, data?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  try {
+    if (useMock(c.env, c.req.url)) return sampleStaffWorkbook(path, data ?? null, c.get("session").displayName);
+    return obj(await apex(c.env, c.get("session"), data ? "POST" : "GET", path, undefined, data, BASE));
+  } catch (e) {
+    if (e instanceof SampleStop) throw isWorkbookRefusal(e.code) ? new Refused(e.code) : new SalesforceError("not_found", e.code);
+    if (e instanceof SalesforceError && isWorkbookRefusal(e.apexCode)) throw new Refused(e.apexCode);
+    throw e;
+  }
+}
+const trouble = (c: C, e: unknown) => (e instanceof Refused ? c.json({ error: e.code }, 409) : handleSfError(c, e));
+const log = (c: C, action: string, recordId: string | null, detail: string, e?: unknown) => {
+  const s = c.get("session");
+  const denied = e instanceof Refused || (e instanceof SalesforceError && (e.code === "forbidden" || e.code === "not_found"));
+  const why = e === undefined ? "" : ` (${e instanceof Refused || e instanceof SalesforceError ? e.code : "error"})`;
+  return audit(c.env, { sfUserId: s.sfUserId, actorName: s.displayName, action, recordId, outcome: e === undefined ? "ok" : denied ? "denied" : "error", detail: detail + why });
+};
+/** One change: asked, logged (the record and the step, never the words), and answered with how things stand now. */
+async function change<T>(c: C, action: string, id: string | null, what: string, path: string, data: Record<string, unknown>, shape: (r: Record<string, unknown>) => T) {
+  try {
+    const r = await ask(c, path, data);
+    await log(c, action, id ?? (isId(r.id) ? r.id : null), what);
+    return c.json(shape(r) as object);
+  } catch (e) {
+    await log(c, action, id, what, e);
+    return trouble(c, e);
+  }
+}
+const keysAre = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> => b !== null && Object.keys(b).length === keys.length && keys.every((k) => Object.hasOwn(b, k));
+/** Undefined = not text, or too long. */
+const typed = (x: unknown, max: number, tidy: (s: string) => string): string | null | undefined => {
+  if (x === null) return null;
+  const s = typeof x === "string" ? tidy(x) : undefined;
+  return s === undefined || s.length > max ? undefined : s || null;
+};
+
+// ── what members ask and say ─────────────────────────────────────────────────
+
+workbookStaff.get("/questions", async (c) => {
+  try {
+    const r = await ask(c, "/questions");
+    return c.json({ sides: sidesIn(r.sides), questions: list(r.questions, 700).flatMap((q) => shapeQuestion(q) ?? []), faqs: shapeFaqs(r.faqs), more: r.more === true } satisfies StaffQuestions);
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+workbookStaff.get("/said", async (c) => {
+  try {
+    const r = await ask(c, "/said");
+    return c.json({ sides: sidesIn(r.sides), said: list(r.said, 600).flatMap((q) => shapeSaid(q) ?? []), more: r.more === true } satisfies StaffSaid);
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+
+const one = (r: Record<string, unknown>) => {
+  const question = shapeQuestion(r.question);
+  if (!question) throw unreadable("the question");
+  return { question, faqs: shapeFaqs(r.faqs) };
+};
+workbookStaff.post("/questions/:id/answer", requireAppWrite, async (c) => {
+  const id = c.req.param("id"), b = await jsonObject(c);
+  if (!isId(id) || !keysAre(b, ["answer", "change"]) || typeof b.change !== "boolean") return c.json({ error: "bad_request" }, 400);
+  const answer = typed(b.answer, WORKBOOK_MAX.answer, prose);
+  // An empty box isn't "answered in person": that is its own button.
+  if (answer === undefined || (b.answer !== null && !answer)) return c.json({ error: "rejected" }, 400);
+  return change(c, "workbook.question", id, b.change ? "answer changed" : answer ? "answered" : "answered in person", "/answer", { id, answer, change: b.change }, one);
+});
+workbookStaff.post("/questions/:id/faq", requireAppWrite, async (c) => {
+  const id = c.req.param("id"), b = await jsonObject(c);
+  if (!isId(id) || !keysAre(b, ["faq"]) || !(b.faq === null || isId(b.faq))) return c.json({ error: "bad_request" }, 400);
+  return change(c, "workbook.question", id, b.faq ? "put with a common question" : "taken off a common question", "/faq/link", { id, faq: b.faq }, one);
+});
+
+const faqsNow = (r: Record<string, unknown>) => ({ faqs: shapeFaqs(r.faqs) });
+workbookStaff.post("/faq", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  if (!keysAre(b, ["id", "side", "question", "answer", "link"]) || !(b.id === null || isId(b.id)) || !(b.link === null || isId(b.link)) || !(b.side === null || isSide(b.side))) return c.json({ error: "bad_request" }, 400);
+  const question = typed(b.question, WORKBOOK_MAX.question, oneLine), answer = typed(b.answer, WORKBOOK_MAX.answer, prose);
+  if (!question || answer === undefined) return c.json({ error: "rejected" }, 400);
+  return change(c, "workbook.common", b.id as string | null, b.id ? "edit" : "add", "/faq/save", { id: b.id, side: b.side, question, answer, link: b.link }, faqsNow);
+});
+workbookStaff.post("/faq/:id/remove", requireAppWrite, async (c) => {
+  const id = c.req.param("id"), b = await jsonObject(c);
+  if (!isId(id) || !keysAre(b, [])) return c.json({ error: "bad_request" }, 400);
+  return change(c, "workbook.common", id, "remove", "/faq/remove", { id }, faqsNow);
+});
+
+// ── prompts ──────────────────────────────────────────────────────────────────
+
+workbookStaff.get("/prompts", async (c) => {
+  try {
+    const r = await ask(c, "/prompts");
+    return c.json({ sides: sidesIn(r.sides), admin: r.admin === true, prompts: list(r.prompts, 1000).map(shapePrompt) } satisfies StaffPrompts);
+  } catch (e) {
+    return trouble(c, e);
+  }
+});
+
+const PROMPT_KEYS = ["side", "n", "section", "text", "help", "shared", "again", "order"];
+/** What was typed, tidied and checked. Null when it can't be saved. */
+export function cleanPrompt(b: Record<string, unknown>): PromptWords | null {
+  const section = typed(b.section, WORKBOOK_MAX.section, oneLine), words = typed(b.text, WORKBOOK_MAX.prompt, oneLine), help = typed(b.help, WORKBOOK_MAX.help, prose);
+  if (!(b.side === null || isSide(b.side)) || !(b.n === null || typeof b.n === "number") || section === undefined || !words || help === undefined ||
+    typeof b.shared !== "boolean" || typeof b.again !== "boolean" || typeof b.order !== "number") return null;
+  const p: PromptWords = { side: b.side, n: b.n, section, text: words, help, shared: b.shared, again: b.again, order: b.order };
+  return promptProblems(p).length ? null : p;
+}
+workbookStaff.post("/prompts", requireAppWrite, async (c) => {
+  const b = await jsonObject(c), fresh = b?.id === null && b.version === null;
+  if (!keysAre(b, ["id", "version", ...PROMPT_KEYS]) || !(fresh || (isId(b.id) && isVersion(b.version)))) return c.json({ error: "bad_request" }, 400);
+  const p = cleanPrompt(b);
+  if (!p) return c.json({ error: "rejected" }, 400);
+  return change(c, "workbook.prompt", fresh ? null : (b.id as string), fresh ? "add" : "edit", "/prompts/save", { id: b.id, version: b.version, ...p }, shapePrompt);
+});
+workbookStaff.post("/prompts/:id/:act{show|hide|remove}", requireAppWrite, async (c) => {
+  const id = c.req.param("id"), act = c.req.param("act"), b = await jsonObject(c);
+  if (!isId(id) || !keysAre(b, ["version"]) || !isVersion(b.version)) return c.json({ error: "bad_request" }, 400);
+  return change(c, "workbook.prompt", id, act, `/prompts/${act}`, { id, version: b.version }, (r): object => (act === "remove" ? { ok: true } : shapePrompt(r)));
+});

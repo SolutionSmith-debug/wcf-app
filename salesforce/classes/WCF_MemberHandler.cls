@@ -3,6 +3,8 @@
  *
  *   GET  /services/apexrest/wcfmemberhandler/v1/me?contact=<Contact Id>        is this person a handler, and their dogs
  *   GET  /services/apexrest/wcfmemberhandler/v1/uploads?contact=<Contact Id>   what they sent (newest 300) and receipt sums
+ *   GET  /services/apexrest/wcfmemberhandler/v1/expenses?contact=&from=&to=    every receipt of theirs dated in those days, and
+ *                                                                              their name, for the report for their taxes
  *   GET  /services/apexrest/wcfmemberhandler/v1/file?contact=&upload=          one receipt's or record's file (their own)
  *   POST /services/apexrest/wcfmemberhandler/v1/upload?contact=&kind=&dog=&...  a new upload; the body is the file
  *                                                                              (receipts and dog documents) or empty
@@ -35,10 +37,10 @@
  */
 @RestResource(urlMapping='/wcfmemberhandler/v1/*')
 global without sharing class WCF_MemberHandler {
-    static final Set<String> OPEN = new Set<String>{ 'Pending', 'Active' };
+    public static final Set<String> OPEN = new Set<String>{ 'Pending', 'Active' };
     static final Set<String> KINDS = new Set<String>{ 'Training photo', 'Training video', 'Receipt', 'Dog document' };
     static final Set<String> RECEIPT_CATS = new Set<String>{ 'Food', 'Vet care', 'Medicine', 'Gear', 'Grooming', 'Training', 'Boarding', 'Other' };
-    static final Set<String> DOC_CATS = new Set<String>{ 'Vet visit', 'Vaccination record', 'Medication or prescription', 'License or registration', 'Insurance', 'Other' };
+    static final Set<String> DOC_CATS = new Set<String>{ 'Vet visit', 'Vaccination record', 'Medication or prescription', 'License or registration', 'Insurance', 'Lab result', 'Travel form', 'Other' };
     static final Set<String> FILE_TYPES = new Set<String>{ 'application/pdf', 'image/jpeg', 'image/png', 'image/heic' };
     static final Set<String> MEDIA_TYPES = new Set<String>{ 'image/jpeg', 'image/png', 'image/heic', 'video/mp4', 'video/quicktime' };
     static final Map<String, String> EXT = new Map<String, String>{
@@ -46,13 +48,14 @@ global without sharing class WCF_MemberHandler {
     };
     @TestVisible static final Integer MAX_FILE = 4500000;
     static final Integer PAGE = 300;
+    @TestVisible static Integer EXPENSES_MAX = 2000;
     /** Practice: up to 5 hours a session, logged up to 30 days back, taken back up to 14 days after logging, 13 weeks shown. */
     static final Integer MINUTES_MAX = 300, BACK_DAYS = 30, REMOVE_DAYS = 14, LIST_DAYS = 91, SKILLS_MAX = 12;
     /** The reminder emails: 30 and 7 days before a record is due, and the day after. */
     static final List<Integer> EMAIL_DAYS = new List<Integer>{ 30, 7, -1 };
 
     public class StopException extends Exception { public Integer status; public String code; }
-    static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; s.code = code; return s; }
+    public static StopException fail(Integer status, String code) { StopException s = new StopException(code); s.status = status; s.code = code; return s; }
 
     @HttpGet
     global static void doGet() {
@@ -63,6 +66,7 @@ global without sharing class WCF_MemberHandler {
             Contact c = who(req.params.get('contact'));
             if (r == 'me') { send(200, me(c)); return; }
             if (r == 'uploads') { send(200, uploads(c)); return; }
+            if (r == 'expenses') { send(200, expenses(c, day(req.params.get('from'), false, true), day(req.params.get('to'), false, true))); return; }
             if (r == 'file') { sendFile(c, req.params.get('upload')); return; }
             if (r == 'dog-photo') { WCF_MemberPhoto.sendPicture(c.Id, WCF_DogPhoto.photoOf(theirDog(c.Id, req.params.get('dog')))); return; }
             if (r == 'practice') { send(200, practice(c)); return; }
@@ -116,7 +120,7 @@ global without sharing class WCF_MemberHandler {
     }
 
     // =========================== who and which dogs ===========================
-    static Contact who(String raw) {
+    public static Contact who(String raw) {
         Id cid = idOf(raw, Contact.SObjectType);
         if (cid == null) throw fail(400, 'bad_id');
         List<Contact> cs = [SELECT Id FROM Contact WHERE Id = :cid];
@@ -125,13 +129,13 @@ global without sharing class WCF_MemberHandler {
     }
 
     /** The open placements that make this person a handler, newest first. */
-    static List<Placement__c> placements(Id cid) {
+    public static List<Placement__c> placements(Id cid) {
         return [SELECT Id, Dog__c, Dog__r.Name FROM Placement__c
                 WHERE Recipient__c = :cid AND Placement_Status__c IN :OPEN AND Dog__c != null
                 ORDER BY Placement_Date__c DESC NULLS LAST, CreatedDate DESC LIMIT 10];
     }
 
-    static List<Object> dogList(List<Placement__c> ps) {
+    public static List<Object> dogList(List<Placement__c> ps) {
         List<Object> dogs = new List<Object>();
         Set<Id> seen = new Set<Id>(), all = new Set<Id>();
         for (Placement__c p : ps) all.add(p.Dog__c);
@@ -145,7 +149,7 @@ global without sharing class WCF_MemberHandler {
     }
 
     /** The dog named, only while it is placed with this person. */
-    static Id theirDog(Id cid, String raw) {
+    public static Id theirDog(Id cid, String raw) {
         Id dogId = idOf(raw, Dog__c.SObjectType);
         for (Placement__c p : placements(cid)) if (dogId != null && p.Dog__c == dogId) return dogId;
         throw fail(400, 'not_your_dog');
@@ -207,6 +211,25 @@ global without sharing class WCF_MemberHandler {
                                   GROUP BY CALENDAR_YEAR(Taken_On__c), CALENDAR_MONTH(Taken_On__c), Category__c LIMIT 2000])
             totals.add(new Map<String, Object>{ 'year' => a.get('y'), 'month' => a.get('m'), 'category' => a.get('cat'), 'amount' => a.get('amt'), 'count' => a.get('n') });
         return new Map<String, Object>{ 'contactId' => cid, 'dogs' => dogList(placements(cid)), 'uploads' => rows, 'totals' => totals };
+    }
+
+    /** Receipts by the day on them, oldest first. more: there were too many to send, so the app makes no report rather than a short one. */
+    static Map<String, Object> expenses(Contact c, Date fromDay, Date toDay) {
+        Id cid = c.Id;
+        if (toDay < fromDay || fromDay.addYears(1) <= toDay) throw fail(400, 'bad_request');
+        List<Object> items = new List<Object>();
+        Boolean more = false;
+        Integer most = EXPENSES_MAX + 1;
+        for (WCF_Handler_Upload__c u : [SELECT Taken_On__c, Vendor__c, Category__c, Handler_Note__c, Dog__r.Name, Amount__c FROM WCF_Handler_Upload__c
+                                        WHERE Handler__c = :cid AND Kind__c = 'Receipt' AND Amount__c != null AND Taken_On__c >= :fromDay AND Taken_On__c <= :toDay
+                                        ORDER BY Taken_On__c, CreatedDate, Id LIMIT :most]) {
+            if (items.size() == EXPENSES_MAX) { more = true; break; }
+            items.add(new Map<String, Object>{
+                'date' => String.valueOf(u.Taken_On__c), 'vendor' => u.Vendor__c, 'category' => u.Category__c, 'note' => u.Handler_Note__c,
+                'dog' => u.Dog__r?.Name, 'amount' => u.Amount__c
+            });
+        }
+        return new Map<String, Object>{ 'contactId' => cid, 'name' => [SELECT Name FROM Contact WHERE Id = :cid].Name, 'items' => items, 'more' => more };
     }
 
     // =========================== a new upload ===========================
@@ -508,13 +531,14 @@ global without sharing class WCF_MemberHandler {
             return null;
         }
     }
-    /** A day from 2000 to tomorrow. Required unless optional is true. */
-    static Date day(String raw, Boolean optional) {
+    /** A day from 2000 to tomorrow (any later day too with ahead). Required unless optional is true. */
+    static Date day(String raw, Boolean optional) { return day(raw, optional, false); }
+    static Date day(String raw, Boolean optional, Boolean ahead) {
         if (String.isBlank(raw)) { if (optional) return null; throw fail(400, 'bad_request'); }
         if (!Pattern.matches('\\d{4}-\\d{2}-\\d{2}', raw)) throw fail(400, 'bad_request');
         Date d;
         try { d = Date.valueOf(raw); } catch (Exception e) { throw fail(400, 'bad_request'); }
-        if (String.valueOf(d) != raw || d < Date.newInstance(2000, 1, 1) || d > Date.today().addDays(2)) throw fail(400, 'bad_request');
+        if (String.valueOf(d) != raw || d < Date.newInstance(2000, 1, 1) || (!ahead && d > Date.today().addDays(2))) throw fail(400, 'bad_request');
         return d;
     }
     static Decimal money(String raw) {

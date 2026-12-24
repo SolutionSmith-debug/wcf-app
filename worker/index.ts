@@ -33,17 +33,23 @@ import { governance } from "./governance";
 import { staffAccess } from "./staff-access";
 import { handler } from "./handler";
 import { handlerStaff } from "./handler-staff";
+import { dogHealth } from "./dog-health";
+import { dogs } from "./dogs";
 import { impact, sponsor } from "./member-donor";
 import { member } from "./member";
 import { memberEvents } from "./member-events";
 import { memberTable } from "./member-table";
 import { eventPlan } from "./event-plan";
+import { dogTag, tagPublic } from "./dog-tag";
 import { largeEvents } from "./large-event";
 import { signup } from "./signup";
 import { forum } from "./forum";
 import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
+import { forumVideo } from "./forum-video";
 import { fitness } from "./fitness";
+import { workbook } from "./workbook";
+import { workbookStaff } from "./workbook-staff";
 import { leaderboard } from "./leaderboard";
 import { leaderboardStaff } from "./leaderboard-staff";
 import { workouts } from "./workouts";
@@ -55,6 +61,8 @@ import { photo } from "./photo";
 import { sweepProofs } from "./proof-store";
 import { storageDaily } from "./storage-budget";
 import { dueRemindersDaily } from "./reminders";
+import { trainingSessions } from "./training-sessions";
+import { trainingSessionsStaff } from "./training-sessions-staff";
 import { trainingStaff } from "./training-staff";
 import { dogFiles, dogLessons, isDogPath } from "./dog-lessons";
 import { weeklyChecks } from "./weekly-checks";
@@ -75,6 +83,7 @@ import { development } from "./development";
 import { finance } from "./finance";
 import { booksDaily, stripeBooks } from "./books-page";
 import { books, quickbooksCallback } from "./quickbooks";
+import { marketing } from "./marketing";
 import { giving } from "./giving";
 import { agentOAuth, agentsApi, finishAgent } from "./agent-oauth";
 import { pruneAgents } from "./agent-store";
@@ -149,6 +158,8 @@ app.use("*", async (c, next) => {
   const path = new URL(c.req.url).pathname;
   // The camera only for the event check-in pages, where staff scan volunteer passes (opened with a full page load).
   h.set("Permissions-Policy", `camera=${path.startsWith("/check-in/") ? "(self)" : "()"}, microphone=(), geolocation=()`);
+  // A dog's emergency page is for whoever has the patch, never for a search engine.
+  if (path === "/tag" || path.startsWith("/api/tag/")) h.set("X-Robots-Tag", "noindex, nofollow");
   const file = path.startsWith("/api/") && h.has("Content-Disposition");
   const csp = [...new Set([c.env.WP_SITE, c.env.WC_URL])].reduce(withSiteImages, local ? CSP_LOCAL : CSP);
   h.set("Content-Security-Policy", file ? "default-src 'none'; sandbox" : csp);
@@ -484,10 +495,15 @@ app.post("/api/followup/:id", requireSession, requireAppWrite, async (c) => {
 // ── Member side (its own sessions, its own cookie) and the staff screens that manage accounts ──
 member.route("/application", application);
 member.route("/handler", handler);
+// A dog's emergency page, insurance, training record and card (dog-tag.ts). Off unless DOG_EMERGENCY is "1".
+member.route("/dog-emergency", dogTag);
+member.route("/dog-health", dogHealth);
 member.route("/checkin", checkin);
 // When they can start a class, and the place held for them (class-dates.ts). How long a form took (form-time.ts).
 member.route("/class-dates", classDates);
 member.route("/form-time", formTimeMember);
+// One-on-one training for dog handlers: asking for a session, and the trainer's notes (training-sessions.ts).
+member.route("/training-sessions", trainingSessions);
 // Profile photos: their own, and those of the people whose names they see (photo.ts).
 member.route("/photo", photo);
 // WCF events and volunteering for every account, and whether WCF has them in a program (member-events.ts).
@@ -503,6 +519,8 @@ member.route("/forum", forum);
 member.route("/messages", messages);
 // Their workout log, and WCF's workouts, challenges and recipes (fitness.ts). Off unless MEMBER_FITNESS is "1".
 member.route("/fitness", fitness);
+// Notes, questions and thoughts in the class and dog lessons (workbook.ts). Off unless MEMBER_WORKBOOK is "1".
+member.route("/workbook", workbook);
 // The leaderboard on the Fitness page (leaderboard.ts). Off with it.
 member.route("/leaderboard", leaderboard);
 // Workouts they build themselves (workouts.ts), behind the same switch.
@@ -521,6 +539,8 @@ app.route("/api/member", member);
 // Messaging someone, or logging a call, from a follow-up.
 app.route("/api/outreach", reach);
 app.route("/api/handler-uploads", handlerStaff);
+// Every dog, its heats, papers and family (dogs.ts).
+app.route("/api/dogs", dogs);
 app.route("/api/accounts", accounts);
 // Systems & Governance for Salesforce admins: limits and storage meters, the quarterly access review (governance.ts).
 app.route("/api/governance", governance);
@@ -528,6 +548,8 @@ app.route("/api/governance", governance);
 app.route("/api/staff-access", staffAccess);
 // Handler training: what trainers mark, and where each handler stands.
 app.route("/api/training", trainingStaff);
+// One-on-one training: setting a time, and the notes a handler gets after it.
+app.route("/api/training-sessions", trainingSessionsStaff);
 // The 3D dog: guided anatomy and first aid lessons, staff only until a vet has approved them (dog-lessons.ts).
 app.route("/api/dog-lessons", dogLessons);
 // The Resiliency weekly checks: questions and participants' scores (Weekly checks role only).
@@ -537,6 +559,8 @@ app.route("/api/donor-pages/media", donorMedia);
 app.route("/api/donor-pages", donorPages);
 // The Fitness page, staff side: what WCF shows (any admin), and logs members chose to share (Shared workout logs role only).
 app.route("/api/fitness", fitnessStaff);
+// What members ask and say in the lessons, with the questions WCF keeps getting. Never a private note.
+app.route("/api/workbook", workbookStaff);
 app.route("/api/leaderboard", leaderboardStaff);
 // After the course: printed binders and one person's certificate and check-in comparisons (postclass.ts).
 app.route("/api/after-course", afterCourse);
@@ -571,6 +595,7 @@ app.route("/api/store", store);
 // Products on the website and in the members' shop: prices, stock, pictures and where each one shows (shop-control.ts).
 app.route("/api/shop", shopStaff);
 // The member community for staff: moderators' waiting list, spaces, settings (forum-staff.ts).
+app.route("/api/forum/video", forumVideo);
 app.route("/api/forum", forumStaff);
 // Alerts: each thing the daily report emails list, and the super admin settings for alerts and report emails (alerts.ts).
 app.route("/api/alerts", alerts);
@@ -583,6 +608,8 @@ app.route("/api/finance/books", books);
 // Finances: Stripe payments put into QuickBooks (books-page.ts). Practice company only.
 app.route("/api/finance/stripe", stripeBooks);
 app.get("/auth/quickbooks", quickbooksCallback);
+// Ads and website results: Meta ads, Google Ads, the Google Ad Grant and Google Analytics, read only (marketing.ts).
+app.route("/api/marketing", marketing);
 // Giving histories, "is this a gift?", and the thank-you list and rules (giving.ts).
 app.route("/api/giving", giving);
 // Event check-in from a staff phone, volunteer hours, and finding volunteers by skill (events-staff.ts).
@@ -591,6 +618,8 @@ app.route("/api/volunteers", volunteersStaff);
 // Hours for work outside an event: staff approve them, and a volunteer without an account logs them from a link.
 app.route("/api/volunteer-hours", hoursStaff);
 app.route("/api/hours-link", hoursLink);
+// What someone sees after scanning the code on a dog's vest patch, without a sign-in (dog-tag.ts).
+app.route("/api/tag", tagPublic);
 // Website events: post, take down and archive events on warriorschoice.org (website-events-routes.ts).
 app.route("/api/website-events", websiteEvents);
 // App events: which events the app shows to volunteers, donors and members (app-events.ts).
