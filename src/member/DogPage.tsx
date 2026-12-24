@@ -565,7 +565,7 @@ function SentItem({ u, onChanged }: { u: HandlerUpload; onChanged: () => void })
           {u.canRemove && !sure && <button type="button" className="btn-line" onClick={() => setSure(true)}>Take back<span className="sr-only"> {title}</span></button>}
           {u.canRemove && sure && (
             <>
-              <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.removeUpload(u.ref); onChanged(); })}>Yes, take it back</button>
+              <button type="button" className="btn-stop" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.removeUpload(u.ref); onChanged(); })}>Yes, take it back</button>
               <button type="button" className="btn-line" onClick={() => setSure(false)}>Keep it</button>
             </>
           )}

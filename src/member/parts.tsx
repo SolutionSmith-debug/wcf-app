@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "../lib/api";
-import { MEMBER_MENU, onLink, type MemberPage } from "../lib/router";
+import { MEMBER_MENU, onLink, routeAt, type MemberPage, type Route } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { CrisisLine } from "../components/CrisisLine";
 import { initials } from "../lib/photo";
@@ -9,11 +9,15 @@ import { LegalFooter } from "../components/LegalFooter";
 import { ReadingHelp, ReadingHelpButton, useTextSize, type TextSize } from "./ReadingHelp";
 import { Icon } from "../components/Icon";
 import { OwnMenu } from "../components/OwnMenu";
+import { BackButton } from "../components/BackButton";
+import { memberParent, memberRecord } from "../lib/back";
 import { useMenuHidden } from "../lib/useMenuHidden";
 import { fits, memberGroups } from "../lib/member-menu";
 import type { MemberPlace } from "../lib/member-events";
 import { memberMenu } from "../lib/useOwnMenu";
 
+/** What the Back button calls the pages that aren't in the menu. */
+const UNLISTED: Partial<Record<MemberPage, string>> = { certificate: "certificate", photo: "photo", messages: "messages", fromWcf: "messages from WCF", pass: "volunteer pass", dogLessons: "3D dog lessons" };
 /** Every member page in its area, whoever it is for. */
 const EVERY_MEMBER_PAGE = memberGroups(MEMBER_MENU);
 /** How much each text size enlarges the page (the same numbers as the zoom rules in app.css). */
@@ -86,6 +90,8 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
   }, [open]);
   const pages = MEMBER_MENU.filter((x) => (!x.programOnly || (program && (fits(x.page, place) || x.page === menu))) && (!x.handlerOnly || handler || x.page === menu) && (!x.communityOnly || community || x.page === menu) && (!x.fitnessOnly || fitness || x.page === menu) && (!x.shopOnly || shop || x.page === menu));
   const labelOf = (x: (typeof MEMBER_MENU)[number]) => (x.page === "home" && !program ? "Home" : x.label);
+  const home = program ? "My steps" : "Home";
+  const nameOf = (r: Route) => (r.name !== "member" || r.page === "home" ? home : memberRecord(r) ?? UNLISTED[r.page] ?? MEMBER_MENU.find((x) => x.page === r.page)?.label ?? home);
   const now = pages.find((x) => x.page === menu), here = now ? labelOf(now) : title;
   return (
     <div className="member" data-text={textSize} data-wide={wide ? "" : undefined} data-folded={folded ? "" : undefined} data-arranging={wide && arranging ? "" : undefined}>
@@ -119,7 +125,10 @@ export function MemberFrame({ title, onSignOut, sample, shared = false, menu, ha
       )}
       {sample && <div className="sample" role="region" aria-label="Sample data notice">Sample data. This person is made up.</div>}
       {shared && <div className="sample" role="region" aria-label="Shared test account notice">Shared test account. Everyone here is made up, and other people use this sign-in too. Don&rsquo;t type anything real or private.</div>}
-      <main id="main" tabIndex={-1} className={narrow ? "member-main narrow" : "member-main"}>{children}</main>
+      <main id="main" tabIndex={-1} className={narrow ? "member-main narrow" : "member-main"}>
+        <BackButton parent={memberParent(routeAt(location.pathname + location.search), home)} name={nameOf} />
+        {children}
+      </main>
       <LegalFooter member />
     </div>
   );

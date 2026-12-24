@@ -202,7 +202,7 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
         <form className="notice-plain" onSubmit={(e: FormEvent) => { e.preventDefault(); if (reason) void run("hide"); }}>
           <WhyDown id={`${id}-why`} what={p.ref} kind="post" value={reason} onChange={setReason} />
           <div className="search-row">
-            <button type="submit" className="btn-line" disabled={busy || !reason}>{busy ? "Saving…" : "Take it down"}</button>
+            <button type="submit" className="btn-stop" disabled={busy || !reason}>{busy ? "Saving…" : "Take it down"}</button>
             <button type="button" className="link-btn" onClick={() => { setAsk(false); setErr(null); }}>Cancel</button>
           </div>
         </form>
@@ -335,7 +335,7 @@ function ReportedMessage({ m, act }: { m: StaffMessage; act: Act }) {
         <form className="notice-plain" onSubmit={(e: FormEvent) => { e.preventDefault(); if (reason) void run("hide"); }}>
           <WhyDown id={`${id}-why`} what={m.ref} kind="message" value={reason} onChange={setReason} />
           <div className="search-row">
-            <button type="submit" className="btn-line" disabled={busy || !reason}>{busy ? "Saving…" : "Take it down"}</button>
+            <button type="submit" className="btn-stop" disabled={busy || !reason}>{busy ? "Saving…" : "Take it down"}</button>
             <button type="button" className="link-btn" onClick={() => { setAsk(false); setErr(null); }}>Cancel</button>
           </div>
         </form>

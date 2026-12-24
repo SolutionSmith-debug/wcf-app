@@ -1,7 +1,7 @@
 import "../styles/events.css";
 import "../styles/weekly-checks.css";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { etTime, timeOfDay, todayEt } from "../lib/format";
+import { etTime, timeOfDay, todayEt, yesClass } from "../lib/format";
 import { navigate } from "../lib/router";
 import { useData } from "../lib/useData";
 import type { CheckChoiceKey, CheckReview, CheckTry } from "../lib/knowledge-types";
@@ -203,7 +203,7 @@ function Confirm({ text, yes, busy, onYes, onNo }: { text: string; yes: string; 
     <div className="notice-plain" ref={ref} tabIndex={-1} role="group" aria-label={yes}>
       <p>{text}</p>
       <div className="search-row">
-        <button type="button" className="btn-line" disabled={busy} onClick={onYes}>{busy ? "Saving…" : yes}</button>
+        <button type="button" className={yesClass(yes)} disabled={busy} onClick={onYes}>{busy ? "Saving…" : yes}</button>
         <button type="button" className="link-btn" onClick={onNo}>Cancel</button>
       </div>
     </div>

@@ -171,7 +171,7 @@ export function Sure({ label, busy, yes, no = "Cancel", onYes, onNo, children }:
     <div className="notice-plain" role="group" aria-label={label}>
       <p>{children}</p>
       <div className="search-row">
-        <button type="button" className="btn-line" disabled={busy} onClick={onYes}>{yes}</button>
+        <button type="button" className="btn-stop" disabled={busy} onClick={onYes}>{yes}</button>
         <button type="button" className="link-btn" onClick={onNo}>{no}</button>
       </div>
     </div>

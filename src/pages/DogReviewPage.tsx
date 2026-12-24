@@ -6,7 +6,6 @@ import {
   type AnswerRow, type AnswerSection, type ContactMethod, type ContactOutcome, type DogHealth, type DogReview, type ReviewFile, type ReviewReference,
 } from "../lib/dog-review";
 import { addDays, shortDate, timeOfDay, todayEt } from "../lib/format";
-import { onLink } from "../lib/router";
 import type { StageRules } from "../lib/tools-types";
 import { useData } from "../lib/useData";
 import { PersonLink, Section } from "../components/Section";
@@ -26,15 +25,13 @@ export function DogReviewPage({ id }: { id: string }) {
   useEffect(() => { api.stageRules().then(setRules).catch(() => setRules(null)); }, []);
   useEffect(() => { if (said) saidRef.current?.focus(); }, [said]);
 
-  const back = <p className="back"><a href="/service-dog" onClick={onLink}>Service Dog</a></p>;
-  if (err) return <>{back}<h1>Application review</h1><p className="error" role="alert">{err}</p></>;
-  if (!d) return <>{back}<h1>Application review</h1><p className="empty">Loading…</p></>;
+  if (err) return <><h1>Application review</h1><p className="error" role="alert">{err}</p></>;
+  if (!d) return <><h1>Application review</h1><p className="empty">Loading…</p></>;
 
   const counts = d.referencesAvailable && d.logAvailable ? countReferences(d.references) : null;
   const to = rules?.canMove && rules.from.includes(d.stage) ? rules.to.filter((t) => t !== d.stage) : [];
   return (
     <>
-      {back}
       <div className="page-head">
         <h1>Application review</h1>
         <p className="fresh"><PersonLink id={d.personId} name={d.name} /> · {d.ref}. Updated {timeOfDay(d.asOf)}.</p>

@@ -18,6 +18,10 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - Search answers as you type (Seth, Dec 23 2026), with no Search button: names from the 1st letter, email and phone from the 2nd. Looking someone up in
   Salesforce uses `src/components/PersonFind.tsx`; anything else that asks a server uses `src/lib/useLiveSearch.ts`. The text goes in a POST body, never an
   address. `WCF_AppViews.search` matches the start of a name, email part or phone part. Agents keep a 2-character minimum.
+- Buttons (Seth, Dec 24 2026: "make all of our buttons different. Branded."): one set, described at "BUTTONS" in `src/styles/app.css`, with the cut corners and
+  the arrow of WCF's mark. Use its classes and never restyle a button on a page. `.btn-stop` is only the last step of taking something away.
+- The red Back button (Seth, Dec 24 2026) is drawn by the frames (`src/components/BackButton.tsx`), so a page never adds its own. It returns to the page this
+  one was opened from; opened from a link, to its parent in `src/lib/back.ts`. A new page inside another needs its line there.
 - Side menus (Seth, Dec 23 2026): both can be hidden with "Hide menu" (`src/lib/useMenuHidden.ts`, `MenuFold`), remembered in that browser only;
   the cookies and member privacy notices say so. Phones keep their own menus.
 - Both menus are the person's own (Seth, Dec 23 2026; `src/components/OwnMenu.tsx`, `src/lib/own-menu.ts`): every group starts folded on

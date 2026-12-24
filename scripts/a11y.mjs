@@ -749,7 +749,7 @@ const memberSteps = (t) => [
     if (await t.page.locator(".event-page :is(.notice-ok, .error)").count()) fail("what was said about one event followed to another event's page");
   }],
   ["/member/events (back from an event)", async () => {
-    await t.page.click(".event-back a");
+    await t.page.click(".back a");
     // Its card has the focus, so nobody using a keyboard starts again from the top.
     await t.page.waitForSelector(".event-more:focus");
   }],

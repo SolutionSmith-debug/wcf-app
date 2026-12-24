@@ -30,7 +30,7 @@ export async function readyFile(f: File, picture: boolean): Promise<{ blob: Blob
 export const Remove = ({ t, what, id, name, said }: { t: Holder; what: PlanPart; id: string; name: string; said: string }) => {
   const [sure, setSure] = useState(false);
   return sure
-    ? <><button type="button" className="link-btn" disabled={t.busy} onClick={() => t.drop(what, id, said)}>Yes, remove<span className="sr-only"> {name}</span></button><button type="button" className="link-btn" onClick={() => setSure(false)}>Keep it</button></>
+    ? <><button type="button" className="btn-stop" disabled={t.busy} onClick={() => t.drop(what, id, said)}>Yes, remove<span className="sr-only"> {name}</span></button><button type="button" className="link-btn" onClick={() => setSure(false)}>Keep it</button></>
     : <button type="button" className="link-btn" disabled={t.busy} onClick={() => setSure(true)}>Remove<span className="sr-only"> {name}</span></button>;
 };
 

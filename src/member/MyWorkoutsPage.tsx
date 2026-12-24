@@ -6,10 +6,10 @@ import { LIFT_MAX, PLAN_MAX, findExercise, liftsOf, sameName, setsText, slugOf, 
 import {
   BUILD_HREF, BUILT_MAX, MINE_HREF, asDay, builtHref, builtLiftOn, cleanWorkout, editHref, type BuiltLift, type BuiltRow, type MinePlace, type MyWorkout, type MyWorkouts,
 } from "../lib/member-workouts";
-import { navigate, onLink } from "../lib/router";
+import { navigate, onLink, onLinkUp } from "../lib/router";
 import { memberApi } from "./api";
 import { Sure } from "./forum-parts";
-import { Back, History, Private, SetForm, type LiftDone } from "./LiftingPage";
+import { History, Private, SetForm, type LiftDone } from "./LiftingPage";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 import { ShareWorkout } from "./ShareWorkout";
 import { workoutError } from "./workout-error";
@@ -48,7 +48,6 @@ export function MyWorkoutsPage({ place, tabs, community, onDid, onEnd }: { place
 
 const Gone = () => (
   <>
-    <Back href={MINE_HREF}>My workouts</Back>
     <h1>Not here any more</h1>
     <p>You may have renamed or deleted this workout. What you logged is still yours, on the page of each exercise.</p>
   </>
@@ -92,11 +91,10 @@ function OneWorkout({ w, lifts, community, change, onDid, onEnd }: { w: MyWorkou
   const remove = () => void a.run(async () => {
     await memberApi.removeBuilt(w.ref);
     change((d) => ({ ...d, workouts: d.workouts.filter((x) => x.ref !== w.ref) }));
-    navigate(MINE_HREF);
+    navigate(MINE_HREF, true);
   });
   return (
     <>
-      <Back href={MINE_HREF}>My workouts</Back>
       <h1 className={titleClass(w.title)}>{w.title}</h1>
       <p className="lede-sub">Open an exercise to write down your sets.</p>
       <section className="panel" aria-label="Exercises">
@@ -156,7 +154,6 @@ function OneExercise({ w, row, slot, lifts, had, world, change }: { w: MyWorkout
   const facts: [string, ReactNode][] = [["Sets", row.sets], ["Reps", row.reps], ["Rest", row.rest]];
   return (
     <>
-      <Back href={builtHref(w.title)}>{w.title}</Back>
       <h1 className={titleClass(row.exercise)}>{row.exercise}</h1>
       <p className="lede-sub">Exercise {slot} of {w.rows.length}.</p>
       <section className="panel" aria-labelledby="sets-h">
@@ -167,7 +164,7 @@ function OneExercise({ w, row, slot, lifts, had, world, change }: { w: MyWorkout
         <SetForm key={form} row={row} sec={sec} now={now} last={before[0]} day={day} onDay={pick} keep={keep} />
       </section>
       <div className="row-actions">
-        {next ? <a className="btn-line" href={builtHref(w.title, slot + 1)} onClick={onLink}>Next: {next.exercise}</a> : <a className="btn-line" href={builtHref(w.title)} onClick={onLink}>Back to the whole workout</a>}
+        {next ? <a className="btn-line" href={builtHref(w.title, slot + 1)} onClick={onLink}>Next: {next.exercise}</a> : <a className="btn-line" href={builtHref(w.title)} onClick={onLinkUp}>Back to the whole workout</a>}
       </div>
       {x && <section className="panel" aria-label={`How to do it: ${x.title}`}>{sameName(x.title) !== sameName(row.exercise) && <p>This is a kind of <strong>{x.title.toLowerCase()}</strong>.</p>}<HowTo x={x} /></section>}
       {!x && <p className="notice-plain">WCF has no page for this exercise. Ask someone who knows it to show you before you add weight.</p>}
@@ -215,13 +212,12 @@ function Builder({ w, world, change }: { w: MyWorkout | undefined; world: Member
       const { workout } = await memberApi.saveWorkout(w?.ref ?? null, v);
       // Each save makes a new handle for the same workout, so what was logged for it moves to that one.
       change((d) => ({ workouts: [workout, ...d.workouts.filter((x) => x.ref !== w?.ref)], lifts: d.lifts.map((l) => (w && l.workout === w.ref ? { ...l, workout: workout.ref } : l)) }));
-      navigate(builtHref(workout.title));
+      navigate(builtHref(workout.title), true);
       window.scrollTo(0, 0);
     });
   };
   return (
     <>
-      <Back href={w ? builtHref(w.title) : MINE_HREF}>{w ? w.title : "My workouts"}</Back>
       <h1>{w ? "Change your workout" : "Build a workout"}</h1>
       <form className="stack" onSubmit={save} noValidate>
         <Message msg={a.msg} />
@@ -264,7 +260,7 @@ function Builder({ w, world, change }: { w: MyWorkout | undefined; world: Member
           : <p className="hint">A workout holds up to {BUILT_MAX.rows} exercises.</p>}
         <div className="row-actions">
           <button type="submit" className="btn-red" disabled={a.busy}>{a.busy ? "Saving…" : w ? "Save changes" : "Save workout"}</button>
-          <a className="btn-line" href={w ? builtHref(w.title) : MINE_HREF} onClick={onLink}>Cancel</a>
+          <a className="btn-line" href={w ? builtHref(w.title) : MINE_HREF} onClick={onLinkUp}>Cancel</a>
         </div>
       </form>
       {w && <p className="hint">Changes don&rsquo;t reach copies you already shared.</p>}

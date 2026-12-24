@@ -16,12 +16,10 @@ import { onLink, type EventView } from "../lib/router";
 export function EventPlanPage({ id, view }: { id: string; view: EventView }) {
   const { t, err, status, clear } = usePlan(id, view === "door");
   useEffect(clear, [view]);
-  const back = <p className="back"><a href="/event-signups" onClick={onLink}>All events</a></p>;
-  if (!t) return <>{back}<h1>Event</h1>{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
+  if (!t) return <><h1>Event</h1>{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
   const { event } = t.p;
   return (
     <>
-      {back}
       <div className="page-head">
         <h1 className="as-written">{event.name}</h1>
         <p className="fresh">{EVENT_KIND_WORDS[event.kind]} · {fullDays(event.start, event.end)}</p>

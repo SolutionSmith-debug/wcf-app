@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { CONTACT_EMAIL } from "../legal/links";
-import { onLink } from "../lib/router";
 import "../styles/member-home.css";
 import { memberApi } from "./api";
 import { CallMe } from "./CallMe";
@@ -40,7 +39,6 @@ export function FromWcfPage({ onEnd, program }: { onEnd: (why: string) => void; 
         <p className="hint">In an emergency, call 911. For the Veterans Crisis Line, call 988 and press 1, or text 838255.</p>
       </section>
       {program && <CallMe onEnd={onEnd} folded />}
-      <p><a href="/member" onClick={onLink}>Back to your first page</a></p>
     </>
   );
 }

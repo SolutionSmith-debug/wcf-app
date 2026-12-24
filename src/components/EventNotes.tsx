@@ -110,7 +110,7 @@ export function NoteRow({ n, event, onRemove }: { n: EventNote; event: string | 
       {onRemove && (sure ? (
         <div className="row-actions" role="group" aria-label={`Remove the note about ${which}?`}>
           <span>Remove this note?</span>
-          <button type="button" className="btn-line" autoFocus disabled={busy} onClick={() => { setBusy(true); void onRemove().finally(() => { setBusy(false); setSure(false); }); }}>Remove it</button>
+          <button type="button" className="btn-stop" autoFocus disabled={busy} onClick={() => { setBusy(true); void onRemove().finally(() => { setBusy(false); setSure(false); }); }}>Remove it</button>
           <button type="button" className="link-btn" onClick={() => setSure(false)}>Keep it</button>
         </div>
       ) : <button type="button" className="link-btn" onClick={() => setSure(true)}>Remove<span className="sr-only"> the note about {which}</span></button>)}

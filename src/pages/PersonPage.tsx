@@ -1,10 +1,8 @@
 import "../styles/person.css";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api, errorText } from "../lib/api";
-import { backTo } from "../lib/back";
 import { HIGH_RISK, isLate, lastDate, mostUrgentFirst, reasonWords, statusWords } from "../lib/followups";
 import { ago, dueDate, shortDate, todayEt } from "../lib/format";
-import { onLink } from "../lib/router";
 import { classWords, standing, stepsLine, type Fact } from "../lib/standing";
 import { mayTake } from "../lib/tracks";
 import { useData } from "../lib/useData";
@@ -31,7 +29,6 @@ export function PersonPage({ id }: { id: string }) {
   const { data, err, reload } = useData<PersonData>(() => api.person(id), id, { keep: true });
   const timeline = useData(() => api.timeline(id), id, { keep: true });
   const [staff, setStaff] = useState<StaffMember[] | null>(null);
-  const back = useMemo(() => backTo(history.state), [id]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Follow-ups saved on this visit stay where they are, so the answer and "How long did that take?" can be read.
   const [touched, setTouched] = useState<string[]>([]);
   useEffect(() => setTouched([]), [id]);
@@ -47,8 +44,7 @@ export function PersonPage({ id }: { id: string }) {
     timeline.reload();
   };
 
-  const backLink = <p className="back"><a href={back.href} onClick={onLink}>{back.label}</a></p>;
-  if (!data) return <>{backLink}{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
+  if (!data) return <>{err ? <p className="error" role="alert">{err}</p> : <p className="empty">Loading…</p>}</>;
   const p = data.person;
   const place = [p.city, p.state].filter(Boolean).join(", ");
   // Volunteers and donors have records too: with nothing on file in a program they get no checklist.
@@ -62,7 +58,6 @@ export function PersonPage({ id }: { id: string }) {
 
   return (
     <>
-      {backLink}
       <div className="page-head person-head">
         <h1 className="as-written">{p.name}</h1>
         <p className="contact">

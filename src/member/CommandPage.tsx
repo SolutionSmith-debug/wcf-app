@@ -11,13 +11,11 @@ export function CommandPage({ slug, log, onLevel, onEnd }: {
   slug: string; log: PracticeLog; onLevel: (dog: string, skill: string, level: CommandLevel) => void; onEnd: (why: string) => void;
 }) {
   const skill = log.skills.find((k) => commandSlug(k) === slug);
-  const back = <p className="back"><a href="/member/practice" onClick={onLink}>Practice log</a></p>;
-  if (!skill) return <>{back}<h1>Practice log</h1><p className="notice-plain">That command isn&rsquo;t on WCF&rsquo;s list any more.</p></>;
+  if (!skill) return <><h1>Practice log</h1><p className="notice-plain">That command isn&rsquo;t on WCF&rsquo;s list any more.</p></>;
   const info = log.commands[skill];
   const times = log.sessions.filter((s) => s.skills.includes(skill));
   return (
     <>
-      {back}
       <h1>{skill}</h1>
       {info && <Guide info={info} />}
       {info?.lesson ? <CommandLesson skill={skill} slug={slug} onEnd={onEnd} /> : !info?.about && !info?.video && typeof info?.module !== "number" && (

@@ -226,7 +226,7 @@ function Entry({ w, onRemoved }: { w: LoggedWorkout; onRemoved: (ref: string) =>
       <div className="row-actions">
         {!sure ? <button type="button" className="link-btn" onClick={() => setSure(true)}>Take back<span className="sr-only"> {title}</span></button> : (
           <>
-            <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.removeWorkout(w.ref); onRemoved(w.ref); })}>Yes, take it back</button>
+            <button type="button" className="btn-stop" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.removeWorkout(w.ref); onRemoved(w.ref); })}>Yes, take it back</button>
             <button type="button" className="btn-line" onClick={() => setSure(false)}>Keep it</button>
           </>
         )}

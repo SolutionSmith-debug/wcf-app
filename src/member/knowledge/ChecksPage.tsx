@@ -108,7 +108,6 @@ function WeekPage({ week, onEnd }: { week: number; onEnd: (why: string) => void 
   const showForm = !!d && d.week.open && d.quiz.length > 0 && (!shown || again);
   return (
     <>
-      <p className="back"><a href="/member/checks" onClick={onLink}>All weeks</a></p>
       <h1>Week {week} check</h1>
       {!d && !r.problem && <p className="empty">Loading…</p>}
       <Problem problem={r.problem} retry={r.retry} what="this check" />

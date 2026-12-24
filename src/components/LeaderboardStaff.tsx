@@ -111,7 +111,7 @@ function Posted({ r, busy, run }: { r: StaffResult; busy: boolean; run: Run }) {
       <div className="row-actions">
         {!sure ? <button type="button" className="link-btn" onClick={() => setSure(true)}>Take off<span className="sr-only">: {r.name}, {what(r)}</span></button> : (
           <>
-            <button type="button" className="btn-line" disabled={busy} onClick={() => run(r, "down", `Taken off. ${r.name} can see that it was.`)}>Yes, take it off</button>
+            <button type="button" className="btn-stop" disabled={busy} onClick={() => run(r, "down", `Taken off. ${r.name} can see that it was.`)}>Yes, take it off</button>
             <button type="button" className="link-btn" onClick={() => setSure(false)}>Keep it</button>
           </>
         )}

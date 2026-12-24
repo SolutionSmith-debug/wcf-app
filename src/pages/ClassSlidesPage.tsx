@@ -3,7 +3,7 @@ import "../styles/run-class.css";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { shortDate, timeOfDay } from "../lib/format";
 import { FILE_MAX, PptxError, readPptx, type ReadDeck } from "../lib/pptx";
-import { navigate, onLink } from "../lib/router";
+import { navigate } from "../lib/router";
 import { DECK_TITLE_MAX, NOTES_MAX, SLIDES_MAX, TEXT_MAX, TITLE_MAX, WEEKS, blankSlide, fit, type Deck, type Slide } from "../lib/run-class";
 import { runApi, runErrorText, slidePicture } from "../lib/run-class-api";
 import { ApiError } from "../lib/api";
@@ -93,7 +93,6 @@ export function ClassSlidesPage({ week }: { week: number }) {
   const row = d?.rows[at];
   return (
     <>
-      <p className="back no-print"><a href="/resiliency/run" onClick={onLink}>Back to Run a class</a></p>
       <div className="page-head no-print">
         <h1>Week {week} slides</h1>
         <p className="fresh">Every class uses these.{deck?.savedOn && <> Last changed {shortDate(deck.savedOn)}, {timeOfDay(deck.savedOn)}{deck.by && ` by ${deck.by}`}.</>}</p>
