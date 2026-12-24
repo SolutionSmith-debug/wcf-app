@@ -107,33 +107,33 @@ private class WCF_PersonMergeTest {
             'agreed' => agreed.Id, 'said' => said.Id, 'kin' => kin.Id };
     }
     static void allOn(Map<String, Id> x, Id person, String stage) {
-        System.assertEquals(person, [SELECT WhoId FROM Task WHERE Id = :x.get('task')].WhoId, stage);
-        System.assertEquals(person, [SELECT Contact__c FROM Assessment_Result__c WHERE Id = :x.get('check')].Contact__c, stage);
-        System.assertEquals(person, [SELECT Contact__c FROM WCF_Program__c WHERE Id = :x.get('program')].Contact__c, stage);
-        System.assertEquals(person, [SELECT Contact__c FROM Program_Enrollment__c WHERE Id = :x.get('class')].Contact__c, stage);
-        System.assertEquals(person, [SELECT Contact__c FROM WCF_Time_Entry__c WHERE Id = :x.get('time')].Contact__c, stage);
-        System.assertEquals(person, [SELECT Contact__c FROM WCF_Volunteer_Agreement__c WHERE Id = :x.get('agreed')].Contact__c, stage);
-        System.assertEquals(person, [SELECT Contact__c FROM WCF_Event_Note__c WHERE Id = :x.get('said')].Contact__c, stage);
-        System.assertEquals(person, [SELECT GW_Volunteers__Contact__c FROM GW_Volunteers__Volunteer_Hours__c WHERE Work_Details__c = 'Helped out'].GW_Volunteers__Contact__c, stage);
-        // One query for the community's, the classes' and the Fitness page's records, so the 100 a test may use go to the merge.
-        Contact them = [SELECT (SELECT Id FROM WCF_Community_Posts__r), (SELECT Id FROM WCF_Community_Memberships__r), (SELECT Id FROM WCF_Community_Choices__r), (SELECT Id FROM WCF_Conversations_A__r),
+        // One query for everything that hangs on the person, so the 100 a test may use go to the merge.
+        Contact them = [SELECT (SELECT Id FROM Tasks), (SELECT Id FROM Assessment_Results__r), (SELECT Id FROM WCF_Programs__r), (SELECT Id FROM Program_Enrollments__r),
+            (SELECT Id FROM WCF_Time_Entries__r), (SELECT Id FROM WCF_Volunteer_Agreements__r), (SELECT Id FROM WCF_Event_Notes__r), (SELECT Id FROM npsp__Opportunities__r),
+            (SELECT Id FROM GW_Volunteers__Volunteer_Hours__r WHERE Work_Details__c = 'Helped out'), (SELECT Id FROM Notes), (SELECT Id FROM Attachments),
+            (SELECT Id, CampaignId FROM CampaignMembers), (SELECT Id FROM npe4__Relationships__r WHERE npe4__RelatedContact__c = :x.get('kin')),
+            (SELECT Id FROM WCF_Community_Posts__r), (SELECT Id FROM WCF_Community_Memberships__r), (SELECT Id FROM WCF_Community_Choices__r), (SELECT Id FROM WCF_Conversations_A__r),
             (SELECT Id FROM WCF_Conversations_B__r), (SELECT Id FROM WCF_Community_Messages__r), (SELECT Id FROM WCF_Community_Blocks__r), (SELECT Id FROM WCF_Community_Blocked__r),
             (SELECT Id FROM WCF_Class_Notes__r), (SELECT Id FROM WCF_Form_Times__r), (SELECT Id FROM Seat_Offers__r),
             (SELECT Id FROM WCF_Workout_Logs__r), (SELECT Id FROM WCF_Challenge_Entries__r), (SELECT Id FROM WCF_Fitness_Choices__r) FROM Contact WHERE Id = :person];
-        for (String what : new List<String>{ 'WCF_Community_Posts__r', 'WCF_Community_Memberships__r', 'WCF_Community_Choices__r', 'WCF_Conversations_A__r',
+        Map<String, String> same = new Map<String, String>{ 'task' => 'Tasks', 'check' => 'Assessment_Results__r', 'program' => 'WCF_Programs__r', 'class' => 'Program_Enrollments__r',
+            'time' => 'WCF_Time_Entries__r', 'agreed' => 'WCF_Volunteer_Agreements__r', 'said' => 'WCF_Event_Notes__r', 'gift' => 'npsp__Opportunities__r' };
+        for (String what : same.keySet()) System.assert(new Map<Id, SObject>(kids(them, same.get(what))).containsKey(x.get(what)), stage + ' ' + what);
+        for (String what : new List<String>{ 'GW_Volunteers__Volunteer_Hours__r', 'Notes', 'Attachments', 'npe4__Relationships__r',
+                'WCF_Community_Posts__r', 'WCF_Community_Memberships__r', 'WCF_Community_Choices__r', 'WCF_Conversations_A__r',
                 'WCF_Conversations_B__r', 'WCF_Community_Messages__r', 'WCF_Community_Blocks__r', 'WCF_Community_Blocked__r',
                 'WCF_Class_Notes__r', 'WCF_Form_Times__r', 'Seat_Offers__r',
                 'WCF_Workout_Logs__r', 'WCF_Challenge_Entries__r', 'WCF_Fitness_Choices__r' })
-            System.assertEquals(1, them.getSObjects(what) == null ? 0 : them.getSObjects(what).size(), stage + ' ' + what);
-        System.assertEquals(person, [SELECT npsp__Primary_Contact__c FROM Opportunity WHERE Id = :x.get('gift')].npsp__Primary_Contact__c, stage);
-        System.assertEquals(1, [SELECT COUNT() FROM Note WHERE ParentId = :person], stage);
-        System.assertEquals(1, [SELECT COUNT() FROM Attachment WHERE ParentId = :person], stage);
+            System.assertEquals(1, kids(them, what).size(), stage + ' ' + what);
+        for (String which : new List<String>{ 'only', 'both' }) {
+            Integer signUps = 0;
+            for (SObject cm : kids(them, 'CampaignMembers')) if ((Id) cm.get('CampaignId') == x.get(which)) signUps++;
+            System.assertEquals(1, signUps, stage + ' ' + which);
+        }
         // Salesforce moves the file links itself, after the transaction, so a test sees them only once the app has put them back.
         if (stage != 'merged') System.assertEquals(1, [SELECT COUNT() FROM ContentDocumentLink WHERE LinkedEntityId = :person], stage);
-        System.assertEquals(1, [SELECT COUNT() FROM CampaignMember WHERE ContactId = :person AND CampaignId = :x.get('only')], stage);
-        System.assertEquals(1, [SELECT COUNT() FROM CampaignMember WHERE ContactId = :person AND CampaignId = :x.get('both')], stage);
-        System.assertEquals(1, [SELECT COUNT() FROM npe4__Relationship__c WHERE npe4__Contact__c = :person AND npe4__RelatedContact__c = :x.get('kin')], stage);
     }
+    static List<SObject> kids(Contact them, String what) { List<SObject> rows = them.getSObjects(what); return rows == null ? new List<SObject>() : rows; }
 
     @IsTest
     static void nothingMergesWithoutSomeoneElsesApproval() {
