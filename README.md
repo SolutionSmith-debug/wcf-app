@@ -57,6 +57,9 @@ Salesforce test fails nothing is saved there and the site isn't touched. It can'
   `LETTERFIX_KEY`, `LETTERFIX_CLIENT_ID`, `LETTERFIX_USERNAME`, `DOG3D_KEY` (reads the private repository with `public/dog3d`),
   `DEV_SITE_CONFIG`. The logs are public, so the job never prints a setting.
 - **The tag `dev-site`** is the commit both now hold. After a release from the Mac, move it by hand.
+- **Access given by hand in LetterFix** has to be in the repository too: saving a permission set replaces all of it, so a release
+  stops if LetterFix holds something the file doesn't (`scripts/letterfix-kept.mjs`).
+- **A change to the 3D dog** goes to that private repository as well as the Mac.
 - **Rehearse** with Actions > release > Run workflow: it signs in everywhere and sends nothing.
 - **By hand still:** deleting something from LetterFix, giving a role, scheduling a job, sample data, anything in Production.
 

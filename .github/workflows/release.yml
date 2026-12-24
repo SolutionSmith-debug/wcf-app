@@ -62,6 +62,7 @@ jobs:
           since=$(git rev-parse --verify -q "refs/tags/dev-site^{commit}") || { echo "There is no dev-site tag, so what is already in LetterFix isn't known."; exit 1; }
           git merge-base --is-ancestor "$since" HEAD || { echo "The dev-site tag isn't on main."; exit 1; }
           node scripts/letterfix-changes.mjs "$since"
+          echo "since=$since" >> "$GITHUB_OUTPUT"
           if [ -s letterfix-args.txt ]; then echo "save=1" >> "$GITHUB_OUTPUT"; fi
       - name: Sign in to LetterFix
         env:
@@ -77,6 +78,9 @@ jobs:
           [ "$ok" = 0 ] || { echo "LetterFix refused the sign-in."; exit 1; }
           sf data query --target-org letterfix --json --query "SELECT IsSandbox FROM Organization" > "$RUNNER_TEMP/org.json" 2>/dev/null
           node -e 'if (JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).result.records[0].IsSandbox !== true) { console.error("This is not a sandbox."); process.exit(1); }' "$RUNNER_TEMP/org.json"
+      - name: Nothing given by hand in LetterFix would be lost
+        if: steps.sf.outputs.save == '1'
+        run: node scripts/letterfix-kept.mjs ${{ steps.sf.outputs.since }}
       - name: Save to LetterFix, with tests
         if: steps.sf.outputs.save == '1'
         run: |
