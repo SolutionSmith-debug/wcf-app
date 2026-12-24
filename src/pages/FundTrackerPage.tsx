@@ -128,7 +128,7 @@ function Used({ reports }: { reports: StaffReport[] }) {
         <AsTable caption="Every set of figures, newest first" head={["Period", "Spent", ...PARTS.map((p) => PART_NAME[p]), "Donors see it"]}
           rows={reports.map((x) => ({ key: x.id, cells: [x.period, money(totalOf(x)), ...PARTS.map((p) => `${money(part(x, p))} (${percentOf(part(x, p), totalOf(x))})`), x.status === "Published" ? "Yes" : "No, a draft"] }))} />
       )}
-      <p className="hint use-change"><a href={FIGURES} onClick={onLink}>Change these on Donor pages</a></p>
+      <p className="hint use-change"><a className="go" href={FIGURES} onClick={onLink}>Change these on Donor pages</a></p>
     </Section>
   );
 }

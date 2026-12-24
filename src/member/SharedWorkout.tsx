@@ -25,7 +25,7 @@ export function SharedWorkout({ w, mine, canSave }: { w: BuiltWorkout; mine: boo
           {a.busy ? "Saving…" : "Save a copy"}<span className="sr-only">: {w.title}</span>
         </button>
       )}
-      {saved && <p><a href={builtHref(w.title)} onClick={onLink}>Open it in My workouts</a></p>}
+      {saved && <p><a className="go" href={builtHref(w.title)} onClick={onLink}>Open it in My workouts</a></p>}
     </section>
   );
 }

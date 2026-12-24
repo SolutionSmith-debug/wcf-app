@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type 
 import { FitnessCard } from "../components/FitnessCard";
 import { useFirst } from "../components/FirstRows";
 import { Careful, DayTable, HardWords, HowTo } from "../components/LiftViews";
+import { Icon } from "../components/Icon";
 import { ApiError } from "../lib/api";
 import { BACK_DAYS, NO_WORDS, type Effort } from "../lib/fitness";
 import { shortDate, titleClass, todayEt } from "../lib/format";
@@ -97,7 +98,7 @@ function Programs({ w }: { w: World }) {
         })}
       </ul>
       {more}
-      {w.exercises.length > 0 && <p><a href="/member/fitness/exercises" onClick={onLink}>See all {w.exercises.length} exercises</a></p>}
+      {w.exercises.length > 0 && <p><a className="go" href="/member/fitness/exercises" onClick={onLink}>See all {w.exercises.length} exercises</a></p>}
       <section className="panel" aria-labelledby={`${id}-own`}>
         <div className="panel-head"><h2 id={`${id}-own`}>Want your own workout in here?</h2></div>
         <p>Email it to WCF Admin at <a href={`mailto:${w.mail}?subject=${encodeURIComponent("Add my workout to the app")}`}>{w.mail}</a>. A spreadsheet, a photo or a typed list all work.</p>
@@ -129,7 +130,7 @@ function OneProgram({ p, w, setLifts }: { p: Program; w: World; setLifts: SetLif
         {next ? (
           <>
             <p><strong>Week {next.week}, day {next.day}</strong>: {p.weeks[next.week - 1]!.days[next.day - 1]!.name}</p>
-            <a className="btn-red" href={programHref(p.title, next.week, next.day)} onClick={onLink}>Open this day</a>
+            <a className="btn-red" href={programHref(p.title, next.week, next.day)} onClick={onLink}><Icon name="dumbbell" />Open this day</a>
           </>
         ) : <p>That&rsquo;s the whole program. Good work. You can start it over below, with what you lifted this time to go by.</p>}
       </section>
@@ -149,10 +150,10 @@ function OneProgram({ p, w, setLifts }: { p: Program; w: World; setLifts: SetLif
           const done = doneIn(p, w.lifts, week, k + 1);
           return (
             <div key={`${week}-${k}`} className="lift-block">
-              <h3><a href={programHref(p.title, week, k + 1)} onClick={onLink}>Day {k + 1}: {d.name}</a></h3>
+              <h3><a className="go" href={programHref(p.title, week, k + 1)} onClick={onLink}>Day {k + 1}: {d.name}</a></h3>
               {done > 0 && <p className="sent-meta">{done === d.rows.length ? "All logged" : `${done} of ${d.rows.length} exercises logged`}</p>}
               <DayTable day={d} caption={`Week ${week}, day ${k + 1}: ${d.name}`}
-                link={(r, slot) => <a href={programHref(p.title, week, k + 1, slot)} onClick={onLink}>{r.exercise}</a>} />
+                link={(r, slot) => <a className="go" href={programHref(p.title, week, k + 1, slot)} onClick={onLink}>{r.exercise}</a>} />
             </div>
           );
         })}
@@ -201,17 +202,17 @@ function OneDay({ p, w, week, day, onDid }: Here & { onDid: (p: LiftDone) => voi
       <p className="lede-sub">Week {week}, day {day}. Open an exercise to see how it&rsquo;s done and write down your sets.</p>
       <section className="panel" aria-label="Exercises">
         <DayTable day={d} caption={`Week ${week}, day ${day}: ${d.name}`}
-          link={(r, slot) => <a href={programHref(p.title, week, day, slot)} onClick={onLink}>{r.exercise}</a>}
+          link={(r, slot) => <a className="go" href={programHref(p.title, week, day, slot)} onClick={onLink}>{r.exercise}</a>}
           logged={(r, slot) => {
             const l = liftAt(w.lifts, p.ref, week, day, slot, r.exercise);
-            return l ? <strong>{setsText(l.sets, timed(r.reps))}</strong> : <a href={programHref(p.title, week, day, slot)} onClick={onLink}>Log sets<span className="sr-only">: {r.exercise}</span></a>;
+            return l ? <strong>{setsText(l.sets, timed(r.reps))}</strong> : <a className="btn-line" href={programHref(p.title, week, day, slot)} onClick={onLink}>Log sets<span className="sr-only">: {r.exercise}</span></a>;
           }} />
         <HardWords weeks={[{ days: [d] }]} />
       </section>
       <section className="panel" aria-labelledby="done-h">
         <div className="panel-head"><h2 id="done-h">{done === d.rows.length ? "Every exercise logged. Good work" : "When you’re done"}</h2></div>
         <p>Add the workout to your log, so it counts in your weeks and your challenges.</p>
-        <button type="button" className="btn-red" onClick={() => onDid(p)}>Add it to my log</button>
+        <button type="button" className="btn-red" onClick={() => onDid(p)}><Icon name="dumbbell" />Add it to my log</button>
       </section>
       <div className="row-actions">{go(all[at - 1], "Day before")}{go(all[at + 1], "Next day")}</div>
       <Private />
@@ -353,7 +354,7 @@ function AllExercises({ w }: { w: World }) {
       <p className="lede-sub">How to do each one, with a video.</p>
       <div className="field"><label htmlFor={id}>Find an exercise</label><input id={id} type="search" autoComplete="off" maxLength={60} value={find} onChange={(e) => setFind(e.target.value)} /></div>
       <p className="hint" role="status">{hits.length === 1 ? "1 exercise" : `${hits.length} exercises`}</p>
-      <ul className="sent">{shown.map((x) => <li key={x.title}><p><a href={exerciseHref(x.title)} onClick={onLink}><strong>{x.title}</strong></a></p><p className="sent-meta">{x.about}</p></li>)}</ul>
+      <ul className="sent">{shown.map((x) => <li key={x.title}><p><a className="go" href={exerciseHref(x.title)} onClick={onLink}>{x.title}</a></p><p className="sent-meta">{x.about}</p></li>)}</ul>
       {more}
     </>
   );

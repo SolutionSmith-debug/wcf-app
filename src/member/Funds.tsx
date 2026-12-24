@@ -52,7 +52,7 @@ function Monthly({ g, l, home }: { g: MonthlyGift; l: Sponsorship | null; home: 
       )}
       {/* Funded or closed: what donors were told would happen, and never why. */}
       {l && l.state !== "open" && <p>{l.title} {l.state === "funded" ? "has reached its goal" : "isn’t open for new gifts any more"}. What happens to your next gifts: {l.fallback ?? "WCF uses them for its programs."}</p>}
-      {l && home && l.media.length > 0 && <p><a href={`/member/sponsor#${cardId(l.code)}`} onClick={onLink}>See photos of what gifts to {l.title} pay for</a></p>}
+      {l && home && l.media.length > 0 && <p><a className="go" href={`/member/sponsor#${cardId(l.code)}`} onClick={onLink}>See photos of what gifts to {l.title} pay for</a></p>}
     </>
   );
 }

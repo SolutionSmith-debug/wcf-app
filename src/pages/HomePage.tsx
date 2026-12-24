@@ -89,7 +89,7 @@ function Today({ d, missing, items, waiting, safety }: { d: TodoData | null; mis
     <section className="panel" aria-labelledby="today-h" aria-busy={!d && waiting}>
       <div className="panel-head">
         <h2 id="today-h">Needs you today</h2>
-        <a href="/work?filter=all" onClick={onLink} className="see-all">All open follow-ups</a>
+        <a href="/work?filter=all" onClick={onLink} className="go see-all">All open follow-ups</a>
       </div>
       {!d && waiting && <p className="empty">Loading…</p>}
       {missing && <p className="error" role="alert">Couldn&rsquo;t check follow-ups just now. Refresh to try again.</p>}
@@ -142,7 +142,7 @@ function Rest({ d, shop, shopWait }: { d: TodoData; shop: TodoShop | null; shopW
     <section className="panel" aria-labelledby="rest-h">
       <div className="panel-head">
         <h2 id="rest-h">Everything else waiting</h2>
-        <a href="/work" onClick={onLink} className="see-all">See each one</a>
+        <a href="/work" onClick={onLink} className="go see-all">See each one</a>
       </div>
       {d.listFailed && <p className="error" role="alert">Only follow-ups, dog records and app accounts could be checked just now. Refresh to try the rest again.</p>}
       {failed.length > 0 && <p className="error" role="alert">Couldn&rsquo;t check just now: {failed.join(", ")}. Everything else is up to date.</p>}
@@ -156,7 +156,7 @@ function Rest({ d, shop, shopWait }: { d: TodoData; shop: TodoShop | null; shopW
                 <ul>
                   {r.lines.map((l) => (
                     <li key={l.text}>
-                      <a href={l.href} onClick={onLink}>{l.text}</a>
+                      <a className="go" href={l.href} onClick={onLink}>{l.text}</a>
                       {l.late > 0 && <span className="tag-overdue">{l.late === l.count ? "Late" : `${l.late} late`}</span>}
                     </li>
                   ))}
