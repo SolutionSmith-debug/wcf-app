@@ -58,7 +58,7 @@ function Hours({ waiting: w }: { waiting: Waiting }) {
         <div className="ev-stat"><span className="ev-n">{num(t.hoursYear)}</span><span className="ev-l">hours in the last 12 months</span></div>
         <div className="ev-stat"><span className="ev-n">{num(t.hoursMonth)}</span><span className="ev-l">hours in the last 30 days</span></div>
         <div className="ev-stat"><span className="ev-n">{t.volunteersYear}</span><span className="ev-l">volunteers in 12 months</span></div>
-        {t.hoursToFill > 0 && <div className="ev-stat"><span className="ev-n">{t.hoursToFill}</span><span className="ev-l"><a href={toFill(log)} onClick={onLink}>{t.hoursToFill === 1 ? "check-in" : "check-ins"} without hours</a></span></div>}
+        {t.hoursToFill > 0 && <div className="ev-stat"><span className="ev-n">{t.hoursToFill}</span><span className="ev-l"><a className="link-btn" href={toFill(log)} onClick={onLink}>{t.hoursToFill === 1 ? "check-in" : "check-ins"} without hours</a></span></div>}
       </div>
 
       {w.d || w.closed || w.err ? <OneVolunteer log={log} approves={w.d !== null} sign={w.sign} onLog={setLog} onChanged={(x) => { w.set(x); reload(); }} />

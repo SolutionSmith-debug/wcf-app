@@ -172,7 +172,7 @@ export function EventSignupsPersonPage({ id }: { id: string }) {
     <>
       <div className="page-head">
         <h1 className="as-written">{p.name}</h1>
-        <p className="fresh">{[p.hours > 0 ? `${hoursWords(p.hours)} given` : "No volunteer hours yet", p.agreedOn ? `agreed to the volunteer policies ${fullDay(p.agreedOn)}` : "no volunteer agreement saved"].join(" · ")}. <a href={`/person/${p.personId}`} onClick={onLink}>Open their record</a></p>
+        <p className="fresh">{[p.hours > 0 ? `${hoursWords(p.hours)} given` : "No volunteer hours yet", p.agreedOn ? `agreed to the volunteer policies ${fullDay(p.agreedOn)}` : "no volunteer agreement saved"].join(" · ")}. <a className="link-btn" href={`/person/${p.personId}`} onClick={onLink}>Open their record</a></p>
       </div>
       {types.length > 0 && <p className="es-first"><strong>Ask first for:</strong> {types.join(", ")}</p>}
       <Said text={msg} />

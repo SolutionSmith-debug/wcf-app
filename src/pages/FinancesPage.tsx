@@ -174,7 +174,7 @@ function Display({ d, period, source }: { d: Received; period: Period; source: s
           <p className="fin-wait"><i className="part p-open" aria-hidden="true" />{" "}
             <span>
               <b>{money(waiting.amount)} isn&rsquo;t sorted yet.</b> Nobody has said if {waiting.count === 1 ? "this payment was a gift" : `these ${count(waiting.count)} payments were gifts`} or something else, so it is kept apart.
-              {d.canSort && <> <a href="/development/giving#giving-check" onClick={onLink}>Open payments to sort</a></>}
+              {d.canSort && <> <a className="link-btn" href="/development/giving#giving-check" onClick={onLink}>Open payments to sort</a></>}
             </span>
           </p>
         )}

@@ -3,7 +3,6 @@ import { CHAT_LABEL, SETTING_ERRORS, type AlertSave, type AlertSettingRow, type 
 import { alertsApi } from "../lib/alerts-api";
 import { ApiError, errorText } from "../lib/api";
 import { shortDate, timeOfDay } from "../lib/format";
-import { onLink } from "../lib/router";
 import { Section } from "../components/Section";
 
 function saveError(e: unknown): string {
@@ -31,7 +30,6 @@ export function AlertSettingsPage() {
 
   const head = (
     <div className="page-head">
-      <p><a href="/alerts" onClick={onLink}>&larr; Alerts</a></p>
       <h1>Alerts and reports settings</h1>
       <p className="fresh">Who gets which alerts in the app, and which report emails go out, with what, to whom.{d?.asOf && <> Updated {timeOfDay(d.asOf)}.</>}</p>
     </div>

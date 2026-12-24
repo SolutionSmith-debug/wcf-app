@@ -125,7 +125,7 @@ function Display({ d, view }: { d: VolunteerMap; view: VolunteersView }) {
               ))}
             </ul>
             {where === "fl" && total - florida - unknown > 0 && <p className="vm-more"><b>{total - florida - unknown}</b> more outside Florida. <button type="button" className="link-btn" onClick={() => go({ where: "us", area: null })}>See the U.S. map</button></p>}
-            {unknown > 0 && <p className="vm-more"><b>{unknown}</b> with no address or phone to go by. <a href={find(NOWHERE)} onClick={onLink}>See who</a></p>}
+            {unknown > 0 && <p className="vm-more"><b>{unknown}</b> with no address or phone to go by. <a className="link-btn" href={find(NOWHERE)} onClick={onLink}>See who</a></p>}
             {where === "fl" && none.length > 0 && <p className="vm-more muted">Nobody yet in {list(none.map((a) => a.short))}.</p>}
           </div>
         </div>
@@ -230,7 +230,7 @@ function Gaps({ skills }: { skills: { name: string; n: number }[] }) {
           <h3 className="vm-h3">Nobody yet</h3>
           {none.length ? <ul className="vm-tags">{none.map((s) => <li key={s.name}>{s.name}</li>)}</ul> : <p className="muted">Every skill has at least one person.</p>}
           <h3 className="vm-h3">Only one person</h3>
-          {one.length ? <ul className="vm-tags">{one.map((s) => <li key={s.name}><a href={volunteersHref({ tab: "people", skill: s.name })} onClick={onLink}>{s.name}</a></li>)}</ul> : <p className="muted">None: the rest have two or more.</p>}
+          {one.length ? <ul className="vm-tags">{one.map((s) => <li key={s.name}><a className="link-btn" href={volunteersHref({ tab: "people", skill: s.name })} onClick={onLink}>{s.name}</a></li>)}</ul> : <p className="muted">None: the rest have two or more.</p>}
         </>
       )}
     </Section>

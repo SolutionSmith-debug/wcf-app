@@ -123,14 +123,14 @@ function CohortParts({ k, workbook, book, onEnd }: { k: Cohort; workbook: string
         <section className="panel" aria-labelledby="team-h">
           <div className="panel-head"><h2 id="team-h">Your team</h2></div>
           <p>You&rsquo;re on team <strong>{k.team}</strong>.</p>
-          {k.teamChatUrl && <p><OutLink href={k.teamChatUrl} what="Google Chat, opens in a new tab">Open your team chat</OutLink></p>}
+          {k.teamChatUrl && <p><OutLink className="go" href={k.teamChatUrl} what="Google Chat, opens in a new tab">Open your team chat</OutLink></p>}
         </section>
       )}
 
       <Classmates team={k.team} finished={done} onEnd={onEnd} />
 
       {book ? (
-        <WorkbookPanel onEnd={onEnd} pdf={workbook && <p><OutLink href={workbook} what="PDF, opens in a new tab">Download the paper workbook</OutLink></p>} />
+        <WorkbookPanel onEnd={onEnd} pdf={workbook && <p><OutLink className="go" href={workbook} what="PDF, opens in a new tab">Download the paper workbook</OutLink></p>} />
       ) : workbook && (
         <section className="panel" aria-labelledby="book-h">
           <div className="panel-head"><h2 id="book-h">Workbook</h2></div>

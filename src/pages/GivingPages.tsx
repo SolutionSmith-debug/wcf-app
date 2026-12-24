@@ -211,7 +211,6 @@ export function GivingDonorPage({ id }: { id: string }) {
   return (
     <>
       <DevelopmentHead view="giving" title={d ? d.name || "Unknown donor" : "Giving history"} />
-      <p><a href="/development/giving" onClick={onLink}>Back to giving histories</a></p>
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (

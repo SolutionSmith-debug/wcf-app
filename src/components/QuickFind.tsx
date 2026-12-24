@@ -113,7 +113,7 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
 
   return (
     <>
-      <button type="button" className="link-btn find-btn" onClick={show} aria-keyshortcuts={slash ? "Control+K Meta+K /" : "Control+K Meta+K"}>
+      <button type="button" className="find-btn" onClick={show} aria-keyshortcuts={slash ? "Control+K Meta+K /" : "Control+K Meta+K"}>
         <Icon name="search" size={18} /><span className="find-word">Search</span><span className="find-keys" aria-hidden="true">{KEY_LABEL}</span>
       </button>
       {/* Outside the dark header, so it takes the page's own colors. */}

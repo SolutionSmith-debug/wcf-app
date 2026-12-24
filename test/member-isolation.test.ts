@@ -4083,7 +4083,7 @@ describe("the workbook: a member reaches only what they wrote", () => {
   it("logs the step and never the words", async () => {
     world();
     const a = await join(CONTACT_A, "ann@example.org", ew);
-    for (const x of [good, { ...good, kind: "Note", shared: false }, { ...good, kind: "Thought", topic: "What stood out" }]) expect((await a.post(`${W}/save`, x)).status).toBe(200);
+    for (const x of [good, { ...good, kind: "Note" }, { ...good, kind: "Thought", topic: "What stood out" }]) expect((await a.post(`${W}/save`, x)).status).toBe(200);
     const { results } = await env.DB.prepare("SELECT detail FROM audit_log WHERE action = 'member.workbook'").all<{ detail: string }>();
     expect(results.map((x) => x.detail)).toEqual(["question asked", "note saved", "thought sent"]);
   });

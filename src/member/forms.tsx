@@ -127,7 +127,7 @@ export function Reset({ onIn }: { onIn: () => Promise<void> }) {
           <div ref={bot.box} className="bot-box" />
           <button type="submit" className="btn-red" disabled={a.busy}>Send the code</button>
         </form>
-        <p className="after"><a href="/member/signin" onClick={onLink}>Back to sign-in</a></p>
+        <p className="after"><a className="go" href="/member/signin" onClick={onLink}>Back to sign-in</a></p>
       </MemberFrame>
     );
   }

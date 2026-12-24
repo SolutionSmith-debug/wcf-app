@@ -12,7 +12,6 @@
 
 .today-dog .pick-label { margin: 12px 0 6px; font-size: 15px; font-weight: 700; }
 .pick-skills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pick-skills .link-btn { min-height: 44px; padding: 0 4px; }
 .today-dog .chip { min-height: 44px; }
 .today-dog .quick { display: grid; grid-template-columns: repeat(6, minmax(0, 64px)); }
 .today-dog .quick .chip { padding: 6px 0; }
@@ -32,8 +31,8 @@
 .ask .hint { margin: 0; }
 
 .event-lines { list-style: none; margin: 0; padding: 0; }
-.event-lines li { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 0 10px; align-items: baseline; }
-.event-lines a { display: inline-block; padding: 10px 0; overflow-wrap: anywhere; }
+.event-lines li { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 0 10px; align-items: center; }
+.event-lines li + li { margin-top: 8px; }
 .event-lines .going { font-size: 15px; color: var(--soft); }
 
 /* A graduate's top box: the certificate's red corner, on black. */

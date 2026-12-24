@@ -88,9 +88,6 @@ input[type="file"]:disabled::file-selector-button { background: var(--off); colo
 .top .link-btn { color: #fff; white-space: nowrap; }
 .redbar { height: var(--bar); background: #DB0000; }
 .sample { background: #333; color: #fff; text-align: center; font-size: 13px; padding: 5px 12px; }
-.link-btn { background: none; border: 0; padding: 4px 2px; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; cursor: pointer; min-height: 32px; }
-.link-btn:hover { text-decoration-thickness: 3px; text-decoration-color: var(--red); }
-.link-btn:disabled { color: var(--muted); cursor: not-allowed; }
 
 /* staff layout: the header and the menu stay put, the page scrolls */
 .shell > .top { border-bottom: var(--bar) solid #DB0000; }
@@ -256,13 +253,14 @@ section.notice-plain > p { margin: 0 0 12px; }
    .btn-stop  the last step of deleting or taking something away: solid ink with a cross.
    .btn-back  leaves the page: red, its left end a point like the mark's. BackButton.tsx draws it at the top of a page, never beside a
               main button. .quiet is the step back inside a form, which does sit beside one: the same point as an ink frame.
-   .link-btn  a small action in a row of text: bold, with a heavy underline.
+   .link-btn  a small action beside or under some words (Change, Undo, Refresh): the same cut frame, small, with no arrow. Never a bare underline
+              (Seth, Dec 24 2026: "I don't want any basic links"). It works on a link too, in a tight row.
    .go        a link that opens something, wherever it stands on its own: a thin frame and the mark's arrow. An exercise, a day, "See all".
    .chip      one of a few choices, an answer or a filter. The one switched on is filled (Seth, Dec 24 2026: no more ovals).
    .dog-btn   the dog pages' own: a Malinois from the front, its words under it (DogHead.tsx).
    Tabs are plain words with a red bar, so they aren't taken for a button.
    The shape is drawn behind the words (::before is the face, ::after the frame), so the focus ring keeps its full outline. */
-.btn-red, .btn-line, .btn-stop, .btn-back, .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset, .go {
+.btn-red, .btn-line, .btn-stop, .btn-back, .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset, .go, .link-btn {
   --cut: 10px; --in: calc(var(--cut) + .83px);
   --cut-shape: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
   --cut-frame: polygon(evenodd, var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut), var(--cut) 0,
@@ -271,8 +269,8 @@ section.notice-plain > p { margin: 0 0 12px; }
   --w: 2px; --face: transparent; --frame: transparent;
   position: relative; isolation: isolate; border: 0; background: none;
 }
-:is(.btn-red, .btn-line, .btn-stop, .btn-back, .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--face); clip-path: var(--cut-shape); }
-:is(.btn-line, .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset)::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--frame); clip-path: var(--cut-frame); }
+:is(.btn-red, .btn-line, .btn-stop, .btn-back, .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset, .link-btn)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--face); clip-path: var(--cut-shape); }
+:is(.btn-line, .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset, .link-btn)::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--frame); clip-path: var(--cut-frame); }
 :is(.rh-toggle, .reading-help button, .om-reset, .chip, .go) { --cut: 8px; --w: 1.5px; }
 :is(.rh-toggle, .om-reset) { --frame: currentColor; }
 .chip { --face: var(--paper); --frame: var(--edge); }
@@ -286,6 +284,10 @@ section.notice-plain > p { margin: 0 0 12px; }
 .go:hover::after { translate: 3px 0; }
 @media (prefers-reduced-motion: no-preference) { .go::after { transition: translate .15s; } }
 :is(.member, .legal) .go { min-height: 44px; font-size: 16px; }
+.link-btn { --cut: 7px; --w: 1.5px; --frame: color-mix(in srgb, currentColor 62%, transparent); display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 4px 11px; color: inherit; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.25; text-align: left; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; vertical-align: middle; }
+.link-btn:hover { --frame: currentColor; --face: color-mix(in srgb, currentColor 14%, transparent); }
+.link-btn:disabled { --frame: var(--off); --face: transparent; color: var(--muted); cursor: not-allowed; }
+:is(.member, .legal) .link-btn { min-height: 44px; padding-inline: 14px; font-size: 15px; }
 .btn-red, .btn-line, .btn-stop, .btn-back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 20px; font: inherit; font-size: 15px; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer; }
 .btn-red, .btn-back { --face: #DB0000; color: #fff !important; text-transform: uppercase; letter-spacing: .08em; font-size: 14px; }
 :is(.btn-red, .btn-back):hover { --face: #8B0000; }
@@ -313,7 +315,7 @@ section.notice-plain > p { margin: 0 0 12px; }
 @media (pointer: fine) { .back .btn-back { min-height: 38px; padding-block: 7px; font-size: 13px; --tip: 14px; } }
 @media print { .back { display: none; } }
 /* Windows high contrast drops drawn shapes, so the browser's own frame comes back. */
-@media (forced-colors: active) { .btn-red, .btn-line, .btn-stop, .btn-back, .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset, .go { border: 1px solid ButtonText; } }
+@media (forced-colors: active) { .btn-red, .btn-line, .btn-stop, .btn-back, .chip, .rate-btn, .rh-toggle, .reading-help button, .om-reset, .go, .link-btn { border: 1px solid ButtonText; } }
 
 /* person */
 .contact { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; }
@@ -480,20 +482,21 @@ mark.hit { background: color-mix(in srgb, currentColor 16%, transparent); color:
 [data-text="3"] .rh-toggle { font-size: 19px; min-height: 48px; }
 [data-text="3"] .rh-aa { font-size: 23px; }
 @media (max-width: 760px) {
-  .top-tools { gap: 4px; }
+  .top-tools { gap: 6px; }
+  .member .top .link-btn { padding-inline: 10px; }
   .rh-toggle { min-height: 44px; padding: 4px 8px; gap: 6px; }
 }
 /* A narrow phone has no room for the words beside "Sign out" (or a notice page's links): the button keeps its name
    for screen readers. Larger text needs a wider screen for the same words. */
-@media (max-width: 389px) {
+@media (max-width: 411px) {
   .top-tools:has(.link-btn) .rh-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .top-tools:has(.link-btn) .rh-toggle { min-width: 44px; justify-content: center; }
 }
-@media (max-width: 419px) {
+@media (max-width: 441px) {
   [data-text="2"] .top-tools:has(.link-btn) .rh-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   [data-text="2"] .top-tools:has(.link-btn) .rh-toggle { min-width: 44px; justify-content: center; }
 }
-@media (max-width: 449px) {
+@media (max-width: 471px) {
   [data-text="3"] .top-tools:has(.link-btn) .rh-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   [data-text="3"] .top-tools:has(.link-btn) .rh-toggle { min-width: 48px; justify-content: center; }
 }
@@ -799,8 +802,8 @@ input.short { max-width: 8em; }
 details.more { margin-top: 6px; }
 
 /* One-tap session rating: five word buttons, the chosen one filled. 44px targets; wraps at phone width. */
-.s-actions { grid-column: 1 / -1; margin-top: 6px; }
-.s-check { margin: 6px 0 0; }
+.s-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 10px; margin-top: 10px; }
+.s-check { margin: 0; }
 .rate-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .rate-q { font-size: 14px; font-weight: 700; color: var(--soft); }
 .rate-btns { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1029,7 +1032,7 @@ table.scores .muted.small { display: block; font-weight: 400; }
 
 
 /* quick search (Ctrl+K, / or the header button): in the header it looks like the box it opens */
-.find-btn { display: inline-flex; align-items: center; gap: 8px; min-width: 232px; height: 38px; min-height: 0; padding: 0 8px 0 12px; background: #1F1F1F; border: 1px solid #4A4A4A; border-radius: var(--r2); color: #BDBEBF !important; text-decoration: none; }
+.find-btn { display: inline-flex; align-items: center; gap: 8px; min-width: 232px; height: 38px; min-height: 0; padding: 0 8px 0 12px; background: #1F1F1F; border: 1px solid #4A4A4A; border-radius: var(--r2); color: #BDBEBF !important; font: inherit; font-weight: 700; cursor: pointer; }
 .find-btn:hover { border-color: #8C8C8C; text-decoration: none; }
 .find-word { flex: 1; text-align: left; }
 .find-keys { font-size: 12px; border: 1px solid #4A4A4A; border-radius: var(--r1); padding: 1px 6px; color: #BDBEBF; }

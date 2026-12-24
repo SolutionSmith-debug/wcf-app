@@ -101,7 +101,7 @@ function Today({ d, missing, items, waiting, safety }: { d: TodoData | null; mis
           {items.map((i) => <TodayRow key={i.id} i={i} />)}
         </ul>
       )}
-      {others > 0 && <p className="count">{others} more follow-up{others === 1 ? " is" : "s are"} with other staff. <a href="/work?filter=all" onClick={onLink}>See who has them</a></p>}
+      {others > 0 && <p className="count">{others} more follow-up{others === 1 ? " is" : "s are"} with other staff. <a className="link-btn" href="/work?filter=all" onClick={onLink}>See who has them</a></p>}
       {safety?.flags && <SafetyRoles s={safety} />}
     </section>
   );
