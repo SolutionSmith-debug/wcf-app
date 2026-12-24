@@ -32,13 +32,14 @@ public without sharing class WCF_ForumContacts {
     static Boolean may(WCF_Community_Member__c m, Set<String> circle) { return circle != null && (circle.contains(FINISHED) || (m != null && m.Coach__c == true)); }
 
     /** Of these people, the ones on the list today. circles = WCF_MemberMessages.circles, which leaves out anyone taken out of the program. */
-    public static Set<Id> open(Set<Id> people, Map<Id, Set<String>> circles) {
-        Set<Id> out = new Set<Id>();
+    public static Set<Id> open(Set<Id> people, Map<Id, Set<String>> circles) { return onList(people, circles).keySet(); }
+    static Map<Id, WCF_Community_Member__c> onList(Set<Id> people, Map<Id, Set<String>> circles) {
+        Map<Id, WCF_Community_Member__c> out = new Map<Id, WCF_Community_Member__c>();
         if (people.isEmpty()) return out;
         Map<Id, WCF_Community_Member__c> all = rows(people);
         for (Id p : all.keySet()) {
             WCF_Community_Member__c m = all.get(p);
-            if (m.Open_To_Contact__c && m.Messages_On__c && may(m, circles.get(p))) out.add(p);
+            if (m.Open_To_Contact__c && m.Messages_On__c && may(m, circles.get(p))) out.put(p, m);
         }
         return out;
     }
@@ -75,11 +76,11 @@ public without sharing class WCF_ForumContacts {
         Set<Id> asked = new Set<Id>();
         for (WCF_Community_Member__c m : [SELECT Member__c FROM WCF_Community_Member__c WHERE Open_To_Contact__c = true AND Messages_On__c = true AND Member__c != null AND Member__c != :cid LIMIT 1000]) asked.add(m.Member__c);
         if (asked.isEmpty()) return out;
-        Set<Id> shown = open(asked, WCF_MemberMessages.circles(asked));
+        Map<Id, WCF_Community_Member__c> theirs = onList(asked, WCF_MemberMessages.circles(asked));
+        Set<Id> shown = new Set<Id>(theirs.keySet());
         for (WCF_Community_Block__c x : [SELECT Blocker__c, Blocked__c FROM WCF_Community_Block__c
                 WHERE (Blocker__c = :cid AND Blocked__c IN :shown) OR (Blocked__c = :cid AND Blocker__c IN :shown)])
             shown.remove(x.Blocker__c == cid ? x.Blocked__c : x.Blocker__c);
-        Map<Id, WCF_Community_Member__c> theirs = rows(shown);
         Map<Id, Id> photos = WCF_MemberPhoto.photosFor(shown);
         List<Object> rest = new List<Object>();
         for (Contact c : [SELECT Id, FirstName, LastName FROM Contact WHERE Id IN :shown ORDER BY FirstName, LastName]) {
@@ -108,7 +109,7 @@ public without sharing class WCF_ForumContacts {
         Boolean yes = (Boolean) b.get('on');
         if (yes) {
             if (!may(me, WCF_MemberMessages.circles(new Set<Id>{ cid }).get(cid))) throw WCF_Forum.stop(404, 'not_found');
-            if (!WCF_MemberMessages.takes(cid, b.get('version'))) throw WCF_Forum.stop(409, 'off');
+            if (!WCF_MemberMessages.takes(me, b.get('version'))) throw WCF_Forum.stop(409, 'off');
         }
         List<String> picked = new List<String>();
         for (String h : HELP) if (asked.contains(h)) picked.add(h);

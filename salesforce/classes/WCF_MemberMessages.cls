@@ -124,48 +124,52 @@ global without sharing class WCF_MemberMessages {
     }
     static Boolean allowed(Id cid) { return circles(new Set<Id>{ cid }).containsKey(cid); }
     /** Of these people, the ones in this member's class or, once this member has finished, the other graduates; then anyone open to being contacted, and whoever they already write with because one of them was. */
-    static Set<Id> peers(Id cid, Set<Id> others) {
+    static Set<Id> peers(Id cid, Set<Id> others) { return peers(cid, others, null); }
+    /** known = the circles of all of them and this member, when the caller has already looked them up. */
+    static Set<Id> peers(Id cid, Set<Id> others, Map<Id, Set<String>> known) {
         Set<Id> out = new Set<Id>(), both = new Set<Id>(others);
         both.remove(null);
         both.remove(cid);
         if (both.isEmpty()) return out;
         Set<Id> asked = new Set<Id>(both);
         both.add(cid);
-        Map<Id, Set<String>> all = circles(both);
+        Map<Id, Set<String>> all = known == null ? circles(both) : known;
         if (!all.containsKey(cid)) return out;
         Set<Id> rest = new Set<Id>();
         for (Id o : asked) if (meet(all, cid, o)) out.add(o); else if (all.containsKey(o)) rest.add(o);
-        out.addAll(WCF_ForumContacts.open(rest, all));
+        Set<Id> listed = WCF_ForumContacts.open(rest, all);
+        out.addAll(listed);
+        rest.removeAll(listed);
         out.addAll(WCF_ForumContacts.begun(cid, rest));
         return out;
     }
     /** The same, without anyone this member blocked: whose conversation shows. */
-    static Set<Id> showing(Id cid, Set<Id> others) {
-        Set<Id> out = peers(cid, others);
+    static Set<Id> showing(Id cid, Set<Id> others) { return showing(cid, others, null); }
+    static Set<Id> showing(Id cid, Set<Id> others, Map<Id, Set<String>> known) {
+        Set<Id> out = peers(cid, others, known);
         if (!out.isEmpty()) out.removeAll(WCF_Forum.blockedBy(cid));
         return out;
     }
 
-    /** Of these people, the ones this member can write to: still classmates or fellow graduates, taking messages, and no block either way. */
-    static Set<Id> reachable(Id cid, Set<Id> others) {
-        Set<Id> asked = new Set<Id>(others);
-        asked.remove(null);
-        asked.remove(cid);
-        if (asked.isEmpty()) return asked;
-        Set<Id> taking = new Set<Id>(), met = new Set<Id>();
-        for (WCF_Community_Member__c m : [SELECT Member__c, Messages_On__c FROM WCF_Community_Member__c WHERE Member__c IN :asked ORDER BY LastModifiedDate DESC, Id DESC])
-            if (met.add(m.Member__c) && m.Messages_On__c) taking.add(m.Member__c);
-        taking = peers(cid, taking);
-        if (taking.isEmpty()) return taking;
-        for (WCF_Community_Block__c x : [SELECT Blocker__c, Blocked__c FROM WCF_Community_Block__c
-                WHERE (Blocker__c = :cid AND Blocked__c IN :taking) OR (Blocked__c = :cid AND Blocker__c IN :taking)])
-            taking.remove(x.Blocker__c == cid ? x.Blocked__c : x.Blocker__c);
-        return taking;
+    /** Of these people, the ones taking messages: the newest row each has counts. */
+    static Set<Id> taking(Set<Id> people) {
+        Set<Id> out = new Set<Id>(), met = new Set<Id>();
+        for (WCF_Community_Member__c m : [SELECT Member__c, Messages_On__c FROM WCF_Community_Member__c WHERE Member__c IN :people ORDER BY LastModifiedDate DESC, Id DESC])
+            if (met.add(m.Member__c) && m.Messages_On__c) out.add(m.Member__c);
+        return out;
+    }
+    /** Of these people, the ones who blocked this member. */
+    static Set<Id> blockers(Id cid, Set<Id> people) {
+        Set<Id> out = new Set<Id>();
+        for (WCF_Community_Block__c x : [SELECT Blocker__c FROM WCF_Community_Block__c WHERE Blocked__c = :cid AND Blocker__c IN :people]) out.add(x.Blocker__c);
+        return out;
     }
 
     /** This member has messages on, and agreed to the words as they are today. */
     public static Boolean takes(Id cid, Object version) {
-        WCF_Community_Member__c me = WCF_Forum.choices(cid);
+        return takes(WCF_Forum.choices(cid), version);
+    }
+    public static Boolean takes(WCF_Community_Member__c me, Object version) {
         return me != null && me.Messages_On__c && version instanceof String && me.Agreed_Version__c == (String) version;
     }
 
@@ -205,12 +209,18 @@ global without sharing class WCF_MemberMessages {
         // Everyone taking messages, so a member can pick somebody new.
         Set<Id> all = new Set<Id>();
         for (WCF_Community_Member__c m : [SELECT Member__c FROM WCF_Community_Member__c WHERE Messages_On__c = true AND Member__c != null LIMIT 2000]) all.add(m.Member__c);
-        Set<Id> can = reachable(cid, all);
         // Someone no longer on a list with this member, or blocked, takes the conversation with them.
-        Set<Id> listed = showing(cid, others);
+        Set<Id> either = new Set<Id>(all);
+        either.addAll(others);
+        Set<Id> shown = showing(cid, either), listed = new Set<Id>(others), can = new Set<Id>(all);
+        listed.retainAll(shown);
+        can.retainAll(shown);
+        if (!can.isEmpty()) can = taking(can);
+        if (!can.isEmpty()) can.removeAll(blockers(cid, can));
         Set<Id> named = new Set<Id>(can);
         named.addAll(listed);
-        Map<Id, Contact> names = new Map<Id, Contact>([SELECT Id, FirstName, LastName FROM Contact WHERE Id IN :named]);
+        List<Contact> ordered = [SELECT Id, FirstName, LastName FROM Contact WHERE Id IN :named ORDER BY FirstName, LastName];
+        Map<Id, Contact> names = new Map<Id, Contact>(ordered);
         Map<Id, Id> photos = WCF_MemberPhoto.photosFor(named);
         for (WCF_Community_Conversation__c c : cs) {
             Id o = other(c, cid);
@@ -226,8 +236,8 @@ global without sharing class WCF_MemberMessages {
             who.put('unread', m != null && m.Sender__c != cid && (read == null || m.CreatedDate > read));
             talks.add(who);
         }
-        List<Contact> ordered = [SELECT Id, FirstName, LastName FROM Contact WHERE Id IN :can ORDER BY FirstName, LastName];
         for (Contact c : ordered) {
+            if (!can.contains(c.Id)) continue;
             Map<String, Object> v = card(c, photos);
             if (v != null) people.add(v);
         }
@@ -320,10 +330,17 @@ global without sharing class WCF_MemberMessages {
             'reported' => reported.contains(m.Id), 'at' => WCF_Forum.stamp(m.CreatedDate) };
     }
 
-    /** ok = they can write; wait = one message is already waiting for an answer; off = the other person isn't taking messages. */
+    /**
+     * ok = they can write; wait = one message is already waiting for an answer; off = the other person isn't taking messages.
+     * Only for somebody who shows to this member: every caller has just asked showing.
+     */
     static String state(Id cid, Id o, WCF_Community_Conversation__c c) {
-        if (!reachable(cid, new Set<Id>{ o }).contains(o)) return 'off';
-        if (c == null) return 'ok';
+        Set<Id> one = new Set<Id>{ o };
+        if (taking(one).isEmpty() || !blockers(cid, one).isEmpty()) return 'off';
+        return c == null ? 'ok' : turnOf(cid, c);
+    }
+    /** ok or wait, for someone who is taking this member's messages. */
+    static String turnOf(Id cid, WCF_Community_Conversation__c c) {
         Integer waiting = 0, unsent = 0;
         for (WCF_Community_Message__c m : [SELECT Sender__c, Status__c FROM WCF_Community_Message__c WHERE Conversation__c = :c.Id ORDER BY CreatedDate ASC, Id ASC LIMIT 20]) {
             if (m.Sender__c != cid) return 'ok';
@@ -339,7 +356,8 @@ global without sharing class WCF_MemberMessages {
         Set<Id> both = new Set<Id>{ cid, o };
         List<WCF_Community_Member__c> locked = [SELECT Id FROM WCF_Community_Member__c WHERE Member__c IN :both FOR UPDATE];
         if (locked.isEmpty() || !takes(cid, b.get('version'))) throw WCF_Forum.stop(409, 'off');
-        if (!showing(cid, new Set<Id>{ o }).contains(o)) throw WCF_Forum.stop(404, 'not_found');
+        Map<Id, Set<String>> all = circles(both);
+        if (!showing(cid, new Set<Id>{ o }, all).contains(o)) throw WCF_Forum.stop(404, 'not_found');
         if (c == null) c = between(cid, o);
         String st = state(cid, o, c);
         if (st != 'ok') throw WCF_Forum.stop(409, st == 'off' ? 'not_taking' : 'wait_reply');
@@ -357,14 +375,14 @@ global without sharing class WCF_MemberMessages {
         WCF_Community_Message__c m = new WCF_Community_Message__c(Conversation__c = c.Id, Sender__c = cid, Body__c = text, Workout__c = workout, Status__c = WCF_Forum.SHOWN);
         insert m;
         // They share no class, so one of them is on the list of people open to being contacted: from here the two can go on writing.
-        if (!c.Open_Contact__c && !meet(circles(both), cid, o)) c.Open_Contact__c = true;
+        if (!c.Open_Contact__c && !meet(all, cid, o)) c.Open_Contact__c = true;
         c.Last_Message_On__c = System.now();
         if (c.Person_A__c == cid) c.Read_By_A__c = c.Last_Message_On__c; else c.Read_By_B__c = c.Last_Message_On__c;
         update c;
         WCF_Forum.Config cfg = WCF_Forum.config();
         m = [SELECT Id, Sender__c, Body__c, Workout__c, Status__c, CreatedDate FROM WCF_Community_Message__c WHERE Id = :m.Id];
         // The writer alone may see the crisis lines after a message that matched a watch phrase. Nobody else is told.
-        return new Map<String, Object>{ 'talk' => c.Id, 'message' => view(m, cid, new Set<Id>()), 'state' => state(cid, o, c),
+        return new Map<String, Object>{ 'talk' => c.Id, 'message' => view(m, cid, new Set<Id>()), 'state' => turnOf(cid, c),
             'support' => cfg.supportNote && (WCF_Forum.watched(text, cfg.phrases) || (workout != null && WCF_Forum.watched(workout, cfg.phrases))) };
     }
 
