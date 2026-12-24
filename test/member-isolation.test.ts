@@ -14,7 +14,7 @@ import { checkinFake, ck, resetCheckins } from "./checkin-fake";
 import { DOG_A, JPEG, MP4, PDF, cookie, fake, handlerFake, putPart, receiptFields, resetFake, sendForm, today } from "./handler-fake";
 import { PHOTO_PATH, pf, photoDoc, photoFake, resetPhotos, testJpeg } from "./photo-fake";
 import { CLASS_A, CLASS_B, FORUM_PATH, choicesOf, ff, fileId, forumFake, group, resetForum, seed } from "./forum-fake";
-import { FITNESS_BASE } from "../worker/fitness";
+import { FITNESS_BASE, shapeLifting } from "../worker/fitness";
 import { SHARE_TERMS } from "../src/lib/fitness";
 import { MESSAGES_PATH, messagesFake, mf, resetMessages, talk } from "./messages-fake";
 import { HOURS_PATH, ENTRY, WAIT_A, WAIT_B, hf, hoursFake, resetHours } from "./hours-fake";
@@ -3494,9 +3494,14 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
   it("shows only their own sets, and refuses a program ref made for someone else or anything that names a record or a person", async () => {
     world();
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
-    type Lifts = { programs: { ref: string; title: string }[]; exercises: { title: string }[]; lifts: Record<string, unknown>[] };
+    type Lifts = { mail: string; programs: { ref: string; title: string }[]; exercises: { title: string }[]; lifts: Record<string, unknown>[] };
     const read = async (x: Browser) => (await x.go(`${F}/programs`)).json<Lifts>(), pa = await read(a), pb = await read(b), ref = pa.programs[0].ref;
     expect([pa.programs.length, pa.exercises.length]).toEqual([1, 1]); // the plan nobody can read is left out
+    expect(pa.mail).toBe("info@warriorschoice.org");
+    for (const [set, says] of [["workouts@example.org", "workouts@example.org"], ["a@example.org?bcc=b@example.org", "info@warriorschoice.org"]]) {
+      const x = await shapeLifting({ ...ef, WORKOUT_MAIL: set }, CONTACT_A, {});
+      expect(x.mail).toBe(says);
+    }
     expect(pa.lifts).toEqual([{ program: ref, now: true, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: [{ reps: 5, pounds: 111 }] }, { program: null, now: false, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: [{ reps: 8, pounds: null }] }]);
     expect(JSON.stringify(pa)).not.toMatch(/222|a5[LI]WK|003WK|005WK|Pat Staff|Ann Example|used/);
     expect(JSON.stringify(pb)).not.toContain("111");
