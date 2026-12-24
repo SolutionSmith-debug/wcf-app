@@ -11,9 +11,9 @@ export function CommunityNews({ onEnd }: { onEnd: (why: string) => void }) {
   return (
     <section className="panel" aria-labelledby="news-h">
       <div className="panel-head"><h2 id="news-h">New for you</h2></div>
-      <ul className="rows act-end">
-        {n.replies > 0 && <li><span>{some(n.replies, "new reply", "new replies")} in Community</span><a className="btn-line rec" href="/member/community" onClick={onLink}>Open Community</a></li>}
-        {n.messages > 0 && <li><span>{some(n.messages, "conversation has", "conversations have")} a new private message</span><a className="btn-line rec" href="/member/messages" onClick={onLink}>Open messages</a></li>}
+      <ul className="link-line">
+        {n.replies > 0 && <li><a href="/member/community" onClick={onLink}>{some(n.replies, "new reply", "new replies")} in Community</a></li>}
+        {n.messages > 0 && <li><a href="/member/messages" onClick={onLink}>{some(n.messages, "conversation has", "conversations have")} a new private message</a></li>}
       </ul>
     </section>
   );

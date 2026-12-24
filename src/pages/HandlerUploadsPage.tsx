@@ -7,6 +7,7 @@ import { useData } from "../lib/useData";
 import { useKeepPlace } from "../lib/useKeepPlace";
 import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
+import { Filter } from "../components/Filter";
 
 const KIND: Record<StaffUpload["kind"], string> = { photo: "Training photo", video: "Training video", receipt: "Receipt", document: "Dog record" };
 
@@ -23,10 +24,10 @@ export function HandlerUploadsPage({ show }: { show: "new" | "all" }) {
   return (
     <>
       {head}
-      <div className="chips" role="group" aria-label="Which uploads">
+      <Filter label="Show">
         <button type="button" className="chip" aria-pressed={show === "new"} onClick={() => navigate("/service-dog/uploads")}>Not seen yet</button>
         <button type="button" className="chip" aria-pressed={show === "all"} onClick={() => navigate("/service-dog/uploads?show=all")}>All recent</button>
-      </div>
+      </Filter>
       {err && <p className="error" role="alert">{err}</p>}
       {!d && !err && <p className="empty">Loading…</p>}
       {d && (

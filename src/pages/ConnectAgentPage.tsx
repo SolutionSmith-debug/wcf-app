@@ -61,7 +61,7 @@ export function ConnectAgentPage({ request }: { request: string }) {
       <div className="panel">
         <h2>If you allow it</h2>
         <ul className="plain-list">
-          <li>It sees what you, {d.user}, see in the app: Home, My work, people, Intake, Resiliency, Service Dog and summaries.</li>
+          <li>It sees what you, {d.user}, see in the app: Home, follow-ups, people, Intake, Resiliency, Service Dog and summaries.</li>
           <li>It never gets {AGENT_NEVER}.</li>
           <li>What it reads leaves WCF and goes to the company that runs the agent. Only connect one you trust with participants&rsquo; information.</li>
           <li>It works for up to 12 hours, then has to ask again. You can disconnect it sooner on the AI agents page.</li>

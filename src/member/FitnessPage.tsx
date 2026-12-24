@@ -1,3 +1,4 @@
+import { PageTabs } from "../components/PageTabs";
 import "../styles/events.css";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { FitnessBar, FitnessCard } from "../components/FitnessCard";
@@ -49,11 +50,7 @@ export function FitnessPage({ tab, lift, graduate, onEnd }: { tab: FitnessTab; l
   const top = (
     <>
       <h1>Fitness</h1>
-      <nav className="vtabs" aria-label="Fitness">
-        {FITNESS_TABS.filter((t) => t.key !== "leaderboard" || graduate !== false || tab === t.key).map((t) => (
-          <a key={t.key} href={t.key ? `/member/fitness/${t.key}` : "/member/fitness"} onClick={onLink} aria-current={t.key === tab ? "page" : undefined}>{t.label}</a>
-        ))}
-      </nav>
+      <PageTabs label="Fitness" tabs={FITNESS_TABS.filter((t) => t.key !== "leaderboard" || graduate !== false || tab === t.key).map((t) => ({ href: t.key ? `/member/fitness/${t.key}` : "/member/fitness", label: t.label, on: t.key === tab }))} />
     </>
   );
   // Programs go deep, so they have their own page, their own data, and their own title below the first page.

@@ -4,9 +4,10 @@ import "../styles/fitness.css";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { FirstRows } from "../components/FirstRows";
 import { FitnessCard } from "../components/FitnessCard";
-import { DayTable, HowTo } from "../components/LiftViews";
-import { plural } from "../lib/development-api";
 import { LeaderboardStaff } from "../components/LeaderboardStaff";
+import { DayTable, HowTo } from "../components/LiftViews";
+import { PageTabs } from "../components/PageTabs";
+import { plural } from "../lib/development-api";
 import { PersonLink, Section } from "../components/Section";
 import { oneLine } from "../lib/donor-pages";
 import {
@@ -18,7 +19,6 @@ import { etTime, shortDate, todayEt } from "../lib/format";
 import { PLAN_HELP, PLAN_MAX, readPlan, sameName, slugOf, videoOf, watchUrl, withoutPage, type PlanWeek } from "../lib/lifting";
 import { useMyTrack } from "../lib/my-track";
 import { minutesText } from "../lib/practice";
-import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
 
 type Tab = { key: FitnessKind | "shared" | "leaderboard"; href: string; label: string };
@@ -44,9 +44,7 @@ export function FitnessPage({ tab: asked }: { tab: FitnessKind | "shared" | "lea
         <h1>Member fitness</h1>
         <p className="fresh">What members find on their Fitness page.</p>
       </div>
-      <nav className="vtabs" aria-label="Member fitness">
-        {tabs.map((t) => <a key={t.key} href={t.href} onClick={onLink} aria-current={t.key === tab ? "page" : undefined}>{t.label}</a>)}
-      </nav>
+      <PageTabs label="Member fitness" tabs={tabs.map((t) => ({ href: t.href, label: t.label, on: t.key === tab }))} />
       {tab === "shared" ? <Shared /> : tab === "leaderboard" ? <LeaderboardStaff /> : <Items key={tab} kind={tab} />}
     </>
   );

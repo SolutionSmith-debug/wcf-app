@@ -25,9 +25,7 @@
 .forum-more .field { margin: 6px 0 12px; }
 .forum-topic select { max-width: 340px; }
 .forum-to-messages { display: flex; align-items: center; gap: 10px; }
-.forum-tabs { margin: 0 0 18px; }
 .forum-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #DB0000; margin-left: 8px; }
-.chip[aria-pressed="true"] .forum-dot { background: var(--paper); }
 .forum-groups strong { overflow-wrap: anywhere; }
 :is(.forum-groups, .forum-kind) .row-note { margin: 0; }
 .forum-email { margin-top: 28px; }

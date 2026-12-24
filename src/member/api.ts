@@ -70,6 +70,7 @@ export const memberApi = {
   myClass: () => send<MemberClass>("/api/member/class"),
   course: () => send<MemberCourse>("/api/member/course"),
   attendance: () => send<MemberAttendance>("/api/member/attendance"),
+  makeupLink: (week: number) => post<{ week: number; sent: true }>("/makeup-link", { week }),
   shop: () => send<MemberShop>("/api/member/shop"),
   shopCheckout: (items: CartItem[]) => post<{ url: string | null }>("/shop/checkout", { items }),
   classDates: () => send<ClassDates>("/api/member/class-dates"),
@@ -255,6 +256,8 @@ export function memberError(e: unknown): string {
     case "not_set_up": return "Member accounts aren't open yet.";
     case "not_yet": return "That session hasn't ended yet. You can rate it once it has.";
     case "too_late": return "Ratings close a week after each session.";
+    case "no_makeup": return "That make-up isn't open any more. Reload the page to see where it stands.";
+    case "no_email": return "WCF doesn't have an email address for you. Email info@warriorschoice.org and we'll fix that.";
     case "no_class": return "You're not in a class right now, so there's nothing to rate.";
     case "incomplete": return "Some questions don't have an answer yet. Answer every question, then send again.";
     case "bad_answer": return "Some answers couldn't be read. Check each question has one choice picked, and written answers are under 4,000 characters.";
