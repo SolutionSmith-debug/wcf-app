@@ -116,7 +116,25 @@ private class WCF_AppViewsTest {
         System.assertEquals(0, ((List<Object>) before.get('risk')).size());
     }
 
-    /** People & Intake leaves out the same people the daily summary does. */
+    /** The People list has a place for everyone between the interest form and a class, and nobody at two steps.
+     *  The interest automation moves "Interested" on to "Intake Invited" at once, so the step to expect is the one saved. */
+    @IsTest static void everyStepBeforeAClassIsListed() {
+        Map<String, String> blocks = new Map<String, String>{ 'Interested' => 'interested', 'Intake Invited' => 'invited', 'Assessed' => 'assessed', 'Awaiting Cohort' => 'awaitingCohort' };
+        Id person = [SELECT Id FROM Contact WHERE LastName = 'ViewsInvited'].Id;
+        for (String status : blocks.keySet()) {
+            update new Contact(Id = person, Interest_Status__c = status);
+            String saved = [SELECT Interest_Status__c FROM Contact WHERE Id = :person].Interest_Status__c;
+            if (status != 'Interested') System.assertEquals(status, saved, 'the step under test');
+            Map<String, Object> r = call('intake', null);
+            for (String block : blocks.values()) {
+                Integer found = 0;
+                for (Object o : rows(r, block)) if (((Map<String, Object>) o).get('name') == 'Zz ViewsInvited') found++;
+                System.assertEquals(block == blocks.get(saved) ? 1 : 0, found, saved + ' in ' + block);
+            }
+        }
+    }
+
+    /** People leaves out the same people the daily summary does. */
     @IsTest static void peopleTakenOutAreNotNewInterest() {
         Contact c = [SELECT Id FROM Contact WHERE LastName = 'ViewsInvited'];
         c.Interest_Status__c = 'Removed';

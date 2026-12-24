@@ -52,9 +52,6 @@ export function offered(m: MyTrack, route: string): boolean {
   return EVERYONE.includes(route) || PAGES[m.track].includes(route) || m.roles.some((r) => BY_ROLE[r]?.includes(route));
 }
 
-/** Intake is the Resiliency track's work: to the others the page is only where they find someone. */
-export const pageLabel = (m: MyTrack, route: string, label: string): string => (route === "people" && m.track && m.track !== "resiliency" ? "People" : label);
-
 /** Whose news each "since you were last here" line is. Follow-ups are everyone's: Salesforce gives each track its own. */
 const SINCE_TRACK: Record<string, TrackKey> = {
   interest: "resiliency", intake: "resiliency", checkins: "resiliency", certificates: "resiliency", binders: "resiliency", apps: "k9", stages: "k9",

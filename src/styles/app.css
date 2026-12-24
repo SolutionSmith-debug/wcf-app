@@ -259,13 +259,6 @@ section.notice-plain > p { margin: 0 0 12px; }
 
 /* person */
 .contact { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; }
-.track-banner { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 16px; }
-.track-pill { background: #0D0D0D; color: #fff; border-left: 6px solid #DB0000; border-radius: var(--r2); padding: 10px 16px; display: flex; flex-direction: column; }
-.track-name { font-size: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-.track-stage { font-size: 15px; color: #EBEBEB; }
-.sf-link { margin: 0 0 4px; }
-.sf-link .icon { flex: none; }
-.checklists { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 16px; }
 .steps { list-style: none; margin: 0; padding: 0; }
 .steps li { display: grid; grid-template-columns: 26px 1fr; gap: 0 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .steps li:last-child { border-bottom: 0; }
@@ -274,10 +267,6 @@ section.notice-plain > p { margin: 0 0 12px; }
 .step-label { font-weight: 700; }
 .steps li.todo .step-label { font-weight: 400; color: var(--muted); }
 .step-note { font-size: 13px; color: var(--muted); }
-.outreach { border-top: 1px solid var(--line); padding: 12px 0; }
-.outreach:first-of-type { border-top: 0; }
-.outreach header { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
-.outreach .small { margin: 4px 0; }
 /* Anything that opens and closes says so: a plus before the words, a minus once it is open. */
 details > summary { cursor: pointer; font-size: 14px; font-weight: 700; min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
@@ -287,10 +276,10 @@ details[open] > summary::before { content: "\2212"; }
 .log { margin: 6px 0; padding-left: 18px; font-size: 14px; color: var(--soft); }
 .log li { margin: 2px 0; overflow-wrap: anywhere; }
 /* A boxed group of fields: one frame everywhere. */
-.update fieldset, .owner-date fieldset, .written, .due-fields, .pick, .gov-form fieldset, .move-form fieldset, .set-people, .report-card fieldset, .row-form fieldset, .ev-form fieldset, .group-row, .mark-form {
+.update fieldset, .written, .due-fields, .pick, .gov-form fieldset, .move-form fieldset, .set-people, .report-card fieldset, .row-form fieldset, .ev-form fieldset, .group-row, .mark-form {
   border: 1px solid var(--line); border-radius: var(--r3); padding: 12px 14px 14px; margin: 10px 0 0; min-width: 0;
 }
-.update legend, .owner-date legend, .written legend, .due-fields legend, .pick legend, .gov-form legend, .move-form legend, .set-people legend, .report-card legend, .ev-form legend, .group-row legend, fieldset.skills legend { font-weight: 700; padding: 0 6px; }
+.update legend, .written legend, .due-fields legend, .pick legend, .gov-form legend, .move-form legend, .set-people legend, .report-card legend, .ev-form legend, .group-row legend, fieldset.skills legend { font-weight: 700; padding: 0 6px; }
 .update fieldset { display: flex; flex-direction: column; gap: 10px; }
 .radios { display: flex; flex-wrap: wrap; gap: 8px; }
 .radios label { border: 1px solid var(--edge); border-radius: var(--r2); padding: 8px 12px; cursor: pointer; display: flex; gap: 8px; align-items: center; min-height: 44px; background: var(--paper); }
@@ -301,7 +290,6 @@ details[open] > summary::before { content: "\2212"; }
 .note textarea { font-size: 16px; font-weight: 400; }
 .update .btn-red { align-self: flex-start; }
 .owner { font-size: 13px; font-weight: 700; }
-.owner-date fieldset { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .inline-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; max-width: 100%; }
 .inline-form label { font-size: 14px; font-weight: 700; min-width: 7.5em; }
 
