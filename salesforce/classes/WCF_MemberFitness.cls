@@ -173,8 +173,10 @@ global without sharing class WCF_MemberFitness {
                 Exercise__c = exercise, Done_On__c = d, Sets__c = sets);
             upsert l;
         }
-        delete had;
-        Database.emptyRecycleBin(had);
+        if (!had.isEmpty()) {
+            delete had;
+            Database.emptyRecycleBin(had);
+        }
         return new Map<String, Object>{ 'saved' => sets != null };
     }
 
