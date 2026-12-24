@@ -717,6 +717,10 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".event-cards");
     await t.page.waitForFunction(() => !document.body.textContent.includes("Loading"));
   }],
+  ["/member/fitness/leaderboard (a volunteer or donor sees the same one)", async () => {
+    await t.go("/member/fitness/leaderboard");
+    await t.page.waitForSelector("main select");
+  }],
   ["/member/events (WCF's volunteer policies, box not checked)", async () => {
     await t.go("/member/events");
     await t.page.waitForSelector(".event-cards button");
