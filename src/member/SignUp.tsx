@@ -71,8 +71,8 @@ export function SignUp({ onIn }: { onIn: () => Promise<void> }) {
           <button type="submit" className="btn-red" disabled={a.busy}>Send the code</button>
         </form>
         <p className="after">
-          <a href="/member/signin" onClick={onLink}>I already have an account</a>
-          <a href="/join" onClick={onLink}>WCF already sent me a code</a>
+          <a className="go" href="/member/signin" onClick={onLink}>I already have an account</a>
+          <a className="go" href="/join" onClick={onLink}>WCF already sent me a code</a>
         </p>
         <p className="hint">Here for the Resiliency Program or a service dog? <OutLink href={RESILIENCY}>Start on WCF&rsquo;s website</OutLink> instead, and WCF will send you an invitation.</p>
       </MemberFrame>
