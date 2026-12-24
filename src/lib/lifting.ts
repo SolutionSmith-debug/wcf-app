@@ -24,8 +24,8 @@ export const PLAN_HELP = "Weeks 1-2\nDay 1: Full body A\nBack squat | 3 | 8-10 |
 /** A lifting program and an exercise page, as a member gets them. ref is an opaque handle for this member only. */
 export interface ProgramText { ref: string; title: string; about: string; activity: string | null; minutes: number | null; level: string | null; needs: string[]; steps: string[]; plan: string }
 export interface ExercisePage { title: string; about: string; needs: string[]; steps: string[]; watch: string[]; swap: string | null; video: string | null; also: string[] }
-/** GET /api/member/fitness/programs */
-export interface MemberLifting { programs: ProgramText[]; exercises: ExercisePage[]; lifts: Lift[] }
+/** GET /api/member/fitness/programs. mail: where a member sends a workout of their own for WCF to add. */
+export interface MemberLifting { mail: string; programs: ProgramText[]; exercises: ExercisePage[]; lifts: Lift[] }
 
 const squash = (s: string): string => s.replace(/\s+/g, " ").trim();
 export const sameName = (s: string): string => squash(s).toLowerCase();
