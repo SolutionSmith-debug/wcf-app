@@ -278,6 +278,8 @@ export interface MemberSessionInfo {
   applyOpen: boolean;
   /** The member community is in the app here (it may still be closed by WCF: the page says so). */
   communityOpen: boolean;
+  /** The members' shop is in the app here (it may still be closed by WCF: the page says so). */
+  shopOpen: boolean;
   /** The made-up account several people use to look around (worker/shared-account.ts). */
   sharedAccount: boolean;
 }

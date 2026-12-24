@@ -4,20 +4,23 @@
  * holding the WCF_Store_Orders custom permission (permission set of the same name) get { "allowed": true }; everyone
  * else gets 403. Reads and changes no record.
  *
- *   GET .../wcfapp/v1/store/access
+ *   GET .../wcfapp/v1/store/access   Store orders
+ *   GET .../wcfapp/v1/store/manage   change the shop's products (WCF_Shop_Manager, a role of its own: it sets prices)
  *
  * This longer URL mapping wins over WCF_AppApi's /wcfapp/v1/* (Salesforce picks the longest pattern that matches).
- * Contract mirrored in the app's worker/store.ts.
+ * Contract mirrored in the app's worker/store.ts and worker/shop-control.ts.
  */
 @RestResource(urlMapping='/wcfapp/v1/store/*')
 global with sharing class WCF_AppStore {
     public static final String PERMISSION = 'WCF_Store_Orders';
+    public static final String MANAGE = 'WCF_Shop_Manager';
 
     @HttpGet
     global static void doGet() {
         String uri = RestContext.request.requestURI;
-        if (!FeatureManagement.checkPermission(PERMISSION)) { send(403, new Map<String, Object>{ 'error' => 'not_allowed' }); return; }
-        if (uri == null || !uri.endsWith('/store/access')) { send(404, new Map<String, Object>{ 'error' => 'not_found' }); return; }
+        Boolean manage = uri != null && uri.endsWith('/store/manage');
+        if (!FeatureManagement.checkPermission(manage ? MANAGE : PERMISSION)) { send(403, new Map<String, Object>{ 'error' => 'not_allowed' }); return; }
+        if (uri == null || !(manage || uri.endsWith('/store/access'))) { send(404, new Map<String, Object>{ 'error' => 'not_found' }); return; }
         send(200, new Map<String, Object>{ 'allowed' => true });
     }
 

@@ -11,6 +11,7 @@ import type { MemberImpact, MemberSponsor } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
 import type { MemberAttendance } from "../lib/attendance-types";
+import type { CartItem, MemberShop } from "../lib/shop";
 import type { GivingHistory } from "../lib/giving";
 
 const post = <T,>(path: string, body: Record<string, unknown> = {}) => send<T>(`/api/member${path}`, { method: "POST", body: JSON.stringify(body) });
@@ -53,6 +54,8 @@ export const memberApi = {
   myClass: () => send<MemberClass>("/api/member/class"),
   course: () => send<MemberCourse>("/api/member/course"),
   attendance: () => send<MemberAttendance>("/api/member/attendance"),
+  shop: () => send<MemberShop>("/api/member/shop"),
+  shopCheckout: (items: CartItem[]) => post<{ url: string | null }>("/shop/checkout", { items }),
   classmates: () => send<MemberClassmates>("/api/member/classmates"),
   graduates: () => send<MemberGraduates>("/api/member/graduates"),
   giving: () => send<GivingHistory>("/api/member/giving"),
@@ -163,6 +166,9 @@ function waitText(seconds: unknown): string {
 export function memberError(e: unknown): string {
   if (!(e instanceof ApiError)) return "We can't reach WCF right now. Check your internet connection and try again.";
   switch (e.code) {
+    case "not_available": return "Something in your cart just sold out, or there aren't that many left. We've updated the shop below.";
+    case "shop_closed": return "The shop is closed right now. Try again later.";
+    case "shop_unavailable": return "The shop didn't answer. Wait a minute and try again.";
     case "bad_signin": return "That email address and password don't match. Check both, or choose \"Forgot your password?\"";
     case "bad_code": return "That code isn't right. Check the latest email from WCF and type the 6 digits again.";
     case "code_expired": return "That code has run out. Choose \"Send the code again\" for a new one.";

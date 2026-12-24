@@ -65,7 +65,8 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             USPS (USPS's answer, not the address), try to open your own participant record, give
             or take away a colleague's role in the app, post, change, move or take
             down a website event, change, publish or take down what donors read about WCF&rsquo;s money, open, change or close
-            something donors can sponsor (which one, never the words or amounts), add a picture to the website, mark a shop order
+            something donors can sponsor (which one, never the words or amounts), add a picture to the website, add or change a
+            shop product (which one and which details, never the words or prices), mark a shop order
             printed or undo that, say whether a payment was a gift, add, finish, skip or put back a donor&rsquo;s thank-you, change
             when thank-yous are made (never the donor&rsquo;s name, an amount or the message), make a donor&rsquo;s giving history as
             a PDF (which year), show or take down a post
@@ -153,6 +154,10 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
             the customer&rsquo;s note and the tracking number. Staff can mark an order&rsquo;s ornaments printed, which is saved on the order in the shop.
           </li>
           <li>
+            The Shop products page lets staff with the Shop products role change what WCF sells, on the website and in the members&rsquo; shop. It
+            shows products only, never who bought them. Changes and pictures are saved on the website, where shoppers can see them.
+          </li>
+          <li>
             A buyer&rsquo;s email address, phone number, street address and payment details never come into the app, and the app
             keeps no copy of an order.
           </li>
@@ -192,7 +197,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <ul>
           <li><strong>Salesforce</strong>: WCF's system of record and the sign-in provider.</li>
           <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos.</li>
-          <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): shop totals on the Development page, and orders and their printed mark on the Store orders page.</li>
+          <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): shop totals on the Development page, orders and their printed mark on the Store orders page, and products on the Shop products page.</li>
           <li><strong>Mailchimp</strong> (WCF&rsquo;s newsletter): sign-up counts, read through Salesforce.</li>
           <li>
             <strong>USPS</strong>: when you press "Check address with USPS" on a binder ready to mail, the street, apartment,
@@ -522,6 +527,12 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           </li>
           <li>
             <strong>Donating</strong> happens on WCF&rsquo;s donation page, not here. This website never sees your card.
+          </li>
+          <li>
+            <strong>The Shop page</strong>, when WCF has it open, is for people with an account. Your cart stays in the open page and is gone when you close it or
+            sign out. When you check out, this website tells warriorschoice.org which things you picked and how many, and nothing about you. You
+            give your name, address and card there, under that website&rsquo;s own privacy policy, and it keeps your order. Product pictures come
+            from warriorschoice.org too, so it receives your internet address when the page shows them.
           </li>
           <li>
             <strong>Sponsoring</strong> a dog, an event or something WCF needs happens on WCF&rsquo;s donation page too. It opens with a
