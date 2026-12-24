@@ -15,6 +15,9 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   only; the member side and the notices' text load apart too (`test/downloads.test.ts` checks it), so shared code takes WCF's name
   and links from `src/legal/links.ts`, never `content.tsx`. A list that can grow past 25 rows uses `src/components/FirstRows.tsx`,
   never for high-risk follow-ups or anything someone has to act on today.
+- Search answers as you type (Seth, Dec 23 2026), with no Search button: names from the 1st letter, email and phone from the 2nd. Looking someone up in
+  Salesforce uses `src/components/PersonFind.tsx`; anything else that asks a server uses `src/lib/useLiveSearch.ts`. The text goes in a POST body, never an
+  address. `WCF_AppViews.search` matches the start of a name, email part or phone part. Agents keep a 2-character minimum.
 - Side menus (Seth, Dec 23 2026): both can be hidden with "Hide menu" (`src/lib/useMenuHidden.ts`, `MenuFold`), remembered in that browser only;
   the cookies and member privacy notices say so. Phones keep their own menus.
 - Both menus are the person's own (Seth, Dec 23 2026; `src/components/OwnMenu.tsx`, `src/lib/own-menu.ts`): every group starts folded on
@@ -235,6 +238,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   of text staff type (`PLAN_HELP`), and an exercise in them opens the exercise page with that name or one of its other names. Reps and weight are the
   member's only: never shown to staff, even when the log is shared. A video loads from YouTube only once someone presses play, and the notices say so.
   Programs staff bring stay in Salesforce, never in this repo; the ones in `worker/lifting-starter.ts` were written for it.
+- "email wcf-admin if you want your specific workout uploaded" (Seth, Dec 23 2026): the Programs page says so. The address is the var `WORKOUT_MAIL`, never in this repo.
 - A quiet or lighter log is a reason to say hello, never a sign of how someone is: no follow-up is made from it, and member copy never says WCF watches it.
 - Never an agent tool, no export. The audit log gets the step only: never what was done, minutes, notes or whose log was looked at.
 

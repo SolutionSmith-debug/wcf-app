@@ -20,7 +20,7 @@
 
 import { Hono } from "hono";
 import { accounts, accountStatus } from "./accounts";
-import { isLocalhost, useMock } from "./data";
+import { SEARCHABLE, isLocalhost, useMock } from "./data";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, source, validId, type C } from "./guard";
 import { chatDaily, pollUrgent } from "./chat";
 import { pollInterest } from "./interest";
@@ -362,7 +362,7 @@ app.post("/api/people", requireSession, requireAppWrite, async (c) => {
   const raw = body?.q;
   if (typeof raw !== "string") return c.json({ error: "bad_query" }, 400);
   const q = raw.replace(/[\u0000-\u001F\u007F]/g, " ").trim();
-  if (q.length < 2 || q.length > 80) return c.json({ error: "bad_query" }, 400);
+  if (!SEARCHABLE.test(q) || q.length > 80) return c.json({ error: "bad_query" }, 400);
   try {
     return c.json(await source(c).search(q));
   } catch (e) {

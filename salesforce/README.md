@@ -531,7 +531,7 @@ placed service dog, at each check-in point.
 - Nobody on staff gets a member's sets from these classes, shared log or not. A program or exercise that is hidden is out of the member's answer; their sets stay.
 - Merging two records keeps both logs. If the two disagree about sharing, the log is not shared until the member turns it on again.
 - To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest` and
-  `WCF_PersonMergeTest`, then set `MEMBER_FITNESS` to "1" on the Worker.
+  `WCF_PersonMergeTest`, then set `MEMBER_FITNESS` to "1" on the Worker, and `WORKOUT_MAIL` to the address members send their own workouts to.
 
 ## Staff access: a super admin gives and takes away app roles (Seth, Dec 22 2026)
 The app's Staff access page. A super admin gives or takes away WCF's own app roles for other staff, with a reason.

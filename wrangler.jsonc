@@ -78,6 +78,8 @@
     // "1" = the member's Fitness page (workout log, workouts, challenges, recipes, lifting programs). Set it only once WCF_Fitness,
     // WCF_MemberFitness, WCF_AppFitness and their objects are in that org.
     "MEMBER_FITNESS": "0",
+    // Where members email a workout they want WCF to add: WCF Admin, set in wrangler.local.jsonc. Blank = WCF's info address.
+    "WORKOUT_MAIL": "",
     // "1" = anyone can create a volunteer or donor account at /signup, with a code emailed to them (Seth, Dec 23 2026).
     // Set it only once WCF_MemberSignup and WCF_MemberEvents are in that org. While MAIL_MODE is "send" it also needs
     // Turnstile, and stays closed without it.

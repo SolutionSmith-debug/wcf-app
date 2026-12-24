@@ -14,7 +14,7 @@ import { memberApi, memberError } from "./api";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 
 type Program = ProgramText & { weeks: PlanWeek[] };
-interface World { programs: Program[]; exercises: ExercisePage[]; lifts: Lift[] }
+interface World { mail: string; programs: Program[]; exercises: ExercisePage[]; lifts: Lift[] }
 type SetLifts = (f: (all: Lift[]) => Lift[]) => void;
 /** What "Add it to my log" starts the log form from. ref "" = a workout of their own, which the log keeps no link to. */
 export type LiftDone = Pick<ProgramText, "ref" | "title" | "activity" | "minutes">;
@@ -51,7 +51,7 @@ export function LiftingPage({ place, tabs, onDid, onEnd }: { place: LiftPlace | 
       </>
     );
   }
-  const w: World = { programs, exercises: data.exercises, lifts: data.lifts };
+  const w: World = { mail: data.mail, programs, exercises: data.exercises, lifts: data.lifts };
   if (place?.exercise !== undefined) {
     const x = w.exercises.find((e) => slugOf(e.title) === place.exercise);
     return x ? <OneExercise x={x} w={w} /> : place.exercise ? <Gone what="exercise" /> : <AllExercises w={w} />;
@@ -79,7 +79,7 @@ const Gone = ({ what }: { what: string }) => (
 // ── all programs ─────────────────────────────────────────────────────────────
 
 function Programs({ w }: { w: World }) {
-  const { shown, more } = useFirst(w.programs, "programs");
+  const { shown, more } = useFirst(w.programs, "programs"), id = useId();
   return (
     <>
       <p className="lede-sub">Lifting programs from WCF, day by day. Open an exercise to see how it&rsquo;s done and write down your reps and weight.</p>
@@ -101,6 +101,11 @@ function Programs({ w }: { w: World }) {
       </ul>
       {more}
       {w.exercises.length > 0 && <p><a href="/member/fitness/exercises" onClick={onLink}>See all {w.exercises.length} exercises</a></p>}
+      <section className="panel" aria-labelledby={`${id}-own`}>
+        <div className="panel-head"><h2 id={`${id}-own`}>Want your own workout in here?</h2></div>
+        <p>Email it to WCF Admin at <a href={`mailto:${w.mail}?subject=${encodeURIComponent("Add my workout to the app")}`}>{w.mail}</a>. A spreadsheet, a photo or a typed list all work.</p>
+        <p className="hint">Once WCF adds a workout, everyone who uses this page can see it, so leave out anything private.</p>
+      </section>
       <Private />
       <Careful />
     </>

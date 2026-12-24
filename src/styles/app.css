@@ -337,6 +337,9 @@ details[open] > summary::before { content: "\2212"; }
 .search label { font-weight: 700; }
 .search-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .search input { flex: 1 1 220px; min-width: 0; }
+.search .hint { margin: 0; }
+/* The letters that match, in any search result. */
+mark.hit { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; font-weight: 700; }
 .dtable { border-collapse: collapse; width: 100%; font-size: 15px; }
 .dtable th, .dtable td { border-bottom: 1px solid var(--line); padding: 9px 12px 9px 0; text-align: left; vertical-align: top; }
 .dtable thead th { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border-bottom-color: var(--edge); vertical-align: bottom; }
@@ -939,6 +942,7 @@ dialog.find { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 48
 dialog.find::backdrop { background: rgba(0, 0, 0, .6); }
 .find-in { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
 .find-head { display: flex; justify-content: space-between; align-items: center; }
+.find form .hint { margin: 8px 0 0; }
 .find-label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 4px; }
 .find input[type="search"] { width: 100%; font-size: 18px; min-height: 48px; border-color: var(--ink); }
 .find-count { margin: 0; font-size: 14px; color: var(--muted); min-height: 1.5em; }

@@ -36,6 +36,7 @@ import { programOnly } from "./member-me";
 import { slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
+import { CONTACT_EMAIL } from "../src/legal/links";
 import { isDay, prose } from "../src/lib/donor-pages";
 import { EFFORTS, MINUTES_MAX, NOTE_MAX, SHARE_TERMS, type FitnessItem, type FitnessShare, type LoggedWorkout, type MemberFitness } from "../src/lib/fitness";
 import { LIFT_MAX, PLAN_MAX, packSets, unpackSets, type ExercisePage, type Lift, type MemberLifting, type ProgramText } from "../src/lib/lifting";
@@ -67,6 +68,12 @@ export async function shapeFitness(env: Env, contactId: string, raw: Record<stri
   };
 }
 
+/** WCF Admin's address is only in the Worker's own settings (this repo is public). Unset or mistyped = WCF's info address. */
+const workoutMail = (env: Env): string => {
+  const to = (env.WORKOUT_MAIL ?? "").trim();
+  return /^[A-Za-z0-9._-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(to) ? to : CONTACT_EMAIL;
+};
+
 export async function shapeLifting(env: Env, contactId: string, raw: Record<string, unknown>): Promise<MemberLifting> {
   const programs: ProgramText[] = [], exercises: ExercisePage[] = [], refs = new Map<string, string>();
   for (const o of list(raw.items, 400)) {
@@ -84,7 +91,7 @@ export async function shapeLifting(env: Env, contactId: string, raw: Record<stri
     if (!week || !day || !slot || !exercise || !sets || !isDay(o.date)) return [];
     return [{ program: (typeof o.program === "string" && refs.get(o.program)) || null, now: o.past !== true, week, day, slot, exercise, date: o.date, sets }];
   });
-  return { programs, exercises, lifts };
+  return { mail: workoutMail(env), programs, exercises, lifts };
 }
 
 // ── Salesforce, or sample data on localhost ──────────────────────────────────

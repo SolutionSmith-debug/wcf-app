@@ -192,6 +192,12 @@ private class WCF_FitnessTest {
             System.assertEquals(0, lifts(two).size());
             member('lift', two, lift(p.get('id'), null), 200);
             System.assertEquals(1, lifts(one).size(), 'someone else taking theirs back changes nothing here');
+        }
+    }
+    @IsTest static void setsThatDoNotFitThePlanAreRefused() {
+        Id one = who('One');
+        System.runAs(admin()) {
+            Map<String, Object> p = staff('show', which(staff('save', programInput(), 200)), 200);
             for (String bad : new List<String>{ '0x10', '8', '8x10;', '8x10.25', 'x10' }) member('lift', one, lift(p.get('id'), bad), 400);
             for (String k : new List<String>{ 'week', 'day', 'slot' }) {
                 Map<String, Object> odd = lift(p.get('id'), '8x25');
@@ -201,6 +207,14 @@ private class WCF_FitnessTest {
             Map<String, Object> other = lift(p.get('id'), '8x25');
             other.put('exercise', 'Not in the plan');
             member('lift', one, other, 400);
+            System.assertEquals(0, lifts(one).size());
+        }
+    }
+    @IsTest static void startingOverKeepsTheFirstTimeAndALoggedProgramStays() {
+        Id one = who('One');
+        System.runAs(admin()) {
+            Map<String, Object> p = staff('show', which(staff('save', programInput(), 200)), 200);
+            member('lift', one, lift(p.get('id'), '10x30'), 200);
             member('lift/restart', one, new Map<String, Object>{ 'program' => p.get('id') }, 200);
             System.assertEquals(true, ((Map<String, Object>) lifts(one)[0]).get('past'));
             member('lift', one, lift(p.get('id'), '5x'), 200);

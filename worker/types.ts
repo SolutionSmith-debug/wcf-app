@@ -70,6 +70,8 @@ export interface Env {
   MEMBER_COMMUNITY?: string;
   /** "1" = the member's Fitness page is in the app (worker/fitness.ts). Only once WCF_MemberFitness, WCF_AppFitness and their objects are in that org. */
   MEMBER_FITNESS?: string;
+  /** Where members email a workout they want added to Fitness: WCF Admin. Set in wrangler.local.jsonc, never committed. Unset = WCF's info address. */
+  WORKOUT_MAIL?: string;
   /** The Contact Id of the one made-up member whose sign-in is shared, on a sandbox only (worker/shared-account.ts). A secret, not a var. */
   SHARED_MEMBER?: string;
   /**
@@ -474,10 +476,15 @@ export interface IntakeData {
   newIntake: Block<PersonRow>;
 }
 
+/** by: what matched, a name, the email or a phone number. phone: the number that matched, only when one did. */
+export interface SearchRow {
+  id: string; name: string; email: string | null; place: string | null; status: string | null;
+  by: "name" | "email" | "phone"; phone: string | null;
+}
 export interface SearchData {
   asOf: string;
   query: string;
-  people: { id: string; name: string; email: string | null; place: string | null; status: string | null }[];
+  people: SearchRow[];
 }
 
 export interface RiskRow {

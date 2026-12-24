@@ -279,7 +279,7 @@ describe("Log in with Salesforce", () => {
     const r = await call(e, `${BASE}/api/people`, { method: "POST", cookie: ck, write: true, body: JSON.stringify({ q: "o'brien & co" }) });
     expect(r.status).toBe(200);
     const body = await r.json<{ people: Record<string, unknown>[] }>();
-    expect(body.people[0]).toEqual({ id: "003WK000000TEST1AA", name: "A Person", email: null, place: null, status: null });
+    expect(body.people[0]).toEqual({ id: "003WK000000TEST1AA", name: "A Person", email: null, place: null, status: null, by: "name", phone: null });
     const sent = seen.find((x) => x.url.includes("/wcfapp/v1/people"))!;
     expect(sent.url.endsWith("/wcfapp/v1/people")).toBe(true); // nothing in the address
     expect(JSON.parse(sent.body!)).toEqual({ q: "o'brien & co" });

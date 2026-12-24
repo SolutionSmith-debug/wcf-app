@@ -10,7 +10,7 @@ import { isTrackKey, type TrackKey } from "../src/lib/tracks";
 import { mockAssign, mockFollowUp, mockHome, mockIntake, mockK9, mockPerson, mockResiliency, mockScores, mockSearch, mockStaff, mockSummary, mockSystems, mockUpdateOutreach, mockWork } from "./mock";
 import type {
   Block, CheckinRow, Cohort, DogApp, Env, HomeData, IntakeData, K9Data, OutreachEntry, OutreachStatus, PersonData, PersonRow,
-  PersonTrack, ResiliencyData, RiskRow, SafetyInfo, ScoreRow, ScoresData, ScoreValue, SearchData, StaffData, StaffMember, StaffSession, SumCheckin, SumChange, SumCohort,
+  PersonTrack, ResiliencyData, RiskRow, SafetyInfo, ScoreRow, ScoresData, ScoreValue, SearchData, SearchRow, StaffData, StaffMember, StaffSession, SumCheckin, SumChange, SumCohort,
   SumDogApp, SumDogCheckin, SumEvent, SummaryData, SummaryDays, SummaryProgram, SumOutreach, SumPerson, SumSignup, SumSkills,
   SystemsData, Tile, Track, TrackStep,
   WorkData, WorkFilter, WorkItem,
@@ -318,13 +318,17 @@ export function cleanIntake(x: unknown): IntakeData {
   };
 }
 
+/** Search text needs one letter or number to look for. */
+export const SEARCHABLE = /[\p{L}\p{N}]/u;
+
 export function cleanSearch(x: unknown): SearchData {
   const o = obj(x);
   return {
     asOf: str(o.asOf, 40), query: str(o.query, 80),
     people: arr(o.people).slice(0, 25).map((p) => {
       const r = obj(p);
-      return { id: idOrNull(r.id) ?? "", name: str(r.name, 160) || "Unknown person", email: strOrNull(r.email, 200), place: strOrNull(r.place, 120), status: strOrNull(r.status, 60) };
+      const by: SearchRow["by"] = r.by === "email" || r.by === "phone" ? r.by : "name";
+      return { id: idOrNull(r.id) ?? "", name: str(r.name, 160) || "Unknown person", email: strOrNull(r.email, 200), place: strOrNull(r.place, 120), status: strOrNull(r.status, 60), by, phone: by === "phone" ? strOrNull(r.phone, 40) : null };
     }).filter((p) => p.id !== ""),
   };
 }
