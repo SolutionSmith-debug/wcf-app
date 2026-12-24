@@ -100,7 +100,8 @@ public with sharing class WCF_AppViews {
         if (term.length() > 80 || !Pattern.matches('.*[\\p{L}\\p{N}].*', safe)) return null;
         String digits = term.replaceAll('[^0-9]', '');
         Boolean isPhone = Pattern.matches('[0-9 ()+./-]+', term);
-        if (isPhone && digits.length() == 11) digits = digits.removeStart('1');
+        // The country's 1, also before the number is finished. No area code starts with 1; the last four digits can.
+        if (isPhone && (term.startsWith('+') || digits.length() > 4)) digits = digits.removeStart('1');
         // Where someone stands with the Resiliency Program is shown only to staff who may read it; search works without.
         Boolean interest = Schema.SObjectType.Contact.fields.Interest_Status__c.isAccessible();
         String pick = 'SELECT Id, Name, Email, Phone, MobilePhone, MailingCity, MailingState' + (interest ? ', Interest_Status__c' : '') + ' FROM Contact WHERE ';

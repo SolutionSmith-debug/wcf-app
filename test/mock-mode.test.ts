@@ -140,6 +140,8 @@ describe("sample-data mode (localhost only)", () => {
     expect(d.every((p) => p.by === "name" && p.name.split(" ").some((w) => w.startsWith("D")))).toBe(true);
     expect((await names("tokaf"))[0]).toMatchObject({ name: "Tom Okafor", by: "email", phone: null });
     expect((await names("555010-88"))[0]).toMatchObject({ name: "Dana Whitfield", by: "phone", phone: "(555) 010-8812" });
+    // The country's 1 in front, before the number is finished.
+    for (const q of ["+1 (555) 010-88", "155501088"]) expect((await names(q)).map((p) => p.name), q).toEqual(["Dana Whitfield"]);
     expect(await names("5")).toEqual([]);
     for (const none of ["", "  ", "-", "x".repeat(81)]) expect((await search(none)).status, none).toBe(400);
     expect((await search("okafor", false)).status).toBe(403);

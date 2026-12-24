@@ -2,6 +2,7 @@
 // Every person here is fictional. Nothing in this file is ever served from a real host.
 
 import { SalesforceError } from "./salesforce";
+import { phoneDigits } from "../src/lib/phone-digits";
 import { mayTake, type TrackKey } from "../src/lib/tracks";
 import type {
   HomeData, IntakeData, K9Data, OutreachStatus, PersonData, ResiliencyData, SearchData, SearchRow, StaffData, SumDogApp, SumDogCheckin,
@@ -267,7 +268,7 @@ export function mockIntake(): IntakeData {
 
 /** The same order and rules as WCF_AppViews.search. */
 export function mockSearch(q: string): SearchData {
-  const t = q.trim().replace(/\s+/g, " ").toLowerCase(), digits = t.replace(/\D/g, "");
+  const t = q.trim().replace(/\s+/g, " ").toLowerCase(), digits = phoneDigits(t);
   const words = t.split(/[^\p{L}\p{N}]+/u).filter(Boolean), number = /^[0-9 ()+./-]+$/.test(t);
   /** Every word typed starts a part of it. */
   const holds = (x: string) => { const parts = x.toLowerCase().split(/[^\p{L}\p{N}]+/u); return words.length > 0 && words.every((w) => parts.some((p) => p.startsWith(w))); };

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import type { SearchRow } from "../lib/types";
+import { phoneDigits } from "../lib/phone-digits";
 import { useLiveSearch } from "../lib/useLiveSearch";
 import { Section } from "./Section";
 
@@ -19,7 +20,7 @@ export function Hit({ text, q }: { text: string; q: string }) {
 
 /** A phone number with the typed digits marked, however either one is spaced. */
 export function PhoneHit({ phone, q }: { phone: string; q: string }) {
-  const all = q.replace(/\D/g, ""), typed = all.length === 11 && all.startsWith("1") ? all.slice(1) : all;
+  const typed = phoneDigits(q);
   const places = [...phone].flatMap((c, i) => (/\d/.test(c) ? [i] : []));
   const at = typed ? places.map((i) => phone[i]).join("").indexOf(typed) : -1;
   if (at < 0) return <>{phone}</>;

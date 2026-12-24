@@ -184,6 +184,8 @@ private class WCF_AppViewsTest {
         System.assertEquals(1, phone.size());
         System.assertEquals('phone', at(phone, 0, 'by'));
         System.assertEquals('(954) 555-0151', at(phone, 0, 'phone'));
+        System.assertEquals('(954) 555-0151', at(found('1954555'), 0, 'phone'), 'the 1 in front, typed without a plus');
+        System.assertEquals(0, found('+1').size(), 'only the country so far');
         System.assertEquals(0, found('9').size(), 'a phone number needs two');
         // A wildcard is just a character.
         Test.setFixedSearchResults(new List<Id>());
