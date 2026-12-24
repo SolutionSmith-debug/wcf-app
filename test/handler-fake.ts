@@ -20,12 +20,16 @@ export interface FakeUpload {
 }
 
 export interface FakeSession { id: string; contact: string; dogId: string; date: string; minutes: number; skills: string[]; note: string | null; createdDate: string }
+export interface FakeLevel { contact: string; dogId: string; skill: string; percent: number; on: string }
 export const SKILLS = ["Focus and name", "Sit", "Down", "Recall", "Heel", "Settle", "Other"];
 
 export const fake = {
   dogs: {} as Record<string, { id: string; name: string }[]>,
   uploads: [] as FakeUpload[],
   sessions: [] as FakeSession[],
+  levels: [] as FakeLevel[],
+  commands: [] as Record<string, unknown>[],
+  lessons: {} as Record<string, string>,
   /** The address Salesforce holds for each Contact (for the daily reminder list). */
   emails: {} as Record<string, string>,
   /** When set, the reminder list answers for this day instead of the one asked. */
@@ -42,6 +46,9 @@ export function resetFake(): void {
   fake.dogs = { [CONTACT_A]: [{ id: DOG_A, name: "Ranger" }], [CONTACT_B]: [{ id: DOG_B, name: "Scout" }], [CONTACT_C]: [] };
   fake.uploads = [];
   fake.sessions = [];
+  fake.levels = [];
+  fake.commands = [];
+  fake.lessons = {};
   fake.emails = {};
   fake.dueDayLie = null;
   fake.lie = null;
@@ -81,8 +88,17 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
   if (route === "practice" && init?.method !== "POST") {
     const sessions = fake.sessions.filter((s) => s.contact === contact).sort((a, b) => b.date.localeCompare(a.date))
       .map((s) => ({ ...s, contact: undefined, trainerNote: "staff leak" }));
-    return answer({ dogs, skills: SKILLS, sessions });
+    const levels = fake.levels.filter((l) => l.contact === contact).map((l) => ({ ...l, trainerNote: "staff leak" }));
+    return answer({ dogs, skills: SKILLS, commands: fake.commands, levels, sessions });
   }
+  if (route === "practice/level") {
+    if (!dogs.some((d) => d.id === body.dog)) return json({ error: "not_your_dog" }, 400);
+    if (!SKILLS.includes(body.skill as string)) return json({ error: "bad_request" }, 400);
+    const l: FakeLevel = { contact, dogId: body.dog as string, skill: body.skill as string, percent: body.percent as number, on: today() };
+    fake.levels = [l, ...fake.levels.filter((x) => !(x.contact === contact && x.dogId === l.dogId && x.skill === l.skill))];
+    return answer({ level: { ...l, contact: undefined } });
+  }
+  if (route === "practice/lesson") return answer({ lesson: fake.lessons[p.get("skill") ?? ""] ?? null });
   if (route === "practice") {
     if (!dogs.length) return json({ error: "not_handler" }, 400);
     if (!dogs.some((d) => d.id === body.dog)) return json({ error: "not_your_dog" }, 400);

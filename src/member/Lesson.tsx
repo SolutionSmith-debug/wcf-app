@@ -61,12 +61,12 @@ function Line({ l }: { l: LessonLine }) {
 }
 
 /**
- * A module's slides, one at a time and in order: the slide, Back and Next, then its written part. Only slides already seen can be
+ * A lesson's slides (a module's, or a command's on the Practice log), one at a time and in order: the slide, Back and Next, then its written part. Only slides already seen can be
  * picked from the list. The slide is in the address, so a reload keeps the place.
- * open: how many they may open. onSeen: they moved on to one more. after: what shows under the last slide.
+ * href: the page they are on. open: how many they may open. onSeen: they moved on to one more. after: what shows under the last slide.
  */
-export function LessonView({ lesson, n, open, onSeen, onQuiz, after }: {
-  lesson: Lesson; n: number; open: number; onSeen: (count: number) => void; onQuiz?: () => void; after: ReactNode;
+export function LessonView({ lesson, href, open, onSeen, onQuiz, after }: {
+  lesson: Lesson; href: string; open: number; onSeen?: (count: number) => void; onQuiz?: () => void; after?: ReactNode;
 }) {
   const { steps } = lesson;
   const [at, setAt] = useState(() => startSlide(steps.length, open, Number(new URLSearchParams(location.search).get("part"))));
@@ -78,11 +78,11 @@ export function LessonView({ lesson, n, open, onSeen, onQuiz, after }: {
   const firstHeading = s.notes.findIndex((b) => b.kind === "h" && !b.small);
   const go = (i: number) => {
     moved.current = true;
-    history.replaceState(null, "", `/member/training/${n}?part=${i + 1}`);
+    history.replaceState(null, "", `${href}?part=${i + 1}`);
     setAt(i);
   };
   // Seen once it is on the screen, so a lesson of one slide opens its quiz too.
-  useEffect(() => { if (at + 1 >= open) onSeen(at + 1); }, [at, open, onSeen]);
+  useEffect(() => { if (at + 1 >= open) onSeen?.(at + 1); }, [at, open, onSeen]);
   useEffect(() => {
     if (!moved.current) return;
     head.current?.focus({ preventScroll: true });
