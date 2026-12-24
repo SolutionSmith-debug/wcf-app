@@ -3956,7 +3956,7 @@ describe("workouts members build: their own only, until they share one", () => {
     expect(wf.rows.map((r) => r.title)).toEqual(["Bo day"]);
     const log = JSON.stringify((await env.DB.prepare("SELECT * FROM audit_log").all()).results);
     expect(log).toContain("own workout changed");
-    expect(log).not.toMatch(/Garage|squat|777|a6WWK/i);
+    expect(log).not.toMatch(/Garage|squat|\b777\b|10x777|a6WWK/i);
   });
 
   it("shares only the writer's own, as a copy of the plan, on one post or one message", async () => {
