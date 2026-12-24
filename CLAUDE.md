@@ -82,6 +82,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   `WC_URL`), never with a WooCommerce key. Orders stay in WooCommerce and nothing is copied here. The one write is the
   printed mark, the same one the shop's print-ticket email sets (Seth, Dec 22 2026). The add-on is live on the website:
   a change to that file reaches shoppers' site only when WCF pastes it into its WPCode snippet, with Seth's OK.
+- Shop products and the members' shop (`/store/products`, `/member/shop`, `worker/shop-control.ts`, `website/app-shop.php`; Seth, Dec 23 2026): one
+  WooCommerce, and a product's place decides who can buy it. Changing products is the Shop products role (`WCF_Shop_Manager`), never an agent tool and
+  never in a track. The add-on has its own key and two switches of its own, off until WCF turns them on; it can hide a product, never delete one.
+  Members-only products are private in WordPress. Members pay on the website, which is told what they picked and never who they are: no name, account or
+  program ever goes with an order, and there is no member discount. The live shop is changed only with Seth's OK.
 - Stripe to QuickBooks (`/finance/stripe`, `worker/books-sort.ts`, `books-stripe.ts`, `books-post.ts`, `books-page.ts`; Seth, Dec 23 2026): **practice company only**, on its own
   connection and keys (`QBO_TEST_…`), never the read-only one to WCF's real company. Writing to
   WCF's real books needs Seth's separate yes. Creates one journal entry a day and one transfer a payout, never edits or deletes.

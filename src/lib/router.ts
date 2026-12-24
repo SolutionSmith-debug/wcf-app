@@ -11,16 +11,16 @@ import { EVENT_KEY } from "./member-events";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "fitness" | "training" | "dogLessons" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "shop" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
  * a volunteer or donor who isn't never sees them, and their first page is "Home" instead of "My steps".
  * handlerOnly pages show only to dog handlers (GET /api/member/handler); communityOnly pages show only where the member
  * community is switched on (the session's communityOpen), fitnessOnly the same for the Fitness page (fitnessOpen),
- * and draftOnly pages show only where drafts may be seen (dogLessonsOpen).
+ * draftOnly pages show only where drafts may be seen (dogLessonsOpen), and shopOnly where the members' shop is (shopOpen).
  */
-export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; draftOnly?: boolean }[] = [
+export const MEMBER_MENU: { page: MemberPage; href: string; label: string; programOnly?: boolean; handlerOnly?: boolean; communityOnly?: boolean; fitnessOnly?: boolean; draftOnly?: boolean; shopOnly?: boolean }[] = [
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
   { page: "checkin", href: "/member/checkin", label: "Check-in", programOnly: true },
@@ -33,6 +33,7 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "giving", href: "/member/giving", label: "My giving" },
   { page: "sponsor", href: "/member/sponsor", label: "Sponsor" },
   { page: "impact", href: "/member/impact", label: "Where the money goes" },
+  { page: "shop", href: "/member/shop", label: "Shop", shopOnly: true },
   { page: "help", href: "/member/help", label: "Help near you" },
   { page: "dog", href: "/member/dog", label: "My dog", programOnly: true, handlerOnly: true },
   { page: "practice", href: "/member/practice", label: "Practice log", programOnly: true, handlerOnly: true },
@@ -95,7 +96,7 @@ export type Route =
   | { name: "time"; week: string | null }
   /** Finances: money received (a period, and the source picked in the chart), or spending (how many months back). */
   | { name: "finance"; view: "received" | "use" | "spending" | "stripe" | "time"; period: string; source: string | null; months: 6 | 12 | 18 }
-  | { name: "store" }
+  | { name: "store"; tab: "orders" | "products" }
   | { name: "dogReview"; id: string }
   /** The member community for staff: moderators' waiting list and spaces, super admins' settings. */
   | { name: "forum" }
@@ -198,7 +199,8 @@ export function parse(loc: Location): Route {
       period: isPeriod(period) ? period : "12m", source: (q.get("source") ?? q.get("account"))?.slice(0, 100) || null,
     };
   }
-  if (p === "/store") return { name: "store" };
+  if (p === "/store") return { name: "store", tab: "orders" };
+  if (p === "/store/products") return { name: "store", tab: "products" };
   if (p === "/member-community") return { name: "forum" };
   if (p === "/alerts") return { name: "alerts", area: q.get("area") };
   if (p === "/alerts/settings") return { name: "alertSettings" };

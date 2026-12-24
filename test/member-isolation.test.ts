@@ -2299,6 +2299,81 @@ describe("Test your Zoom, events and volunteering: the member's own, and nothing
   });
 });
 
+describe("the members' shop: signed-in members only, and the website is never told who they are", () => {
+  const SHOP = "https://shop.example.org", KEY = "wcfs_" + "b".repeat(64), TICKET = "c".repeat(64);
+  const es: Env = { ...e, MEMBER_SHOP: "1", WC_URL: SHOP, SHOP_PRODUCTS_KEY: KEY };
+  let reply: (path: string) => Response;
+  const world = () => outside((u, init) => {
+    if (u.pathname === "/services/oauth2/token") return json({ access_token: "svc-x" });
+    if (u.origin !== SHOP) return undefined;
+    expect([init?.method, new Headers(init?.headers).get("X-WCF-Shop-Key")]).toEqual(["POST", KEY]);
+    return reply(u.pathname);
+  });
+  const toShop = (seen: { url: string; body: string | null }[]) => seen.filter((s) => s.url.startsWith(SHOP)).map((s) => [new URL(s.url).pathname, s.body]);
+  const items = [{ id: 7002, qty: 2 }];
+  beforeEach(() => {
+    reply = (p) => (p.endsWith("/checkout") ? json({ ticket: TICKET }) : json({ products: [{ id: 7002, name: "Coin", text: "", picture: null, only: true, offers: [{ id: 7002, name: "", price: 1800, was: null, most: 10 }] }] }));
+  });
+
+  it("sends only what was picked: nothing that names the member, and no input that could name someone else", async () => {
+    const seen = world();
+    const a = await join(CONTACT_A, "ann@example.org", es);
+    expect((await (await a.go("/api/member/session")).json<{ shopOpen: boolean }>()).shopOpen).toBe(true);
+    expect(await (await a.go("/api/member/shop")).json()).toMatchObject({ open: true, products: [{ id: 7002, only: true }] });
+    expect(await a.post("/api/member/shop/checkout", { items })).toEqual({ status: 200, body: { url: `${SHOP}/?wcf-members-cart=${TICKET}` } });
+    expect(toShop(seen)).toEqual([["/wp-json/wcf/v1/app-shop/catalog", "{}"], ["/wp-json/wcf/v1/app-shop/checkout", JSON.stringify({ items })]]);
+    for (const k of ["contact", "contactId", "id"]) {
+      expect((await a.go(`/api/member/shop?${k}=${CONTACT_B}`)).status, k).toBe(400);
+      expect((await a.go(`/api/member/shop/checkout?${k}=${CONTACT_B}`, { method: "POST", body: { items } })).status, k).toBe(400);
+      expect((await a.post("/api/member/shop/checkout", { items, [k]: CONTACT_B })).status, k).toBe(400);
+    }
+    expect((await a.go("/api/member/shop/checkout", { method: "POST", body: { items }, write: false })).status).toBe(403);
+    expect(toShop(seen)).toHaveLength(2);
+  });
+
+  it("opens for nobody signed out, for no staff cookie, and not at all unless it is switched on", async () => {
+    const seen = world();
+    const cookie = await staff();
+    expect((await new Browser(es).go("/api/member/shop")).status).toBe(401);
+    expect((await new Browser(es).go("/api/member/shop/checkout", { method: "POST", body: { items } })).status).toBe(401);
+    expect((await call(es, `${APP}/api/member/shop`, { cookie })).status).toBe(401);
+    for (const over of [{ MEMBER_SHOP: "0" }, { SHOP_PRODUCTS_KEY: "" }, { WC_URL: "" }]) {
+      const b = await join(CONTACT_A, "ann@example.org", { ...es, ...over }).catch(() => null);
+      if (!b) continue;
+      expect((await b.go("/api/member/shop")).status).toBe(503);
+      expect((await b.post("/api/member/shop/checkout", { items })).status).toBe(503);
+      expect((await (await b.go("/api/member/session")).json<{ shopOpen: boolean }>()).shopOpen).toBe(false);
+      for (const t of ["members", "member_sessions", "member_devices", "member_codes", "member_invites", "throttle", "outbox"]) await env.DB.exec(`DELETE FROM ${t}`);
+    }
+    expect(toShop(seen)).toEqual([]);
+  });
+
+  it("says so when it is closed, sold out or not answering, and sends nobody to an address it can't trust", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", es);
+    reply = () => json({ error: "closed" }, 409);
+    expect(await (await a.go("/api/member/shop")).json()).toEqual({ open: false, products: [] });
+    expect(await a.post("/api/member/shop/checkout", { items })).toEqual({ status: 409, body: { error: "shop_closed" } });
+    reply = () => json({ error: "not_available", items: [7002, 5, "x"] }, 409);
+    expect(await a.post("/api/member/shop/checkout", { items })).toEqual({ status: 409, body: { error: "not_available", items: [7002] } });
+    for (const bad of [json({}, 500), json({ ticket: "https://evil.example" }), json({ url: "https://evil.example" })]) {
+      reply = () => bad;
+      expect(await a.post("/api/member/shop/checkout", { items })).toEqual({ status: 502, body: { error: "shop_unavailable" } });
+    }
+  });
+
+  it("the shared test account can look but not check out", async () => {
+    const seen = world();
+    const shared: Env = { ...es, SHARED_MEMBER: CONTACT_A, MAIL_MODE: "outbox" };
+    const a = await join(CONTACT_A, "ann@example.org", es);
+    const b = new Browser(shared);
+    a.jar.forEach((v, k) => b.jar.set(k, v));
+    expect((await b.go("/api/member/shop")).status).toBe(200);
+    expect(await b.post("/api/member/shop/checkout", { items })).toEqual({ status: 403, body: { error: "shared_account" } });
+    expect(toShop(seen)).toHaveLength(1);
+  });
+});
+
 describe("Help near you: VA places near a ZIP code, and the ZIP kept nowhere", () => {
   const ve = makeEnv({ ...e, VA_API_KEY: "va-test-key" });
   const ZIP = "33458";

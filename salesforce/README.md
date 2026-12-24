@@ -419,7 +419,9 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
   `WCF_Store_Orders`. The Worker asks on every call, before it reads the shop or marks an order printed.
 - **WCF_Store_Orders** (permission set): that custom permission and the class. Give it to staff who print or ship orders;
   they see buyers' names, cities and order notes. It reads no Salesforce records.
-- **WCF_AppStoreTest**: runs as test users with and without the permission set.
+- **WCF_Shop_Manager** (permission set and custom permission; Seth, Dec 23 2026): `/store/manage`, asked before anyone sees or
+  changes the shop's products. A role of its own because it sets real prices: Store orders doesn't include it, and it is in no track.
+- **WCF_AppStoreTest**: runs as test users with and without each permission set.
 
 ## My work: everything waiting on one person (Seth, Dec 23 2026)
 - **WCF_AppTodo**: `GET /wcfapp/v1/todo/list` (a longer mapping, so it wins over `WCF_AppApi`). Approvals to decide, your

@@ -34,6 +34,7 @@ import { BoardRosterPage } from "./pages/BoardRosterPage";
 import { BoardRegisterPage } from "./pages/BoardRegisterPage";
 import { TimePage } from "./pages/TimePage";
 import { FinancesPage } from "./pages/FinancesPage";
+import { ShopProductsPage } from "./pages/ShopProductsPage";
 import { StorePage } from "./pages/StorePage";
 import { DropOffPage } from "./pages/DropOffPage";
 import { ProgressPage } from "./pages/ProgressPage";
@@ -94,7 +95,7 @@ export default function StaffPages({ session, route, onSignOut }: {
       {route.name === "boardRegister" && <BoardRegisterPage />}
       {route.name === "time" && <TimePage week={route.week} />}
       {route.name === "finance" && <FinancesPage view={route.view} period={route.period} source={route.source} months={route.months} />}
-      {route.name === "store" && <StorePage />}
+      {route.name === "store" && (route.tab === "products" ? <ShopProductsPage /> : <StorePage />)}
       {route.name === "forum" && <CommunityReviewPage />}
       {route.name === "alerts" && <AlertsPage area={route.area} />}
       {route.name === "alertSettings" && <AlertSettingsPage />}

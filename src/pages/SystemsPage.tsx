@@ -12,6 +12,7 @@ const ACTION: Record<string, string> = {
   "account.invite": "Invited to create an account", "account.review": "Account check", "member.join": "Member created an account",
   "member.signin": "Member signed in", "member.signout": "Member signed out", "member.reset": "Member changed password", "member.notices": "Member accepted new notices",
   "progress.view": "Looked at participant progress (averages)",
+  "shop.add": "Added a shop product", "shop.change": "Changed a shop product", "shop.picture": "Put a new picture on a shop product",
   "store.printed": "Marked a store order printed", "store.unprinted": "Took back a printed mark",
   "access.review": "Marked the access review done", "access.give": "Gave a staff role", "access.take": "Took away a staff role",
   "makeup.approve": "Approved a make-up recording", "makeup.unapprove": "Took back a make-up approval",
