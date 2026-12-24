@@ -140,7 +140,6 @@ export function mockDogChange(path: string, b: Record<string, unknown>): Record<
   const h = heats().find((x) => x.id === b.heat);
   if (!h) throw gone();
   if (path === "/heat/seen") h.seen = true;
-  else if (h.byHandler) throw new SampleDogNo("handlers_mark");
   else heats().splice(heats().indexOf(h), 1);
   return mockDog(h.dog)!;
 }

@@ -99,15 +99,23 @@ function Heats({ d, onDog }: { d: DogProfile; onDog: (d: DogProfile) => void }) 
 }
 
 function HeatRow({ h, mayChange, busy, onStep }: { h: StaffHeat; mayChange: boolean; busy: boolean; onStep: (s: "seen" | "remove") => void }) {
+  const [sure, setSure] = useState(false);
   return (
     <li>
       <p className="sent-head"><strong>First signs {shortDate(h.on)}</strong>{!h.seen && <> <span className="tag">New</span></>}</p>
       <p className="sent-meta">{h.byStaff ? "Added by staff" : `Marked by ${h.byHandler ?? "a handler"}`}{h.signs.length > 0 && ` · ${h.signs.join(", ")}`}</p>
       {h.note && <p className="sent-note">{h.note}</p>}
-      {mayChange && (!h.seen || h.byStaff) && (
+      {mayChange && (
         <div className="row-actions">
-          {!h.seen && <button type="button" className="btn-line" disabled={busy} onClick={() => onStep("seen")}>I&rsquo;ve seen it<span className="sr-only">: first signs {shortDate(h.on)}</span></button>}
-          {h.byStaff && <button type="button" className="link-btn" disabled={busy} onClick={() => onStep("remove")}>Take it off<span className="sr-only">: first signs {shortDate(h.on)}</span></button>}
+          {!sure && !h.seen && <button type="button" className="btn-line" disabled={busy} onClick={() => onStep("seen")}>I&rsquo;ve seen it<span className="sr-only">: first signs {shortDate(h.on)}</span></button>}
+          {!sure && <button type="button" className="link-btn" disabled={busy} onClick={() => setSure(true)}>Take it off<span className="sr-only">: first signs {shortDate(h.on)}</span></button>}
+          {sure && (
+            <>
+              {!h.byStaff && <p className="hint">It comes off the handler&rsquo;s page too, and can&rsquo;t be put back.</p>}
+              <button type="button" className="btn-stop" disabled={busy} onClick={() => onStep("remove")}>Yes, take it off</button>
+              <button type="button" className="btn-line" disabled={busy} onClick={() => setSure(false)}>Keep it</button>
+            </>
+          )}
         </div>
       )}
     </li>
