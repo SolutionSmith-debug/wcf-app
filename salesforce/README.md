@@ -673,6 +673,11 @@ both are settings here, not code, and nothing below is a promise to anyone.
     `WCF_Community_Block__c` — who blocked whom. Nobody is told they were blocked.
   - A post gains its topic or group, and one photo (a Salesforce File on the post) with its description. A report
     points at a post or a message. Every one of these is Private sharing, with no field access for anyone.
+- Posting without a name (Seth, Dec 24 2026): one more space, `Board` in `WCF_Community_Post__c.Space__c`, for everyone in a class and every
+  graduate. Off until a super admin ticks `WCF_Community_Setting__c.Board__c`. The writer is saved like on any post, but members get no name, photo,
+  handle or time of day, and blocking someone or a writer leaving changes nothing they see. Moderators get these posts without the name and ask for
+  it one post at a time (`POST writer`), which the app logs. To add it to an org that has the community: the field and the picklist value first,
+  then `WCF_Forum`, `WCF_MemberForum`, `WCF_ForumNews`, `WCF_AppForum` and `WCF_ForumTest` together; run `WCF_ForumTest`, `WCF_MessagesTest`.
 - `classes/WCF_Forum.cls` — the rules both sides share: the settings, who is in a space (the same lists as
   `WCF_MemberApi`'s classmates and graduates; a test fails if they drift apart), cleaning a post's text, and watch
   phrases. A watch phrase match only puts the post in front of a moderator (and comes first in their list). It never
@@ -690,7 +695,7 @@ both are settings here, not code, and nothing below is a promise to anyone.
   address. At most one email until the member next looks. `GET due` also deletes for good any photo a post never used
   (a File still titled "Community photo, not on a post yet (WCF app)" half an hour after it was added).
 - `classes/WCF_AppForum.cls` — `/services/apexrest/wcfappforum/v1/*` for staff: `GET overview`, `photo`, `POST space`,
-  `decide` (show, or hide with a picked reason), `message` (decide on a reported private message: the moderator gets that
+  `decide` (show, or hide with a picked reason), `writer` (who wrote one post on the board), `message` (decide on a reported private message: the moderator gets that
   message and the few before it, nothing else), `group` (add, change or close a topic or group), `say` (post or reply as
   WCF), `settings`. Moderators (custom
   permission `WCF_Community_Moderator`) read and decide; super admins (`WCF_Super_Admin`) change the settings; neither

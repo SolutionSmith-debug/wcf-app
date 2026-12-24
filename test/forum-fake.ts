@@ -14,7 +14,7 @@ export const MOD = "Mo Moderator";
 interface Person { first: string; last: string; classId: string | null; graduate: boolean; photo: string | null }
 interface Post {
   /** group = the group it is in, or the topic of a post in the graduates' space. */
-  id: string; kind: "class" | "graduates" | "group"; cohort: string | null; group: string | null; parent: string | null; author: string | null; text: string; at: string; activity: number;
+  id: string; kind: "class" | "graduates" | "group" | "board"; cohort: string | null; group: string | null; parent: string | null; author: string | null; text: string; at: string; activity: number;
   status: "waiting" | "shown" | "hidden" | "removed"; heldFor: string | null; watch: boolean; shownOn: number | null;
   reports: { by: string; reason: string; open: boolean }[]; decided: Record<string, unknown> | null;
   picture: Uint8Array | null; alt: string | null; workout: string | null;
@@ -23,7 +23,7 @@ interface Group { id: string; kind: "topic" | "group"; name: string; about: stri
 interface Choices { on: boolean; version: string | null; notices: boolean; seen: string | null }
 
 const SETTINGS = {
-  open: true, posting: true, reviewFirst: false, holdWatched: true, supportNote: true, messages: true, photos: true, reviewPhotos: true, emailNotices: true,
+  open: true, posting: true, reviewFirst: false, holdWatched: true, supportNote: true, messages: true, photos: true, reviewPhotos: true, emailNotices: true, board: false,
   reportsToHide: 1, watchPhrases: ["zz watch phrase"],
 };
 export const ff = {
@@ -95,11 +95,12 @@ export function seed(over: Partial<Post> & { kind: Post["kind"]; text: string })
 
 const spacesOf = (id: string) => {
   const p = ff.people.get(id);
-  return p ? [
+  const own = p ? [
     ...(p.classId ? [{ kind: "class" as const, cohort: p.classId, group: null, name: p.classId === CLASS_A ? "Class A" : "Class B" }] : []),
     ...(p.graduate ? [{ kind: "graduates" as const, cohort: null, group: null, name: null }] : []),
     ...(p.graduate ? ff.groups.filter((g) => g.kind === "group" && g.active && ff.joined.has(`${id}>${g.id}`)).map((g) => ({ kind: "group" as const, cohort: null, group: g.id, name: g.name })) : []),
   ] : [];
+  return own.length && ff.settings.board ? [...own, { kind: "board" as const, cohort: null, group: null, name: null }] : own;
 };
 const inSpace = (id: string, kind: unknown, cohort: unknown, grp: unknown) => spacesOf(id).find((s) => s.kind === kind && s.cohort === (cohort ?? null) && s.group === (grp ?? null));
 /** The space a post is in: a topic is only a label on it. */
@@ -107,6 +108,7 @@ const placeOf = (p: Post) => [p.kind, p.cohort, p.kind === "group" ? p.group : n
 const topicOf = (raw: unknown) => ff.groups.find((g) => g.id === raw && g.kind === "topic" && g.active) ?? null;
 const listed = (p: Post, id: string, viewer?: string) => {
   const a = ff.people.get(id);
+  if (p.kind === "board") return true;
   return Boolean(a && !(viewer && ff.blocks.has(`${viewer}>${id}`)) && (p.kind === "class" ? a.classId === p.cohort : a.graduate && (p.kind === "graduates" || ff.joined.has(`${id}>${p.group}`))));
 };
 
@@ -121,6 +123,8 @@ function view(p: Post, viewer: string): Record<string, unknown> {
     id: p.id, state, mine: mine && !gone, wcf: wcf && !gone, first: gone || wcf ? null : a?.first, initial: gone || wcf ? null : a?.last.slice(0, 1),
     photo: gone || mine || wcf ? null : a?.photo ?? null, text: gone ? null : p.text, at: p.at, shownOn: p.shownOn && state === "shown" ? new Date(p.shownOn).toISOString() : null,
     topic: gone || p.kind !== "graduates" ? null : ff.groups.find((g) => g.id === p.group)?.name ?? null, picture: !gone && p.picture !== null, alt: gone ? null : p.alt, workout: gone ? null : p.workout,
+    // On the board Salesforce sends no name, photo, person or time. All of it is sent here, to prove the app drops it.
+    nameless: p.kind === "board" && !p.parent && !wcf && !gone, fresh: p.kind === "board" && !mine && !gone,
     // Sent for a class post too here, to prove the app gives nobody in a class a handle to anyone.
     person: gone || mine || wcf ? null : p.author, photoFileId: p.picture ? "069WK0000000LEAKAA" : null,
     // Things Salesforce must never send. The app has to drop every one.
@@ -282,7 +286,7 @@ function staffView(p: Post): Record<string, unknown> {
     id: p.id, ref: `POST-${p.id.slice(-4)}`, kind: p.kind, cohort: p.cohort, group: p.kind === "group" ? p.group : null,
     space: p.cohort === CLASS_A ? "Class A" : p.cohort ? "Class B" : p.kind === "group" ? ff.groups.find((g) => g.id === p.group)?.name : null,
     topic: p.kind === "graduates" ? ff.groups.find((g) => g.id === p.group)?.name ?? null : null, picture: p.picture !== null, alt: p.alt, photoFileId: "069WK0000000LEAKAA",
-    replyTo: p.parent, replyToText: parent?.text ?? null, author: a ? { personId: p.author, name: `${a.first} ${a.last}`, email: "leak@example.org" } : null,
+    replyTo: p.parent, replyToText: parent?.text ?? null, nameless: p.kind === "board" && p.author !== null, author: a ? { personId: p.author, name: `${a.first} ${a.last}`, email: "leak@example.org" } : null,
     postedBy: a ? null : MOD, text: p.text, at: p.at, status: p.status, heldFor: p.heldFor ? HELD[p.heldFor] : null, watch: p.watch,
     reports: p.reports.filter((r) => r.open).map((r) => ({ reason: r.reason, at: p.at, reporter: r.by, reporterName: "Leak Name" })), decided: p.decided, own,
     score: 27, flag: "High-Risk Result",
@@ -343,6 +347,13 @@ export function staffForumFake(u: URL, init?: RequestInit): Response {
       p.decided = { action: b.action, by: MOD, on: "2026-12-23T15:00:00Z", reason: b.reason ?? null };
       for (const r of p.reports) r.open = false;
       return json({ ok: true, post: staffView(p) });
+    }
+    case "POST writer": {
+      const p = ff.posts.find((x) => x.id === b.post && x.kind === "board" && x.author);
+      if (!p) return no("not_found");
+      if (p.author === ff.staff.ownContact) return no("own_record", 403);
+      const a = ff.people.get(p.author!)!;
+      return json({ ok: true, post: p.id, author: { personId: p.author, name: `${a.first} ${a.last}`, email: "leak@example.org" }, score: 27 });
     }
     case "POST message": {
       const m = mf.messages.find((x) => x.id === b.message && x.reports.some((r) => r.open)), t = m && mf.talks.find((x) => x.id === m.talk);

@@ -80,7 +80,7 @@ function Send({ w, to: { forum, messages }, onEnd }: { w: MyWorkout; to: Places;
               <option value="">Choose one</option>
               {forum.posting && (
                 <optgroup label="In a post">
-                  {forum.spaces.map((s) => <option key={s.ref} value={`space:${s.ref}`}>{s.kind === "class" ? `Your class${s.name ? `: ${s.name}` : ""}` : "All graduates"}</option>)}
+                  {forum.spaces.filter((s) => s.kind !== "board").map((s) => <option key={s.ref} value={`space:${s.ref}`}>{s.kind === "class" ? `Your class${s.name ? `: ${s.name}` : ""}` : "All graduates"}</option>)}
                   {groups.map((g) => <option key={g.ref} value={`group:${g.ref}`}>Group: {g.name}</option>)}
                 </optgroup>
               )}

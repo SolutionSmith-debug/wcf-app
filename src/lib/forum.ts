@@ -26,8 +26,14 @@ export const GROUPS_MAX = 60;
  * who has finished the course (the Graduates page's list); "group" = the graduates who joined that group. Nobody sees a
  * space whose list they aren't on. A topic is a label on a post in the graduates' space (Seth, Dec 23 2026: "with
  * different topics and groups"). Moderators add, rename and close both.
+ *
+ * "board" = posts without a name (Seth, Dec 24 2026: "an anonymous submission board where people can post anonymously.
+ * The back office should still be able to see who posts"), for everyone in a class and every graduate, off until a super
+ * admin switches it on. Nothing a member is sent there may help them work out who wrote something: no name, photo or
+ * handle, the day and not the time, words only, and no difference when they block someone (WCF_Forum has the reasons).
+ * The member terms and privacy notice say WCF staff can see who posted: no page may suggest they can't.
  */
-export const SPACE_KINDS = ["class", "graduates", "group"] as const;
+export const SPACE_KINDS = ["class", "graduates", "group", "board"] as const;
 export type SpaceKind = (typeof SPACE_KINDS)[number];
 export const isSpaceKind = (x: unknown): x is SpaceKind => typeof x === "string" && (SPACE_KINDS as readonly string[]).includes(x);
 
@@ -99,8 +105,11 @@ export interface ForumReply {
   at: string;
   /** Its writer, as a handle for "Message" and "Block". Null in a class space, and for WCF's posts and their own. */
   person: string | null;
-  /** ISO time others could first see it, or null while it waits: what the "New" mark goes by (isFresh). */
+  /** ISO time others could first see it, or null while it waits: what the "New" mark goes by (isFresh). Always null on the board. */
   shownOn: string | null;
+  /** On the board: shown without its writer's name. at is then noon of the day it was posted, and fresh says whether it is new. */
+  nameless?: boolean;
+  fresh?: boolean;
 }
 export interface ForumPost extends ForumReply {
   replies: ForumReply[];
@@ -117,7 +126,7 @@ export interface ForumSpace {
   /** An opaque handle for this member only. */
   ref: string;
   kind: SpaceKind;
-  /** The class's or the group's name; null for the graduates' space. */
+  /** The class's or the group's name; null for the graduates' space and the board. */
   name: string | null;
   posts: ForumPost[];
   /** A handle for the next page of older threads, or null when there are none. */
@@ -140,7 +149,7 @@ export interface MemberForum {
   spaces: ForumSpace[]; topics: ForumTopic[]; groups: ForumGroup[]; since: string | null; notices: { on: boolean } | null;
 }
 /** Something someone else wrote that started showing after this member last looked. */
-export const isFresh = (p: ForumReply, since: string | null): boolean => !p.mine && p.shownOn !== null && since !== null && p.shownOn > since;
+export const isFresh = (p: ForumReply, since: string | null): boolean => !p.mine && (p.fresh === true || (p.shownOn !== null && since !== null && p.shownOn > since));
 
 /** GET /api/member/forum/new: replies in threads they are part of, and conversations with something unread. */
 export interface ForumNew { replies: number; messages: number }
@@ -163,7 +172,7 @@ export interface StaffPost {
   /** POST-000123 */
   ref: string;
   kind: SpaceKind;
-  /** The class or the group it was posted in; both null for the graduates' space. */
+  /** The class or the group it was posted in; both null for the graduates' space and the board. */
   cohortId: string | null;
   groupId: string | null;
   /** That class's or group's name. */
@@ -177,8 +186,10 @@ export interface StaffPost {
   workout: BuiltWorkout | null;
   /** The thread it replies to, with the start of its words, or null for a post that starts a thread. */
   replyTo: { id: string; text: string | null } | null;
-  /** The member who wrote it, or null for a post made as WCF. */
+  /** The member who wrote it, or null for a post made as WCF and for one on the board (nameless). */
   author: { personId: string; name: string } | null;
+  /** A member's post on the board: the name comes only when a moderator asks for it, and that is logged. */
+  nameless: boolean;
   /** The staff member who posted it as WCF, or null. */
   postedBy: string | null;
   text: string;
@@ -225,6 +236,8 @@ export interface ForumSettings {
   reviewPhotos: boolean;
   /** Members who want it get an email that something new is in their account. It never says what. */
   emailNotices: boolean;
+  /** People in a class and graduates have a space where a post shows without its writer's name. */
+  board: boolean;
   /** A post reported by this many different members waits until a moderator has read it. 0 = reports never hide a post. */
   reportsToHide: number;
   /** Matching ignores capitals and punctuation, and only whole words count. */
@@ -233,7 +246,7 @@ export interface ForumSettings {
 export const REPORTS_TO_HIDE_MAX = 5;
 export const PHRASES_MAX = 200;
 export const PHRASE_MAX = 80;
-export const SETTING_FLAGS = ["open", "posting", "reviewFirst", "holdWatched", "supportNote", "messages", "photos", "reviewPhotos", "emailNotices"] as const;
+export const SETTING_FLAGS = ["open", "posting", "reviewFirst", "holdWatched", "supportNote", "messages", "photos", "reviewPhotos", "emailNotices", "board"] as const;
 export const SETTING_KEYS = [...SETTING_FLAGS, "reportsToHide", "watchPhrases"] as const;
 
 /** A watch phrase as stored: lower case, letters, numbers, apostrophes and single spaces. Null when nothing is left. */
@@ -259,7 +272,7 @@ export function cleanSettings(b: Record<string, unknown> | null): ForumSettings 
   return { ...(Object.fromEntries(SETTING_FLAGS.map((k) => [k, b[k]])) as Pick<ForumSettings, (typeof SETTING_FLAGS)[number]>), reportsToHide: n, watchPhrases: phrases };
 }
 
-/** Which space: a class by its Id, a group by its Id, or the graduates' space. */
+/** Which space: a class by its Id, a group by its Id, or the graduates' space or the board. */
 export interface SpaceKey { kind: SpaceKind; cohortId: string | null; groupId: string | null }
 /** A space for a moderator to open. */
 export interface StaffSpace extends SpaceKey { name: string | null; posts: number; lastPostOn: string | null }
@@ -312,6 +325,6 @@ export function takenBack(posts: ForumPost[], ref: string): ForumPost[] {
   return posts.flatMap((p) => {
     if (p.ref !== ref) return [{ ...p, replies: p.replies.filter((x) => x.ref !== ref) }];
     const replies = p.replies.filter((x) => x.state === "shown");
-    return replies.length ? [{ ...p, replies, state: "gone" as const, text: null, name: null, photo: null, mine: false, topic: null, picture: null, alt: null, workout: null, shownOn: null }] : [];
+    return replies.length ? [{ ...p, replies, state: "gone" as const, text: null, name: null, photo: null, mine: false, topic: null, picture: null, alt: null, workout: null, shownOn: null, fresh: false }] : [];
   });
 }

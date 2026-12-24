@@ -5,6 +5,7 @@
 //   GET  /photo/:id  moderators: the photo on a post
 //   POST /space      {kind, cohortId, groupId, before}   moderators: read one space, every thread whatever its state
 //   POST /decide     {id, action: show | hide, reason}   moderators: show a post, or take it down with a reason
+//   POST /writer     {id}                                moderators: who wrote a post on the board, one at a time; each look is logged
 //   POST /message    {id, action: leave | hide, reason}  moderators: a reported private message
 //   POST /say        {kind, cohortId, groupId, topic, parent, text}   moderators: post or reply as WCF
 //   POST /group      {id, kind, name, about, active}     moderators: add, change, close or reopen a topic or a group
@@ -19,6 +20,9 @@
 // PRIVATE MESSAGES reach a moderator only when one of the two people reported one: that message and the few before it
 // (REPORT_CONTEXT). There is no route here to a conversation, and none may be added: members were told so before they
 // wrote (src/lib/messages.ts). Each look at a reported message is written to the activity log.
+//
+// A POST ON THE BOARD comes without its writer (nameless): it was posted to show no name, and a moderator can read and decide
+// on it without one. When they need it they ask for that post alone, and the activity log says they looked: never the name.
 //
 // Salesforce never sends who reported a post, and a moderator can't decide on a post they wrote as a participant or a
 // conversation they are part of. The activity log gets the action and its code (show, hide and why, post or reply,
@@ -62,7 +66,7 @@ const iso = (x: unknown): string | null => (typeof x === "string" && x.length <=
 const count = (x: unknown): number => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? Math.min(x, 1_000_000) : 0);
 const isId = (x: unknown): x is string => typeof x === "string" && (isSfId(x) || isSampleId(x));
 const idOrNull = (x: unknown): string | null | undefined => (x === null || x === undefined ? null : isId(x) ? x : undefined);
-/** A space named by its kind and the one Id that goes with it: a class, a group, or neither for the graduates' space. */
+/** A space named by its kind and the one Id that goes with it: a class, a group, or neither for the graduates' space and the board. */
 function spaceKey(kind: unknown, cohort: unknown, group: unknown): SpaceKey | null {
   const cohortId = idOrNull(cohort), groupId = idOrNull(group);
   if (!isSpaceKind(kind) || cohortId === undefined || groupId === undefined || (kind === "class") !== (cohortId !== null) || (kind === "group") !== (groupId !== null)) return null;
@@ -81,13 +85,15 @@ export function cleanStaffPost(x: unknown): StaffPost | null {
   const at = iso(o.at);
   if (!isId(o.id) || !space || !text || !at || !isStaffStatus(o.status)) return null;
   const own = o.own === true, hasPicture = o.picture === true;
-  const author = personIn(o.author);
+  // On the board the writer's name never comes with the post, even if Salesforce sent it.
+  const board = space.kind === "board", postedBy = line(o.postedBy, 120);
+  const author = board ? null : personIn(o.author);
   const d = obj(o.decided);
   const action = d.action === "show" || d.action === "hide" ? d.action : null;
   return {
     id: o.id, ref: line(o.ref, 20) ?? "", ...space, space: line(o.space, 120), topic: line(o.topic, GROUP_NAME_MAX), picture: hasPicture, alt: hasPicture ? line(o.alt, ALT_MAX) : null, workout: readShared(o.workout),
     replyTo: isId(o.replyTo) ? { id: o.replyTo, text: cleanPostText(o.replyToText, POST_MAX)?.slice(0, 300) ?? null } : null,
-    author, postedBy: author ? null : line(o.postedBy, 120), text, at, status: o.status,
+    author, nameless: board && !postedBy, postedBy: author ? null : postedBy, text, at, status: o.status,
     // Nothing about how their own post was handled reaches a moderator who is also a participant.
     heldFor: own ? null : HELD_FOR.find((h) => h === o.heldFor) ?? null, watch: !own && o.watch === true,
     reports: own ? [] : reportsOn(o.reports),
@@ -100,7 +106,7 @@ function cleanSpace(x: unknown): StaffSpace | null {
   const o = obj(x);
   const space = spaceKey(o.kind, o.cohort, o.group);
   if (!space) return null;
-  const name = space.kind === "graduates" ? null : line(o.name, 120) ?? (space.kind === "class" ? "Unnamed class" : "Unnamed group");
+  const name = space.kind === "graduates" || space.kind === "board" ? null : line(o.name, 120) ?? (space.kind === "class" ? "Unnamed class" : "Unnamed group");
   return { ...space, name, posts: count(o.posts), lastPostOn: iso(o.lastPostOn) };
 }
 
@@ -132,7 +138,7 @@ function settingsFrom(x: unknown): ForumSettings {
   const phrases = [...new Set(list(o.watchPhrases).map(cleanPhrase).filter((p): p is string => p !== null))].slice(0, PHRASES_MAX);
   return {
     open: o.open === true, posting: o.posting !== false, reviewFirst: o.reviewFirst !== false, holdWatched: o.holdWatched !== false,
-    supportNote: o.supportNote !== false, messages: o.messages === true, photos: o.photos === true, reviewPhotos: o.reviewPhotos !== false, emailNotices: o.emailNotices === true,
+    supportNote: o.supportNote !== false, messages: o.messages === true, photos: o.photos === true, reviewPhotos: o.reviewPhotos !== false, emailNotices: o.emailNotices === true, board: o.board === true,
     reportsToHide: n, watchPhrases: phrases,
   };
 }
@@ -168,7 +174,7 @@ export function cleanSpaceData(x: unknown, asked: SpaceKey): StaffSpaceData {
     const replies = list(obj(t).replies).slice(0, 2000).map(cleanStaffPost).filter((r): r is StaffPost => r !== null && sameSpace(r, asked));
     return [{ ...top, replies }];
   });
-  return { asOf: iso(o.asOf) ?? new Date().toISOString(), space: { ...asked, name: asked.kind === "graduates" ? null : line(obj(o.space).name, 120) }, threads, more: cursor(o.more) };
+  return { asOf: iso(o.asOf) ?? new Date().toISOString(), space: { ...asked, name: asked.kind === "graduates" || asked.kind === "board" ? null : line(obj(o.space).name, 120) }, threads, more: cursor(o.more) };
 }
 
 // ── what the page may send ───────────────────────────────────────────────────
@@ -293,6 +299,22 @@ forumStaff.post("/decide", requireAppWrite, async (c) => {
     return c.json({ ok: true, post });
   } catch (e) {
     await log(c, "forum.decide", outcomeOf(e), v.id, `${what} (${whyOf(e)})`);
+    return trouble(c, e);
+  }
+});
+
+/** Who wrote one post on the board. The look is written down, never the name. */
+forumStaff.post("/writer", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  if (!b || !keysIn(b, ["id"]) || !isId(b.id)) return c.json({ error: "bad_request" }, 400);
+  const { id } = b;
+  try {
+    const r = obj(await ask(c, "POST", "/writer", { post: id }));
+    if (r.ok !== true || r.post !== id) throw new SalesforceError("upstream", "writer answer did not match");
+    await log(c, "forum.writer", "ok", id, "saw who wrote a post without a name");
+    return c.json({ ok: true, author: personIn(r.author) });
+  } catch (e) {
+    await log(c, "forum.writer", outcomeOf(e), id, whyOf(e));
     return trouble(c, e);
   }
 });

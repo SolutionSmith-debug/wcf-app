@@ -43,11 +43,11 @@ export async function idIn(env: Env, contactId: string, kind: OneKind, ref: unkn
   return r && isId(r.i) ? r.i : null;
 }
 
-/** A space: a class or a group by its Id, or the graduates' space (no Id). */
+/** A space: a class or a group by its Id, or the graduates' space or the board (no Id). */
 export interface SpaceAt { kind: SpaceKind; id: string | null }
 /** What Salesforce calls it. */
 export const spaceBody = (s: SpaceAt) => ({ kind: s.kind, ...(s.kind === "class" ? { cohort: s.id } : s.kind === "group" ? { group: s.id } : {}) });
-const spaceOk = (r: { k?: unknown; i?: unknown }): boolean => (r.k === "graduates" ? r.i === null : (r.k === "class" || r.k === "group") && isId(r.i));
+const spaceOk = (r: { k?: unknown; i?: unknown }): boolean => (r.k === "graduates" || r.k === "board" ? r.i === null : (r.k === "class" || r.k === "group") && isId(r.i));
 
 export const spaceRef = (env: Env, contactId: string, s: SpaceAt): Promise<string> => sealed(env, { p: "fspace", c: contactId, k: s.kind, i: s.id, x: now() + REF_S });
 export async function openSpaceRef(env: Env, contactId: string, ref: unknown): Promise<SpaceAt | null> {

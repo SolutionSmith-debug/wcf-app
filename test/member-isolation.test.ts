@@ -2842,6 +2842,81 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect((await a.go(F)).status).toBe(502);
   });
 
+  it("the board: nothing that says who wrote a post reaches another member, whatever Salesforce sends or they do", async () => {
+    salesforce();
+    ff.settings.board = true;
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    const work = group("topic", "Work"), at = (iso: string) => ({ at: iso, shownOn: Date.parse(iso) });
+    const top = seed({ kind: "board", author: CONTACT_B, text: "Hard week", group: work.id, picture: testJpeg(300, 200), alt: "Bo at home", workout: "Bo's day\nPlank | 3 | 30 sec |  | ", ...at("2026-12-20T04:31:07Z") });
+    seed({ kind: "board", parent: top.id, author: CONTACT_B, text: "Still here", ...at("2026-12-20T15:42:11Z") });
+    seed({ kind: "board", parent: top.id, author: CONTACT_C, text: "Same", ...at("2026-12-20T16:00:59Z") });
+    seed({ kind: "board", parent: top.id, author: null, text: "From WCF", ...at("2026-12-20T17:00:59Z") });
+    // Ann and Bo are in different classes, and Ann hasn't finished: the board is the one space they share.
+    const f = await feed(a), board = f.spaces.find((s) => s.kind === "board")!;
+    expect(f.spaces.map((s) => s.kind)).toEqual(["class", "board"]);
+    const others = { name: null, photo: null, person: null, wcf: false, mine: false, state: "shown", shownOn: null, nameless: true, fresh: true };
+    const [{ ref: _p, replies, ...post }] = board.posts;
+    // The day only: 4:31 AM UTC is still the 19th in Florida.
+    expect(post).toEqual({ ...others, text: "Hard week", at: "2026-12-19T12:00:00.000Z", topic: null, picture: null, alt: null, workout: null });
+    // The writer's own reply reads exactly like anyone else's: nothing links the two.
+    expect(replies.map(({ ref: _r, ...x }) => x)).toEqual([
+      { ...others, text: "Still here", at: "2026-12-20T12:00:00.000Z" }, { ...others, text: "Same", at: "2026-12-20T12:00:00.000Z" },
+      { name: null, photo: null, person: null, wcf: true, mine: false, state: "shown", shownOn: null, fresh: true, text: "From WCF", at: "2026-12-20T12:00:00.000Z" },
+    ]);
+    // Every way to read it again gives the same. The handles are left out: they are encrypted, new each time, and random letters could spell a name.
+    const words = (v: unknown) => JSON.stringify(v, (k, x) => (k === "ref" || k === "more" ? undefined : x));
+    const again = await a.post(`${F}/open`, { space: board.ref });
+    for (const raw of [words(board), words(again.body)]) {
+      expect(raw).not.toMatch(LEAKS);
+      expect(raw).not.toMatch(/Bo|Cy|:31|:42|04:|15:|16:/);
+    }
+    ff.page = 1;
+    seed({ kind: "board", author: CONTACT_C, text: "Newer", ...at("2026-12-21T18:01:02Z") });
+    const older = await a.post(`${F}/older`, { more: (await feed(a)).spaces[1].more });
+    ff.page = 20;
+    expect((older.body.posts as { text: string }[]).map((p) => p.text)).toEqual(["Hard week"]);
+    expect(words(older.body)).not.toMatch(/Bo|Cy|:31|:42/);
+    // Blocking someone, or the writer leaving, changes nothing there: a post that went away would say whose it was.
+    const texts = async () => (await feed(a)).spaces[1].posts.map((p) => [p.text, p.replies.length]);
+    const before = await texts();
+    ff.blocks.add(`${CONTACT_A}>${CONTACT_B}`);
+    ff.people.set(CONTACT_B, { first: "Bo", last: "Example", classId: CLASS_B, graduate: false, photo: null });
+    expect(await texts()).toEqual(before);
+    // Their own post says so to them alone, and the log doesn't say where it was.
+    const mine = await a.post(`${F}/post`, { space: (await feed(a)).spaces[1].ref, text: "My words" });
+    expect(mine.body.post).toMatchObject({ mine: true, nameless: true, name: null, photo: null, person: null, shownOn: null, at: expect.stringMatching(/T12:00:00\.000Z$/) });
+    expect(sent("POST post")).toEqual([{ contact: CONTACT_A, kind: "board", text: "My words" }]);
+    const bobs = (await feed(b)).spaces.find((s) => s.kind === "board")!, hers = bobs.posts.find((p) => p.text === "My words")!;
+    expect(hers).toMatchObject({ mine: false, nameless: true, name: null, photo: null, person: null });
+    expect((await b.post(`${F}/reply`, { post: hers.ref, text: "Thank you" })).status).toBe(200);
+    expect(words((await feed(a)).spaces[1])).not.toMatch(/Bo|Cy/);
+    const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.forum' ORDER BY id").all()).results;
+    expect(log).toEqual([{ record_id: CONTACT_A, detail: "post" }, { record_id: CONTACT_B, detail: "reply" }]);
+    // Someone else's handles, and another member's post, stay out of reach.
+    expect((await b.post(`${F}/open`, { space: board.ref })).status).toBe(404);
+    expect((await b.post(`${F}/remove`, { post: hers.ref })).status).toBe(404);
+    expect((await a.post(`${F}/open`, { space: await sealFor({ p: "fspace", c: CONTACT_A, k: "board", i: CLASS_A }) })).status).toBe(404);
+  });
+
+  it("the board takes words only, and isn't there for someone in no class or while it is off", async () => {
+    salesforce();
+    ff.settings.board = true;
+    const b = await join(CONTACT_B, "bo@example.org", ef);
+    const f = await feed(b), ref = f.spaces.find((s) => s.kind === "board")!.ref, asked = ff.calls.length;
+    group("topic", "Work");
+    const topic = (await feed(b)).topics[0].ref, photo = btoa(String.fromCharCode(...testJpeg(300, 200))), workout = await sealFor({ p: "fitmine", c: CONTACT_B, i: "a2WWK00000WORK0001" });
+    expect((await b.post(`${F}/post`, { space: ref, text: "Hi", topic })).status).toBe(404);
+    for (const extra of [{ photo }, { photo, alt: "Me" }, { workout }]) expect(await b.post(`${F}/post`, { space: ref, text: "Hi", ...extra }), Object.keys(extra).join()).toEqual({ status: 400, body: { error: "bad_request" } });
+    expect(ff.calls.slice(asked).map((c) => c.route)).toEqual(["GET feed"]); // the photo was never sent on
+    ff.people.set(CONTACT_B, { first: "Bo", last: "Example", classId: null, graduate: false, photo: null });
+    expect((await feed(b)).spaces).toEqual([]);
+    expect((await b.post(`${F}/post`, { space: ref, text: "Hi" })).status).toBe(404);
+    ff.people.set(CONTACT_B, { first: "Bo", last: "Example", classId: CLASS_B, graduate: true, photo: null });
+    ff.settings.board = false;
+    expect((await feed(b)).spaces.map((s) => s.kind)).toEqual(["class", "graduates"]);
+    expect((await b.post(`${F}/open`, { space: ref })).status).toBe(404);
+  });
+
   it("closed by WCF: the page says so and nothing is listed, even if Salesforce sent some", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org", ef);
