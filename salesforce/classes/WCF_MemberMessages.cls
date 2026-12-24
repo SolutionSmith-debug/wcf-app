@@ -1,5 +1,5 @@
 /**
- * WCF_MemberMessages: private messages between two graduates in the WCF web app (Seth, Dec 23 2026). Rules shared with
+ * WCF_MemberMessages: private messages between two members in the WCF web app (Seth, Dec 23 2026). Rules shared with
  * the community are in WCF_Forum.
  *
  *   GET  /services/apexrest/wcfmembermessages/v1/list?contact=<Contact Id>
@@ -11,7 +11,9 @@
  *   POST /services/apexrest/wcfmembermessages/v1/remove  {"contact","message"}           take back their own
  *   POST /services/apexrest/wcfmembermessages/v1/block   {"contact","person","on"}
  *
- * WHO. Graduates only (the Graduates page's list), and only two who have both read how messages work and turned them on.
+ * WHO. Two people in the same class, or two graduates (Seth, Dec 24 2026, opened to classmates: "Private messages open to
+ * people still in a class, with the same turn-on step, reports and blocking graduates have"), and only two who have both
+ * read how messages work and turned them on. Nobody outside a class or the graduates has messages (circles below).
  * Someone who hasn't, who switched them off, who left the program or who blocked this member all read the same to them:
  * not in the list, and "not_taking" (409) on a message. Nobody is told they were blocked.
  *
@@ -62,7 +64,7 @@ global without sharing class WCF_MemberMessages {
             Map<String, Object> b = WCF_Forum.body(req);
             Id cid = b == null ? null : WCF_Forum.contactId(b.get('contact'));
             if (cid == null) { WCF_Forum.send(400, WCF_Forum.err('bad_request')); return; }
-            if (!graduate(cid)) { WCF_Forum.send(404, WCF_Forum.err('not_found')); return; }
+            if (!allowed(cid)) { WCF_Forum.send(404, WCF_Forum.err('not_found')); return; }
             // Blocking works even while messages are switched off: it also hides the person's posts.
             if (r == 'block' ? !WCF_Forum.config().open : !isOn()) { WCF_Forum.send(409, WCF_Forum.err('closed')); return; }
             sp = Database.setSavepoint();
@@ -87,11 +89,55 @@ global without sharing class WCF_MemberMessages {
 
     /** Messages are on here: the community is open, WCF switched them on, and somebody would read a report. */
     public static Boolean isOn() { WCF_Forum.Config c = WCF_Forum.config(); return c.open && c.messages && !WCF_Forum.moderators().isEmpty(); }
-    static Boolean graduate(Id cid) { return WCF_Forum.takenOut(cid) == false && WCF_MemberApi.graduate(cid) == true; }
 
     // =========================== who can write to whom ===========================
 
-    /** Of these people, the ones this member can write to: still graduates, taking messages, and no block either way. */
+    static final String FINISHED = 'graduates';
+    /**
+     * What each of these people shares with others: every class they are in, and having finished. The rules are the class
+     * and Graduates lists' own (WCF_Forum.listed). Someone in neither, taken out of the program or who has died isn't in
+     * the answer.
+     */
+    public static Map<Id, Set<String>> circles(Set<Id> people) {
+        Map<Id, Set<String>> out = new Map<Id, Set<String>>();
+        if (people.isEmpty()) return out;
+        for (Program_Enrollment__c pe : [SELECT Contact__c, Cohort__c, Status__c, Cohort__r.Status__c FROM Program_Enrollment__c
+                WHERE Contact__c IN :people AND Cohort__c != null AND Status__c IN :WCF_Forum.IN_CLASS
+                AND (Contact__r.Interest_Status__c = null OR Contact__r.Interest_Status__c NOT IN :WCF_Forum.GONE)
+                AND Contact__r.npsp__Deceased__c = false]) {
+            if (!out.containsKey(pe.Contact__c)) out.put(pe.Contact__c, new Set<String>());
+            out.get(pe.Contact__c).add(pe.Cohort__c);
+            if (pe.Status__c == 'Completed' || pe.Cohort__r.Status__c == 'Completed') out.get(pe.Contact__c).add(FINISHED);
+        }
+        return out;
+    }
+    /** Two people may write to each other: a class in common, or both finished. The same whichever of them asks. */
+    public static Boolean meet(Map<Id, Set<String>> all, Id a, Id b) {
+        if (!all.containsKey(a) || !all.containsKey(b)) return false;
+        for (String x : all.get(a)) if (all.get(b).contains(x)) return true;
+        return false;
+    }
+    static Boolean allowed(Id cid) { return circles(new Set<Id>{ cid }).containsKey(cid); }
+    /** Of these people, the ones in this member's class or, once this member has finished, the other graduates. */
+    static Set<Id> peers(Id cid, Set<Id> others) {
+        Set<Id> out = new Set<Id>(), both = new Set<Id>(others);
+        both.remove(null);
+        both.remove(cid);
+        if (both.isEmpty()) return out;
+        Set<Id> asked = new Set<Id>(both);
+        both.add(cid);
+        Map<Id, Set<String>> all = circles(both);
+        for (Id o : asked) if (meet(all, cid, o)) out.add(o);
+        return out;
+    }
+    /** The same, without anyone this member blocked: whose conversation shows. */
+    static Set<Id> showing(Id cid, Set<Id> others) {
+        Set<Id> out = peers(cid, others);
+        if (!out.isEmpty()) out.removeAll(WCF_Forum.blockedBy(cid));
+        return out;
+    }
+
+    /** Of these people, the ones this member can write to: still classmates or fellow graduates, taking messages, and no block either way. */
     static Set<Id> reachable(Id cid, Set<Id> others) {
         Set<Id> asked = new Set<Id>(others);
         asked.remove(null);
@@ -100,7 +146,7 @@ global without sharing class WCF_MemberMessages {
         Set<Id> taking = new Set<Id>(), met = new Set<Id>();
         for (WCF_Community_Member__c m : [SELECT Member__c, Messages_On__c FROM WCF_Community_Member__c WHERE Member__c IN :asked ORDER BY LastModifiedDate DESC, Id DESC])
             if (met.add(m.Member__c) && m.Messages_On__c) taking.add(m.Member__c);
-        taking = WCF_Forum.listed('graduates', null, taking);
+        taking = peers(cid, taking);
         if (taking.isEmpty()) return taking;
         for (WCF_Community_Block__c x : [SELECT Blocker__c, Blocked__c FROM WCF_Community_Block__c
                 WHERE (Blocker__c = :cid AND Blocked__c IN :taking) OR (Blocked__c = :cid AND Blocker__c IN :taking)])
@@ -123,14 +169,15 @@ global without sharing class WCF_MemberMessages {
     }
 
     static Map<String, Object> lists(Id cid) {
-        Boolean isGrad = graduate(cid);
-        Boolean live = isGrad && isOn();
-        WCF_Community_Member__c me = isGrad ? WCF_Forum.choices(cid) : null;
+        Map<Id, Set<String>> mine = circles(new Set<Id>{ cid });
+        Boolean member = mine.containsKey(cid);
+        Boolean live = member && isOn();
+        WCF_Community_Member__c me = member ? WCF_Forum.choices(cid) : null;
         Boolean taking = me != null && me.Messages_On__c;
         List<Object> talks = new List<Object>(), people = new List<Object>(), blocked = new List<Object>();
-        Map<String, Object> out = new Map<String, Object>{ 'contactId' => cid, 'graduate' => isGrad, 'on' => live, 'takes' => taking,
+        Map<String, Object> out = new Map<String, Object>{ 'contactId' => cid, 'member' => member, 'graduate' => member && mine.get(cid).contains(FINISHED), 'on' => live, 'takes' => taking,
             'version' => me == null ? null : me.Agreed_Version__c, 'talks' => talks, 'people' => people, 'blocked' => blocked };
-        if (isGrad && WCF_Forum.config().open) {
+        if (member && WCF_Forum.config().open) {
             Set<Id> b = WCF_Forum.blockedBy(cid);
             if (!b.isEmpty()) for (Contact c : [SELECT Id, FirstName, LastName FROM Contact WHERE Id IN :b ORDER BY FirstName, LastName]) {
                 Map<String, Object> v = card(c, new Map<Id, Id>());
@@ -150,8 +197,8 @@ global without sharing class WCF_MemberMessages {
         Set<Id> all = new Set<Id>();
         for (WCF_Community_Member__c m : [SELECT Member__c FROM WCF_Community_Member__c WHERE Messages_On__c = true AND Member__c != null LIMIT 2000]) all.add(m.Member__c);
         Set<Id> can = reachable(cid, all);
-        // Someone no longer listed as a graduate, or blocked, takes the conversation with them.
-        Set<Id> listed = WCF_Forum.showing(cid, 'graduates', null, others);
+        // Someone no longer on a list with this member, or blocked, takes the conversation with them.
+        Set<Id> listed = showing(cid, others);
         Set<Id> named = new Set<Id>(can);
         named.addAll(listed);
         Map<Id, Contact> names = new Map<Id, Contact>([SELECT Id, FirstName, LastName FROM Contact WHERE Id IN :named]);
@@ -211,9 +258,9 @@ global without sharing class WCF_MemberMessages {
         return cs.isEmpty() ? null : cs[0];
     }
 
-    /** The other person as this member may see them, or "not found": still a graduate, and not someone they blocked. */
+    /** The other person as this member may see them, or "not found": still a classmate or fellow graduate, and not someone they blocked. */
     static Map<String, Object> shownPerson(Id cid, Id o) {
-        if (o == null || !WCF_Forum.showing(cid, 'graduates', null, new Set<Id>{ o }).contains(o)) throw WCF_Forum.stop(404, 'not_found');
+        if (o == null || !showing(cid, new Set<Id>{ o }).contains(o)) throw WCF_Forum.stop(404, 'not_found');
         Map<String, Object> who = card([SELECT Id, FirstName, LastName FROM Contact WHERE Id = :o], WCF_MemberPhoto.photosFor(new Set<Id>{ o }));
         if (who == null) throw WCF_Forum.stop(404, 'not_found');
         return who;
@@ -283,7 +330,7 @@ global without sharing class WCF_MemberMessages {
         Set<Id> both = new Set<Id>{ cid, o };
         List<WCF_Community_Member__c> locked = [SELECT Id FROM WCF_Community_Member__c WHERE Member__c IN :both FOR UPDATE];
         if (locked.isEmpty() || !takes(cid, b.get('version'))) throw WCF_Forum.stop(409, 'off');
-        if (!WCF_Forum.showing(cid, 'graduates', null, new Set<Id>{ o }).contains(o)) throw WCF_Forum.stop(404, 'not_found');
+        if (!showing(cid, new Set<Id>{ o }).contains(o)) throw WCF_Forum.stop(404, 'not_found');
         if (c == null) c = between(cid, o);
         String st = state(cid, o, c);
         if (st != 'ok') throw WCF_Forum.stop(409, st == 'off' ? 'not_taking' : 'wait_reply');
@@ -343,7 +390,7 @@ global without sharing class WCF_MemberMessages {
         return new Map<String, Object>{ 'ok' => true };
     }
 
-    /** Block or unblock another graduate. The answer is the same whoever they are, and they are never told. */
+    /** Block or unblock a classmate or another graduate. The answer is the same whoever they are, and they are never told. */
     static Map<String, Object> block(Id cid, Map<String, Object> b) {
         Id p = WCF_Forum.contactId(b.get('person'));
         if (p == null || p == cid || !(b.get('on') instanceof Boolean)) throw WCF_Forum.stop(400, 'bad_request');
@@ -351,7 +398,7 @@ global without sharing class WCF_MemberMessages {
         if (b.get('on') == false) {
             delete rows;
         } else if (rows.isEmpty()) {
-            if (!WCF_Forum.listed('graduates', null, new Set<Id>{ p }).contains(p)) throw WCF_Forum.stop(404, 'not_found');
+            if (!peers(cid, new Set<Id>{ p }).contains(p)) throw WCF_Forum.stop(404, 'not_found');
             insert new WCF_Community_Block__c(Blocker__c = cid, Blocked__c = p);
         }
         return new Map<String, Object>{ 'ok' => true };

@@ -67,7 +67,7 @@ const SAY: Partial<Record<TodoArea, (r: Raw, ok: Ok) => Said | null>> = {
     href: `/check-in/${encodeURIComponent(line(r.id, 18))}`,
   }),
   hoursToApprove: (r) => ({ title: line(r.who, 160) || "A volunteer", detail: "Logged hours for work outside an event" }),
-  leaderboard: (r) => ({ title: line(r.who, 60) || "A graduate", detail: `${eventOf(r.event)?.label ?? "Leaderboard"}: look at the proof, then approve it or send it back` }),
+  leaderboard: (r) => ({ title: line(r.who, 60) || "A member", detail: `${eventOf(r.event)?.label ?? "Leaderboard"}: look at the proof, then approve it or send it back` }),
   grants: (r) => ({ title: line(r.who, 160) || "A grant", detail: [line(r.what, 120), line(r.kind, 60)].filter((x, i, a) => x && (i === 0 || x.toLowerCase() !== a[0].toLowerCase())).join(" · ") || null }),
   recurring: (r) => ({ title: line(r.who, 160) || "Unknown donor", detail: r.kind === "failed" ? `Payment failed ${count(r.n) < 2 ? "once" : `${count(r.n)} times`}` : r.kind === "paused" ? "Paused" : "Lapsed" }),
   thanks: (r) => ({ title: line(r.who, 160) || "Unknown donor", detail: r.failed === true ? "The thank-you email didn’t go out" : (THANKS_KIND_TEXT as Record<string, string>)[line(r.kind, 40)] ?? "Thank-you" }),

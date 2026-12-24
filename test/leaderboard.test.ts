@@ -40,7 +40,7 @@ describe("the rules", () => {
     expect(words(APEX, "LISTS")).toEqual([...LEADER_LISTS]);
     expect(Number(APEX.match(/BACK_DAYS = (\d+)/)![1])).toBe(LEADER_BACK_DAYS);
     expect([...words(STAFF_APEX, "REASONS"), "off"].sort()).toEqual(Object.keys(BACK_REASONS).sort());
-    expect(MEMBER_APEX).toContain("placed(cid);");
+    expect(MEMBER_APEX).toContain("allowed(cid);");
   });
 
   it("names a source and a day for every service test and for Murph", () => {
@@ -176,9 +176,11 @@ describe("sample data on localhost", () => {
     expect((await call(e, `${LOCAL}/api/leaderboard/${run.id}/approve`, { cookie: staff, write: true, method: "POST", body: "{}" })).status).toBe(200);
     expect(await top()).toBe(run.mark);
     expect((await list()).waiting.map((r) => r.id)).not.toContain(run.id);
-    // Someone still in a class sees that class, and not the graduate just approved.
-    const mate = jar(await call(e, `${LOCAL}/api/member/sample`)), theirs = await (await call(e, `${LOCAL}/api/member/leaderboard`, { cookie: mate })).json<MemberLeaders>();
-    expect(theirs.place).toBe("class");
-    expect(JSON.stringify(theirs)).not.toMatch(/Dana|Alicia|Eli|Priya/);
+    // Someone in a class and a volunteer see the same one, the result just approved included.
+    for (const who of ["sample", "sample/supporter"]) {
+      const theirs = await (await call(e, `${LOCAL}/api/member/leaderboard`, { cookie: jar(await call(e, `${LOCAL}/api/member/${who}`)) })).json<MemberLeaders>();
+      expect(theirs.open, who).toBe(true);
+      expect(theirs.boards.find((b) => b.event === "run1" && b.list === "Women")!.rows[0], who).toMatchObject({ name: "Dana W.", mark: run.mark });
+    }
   });
 });

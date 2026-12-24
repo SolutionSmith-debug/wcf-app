@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { ago, shortDate, timeOfDay } from "../lib/format";
+import { reasonWords } from "../lib/followups";
 import { useMyTrack } from "../lib/my-track";
 import { navigate, onLink } from "../lib/router";
 import { TRACK_SUMMARY } from "../lib/tracks";
@@ -77,13 +78,14 @@ function Resiliency({ d }: { d: ResiliencySummary }) {
       <Glance items={[
         { to: "risk", label: "High-risk awaiting follow-up", n: d.risk, urgent: true },
         { to: "notcontacted", label: "New interest not contacted", n: d.notContacted },
+        { to: "unreached", label: "Couldn’t reach them", n: d.unreached },
         { to: "invited", label: "Waiting on their intake", n: d.invited },
         { to: "awaiting", label: "Waiting for a cohort", n: d.awaiting },
         { to: "current", label: "In a current or next cohort", n: { available: d.current.available, count: enrolled } },
         { to: "checkins", label: "Check-ins outstanding", n: d.checkins },
       ]} />
       <FormProblems d={d} />
-      <Section id="risk" title="High-risk follow-ups" count={d.risk.count} available={d.risk.available} hint="Open until the follow-up is recorded as complete.">
+      <Section id="risk" title="High-risk follow-ups" count={d.risk.count} available={d.risk.available} hint="Open until the follow-up is recorded as complete. Anyone we couldn’t reach is in their own list below.">
         <OutreachRows rows={d.risk.rows} empty="No high-risk follow-ups are open." label={(o) => o.label ?? "Not in a cohort yet"} />
       </Section>
       <Section id="notcontacted" title="New interest, not contacted yet" count={d.notContacted.count} available={d.notContacted.available}>
@@ -172,6 +174,7 @@ function ServiceDog({ d }: { d: ServiceDogSummary }) {
       <Glance items={[
         { to: "newapps", label: `New applications ${when(d)}`, n: d.newApps },
         { to: "waiting", label: "Waiting for outreach", n: d.waiting, urgent: true },
+        { to: "unreached", label: "Couldn’t reach them", n: d.unreached },
         { to: "open", label: "Open applications", n: d.open },
         { to: "resiliency", label: "Open, Resiliency not finished", n: { available: d.open.available && known, count: notDone.length } },
         { to: "dogoverdue", label: "Dog check-ins overdue", n: d.dogOverdue, urgent: true },
@@ -270,6 +273,7 @@ function Community({ d }: { d: CommunitySummary }) {
     <>
       <Glance items={[
         { to: "waiting", label: "Waiting for follow-up", n: d.waiting, urgent: true },
+        { to: "unreached", label: "Couldn’t reach them", n: d.unreached },
         { to: "received", label: `Received ${when(d)}`, n: d.received },
         { to: "updated", label: `Followed up ${when(d)}`, n: d.updated },
         { to: "signups", label: `Event sign-ups ${when(d)}`, n: d.signups },
@@ -416,7 +420,7 @@ function OutreachRow({ o, label }: { o: SumOutreach; label: string | null }) {
         {join(o.days !== null && (o.days <= 0 ? "Opened today" : `Waiting ${dayCount(o.days)}`), o.outreachOn && lastOutreach(o), o.owner ? `Owner: ${o.owner}` : "Unassigned")}
       </span>
       {o.details && <p className="row-note details-text">{o.details}</p>}
-      {o.open && !saved && <ReachOut to={{ id: o.outreachId, reason: o.reason, name: o.name, phone: o.phone, email: o.email }} onReached={() => { setStart("Contacted"); setOpen(true); }} />}
+      {o.open && !saved && <ReachOut to={{ id: o.outreachId, reason: o.reason, name: o.name, phone: o.phone, email: o.email, trying: o.trying }} onReached={() => { setStart("Contacted"); setOpen(true); }} />}
       {o.open && !saved && (
         <button type="button" className="btn-line rec" aria-expanded={open} onClick={() => { setStart(""); setOpen((x) => !x); }}>
           {open ? "Close" : "Record what happened"}<span className="sr-only"> for {o.name}</span>
@@ -460,6 +464,9 @@ function LogRows({ rows, empty, received = false }: { rows: SumOutreach[]; empty
 function History({ d }: { d: SummaryData }) {
   return (
     <>
+      <Section id="unreached" title="Couldn’t reach them" count={d.unreached.count} available={d.unreached.available} hint="Staff tried and couldn’t reach them, whenever that was. They stay here until someone does, or marks it done.">
+        <OutreachRows rows={d.unreached.rows} empty="Nobody is on this list." label={(o) => reasonWords(o.reason)} />
+      </Section>
       <Section id="updated" title={`Outreach recorded ${when(d)}`} count={d.updated.count} available={d.updated.available}>
         <LogRows rows={d.updated.rows} empty={`No outreach recorded ${when(d)}.`} />
       </Section>

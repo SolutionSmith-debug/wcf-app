@@ -277,7 +277,7 @@ describe("grouping by track", () => {
     asOf: "x", tracks: [], areas: ["followups", "binders", "uploads", "approvals", "recordings", "weeklyChecks"], work: [], withOthers: {}, failed: [], listFailed: false, shop: false,
     items: [...cleanTodo(lists()).items], ...over,
   });
-  const wi = (n: number, over: Record<string, unknown>) => follow(n, { lastUpdateOn: null, lastUpdateBy: null, assignedToName: null, followUpOn: null, ...over }) as unknown as TodoData["work"][number];
+  const wi = (n: number, over: Record<string, unknown>) => follow(n, { lastUpdateOn: null, lastUpdateBy: null, assignedToName: null, followUpOn: null, trying: null, ...over }) as unknown as TodoData["work"][number];
   const shape = (d: TodoData, show: Parameters<typeof todoSections>[2] = "yours", shop: TodoShop | null = null) =>
     todoSections(d, shop, show).filter((s) => s.count > 0).map((s) => [s.track, s.groups.map((g) => g.area)]);
 

@@ -1,10 +1,10 @@
 /**
- * WCF_AppLeaderboard: the staff side of the classes' and graduates' leaderboards (Seth, Dec 24 2026: "Valid proof must be submitted to
+ * WCF_AppLeaderboard: the staff side of the leaderboard (Seth, Dec 24 2026: "Valid proof must be submitted to
  * the Warriors Choice team before. Any leaderboard posting is approved").
  *
  *   GET  /services/apexrest/wcfleaders/v1/list              what waits, oldest first, and what is posted
  *   GET  /services/apexrest/wcfleaders/v1/proof?id=         where the proof of one waiting result is
- *   POST /services/apexrest/wcfleaders/v1/approve {"id"}    their class sees it, or the graduates once they have finished
+ *   POST /services/apexrest/wcfleaders/v1/approve {"id"}    every member with an account sees it
  *   POST /services/apexrest/wcfleaders/v1/back    {"id","reason"}   not posted; the member reads why
  *   POST /services/apexrest/wcfleaders/v1/down    {"id"}    takes a posted one off
  *

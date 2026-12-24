@@ -509,7 +509,8 @@ global without sharing class WCF_MemberApi {
 
     /**
      * Whether `viewer` is shown `other` today: in the viewer's current class (classmates()), or both have finished
-     * (graduates()). The lists' own rule, asked about one person, so a photo goes to no one a list wouldn't name.
+     * (graduates()), or the other person has a result on the leaderboard, which every member sees. The lists' own rule,
+     * asked about one person, so a photo goes to no one a list wouldn't name.
      */
     public static Boolean canSee(Id viewer, Id other) {
         if (viewer == null || other == null || viewer == other) return false;
@@ -520,7 +521,7 @@ global without sharing class WCF_MemberApi {
         Program_Enrollment__c me = current(viewer);
         if (me != null && IN_CLASS.contains(me.Status__c) && ![SELECT Id FROM Program_Enrollment__c
                 WHERE Cohort__c = :me.Cohort__c AND Contact__c = :other AND Status__c IN :IN_CLASS LIMIT 1].isEmpty()) return true;
-        return finished(viewer) && finished(other);
+        return (finished(viewer) && finished(other)) || WCF_Leaderboard.isOn(other);
     }
 
     /** null = no such Contact; true = taken out of the program, so they see no one either. */

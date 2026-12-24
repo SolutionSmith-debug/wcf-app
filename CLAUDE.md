@@ -190,7 +190,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   leave out or add them, never their own. On `/volunteers`, "To approve" is its own tab, and staff find a volunteer
   once for everything they do for them (`src/components/volunteers/OneVolunteer.tsx`). Nothing counts or reaches a certificate before that. The volunteer is told only that hours weren't
   counted, never why or by whom. The link (`/hours#…`, 90 days) opens those hours and nothing else, and never signs anyone in; its token
-  stays after the # and in request bodies. The certificate carries no signature until WCF says whose. The log gets whose record and the step only. Never an agent tool.
+  stays after the # and in request bodies. The log gets whose record and the step only. Never an agent tool.
+- Signing for hours (Seth, Dec 24 2026: "anyone who has access to the community relations permission set can log, sign for, and approve"): whoever approves
+  or adds hours signs by typed name (`Signature.tsx`), and "Sign for these hours" covers approved hours with no signature, such as an event's. A person's own
+  sign-in fills in their name; the community relations track shares one sign-in, so it starts empty (`WCF_AppHours.signer`). The certificate shows who
+  signed and for how many hours, never unsigned ones as signed. Salesforce keeps the account too. A signature is never replaced. The pages a volunteer sees never get the name, nor does the log.
 - Event sign-ups, staff side (`/event-signups`, `worker/event-signups.ts`, Apex `WCF_AppEventSignups`, permission set `WCF_Volunteer_Staff`):
   who signed up for which events, and notes on how each person did and what to ask them first for (`WCF_Event_Note__c`). "Who should
   I ask?" has one place, the People list `/volunteers` opens on (`src/components/volunteers/PeopleList.tsx`, `WCF_AppEvents` people). A Private
@@ -252,7 +256,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   time, topic, workout or any handle to the writer. Blocking someone, or a writer leaving, changes nothing there: a post that went away would say whose it was.
   Moderators see these posts without the name; "Show who wrote it" gets it for one post, and each look is logged (the post, never the name). That WCF
   staff can see it is in the member terms and privacy notice (Seth, Dec 24 2026). Never call it anonymous, or say WCF can't see who wrote.
-- Private messages (`/member/messages`, `worker/messages.ts`, Apex `WCF_MemberMessages`): graduates only, both have to agree to
+- Private messages (`/member/messages`, `worker/messages.ts`, Apex `WCF_MemberMessages`): two people in one class, or two graduates (Seth, Dec 24 2026: "Classmates too"), never volunteers or donors; both have to agree to
   `MESSAGE_TERMS` (`src/lib/messages.ts`; new words = a new version = asked again). One message until the other person answers. Nobody
   is told they were blocked. WCF reads a message only when someone in it reports it: that one and the five before it. Members
   are told so before they write. A watch phrase in a message only shows the writer the crisis lines; no moderator is told.
@@ -264,7 +268,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   post, reply, report, show, hide and its picked reason: never the words, the watch phrases, who reported or who wrote to whom.
 
 ## Fitness page (Seth and A.J., Dec 23 2026: built in instead of connecting Fitbit or similar)
-- Members: `/member/fitness` (`worker/fitness.ts`, Apex `WCF_MemberFitness`), for people in a program. Off unless `MEMBER_FITNESS` is "1".
+- Members: `/member/fitness` (`worker/fitness.ts`, Apex `WCF_MemberFitness`), for everyone with an account (Seth, Dec 24 2026; the community stays for classes and graduates). Off unless `MEMBER_FITNESS` is "1".
   Staff: `/fitness` (`worker/fitness-staff.ts`, Apex `WCF_AppFitness`). Rules both share: `WCF_Fitness`, `src/lib/fitness.ts`.
 - A log is the member's own. "The member can choose to share": sharing starts off, the words they agree to are `SHARE_TERMS` (new words = a
   new version = staff see nobody who agreed to the old ones), and off takes it away at once. Then the Shared workout logs role
@@ -284,11 +288,11 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   logged, and only the writer's own workout. The rules of that post or message then decide who sees it, and watch phrases, holding, reports and
   moderators cover the workout too. A reader can save a copy as their own. Never a list of everyone's workouts, or a count of who saved one.
 - A quiet or lighter log is a reason to say hello, never a sign of how someone is: no follow-up is made from it, and member copy never says WCF watches it.
-- Leaderboards (Seth, Dec 24 2026: "a 1 rep max and leaderboard for squat, bench, deadlift, and time to run. Valid proof must be submitted to the
+- Leaderboard (Seth, Dec 24 2026: "a 1 rep max and leaderboard for squat, bench, deadlift, and time to run. Valid proof must be submitted to the
   Warriors Choice team before"): `/member/fitness/leaderboard`, `/fitness?tab=leaderboard` (`worker/leaderboard.ts`, `leaderboard-staff.ts`, `proof-store.ts`, Apex
-  `WCF_Leaderboard`, `WCF_MemberLeaderboard`, `WCF_AppLeaderboard`). "Available to the cohorts just inside of the cohorts, and then after they
-  graduate, they join the graduate network": a class sees only itself, graduates see graduates, and a result moves by itself when its member finishes. Salesforce
-  works out which every time (`WCF_Leaderboard.placeOf`). Nothing shows to anyone else until an admin has opened the
+  `WCF_Leaderboard`, `WCF_MemberLeaderboard`, `WCF_AppLeaderboard`). One leaderboard for everyone with an account, volunteers and donors
+  included (Seth, Dec 24 2026: "our leaderboard are visible to everyone"; it replaced one for each class). It never says who is in a program. Someone taken out of
+  the program isn't on it and doesn't see it (`WCF_Leaderboard.mayUse`). Whoever sees the name sees the photo (`isOn`). Nothing shows to anyone else until an admin has opened the
   proof and approved it, never their own. Others see first name, last initial, photo, result, day and list. The workout log never feeds it. The proof sits in R2
   only until someone decides or the member takes it back. A result sent back carries a picked reason, never who decided.
 - The events, limits and rules are `LEADER_EVENTS` (`src/lib/leaderboard.ts`); `WCF_Leaderboard` has the same list and a test compares them. Each service's test names
@@ -403,6 +407,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - No texting: WCF has no texting service, and adding one is Seth's call. Never an agent tool: agents' lists leave out the phone and email.
   The activity log gets the follow-up, the way and the result: never the words, the address or a call's note.
 
+## People staff couldn't reach (Seth, Dec 24 2026: "they should move to their own group, but not fall off reporting entirely. It should also trigger automatic emails. Every 2 days")
+- A follow-up recorded as "Couldn't reach them" is still open work, high-risk included: Home, `/work?filter=unreached`, the person page and Summaries all show the
+  group (`src/lib/trying.ts`, `src/components/TryingLine.tsx`, Apex `WCF_OutreachRetry`). `WCF_OutreachRetry.GROUP_WHERE` alone says who is in it. Older ones closed before this never rejoin by themselves.
+- The emails: one every 2 days, 5 at most, then staff decide. They stop when someone reaches the person, on do not contact or an email opt-out, or when
+  staff press Stop. Days and number are a setting (`WCF_Retry_Rule__c`), never code; with nothing saved there, no email goes out. One email a person, however many follow-ups.
+- The email never says why, names no program, score, flag or staff member, and shows the crisis lines. The app can't see a reply to info@: staff record it.
+- Agents get none of the high-risk ones. The audit log gets the follow-up and whether the emails were stopped or started, nothing else.
+
 ## Staff members' AI agents (Seth, Dec 21 2026: any agent a permitted staff member approves)
 - `/mcp` (`worker/mcp.ts`, `agent-oauth.ts`, `agent-store.ts`, `agent-tools.ts`): who may connect is the `WCF_App_Agent`
   permission set only. An agent acts as its staff member with its own Salesforce keys, for 12 hours at most.
@@ -431,6 +443,8 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 ## Rules carried from the WCF project
 - Salesforce changes go to the sandbox first, are tested end to end, and reach Production only
   with Seth's go-ahead and a verified-live checklist.
+- Automatic releases (Seth, Dec 24 2026: LetterFix and the dev site, by themselves after a merge; README): the logs are public, so nothing in
+  `release.yml` may print a setting, an address or an id. Its keys and `scripts/dev-site-config.mjs` allow only the dev site and LetterFix: never Production.
 - Brand red is always `#DB0000` (deep `#8B0000`) in light AND dark mode; red only as fill,
   bar or large bold type; small text never red; text on red is white.
 - Font: Proxima Nova via the WCF Typekit kit, fallback Helvetica/Arial.

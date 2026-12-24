@@ -28,8 +28,11 @@ npm run typecheck && npm test
 ```
 
 ## Accessibility
-`npm run a11y` runs the accessibility check (axe-core, WCAG 2.2 AA, light + dark, 320 px reflow)
-against `npm run dev` in sample-data mode. CI runs it on every push.
+`npm run a11y` runs the accessibility check (axe-core, WCAG 2.2 AA, light + dark, 320 px reflow) in sample-data mode
+against the built app: `SAMPLE_CLOCK=1 npm run build && npx vite preview --port 5173`. `npm run dev` works too, but its
+pages load about three times slower. CI runs the whole list on every pull request, split by color and by part
+(`A11Y_PART`: `pages`, `staff`, `member`) so the parts run side by side. `SAMPLE_CLOCK` is for this check only, never a deploy:
+a built Worker has no clock until its first request, and sample dates would land in 1970 without it.
 
 ## Deploy (Cloudflare, WCF Admin account only)
 The app deploys only to WCF's own Cloudflare account, never the ITS one. Real account and
@@ -42,6 +45,20 @@ database ids live in `wrangler.local.jsonc` (gitignored: copy `wrangler.jsonc`, 
    in WCF's password manager: member passwords can't be checked without it.
    Optional: `SHOP_ORDERS_KEY`, the website shop's key (see "Store orders").
 3. `npm run deploy` (refuses to run without `wrangler.local.jsonc`)
+
+### Automatic releases
+While the repository variable `AUTO_RELEASE` is `1`, a merge to `main` releases itself once every check has passed
+(`.github/workflows/release.yml`): the Salesforce files changed since the last release are saved to LetterFix with every
+test class that names them, then database changes, then the Worker, then a check that the site serves the new build. If a
+Salesforce test fails nothing is saved there and the site isn't touched. It can't reach Production.
+- **What is on at the dev site** is `dev-site.jsonc`: change it in a pull request. Ids, addresses and mailboxes are in the
+  secret `DEV_SITE_CONFIG` (a copy of `wrangler.local.jsonc`). A new var needs its default in `wrangler.jsonc`.
+- **Keys** are secrets of the GitHub environment `dev-site`, given to `main` only: `CLOUDFLARE_API_TOKEN` (this Worker, and D1),
+  `LETTERFIX_KEY`, `LETTERFIX_CLIENT_ID`, `LETTERFIX_USERNAME`, `DOG3D_KEY` (reads the private repository with `public/dog3d`),
+  `DEV_SITE_CONFIG`. The logs are public, so the job never prints a setting.
+- **The tag `dev-site`** is the commit both now hold. After a release from the Mac, move it by hand.
+- **Rehearse** with Actions > release > Run workflow: it signs in everywhere and sends nothing.
+- **By hand still:** deleting something from LetterFix, giving a role, scheduling a job, sample data, anything in Production.
 
 Password checking needs more processor time than Cloudflare's free plan allows, so the WCF account
 must be on Workers Paid.

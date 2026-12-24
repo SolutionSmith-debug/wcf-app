@@ -1,11 +1,11 @@
 /**
- * WCF_Leaderboard: what the member side (WCF_MemberLeaderboard) and the staff side (WCF_AppLeaderboard) of the classes'
- * and graduates' leaderboards share (Seth, Dec 24 2026: "for the graduates, we should do a 1 rep max and leaderboard for squat, bench,
+ * WCF_Leaderboard: what the member side (WCF_MemberLeaderboard) and the staff side (WCF_AppLeaderboard) of the
+ * leaderboard share (Seth, Dec 24 2026: "for the graduates, we should do a 1 rep max and leaderboard for squat, bench,
  * deadlift, and time to run. Valid proof must be submitted to the Warriors Choice team before"). Not a REST class.
  *
- * Two kinds of leaderboard (Seth, Dec 24 2026: "available to the cohorts just inside of the cohorts, and then after they
- * graduate, they join the graduate network"). Someone in a class sees and is seen by that class only; a graduate, by graduates.
- * Nothing about which is stored: it is worked out each time, so a result moves by itself when its member finishes.
+ * One leaderboard for everyone with an account, volunteers and donors included (Seth, Dec 24 2026: "our leaderboard are
+ * visible to everyone"; before that a class saw only itself). It never says who is in a program. Someone taken out of the
+ * program or who has died is on nobody's screen, and someone taken out sees none of it, as on every other list of members.
  *
  * Runs without sharing: nobody has access to WCF_Leader_Result__c, so the two REST classes decide who gets an answer.
  */
@@ -38,36 +38,27 @@ public without sharing class WCF_Leaderboard {
     public static Integer mark(String key, Object raw) { return WCF_Fitness.whole(raw, (Integer) EVENTS.get(key)[1], (Integer) EVENTS.get(key)[2]); }
     public static Boolean beats(String key, Decimal a, Decimal b) { return EVENTS.get(key)[0] == 'time' ? a < b : a > b; }
 
-    /** The leaderboard this member is on today: the graduates' once they have finished, before that their class's. Null = neither, or taken out of the program. */
-    public static WCF_Forum.Space placeOf(Id cid) {
-        WCF_Forum.Space mine;
-        for (WCF_Forum.Space s : WCF_Forum.spacesFor(cid)) {
-            if (s.kind == 'graduates') return s;
-            if (s.kind == 'class') mine = s;
-        }
-        return mine;
+    /** Whether this member sees the leaderboard and can send a result: everyone but someone taken out of the program. */
+    public static Boolean mayUse(Id cid) { return WCF_Forum.takenOut(cid) == false; }
+
+    /** Whether this person is on the leaderboard today, so a member who sees their name there may see their photo (WCF_MemberApi.canSee). */
+    public static Boolean isOn(Id cid) {
+        return ![SELECT Id FROM WCF_Leader_Result__c WHERE State__c = :POSTED AND Member__c = :cid AND Member__r.npsp__Deceased__c = false
+            AND (Member__r.Interest_Status__c = null OR Member__r.Interest_Status__c NOT IN :WCF_Forum.GONE) LIMIT 1].isEmpty();
     }
 
-    /**
-     * What one leaderboard shows: each person's best posted result for each event and list. Someone who is no longer on
-     * that class's or the Graduates list stops showing (WCF_Forum.listed is those lists' own rule).
-     */
-    public static List<WCF_Leader_Result__c> board(WCF_Forum.Space place) {
-        if (place == null) return new List<WCF_Leader_Result__c>();
+    /** What the leaderboard shows: each person's best posted result for each event and list. */
+    public static List<WCF_Leader_Result__c> board() {
         Map<String, WCF_Leader_Result__c> best = new Map<String, WCF_Leader_Result__c>();
-        Set<Id> people = new Set<Id>();
         for (WCF_Leader_Result__c r : [SELECT Id, Member__c, Member__r.FirstName, Member__r.LastName, Event__c, List__c, Mark__c, Done_On__c
-                FROM WCF_Leader_Result__c WHERE State__c = :POSTED AND Member__c != null ORDER BY Done_On__c, Id LIMIT 5000]) {
+                FROM WCF_Leader_Result__c WHERE State__c = :POSTED AND Member__c != null AND Member__r.npsp__Deceased__c = false
+                AND (Member__r.Interest_Status__c = null OR Member__r.Interest_Status__c NOT IN :WCF_Forum.GONE) ORDER BY Done_On__c, Id LIMIT 5000]) {
             if (!isEvent(r.Event__c)) continue;
             // Two can stand after two records of one person were merged.
             String k = r.Member__c + r.Event__c + r.List__c;
             if (!best.containsKey(k) || beats(r.Event__c, r.Mark__c, best.get(k).Mark__c)) best.put(k, r);
-            people.add(r.Member__c);
         }
-        Set<Id> listed = WCF_Forum.listed(place.kind, place.key, people);
-        List<WCF_Leader_Result__c> out = new List<WCF_Leader_Result__c>();
-        for (WCF_Leader_Result__c r : best.values()) if (listed.contains(r.Member__c)) out.add(r);
-        return out;
+        return best.values();
     }
 
     public static Map<String, Object> view(WCF_Leader_Result__c r) {

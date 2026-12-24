@@ -140,7 +140,7 @@ function db(): Store {
 
   // The sample member last looked ten hours ago, so a few things are new.
   s.choices.set(ME, { on: true, version: MESSAGE_TERMS.version, email: true, seen: ago(10) });
-  for (const id of [AVERY, BLAKE, JAMIE]) s.choices.set(id, { on: true, version: MESSAGE_TERMS.version, email: true, seen: null });
+  for (const id of [AVERY, BLAKE, JAMIE, "003SAMPLE0000011", "003SAMPLE0000012"]) s.choices.set(id, { on: true, version: MESSAGE_TERMS.version, email: true, seen: null });
   const talk = (a: string, b: string, lines: [string, string, number, Partial<Message>?][], read: Record<string, number>) => {
     const t: Talk = { id: next(s, "a0T"), a, b, read };
     s.talks.push(t);
@@ -218,7 +218,7 @@ function view(s: Store, p: Post, contactId: string): Row {
   const a = who(p.author), gone = state === "gone", other = !gone && !mine && !wcf;
   return {
     id: p.id, state, mine: mine && !gone, wcf: wcf && !gone, first: gone || wcf ? null : a?.first ?? null, initial: gone || wcf ? null : a?.last.slice(0, 1) ?? null,
-    photo: other ? a?.photo ?? null : null, person: other && p.kind !== "class" ? p.author : null, topic: gone || p.kind !== "graduates" ? null : groupName(s, p.group),
+    photo: other ? a?.photo ?? null : null, person: other ? p.author : null, topic: gone || p.kind !== "graduates" ? null : groupName(s, p.group),
     picture: !gone && p.photo !== null, alt: gone ? null : p.alt, workout: gone ? null : p.workout, text: gone ? null : p.text, at: p.at, shownOn: gone || p.shownOn === null ? null : new Date(p.shownOn).toISOString(),
   };
 }
@@ -407,8 +407,11 @@ export function samplePicture(contactId: string | null, postId: string, jpeg: ()
 
 const other = (t: Talk, id: string): string => (t.a === id ? t.b : t.a);
 const linesOf = (s: Store, t: Talk) => s.messages.filter((m) => m.talk === t.id).sort((a, b) => a.at - b.at || a.n - b.n);
-const reachable = (s: Store, me: string, id: string): boolean => id !== me && graduate(id) && s.choices.get(id)?.on === true && !blocked(s, me, id) && !blocked(s, id, me);
-const seesPerson = (s: Store, me: string, id: string): boolean => id !== me && graduate(id) && !blocked(s, me, id);
+const writes = (id: string): boolean => graduate(id) || who(id)?.classId != null;
+/** In one class, or both finished. */
+const peers = (a: string, b: string): boolean => a !== b && ((graduate(a) && graduate(b)) || (who(a)?.classId != null && who(a)?.classId === who(b)?.classId));
+const reachable = (s: Store, me: string, id: string): boolean => peers(me, id) && s.choices.get(id)?.on === true && !blocked(s, me, id) && !blocked(s, id, me);
+const seesPerson = (s: Store, me: string, id: string): boolean => peers(me, id) && !blocked(s, me, id);
 
 function talksOf(s: Store, me: string) {
   return s.talks.filter((t) => (t.a === me || t.b === me) && seesPerson(s, me, other(t, me))).map((t) => {
@@ -429,17 +432,17 @@ const seen = (m: Message, me: string): Row =>
 export function sampleMessages(path: string, me: string, b: Row): Row {
   const s = db(), mine = s.choices.get(me) ?? null, takes = mine?.on === true, current = takes && b.version === mine?.version;
   if (path === "/list") {
-    const grad = graduate(me), on = grad && messagesOn(s), show = on && takes;
+    const mayWrite = writes(me), on = mayWrite && messagesOn(s), show = on && takes;
     return {
-      contactId: me, graduate: grad, on, takes, version: mine?.version ?? null,
+      contactId: me, member: mayWrite, on, takes, version: mine?.version ?? null,
       talks: show ? talksOf(s, me).map(({ t, last, at, unread }) => ({
         ...card(who(other(t, me))!), talk: t.id, at: new Date(at).toISOString(), last: last?.text.replace(/\s+/g, " ").slice(0, 90) ?? null, mine: last?.from === me, unread,
       })) : [],
       people: show ? PEOPLE.filter((p) => reachable(s, me, p.id)).sort((x, y) => x.first.localeCompare(y.first)).map(card) : [],
-      blocked: grad ? PEOPLE.filter((p) => blocked(s, me, p.id)).map((p) => ({ ...card(p), photo: null })) : [],
+      blocked: mayWrite ? PEOPLE.filter((p) => blocked(s, me, p.id)).map((p) => ({ ...card(p), photo: null })) : [],
     };
   }
-  if (!graduate(me)) throw new SampleStop(404, "not_found");
+  if (!writes(me)) throw new SampleStop(404, "not_found");
   if (path === "/block" ? !s.settings.open : !messagesOn(s)) throw new SampleStop(409, "closed");
   if (path === "/block") {
     const p = who(b.person as string);

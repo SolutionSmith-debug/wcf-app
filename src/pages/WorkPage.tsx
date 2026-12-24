@@ -7,6 +7,7 @@ import { navigate, onLink } from "../lib/router";
 import { TODO_AREAS, TODO_TRACKS, clearAreas, todoSections, type TodoTrack } from "../lib/todo";
 import { TRACK_LABEL, workFilter } from "../lib/tracks";
 import { useTodo } from "../lib/useTodo";
+import { UNREACHED } from "../lib/trying";
 import type { WorkData, WorkFilter } from "../lib/types";
 import { TodoGroupView } from "../components/TodoList";
 import { WorkList } from "../components/WorkList";
@@ -90,6 +91,7 @@ const FILTERS: { key: WorkFilter; label: string }[] = [
   { key: "risk", label: "High-risk" },
   { key: "calls", label: "Asked for a call" },
   { key: "interest", label: "New interest" },
+  { key: "unreached", label: "Couldn’t reach them" },
   { key: "k9", label: "Service dog" },
   { key: "community", label: "Community" },
 ];
@@ -108,6 +110,9 @@ function FollowUps({ filter }: { filter: string }) {
     return () => { live = false; };
   }, [f]);
 
+  // People staff couldn't reach have a list of their own below the rest, whichever list this is.
+  const apart = data && f !== "unreached" ? data.items.filter((i) => i.trying !== null) : [];
+
   return (
     <>
       <div className="page-head">
@@ -123,9 +128,15 @@ function FollowUps({ filter }: { filter: string }) {
       </Filter>
       {err && <p className="error" role="alert">{err}</p>}
       <section className="panel" aria-busy={!data && !err}>
-        {data ? <WorkList items={data.items} empty="Nothing open in this view." /> : !err && <p className="empty">Loading…</p>}
-        {data && <p className="count">{data.items.length} open item{data.items.length === 1 ? "" : "s"}</p>}
+        {data ? <WorkList items={data.items.filter((i) => f === "unreached" || i.trying === null)} empty={f === "unreached" ? "Nobody is on this list." : "Nothing open in this view."} /> : !err && <p className="empty">Loading…</p>}
+        {data && <p className="count">{data.items.length - apart.length} open item{data.items.length - apart.length === 1 ? "" : "s"}</p>}
       </section>
+      {apart.length > 0 && (
+        <section className="panel" aria-labelledby="unreached-h">
+          <div className="panel-head"><h2 id="unreached-h">{UNREACHED} <span className="head-count">({apart.length})</span></h2></div>
+          <WorkList items={apart} empty="" />
+        </section>
+      )}
     </>
   );
 }

@@ -1,4 +1,4 @@
-/** The classes' and graduates' leaderboards: nothing shows before an admin approves it, a class sees only itself, and each member reaches only their own. */
+/** The leaderboard: nothing shows before an admin approves it, every member sees it after that, and each member changes only their own. */
 @IsTest
 private class WCF_LeaderboardTest {
     static final String KEY = 'proof/01234567-89ab-4cde-8f01-23456789abcd';
@@ -101,31 +101,25 @@ private class WCF_LeaderboardTest {
     }
 
     static WCF_Leader_Result__c posted(Id c, Integer mark) { return new WCF_Leader_Result__c(Member__c = c, Event__c = 'squat', List__c = 'Men', Mark__c = mark, Done_On__c = Date.today(), State__c = 'Posted'); }
-    /** Which leaderboard someone sees, and the results on it. */
+    /** Whether someone sees the leaderboard, and the results on it. */
     static String sees(Id c) {
         WCF_Forum.reset();   // what a member may see is remembered for one request, and this stands for a new one
         Map<String, Object> d = board(c, 200);
         List<Integer> marks = new List<Integer>();
         for (Object o : (List<Object>) d.get('rows')) marks.add((Integer) ((Map<String, Object>) o).get('mark'));
         marks.sort();
-        return d.get('board') + ' ' + String.join(marks, ',');
+        return d.get('open') + ' ' + String.join(marks, ',');
     }
 
-    @IsTest static void aClassSeesOnlyItselfUntilSomeoneFinishes() {
-        Id one = who('One'), two = who('Two'), still = who('Still'), mate = who('Mate'), away = who('Away'), none = who('None');
-        insert new List<WCF_Leader_Result__c>{ posted(one, 101), posted(still, 102), posted(away, 103), posted(none, 104) };
-        System.assertEquals('class 102', sees(still));
-        System.assertEquals('class 102', sees(mate));
-        System.assertEquals('class 103', sees(away));
-        System.assertEquals('graduates 101', sees(two));
-        System.assertEquals('null ', sees(none));
-        System.assertEquals('no_board', post(result(none, 'bench', 100), 403).get('error'));
-        System.assertEquals(1, size(board(none, 200), 'mine'), 'their own stays theirs to take off');
-        Test.startTest();
-        update new Program_Enrollment__c(Id = [SELECT Id FROM Program_Enrollment__c WHERE Contact__c = :still].Id, Status__c = 'Completed');
-        System.assertEquals('graduates 101,102', sees(two), 'their result moves with them');
-        System.assertEquals('graduates 101,102', sees(still));
-        Test.stopTest();
+    @IsTest static void everyMemberSeesTheSameOneInAProgramOrNot() {
+        Id none = who('None');
+        insert new List<WCF_Leader_Result__c>{ posted(who('One'), 101), posted(who('Still'), 102), posted(who('Away'), 103), posted(none, 104) };
+        for (String n : new List<String>{ 'Two', 'Mate', 'Away', 'None' }) System.assertEquals('true 101,102,103,104', sees(who(n)), n);
+        String seen = JSON.serialize(board(none, 200));
+        for (String k : new List<String>{ 'graduate', 'class', 'cohort', 'ZZTEST' }) System.assert(!seen.containsIgnoreCase(k), 'nothing says who is in a program: ' + seen);
+        post(result(none, 'bench', 100), 200);
+        System.assertEquals(true, WCF_MemberApi.canSee(none, who('Still')), 'whoever sees the name sees the photo');
+        System.assertEquals(false, WCF_MemberApi.canSee(none, who('Mate')), 'and nobody who is not on it');
     }
 
     @IsTest static void onlyTheirOwn() {
@@ -145,6 +139,10 @@ private class WCF_LeaderboardTest {
         update new Contact(Id = one, Interest_Status__c = 'Removed');
         WCF_Forum.reset();
         System.assertEquals(0, size(board(two, 200), 'rows'));
+        System.assertEquals(false, WCF_MemberApi.canSee(two, one));
+        System.assertEquals(false, board(one, 200).get('open'));
+        System.assertEquals(1, size(board(one, 200), 'mine'), 'their own stays theirs to take off');
+        System.assertEquals('no_board', post(result(one, 'bench', 100), 403).get('error'));
     }
 
     @IsTest static void whatIsSentIsChecked() {

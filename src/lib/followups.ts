@@ -10,7 +10,7 @@ const REASONS: Record<string, string> = {
   "Service Dog Application": "Service dog application", "Website Inquiry": "Website inquiry", "Partnership Inquiry": "Partner inquiry",
   "Volunteer Application": "Volunteer application", "Check-in Follow-up": "Check-in follow-up",
 };
-const OPEN_STATUSES: Record<string, string> = { "Pending Outreach": "not contacted yet", Contacted: "contacted, not finished" };
+const OPEN_STATUSES: Record<string, string> = { "Pending Outreach": "not contacted yet", Contacted: "contacted, not finished", "Unable to Reach": "couldn't reach them yet" };
 const CLOSED_STATUSES: Record<string, string> = { Contacted: "reached them", "Unable to Reach": "couldn't reach them", "Follow-up Complete": "done" };
 
 export const HIGH_RISK = "High-Risk Result";
@@ -30,10 +30,10 @@ export const OUTCOMES = [
 ] as const;
 export const outcomeLabel = (value: string): string => OUTCOMES.find((o) => o.value === value)?.label ?? value;
 
-/** What pressing Save will do. WCF_AppApi and WCF_Outreach decide it: only a high-risk follow-up stays open after "Contacted". */
+/** What pressing Save will do. WCF_AppApi, WCF_Outreach and WCF_OutreachRetry decide it: only a high-risk follow-up stays open after "Contacted". */
 export function outcomeEffect(value: string, reason: string): string {
   if (value === "Contacted" && reason === HIGH_RISK) return "This follow-up stays open until someone marks it done.";
-  if (value === "Unable to Reach") return "This closes the follow-up. To try again later, leave it open and change its date instead.";
+  if (value === "Unable to Reach") return "This stays open and moves to its own list, Couldn't reach them, where you can see any automatic emails to them.";
   return "This closes the follow-up.";
 }
 

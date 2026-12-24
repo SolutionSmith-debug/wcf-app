@@ -18,7 +18,7 @@ export type FitnessKind = (typeof FITNESS_KINDS)[number];
 export const GOAL_TYPES = ["Workouts", "Minutes", "Days"] as const;
 export type GoalType = (typeof GOAL_TYPES)[number];
 
-/** Pages of the Fitness section, in order. "" is the log itself. The leaderboard is for graduates only (src/lib/leaderboard.ts). Programs also has a page for each program, day and exercise (src/lib/lifting.ts), and My workouts one for each workout and the builder (member-workouts.ts). */
+/** Pages of the Fitness section, in order. "" is the log itself. The leaderboard is one for every member (src/lib/leaderboard.ts). Programs also has a page for each program, day and exercise (src/lib/lifting.ts), and My workouts one for each workout and the builder (member-workouts.ts). */
 export const FITNESS_TABS = [
   { key: "", label: "My log" }, { key: "mine", label: "My workouts" }, { key: "programs", label: "Programs" }, { key: "workouts", label: "Workouts" }, { key: "challenges", label: "Challenges" }, { key: "recipes", label: "Recipes" }, { key: "leaderboard", label: "Leaderboard" },
 ] as const;

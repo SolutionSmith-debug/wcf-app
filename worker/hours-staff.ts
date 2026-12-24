@@ -2,25 +2,29 @@
 // only (Seth, Dec 23 2026: "a super admin or someone in like the community relations management"). Salesforce decides
 // that (Apex WCF_AppHours, as the signed-in person), and nobody decides, adds or changes their own hours.
 //
-//   GET  /                                 entries waiting, longest wait first
-//   POST /:id/approve                      {day, hours, kind, place, details, tell}: approve, as sent or as changed here
+//   GET  /                                 entries waiting, longest wait first, and the name to sign with (null = type it)
+//   POST /:id/approve                      {day, hours, kind, place, details, tell, signature}: approve, as sent or as changed here
 //   POST /:id/decline                      not counted. The volunteer is told only that
-//   POST /add                              {contactId, day, hours, kind, place, details, tell}: hours staff enter, already approved
+//   POST /add                              {contactId, day, hours, kind, place, details, tell, signature}: hours staff enter, already approved
+//   POST /sign                             {contactId, signature}: signs for approved hours nobody has signed for (an event's)
 //   GET  /person/:id                       one volunteer's approved hours, for their link and certificate
 //   GET  /person/:id/certificate/:file     the certificate as a PDF ("all.pdf", "2026.pdf")
 //   POST /link                             {contactId, email}: the volunteer's own link, to copy or have emailed
 //
+// signature = the name typed by whoever approves, printed on the certificate (Seth, Dec 24 2026). A person's own sign-in fills
+// theirs in; community relations share one, so whoever is using it types theirs. Salesforce keeps the account as well.
+//
 // tell = email the volunteer that hours were approved, with a link to their hours and certificate. An email address comes
 // from Salesforce, is used here and never goes to the browser. The activity log gets whose record and the step, never
-// the hours, the day or what was done.
+// the hours, the day, what was done or the name signed.
 
 import { Hono } from "hono";
 import { useMock } from "./data";
 import { okId } from "./events-staff";
 import { handleSfError, isSfId, jsonObject, requireAppWrite, requireSession, type C } from "./guard";
-import { certificateFile, isHoursId, periodOf, shapeApproved, shapeEntry } from "./hours";
+import { certificateFile, forPage, isHoursId, periodOf, shapeApproved, shapeEntry } from "./hours";
 import { makeHoursLink } from "./hours-link";
-import { mockAddWork, mockDecide, mockHoursPerson, mockWaiting } from "./hours-mock";
+import { mockAddWork, mockDecide, mockHoursPerson, mockSignFor, mockWaiting } from "./hours-mock";
 import { deliver } from "./mail";
 import { todayEt } from "./member-data";
 import { line, list, ymd } from "./member-events";
@@ -29,7 +33,8 @@ import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
 import type { Env, Vars } from "./types";
 import { CONTACT_EMAIL } from "../src/legal/links";
-import { LINK_DAYS, STAFF_BACK_DAYS, checkEntry, periodDays, type HoursToApprove, type VolunteerHoursPerson, type WorkEntry } from "../src/lib/volunteer-hours";
+import { isTrackKey } from "../src/lib/tracks";
+import { LINK_DAYS, STAFF_BACK_DAYS, checkEntry, cleanSignature, periodDays, totalHours, type HoursToApprove, type SignedHours, type VolunteerHoursPerson, type WorkEntry } from "../src/lib/volunteer-hours";
 
 const BASE = "/services/apexrest/wcfhours/v1";
 const mock = (c: C) => useMock(c.env, c.req.url);
@@ -47,7 +52,7 @@ function log(c: C, action: string, recordId: string | null, outcome: "ok" | "err
 export function shapeWaiting(raw: unknown): HoursToApprove {
   const o = obj(raw);
   return {
-    today: todayEt(), more: o.more === true,
+    today: todayEt(), signer: cleanSignature(o.signer), more: o.more === true,
     waiting: list(o.waiting).slice(0, 200).flatMap((r) => {
       const e = shapeEntry(r);
       return e && isHoursId(r.id) && isPerson(r.personId) ? [{ id: r.id, personId: r.personId, name: line(r.name, 120) || "Name not shared", ...e, sentOn: ymd(r.sentOn), own: r.own === true }] : [];
@@ -55,16 +60,16 @@ export function shapeWaiting(raw: unknown): HoursToApprove {
   };
 }
 
-interface Person { view: VolunteerHoursPerson; email: string | null }
+interface Person { view: VolunteerHoursPerson; approved: SignedHours[]; email: string | null }
 async function person(c: C, id: string): Promise<Person> {
   const r = obj(mock(c) ? mockHoursPerson(id) : await sf(c, "GET", "/person", { id }));
   if (!isPerson(r.personId) || r.personId.slice(0, 15) !== id.slice(0, 15)) throw new SalesforceError(mock(c) ? "not_found" : "upstream", "hours person did not match");
-  const email = cleanEmail(r.email), name = line(r.name, 120);
-  return { email, view: { personId: r.personId, name: name || "Name not shared", hasEmail: email !== null, approved: shapeApproved(r.approved), more: r.more === true } };
+  const email = cleanEmail(r.email), name = line(r.name, 120), approved = shapeApproved(r.approved), unsigned = approved.filter((h) => !h.signedBy);
+  return { email, approved, view: { personId: r.personId, name: name || "Name not shared", hasEmail: email !== null, approved: forPage(approved), unsigned: { entries: unsigned.length, hours: totalHours(unsigned) }, more: r.more === true } };
 }
 
 /** Reasons WCF_AppHours gives for saying no that staff can act on. */
-const REASONS = ["not_waiting", "duplicate", "bad_day", "bad_hours", "bad_kind", "bad_place", "bad_details"];
+const REASONS = ["not_waiting", "duplicate", "bad_day", "bad_hours", "bad_kind", "bad_place", "bad_details", "bad_signature"];
 
 type Told = "sent" | "outbox" | "failed" | "no_email" | null;
 /** Emails the volunteer a link of their own. Says nothing about the hours, a program or an event. */
@@ -106,13 +111,15 @@ async function change(c: C, step: string, recordId: string, tell: boolean, write
     return handleSfError(c, e);
   }
 }
-const waiting = async (c: C) => shapeWaiting(mock(c) ? mockWaiting() : await sf(c, "GET", "/waiting"));
+const waiting = async (c: C) => shapeWaiting(mock(c) ? mockWaiting(isTrackKey(c.env.DEV_MOCK_TRACK) ? null : c.get("session").displayName) : await sf(c, "GET", "/waiting"));
 
-const FIELDS = ["day", "hours", "kind", "place", "details", "tell"];
-function entry(b: Record<string, unknown> | null, more: string[] = []): { e: WorkEntry; tell: boolean } | string {
+const FIELDS = ["day", "hours", "kind", "place", "details", "tell", "signature"];
+function entry(b: Record<string, unknown> | null, more: string[] = []): { e: WorkEntry; tell: boolean; signature: string } | string {
   if (!b || typeof b.tell !== "boolean" || Object.keys(b).some((k) => !FIELDS.includes(k) && !more.includes(k))) return "bad_request";
   const e = checkEntry(b, STAFF_BACK_DAYS);
-  return typeof e === "string" ? e : { e, tell: b.tell };
+  if (typeof e === "string") return e;
+  const signature = cleanSignature(b.signature);
+  return signature ? { e, tell: b.tell, signature } : "bad_signature";
 }
 
 export const hoursStaff = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -132,7 +139,23 @@ hoursStaff.post("/add", requireAppWrite, async (c) => {
   if (!okId(c, b?.contactId, "003")) return bad(c);
   if (typeof v === "string") return bad(c, v);
   const contactId = b!.contactId as string;
-  return change(c, "added", contactId, v.tell, async () => (mock(c) ? mockAddWork(contactId, v.e) : sf(c, "POST", "/add", undefined, { contactId, ...v.e })));
+  return change(c, "added", contactId, v.tell, async () => (mock(c) ? mockAddWork(contactId, v.e, v.signature) : sf(c, "POST", "/add", undefined, { contactId, ...v.e, signature: v.signature })));
+});
+
+hoursStaff.post("/sign", requireAppWrite, async (c) => {
+  const b = await jsonObject(c), signature = cleanSignature(b?.signature);
+  if (!b || !okId(c, b.contactId, "003") || Object.keys(b).length !== 2 || !("signature" in b)) return bad(c);
+  if (!signature) return bad(c, "bad_signature");
+  const id = b.contactId;
+  try {
+    if (mock(c)) mockSignFor(id, signature); else await sf(c, "POST", "/sign", undefined, { contactId: id, signature });
+    await log(c, "volunteer.work", id, "ok", "signed for");
+    return c.json((await person(c, id)).view);
+  } catch (e) {
+    const code = e instanceof SalesforceError ? e.apexCode ?? (e.message === "own_record" ? "own_record" : e.code) : "error";
+    await log(c, "volunteer.work", id, code === "own_record" || code === "forbidden" ? "denied" : "error", code);
+    return handleSfError(c, e);
+  }
 });
 
 /** email false: the link comes back for staff to copy. true: it is emailed, and the answer says only how that went. */
@@ -168,7 +191,7 @@ hoursStaff.get("/person/:id/certificate/:file", async (c) => {
   const id = c.req.param("id"), period = periodOf(c.req.param("file"));
   if (!okId(c, id, "003") || !periodDays(period) || !noQuery(c)) return bad(c);
   try {
-    const { view } = await person(c, id), file = certificateFile(view.name, view.approved, period, view.more);
+    const { view, approved } = await person(c, id), file = certificateFile(view.name, approved, period, view.more);
     if (!file) return c.json({ error: "no_hours" }, 404);
     await log(c, "volunteer.certificate", view.personId, "ok");
     return file;
@@ -187,6 +210,6 @@ for (const step of ["approve", "decline"] as const) {
     }
     const v = entry(b);
     if (typeof v === "string") return bad(c, v);
-    return change(c, "approved", id, v.tell, async () => (mock(c) ? mockDecide(id, v.e) : sf(c, "POST", "/approve", undefined, { id, ...v.e })));
+    return change(c, "approved", id, v.tell, async () => (mock(c) ? mockDecide(id, v.e, v.signature) : sf(c, "POST", "/approve", undefined, { id, ...v.e, signature: v.signature })));
   });
 }

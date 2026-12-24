@@ -133,7 +133,7 @@ describe("what the app is told about the signed-in person", () => {
     const work = await get<WorkData>("/api/work");
     expect(work.items.length).toBeGreaterThan(0);
     expect(new Set(work.items.map((i) => i.reason))).toEqual(new Set(["Service Dog Application"]));
-    expect((await get<HomeData>("/api/home")).tiles.map((t) => t.key)).toEqual(["mine", "overdue", "k9"]);
+    expect((await get<HomeData>("/api/home")).tiles.map((t) => t.key)).toEqual(["mine", "overdue", "unreached", "k9"]);
     expect((await get<SinceData>("/api/tools/since")).items.map((i) => i.key)).toEqual(["work", "updated", "apps", "stages"]);
     expect(new Set((await get<{ items: { area: string }[] }>("/api/alerts")).items.map((i) => i.area))).toEqual(new Set(["Service dog"]));
   });

@@ -8,7 +8,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces a pull request's run. A run on main may be sending a release, so it is left to finish.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -31,13 +32,15 @@ jobs:
       - name: Build
         run: npm run build
 
-  # WCAG 2.2 AA check (axe-core) on every page, light and dark side by side, in sample-data mode.
+  # WCAG 2.2 AA check (axe-core) on every page, in sample-data mode, against the built app (what a deploy sends). Light and
+  # dark, and three parts of the page list, run side by side. Together they cover the whole list (scripts/a11y.mjs).
   accessibility:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
         color: [light, dark]
+        part: [pages, staff, member]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -53,8 +56,10 @@ jobs:
       - name: Start the app and run the check
         env:
           A11Y_COLOR: ${{ matrix.color }}
+          A11Y_PART: ${{ matrix.part }}
         run: |
-          npx vite dev --port 5173 --strictPort > /tmp/vite.log 2>&1 &
+          SAMPLE_CLOCK=1 npm run build
+          npx vite preview --port 5173 --strictPort > /tmp/vite.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:5173/login > /dev/null && break; sleep 1; done
           npm run a11y || (cat /tmp/vite.log; exit 1)
 
@@ -73,3 +78,12 @@ jobs:
           sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
       - name: Scan (full history)
         run: gitleaks detect --source . --log-opts="--all" --config .gitleaks.toml --no-banner --redact -v
+
+  # Every check passed on main: LetterFix, then the dev site (release.yml). Off unless the repository variable AUTO_RELEASE is "1".
+  release:
+    needs: [app, accessibility, gitleaks]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AUTO_RELEASE == '1'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    secrets: inherit

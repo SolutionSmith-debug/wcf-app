@@ -464,6 +464,20 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
 - Order: the object, then the classes (`WCF_AppApi` with `WCF_AppReach`), then the two permission sets. Tests: `WCF_AppReachTest`, and the
   lines added to `WCF_PersonMergeTest` and `WCF_AppTracksWorkTest`.
 
+## People staff couldn't reach (Seth, Dec 24 2026)
+- A follow-up recorded as Unable to Reach joins a group of its own: `WCF_OutreachRetryTrigger` sets `Retry_State__c` and five more fields on
+  `WCF_Outreach__c`, and clears them when the status changes. So it is the same from the app, the one-tap page and Salesforce. One
+  closed that way before this was built has no state: it stays closed and gets no email.
+- `WCF_OutreachRetry` sends the emails, once a day (`WCF_OutreachRetryScheduler`), works without the web app, and is the only place that says who
+  is in the group (`WORK_WHERE`, `inGroup`). Its header says what ends the emails. `WCF_AppReach` `emails` lets staff stop or start them.
+- The rule is the custom setting `WCF_Retry_Rule__c` (Setup, Custom Settings, Manage): On, Really Send, Days Between Emails (2), Most Emails (5).
+  Nothing saved = nothing is sent. On without Really Send logs every email as not delivered: use that in a sandbox.
+- **Order matters**: the fields and the setting, then `permissionsets/WCF_App_User` (the app's lists read the new fields as the staff member, so
+  without it every list is refused), then `WCF_OutreachRetry`, the trigger, the scheduler, `WCF_AppApi`, `WCF_AppReach`, `WCF_AppReports`, `WCF_AppViews`.
+  Tests: `WCF_OutreachRetryTest`, `WCF_AppReachTest`, `WCF_AppApiTest`, `WCF_AppReportsTest`, `WCF_AppViewsTest`, `WCF_AppTracksWorkTest`, `WCF_PersonMergeTest`.
+- **Each org, after deploying:** `System.schedule('WCF Could Not Reach Emails', '0 0 10 * * ?', new WCF_OutreachRetryScheduler());`
+- The daily report emails (`WCF_ProgramReport`, `WCF_ServiceDogReport`, `WCF_Inquiry`, not in this repo) don't list the group until they are changed too.
+
 ## Staff members' own AI agents (MCP)
 A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as
 them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_App_Agent` (assign with `WCF_App_User`).
@@ -559,8 +573,8 @@ placed service dog, at each check-in point.
 - Nobody on staff gets a member's sets from these classes, shared log or not. A program or exercise that is hidden is out of the member's answer; their sets stay.
 - Leaderboard (Seth, Dec 24 2026): `objects/WCF_Leader_Result__c` is one result a member sent: Waiting, Posted or Sent back. Private, opened by no profile or permission
   set. `Proof_Key__c` names the proof file in the app's storage, and is emptied when someone decides. `classes/WCF_Leaderboard.cls` has the events and who shows (not a REST
-  class). `WCF_MemberLeaderboard` (`/wcfmemberleaders/v1/*`, class access in `WCF_Member_Service`): someone in a class is on that class's leaderboard only, and on the graduates' once they
-  finish; which one is worked out each time from their enrollment, never stored. `WCF_AppLeaderboard` (`/wcfleaders/v1/*`, class access
+  class). `WCF_MemberLeaderboard` (`/wcfmemberleaders/v1/*`, class access in `WCF_Member_Service`): one leaderboard for everyone with an account, except someone
+  taken out of the program (Seth, Dec 24 2026). `WCF_AppLeaderboard` (`/wcfleaders/v1/*`, class access
   in `WCF_App_User`): any admin, never for their own result. `WCF_LeaderboardTest` covers all three.
 - Merging two records keeps both logs. If the two disagree about sharing, the log is not shared until the member turns it on again.
 - To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest`,
@@ -669,7 +683,7 @@ both are settings here, not code, and nothing below is a promise to anyone.
     join and leave). Closed, never deleted. `WCF_Community_Membership__c` — who has joined which group.
   - `objects/WCF_Community_Member__c` — one row per member: private messages on, the version of the message rules they
     agreed to and when, email notices on, and when they last looked, read and were emailed.
-  - `objects/WCF_Community_Conversation__c`, `WCF_Community_Message__c` — private messages between two graduates.
+  - `objects/WCF_Community_Conversation__c`, `WCF_Community_Message__c` — private messages between two classmates or two graduates.
     `WCF_Community_Block__c` — who blocked whom. Nobody is told they were blocked.
   - A post gains its topic or group, and one photo (a Salesforce File on the post) with its description. A report
     points at a post or a message. Every one of these is Private sharing, with no field access for anyone.
@@ -1042,10 +1056,11 @@ them out (or enters them), and approved hours go on a certificate for the volunt
   don't rename them. V4S puts everyone with hours on a campaign's member list; the class takes them off again, so this
   work never shows as an event sign-up in the community relations reports.
 - Fields: `Work_Kind__c`, `Work_Place__c` (the app keeps the same lists, `src/lib/volunteer-hours.ts`), `Work_Details__c`,
-  `Submitted_At__c`, `Hours_Sent__c` (the hours as the volunteer sent them), `Reviewed_At__c`, `Reviewed_By__c`.
+  `Submitted_At__c`, `Hours_Sent__c` (the hours as the volunteer sent them), `Reviewed_At__c`, `Reviewed_By__c`,
+  `Signed_By__c` (the name typed to sign, printed on the certificate), `Signed_On__c`, `Signed_Account__c` (the sign-in it was typed on). The three classes read them, so they go in first.
 - `classes/WCF_VolunteerHours.cls` — the rules. `classes/WCF_MemberHours.cls` + test — `/wcfmemberhours/v1/*`, for the member
   service user: `mine`, POST `log`, `undo`. `classes/WCF_AppHours.cls` + test — `/wcfhours/v1/*`, for staff: `waiting`, `person`, POST
-  `approve`, `decline`, `add`. Needs `WCF_Super_Admin` or the community relations track, and `WCF_Volunteer_Staff`; never one's own hours.
+  `approve`, `decline`, `add`, `sign`. approve, add and sign need `signature`. Needs `WCF_Super_Admin` or the community relations track, and `WCF_Volunteer_Staff`; never one's own hours.
 - `WCF_AppEvents` lists this work by its kind, `WCF_MemberEvents` too, and `WCF_AppTodo` has the area `hoursToApprove`.
 - Hours at a Private event are never on a volunteer's page or certificate.
 - Deploy order: the fields and the new `Check_In_Method__c` value, the three classes with `WCF_AppEvents`, `WCF_MemberEvents`, `WCF_AppTodo` and
