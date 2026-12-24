@@ -49,7 +49,7 @@ const STAFF: Record<string, MarkName> = {
   resiliency: "peak", teams: "peak", nextClass: "peak", classNotes: "peak", formTime: "clock", runClass: "peak", classSlides: "peak", dropoff: "bars", progress: "bars", weeklyChecks: "clipboard",
   fitness: "dumbbell", k9: "malinois", dogReview: "malinois", handlerUploads: "malinois", handlerPractice: "malinois", training: "malinois", dogLessons: "malinois",
   forum: "chat", volunteers: "heart", largeEvents: "calendar", largeEvent: "calendar", eventSignups: "calendar", eventSignupsEvent: "calendar", eventSignupsPerson: "calendar",
-  eventPlan: "calendar", checkin: "clipboard", checkinEvent: "clipboard", checkinScan: "clipboard", appEvents: "calendar", websiteEvents: "calendar",
+  eventPlan: "calendar", checkin: "clipboard", checkinEvent: "clipboard", checkinScan: "clipboard", appEvents: "calendar", websiteEvents: "calendar", marketing: "bars",
   development: "heart", giving: "heart", givingDonor: "heart", thankYous: "heart", geography: "bars", donorPages: "heart", sponsorShare: "camera", store: "bag", finance: "bars",
   approvals: "clipboard", board: "columns", boardCycle: "columns", boardRoster: "columns", boardRegister: "columns", systems: "columns", staffAccess: "key", agents: "chat", connectAgent: "chat",
 };
