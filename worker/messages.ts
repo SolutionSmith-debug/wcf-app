@@ -7,9 +7,12 @@
 //   POST /report    {message: ref, reason}
 //   POST /remove    {message: ref}                         take back their own
 //   POST /block     {person: ref, on}
+//   GET  /contacts                                       class coaches and alumni who are open to contact, and the member's own choice
+//   POST /listed    {on, help}                           be on that list, change what it says, or come off it
 //
 // OFF unless the community is (MEMBER_COMMUNITY) and a super admin has switched messages on. Salesforce decides who can
-// write to whom: two people in one class, or two graduates, who both turned messages on, and neither blocked the other.
+// write to whom: two people in one class, or two graduates, who both turned messages on, and neither blocked the other. Someone on
+// the list of coaches and alumni who are open to contact (WCF_ForumContacts) can also hear from anyone in a class or finished.
 //
 // Nobody at WCF reads a message in the app unless one of the two reports one (worker/forum-staff.ts): that message and
 // the few before it. So this file never logs or counts anything that would say who wrote to whom. The activity log gets
@@ -32,6 +35,7 @@ import { slowDown, type Limit, type MC } from "./member-store";
 import { isPhotoId, photoRef } from "./photo-data";
 import { SalesforceError } from "./salesforce";
 import type { Env, MemberVars } from "./types";
+import { HELP, isHelp, type Help, type MemberContacts, type OpenPerson } from "../src/lib/contacts";
 import { cleanPostText, isReportReason } from "../src/lib/forum";
 import {
   MESSAGE_MAX, MESSAGE_PAGE, MESSAGE_TERMS, TALK_STATES,
@@ -72,6 +76,19 @@ export async function shapeMessages(env: Env, contactId: string, raw: Record<str
     talks: takes ? (await Promise.all(list(raw.talks).slice(0, 200).map((t) => talkRow(env, contactId, t)))).filter((t): t is MessageTalk => t !== null) : [],
     people: takes ? await people(env, contactId, raw.people, 2000) : [],
     blocked: member ? await people(env, contactId, raw.blocked, 1000) : [],
+  };
+}
+
+const helpIn = (x: unknown): Help[] => HELP.map((h) => h.value).filter((h) => Array.isArray(x) && x.includes(h));
+export async function shapeContacts(env: Env, contactId: string, raw: Record<string, unknown>): Promise<MemberContacts> {
+  const member = raw.member === true, on = member && raw.on === true, me = obj(raw.me);
+  const rows = await Promise.all((on ? list(raw.people).slice(0, 1000) : []).map(async (p): Promise<OpenPerson | null> => {
+    const who = await person(env, contactId, p);
+    return who && { ...who, coach: p.coach === true, help: helpIn(p.help) };
+  }));
+  return {
+    member, on, people: rows.filter((p): p is OpenPerson => p !== null),
+    me: { may: member && me.may === true, open: me.open === true, coach: me.coach === true, help: helpIn(me.help), takes: me.takes === true && me.version === MESSAGE_TERMS.version },
   };
 }
 
@@ -256,6 +273,33 @@ messages.post("/remove", requireAppWrite, async (c) => {
     return c.json({ ok: true });
   } catch (e) {
     return trouble(c, "remove", e);
+  }
+});
+
+/** Coaches and alumni who said others may write to them. */
+messages.get("/contacts", async (c) => {
+  const id = c.get("member").contactId;
+  try {
+    return c.json(await shapeContacts(c.env, id, await ask(c.env, mock(c), "/contacts", id)));
+  } catch (e) {
+    return trouble(c, "contacts", e);
+  }
+});
+
+/** {on, help: what they can help with, from the list}. Coming off always works, even while messages are switched off. */
+messages.post("/listed", requireAppWrite, async (c) => {
+  const b = await jsonObject(c);
+  const m = c.get("member");
+  if (!only(b, ["on", "help"]) || typeof b.on !== "boolean" || !Array.isArray(b.help) || b.help.length > HELP.length || !b.help.every(isHelp)) return c.json({ error: "bad_request" }, 400);
+  const w = await slowDown(c.env, "member-messages-other", m.memberId, OTHER_LIMIT);
+  if (w) return wait(c, w);
+  try {
+    const r = await ask(c.env, mock(c), "/listed", m.contactId, { on: b.on, help: b.on ? helpIn(b.help) : [], version: MESSAGE_TERMS.version });
+    if (r.open !== b.on) throw new SalesforceError("upstream", "choice did not match");
+    await log(c, "member.messages", m.contactId, "ok", b.on ? "open to contact" : "not open to contact");
+    return c.json({ open: b.on, help: helpIn(r.help) });
+  } catch (e) {
+    return trouble(c, "listed", e);
   }
 });
 

@@ -11,7 +11,7 @@ import { SharedWorkout } from "./SharedWorkout";
 import "../styles/forum.css";
 
 /**
- * Private messages between two classmates or two graduates (Seth, Dec 23 and 24 2026). Reached from Community, Graduates and My steps.
+ * Private messages between two classmates or two graduates (Seth, Dec 23 and 24 2026). Reached from Community, Alumni and My steps.
  *
  * Before anyone writes one, they read how messages work (MESSAGE_TERMS) and turn them on. The box to write in says again
  * that WCF sees a message only if one of the two reports it, and what a moderator then sees. Nothing here says anyone is
@@ -39,7 +39,7 @@ export function MessagesPage({ onEnd, fitness }: { onEnd: (why: string) => void;
       {problem === "down" && (
         <p className="error" role="alert">We can&rsquo;t show your messages right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
       )}
-      {d && !d.member && <p className="notice-plain">Private messages are for people in a class and for graduates. Once you&rsquo;re in a class, you&rsquo;ll find them here.</p>}
+      {d && !d.member && <p className="notice-plain">Private messages are for people in a class and for alumni. Once you&rsquo;re in a class, you&rsquo;ll find them here.</p>}
       {d?.member && !d.on && <p className="notice-plain">Private messages aren&rsquo;t switched on right now.</p>}
       {d?.on && !d.takes && <TurnOn again={d.again} onDone={r.retry} onEnd={onEnd} />}
       {d?.takes && to && <Conversation key={"talk" in to ? to.talk : to.person} to={to} fitness={fitness} onBack={back} onEnd={onEnd} />}
@@ -110,7 +110,7 @@ function PickPerson({ people, onOpen }: { people: MessagePerson[]; onOpen: (pers
   return (
     <section className="panel" aria-labelledby="pick-h">
       <div className="panel-head"><h2 id="pick-h">Write to someone</h2></div>
-      <p className="hint">People you can write to: they&rsquo;re in your class, or you&rsquo;ve both finished, and they&rsquo;ve turned messages on. You can send one message, and more once they answer.</p>
+      <p className="hint">People you can write to: they&rsquo;re in your class, you&rsquo;ve both finished, or they&rsquo;re a coach or alum who is open to contact. All of them have turned messages on. You can send one message, and more once they answer.</p>
       {people.length === 0 && <p className="empty">Nobody you can write to has turned messages on yet.</p>}
       {people.length > 8 && (
         <div className="field msg-find">

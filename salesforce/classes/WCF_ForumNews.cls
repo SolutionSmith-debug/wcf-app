@@ -10,6 +10,8 @@
  * both still on that space's list and they haven't blocked the writer. Their own replies, and anything waiting for a
  * moderator or taken down, are not news. A message is news to the person it was sent to until they open it.
  *
+ * "asks" counts posts from WCF about them that wait for their own yes (WCF_ForumFeatures).
+ *
  * On the board a reply counts whoever wrote it, blocked or not: a number that came out one short would say who did.
  *
  * Called only by WCF_MemberForum. Runs without sharing like the rest of the community: see WCF_Forum.
@@ -22,6 +24,7 @@ public without sharing class WCF_ForumNews {
     public static Map<String, Object> forOne(Id cid) {
         Map<String, Object> out = new Map<String, Object>{ 'contactId' => cid, 'replies' => 0, 'messages' => 0 };
         WCF_Forum.Config cfg = WCF_Forum.config();
+        out.put('asks', cfg.open && !WCF_Forum.spacesFor(cid).isEmpty() ? WCF_ForumFeatures.asks(cid, 'Id').size() : 0);
         WCF_Community_Member__c me = cfg.open ? WCF_Forum.choices(cid) : null;
         if (me == null) return out;
         if (me.Seen_On__c != null && !WCF_Forum.spacesFor(cid).isEmpty()) out.put('replies', count(replies(new Map<Id, DateTime>{ cid => me.Seen_On__c }), cid));
@@ -46,6 +49,9 @@ public without sharing class WCF_ForumNews {
                 if (visited.size() >= PEOPLE_MAX) break;
             }
             Set<Id> news = new Set<Id>(replies(visited).keySet());
+            // WCF wants to show something about them and is waiting for their yes.
+            for (WCF_Community_Post__c p : [SELECT About__c, CreatedDate FROM WCF_Community_Post__c WHERE About__c IN :visited.keySet() AND About_Answer__c = :WCF_ForumFeatures.ASKED
+                    AND Status__c = :WCF_Forum.WAITING ORDER BY CreatedDate DESC LIMIT 500]) if (p.CreatedDate > visited.get(p.About__c)) news.add(p.About__c);
             if (cfg.messages) {
                 Map<Id, DateTime> some = new Map<Id, DateTime>();
                 for (Id w : writes) if (!news.contains(w)) some.put(w, visited.get(w));
@@ -137,7 +143,8 @@ public without sharing class WCF_ForumNews {
 
     /**
      * Conversations with a message each of these people hasn't opened, and that came after the time given for them (when
-     * there is one). The two still have to be classmates or both graduates, and not blocked.
+     * there is one). The two still have to be classmates or both graduates (or both still in WCF's classes or finished, when one was
+     * open to being contacted), and not blocked.
      */
     static Map<Id, Integer> messages(Map<Id, DateTime> since) {
         Map<Id, Integer> out = new Map<Id, Integer>();
@@ -145,7 +152,7 @@ public without sharing class WCF_ForumNews {
         Set<Id> people = since.keySet();
         DateTime floor = System.now().addDays(-DAYS);
         // Each conversation brings its own newest message. Writing marks a conversation read, so no earlier one can be news.
-        List<WCF_Community_Conversation__c> talks = [SELECT Id, Person_A__c, Person_B__c, Read_By_A__c, Read_By_B__c,
+        List<WCF_Community_Conversation__c> talks = [SELECT Id, Person_A__c, Person_B__c, Read_By_A__c, Read_By_B__c, Open_Contact__c,
                 (SELECT Sender__c, CreatedDate FROM Messages__r WHERE Status__c = :WCF_Forum.SHOWN AND CreatedDate > :floor ORDER BY CreatedDate DESC, Id DESC LIMIT 1)
             FROM WCF_Community_Conversation__c WHERE (Person_A__c IN :people OR Person_B__c IN :people) AND Last_Message_On__c > :floor ORDER BY Last_Message_On__c DESC LIMIT 2000];
         if (talks.isEmpty()) return out;
@@ -162,7 +169,8 @@ public without sharing class WCF_ForumNews {
             DateTime read = fromA ? t.Read_By_B__c : t.Read_By_A__c;
             if (m.Sender__c == null || to == null || to == m.Sender__c || !since.containsKey(to) || (read != null && m.CreatedDate <= read)) continue;
             if (since.get(to) != null && m.CreatedDate <= since.get(to)) continue;
-            if (!WCF_MemberMessages.meet(circles, m.Sender__c, to) || blocks.contains(to + ':' + m.Sender__c)) continue;
+            Boolean open = t.Open_Contact__c && circles.containsKey(m.Sender__c) && circles.containsKey(to);
+            if ((!open && !WCF_MemberMessages.meet(circles, m.Sender__c, to)) || blocks.contains(to + ':' + m.Sender__c)) continue;
             add(out, to);
         }
         return out;

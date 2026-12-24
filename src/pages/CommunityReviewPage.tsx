@@ -1,23 +1,30 @@
+import "../styles/donor-pages.css";
 import "../styles/forum.css";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { etTime, timeOfDay } from "../lib/format";
 import { onLink } from "../lib/router";
 import {
-  ABOUT_MAX, GROUP_NAME_MAX, HIDE_REASONS, PHRASES_MAX, POST_MAX, REPLY_MAX, REPORTS_TO_HIDE_MAX, cleanPhrase, reportLabel, type SETTING_FLAGS,
+  ABOUT_MAX, GROUP_NAME_MAX, HIDE_REASONS, PHRASES_MAX, POST_MAX, REPLY_MAX, REPORTS_TO_HIDE_MAX, SPACE_NAMES, cleanPhrase, isOnlyOne, isWcfOnly, reportLabel, type Coach, type SETTING_FLAGS,
   type ForumOverview, type ForumSettings, type HideReason, type SpaceKey, type StaffCursor, type StaffGroup, type StaffMessage, type StaffMessageLine, type StaffPost, type StaffSpace, type StaffSpaceData,
   type StaffThread,
 } from "../lib/forum";
 import { asDay, type BuiltWorkout } from "../lib/member-workouts";
 import { REPORT_CONTEXT } from "../lib/messages";
 import {
-  decideMessage, decidePost, forumStaffError, getForum, getForumSpace, getWriter, postAsWcf, replyAsWcf, saveForumSettings, saveGroup, staffPostPhotoUrl,
+  decideMessage, decidePost, dropPostVideo, forumStaffError, getForum, getForumSpace, getWriter, postAsWcf, replyAsWcf, saveForumSettings, saveGroup, setCoach, staffPostPhotoUrl,
+  staffPostVideoUrl,
 } from "../lib/forum-api";
 import { DayTable } from "../components/LiftViews";
+import { PersonFind, whyFound } from "../components/PersonFind";
+import { PostGift, PostTitle } from "../components/PostFeature";
 import { PersonLink, Section } from "../components/Section";
+import { MediaTile } from "../components/SponsorGallery";
+import { WcfPostForm } from "../components/WcfPostForm";
 
 /**
  * Member community (staff): the posts waiting for a moderator, private messages somebody reported, every space, the
- * topics and groups graduates choose from, and WCF's settings.
+ * topics and groups alumni choose from, the class coaches, and WCF's settings. Posts from WCF (a spotlight, something someone
+ * earned, how a dog should do a thing) are written in the "From WCF" and "The standard" spaces (Seth and A.J., Dec 24 2026).
  *
  * A private message is here only because one of its two people reported it, with the few before it. There is no way to
  * open or search the rest, and members are told exactly this before they write one (src/lib/messages.ts).
@@ -60,7 +67,7 @@ export function CommunityReviewPage() {
     <div className="page-head">
       <h1>Member community</h1>
       <p className="fresh">
-        Where members in a class, and graduates, post, reply and message each other.
+        Where members in a class, and alumni, post, reply and message each other.
         {d && <> Updated {timeOfDay(d.asOf)}. <button type="button" className="link-btn" onClick={() => { setDone(null); void load(); }}>Refresh</button></>}
       </p>
     </div>
@@ -76,6 +83,7 @@ export function CommunityReviewPage() {
       {d.moderator && <Queue d={d} act={act} />}
       {d.moderator && (d.settings.messages || d.messages.length > 0) && <Reported messages={d.messages} act={act} />}
       {d.moderator && <Spaces spaces={d.spaces} topics={d.groups.filter((g) => g.kind === "topic" && g.active)} act={act} />}
+      {d.moderator && <Coaches coaches={d.coaches} act={act} />}
       {d.moderator && <Groups groups={d.groups} act={act} />}
       {!d.moderator && (
         <p className="notice-plain">You can change the settings, but you don&rsquo;t hold the Community moderator role, so members&rsquo; posts aren&rsquo;t shown to you.</p>
@@ -90,7 +98,7 @@ export function CommunityReviewPage() {
 type Act = (work: () => Promise<string>) => Promise<string | null>;
 const yesNo = (b: boolean) => (b ? "Yes" : "No");
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const spaceName = (s: { kind: string; name?: string | null; space?: string | null }) => (s.kind === "graduates" ? "Graduates" : s.kind === "board" ? "No names" : s.name ?? s.space ?? (s.kind === "class" ? "A class" : "A group"));
+const spaceName = (s: { kind: string; name?: string | null; space?: string | null }) => (isOnlyOne(s.kind) ? SPACE_NAMES[s.kind] : s.name ?? s.space ?? (s.kind === "class" ? "A class" : "A group"));
 
 /** How things stand right now, in sentences. */
 function Standing({ d }: { d: ForumOverview }) {
@@ -100,7 +108,7 @@ function Standing({ d }: { d: ForumOverview }) {
     <Section id="mc-standing" title="Where things stand">
       <ul className="forum-facts">
         <li>
-          {s.open ? <><strong>Open.</strong> Members in a class, and graduates, can read their spaces.</> : <><strong>Closed.</strong> Members see &ldquo;The community isn&rsquo;t open yet&rdquo; and nothing else.</>}
+          {s.open ? <><strong>Open.</strong> Members in a class, and alumni, can read their spaces.</> : <><strong>Closed.</strong> Members see &ldquo;The community isn&rsquo;t open yet&rdquo; and nothing else.</>}
         </li>
         <li>
           {none
@@ -112,7 +120,7 @@ function Standing({ d }: { d: ForumOverview }) {
         {s.open && s.board && <li>Members can post without their name on the No names board. Moderators can see who wrote a post there.</li>}
         {s.open && (
           <li>
-            Classmates, and graduates, {s.messages && !none ? "can send each other private messages" : "can’t send private messages"}.{" "}
+            Classmates, and alumni, {s.messages && !none ? "can send each other private messages" : "can’t send private messages"}.{" "}
             {s.photos ? `A post can carry a photo${s.reviewPhotos || s.reviewFirst ? ", and a moderator sees it first" : ""}.` : "Posts can’t carry a photo."}{" "}
             {s.emailNotices ? "Members get an email when something is new for them." : "Nobody is emailed when something is new."}
           </li>
@@ -130,7 +138,7 @@ function Standing({ d }: { d: ForumOverview }) {
 // ── one post, with what a moderator can do ───────────────────────────────────
 
 const STATUS: Record<StaffPost["status"], string> = { waiting: "Waiting", shown: "Showing", hidden: "Taken down", removed: "Taken back by its writer" };
-const HELD: Record<NonNullable<StaffPost["heldFor"]>, string> = { review: "Every post is read first", watch: "Matched a watch phrase", reported: "Reported by members", photo: "Every photo is seen first" };
+const HELD: Record<NonNullable<StaffPost["heldFor"]>, string> = { review: "Every post is read first", watch: "Matched a watch phrase", reported: "Reported by members", photo: "Every photo is seen first", yes: "The person it’s about hasn’t said yes yet" };
 
 function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act; context?: boolean; children?: ReactNode }) {
   const [ask, setAsk] = useState(false);
@@ -150,7 +158,8 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
     setBusy(false);
     if (problem) setErr(problem); else setAsk(false);
   };
-  const decidable = !p.own && p.status !== "removed";
+  const unanswered = p.card !== null && p.card.answer !== null && p.card.answer !== "yes";
+  const decidable = !p.own && p.status !== "removed" && !(unanswered && p.status === "hidden");
   return (
     <div className="forum-post">
       <p className="forum-meta">
@@ -167,9 +176,13 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
         {p.replyTo && <span className="muted"> replied</span>}
       </p>
       {context && p.replyTo && <p className="forum-context"><span className="sr-only">In reply to: </span>{p.replyTo.text ?? "A post that is no longer showing."}</p>}
+      {p.card && <PostTitle p={{ ...p.card, who: p.card.about?.name ?? null }} />}
       <p className="forum-text">{p.text}</p>
+      <PostGift gift={p.card?.gift ?? null} />
+      {p.card?.answer && <p className="notice-plain">{ANSWER[p.card.answer](p.card.about?.name ?? "The person it’s about")}</p>}
       {p.workout && <WorkoutOn w={p.workout} />}
-      {p.picture && (
+      {p.card?.video && <VideoOn p={p} act={act} />}
+      {p.picture && !p.card?.video && (
         <figure className="forum-figure">
           <img className="forum-photo" src={staffPostPhotoUrl(p.id)} alt={p.alt ?? "Photo with no description"} loading="lazy" decoding="async" />
           <figcaption className="hint">{p.alt ? <>Its writer describes it as: {p.alt}</> : "Its writer gave no description."}</figcaption>
@@ -192,7 +205,7 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
       {err && <p className="error" role="alert">{err}</p>}
       {decidable && !ask && (
         <div className="search-row">
-          {p.status !== "shown" && <button type="button" className="btn-line" disabled={busy} onClick={() => void run("show")}>Show to the space<span className="sr-only">: {p.ref}</span></button>}
+          {p.status !== "shown" && !unanswered && <button type="button" className="btn-line" disabled={busy} onClick={() => void run("show")}>Show to the space<span className="sr-only">: {p.ref}</span></button>}
           {p.status === "shown" && p.reports.length > 0 && <button type="button" className="btn-line" disabled={busy} onClick={() => void run("show")}>Leave it showing<span className="sr-only">: {p.ref}</span></button>}
           {p.status !== "hidden" && <button type="button" className="btn-line" disabled={busy} onClick={() => setAsk(true)}>Take down<span className="sr-only">: {p.ref}</span></button>}
           {children}
@@ -207,6 +220,36 @@ function PostView({ p, act, context = true, children }: { p: StaffPost; act: Act
           </div>
         </form>
       )}
+    </div>
+  );
+}
+
+/** Where a post about a person stands. Only their own yes shows it. */
+const ANSWER: Record<"asked" | "yes" | "no", (name: string) => string> = {
+  asked: (name) => `${name} has been asked and hasn’t answered yet. Nobody else in the community sees this until they say yes.`,
+  yes: (name) => `${name} said yes to this post. They can take that back at any time.`,
+  no: (name) => `${name} said no, or took their yes back. This post can’t be shown.`,
+};
+
+/** The video on a post from WCF, and taking it off. */
+function VideoOn({ p, act }: { p: StaffPost; act: Act }) {
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const drop = async () => {
+    setBusy(true);
+    await act(async () => { await dropPostVideo(p.id); return `The video is off ${p.ref}. Its first picture stays on the post.`; });
+    setBusy(false);
+    setAsk(false);
+  };
+  return (
+    <div className="forum-video">
+      <MediaTile m={{ key: p.id, kind: "video", caption: p.alt ?? "Video", on: null, picture: staffPostPhotoUrl(p.id), video: staffPostVideoUrl(p.id) }} />
+      {ask ? (
+        <div className="search-row">
+          <button type="button" className="btn-stop" disabled={busy} onClick={() => void drop()}>{busy ? "Taking it off…" : "Yes, delete the video"}</button>
+          <button type="button" className="link-btn" onClick={() => setAsk(false)}>Keep it</button>
+        </div>
+      ) : <button type="button" className="link-btn" onClick={() => setAsk(true)}>Delete the video<span className="sr-only"> on {p.ref}</span></button>}
     </div>
   );
 }
@@ -344,16 +387,57 @@ function ReportedMessage({ m, act }: { m: StaffMessage; act: Act }) {
   );
 }
 
+// ── class coaches ────────────────────────────────────────────────────────────
+
+function Coaches({ coaches, act }: { coaches: Coach[]; act: Act }) {
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const run = async (p: { id: string; name: string }, on: boolean) => {
+    setBusy(true);
+    const problem = await act(async () => {
+      await setCoach(p.id, on);
+      return on ? `${p.name} is a class coach. They show to members once they choose to be open to contact, on their Alumni or Community page.` : `${p.name} is no longer a class coach.`;
+    });
+    setBusy(false);
+    setErr(problem);
+    if (!problem) setAdding(false);
+  };
+  return (
+    <Section id="mc-coaches" title="Class coaches" count={coaches.length} hint="Members see a coach first in the list of people open to contact. Naming someone here doesn't list them: each coach switches that on, and members reach them by private message only.">
+      {err && <p className="error" role="alert">{err}</p>}
+      {coaches.length === 0 && <p className="empty">No coaches yet.</p>}
+      <ul className="rows act-end">
+        {coaches.map((c) => (
+          <li key={c.personId}>
+            <strong><PersonLink id={c.personId} name={c.name} /></strong>
+            <span className="row-meta">{c.listed ? "Open to contact" : "Hasn’t chosen to be open to contact"}</span>
+            <button type="button" className="btn-line rec" disabled={busy} onClick={() => void run({ id: c.personId, name: c.name }, false)}>Take off<span className="sr-only"> {c.name}</span></button>
+          </li>
+        ))}
+      </ul>
+      {adding ? (
+        <div className="forum-write">
+          <PersonFind id="mc-coach-find" label="Find the coach" named="Find a class coach" none="They need to be in a class, or to have finished one.">
+            {(p, shown) => <><span className="open-who">{shown}<span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span></span><button type="button" className="btn-line rec" disabled={busy} aria-label={`Make ${p.name} a coach`} onClick={() => void run(p, true)}>Make a coach</button></>}
+          </PersonFind>
+          <p><button type="button" className="link-btn" onClick={() => setAdding(false)}>Cancel</button></p>
+        </div>
+      ) : <p><button type="button" className="btn-line" onClick={() => setAdding(true)}>Name a coach</button></p>}
+    </Section>
+  );
+}
+
 // ── topics and groups ────────────────────────────────────────────────────────
 
 const KIND: Record<StaffGroup["kind"], { one: string; many: string; about: string }> = {
-  topic: { one: "topic", many: "Topics", about: "A label graduates can put on a post in their space, so others can show just that topic." },
-  group: { one: "group", many: "Groups", about: "A space of its own that any graduate can join or leave. Only the graduates in it, and WCF staff, can read it." },
+  topic: { one: "topic", many: "Topics", about: "A label alumni can put on a post in their space, so others can show just that topic." },
+  group: { one: "group", many: "Groups", about: "A space of its own that any of the alumni can join or leave. Only the alumni in it, and WCF staff, can read it." },
 };
 
 function Groups({ groups, act }: { groups: StaffGroup[]; act: Act }) {
   return (
-    <Section id="mc-groups" title="Topics and groups" hint="For graduates. Closing one hides it from members and keeps everything in it, and you can open it again.">
+    <Section id="mc-groups" title="Topics and groups" hint="For alumni. Closing one hides it from members and keeps everything in it, and you can open it again.">
       {(["topic", "group"] as const).map((kind) => <GroupList key={kind} kind={kind} groups={groups.filter((g) => g.kind === kind)} act={act} />)}
     </Section>
   );
@@ -383,7 +467,7 @@ function GroupList({ kind, groups, act }: { kind: StaffGroup["kind"]; groups: St
           <li key={g.id}>
             <strong>{g.name}</strong>
             {!g.active && <span className="tag">Closed</span>}
-            <span className="row-meta">{plural(g.posts, "post")}{kind === "group" && `, ${plural(g.members, "graduate")}`}</span>
+            <span className="row-meta">{plural(g.posts, "post")}{kind === "group" && `, ${plural(g.members, "member")}`}</span>
             {g.about && <p className="row-note">{g.about}</p>}
             <button type="button" className="btn-line rec" onClick={() => setForm(form !== "new" && form?.id === g.id ? null : g)} aria-expanded={form !== "new" && form?.id === g.id}>Change<span className="sr-only"> {g.name}</span></button>
             <button type="button" className="btn-line" disabled={busy} onClick={() => void flip(g)}>{g.active ? "Close" : "Open again"}<span className="sr-only"> {g.name}</span></button>
@@ -408,7 +492,7 @@ function GroupForm({ kind, g, act, onClose }: { kind: StaffGroup["kind"]; g: Sta
     setBusy(true);
     const problem = await act(async () => {
       await saveGroup({ id: g?.id ?? null, kind, name: name.trim(), about: about.trim() || null, active: g?.active ?? true });
-      return g ? `${name.trim()} saved.` : `${name.trim()} added. Graduates can see it now.`;
+      return g ? `${name.trim()} saved.` : `${name.trim()} added. Alumni can see it now.`;
     });
     setBusy(false);
     if (problem) setErr(problem); else onClose();
@@ -439,7 +523,7 @@ const keyOf = (s: SpaceKey) => `${s.kind}:${s.cohortId ?? s.groupId ?? ""}`;
 function Spaces({ spaces, topics, act }: { spaces: StaffSpace[]; topics: StaffGroup[]; act: Act }) {
   const [open, setOpen] = useState<SpaceKey | null>(null);
   return (
-    <Section id="mc-spaces" title="Spaces" count={spaces.length} hint="Each class has its own space, graduates share one, each group is one, and so is the No names board. Open a space to read everything in it, whatever its status, and to post as WCF.">
+    <Section id="mc-spaces" title="Spaces" count={spaces.length} hint="Open a space to read everything in it, whatever its status, and to post as WCF. Only WCF writes in From WCF (a spotlight, something someone earned, news) and The standard (how a dog should do each thing). Members see those two once something is in them.">
       {spaces.length === 0 && <p className="empty">No spaces yet. A class gets its space when it is set up in Salesforce.</p>}
       <table className="dtable">
         <thead><tr><th scope="col">Space</th><th scope="col">Posts</th><th scope="col">Last post</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
@@ -465,6 +549,8 @@ function Spaces({ spaces, topics, act }: { spaces: StaffSpace[]; topics: StaffGr
     </Section>
   );
 }
+
+const NO_EXTRAS = { title: null, feature: null, month: null, about: null, dog: null, gift: null, alt: null };
 
 function SpaceView({ space, topics, act }: { space: SpaceKey; topics: StaffGroup[]; act: Act }) {
   const [d, setD] = useState<StaffSpaceData | null>(null);
@@ -504,7 +590,11 @@ function SpaceView({ space, topics, act }: { space: SpaceKey; topics: StaffGroup
       {d && (
         <>
           <h3 ref={headRef} tabIndex={-1}>{name}</h3>
-          <Say label={`Post to ${name} as WCF`} max={POST_MAX} button="Post as WCF" topics={topics} send={(text, topic) => here(async () => { await postAsWcf(space, text, topic); return `Posted to ${name} as Warriors Choice Foundation.`; })} />
+          {space.kind === "board" ? <Say label={`Post to ${name} as WCF`} max={POST_MAX} button="Post as WCF" send={(text) => here(async () => { await postAsWcf(space, { text, topic: null, extras: NO_EXTRAS, file: null }, () => undefined, new AbortController().signal); return `Posted to ${name} as Warriors Choice Foundation.`; })} />
+            : <WcfPostForm space={space} name={name} topics={topics} send={(p, onProgress, signal) => here(async () => {
+              await postAsWcf(space, p, onProgress, signal);
+              return p.extras.about ? "Sent to the person it’s about. It shows to members once they say yes." : `Posted to ${name} as Warriors Choice Foundation.`;
+            })} />}
           {threads.length === 0 && <p className="empty">Nothing has been posted here yet.</p>}
           <ol className="forum-threads">
             {threads.map((t) => (
@@ -516,7 +606,7 @@ function SpaceView({ space, topics, act }: { space: SpaceKey; topics: StaffGroup
                       {t.replies.map((r) => <li key={r.id}><PostView p={r} act={here} context={false} /></li>)}
                     </ol>
                   )}
-                  {t.status === "shown" && <ReplyBox thread={t} send={(text) => here(async () => { await replyAsWcf(t.id, text); return `Replied to ${t.ref} as Warriors Choice Foundation.`; })} />}
+                  {t.status === "shown" && !isWcfOnly(space.kind) && !t.card?.answer && <ReplyBox thread={t} send={(text) => here(async () => { await replyAsWcf(t.id, text); return `Replied to ${t.ref} as Warriors Choice Foundation.`; })} />}
                 </article>
               </li>
             ))}
@@ -535,10 +625,9 @@ function ReplyBox({ thread, send }: { thread: StaffThread; send: (text: string) 
 }
 
 /** A box for WCF's own words. Members see them as "Warriors Choice Foundation", never a staff name. */
-function Say({ label, max, button, send, onClose, topics = [] }: { label: string; max: number; button: string; send: (text: string, topic: string | null) => Promise<string | null>; onClose?: () => void; topics?: StaffGroup[] }) {
+function Say({ label, max, button, send, onClose }: { label: string; max: number; button: string; send: (text: string) => Promise<string | null>; onClose?: () => void }) {
   const id = useId();
   const [text, setText] = useState("");
-  const [topic, setTopic] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const left = max - text.trim().length;
@@ -547,11 +636,10 @@ function Say({ label, max, button, send, onClose, topics = [] }: { label: string
     if (!text.trim() || left < 0) return;
     setBusy(true);
     setErr(null);
-    const problem = await send(text, topic || null);
+    const problem = await send(text);
     setBusy(false);
     if (problem) return setErr(problem);
     setText("");
-    setTopic("");
     onClose?.();
   };
   return (
@@ -563,15 +651,6 @@ function Say({ label, max, button, send, onClose, topics = [] }: { label: string
           {left >= 0 ? `${left.toLocaleString("en-US")} characters left.` : `${(-left).toLocaleString("en-US")} characters too long.`} Members see &ldquo;Warriors Choice Foundation&rdquo;, not your name. It shows right away.
         </p>
       </div>
-      {topics.length > 0 && (
-        <div className="field forum-topic">
-          <label htmlFor={`${id}-t`}>Topic</label>
-          <select id={`${id}-t`} value={topic} onChange={(e) => setTopic(e.target.value)}>
-            <option value="">No topic</option>
-            {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </div>
-      )}
       {err && <p className="error" role="alert">{err}</p>}
       <div className="search-row">
         <button type="submit" className="btn-line" disabled={busy || !text.trim() || left < 0}>{busy ? "Sending…" : button}</button>
@@ -589,11 +668,11 @@ const SWITCHES: { key: (typeof SETTING_FLAGS)[number]; label: string; hint: stri
   { key: "reviewFirst", label: "A moderator reads every post before it shows", hint: "On: every post and reply waits on this page until a moderator shows it. Off: posts show right away, except the ones the next switch holds." },
   { key: "holdWatched", label: "Hold a post that matches a watch phrase", hint: "On: the post waits for a moderator even when other posts show right away, and comes first in the list. Off: it shows like any other post and is still marked “Read first” here." },
   { key: "supportNote", label: "Show the support note after a post that matches a watch phrase", hint: "Its writer sees a short note with 988 press 1, text 838255 and 911, and how to ask WCF for a call. The note never says why it showed, and promises nothing. It shows after a private message the same way." },
-  { key: "messages", label: "Classmates, and graduates, can send each other private messages", hint: "Each person reads how messages work and turns them on first. No moderator sees a message unless one of the two people reports it, so watch phrases never bring one here. Off: nobody can read or write messages, and nothing is deleted." },
+  { key: "messages", label: "Classmates, and alumni, can send each other private messages", hint: "Each person reads how messages work and turns them on first. No moderator sees a message unless one of the two people reports it, so watch phrases never bring one here. Off: nobody can read or write messages, and nothing is deleted." },
   { key: "photos", label: "A post can carry a photo", hint: "Off: no new photos. The ones already posted still show." },
   { key: "reviewPhotos", label: "A moderator sees every photo before it shows", hint: "On: a post with a photo waits on this page even when other posts show right away. No photo is checked by a computer first." },
   { key: "emailNotices", label: "Email members when something is new for them", hint: "At most one until they have been back, between 9 AM and 8 PM Eastern. It says only that something is new in their WCF account. Each member can switch it off on their Community page." },
-  { key: "board", label: "Members can post without their name", hint: "On: everyone in a class and every graduate shares one more space, No names. Other members see the words and the day, never who wrote them. Moderators can show who wrote a post, and each look is noted in the activity log. Every other setting here applies to it too. Off: members don’t see the space, and nothing in it is deleted." },
+  { key: "board", label: "Members can post without their name", hint: "On: everyone in a class and all alumni share one more space, No names. Other members see the words and the day, never who wrote them. Moderators can show who wrote a post, and each look is noted in the activity log. Every other setting here applies to it too. Off: members don’t see the space, and nothing in it is deleted." },
 ];
 
 function SettingsRead({ s }: { s: ForumSettings }) {

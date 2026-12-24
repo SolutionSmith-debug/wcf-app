@@ -2798,7 +2798,7 @@ describe("the member community: a member reaches only their own spaces, and noth
   const sealFor = (o: Record<string, unknown>) => seal(e.TOKEN_ENC_KEY, JSON.stringify({ x: now() + 600, ...o }));
   const sent = (route: string) => ff.calls.filter((c) => c.route === route).map((c) => c.body);
   const LEAKS = /a2[PGTMR]WK|a1OWK|003WK|005WK|069WK|LEAK|leak@|Example|Moderator|heldFor|reporters|Watch phrase|Review first|watchPhrases|staffName|authorId|"who"/;
-  const NOTHING = { open: false, posting: false, photos: false, messages: false, spaces: [], topics: [], groups: [], since: null, notices: null };
+  const NOTHING = { open: false, posting: false, photos: false, messages: false, spaces: [], asks: [], topics: [], groups: [], since: null, notices: null };
 
   beforeEach(() => {
     ff.people.set(CONTACT_A, { first: "Ann", last: "Example", classId: CLASS_A, graduate: false, photo: photoDoc(1) });
@@ -2812,7 +2812,7 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect((await (await a.go("/api/member/session")).json<{ communityOpen: boolean }>()).communityOpen).toBe(false);
     expect([(await a.go(F)).status, await (await a.go(F)).json()]).toEqual([503, { error: "not_connected" }]);
     expect((await a.go(`${F}/new`)).status).toBe(503);
-    for (const path of ["older", "post", "reply", "report", "remove", "open", "group", "seen", "notices"]) expect((await a.post(`${F}/${path}`, { text: "Hello" })).status, path).toBe(503);
+    for (const path of ["older", "post", "reply", "report", "remove", "open", "group", "seen", "notices", "about"]) expect((await a.post(`${F}/${path}`, { text: "Hello" })).status, path).toBe(503);
     expect(seen.filter((s) => s.url.includes("wcfmemberforum"))).toEqual([]);
     const on = await join(CONTACT_B, "bo@example.org", ef);
     expect((await (await on.go("/api/member/session")).json<{ communityOpen: boolean }>()).communityOpen).toBe(true);
@@ -2834,7 +2834,7 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect(f).toMatchObject({ open: true, posting: true });
     expect(f.spaces.map((s) => [s.kind, s.name, Object.keys(s).sort()])).toEqual([["class", "Class A", ["kind", "more", "name", "posts", "ref"]]]);
     const [wcf, post] = f.spaces[0].posts;
-    expect(Object.keys(post).sort()).toEqual(["alt", "at", "mine", "name", "person", "photo", "picture", "ref", "replies", "shownOn", "state", "text", "topic", "wcf", "workout"]);
+    expect(Object.keys(post).sort()).toEqual(["alt", "at", "card", "mine", "name", "person", "photo", "picture", "ref", "replies", "shownOn", "state", "text", "topic", "wcf", "workout"]);
     // The handle is for Message and Block. Nobody gets one to themselves or to WCF.
     expect(post).toMatchObject({ name: "Cy E.", person: expect.stringMatching(/^[A-Za-z0-9_-]{20,}$/), mine: false, wcf: false, state: "shown", text: "Class A words\n\nfrom Cy" });
     expect(String(post.photo)).toMatch(/^[A-Za-z0-9_-]{20,}$/);
@@ -2875,7 +2875,7 @@ describe("the member community: a member reaches only their own spaces, and noth
     const others = { name: null, photo: null, person: null, wcf: false, mine: false, state: "shown", shownOn: null, nameless: true, fresh: true };
     const [{ ref: _p, replies, ...post }] = board.posts;
     // The day only: 4:31 AM UTC is still the 19th in Florida.
-    expect(post).toEqual({ ...others, text: "Hard week", at: "2026-12-19T12:00:00.000Z", topic: null, picture: null, alt: null, workout: null });
+    expect(post).toEqual({ ...others, text: "Hard week", at: "2026-12-19T12:00:00.000Z", topic: null, picture: null, alt: null, workout: null, card: null });
     // The writer's own reply reads exactly like anyone else's: nothing links the two.
     expect(replies.map(({ ref: _r, ...x }) => x)).toEqual([
       { ...others, text: "Still here", at: "2026-12-20T12:00:00.000Z" }, { ...others, text: "Same", at: "2026-12-20T12:00:00.000Z" },
@@ -3188,7 +3188,7 @@ describe("the member community: a member reaches only their own spaces, and noth
   it("what is new, having looked, and the email switch are the signed-in member's own, and say nothing about anyone", async () => {
     salesforce();
     const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
-    expect(await (await a.go(`${F}/new`)).json()).toEqual({ replies: 2, messages: 1 });
+    expect(await (await a.go(`${F}/new`)).json()).toEqual({ replies: 2, messages: 1, asks: 0 });
     expect((await a.go(`${F}/new?contact=${CONTACT_B}`)).status).toBe(400);
     expect(await a.post(`${F}/seen`)).toEqual({ status: 200, body: { ok: true } });
     expect(await a.post(`${F}/notices`, { on: false })).toEqual({ status: 200, body: { on: false } });
@@ -3199,6 +3199,56 @@ describe("the member community: a member reaches only their own spaces, and noth
     expect((await a.go(`${F}/new`)).status).toBe(502);
     expect((await a.go(`${F}/seen`, { method: "POST", body: {} })).status).toBe(502);
     expect((await new Browser(ef).go(`${F}/new`)).status).toBe(401);
+  });
+
+  it("a post from WCF about someone reaches that person alone until they say yes, and only they can answer", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef);
+    const KEY = "community/0123abcd-0123-4abc-8def-0123456789ab";
+    const p = seed({ kind: "wcf", text: "Thirty days", status: "waiting", heldFor: "Yes", shownOn: null, picture: testJpeg(300, 200), alt: "Ann at the gym", card: { title: "Every day", feature: "reward", gift: "A cooler", about: CONTACT_A, answer: "asked", video: KEY } });
+    type Card = { about: string | null; aboutMe: boolean; video: string | null; title: string | null };
+    type WithAsks = Feed & { asks: { ref: string; text: string; card: Card }[] };
+    const read = async (who: Browser) => (await who.go(F)).json<WithAsks>();
+    const raw = await (await a.go(F)).text(), mine = JSON.parse(raw) as WithAsks;
+    expect(mine.asks).toMatchObject([{ state: "waiting", wcf: true, text: "Thirty days", card: { title: "Every day", feature: "reward", about: "Ann E.", aboutMe: true, gift: "A cooler", dog: null, month: null } }]);
+    expect(raw).not.toMatch(LEAKS);
+    expect(raw).not.toContain(KEY);
+    expect(await (await a.go(`${F}/new`)).json()).toMatchObject({ asks: 1 });
+    // Bo sees nothing of it, and no handle, Ann's or made up, lets Bo answer or play it.
+    const bos = await (await b.go(F)).text();
+    expect(bos).not.toMatch(/Thirty|Every day|Ann E/);
+    expect(JSON.parse(bos)).toMatchObject({ asks: [] });
+    const { ref, card } = mine.asks[0], forged = await sealFor({ p: "fpost", c: CONTACT_B, i: p.id });
+    for (const x of [ref, forged, p.id]) for (const yes of [true, false]) expect((await b.post(`${F}/about`, { post: x, yes })).status).toBe(404);
+    for (const x of [card.video!, await sealFor({ p: "fvid", c: CONTACT_B, i: p.id })]) expect((await b.go(`${F}/video/${x}`)).status).toBe(404);
+    expect(p.card!.answer).toBe("asked");
+    for (const bad of [{ post: ref }, { post: ref, yes: "true" }, { post: ref, yes: true, contact: CONTACT_B }]) expect((await a.post(`${F}/about`, bad)).status).toBe(400);
+    expect(await a.post(`${F}/about`, { post: ref, yes: true })).toEqual({ status: 200, body: { yes: true } });
+    // Everyone sees it now, by first name and last initial. Nobody can post, reply to it as a report, or take back someone else's yes.
+    const shown = (await read(b)).spaces.find((s) => s.kind === "wcf")!;
+    expect(shown.posts[0]).toMatchObject({ text: "Thirty days", wcf: true, name: null, card: { about: "Ann E.", aboutMe: false, title: "Every day" } });
+    expect((await b.post(`${F}/post`, { space: shown.ref, text: "Hi" })).status).toBe(404);
+    expect((await b.post(`${F}/about`, { post: shown.posts[0].ref, yes: false })).status).toBe(404);
+    // The video plays from the app's storage, in the pieces a player asks for.
+    await e.MEDIA!.put(KEY, "0123456789");
+    const play = await b.go(`${F}/video/${(shown.posts[0].card as Card).video}`);
+    expect([play.status, await play.text(), play.headers.get("Content-Type")]).toEqual([200, "0123456789", "video/mp4"]);
+    // Ann takes the yes back: gone for everyone.
+    const again = (await read(a)).spaces.find((s) => s.kind === "wcf")!.posts[0];
+    expect((await a.post(`${F}/about`, { post: again.ref, yes: false })).status).toBe(200);
+    expect(await (await b.go(F)).text()).not.toMatch(/Thirty|Ann E/);
+    expect((await b.go(`${F}/video/${(shown.posts[0].card as Card).video}`)).status).toBe(404);
+    const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.forum' ORDER BY id").all()).results;
+    expect(log).toEqual([{ record_id: CONTACT_A, detail: "yes to a post about them" }, { record_id: CONTACT_A, detail: "no to a post about them" }]);
+    ff.answerAs = CONTACT_B;
+    expect((await a.go(`${F}/about`, { method: "POST", body: { post: ref, yes: true } })).status).not.toBe(200);
+  });
+
+  it("what a post from WCF carries is never read off a member's own post", async () => {
+    salesforce();
+    const a = await join(CONTACT_A, "ann@example.org", ef);
+    seed({ kind: "class", author: CONTACT_C, text: "Cy's words", card: { title: "LEAK", feature: "reward", gift: "LEAK", about: CONTACT_A } });
+    expect((await feed(a)).spaces[0].posts[0].card).toBeNull();
   });
 
   describe("private messages between two classmates or two graduates", () => {
@@ -3262,6 +3312,45 @@ describe("the member community: a member reaches only their own spaces, and noth
       expect((await list(c)).talks).toEqual([]);
       expect((await b.post(`${M}/block`, { person: (await list(b)).talks[0].person.ref, on: true })).status).toBe(200);
       expect((await list(a)).people).toEqual([]);
+    });
+
+    it("open to contact: only people who chose it are listed, anyone in the community can write to them, and nobody chooses for someone else", async () => {
+      salesforce();
+      Object.assign(ff.people.get(CONTACT_A)!, { graduate: false, classId: CLASS_A });
+      Object.assign(ff.people.get(CONTACT_C)!, { graduate: false, classId: "a1OWK0000000CLASCC" });
+      const a = await join(CONTACT_A, "ann@example.org", ef), b = await join(CONTACT_B, "bo@example.org", ef), c = await join(CONTACT_C, "cy@example.org", ef);
+      type Contacts = { people: { ref: string; name: string; coach: boolean; help: string[] }[]; me: Record<string, unknown> };
+      const contacts = async (who: Browser) => (await who.go(`${M}/contacts`)).json<Contacts>();
+      expect((await a.go(`${M}/contacts?contact=${CONTACT_B}`)).status).toBe(400);
+      // Nobody is listed by finishing, or by being named a coach. Being listed needs messages on.
+      ff.coaches.add(CONTACT_C);
+      expect((await contacts(a)).people).toEqual([]);
+      expect(await b.post(`${M}/listed`, { on: true, help: [] })).toEqual({ status: 409, body: { error: "off" } });
+      on(CONTACT_A, CONTACT_B, CONTACT_C);
+      for (const bad of [{ on: true }, { on: true, help: ["made up"] }, { on: "true", help: [] }, { on: true, help: [], contact: CONTACT_C }, { on: true, help: [], person: CONTACT_C }]) expect((await b.post(`${M}/listed`, bad)).status, JSON.stringify(bad)).toBe(400);
+      expect(await b.post(`${M}/listed`, { on: true, help: ["family", "class"] })).toMatchObject({ status: 200, body: { open: true } });
+      expect((await c.post(`${M}/listed`, { on: true, help: [] })).status).toBe(200);
+      // Someone still in a class who isn't a coach can't be on the list.
+      expect((await a.post(`${M}/listed`, { on: true, help: [] })).status).toBe(404);
+      expect(asked("POST listed").map((x) => x.contact)).toEqual([CONTACT_B, CONTACT_B, CONTACT_C, CONTACT_A]);
+      const raw = await (await a.go(`${M}/contacts`)).text(), l = JSON.parse(raw) as Contacts;
+      expect(raw).not.toMatch(PRIVATE);
+      expect(l.people.map(({ ref: _r, ...x }) => x)).toEqual([{ name: "Bo E.", photo: null, coach: false, help: ["class", "family"] }, { name: "Cy E.", photo: expect.any(String), coach: true, help: [] }]);
+      expect(l.me).toEqual({ may: false, open: false, coach: false, help: [], takes: true });
+      // Ann is in another class than either: the list is what lets Ann write, with a handle that works for Ann alone.
+      const bo = l.people[0].ref;
+      expect((await c.post(`${M}/send`, { person: bo, text: "Hi" })).status).toBe(404);
+      expect((await a.post(`${M}/send`, { person: bo, text: "Hi Bo" })).status).toBe(200);
+      // Off again: Cy can't start with Bo, and Ann and Bo go on.
+      expect((await b.post(`${M}/listed`, { on: false, help: [] })).status).toBe(200);
+      expect((await contacts(a)).people.map((p) => p.name)).toEqual(["Cy E."]);
+      expect((await c.post(`${M}/send`, { person: await sealFor({ p: "fperson", c: CONTACT_C, i: CONTACT_B }), text: "Hi" })).status).toBe(404);
+      expect((await list(b)).talks.map((t) => t.person.name)).toEqual(["Ann E."]);
+      const log = (await env.DB.prepare("SELECT record_id, detail FROM audit_log WHERE action = 'member.messages' AND detail LIKE '%contact%' ORDER BY id").all()).results;
+      expect(log).toEqual([{ record_id: CONTACT_B, detail: "open to contact" }, { record_id: CONTACT_C, detail: "open to contact" }, { record_id: CONTACT_B, detail: "not open to contact" }]);
+      ff.answerAs = CONTACT_B;
+      expect((await a.go(`${M}/contacts`)).status).toBe(502);
+      expect((await new Browser(ef).go(`${M}/contacts`)).status).toBe(401);
     });
 
     it("someone in no class who hasn't finished has no messages, and nobody reaches them with any handle", async () => {

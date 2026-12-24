@@ -43,6 +43,7 @@ import { signup } from "./signup";
 import { forum } from "./forum";
 import { forumNewsHourly } from "./forum-news";
 import { forumStaff } from "./forum-staff";
+import { forumVideo } from "./forum-video";
 import { fitness } from "./fitness";
 import { leaderboard } from "./leaderboard";
 import { leaderboardStaff } from "./leaderboard-staff";
@@ -572,6 +573,7 @@ app.route("/api/store", store);
 // Products on the website and in the members' shop: prices, stock, pictures and where each one shows (shop-control.ts).
 app.route("/api/shop", shopStaff);
 // The member community for staff: moderators' waiting list, spaces, settings (forum-staff.ts).
+app.route("/api/forum/video", forumVideo);
 app.route("/api/forum", forumStaff);
 // Alerts: each thing the daily report emails list, and the super admin settings for alerts and report emails (alerts.ts).
 app.route("/api/alerts", alerts);

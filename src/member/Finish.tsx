@@ -22,7 +22,7 @@ export function Finish({ cert, community, onEnd }: { cert: MemberCertificate | n
       {binderNeeded(cert) && <p>We need your mailing address to send your printed binder. <a href="/member/certificate" onClick={onLink}>Confirm your address</a></p>}
       <ul className="link-line">
         {(progress?.items.length ?? 0) > 0 && <li><a className="go" href="/member/class#since-h" onClick={onLink}>Since you started</a></li>}
-        <li><a className="go" href="/member/graduates" onClick={onLink}>Graduates</a></li>
+        <li><a className="go" href="/member/alumni" onClick={onLink}>Alumni</a></li>
         {community && <li><a className="go" href="/member/community" onClick={onLink}>Community</a></li>}
         <li><a className="go" href="/member/volunteer" onClick={onLink}>Give back</a></li>
       </ul>

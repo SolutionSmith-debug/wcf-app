@@ -40,7 +40,7 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   address, Salesforce Contact Id, passkey public keys), member sessions, known devices, short-lived codes,
   invitations (and, for a sign-up staff have to check, the name typed, encrypted until it's settled), slow-down counts, held emails (encrypted), photo and video storage counts, staff
   last-visit times ("since you were last here"), the QuickBooks connection's encrypted keys and an audit log. No copies of people's records. Drafts of member forms go to Salesforce, not D1.
-- R2 (`MEDIA`) holds dog handlers' training photos and videos, the videos on sponsorships, and proof
+- R2 (`MEDIA`) holds dog handlers' training photos and videos, the videos on sponsorships and on community posts from WCF, and proof
   for the leaderboard until someone decides on it (or while its member shows the video), only (too big for Salesforce). Each has a
   `WCF_Handler_Upload__c` or `WCF_Sponsor_Media__c` record in Salesforce that decides who sees it; receipts and dog records are
   Salesforce Files. Receipts are read in the member's browser (Tesseract, `src/member/receipt-reader.ts`).
@@ -276,6 +276,16 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
   Choice Foundation", never a staff name.
 - A moderator never decides on a post they wrote as a participant. Agents never get community posts. The audit log gets
   post, reply, report, show, hide and its picked reason: never the words, the watch phrases, who reported or who wrote to whom.
+
+- "Alumni" is what members and staff read for people who finished (A.J. and Seth, Dec 24 2026); the code, the routes to the Worker and Salesforce still say graduates.
+- Open to contact (Seth and A.J., Dec 24 2026; `src/lib/contacts.ts`, `src/member/OpenContacts.tsx`, Apex `WCF_ForumContacts`): coaches and alumni who chose it, on Alumni and in Community. Starts off;
+  nobody is listed by finishing or by being named a coach, and staff never switch it on for someone. Moderators name coaches. A private message is the only way to reach
+  them. What they help with is ticked, never typed. Off means nobody new can write; talks already begun go on until someone blocks.
+- "From WCF" (news, a dog or a person for the month, what someone earned) and "The standard" (how a dog should do each thing; Seth and A.J., Dec 24 2026): WCF writes, nobody else posts or replies
+  (`worker/forum-staff.ts`, `forum-video.ts`, `src/components/WcfPostForm.tsx`, Apex `WCF_ForumFeatures`). Members see them once something is there. Never fill The standard with a method nobody at WCF wrote.
+- A post about a person shows to that person first, whole, and to nobody else before their own yes (`answer`; under To do as well). They can take it back at any time; a moderator can't show
+  it without a yes, and nobody writes one about themselves. Staff decide who earned something: never counted from a workout log, no trips. The log never gets who a post is about.
+- Their videos are MP4 or MOV in R2 by the same rules as a sponsorship's, saved in the same step as the post, and Salesforce is asked again each time one plays.
 
 ## Fitness page (Seth and A.J., Dec 23 2026: built in instead of connecting Fitbit or similar)
 - Members: `/member/fitness` (`worker/fitness.ts`, Apex `WCF_MemberFitness`), for everyone with an account (Seth, Dec 24 2026; the community stays for classes and graduates). Off unless `MEMBER_FITNESS` is "1".

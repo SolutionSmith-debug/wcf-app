@@ -33,7 +33,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
           members with an app account it keeps only what signing in needs (see
           the <a href="/member/privacy">member notice</a>). Members' applications, saved drafts and
           uploads go to Salesforce too. One exception: training photos and videos that dog
-          handlers send, videos staff add to a sponsorship, and the proof members send for the leaderboard, are kept in the app's own file storage at Cloudflare, because
+          handlers send, videos staff add to a sponsorship or a community post, and the proof members send for the leaderboard, are kept in the app's own file storage at Cloudflare, because
           videos are too large for Salesforce. Salesforce holds a record of each one, and that record decides who can play it.
           What you can see is decided by your Salesforce user, its profile and its permission sets.
         </p>
@@ -241,7 +241,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Services this app uses</h2>
         <ul>
           <li><strong>Salesforce</strong>: WCF's system of record and the sign-in provider.</li>
-          <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos, the videos on sponsorships, leaderboard proof until someone decides on it, and the videos members choose to show with a result.</li>
+          <li><strong>Cloudflare</strong>: hosts the app and its store of sessions, member sign-in records and the activity log, and stores dog handlers' training photos and videos, the videos on sponsorships and on community posts from WCF, leaderboard proof until someone decides on it, and the videos members choose to show with a result.</li>
           <li><strong>WooCommerce</strong> (WCF&rsquo;s website shop): shop totals on the Development page, orders and their printed mark on the Store orders page, and products on the Shop products page.</li>
           <li><strong>Mailchimp</strong> (WCF&rsquo;s newsletter): sign-up counts, read through Salesforce.</li>
           <li>
@@ -454,7 +454,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         </p>
         <h2>The short version</h2>
         <ul>
-          <li>You see your own information. Other members see only your first name, last initial and photo: the people in your class (with your team), and, once you finish the course, other graduates. If you send a result to the leaderboard and WCF approves it, everyone with a WCF account sees it with your name and photo, and can watch the video if you chose to show it. If you aren&rsquo;t in a program, no other member sees anything about you except that, and the people at your table at a WCF event if you choose to share your card with them.</li>
+          <li>You see your own information. Other members see only your first name, last initial and photo: the people in your class (with your team), and, once you finish the course, other alumni (everyone who has finished it). If you choose to be open to contact, or say yes to a post WCF wrote about you, everyone in a class sees that too. If you send a result to the leaderboard and WCF approves it, everyone with a WCF account sees it with your name and photo, and can watch the video if you chose to show it. If you aren&rsquo;t in a program, no other member sees anything about you except that, and the people at your table at a WCF event if you choose to share your card with them.</li>
           <li>If you create an account without an invitation, WCF adds you to its Salesforce with your name and email address, or matches you to the record it already has.</li>
           <li>Your program records stay in WCF's Salesforce, including the answers you send here. This website shows you your steps, your class and your certificate, and does not keep a copy. A mailing address you give for your binder is saved straight to Salesforce.</li>
           <li>When you ask WCF to call you, rate a session, say Zoom works, sign up for a WCF event, offer to volunteer or log volunteer hours, that goes to WCF's Salesforce. Session ratings don't carry your name.</li>
@@ -668,13 +668,15 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>The community</h2>
         <p>
           When WCF has opened it, the Community page has a space for your class and, once you finish the course, a
-          space for graduates, with topics to post under and groups you can join. Posting is your choice. If you post or reply:
+          space for alumni (everyone who has finished it), with topics to post under and groups you can join. Posting is your choice. If you post or reply:
         </p>
         <ul>
-          <li><strong>Who sees it</strong>: the people in that space, beside your first name, last initial and photo (except when you post without your name, below). No one outside the space sees it, and no member sees more about you than that. What you write in a group shows to the graduates in that group, and any graduate can join one.</li>
-          <li><strong>Posting without your name</strong>: when WCF has switched it on, everyone in a class and every graduate shares a board called No names. Other members see what you write there and the day you wrote it, not your name, your photo or the time. WCF staff who look after the community can see who wrote a post there, to keep people safe, and each time they do is logged. WCF&rsquo;s Salesforce administrators can see it too. People who know you may still recognize your story.</li>
-          <li><strong>Groups</strong>: members see how many graduates are in a group, never a list of who. WCF&rsquo;s Salesforce keeps which groups you joined. If you leave one, your posts there stop showing to the others.</li>
+          <li><strong>Who sees it</strong>: the people in that space, beside your first name, last initial and photo (except when you post without your name, below). No one outside the space sees it, and no member sees more about you than that. What you write in a group shows to the alumni in that group, and any of the alumni can join one.</li>
+          <li><strong>Posting without your name</strong>: when WCF has switched it on, everyone in a class and all alumni share a board called No names. Other members see what you write there and the day you wrote it, not your name, your photo or the time. WCF staff who look after the community can see who wrote a post there, to keep people safe, and each time they do is logged. WCF&rsquo;s Salesforce administrators can see it too. People who know you may still recognize your story.</li>
+          <li><strong>Groups</strong>: members see how many people are in a group, never a list of who. WCF&rsquo;s Salesforce keeps which groups you joined. If you leave one, your posts there stop showing to the others.</li>
           <li><strong>Photos</strong>: when WCF allows them, you can add a photo to a post. Your device makes it smaller first, which leaves out where it was taken, and this website takes out any other hidden details before saving it. It shows to the same people as the post, it may wait until WCF staff have seen it, and it is kept as a file in WCF&rsquo;s Salesforce. No outside service looks at it.</li>
+          <li><strong>From WCF and The standard</strong>: posts there are written by WCF only, for everyone in a class and all alumni. They can have a photo or a video.</li>
+          <li><strong>If WCF writes about you</strong>: WCF may want to spotlight you, or show something you earned and what WCF sent you. You see the whole post first, and it shows to nobody else in the community unless you say yes. It uses your first name and last initial. You can take your yes back at any time, and the post stops showing. WCF keeps the post and your answer in Salesforce.</li>
           <li><strong>Workouts you share</strong>: you can put a workout you built on a post. It shows to the same people as the post, is checked and can be reported like the rest of it, and WCF staff who look after the community can read it. Anyone who sees it can save a copy to keep, and taking the post back doesn&rsquo;t take those copies away.</li>
           <li><strong>WCF staff</strong> who look after the community can read every post, with your full name, including one that isn&rsquo;t showing to members. WCF&rsquo;s Salesforce administrators can also see posts in Salesforce.</li>
           <li><strong>Where it is kept</strong>: in WCF&rsquo;s Salesforce, with your record. This website doesn&rsquo;t keep a copy.</li>
@@ -689,14 +691,15 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Private messages</h2>
         <p>
           When WCF has switched them on, two people in the same class, or two people who have finished the course, can write
-          to each other, one to one. Nobody can write to you unless you turn messages on, and you read how they work first. If you do:
+          to each other, one to one. A class coach, or one of our alumni, can also choose to be open to contact (see below). Nobody can write to you unless you turn messages on, and you read how they work first. If you do:
         </p>
         <ul>
           <li><strong>Who sees a message</strong>: you and the person you wrote to. WCF staff can&rsquo;t open or search conversations in this app. A workout you send with a message is part of it, and the other person can save a copy to keep.</li>
           <li><strong>If one of you reports a message</strong>: WCF&rsquo;s community moderators see that message and up to 5 messages before it, with both of your full names, the reason chosen and when. They don&rsquo;t see the rest of the conversation. The other person isn&rsquo;t told who reported it. WCF may take the message down.</li>
           <li><strong>Where they are kept</strong>: in WCF&rsquo;s Salesforce, with your record and the other person&rsquo;s. This website doesn&rsquo;t keep a copy. WCF&rsquo;s Salesforce administrators run that system, so they could reach messages there, for example if the law requires it.</li>
           <li><strong>The list of words and phrases</strong>: a message is checked against the same list as posts, for one reason only: to show you, the writer, a short note with the crisis lines. A match isn&rsquo;t saved, and it isn&rsquo;t shown or sent to anyone.</li>
-          <li><strong>Who can find you</strong>: once you turn messages on, the people in your class who have them on, and other graduates once you finish, see your first name, last initial and photo in the list of people they can write to. WCF&rsquo;s Salesforce keeps that you turned them on, when, and which words you agreed to.</li>
+          <li><strong>Who can find you</strong>: once you turn messages on, the people in your class who have them on, and other alumni once you finish, see your first name, last initial and photo in the list of people they can write to. WCF&rsquo;s Salesforce keeps that you turned them on, when, and which words you agreed to.</li>
+          <li><strong>If you choose to be open to contact</strong>: this starts off, and only alumni and the coaches WCF has named can turn it on. Everyone in a class and all alumni then see your first name, last initial, photo, whether you&rsquo;re a coach, and what you said you can help with, and any of them with messages on can write to you. They never see your email address or phone number. When you turn it off you leave the list and nobody new can write to you that way. Conversations that had started go on until one of you blocks the other. WCF&rsquo;s Salesforce keeps your choice and when you made it.</li>
           <li><strong>Taking back, blocking and turning off</strong>: you can take back a message you sent, and it stops showing to both of you, though WCF keeps it in its records. If you block someone, they can&rsquo;t write to you and you don&rsquo;t see posts with their name on them. They can still see yours. They aren&rsquo;t told, and WCF&rsquo;s Salesforce keeps the block. You can turn messages off at any time.</li>
           <li><strong>AI agents</strong> used by WCF staff never get private messages.</li>
         </ul>
@@ -765,7 +768,7 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Other services</h2>
         <ul>
           <li><strong>Salesforce</strong> holds WCF's program records.</li>
-          <li><strong>Cloudflare</strong> hosts this website and the account information above, and stores training photos and videos and the videos on sponsorships.</li>
+          <li><strong>Cloudflare</strong> hosts this website and the account information above, and stores training photos and videos and the videos on sponsorships and on community posts from WCF.</li>
           <li><strong>USPS</strong>: before WCF mails your printed binder, staff may check your mailing address with the US Postal Service's address service. Only the address goes to USPS, never your name, and nothing USPS says is saved.</li>
           <li><strong>Stripe</strong> takes card payments for application fees, on its own page and under its own <a href="https://stripe.com/privacy" target="_blank" rel="noopener">privacy policy<span className="sr-only"> (opens in a new tab)</span></a>.</li>
           <li><strong>Have I Been Pwned</strong> tells us if a new password has appeared in a known data leak. We send the first 5 characters of a scrambled version of the password. We never send the password, your email address or your name.</li>
@@ -849,13 +852,13 @@ export const LEGAL: Record<LegalDoc, { title: string; body: ReactNode }> = {
         <h2>Other members</h2>
         <p>
           If you're in a program, you'll see the first names, last initials and photos of people in your class and, once you
-          finish, of other graduates. On the leaderboard, everyone with an account sees those of the people on it, and the videos they chose to show. Keep who took part to yourself. Don't share, copy, screenshot or post
+          finish, of other alumni. On the leaderboard, everyone with an account sees those of the people on it, and the videos they chose to show. Keep who took part to yourself. Don't share, copy, screenshot or post
           these lists, photos or videos, and don't use them to contact anyone who hasn't agreed to hear from you.
         </p>
         <h2>The community and private messages</h2>
         <p>
           When WCF has opened it, the Community page is a place to talk with the people in your class and, once you
-          finish, with other graduates. You may also be able to send private messages to people in your class or, once you finish, to other graduates. No one reads posts or
+          finish, with other alumni. You may also be able to send private messages to people in your class, once you finish to other alumni, or to a coach or alum who has chosen to be open to contact. No one reads posts or
           messages as they arrive, and no one watches the community day and
           night, so it is never the way to get help in an emergency: use the crisis lines above.
         </p>

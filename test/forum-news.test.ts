@@ -9,9 +9,13 @@ import { forumNewsHourly } from "../worker/forum-news";
 import { createInvite } from "../worker/member-store";
 import { fitted } from "../src/lib/photo";
 import { ABOUT_MAX, ALT_MAX, GROUPS_MAX, GROUP_NAME_MAX, HIDE_REASONS, PAGE, PHRASES_MAX, PHRASE_MAX, POST_MAX, REPLY_MAX, REPORTS_TO_HIDE_MAX, REPORT_REASONS, SETTING_FLAGS, takenBack, type ForumPost } from "../src/lib/forum";
+import { DOG_MAX, GIFT_MAX, TITLE_MAX } from "../src/lib/forum";
+import { HELP } from "../src/lib/contacts";
 import { MESSAGE_MAX, MESSAGE_PAGE, MESSAGE_TERMS, REPORT_CONTEXT } from "../src/lib/messages";
 import rules from "../salesforce/classes/WCF_Forum.cls?raw";
 import messagesApex from "../salesforce/classes/WCF_MemberMessages.cls?raw";
+import contactsApex from "../salesforce/classes/WCF_ForumContacts.cls?raw";
+import featuresApex from "../salesforce/classes/WCF_ForumFeatures.cls?raw";
 import staffApex from "../salesforce/classes/WCF_AppForum.cls?raw";
 
 const e = makeEnv({ APP_ORIGIN: APP, MEMBER_COMMUNITY: "1", ...SF_SERVICE });
@@ -85,6 +89,10 @@ describe("what the app and Salesforce must agree on", () => {
     const ours = { POST_MAX, REPLY_MAX, ALT_MAX, GROUP_NAME_MAX, ABOUT_MAX, PAGE, PHRASES_MAX, PHRASE_MAX, GROUPS_MAX, REPORTS_MAX: REPORTS_TO_HIDE_MAX };
     expect(Object.fromEntries(Object.keys(ours).map((k) => [k, number(rules, k)]))).toEqual(ours);
     expect([number(messagesApex, "TEXT_MAX"), number(messagesApex, "PAGE")]).toEqual([MESSAGE_MAX, MESSAGE_PAGE]);
+    expect([number(featuresApex, "TITLE_MAX"), number(featuresApex, "DOG_MAX"), number(featuresApex, "GIFT_MAX")]).toEqual([TITLE_MAX, DOG_MAX, GIFT_MAX]);
+  });
+  it("the same things someone open to contact can help with", () => {
+    expect([.../HELP = new List<String>\{([^}]*)\}/.exec(contactsApex)![1].matchAll(/'(\w+)'/g)].map((m) => m[1])).toEqual(HELP.map((h) => h.value));
   });
   it("a moderator gets as many messages before a reported one as members were told", () => {
     expect(number(staffApex, "CONTEXT")).toBe(REPORT_CONTEXT);
@@ -104,9 +112,9 @@ describe("what the app and Salesforce must agree on", () => {
 });
 
 describe("small parts of the pages", () => {
-  const post = (over: Partial<ForumPost>): ForumPost => ({ ref: "a", name: "Ann E.", photo: null, person: null, wcf: false, mine: true, state: "shown", text: "Mine", at: "2026-12-23T15:00:00Z", shownOn: null, topic: "Work", picture: "p", alt: "A dog", workout: null, replies: [], ...over });
+  const post = (over: Partial<ForumPost>): ForumPost => ({ ref: "a", name: "Ann E.", photo: null, person: null, wcf: false, mine: true, state: "shown", text: "Mine", at: "2026-12-23T15:00:00Z", shownOn: null, topic: "Work", picture: "p", alt: "A dog", workout: null, card: null, replies: [], ...over });
   it("a post taken back goes, and leaves only an empty place while others' answers show under it", () => {
-    const { replies: _r, topic: _t, picture: _p, alt: _a, workout: _w, ...reply } = post({ ref: "r", mine: false, text: "Answer" });
+    const { replies: _r, topic: _t, picture: _p, alt: _a, workout: _w, card: _c, ...reply } = post({ ref: "r", mine: false, text: "Answer" });
     expect(takenBack([post({}), post({ ref: "b" })], "a").map((p) => p.ref)).toEqual(["b"]);
     expect(takenBack([post({ replies: [reply] })], "a")).toMatchObject([{ state: "gone", text: null, name: null, picture: null, alt: null, topic: null, replies: [{ text: "Answer" }] }]);
     expect(takenBack([post({ replies: [reply] })], "r")).toMatchObject([{ state: "shown", replies: [] }]);

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Feature__c</fullName>
+    <description>Spotlight = a person or a dog WCF is recognizing for a month. Reward = something someone earned, and what WCF sent them. Only on posts from WCF.</description>
+    <label>Feature</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Spotlight</fullName>
+                <default>false</default>
+                <label>Spotlight</label>
+            </value>
+            <value>
+                <fullName>Reward</fullName>
+                <default>false</default>
+                <label>Reward</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

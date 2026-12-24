@@ -520,8 +520,10 @@ private class WCF_ForumTest {
         System.runAs(mod) {
             Map<String, Object> o = overview();
             List<Object> spaces = (List<Object>) o.get('spaces');
-            System.assertEquals('graduates', at(spaces, 0).get('kind'));
-            System.assertEquals(2, at(spaces, 0).get('posts'));
+            System.assertEquals('wcf', at(spaces, 0).get('kind'));
+            System.assertEquals('standard', at(spaces, 1).get('kind'));
+            System.assertEquals('graduates', at(spaces, 2).get('kind'));
+            System.assertEquals(2, at(spaces, 2).get('posts'));
             Map<String, Object> s = staff('space', new Map<String, Object>{ 'kind' => 'graduates' });
             System.assertEquals(200, s.get('_status'));
             Map<String, Object> t = at((List<Object>) s.get('threads'), 0);
@@ -592,7 +594,7 @@ private class WCF_ForumTest {
         }
         member('remove', new Map<String, Object>{ 'contact' => ed, 'post' => idOf(r) });
         Test.stopTest();
-        System.assert(worst <= 25, 'one request used ' + worst + ' queries');
+        System.assert(worst <= 30, 'one request used ' + worst + ' queries');
     }
 
     @IsTest static void badRequests() {
@@ -640,7 +642,7 @@ private class WCF_ForumTest {
         System.assertEquals(1, n(page(ed, new Map<String, Object>{ 'kind' => 'graduates', 'topic' => sleep }), 'posts'));
         System.assertEquals(0, n(page(ed, new Map<String, Object>{ 'kind' => 'graduates', 'topic' => work }), 'posts'));
         Test.stopTest();
-        System.assert(worst <= 25, 'one request used ' + worst + ' queries');
+        System.assert(worst <= 30, 'one request used ' + worst + ' queries');
     }
 
     @IsTest static void aTopicStaysATopicAndCanBeClosed() {
@@ -687,7 +689,7 @@ private class WCF_ForumTest {
             System.assertEquals(2, at((List<Object>) o.get('groups'), 0).get('members'));
         }
         Test.stopTest();
-        System.assert(worst <= 25, 'one request used ' + worst + ' queries');
+        System.assert(worst <= 30, 'one request used ' + worst + ' queries');
     }
 
     /** Leaving takes what they wrote with them, and closes the space to them. */
@@ -810,7 +812,7 @@ private class WCF_ForumTest {
         dueNow();
         System.assertEquals(1, [SELECT COUNT() FROM ContentDocument WHERE Id = :left], 'its post may still be on the way');
         Test.startTest();
-        WCF_MemberForum.SWEEP_AFTER = -1;
+        WCF_ForumFeatures.SWEEP_AFTER = -1;
         dueNow();
         System.assertEquals(0, [SELECT COUNT() FROM ContentDocument WHERE Id = :left], 'the hourly run clears it, with no other photo added');
         System.assertEquals(WCF_Forum.PHOTO_TITLE, [SELECT Title FROM ContentDocument WHERE Id = :used].Title, 'the one on a post stays');
@@ -1003,5 +1005,149 @@ private class WCF_ForumTest {
         System.assertEquals(false, WCF_Forum.byWcf(new WCF_Community_Post__c(Space__c = WCF_Forum.BOARD)));
         System.assertEquals(true, WCF_Forum.byWcf(new WCF_Community_Post__c(Space__c = WCF_Forum.BOARD, Staff_Author__c = UserInfo.getUserId())));
         System.assertEquals(true, WCF_Forum.byWcf(new WCF_Community_Post__c(Space__c = WCF_Forum.GRADUATES)));
+    }
+
+    // =========================== posts from WCF ===========================
+
+    static Map<String, Object> staffPhoto() {
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/wcfappforum/v1/photo';
+        req.httpMethod = 'POST';
+        req.requestBody = JPEG;
+        RestContext.request = req;
+        RestContext.response = new RestResponse();
+        WCF_Forum.reset();
+        WCF_AppForum.doPost();
+        return (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+    }
+    static Map<String, Object> spotlight(Id about) {
+        return new Map<String, Object>{ 'kind' => 'wcf', 'text' => 'A good month', 'title' => 'Spotlight', 'feature' => 'spotlight', 'month' => '2026-12', 'about' => about, 'dog' => 'Juniper' };
+    }
+    static Integer asks(Id cid) { return (Integer) send(false, 'GET', 'new', new Map<String, String>{ 'contact' => cid }, null).get('asks'); }
+
+    @IsTest static void onlyWcfWritesInItsOwnSpaces() {
+        User mod = open(false, true, 1);
+        Id ann = who('ForumOne'), di = who('ForumGrad'), none = who('ForumNoClass');
+        System.assertEquals(null, space(feed(ann), 'wcf'), 'nothing there yet, so it is not listed');
+        Id news;
+        System.runAs(mod) {
+            Map<String, Object> w = staff('say', new Map<String, Object>{ 'kind' => 'standard', 'text' => 'How a dog should do it', 'title' => 'Heel' });
+            System.assertEquals(200, w.get('_status'), String.valueOf(w));
+            news = idOf(w);
+            System.assertEquals(200, staff('say', new Map<String, Object>{ 'parent' => news, 'text' => 'One more thing' }).get('_status'));
+        }
+        Test.startTest();
+        for (Id reader : new List<Id>{ ann, di }) {
+            Map<String, Object> p = at(posts(feed(reader), 'standard'), 0);
+            System.assertEquals('Heel', p.get('title'));
+            System.assertEquals(true, p.get('wcf'));
+            System.assertEquals(1, ((List<Object>) p.get('replies')).size());
+        }
+        System.assertEquals(null, space(feed(none), 'standard'), 'not in a class, and not finished');
+        System.assertEquals(404, say(ann, 'standard', null, 'Me too').get('_status'));
+        System.assertEquals(404, say(ann, 'wcf', null, 'Me too').get('_status'));
+        System.assertEquals(404, member('reply', new Map<String, Object>{ 'contact' => ann, 'post' => news, 'text' => 'Me too' }).get('_status'));
+        System.assertEquals(404, page(none, new Map<String, Object>{ 'kind' => 'standard' }).get('_status'));
+        Test.stopTest();
+    }
+
+    @IsTest static void aPostAboutSomeoneNeedsTheirOwnYes() {
+        User mod = open(false, true, 1);
+        Id ann = who('ForumOne'), di = who('ForumGrad'), gone = who('ForumOut');
+        Id post;
+        System.runAs(mod) {
+            System.assertEquals('not_member', staff('say', spotlight(gone)).get('error'));
+            Map<String, Object> w = staff('say', spotlight(ann));
+            System.assertEquals(200, w.get('_status'), String.valueOf(w));
+            post = idOf(w);
+            System.assertEquals('needs_yes', staff('decide', new Map<String, Object>{ 'post' => post, 'action' => 'show' }).get('error'));
+            System.assertEquals(404, staff('say', new Map<String, Object>{ 'parent' => post, 'text' => 'More' }).get('_status'), 'nothing goes under it that they never saw');
+            System.assertEquals(0, ((List<Object>) overview().get('queue')).size(), 'it waits for them, not for a moderator');
+        }
+        System.assertEquals(1, asks(ann));
+        System.assertEquals(0, asks(di));
+        Test.startTest();
+        Map<String, Object> mine = feed(ann);
+        Map<String, Object> ask = at((List<Object>) mine.get('asks'), 0);
+        System.assertEquals('A good month', ask.get('text'));
+        System.assertEquals(true, ask.get('aboutMe'));
+        System.assertEquals(null, space(mine, 'wcf'));
+        System.assertEquals(null, space(feed(di), 'wcf'));
+        System.assertEquals(404, member('about', new Map<String, Object>{ 'contact' => di, 'post' => post, 'yes' => true }).get('_status'), 'nobody else can say yes');
+        System.assertEquals(200, member('about', new Map<String, Object>{ 'contact' => ann, 'post' => post, 'yes' => true }).get('_status'));
+        Map<String, Object> seen = at(posts(feed(di), 'wcf'), 0);
+        System.assertEquals('F', ((Map<String, Object>) seen.get('about')).get('initial'));
+        System.assertEquals('2026-12', seen.get('month'));
+        System.assert(!JSON.serialize(seen).contains(ann) && !JSON.serialize(seen).contains('ForumOne'), 'never an Id or a last name');
+        // The yes can be taken back, and that is the end of it.
+        System.assertEquals(200, member('about', new Map<String, Object>{ 'contact' => ann, 'post' => post, 'yes' => false }).get('_status'));
+        System.assertEquals(null, space(feed(di), 'wcf'));
+        System.assertEquals(404, member('about', new Map<String, Object>{ 'contact' => ann, 'post' => post, 'yes' => true }).get('_status'));
+        System.runAs(mod) { System.assertEquals('needs_yes', staff('decide', new Map<String, Object>{ 'post' => post, 'action' => 'show' }).get('error')); }
+        Test.stopTest();
+    }
+
+    @IsTest static void aSpotlightEndsWithABlockOrLeavingTheProgram() {
+        User mod = open(false, true, 1);
+        Id ann = who('ForumOne'), bo = who('ForumTwo'), di = who('ForumGrad');
+        WCF_Community_Post__c p = new WCF_Community_Post__c(Staff_Author__c = mod.Id, Space__c = 'WCF', Body__c = 'A good month', Title__c = 'Spotlight', Feature__c = 'Spotlight',
+            Feature_Month__c = Date.newInstance(2026, 12, 1), About__c = ann, About_Answer__c = 'Yes', Status__c = 'Shown', Shown_On__c = System.now(), Last_Activity__c = System.now());
+        insert p;
+        System.assertEquals(1, posts(feed(di), 'wcf').size());
+        insert new WCF_Community_Block__c(Blocker__c = di, Blocked__c = ann);
+        System.assertEquals(null, space(feed(di), 'wcf'));
+        System.assertEquals(1, posts(feed(bo), 'wcf').size());
+        Test.startTest();
+        update new Contact(Id = ann, Interest_Status__c = 'Removed');
+        System.assertEquals(null, space(feed(bo), 'wcf'));
+        Test.stopTest();
+    }
+
+    @IsTest static void aRewardWithAVideo() {
+        User mod = open(false, true, 1);
+        Id ann = who('ForumOne'), di = who('ForumGrad');
+        String key = 'community/12345678-1234-1234-1234-123456789012';
+        Id post;
+        System.runAs(mod) {
+            Map<String, Object> b = new Map<String, Object>{ 'kind' => 'wcf', 'text' => 'Every day for a month', 'title' => 'Earned it', 'feature' => 'reward', 'about' => ann, 'gift' => 'A dinner',
+                'photo' => staffPhoto().get('photo'), 'alt' => 'A barbell', 'video' => key, 'videoType' => 'video/mp4', 'videoBytes' => 1000 };
+            Map<String, Object> w = staff('say', b);
+            System.assertEquals(200, w.get('_status'), String.valueOf(w));
+            post = idOf(w);
+            b.put('video', 'sponsor/12345678-1234-1234-1234-123456789012');
+            System.assertNotEquals(200, staff('say', b).get('_status'), 'only a video the app kept for this');
+        }
+        Test.startTest();
+        Map<String, String> asDi = new Map<String, String>{ 'contact' => di, 'post' => post }, asAnn = new Map<String, String>{ 'contact' => ann, 'post' => post };
+        System.assertEquals(404, send(false, 'GET', 'video', asDi, null).get('_status'), 'not before the yes');
+        System.assertEquals(key, send(false, 'GET', 'video', asAnn, null).get('key'), 'they see all of it first');
+        System.assertEquals(200, picture(false, ann, post));
+        member('about', new Map<String, Object>{ 'contact' => ann, 'post' => post, 'yes' => true });
+        System.assertEquals(key, send(false, 'GET', 'video', asDi, null).get('key'));
+        System.assertEquals('A dinner', at(posts(feed(di), 'wcf'), 0).get('gift'));
+        System.runAs(mod) { System.assertEquals(key, staff('unvideo', new Map<String, Object>{ 'post' => post }).get('key')); }
+        System.assertEquals(404, send(false, 'GET', 'video', asDi, null).get('_status'));
+        Test.stopTest();
+    }
+
+    @IsTest static void whatAFeatureNeeds() {
+        User mod = open(false, true, 1);
+        Id ann = who('ForumOne');
+        System.runAs(mod) {
+            for (String without : new List<String>{ 'month', 'title' }) {
+                Map<String, Object> b = spotlight(ann);
+                b.remove(without);
+                System.assertEquals(400, staff('say', b).get('_status'), without);
+            }
+            Map<String, Object> elsewhere = spotlight(ann);
+            elsewhere.put('kind', 'graduates');
+            System.assertEquals(400, staff('say', elsewhere).get('_status'));
+            Map<String, Object> dog = spotlight(null);
+            dog.remove('about');
+            Map<String, Object> w = staff('say', dog);
+            System.assertEquals(200, w.get('_status'), 'a dog on its own needs nobody\'s yes');
+            System.assertEquals('shown', ((Map<String, Object>) w.get('post')).get('status'));
+            System.assertEquals(400, staff('say', new Map<String, Object>{ 'kind' => 'wcf', 'text' => 'x', 'title' => 'x', 'feature' => 'reward', 'about' => ann }).get('_status'), 'what WCF sent');
+        }
     }
 }

@@ -7,7 +7,7 @@
 import { open, seal } from "./crypto";
 import { now } from "./session";
 import type { Env } from "./types";
-import type { SpaceKind } from "../src/lib/forum";
+import { isOnlyOne, type SpaceKind } from "../src/lib/forum";
 
 /** A Salesforce record Id, or a sample person's. Never sent to the browser. */
 const RECORD_ID = /^(?:[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?|003SAMPLE[0-9]{7})$/;
@@ -15,8 +15,8 @@ export const isId = (x: unknown): x is string => typeof x === "string" && RECORD
 /** Long enough to read, write and send; a stale page just reloads. */
 const REF_S = 12 * 3600;
 
-/** What a ref can name by one Id: a post, the photo on a post, a group, a topic, a person, a conversation, a message, something on the Fitness page (fitness.ts), a leaderboard result or the video of one (leaderboard.ts), a workout they built (workouts.ts). */
-export type OneKind = "fpost" | "fpic" | "fgroup" | "ftopic" | "fperson" | "mtalk" | "mmsg" | "fititem" | "fitlog" | "leader" | "lvideo" | "fitmine";
+/** What a ref can name by one Id: a post, the photo or the video on a post, a group, a topic, a person, a conversation, a message, something on the Fitness page (fitness.ts), a leaderboard result or the video of one (leaderboard.ts), a workout they built (workouts.ts). */
+export type OneKind = "fpost" | "fpic" | "fvid" | "fgroup" | "ftopic" | "fperson" | "mtalk" | "mmsg" | "fititem" | "fitlog" | "leader" | "lvideo" | "fitmine";
 /** Place in a list: older than this moment, and this Id. */
 export interface Before { at: number; id: string }
 interface OneRef { p: OneKind; c: string; i: string; x: number }
@@ -43,11 +43,11 @@ export async function idIn(env: Env, contactId: string, kind: OneKind, ref: unkn
   return r && isId(r.i) ? r.i : null;
 }
 
-/** A space: a class or a group by its Id, or the graduates' space or the board (no Id). */
+/** A space: a class or a group by its Id, or one of the rest (no Id). */
 export interface SpaceAt { kind: SpaceKind; id: string | null }
 /** What Salesforce calls it. */
 export const spaceBody = (s: SpaceAt) => ({ kind: s.kind, ...(s.kind === "class" ? { cohort: s.id } : s.kind === "group" ? { group: s.id } : {}) });
-const spaceOk = (r: { k?: unknown; i?: unknown }): boolean => (r.k === "graduates" || r.k === "board" ? r.i === null : (r.k === "class" || r.k === "group") && isId(r.i));
+const spaceOk = (r: { k?: unknown; i?: unknown }): boolean => (isOnlyOne(r.k) ? r.i === null : (r.k === "class" || r.k === "group") && isId(r.i));
 
 export const spaceRef = (env: Env, contactId: string, s: SpaceAt): Promise<string> => sealed(env, { p: "fspace", c: contactId, k: s.kind, i: s.id, x: now() + REF_S });
 export async function openSpaceRef(env: Env, contactId: string, ref: unknown): Promise<SpaceAt | null> {

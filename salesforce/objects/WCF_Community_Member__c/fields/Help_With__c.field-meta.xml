@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Help_With__c</fullName>
+    <description>What they ticked that they can help with (short codes from src/lib/contacts.ts).</description>
+    <label>Can Help With</label>
+    <length>160</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

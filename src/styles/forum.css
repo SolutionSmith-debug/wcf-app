@@ -83,3 +83,30 @@
 .forum-kind .rows .btn-line { min-height: 40px; padding: 6px 12px; font-size: 14px; }
 .forum-group-form { flex-basis: 100%; max-width: 560px; }
 .forum-facts.small { font-size: 14px; color: var(--muted); }
+/* What a post from WCF carries: a spotlight, something earned, a title, a video */
+.forum-thread.is-feature { border-left: var(--bar) solid #DB0000; }
+.feature-label { margin: 10px 0 2px; font-size: 14px; font-weight: 700; }
+.feature-title { margin: 6px 0 2px; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.feature-label + .feature-title { margin-top: 0; }
+.feature-who { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.feature-gift { margin: 10px 0 4px; padding: 8px 12px; background: var(--chip); border-radius: var(--r2); overflow-wrap: anywhere; }
+.feature-gift span { display: block; font-size: 14px; color: var(--muted); }
+.forum-video { max-width: 560px; margin: 8px 0; }
+.spotlights { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.spotlights > li { display: flex; gap: 14px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-left: var(--bar) solid #DB0000; border-radius: 0 var(--r3) var(--r3) 0; padding: 12px 14px; }
+.spotlights img { flex: none; width: 76px; height: 76px; object-fit: cover; border-radius: var(--r2); }
+.spotlights .feature-label { margin: 0; }
+.spotlights strong { display: block; overflow-wrap: anywhere; }
+.about-you { list-style: none; margin: 0; padding: 0; }
+.about-you .forum-thread { margin: 10px 0; }
+/* Open to contact */
+.open-people .open-who { flex: 1 1 200px; min-width: 0; }
+.open-people strong { overflow-wrap: anywhere; }
+.open-people .row-meta { display: block; }
+/* Staff: a post from WCF */
+.wcf-post { max-width: 640px; }
+.wcf-fields { display: flex; flex-direction: column; gap: 10px; }
+.wcf-label { display: block; font-weight: 700; }
+.wcf-post .open-who, .forum-write .open-who { flex: 1 1 200px; min-width: 0; }
+.open-people > li { align-items: center; }
+.open-pick + .search-row { margin-top: 14px; }

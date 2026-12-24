@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Held_For__c</fullName>
-    <description>Why it is waiting: every post is read first, it matched a watch phrase, it has a photo, or members reported it.</description>
+    <description>Why it is waiting: every post is read first, it matched a watch phrase, it has a photo, members reported it, or the person it is about has not said yes.</description>
     <label>Waiting Because</label>
     <required>false</required>
     <trackHistory>true</trackHistory>
@@ -29,6 +29,11 @@
                 <fullName>Photo</fullName>
                 <default>false</default>
                 <label>Photo</label>
+            </value>
+            <value>
+                <fullName>Their yes</fullName>
+                <default>false</default>
+                <label>Their yes</label>
             </value>
         </valueSetDefinition>
     </valueSet>
