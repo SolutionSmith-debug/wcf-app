@@ -6,7 +6,7 @@ import type { PracticeLog, PracticeSession } from "../lib/practice";
 import type { ApplicationData, ApplicationPay, ApplicationView, BinderAddress, CallAbout, CallWhen, MemberCall, MemberCertificate, MemberClass, MemberClassmates, MemberCourse, MemberDevice, MemberGraduates, MemberHome, MemberNearby, MemberPasskeys, MemberProgress, MemberSessionInfo, Rating } from "../lib/types";
 import type { MemberTraining, QuizAnswers, TrainingModule, TrainingTry } from "../lib/training-types";
 import type { CheckAnswers, CheckSent, MemberCheck, MemberChecks } from "../lib/knowledge-types";
-import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberVolunteering } from "../lib/member-events";
+import { VOLUNTEER_TERMS, type MemberEvent, type MemberEvents, type MemberMe, type MemberPlace, type MemberVolunteering } from "../lib/member-events";
 import type { MemberImpact, MemberSponsor } from "../lib/donor-pages";
 import type { ForumNew, ForumPost, ForumPosted, ForumSpace, MemberForum, ReportReason } from "../lib/forum";
 import { MESSAGE_TERMS, type MemberMessages, type MessageSent, type MessageThread } from "../lib/messages";
@@ -74,6 +74,7 @@ export const memberApi = {
   zoomTested: () => post<{ zoomTestedOn: string }>("/zoom-tested"),
   /** First name, and whether WCF has them in a program: which pages they get. */
   me: () => send<MemberMe>("/api/member/me"),
+  place: () => send<MemberPlace>("/api/member/place"),
   events: () => send<MemberEvents>("/api/member/events"),
   /** agree = they just ticked the box for the volunteer policies on this page. */
   signUp: (ref: string, going: boolean, agree = false) => post<{ event: MemberEvent }>("/events", { event: ref, going, ...(agree ? { agree: VOLUNTEER_TERMS.version } : {}) }),

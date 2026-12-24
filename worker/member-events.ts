@@ -26,7 +26,7 @@ import { jsonObject, requireAppWrite, sfAnswer } from "./guard";
 import { icsClock, icsDay, icsFile, icsStamp, icsText } from "./ics";
 import { log, noInput, origin, requireMember, wait } from "./member";
 import { MemberServiceOff, mustBeFor, serviceFetch, todayEt } from "./member-data";
-import { EVENTS_BASE, isSampleSupporter, memberMe } from "./member-me";
+import { EVENTS_BASE, isSampleSupporter, memberMe, memberPlace } from "./member-me";
 import { memberKey, slowDown, type Limit, type MC } from "./member-store";
 import { SalesforceError } from "./salesforce";
 import { now } from "./session";
@@ -284,6 +284,15 @@ memberEvents.get("/me", requireMember, noInput, async (c) => {
     return c.json(await memberMe(c.env, c.get("member").contactId, mock(c)));
   } catch (e) {
     return trouble(c, "me", e);
+  }
+});
+
+/** Which Resiliency pages belong in their menu: yes or no only, about themselves. */
+memberEvents.get("/place", requireMember, noInput, async (c) => {
+  try {
+    return c.json(await memberPlace(c.env, c.get("member").contactId, mock(c)));
+  } catch (e) {
+    return trouble(c, "place", e);
   }
 });
 

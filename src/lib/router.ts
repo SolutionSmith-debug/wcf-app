@@ -11,7 +11,7 @@ import { EVENT_KEY } from "./member-events";
 import { TODO_TRACKS, type TodoTrack } from "./todo";
 
 /** The member (participant) side has its own sign-in and shares no page with staff. */
-export type MemberPage = "home" | "class" | "checkin" | "course" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "fitness" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
+export type MemberPage = "home" | "class" | "checkin" | "checks" | "graduates" | "help" | "community" | "messages" | "dog" | "practice" | "fitness" | "training" | "account" | "certificate" | "photo" | "pass" | "events" | "volunteer" | "giving" | "impact" | "sponsor" | "signin" | "reset" | "join" | "signup" | "hours" | "apply";
 
 /**
  * Signed-in member pages, in menu order. programOnly pages are for people WCF has in a program (GET /api/member/me):
@@ -23,7 +23,6 @@ export const MEMBER_MENU: { page: MemberPage; href: string; label: string; progr
   { page: "home", href: "/member", label: "My steps" },
   { page: "class", href: "/member/class", label: "My class", programOnly: true },
   { page: "checkin", href: "/member/checkin", label: "Check-in", programOnly: true },
-  { page: "course", href: "/member/course", label: "The course", programOnly: true },
   { page: "checks", href: "/member/checks", label: "Weekly checks", programOnly: true },
   { page: "graduates", href: "/member/graduates", label: "Graduates", programOnly: true },
   { page: "community", href: "/member/community", label: "Community", programOnly: true, communityOnly: true },
@@ -252,6 +251,8 @@ export function parse(loc: Location): Route {
   if (we && EVENT_KEY.test(we[1])) return { name: "member", page: "events", event: we[1] };
   const ft = p.startsWith("/member/fitness/") ? FITNESS_TABS.find((t) => t.key !== "" && p === `/member/fitness/${t.key}`) : undefined;
   if (ft) return { name: "member", page: "fitness", tab: ft.key };
+  // The course has no page of its own since Dec 23 2026: My class holds it. Old links and bookmarks still work.
+  if (p === "/member/course") return { name: "member", page: "class" };
   // Not in the menu: reached from My class and My steps once there is a certificate.
   if (p === "/member/certificate") return { name: "member", page: "certificate" };
   // Not in the menu: reached straight after creating an account, and from My steps and Account.

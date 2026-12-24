@@ -787,9 +787,9 @@ const memberSteps = (t) => [
     await t.go("/member/giving");
     await t.page.waitForSelector(".giving-total");
   }],
-  ["/member/course", async () => {
-    await t.go("/member/course");
-    await t.page.waitForSelector(".weeks");
+  ["/member/class (about the course open)", async () => {
+    await t.go("/member/class");
+    await t.page.click("summary:has(#about-h)");
   }],
   ["/check-in/701SAMPLE0000001 (checked in, hours open, walk-in error)", async () => {
     await t.go("/check-in/701SAMPLE0000001");
@@ -1115,7 +1115,7 @@ const memberSteps = (t) => [
   ["/member/class (menu arranging, a group open, a page pinned)", async () => {
     await t.go("/member/class");
     if (t.page.viewportSize().width < 1000) await t.page.click(".menu-btn");
-    await arrangeMenu(t.page, ".member-nav", "Resiliency", "The course");
+    await arrangeMenu(t.page, ".member-nav", "Resiliency", "Weekly checks");
   }],
   ["/member/account (largest text)", async () => {
     await t.go("/member/account");

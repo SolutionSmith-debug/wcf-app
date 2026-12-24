@@ -1826,6 +1826,40 @@ describe("weekly checks: a member sees their own and nothing else", () => {
     delete checkWeeks[CONTACT_A];
     expect((await a.go("/api/member/checks/1")).status).toBe(404);
   });
+
+  it("their menu gets yes or no about themselves only, from the answers Salesforce already gives", async () => {
+    const step = (done: boolean) => ({ label: "Interest form received", done, date: null });
+    const track = (stage: string, done: boolean) => ({ key: "resiliency", stage, followUps: [], steps: [step(done), step(false)] });
+    const dog = { key: "k9", stage: "review", steps: [step(true)] };
+    const week = (over: object) => ({ ...weekCard("X"), ...over });
+    const seen = salesforce();
+    const a = await join(CONTACT_A, "ann@example.org"), b = await join(CONTACT_B, "bo@example.org");
+    const place = async (of: string, who: typeof a, tracks: unknown[], checks: object) => {
+      answers[of] = { contactId: of, firstName: "X", tracks };
+      checkLists[of] = { ...checksRecord(of, "X"), ...checks };
+      return (await who.go("/api/member/place")).json();
+    };
+    // In a class with a check for it, waiting for a class, and only a dog application (Salesforce still lists the Resiliency steps, none done).
+    expect(await place(CONTACT_A, a, [track("class", true), dog], {})).toEqual({ resiliency: true, finished: false, checks: true });
+    expect(await place(CONTACT_A, a, [track("waiting", true)], { inClass: false })).toEqual({ resiliency: true, finished: false, checks: false });
+    expect(await place(CONTACT_B, b, [track("interest", false), dog], { inClass: false })).toEqual({ resiliency: false, finished: false, checks: false });
+    // Finished: the weekly checks stay while one is open and not done.
+    expect(await place(CONTACT_A, a, [track("finished", true)], { finished: true, weeks: [week({ open: true, done: false })] })).toEqual({ resiliency: true, finished: true, checks: true });
+    expect(await place(CONTACT_A, a, [track("finished", true)], { finished: true, weeks: [week({ open: true, done: true })] })).toEqual({ resiliency: true, finished: true, checks: false });
+    // Each was asked about with the session's Contact, and nobody can ask about someone else.
+    const about = seen.filter((x) => /\/(home|checks)\?/.test(x.url)).map((x) => new URL(x.url).searchParams.get("contact"));
+    expect(about.filter((x) => x === CONTACT_B)).toHaveLength(2);
+    expect(about.every((x) => x === CONTACT_A || x === CONTACT_B)).toBe(true);
+    for (const k of ["contact", "contactId", "id"]) expect((await a.go(`/api/member/place?${k}=${CONTACT_B}`)).status).toBe(400);
+    expect((await a.go(`/api/member/place/${CONTACT_B}`)).status).toBe(404);
+    expect((await new Browser(e).go("/api/member/place")).status).toBe(401);
+    // Salesforce answering for someone else, on either read, is refused.
+    answers[CONTACT_A] = { contactId: CONTACT_B, firstName: "Bo", tracks: [] };
+    expect((await a.go("/api/member/place")).status).toBe(502);
+    answers[CONTACT_A] = { contactId: CONTACT_A, firstName: "Ann", tracks: [] };
+    checkLists[CONTACT_A] = checksRecord(CONTACT_B, "BO");
+    expect((await a.go("/api/member/place")).status).toBe(502);
+  });
 });
 
 describe("a dog handler's uploads are theirs alone", () => {
