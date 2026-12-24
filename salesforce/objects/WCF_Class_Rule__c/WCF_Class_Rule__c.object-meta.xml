@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customSettingsType>Hierarchy</customSettingsType>
+    <description>The missed-session rule for Resiliency classes (WCF_ClassRules): whether it runs, how many missed sessions move someone to the next class, and whether they must be in a row. Changed on the WCF web app's Next class page by a super admin. Nothing saved = the rule is off.</description>
+    <enableFeeds>false</enableFeeds>
+    <label>Class Rule</label>
+    <visibility>Public</visibility>
+</CustomObject>

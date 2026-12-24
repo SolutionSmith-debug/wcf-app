@@ -16,7 +16,10 @@ private class WCF_AppAccessTest {
         }
         return u;
     }
-    static User boss() { return person('boss', new List<String>{ APP, BOSS }, true); }
+    static User boss() {
+        WCF_AppTestRoles.settleTracks();
+        return person('boss', new List<String>{ APP, BOSS }, true);
+    }
     static User staffer() { return person('staffer', new List<String>{ APP }, true); }
 
     static Map<String, Object> call(User asUser, String method, String path, Object body) {

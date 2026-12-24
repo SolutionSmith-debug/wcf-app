@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Class_Start_To__c</fullName>
+    <description>The latest day this person said they can start a Resiliency class. Once this day has passed the dates no longer count, so nobody is left out by an old answer.</description>
+    <label>Can Start Class Until</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

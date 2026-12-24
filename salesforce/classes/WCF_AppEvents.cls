@@ -45,7 +45,7 @@ global with sharing class WCF_AppEvents {
     static final Decimal MAX_SHIFT = 16, MAX_HOURS = 24;
     static final String HOUR_FIELDS = 'SELECT Id, CreatedDate, GW_Volunteers__Contact__c, GW_Volunteers__Contact__r.Name, '
         + 'GW_Volunteers__Contact__r.LastName, GW_Volunteers__Contact__r.FirstName, GW_Volunteers__Status__c, '
-        + 'GW_Volunteers__Hours_Worked__c, GW_Volunteers__Start_Date__c, Checked_In_At__c, Checked_Out_At__c, Check_In_Method__c, '
+        + 'GW_Volunteers__Hours_Worked__c, GW_Volunteers__Start_Date__c, Checked_In_At__c, Checked_Out_At__c, Check_In_Method__c, Work_Kind__c, '
         + 'GW_Volunteers__Volunteer_Job__c, GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__c, '
         + 'GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.Name FROM GW_Volunteers__Volunteer_Hours__c ';
 
@@ -412,7 +412,7 @@ global with sharing class WCF_AppEvents {
         return new Answer(200, hoursLog());
     }
 
-    static Map<String, Object> hoursLog() {
+    @TestVisible static Map<String, Object> hoursLog() {
         Date d0 = todayEt(), since = d0.addDays(-LOG_DAYS), yearAgo = d0.addDays(-365), monthAgo = d0.addDays(-30);
         List<Object> rows = new List<Object>();
         for (GW_Volunteers__Volunteer_Hours__c h : (List<GW_Volunteers__Volunteer_Hours__c>) Database.queryWithBinds(HOUR_FIELDS
@@ -422,8 +422,9 @@ global with sharing class WCF_AppEvents {
             rows.add(new Map<String, Object>{
                 'id' => h.Id, 'personId' => h.GW_Volunteers__Contact__c,
                 'name' => h.GW_Volunteers__Contact__r == null ? null : h.GW_Volunteers__Contact__r.Name,
-                'eventId' => h.GW_Volunteers__Volunteer_Job__r == null ? null : h.GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__c,
-                'event' => h.GW_Volunteers__Volunteer_Job__r == null || h.GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r == null
+                // Work outside an event is on no event: it goes by the kind of work.
+                'eventId' => h.Work_Kind__c != null || h.GW_Volunteers__Volunteer_Job__r == null ? null : h.GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__c,
+                'event' => h.Work_Kind__c != null ? h.Work_Kind__c : h.GW_Volunteers__Volunteer_Job__r == null || h.GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r == null
                     ? null : h.GW_Volunteers__Volunteer_Job__r.GW_Volunteers__Campaign__r.Name,
                 'day' => ymd(h.GW_Volunteers__Start_Date__c), 'hours' => h.GW_Volunteers__Hours_Worked__c, 'method' => h.Check_In_Method__c
             });
@@ -653,7 +654,7 @@ global with sharing class WCF_AppEvents {
     }
 
     /** Hours as staff enter them: 0.25 to 24, in quarter hours. */
-    @TestVisible static Decimal toHours(Object o) {
+    public static Decimal toHours(Object o) {
         if (!(o instanceof Decimal) && !(o instanceof Integer) && !(o instanceof Long) && !(o instanceof Double)) return null;
         Decimal h;
         try { h = Decimal.valueOf(String.valueOf(o)); } catch (Exception e) { return null; }
@@ -663,7 +664,7 @@ global with sharing class WCF_AppEvents {
         return h.setScale(2);
     }
 
-    static Date toDay(Object o) {
+    public static Date toDay(Object o) {
         if (!(o instanceof String) || !Pattern.matches('\\d{4}-\\d{2}-\\d{2}', (String) o)) return null;
         try {
             Date d = Date.valueOf((String) o);
@@ -671,7 +672,7 @@ global with sharing class WCF_AppEvents {
         } catch (Exception e) { return null; }
     }
 
-    static String clean(Object o, Integer max) {
+    public static String clean(Object o, Integer max) {
         if (!(o instanceof String)) return null;
         String s = ((String) o).replaceAll('[\\x00-\\x1F\\x7F]', ' ').normalizeSpace();
         return String.isBlank(s) || s.length() > max ? null : s;

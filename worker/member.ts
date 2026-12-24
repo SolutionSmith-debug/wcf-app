@@ -38,6 +38,7 @@ import { audit, now } from "./session";
 import { isShared, notShared } from "./shared-account";
 import { CALL_ABOUT, CALL_WHEN, NOTICE_VERSION, type Env, type MemberVars, type Rating } from "./types";
 import { applyOpen } from "./application-data";
+import { fitnessOpen } from "./fitness-data";
 import { communityOpen } from "./forum-switch";
 
 export const member = new Hono<{ Bindings: Env; Variables: MemberVars }>();
@@ -333,6 +334,8 @@ const sampleSignIn = (id: string, contactId: string, email: string) => async (c:
   return c.redirect("/member", 302);
 };
 member.get("/sample", sampleSignIn("sample", "003SAMPLE0000001", "sample.member@example.org"));
+/** Someone waiting for a class, with a place held for them (class-dates.ts). */
+member.get("/sample/waiting", sampleSignIn("sample-waiting", "003SAMPLE0000002", "sample.waiting@example.org"));
 /** A volunteer or donor who isn't in a program (member-me.ts). */
 member.get("/sample/supporter", sampleSignIn("sample-supporter", "003SAMPLE0000009", "sample.supporter@example.org"));
 
@@ -342,7 +345,8 @@ member.get("/session", requireMember, noInput, (c) =>
   c.json({
     idleSeconds: MEMBER_IDLE_S, expiresAt: c.get("member").createdAt + MEMBER_ABSOLUTE_S, sampleData: useMock(c.env, c.req.url),
     noticesChanged: c.get("member").noticeVersion !== NOTICE_VERSION, applyOpen: applyOpen(c.env, c.req.url),
-    communityOpen: communityOpen(c.env, c.req.url), sharedAccount: isShared(c.env, c.get("member").contactId),
+    communityOpen: communityOpen(c.env, c.req.url), fitnessOpen: fitnessOpen(c.env, c.req.url),
+    sharedAccount: isShared(c.env, c.get("member").contactId),
   }));
 
 /** The terms or privacy notice changed since this member last accepted them, and they have now read the new ones. */
