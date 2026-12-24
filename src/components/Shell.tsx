@@ -28,6 +28,7 @@ export const NAV: { id: string; label: string | null; items: NavItem[] }[] = [
     { href: "/drop-off", label: "Where people drop off", route: "dropoff" },
     { href: "/progress", label: "Participant progress", route: "progress" },
     { href: "/weekly-checks", label: "Weekly checks", route: "weeklyChecks" },
+    { href: "/fitness", label: "Member fitness", route: "fitness" },
     { href: "/service-dog", label: "Service Dog", route: "k9" },
     { href: "/service-dog/uploads", label: "Handler uploads", route: "handlerUploads" },
     { href: "/service-dog/practice", label: "Handler practice", route: "handlerPractice" },
@@ -72,7 +73,7 @@ const TITLES: Partial<Record<Route["name"], string>> = {
   alerts: "Alerts", alertSettings: "Alerts and reports settings",
   development: "Development", giving: "Giving histories", givingDonor: "Giving history", thankYous: "Donor thank-yous", geography: "Donor Geography", handlerPractice: "Handler practice",
   checkin: "Event check-in", checkinEvent: "Event check-in", checkinScan: "Scan passes", volunteers: "Volunteers",
-  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", forum: "Member community",
+  dropoff: "Where people drop off", progress: "Participant progress", websiteEvents: "Website events", appEvents: "App events", donorPages: "Donor pages", fitness: "Member fitness", eventSignups: "Event sign-ups", eventSignupsEvent: "Event sign-ups", eventSignupsPerson: "Event sign-ups", forum: "Member community",
 };
 
 export function Shell(props: { session: SessionInfo; route: Route; onSignOut: () => void; children: ReactNode }) {

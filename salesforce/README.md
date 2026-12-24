@@ -510,6 +510,21 @@ placed service dog, at each check-in point.
 - Deploy order: the custom permission, `WCF_AppProgress`, the permission set, `WCF_AppProgressTest`, then the changed
   `WCF_AppAccess` (its role list) with `WCF_AppAccessTest`.
 
+## Fitness page: workout log, workouts, challenges, recipes (Seth and A.J., Dec 23 2026)
+
+- `objects/WCF_Workout_Log__c`: one workout a member logged. `WCF_Challenge_Entry__c`: a member joined a challenge.
+  `WCF_Fitness_Choice__c`: whether they share their log, from which day, and the version of the words they agreed to.
+  `WCF_Fitness_Item__c`: a workout, challenge or recipe. All Private, and no profile or permission set opens them.
+- The activities a member can pick are the active values of `WCF_Workout_Log__c.Activity__c`: change them there.
+- `classes/WCF_Fitness.cls`: shared rules. Not a REST class, so it needs no class access.
+- `classes/WCF_MemberFitness.cls`: `/services/apexrest/wcfmemberfitness/v1/*`, run by the member service user (`WCF_Member_Service`).
+- `classes/WCF_AppFitness.cls`: `/services/apexrest/wcffitness/v1/*`, run as the staff member (class access in `WCF_App_User`). `items`, `save`, `show`,
+  `hide` and `remove` are for any admin (`WCF_Admins`). `shared` is only for the `WCF_Fitness_Viewer` custom permission
+  (permission set `WCF_Fitness_Viewer`): days and minutes of members who share, from the day they turned it on.
+- Merging two records keeps both logs. If the two disagree about sharing, the log is not shared until the member turns it on again.
+- To turn it on in an org: deploy all of the above with `WCF_AppAccess`, `WCF_AppApi` and the newest `WCF_Member_Service`, run `WCF_FitnessTest` and
+  `WCF_PersonMergeTest`, then set `MEMBER_FITNESS` to "1" on the Worker.
+
 ## Staff access: a super admin gives and takes away app roles (Seth, Dec 22 2026)
 The app's Staff access page. A super admin gives or takes away WCF's own app roles for other staff, with a reason.
 It is not a general permission manager: profiles, Salesforce admin powers, new users and anything not on the list
@@ -1037,7 +1052,7 @@ anyone editing records in Salesforce.
 
   | What | Who approves |
   | --- | --- |
-  | Group message, program or marketing claim, K9 operating cost, record merge, system change | Any admin. Over a cost limit, if the row has one: the board |
+  | Group message, program or marketing claim, K9 operating cost, record merge, system change, what the Fitness page shows | Any admin. Over a cost limit, if the row has one: the board |
   | A week of Resiliency check questions | Any admin, or the Weekly checks role (Resiliency track) |
   | Make-up recordings | Any Salesforce admin, or the Resiliency track |
   | A service dog application's stage | Any Salesforce admin, or the canine track |
