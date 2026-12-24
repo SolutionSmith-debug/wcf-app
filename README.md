@@ -106,7 +106,7 @@ agent's server address is `https://<app>/mcp`; the AI agents page (`/agents`) sh
 
 ## 3D dog lessons
 `/dog-lessons` lists guided lessons on dog anatomy and first aid; each opens the 3D dog at `/dog3d/`. Dog
-handlers have the same list at `/member/dog-lessons`. Every lesson is marked as a draft until a vet has approved the text.
+handlers have the same list as a tab of Training, at `/member/dog-lessons`. Every lesson is marked as a draft until a vet has approved the text.
 Handlers see the drafts only where members are made up: `handlersMayLook` in `worker/dog-lessons.ts` is true only when the
 member side reads a Salesforce sandbox (or with sample data). On real Salesforce the page, its menu line and the 3D files are
 shut to every member, and opening them is a code change to make after the vet's approval.

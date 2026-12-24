@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Icon } from "../components/Icon";
 import { CONTACT_EMAIL } from "../legal/links";
 import { ApiError } from "../lib/api";
 import {
   DOCUMENT_CATEGORIES, DUE_FOR_MAX, DUE_MAX_YEARS, MAX_DOC_BYTES, MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, NOTE_MAX, RECEIPT_CATEGORIES, VENDOR_MAX,
-  addYears, money, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
+  addYears, money, type DueReminder, type HandlerDog, type HandlerInfo, type HandlerUpload, type HandlerUploads, type ReceiptGuess,
 } from "../lib/handler";
-import { useAtHash } from "../lib/useAtHash";
+import { onLink } from "../lib/router";
 import { memberApi, memberError } from "./api";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 import { DueReminders } from "./Reminders";
@@ -16,6 +17,20 @@ const todayEt = () => new Date().toLocaleDateString("en-CA", { timeZone: "Americ
 const dayAfter = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const KIND_LABEL: Record<HandlerUpload["kind"], string> = { photo: "Training photo", video: "Training video", receipt: "Receipt", document: "Dog record" };
 const sizeText = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
+
+/** The three things a handler sends. Only the one picked shows its form. */
+const CHOICES = {
+  train: { label: "Send a photo or video", heading: "train-h" },
+  receipt: { label: "Add a receipt", heading: "receipt-h" },
+  record: { label: "Add a dog record", heading: "record-h" },
+};
+type Choice = keyof typeof CHOICES;
+
+/** A link here can open a form: #train-h, #receipt-h, #record-h, or #record-h-2 for the second record that is due. */
+function fromHash(hash: string): { choice: Choice; place: number } | null {
+  const m = /^#(train|receipt|record)-h(?:-(\d{1,3}))?$/.exec(hash);
+  return m ? { choice: m[1] as Choice, place: Number(m[2] ?? 0) } : null;
+}
 
 /**
  * "My dog": dog handlers send training photos and videos, dog expense receipts and dog records, and see what they sent.
@@ -47,16 +62,39 @@ function HandlerPages({ info, onEnd, onChanged }: { info: HandlerInfo; onEnd: (w
     if (onChanged) memberApi.handler().then(onChanged).catch(() => undefined);
   }, [r, onChanged]);
   const names = dogs.map((d) => d.name).join(" and ");
-  useAtHash();
+  const [first] = useState(() => fromHash(location.hash));
+  const [open, setOpen] = useState<Choice | null>(first?.choice ?? null);
+  const [sending, setSending] = useState(false);
+  // The record form starts over (n) for each reminder's button; what was typed stays when the form is only closed and opened.
+  const [form, setForm] = useState<{ n: number; replaces: DueReminder | null }>(() => ({ n: 0, replaces: (first?.place && info.reminders?.[first.place - 1]) || null }));
+  const [picks, setPicks] = useState(first ? 1 : 0);
+  const show = (c: Choice | null, r: DueReminder | null = null) => {
+    setOpen(c);
+    if (c === "record" && (r || form.replaces)) setForm({ n: form.n + 1, replaces: r });
+    setPicks((n) => n + 1);
+  };
+  // The form opens below the buttons, so move to it.
+  useEffect(() => {
+    const h = picks && open ? document.getElementById(CHOICES[open].heading) : null;
+    h?.focus({ preventScroll: true });
+    h?.scrollIntoView({ block: "start" });
+  }, [picks]);
+  // A photo or video on its way stays in view, whatever else is opened.
+  const shown = (c: Choice) => open === c || (c === "train" && sending);
   return (
     <>
       <h1>My dog</h1>
       <p className="lede">{names}</p>
       <p className="lede-sub">Send WCF your training photos and videos, dog expense receipts and dog records.</p>
-      <DueReminders items={info.reminders} />
-      {mediaOpen ? <SendTraining dogs={dogs} onAdded={added} /> : <TrainingClosed />}
-      <AddReceipt dogs={dogs} onAdded={added} />
-      <AddRecord dogs={dogs} onAdded={added} />
+      <DueReminders items={info.reminders} onAdd={(due) => show("record", due)} />
+      <ul className="choices-3" aria-label="What do you want to do?">
+        {(Object.keys(CHOICES) as Choice[]).map((c) => (
+          <li key={c}><button type="button" aria-expanded={shown(c)} onClick={() => show(open === c ? null : c)}>{CHOICES[c].label}<Icon name={shown(c) ? "up" : "down"} size={18} /></button></li>
+        ))}
+      </ul>
+      <div hidden={!shown("train")}>{mediaOpen ? <SendTraining dogs={dogs} onAdded={added} onSending={setSending} /> : <TrainingClosed />}</div>
+      <div hidden={!shown("receipt")}><AddReceipt dogs={dogs} onAdded={added} /></div>
+      <div hidden={!shown("record")}><AddRecord key={form.n} dogs={dogs} replaces={form.replaces} onAdded={added} /></div>
       {!list && !r.problem && <p className="empty">Loading what you&rsquo;ve sent…</p>}
       {r.problem && (
         <p className="error" role="alert">We can&rsquo;t show what you&rsquo;ve sent right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
@@ -170,13 +208,13 @@ function useBusy(busy: boolean) {
 function TrainingClosed() {
   return (
     <section className="panel" aria-labelledby="train-h">
-      <div className="panel-head"><h2 id="train-h">Training photos and videos</h2></div>
-      <p className="notice-plain">Photos and videos can&rsquo;t be sent right now. WCF knows and is working on it. You can still send receipts and dog records below.</p>
+      <div className="panel-head"><h2 id="train-h" tabIndex={-1}>Send a photo or video</h2></div>
+      <p className="notice-plain">Photos and videos can&rsquo;t be sent right now. WCF knows and is working on it. You can still add receipts and dog records.</p>
     </section>
   );
 }
 
-function SendTraining({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void }) {
+function SendTraining({ dogs, onAdded, onSending }: { dogs: HandlerDog[]; onAdded: () => void; onSending: (on: boolean) => void }) {
   const [dog, setDog] = useState(dogs[0]?.ref ?? "");
   const [date, setDate] = useState(todayEt());
   const [note, setNote] = useState("");
@@ -202,6 +240,7 @@ function SendTraining({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => vo
     setMsg(null);
     const ctl = new AbortController();
     stop.current = ctl;
+    onSending(true);
     let sent = 0, at = "";
     try {
       for (const [i, f] of files.entries()) {
@@ -236,22 +275,26 @@ function SendTraining({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => vo
     } finally {
       setProgress(null);
       stop.current = null;
+      onSending(false);
       if (sent) onAdded();
     }
   };
 
   return (
     <section className="panel" aria-labelledby="train-h">
-      <div className="panel-head"><h2 id="train-h">Training photos and videos</h2></div>
+      <div className="panel-head"><h2 id="train-h" tabIndex={-1}>Send a photo or video</h2></div>
       <form className="stack" onSubmit={(e) => void send(e)} noValidate>
-        <Message msg={msg} />
-        <DogField dogs={dogs} value={dog} onChange={setDog} />
         <Field label="Photos or videos" id={fileId} hint="Videos up to 500 MB each. Photos are made smaller before they're sent.">
           <input ref={input} id={fileId} type="file" multiple accept="image/jpeg,image/png,image/heic,image/heif,video/mp4,video/quicktime,.mov,.mp4,.heic"
             aria-describedby={`${fileId}-h`} disabled={progress !== null} onChange={(e) => setFiles([...(e.target.files ?? [])].slice(0, 20))} />
         </Field>
-        <DateField label="Day of the training" value={date} onChange={setDate} />
-        <NoteField label="What you worked on" value={note} onChange={setNote} />
+        {files.length > 0 && (
+          <>
+            <DogField dogs={dogs} value={dog} onChange={setDog} />
+            <DateField label="Day of the training" value={date} onChange={setDate} />
+            <NoteField label="What you worked on" value={note} onChange={setNote} />
+          </>
+        )}
         {progress ? (
           <div className="sending">
             <label htmlFor={`${fileId}-p`}>Sending {progress.of > 1 ? `${progress.n} of ${progress.of}: ` : ""}{progress.name}</label>
@@ -259,10 +302,12 @@ function SendTraining({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => vo
             <p className="hint" aria-live="polite">{progress.pct}%. Keep this page open until it says sent.</p>
             <button type="button" className="btn-line" onClick={() => stop.current?.abort()}>Stop sending</button>
           </div>
-        ) : (
-          <button type="submit" className="btn-red">Send</button>
+        ) : files.length > 0 && (
+          <button type="submit" className="btn-red">Send photo or video</button>
         )}
+        <Message msg={msg} near />
       </form>
+      <p className="hint">This doesn&rsquo;t log practice. Log your minutes on the <a href="/member/practice" onClick={onLink}>Practice log</a>.</p>
       <p className="hint">Videos can show where they were filmed. If that matters to you, film somewhere you don&rsquo;t mind WCF seeing.</p>
     </section>
   );
@@ -352,10 +397,8 @@ function AddReceipt({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void
 
   return (
     <section className="panel" aria-labelledby="receipt-h">
-      <div className="panel-head"><h2 id="receipt-h">Add a dog expense receipt</h2></div>
+      <div className="panel-head"><h2 id="receipt-h" tabIndex={-1}>Add a receipt</h2></div>
       <form className="stack" onSubmit={save} noValidate>
-        <Message msg={a.msg} />
-        <DogField dogs={dogs} value={dog} onChange={setDog} />
         <Field label="Photo or PDF of the receipt" id={fileId} hint="We read it on this device to fill in the details below. Up to 4.5 MB.">
           <input ref={input} id={fileId} type="file" accept="image/jpeg,image/png,image/heic,image/heif,application/pdf,.pdf,.heic" aria-describedby={`${fileId}-h`}
             disabled={reading || a.busy} onChange={(e) => void pick(e.target.files?.[0])} />
@@ -363,6 +406,7 @@ function AddReceipt({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void
         <p className="hint" role="status" aria-live="polite">{reading ? status || "Reading your receipt…" : status}</p>
         {file && !reading && (
           <>
+            <DogField dogs={dogs} value={dog} onChange={setDog} />
             <Field label="Amount paid" id={amtId} hint="The total, in dollars.">
               <input id={amtId} type="text" inputMode="decimal" required aria-describedby={`${amtId}-h`} autoComplete="off" value={form.amount} onChange={(e) => set("amount")(e.target.value)} />
             </Field>
@@ -372,9 +416,10 @@ function AddReceipt({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void
             </Field>
             <CategoryField label="What it was for" options={RECEIPT_CATEGORIES} value={form.category} onChange={set("category")} />
             <NoteField label="Note" value={form.note} onChange={set("note")} />
-            <button type="submit" className="btn-red" disabled={a.busy}>Save receipt</button>
+            <button type="submit" className="btn-red" disabled={a.busy}>{a.busy ? "Saving…" : "Save receipt"}</button>
           </>
         )}
+        <Message msg={a.msg} near />
       </form>
     </section>
   );
@@ -382,14 +427,16 @@ function AddReceipt({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void
 
 // ── dog records ──────────────────────────────────────────────────────────────
 
-function AddRecord({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void }) {
-  const [dog, setDog] = useState(dogs[0]?.ref ?? "");
-  const [category, setCategory] = useState("");
+/** replaces: the record that is due, so the new one starts as the same kind for the same dog. A reminder ends only when those match. */
+function AddRecord({ dogs, replaces, onAdded }: { dogs: HandlerDog[]; replaces: DueReminder | null; onAdded: () => void }) {
+  const [dog, setDog] = useState((dogs.find((d) => d.name === replaces?.dog) ?? dogs[0])?.ref ?? "");
+  const [category, setCategory] = useState(replaces?.category ?? "");
   const [date, setDate] = useState(todayEt());
   const [due, setDue] = useState("");
-  const [dueFor, setDueFor] = useState("");
+  const [dueFor, setDueFor] = useState(replaces?.dueFor ?? "");
   const [note, setNote] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [saved, setSaved] = useState(false);
   const a = useAction(memberError);
   const input = useRef<HTMLInputElement>(null);
   const fileId = useId();
@@ -409,6 +456,7 @@ function AddRecord({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void 
       setDue("");
       setDueFor("");
       setNote("");
+      setSaved(true);
       if (input.current) input.current.value = "";
       onAdded();
     }, "Record saved.");
@@ -416,20 +464,26 @@ function AddRecord({ dogs, onAdded }: { dogs: HandlerDog[]; onAdded: () => void 
 
   return (
     <section className="panel" aria-labelledby="record-h">
-      <div className="panel-head"><h2 id="record-h">Add a dog record</h2></div>
+      <div className="panel-head"><h2 id="record-h" tabIndex={-1}>Add a dog record</h2></div>
       <form className="stack" onSubmit={save} noValidate>
-        <Message msg={a.msg} />
-        <p className="hint">Vet visits, vaccinations, prescriptions, licenses and the like.</p>
-        <DogField dogs={dogs} value={dog} onChange={setDog} />
-        <CategoryField label="What it is" options={DOCUMENT_CATEGORIES} value={category} onChange={setCategory} />
-        <DateField label="Date on the record" value={date} onChange={setDate} />
-        <DueFields date={date} due={due} dueFor={dueFor} onDue={setDue} onDueFor={setDueFor} />
+        {replaces && !saved
+          ? <p>For {replaces.dog}: <strong>{replaces.what}</strong>. The kind of record is filled in for you. Add the date on it and when the next one is due.</p>
+          : <p className="hint">Vet visits, vaccinations, prescriptions, licenses and the like.</p>}
         <Field label="Photo or PDF of the record" id={fileId} hint="Up to 4.5 MB.">
           <input ref={input} id={fileId} type="file" accept="image/jpeg,image/png,image/heic,image/heif,application/pdf,.pdf,.heic" aria-describedby={`${fileId}-h`}
-            disabled={a.busy} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            disabled={a.busy} onChange={(e) => { a.setMsg(null); setFile(e.target.files?.[0] ?? null); }} />
         </Field>
-        <NoteField label="Note" value={note} onChange={setNote} />
-        <button type="submit" className="btn-red" disabled={a.busy}>Save record</button>
+        {file && (
+          <>
+            <DogField dogs={dogs} value={dog} onChange={setDog} />
+            <CategoryField label="What it is" options={DOCUMENT_CATEGORIES} value={category} onChange={setCategory} />
+            <DateField label="Date on the record" value={date} onChange={setDate} />
+            <DueFields date={date} due={due} dueFor={dueFor} onDue={setDue} onDueFor={setDueFor} />
+            <NoteField label="Note" value={note} onChange={setNote} />
+            <button type="submit" className="btn-red" disabled={a.busy}>{a.busy ? "Saving…" : "Save record"}</button>
+          </>
+        )}
+        <Message msg={a.msg} near />
       </form>
     </section>
   );

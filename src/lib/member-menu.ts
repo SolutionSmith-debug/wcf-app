@@ -6,7 +6,7 @@ import type { MenuGroup } from "./own-menu";
  */
 export const MEMBER_AREAS: { id: string; label: string | null; pages: string[]; also?: { page: string; label: string } }[] = [
   { id: "top", label: null, pages: ["home", "fitness"] },
-  { id: "dog", label: "My dog", pages: ["dog", "practice", "training", "dogLessons"] },
+  { id: "dog", label: "My dog", pages: ["dog", "practice", "training"] },
   { id: "resiliency", label: "Resiliency", pages: ["class", "course", "checks", "checkin"] },
   { id: "community", label: "Community", pages: ["community", "graduates"] },
   { id: "events", label: "Events and volunteering", pages: ["events", "volunteer"] },

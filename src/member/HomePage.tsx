@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { shortDate, titleClass, todayEt } from "../lib/format";
 import { dogJourney, resiliencyJourney, type DogStage, type Journey, type ResStage, type TrainingCount } from "../lib/journey";
 import { askRating } from "../lib/rating";
 import { onLink } from "../lib/router";
 import { memberSteps } from "../lib/steps";
+import type { MemberTraining } from "../lib/training-types";
 import type { HandlerInfo } from "../lib/handler";
 import { foldOnce } from "../lib/own-menu";
 import { memberMenu } from "../lib/useOwnMenu";
@@ -38,7 +39,9 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
   const att = useMemberRead(memberApi.attendance, onEnd);
   const checks = useMemberRead(memberApi.checks, onEnd);
   const photo = useMemberRead(memberApi.photoStatus, onEnd);
-  const training = useTrainingCount(dog?.handler === true);
+  const training = useMemberRead(dog?.handler ? memberApi.training : noTraining, onEnd);
+  const modules = training.data?.handler ? training.data.modules : [];
+  const count = modules.length ? { done: modules.filter((m) => m.state === "done").length, total: modules.length } : null;
   const data = home.data, k = mine.data?.cohort ?? null;
 
   const sessions = k?.sessions ?? [];
@@ -49,11 +52,12 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
     nights: k && k.state !== "finished" ? sessions.flatMap((s) => nightOf(att.data, s) ?? []) : [],
     checkins: mine.data?.checkins,
     checks: checks.data,
+    modules,
     needsZoom: mine.data ? needsZoomTest(mine.data) : false,
     rate,
     needsPhoto: photo.data?.photo === false,
   }, todayEt());
-  const reads = [mine, att, checks, photo];
+  const reads = [mine, att, checks, photo, training];
   // The day someone finishes, the menu folds Resiliency for them, once (Seth, Dec 23 2026). Only when Salesforce says where they are.
   const stage = data?.tracks.find((t) => t.key === "resiliency")?.stage;
   useEffect(() => { if (stage) memberMenu.change((m) => foldOnce(m, "resiliency", stage === "finished")); }, [stage]);
@@ -63,7 +67,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
       <ComingUp k={k} binder={binderNeeded(cert.data)} />
       {dog?.handler && <QuickPractice info={dog} onEnd={onEnd} />}
       {home.problem !== "off" && (
-        <ToDo steps={steps} rate={rate} loading={reads.some((r) => !r.data && !r.problem) || (!dog && !dogDown)}
+        <ToDo steps={steps} rate={rate} loading={reads.some((r) => !r.data && !r.problem) || (!dog && !dogDown) || (dog?.handler === true && training.data === NOT_A_HANDLER && !training.problem)}
           unsure={dogDown || reads.some((r) => r.problem === "down")}
           onRetry={() => { for (const r of reads) if (r.problem === "down") r.retry(); if (dogDown) onDogRetry(); }} />
       )}
@@ -77,7 +81,7 @@ export function HomePage({ onEnd, dog, dogDown, onDogRetry, applyOpen, community
         <p className="error" role="alert">We can&rsquo;t show your steps right now. <button type="button" className="link-btn" onClick={home.retry}>Try again</button></p>
       )}
       {data && data.tracks.length === 0 && <p className="notice-plain">There&rsquo;s nothing to show here yet. WCF will be in touch with your next step.</p>}
-      {data && data.tracks.length > 0 && <WhereYouAre tracks={data.tracks} training={training} />}
+      {data && data.tracks.length > 0 && <WhereYouAre tracks={data.tracks} training={count} />}
       {(data || home.problem === "down") && <CallMe onEnd={onEnd} folded />}
       <EventsPeek onEnd={onEnd} />
     </>
@@ -124,19 +128,9 @@ function WhereYouAre({ tracks, training }: { tracks: Track[]; training: Training
   );
 }
 
-/** A handler's modules done of all, for the bar's Training stop. Asked only for handlers; trouble just leaves the stop out. */
-function useTrainingCount(handler: boolean): TrainingCount | null {
-  const [count, setCount] = useState<TrainingCount | null>(null);
-  useEffect(() => {
-    if (!handler) return setCount(null);
-    let live = true;
-    memberApi.training().then((t) => {
-      if (live && t.handler) setCount({ done: t.modules.filter((m) => m.state === "done").length, total: t.modules.length });
-    }).catch(() => { /* the bar ends at Decision */ });
-    return () => { live = false; };
-  }, [handler]);
-  return count;
-}
+/** Training is asked only for dog handlers. */
+const NOT_A_HANDLER: MemberTraining = { handler: false, modules: [], packet: null };
+const noTraining = () => Promise.resolve(NOT_A_HANDLER);
 
 /** The one black box: class today with its Zoom button, else the next class, and the binder address when WCF needs it. */
 function ComingUp({ k, binder }: { k: Cohort | null; binder: boolean }) {

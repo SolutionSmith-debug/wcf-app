@@ -126,6 +126,14 @@ Cloudflare Workers Secrets (`wrangler secret put`) or a local `.dev.vars` (gitig
 - "Email me my link" (`POST /api/member/makeup-link`, Apex `WCF_MemberMakeupLink`) sends a member's own open make-up email again. The link is
   never in the app or its answers; the route takes the week only.
 
+## Dog handler pages (Seth, Dec 23 2026)
+- Practice log: today unless they press Change, recent skills first (`src/member/SkillPills.tsx`, also on My steps), the note folded, three sessions shown.
+- My dog: three choices, one form open at a time, the file asked for first. A due record's button opens the record form with the same kind and "What's due":
+  a reminder ends only when both match. `#train-h`, `#receipt-h`, `#record-h` and `#record-h-2` (the second one due) open a form.
+- Training: tabs Modules and 3D dog (only where drafts may be seen; the 3D dog has no menu line). A module has tabs Lesson, Quiz and Sign, and
+  opens on Lesson, or Sign when that is all that's left. The quiz is never locked behind the lesson. `src/lib/training-next.ts` says what's next.
+- Red here is only a main button, where you are, or late. Totals, week bars and done ticks are grey or black.
+
 ## Volunteer and donor accounts (Seth, Dec 23 2026)
 - "a volunteer and donor user experience that isn't necessarily resiliency program focused"; people in a program volunteer, give and
   see events from the same account. Anyone can create an account "after an emailed code" (`/signup`, `worker/signup.ts`, Apex

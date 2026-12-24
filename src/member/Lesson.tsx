@@ -66,8 +66,11 @@ function startAt(steps: number): number {
   return Number.isInteger(q) && q >= 1 && q <= steps ? q - 1 : 0;
 }
 
-/** A module's slides one at a time, each with its notes under it. The part being read is in the address, so a reload keeps the place. */
-export function LessonView({ lesson, n, toQuiz }: { lesson: Lesson; n: number; toQuiz: boolean }) {
+/**
+ * A module's slides one at a time, each with its notes under it. The part being read is in the address, so a reload keeps the place.
+ * after: what shows under the last part, with the button that opens the quiz.
+ */
+export function LessonView({ lesson, n, onQuiz, after }: { lesson: Lesson; n: number; onQuiz?: () => void; after: ReactNode }) {
   const { steps } = lesson;
   const [at, setAt] = useState(() => startAt(steps.length));
   const moved = useRef(false);
@@ -77,7 +80,7 @@ export function LessonView({ lesson, n, toQuiz }: { lesson: Lesson; n: number; t
   const firstHeading = s.notes.findIndex((b) => b.kind === "h" && !b.small);
   const go = (i: number) => {
     moved.current = true;
-    history.replaceState(null, "", `/member/training/${n}${i ? `?part=${i + 1}` : ""}`);
+    history.replaceState(null, "", `/member/training/${n}?part=${i + 1}`);
     setAt(i);
   };
   useEffect(() => {
@@ -85,40 +88,38 @@ export function LessonView({ lesson, n, toQuiz }: { lesson: Lesson; n: number; t
     head.current?.focus({ preventScroll: true });
     head.current?.scrollIntoView({ block: "start" });
   }, [at]);
-  const quiz = () => {
-    const h = document.getElementById("quiz-h");
-    h?.focus({ preventScroll: true });
-    h?.scrollIntoView({ block: "start" });
-  };
   return (
-    <section className="panel lesson" aria-labelledby="lesson-h">
-      <div className="panel-head">
-        <h2 id="lesson-h">Lesson</h2>
-        <span className="progress">Part {at + 1} of {steps.length}</span>
-      </div>
-      <div className="ls-pick">
-        <label htmlFor={pick}>Go to a part</label>
-        <select id={pick} value={at} onChange={(e) => go(Number(e.target.value))}>
-          {steps.map((x, i) => <option key={i} value={i}>{nameOf(x, i)}</option>)}
-        </select>
-      </div>
-      <div className={s.slide === null ? "ls-part" : "ls-slide"}>
-        {s.kicker && <p className="ls-kicker">{s.kicker}</p>}
-        <h3 ref={head} tabIndex={-1}>{s.title}</h3>
-        {s.lines.length > 0 && <ul>{s.lines.map((l, i) => <Line key={i} l={l} />)}</ul>}
-      </div>
-      {s.notes.length > 0 && (
-        <div className="ls-notes">
-          {s.slide !== null && <p className="ls-notes-head">Notes for this slide</p>}
-          {s.notes.map((b, i) => <Block key={i} b={b} under={firstHeading >= 0 && i > firstHeading} />)}
+    <>
+      <section className="panel lesson" aria-labelledby="lesson-h">
+        <div className="panel-head">
+          <h2 id="lesson-h" tabIndex={-1}>Lesson</h2>
+          <span className="progress">Part {at + 1} of {steps.length}</span>
         </div>
-      )}
-      <div className="ls-nav">
-        <button type="button" className="btn-line" disabled={at === 0} onClick={() => go(at - 1)}>Back</button>
-        {at < steps.length - 1
-          ? <button type="button" className="btn-red" onClick={() => go(at + 1)}>Next</button>
-          : toQuiz && <button type="button" className="btn-red" onClick={quiz}>Go to the quiz</button>}
-      </div>
-    </section>
+        <div className="ls-pick">
+          <label htmlFor={pick}>Go to a part</label>
+          <select id={pick} value={at} onChange={(e) => go(Number(e.target.value))}>
+            {steps.map((x, i) => <option key={i} value={i}>{nameOf(x, i)}</option>)}
+          </select>
+        </div>
+        <div className={s.slide === null ? "ls-part" : "ls-slide"}>
+          {s.kicker && <p className="ls-kicker">{s.kicker}</p>}
+          <h3 ref={head} tabIndex={-1}>{s.title}</h3>
+          {s.lines.length > 0 && <ul>{s.lines.map((l, i) => <Line key={i} l={l} />)}</ul>}
+        </div>
+        {s.notes.length > 0 && (
+          <div className="ls-notes">
+            {s.slide !== null && <p className="ls-notes-head">Notes for this slide</p>}
+            {s.notes.map((b, i) => <Block key={i} b={b} under={firstHeading >= 0 && i > firstHeading} />)}
+          </div>
+        )}
+        <div className="ls-nav">
+          <button type="button" className="btn-line" disabled={at === 0} onClick={() => go(at - 1)}>Back</button>
+          {at < steps.length - 1
+            ? <button type="button" className="btn-red" onClick={() => go(at + 1)}>Next</button>
+            : onQuiz && <button type="button" className="btn-red" onClick={onQuiz}>Go to the quiz</button>}
+        </div>
+      </section>
+      {at === steps.length - 1 && after}
+    </>
   );
 }

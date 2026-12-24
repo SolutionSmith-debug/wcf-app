@@ -3,7 +3,8 @@
 .ls-pick label { font-weight: 700; }
 .ls-pick select { flex: 1 1 240px; }
 .lesson h3 { scroll-margin-top: 84px; outline-offset: 6px; }
-#quiz-h { scroll-margin-top: 84px; }
+.last-try { border-left: var(--bar) solid var(--edge); padding-left: 12px; margin: 0 0 12px; }
+.last-try p { margin: 0 0 4px; }
 
 /* The slide keeps the deck's black in light and dark. */
 .ls-slide { background: #0D0D0D; color: #fff; border: 1px solid var(--line); border-top: 6px solid #DB0000; border-radius: var(--r3); padding: clamp(18px, 4vw, 32px); }
@@ -47,5 +48,6 @@
 
 .ls-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
 .ls-nav > * { flex: 0 1 180px; }
-.packet { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
+.packet { display: flex; flex-direction: column; gap: 2px; margin: 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.packet a { align-self: flex-start; font-weight: 700; }
 .quiz-form { outline: none; }

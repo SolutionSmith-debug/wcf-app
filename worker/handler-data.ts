@@ -135,7 +135,7 @@ async function me(env: Env, contactId: string, mock: boolean, today = etToday())
     if (!sentAt) continue;
     records.push({ dogKey: r.dogId, category: cat, date: isDay(r.takenOn) ? r.takenOn : null, dueOn: isDay(r.dueOn) ? r.dueOn : null, dueFor: str(r.dueFor, DUE_FOR_MAX), sentAt });
   }
-  const reminders = handler ? dueReminders(records, today).map((r) => ({ dog: names.get(r.dogKey)!, what: dueWhat(r), dueOn: r.dueOn, days: r.days })) : [];
+  const reminders = handler ? dueReminders(records, today).map((r) => ({ dog: names.get(r.dogKey)!, what: dueWhat(r), category: r.category!, dueFor: r.dueFor, dueOn: r.dueOn, days: r.days })) : [];
   return { handler, dogs, reminders };
 }
 

@@ -3,15 +3,20 @@
 // No browser or Worker globals here.
 
 import type { DueReminder } from "./handler";
+import { canDoNow, nextModule, signLeft } from "./training-next";
+import type { TrainingCard } from "./training-types";
 
 /** One thing to do. Its due day is Eastern, YYYY-MM-DD; null = no date. */
 export type Step =
-  | { kind: "record"; due: string; record: DueReminder }
+  /** place: which reminder it is on My dog, from 1, so its button opens the form for that one. */
+  | { kind: "record"; due: string; record: DueReminder; place: number }
   | { kind: "makeup"; due: string | null; week: number; until: string | null; required: boolean; watchedEnough: boolean }
   | { kind: "checkin"; due: string | null; label: string }
   | { kind: "zoom"; due: null }
   | { kind: "quiz"; due: null; week: number; more: number; needed: boolean }
   | { kind: "rate"; due: null; week: number; title: string | null }
+  /** A dog handler's next module: open its lesson, try the quiz again, or sign. */
+  | { kind: "module"; due: null; n: number; title: string; todo: "start" | "again" | "sign" }
   | { kind: "photo"; due: null };
 
 export interface StepsFrom {
@@ -20,6 +25,7 @@ export interface StepsFrom {
   nights?: { week: number; makeup: { state: string; due: string | null; required: boolean; watchedEnough: boolean } | null }[];
   checkins?: { label: string; due: string | null; state: string }[];
   checks?: { inClass: boolean; finished: boolean; required: boolean; weeks: { week: number; open: boolean; done: boolean }[] } | null;
+  modules?: TrainingCard[];
   needsZoom?: boolean;
   rate?: { week: number; title: string | null };
   /** True only when WCF was asked and has no photo of them. */
@@ -38,7 +44,7 @@ const SOON_DAYS = 14;
 /** Late and due soon first, by day; then things with no date; then what is due later. The photo waits until last. */
 export function memberSteps(from: StepsFrom, today: string): Step[] {
   const steps: Step[] = [];
-  for (const record of from.reminders ?? []) steps.push({ kind: "record", due: record.dueOn, record });
+  for (const [i, record] of (from.reminders ?? []).entries()) steps.push({ kind: "record", due: record.dueOn, record, place: i + 1 });
   for (const { week, makeup: m } of from.nights ?? []) {
     if (m?.state === "open") steps.push({ kind: "makeup", due: dayEt(m.due), week, until: m.due, required: m.required, watchedEnough: m.watchedEnough });
   }
@@ -49,6 +55,8 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
     if (ready[0]) steps.push({ kind: "quiz", due: null, week: ready[0].week, more: ready.length - 1, needed: from.checks.required && from.checks.finished });
   }
   if (from.rate) steps.push({ kind: "rate", due: null, week: from.rate.week, title: from.rate.title });
+  const next = nextModule(from.modules ?? []);
+  if (next && canDoNow(next)) steps.push({ kind: "module", due: null, n: next.number, title: next.title, todo: signLeft(next) ? "sign" : next.lastTry ? "again" : "start" });
   if (from.needsPhoto) steps.push({ kind: "photo", due: null });
 
   const soon = new Date(Date.parse(`${today}T12:00:00Z`) + SOON_DAYS * 86_400_000).toISOString().slice(0, 10);

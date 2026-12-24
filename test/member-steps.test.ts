@@ -1,10 +1,14 @@
 // The To do list on My steps: what goes on it, and in which order.
 import { describe, expect, it } from "vitest";
+import { lessonGroups } from "../src/lib/dog-lessons";
+import { newRecordLabel } from "../src/lib/handler";
 import { recentSkills } from "../src/lib/practice";
 import { memberSteps, type StepsFrom } from "../src/lib/steps";
+import { nextModule } from "../src/lib/training-next";
+import type { TrainingCard, TrainingTry } from "../src/lib/training-types";
 
 const TODAY = "2026-12-24";
-const record = (dog: string, what: string, dueOn: string, days: number) => ({ dog, what, dueOn, days });
+const record = (dog: string, what: string, dueOn: string, days: number) => ({ dog, what, category: "Vaccination record", dueFor: what, dueOn, days });
 const makeup = (week: number, due: string | null, state = "open") => ({ week, makeup: { state, due, required: false, watchedEnough: false } });
 const checks = (over: Partial<NonNullable<StepsFrom["checks"]>> = {}) => ({
   inClass: true, finished: false, required: true,
@@ -47,6 +51,54 @@ describe("the To do list on My steps", () => {
     expect(memberSteps({ checks: checks() }, TODAY)).toEqual([{ kind: "quiz", due: null, week: 2, more: 1, needed: false }]);
     expect(memberSteps({ checks: checks({ finished: true }) }, TODAY)).toMatchObject([{ needed: true }]);
     expect(memberSteps({ checks: checks({ finished: true, required: false }) }, TODAY)).toMatchObject([{ needed: false }]);
+  });
+});
+
+const missed: TrainingTry = { at: null, status: "not-passed", written: 0, writtenMarked: false, points: 3, possible: 5, needed: 4, toReview: [] };
+const card = (number: number, over: Partial<TrainingCard> = {}): TrainingCard => ({
+  number, title: `Title ${number}`, summary: null, state: "open", lockedBy: null, passed: false, ackNeeded: false, ackSigned: false,
+  passMark: 80, minutes: null, questions: 4, points: 5, lastTry: null, retakeAt: null, ...over,
+});
+
+describe("a dog handler's next module", () => {
+  const done = card(0, { state: "done", passed: true }), locked = card(2, { state: "locked", lockedBy: 1 });
+  const line = (...modules: TrainingCard[]) => memberSteps({ modules }, TODAY);
+
+  it("is on the list once, with what there is to do in it", () => {
+    expect(line(done, card(1), locked)).toEqual([{ kind: "module", due: null, n: 1, title: "Title 1", todo: "start" }]);
+    expect(line(done, card(1, { lastTry: missed }), locked)).toMatchObject([{ n: 1, todo: "again" }]);
+    expect(line(card(0, { passed: true, ackNeeded: true }), card(1, { state: "locked", lockedBy: 0 }))).toMatchObject([{ n: 0, todo: "sign" }]);
+  });
+
+  it("isn't on the list while the next try or a trainer's marking is awaited, or when every module is done", () => {
+    const later = card(1, { lastTry: missed, retakeAt: "2026-12-25T15:00:00Z" });
+    expect(line(done, later, locked)).toEqual([]);
+    expect(line(card(0, { state: "waiting" }), locked)).toEqual([]);
+    expect(line(done)).toEqual([]);
+    // Training still shows which one it is, and a module a trainer opened early comes before one that has to wait.
+    expect(nextModule([done, later, locked])?.number).toBe(1);
+    expect(nextModule([done, later, card(3)])?.number).toBe(3);
+    expect(nextModule([done])).toBeNull();
+  });
+});
+
+describe("dog records that are due", () => {
+  it("each says which one it is on My dog, whatever order the list is in", () => {
+    const steps = memberSteps({ reminders: [record("Ranger", "Rabies", "2027-01-12", 19), record("Ranger", "County license", "2026-12-20", -4)] }, TODAY);
+    expect(steps).toMatchObject([{ record: { what: "County license" }, place: 2 }, { record: { what: "Rabies" }, place: 1 }]);
+  });
+  it("the button names the record", () => {
+    expect(["County license", "Vaccination record", "DHPP booster"].map(newRecordLabel)).toEqual([
+      "Add the new county license record", "Add the new vaccination record", "Add the new DHPP booster record"]);
+  });
+});
+
+describe("the 3D dog lessons' groups", () => {
+  it("first aid, then know your dog, and one the app doesn't know is never lost", () => {
+    const l = (id: string) => ({ id, title: id, steps: [] });
+    expect(lessonGroups([l("vitals"), l("new-one"), l("cpr"), l("gdv")]).map((g) => [g.title, g.lessons.map((x) => x.id)])).toEqual([
+      ["First aid", ["gdv", "cpr"]], ["Know your dog", ["vitals"]], ["More lessons", ["new-one"]]]);
+    expect(lessonGroups([])).toEqual([]);
   });
 });
 
