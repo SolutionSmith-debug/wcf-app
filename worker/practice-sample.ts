@@ -1,9 +1,13 @@
 // Made-up commands, levels and one invented lesson for the Practice log on localhost (DEV_MOCK=1). WCF's own lesson text
 // is only in Salesforce, never here.
 
-export const SAMPLE_COMMANDS: { skill: string; lesson: boolean; module: number | null; part: number | null }[] = [
+export const SAMPLE_COMMANDS: {
+  skill: string; lesson: boolean; module: number | null; part: number | null;
+  about?: string; videoId?: string; videoTitle?: string; videoBy?: string; approved?: boolean;
+}[] = [
   { skill: "Sit", lesson: true, module: 1, part: 2 },
-  { skill: "Recall", lesson: false, module: 1, part: 2 },
+  { skill: "Recall", lesson: false, module: 1, part: 2, about: "Sample text. Your dog comes to you when you call.", videoId: "SAMPLEVIDE0", videoTitle: "Sample video: coming when called", videoBy: "Sample Trainer" },
+  { skill: "Heel", lesson: false, module: null, part: null, about: "Sample text. Your dog walks beside you.", approved: true },
 ];
 
 /** Command, percent, days since it was set. */

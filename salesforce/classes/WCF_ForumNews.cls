@@ -10,6 +10,8 @@
  * both still on that space's list and they haven't blocked the writer. Their own replies, and anything waiting for a
  * moderator or taken down, are not news. A message is news to the person it was sent to until they open it.
  *
+ * On the board a reply counts whoever wrote it, blocked or not: a number that came out one short would say who did.
+ *
  * Called only by WCF_MemberForum. Runs without sharing like the rest of the community: see WCF_Forum.
  */
 public without sharing class WCF_ForumNews {
@@ -100,6 +102,7 @@ public without sharing class WCF_ForumNews {
         Map<String, Set<Id>> ask = new Map<String, Set<Id>>();
         Map<String, WCF_Community_Post__c> sample = new Map<String, WCF_Community_Post__c>();
         for (WCF_Community_Post__c p : fresh) {
+            if (p.Space__c == WCF_Forum.BOARD && !WCF_Forum.config().board) continue;
             String k = spot(p);
             if (!ask.containsKey(k)) {
                 if (ask.size() >= 25) continue; // far more spaces than one run should ask about: the rest wait for the next
@@ -114,10 +117,11 @@ public without sharing class WCF_ForumNews {
         Set<String> blocks = blocks(people);
         for (WCF_Community_Post__c p : fresh) {
             Set<Id> here = onList.get(spot(p));
-            if (here == null || (p.Author__c != null && !here.contains(p.Author__c))) continue;
+            Boolean board = p.Space__c == WCF_Forum.BOARD;
+            if (here == null || (!board && p.Author__c != null && !here.contains(p.Author__c))) continue;
             for (Id m : followers.get(p.Parent__c)) {
                 if (m == p.Author__c || !here.contains(m) || since.get(m) == null || p.Shown_On__c <= since.get(m)) continue;
-                if (p.Author__c != null && blocks.contains(m + ':' + p.Author__c)) continue;
+                if (!board && p.Author__c != null && blocks.contains(m + ':' + p.Author__c)) continue;
                 add(out, m);
             }
         }

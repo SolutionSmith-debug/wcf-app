@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { api, ApiError, errorText } from "../lib/api";
 import { dueDate, shortDate, timeOfDay } from "../lib/format";
-import { onLink } from "../lib/router";
 import { TEAM_NAMES, type ChatState, type TeamName, type TeamPerson, type TeamsData } from "../lib/types";
 import { PersonLink } from "../components/Section";
 
@@ -59,10 +58,8 @@ export function TeamsPage({ cohort }: { cohort: string }) {
     return () => window.removeEventListener("beforeunload", stop);
   }, [dirty]);
 
-  const back = `/resiliency?cohort=${encodeURIComponent(cohort)}`;
   const head = (
     <div className="page-head">
-      <p className="back"><a href={back} onClick={onLink}>Resiliency</a></p>
       <h1>Teams</h1>
       <p className="fresh">{d ? <>{d.cohort.name}. Updated {timeOfDay(d.asOf)}.</> : "Team Alpha, Bravo and Charlie for one cohort."}</p>
     </div>

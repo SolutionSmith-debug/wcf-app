@@ -7,6 +7,7 @@ import { useFirst } from "../components/FirstRows";
 import { memberApi, peerPhotoUrl } from "./api";
 import { BLOCK_WORDS, ReportForm, SupportNote, Sure, Write, messageError, takeWriteTo, useActs, when } from "./forum-parts";
 import { Avatar, Message, useMemberRead } from "./parts";
+import { SharedWorkout } from "./SharedWorkout";
 import "../styles/forum.css";
 
 /**
@@ -21,7 +22,7 @@ import "../styles/forum.css";
 /** Who a conversation is opened with: from the list, from the people they can write to, or from a post. */
 type To = { talk: string } | { person: string };
 
-export function MessagesPage({ onEnd }: { onEnd: (why: string) => void }) {
+export function MessagesPage({ onEnd, fitness }: { onEnd: (why: string) => void; fitness: boolean }) {
   const r = useMemberRead(memberApi.messages, onEnd);
   const [to, setTo] = useState<To | null>(() => {
     const person = takeWriteTo();
@@ -41,7 +42,7 @@ export function MessagesPage({ onEnd }: { onEnd: (why: string) => void }) {
       {d && !d.graduate && <p className="notice-plain">Private messages are between people who have finished the course. Once your class finishes, you&rsquo;ll find them here.</p>}
       {d?.graduate && !d.on && <p className="notice-plain">Private messages aren&rsquo;t switched on right now.</p>}
       {d?.on && !d.takes && <TurnOn again={d.again} onDone={r.retry} onEnd={onEnd} />}
-      {d?.takes && to && <Conversation key={"talk" in to ? to.talk : to.person} to={to} onBack={back} onEnd={onEnd} />}
+      {d?.takes && to && <Conversation key={"talk" in to ? to.talk : to.person} to={to} fitness={fitness} onBack={back} onEnd={onEnd} />}
       {d?.takes && !to && <Inbox d={d} onOpen={setTo} onRefresh={r.retry} />}
       {d?.graduate && !to && <Choices d={d} onChanged={r.retry} onEnd={onEnd} />}
     </>
@@ -185,7 +186,7 @@ function Choices({ d, onChanged, onEnd }: { d: MemberMessages; onChanged: () => 
 
 const NOTE = `Private between the two of you. In the app, WCF sees a message only if one of you reports it: a moderator then sees that message and the ${REPORT_CONTEXT} before it.`;
 
-function Conversation({ to, onBack, onEnd }: { to: To; onBack: () => void; onEnd: (why: string) => void }) {
+function Conversation({ to, fitness, onBack, onEnd }: { to: To; fitness: boolean; onBack: () => void; onEnd: (why: string) => void }) {
   const [t, setT] = useState<MessageThread | null>(null);
   const [bad, setBad] = useState<string | null>(null);
   const [support, setSupport] = useState(false);
@@ -270,7 +271,7 @@ function Conversation({ to, onBack, onEnd }: { to: To; onBack: () => void; onEnd
           {t.more && <p><button type="button" className="btn-line" disabled={busy} onClick={() => void earlier()}>Show earlier messages</button></p>}
           {t.messages.length === 0 && <p className="empty">No messages between you yet.</p>}
           <ol className="msg-thread" aria-label={`Messages with ${name}`}>
-            {t.messages.map((m, i) => <li key={m.ref} className={m.mine ? "mine" : undefined} {...(i === t.messages.length - 1 && { ref: newest, tabIndex: -1 })}><Bubble m={m} from={name} busy={busy} onReport={report} onRemove={remove} /></li>)}
+            {t.messages.map((m, i) => <li key={m.ref} className={m.mine ? "mine" : undefined} {...(i === t.messages.length - 1 && { ref: newest, tabIndex: -1 })}><Bubble m={m} fitness={fitness} from={name} busy={busy} onReport={report} onRemove={remove} /></li>)}
           </ol>
           <p className="forum-actions"><button type="button" className="link-btn" disabled={busy} onClick={() => void check()}>Check for new messages</button></p>
           <Message msg={msg} />
@@ -284,12 +285,13 @@ function Conversation({ to, onBack, onEnd }: { to: To; onBack: () => void; onEnd
   );
 }
 
-function Bubble({ m, from, busy, onReport, onRemove }: { m: MessageItem; from: string; busy: boolean; onReport: (ref: string, reason: ReportReason) => Promise<boolean>; onRemove: (ref: string) => Promise<boolean> }) {
+function Bubble({ m, fitness, from, busy, onReport, onRemove }: { m: MessageItem; fitness: boolean; from: string; busy: boolean; onReport: (ref: string, reason: ReportReason) => Promise<boolean>; onRemove: (ref: string) => Promise<boolean> }) {
   const [ask, setAsk] = useState<"report" | "remove" | null>(null);
   return (
     <div className="msg">
       <p className="row-meta">{m.mine ? "You" : from}, {when(m.at)}</p>
       <p className="msg-text">{m.text}</p>
+      {m.workout && <SharedWorkout w={m.workout} mine={m.mine} canSave={fitness} />}
       {m.hidden && <p className="forum-state">WCF took this message down, so only you can see it.</p>}
       {ask === null && (
         <p className="forum-actions">

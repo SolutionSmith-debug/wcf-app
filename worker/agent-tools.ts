@@ -122,13 +122,16 @@ function keepBlock<T>(b: Block<T>, keep: (r: T) => boolean): Block<T> {
 }
 const noFlags = <T extends { reason?: string | null }>(b: Block<T>) => keepBlock(b, (r) => !flagged(r.reason));
 
+/** A work item without the phone number and address the staff pages show on it: a list is for choosing work, and get_person has them for one person. */
+export function agentItem({ phone: _p, email: _e, ...rest }: WorkItem) { return rest; }
+
 /**
  * Home without safety follow-ups. For staff with a safety role, Salesforce's tile counts include the follow-ups agents
  * never get, so each count is taken again from that tile's list without them (a tile with no list is left out).
  */
 export async function agentHome(src: DataSource) {
   const h: HomeData = await src.home();
-  const work = h.work.filter((w) => !flagged(w.reason));
+  const work = h.work.filter((w) => !flagged(w.reason)).map(agentItem);
   let tiles = h.tiles.filter((t) => t.key !== "risk" && t.filter !== "risk");
   const sawFlags = tiles.length !== h.tiles.length || work.length !== h.work.length || !!h.safety?.flags;
   if (sawFlags) {
@@ -142,7 +145,7 @@ export async function agentHome(src: DataSource) {
   return { asOf: h.asOf, tiles, work };
 }
 export function agentWork(w: WorkData) {
-  return { asOf: w.asOf, items: w.items.filter((i) => !flagged(i.reason)) };
+  return { asOf: w.asOf, items: w.items.filter((i) => !flagged(i.reason)).map(agentItem) };
 }
 export function agentPerson(p: PersonData) {
   return {
@@ -337,7 +340,7 @@ async function runWrite(src: DataSource, name: string, a: Record<string, unknown
     // Only open work the staff member can see in My Work, and never a safety follow-up.
     const open = (await src.work("all")).items.find((i) => i.id === id);
     if (!open || flagged(open.reason)) return fail("That isn't one of the staff member's open work items. Use list_work for current ids.", "denied", id, "not_open_work");
-    return ok({ item: await change() }, id, detail);
+    return ok({ item: agentItem(await change()) }, id, detail);
   } catch (e) {
     return sfFail(e, id);
   }

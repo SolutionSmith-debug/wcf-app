@@ -8,6 +8,7 @@ import type { TrainingCard } from "./training-types";
 
 /** One thing to do. Its due day is Eastern, YYYY-MM-DD; null = no date. */
 export type Step =
+  | { kind: "message"; due: null; count: number }
   /** place: which reminder it is on My dog, from 1, so its button opens the form for that one. */
   | { kind: "record"; due: string; record: DueReminder; place: number }
   | { kind: "makeup"; due: string | null; week: number; until: string | null; required: boolean; watchedEnough: boolean }
@@ -20,6 +21,8 @@ export type Step =
   | { kind: "photo"; due: null };
 
 export interface StepsFrom {
+  /** How many messages from WCF they haven't opened. */
+  unread?: number;
   /** Dog records due again within 30 days, or past due. */
   reminders?: DueReminder[];
   nights?: { week: number; makeup: { state: string; due: string | null; required: boolean; watchedEnough: boolean } | null }[];
@@ -41,9 +44,10 @@ function dayEt(iso: string | null): string | null {
 /** Something due this many days ahead or sooner comes before the things with no date. */
 const SOON_DAYS = 14;
 
-/** Late and due soon first, by day; then things with no date; then what is due later. The photo waits until last. */
+/** A message from WCF first. Then late and due soon, by day; then things with no date; then what is due later. The photo waits until last. */
 export function memberSteps(from: StepsFrom, today: string): Step[] {
   const steps: Step[] = [];
+  if (from.unread) steps.push({ kind: "message", due: null, count: from.unread });
   for (const [i, record] of (from.reminders ?? []).entries()) steps.push({ kind: "record", due: record.dueOn, record, place: i + 1 });
   for (const { week, makeup: m } of from.nights ?? []) {
     if (m?.state === "open") steps.push({ kind: "makeup", due: dayEt(m.due), week, until: m.due, required: m.required, watchedEnough: m.watchedEnough });
@@ -60,7 +64,7 @@ export function memberSteps(from: StepsFrom, today: string): Step[] {
   if (from.needsPhoto) steps.push({ kind: "photo", due: null });
 
   const soon = new Date(Date.parse(`${today}T12:00:00Z`) + SOON_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const place = (s: Step) => (s.kind === "photo" ? 3 : s.due === null ? 1 : s.due <= soon ? 0 : 2);
+  const place = (s: Step) => (s.kind === "message" ? -1 : s.kind === "photo" ? 3 : s.due === null ? 1 : s.due <= soon ? 0 : 2);
   return steps.sort((a, b) => place(a) - place(b) || (a.due ?? "").localeCompare(b.due ?? ""));
 }
 

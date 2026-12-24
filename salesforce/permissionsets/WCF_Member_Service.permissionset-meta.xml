@@ -33,7 +33,15 @@
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
+        <apexClass>WCF_MemberFromWcf</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>WCF_MemberLeaderboard</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>WCF_MemberWorkouts</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>

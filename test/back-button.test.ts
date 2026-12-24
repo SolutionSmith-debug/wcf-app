@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { nextCameFrom, readCameFrom, routeAt } from "../src/lib/router";
+import { memberParent, memberRecord, staffBackLabel, staffParent } from "../src/lib/back";
+
+const ID = "a0YSAMPLE000004";
+
+describe("the Back button", () => {
+  it("returns to the page this one was opened from", () => {
+    expect(nextCameFrom("/work", "/person/003SAMPLE0000002", null)).toEqual({ from: "/work", steps: 1 });
+  });
+
+  it("leaves a page in one press, however many tabs or filters were opened on it", () => {
+    let came = nextCameFrom("/", "/finance", null);
+    came = nextCameFrom("/finance", "/finance/spending", came);
+    came = nextCameFrom("/finance/spending", "/finance/spending?months=18", came);
+    expect(came).toEqual({ from: "/", steps: 3 });
+    expect(nextCameFrom(`/event-signups/${ID}`, `/events/${ID}/costs`, { from: "/event-signups", steps: 1 })).toEqual({ from: "/event-signups", steps: 2 });
+  });
+
+  it("keeps one record apart from the next, and one class module from the next", () => {
+    expect(nextCameFrom("/person/003SAMPLE0000002", "/person/003SAMPLE0000004", null)?.from).toBe("/person/003SAMPLE0000002");
+    expect(nextCameFrom("/member/training", "/member/training/2", null)?.from).toBe("/member/training");
+  });
+
+  it("never leads back to a sign-in page, or across the staff and member sides", () => {
+    expect(nextCameFrom("/member/signin", "/member", null)).toBeNull();
+    expect(nextCameFrom("/login", "/", null)).toBeNull();
+    expect(nextCameFrom("/work", "/member", null)).toBeNull();
+  });
+
+  it("only trusts a page of this app", () => {
+    for (const from of ["//example.org", "https://example.org", 5]) expect(readCameFrom({ from, steps: 1 })).toBeNull();
+    expect(readCameFrom({ from: "/work", steps: 0 })).toBeNull();
+    expect(readCameFrom(null)).toBeNull();
+  });
+
+  it("goes to the page a page belongs to when it was opened from a link", () => {
+    expect(staffParent(routeAt(`/resiliency/notes?cohort=${ID}`))?.href).toBe(`/resiliency?cohort=${ID}`);
+    expect(staffParent(routeAt("/people"))?.href).toBe("/");
+    expect(staffParent(routeAt("/"))).toBeNull();
+    expect(memberParent(routeAt("/member/checks/3"), "My steps")?.href).toBe("/member/checks");
+    expect(memberParent(routeAt("/member/events"), "Home")).toEqual({ href: "/member", label: "Home" });
+    expect(memberParent(routeAt("/member"), "Home")).toBeNull();
+  });
+
+  it("goes up from an exercise to its day, and from a day to its program, whatever was opened beside it", () => {
+    const day = "/member/fitness/programs/strong/1/1";
+    let came = nextCameFrom("/member/fitness/programs/strong", day, null);
+    came = nextCameFrom(day, "/member/fitness/programs/strong/1/2", came);
+    expect(came).toEqual({ from: "/member/fitness/programs/strong", steps: 2 });
+    expect(memberParent(routeAt(`${day}/2`), "My steps")?.href).toBe(day);
+    expect(memberParent(routeAt(day), "My steps")?.href).toBe("/member/fitness/programs/strong");
+    expect(memberParent(routeAt("/member/fitness/programs/strong"), "My steps")?.href).toBe("/member/fitness/programs");
+    expect(memberParent(routeAt("/member/practice/sit"), "My steps")?.href).toBe("/member/practice");
+    expect(memberParent(routeAt("/member/fitness"), "My steps")?.href).toBe("/member");
+    expect(memberRecord(routeAt(day))).toBe("the whole day");
+  });
+
+  it("goes up from an exercise to the workout a member built, and from a workout to the list", () => {
+    const list = "/member/fitness/mine", built = `${list}/leg-day`;
+    expect(memberParent(routeAt(`${built}/2`), "My steps")?.href).toBe(built);
+    expect(memberParent(routeAt("/member/fitness/build/leg-day"), "My steps")?.href).toBe(built);
+    expect(memberParent(routeAt(built), "My steps")?.href).toBe(list);
+    expect(memberParent(routeAt("/member/fitness/build"), "My steps")?.href).toBe(list);
+    expect(memberParent(routeAt(list), "My steps")?.href).toBe("/member");
+    const came = nextCameFrom(built, `${built}/1`, null);
+    expect(nextCameFrom(`${built}/1`, `${built}/2`, came)).toEqual({ from: built, steps: 2 });
+    expect(memberParent(routeAt("/member/from-wcf"), "Home")).toEqual({ href: "/member", label: "Home" });
+  });
+
+  it("names a record in plain words, never whose it is", () => {
+    expect(staffBackLabel(routeAt("/person/003SAMPLE0000002"), {})).toBe("person");
+  });
+});

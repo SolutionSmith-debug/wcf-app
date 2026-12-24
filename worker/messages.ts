@@ -3,7 +3,7 @@
 //   GET  /          whether messages are on, their own choice, their conversations, who they can write to, who they blocked
 //   POST /turn      {on: true, version} or {on: false}     version = the words they just read (MESSAGE_TERMS)
 //   POST /open      {talk: ref}, {person: ref} or {more: ref}
-//   POST /send      {talk: ref, text} or {person: ref, text}
+//   POST /send      {talk: ref, text} or {person: ref, text}, and maybe workout: ref   one they built (workouts.ts)
 //   POST /report    {message: ref, reason}
 //   POST /remove    {message: ref}                         take back their own
 //   POST /block     {person: ref, on}
@@ -37,6 +37,7 @@ import {
   MESSAGE_MAX, MESSAGE_PAGE, MESSAGE_TERMS, TALK_STATES,
   type MemberMessages, type MessageItem, type MessagePerson, type MessageSent, type MessageTalk, type MessageThread, type TalkState,
 } from "../src/lib/messages";
+import { readShared } from "../src/lib/member-workouts";
 
 export const MESSAGES_BASE = "/services/apexrest/wcfmembermessages/v1";
 
@@ -78,7 +79,7 @@ async function item(env: Env, contactId: string, raw: Record<string, unknown>): 
   const text = cleanPostText(raw.text, MESSAGE_MAX), at = iso(raw.at), mine = raw.mine === true, hidden = raw.hidden === true;
   // A message WCF took down shows only to the person who wrote it.
   if (!isId(raw.id) || !text || !at || (hidden && !mine)) return null;
-  return { ref: await refTo(env, contactId, "mmsg", raw.id), mine, hidden, text, at, reported: !mine && raw.reported === true };
+  return { ref: await refTo(env, contactId, "mmsg", raw.id), mine, hidden, text, workout: readShared(raw.workout), at, reported: !mine && raw.reported === true };
 }
 const stateIn = (x: unknown): TalkState => TALK_STATES.find((s) => s === x) ?? "off";
 
@@ -136,9 +137,9 @@ const SEND_LIMIT: Limit = { free: 80, capS: 3600 };
 const OPEN_LIMIT: Limit = { free: 400, capS: 600 };
 const OTHER_LIMIT: Limit = { free: 40, capS: 3600 };
 const mock = (c: MC) => useMock(c.env, c.req.url);
-/** Exactly these keys, nothing else: anything naming a record is refused. */
-const only = (b: Record<string, unknown> | null, keys: string[]): b is Record<string, unknown> =>
-  b !== null && Object.keys(b).length === keys.length && keys.every((k) => Object.hasOwn(b, k));
+/** Exactly these keys, and maybe these others, nothing else: anything naming a record is refused. */
+const only = (b: Record<string, unknown> | null, keys: string[], maybe: string[] = []): b is Record<string, unknown> =>
+  b !== null && keys.every((k) => Object.hasOwn(b, k)) && Object.keys(b).every((k) => keys.includes(k) || maybe.includes(k));
 
 function trouble(c: MC, what: string, e: unknown) {
   if (e instanceof MemberServiceOff) return c.json({ error: "not_connected" }, 503);
@@ -208,18 +209,18 @@ messages.post("/open", requireAppWrite, async (c) => {
 messages.post("/send", requireAppWrite, async (c) => {
   const b = await jsonObject(c);
   const m = c.get("member");
-  if (!b || (!only(b, ["talk", "text"]) && !only(b, ["person", "text"]))) return c.json({ error: "bad_request" }, 400);
+  if (!b || (!only(b, ["talk", "text"], ["workout"]) && !only(b, ["person", "text"], ["workout"]))) return c.json({ error: "bad_request" }, 400);
   const text = cleanPostText(b.text, MESSAGE_MAX);
   if (!text) return c.json({ error: "bad_text" }, 400);
-  const to = await whoIn(c, b);
-  if (!to) return c.json({ error: "not_found" }, 404);
+  const to = await whoIn(c, b), workout = b.workout === undefined ? null : await idIn(c.env, m.contactId, "fitmine", b.workout);
+  if (!to || (b.workout !== undefined && !workout)) return c.json({ error: "not_found" }, 404);
   const w = await slowDown(c.env, "member-messages-send", m.memberId, SEND_LIMIT);
   if (w) return wait(c, w);
   try {
-    const r = await ask(c.env, mock(c), "/send", m.contactId, { ...to, text, version: MESSAGE_TERMS.version });
+    const r = await ask(c.env, mock(c), "/send", m.contactId, { ...to, text, ...(workout ? { workout } : {}), version: MESSAGE_TERMS.version });
     const message = await item(c.env, m.contactId, obj(r.message));
     if (!message || !message.mine || message.hidden || !isId(r.talk) || ("talk" in to && r.talk !== to.talk)) throw new SalesforceError("upstream", "message answer did not match");
-    await log(c, "member.messages", m.contactId, "ok", "message"); // never to whom
+    await log(c, "member.messages", m.contactId, "ok", "message"); // never to whom, or that a workout went with it
     return c.json({ talk: await refTo(c.env, m.contactId, "mtalk", r.talk), message, state: stateIn(r.state), support: r.support === true } satisfies MessageSent);
   } catch (e) {
     return trouble(c, "send", e);

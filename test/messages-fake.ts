@@ -4,11 +4,12 @@
 import { json } from "./member-helpers";
 import { choicesOf, ff } from "./forum-fake";
 import { REPORT_CONTEXT } from "../src/lib/messages";
+import { copyOf } from "./workouts-fake";
 
 export const MESSAGES_PATH = "/services/apexrest/wcfmembermessages/v1/";
 
 interface Talk { id: string; a: string; b: string; readA: number; readB: number }
-interface Message { id: string; talk: string; from: string; text: string; at: number; status: "shown" | "hidden" | "removed"; reports: { by: string; reason: string; open: boolean }[] }
+interface Message { id: string; talk: string; from: string; text: string; workout?: string | null; at: number; status: "shown" | "hidden" | "removed"; reports: { by: string; reason: string; open: boolean }[] }
 export const mf = {
   talks: [] as Talk[],
   messages: [] as Message[],
@@ -50,7 +51,7 @@ const card = (id: string) => {
 };
 const inTalk = (t: Talk) => mf.messages.filter((m) => m.talk === t.id);
 const view = (m: Message, me: string) =>
-  ({ id: m.id, mine: m.from === me, hidden: m.status === "hidden", text: m.text, at: new Date(m.at).toISOString(), reported: m.reports.some((r) => r.by === me), reporters: m.reports.map((r) => r.by), from: m.from });
+  ({ id: m.id, mine: m.from === me, hidden: m.status === "hidden", text: m.text, workout: m.workout ?? null, at: new Date(m.at).toISOString(), reported: m.reports.some((r) => r.by === me), reporters: m.reports.map((r) => r.by), from: m.from });
 function state(me: string, o: string, t: Talk | undefined): "ok" | "wait" | "off" {
   if (!reachable(me, o)) return "off";
   const all = t ? inTalk(t) : [];
@@ -119,14 +120,17 @@ export function messagesFake(u: URL, init?: RequestInit): Response {
   }
   const st = state(me, o, t);
   if (st !== "ok") return no(st === "off" ? "not_taking" : "wait_reply", 409);
+  const plan = copyOf(me, b.workout);
+  if (plan === undefined) return no("not_found");
   t ??= talk(me, o, []);
   const m = write(t, me, String(b.text));
+  m.workout = plan;
   return yes({ talk: t.id, message: view(m, me), state: state(me, o, t), support: ff.settings.supportNote && ff.settings.watchPhrases.some((w) => m.text.toLowerCase().includes(w)) });
 }
 
 /** What a moderator is sent: every message with an open report, and more of the conversation than the app may pass on. */
 export function reportedMessages(): Record<string, unknown>[] {
-  const line = (m: Message) => ({ from: { personId: m.from, name: `${ff.people.get(m.from)!.first} ${ff.people.get(m.from)!.last}`, email: "leak@example.org" }, text: m.text, at: new Date(m.at).toISOString(), status: m.status });
+  const line = (m: Message) => ({ from: { personId: m.from, name: `${ff.people.get(m.from)!.first} ${ff.people.get(m.from)!.last}`, email: "leak@example.org" }, text: m.text, workout: m.workout ?? null, at: new Date(m.at).toISOString(), status: m.status });
   return mf.messages.filter((m) => m.reports.some((r) => r.open)).map((m) => {
     const all = mf.messages.filter((x) => x.talk === m.talk), i = all.indexOf(m);
     return {

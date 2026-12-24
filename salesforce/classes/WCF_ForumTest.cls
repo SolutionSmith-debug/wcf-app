@@ -196,7 +196,7 @@ private class WCF_ForumTest {
         System.assertEquals('Ann', v.get('first'));
         System.assertEquals('F', v.get('initial'));
         System.assertEquals(false, v.get('mine'));
-        System.assertEquals(new Set<String>{ 'id', 'state', 'mine', 'wcf', 'first', 'initial', 'photo', 'text', 'at', 'replies', 'person', 'topic', 'picture', 'alt', 'shownOn' }, v.keySet());
+        System.assertEquals(new Set<String>{ 'id', 'state', 'mine', 'wcf', 'first', 'initial', 'photo', 'text', 'at', 'replies', 'person', 'topic', 'picture', 'alt', 'workout', 'shownOn' }, v.keySet());
         System.assertEquals(null, v.get('person'), 'nobody writes to a classmate: only graduates have private messages');
         System.assert(!JSON.serialize(f).contains('ForumOne'), 'never a last name');
     }
@@ -419,7 +419,7 @@ private class WCF_ForumTest {
         User plain = WCF_AppTestRoles.staff('plain', new List<String>{ WCF_AppTestRoles.APP });
         User boss = WCF_AppTestRoles.staff('boss', new List<String>{ WCF_AppTestRoles.APP, WCF_Forum.SUPER_PERM });
         Map<String, Object> asked = new Map<String, Object>{ 'open' => true, 'posting' => false, 'reviewFirst' => false, 'holdWatched' => true,
-            'supportNote' => false, 'messages' => true, 'photos' => true, 'reviewPhotos' => false, 'emailNotices' => true, 'reportsToHide' => 2, 'watchPhrases' => new List<Object>{ ' One  Phrase! ', 'one phrase', 'x' } };
+            'supportNote' => false, 'messages' => true, 'photos' => true, 'reviewPhotos' => false, 'emailNotices' => true, 'board' => true, 'reportsToHide' => 2, 'watchPhrases' => new List<Object>{ ' One  Phrase! ', 'one phrase', 'x' } };
         Id ann = who('ForumOne');
         Map<String, Object> a = say(ann, 'class', cohort('Forum Class A'), 'Waiting words');
         System.runAs(plain) {
@@ -449,7 +449,7 @@ private class WCF_ForumTest {
             Map<String, Object> now = (Map<String, Object>) s.get('settings');
             System.assertEquals(false, now.get('reviewFirst'));
             System.assertEquals(2, now.get('reportsToHide'));
-            for (String k : new List<String>{ 'messages', 'photos', 'emailNotices' }) System.assertEquals(true, now.get(k), k);
+            for (String k : new List<String>{ 'messages', 'photos', 'emailNotices', 'board' }) System.assertEquals(true, now.get(k), k);
             System.assertEquals(false, now.get('reviewPhotos'));
             System.assertEquals(new List<Object>{ 'one phrase' }, (List<Object>) now.get('watchPhrases'));
             System.assertEquals(false, s.get('builtIn'));
@@ -465,7 +465,7 @@ private class WCF_ForumTest {
         User boss = WCF_AppTestRoles.staff('boss', new List<String>{ WCF_AppTestRoles.APP, WCF_Forum.SUPER_PERM });
         nobodyModerates();
         Map<String, Object> asked = new Map<String, Object>{ 'open' => true, 'posting' => true, 'reviewFirst' => true, 'holdWatched' => true,
-            'supportNote' => true, 'messages' => false, 'photos' => false, 'reviewPhotos' => true, 'emailNotices' => false, 'reportsToHide' => 1, 'watchPhrases' => new List<Object>() };
+            'supportNote' => true, 'messages' => false, 'photos' => false, 'reviewPhotos' => true, 'emailNotices' => false, 'board' => false, 'reportsToHide' => 1, 'watchPhrases' => new List<Object>() };
         System.runAs(boss) {
             Map<String, Object> s = staff('settings', asked);
             System.assertEquals(409, s.get('_status'));
@@ -872,5 +872,136 @@ private class WCF_ForumTest {
         System.assertEquals(404, member('report', new Map<String, Object>{ 'contact' => di, 'post' => idOf(r), 'reason' => 'other' }).get('_status'));
         System.assertEquals(1, posts(feed(ed), 'graduates').size(), 'the person blocked sees no difference');
         Test.stopTest();
+    }
+
+    // ── the board: posts without a name ────────────────────────────────────────
+
+    static void boardOn() {
+        WCF_Forum.Config c = WCF_Forum.config();
+        c.board = true;
+        WCF_Forum.save(c);
+        WCF_Forum.reset();
+    }
+
+    @IsTest static void theBoardIsForAnyoneInAClassOrFinishedOnceSwitchedOn() {
+        open(false, true, 1);
+        System.assertEquals(null, WCF_Forum.spaceFor(who('ForumOne'), 'board', null), 'off until switched on');
+        System.assertEquals(404, say(who('ForumOne'), 'board', null, 'Too soon').get('_status'));
+        boardOn();
+        for (String last : new List<String>{ 'ForumOne', 'ForumOtherClass', 'ForumGrad' }) System.assertNotEquals(null, WCF_Forum.spaceFor(who(last), 'board', null), last);
+        for (String last : new List<String>{ 'ForumOut', 'ForumNoClass' }) {
+            System.assertEquals(null, WCF_Forum.spaceFor(who(last), 'board', null), last);
+            System.assertEquals(404, say(who(last), 'board', null, 'Not on a list').get('_status'), last);
+        }
+        System.assertEquals(400, say(who('ForumOne'), 'board', cohort('Forum Class A'), 'With a class').get('_status'));
+        System.assertEquals(new Set<Id>{ who('ForumOne'), who('ForumGrad') },
+            WCF_Forum.listed('board', null, new Set<Id>{ who('ForumOne'), who('ForumGrad'), who('ForumOut'), who('ForumNoClass') }));
+    }
+
+    @IsTest static void nothingOnTheBoardSaysWhoWroteIt() {
+        open(false, true, 1);
+        boardOn();
+        Id ann = who('ForumOne'), di = who('ForumGrad');
+        Map<String, Object> a = say(di, 'board', null, 'A hard week');
+        System.assertEquals(200, a.get('_status'), String.valueOf(a));
+        Test.setCreatedDate(idOf(a), DateTime.newInstanceGmt(2026, 1, 11, 3, 31, 7));
+        member('reply', new Map<String, Object>{ 'contact' => di, 'post' => idOf(a), 'text' => 'Still here' });
+        Test.startTest();
+        Map<String, Object> seen = at(posts(feed(ann), 'board'), 0);
+        System.assertEquals('A hard week', seen.get('text'));
+        System.assertEquals('2026-01-10T12:00:00Z', seen.get('at'), 'the day in Florida, never the time');
+        Map<String, Object> reply = at((List<Object>) seen.get('replies'), 0);
+        for (Map<String, Object> x : new List<Map<String, Object>>{ seen, reply }) {
+            System.assertEquals(true, x.get('nameless'));
+            for (String k : new List<String>{ 'first', 'initial', 'photo', 'person', 'shownOn' }) System.assertEquals(null, x.get(k), k);
+            System.assertEquals(false, x.get('wcf'));
+            System.assertEquals(false, x.get('mine'));
+        }
+        String raw = JSON.serialize(space(feed(ann), 'board'));
+        System.assert(!raw.contains(String.valueOf(di).left(15)) && !raw.contains('"Di"'), raw);
+        System.assertEquals(true, at(posts(feed(di), 'board'), 0).get('mine'), 'the writer knows their own');
+        // Words only: a photo or a workout could say who it is.
+        Map<String, Object> extra = new Map<String, Object>{ 'contact' => di, 'kind' => 'board', 'text' => 'Look', 'workout' => 'My day\nPlank | 3 | 30 sec |  | ' };
+        System.assertEquals(400, member('post', extra).get('_status'));
+        Test.stopTest();
+    }
+
+    /** A post that went away, or a count that came out one short, would say whose it was. */
+    @IsTest static void blockingOrLeavingChangesNothingOnTheBoard() {
+        open(false, true, 1);
+        boardOn();
+        Id di = who('ForumGrad'), ed = who('ForumGradToo');
+        member('seen', new Map<String, Object>{ 'contact' => di });
+        lastHereYesterday(di);
+        Map<String, Object> a = say(di, 'board', null, 'A question');
+        member('reply', new Map<String, Object>{ 'contact' => ed, 'post' => idOf(a), 'text' => 'An answer' });
+        System.assertEquals(1, newReplies(di));
+        Test.startTest();
+        insert new WCF_Community_Block__c(Blocker__c = di, Blocked__c = ed);
+        update new Contact(Id = ed, Interest_Status__c = 'Removed');
+        System.assertEquals(1, newReplies(di));
+        System.assertEquals(1, ((List<Object>) at(posts(feed(di), 'board'), 0).get('replies')).size());
+        System.assertEquals(null, space(feed(ed), 'board'), 'someone who left can no longer read it');
+        Test.stopTest();
+    }
+
+    @IsTest static void aWatchPhraseOrAReportStillHoldsABoardPost() {
+        open(false, true, 1);
+        boardOn();
+        Id ann = who('ForumOne'), di = who('ForumGrad');
+        Map<String, Object> w = say(ann, 'board', null, 'zz watch phrase');
+        System.assertEquals('waiting', stateOf(w));
+        System.assertEquals(true, w.get('support'), 'the crisis lines still show');
+        Map<String, Object> a = say(ann, 'board', null, 'Unkind words');
+        System.assertEquals('shown', stateOf(a));
+        Test.startTest();
+        System.assertEquals(200, member('report', new Map<String, Object>{ 'contact' => di, 'post' => idOf(a), 'reason' => 'unkind' }).get('_status'));
+        System.assertEquals('Waiting', [SELECT Status__c FROM WCF_Community_Post__c WHERE Id = :idOf(a)].Status__c);
+        System.assertEquals(0, posts(feed(di), 'board').size());
+        Test.stopTest();
+    }
+
+    @IsTest static void onlyAModeratorWhoAsksGetsTheName() {
+        User mod = open(true, true, 1);
+        User boss = WCF_AppTestRoles.staff('boss', new List<String>{ WCF_AppTestRoles.APP, WCF_Forum.SUPER_PERM });
+        boardOn();
+        Id ann = who('ForumOne'), di = who('ForumGrad');
+        Map<String, Object> a = say(di, 'board', null, 'A hard week'), named = say(ann, 'class', cohort('Forum Class A'), 'In class');
+        Test.startTest();
+        System.runAs(boss) { System.assertEquals(403, staff('writer', new Map<String, Object>{ 'post' => idOf(a) }).get('_status'), 'a super admin who is not a moderator'); }
+        System.runAs(mod) {
+            for (Object o : (List<Object>) overview().get('queue')) {
+                Map<String, Object> row = (Map<String, Object>) o;
+                System.assertEquals(row.get('kind') == 'board', row.get('nameless'));
+                System.assertEquals(row.get('kind') == 'board', row.get('author') == null);
+            }
+            System.assert(!JSON.serialize(staff('space', new Map<String, Object>{ 'kind' => 'board' })).contains('ForumGrad'));
+            Map<String, Object> w = staff('writer', new Map<String, Object>{ 'post' => idOf(a) });
+            System.assertEquals(200, w.get('_status'));
+            System.assertEquals(di, (Id) ((Map<String, Object>) w.get('author')).get('personId'));
+            System.assertEquals(404, staff('writer', new Map<String, Object>{ 'post' => idOf(named) }).get('_status'));
+            System.assertEquals(400, staff('writer', new Map<String, Object>{ 'post' => idOf(a), 'contact' => di }).get('_status'));
+        }
+        Test.stopTest();
+    }
+
+    @IsTest static void aModeratorsOwnBoardPostIsNotTheirsToOpen() {
+        User mod = open(true, true, 1);
+        boardOn();
+        Id ann = who('ForumOne');
+        update new Contact(Id = ann, WCF_Staff_User__c = mod.Id);
+        WCF_AppSafety.reset();
+        Map<String, Object> a = say(ann, 'board', null, 'Mine');
+        System.runAs(mod) {
+            Map<String, Object> w = staff('writer', new Map<String, Object>{ 'post' => idOf(a) });
+            System.assertEquals(403, w.get('_status'));
+            System.assertEquals('own_record', w.get('error'));
+        }
+    }
+
+    @IsTest static void aPostWhoseWriterWasDeletedNeverReadsAsWcfs() {
+        System.assertEquals(false, WCF_Forum.byWcf(new WCF_Community_Post__c(Space__c = WCF_Forum.BOARD)));
+        System.assertEquals(true, WCF_Forum.byWcf(new WCF_Community_Post__c(Space__c = WCF_Forum.BOARD, Staff_Author__c = UserInfo.getUserId())));
+        System.assertEquals(true, WCF_Forum.byWcf(new WCF_Community_Post__c(Space__c = WCF_Forum.GRADUATES)));
     }
 }

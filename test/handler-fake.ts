@@ -30,6 +30,8 @@ export const fake = {
   levels: [] as FakeLevel[],
   commands: [] as Record<string, unknown>[],
   lessons: {} as Record<string, string>,
+  /** Each dog's photo, by the dog's Id. */
+  photos: {} as Record<string, Uint8Array>,
   /** The address Salesforce holds for each Contact (for the daily reminder list). */
   emails: {} as Record<string, string>,
   /** When set, the reminder list answers for this day instead of the one asked. */
@@ -49,6 +51,7 @@ export function resetFake(): void {
   fake.levels = [];
   fake.commands = [];
   fake.lessons = {};
+  fake.photos = {};
   fake.emails = {};
   fake.dueDayLie = null;
   fake.lie = null;
@@ -80,10 +83,20 @@ export async function handlerFake(u: URL, init?: RequestInit): Promise<Response 
   const answer = (o: Record<string, unknown>) => json({ ...o, contactId: fake.lie ?? contact });
   const mine = (id: unknown) => fake.uploads.find((x) => x.id === id && x.contact === contact);
 
+  if (route === "dog-photo") {
+    const dog = p.get("dog") ?? "";
+    if (!dogs.some((d) => d.id === dog)) return json({ error: "not_your_dog" }, 400);
+    if (init?.method === "POST") {
+      fake.photos[dog] = new Uint8Array(await new Response(init.body).arrayBuffer());
+      return answer({ dogId: dog, photo: true });
+    }
+    const pic = fake.photos[dog];
+    return pic ? new Response(pic, { headers: { "Content-Type": "image/jpeg", "X-WCF-Contact": fake.fileLie ?? contact } }) : json({ error: "not_found" }, 404);
+  }
   if (route === "me") {
     const records = fake.uploads.filter((x) => x.contact === contact && x.kind === "Dog document")
       .map((x) => ({ dogId: x.dogId, category: x.category, takenOn: x.takenOn, dueOn: x.dueOn, dueFor: x.dueFor, createdDate: x.createdDate, staffNote: "staff leak" }));
-    return answer({ handler: dogs.length > 0, dogs: dogs.map((d) => ({ ...d, microchip: "leak" })), records });
+    return answer({ handler: dogs.length > 0, dogs: dogs.map((d) => ({ ...d, photo: !!fake.photos[d.id], microchip: "leak" })), records });
   }
   if (route === "practice" && init?.method !== "POST") {
     const sessions = fake.sessions.filter((s) => s.contact === contact).sort((a, b) => b.date.localeCompare(a.date))

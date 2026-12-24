@@ -97,7 +97,7 @@ export function SponsorMedia({ l, onDone, onChanged }: { l: StaffListing; onDone
               <MediaTile m={m} />
               {asked === m.key ? (
                 <div className="row-actions">
-                  <button type="button" className="btn-line" disabled={busy !== null} onClick={() => void run("remove", () => removeMedia(m.key), "Taken off. Donors don't see it any more.").then(() => setAsked(null))}>{busy === "remove" ? "Taking it off…" : "Yes, take it off for good"}</button>
+                  <button type="button" className="btn-stop" disabled={busy !== null} onClick={() => void run("remove", () => removeMedia(m.key), "Taken off. Donors don't see it any more.").then(() => setAsked(null))}>{busy === "remove" ? "Taking it off…" : "Yes, take it off for good"}</button>
                   <button type="button" className="link-btn" onClick={() => setAsked(null)}>Keep it</button>
                 </div>
               ) : <button type="button" className="link-btn" disabled={busy !== null} onClick={() => setAsked(m.key)}>Take off<span className="sr-only">: {m.caption}</span></button>}

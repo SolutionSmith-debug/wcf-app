@@ -7,6 +7,8 @@ import { onLink } from "../lib/router";
 import { TODO_AREAS, needsToday, peopleIn, restByTrack, type TodoData, type TodoShop } from "../lib/todo";
 import type { HomeData, SafetyInfo, WorkItem } from "../lib/types";
 import { useTodo } from "../lib/useTodo";
+import { ReachOut } from "../components/ReachOut";
+import { useTried } from "../lib/useReach";
 import { SinceLastVisit } from "../components/SinceLastVisit";
 
 /** The four counts on Home, most urgent first. Salesforce sends each person only the ones that are theirs to see: no high-risk one without a response duty. */
@@ -103,15 +105,17 @@ function Today({ d, missing, items, waiting, safety }: { d: TodoData | null; mis
   );
 }
 
-function TodayRow({ i }: { i: WorkItem }) {
+function TodayRow({ i: item }: { i: WorkItem }) {
+  const [i, tried] = useTried(item);
   // Website and partner inquiries can have no person page: they are worked on the community summary.
   const href = i.personId ? `/person/${i.personId}#follow-up-${i.id}` : i.track === "community" ? "/summary/community" : "/work?filter=all";
-  const about = [reasonWords(i.reason), statusWords(i.status, true), `opened ${ago(i.openedOn)}`, i.mine ? "yours" : "unassigned"];
+  const about = [reasonWords(i.reason), statusWords(i.status, true, i.lastUpdateBy !== null), `opened ${ago(i.openedOn)}`, i.mine ? "yours" : "unassigned"];
   return (
     <li className={i.priority === 1 ? "today-row risk" : "today-row"}>
       <a className="work-name" href={href} onClick={onLink}>{i.personName}</a>
       <span className="work-meta">{about.join(" · ")}</span>
       {i.overdue && <span className="tag-overdue">Late</span>}
+      <ReachOut to={{ id: i.id, reason: i.reason, name: i.personName, phone: i.phone, email: i.email }} onTried={tried} />
     </li>
   );
 }

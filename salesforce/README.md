@@ -57,6 +57,10 @@ Sandbox (LetterFix) first; Production only after sign-off.
     Handlers once it's approved, and the module and part that are about it. A command with no record still opens a page that
     says the lesson isn't there yet. `WCF_Training_Staff` adds and edits these. After a deploy, add Crate (module 0, part 20),
     Public places (3, 11) and Handling and grooming (6, 2). Lesson text never goes in this repo.
+    About, and the YouTube video's id, title and maker, are what a command's page opens with; handlers see them once About and
+    Video Approved is ticked, and in a sandbox before that, marked as a draft.
+  - A dog's photo: `classes/WCF_DogPhoto.cls` (no route; `WCF_MemberHandler` and `WCF_AppHandler` call it at `dog-photo`). A File titled
+    "Dog photo (WCF app)" on the Dog. Deploy it before those two classes. Delete the File to take a photo down.
   - Deploy order for these: the two fields and the Practice Session, Command Level and Command Lesson objects, the classes, the tests, then
     `WCF_Handler_Uploads`.
 - `classes/WCF_MemberPostClass.cls` + `WCF_MemberPostClassTest.cls` — `/services/apexrest/wcfmember/v1/postclass/*`
@@ -202,7 +206,7 @@ Sandbox (LetterFix) first; Production only after sign-off.
 - Static resource `WCF_DogApplicationForm` (JSON) — the questions and agreements. Kept in Salesforce, not in this
   repository. `src/lib/form.ts` describes its shape. The app keeps the application closed until the Worker variable
   `MEMBER_APPLY` is "1"; set it only after all of the above is in that org.
-- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberMakeupLink`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
+- `permissionsets/WCF_Member_Service` — the member classes (`WCF_MemberApi`, `WCF_MemberApplication`, `WCF_MemberAttendance`, `WCF_MemberMakeupLink`, `WCF_MemberFromWcf`, `WCF_MemberCheckin`, `WCF_MemberEvents`,
   `WCF_MemberForum`, `WCF_MemberHandler`, `WCF_MemberKnowledge`, `WCF_MemberPhoto`, `WCF_MemberPostClass`, `WCF_MemberSignup`,
   `WCF_MemberTraining`) and nothing else. For the
   service user only.
@@ -451,6 +455,15 @@ Shop orders live in WooCommerce, not Salesforce. Salesforce only decides who may
   permission set); form problems to whoever can edit `WCF_Form_Error__c.Status__c` (permission set `WCF_Form_Errors`).
 - **WCF_AppTodoTest**. Deploy order: `WCF_AppTodo`, the test, then the class access in `permissionsets/WCF_App_User`.
 
+## Reaching someone from a follow-up (Seth, Dec 23 2026)
+- `WCF_AppReach` (`/wcfappreach/v1/*`, in `WCF_App_User`): `ways` (phone, email, what stops a message), `start` (keeps the message before it goes),
+  `done` (what became of it, and the line in the follow-up's log), `call` (voicemail or no answer). Runs as the signed-in staff member; the
+  follow-up must be open and one they may edit. None of them changes a status. `WCF_AppApi` items carry the phone and email the person may read.
+- `WCF_MemberFromWcf` (`/wcfmember/v1/from-wcf`, in `WCF_Member_Service`): one person's own messages, and marking them read.
+- `WCF_Staff_Message__c` is Private with no permission set access: only these two classes read it. It follows the person through a merge and an undo.
+- Order: the object, then the classes (`WCF_AppApi` with `WCF_AppReach`), then the two permission sets. Tests: `WCF_AppReachTest`, and the
+  lines added to `WCF_PersonMergeTest` and `WCF_AppTracksWorkTest`.
+
 ## Staff members' own AI agents (MCP)
 A staff member may connect a personal AI agent (any MCP client) to the app's staff dashboard at `/mcp`; it acts as
 them. Who may: the `WCF_App_Agent` custom permission, from `permissionsets/WCF_App_Agent` (assign with `WCF_App_User`).
@@ -538,6 +551,11 @@ placed service dog, at each check-in point.
 - `classes/WCF_AppFitness.cls`: `/services/apexrest/wcffitness/v1/*`, run as the staff member (class access in `WCF_App_User`). `items`, `save`, `show`,
   `hide` and `remove` are for any admin (`WCF_Admins`). `shared` is only for the `WCF_Fitness_Viewer` custom permission
   (permission set `WCF_Fitness_Viewer`): days and minutes of members who share, from the day they turned it on.
+- `objects/WCF_Member_Workout__c`: a workout a member built (`Plan__c`: one line an exercise, "name | sets | reps | rest | note"). Sets logged for one are
+  `WCF_Lift_Log__c` rows with `Workout__c` filled in and no program. `classes/WCF_MemberWorkouts.cls`: `/services/apexrest/wcfmemberworkouts/v1/*`, run by
+  the member service user (class access in `WCF_Member_Service`). `WCF_Community_Post__c.Workout__c` and `WCF_Community_Message__c.Workout__c` hold the copy
+  that was shared. Deploy the object and the four fields first, then `WCF_Fitness`, `WCF_MemberWorkouts`, `WCF_Forum`, `WCF_MemberForum`,
+  `WCF_MemberMessages`, `WCF_AppForum` together, then run `WCF_MemberWorkoutsTest`, `WCF_ForumTest`, `WCF_MessagesTest`, `WCF_FitnessTest` and `WCF_PersonMergeTest`.
 - Nobody on staff gets a member's sets from these classes, shared log or not. A program or exercise that is hidden is out of the member's answer; their sets stay.
 - Leaderboard (Seth, Dec 24 2026): `objects/WCF_Leader_Result__c` is one result a member sent: Waiting, Posted or Sent back. Private, opened by no profile or permission
   set. `Proof_Key__c` names the proof file in the app's storage, and is emptied when someone decides. `classes/WCF_Leaderboard.cls` has the events and who shows (not a REST
@@ -655,6 +673,11 @@ both are settings here, not code, and nothing below is a promise to anyone.
     `WCF_Community_Block__c` — who blocked whom. Nobody is told they were blocked.
   - A post gains its topic or group, and one photo (a Salesforce File on the post) with its description. A report
     points at a post or a message. Every one of these is Private sharing, with no field access for anyone.
+- Posting without a name (Seth, Dec 24 2026): one more space, `Board` in `WCF_Community_Post__c.Space__c`, for everyone in a class and every
+  graduate. Off until a super admin ticks `WCF_Community_Setting__c.Board__c`. The writer is saved like on any post, but members get no name, photo,
+  handle or time of day, and blocking someone or a writer leaving changes nothing they see. Moderators get these posts without the name and ask for
+  it one post at a time (`POST writer`), which the app logs. To add it to an org that has the community: the field and the picklist value first,
+  then `WCF_Forum`, `WCF_MemberForum`, `WCF_ForumNews`, `WCF_AppForum` and `WCF_ForumTest` together; run `WCF_ForumTest`, `WCF_MessagesTest`.
 - `classes/WCF_Forum.cls` — the rules both sides share: the settings, who is in a space (the same lists as
   `WCF_MemberApi`'s classmates and graduates; a test fails if they drift apart), cleaning a post's text, and watch
   phrases. A watch phrase match only puts the post in front of a moderator (and comes first in their list). It never
@@ -672,7 +695,7 @@ both are settings here, not code, and nothing below is a promise to anyone.
   address. At most one email until the member next looks. `GET due` also deletes for good any photo a post never used
   (a File still titled "Community photo, not on a post yet (WCF app)" half an hour after it was added).
 - `classes/WCF_AppForum.cls` — `/services/apexrest/wcfappforum/v1/*` for staff: `GET overview`, `photo`, `POST space`,
-  `decide` (show, or hide with a picked reason), `message` (decide on a reported private message: the moderator gets that
+  `decide` (show, or hide with a picked reason), `writer` (who wrote one post on the board), `message` (decide on a reported private message: the moderator gets that
   message and the few before it, nothing else), `group` (add, change or close a topic or group), `say` (post or reply as
   WCF), `settings`. Moderators (custom
   permission `WCF_Community_Moderator`) read and decide; super admins (`WCF_Super_Admin`) change the settings; neither

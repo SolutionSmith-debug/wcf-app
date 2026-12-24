@@ -47,7 +47,7 @@ export function Connection(props: { id: string; title: string; disconnect: () =>
       {props.children}
       <div className="row-actions">
         {asking
-          ? <><button type="button" className="btn-red" disabled={busy} onClick={() => void end()}>Yes, disconnect QuickBooks</button> <button type="button" className="btn-line" disabled={busy} onClick={() => setAsking(false)}>Keep it</button></>
+          ? <><button type="button" className="btn-stop" disabled={busy} onClick={() => void end()}>Yes, disconnect QuickBooks</button> <button type="button" className="btn-line" disabled={busy} onClick={() => setAsking(false)}>Keep it</button></>
           : <button type="button" className="btn-line" onClick={() => setAsking(true)}>Disconnect</button>}
       </div>
       {err && <p className="error" role="alert">{err}</p>}

@@ -9,6 +9,8 @@ public without sharing class WCF_Fitness {
     public static final String WORKOUT = 'Workout', CHALLENGE = 'Challenge', RECIPE = 'Recipe', PROGRAM = 'Program', EXERCISE = 'Exercise';
     /** What the Fitness page shows besides lifting. Programs and exercises are long, so a member's page asks for them on their own. */
     public static final Set<String> CARDS = new Set<String>{ WORKOUT, CHALLENGE, RECIPE }, LIFTING = new Set<String>{ PROGRAM, EXERCISE };
+    /** Logged sets: "8x95,8x97.5,12x" is reps x pounds, nothing after the x when no weight was added. Ten at most. */
+    public static final String SETS = '[1-9]\\d{0,2}x(\\d{1,4}(\\.5)?)?(,[1-9]\\d{0,2}x(\\d{1,4}(\\.5)?)?){0,9}';
     /** A challenge that is over stays on members' pages this long, so they can see how they did. */
     public static final Integer OVER_DAYS = 14;
 

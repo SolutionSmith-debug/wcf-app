@@ -245,7 +245,7 @@ function Own({ m, onRemoved }: { m: MyResult; onRemoved: () => void }) {
       <div className="row-actions">
         {!sure ? <button type="button" className="link-btn" onClick={() => setSure(true)}>Remove<span className="sr-only"> {e.label}, {markText(e, m.mark)}</span></button> : (
           <>
-            <button type="button" className="btn-line" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.removeResult(m.ref); onRemoved(); })}>Yes, remove it</button>
+            <button type="button" className="btn-stop" disabled={a.busy} onClick={() => void a.run(async () => { await memberApi.removeResult(m.ref); onRemoved(); })}>Yes, remove it</button>
             <button type="button" className="btn-line" onClick={() => setSure(false)}>Keep it</button>
           </>
         )}

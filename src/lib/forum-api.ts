@@ -18,6 +18,8 @@ export const getForum = () => call<ForumOverview>();
 export const getForumSpace = (s: SpaceKey, before: StaffCursor | null) => call<StaffSpaceData>("/space", { ...at(s), before });
 export const decidePost = (id: string, action: "show" | "hide", reason: HideReason | null) =>
   call<{ ok: true; post: StaffPost }>("/decide", action === "hide" ? { id, action, reason } : { id, action });
+/** Who wrote a post on the board. Null when that person's record has since been deleted. */
+export const getWriter = (id: string) => call<{ ok: true; author: StaffPost["author"] }>("/writer", { id });
 /** Leave a reported private message showing, or take it down. Either way its reports are closed. */
 export const decideMessage = (id: string, action: "leave" | "hide", reason: HideReason | null) =>
   call<{ ok: true }>("/message", action === "hide" ? { id, action, reason } : { id, action });

@@ -614,6 +614,11 @@ const memberSteps = (t) => [
     await t.page.click(".att-approve button");
     await t.page.waitForSelector(".att-approve .notice-ok, .att-approve .error");
   }],
+  ["/member-community (who wrote a post without a name)", async () => {
+    await t.go("/member-community");
+    await t.page.locator("button", { hasText: "Show who wrote it" }).first().click();
+    await t.page.waitForFunction(() => /Written by/.test(document.body.innerText));
+  }],
   ["/member-community (taking a post down, a space open with a reply box)", async () => {
     await t.go("/member-community");
     await t.page.waitForSelector(".forum-queue, #mc-queue .empty");
@@ -744,7 +749,7 @@ const memberSteps = (t) => [
     if (await t.page.locator(".event-page :is(.notice-ok, .error)").count()) fail("what was said about one event followed to another event's page");
   }],
   ["/member/events (back from an event)", async () => {
-    await t.page.click(".event-back a");
+    await t.page.click(".back a");
     // Its card has the focus, so nobody using a keyboard starts again from the top.
     await t.page.waitForSelector(".event-more:focus");
   }],
@@ -1003,6 +1008,27 @@ const memberSteps = (t) => [
     await t.page.click(".vm-fold summary");
     await t.page.waitForSelector(".vm-fold .hg");
   }],
+  ["/work (writing a message from a follow-up)", async () => {
+    await t.go("/work?filter=all");
+    await t.page.locator(".work-row .reach button", { hasText: "Message" }).first().click();
+    await t.page.locator(".reach-form textarea").fill("Your assessment is back.");
+    await t.page.waitForSelector(".reach-form .field-error");
+  }],
+  ["/ (how did the call go, on a row that is a link)", async () => {
+    await t.go("/");
+    await t.page.locator(".today-row .reach button", { hasText: "Log a call" }).first().click();
+    await t.page.waitForSelector(".reach-form");
+  }],
+  ["/person (a voicemail logged)", async () => {
+    await t.go("/person/003SAMPLE0000001");
+    await t.page.locator(".reach button", { hasText: "Log a call" }).first().click();
+    await t.page.locator(".reach button", { hasText: "Left a voicemail" }).click();
+    await t.page.waitForSelector(".reach .ok");
+  }],
+  ["/member/from-wcf", async () => {
+    await t.go("/member/from-wcf");
+    await t.page.waitForSelector(".from-wcf");
+  }],
   ["/member/pass", async () => {
     await t.go("/member/pass");
     await t.page.waitForSelector(".pass-qr");
@@ -1071,6 +1097,13 @@ const memberSteps = (t) => [
     await t.page.waitForSelector(".forum-threads .forum-photo");
     await t.page.click("text=Leave this group");
     await t.page.waitForSelector("section [role=group]");
+  }],
+  ["/member/community (posts without names, a reply open)", async () => {
+    await t.go("/member/community");
+    await t.page.locator(".vtabs button", { hasText: "No names" }).click();
+    await t.page.waitForSelector("text=Posts without names");
+    await t.page.locator(".forum-threads button", { hasText: /^Reply$/ }).first().click();
+    await t.page.waitForSelector(".forum-threads textarea");
   }],
   ["/member/messages (conversations, people to write to, how it works)", async () => {
     await t.go("/member/messages");
@@ -1240,6 +1273,30 @@ const memberSteps = (t) => [
     await t.go("/member/fitness/programs/weekly-warrior/1/1/1");
     await t.page.waitForSelector(".lift-form");
   }],
+  ["/member/fitness/mine", async () => {
+    await t.go("/member/fitness/mine");
+    await t.page.waitForSelector(".fit-list > li");
+  }],
+  ["/member/fitness/mine/garage-day (share form open, about to delete)", async () => {
+    await t.go("/member/fitness/mine/garage-day");
+    await t.page.waitForSelector(".lift-day");
+    await t.page.click('button:has-text("Share this workout")');
+    await t.page.waitForSelector("section select");
+    await t.page.click('button:has-text("Delete this workout")');
+  }],
+  ["/member/fitness/mine/garage-day/1", async () => {
+    await t.go("/member/fitness/mine/garage-day/1");
+    await t.page.waitForSelector(".lift-form");
+  }],
+  ["/member/fitness/build/garage-day (notes open, a name missing)", async () => {
+    await t.go("/member/fitness/build/garage-day");
+    await t.page.waitForSelector(".build-rows li");
+    await t.page.click('button:has-text("Add an exercise")');
+    await t.page.$$eval("form details", (ds) => ds.forEach((d) => { d.open = true; }));
+    await t.page.fill("form input >> nth=0", "");
+    await t.page.click("form .btn-red");
+    await t.page.waitForSelector("form [role=alert]");
+  }],
   ["/member/fitness/exercises", async () => {
     await t.go("/member/fitness/exercises");
     await t.page.waitForSelector("ul.sent li");
@@ -1261,9 +1318,18 @@ const memberSteps = (t) => [
     await t.go("/member/practice/sit");
     await t.page.waitForSelector(".ls-slide");
   }],
+  ["/member/practice/recall (what it means, a draft, with a video)", async () => {
+    await t.go("/member/practice/recall");
+    await t.page.waitForSelector("#about-h");
+  }],
   ["/member/practice/down (no lesson yet)", async () => {
     await t.go("/member/practice/down");
     await t.page.waitForSelector("#level-h");
+  }],
+  ["/member/dog (adding the dog's photo)", async () => {
+    await t.go("/member/dog");
+    await t.page.click(".dog-photo-head button");
+    await pickPhoto(t.page, ".dog-photo .photo-controls input[type=range]");
   }],
   ["/member/dog (fixing a receipt)", async () => {
     await t.go("/member/dog");

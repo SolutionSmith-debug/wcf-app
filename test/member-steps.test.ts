@@ -31,6 +31,11 @@ describe("the To do list on My steps", () => {
     ]);
   });
 
+  it("opens with a message from WCF nobody has read, even before something late", () => {
+    expect(kinds({ unread: 2, reminders: [record("Ranger", "Rabies", "2026-12-01", -23)] })).toEqual(["message", "record"]);
+    expect(kinds({ unread: 0 })).toEqual([]);
+  });
+
   it("a make-up's day is the Eastern one, and one without a due time is still listed", () => {
     expect(memberSteps({ nights: [makeup(1, "2026-12-26T04:59:00Z")] }, TODAY)).toMatchObject([{ due: "2026-12-25", week: 1 }]);
     expect(memberSteps({ nights: [makeup(1, null), makeup(3, "not a time")] }, TODAY)).toMatchObject([{ due: null, week: 1 }, { due: null, week: 3 }]);
