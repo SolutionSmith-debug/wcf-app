@@ -4,6 +4,7 @@
 //   GET  /:id/ways      who it is about and which ways are open to them
 //   POST /:id/message   {way: "email"|"app", text, key}: send it, and log the try on the follow-up
 //   POST /:id/call      {result: "voicemail"|"no_answer", note}: log a call that didn't get through
+//   POST /:id/emails    {do: "stop"|"start"}: the automatic emails to someone staff couldn't reach (Salesforce sends those, WCF_OutreachRetry)
 //
 // Runs as the signed-in staff member through WCF_AppReach: only someone who may work that follow-up sees how to reach the
 // person or writes to them. A message or a missed call is a try. It never changes the follow-up's status, so it never closes one.
@@ -25,7 +26,7 @@ import { handleSfError, jsonObject, requireAppWrite, requireSession, validId, ty
 import { deliver, sendMail } from "./mail";
 import { sampleArrives } from "./member-from-wcf";
 import { cleanEmail } from "./member-store";
-import { mockReach, mockTried } from "./mock";
+import { mockEmails, mockReach, mockTried } from "./mock";
 import { SalesforceError, apex } from "./salesforce";
 import { audit } from "./session";
 import type { Env, Vars, WorkItem } from "./types";
@@ -182,6 +183,19 @@ reach.post("/:id/call", requireAppWrite, async (c) => {
     return c.json({ item });
   } catch (e) {
     await note(c, "outreach.call", id, denied(e), why(e));
+    return trouble(c, e);
+  }
+});
+
+reach.post("/:id/emails", requireAppWrite, async (c) => {
+  const id = c.req.param("id"), b = await jsonObject(c), what = b?.do;
+  if (!validId(c, id) || !b || Object.keys(b).length !== 1 || (what !== "stop" && what !== "start")) return c.json({ error: "bad_request" }, 400);
+  try {
+    const item = mock(c) ? mockEmails(id, what) : cleanItem(obj(await apex<unknown>(c.env, c.get("session"), "POST", "/emails", undefined, { id, do: what }, BASE)).item);
+    await note(c, "outreach.emails", id, "ok", what);
+    return c.json({ item });
+  } catch (e) {
+    await note(c, "outreach.emails", id, denied(e), `${what}, ${why(e)}`);
     return trouble(c, e);
   }
 });

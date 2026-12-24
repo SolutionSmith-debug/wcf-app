@@ -32,7 +32,7 @@ describe("sample-data mode (localhost only)", () => {
     expect(s.sampleData).toBe(true);
 
     const home = await (await call(mockEnv, `${LOCAL}/api/home`, { cookie: ck })).json<{ tiles: { key: string; count: number }[]; work: { priority: number }[] }>();
-    expect(home.tiles.find((t) => t.key === "risk")?.count).toBe(2);
+    expect(home.tiles.find((t) => t.key === "risk")?.count).toBe(3);
     expect(home.work[0].priority).toBe(1);
 
     const work = await (await call(mockEnv, `${LOCAL}/api/work?filter=k9`, { cookie: ck })).json<{ items: { track: string }[] }>();
@@ -47,7 +47,7 @@ describe("sample-data mode (localhost only)", () => {
     });
     expect(upd.status).toBe(200);
     const after = await (await call(mockEnv, `${LOCAL}/api/work?filter=interest`, { cookie: ck })).json<{ items: unknown[] }>();
-    expect(after.items.length).toBe(1);
+    expect(after.items.length).toBe(2);
   });
 
   it("validates input", async () => {
@@ -177,9 +177,11 @@ describe("sample-data mode (localhost only)", () => {
     expect((await get("/api/summary/resiliency")).days).toBe(1); // daily unless asked
     // The weekly period moves outreach from "earlier" to "recorded"; nobody is listed twice.
     const weekly = await get("/api/summary/resiliency?days=7");
-    expect(daily.updated.rows.length).toBe(0);
-    expect(daily.earlier.rows.map((r) => r.name)).toEqual(["Dana Whitfield"]);
-    expect(weekly.updated.rows.map((r) => r.name)).toEqual(["Dana Whitfield"]);
+    expect(daily.updated.rows.map((r) => r.name)).toEqual(["Jordan Reyes"]);
+    expect(daily.earlier.rows.map((r) => r.name)).toEqual(["Dana Whitfield", "Marcus Bell"]);
+    expect(weekly.updated.rows.map((r) => r.name)).toEqual(["Dana Whitfield", "Marcus Bell", "Jordan Reyes"]);
+    // Someone staff couldn't reach is listed whatever the period, high-risk first.
+    for (const d of [daily, weekly]) expect(d.unreached.rows.map((r) => r.name)).toEqual(["Marcus Bell", "Jordan Reyes"]);
     expect(weekly.earlier.rows.length).toBe(0);
 
     const dog = await get("/api/summary/service-dog?days=7");

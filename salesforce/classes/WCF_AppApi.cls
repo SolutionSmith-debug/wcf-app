@@ -6,7 +6,7 @@
  *   GET  /services/apexrest/wcfapp/v1/home
  *   GET  /services/apexrest/wcfapp/v1/work?filter=all|overdue|risk|interest|k9|community
  *   GET  /services/apexrest/wcfapp/v1/person?id=<Contact Id>
- *   GET  /services/apexrest/wcfapp/v1/work?filter=mine|unassigned|calls   (also)
+ *   GET  /services/apexrest/wcfapp/v1/work?filter=mine|unassigned|calls|unreached   (also)
  *   GET  /services/apexrest/wcfapp/v1/staff                     people who can be assigned (WCF_App_User holders)
  *   GET  /services/apexrest/wcfapp/v1/scores?id=<Contact Id>    one person's score totals: the score viewer only (WCF_AppSafety)
  *   GET  /services/apexrest/wcfapp/v1/intake | resiliency | k9 | systems   section pages (WCF_AppViews)
@@ -40,10 +40,10 @@ global with sharing class WCF_AppApi {
     public static final Set<String> COMMUNITY = new Set<String>{ 'Website Inquiry', 'Volunteer Application', 'Partnership Inquiry' };
     /** A member pressed "Ask WCF to call me" in the app (WCF_MemberApi). Not crisis care: the app shows the crisis line beside it. */
     public static final String REASON_CALL = 'Call Request';
-    public static final Set<String> FILTERS = new Set<String>{ 'all', 'overdue', 'risk', 'interest', 'k9', 'community', 'mine', 'unassigned', 'calls' };
+    public static final Set<String> FILTERS = new Set<String>{ 'all', 'overdue', 'risk', 'interest', 'k9', 'community', 'mine', 'unassigned', 'calls', 'unreached' };
     public static final Set<String> WRITE_STATUSES = new Set<String>{ WCF_Outreach.CONTACTED, WCF_Outreach.COMPLETE, WCF_Outreach.UNREACHABLE };
-    static final String OFIELDS = 'SELECT Id, Name, Reason__c, Status__c, Opened_On__c, Last_Update_On__c, Last_Update_By__c, '
-        + 'Log__c, Contact__c, Contact__r.Name, Assigned_To__c, Assigned_To__r.Name, Follow_Up_On__c FROM WCF_Outreach__c ';
+    @TestVisible static final String OFIELDS = 'SELECT Id, Name, Reason__c, Status__c, Opened_On__c, Last_Update_On__c, Last_Update_By__c, '
+        + 'Log__c, Contact__c, Contact__r.Name, Assigned_To__c, Assigned_To__r.Name, Follow_Up_On__c, ' + WCF_OutreachRetry.FIELDS + ' FROM WCF_Outreach__c ';
 
     @HttpGet
     global static void doGet() {
@@ -134,7 +134,7 @@ global with sharing class WCF_AppApi {
             if (refused(o)) return;
             WCF_Outreach__c updated = WCF_Outreach.setStatus(o, status, UserInfo.getName(), note);
             if (updated == null) { send(400, err('bad_request')); return; }
-            send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(updated) });
+            send(200, new Map<String, Object>{ 'ok' => true, 'item' => item(loadAsUser(oid)) });   // read again: recording Unable to Reach also moves it to its group
         } catch (System.DmlException e) {
             send(400, err('rejected'));
         } catch (System.QueryException e) {
@@ -242,13 +242,13 @@ global with sharing class WCF_AppApi {
     }
 
     static List<WCF_Outreach__c> openOutreach() {
-        return Database.query(OFIELDS + 'WHERE ' + WCF_Outreach.OPEN_WHERE + ' ORDER BY Opened_On__c ASC LIMIT 500', AccessLevel.USER_MODE);
+        return Database.query(OFIELDS + 'WHERE ' + WCF_OutreachRetry.WORK_WHERE + ' ORDER BY Opened_On__c ASC LIMIT 500', AccessLevel.USER_MODE);
     }
 
     static Map<String, Object> home() {
         List<WCF_Outreach__c> open = openOutreach();
         List<Map<String, Object>> all = items(open, 'all', 500);
-        Integer risk = 0, overdue = 0, interest = 0, k9 = 0, community = 0, mine = 0, calls = 0;
+        Integer risk = 0, overdue = 0, interest = 0, k9 = 0, community = 0, mine = 0, calls = 0, unreached = 0;
         for (Map<String, Object> i : all) {
             String r = (String) i.get('reason');
             if (r == WCF_Outreach.REASON_RISK) risk++;
@@ -258,14 +258,16 @@ global with sharing class WCF_AppApi {
             if (i.get('track') == 'community') community++;
             if (i.get('overdue') == true) overdue++;
             if (i.get('mine') == true) mine++;
+            if (i.get('trying') != null) unreached++;
         }
         List<Map<String, Object>> top = new List<Map<String, Object>>();
         for (Integer k = 0; k < Math.min(10, all.size()); k++) top.add(all[k]);
         Boolean flags = WCF_AppSafety.canSeeFlags();
         List<Object> tiles = new List<Object>{ tile('mine', 'Assigned to me', mine, 'Open follow-ups you have claimed or been given', 'mine') };
         // Only staff with a response duty see that high-risk follow-ups exist at all.
-        if (flags) tiles.add(tile('risk', 'High-risk follow-ups', risk, 'Open high-risk outreach: not yet contacted, or contacted and not closed', 'risk'));
+        if (flags) tiles.add(tile('risk', 'High-risk follow-ups', risk, 'Open high-risk outreach: not yet contacted, not reached, or contacted and not closed', 'risk'));
         tiles.add(tile('overdue', 'Overdue', overdue, 'Past its follow-up date, or not contacted yet: high-risk after 1 day, everything else after 2 days', 'overdue'));
+        tiles.add(tile('unreached', 'Couldn\'t reach', unreached, 'Staff tried and couldn\'t reach them. They stay here until someone does', 'unreached'));
         // Someone on a track gets their own track's tiles; a tile that is always 0 would only mislead.
         if (!WCF_AppTracks.closed(WCF_AppTracks.RESILIENCY)) {
             tiles.add(tile('calls', 'Asked for a call', calls, 'Members who pressed "Ask WCF to call me" in the app', 'calls'));
@@ -300,12 +302,14 @@ global with sharing class WCF_AppApi {
 
     public static Boolean overdue(WCF_Outreach__c o) {
         Boolean open = o.Status__c == WCF_Outreach.PENDING || (o.Reason__c == WCF_Outreach.REASON_RISK && o.Status__c == WCF_Outreach.CONTACTED);
+        open = open || WCF_OutreachRetry.inGroup(o);
         if (o.Follow_Up_On__c != null) return open && o.Follow_Up_On__c < todayEt();   // a set date replaces the age rule
         if (o.Status__c != WCF_Outreach.PENDING) return false;
         return ageDays(o) > (o.Reason__c == WCF_Outreach.REASON_RISK ? 1 : 2);
     }
 
     static String nextAction(WCF_Outreach__c o) {
+        if (WCF_OutreachRetry.inGroup(o)) return o.Retry_State__c == WCF_OutreachRetry.DECIDE ? 'Decide what to do next' : 'Try calling again';
         if (o.Reason__c == WCF_Outreach.REASON_RISK) return o.Status__c == WCF_Outreach.CONTACTED ? 'Finish the follow-up call' : 'Call today';
         if (o.Reason__c == WCF_Outreach.REASON_SERVICE_DOG) return 'Call the applicant about next steps';
         if (o.Reason__c == WCF_Outreach.REASON_INTEREST) return 'Welcome call and intake reminder';
@@ -324,7 +328,8 @@ global with sharing class WCF_AppApi {
             'ageDays' => ageDays(o), 'overdue' => overdue(o), 'nextAction' => nextAction(o),
             'assignedToId' => o.Assigned_To__c, 'assignedToName' => o.Assigned_To__r == null ? null : o.Assigned_To__r.Name,
             'mine' => o.Assigned_To__c != null && o.Assigned_To__c == UserInfo.getUserId(),
-            'followUpOn' => o.Follow_Up_On__c == null ? null : String.valueOf(o.Follow_Up_On__c)
+            'followUpOn' => o.Follow_Up_On__c == null ? null : String.valueOf(o.Follow_Up_On__c),
+            'trying' => WCF_OutreachRetry.trying(o)
         };
     }
 
@@ -396,7 +401,8 @@ global with sharing class WCF_AppApi {
                 || (f == 'community' && t == 'community')
                 || (f == 'mine' && o.Assigned_To__c != null && o.Assigned_To__c == UserInfo.getUserId())
                 || (f == 'unassigned' && o.Assigned_To__c == null)
-                || (f == 'calls' && o.Reason__c == REASON_CALL);
+                || (f == 'calls' && o.Reason__c == REASON_CALL)
+                || (f == 'unreached' && WCF_OutreachRetry.inGroup(o));
             if (keep) s.add(new ItemSort(item(o)));
         }
         s.sort();
@@ -445,11 +451,11 @@ global with sharing class WCF_AppApi {
             List<String> log = String.isBlank(o.Log__c) ? new List<String>() : o.Log__c.split('\n');
             List<String> newest = new List<String>();
             for (Integer k = log.size() - 1; k >= 0; k--) if (String.isNotBlank(log[k])) newest.add(log[k]);
-            Boolean open = o.Status__c == WCF_Outreach.PENDING || (o.Reason__c == WCF_Outreach.REASON_RISK && o.Status__c == WCF_Outreach.CONTACTED);
+            Boolean open = o.Status__c == WCF_Outreach.PENDING || (o.Reason__c == WCF_Outreach.REASON_RISK && o.Status__c == WCF_Outreach.CONTACTED) || WCF_OutreachRetry.inGroup(o);
             outs.add(new Map<String, Object>{
                 'id' => o.Id, 'ref' => o.Name, 'reason' => o.Reason__c, 'status' => o.Status__c,
                 'openedOn' => iso(o.Opened_On__c), 'lastUpdateOn' => iso(o.Last_Update_On__c), 'lastUpdateBy' => o.Last_Update_By__c,
-                'log' => newest, 'open' => open,
+                'log' => newest, 'open' => open, 'trying' => WCF_OutreachRetry.trying(o),
                 'assignedToId' => o.Assigned_To__c, 'assignedToName' => o.Assigned_To__r == null ? null : o.Assigned_To__r.Name,
                 'followUpOn' => o.Follow_Up_On__c == null ? null : String.valueOf(o.Follow_Up_On__c)
             });

@@ -21,7 +21,7 @@ public with sharing class WCF_AppReports {
         WCF_Inquiry.REASON_PARTNER, WCF_Inquiry.REASON_VOLUNTEER };
     static final String OUT_FIELDS = 'SELECT Id, Name, Reason__c, Status__c, Opened_On__c, Last_Update_On__c, Last_Update_By__c, '
         + 'Follow_Up_On__c, Assigned_To__r.Name, Contact__c, Contact__r.Name, Contact__r.Email, Contact__r.MobilePhone, '
-        + 'Contact__r.Phone, Contact__r.HomePhone';
+        + 'Contact__r.Phone, Contact__r.HomePhone, ' + WCF_OutreachRetry.FIELDS;
     static final String COMMUNITY_FIELDS = ', Details__c, Lead__c, Lead__r.Name, Lead__r.Email, Lead__r.MobilePhone, Lead__r.Phone';
 
     /** days: 1 = since yesterday, 7 = the last 7 days. Both start at midnight Eastern. */
@@ -415,6 +415,17 @@ public with sharing class WCF_AppReports {
     static void history(Map<String, Object> out, Set<String> reasons, Boolean include, String extra, DateTime since, Date today) {
         DateTime floor = midnightEt(today.addDays(-HISTORY_DAYS));
         String q = OUT_FIELDS + extra + ' FROM WCF_Outreach__c WHERE Reason__c ' + (include ? 'IN' : 'NOT IN') + ' :reasons AND ';
+        // Couldn't be reached yet: their own list, whenever it was recorded, high-risk first (Seth, Dec 24 2026: "not fall off reporting entirely").
+        try {
+            List<Object> first = new List<Object>(), rest = new List<Object>();
+            for (WCF_Outreach__c o : Database.query(q + WCF_OutreachRetry.GROUP_WHERE + ' ORDER BY Retry_Since__c LIMIT :MAX_ROWS', AccessLevel.USER_MODE)) {
+                if (WCF_AppSafety.hidden(o.Reason__c, o.Contact__c)) continue;
+                List<Object> to = o.Reason__c == WCF_Outreach.REASON_RISK ? first : rest;
+                to.add(extra == '' ? outRow(o, today) : communityRow(o, today, false));
+            }
+            first.addAll(rest);
+            out.put('unreached', block(first));
+        } catch (Exception e) { out.put('unreached', unavailable()); }
         try {
             List<Object> rows = new List<Object>();
             for (WCF_Outreach__c o : Database.query(q + 'Last_Update_On__c >= :since ORDER BY Last_Update_On__c DESC LIMIT :MAX_ROWS', AccessLevel.USER_MODE))
@@ -500,7 +511,8 @@ public with sharing class WCF_AppReports {
         r.put('reason', o.Reason__c);
         r.put('owner', o.Assigned_To__r == null ? null : o.Assigned_To__r.Name);
         r.put('overdue', WCF_AppApi.overdue(o));
-        r.put('open', o.Status__c == WCF_Outreach.PENDING || (o.Reason__c == WCF_Outreach.REASON_RISK && o.Status__c == WCF_Outreach.CONTACTED));
+        r.put('open', o.Status__c == WCF_Outreach.PENDING || (o.Reason__c == WCF_Outreach.REASON_RISK && o.Status__c == WCF_Outreach.CONTACTED) || WCF_OutreachRetry.inGroup(o));
+        r.put('trying', WCF_OutreachRetry.trying(o));
         return r;
     }
 

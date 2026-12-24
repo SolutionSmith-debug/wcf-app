@@ -9,7 +9,7 @@ import { OUTREACH_STATUSES, type IntakeData, type OutreachEntry, type PersonRow 
 const NOW = Date.parse("2026-12-23T15:00:00Z"), TODAY = "2026-12-23";
 const entry = (id: string, x: Partial<OutreachEntry> = {}): OutreachEntry => ({
   id, ref: id, reason: "New Interest", status: "Pending Outreach", openedOn: "2026-12-23T12:00:00Z", lastUpdateOn: null, lastUpdateBy: null,
-  log: [], open: true, assignedToId: null, assignedToName: null, followUpOn: null, ...x,
+  log: [], open: true, assignedToId: null, assignedToName: null, followUpOn: null, trying: null, ...x,
 });
 const row = (personId: string, date: string | null, x: Partial<PersonRow> = {}): PersonRow => ({ personId, name: `Person ${personId}`, status: "", date, days: 1, ...x });
 const block = (...rows: PersonRow[]) => ({ available: true, count: rows.length, rows });
@@ -20,10 +20,10 @@ describe("follow-ups in plain words", () => {
   it("offers exactly what Salesforce can save", () => {
     expect(OUTCOMES.map((o) => o.value).sort()).toEqual([...OUTREACH_STATUSES].sort());
   });
-  it("says what saving does: only a high-risk follow-up stays open after reaching the person", () => {
+  it("says what saving does: a high-risk follow-up stays open after reaching the person, and nobody drops off after not reaching them", () => {
     expect(outcomeEffect("Contacted", "High-Risk Result")).toContain("stays open");
     expect(outcomeEffect("Contacted", "New Interest")).toBe("This closes the follow-up.");
-    for (const reason of ["High-Risk Result", "New Interest"]) expect(outcomeEffect("Unable to Reach", reason)).toContain("This closes the follow-up.");
+    for (const reason of ["High-Risk Result", "New Interest"]) expect(outcomeEffect("Unable to Reach", reason)).toContain("stays open");
   });
   it("words a status by whether the follow-up is still open, and leaves an unknown value readable", () => {
     expect(statusWords("Contacted", true)).toBe("contacted, not finished");

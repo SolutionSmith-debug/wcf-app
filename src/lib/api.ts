@@ -80,6 +80,9 @@ export const api = {
   reachWays: (id: string) => req<ReachWays>(`/api/outreach/${encodeURIComponent(id)}/ways`),
   reachMessage: (id: string, way: ReachWay, text: string, key: string) =>
     req<ReachSent>(`/api/outreach/${encodeURIComponent(id)}/message`, { method: "POST", body: JSON.stringify({ way, text, key }) }),
+  /** Stop the automatic emails to someone staff couldn't reach, or start them again. */
+  reachEmails: (id: string, what: "stop" | "start") =>
+    req<{ item: WorkItem }>(`/api/outreach/${encodeURIComponent(id)}/emails`, { method: "POST", body: JSON.stringify({ do: what }) }),
   reachCall: (id: string, result: CallResult, note: string) =>
     req<{ item: WorkItem }>(`/api/outreach/${encodeURIComponent(id)}/call`, { method: "POST", body: JSON.stringify({ result, note }) }),
   staff: () => req<{ staff: StaffMember[] }>("/api/staff"),

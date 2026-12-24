@@ -7,6 +7,7 @@
 
 import { apex, SalesforceError } from "./salesforce";
 import { isTrackKey, type TrackKey } from "../src/lib/tracks";
+import { TRYING_WHY, type Trying } from "../src/lib/trying";
 import { mockAssign, mockFollowUp, mockHome, mockIntake, mockK9, mockPerson, mockResiliency, mockScores, mockSearch, mockStaff, mockSummary, mockSystems, mockUpdateOutreach, mockWork } from "./mock";
 import type {
   Block, CheckinRow, Cohort, DogApp, Env, HomeData, IntakeData, K9Data, OutreachEntry, OutreachStatus, PersonData, PersonRow,
@@ -171,6 +172,18 @@ export function cleanItem(x: unknown): WorkItem {
     followUpOn: ymdOrNull(o.followUpOn),
     phone: strOrNull(o.phone, 40),
     email: strOrNull(o.email, 254),
+    trying: cleanTrying(o.trying),
+  };
+}
+
+/** Where someone staff couldn't reach stands (WCF_OutreachRetry.trying). Anything else reads as "not in that group". */
+export function cleanTrying(x: unknown): Trying | null {
+  const o = obj(x), state = o.state;
+  if (state !== "emailing" && state !== "stopped" && state !== "decide") return null;
+  const few = (v: unknown, least: number) => Math.min(99, Math.max(least, Math.floor(num(v))));
+  return {
+    state, why: TRYING_WHY.find((w) => w === o.why) ?? null, since: strOrNull(o.since, 40), sent: few(o.sent, 0), most: few(o.most, 1), days: few(o.days, 1),
+    on: o.on === true, lastOn: ymdOrNull(o.lastOn), nextOn: ymdOrNull(o.nextOn),
   };
 }
 
@@ -263,6 +276,7 @@ function cleanOutreach(x: unknown): OutreachEntry {
     lastUpdateBy: strOrNull(o.lastUpdateBy, 80),
     log: arr(o.log).slice(0, 200).map((l) => str(l, 1200)),
     open: o.open === true,
+    trying: cleanTrying(o.trying),
     assignedToId: idOrNull(o.assignedToId),
     assignedToName: strOrNull(o.assignedToName, 120),
     followUpOn: ymdOrNull(o.followUpOn),
@@ -454,7 +468,7 @@ function cleanSumOutreach(x: unknown, instanceUrl: string): SumOutreach {
   return {
     ...cleanSumPerson(x),
     outreachId: idOrNull(o.outreachId) ?? "", ref: str(o.ref, 40), reason: str(o.reason, 80), owner: strOrNull(o.owner, 120),
-    overdue: o.overdue === true, open: o.open === true, details: strOrNull(o.details, 300),
+    overdue: o.overdue === true, open: o.open === true, details: strOrNull(o.details, 300), trying: cleanTrying(o.trying),
     // Built here from the Id, so the link can only point at the user's own org.
     leadUrl: lead ? `${instanceUrl}/lightning/r/Lead/${encodeURIComponent(lead)}/view` : null,
   };
@@ -518,7 +532,7 @@ export function cleanSummary(x: unknown, program: SummaryProgram, days: SummaryD
   const o = obj(x);
   const out = (k: string) => cleanBlock(o[k], (r) => cleanSumOutreach(r, instanceUrl));
   const base = {
-    asOf: str(o.asOf, 40), days, since: ymdOrNull(o.since), updated: out("updated"), earlier: out("earlier"),
+    asOf: str(o.asOf, 40), days, since: ymdOrNull(o.since), updated: out("updated"), earlier: out("earlier"), unreached: out("unreached"),
     formErrors: cleanBlock(o.formErrors, (f) => {
       const r = obj(f);
       return { id: idOrNull(r.id) ?? "", ref: str(r.ref, 40), receivedOn: strOrNull(r.receivedOn, 40), form: strOrNull(r.form, 120), status: strOrNull(r.status, 40) };
