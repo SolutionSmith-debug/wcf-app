@@ -131,7 +131,17 @@ describe("sample-data mode (localhost only)", () => {
     expect(intake.invited.rows.some((r) => r.possibleDuplicate)).toBe(true);
     const search = (q: unknown, write = true) => call(mockEnv, `${LOCAL}/api/people`, { method: "POST", cookie: ck, write, body: JSON.stringify({ q }) });
     const found = await (await search("okafor")).json<{ people: { name: string }[] }>();
-    expect(found.people.map((p) => p.name)).toEqual(["Tom Okafor", "Thomas Okafor"]);
+    expect(found.people.map((p) => p.name)).toEqual(["Thomas Okafor", "Tom Okafor"]);
+    // Search as you type: names from the first letter, email and phone from the second, what starts with it first.
+    type Row = { name: string; by: string; phone: string | null };
+    const names = async (q: string) => (await (await search(q)).json<{ people: Row[] }>()).people;
+    const d = await names("d");
+    expect(d[0].name).toBe("Dana Whitfield");
+    expect(d.every((p) => p.by === "name" && p.name.split(" ").some((w) => w.startsWith("D")))).toBe(true);
+    expect((await names("tokaf"))[0]).toMatchObject({ name: "Tom Okafor", by: "email", phone: null });
+    expect((await names("555010-88"))[0]).toMatchObject({ name: "Dana Whitfield", by: "phone", phone: "(555) 010-8812" });
+    expect(await names("5")).toEqual([]);
+    for (const none of ["", "  ", "-", "x".repeat(81)]) expect((await search(none)).status, none).toBe(400);
     expect((await search("okafor", false)).status).toBe(403);
     expect((await search(5)).status).toBe(400);
     expect((await call(mockEnv, `${LOCAL}/api/people?q=okafor`, { cookie: ck })).status).toBe(404); // no GET: search text never in a URL
@@ -145,7 +155,6 @@ describe("sample-data mode (localhost only)", () => {
     expect(sys.admin).toBe(true);
     expect(sys.watch.feeds.find((f) => f.key === "zoom")?.state).toBe("quiet");
     expect(sys.appLog.some((r) => r.action === "login" && r.actor === "Sample Staff")).toBe(true);
-    expect((await search("a")).status).toBe(400);
     expect((await search("x".repeat(81))).status).toBe(400);
     expect((await call(mockEnv, `${LOCAL}/api/resiliency`)).status).toBe(401);
   });

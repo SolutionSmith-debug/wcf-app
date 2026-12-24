@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { api, errorText } from "../lib/api";
 import { eventErrorText, eventsApi } from "../lib/events-api";
 import type { HoursLog, VolunteerMatches, VolunteerOptions } from "../lib/events-types";
 import { addDays, dueDate, shortDate, timeOfDay, todayEt } from "../lib/format";
 import { onLink, volunteersHref, type VolunteersView } from "../lib/router";
-import type { SearchData } from "../lib/types";
 import { NOWHERE, areaName, stateOf } from "../lib/volunteer-areas";
 import { FirstRows } from "../components/FirstRows";
+import { PersonFind, whyFound } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
 import { SkillsMap } from "../components/volunteers/SkillsMap";
 import { HoursForm, hoursText } from "./CheckInPage";
@@ -96,8 +95,6 @@ const howText = (m: string | null) => (m === "Scan" ? "pass scanned" : m === "Ta
 /** Hours someone gave on a past day: find the person, pick the event and day, give the hours. */
 function AddHours({ log, onSaved }: { log: HoursLog; onSaved: (l: HoursLog) => void }) {
   const today = log.today ?? todayEt();
-  const [text, setText] = useState("");
-  const [found, setFound] = useState<{ data: SearchData | null; err: string | null }>({ data: null, err: null });
   const [who, setWho] = useState<{ id: string; name: string } | null>(null);
   const [eventId, setEventId] = useState("");
   const [day, setDay] = useState(today);
@@ -105,13 +102,6 @@ function AddHours({ log, onSaved }: { log: HoursLog; onSaved: (l: HoursLog) => v
   const [said, setSaid] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const search = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = text.trim();
-    if (q.length < 2) return setFound({ data: null, err: "Type at least 2 letters or numbers to search." });
-    setFound({ data: null, err: null });
-    api.people(q).then((data) => setFound({ data, err: null })).catch((x) => setFound({ data: null, err: errorText(x) }));
-  };
   const pickEvent = (id: string) => {
     setEventId(id);
     const ev = log.events.find((x) => x.id === id);
@@ -128,8 +118,6 @@ function AddHours({ log, onSaved }: { log: HoursLog; onSaved: (l: HoursLog) => v
       onSaved(await eventsApi.addHours(who.id, eventId, day, hours));
       setSaid(`${hoursText(hours)} added for ${who.name} on ${shortDate(day)}.`);
       setWho(null);
-      setFound({ data: null, err: null });
-      setText("");
     } catch (e) {
       setErr(eventErrorText(e));
     } finally {
@@ -142,26 +130,14 @@ function AddHours({ log, onSaved }: { log: HoursLog; onSaved: (l: HoursLog) => v
       {who ? (
         <p className="picked">Volunteer: <strong>{who.name}</strong> <button type="button" className="link-btn" onClick={() => setWho(null)}>Change</button></p>
       ) : (
-        <>
-          <form className="search" role="search" onSubmit={search}>
-            <label htmlFor="hours-q">Find the volunteer</label>
-            <div className="search-row">
-              <input id="hours-q" type="search" value={text} maxLength={80} autoComplete="off" placeholder="Name, email or phone" onChange={(x) => setText(x.target.value)} />
-              <button type="submit" className="btn-line">Search</button>
-            </div>
-          </form>
-          {found.err && <p className="error" role="alert">{found.err}</p>}
-          {found.data && (found.data.people.length === 0 ? <p className="empty">No one found. Add new volunteers in Salesforce, or as a walk-in at an event.</p> : (
-            <ul className="rows">
-              {found.data.people.map((p) => (
-                <li key={p.id} className="vol-row">
-                  <div className="vol-who"><span className="vol-name">{p.name}</span><span className="row-meta">{[p.place, p.status].filter(Boolean).join(" · ")}</span></div>
-                  <div className="vol-acts"><button type="button" className="btn-line" aria-label={`Pick ${p.name}`} onClick={() => setWho({ id: p.id, name: p.name })}>Pick</button></div>
-                </li>
-              ))}
-            </ul>
-          ))}
-        </>
+        <PersonFind id="hours-q" label="Find the volunteer" none="Add new volunteers in Salesforce, or as a walk-in at an event." rowClass="vol-row">
+          {(p, name) => (
+            <>
+              <div className="vol-who"><span className="vol-name">{name}</span><span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span></div>
+              <div className="vol-acts"><button type="button" className="btn-line" aria-label={`Pick ${p.name}`} onClick={() => setWho({ id: p.id, name: p.name })}>Pick</button></div>
+            </>
+          )}
+        </PersonFind>
       )}
       <div className="walkin-grid">
         <div className="field">

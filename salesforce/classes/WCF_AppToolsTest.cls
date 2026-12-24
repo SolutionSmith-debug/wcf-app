@@ -88,7 +88,10 @@ private class WCF_AppToolsTest {
         System.assertEquals('ZZTEST Toolsdog', dog.get('name'));
         System.assertEquals('Zz ToolsDan', dog.get('handlerName'));
         System.assertEquals(contactOf('ToolsDan'), (Id) dog.get('handlerId'));
-        System.assertEquals(400, call('POST', 'find', null, new Map<String, Object>{ 'q' => 'a' }).get('_status'));
+        // One letter: names that start with it, so not "ZZTEST Toolsdog" for a T.
+        Map<String, Object> t = call('POST', 'find', null, new Map<String, Object>{ 'q' => 't' });
+        System.assertEquals('Tools Test Cohort', ((Map<String, Object>) ((List<Object>) t.get('cohorts'))[0]).get('name'));
+        for (Object o : (List<Object>) t.get('dogs')) System.assertNotEquals('ZZTEST Toolsdog', ((Map<String, Object>) o).get('name'));
         System.assertEquals(400, call('POST', 'find', null, new Map<String, Object>{ 'q' => '%%' }).get('_status'));
         System.assertEquals(400, call('POST', 'find', null, new Map<String, Object>()).get('_status'));
         // A wildcard is taken literally: "%" matches no cohort named "Tools...".

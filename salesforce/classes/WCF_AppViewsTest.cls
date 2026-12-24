@@ -153,9 +153,41 @@ private class WCF_AppViewsTest {
         Map<String, Object> r = call('people', new Map<String, String>{ 'q' => 'ViewsMember' });
         System.assertEquals(200, r.get('_status'));
         System.assertEquals(1, ((List<Object>) r.get('people')).size());
-        System.assertEquals(400, call('people', new Map<String, String>{ 'q' => 'a' }).get('_status'));
         System.assertEquals(400, call('people', new Map<String, String>{ 'q' => '(*)' }).get('_status'));
+        System.assertEquals(400, call('people', new Map<String, String>{ 'q' => ' ' }).get('_status'));
         System.assertEquals(400, call('people', null).get('_status'));
+    }
+
+    static List<Object> found(String q) { return (List<Object>) call('people', new Map<String, String>{ 'q' => q }).get('people'); }
+    static Object at(List<Object> rows, Integer i, String key) { return ((Map<String, Object>) rows[i]).get(key); }
+
+    @IsTest static void searchAsYouType() {
+        insert new List<Contact>{
+            new Contact(FirstName = 'Quill', LastName = 'Viewsaaa'),
+            new Contact(FirstName = 'Abe', LastName = 'Quillviews'),
+            new Contact(FirstName = 'Bea', LastName = 'Viewsqu', MobilePhone = '(954) 555-0151', Email = 'quill.b@example.com')
+        };
+        Contact bea = [SELECT Id FROM Contact WHERE LastName = 'Viewsqu'];
+        Test.setFixedSearchResults(new List<Id>{ bea.Id });
+
+        List<Object> one = found('q');
+        System.assertEquals(2, one.size(), 'one letter: names only, never the index');
+        System.assertEquals('Quill Viewsaaa', at(one, 0, 'name'), 'names that start with it come first');
+        System.assertEquals('Abe Quillviews', at(one, 1, 'name'), 'then last names');
+
+        List<Object> two = found('qu');
+        System.assertEquals(3, two.size(), 'nobody twice');
+        System.assertEquals('Bea Viewsqu', at(two, 2, 'name'), 'then what the index found');
+        System.assertEquals('Quill Viewsaaa', at(found('quill v'), 0, 'name'), 'a first name and the start of a last one');
+
+        List<Object> phone = found('+1 (954) 555-01');
+        System.assertEquals(1, phone.size());
+        System.assertEquals('phone', at(phone, 0, 'by'));
+        System.assertEquals('(954) 555-0151', at(phone, 0, 'phone'));
+        System.assertEquals(0, found('9').size(), 'a phone number needs two');
+        // A wildcard is just a character.
+        Test.setFixedSearchResults(new List<Id>());
+        System.assertEquals(0, found('q%').size());
     }
 
     @IsTest static void duplicateCheckWithNoMatches() {

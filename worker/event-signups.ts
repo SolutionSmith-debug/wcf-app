@@ -251,10 +251,11 @@ function sampleEvent(id: string) {
   }) };
 }
 function samplePeople(q: string, type: string | null) {
+  const t = q.toLowerCase(), named = (n: string) => (t.length === 1 ? n.split(" ").some((w) => w.startsWith(t)) : n.includes(t));
   const last = (p: string) => SAMPLE_SIGNUPS.filter((s) => s.p === p && s.state !== "canceled" && s.state !== "invited").map((s) => SAMPLE_EVENTS.find((e) => e.id === s.e)!).sort((a, b) => b.days - a.days);
   const rows = SAMPLE_PEOPLE.map((p) => ({ personId: p.id, name: p.name, events: last(p.id).length, came: SAMPLE_SIGNUPS.filter((s) => s.p === p.id && s.state === "came").length, hours: p.hours,
     last: last(p.id)[0]?.name ?? null, lastDay: last(p.id)[0] ? sampleDay(last(p.id)[0].days) : null, own: p.id === OWN, ...sampleFacts(p.id) }));
-  return { types: TYPES, people: rows.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()) && (!type || p.types.includes(type)))
+  return { types: TYPES, people: rows.filter((p) => named(p.name.toLowerCase()) && (!type || p.types.includes(type)))
     .sort((a, b) => (type ? b.great - a.great : 0) || String(b.lastDay).localeCompare(String(a.lastDay))) };
 }
 function samplePerson(id: string) {

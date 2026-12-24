@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
-import { api, errorText } from "../lib/api";
 import { eventErrorText, eventsApi, type WalkIn } from "../lib/events-api";
 import type { EventDetail, EventPerson, EventSummary } from "../lib/events-types";
 import { dueDate, timeOfDay, todayEt } from "../lib/format";
 import { onLink } from "../lib/router";
 import { useData } from "../lib/useData";
-import type { SearchData } from "../lib/types";
+import { PersonFind, whyFound } from "../components/PersonFind";
 import { PersonLink, Section } from "../components/Section";
 import "../styles/events.css";
 
@@ -282,22 +281,9 @@ type Act = (key: string, work: () => Promise<EventDetail>, done: (x: EventDetail
 
 /** People who didn't sign up: find them in Salesforce first, and only add someone new when they aren't there. */
 function WalkIns({ d, busy, act }: { d: EventDetail; busy: string | null; act: Act }) {
-  const [text, setText] = useState("");
-  const [found, setFound] = useState<{ data: SearchData | null; err: string | null; q: string }>({ data: null, err: null, q: "" });
   const [w, setW] = useState<WalkIn>({ firstName: "", lastName: "", email: "", phone: "" });
   const onList = new Set(d.people.filter((p) => p.came).map((p) => p.contactId));
   const id = d.event.id;
-
-  const search = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = text.trim();
-    if (q.length < 2) {
-      setFound({ data: null, err: "Type at least 2 letters or numbers to search.", q });
-      return;
-    }
-    setFound({ data: null, err: null, q });
-    api.people(q).then((data) => setFound({ data, err: null, q })).catch((x) => setFound({ data: null, err: errorText(x), q }));
-  };
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -313,36 +299,22 @@ function WalkIns({ d, busy, act }: { d: EventDetail; busy: string | null; act: A
 
   return (
     <Section id="walk-ins" title="Someone not on the list" hint="Search first, so nobody gets a second Salesforce record.">
-      <form className="search" role="search" onSubmit={search}>
-        <label htmlFor="walkin-q">Find a person</label>
-        <div className="search-row">
-          <input id="walkin-q" type="search" value={text} maxLength={80} autoComplete="off" placeholder="Name, email or phone" onChange={(x) => setText(x.target.value)} />
-          <button type="submit" className="btn-line">Search</button>
-        </div>
-      </form>
-      {found.err && <p className="error" role="alert">{found.err}</p>}
-      {found.data && (
-        found.data.people.length === 0
-          ? <p className="empty">No one found for &ldquo;{found.q}&rdquo;. Add them below.</p>
-          : (
-            <ul className="rows">
-              {found.data.people.map((p) => (
-                <li key={p.id} className="vol-row">
-                  <div className="vol-who">
-                    <span className="vol-name">{p.name}</span>
-                    <span className="row-meta">{[p.place, p.status].filter(Boolean).join(" · ")}</span>
-                  </div>
-                  <div className="vol-acts">
-                    {onList.has(p.id)
-                      ? <span className="row-meta">Checked in</span>
-                      : <button type="button" className="btn-red" disabled={busy !== null} aria-label={`Check in ${p.name}`}
-                          onClick={() => void act(p.id, () => eventsApi.checkIn(id, p.id, "Walk-in"), (x) => ({ text: `${x.last?.name ?? p.name} is checked in.`, undo: x.last ?? undefined }))}>Check in</button>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )
-      )}
+      <PersonFind id="walkin-q" label="Find a person" none="Add them below." rowClass="vol-row">
+        {(p, name) => (
+          <>
+            <div className="vol-who">
+              <span className="vol-name">{name}</span>
+              <span className="row-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span>
+            </div>
+            <div className="vol-acts">
+              {onList.has(p.id)
+                ? <span className="row-meta">Checked in</span>
+                : <button type="button" className="btn-red" disabled={busy !== null} aria-label={`Check in ${p.name}`}
+                    onClick={() => void act(p.id, () => eventsApi.checkIn(id, p.id, "Walk-in"), (x) => ({ text: `${x.last?.name ?? p.name} is checked in.`, undo: x.last ?? undefined }))}>Check in</button>}
+            </div>
+          </>
+        )}
+      </PersonFind>
 
       <form className="walkin-form" onSubmit={add} noValidate>
         <h3>New to WCF</h3>

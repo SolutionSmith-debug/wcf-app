@@ -339,6 +339,9 @@ details[open] > summary::before { content: "\2212"; }
 .search label { font-weight: 700; }
 .search-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .search input { flex: 1 1 220px; min-width: 0; }
+.search .hint { margin: 0; }
+/* The letters that match, in any search result. */
+mark.hit { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; font-weight: 700; }
 .dtable { border-collapse: collapse; width: 100%; font-size: 15px; }
 .dtable th, .dtable td { border-bottom: 1px solid var(--line); padding: 9px 12px 9px 0; text-align: left; vertical-align: top; }
 .dtable thead th { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border-bottom-color: var(--edge); vertical-align: bottom; }

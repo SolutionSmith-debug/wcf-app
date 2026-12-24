@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { api, errorText } from "../lib/api";
+import { api } from "../lib/api";
 import { onLink } from "../lib/router";
 import type { FindData } from "../lib/tools-types";
+import { useLiveSearch } from "../lib/useLiveSearch";
 import { Icon } from "./Icon";
+import { Hit, whyFound } from "./PersonFind";
 
 /** "/" opens search unless this is "off" (WCAG 2.1.4: a one-key shortcut can be turned off). Ctrl+K and Cmd+K always work. */
 const SLASH_KEY = "wcf.quickfind.slash";
 /** The key name printed on the search button: Command on a Mac, Ctrl elsewhere. Both always work. */
 const KEY_LABEL = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318 K" : "Ctrl K";
-const DEBOUNCE_MS = 250;
+
+/** The most people the quick search lists (cleanFind). */
+const PEOPLE_MAX = 8;
 
 function slashAllowed(): boolean {
   try { return localStorage.getItem(SLASH_KEY) !== "off"; } catch { return true; }
@@ -33,11 +37,9 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
   const input = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLElement | null>(null);
-  const seq = useRef(0);
   const [q, setQ] = useState("");
-  const [data, setData] = useState<FindData | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const { term, answer, busy } = useLiveSearch<FindData>(q, api.find);
+  const data = answer?.data ?? null, err = answer?.err ?? null, shown = answer?.q ?? "";
   const [slash, setSlash] = useState(slashAllowed);
   const ids = useId();
 
@@ -66,25 +68,8 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
     return () => document.removeEventListener("keydown", on);
   }, [slash, show]);
 
-  // Search as they type, after a short pause; an older answer never replaces a newer one.
-  const term = q.trim();
-  useEffect(() => {
-    const n = ++seq.current;
-    if (term.length < 2) { setData(null); setBusy(false); setErr(null); return; }
-    setBusy(true);
-    const t = setTimeout(() => {
-      api.find(term)
-        .then((d) => { if (n === seq.current) { setData(d); setErr(null); } })
-        .catch((e) => { if (n === seq.current) { setData(null); setErr(errorText(e)); } })
-        .finally(() => { if (n === seq.current) setBusy(false); });
-    }, DEBOUNCE_MS);
-    return () => clearTimeout(t);
-  }, [term]);
-
   const onClose = () => {
     setQ("");
-    setData(null);
-    setErr(null);
     const b = back.current;
     back.current = null;
     if (b && document.contains(b)) b.focus();
@@ -115,9 +100,10 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
   };
 
   const lower = term.toLowerCase();
-  const pageHits = term.length >= 2 ? pages.filter((p) => p.label.toLowerCase().includes(lower)) : [];
+  // One letter finds pages with a word that starts with it; more find any part.
+  const pageHits = !term ? [] : pages.filter((p) => { const l = p.label.toLowerCase(); return lower.length === 1 ? l.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(lower)) : l.includes(lower); });
   const total = data ? data.people.length + data.cohorts.length + data.dogs.length : 0;
-  const said = term.length < 2
+  const said = !term
     ? ""
     : busy ? "Searching…"
     : err ? ""
@@ -143,7 +129,7 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
               ref={input} id={`${ids}-q`} type="search" value={q} maxLength={80} autoComplete="off" spellCheck={false}
               onChange={(e) => setQ(e.target.value)} aria-describedby={`${ids}-hint`}
             />
-            <p id={`${ids}-hint`} className="hint">At least 2 letters or numbers. The down arrow moves to the results.</p>
+            <p id={`${ids}-hint`} className="hint">Results show as you type. Email and phone start at two letters or numbers. The down arrow moves to the results.</p>
           </form>
           <p className="find-count" role="status">{said}</p>
           {err && <p className="error" role="alert">{err}</p>}
@@ -157,17 +143,18 @@ export function QuickFind({ pages }: { pages: { href: string; label: string }[] 
               <Group title="People">
                 {data.people.map((p) => (
                   <li key={p.id}>
-                    <a href={`/person/${p.id}`} onClick={go}>{p.name}</a>
-                    {(p.place || p.status) && <span className="find-meta">{[p.place, p.status].filter(Boolean).join(" · ")}</span>}
+                    <a href={`/person/${p.id}`} onClick={go}><Hit text={p.name} q={shown} /></a>
+                    {(p.by !== "name" || p.place || p.status) && <span className="find-meta">{[whyFound(p), p.place, p.status].filter(Boolean).join(" · ")}</span>}
                   </li>
                 ))}
+                {data.people.length === PEOPLE_MAX && <li className="find-meta">The first {PEOPLE_MAX} people. Keep typing to narrow it down.</li>}
               </Group>
             )}
             {data && data.cohorts.length > 0 && (
               <Group title="Cohorts">
                 {data.cohorts.map((c) => (
                   <li key={c.id}>
-                    <a href={`/resiliency?cohort=${encodeURIComponent(c.id)}`} onClick={go}>{c.name}</a>
+                    <a href={`/resiliency?cohort=${encodeURIComponent(c.id)}`} onClick={go}><Hit text={c.name} q={shown} /></a>
                     {c.status && <span className="find-meta">{c.status}</span>}
                   </li>
                 ))}

@@ -85,30 +85,72 @@ public with sharing class WCF_AppViews {
         return out;
     }
 
-    /** Name / email / phone search over Contacts the user can see. At least 2 characters. */
+    static final Integer FOUND_MAX = 25;
+
+    /**
+     * Search as you type over the Contacts the user can see: names from the 1st letter, email and phone from the 2nd (Seth, Dec 23 2026).
+     * Best first: names that start with the text, last names that do, any other part of a name, then email or phone. "by" says which it
+     * was, and "phone" is the number that matched. Salesforce's index finds the start of a part (Okafor, tom.okafor@, an area code, the
+     * last four digits), never the middle of one. Null when there is no letter or number to look for.
+     */
     public static Map<String, Object> search(String q) {
-        String term = q == null ? '' : q.trim();
-        if (term.length() < 2 || term.length() > 80) return null;
-        // Only letters, digits, spaces, @ and . reach the search: SOSL operators and quotes become spaces.
+        String term = q == null ? '' : q.trim().normalizeSpace();
+        // Only letters, digits, spaces, @ and . reach the index: its operators and quotes become spaces.
         String safe = term.replaceAll('[^\\p{L}\\p{N}@. ]', ' ').normalizeSpace();
-        if (safe.length() < 2) return null;
+        if (term.length() > 80 || !Pattern.matches('.*[\\p{L}\\p{N}].*', safe)) return null;
+        String digits = term.replaceAll('[^0-9]', '');
+        Boolean isPhone = Pattern.matches('[0-9 ()+./-]+', term);
+        if (isPhone && digits.length() == 11) digits = digits.removeStart('1');
         // Where someone stands with the Resiliency Program is shown only to staff who may read it; search works without.
         Boolean interest = Schema.SObjectType.Contact.fields.Interest_Status__c.isAccessible();
-        List<List<SObject>> found = interest
-            ? [FIND :safe IN ALL FIELDS RETURNING Contact(Id, Name, Email, MailingCity, MailingState,
-                Interest_Status__c ORDER BY LastName, FirstName LIMIT 25) WITH USER_MODE]
-            : [FIND :safe IN ALL FIELDS RETURNING Contact(Id, Name, Email, MailingCity, MailingState
-                ORDER BY LastName, FirstName LIMIT 25) WITH USER_MODE];
+        String pick = 'SELECT Id, Name, Email, Phone, MobilePhone, MailingCity, MailingState' + (interest ? ', Interest_Status__c' : '') + ' FROM Contact WHERE ';
+
+        Map<Id, Contact> found = new Map<Id, Contact>();
         List<Object> rows = new List<Object>();
-        for (SObject s : found[0]) {
-            Contact c = (Contact) s;
+        String starts = startsWith(term);
+        if (!isPhone) {
+            add(rows, found, Database.query(pick + 'Name LIKE :starts ORDER BY FirstName, LastName, Id LIMIT :FOUND_MAX', AccessLevel.USER_MODE), 'name', null, interest);
+            if (rows.size() < FOUND_MAX)
+                add(rows, found, Database.query(pick + 'LastName LIKE :starts ORDER BY LastName, FirstName, Id LIMIT :FOUND_MAX', AccessLevel.USER_MODE), 'name', null, interest);
+        }
+        if (safe.length() >= 2 && (!isPhone || digits.length() >= 2)) {
+            String words = safe.replace(' ', '* ') + '*', phone = digits + '*';
+            for (String kind : isPhone ? new List<String>{ 'phone', 'email' } : new List<String>{ 'name', 'email' }) {
+                if (rows.size() >= FOUND_MAX) break;
+                List<List<SObject>> hits;
+                try {
+                    if (kind == 'phone') hits = [FIND :phone IN PHONE FIELDS RETURNING Contact(Id ORDER BY LastName, FirstName LIMIT 50) WITH USER_MODE];
+                    else if (kind == 'email') hits = [FIND :words IN EMAIL FIELDS RETURNING Contact(Id ORDER BY LastName, FirstName LIMIT 50) WITH USER_MODE];
+                    else hits = [FIND :words IN NAME FIELDS RETURNING Contact(Id ORDER BY LastName, FirstName LIMIT 50) WITH USER_MODE];
+                } catch (System.SearchException e) { continue; }   // too little for the index to look for ("j. s")
+                Set<Id> ids = new Set<Id>();
+                for (SObject h : hits[0]) if (!found.containsKey(h.Id)) ids.add(h.Id);
+                if (!ids.isEmpty()) add(rows, found, Database.query(pick + 'Id IN :ids ORDER BY LastName, FirstName, Id LIMIT :FOUND_MAX', AccessLevel.USER_MODE),
+                    kind, digits, interest);
+            }
+        }
+        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'query' => term, 'people' => rows };
+    }
+
+    /** The text as the start of a name, for LIKE: its own wildcards are taken literally. */
+    public static String startsWith(String term) {
+        return term.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%';
+    }
+
+    static void add(List<Object> rows, Map<Id, Contact> found, List<Contact> cs, String kind, String digits, Boolean interest) {
+        for (Contact c : cs) {
+            if (rows.size() >= FOUND_MAX) return;
+            if (found.containsKey(c.Id)) continue;
+            found.put(c.Id, c);
+            String phone = null;
+            if (kind == 'phone') for (String p : new List<String>{ c.MobilePhone, c.Phone })
+                if (phone == null && p != null && p.replaceAll('[^0-9]', '').contains(digits)) phone = p;
             rows.add(new Map<String, Object>{
                 'id' => c.Id, 'name' => c.Name, 'email' => c.Email,
                 'place' => String.join(new List<String>{ c.MailingCity, c.MailingState }, ', ').removeStart(', ').removeEnd(', '),
-                'status' => interest ? c.Interest_Status__c : null
+                'status' => interest ? c.Interest_Status__c : null, 'by' => kind, 'phone' => phone
             });
         }
-        return new Map<String, Object>{ 'asOf' => WCF_AppApi.nowIso(), 'query' => term, 'people' => rows };
     }
 
     // ── Resiliency ───────────────────────────────────────────────────────────

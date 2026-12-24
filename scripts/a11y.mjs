@@ -145,6 +145,18 @@ const memberSteps = (t) => [
     await t.page.keyboard.type("sample");
     await t.page.waitForSelector("dialog.find .find-group");
   }],
+  ["/people (results while you type, no button)", async () => {
+    await t.go("/people");
+    await t.page.fill("#q", "o");
+    await t.page.waitForSelector("#q-results .hit, .rows .hit");
+    if (await t.page.locator("form.search button").count()) fail("the Search button is back");
+    if (/[?#]/.test(t.page.url())) fail("the search text reached the address");
+  }],
+  ["/check-in (walk-in search by phone)", async () => {
+    await t.go("/check-in/701SAMPLE0000001");
+    await t.page.fill("#walkin-q", "55");
+    await t.page.waitForSelector("#walkin-q >> xpath=ancestor::section//li");
+  }],
   ["/people (menu hidden, and still hidden on the next page)", async () => {
     await t.go("/");
     await foldMenu(t.page, "hidden");

@@ -130,6 +130,8 @@ private class WCF_AppEventSignupsTest {
             System.assertEquals(3, num(row(named, 'people', 'personId', ava).get('events')), 'the last two years, never a private one or a mailing');
             System.assertEquals(1, num(row(named, 'people', 'personId', ben).get('problems')));
             System.assertEquals(null, row(named, 'people', 'personId', cal), 'only invited');
+            System.assertNotEquals(null, row(call('POST', 'people', null, new Map<String, Object>{ 'q' => 'z' }, 200), 'people', 'personId', ava), 'one letter: the start of a last name');
+            System.assertEquals(null, row(call('POST', 'people', null, new Map<String, Object>{ 'q' => 's' }, 200), 'people', 'personId', ava), 'one letter: not the middle of a name');
             System.assertEquals(0, ((List<Object>) call('POST', 'people', null, new Map<String, Object>{ 'q' => '%' }, 200).get('people')).size(), 'a wildcard is just a character');
 
             for (Map<String, Object> bad : new List<Map<String, Object>>{
