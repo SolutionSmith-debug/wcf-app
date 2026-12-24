@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Starts_On__c</fullName>
+    <description>Challenge only: first day that counts. Locked once a member has joined.</description>
+    <label>Starts On</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>
