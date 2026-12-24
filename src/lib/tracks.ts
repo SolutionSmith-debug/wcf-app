@@ -10,7 +10,7 @@ export const TRACK_LABEL: Record<TrackKey, string> = { resiliency: "Resiliency",
 
 /** Custom permissions that open a page of their own. Keep in step with WCF_AppApi.MENU_ROLES. */
 export const MENU_ROLES = [
-  "WCF_Weekly_Checks", "WCF_Participant_Progress", "WCF_Store_Orders", "WCF_Website_Events", "WCF_Community_Moderator", "WCF_Fitness_Viewer", "WCF_Donor_Pages", "WCF_Development", "WCF_Spending_Admin",
+  "WCF_Weekly_Checks", "WCF_Participant_Progress", "WCF_Store_Orders", "WCF_Shop_Manager", "WCF_Website_Events", "WCF_Community_Moderator", "WCF_Fitness_Viewer", "WCF_Donor_Pages", "WCF_Development", "WCF_Spending_Admin",
   "WCF_Board_Secretary", "WCF_Board_Chair", "WCF_Board_Responder", "WCF_Super_Admin",
 ] as const;
 export type MenuRole = (typeof MENU_ROLES)[number];
@@ -32,12 +32,12 @@ const EVERYONE = ["home", "work", "alerts", "summary", "people", "time", "approv
 const PAGES: Record<TrackKey, string[]> = {
   resiliency: ["resiliency", "dropoff", "weeklyChecks"],
   k9: ["k9", "dropoff", "handlerUploads", "handlerPractice", "training", "dogLessons"],
-  community: ["checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store"],
+  community: ["largeEvents", "checkin", "eventSignups", "volunteers", "websiteEvents", "appEvents", "store", "sponsorShare"],
 };
 /** Pages that come with a role held on top of the track. */
 const BY_ROLE: Partial<Record<MenuRole, string[]>> = {
-  WCF_Weekly_Checks: ["weeklyChecks"], WCF_Participant_Progress: ["progress"], WCF_Store_Orders: ["store"], WCF_Website_Events: ["websiteEvents", "appEvents"], WCF_Community_Moderator: ["forum"], WCF_Fitness_Viewer: ["fitness"],
-  WCF_Donor_Pages: ["donorPages"], WCF_Development: ["development", "geography", "finance"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess", "donorPages"],
+  WCF_Weekly_Checks: ["weeklyChecks"], WCF_Participant_Progress: ["progress"], WCF_Store_Orders: ["store"], WCF_Shop_Manager: ["store"], WCF_Website_Events: ["websiteEvents", "appEvents"], WCF_Community_Moderator: ["forum"], WCF_Fitness_Viewer: ["fitness"],
+  WCF_Donor_Pages: ["donorPages", "sponsorShare"], WCF_Development: ["development", "geography", "finance", "sponsorShare"], WCF_Spending_Admin: ["finance"], WCF_Super_Admin: ["staffAccess", "donorPages"],
   WCF_Board_Secretary: ["board"], WCF_Board_Chair: ["board"], WCF_Board_Responder: ["board"],
 };
 
@@ -51,6 +51,16 @@ export function offered(m: MyTrack, route: string): boolean {
   if (!m.track) return true;
   return EVERYONE.includes(route) || PAGES[m.track].includes(route) || m.roles.some((r) => BY_ROLE[r]?.includes(route));
 }
+
+/** Which roles open each Finances tab. Keep in step with what Salesforce answers: it decides, this only leaves out a tab it would refuse. */
+const FINANCE_ROLES = {
+  received: ["WCF_Development", "WCF_Spending_Admin"], use: ["WCF_Super_Admin", "WCF_Donor_Pages"],
+  spending: ["WCF_Spending_Admin"], stripe: ["WCF_Spending_Admin"], time: ["WCF_Spending_Admin"],
+} satisfies Record<string, MenuRole[]>;
+export type FinanceView = keyof typeof FINANCE_ROLES;
+/** Whether to show a Finances tab. With no role at all Salesforce may not have answered in time, so every tab shows, as the menu does. */
+export const financeTab = (m: MyTrack, view: FinanceView): boolean =>
+  m.roles.length === 0 || FINANCE_ROLES[view].some((r) => (m.roles as string[]).includes(r));
 
 /** Whose news each "since you were last here" line is. Follow-ups are everyone's: Salesforce gives each track its own. */
 const SINCE_TRACK: Record<string, TrackKey> = {

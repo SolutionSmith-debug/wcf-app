@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Heard_About_WCF__c</fullName>
+    <description>What the person said when they signed up. Optional; asked once.</description>
+    <label>How They Heard About WCF</label>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Friend or family</fullName>
+                <default>false</default>
+                <label>Friend or family</label>
+            </value>
+            <value>
+                <fullName>Someone in a WCF program</fullName>
+                <default>false</default>
+                <label>Someone in a WCF program</label>
+            </value>
+            <value>
+                <fullName>Social media</fullName>
+                <default>false</default>
+                <label>Social media</label>
+            </value>
+            <value>
+                <fullName>Radio</fullName>
+                <default>false</default>
+                <label>Radio</label>
+            </value>
+            <value>
+                <fullName>TV</fullName>
+                <default>false</default>
+                <label>TV</label>
+            </value>
+            <value>
+                <fullName>Podcast or news</fullName>
+                <default>false</default>
+                <label>Podcast or news</label>
+            </value>
+            <value>
+                <fullName>Search or website</fullName>
+                <default>false</default>
+                <label>Search or website</label>
+            </value>
+            <value>
+                <fullName>Another organization</fullName>
+                <default>false</default>
+                <label>Another organization</label>
+            </value>
+            <value>
+                <fullName>A WCF event</fullName>
+                <default>false</default>
+                <label>A WCF event</label>
+            </value>
+            <value>
+                <fullName>Other</fullName>
+                <default>false</default>
+                <label>Other</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

@@ -1,14 +1,18 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
+import { useFirst } from "../components/FirstRows";
 import { CONTACT_EMAIL } from "../legal/links";
 import { ApiError } from "../lib/api";
-import { NOTE_MAX, type HandlerDog, type HandlerInfo } from "../lib/handler";
+import { monthDay, todayEt } from "../lib/format";
+import { NOTE_MAX, type HandlerInfo } from "../lib/handler";
 import {
-  BACK_DAYS, MINUTES_MAX, PRACTICE_WEEKS, REMOVE_DAYS, minutesText, practiceWeeks, type PracticeLog, type PracticeSession, type PracticeWeek,
+  BACK_DAYS, MINUTES_MAX, PRACTICE_WEEKS, REMOVE_DAYS, minutesText, practiceWeeks, recentSkills, type CommandLevel, type PracticeDog, type PracticeLog, type PracticeSession,
+  type PracticeWeek,
 } from "../lib/practice";
 import { memberApi, memberError } from "./api";
+import { CommandPage } from "./CommandPage";
+import { CommandRow } from "./CommandRow";
 import { Message, longDay, useAction, useMemberRead } from "./parts";
 
-const todayEt = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const daysAgo = (n: number) => new Date(Date.parse(`${todayEt()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 export const QUICK_MINUTES = [10, 15, 20, 30, 45, 60];
 const newestFirst = (list: PracticeSession[]) => [...list].sort((x, y) => y.date.localeCompare(x.date) || y.loggedAt.localeCompare(x.loggedAt));
@@ -22,9 +26,10 @@ export function practiceError(e: unknown): string {
 
 /**
  * "Practice log": dog handlers log each practice with their dog (the day, minutes, skills, a note) and see their weeks.
- * Trainers see the same weekly numbers on the staff side. The skills come from Salesforce, so WCF can change them.
+ * Each command opens its lesson and has a slider for how often the dog does it when asked (Seth, Dec 23 2026).
+ * Trainers see the same weekly numbers and levels on the staff side. The skills come from Salesforce, so WCF can change them.
  */
-export function PracticePage({ info, onEnd }: { info: HandlerInfo | null; onEnd: (why: string) => void }) {
+export function PracticePage({ info, command, onEnd }: { info: HandlerInfo | null; command?: string; onEnd: (why: string) => void }) {
   if (!info) return <><h1>Practice log</h1><p className="empty">Loading…</p></>;
   if (!info.handler) {
     return (
@@ -34,44 +39,56 @@ export function PracticePage({ info, onEnd }: { info: HandlerInfo | null; onEnd:
       </>
     );
   }
-  return <Practice dogs={info.dogs} onEnd={onEnd} />;
+  return <Practice names={info.dogs.map((d) => d.name).join(" and ")} command={command} onEnd={onEnd} />;
 }
 
-function Practice({ dogs, onEnd }: { dogs: HandlerDog[]; onEnd: (why: string) => void }) {
+function Practice({ names, command, onEnd }: { names: string; command?: string; onEnd: (why: string) => void }) {
   const r = useMemberRead(memberApi.practice, onEnd);
   const [log, setLog] = useState<PracticeLog | null>(null);
   useEffect(() => { if (r.data) setLog(r.data); }, [r.data]);
   const weeks = log ? practiceWeeks(log.sessions, todayEt()) : [];
-  const names = dogs.map((d) => d.name).join(" and ");
+  const setLevel = (dog: string, skill: string, level: CommandLevel) =>
+    setLog((l) => (l ? { ...l, dogs: l.dogs.map((d) => (d.ref === dog ? { ...d, levels: { ...d.levels, [skill]: level } } : d)) } : l));
   return (
     <>
-      <h1>Practice log</h1>
-      <p className="lede">{names}</p>
-      <p className="lede-sub">Log each time you practice. Your trainer sees your minutes each week and the skills you worked on.</p>
-      {!log && !r.problem && <p className="empty">Loading…</p>}
-      {r.problem && (
-        <p className="error" role="alert">We can&rsquo;t show your practice log right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
-      )}
-      {log && (
-        <>
-          <LogForm dogs={dogs} skills={log.skills} onAdded={(s) => setLog((l) => (l ? { ...l, sessions: newestFirst([s, ...l.sessions]) } : l))} />
-          <Weeks weeks={weeks} />
-          <Recent sessions={log.sessions} onRemoved={(ref) => setLog((l) => (l ? { ...l, sessions: l.sessions.filter((s) => s.ref !== ref) } : l))} />
-        </>
-      )}
+      {command && log && <CommandPage key={command} slug={command} log={log} onLevel={setLevel} onEnd={onEnd} />}
+      {/* The log stays on the page, so minutes and ticks are still there after a look at a lesson. */}
+      <div hidden={!!command && !!log}>
+        <h1>Practice log</h1>
+        <p className="lede">{names}</p>
+        <p className="lede-sub">Log each time you practice. Your trainer sees your minutes each week, the skills you worked on and how each command is going.</p>
+        {!log && !r.problem && <p className="empty">Loading…</p>}
+        {r.problem && (
+          <p className="error" role="alert">We can&rsquo;t show your practice log right now. <button type="button" className="link-btn" onClick={r.retry}>Try again</button></p>
+        )}
+        {log && (
+          <>
+            <LogForm log={log} onLevel={setLevel} onAdded={(s) => setLog((l) => (l ? { ...l, sessions: newestFirst([s, ...l.sessions]) } : l))} />
+            <Weeks weeks={weeks} />
+            <Recent sessions={log.sessions} onRemoved={(ref) => setLog((l) => (l ? { ...l, sessions: l.sessions.filter((s) => s.ref !== ref) } : l))} />
+          </>
+        )}
+      </div>
     </>
   );
 }
 
-function LogForm({ dogs, skills, onAdded }: { dogs: HandlerDog[]; skills: string[]; onAdded: (s: PracticeSession) => void }) {
+/** How many commands show before "More commands", and how many sessions before "Show all". */
+const FIRST_SKILLS = 6;
+const FIRST_SESSIONS = 3;
+
+function LogForm({ log, onLevel, onAdded }: { log: PracticeLog; onLevel: (dog: string, skill: string, level: CommandLevel) => void; onAdded: (s: PracticeSession) => void }) {
+  const { dogs, skills } = log;
   const [dog, setDog] = useState(dogs[0]?.ref ?? "");
-  const [date, setDate] = useState(todayEt());
+  // null = today, also when the page was left open past midnight.
+  const [other, setOther] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
   const [minutes, setMinutes] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState<string | null>(null);
   const a = useAction(practiceError);
   const dogId = useId(), dateId = useId(), minId = useId(), noteId = useId(), skillsId = useId();
-  const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+  const date = other ?? todayEt();
 
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -80,19 +97,20 @@ function LogForm({ dogs, skills, onAdded }: { dogs: HandlerDog[]; skills: string
     if (!picked.length) return a.setMsg({ ok: false, text: "Pick at least one skill you worked on." });
     void a.run(async () => {
       // In the order Salesforce lists them, so the log reads the same every time.
-      const { session } = await memberApi.logPractice({ dog, date, minutes: n, skills: skills.filter((k) => picked.includes(k)), note });
+      const { session } = await memberApi.logPractice({ dog, date, minutes: n, skills: skills.filter((k) => picked.includes(k)), note: note ?? "" });
       onAdded(session);
+      setOther(null);
+      setChanging(false);
       setMinutes("");
       setPicked([]);
-      setNote("");
-    }, `Logged ${minutesText(n)}. Nice work!`);
+      setNote(null);
+    }, `Logged ${minutesText(n)}${date === todayEt() ? "" : ` for ${longDay(date)}`}. Nice work!`);
   };
 
   return (
     <section className="panel" aria-labelledby="log-h">
       <div className="panel-head"><h2 id="log-h">Log a practice</h2></div>
       <form className="stack" onSubmit={save} noValidate>
-        <Message msg={a.msg} />
         {dogs.length > 1 && (
           <div className="field">
             <label htmlFor={dogId}>Which dog</label>
@@ -101,42 +119,67 @@ function LogForm({ dogs, skills, onAdded }: { dogs: HandlerDog[]; skills: string
             </select>
           </div>
         )}
-        <div className="field">
-          <label htmlFor={dateId}>Day</label>
-          <p className="hint" id={`${dateId}-h`}>Up to {BACK_DAYS} days back.</p>
-          <input id={dateId} type="date" required min={daysAgo(BACK_DAYS)} max={todayEt()} aria-describedby={`${dateId}-h`} value={date} onChange={(e) => setDate(e.target.value)} />
-        </div>
+        {changing ? (
+          <div className="field">
+            <label htmlFor={dateId}>Day</label>
+            <p className="hint" id={`${dateId}-h`}>Up to {BACK_DAYS} days back.</p>
+            <input id={dateId} type="date" required autoFocus min={daysAgo(BACK_DAYS)} max={todayEt()} aria-describedby={`${dateId}-h`} value={date} onChange={(e) => setOther(e.target.value)} />
+          </div>
+        ) : (
+          <p className="day-line">Today, {longDay(date)} <button type="button" className="link-btn" onClick={() => setChanging(true)}>Change<span className="sr-only"> the day</span></button></p>
+        )}
         <div className="field">
           <label htmlFor={minId}>Minutes</label>
-          <input id={minId} type="text" inputMode="numeric" pattern="[0-9]*" required autoComplete="off" className="short" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
           <div className="quick" role="group" aria-label="Quick minutes">
             {QUICK_MINUTES.map((m) => (
               <button key={m} type="button" className="chip" aria-pressed={minutes === String(m)} onClick={() => setMinutes(String(m))}>{m}<span className="sr-only"> minutes</span></button>
             ))}
+            <input id={minId} type="text" inputMode="numeric" pattern="[0-9]*" required autoComplete="off" className="short" placeholder="Other" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
           </div>
         </div>
-        <fieldset className="field skills" aria-describedby={`${skillsId}-h`}>
-          <legend>What you worked on</legend>
-          <p className="hint" id={`${skillsId}-h`}>Pick all that apply.</p>
-          <div className="skill-grid">
-            {skills.map((k) => (
-              <label key={k} className={`choice${picked.includes(k) ? " on" : ""}`}>
-                <input type="checkbox" checked={picked.includes(k)} onChange={() => toggle(k)} />
-                <span>{k}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
         <div className="field">
-          <label htmlFor={noteId}>How it went</label>
-          <p className="hint" id={`${noteId}-h`}>Optional. Your trainer reads this. Up to {NOTE_MAX} characters.</p>
-          <textarea id={noteId} rows={3} maxLength={NOTE_MAX} aria-describedby={`${noteId}-h`} value={note} onChange={(e) => setNote(e.target.value)} />
+          <p className="pick-label" id={skillsId}>What you worked on</p>
+          <p className="hint">Tick what you practiced. Press a name for its lesson. Slide to how often {dogs.find((d) => d.ref === dog)?.name ?? "your dog"} does it when you ask: that saves by itself, and 100% ticks Proficient.</p>
+          <Commands log={log} dog={dogs.find((d) => d.ref === dog)} picked={picked} onChange={setPicked} onLevel={onLevel} labelledBy={skillsId} />
         </div>
-        <button type="submit" className="btn-red" disabled={a.busy}>Log practice</button>
+        {note === null ? (
+          <p className="day-line"><button type="button" className="link-btn" onClick={() => setNote("")}>Add a note for your trainer</button></p>
+        ) : (
+          <div className="field">
+            <label htmlFor={noteId}>Note for your trainer</label>
+            <p className="hint" id={`${noteId}-h`}>How it went. Optional, up to {NOTE_MAX} characters.</p>
+            <textarea id={noteId} rows={3} autoFocus maxLength={NOTE_MAX} aria-describedby={`${noteId}-h`} value={note} onChange={(e) => setNote(e.target.value)} />
+          </div>
+        )}
+        <button type="submit" className="btn-red" disabled={a.busy}>{a.busy ? "Saving…" : "Log practice"}</button>
+        <Message msg={a.msg} near />
       </form>
     </section>
   );
 }
+
+/** The commands practiced last, and "More commands" for the rest. The order holds while they are on the page, so no row moves under a finger. */
+function Commands({ log, dog, picked, onChange, onLevel, labelledBy }: {
+  log: PracticeLog; dog: PracticeDog | undefined; picked: string[]; onChange: (p: string[]) => void; onLevel: (dog: string, skill: string, level: CommandLevel) => void; labelledBy: string;
+}) {
+  const [all, setAll] = useState(false);
+  const [top] = useState(() => recentSkills(log.skills, log.sessions, FIRST_SKILLS));
+  if (!dog) return null;
+  const shown = all ? [...top, ...log.skills.filter((k) => !top.includes(k))] : top;
+  return (
+    <>
+      <ul className="cmds" aria-labelledby={labelledBy}>
+        {shown.map((k) => (
+          <CommandRow key={k} dog={dog} skill={k} picked={picked.includes(k)} onSaved={(l) => onLevel(dog.ref, k, l)}
+            onPick={(on) => onChange(on ? [...picked, k] : picked.filter((x) => x !== k))} />
+        ))}
+      </ul>
+      {shown.length < log.skills.length && <button type="button" className="link-btn" onClick={() => setAll(true)}>More commands ({log.skills.length - shown.length})</button>}
+    </>
+  );
+}
+
+const sessionsText = (n: number) => `${n} session${n === 1 ? "" : "s"}`;
 
 function Weeks({ weeks }: { weeks: PracticeWeek[] }) {
   const [now, last] = weeks;
@@ -149,29 +192,22 @@ function Weeks({ weeks }: { weeks: PracticeWeek[] }) {
         <div><dt>Sessions this week</dt><dd>{now?.sessions ?? 0}</dd></div>
         <div><dt>Last week</dt><dd>{minutesText(last?.minutes ?? 0)}</dd></div>
       </dl>
-      <table className="dtable weeks">
-        <caption className="sr-only">Minutes practiced in each of the last {PRACTICE_WEEKS} weeks</caption>
-        <thead><tr><th scope="col">Week of</th><th scope="col">Minutes</th><th scope="col">Sessions</th></tr></thead>
-        <tbody>
-          {weeks.map((w, i) => (
-            <tr key={w.start}>
-              <td data-label="Week of">{i === 0 ? "This week" : longDay(w.start)}</td>
-              <td data-label="Minutes">
-                <span className="wbar" aria-hidden="true"><span style={{ width: `${Math.round((w.minutes / most) * 100)}%` }} /></span>
-                {minutesText(w.minutes)}
-              </td>
-              <td data-label="Sessions">{w.sessions}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="hint">Weeks start on Monday.</p>
+      <ul className="week-lines" aria-label={`Each of the last ${PRACTICE_WEEKS} weeks`}>
+        {weeks.map((w, i) => (
+          <li key={w.start}>
+            <span>{i === 0 ? "This week" : monthDay(w.start)}</span>
+            <span className="wbar" aria-hidden="true"><span style={{ width: `${Math.round((w.minutes / most) * 100)}%` }} /></span>
+            <span>{w.sessions === 0 ? "Nothing logged" : `${minutesText(w.minutes)} · ${sessionsText(w.sessions)}`}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="hint">Each week starts on the Monday shown.</p>
     </section>
   );
 }
 
 function Recent({ sessions, onRemoved }: { sessions: PracticeSession[]; onRemoved: (ref: string) => void }) {
-  const shown = sessions.slice(0, 30);
+  const { shown, more } = useFirst(sessions, "sessions", FIRST_SESSIONS);
   return (
     <section className="panel" aria-labelledby="recent-h">
       <div className="panel-head"><h2 id="recent-h">What you&rsquo;ve logged</h2></div>
@@ -180,6 +216,7 @@ function Recent({ sessions, onRemoved }: { sessions: PracticeSession[]; onRemove
           {shown.map((s) => <SessionItem key={s.ref} s={s} onRemoved={onRemoved} />)}
         </ul>
       )}
+      {more}
       <p className="hint">You can take a session back for {REMOVE_DAYS} days after you log it.</p>
     </section>
   );

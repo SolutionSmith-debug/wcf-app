@@ -46,7 +46,7 @@ export const cents = (n: number): number => Math.round(n * 100) / 100 + 0;
 
 // ── sponsorships ─────────────────────────────────────────────────────────────
 
-export const KINDS = ["Dog", "Event", "Item"] as const;
+export const KINDS = ["Dog", "Program", "Event", "Item"] as const;
 export type Kind = (typeof KINDS)[number];
 export const CARE_STAGES = { Intake: "new to WCF", "In Kennel": "in WCF's care", "In Training": "in training" } as const;
 export type DogCareStage = keyof typeof CARE_STAGES;
@@ -54,7 +54,7 @@ export type DogCareStage = keyof typeof CARE_STAGES;
 export interface SponsorDog { sex: "Male" | "Female" | null; breed: string | null; born: string | null; stage: DogCareStage | null }
 /** What anyone may read of a listing. */
 export interface ListingWords {
-  /** SP-0001: goes with the gift, so it is counted for the right dog, event or item. */
+  /** SP-0001: goes with the gift, so it is counted for the right dog, program, event or item. */
   code: string;
   kind: Kind;
   title: string;
@@ -70,7 +70,20 @@ export interface ListingWords {
   dog: SponsorDog | null;
   event: { start: string | null; end: string | null } | null;
 }
+
+// Photos and videos of what the gifts pay for (A.J. and Seth, Dec 23 2026). Photos are Salesforce Files. A video is in the
+// app's own storage, which has to stay inside Cloudflare's free allowance, so it is short, and its still picture is what
+// a page shows until someone presses play.
+export const MEDIA_MAX = { photos: 24, videos: 4, caption: 160 } as const;
+export const SPONSOR_VIDEO_BYTES = 100 * 1024 * 1024;
+export type MediaKind = "photo" | "video";
+export interface MediaWords { kind: MediaKind; caption: string; on: string | null }
+/** One as a page shows it, whichever side it is on. */
+export interface ShownMedia extends MediaWords { key: string; picture: string; video: string | null }
+
 export interface Sponsorship extends ListingWords {
+  /** Newest first. Each ref opens that one picture for this donor alone. */
+  media: (MediaWords & { ref: string })[];
   /** Names the listing for this donor alone, for its photo. */
   ref: string;
   state: "open" | "funded" | "closed";
@@ -79,7 +92,27 @@ export interface Sponsorship extends ListingWords {
   /** WCF's donation form with the code filled in. null = not taken online yet. */
   give: string | null;
 }
-export interface MemberSponsor { listings: Sponsorship[] }
+/** One monthly gift that is still running, and what it goes to. Only ever the donor's own. */
+export interface MonthlyGift {
+  /** What was charged last time. */
+  amount: number;
+  since: string;
+  last: string;
+  /** All of it so far, refunds taken off. */
+  given: number;
+  /** The listing it was given for; null = WCF uses it where it is needed. */
+  code: string | null;
+}
+export interface MemberSponsor { listings: Sponsorship[]; monthly: MonthlyGift[] }
+
+/** How far along a goal is. Rounded down, so it never says 100% before it is. Null without a goal. */
+export function progress(l: Pick<ListingWords, "goal" | "raised">): { percent: number; left: number } | null {
+  if (!l.goal) return null;
+  return { percent: Math.min(100, Math.floor((cents(l.raised) / l.goal) * 100 + 1e-9)), left: Math.max(0, cents(l.goal - l.raised)) };
+}
+/** What can be given to today, the closest to its goal first, then those without one. */
+export const nearest = <T extends Pick<Sponsorship, "goal" | "raised" | "state" | "title">>(ls: T[]): T[] =>
+  ls.filter((l) => l.state === "open").sort((a, b) => Number(!!b.goal) - Number(!!a.goal) || (b.goal ? b.raised / b.goal : 0) - (a.goal ? a.raised / a.goal : 0) || a.title.localeCompare(b.title));
 
 export const LISTING_MAX = { title: 80, story: 1500, purpose: 255, fallback: 255, news: 600 } as const;
 
@@ -123,6 +156,7 @@ export type Stopped = keyof typeof STOPPED;
 export const isStopped = (x: unknown): x is Stopped => typeof x === "string" && Object.hasOwn(STOPPED, x);
 
 export interface StaffListing extends ListingWords {
+  media: (MediaWords & { id: string })[];
   id: string;
   version: string;
   status: "Draft" | "Open" | "Closed";
@@ -199,6 +233,7 @@ export const REFUSALS = {
   same_period: "Figures for those same dates are already published. Take those down first.",
   was_published: "Donors have already read these, so they stay on file. Take them down instead.",
   full: "There are as many of these as the app can keep. Ask a Salesforce admin to clear old drafts.",
+  media_full: `That's as many as one sponsorship can hold: ${MEDIA_MAX.photos} photos and ${MEDIA_MAX.videos} videos. Take one off first.`,
   has_gifts: "Someone has already given to this. What their gift pays for, what happens if plans change, and which dog or event it is can't change now. To offer something different, close this one and add another.",
   not_ready: "Fill in what it's about, what a gift pays for and what happens if plans change before you open it.",
   dog_matched: "Someone is matched with that dog, or it isn't in WCF's care any more, so it can't be offered.",

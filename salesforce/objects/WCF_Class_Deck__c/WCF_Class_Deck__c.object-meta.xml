@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>The slides of one week of the Resiliency class, used by every class. One record a week. Every save is a Class Slides Version under it; the newest is the one in use. Changed on the WCF web app (WCF_AppRunClass). The pictures are Files on this record.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Class Slide Deck</label>
+    <nameField>
+        <displayFormat>DECK-{0}</displayFormat>
+        <label>Deck Number</label>
+        <startingNumber>1</startingNumber>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Class Slide Decks</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+</CustomObject>

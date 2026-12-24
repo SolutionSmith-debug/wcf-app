@@ -62,6 +62,8 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw e;
   }
 }
+/** The same, for a page that keeps its own calls (src/lib/shop-api.ts). */
+export const staffSend = req;
 
 export const api = {
   session: () => req<SessionInfo>("/api/session"),

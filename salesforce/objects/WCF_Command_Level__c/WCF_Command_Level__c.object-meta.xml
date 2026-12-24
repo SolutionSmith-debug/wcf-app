@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>How often a handler says their dog does a command when asked, 0 to 100 (100 is proficient). One record for each handler, dog and command, changed as they move the slider on the Practice log; Field History keeps the earlier numbers. It is the handler&apos;s own word, not a trainer&apos;s sign-off.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <enableReports>true</enableReports>
+    <enableSearch>false</enableSearch>
+    <label>Command Level</label>
+    <nameField>
+        <displayFormat>LEVEL-{000000}</displayFormat>
+        <label>Command Level Number</label>
+        <trackHistory>false</trackHistory>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Command Levels</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

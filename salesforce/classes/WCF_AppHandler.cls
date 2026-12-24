@@ -10,7 +10,8 @@
  *                                                                  that dog, with its next due date; the app works out which
  *                                                                  are coming due (the newest record of a kind counts)
  *   GET  /services/apexrest/wcfapphandler/v1/practice?weeks=8       every handler with an open placement, and the practice
- *                                                                  sessions logged in those weeks (and the week before)
+ *                                                                  sessions logged in those weeks (and the week before),
+ *                                                                  and how each command is going, as the handler set it
  *
  * Runs as the signed-in staff user: "with sharing" and every query in user mode, so their profile, permission sets
  * (WCF Handler Uploads) and sharing decide what they see. Contract mirrored in the app's worker/handler-staff.ts.
@@ -172,7 +173,13 @@ global with sharing class WCF_AppHandler {
                 'handlerId' => s.Handler__c, 'dogId' => s.Dog__c, 'date' => s.Practice_Date__c == null ? null : String.valueOf(s.Practice_Date__c),
                 'minutes' => s.Minutes__c, 'skills' => String.isBlank(s.Skills__c) ? new List<String>() : s.Skills__c.split(';'), 'note' => s.Handler_Note__c
             });
-        return new Map<String, Object>{ 'since' => String.valueOf(since), 'handlers' => handlers, 'sessions' => sessions };
+        List<Object> levels = new List<Object>();
+        for (WCF_Command_Level__c l : [SELECT Handler__c, Dog__c, Skill__c, Percent__c, Set_On__c FROM WCF_Command_Level__c
+                                       WHERE Handler__c != null AND Dog__c != null WITH USER_MODE ORDER BY Set_On__c DESC, CreatedDate DESC LIMIT 10000])
+            levels.add(new Map<String, Object>{
+                'handlerId' => l.Handler__c, 'dogId' => l.Dog__c, 'skill' => l.Skill__c, 'percent' => l.Percent__c.intValue(), 'on' => String.valueOf(l.Set_On__c.date())
+            });
+        return new Map<String, Object>{ 'since' => String.valueOf(since), 'handlers' => handlers, 'sessions' => sessions, 'levels' => levels };
     }
 
     static Map<String, Object> media(String raw) {

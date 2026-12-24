@@ -15,6 +15,11 @@
  *   GET  /services/apexrest/wcfdonorpages/v1/photo?id=<listing>         the listing's photo (the JPEG)
  *   POST /services/apexrest/wcfdonorpages/v1/photo?id=<listing>         body = the JPEG; takes the place of any it had
  *   POST /services/apexrest/wcfdonorpages/v1/photo/remove?id=<listing>
+ *   GET  /services/apexrest/wcfdonorpages/v1/media?id=<photo or video>  the photo, or the video's still picture (the JPEG)
+ *   GET  /services/apexrest/wcfdonorpages/v1/media/video?id=<video>     where the app keeps the video: {"key","type"}
+ *   GET  /services/apexrest/wcfdonorpages/v1/media/room?listing=<Id>    whether the listing can take another video
+ *   POST /services/apexrest/wcfdonorpages/v1/media/save                 {"listing","kind":"photo|video","caption","key","type","size","jpeg":base64}
+ *   POST /services/apexrest/wcfdonorpages/v1/media/remove               {"id"}   gives back a video's key, so the app deletes the file
  *
  * Who: only staff holding the custom permission WCF_Donor_Pages or WCF_Super_Admin (permission sets of the same names; super
  * admins since Seth, Dec 23 2026, for Finances > Use of funds). They get no access to
@@ -58,6 +63,9 @@ global with sharing class WCF_AppDonorPages {
             if (!allowed()) throw stop(403, 'forbidden');
             String r = req.requestURI.substringBefore('?').substringAfter('/wcfdonorpages/v1/').removeEnd('/');
             if (r == 'photo' || r == 'photo/remove') { photo(r, req, reading); return; }
+            if (reading && r == 'media') { jpeg(WCF_DonorPages.photo(SYS.media(req.params.get('id')).Id)); return; }
+            if (reading && r == 'media/video') { send(200, SYS.video(req.params.get('id'))); return; }
+            if (reading && r == 'media/room') { SYS.room(req.params.get('listing'), 'Video'); send(200, new Map<String, Object>{ 'room' => true }); return; }
             send(200, reading ? read(r) : write(r, body(req)));
         } catch (StopException e) {
             if (start != null) Database.rollback(start);
@@ -88,7 +96,24 @@ global with sharing class WCF_AppDonorPages {
         if (r == 'sponsors/save') return new Map<String, Object>{ 'listing' => SYS.saveListing(b) };
         if (r == 'sponsors/open') return new Map<String, Object>{ 'listing' => SYS.turn(b, true) };
         if (r == 'sponsors/close') return new Map<String, Object>{ 'listing' => SYS.turn(b, false) };
+        if (r == 'media/save') return new Map<String, Object>{ 'listing' => SYS.saveMedia(b) };
+        if (r == 'media/remove') return SYS.removeMedia(b);
         throw stop(404, 'not_found');
+    }
+
+    static void jpeg(Blob picture) {
+        if (picture == null) throw stop(404, 'not_found');
+        RestResponse res = RestContext.response;
+        res.statusCode = 200;
+        res.addHeader('Content-Type', 'image/jpeg');
+        res.addHeader('Cache-Control', 'no-store');
+        res.responseBody = picture;
+    }
+    /** A picture staff sent: small enough, and a JPEG by its first bytes. */
+    static void check(Blob picture) {
+        if (picture == null || picture.size() == 0) throw stop(400, 'no_file');
+        if (picture.size() > WCF_DonorPages.PHOTO_MAX) throw stop(400, 'too_big');
+        if (!EncodingUtil.base64Encode(picture).startsWith('/9j/')) throw stop(400, 'bad_file');   // FF D8 FF: a JPEG
     }
 
     static void photo(String r, RestRequest req, Boolean reading) {
@@ -96,21 +121,12 @@ global with sharing class WCF_AppDonorPages {
         if (listing == null || req.params.size() != 1) throw stop(400, 'bad_request');
         if (!SYS.exists(listing)) throw stop(404, 'not_found');
         if (reading) {
-            Blob jpeg = r == 'photo' ? WCF_DonorPages.photo(listing) : null;
-            if (jpeg == null) throw stop(404, 'not_found');
-            RestResponse res = RestContext.response;
-            res.statusCode = 200;
-            res.addHeader('Content-Type', 'image/jpeg');
-            res.addHeader('Cache-Control', 'no-store');
-            res.responseBody = jpeg;
+            jpeg(r == 'photo' ? WCF_DonorPages.photo(listing) : null);
             return;
         }
         if (r == 'photo') {
-            Blob jpeg = req.requestBody;
-            if (jpeg == null || jpeg.size() == 0) throw stop(400, 'no_file');
-            if (jpeg.size() > WCF_DonorPages.PHOTO_MAX) throw stop(400, 'too_big');
-            if (!EncodingUtil.base64Encode(jpeg).startsWith('/9j/')) throw stop(400, 'bad_file');   // FF D8 FF: a JPEG
-            WCF_DonorPages.savePhoto(listing, jpeg);
+            check(req.requestBody);
+            WCF_DonorPages.savePhoto(listing, req.requestBody);
         } else WCF_DonorPages.dropPhoto(listing);
         send(200, new Map<String, Object>{ 'id' => listing, 'photo' => r == 'photo' });
     }
@@ -235,10 +251,11 @@ global with sharing class WCF_AppDonorPages {
             Map<String, WCF_DonorPages.Given> got = WCF_DonorPages.given(ls, null);
             Map<Id, String> why = WCF_DonorPages.stopped(ls, got);
             Map<Id, Id> photos = WCF_DonorPages.photos(new Map<Id, WCF_Sponsor_Listing__c>(ls).keySet());
+            Map<Id, List<Object>> shown = WCF_DonorPages.media(new Map<Id, WCF_Sponsor_Listing__c>(ls).keySet(), false);
             List<Object> out = new List<Object>();
             for (WCF_Sponsor_Listing__c l : ls) {
                 Map<String, Object> v = WCF_DonorPages.listingView(l, got.get(l.Name), photos.containsKey(l.Id));
-                v.putAll(new Map<String, Object>{ 'id' => l.Id, 'version' => version(l), 'status' => l.Status__c, 'stopped' => why.get(l.Id),
+                v.putAll(new Map<String, Object>{ 'media' => shown.get(l.Id), 'id' => l.Id, 'version' => version(l), 'status' => l.Status__c, 'stopped' => why.get(l.Id),
                     'locked' => got.get(l.Name).touched, 'other' => l.Other_Gifts__c, 'dogId' => l.Dog__c, 'dogName' => l.Dog__r?.Name,
                     'eventId' => l.Campaign__c, 'eventName' => l.Campaign__r?.Name, 'openedAt' => iso(l.Opened_At__c), 'openedBy' => l.Opened_By__r?.Name });
                 out.add(v);
@@ -313,10 +330,61 @@ global with sharing class WCF_AppDonorPages {
             update new WCF_Sponsor_Listing__c(Id = l.Id, Status__c = WCF_DonorPages.OPEN, Opened_At__c = System.now(), Opened_By__c = UserInfo.getUserId());
             return listingOut(l.Id);
         }
+
+        // ── photos and videos of what the gifts pay for ──
+
+        WCF_Sponsor_Media__c media(Object id) {
+            Id mid = toId(id, WCF_Sponsor_Media__c.SObjectType);
+            if (mid == null) throw stop(400, 'bad_request');
+            List<WCF_Sponsor_Media__c> found = [SELECT Id, Listing__c, Kind__c, Storage_Key__c, File_Type__c FROM WCF_Sponsor_Media__c WHERE Id = :mid];
+            if (found.isEmpty()) throw stop(404, 'not_found');
+            return found[0];
+        }
+
+        Map<String, Object> video(Object id) {
+            WCF_Sponsor_Media__c m = media(id);
+            if (m.Kind__c != 'Video') throw stop(404, 'not_found');
+            return new Map<String, Object>{ 'key' => m.Storage_Key__c, 'type' => m.File_Type__c };
+        }
+
+        /** The listing, if it can hold one more of this kind. */
+        Id room(Object listing, String kind) {
+            Id lid = toId(listing, WCF_Sponsor_Listing__c.SObjectType);
+            if (lid == null) throw stop(400, 'bad_request');
+            if (!exists(lid)) throw stop(404, 'not_found');
+            if ([SELECT COUNT() FROM WCF_Sponsor_Media__c WHERE Listing__c = :lid AND Kind__c = :kind] >= WCF_DonorPages.MEDIA_MAX.get(kind)) throw stop(409, 'media_full');
+            return lid;
+        }
+
+        Map<String, Object> saveMedia(Map<String, Object> b) {
+            String kind = b.get('kind') == 'photo' ? 'Photo' : b.get('kind') == 'video' ? 'Video' : null, words = line(b.get('caption'), 160);
+            if (kind == null || words == null || !(b.get('jpeg') instanceof String)) throw stop(400, 'bad_request');
+            WCF_Sponsor_Media__c m = new WCF_Sponsor_Media__c(Listing__c = room(b.get('listing'), kind), Kind__c = kind, Caption__c = words);
+            if (kind == 'Video') {
+                m.Storage_Key__c = line(b.get('key'), 60);
+                m.File_Type__c = line(b.get('type'), 40);
+                m.File_Size__c = b.get('size') instanceof Integer ? (Integer) b.get('size') : null;
+                if (m.Storage_Key__c == null || !Pattern.matches('sponsor/[0-9a-f-]{36}', m.Storage_Key__c) || !VIDEO_TYPES.contains(m.File_Type__c) || m.File_Size__c == null) throw stop(400, 'bad_request');
+            }
+            Blob picture;
+            try { picture = EncodingUtil.base64Decode((String) b.get('jpeg')); } catch (Exception e) { throw stop(400, 'bad_file'); }
+            check(picture);
+            insert m;
+            WCF_DonorPages.savePhoto(m.Id, picture);
+            return listingOut(m.Listing__c);
+        }
+
+        Map<String, Object> removeMedia(Map<String, Object> b) {
+            WCF_Sponsor_Media__c m = media(b.get('id'));
+            WCF_DonorPages.dropPhoto(m.Id);
+            delete new WCF_Sponsor_Media__c(Id = m.Id);
+            return new Map<String, Object>{ 'listing' => listingOut(m.Listing__c), 'key' => m.Storage_Key__c };
+        }
     }
 
+    static final Set<String> VIDEO_TYPES = new Set<String>{ 'video/mp4', 'video/quicktime' };
     static final Set<String> ALL = new Set<String>{ WCF_DonorPages.DRAFT, WCF_DonorPages.OPEN, WCF_DonorPages.CLOSED };
-    static final Set<String> KINDS = new Set<String>{ WCF_DonorPages.DOG, WCF_DonorPages.EVENT, WCF_DonorPages.ITEM };
+    static final Set<String> KINDS = new Set<String>{ WCF_DonorPages.DOG, WCF_DonorPages.PROGRAM, WCF_DonorPages.EVENT, WCF_DonorPages.ITEM };
 
     // =========================== helpers ===========================
 

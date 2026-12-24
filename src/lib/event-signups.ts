@@ -4,6 +4,8 @@
 
 import type { EventKind } from "./member-events";
 
+export const EVENT_KIND_WORDS: Record<EventKind, string> = { volunteer: "Volunteer event", event: "Event", fundraiser: "Fundraiser" };
+
 /** Where someone stands on an event's list. invited = WCF added them in Salesforce, and they haven't answered. */
 export const SIGNUP_STATES = ["signed_up", "came", "no_show", "canceled", "invited"] as const;
 export type SignupState = (typeof SIGNUP_STATES)[number];

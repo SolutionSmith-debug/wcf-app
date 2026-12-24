@@ -12,6 +12,7 @@ import { MemberFrame, NoticesChanged, StillThere } from "./parts";
 import { DOG_FORM } from "../lib/form-time";
 import { useFormTime } from "./useFormTime";
 import { useStaySignedIn } from "./useStaySignedIn";
+import { useMe, usePlace } from "./useWho";
 
 const Mail = () => <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
 const idOf = (key: string) => `q-${key}`;
@@ -25,6 +26,8 @@ export function Apply({ session, onEnd, refresh }: { session: MemberSessionInfo;
   const [problem, setProblem] = useState<string | null>(null);
   const [news, setNews] = useState<string | null>(null);
   const { minutesLeft, stay } = useStaySignedIn(session.idleSeconds, onEnd);
+  // For the menu beside it. Without an answer nothing about a program shows there; the application itself never waits.
+  const who = useMe(onEnd), place = usePlace(who.me?.program === true);
   // Saves whatever is on screen. Set by the editor.
   const beforeOut = useRef<() => Promise<unknown>>(async () => undefined);
 
@@ -48,7 +51,7 @@ export function Apply({ session, onEnd, refresh }: { session: MemberSessionInfo;
   // The privacy notice covers health answers and uploads, so it comes before the form.
   if (session.noticesChanged) {
     return (
-      <MemberFrame title="My application" onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu="apply">
+      <MemberFrame title="My application" onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu="apply" program={who.me?.program === true} place={place}>
         <h1>Before you carry on</h1>
         <NoticesChanged refresh={refresh} />
         {minutesLeft !== null && <StillThere minutes={minutesLeft} onStay={stay} onOut={signOut} />}
@@ -56,7 +59,7 @@ export function Apply({ session, onEnd, refresh }: { session: MemberSessionInfo;
     );
   }
   return (
-    <MemberFrame title="My application" onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu="apply">
+    <MemberFrame title="My application" onSignOut={signOut} sample={session.sampleData} shared={session.sharedAccount} menu="apply" program={who.me?.program === true} place={place}>
       {!data && !problem && <p className="empty" role="status">Loading…</p>}
       {problem === "off" && <><h1>Application</h1><p className="notice-plain">Applications aren&rsquo;t open here yet. Questions? Email <Mail />.</p></>}
       {problem === "down" && <><h1>Application</h1><p className="error" role="alert">We can&rsquo;t open your application right now. Anything you saved is safe. <button type="button" className="link-btn" onClick={load}>Try again</button></p></>}

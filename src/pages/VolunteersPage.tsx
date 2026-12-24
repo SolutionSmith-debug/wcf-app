@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { eventErrorText, eventsApi } from "../lib/events-api";
 import type { HoursLog, VolunteerMatches, VolunteerOptions } from "../lib/events-types";
-import { addDays, dueDate, shortDate, timeOfDay, todayEt } from "../lib/format";
+import { dueDate, shortDate, timeOfDay } from "../lib/format";
 import { onLink, volunteersHref, type VolunteersView } from "../lib/router";
 import { NOWHERE, areaName, stateOf } from "../lib/volunteer-areas";
 import { FirstRows } from "../components/FirstRows";
 import { PersonLink, Section } from "../components/Section";
-import { PersonPicker, type Picked } from "../components/volunteers/PersonPicker";
+import { OneVolunteer } from "../components/volunteers/OneVolunteer";
 import { SkillsMap } from "../components/volunteers/SkillsMap";
-import { WorkHours } from "../components/volunteers/WorkHours";
-import { HoursForm, hoursText } from "./CheckInPage";
+import { ToApprove, useWaiting, type Waiting } from "../components/volunteers/ToApprove";
+import { hoursText } from "./CheckInPage";
 import "../styles/events.css";
 import { PageTabs } from "../components/PageTabs";
 
-/** Volunteers: hours given (and adding hours afterwards), where people and their skills are, and finding volunteers by skill. */
+/** Volunteers: hours given (and what staff do for one volunteer), hours to approve, where people and their skills are, and finding volunteers by skill. */
 export function VolunteersPage(view: VolunteersView) {
   const { tab } = view;
+  const waiting = useWaiting();
   return (
     <>
       <div className="page-head">
@@ -24,17 +25,19 @@ export function VolunteersPage(view: VolunteersView) {
       </div>
       <PageTabs label="Volunteers" tabs={[
         { href: "/volunteers", label: "Hours", on: tab === "hours" },
+        ...(waiting.d || waiting.err || tab === "approve" ? [{ href: "/volunteers?tab=approve", label: `To approve${waiting.d ? ` (${waiting.d.waiting.length}${waiting.d.more ? "+" : ""})` : ""}`, on: tab === "approve" }] : []),
         { href: "/volunteers?tab=map", label: "Skills map", on: tab === "map" },
         { href: "/volunteers?tab=find", label: "Find by skill", on: tab === "find" },
       ]} />
-      {tab === "hours" && <Hours />}
+      {tab === "hours" && <Hours waiting={waiting} />}
+      {tab === "approve" && <ToApprove w={waiting} />}
       {tab === "map" && <SkillsMap {...view} />}
       {tab === "find" && <Find key={volunteersHref(view)} {...view} />}
     </>
   );
 }
 
-function Hours() {
+function Hours({ waiting: w }: { waiting: Waiting }) {
   const [log, setLog] = useState<HoursLog | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -42,7 +45,7 @@ function Hours() {
     eventsApi.hoursLog().then((x) => live && setLog(x)).catch((e) => live && setErr(eventErrorText(e)));
     return () => { live = false; };
   }, []);
-  // Hours approved below count here. If it can't reload, the figures stay as they were.
+  // Work added below counts here. If it can't reload, the figures stay as they were.
   const reload = useCallback(() => { eventsApi.hoursLog().then(setLog).catch(() => undefined); }, []);
 
   if (err) return <p className="error" role="alert">{err}</p>;
@@ -58,8 +61,7 @@ function Hours() {
         {t.hoursToFill > 0 && <div className="ev-stat"><span className="ev-n">{t.hoursToFill}</span><span className="ev-l">check-ins without hours</span></div>}
       </div>
 
-      <WorkHours onChanged={reload} />
-      <AddHours log={log} onSaved={setLog} />
+      {(w.d || w.closed || w.err) && <OneVolunteer log={log} approves={w.d !== null} onLog={setLog} onChanged={(x) => { w.set(x); reload(); }} />}
 
       <Section id="top" title="Most hours in the last 12 months" count={log.top.length}>
         {log.top.length === 0 ? <p className="empty">No hours recorded yet.</p> : (
@@ -96,62 +98,6 @@ function Hours() {
 
 const num = (n: number) => (Math.round(n * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 });
 const howText = (m: string | null) => (m === "Scan" ? "pass scanned" : m === "Tap" ? "checked in" : m === "Walk-in" ? "walk-in" : m === "Entered" ? "added afterwards" : m === "Logged" ? "logged by the volunteer" : null);
-
-/** Hours someone gave on a past day: find the person, pick the event and day, give the hours. */
-function AddHours({ log, onSaved }: { log: HoursLog; onSaved: (l: HoursLog) => void }) {
-  const today = log.today ?? todayEt();
-  const [who, setWho] = useState<Picked | null>(null);
-  const [eventId, setEventId] = useState("");
-  const [day, setDay] = useState(today);
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
-  const pickEvent = (id: string) => {
-    setEventId(id);
-    const ev = log.events.find((x) => x.id === id);
-    if (ev?.start && ev.start <= today) setDay(ev.start);
-  };
-  const save = async (hours: number) => {
-    setErr(null);
-    setSaid(null);
-    if (!who) return setErr("Find and pick the volunteer first.");
-    if (!eventId) return setErr("Pick the event the hours were for.");
-    if (!day || day > today || day < addDays(today, -365)) return setErr("Pick a day in the last 12 months, not in the future.");
-    setBusy(true);
-    try {
-      onSaved(await eventsApi.addHours(who.id, eventId, day, hours));
-      setSaid(`${hoursText(hours)} added for ${who.name} on ${shortDate(day)}.`);
-      setWho(null);
-    } catch (e) {
-      setErr(eventErrorText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Section id="add-hours" title="Add hours for an event" hint="For someone who helped at an event but wasn't checked in at the door.">
-      <PersonPicker who={who} forWhat="to add event hours" onPick={setWho} />
-      <div className="walkin-grid">
-        <div className="field">
-          <label htmlFor="hours-event">Event</label>
-          <select id="hours-event" value={eventId} onChange={(x) => pickEvent(x.target.value)}>
-            <option value="">Pick an event</option>
-            {log.events.map((ev) => <option key={ev.id} value={ev.id}>{ev.name}{ev.start ? ` (${shortDate(ev.start)})` : ""}</option>)}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="hours-day">Day</label>
-          <input id="hours-day" type="date" value={day} min={addDays(today, -365)} max={today} onChange={(x) => setDay(x.target.value)} />
-        </div>
-      </div>
-      <HoursForm id="hours-add" label="Hours" start={null} max={24} busy={busy} button="Add hours" onSave={(h) => void save(h)} />
-      <div role="status" aria-live="polite">{said && <p className="ok">{said}</p>}</div>
-      {err && <p className="error" role="alert">{err}</p>}
-    </Section>
-  );
-}
 
 const EMPTY: VolunteerOptions = { skills: [], groups: [], availability: [] };
 

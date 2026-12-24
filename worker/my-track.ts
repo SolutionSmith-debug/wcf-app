@@ -42,7 +42,7 @@ export async function myTrack(c: C): Promise<MyTrack> {
 
 /** Sample data: leadership, or the track named in DEV_MOCK_TRACK. */
 export function mockMyTrack(env: Env): MyTrack {
-  return isTrackKey(env.DEV_MOCK_TRACK) ? { ...NO_TRACK, track: env.DEV_MOCK_TRACK } : { ...NO_TRACK, flags: true };
+  return isTrackKey(env.DEV_MOCK_TRACK) ? { ...NO_TRACK, track: env.DEV_MOCK_TRACK } : { ...NO_TRACK, roles: ["WCF_Fitness_Viewer", "WCF_Donor_Pages", "WCF_Development", "WCF_Spending_Admin", "WCF_Super_Admin"], flags: true };
 }
 
 /** Their track was just changed on the Staff access page. */

@@ -220,9 +220,10 @@ section.notice-plain > p { margin: 0 0 12px; }
 .vtabs > :is(a, button):hover:not([aria-current="page"], [aria-pressed="true"]) { color: var(--ink); border-bottom-color: var(--edge); }
 .vtabs > :is([aria-current="page"], [aria-pressed="true"]) { color: var(--ink); font-weight: 700; border-bottom-color: #DB0000; }
 .vtabs > :focus-visible { outline-offset: -3px; }
+.tab-state { font-size: 14px; font-weight: 400; color: var(--soft); }
 .tabs-note { margin: -4px 0 16px; font-size: 14px; color: var(--muted); }
 @media (max-width: 560px) {
-  .vtabs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 8px; scrollbar-width: none; }
+  .vtabs:not(.wrap) { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 8px; scrollbar-width: none; }
   .vtabs::-webkit-scrollbar { display: none; }
 }
 
@@ -272,6 +273,16 @@ details > summary { cursor: pointer; font-size: 14px; font-weight: 700; min-heig
 details > summary::-webkit-details-marker { display: none; }
 details > summary::before { content: "+"; display: inline-flex; justify-content: center; width: .9em; font-size: 1.2em; line-height: 1; font-weight: 700; flex: none; }
 details[open] > summary::before { content: "\2212"; }
+/* A folded panel: its title, and the one line it is there to say. */
+.panel.fold { padding: 0; }
+.fold + .fold { margin-top: -8px; }
+.fold > summary { align-items: flex-start; gap: 10px; padding: 14px 20px; font-weight: 400; }
+.fold > summary::before { font-size: 24px; line-height: 26px; }
+.fold > summary:hover h2 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.fold-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+.fold-head h2 { margin: 0; }
+.fold-said { font-size: 16px; font-weight: 700; }
+.fold-body { margin: 0 20px; padding: 12px 0 20px; border-top: 1px solid var(--line); }
 :is(.member, .legal) details > summary { font-size: 16px; min-height: 44px; }
 .log { margin: 6px 0; padding-left: 18px; font-size: 14px; color: var(--soft); }
 .log li { margin: 2px 0; overflow-wrap: anywhere; }
@@ -580,6 +591,10 @@ html:has(.member[data-wide]) { scroll-padding-top: 0; }
 .mod-meta { color: var(--muted); font-size: 14px; }
 .mod-locked .mod-title, .mod-locked .mod-num { color: var(--muted); font-weight: 400; }
 .mod-open .mod-state, .mod-waiting .mod-state { color: var(--ink); font-weight: 700; }
+/* Training's own list: a red bar only on the module to do now, a lock on one that isn't open, a tick when done. */
+.train-mods .mod-done .mod-mark { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.train-mods .mod-locked .mod-mark { border-color: transparent; color: var(--muted); }
+.train-mods .mod-now { border-left: var(--bar) solid #DB0000; padding-left: 12px; }
 .ack-text { white-space: pre-line; background: var(--chip); border: 1px solid var(--line); border-radius: var(--r3); padding: 12px 14px; margin: 10px 0; overflow-wrap: anywhere; }
 .quiz { list-style: none; margin: 0; padding: 0; }
 .quiz > li { padding: 8px 0; }
@@ -658,7 +673,7 @@ html:has(.member[data-wide]) { scroll-padding-top: 0; }
 .sending progress { width: 100%; height: 18px; accent-color: #DB0000; }
 .sending .hint { margin: 0; }
 .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 14px; }
-.totals div { background: var(--chip); border-left: var(--bar) solid #DB0000; padding: 8px 12px; }
+.totals div { background: var(--chip); border-left: var(--bar) solid var(--edge); padding: 8px 12px; }
 .totals dt { font-size: 14px; color: var(--soft); }
 .totals dd { margin: 0; font-size: 24px; font-weight: 700; }
 .sent { list-style: none; margin: 0; padding: 0; }
@@ -676,20 +691,36 @@ html:has(.member[data-wide]) { scroll-padding-top: 0; }
 .due-list { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .due-list li { display: flex; flex-direction: column; gap: 2px; background: var(--chip); border-left: var(--bar) solid var(--edge); padding: 8px 12px; overflow-wrap: anywhere; }
 .due-list li.past { border-left-color: #DB0000; }
-.due-list span { font-size: 15px; color: var(--soft); }
+.due-list span:not(.sr-only) { font-size: 15px; color: var(--soft); }
+.due-list .btn-line { align-self: flex-start; margin-top: 6px; }
+/* My dog: the three things to send. The one that's open is filled in, like a chip that's on. */
+.choices-3 { list-style: none; margin: 16px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.choices-3 button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 56px; padding: 10px 16px; border: 1px solid var(--edge); border-radius: var(--r2); background: var(--paper); color: var(--ink); font-size: 17px; font-weight: 700; text-align: left; cursor: pointer; }
+.choices-3 button:hover { background: var(--chip); }
+.choices-3 button[aria-expanded="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+:is(#train-h, #receipt-h, #record-h) { scroll-margin-top: 84px; }
 .due-fields { margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .due-fields .hint { margin: 0; }
 
-/* Practice log: quick minute chips, a grid of skill checkboxes, a bar per week (bars are decoration; numbers are in the table). */
+/* Practice log: quick minute chips, skills to press, a bar per week (bars are decoration; the numbers are beside them). */
 .quick { display: flex; flex-wrap: wrap; gap: 8px; }
 input.short { max-width: 8em; }
 .skills { border: 0; padding: 0; margin: 0; min-width: 0; }
 .skills legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
-.skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.skill-grid .choice { align-items: center; font-weight: 400; }
-/* The practice log's checklist is a .field as well: it keeps this grid, not the boxed "Give back" group further down. */
-fieldset.field.skills { display: block; border: 0; border-radius: 0; padding: 0; margin: 0; }
-fieldset.field.skills legend { padding: 0; }
+.day-line { margin: 0; }
+.stack > :is(.notice-ok, .error) { scroll-margin: 84px 0 16px; }
+.quick:has(> input) { display: grid; grid-template-columns: repeat(6, minmax(0, 64px)); }
+.quick:has(> input) .chip { padding: 6px 0; }
+.quick input.short { grid-column: span 3; max-width: none; min-height: 44px; }
+.field .pick-label { margin: 0 0 4px; font-weight: 700; }
+.stack :is(.quick, .pick-skills) .chip { min-height: 44px; }
+/* One line a week: the day, a bar, the numbers. */
+.week-lines { list-style: none; margin: 0 0 10px; padding: 0; }
+.week-lines li { display: grid; grid-template-columns: 5em minmax(24px, 1fr) minmax(0, 10.5em); align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+@media (min-width: 561px) { .week-lines li { grid-template-columns: 5em minmax(24px, 1fr) minmax(0, 13em); } }
+.week-lines li:last-child { border-bottom: 0; }
+.week-lines .wbar { min-width: 0; }
+.week-lines .wbar span { background: var(--soft); }
 .wbar { display: block; height: 10px; min-width: 60px; background: var(--chip); border: 1px solid var(--line); }
 .wbar span { display: block; height: 100%; background: #DB0000; }
 .sent-head .tag { margin-left: 8px; white-space: nowrap; }
@@ -814,24 +845,55 @@ table.scores .muted.small { display: block; font-weight: 400; }
 .gov-form .note { align-self: stretch; }
 
 /* staff access (super admins) */
-.sa-give { margin: 12px 0 4px; }
-.sa-give-head { margin: 0 0 6px; font-weight: 700; }
-.sa-give [aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.sa-area { border: 0; margin: 14px 0 0; padding: 0; min-width: 0; }
-.sa-area legend { font-weight: 700; padding: 0; margin: 0 0 6px; }
-.sa-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
-.sa-box { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: var(--r2); padding: 8px 10px; }
-.sa-box.changed { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.sa-box > div { min-width: 0; }
-.sa-box input { width: 24px; height: 24px; margin: 0; flex: none; }
-.sa-box label { font-weight: 700; margin-right: 8px; }
-.sa-box p { margin: 2px 0 0; }
+.sa-step { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; margin: 18px 0 6px; }
+.sa-num { flex: none; width: 24px; height: 24px; border-radius: 12px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 13px; line-height: 24px; text-align: center; }
+.sa-step .hint { margin: 0; }
+.sa-all { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.sa-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 6px 14px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.sa-role { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 10px 8px; border-radius: var(--r2); cursor: pointer; line-height: 1.4; }
+.sa-role:hover { background: var(--chip); }
+.sa-role.locked { color: var(--muted); cursor: default; }
+.sa-role.changed { box-shadow: inset 0 0 0 1px var(--ink); font-weight: 700; }
+.sa-role input { width: 22px; height: 22px; margin: 0; flex: none; }
+.sa-role > span { min-width: 0; overflow-wrap: anywhere; }
+.sa-role small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.sa-fold { border-top: 1px solid var(--line); }
+.sa-roles + .sa-fold { margin-top: 8px; }
+.sa-fold > summary { font-size: 15px; min-height: 44px; }
+.sa-fold > .sa-roles { padding: 0 0 10px 18px; }
+.sa-held { margin-left: auto; font-weight: 400; color: var(--muted); text-align: right; }
+.sa-list p { margin: 10px 0 0; }
+/* Save stays on the screen while a person is open. On a phone it does once there is something to save. */
+.sa-bar { position: sticky; bottom: 0; z-index: 3; margin: 14px -12px 10px; padding: 12px; background: var(--paper); border-top: 2px solid var(--ink); }
+.sa-bar p { margin: 0; }
+.sa-sum { font-weight: 700; }
+.sa-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.sa-bar .hint, .sa-bar .error { margin-top: 8px; }
+.sa-form .sa-after { margin: 10px 0 0; }
+.sa-line label { font-weight: 700; }
+.sa-line input { flex: 1 1 200px; min-width: 0; }
+.sa-line .btn-red { margin: 0; }
+/* What has the keyboard focus is never left under the bar. */
+.sa-form :is(input, summary, button) { scroll-margin-bottom: 200px; }
+.sa-bar :is(input, button) { scroll-margin-bottom: 0; }
+@media (max-width: 760px) {
+  .sa-bar { position: static; }
+  .sa-bar.dirty { position: sticky; bottom: calc(60px + env(safe-area-inset-bottom)); box-shadow: 0 10px 0 var(--paper); }
+  .sa-line .btn-red { flex: 1 1 100%; }
+  .sa-form :is(input, summary, button) { scroll-margin-bottom: 300px; }
+}
+@media (max-height: 560px) { .sa-bar, .sa-bar.dirty { position: static; } }
+.sa-ref > summary { font-size: 16px; min-height: 44px; }
+.sa-ref dl { margin: 0; }
+.sa-ref dl > div { padding: 8px 0; border-top: 1px solid var(--line); }
+.sa-ref dt { font-weight: 700; }
+.sa-ref dd { margin: 2px 0 0; color: var(--soft); }
 .sa-result:focus { outline: none; }
 .sa-result ul { margin: 4px 0 0; padding-left: 20px; }
 .sa-result .notice-plain p { margin: 0; }
-.sa-form fieldset { margin-top: 10px; }
-.sa-form p { margin: 0; }
-.sa-form .notice-plain { align-self: stretch; }
+.sa-why fieldset { margin-top: 10px; }
+.sa-why p { margin: 0; }
+.sa-why .notice-plain { align-self: stretch; }
 
 /* Check-ins: one part per page, a big target for every answer. */
 .ck-progress { font-size: 14px; font-weight: 700; color: var(--muted); margin: 4px 0 6px; }
