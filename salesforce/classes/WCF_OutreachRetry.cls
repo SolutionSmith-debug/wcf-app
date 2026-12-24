@@ -66,7 +66,7 @@ public without sharing class WCF_OutreachRetry implements Callable {
     public static Map<String, Object> trying(WCF_Outreach__c o) {
         if (!inGroup(o)) return null;
         Rule r = rule();
-        return new Map<String, Object>{ 'state' => o.Retry_State__c, 'why' => o.Retry_Why__c, 'since' => WCF_AppApi.iso(o.Retry_Since__c),
+        return new Map<String, Object>{ 'state' => o.Retry_State__c, 'why' => o.Retry_Why__c, 'since' => iso(o.Retry_Since__c),
             'sent' => count(o), 'most' => r.most, 'days' => r.days, 'on' => r.running,
             'lastOn' => o.Retry_Last_On__c == null ? null : String.valueOf(o.Retry_Last_On__c),
             'nextOn' => o.Retry_State__c != EMAILING || o.Retry_Next_On__c == null ? null : String.valueOf(o.Retry_Next_On__c) };
@@ -89,7 +89,7 @@ public without sharing class WCF_OutreachRetry implements Callable {
             WCF_Outreach__c best = had.get(key(x));
             if (best == null || count(x) > count(best)) had.put(key(x), x);
         }
-        Date day = WCF_AppApi.todayEt();
+        Date day = todayEt();
         for (WCF_Outreach__c o : joins) {
             WCF_Outreach__c x = key(o) == null ? null : had.get(key(o));
             o.Retry_State__c = EMAILING;
@@ -130,7 +130,7 @@ public without sharing class WCF_OutreachRetry implements Callable {
         List<WCF_Outreach__c> ups = new List<WCF_Outreach__c>();
         for (WCF_Outreach__c x : [SELECT Id, Log__c, Status__c, Retry_State__c FROM WCF_Outreach__c WHERE Id IN :ids FOR UPDATE])
             if (inGroup(x) && x.Retry_State__c == EMAILING) ups.add(new WCF_Outreach__c(Id = x.Id, Retry_State__c = STOPPED, Retry_Why__c = 'staff', Retry_Next_On__c = null,
-                Log__c = WCF_AppApi.withLine(x.Log__c, line(UserInfo.getName(), 'Stopped the automatic emails'))));
+                Log__c = withLine(x.Log__c, line(UserInfo.getName(), 'Stopped the automatic emails'))));
         update ups;
     }
 
@@ -139,9 +139,16 @@ public without sharing class WCF_OutreachRetry implements Callable {
         WCF_Outreach__c o = [SELECT Id, Log__c, Status__c, Retry_State__c, Retry_Last_On__c FROM WCF_Outreach__c WHERE Id = :oid FOR UPDATE];
         if (!inGroup(o) || o.Retry_State__c == EMAILING) return;
         update new WCF_Outreach__c(Id = oid, Retry_State__c = EMAILING, Retry_Why__c = null, Retry_Since__c = System.now(), Retry_Count__c = 0,
-            Retry_Next_On__c = nextDay(o.Retry_Last_On__c, WCF_AppApi.todayEt()), Log__c = WCF_AppApi.withLine(o.Log__c, line(UserInfo.getName(), 'Started the automatic emails again')));
+            Retry_Next_On__c = nextDay(o.Retry_Last_On__c, todayEt()), Log__c = withLine(o.Log__c, line(UserInfo.getName(), 'Started the automatic emails again')));
     }
 
+    // Its own small helpers: this class also runs in an org without the web app's classes.
+    static String iso(DateTime t) { return t == null ? null : t.formatGmt('yyyy-MM-dd\'T\'HH:mm:ss\'Z\''); }
+    @TestVisible static Date todayEt() { return Date.valueOf(System.now().format('yyyy-MM-dd', 'America/New_York')); }
+    static String withLine(String log, String added) {
+        String out = String.isBlank(log) ? added : log + '\n' + added;
+        return out.length() > 32000 ? out.right(32000) : out;
+    }
     static String line(String who, String what) { return WCF_Outreach.stamp(System.now()) + ' | ' + who.left(80) + ' | ' + what; }
 
     // ── the daily run ───────────────────────────────────────────────────────
@@ -161,7 +168,7 @@ public without sharing class WCF_OutreachRetry implements Callable {
     public static Integer run() {
         Rule r = rule();
         if (!r.running) return 0;
-        Date day = WCF_AppApi.todayEt();
+        Date day = todayEt();
         List<WCF_Outreach__c> all = [SELECT Id, Contact__c, Lead__c, Status__c, Retry_State__c, Retry_Since__c, Retry_Count__c, Retry_Last_On__c, Retry_Next_On__c,
                 Contact__r.FirstName, Contact__r.Email, Contact__r.HasOptedOutOfEmail, Contact__r.npsp__Do_Not_Contact__c, Contact__r.npsp__Deceased__c,
                 Lead__r.FirstName, Lead__r.Email, Lead__r.HasOptedOutOfEmail
@@ -255,7 +262,7 @@ public without sharing class WCF_OutreachRetry implements Callable {
         for (WCF_Outreach__c now : [SELECT Id, Log__c, Status__c, Retry_State__c FROM WCF_Outreach__c WHERE Id IN :ups.keySet() FOR UPDATE]) {
             if (!inGroup(now) || now.Retry_State__c != EMAILING) continue;   // recorded or stopped in the meantime
             WCF_Outreach__c u = ups.get(now.Id);
-            u.Log__c = WCF_AppApi.withLine(now.Log__c, line(WHO, lines.get(now.Id)));
+            u.Log__c = withLine(now.Log__c, line(WHO, lines.get(now.Id)));
             rows.add(u);
         }
         List<Database.SaveResult> res = Database.update(rows, false);
