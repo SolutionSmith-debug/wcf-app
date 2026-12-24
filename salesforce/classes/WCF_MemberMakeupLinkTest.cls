@@ -18,7 +18,7 @@ private class WCF_MemberMakeupLinkTest {
         Program_Enrollment__c ava = new Program_Enrollment__c(Contact__c = who('LinkOpen').Id, Cohort__c = c.Id, Status__c = 'Active');
         Program_Enrollment__c bo = new Program_Enrollment__c(Contact__c = who('LinkOther').Id, Cohort__c = c.Id, Status__c = 'Active');
         insert new List<Program_Enrollment__c>{ ava, bo };
-        Makeup_Video__c v = new Makeup_Video__c(Cohort__c = c.Id, Week__c = '2', Session_Date__c = c.Session_2_Date__c, Approved__c = true,
+        Makeup_Video__c v = new Makeup_Video__c(Cohort__c = c.Id, Week__c = 2, Session_Date__c = c.Session_2_Date__c, Approved__c = true,
             Video_Url__c = 'https://example.com/week2', Duration_Seconds__c = 3600);
         insert v;
         insert new Attendance__c(Enrollment__c = ava.Id, Session_Date__c = c.Session_2_Date__c, Present__c = false, Minutes_Attended__c = 0,
