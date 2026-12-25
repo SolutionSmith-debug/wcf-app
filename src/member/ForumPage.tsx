@@ -534,7 +534,7 @@ function AboutYou({ asks, onChanged, onEnd }: { asks: ForumPost[]; onChanged: ()
       <div className="panel-head"><h2 id="about-h">{left.length > 0 ? "WCF would like to post about you" : "Your answer"}</h2></div>
       <Message msg={msg} />
       {left.length > 0 && <p>If you say yes, everyone in a class and all alumni can see it, with your first name and last initial. If you say no, nobody in the community does. Either is fine, and it changes nothing about your place in a program.</p>}
-      <ul className="about-you">
+      <ul className="posts-about-you">
         {left.map((p) => (
           <li key={p.ref}>
             <div className="forum-thread is-feature"><Words text={p.text} picture={p.picture} alt={p.alt} card={p.card} /></div>
