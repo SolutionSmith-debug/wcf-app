@@ -115,6 +115,9 @@ export function progress(l: Pick<ListingWords, "goal" | "raised">): { percent: n
   if (!l.goal) return null;
   return { percent: Math.min(100, Math.floor((cents(l.raised) / l.goal) * 100 + 1e-9)), left: Math.max(0, cents(l.goal - l.raised)) };
 }
+/** The last day to give, for a card's "Open until" line: only while a gift can still be made. A closed or fully sponsored card never says it is open. */
+export const openUntil = (l: Pick<ListingWords, "ends" | "goal" | "raised">, closed: boolean): string | null =>
+  closed || (l.goal !== null && l.raised >= l.goal) ? null : l.ends;
 /** What can be given to today, the closest to its goal first, then those without one. */
 export const nearest = <T extends Pick<Sponsorship, "goal" | "raised" | "state" | "title">>(ls: T[]): T[] =>
   ls.filter((l) => l.state === "open").sort((a, b) => Number(!!b.goal) - Number(!!a.goal) || (b.goal ? b.raised / b.goal : 0) - (a.goal ? a.raised / a.goal : 0) || a.title.localeCompare(b.title));

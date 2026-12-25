@@ -10,7 +10,7 @@ import { TOOLS } from "../worker/agent-tools";
 import { giveLink, formsReady, shapeReport } from "../worker/donor-data";
 import { cleanListing, cleanReport, shapeFunds, shapeSponsors } from "../worker/donor-pages";
 import {
-  dogLine, isLink, listingProblems, percentOf, readMoney, reportProblems, restOf, sponsorTotals, standing, totalOf,
+  dogLine, isLink, listingProblems, openUntil, percentOf, readMoney, reportProblems, restOf, sponsorTotals, standing, totalOf,
   type ListingInput, type ReportInput, type StaffFunds, type StaffListing, type StaffReport, type StaffSponsors,
 } from "../src/lib/donor-pages";
 import { roleInfo } from "../src/lib/staff-access";
@@ -92,6 +92,17 @@ describe("a listing", () => {
     for (const bad of [{ kind: "Person" }, { dog: "x" }, { event: EVENT }, { kind: "Item" }, { goal: "6000" }, { ends: "soon" }, { title: null }, { story: 4 }]) {
       expect(cleanListing({ ...LISTING, ...bad }), JSON.stringify(bad)).toBeNull();
     }
+  });
+
+  it("says 'Open until' only while someone can still give", () => {
+    const l = { ends: "2027-03-01", goal: 100, raised: 40 };
+    expect(openUntil(l, false)).toBe("2027-03-01");
+    // Closed before its last day (the dog was matched, or staff closed it): the card can't say it is open until then.
+    expect(openUntil(l, true)).toBeNull();
+    // Fully sponsored: the card has no button, so it isn't open either.
+    expect(openUntil({ ...l, raised: 100 }, false)).toBeNull();
+    expect(openUntil({ ...l, goal: null, raised: 500 }, false)).toBe("2027-03-01");
+    expect(openUntil({ ...l, ends: null }, false)).toBeNull();
   });
 
   it("describes a dog without its record: sex, breed and age only", () => {
