@@ -4673,7 +4673,9 @@ describe("Volunteer hours outside an event: the member's own, waiting until WCF 
       { day: "2025-05-02", hours: 4.25, event: null, kind: "Office and admin work", place: "My workplace", details: "Filed papers" },
     ] });
     expect(Object.keys(d.declined[0]).sort()).toEqual(["day", "details", "hours", "kind", "place"]);
-    expect(raw).not.toMatch(/a1HWK|003WK|LEAK|leak|Staff|@|Example|BEA/);
+    expect(raw).not.toMatch(/a1HWK|003WK|LEAK|Staff|@|Example/);
+    // The short words are looked for outside the sealed refs, whose random letters spell one now and then.
+    expect(d.waiting.reduce((t, w) => t.replaceAll(w.ref, ""), raw)).not.toMatch(/leak|BEA/);
     expect(seen.filter((s) => s.url.includes(HOURS_PATH)).every((s) => s.url.endsWith(`contact=${CONTACT_A}`))).toBe(true);
   });
 
