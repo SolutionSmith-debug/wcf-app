@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>Service dog staff: see and mark seen what handlers sent (photos, videos, receipts, dog records, lab results, due dates); read practice sessions and each dog's page with heats, family and papers. Reads all of these; edits only the Seen fields. In the app, may also delete a photo or video.</description>
+    <description>Service dog staff: see and mark seen what handlers sent (files, receipts, dog records, lab results, due dates); read practice sessions and each dog's page. Edits only the Seen fields. In the app, may also delete a photo or video.</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>Dog__c.Breed__c</field>
