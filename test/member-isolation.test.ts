@@ -4140,7 +4140,7 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
   const ef: Env = { ...e, MEMBER_FITNESS: "1" };
   const F = "/api/member/fitness", LOG_A = "a5LWK0000000L1AAAA", LOG_B = "a5LWK0000000L2AAAA", WORKOUT = "a5IWK0000000W1AAAA", CHALLENGE = "a5IWK0000000C1AAAA", PROGRAM = "a5IWK0000000P1AAAA";
   type Page = { activities: string[]; log: (Record<string, unknown> & { ref: string })[]; items: (Record<string, unknown> & { ref: string; kind: string })[]; share: { on: boolean; since: string | null } };
-  const today = todayEt();
+  const today = todayEt(), daysBack = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
   let calls: { route: string; contact: string; body: Record<string, unknown> }[] = [];
   let shares: Record<string, { shares: boolean; since: string | null; version: string | null }> = {};
   let answerFor: string | null = null;
@@ -4154,7 +4154,8 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
       items: [item(WORKOUT, "Workout", { minutes: 20, level: "Easy", activity: "Strength" }), item(CHALLENGE, "Challenge", { goalType: "Days", goal: 5, starts: today, ends: today }), item(WORKOUT, "Challenge", {})] });
     if (route === "programs") return json({ contactId, items: [item(PROGRAM, "Program", { plan: "Week 1\nDay 1: Lower\nBack squat | 3 | 5", level: "Easy", minutes: 40 }), item(WORKOUT, "Exercise", { video: "abcdefghijk", also: ["Squat"] }), item(CHALLENGE, "Program", { plan: "not a plan" })],
       lifts: [{ id: own, program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: contact === CONTACT_A ? "5x111" : "5x222", past: false, memberName: "Ann Example" }, { id: own, program: CHALLENGE, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: "8x", past: true }, { program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Row", date: today, sets: "lots" }] });
-    if (route === "lift") return json({ contactId, saved: b.sets !== null });
+    // WCF_MemberFitness.lift checks the day on everything it is sent, sets or none.
+    if (route === "lift") return String(b.date) > today || String(b.date) < daysBack(30) ? json({ error: "bad_details" }, 400) : json({ contactId, saved: b.sets !== null });
     if (route === "lift/restart") return json({ contactId, restarted: true });
     if (route === "log") return json({ contactId, entry: { ...row(own, String(b.note)), minutes: b.minutes } });
     if (route === "log/remove") return b.entry === own ? json({ contactId, removed: true }) : json({ error: "not_found" }, 404);
@@ -4285,6 +4286,20 @@ describe("the Fitness page: a member reaches only their own workout log", () => 
     expect((await a.go(`${F}/programs`)).status).toBe(502);
     expect((await a.post(`${F}/lift`, set)).status).toBe(502);
     expect((await a.post(`${F}/lift/restart`, { program: ref })).status).toBe(502);
+  });
+
+  it("takes sets back however long ago they were logged, and still takes new ones only for the last 30 days", async () => {
+    world();
+    const a = await join(CONTACT_A, "ann@example.org", ef), ref = (await (await a.go(`${F}/programs`)).json<{ programs: { ref: string }[] }>()).programs[0].ref;
+    // Week 1 of a 16-week program, looked at again in week 7: the form sends the day the sets were logged on.
+    const old = { program: ref, week: 1, day: 1, slot: 1, exercise: "Back squat", date: daysBack(40), sets: [{ reps: 5, pounds: 135 }] };
+    calls = [];
+    expect((await a.post(`${F}/lift`, old)).status).toBe(400);
+    expect(calls).toEqual([]);
+    expect(await a.post(`${F}/lift`, { ...old, sets: [] })).toEqual({ status: 200, body: { ok: true } });
+    expect(calls.map((x) => x.body)).toEqual([{ contact: CONTACT_A, program: PROGRAM, week: 1, day: 1, slot: 1, exercise: "Back squat", date: today, sets: null }]);
+    // A day that isn't one is still refused.
+    for (const date of ["2026-02-30", "soon", null]) expect((await a.post(`${F}/lift`, { ...old, date, sets: [] })).status, String(date)).toBe(400);
   });
 
   it("checks a workout before it is sent, and writes down only that something was logged", async () => {
